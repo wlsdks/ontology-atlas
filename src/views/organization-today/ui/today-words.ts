@@ -33,13 +33,16 @@ export function useTodayWords() {
       from: from.map(party).join(', '),
       to: to.map(party).join(', '),
     });
-    /** The one sentence of why a risk matters, one message per shape; empty when the risk lacks a part it needs. */
-    const why = (risk: OrganizationRisk): string => {
+    /**
+     * The one sentence of why a risk matters, one message per shape; empty when the risk lacks a part
+     * it needs. Under the promise's own title (`titled`) a promise's sentence leaves its name out.
+     */
+    const why = (risk: OrganizationRisk, titled = false): string => {
       const sentence = riskSentence(risk);
       if (!sentence) return '';
       switch (sentence.kind) {
-        case 'late': return t('today.why.late', { subject: sentence.subject, days: sentence.days });
-        case 'soon': return t('today.why.soon', { subject: sentence.subject, days: sentence.days });
+        case 'late': return titled ? t('today.why.lateHere', { days: sentence.days }) : t('today.why.late', { subject: sentence.subject, days: sentence.days });
+        case 'soon': return titled ? t('today.why.soonHere', { days: sentence.days }) : t('today.why.soon', { subject: sentence.subject, days: sentence.days });
         case 'unknown': return t('today.why.unknown', { subject: sentence.subject, works: sentence.works, more: sentence.more, says: sentence.says });
         case 'differ': return t('today.why.differ', {
           subject: sentence.subject,
@@ -65,9 +68,9 @@ export function useTodayWords() {
       if (!move) return '';
       return move.kind === 'ask' ? t('today.why.ask', { seats: all(move.seats) }) : t('today.why.yours');
     };
-    /** Why, then the next move, joined as this locale joins two sentences. */
-    const whyAndNext = (risk: OrganizationRisk): string => {
-      const [first, second] = [why(risk), next(risk)];
+    /** Why, then the next move, joined as this locale joins two sentences; `titled` as for `why`. */
+    const whyAndNext = (risk: OrganizationRisk, titled = false): string => {
+      const [first, second] = [why(risk, titled), next(risk)];
       return first && second ? t('today.why.withNext', { why: first, next: second }) : first || second;
     };
     return { t, format, says, answer, day, all, kind, party, parties, why, next, whyAndNext };

@@ -679,6 +679,8 @@
     "why": {
       "late": "{subject}: 기한이 {days}일 지났는데 아직 끝나지 않았어요.",
       "soon": "{subject}: {days, plural, =0 {오늘이 기한인데} =1 {내일이 기한인데} other {기한이 #일 남았는데}} 아직 끝나지 않았어요.",
+      "lateHere": "기한이 {days}일 지났는데 아직 끝나지 않았어요.",
+      "soonHere": "{days, plural, =0 {오늘이 기한인데} =1 {내일이 기한인데} other {기한이 #일 남았는데}} 아직 끝나지 않았어요.",
       "unknown": "{works}{more, plural, =0 {} other { 외 #곳}}에 필요한 {subject}: {says, select, access_granted_by {누가 접근 권한을 주는지} decided_by {누가 정하는지} other {답이 무엇인지}} 아직 아무도 말하지 않았어요.",
       "differ": "{works}{more, plural, =0 {} other { 외 #곳}}에 필요한 {subject}: {relation}에 대한 말이 서로 달라요({answers}).",
       "opposedBy": "{subject} 목표는 {opposers} 쪽의 반대에 부딪혀, 이 목표로 가는 일이 막힐 수 있어요.",

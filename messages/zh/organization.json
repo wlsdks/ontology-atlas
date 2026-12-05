@@ -679,6 +679,8 @@
     "why": {
       "late": "{subject}已逾期 {days} 天，仍未完成。",
       "soon": "{subject}{days, plural, =0 {今天到期} =1 {明天到期} other {还有 # 天到期}}，仍未完成。",
+      "lateHere": "已逾期 {days} 天，仍未完成。",
+      "soonHere": "{days, plural, =0 {今天到期} =1 {明天到期} other {还有 # 天到期}}，仍未完成。",
       "unknown": "{works}{more, plural, =0 {} other {等 # 项工作}}依赖{subject}，但还没有人说过{says, select, access_granted_by {由谁授予访问权限} decided_by {由谁决定} other {答案}}。",
       "differ": "{works}{more, plural, =0 {} other {等 # 项工作}}依赖{subject}，但关于“{relation}”的说法不一致（{answers}）。",
       "opposedBy": "{opposers}反对{subject}，朝这个目标推进的工作可能会停下来。",

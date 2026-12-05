@@ -60,7 +60,7 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
   }, [index]);
   const subject = risk.about[0];
   const titleOf = (slug: string) => documents?.get(slug)?.title || risk.about.find((about) => about.slug === slug)?.title || slug;
-  const sentence = words.whyAndNext(risk);
+  const sentence = words.whyAndNext(risk, true);
   const line = leadLine(risk, today, words);
   return (
     <section

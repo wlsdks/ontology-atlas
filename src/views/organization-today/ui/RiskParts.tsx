@@ -69,7 +69,7 @@ export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
   openRef: Ref<HTMLButtonElement>;
 }) {
   const line = leadLine(risk, today, words);
-  const sentence = words.whyAndNext(risk);
+  const sentence = words.whyAndNext(risk, true);
   return (
     <article
       data-testid="today-risk-lead"
@@ -124,11 +124,12 @@ export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
 const SEATS_NAMED = 2;
 
 /**
- * Whom to ask, with the mark of the kind of next move: a clock for a promise, a question for a seat.
+ * Whom to ask, with the mark of the kind of next move, or that the move is the person's own: a clock for a promise, a question for a seat.
  * Two seats by name and the rest as a count, so the cell never cuts a name; every seat is in its title.
  */
 function AskCell({ risk, words }: { risk: OrganizationRisk; words: TodayWords }) {
-  if (risk.ask.length === 0) return <span />;
+  // Only the person can move it: the cell says so rather than standing empty.
+  if (risk.ask.length === 0) return risk.mine ? <span className="text-label leading-label text-[color:var(--color-text-secondary)]">{words.next(risk)}</span> : <span />;
   const Icon = risk.kind === 'blocked' ? CalendarClock : MessageCircleQuestion;
   const named = risk.ask.slice(0, SEATS_NAMED).map((seat) => seat.title).join(', ');
   const rest = risk.ask.length - SEATS_NAMED;

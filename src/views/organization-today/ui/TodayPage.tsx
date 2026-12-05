@@ -172,7 +172,7 @@ export function TodayPage() {
               <nav aria-labelledby="today-risks-open" className="min-w-0 @[60rem]/today:sticky @[60rem]/today:top-6 @[60rem]/today:self-start">
                 <SectionHeading id="today-risks-open" title={t('today.risks.title')} count={today.risks.length} />
                 <RiskCompactList risks={today.risks} open={openIndex} words={words} onOpen={open} />
-                <div className="pt-6"><StepKey words={words} /></div>
+                <div className="pt-6"><StepKey words={words} narrow /></div>
               </nav>
               <RiskDetail risk={openRisk} today={today} index={openIndex} documents={claims} words={words} onClose={close} onCopy={() => void copyAsk(openRisk)} />
             </div>

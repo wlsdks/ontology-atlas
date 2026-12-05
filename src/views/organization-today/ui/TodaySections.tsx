@@ -85,10 +85,18 @@ export function NewSection({ today, words }: { today: OrganizationToday; words: 
   );
 }
 
-/** One question: its text, whom to ask unless it is the person's own, and in words when it sits on something to check first. */
-function QuestionRow({ question, words, showSeat }: { question: OrganizationToday['toAsk']['questions'][number]; words: TodayWords; showSeat: boolean }) {
+type Question = OrganizationToday['toAsk']['questions'][number];
+
+/**
+ * One question: its text and whom to ask unless it is the person's own. The first of a run of
+ * questions on something to check first carries one caption above it that says so in words.
+ */
+function QuestionRow({ question, previous, words, showSeat }: { question: Question; previous: Question | undefined; words: TodayWords; showSeat: boolean }) {
   return (
     <RowItem>
+      {question.onRisk && !previous?.onRisk ? (
+        <p data-testid="today-ask-on-risk" className="px-2 pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">{words.t('today.ask.onRisk')}</p>
+      ) : null}
       <Link
         to="/$locale/organization/"
         search={{ document: question.document.slug }}
@@ -98,10 +106,7 @@ function QuestionRow({ question, words, showSeat }: { question: OrganizationToda
         data-mine={question.mine || undefined}
         className={cn(ROW, 'min-h-12 py-2', showSeat ? 'grid-cols-[minmax(0,1fr)_minmax(0,8rem)]' : 'grid-cols-[minmax(0,1fr)]')}
       >
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{question.text}</span>
-          {question.onRisk ? <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{words.t('today.ask.onRisk')}</span> : null}
-        </span>
+        <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{question.text}</span>
         {showSeat ? <span className={cn(TWO_LINES, 'text-label leading-label text-[color:var(--color-text-secondary)]')}>{question.ask?.title ?? ''}</span> : null}
       </Link>
     </RowItem>
@@ -129,14 +134,14 @@ export function AskSection({ today, words, questionsShown = true }: {
       <SectionHeading id="today-ask" title={words.t('today.ask.title')} />
       {questionsShown && toOthers.length > 0 ? (
         <RowList label={words.t('today.ask.title')}>
-          {toOthers.map((question, index) => <QuestionRow key={`${question.document.slug}\u0000${index}`} question={question} words={words} showSeat />)}
+          {toOthers.map((question, index) => <QuestionRow key={`${question.document.slug}\u0000${index}`} question={question} previous={toOthers[index - 1]} words={words} showSeat />)}
         </RowList>
       ) : null}
       {questionsShown && mine.length > 0 ? (
         <div data-testid="today-ask-mine" className="flex min-w-0 flex-col pt-4">
           <h3 id="today-ask-mine" className="px-2 pb-1 text-label leading-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{words.t('today.ask.mine')}</h3>
           <RowList label={words.t('today.ask.mine')}>
-            {mine.map((question, index) => <QuestionRow key={`${question.document.slug}\u0000${index}`} question={question} words={words} showSeat={false} />)}
+            {mine.map((question, index) => <QuestionRow key={`${question.document.slug}\u0000${index}`} question={question} previous={mine[index - 1]} words={words} showSeat={false} />)}
           </RowList>
         </div>
       ) : null}

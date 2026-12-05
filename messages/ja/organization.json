@@ -679,6 +679,8 @@
     "why": {
       "late": "{subject}：期限を{days}日過ぎても終わっていません。",
       "soon": "{subject}：{days, plural, =0 {今日が期限ですが} =1 {明日が期限ですが} other {期限まであと#日ですが}}、まだ終わっていません。",
+      "lateHere": "期限を{days}日過ぎても終わっていません。",
+      "soonHere": "{days, plural, =0 {今日が期限ですが} =1 {明日が期限ですが} other {期限まであと#日ですが}}、まだ終わっていません。",
       "unknown": "{works}{more, plural, =0 {} other {ほか#件}}が頼る{subject}：{says, select, access_granted_by {誰がアクセス権を与えるのか} decided_by {誰が決めるのか} other {答えが何か}}、まだ誰も言っていません。",
       "differ": "{works}{more, plural, =0 {} other {ほか#件}}が頼る{subject}：「{relation}」について話が食い違っています（{answers}）。",
       "opposedBy": "{subject}には{opposers}が反対しているため、この目標に向けた仕事が止まるかもしれません。",

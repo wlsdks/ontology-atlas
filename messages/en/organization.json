@@ -679,6 +679,8 @@
     "why": {
       "late": "{subject} is {days, plural, one {# day} other {# days}} past due and not done.",
       "soon": "{subject} is due {days, plural, =0 {today} one {tomorrow} other {in # days}} and not done yet.",
+      "lateHere": "{days, plural, one {# day} other {# days}} past due and not done.",
+      "soonHere": "Due {days, plural, =0 {today} one {tomorrow} other {in # days}} and not done yet.",
       "unknown": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and nobody has said {says, select, access_granted_by {who grants access to it} decided_by {who decides it} other {the answer}}.",
       "differ": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and accounts of “{relation}” differ: {answers}.",
       "opposedBy": "{opposers} {count, plural, one {opposes} other {oppose}} {subject}, so work toward it may stall.",
