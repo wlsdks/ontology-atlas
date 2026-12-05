@@ -148,6 +148,12 @@ const LABEL_PLACES = [0.5, 0.6, 0.4, 0.7, 0.3, 0.78, 0.22] as const;
 const SCREEN_MARGIN_PX = 40;
 /** Below this, a line's lit share is not drawn: an eased value never quite reaches 0 on its own. */
 const LIT_EPSILON = 0.004;
+/**
+ * The most lines between two groups a folder rests with drawn. Beyond it those lines are drawn only
+ * while one of their ends (or the unit it stands in) is pressed or hovered, or when they carry a
+ * disagreement: the picture at rest is the groups, not a web across them.
+ */
+export const BETWEEN_GROUP_LINES_AT_REST_MAX = 60;
 const NO_DASH: number[] = [];
 /** The pending way's dots: a round cap on a zero dash, three pixels apart. */
 const WAY_PENDING_DASH = [0.01, 4];
@@ -242,6 +248,8 @@ export class PaintScratch {
   gradients: { tokens: OrganizationMapTokens; ctx: CanvasRenderingContext2D; list: CanvasGradient[] } | null = null;
   /** A title cut to its kept width, by font and title. */
   readonly cut = new Map<string, string>();
+  /** The lines between groups that rest undrawn, and each document's home, kept per answer. */
+  resting: { documents: readonly OrganizationMapDocument[]; links: readonly OrganizationMapLink[]; hidden: ReadonlySet<OrganizationMapLink> | null; homes: ReadonlyMap<string, string | null> } | null = null;
 
   begin(): void {
     this.boxCount = 0;
@@ -320,7 +328,19 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     scratch.linkIndex.set(link, index);
   });
   ordered.sort((a, b) => litOf(a) - litOf(b));
-  for (const link of ordered) paintLink(paint, scratch, link, litOf(link));
+  const resting = restingLines(paint, scratch);
+  const selected = paint.selectedSlug;
+  const selectedUnit = selected !== null && resting.hidden && paint.documents.some((document) => document.slug === selected && document.type === 'unit') ? selected : null;
+  for (const link of ordered) {
+    let shown = 1;
+    if (resting.hidden?.has(link)) {
+      // A line between groups shows as far as an end lights, the way crosses it, or its unit is pressed.
+      const unitLit = selectedUnit !== null && (resting.homes.get(link.from) === selectedUnit || resting.homes.get(link.to) === selectedUnit) ? lineLitOf(selectedUnit) : 0;
+      shown = Math.max(litOf(link), unitLit);
+      if (shown < LIT_EPSILON) continue;
+    }
+    paintLink(paint, scratch, link, litOf(link), shown);
+  }
   if (paint.pending) paintPendingLine(paint, paint.pending);
   if (way) paintWayLight(paint, scratch, way);
 
@@ -337,7 +357,6 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     paintNode(paint, document, at, r, dots);
   }
 
-  const selected = paint.selectedSlug;
   const named = scratch.named;
   named.length = 0;
   for (const link of paint.links) {
@@ -507,7 +526,7 @@ function traceCurve(ctx: CanvasRenderingContext2D, from: MapPoint, c: MapPoint, 
  * the pattern arrives and leaves without a snap. A line whose accounts differ keeps the differ ink
  * and its `≠` mark, at the curve's middle, at rest and lit alike.
  */
-function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: OrganizationMapLink, lit: number): void {
+function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: OrganizationMapLink, lit: number, shown = 1): void {
   const { ctx, tokens, viewport } = paint;
   const from = scratch.screens.get(link.from);
   const to = scratch.screens.get(link.to);
@@ -518,7 +537,7 @@ function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: Org
   const top = Math.min(from.y, to.y, c.y);
   const bottom = Math.max(from.y, to.y, c.y);
   if (right < -SCREEN_MARGIN_PX || left > viewport.width + SCREEN_MARGIN_PX || bottom < -SCREEN_MARGIN_PX || top > viewport.height + SCREEN_MARGIN_PX) return;
-  const alpha = Math.min(paint.emphasisOf(link.from), paint.emphasisOf(link.to));
+  const alpha = Math.min(paint.emphasisOf(link.from), paint.emphasisOf(link.to)) * shown;
   const stroke = linkStroke(link.bases);
   const litShare = lit < LIT_EPSILON ? 0 : lit > 1 - LIT_EPSILON ? 1 : lit;
   const faint = !link.differs && isFaintAtRest(paint, link);
@@ -566,6 +585,30 @@ function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: Org
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(DIFFERS_SIGN, mid.x, mid.y + 0.5);
+}
+
+/**
+ * Which lines between two groups rest undrawn: none while the folder has at most
+ * `BETWEEN_GROUP_LINES_AT_REST_MAX` of them, else every one that carries no disagreement. A line is
+ * inside a group only when both ends name the same `group` (the layout's answer); a document in
+ * no group shares one with nobody. Kept until the documents or links change. O(n + L).
+ */
+function restingLines(paint: OrganizationMapPaint, scratch: PaintScratch): NonNullable<PaintScratch['resting']> {
+  const kept = scratch.resting;
+  if (kept && kept.documents === paint.documents && kept.links === paint.links) return kept;
+  const groups = new Map<string, string | null>();
+  const homes = new Map<string, string | null>();
+  for (const document of paint.documents) {
+    groups.set(document.slug, document.group ?? null);
+    homes.set(document.slug, document.home);
+  }
+  const between = paint.links.filter((link) => {
+    const from = groups.get(link.from) ?? null;
+    return from === null || from !== (groups.get(link.to) ?? null);
+  });
+  const hidden = between.length > BETWEEN_GROUP_LINES_AT_REST_MAX ? new Set(between.filter((link) => !link.differs)) : null;
+  scratch.resting = { documents: paint.documents, links: paint.links, hidden, homes };
+  return scratch.resting;
 }
 
 function isFaintAtRest(paint: OrganizationMapPaint, link: OrganizationMapLink): boolean {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
-import { DIFFERS_SIGN, paintOrganizationMap, type MapCaption, type OrganizationMapFrameReport } from './paint-organization-map';
+import { BETWEEN_GROUP_LINES_AT_REST_MAX, DIFFERS_SIGN, paintOrganizationMap, type MapCaption, type OrganizationMapFrameReport } from './paint-organization-map';
 import type { OrganizationMapTokens } from './read-organization-map-tokens';
 
 type Stroke = { dash: number[]; ink: string; alpha: number };
@@ -145,6 +145,38 @@ describe('lines inside a family and between two', () => {
       familyOf: (slug) => family[slug],
     });
     expect(recorder.strokes.filter((stroke) => stroke.ink.startsWith('link')).map((stroke) => stroke.ink).sort()).toEqual(['link', 'link-faint']);
+  });
+});
+
+describe('lines between groups in a folder with many of them', () => {
+  /**
+   * A unit `u` with its member `m` in group `one`, and `count` documents of group `two` in a row,
+   * each linked from `m`; then one line inside group `one` and one between the groups whose
+   * accounts differ, from `u`. Returns the lines the frame drew, by their ends.
+   */
+  const drawnLines = (count: number, selectedSlug: string | null = null) => {
+    const documents = [doc('u', 0, 0, { type: 'unit', group: 'one' }), doc('m', 0, -40, { home: 'u', group: 'one' }), doc('x', 40, 0, { group: 'two' })];
+    for (let index = 0; index < count; index += 1) documents.push(doc(`q${index}`, 20 * index, 200, { group: 'two' }));
+    const link = (from: string, to: string, differs = false): OrganizationMapLink => ({ from, to, says: 'uses', bases: ['said'], differs });
+    const links = [link('m', 'u'), link('u', 'x', true), ...documents.filter((entry) => entry.slug.startsWith('q')).map((entry) => link('m', entry.slug))];
+    const report: OrganizationMapFrameReport = { documents: [], links: [], titles: [], labels: [] };
+    paintScene({ documents, links, selectedSlug, report, scale: 0.2 });
+    return report.links.map((line) => `${line.from}-${line.to}`);
+  };
+
+  it('draws every line at rest while the folder has at most the limit between groups', () => {
+    // The limit counts the line whose accounts differ too.
+    const lines = drawnLines(BETWEEN_GROUP_LINES_AT_REST_MAX - 1);
+    expect(lines).toHaveLength(BETWEEN_GROUP_LINES_AT_REST_MAX + 1);
+  });
+
+  it('rests the lines between groups beyond the limit, keeping the lines inside a group and the one whose accounts differ', () => {
+    expect(drawnLines(BETWEEN_GROUP_LINES_AT_REST_MAX).sort()).toEqual(['m-u', 'u-x']);
+  });
+
+  it('draws the pressed document’s lines between groups, and a pressed unit’s documents’ lines', () => {
+    expect(drawnLines(BETWEEN_GROUP_LINES_AT_REST_MAX, 'q3').sort()).toEqual(['m-q3', 'm-u', 'u-x']);
+    expect(drawnLines(BETWEEN_GROUP_LINES_AT_REST_MAX, 'u')).toHaveLength(BETWEEN_GROUP_LINES_AT_REST_MAX + 2);
   });
 });
 
