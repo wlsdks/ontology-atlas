@@ -3,7 +3,7 @@
 //! deliverable under `deliverables/`. A file that cannot be read is counted and reported, never a
 //! failure of the read.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use confined_files::VaultRoot;
 use rayon::prelude::*;
@@ -13,7 +13,7 @@ use crate::document_judgement::{
     cited_sources, judge_document, DocumentJudgement, FolderTypes, Problem,
 };
 use crate::organization_document::OrganizationDocument;
-use crate::read_log::{read_log_sources, READ_LOG_SLUG};
+use crate::read_log::{read_log_days, read_log_sources, READ_LOG_SLUG};
 use crate::shape::{DocumentType, ORGANIZATION_DIR};
 use crate::source_text::{read_sources, SourceText};
 
@@ -36,6 +36,8 @@ pub struct FolderRead {
     pub source_files: Vec<String>,
     /// The sources the read log names.
     pub logged_sources: BTreeSet<String>,
+    /// The first day the read log's entries name each source, where the entry carries a day.
+    pub logged_on: BTreeMap<String, String>,
     pub sources: HashMap<String, SourceText>,
     /// Every deliverable's text, in path order.
     pub deliverable_files: Vec<DeliverableFile>,
@@ -104,12 +106,13 @@ pub fn read_folder(root: &VaultRoot) -> FolderRead {
             (slug, document)
         })
         .collect();
-    let logged_sources = root
+    let log = root
         .read_path(READ_LOG_SLUG)
         .ok()
         .and_then(|file| file.read_snapshot().ok().flatten())
-        .map(|snapshot| read_log_sources(&String::from_utf8_lossy(&snapshot.bytes)))
+        .map(|snapshot| String::from_utf8_lossy(&snapshot.bytes).into_owned())
         .unwrap_or_default();
+    let logged_sources = read_log_sources(&log);
     let source_files = {
         let mut paths = root.raw_source_paths();
         paths.sort();
@@ -117,6 +120,7 @@ pub fn read_folder(root: &VaultRoot) -> FolderRead {
     };
     FolderRead {
         deliverable_files,
+        logged_on: read_log_days(&log),
         ..judge_folder(
             read,
             |cited| read_sources(root, cited),
@@ -171,6 +175,7 @@ pub fn judge_folder(
         unreadable,
         source_files,
         logged_sources,
+        logged_on: BTreeMap::new(),
         sources,
         deliverable_files: Vec::new(),
     }
