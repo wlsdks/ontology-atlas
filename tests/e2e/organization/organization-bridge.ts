@@ -311,6 +311,38 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         state.handWrites.push({ command, args, key: receiptKey(receipt), undone: false });
         return later({ note, receipt });
       }
+      if (command === "organization_add_reading") {
+        // As the crate's `new_reading` refuses and writes for the cases a journey takes: a value that
+        // is not a plain number, a basis no hand gives, a goal the folder has not; the reading joins
+        // the measure of its name, or makes one with this reading alone.
+        const { goal, name, value, basis, by, when, sample, sentence } = args as Record<string, string | null>;
+        if (!/^-?\d+(\.\d+)?$/u.test(String(value))) return refuse(`organization-hand-not-a-number: ${value}`);
+        if (basis === "written") return refuse("organization-hand-written-by-hand");
+        if ((basis === "said") !== Boolean(by)) return refuse(`organization-hand-speaker: ${by ?? ""}`);
+        const measured = state.measures.goals.find((entry) => entry.slug === goal);
+        const without = state.measures.goalsWithout.find((entry) => entry.slug === goal);
+        if (!measured && !without) return refuse(`organization-hand-not-a-document: ${goal}`);
+        const notes = state.handWrites.filter((write) => write.command === command).length;
+        const note = `sources/notes/${when}-${notes + 1}.md`;
+        const reading = { value: Number(value), when, basis, by, byTitle: null, sample: sample ? Number(sample) : null, source: note, quote: String(sentence), baseline: false };
+        const held = measured?.measures.find((measure) => measure.name.toLowerCase() === String(name).toLowerCase());
+        const written = held?.name ?? String(name);
+        const goals = measured
+          ? state.measures.goals.map((entry) => entry.slug !== goal ? entry : {
+            ...entry,
+            measures: held
+              ? entry.measures.map((measure) => measure !== held ? measure : { ...measure, readings: [...measure.readings, reading].sort((a, b) => String(a.when).localeCompare(String(b.when))) })
+              : [...entry.measures, { name: written, counted: null, unit: null, target: null, readings: [{ ...reading, baseline: true }], definitionChanges: [], verdict: { kind: "no-target", reading: 0 }, cautions: [{ kind: "one-reading" }] }],
+          })
+          : [...state.measures.goals, { slug: without!.slug, title: without!.title, measures: [{ name: written, counted: null, unit: null, target: null, readings: [{ ...reading, baseline: true }], definitionChanges: [], verdict: { kind: "no-target", reading: 0 }, cautions: [{ kind: "one-reading" }] }] }];
+        state.measures = { goals, goalsWithout: state.measures.goalsWithout.filter((entry) => entry.slug !== goal) };
+        const receipt = {
+          created: [{ path: note, version: `v${state.handWrites.length + 1}` }],
+          changed: [{ path: `${goal}.md`, version: `v${state.handWrites.length + 1}`, at: 0, written: "", replaced: "" }],
+        };
+        state.handWrites.push({ command, args, key: receiptKey(receipt), undone: false });
+        return later({ note, name: written, receipt });
+      }
       if (command === "organization_undo_hand_write") {
         const receipt = args.receipt as { created: Array<{ path: string }>; changed: Array<{ path: string }> };
         if (state.undoRefused) return refuse(`organization-hand-changed-since: ${receipt.changed[0]?.path ?? receiptKey(receipt)}`);
@@ -328,7 +360,15 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         const linking = made === null ? undefined : state.mapGraph.links.find((link) => link.to === made && link.from !== made);
         if (linking) return refuse(`organization-hand-undo-linked: ${linking.from}`);
         write.undone = true;
-        if (write.command === "organization_add_document") {
+        if (write.command === "organization_add_reading") {
+          state.measures = {
+            ...state.measures,
+            goals: state.measures.goals.map((goal) => ({
+              ...goal,
+              measures: goal.measures.map((measure) => ({ ...measure, readings: measure.readings.filter((reading) => reading.source !== key) })),
+            })),
+          };
+        } else if (write.command === "organization_add_document") {
           const slug = key.replace(/\.md$/, "");
           state.mapGraph = { ...state.mapGraph, nodes: state.mapGraph.nodes.filter((node) => node.slug !== slug) };
           state.overview = { ...state.overview, documents: state.overview.documents.filter((document) => document.slug !== slug) };
