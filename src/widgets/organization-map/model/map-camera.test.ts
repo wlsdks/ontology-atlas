@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+
+import { revealTarget, worldToScreen } from './map-camera';
+
+/** 1000 by 600 with a panel covering the right 400: the free ground is x 40..560, y 40..560. */
+const VIEWPORT = { width: 1000, height: 600 };
+const COVERED = 400;
+const MARGIN = 40;
+const at = (x: number, y: number, radiusPx = 10) => ({ x, y, radiusPx });
+const screenOf = (target: { tx: number; ty: number; tscale: number }, point: { x: number; y: number }) =>
+  worldToScreen({ x: target.tx, y: target.ty, scale: target.tscale }, VIEWPORT, point);
+
+describe('the camera making room for the panel', () => {
+  const camera = { tx: 0, ty: 0, tscale: 1 };
+
+  it('stays where it is when the pressed document and its neighbours already lie in the free ground', () => {
+    expect(revealTarget(camera, VIEWPORT, COVERED, MARGIN, [at(-100, 0), at(-300, 50), at(0, -200)], 0.2)).toBeNull();
+  });
+
+  it('pans without zooming when the pressed document sits under the panel and everything fits', () => {
+    const points = [at(300, 0), at(150, 40)];
+    const next = revealTarget(camera, VIEWPORT, COVERED, MARGIN, points, 0.2)!;
+    expect(next.tscale).toBe(1);
+    expect(next.ty).toBe(0);
+    for (const point of points) {
+      const screen = screenOf(next, point);
+      expect(screen.x + point.radiusPx).toBeLessThanOrEqual(VIEWPORT.width - COVERED - MARGIN + 1e-9);
+      expect(screen.x - point.radiusPx).toBeGreaterThanOrEqual(MARGIN - 1e-9);
+    }
+    // The least pan: the rightmost point lands on the free ground's right edge, not its middle.
+    expect(screenOf(next, points[0]).x + 10).toBeCloseTo(VIEWPORT.width - COVERED - MARGIN);
+  });
+
+  it('zooms out only as far as the neighbours need when they span more than the free ground', () => {
+    const points = [at(300, 0), at(-500, 0), at(300, 100)];
+    const next = revealTarget(camera, VIEWPORT, COVERED, MARGIN, points, 0.2)!;
+    // 800 world units across 520 - 20 pixels of free ground.
+    expect(next.tscale).toBeCloseTo(500 / 800);
+    for (const point of points) {
+      const screen = screenOf(next, point);
+      expect(screen.x).toBeGreaterThanOrEqual(MARGIN + 10 - 1e-6);
+      expect(screen.x).toBeLessThanOrEqual(VIEWPORT.width - COVERED - MARGIN - 10 + 1e-6);
+    }
+  });
+
+  it('never zooms in, even when the points would fit at a larger scale', () => {
+    const zoomedOut = { tx: 0, ty: 0, tscale: 0.3 };
+    const next = revealTarget(zoomedOut, VIEWPORT, COVERED, MARGIN, [at(1500, 0), at(1450, 30)], 0.1)!;
+    expect(next.tscale).toBe(0.3);
+  });
+
+  it('centres the pressed document in the free ground when even the least scale cannot hold its neighbours', () => {
+    const next = revealTarget(camera, VIEWPORT, COVERED, MARGIN, [at(300, 0), at(-5000, 0)], 0.5)!;
+    expect(next.tscale).toBe(0.5);
+    expect(screenOf(next, { x: 300, y: 0 }).x).toBeCloseTo((MARGIN + VIEWPORT.width - COVERED - MARGIN) / 2);
+  });
+});

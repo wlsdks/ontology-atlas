@@ -3,9 +3,21 @@ import { FONT_WEIGHT } from '@/shared/ui/tokens/font-weight';
 import { GLYPH_STROKE_UNITS, GLYPH_UNITS, typeGlyphPath } from '../lib/type-glyph-paths';
 import { linkStroke, strokeDash } from '../model/link-stroke';
 import { worldToScreen, type CameraView, type Viewport } from '../model/map-camera';
-import { isSquareNode, nodeRadius, UNIT_CORNER_RATIO, UNIT_HALF_SIDE_RATIO } from '../model/node-shape';
+import {
+  diamondGeometry,
+  nodeOutline,
+  nodeRadius,
+  outlineExtent,
+  sizeStep,
+  SIZE_STEPS,
+  titleStep,
+  UNIT_CORNER_RATIO,
+  UNIT_HALF_SIDE_RATIO,
+  type NodeOutline,
+  type TitleStep,
+} from '../model/node-shape';
 import type { MapPoint, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
-import { chooseTextRoom, shortTitle, type RoomBox, type RoomCandidate } from '../model/text-room';
+import { shortTitle, TextRoom, type RoomBox } from '../model/text-room';
 import type { OrganizationMapTokens } from './read-organization-map-tokens';
 
 /** One frame of the organization map, painted `source-over` in screen pixels. */
@@ -19,9 +31,15 @@ export interface OrganizationMapPaint {
   positionOf: (slug: string) => MapPoint | null;
   /** 1 for full ink, down to the recede alpha for what a selection does not touch. */
   emphasisOf: (slug: string) => number;
+  /** 0 at rest to 1 lit: how far a document's lines show their basis (`stepLineLit`). */
+  lineLitOf?: (slug: string) => number;
   selectedSlug: string | null;
   hoveredSlug: string | null;
   keyboardSlug: string | null;
+  /** The pointer over the canvas, in its pixels, or `null`: the line nearest it keeps its name. */
+  pointer?: MapPoint | null;
+  /** The documents at an end of a line whose accounts differ (`differingEnds`), kept with the layout. */
+  differsSlugs?: ReadonlySet<string>;
   /** The angle (radians) a document's not-known stub leaves at. */
   stubAngleOf: (slug: string) => number;
   tokens: OrganizationMapTokens;
@@ -34,6 +52,19 @@ export interface OrganizationMapPaint {
   textWidths?: Map<string, number>;
   /** The relation being drawn: from a document to the pointer or the target, in world units. */
   pending?: { from: MapPoint; to: MapPoint } | null;
+  /** Filled with what this frame drew, for the testability state; absent in the frame loop. */
+  report?: OrganizationMapFrameReport | null;
+}
+
+/** What one frame drew, in canvas pixels: read by automation, never by the painter itself. */
+export interface OrganizationMapFrameReport {
+  /** `titled` when the frame drew the document's title. */
+  documents: Array<{ slug: string; type: OrganizationMapDocument['type']; x: number; y: number; diameterPx: number; glyphPx: number; titled: boolean }>;
+  /** `lit` 0 at rest to 1 lit; `patterned` when the frame drew its basis pattern at all. */
+  links: Array<{ from: string; to: string; x1: number; y1: number; x2: number; y2: number; lit: number; patterned: boolean }>;
+  /** Each drawn word's box: a title by its document, a line name by its two ends. */
+  titles: Array<{ slug: string; left: number; top: number; right: number; bottom: number; backingAlpha: number }>;
+  labels: Array<{ from: string; to: string }>;
 }
 
 const LINK_WIDTH_PX = 1;
@@ -43,17 +74,41 @@ const SIGNAL_RING_WIDTH_PX = 1.5;
 const SELECTED_RING_WIDTH_PX = 2;
 const RING_GAP_PX = 3;
 const DIFFERS_MARK_RADIUS_PX = 8;
-/** The ground under a title, so a line crossing it dims rather than cuts the words. */
-const TITLE_BACKING_ALPHA = 0.72;
+/** The ground a title's backing reaches past its words, so a line stops short of the letters. */
+const TITLE_PAD_PX = 2;
 const LABEL_BACKING_ALPHA = 0.86;
 const DOT_RADIUS_MIN_PX = 1.6;
-const GLYPH_SHARE_OF_RADIUS = 1.12;
+/** The glyph's 24-unit box as a share of the radius: Lucide's ink fills about 20 of the 24. */
+const GLYPH_SHARE_OF_RADIUS = 1.3;
 const LABEL_PAD_PX = 3;
-/** A relation's name sits this far along its link from the selected node, nearer the neighbour. */
-const LABEL_ALONG_LINK = 2 / 3;
+/** The clear room every word keeps from every other word and mark, as a share of a title's line height. */
+const WORD_GAP_SHARE = 1 / 3;
+/**
+ * Where along a lit line its name may sit, from the selected document toward the neighbour, best
+ * first: the middle, then either side of it. The first that finds room takes the name.
+ */
+const LABEL_PLACES = [0.5, 0.62, 0.38, 0.74, 0.26] as const;
 /** A node this far outside the viewport is still drawn, so a ring or stub does not pop at the edge. */
 const SCREEN_MARGIN_PX = 40;
+/** Below this, a line's lit share is not drawn: an eased value never quite reaches 0 on its own. */
+const LIT_EPSILON = 0.004;
+const NO_DASH: number[] = [];
 export const DIFFERS_SIGN = '≠';
+
+const TITLE_WEIGHT: Record<TitleStep, number> = { anchor: FONT_WEIGHT.strong, hub: FONT_WEIGHT.emphasis, quiet: 400 };
+
+/** The words' fonts, built once per token set (read once per mount), so a frame builds no font string. */
+const fontsByTokens = new WeakMap<OrganizationMapTokens, { title: Record<TitleStep, string>; label: string }>();
+
+function fontsOf(tokens: OrganizationMapTokens): { title: Record<TitleStep, string>; label: string } {
+  let fonts = fontsByTokens.get(tokens);
+  if (!fonts) {
+    const title = (step: TitleStep) => `${TITLE_WEIGHT[step]} ${tokens.titlePx}px ${tokens.fontFamily}`;
+    fonts = { title: { anchor: title('anchor'), hub: title('hub'), quiet: title('quiet') }, label: `${tokens.linkLabelPx}px ${tokens.fontFamily}` };
+    fontsByTokens.set(tokens, fonts);
+  }
+  return fonts;
+}
 
 export function paintOrganizationMap(paint: OrganizationMapPaint): void {
   const { ctx, viewport, dpr, tokens } = paint;
@@ -72,14 +127,15 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     const r = nodeRadius(document.degree, tokens) * paint.view.scale;
     return dots ? Math.max(DOT_RADIUS_MIN_PX, r) : r;
   };
-  const isLitLink = (link: OrganizationMapLink) => paint.selectedSlug !== null && (link.from === paint.selectedSlug || link.to === paint.selectedSlug);
-  const ordered = [...paint.links].sort((a, b) => Number(isLitLink(a)) - Number(isLitLink(b)));
+  const lineLitOf = paint.lineLitOf ?? ((slug: string) => (slug === paint.selectedSlug ? 1 : 0));
+  const litOf = (link: OrganizationMapLink) => Math.max(lineLitOf(link.from), lineLitOf(link.to));
+  const ordered = [...paint.links].sort((a, b) => litOf(a) - litOf(b));
 
   for (const link of ordered) {
     const from = screens.get(link.from);
     const to = screens.get(link.to);
     if (!from || !to) continue;
-    paintLink(paint, link, from, to, isLitLink(link));
+    paintLink(paint, link, from, to, litOf(link));
   }
   if (paint.pending) paintPendingLine(paint, paint.pending);
 
@@ -93,7 +149,8 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     paintNode(paint, document, at, r, dots);
   }
 
-  paintWords(paint, screens, radiusPx, paint.links.filter(isLitLink), dots);
+  const selected = paint.selectedSlug;
+  paintWords(paint, screens, radiusPx, selected === null ? [] : paint.links.filter((link) => link.from === selected || link.to === selected), dots);
   ctx.globalAlpha = 1;
 }
 
@@ -106,7 +163,7 @@ function paintPendingLine(paint: OrganizationMapPaint, pending: { from: MapPoint
   ctx.strokeStyle = tokens.ink.selectedRing;
   ctx.lineWidth = SELECTED_RING_WIDTH_PX;
   ctx.lineCap = 'round';
-  ctx.setLineDash([]);
+  ctx.setLineDash(NO_DASH);
   ctx.beginPath();
   ctx.moveTo(from.x, from.y);
   ctx.lineTo(to.x, to.y);
@@ -122,27 +179,51 @@ function onScreen(at: MapPoint, r: number, viewport: Viewport): boolean {
   return at.x + r >= -SCREEN_MARGIN_PX && at.x - r <= viewport.width + SCREEN_MARGIN_PX && at.y + r >= -SCREEN_MARGIN_PX && at.y - r <= viewport.height + SCREEN_MARGIN_PX;
 }
 
-/** How far a node's drawn marks reach from its centre: its outline and its past-due ring. */
+/** How far a node's drawn marks reach from its centre along either axis: its outline and its past-due ring. */
 function outerReach(document: OrganizationMapDocument, r: number): number {
-  return r + (document.pastDue ? RING_GAP_PX + SIGNAL_RING_WIDTH_PX : 0);
+  return outlineExtent(nodeOutline(document.type), r) + (document.pastDue ? RING_GAP_PX + SIGNAL_RING_WIDTH_PX : 0);
 }
 
-function paintLink(paint: OrganizationMapPaint, link: OrganizationMapLink, from: MapPoint, to: MapPoint, lit: boolean): void {
+/**
+ * A line. At rest (`lit` 0) one thin solid stroke in the quiet ink, whatever its basis; lit (1)
+ * its basis pattern (seen solid, written dashed, said dotted) in the lit ink and width. Between,
+ * the two strokes cross-fade, so the pattern arrives and leaves without a snap. A line whose
+ * accounts differ keeps the differ ink and its `≠` mark at rest and lit alike.
+ */
+function paintLink(paint: OrganizationMapPaint, link: OrganizationMapLink, from: MapPoint, to: MapPoint, lit: number): void {
   const { ctx, tokens } = paint;
-  const width = lit ? LINK_LIT_WIDTH_PX : LINK_WIDTH_PX;
+  const alpha = Math.min(paint.emphasisOf(link.from), paint.emphasisOf(link.to));
   const stroke = linkStroke(link.bases);
-  ctx.globalAlpha = Math.min(paint.emphasisOf(link.from), paint.emphasisOf(link.to));
-  ctx.strokeStyle = link.differs ? tokens.ink.differs : lit ? tokens.ink.linkLit : tokens.ink.link;
-  ctx.lineWidth = width;
-  ctx.lineCap = stroke === 'dotted' ? 'round' : 'butt';
-  ctx.setLineDash(strokeDash(stroke, width));
-  ctx.beginPath();
-  ctx.moveTo(from.x, from.y);
-  ctx.lineTo(to.x, to.y);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  const litShare = lit < LIT_EPSILON ? 0 : lit > 1 - LIT_EPSILON ? 1 : lit;
+  if (litShare < 1) {
+    ctx.globalAlpha = alpha * (1 - litShare);
+    ctx.strokeStyle = link.differs ? tokens.ink.differs : tokens.ink.link;
+    ctx.lineWidth = LINK_WIDTH_PX;
+    ctx.lineCap = 'butt';
+    ctx.setLineDash(NO_DASH);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+  }
+  const dash = litShare > 0 ? strokeDash(stroke, LINK_LIT_WIDTH_PX) : NO_DASH;
+  if (litShare > 0) {
+    ctx.globalAlpha = alpha * litShare;
+    ctx.strokeStyle = link.differs ? tokens.ink.differs : tokens.ink.linkLit;
+    ctx.lineWidth = LINK_LIT_WIDTH_PX;
+    ctx.lineCap = stroke === 'dotted' ? 'round' : 'butt';
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.setLineDash(NO_DASH);
+  }
+  paint.report?.links.push({ from: link.from, to: link.to, x1: from.x, y1: from.y, x2: to.x, y2: to.y, lit: litShare, patterned: dash.length > 0 });
   if (!link.differs) return;
   const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = tokens.ink.differs;
   ctx.fillStyle = tokens.ink.ground;
   ctx.beginPath();
   ctx.arc(mid.x, mid.y, DIFFERS_MARK_RADIUS_PX, 0, Math.PI * 2);
@@ -156,6 +237,29 @@ function paintLink(paint: OrganizationMapPaint, link: OrganizationMapLink, from:
   ctx.fillText(DIFFERS_SIGN, mid.x, mid.y + 0.5);
 }
 
+/** Traces a node's outline at radius `r` around `at`: a rounded square, a disc or a rounded diamond. */
+function traceOutline(ctx: CanvasRenderingContext2D, outline: NodeOutline, at: MapPoint, r: number): void {
+  ctx.beginPath();
+  if (outline === 'disc') {
+    ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
+    return;
+  }
+  if (outline === 'square') {
+    const half = r * UNIT_HALF_SIDE_RATIO;
+    ctx.roundRect(at.x - half, at.y - half, half * 2, half * 2, r * UNIT_CORNER_RATIO);
+    return;
+  }
+  // The diamond: four tips on the axes, each corner rounded by the same share as the hit test's.
+  const { half, corner } = diamondGeometry(r);
+  const tip = Math.SQRT2 * half;
+  ctx.moveTo(at.x, at.y - tip);
+  ctx.arcTo(at.x + tip, at.y, at.x, at.y + tip, corner);
+  ctx.arcTo(at.x, at.y + tip, at.x - tip, at.y, corner);
+  ctx.arcTo(at.x - tip, at.y, at.x, at.y - tip, corner);
+  ctx.arcTo(at.x, at.y - tip, at.x + tip, at.y, corner);
+  ctx.closePath();
+}
+
 /**
  * A node: its outline in the quiet fill and ring, its type glyph, its not-known stub, then the
  * past-due and selection rings. A dot is the same outline without glyph or stub, in the same inks,
@@ -163,19 +267,16 @@ function paintLink(paint: OrganizationMapPaint, link: OrganizationMapLink, from:
  */
 function paintNode(paint: OrganizationMapPaint, document: OrganizationMapDocument, at: MapPoint, r: number, dot: boolean): void {
   const { ctx, tokens } = paint;
-  const square = isSquareNode(document.type);
+  const outline = nodeOutline(document.type);
   if (!dot && document.notKnown.length > 0) paintStub(paint, document, at, r);
-  ctx.beginPath();
-  if (square) {
-    const half = r * UNIT_HALF_SIDE_RATIO;
-    ctx.roundRect(at.x - half, at.y - half, half * 2, half * 2, r * UNIT_CORNER_RATIO);
-  } else ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
+  traceOutline(ctx, outline, at, r);
   ctx.fillStyle = tokens.ink.nodeFill;
   ctx.fill();
   ctx.strokeStyle = tokens.ink.nodeRing;
   ctx.lineWidth = NODE_RING_WIDTH_PX;
   ctx.stroke();
   const glyph = dot ? null : typeGlyphPath(document.type);
+  paint.report?.documents.push({ slug: document.slug, type: document.type, x: at.x, y: at.y, diameterPx: r * 2, glyphPx: dot ? 0 : r * GLYPH_SHARE_OF_RADIUS, titled: false });
   if (glyph) {
     const side = r * GLYPH_SHARE_OF_RADIUS;
     const k = side / GLYPH_UNITS;
@@ -191,22 +292,18 @@ function paintNode(paint: OrganizationMapPaint, document: OrganizationMapDocumen
   }
   let ring = r + RING_GAP_PX;
   if (document.pastDue) {
-    paintRing(paint, at, ring, square, tokens.ink.pastDue, SIGNAL_RING_WIDTH_PX);
+    paintRing(paint, outline, at, ring, tokens.ink.pastDue, SIGNAL_RING_WIDTH_PX);
     ring += RING_GAP_PX + SIGNAL_RING_WIDTH_PX;
   }
-  if (document.slug === paint.selectedSlug) paintRing(paint, at, ring, square, tokens.ink.selectedRing, SELECTED_RING_WIDTH_PX);
-  else if (document.slug === paint.keyboardSlug) paintRing(paint, at, ring, square, tokens.ink.focusRing, SELECTED_RING_WIDTH_PX);
+  if (document.slug === paint.selectedSlug) paintRing(paint, outline, at, ring, tokens.ink.selectedRing, SELECTED_RING_WIDTH_PX);
+  else if (document.slug === paint.keyboardSlug) paintRing(paint, outline, at, ring, tokens.ink.focusRing, SELECTED_RING_WIDTH_PX);
 }
 
-function paintRing(paint: OrganizationMapPaint, at: MapPoint, radius: number, square: boolean, ink: string, width: number): void {
+function paintRing(paint: OrganizationMapPaint, outline: NodeOutline, at: MapPoint, radius: number, ink: string, width: number): void {
   const { ctx } = paint;
   ctx.strokeStyle = ink;
   ctx.lineWidth = width;
-  ctx.beginPath();
-  if (square) {
-    const half = radius * UNIT_HALF_SIDE_RATIO + (1 - UNIT_HALF_SIDE_RATIO) * RING_GAP_PX;
-    ctx.roundRect(at.x - half, at.y - half, half * 2, half * 2, half * 0.4);
-  } else ctx.arc(at.x, at.y, radius, 0, Math.PI * 2);
+  traceOutline(ctx, outline, at, radius);
   ctx.stroke();
 }
 
@@ -220,7 +317,7 @@ function paintStub(paint: OrganizationMapPaint, document: OrganizationMapDocumen
   const end = { x: at.x + dx * (r + length), y: at.y + dy * (r + length) };
   ctx.strokeStyle = tokens.ink.stub;
   ctx.lineWidth = 1;
-  ctx.setLineDash([]);
+  ctx.setLineDash(NO_DASH);
   ctx.beginPath();
   ctx.moveTo(at.x + dx * r, at.y + dy * r);
   ctx.lineTo(end.x - dx * ringPx, end.y - dy * ringPx);
@@ -238,14 +335,52 @@ function paintStub(paint: OrganizationMapPaint, document: OrganizationMapDocumen
 }
 
 type Word =
-  | { kind: 'title'; slug: string; lines: string[]; at: MapPoint; box: RoomCandidate }
-  | { kind: 'label'; link: OrganizationMapLink; text: string; at: MapPoint; box: RoomCandidate };
+  | { kind: 'title'; slug: string; step: TitleStep; lines: string[]; box: RoomBox }
+  | { kind: 'label'; link: OrganizationMapLink; text: string; at: MapPoint; box: RoomBox };
 
 /**
- * Titles and the selected node's relation names, through one room pass (`text-room.ts`). Node
- * outlines are taken first. The hovered and selected titles are always drawn; then the selected
- * node's neighbours' titles, then relation names in link order, then every other title, most
- * connected first. A relation name that finds no room is left to the panel.
+ * The places a title tries around its mark, best first: below, right, left, above, then the four
+ * corners. `x` and `y` say which side of the mark the box sits on (-1, 0 centred, 1).
+ */
+const TITLE_PLACES: ReadonlyArray<{ x: -1 | 0 | 1; y: -1 | 0 | 1 }> = [
+  { x: 0, y: 1 }, { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: -1 },
+  { x: 1, y: 1 }, { x: -1, y: 1 }, { x: 1, y: -1 }, { x: -1, y: -1 },
+];
+/** A corner place sits this share of the reach out on each axis, so it clears a disc's edge. */
+const CORNER_SHARE = 0.75;
+/** A title that matters (`titleWeight` above 0) tries its places once more, one line farther out. */
+const FARTHER_RINGS = 2;
+
+/** The distance from `point` to the segment `a`–`b`, in the same pixels. */
+function distanceToSegment(point: MapPoint, a: MapPoint, b: MapPoint): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length));
+  return Math.hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t));
+}
+
+/**
+ * How much a title matters when room is short: a unit's anchors the picture (3), then a document in
+ * the top size step (2), then one that carries a signal, past due, not known or a line whose
+ * accounts differ (1), then the rest (0).
+ */
+export function titleWeight(document: OrganizationMapDocument, differs: ReadonlySet<string>): number {
+  if (document.type === 'unit') return 3;
+  if (sizeStep(document.degree) === SIZE_STEPS) return 2;
+  return document.pastDue || document.notKnown.length > 0 || differs.has(document.slug) ? 1 : 0;
+}
+
+/**
+ * Titles and the selected node's relation names, through one room (`text-room.ts`). Node outlines
+ * and `≠` marks are taken first. The hovered and selected titles are always drawn below their
+ * marks; then the relation names, the line nearest the pointer first (without a pointer, the
+ * shortest), each at the first of its places along the line that has room; then the selected
+ * node's neighbours' titles; then every other title, by `titleWeight`, then the larger size step,
+ * then the more lines. Each title tries below, right, left and above its mark, then its corners
+ * (a title that matters once more, a line farther out), and only then is left out, so a quieter
+ * title gives way. Every word keeps a third of a title's line clear of
+ * every other word and every mark but its own. A title's backing is the map's ground, opaque.
  */
 function paintWords(
   paint: OrganizationMapPaint,
@@ -255,13 +390,13 @@ function paintWords(
   dots: boolean,
 ): void {
   const { ctx, tokens, viewport } = paint;
-  const titleFont = `${tokens.titlePx}px ${tokens.fontFamily}`;
-  const labelFont = `${tokens.linkLabelPx}px ${tokens.fontFamily}`;
+  const fonts = fontsOf(tokens);
+  const labelFont = fonts.label;
   const lineHeight = tokens.titlePx * 1.3;
   const selected = paint.selectedSlug;
   const widths = paint.textWidths ?? new Map<string, number>();
   // A text whose title changed leaves its old key; past a bound the cache starts over.
-  if (widths.size > 4 * (paint.documents.length + paint.links.length) + 64) widths.clear();
+  if (widths.size > 6 * (paint.documents.length + paint.links.length) + 64) widths.clear();
   const measure = (font: string, text: string) => {
     const key = `${font}\n${text}`;
     let width = widths.get(key);
@@ -273,6 +408,7 @@ function paintWords(
     return width;
   };
   const neighbours = new Set(litLinks.map((link) => (link.from === selected ? link.to : link.from)));
+  const differs = paint.differsSlugs ?? differingEnds(paint.links);
 
   const occupied: RoomBox[] = [];
   const reachOf = new Map<string, number>();
@@ -294,75 +430,128 @@ function paintWords(
     const r = DIFFERS_MARK_RADIUS_PX;
     occupied.push({ id: `differs:${link.from}:${link.to}`, left: mid.x - r, right: mid.x + r, top: mid.y - r, bottom: mid.y + r });
   }
+  const room = new TextRoom(viewport, occupied, Math.ceil(lineHeight * WORD_GAP_SHARE));
+  const drawn: Word[] = [];
 
-  const titleOf = (document: OrganizationMapDocument): Word | null => {
+  /** Places a title at the first of its places with room (or below, when forced); `false` when none has. */
+  const placeTitle = (document: OrganizationMapDocument, force: boolean): boolean => {
     const at = screens.get(document.slug);
-    if (!at) return null;
+    if (!at) return false;
     const hovered = document.slug === paint.hoveredSlug;
+    const step = titleStep(document.type, document.degree);
     const lines = hovered ? [document.title, paint.typeLabel(document.type)] : [shortTitle(document.title)];
-    const width = Math.max(...lines.map((line) => measure(titleFont, line)));
-    const top = at.y + (reachOf.get(document.slug) ?? 0) + tokens.titleGapPx;
-    const force = hovered || document.slug === selected;
-    return {
-      kind: 'title', slug: document.slug, lines, at: { x: at.x, y: top },
-      box: { id: `title:${document.slug}`, left: at.x - width / 2 - 2, right: at.x + width / 2 + 2, top, bottom: top + lineHeight * lines.length, force },
-    };
+    let textWidth = 0;
+    for (const line of lines) textWidth = Math.max(textWidth, measure(fonts.title[step], line));
+    const width = textWidth + TITLE_PAD_PX * 2;
+    const height = lineHeight * lines.length + TITLE_PAD_PX / 2;
+    const rings = titleWeight(document, differs) > 0 ? FARTHER_RINGS : 1;
+    for (let ring = 0; ring < rings; ring += 1) {
+      const reach = (reachOf.get(document.slug) ?? 0) + tokens.titleGapPx + ring * lineHeight;
+      for (const place of TITLE_PLACES) {
+        const out = place.x !== 0 && place.y !== 0 ? reach * CORNER_SHARE : reach;
+        const left = place.x === 0 ? at.x - width / 2 : place.x > 0 ? at.x + out : at.x - out - width;
+        const top = place.y === 0 ? at.y - height / 2 : place.y > 0 ? at.y + out : at.y - out - height;
+        if (force || room.fits(left, top, left + width, top + height, document.slug)) {
+          const box = { id: `title:${document.slug}`, left, top, right: left + width, bottom: top + height };
+          room.take(box);
+          drawn.push({ kind: 'title', slug: document.slug, step, lines, box });
+          return true;
+        }
+      }
+    }
+    return false;
   };
-  const labelOf = (link: OrganizationMapLink, index: number): Word | null => {
+  const placeLabel = (link: OrganizationMapLink, index: number): void => {
     const text = paint.relationLabel(link.says);
     const near = screens.get(selected === link.from ? link.from : link.to);
     const far = screens.get(selected === link.from ? link.to : link.from);
-    if (!text || !near || !far) return null;
-    const width = measure(labelFont, text);
-    const at = { x: near.x + (far.x - near.x) * LABEL_ALONG_LINK, y: near.y + (far.y - near.y) * LABEL_ALONG_LINK };
+    if (!text || !near || !far) return;
+    const half = measure(labelFont, text) / 2 + LABEL_PAD_PX;
     const halfHeight = (tokens.linkLabelPx + LABEL_PAD_PX) / 2;
-    return {
-      kind: 'label', link, text, at,
-      box: { id: `label:${index}`, left: at.x - width / 2 - LABEL_PAD_PX, right: at.x + width / 2 + LABEL_PAD_PX, top: at.y - halfHeight, bottom: at.y + halfHeight },
-    };
+    for (const along of LABEL_PLACES) {
+      const x = near.x + (far.x - near.x) * along;
+      const y = near.y + (far.y - near.y) * along;
+      if (!room.fits(x - half, y - halfHeight, x + half, y + halfHeight)) continue;
+      const box = { id: `label:${index}`, left: x - half, top: y - halfHeight, right: x + half, bottom: y + halfHeight };
+      room.take(box);
+      drawn.push({ kind: 'label', link, text, at: { x, y }, box });
+      return;
+    }
+  };
+  // Of two names that would overlap, the line nearer the pointer keeps its own; with no pointer, the shorter.
+  const labelOrder = (link: OrganizationMapLink) => {
+    const from = screens.get(link.from);
+    const to = screens.get(link.to);
+    if (!from || !to) return Infinity;
+    return paint.pointer ? distanceToSegment(paint.pointer, from, to) : Math.hypot(to.x - from.x, to.y - from.y);
   };
 
   const rank = (document: OrganizationMapDocument) =>
     document.slug === paint.hoveredSlug ? 3 : document.slug === selected ? 2 : neighbours.has(document.slug) ? 1 : 0;
-  const ranked = [...paint.documents].sort((a, b) => rank(b) - rank(a) || b.degree - a.degree || (a.slug < b.slug ? -1 : 1));
-  const words: Word[] = [];
-  const push = (word: Word | null) => {
-    if (word) words.push(word);
-  };
-  ranked.filter((document) => rank(document) > 0).forEach((document) => push(titleOf(document)));
-  litLinks.forEach((link, index) => push(labelOf(link, index)));
+  const ranked = [...paint.documents].sort(
+    (a, b) =>
+      rank(b) - rank(a) ||
+      titleWeight(b, differs) - titleWeight(a, differs) ||
+      sizeStep(b.degree) - sizeStep(a.degree) ||
+      b.degree - a.degree ||
+      (a.slug < b.slug ? -1 : 1),
+  );
+  for (const document of ranked) if (rank(document) >= 2) placeTitle(document, true);
+  litLinks
+    .map((link, index) => ({ link, index, order: labelOrder(link) }))
+    .sort((a, b) => a.order - b.order)
+    .forEach(({ link, index }) => placeLabel(link, index));
+  for (const document of ranked) if (rank(document) === 1) placeTitle(document, false);
   // Far out, where every node is a dot, the rest are not named but the units: they are the map's regions.
-  ranked
-    .filter((document) => rank(document) === 0 && (!dots || document.type === 'unit'))
-    .forEach((document) => push(titleOf(document)));
+  for (const document of ranked) if (rank(document) === 0 && (!dots || document.type === 'unit')) placeTitle(document, false);
 
-  const chosen = chooseTextRoom(words.map((word) => word.box), viewport, occupied);
   ctx.textAlign = 'center';
-  for (const word of words) {
-    if (!chosen.has(word.box.id)) continue;
+  for (const word of drawn) {
     const { box } = word;
     if (word.kind === 'title') {
       const emphasis = paint.emphasisOf(word.slug);
       const strong = word.slug === paint.hoveredSlug || word.slug === selected;
-      ctx.globalAlpha = emphasis * TITLE_BACKING_ALPHA;
+      ctx.globalAlpha = emphasis;
       ctx.fillStyle = tokens.ink.ground;
       ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
-      ctx.globalAlpha = emphasis;
-      ctx.font = titleFont;
+      paint.report?.titles.push({ slug: word.slug, left: box.left, top: box.top, right: box.right, bottom: box.bottom, backingAlpha: ctx.globalAlpha });
       ctx.textBaseline = 'top';
+      const x = (box.left + box.right) / 2;
       word.lines.forEach((line, index) => {
-        ctx.fillStyle = strong && index === 0 ? tokens.ink.titleStrong : tokens.ink.title;
-        ctx.fillText(line, word.at.x, word.at.y + index * lineHeight);
+        ctx.font = index === 0 ? fonts.title[word.step] : fonts.title.quiet;
+        ctx.fillStyle = index > 0 ? tokens.ink.title : strong ? tokens.ink.titleStrong : titleInk(tokens, word.step);
+        ctx.fillText(line, x, box.top + TITLE_PAD_PX / 2 + index * lineHeight);
       });
     } else {
+      paint.report?.labels.push({ from: word.link.from, to: word.link.to });
       ctx.globalAlpha = LABEL_BACKING_ALPHA;
       ctx.fillStyle = tokens.ink.ground;
       ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
       ctx.globalAlpha = 1;
       ctx.font = labelFont;
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = word.link.differs ? tokens.ink.differs : tokens.ink.title;
+      ctx.fillStyle = word.link.differs ? tokens.ink.differs : tokens.ink.titleHub;
       ctx.fillText(word.text, word.at.x, word.at.y);
     }
   }
+  if (paint.report) {
+    for (const entry of paint.report.documents) entry.titled = paint.report.titles.some((title) => title.slug === entry.slug);
+  }
+}
+
+/** The documents at either end of a line whose accounts differ. O(links). */
+export function differingEnds(links: readonly OrganizationMapLink[]): Set<string> {
+  const ends = new Set<string>();
+  for (const link of links) {
+    if (!link.differs) continue;
+    ends.add(link.from);
+    ends.add(link.to);
+  }
+  return ends;
+}
+
+function titleInk(tokens: OrganizationMapTokens, step: TitleStep): string {
+  if (step === 'anchor') return tokens.ink.titleAnchor;
+  if (step === 'hub') return tokens.ink.titleHub;
+  return tokens.ink.title;
 }

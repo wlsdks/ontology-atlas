@@ -46,20 +46,35 @@ rail shows them.
 
 `/organization-map` draws every organization document as a node and every
 standing answer that names another document as a line
-([the plan](../specs/2026-12-04-organization-map.md)). A node is a quiet disc,
-a unit a rounded square, with the list's own type glyph inside and a radius
-that grows gently with the lines that meet it; far out the glyph becomes a
-dot, every node at the same zoom and in its own quiet fill. A line's stroke is its basis: seen solid, on paper dashed, said dotted,
-the first of those present when there are several. A line whose accounts
-differ is drawn in the tension ink with `≠` in a ring at its middle; a
-commitment past due wears the past-due ring; a place nobody knows yet is a
-short stub ending in a ring, with the count beside it above one. Titles sit
-under their nodes and thin with zoom, most-connected first, and once every
-node is a dot only the units, the hovered, the selected and its neighbours keep theirs; no title or line
-name is drawn over a node, a `≠` mark or another word. A key at the bottom
-left, on the panel's opaque ground, names the three strokes, `≠` and the
-stub; tiles at the bottom right fit everything back in view, zoom in and zoom
-out.
+([the plan](../specs/2026-12-04-organization-map.md)). A node's outline names
+its family: who (a unit or a seat) a rounded square, what is done and with
+what (work, a system) a disc, what was decided, promised or wanted (a
+decision, a commitment, a goal) a diamond, with the list's own type glyph
+inside. Its size says how many lines meet it, one step per doubling (fewer
+than two, two or three, four to seven, eight or more), so the busiest
+document is twice as wide as one nothing meets; far out the glyph becomes a
+dot, every node at the same zoom, in its own outline and size. At rest every
+line is one thin quiet stroke; the lines of the document under the pointer,
+under keyboard focus or pressed light up in their basis: seen solid, on paper
+dashed, said dotted, the first of those present when there are several, and
+the pattern fades in and out rather than snapping. A line whose accounts
+differ is drawn in the tension ink with `≠` in a ring at its middle, at rest
+too; a commitment past due wears the past-due ring; a place nobody knows yet
+is a short stub ending in a ring, with the count beside it above one. Titles
+sit under their nodes on the map's own ground, so no line runs through the
+words, in three steps: a unit's strongest, a document in the top size step
+next, the rest quiet. When room is short they are placed in the order of
+what matters (a unit, then a document in the top size step, then one with a
+past-due, not-known or `≠` signal, then the rest), each trying below, right,
+left and above its mark, with a clear gap between any two, so a quieter title
+gives way first. They thin with zoom, and once
+every node is a dot only the units, the hovered, the selected and its
+neighbours keep theirs; no title or line name is drawn over a node, a `≠`
+mark or another word. A key at the bottom left, on the panel's opaque
+ground, shows the three outlines with what they hold, a small and a large
+mark for more lines, `≠` and the stub; while a line is lit the three strokes
+ease in above them. Tiles at the bottom right fit everything back in view,
+zoom in and zoom out.
 
 The map moves like the code map's Flat view, on the same camera and pointer
 core: drag the ground to pan with momentum; wheel, pinch, `+`, `-` and `0`
@@ -73,8 +88,14 @@ Reduced motion: no glide, no tug, focus changes at once. The frame loop
 requests no frame at rest.
 
 Pressing a node keeps it, its neighbours and their lines at full ink, names
-those lines two thirds along toward each neighbour where there is room, and
-recedes the rest; the compact panel at the right inset shows the document's
+every one of those lines where there is room (the middle of the line first,
+else a place either side; of two names that would overlap, the line nearer
+the pointer keeps its own, else the shorter), and recedes the rest. When the
+pressed document or a neighbour lies under the panel or off the ground it
+leaves, the camera glides (at once under reduced motion) until all of them
+sit in that ground: it pans first and zooms out only as far as they need,
+never in; a press on something already in view, closing the panel, or a hand
+already moving the camera moves nothing. The compact panel at the right inset shows the document's
 type, title, summary and each relation's answers with their claims (basis as
 the map strokes it, date, quote, and the date a ruling set one aside), then
 Connected: every line meeting it, leaving or arriving, with its stroke, its

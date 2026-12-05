@@ -28,6 +28,7 @@ import {
   cameraAt,
   cameraAtRest,
   fitTarget,
+  revealTarget,
   screenToWorld,
   viewOf,
   worldToScreen,
@@ -47,8 +48,9 @@ import {
 } from '../model/node-motion';
 import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
-import { forgetRemovedEmphasis, litSet, stepEmphasis, stubAngles } from '../model/map-focus';
-import { paintOrganizationMap } from './paint-organization-map';
+import { forgetRemovedEmphasis, litSet, stepEmphasis, stepLineLit, stubAngles } from '../model/map-focus';
+import { nodeRadius } from '../model/node-shape';
+import { differingEnds, paintOrganizationMap, type OrganizationMapFrameReport } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
 
@@ -64,8 +66,13 @@ export interface OrganizationMapProps {
   typeLabel: (type: OrganizationMapDocument['type']) => string;
   /** The canvas's accessible name, with the count of documents. */
   label: string;
-  /** Screen pixels at the right a panel covers while a document is selected; a selection pans clear of them. */
+  /**
+   * Screen pixels at the right the open panel covers (0 when closed): a pressed document and its
+   * neighbours under it, or off the ground it leaves, glide into that ground.
+   */
   rightInsetPx?: number;
+  /** Whether some line is lit (under the pointer, keyboard focus or pressed), each time that changes: the key shows the bases then. */
+  onLitChange?: (lit: boolean) => void;
   /** The zoom buttons' hold on the camera: the same moves as `0`, `+` and `-` on the canvas. */
   controlsRef?: Ref<OrganizationMapControls>;
   /** A double press on empty ground: the place in world units, and in pixels from the map's top left. */
@@ -145,8 +152,14 @@ export function OrganizationMap(props: OrganizationMapProps) {
     neighbours: new Map<string, Set<string>>(),
     degree: new Map<string, number>(),
     stubAngle: new Map<string, number>(),
+    differs: new Set<string>() as ReadonlySet<string>,
     emphasis: new Map<string, number>(),
+    lineLit: new Map<string, number>(),
+    /** What `onLitChange` last said. */
+    litSaid: false,
     hovered: null as string | null,
+    /** The pointer over the canvas in its pixels, or `null` once it leaves. */
+    pointer: null as MapPoint | null,
     machine: INITIAL_POINTER_MACHINE_STATE as PointerMachineState,
     gesture: null as PointerGesture | null,
     pinchWheel: createPinchWheelStream(),
@@ -216,10 +229,18 @@ export function OrganizationMap(props: OrganizationMapProps) {
       const picking = state.props.picking;
       const lit = picking ? pickLit(picking, state.motion.places) : litSet(state.props.selectedSlug, state.neighbours, state.motion.places);
       if (stepEmphasis(state.emphasis, state.props.documents, lit, tokens.recedeAlpha, dt, state.reducedMotion)) moving = true;
+      const selected = state.motion.places.has(state.props.selectedSlug ?? '') ? state.props.selectedSlug : null;
+      if (stepLineLit(state.lineLit, state.props.documents, state.hovered, state.keyboardSlug, selected, dt, state.reducedMotion)) moving = true;
+      const anyLit = hasLines(state.degree, state.hovered) || hasLines(state.degree, state.keyboardSlug) || hasLines(state.degree, selected);
+      if (anyLit !== state.litSaid) {
+        state.litSaid = anyLit;
+        state.props.onLitChange?.(anyLit);
+      }
       paint();
       return moving;
     };
-    const paint = () => {
+    const lineLitOf = (slug: string) => state.lineLit.get(slug) ?? 0;
+    const paint = (report: OrganizationMapFrameReport | null = null) => {
       const context = canvas.getContext('2d');
       if (!context || state.viewport.width === 0) return;
       paintOrganizationMap({
@@ -231,6 +252,9 @@ export function OrganizationMap(props: OrganizationMapProps) {
         links: state.props.links,
         positionOf: (slug) => drawnPosition(state.motion, slug),
         emphasisOf: (slug) => state.emphasis.get(slug) ?? 1,
+        lineLitOf,
+        differsSlugs: state.differs,
+        pointer: state.pointer,
         selectedSlug: state.props.selectedSlug,
         hoveredSlug: state.hovered,
         keyboardSlug: state.keyboardSlug,
@@ -240,6 +264,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         typeLabel: state.props.typeLabel,
         textWidths: state.textWidths,
         pending: pendingLine(state),
+        report,
       });
     };
     const loop = createFrameLoop(frame, {
@@ -256,6 +281,12 @@ export function OrganizationMap(props: OrganizationMapProps) {
         return { x: rect.left + at.x, y: rect.top + at.y };
       },
       isAsleep: () => loop.isAsleep(),
+      frame: () => {
+        const report: OrganizationMapFrameReport = { documents: [], links: [], titles: [], labels: [] };
+        paint(report);
+        const rect = canvas.getBoundingClientRect();
+        return { ...report, canvas: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } };
+      },
     };
     const resize = () => {
       const rect = container.getBoundingClientRect();
@@ -311,9 +342,11 @@ export function OrganizationMap(props: OrganizationMapProps) {
     state.motion.places = placed;
     forgetRemoved(state.motion);
     forgetRemovedEmphasis(state.emphasis, placed);
+    forgetRemovedEmphasis(state.lineLit, placed);
     state.neighbours = neighbourMap(links);
     state.degree = new Map(documents.map((document) => [document.slug, document.degree]));
     state.stubAngle = stubAngles(documents, placed, state.neighbours);
+    state.differs = differingEnds(links);
     fitOnFirstData(state);
     if (placementChanged(before, placed)) state.props.onMoved(positionsOf(state.motion));
     state.loop?.wake();
@@ -405,6 +438,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
     const state = live.current;
     if (!state.tokens) return;
     const point = pointFrom(event);
+    state.pointer = point;
     const gesture = state.gesture;
     if (!gesture || gesture.pointerId !== event.pointerId || gesture.relationFrom !== null) {
       const view = viewOf(state.camera);
@@ -501,6 +535,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         onPointerCancel={(event) => endGesture(event, true)}
         onLostPointerCapture={(event) => endGesture(event, true)}
         onPointerLeave={() => {
+          live.current.pointer = null;
           if (live.current.hovered === null) return;
           live.current.hovered = null;
           live.current.loop?.wake();
@@ -532,6 +567,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
 }
 
 type LiveState = {
+  props: OrganizationMapProps;
   tokens: OrganizationMapTokens | null;
   viewport: Viewport;
   camera: CameraAxes;
@@ -544,7 +580,6 @@ type LiveState = {
 };
 
 type GestureState = LiveState & {
-  props: OrganizationMapProps;
   machine: PointerMachineState;
   gesture: PointerGesture | null;
   loop: FrameLoop | null;
@@ -562,6 +597,11 @@ function ringFrom(state: GestureState, world: MapPoint): string | null {
   const position = drawnPosition(state.motion, selected);
   if (!document || !position) return null;
   return onSelectionRing(world, document, position, state.camera.scale.value, tokens) ? selected : null;
+}
+
+/** Whether `slug` names a document some line meets. */
+function hasLines(degree: ReadonlyMap<string, number>, slug: string | null): boolean {
+  return slug !== null && (degree.get(slug) ?? 0) > 0;
 }
 
 /** While picking, the picked-from document and every one a relation can join keep full ink. */
@@ -620,19 +660,23 @@ function zoomAbout(state: LiveState & { loop: FrameLoop | null }, anchor: { x: n
   state.loop?.wake();
 }
 
-/** A selected document under the panel, or off screen, pans to the middle of what the panel leaves free. */
-function revealClearOfInset(state: LiveState, slug: string, insetPx: number): void {
-  const place = drawnPosition(state.motion, slug);
+/**
+ * A selected document, or one of its neighbours, under the panel or off the free ground glides
+ * the camera so all of them sit in the ground the panel leaves (`revealTarget`). Nothing moves when
+ * they are already there, nor while a hand moves the camera or a node.
+ */
+function revealClearOfInset(state: LiveState & { neighbours: ReadonlyMap<string, ReadonlySet<string>>; gesture: PointerGesture | null }, slug: string, insetPx: number): void {
   const tokens = state.tokens;
-  if (!place || !tokens || state.viewport.width === 0) return;
-  const view = { x: state.target.tx, y: state.target.ty, scale: state.target.tscale };
-  const at = worldToScreen(view, state.viewport, place);
-  const freeRight = state.viewport.width - insetPx;
-  const margin = tokens.fitMarginPx;
-  if (at.x >= margin && at.x <= freeRight - margin && at.y >= margin && at.y <= state.viewport.height - margin) return;
-  const dx = (at.x - freeRight / 2) / view.scale;
-  const dy = at.y < margin || at.y > state.viewport.height - margin ? (at.y - state.viewport.height / 2) / view.scale : 0;
-  state.target = { ...state.target, tx: state.target.tx + dx, ty: state.target.ty + dy };
+  if (!tokens || state.gesture !== null || state.viewport.width === 0 || !drawnPosition(state.motion, slug)) return;
+  const radiusOf = new Map(state.props.documents.map((document) => [document.slug, nodeRadius(document.degree, tokens)]));
+  const points: Array<MapPoint & { radiusPx: number }> = [];
+  for (const each of [slug, ...(state.neighbours.get(slug) ?? [])]) {
+    const place = drawnPosition(state.motion, each);
+    if (place) points.push({ x: place.x, y: place.y, radiusPx: (radiusOf.get(each) ?? tokens.radius) * state.target.tscale });
+  }
+  const next = revealTarget(state.target, state.viewport, insetPx, tokens.fitMarginPx, points, state.scaleMin);
+  if (!next) return;
+  state.target = next;
   state.angularFrequency = tokens.cameraAngfreqTransition;
   if (state.reducedMotion) state.camera = cameraAt(state.target);
 }

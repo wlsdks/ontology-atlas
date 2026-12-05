@@ -18,11 +18,13 @@ const LEAD = "organization/roles/claims-team-lead";
 const TEAM = "organization/units/claims-team";
 const titleOf = (slug: string) => FIXTURE_MAP_GRAPH.nodes.find((node) => node.slug === slug)!.title;
 
-type MapHook = { pointOf(slug: string): { x: number; y: number } | null; isAsleep(): boolean };
+type MapFrame = { documents: Array<{ slug: string; x: number; y: number; diameterPx: number }>; canvas: { left: number; top: number } };
+type MapHook = { pointOf(slug: string): { x: number; y: number } | null; isAsleep(): boolean; frame(): MapFrame | null };
 const pointOf = (page: Page, slug: string) =>
   page.evaluate((target) => (window as unknown as { __organizationMap?: MapHook }).__organizationMap?.pointOf(target) ?? null, slug);
 const asleep = (page: Page) =>
   page.evaluate(() => (window as unknown as { __organizationMap?: MapHook }).__organizationMap?.isAsleep() ?? false);
+const frame = (page: Page) => page.evaluate(() => (window as unknown as { __organizationMap?: MapHook }).__organizationMap?.frame() ?? null);
 
 test.describe("organization map", () => {
   test("a folder with documents opens on Map; a press opens the panel, its lines walk the map, and it opens in Organization", async ({ page }) => {
@@ -53,6 +55,28 @@ test.describe("organization map", () => {
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText(titleOf(TEAM));
     await expect(page.getByTestId("organization-map-document").filter({ hasText: new RegExp(`^${titleOf(TEAM)},`) })).toHaveAttribute("aria-pressed", "true");
 
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+
+    // A press on the document nearest the right edge, where the panel opens: the camera glides it
+    // and its neighbours clear of the panel, by what the map reports drawing.
+    await page.getByTestId("organization-map-canvas").focus();
+    await page.keyboard.press("0");
+    await expect.poll(() => asleep(page)).toBe(true);
+    const fitted = (await frame(page))!;
+    const linked = (slug: string) => FIXTURE_MAP_GRAPH.links.filter((link) => link.from === slug || link.to === slug);
+    const rightmost = [...fitted.documents].filter((document) => linked(document.slug).length > 0).sort((a, b) => b.x - a.x)[0];
+    const edge = await pointOf(page, rightmost.slug);
+    expect(edge!.x).toBeGreaterThan(1440 - 400);
+    await page.mouse.click(edge!.x, edge!.y);
+    await expect(panel).toBeVisible();
+    await expect.poll(() => asleep(page)).toBe(true);
+    const panelLeft = (await panel.boundingBox())!.x;
+    const pressedAndNeighbours = new Set([rightmost.slug, ...linked(rightmost.slug).flatMap((link) => [link.from, link.to])]);
+    const revealed = (await frame(page))!;
+    const shown = revealed.documents.filter((document) => pressedAndNeighbours.has(document.slug));
+    expect(shown.map((document) => document.slug).sort()).toEqual([...pressedAndNeighbours].sort());
+    for (const document of shown) expect(revealed.canvas.left + document.x + document.diameterPx / 2).toBeLessThan(panelLeft);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
 
