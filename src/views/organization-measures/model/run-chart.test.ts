@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MeasureReading, MeasureTarget, OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { niceValueRange, runChartGeometry, todayLabelFits, type RunChartBox } from './run-chart';
+import { niceValueRange, runChartGeometry, strokesClearOfMarks, todayLabelFits, type RunChartBox } from './run-chart';
 
 const BOX: RunChartBox = { width: 400, height: 200, inset: { top: 10, right: 10, bottom: 10, left: 40 }, sameDaySpread: 20 };
 
@@ -41,6 +41,21 @@ describe('the run chart of a measure', () => {
     const judged = runChartGeometry(measure(readings, target(10, '2026-11-06')), '2026-12-06', BOX);
     expect(judged.target?.tick).toBe(true);
     expect(judged.target?.x2).toBeCloseTo(judged.dots[1].x);
+  });
+
+  it('ends each stroke of the line at the clearance of its two marks, and draws none between marks whose clearances meet', () => {
+    const segments = [[{ index: 0, x: 0, y: 0 }, { index: 1, x: 100, y: 0 }, { index: 2, x: 100, y: 20 }]];
+    const strokes = strokesClearOfMarks(segments, (index) => (index === 0 ? 16 : 12));
+    expect(strokes).toEqual([{ x1: 16, y1: 0, x2: 88, y2: 0 }]);
+    expect(strokesClearOfMarks(segments, () => 9)).toHaveLength(2);
+  });
+
+  it('keeps a stroke on the line between its two marks at any slope', () => {
+    const [stroke] = strokesClearOfMarks([[{ index: 0, x: 0, y: 0 }, { index: 1, x: 30, y: 40 }]], () => 10);
+    expect(stroke.x1).toBeCloseTo(6);
+    expect(stroke.y1).toBeCloseTo(8);
+    expect(stroke.x2).toBeCloseTo(24);
+    expect(stroke.y2).toBeCloseTo(32);
   });
 
   it('breaks the line where what is counted changed, and nowhere else', () => {
