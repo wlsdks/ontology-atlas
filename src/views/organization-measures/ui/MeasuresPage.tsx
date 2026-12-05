@@ -126,8 +126,8 @@ export function MeasuresPage() {
     </Link>
   );
   const place = findMeasuresPlace(state);
-  // The header's action has no room for what leaves the computer: the line stands at the top of the
-  // list, under the arrival line's place, and the action names it as its description.
+  // The header's action has no room for what leaves the computer: the line stands under the action,
+  // at the page's right edge on the arrival line's row, and the action names it as its description.
   const headerTransfer = place === 'header' && find.dockReady;
   const findAction = place ? (
     <FindMeasuresAction
@@ -227,10 +227,10 @@ export function MeasuresPage() {
           ) : state === 'rows' && read.value ? (
             <div className="@container/measures flex min-w-0 flex-1 flex-col gap-4">
               {arrivalLine || headerTransfer ? (
-                <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                   {arrivalLine}
                   {headerTransfer ? (
-                    <p id={HEADER_TRANSFER_ID} data-testid="measures-find-transfer" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
+                    <p id={HEADER_TRANSFER_ID} data-testid="measures-find-transfer" className="ml-auto text-right text-label leading-label text-[color:var(--color-text-tertiary)]">
                       {t('transfer')}
                     </p>
                   ) : null}
