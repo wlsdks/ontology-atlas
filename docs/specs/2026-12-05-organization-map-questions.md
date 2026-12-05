@@ -250,3 +250,16 @@ request that adds this plan.
   replaces the outlined regions of "Regions" and moves Find from the header into that
   list; the way, the walk and the rest stand. Slice 1 was built before this and keeps its
   header field until the stage slice moves it.
+- 2026-12-05: the layout slice. The Map is laid out by unit in Rust (`map-layout`'s
+  `unit_layout.rs`) in place of the clustered layout, and the answer gains a title side per
+  document and a `unit` object (parent, subtree counts by type, differ, not-known and
+  past-due counts) on each unit. Decided beyond the plan: `home` keeps the rule the map
+  already sent (the first standing holder), so no existing field changes meaning; a held
+  document keeps its slot in the fresh layout instead of leaving its column, because a
+  re-read holds every shown document and a closing column would move the fresh slots of
+  its shown neighbours; the fresh layout is moved onto the held documents by the median
+  offset and only free documents give way; units part of each other in a circle lose the
+  least slug's `part_of` for the layout; two linked documents with no home already form a
+  loose group; and the placement adds a small pull toward the picture's centre so groups
+  with no lines still gather. A title's room is estimated from its characters (wide from
+  U+1100, narrow otherwise), so a run of wide Latin letters can overrun it.
