@@ -249,3 +249,15 @@ from an agent.
   restart a hand write is undone by editing the files. Not checked: any of it against the
   real commands in the installed app before merge; the forms ran against a stubbed bridge
   and the commands against their own tests.
+- 2026-12-05: one independent review of making by hand found eleven faults, none blocking,
+  all fixed before merge: a note name a document already cites is not given again; a
+  refused write or Undo drops the marks it made; Undo of a relation survives later entries
+  in the read log and a new hand write withdraws the earlier toast's Undo; a failed
+  take-back keeps the note its claim cites; Undo of a new document is refused while another
+  document links to it (`organization-hand-undo-linked`); notes are read through the
+  folder's confined, bounded reader; keyboard Draw relation lands on a document that can be
+  joined; the form counts a sentence as the rule does; an open form closes when another
+  folder opens. Left as it is and said in the feature document: the last hand write's Undo
+  lives while the Map stays open, and a document or note made by hand is marked as the
+  app's own only after the command returns. In Korean copy a thing on this map is a
+  document, by the vocabulary contract.
