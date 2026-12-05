@@ -7,6 +7,8 @@
   "codeTitle": "코드 프로젝트에서 시작",
   "codeBody": "코드 폴더를 고르면 그 안에 atlas 폴더를 만들어요. 만들기 전에 경로를 보여 주고, 연결된 코딩 에이전트가 있으면 코드를 읽고 첫 지도를 써요.",
   "codeFailed": "코드 폴더를 열지 못했어요. 다시 시도해 주세요.",
+  "organizationTitle": "고객 조직 폴더 시작",
+  "organizationBody": "빈 폴더를 고르고 미팅 메모, 회의록, 받은 문서를 넣으면 누가 무엇을 정하는지, 문서와 실제가 어디서 다른지 정리해요. 코드는 읽지 않아요.",
   "justStartTitle": "홈 폴더에 만들기",
   "justStartBody": "고를 필요 없이 홈 폴더의 Ontology Atlas 안에 만들어요. 코딩 에이전트도 이 폴더를 읽고 쓸 수 있어요.",
   "justStartBusy": "만드는 중…",
