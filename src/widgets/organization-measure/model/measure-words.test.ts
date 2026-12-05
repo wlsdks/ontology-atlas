@@ -57,6 +57,14 @@ describe('the sentences a measure reads as', () => {
     expect(verdictSentence(korean, format, outside)).not.toMatch(/[{}]/u);
   });
 
+  it('says the distance of a percentage from its target in percentage points', () => {
+    const share = { ...measure('not-met'), unit: '%', verdict: { kind: 'not-met' as const, reading: 1, gap: 8 } };
+    expect(verdictSentence(english, format, share)).toBe('Not met: 11.2% on 2026-12-19, 8 points from the target.');
+    expect(verdictSentence(korean, format, share)).toContain('8%p');
+    // The neighbour: a unit that is not a percentage keeps its own word.
+    expect(verdictSentence(english, format, { ...share, unit: 'days' })).toContain('8 days from the target');
+  });
+
   it('says first that a target has no day to be judged on, and only while it is not judged', () => {
     const target = { bound: 'at_most' as const, value: 10, judged: null, basis: 'written' as const, by: null, byTitle: null, when: '2026-10-01', source: 'sources/a.md', quote: 'q' };
     const never = { ...measure('not-yet', [{ kind: 'small-sample', sample: 8 }]), target };

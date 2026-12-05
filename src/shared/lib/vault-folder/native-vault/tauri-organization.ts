@@ -454,6 +454,8 @@ export interface ReportLeftOut {
 export interface ReportValue {
   value: number;
   when: string;
+  /** How it is known: two values of different bases are two accounts, not a change. */
+  basis: Basis;
 }
 
 /**

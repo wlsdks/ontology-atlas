@@ -56,9 +56,12 @@ Organization's list, scrolled to its relation.
 is what the engagement is judged by and the findings after it say what stands
 in the way. One line per measure that has a value, goals in the folder's order:
 the goal and the measure's name, from the baseline to the latest value with
-their days, the target in Measures' words with its judged day, and the verdict
+their days (a baseline and a latest value known differently, such as one said
+in a meeting and one written in a tally, are two accounts, each named by its
+basis, never a change from one to the other), the target in Measures' words with its judged day, and the verdict
 as a customer reads it, with its mark: met or not met with the value and day it
-was judged on and how far off, not judged yet with how far the latest value is
+was judged on and how far off (a percentage's distance in percentage points),
+not judged yet with how far the latest value is
 from the target, the judged day passed with no value since, no target set, or
 cannot say yet with the caution that keeps it from met. It never says why a
 number moved. A baseline caution never names who said it, and a measure's name
