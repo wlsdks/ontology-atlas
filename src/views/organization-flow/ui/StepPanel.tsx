@@ -74,8 +74,8 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
               ? step.doers.map((doer) => answer(doer.slug, doer.title, doer.bases))
               : processDoer
                 ? (
-                  <dd data-testid="flow-panel-process-doer" className={LINE}>
-                    <span className="min-w-0 flex-1 break-words">{t('flow.doerOfProcess', { doer: processDoer })}</span>
+                  <dd data-testid="flow-panel-process-doer" className={cn(LINE, 'flex-wrap gap-y-0.5')}>
+                    <span className="min-w-0 break-words">{t('flow.doerOfProcess', { doer: processDoer })}</span>
                     <span className="flex flex-none items-center gap-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
                       <NotKnownMark />
                       {t('flow.notStatedForStep')}

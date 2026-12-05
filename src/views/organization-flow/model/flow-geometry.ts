@@ -62,7 +62,7 @@ export const FLOW = {
   /** A goal's line above a step. */
   labelHeight: 16,
   /** A condition wraps at this width and never cuts. */
-  labelWidth: 150,
+  labelWidth: 132,
   labelLine: 15,
   labelPad: 5,
   headLength: 7,
@@ -584,12 +584,12 @@ export interface SettledFlow {
 }
 
 /** Lanes in one gap stand this far apart. */
-const LANE = 12;
+const LANE = 10;
 /** How far an S or a turn reaches either side of its lane. */
-const SPAN = 20;
+const SPAN = 14;
 /** The least gap between two columns, and the room either side of what a gap holds. */
-const GAP_MIN = 56;
-const GAP_PAD = 14;
+const GAP_MIN = 44;
+const GAP_PAD = 10;
 /** A skip or return lane's height in its row. */
 const ROW_LANE = 12;
 /** How far a mark's ports fan either side of its line. */
