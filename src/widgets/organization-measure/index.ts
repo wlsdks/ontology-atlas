@@ -2,6 +2,7 @@ export {
   amountText,
   cautionLine,
   cautionLines,
+  gapText,
   verdictKey,
   verdictSentence,
   type MeasureFormat,
