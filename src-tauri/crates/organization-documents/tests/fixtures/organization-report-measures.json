@@ -1,0 +1,406 @@
+{
+  "basis": {
+    "sources": 7,
+    "claims": 34,
+    "from": "2026-10-01",
+    "to": "2026-12-19"
+  },
+  "measures": [
+    {
+      "goal": {
+        "slug": "organization/goals/faster-decisions",
+        "title": "Faster refund decisions"
+      },
+      "name": "days to decide a claim",
+      "unit": "days",
+      "baseline": {
+        "value": 14,
+        "when": "2026-11-10"
+      },
+      "latest": {
+        "value": 11.2,
+        "when": "2026-12-19"
+      },
+      "target": {
+        "bound": "at_most",
+        "value": 10,
+        "judged": "2027-01-31"
+      },
+      "verdict": "not-yet",
+      "verdictValue": {
+        "value": 11.2,
+        "when": "2026-12-19"
+      },
+      "gap": 1.2,
+      "reason": null,
+      "written": [
+        {
+          "when": "2026-11-09",
+          "source": "sources/2026-11-09-kickoff.md",
+          "quote": "decide within 10 days by the end of January",
+          "quoteChecked": true
+        }
+      ],
+      "writtenMore": 0,
+      "said": {
+        "count": 1,
+        "latest": "2026-11-10"
+      },
+      "seen": {
+        "count": 1,
+        "latest": "2026-12-19"
+      }
+    },
+    {
+      "goal": {
+        "slug": "organization/goals/faster-decisions",
+        "title": "Faster refund decisions"
+      },
+      "name": "share decided first time",
+      "unit": "%",
+      "baseline": {
+        "value": 61,
+        "when": "2026-11-12"
+      },
+      "latest": {
+        "value": 64,
+        "when": "2026-12-19"
+      },
+      "target": null,
+      "verdict": "no-target",
+      "verdictValue": {
+        "value": 64,
+        "when": "2026-12-19"
+      },
+      "gap": null,
+      "reason": null,
+      "written": [],
+      "writtenMore": 0,
+      "said": null,
+      "seen": {
+        "count": 2,
+        "latest": "2026-12-19"
+      }
+    },
+    {
+      "goal": {
+        "slug": "organization/goals/faster-decisions",
+        "title": "Faster refund decisions"
+      },
+      "name": "claims waiting over 30 days",
+      "unit": "claims",
+      "baseline": {
+        "value": 120,
+        "when": "2026-11-12"
+      },
+      "latest": {
+        "value": 80,
+        "when": "2026-12-08"
+      },
+      "target": {
+        "bound": "at_most",
+        "value": 90,
+        "judged": "2026-12-01"
+      },
+      "verdict": "met",
+      "verdictValue": {
+        "value": 80,
+        "when": "2026-12-08"
+      },
+      "gap": null,
+      "reason": null,
+      "written": [
+        {
+          "when": "2026-11-09",
+          "source": "sources/2026-11-09-kickoff.md",
+          "quote": "no more than 90 claims waiting over 30 days by 1 December",
+          "quoteChecked": true
+        }
+      ],
+      "writtenMore": 0,
+      "said": null,
+      "seen": {
+        "count": 2,
+        "latest": "2026-12-08"
+      }
+    },
+    {
+      "goal": {
+        "slug": "organization/goals/faster-first-answer",
+        "title": "Faster first answer to complaints"
+      },
+      "name": "hours to first answer",
+      "unit": "hours",
+      "baseline": {
+        "value": 70,
+        "when": "2026-11-05"
+      },
+      "latest": {
+        "value": 40,
+        "when": "2026-12-10"
+      },
+      "target": {
+        "bound": "at_most",
+        "value": 48,
+        "judged": "2026-12-01"
+      },
+      "verdict": "cannot-say",
+      "verdictValue": {
+        "value": 40,
+        "when": "2026-12-10"
+      },
+      "gap": null,
+      "reason": {
+        "kind": "definitions-differ"
+      },
+      "written": [
+        {
+          "when": "2026-11-09",
+          "source": "sources/2026-11-09-kickoff.md",
+          "quote": "first answer to a complaint within 48 hours by 1 December",
+          "quoteChecked": true
+        }
+      ],
+      "writtenMore": 0,
+      "said": null,
+      "seen": {
+        "count": 2,
+        "latest": "2026-12-10"
+      }
+    },
+    {
+      "goal": {
+        "slug": "organization/goals/faster-first-answer",
+        "title": "Faster first answer to complaints"
+      },
+      "name": "answered the same day",
+      "unit": "%",
+      "baseline": {
+        "value": 52,
+        "when": "2026-12-10"
+      },
+      "latest": null,
+      "target": {
+        "bound": "at_least",
+        "value": 50,
+        "judged": "2026-12-01"
+      },
+      "verdict": "cannot-say",
+      "verdictValue": {
+        "value": 52,
+        "when": "2026-12-10"
+      },
+      "gap": null,
+      "reason": {
+        "kind": "one-reading"
+      },
+      "written": [
+        {
+          "when": "2026-11-09",
+          "source": "sources/2026-11-09-kickoff.md",
+          "quote": "half of complaints answered the same day by 1 December",
+          "quoteChecked": true
+        }
+      ],
+      "writtenMore": 0,
+      "said": null,
+      "seen": {
+        "count": 1,
+        "latest": "2026-12-10"
+      }
+    },
+    {
+      "goal": {
+        "slug": "organization/goals/fewer-complaints",
+        "title": "Fewer complaints about refunds"
+      },
+      "name": "complaints a week",
+      "unit": "complaints",
+      "baseline": {
+        "value": 40,
+        "when": "2026-11-02"
+      },
+      "latest": {
+        "value": 35,
+        "when": "2026-12-12"
+      },
+      "target": {
+        "bound": "at_most",
+        "value": 25,
+        "judged": "2026-12-10"
+      },
+      "verdict": "not-met",
+      "verdictValue": {
+        "value": 35,
+        "when": "2026-12-12"
+      },
+      "gap": 10,
+      "reason": null,
+      "written": [
+        {
+          "when": "2026-11-09",
+          "source": "sources/2026-11-09-kickoff.md",
+          "quote": "no more than 25 complaints a week by 10 December",
+          "quoteChecked": true
+        }
+      ],
+      "writtenMore": 0,
+      "said": null,
+      "seen": {
+        "count": 2,
+        "latest": "2026-12-12"
+      }
+    },
+    {
+      "goal": {
+        "slug": "organization/goals/fewer-complaints",
+        "title": "Fewer complaints about refunds"
+      },
+      "name": "refunds paid within 10 days",
+      "unit": "%",
+      "baseline": {
+        "value": 48,
+        "when": "2026-11-01"
+      },
+      "latest": {
+        "value": 55,
+        "when": "2026-11-15"
+      },
+      "target": {
+        "bound": "at_least",
+        "value": 60,
+        "judged": "2026-12-15"
+      },
+      "verdict": "not-read-since",
+      "verdictValue": {
+        "value": 55,
+        "when": "2026-11-15"
+      },
+      "gap": null,
+      "reason": null,
+      "written": [
+        {
+          "when": "2026-11-09",
+          "source": "sources/2026-11-09-kickoff.md",
+          "quote": "at least 60 percent of refunds paid within 10 days by 15 December",
+          "quoteChecked": true
+        }
+      ],
+      "writtenMore": 0,
+      "said": null,
+      "seen": {
+        "count": 2,
+        "latest": "2026-11-15"
+      }
+    },
+    {
+      "goal": {
+        "slug": "organization/goals/fewer-complaints",
+        "title": "Fewer complaints about refunds"
+      },
+      "name": "status calls a week",
+      "unit": null,
+      "baseline": {
+        "value": 300,
+        "when": "2026-11-03"
+      },
+      "latest": {
+        "value": 210,
+        "when": "2026-12-15"
+      },
+      "target": {
+        "bound": "at_most",
+        "value": 250,
+        "judged": "2026-12-14"
+      },
+      "verdict": "cannot-say",
+      "verdictValue": {
+        "value": 210,
+        "when": "2026-12-15"
+      },
+      "gap": null,
+      "reason": {
+        "kind": "not-defined"
+      },
+      "written": [
+        {
+          "when": "2026-11-09",
+          "source": "sources/2026-11-09-kickoff.md",
+          "quote": "no more than 250 status calls a week by 14 December",
+          "quoteChecked": true
+        }
+      ],
+      "writtenMore": 0,
+      "said": null,
+      "seen": {
+        "count": 2,
+        "latest": "2026-12-15"
+      }
+    }
+  ],
+  "paperAndPractice": [],
+  "moreThanOneAnswer": [],
+  "heldByNoOne": [],
+  "goalsPull": [
+    {
+      "goal": {
+        "slug": "organization/goals/faster-first-answer",
+        "title": "Faster first answer to complaints"
+      },
+      "against": {
+        "slug": "organization/goals/payout-total",
+        "title": "Hold total payouts"
+      },
+      "wantedBy": [],
+      "wantedBySpokenOnly": 0,
+      "againstWantedBy": [],
+      "againstWantedBySpokenOnly": 0
+    }
+  ],
+  "notKnown": [
+    {
+      "slug": "organization/goals/faster-decisions",
+      "title": "Faster refund decisions",
+      "type": "goal",
+      "says": "wanted_by"
+    },
+    {
+      "slug": "organization/goals/faster-first-answer",
+      "title": "Faster first answer to complaints",
+      "type": "goal",
+      "says": "wanted_by"
+    },
+    {
+      "slug": "organization/goals/fewer-complaints",
+      "title": "Fewer complaints about refunds",
+      "type": "goal",
+      "says": "wanted_by"
+    },
+    {
+      "slug": "organization/goals/payout-total",
+      "title": "Hold total payouts",
+      "type": "goal",
+      "says": "wanted_by"
+    },
+    {
+      "slug": "organization/roles/claims-team-lead",
+      "title": "Claims team lead",
+      "type": "role",
+      "says": "in"
+    },
+    {
+      "slug": "organization/roles/finance-lead",
+      "title": "Finance lead",
+      "type": "role",
+      "says": "in"
+    }
+  ],
+  "pastDue": [],
+  "leftOut": {
+    "spoken": 15,
+    "secondhand": 0,
+    "openQuestions": 0,
+    "readings": 0,
+    "measuresWithoutValue": 1
+  }
+}

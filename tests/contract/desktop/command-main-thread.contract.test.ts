@@ -54,6 +54,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'organization/hand.rs', fn: 'organization_add_document', because: 'reads the organization folder and creates a document' },
   { file: 'organization/hand.rs', fn: 'organization_add_relation', because: 'reads the organization folder and the sources it cites, then writes three files' },
   { file: 'organization/hand.rs', fn: 'organization_add_reading', because: 'reads the organization folder and the sources it cites, then writes three files' },
+  { file: 'organization/hand.rs', fn: 'organization_set_target', because: 'reads the organization folder and the sources it cites, then writes three files' },
   { file: 'organization/hand.rs', fn: 'organization_undo_hand_write', because: 'reads and rewrites or removes the files of a hand write' },
   { file: 'library/file_hashing.rs', fn: 'hash_vault_files', because: 'hashes whole scans' },
   { file: 'library/source_import.rs', fn: 'import_source_files', because: 'copies and hashes whole documents' },

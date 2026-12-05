@@ -9,28 +9,39 @@
 //! answer and a fact's name in `says`; the own-words rule withholds either when it repeats a
 //! spoken quote of its place, and a fact's name is also withheld when it names a file a spoken or
 //! seen claim cites, leaving `says: fact`.
+//!
+//! A goal's measure reaches the report as its numbers: baseline, latest, target and verdict, the
+//! measures' own (`measures.rs`). Its claims are cited as any other: a written one quoted, a spoken
+//! or seen one counted and dated; its name is withheld by a fact name's rule, and a caution that
+//! names who said the baseline loses the name.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 
-use crate::document_judgement::Claim;
+use crate::document_judgement::{Claim, MeasureClaim};
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{only_answer, DocumentReference, Reading, PROMISED_BY};
+use crate::measures::{
+    organization_measures, MeasureCaution, MeasureValue, MeasureVerdictKind, OrganizationMeasure,
+    TargetBound,
+};
 use crate::organization_chart::{days_between, held_by_no_one, missing_holder, Hold, HoldingType};
 use crate::overview::{relations, OverviewAnswer, OverviewRelation};
-use crate::shape::{self, fact_name, DocumentType, FACT, STANCES};
+use crate::shape::{self, fact_name, fact_name_key, DocumentType, FACT, STANCES};
 use crate::signals::Retired;
 
 const WANTED_BY: &str = "wanted_by";
 /// How many written claims a side shows; the rest are counted.
 const WRITTEN_SHOWN: usize = 3;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrganizationReport {
     pub basis: Basis,
+    /// Each goal's measures that have a value, goals in the folder's order.
+    pub measures: Vec<MeasureLine>,
     /// Where paper and practice differ.
     pub paper_and_practice: Vec<Finding>,
     /// Where there is more than one answer.
@@ -161,6 +172,55 @@ pub struct Late {
     pub days_late: i64,
 }
 
+/// A reading's value and its day: never who read it nor its words.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportValue {
+    pub value: MeasureValue,
+    pub when: String,
+}
+
+/// A measure's standing target: the side it is met on, its value and the day it is judged.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportTarget {
+    pub bound: TargetBound,
+    pub value: MeasureValue,
+    pub judged: Option<String>,
+}
+
+/// One goal's measure, as a customer reads it: from the baseline to the latest value, against
+/// the target, and the verdict with how far off it is or why it cannot say. Every field is the
+/// measures' own answer; the claims behind it are cited as a finding's are.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasureLine {
+    pub goal: DocumentReference,
+    /// `None` when the name repeats a spoken or seen quote of the measure or names a file a spoken
+    /// or seen claim cites.
+    pub name: Option<String>,
+    pub unit: Option<String>,
+    /// The earliest value.
+    pub baseline: ReportValue,
+    /// The latest value; `None` when the baseline is the only one.
+    pub latest: Option<ReportValue>,
+    pub target: Option<ReportTarget>,
+    pub verdict: MeasureVerdictKind,
+    /// The value the verdict speaks of: the judged one for met, not met and cannot say, else the
+    /// latest.
+    pub verdict_value: ReportValue,
+    /// How far that value is outside the target, when it is.
+    pub gap: Option<MeasureValue>,
+    /// For cannot say, the first caution that keeps it from met; a baseline caution never names
+    /// who said it.
+    pub reason: Option<MeasureCaution>,
+    /// The written claims the line rests on (its values and its target), newest first.
+    pub written: Vec<Written>,
+    pub written_more: usize,
+    pub said: Option<Heard>,
+    pub seen: Option<Heard>,
+}
+
 /// How much of the folder the report leaves out, by kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -172,6 +232,8 @@ pub struct LeftOut {
     pub open_questions: usize,
     /// Documents with the person's own reading.
     pub readings: usize,
+    /// Measures with no value yet: nothing to report of them.
+    pub measures_without_value: usize,
 }
 
 /// How long a literal answer is, in characters, before a quote that holds it gives it away.
@@ -247,17 +309,174 @@ fn shown_says(says: &str, claims: &RelationClaims<'_>, spoken_sources: &HashSet<
         .filter(|(claim, _)| claim.basis != shape::Basis::Written)
         .map(|(claim, _)| claim.quote.as_str())
         .collect();
+    if name_is_withheld(name, &spoken_quotes, spoken_sources) {
+        FACT.to_string()
+    } else {
+        says.to_string()
+    }
+}
+
+/// Whether a name a writer chose is withheld: it repeats one of `spoken_quotes` by the own-words
+/// rule, or names a file a spoken or seen claim cites, with or without its folder or extension.
+fn name_is_withheld(name: &str, spoken_quotes: &[&str], spoken_sources: &HashSet<String>) -> bool {
     let name_key = same_file_key(name);
     let names_a_file = spoken_sources.iter().any(|path| {
         let file = path.rsplit('/').next().unwrap_or(path);
         let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
         !stem.is_empty() && name_key.contains(stem)
     });
-    if names_a_file || repeats_a_quote(name, &spoken_quotes) {
-        FACT.to_string()
-    } else {
-        says.to_string()
+    names_a_file || repeats_a_quote(name, spoken_quotes)
+}
+
+/// The measure claim a reading or target of the measures' answer is: the goal's claim of that
+/// word group, day, file and quote.
+fn claim_of<'a>(
+    claims: &'a [MeasureClaim],
+    target: bool,
+    when: &str,
+    source: &str,
+    quote: &str,
+) -> Option<&'a MeasureClaim> {
+    claims.iter().find(|claim| {
+        claim.word.is_target() == target
+            && claim.word != shape::MeasureWord::Measure
+            && claim.claim.when == when
+            && claim.claim.source == source
+            && claim.claim.quote == quote
+    })
+}
+
+/// The line of one measure of `goal` that has a value, citing its baseline, the value its verdict
+/// speaks of, its latest value and its target; `None` for a measure with no value.
+fn measure_line(
+    goal: &DocumentReference,
+    claims: &[MeasureClaim],
+    measure: &OrganizationMeasure,
+    spoken_sources: &HashSet<String>,
+) -> Option<MeasureLine> {
+    let value_of = |at: usize| {
+        measure.readings.get(at).map(|reading| ReportValue {
+            value: reading.value,
+            when: reading.when.clone(),
+        })
+    };
+    let last = measure.readings.len().checked_sub(1)?;
+    let verdict_at = measure.verdict.reading.unwrap_or(last);
+    let mut cited: Vec<&MeasureClaim> = Vec::new();
+    for at in [0, verdict_at, last] {
+        let Some(reading) = measure.readings.get(at) else {
+            continue;
+        };
+        if let Some(claim) = claim_of(
+            claims,
+            false,
+            &reading.when,
+            &reading.source,
+            &reading.quote,
+        ) {
+            if !cited.iter().any(|held| std::ptr::eq(*held, claim)) {
+                cited.push(claim);
+            }
+        }
     }
+    if let Some(target) = &measure.target {
+        if let Some(claim) = claim_of(claims, true, &target.when, &target.source, &target.quote) {
+            cited.push(claim);
+        }
+    }
+    let key = fact_name_key(&measure.name);
+    let spoken_quotes: Vec<&str> = claims
+        .iter()
+        .filter(|claim| {
+            fact_name_key(&claim.name) == key && claim.claim.basis != shape::Basis::Written
+        })
+        .map(|claim| claim.claim.quote.as_str())
+        .collect();
+    let mut written: Vec<&Claim> = cited
+        .iter()
+        .map(|claim| &claim.claim)
+        .filter(|claim| claim.basis == shape::Basis::Written)
+        .collect();
+    written.sort_by(|left, right| right.when.cmp(&left.when));
+    let heard = |basis: shape::Basis| -> Option<Heard> {
+        let days: Vec<&str> = cited
+            .iter()
+            .filter(|claim| claim.claim.basis == basis)
+            .map(|claim| claim.claim.when.as_str())
+            .collect();
+        let latest = days.iter().max()?;
+        Some(Heard {
+            count: days.len(),
+            latest: latest.to_string(),
+        })
+    };
+    let reason = (measure.verdict.kind == MeasureVerdictKind::CannotSay)
+        .then(|| measure.cautions.iter().find(|caution| caution.blocks_met()))
+        .flatten()
+        .map(|caution| match caution {
+            MeasureCaution::BaselineSaid { latest_basis, .. } => MeasureCaution::BaselineSaid {
+                role: None,
+                latest_basis: *latest_basis,
+            },
+            other => other.clone(),
+        });
+    Some(MeasureLine {
+        goal: goal.clone(),
+        name: (!name_is_withheld(&measure.name, &spoken_quotes, spoken_sources))
+            .then(|| measure.name.clone()),
+        unit: measure.unit.clone(),
+        baseline: value_of(0)?,
+        latest: (last > 0).then(|| value_of(last)).flatten(),
+        target: measure.target.as_ref().map(|target| ReportTarget {
+            bound: target.bound,
+            value: target.value,
+            judged: target.judged.clone(),
+        }),
+        verdict: measure.verdict.kind,
+        verdict_value: value_of(verdict_at)?,
+        gap: measure.verdict.gap,
+        reason,
+        written_more: written.len().saturating_sub(WRITTEN_SHOWN),
+        written: written
+            .into_iter()
+            .take(WRITTEN_SHOWN)
+            .map(|claim| Written {
+                when: claim.when.clone(),
+                source: (!spoken_sources.contains(&same_file_key(&claim.source)))
+                    .then(|| claim.source.clone()),
+                quote: claim.quote.clone(),
+                quote_checked: claim.quote_checked,
+            })
+            .collect(),
+        said: heard(shape::Basis::Said),
+        seen: heard(shape::Basis::Seen),
+    })
+}
+
+/// Each goal's measures that have a value, and how many have none.
+fn measure_lines(
+    folder: &FolderRead,
+    today: &str,
+    spoken_sources: &HashSet<String>,
+) -> (Vec<MeasureLine>, usize) {
+    let mut lines = Vec::new();
+    let mut without_value = 0;
+    for goal in organization_measures(folder, today).goals {
+        let claims = folder
+            .document(&goal.slug)
+            .map_or(&[][..], |read| read.judgement.measure_claims.as_slice());
+        let reference = DocumentReference {
+            slug: goal.slug.clone(),
+            title: goal.title.clone(),
+        };
+        for measure in &goal.measures {
+            match measure_line(&reference, claims, measure, spoken_sources) {
+                Some(line) => lines.push(line),
+                None => without_value += 1,
+            }
+        }
+    }
+    (lines, without_value)
 }
 
 fn side(
@@ -521,7 +740,13 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
                 })
         })
         .count();
-    let spoken = heard_in_findings + heard_in_pulls;
+    let (measures, measures_without_value) = measure_lines(folder, today, &spoken_sources);
+    let heard_in_measures: usize = measures
+        .iter()
+        .flat_map(|line| line.said.iter().chain(&line.seen))
+        .map(|heard| heard.count)
+        .sum();
+    let spoken = heard_in_findings + heard_in_pulls + heard_in_measures;
     let typed = || {
         folder
             .documents
@@ -530,6 +755,7 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
     };
     OrganizationReport {
         basis: basis(folder),
+        measures,
         paper_and_practice,
         more_than_one_answer,
         held_by_no_one: tray
@@ -549,17 +775,25 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
             secondhand: signals.secondhand.len(),
             open_questions: typed().map(|read| read.document.open_questions.len()).sum(),
             readings: typed().filter(|read| read.document.has_reading()).count(),
+            measures_without_value,
         },
     }
 }
 
-/// Every claim of the folder that is not ruled out: how many, the sources they cite and their
-/// first and last day.
+/// Every claim of the folder that is not ruled out, a measure's among them: how many, the sources
+/// they cite and their first and last day.
 fn basis(folder: &FolderRead) -> Basis {
     let claims = folder
         .documents
         .iter()
-        .flat_map(|read| &read.judgement.claims)
+        .flat_map(|read| {
+            read.judgement.claims.iter().chain(
+                read.judgement
+                    .measure_claims
+                    .iter()
+                    .map(|claim| &claim.claim),
+            )
+        })
         .filter(|claim| claim.ruled_out.is_none());
     let mut sources: BTreeSet<&str> = BTreeSet::new();
     let mut count = 0;

@@ -12,11 +12,11 @@ use std::path::{Path, PathBuf};
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    judge_folder, new_document, new_reading, new_relation, organization_measures, overview,
-    read_folder, read_log_sources, relation, relation_choices, undo_hand_write, AnswerKind,
-    DocumentType, FileNow, FileWrite, FolderRead, HandReceipt, HandRefusal, HandWrite,
+    judge_folder, new_document, new_reading, new_relation, new_target, organization_measures,
+    overview, read_folder, read_log_sources, relation, relation_choices, undo_hand_write,
+    AnswerKind, DocumentType, FileNow, FileWrite, FolderRead, HandReceipt, HandRefusal, HandWrite,
     MeasureVerdictKind, MeasureWord, OrganizationDocument, ReadingRequest, RelationRequest,
-    SourceText, READ_LOG_PATH, RELATIONS,
+    SourceText, TargetBound, TargetRequest, READ_LOG_PATH, RELATIONS,
 };
 
 const TODAY: &str = "2026-12-05";
@@ -1243,4 +1243,284 @@ fn a_goal_that_already_holds_a_bad_reading_takes_a_good_one() {
         folder.taken(),
     );
     assert_eq!(bad.unwrap_err().code(), "not-a-number");
+}
+
+/// The measures fixture's "share decided first time" has values and no target.
+const UNTARGETED: &str = "share decided first time";
+const TARGET_SENTENCE: &str = "The sponsor wants 70 percent decided first time by January.";
+
+/// At least 70 for "share decided first time", judged on 2027-01-31, seen today.
+fn seen_target() -> TargetRequest<'static> {
+    TargetRequest {
+        goal: DECISIONS_GOAL,
+        name: UNTARGETED,
+        bound: "at_least",
+        value: "70",
+        judged: Some("2027-01-31"),
+        basis: "seen",
+        by: None,
+        sentence: TARGET_SENTENCE,
+        today: MEASURES_TODAY,
+    }
+}
+
+#[test]
+fn a_target_by_hand_writes_its_note_its_claim_and_the_log_and_the_measure_is_judged_against_it() {
+    let folder = Folder::copy_of("measures-folder");
+    let before = folder.read();
+    let measure_before = measure_of(&before, DECISIONS_GOAL, UNTARGETED, MEASURES_TODAY).unwrap();
+    assert!(measure_before.target.is_none());
+    assert_eq!(measure_before.verdict.kind, MeasureVerdictKind::NoTarget);
+    let goal_path = format!("{DECISIONS_GOAL}.md");
+    let goal_before = folder.text(&goal_path).unwrap();
+    // The name as typed differs in case: it is the measure the goal already carries.
+    let request = TargetRequest {
+        name: "Share Decided First Time",
+        ..seen_target()
+    };
+    let made = new_target(&before, None, &request, folder.taken()).unwrap();
+    assert_eq!(made.note, "sources/notes/2026-12-20-1.md");
+    assert_eq!(made.name, UNTARGETED);
+    assert_eq!(
+        made.write
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect::<Vec<_>>(),
+        [made.note.as_str(), goal_path.as_str(), READ_LOG_PATH]
+    );
+    folder.apply(&made.write);
+    assert_eq!(
+        folder.text(&made.note).unwrap(),
+        format!("2026-12-20\n\n{TARGET_SENTENCE}\n")
+    );
+    let receipt = made.write.receipt();
+    let document = receipt
+        .changed
+        .iter()
+        .find(|file| file.path == goal_path)
+        .unwrap();
+    assert_eq!(
+        document.written,
+        format!("  - says: at_least\n    name: \"{UNTARGETED}\"\n    value: \"70\"\n    judged: 2027-01-31\n    basis: seen\n    when: 2026-12-20\n    source: sources/notes/2026-12-20-1.md\n    quote: \"{TARGET_SENTENCE}\"\n")
+    );
+    let mut without = folder.text(&goal_path).unwrap();
+    without.replace_range(document.at..document.at + document.written.len(), "");
+    assert_eq!(without, goal_before, "only the target was added");
+
+    let after = folder.read();
+    assert_eq!(codes_of(&after, DECISIONS_GOAL), Vec::<String>::new());
+    assert!(after.logged_sources.contains(&made.note));
+    let measure = measure_of(&after, DECISIONS_GOAL, UNTARGETED, MEASURES_TODAY).unwrap();
+    let target = measure.target.unwrap();
+    assert_eq!(
+        (
+            target.bound,
+            target.value.0,
+            target.judged.as_deref(),
+            target.quote.as_str()
+        ),
+        (
+            TargetBound::AtLeast,
+            70.0,
+            Some("2027-01-31"),
+            TARGET_SENTENCE
+        )
+    );
+    assert_eq!(measure.verdict.kind, MeasureVerdictKind::NotYet);
+    assert_eq!(measure.readings, measure_before.readings);
+}
+
+#[test]
+fn a_said_target_with_no_judged_day_names_its_speaker_and_carries_no_judged_key() {
+    let folder = Folder::copy_of("measures-folder");
+    let request = TargetRequest {
+        bound: "at_most",
+        value: "40",
+        judged: Some("  "),
+        basis: "said",
+        by: Some("organization/roles/claims-team-lead"),
+        ..seen_target()
+    };
+    let made = new_target(&folder.read(), None, &request, folder.taken()).unwrap();
+    folder.apply(&made.write);
+    assert_eq!(
+        folder.text(&made.note).unwrap(),
+        format!("2026-12-20 \u{00B7} Claims team lead\n\n{TARGET_SENTENCE}\n")
+    );
+    let written = &made.write.receipt().changed[0].written;
+    assert!(written.starts_with("  - says: at_most\n"), "{written}");
+    assert!(!written.contains("judged"), "{written}");
+    let measure = measure_of(&folder.read(), DECISIONS_GOAL, UNTARGETED, MEASURES_TODAY).unwrap();
+    let target = measure.target.unwrap();
+    assert_eq!((target.bound, target.judged), (TargetBound::AtMost, None));
+    assert_eq!(
+        target.by.as_deref(),
+        Some("organization/roles/claims-team-lead")
+    );
+}
+
+#[test]
+fn each_target_refusal_has_its_code_and_a_neighbour_that_passes() {
+    let folder = Folder::copy_of("measures-folder");
+    let read = folder.read();
+    let base = seen_target();
+    let said = TargetRequest {
+        basis: "said",
+        by: Some("organization/roles/claims-team-lead"),
+        ..base
+    };
+    let cases: Vec<(TargetRequest<'_>, &str, TargetRequest<'_>)> = vec![
+        (
+            TargetRequest {
+                goal: "organization/goals/none",
+                ..base
+            },
+            "not-a-document",
+            base,
+        ),
+        (
+            TargetRequest {
+                goal: "organization/roles/finance-lead",
+                ..base
+            },
+            "not-a-goal",
+            base,
+        ),
+        (
+            TargetRequest {
+                name: "days to pay",
+                ..base
+            },
+            "not-a-measure",
+            base,
+        ),
+        // A measure whose target already stands is not given a second one.
+        (
+            TargetRequest {
+                name: "days to decide a claim",
+                ..base
+            },
+            "has-target",
+            base,
+        ),
+        (
+            TargetRequest {
+                bound: "reading",
+                ..base
+            },
+            "bound",
+            TargetRequest {
+                bound: "at_most",
+                ..base
+            },
+        ),
+        (
+            TargetRequest {
+                value: "about 70",
+                ..base
+            },
+            "not-a-number",
+            TargetRequest {
+                value: " 70 ",
+                ..base
+            },
+        ),
+        (
+            TargetRequest {
+                value: "70%",
+                ..base
+            },
+            "not-a-number",
+            TargetRequest {
+                value: "0.7",
+                ..base
+            },
+        ),
+        (
+            TargetRequest {
+                judged: Some("end of January"),
+                ..base
+            },
+            "judged-day",
+            TargetRequest {
+                judged: None,
+                ..base
+            },
+        ),
+        (
+            TargetRequest {
+                judged: Some("2027-02-30"),
+                ..base
+            },
+            "judged-day",
+            TargetRequest {
+                judged: Some("2027-02-28"),
+                ..base
+            },
+        ),
+        (
+            TargetRequest {
+                basis: "written",
+                ..base
+            },
+            "written-by-hand",
+            said,
+        ),
+        (TargetRequest { by: None, ..said }, "speaker", said),
+        (
+            TargetRequest {
+                sentence: "ok",
+                ..base
+            },
+            "sentence",
+            TargetRequest {
+                sentence: "okay",
+                ..base
+            },
+        ),
+    ];
+    for (refused, code, neighbour) in cases {
+        let answer = new_target(&read, None, &refused, folder.taken()).unwrap_err();
+        assert_eq!(answer.code(), code, "{refused:?}");
+        let passed = new_target(&read, None, &neighbour, folder.taken());
+        assert!(passed.is_ok(), "{neighbour:?}: {:?}", passed.err());
+    }
+    assert!(!folder.root.join("sources/notes").exists());
+}
+
+#[test]
+fn a_target_set_by_hand_refuses_a_second_and_its_undo_gives_back_each_file_byte_for_byte() {
+    let folder = Folder::copy_of("measures-folder");
+    std::fs::write(folder.root.join(READ_LOG_PATH), "# Read log\n").unwrap();
+    let goal_path = format!("{DECISIONS_GOAL}.md");
+    let paths = [goal_path.as_str(), READ_LOG_PATH];
+    let before: Vec<Option<String>> = paths.iter().map(|path| folder.text(path)).collect();
+    let made = new_target(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &seen_target(),
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let receipt = made.write.receipt();
+    assert_eq!((receipt.created.len(), receipt.changed.len()), (1, 2));
+    let second = new_target(&folder.read(), None, &seen_target(), folder.taken());
+    assert_eq!(second.unwrap_err().code(), "has-target");
+
+    let edited = folder.text(&goal_path).unwrap();
+    std::fs::write(folder.root.join(&goal_path), format!("{edited}\nMine.\n")).unwrap();
+    assert_eq!(
+        folder.undo(&receipt),
+        Err(HandRefusal::ChangedSince(goal_path.clone()))
+    );
+    std::fs::write(folder.root.join(&goal_path), edited).unwrap();
+
+    folder.apply(&folder.undo(&receipt).unwrap());
+    let after: Vec<Option<String>> = paths.iter().map(|path| folder.text(path)).collect();
+    assert_eq!(after, before);
+    assert!(folder.text(&made.note).is_none());
+    let measure = measure_of(&folder.read(), DECISIONS_GOAL, UNTARGETED, MEASURES_TODAY).unwrap();
+    assert_eq!(measure.verdict.kind, MeasureVerdictKind::NoTarget);
 }
