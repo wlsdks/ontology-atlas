@@ -5,7 +5,8 @@
 //! gate whose thresholds differ, a past-due commitment about a system a step uses, a goal that
 //! changes a step with a measure, and a step its sources name no doer for, drawn in the row of
 //! the process's one doer; a second has one account and no doer of its own, so its step with no
-//! doer stays in the not known row.
+//! doer stays in the not known row, and one of its steps no `then` touches, so its order is not
+//! stated.
 
 use std::path::Path;
 
@@ -48,7 +49,7 @@ fn the_fixture_folder_reads_without_a_problem() {
         .iter()
         .flat_map(|read| &read.judgement.problems)
         .collect();
-    assert_eq!(folder.documents.len(), 23);
+    assert_eq!(folder.documents.len(), 24);
     assert!(problems.is_empty(), "{problems:?}");
     assert!(folder.unreadable.is_empty());
 }
@@ -205,7 +206,7 @@ fn what_hangs_on_the_process_is_its_gate_its_late_promise_and_the_goal_that_chan
 fn a_process_with_one_account_marks_nothing_and_work_with_no_steps_is_listed_apart() {
     let flow = flow();
     let policy = process(&flow, "open-a-policy");
-    assert_eq!(policy.steps.len(), 2);
+    assert_eq!(policy.steps.len(), 3);
     assert!(policy.arrows.iter().all(|arrow| {
         !arrow.only_seen_or_said && !arrow.only_written && !arrow.returns && arrow.skips.is_empty()
     }));
@@ -242,4 +243,24 @@ fn a_step_naming_no_doer_takes_its_process_s_one_doer_s_row_else_the_not_known_r
         .unwrap();
     assert!(print.no_doer && print.row.is_none());
     assert_eq!(policy.rows.last(), Some(&None));
+}
+
+#[test]
+fn a_step_no_then_touches_is_drawn_after_the_ordered_ones_and_takes_no_number() {
+    let flow = flow();
+    let policy = process(&flow, "open-a-policy");
+    let numbers: Vec<(&str, Option<usize>)> = policy
+        .steps
+        .iter()
+        .map(|step| (step.slug.trim_start_matches(W), step.number))
+        .collect();
+    assert_eq!(
+        numbers,
+        [
+            ("enter-the-details", Some(1)),
+            ("print-the-documents", Some(2)),
+            ("file-a-copy", None),
+        ]
+    );
+    assert_eq!((policy.count.steps, policy.count.ordered), (3, 2));
 }

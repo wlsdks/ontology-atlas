@@ -1021,7 +1021,10 @@ its start, the walk following written arrows first. `skips` lists, for an
 arrow with no written claim, the steps on a written way from its start to its
 end. The process itself is never a step of its own flow: a `then` between it
 and a step is set aside, and one that survives draws nothing. **count** has
-`steps`, the process's steps; the list and a find turn's arrival read it. A
+`steps`, the process's steps, and `ordered`, those some `then` enters or
+leaves; the list and a find turn's arrival read `steps`. A step no `then`
+touches has no stated order: it comes after every ordered step, one layer past
+the last, and its `number` is null; the ordered steps are numbered from 1. A
 step's `takesDiffer` says the accounts of how long it takes differ. The rules in full are the doc comment of
 `process_flow.rs`. A golden answer for a fixture folder with a manual's five
 steps, an observed path of three, a loop, a gate whose thresholds differ, a
@@ -1085,6 +1088,9 @@ arrows, counted by its tests.
   red only past due; a goal that changes a step is a mark above it with its
   name and, under it, its first measure's latest value and target, and a goal that changes the process is a chip beside its name
   with the latest value, the target and the verdict.
+  Steps whose order no `then` states stand apart at the right end, after a
+  wider gap and under the caption "Order not stated"; they are never numbered
+  among the ordered ones, so none of them reads as the start.
 - **The key**, one line at the bottom beside the row names, names only what
   the process has. While the
   pointer or the focus is on an account, that account stays in full ink and the
@@ -1096,7 +1102,8 @@ arrows, counted by its tests.
   needs decided, each answer with its basis stroke; then Open in Organization.
   The panel takes its own place beside the drawing, which keeps its layout
   and scrolls so the pressed step and its gate's lines stay in view. Each step is a button named "Step 2 of 5, Check
-  the policy, done by Claims handler"; the arrow keys walk the steps in order
+  the policy, done by Claims handler", counted among the ordered steps, or
+  "Order not stated, …" for a step no `then` touches; the arrow keys walk the steps in order
   and across rows, and Escape closes the panel and returns the focus.
 - **Several processes** list at the left, most steps first, the work without
   steps under "No steps yet" with Find the flow in the sources beside each. A

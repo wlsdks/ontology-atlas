@@ -28,6 +28,7 @@ const words: FlowWords = {
   pastDue: 'past due',
   due: (date) => `due ${date}`,
   decides: (who) => `decided by ${who}`,
+  orderNotStated: 'Order not stated',
   goal: (goal) => ({ name: goal.title, detail: goal.measures[0]?.latest != null ? `${goal.measures[0].latest} days · target ≤ ${goal.measures[0].target?.value ?? '–'} days` : null }),
 };
 
@@ -38,6 +39,7 @@ const step = (slug: string, layer: number, row: string | null, bases: Basis[] = 
   doers: row ? [{ slug: row, title: row, bases }] : [],
   row,
   systems: [],
+  number: layer + 1,
   takes: [],
   takesDiffer: false,
   bases,
@@ -64,7 +66,7 @@ const process = (steps: FlowStep[], arrows: FlowArrow[], extra: Partial<ProcessF
     const row = entry.row ? { slug: entry.row, title: entry.row } : null;
     if (!rows.some((held) => (held?.slug ?? null) === (row?.slug ?? null))) rows.push(row);
   }
-  return { slug: 'p', title: 'P', steps, rows, arrows, gates: [], commitments: [], goals: [], count: { byBasis: [], steps: steps.length, differingClaims: [] }, ...extra };
+  return { slug: 'p', title: 'P', steps, rows, arrows, gates: [], commitments: [], goals: [], count: { byBasis: [], steps: steps.length, ordered: steps.filter((entry) => entry.number !== null).length, differingClaims: [] }, ...extra };
 };
 
 /** A branch of three: one step whose cases go three ways, by two seats, each way with its condition, meeting again. */
@@ -176,7 +178,7 @@ describe('flowGeometry', () => {
 
   it.each(SHAPES)('gives every row of %s the least height or what its own words need, and stands each step on its own row', (_, flow) => {
     const drawing = flowGeometry(flow, measure, words);
-    let top = 0;
+    let top = drawing.rows[0]!.top;
     for (const row of drawing.rows) {
       expect(row.top).toBe(top);
       expect(row.height).toBeGreaterThanOrEqual(FLOW.rowMin);
@@ -252,6 +254,24 @@ describe('flowGeometry', () => {
     const wide = flowGeometry(CLAIMS, measure, words, 1480);
     expect(wide.width).toBeGreaterThan(narrow.width);
     expect(wide.width).toBeLessThanOrEqual(1480 + FLOW.edge);
+  });
+
+  it('sets steps no then touches apart after the ordered ones, under a caption, never first', () => {
+    const orders = process(
+      [step('merge', 3, 'desk', ['written'], { number: null }), step('take', 0, 'desk'), step('pack', 1, 'floor'), step('ship', 2, 'desk')],
+      [arrow('take', 'pack'), arrow('pack', 'ship')],
+    );
+    const drawing = flowGeometry(orders, measure, words);
+    const xOf = (slug: string) => drawing.steps.find((placed) => placed.slug === slug)!.x;
+    const lastOrdered = Math.max(xOf('take'), xOf('pack'), xOf('ship'));
+    expect(xOf('merge')).toBeGreaterThan(lastOrdered);
+    expect(drawing.unordered?.text).toBe('Order not stated');
+    expect(drawing.unordered!.box.left).toBe(xOf('merge') - FLOW.radius);
+    expect(drawing.unordered!.box.bottom).toBeLessThanOrEqual(drawing.rows[0]!.top);
+    // Apart: wider than any gap between two ordered steps' words.
+    const ship = drawing.steps.find((placed) => placed.slug === 'ship')!;
+    expect(xOf('merge') - FLOW.radius - ship.extent.right).toBeGreaterThan(40);
+    expect(flowGeometry(CLAIMS, measure, words).unordered).toBeNull();
   });
 
   it('sets a goal above its step whole: its name, then its latest value and target', () => {

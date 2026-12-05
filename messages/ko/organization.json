@@ -424,9 +424,9 @@
     "onlyWritten": "문서에만",
     "keyStep": "단계",
     "keyGate": "가는 길의 결정",
-    "stepName": "{count}단계 중 {number}번째, {title}, 하는 곳 {doers}",
-    "stepNameNoDoer": "{count}단계 중 {number}번째, {title}, 하는 곳은 아직 모름",
-    "stepNameProcessDoer": "{count}단계 중 {number}번째, {title}, 하는 곳 {doer}, 업무 전체의 담당, 이 단계에는 적혀 있지 않음",
+    "stepName": "{position}, {title}, 하는 곳 {doers}",
+    "stepNameNoDoer": "{position}, {title}, 하는 곳은 아직 모름",
+    "stepNameProcessDoer": "{position}, {title}, 하는 곳 {doer}, 업무 전체의 담당, 이 단계에는 적혀 있지 않음",
     "doneBy": "하는 곳",
     "doerOfProcess": "{doer}, 업무 전체의 담당",
     "notStatedForStep": "이 단계에는 적혀 있지 않음",
@@ -438,7 +438,9 @@
     "pastDue": "기한 지남",
     "goalMeasure": "{goal}: {latest}, 목표 {target}",
     "goalDetail": "{latest} · 목표 {target}",
-    "nextNone": "마지막 단계"
+    "nextNone": "마지막 단계",
+    "stepOrdinal": "{count}단계 중 {number}번째",
+    "orderNotStated": "순서 모름"
   },
   "deliverables": {
     "title": "산출물",

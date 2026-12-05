@@ -424,9 +424,9 @@
     "onlyWritten": "仅文档",
     "keyStep": "步骤",
     "keyGate": "途中的决定",
-    "stepName": "共 {count} 步中的第 {number} 步，{title}，由{doers}负责",
-    "stepNameNoDoer": "共 {count} 步中的第 {number} 步，{title}，负责方尚不知道",
-    "stepNameProcessDoer": "共 {count} 步中的第 {number} 步，{title}，按整个流程由{doer}负责，这一步未写明",
+    "stepName": "{position}，{title}，由{doers}负责",
+    "stepNameNoDoer": "{position}，{title}，负责方尚不知道",
+    "stepNameProcessDoer": "{position}，{title}，按整个流程由{doer}负责，这一步未写明",
     "doneBy": "负责方",
     "doerOfProcess": "{doer}，整个流程的负责方",
     "notStatedForStep": "这一步未写明",
@@ -438,7 +438,9 @@
     "pastDue": "已逾期",
     "goalMeasure": "{goal}：{latest}，目标 {target}",
     "goalDetail": "{latest} · 目标 {target}",
-    "nextNone": "最后一步"
+    "nextNone": "最后一步",
+    "stepOrdinal": "共 {count} 步中的第 {number} 步",
+    "orderNotStated": "顺序未说明"
   },
   "deliverables": {
     "title": "交付物",

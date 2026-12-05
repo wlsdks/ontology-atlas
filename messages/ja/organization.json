@@ -424,9 +424,9 @@
     "onlyWritten": "文書のみ",
     "keyStep": "ステップ",
     "keyGate": "途中の決定",
-    "stepName": "{count}ステップ中{number}番目、{title}、担当：{doers}",
-    "stepNameNoDoer": "{count}ステップ中{number}番目、{title}、担当はまだ不明",
-    "stepNameProcessDoer": "{count}ステップ中{number}番目、{title}、担当：{doer}、業務全体の担当、このステップには書かれていない",
+    "stepName": "{position}、{title}、担当：{doers}",
+    "stepNameNoDoer": "{position}、{title}、担当はまだ不明",
+    "stepNameProcessDoer": "{position}、{title}、担当：{doer}、業務全体の担当、このステップには書かれていない",
     "doneBy": "担当",
     "doerOfProcess": "{doer}、業務全体の担当",
     "notStatedForStep": "このステップには書かれていない",
@@ -438,7 +438,9 @@
     "pastDue": "期限切れ",
     "goalMeasure": "{goal}：{latest}、目標{target}",
     "goalDetail": "{latest}・目標{target}",
-    "nextNone": "最後のステップ"
+    "nextNone": "最後のステップ",
+    "stepOrdinal": "{count}ステップ中{number}番目",
+    "orderNotStated": "順序不明"
   },
   "deliverables": {
     "title": "成果物",

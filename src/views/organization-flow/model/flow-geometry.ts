@@ -210,6 +210,8 @@ export interface FlowGeometry {
   marks: MarkPlace[];
   /** Every word box the drawing sets, but the arrows' own labels. */
   words: Array<{ owner: string; box: Box }>;
+  /** The caption over the steps whose order is not stated, set apart after the ordered ones; `null` when every step is ordered. */
+  unordered: { text: string; box: Box } | null;
 }
 
 const BASIS_ORDER: readonly Basis[] = ['seen', 'written', 'said'];
@@ -377,6 +379,8 @@ export interface FlowWords {
   decides: (who: string) => string;
   /** A goal's mark above a step: its name, and its first measure's latest value and target as the page writes them. */
   goal: (goal: ProcessFlow['goals'][number]) => { name: string; detail: string | null };
+  /** The caption over the steps whose order no `then` states. */
+  orderNotStated: string;
 }
 
 const CLOCK = 12;
@@ -581,6 +585,7 @@ export interface SettledFlow {
   steps: SettledStep[];
   arrows: SettledArrow[];
   work: SettleWork;
+  unordered: { text: string; box: Box; at: number } | null;
 }
 
 /** Lanes in one gap stand this far apart. */
@@ -594,6 +599,9 @@ const GAP_PAD = 10;
 const ROW_LANE = 12;
 /** How far a mark's ports fan either side of its line. */
 const FAN_REACH = FLOW.radius + FLOW.gap - 3;
+/** The extra gap before the steps whose order is not stated, and the band their caption takes above the rows. */
+const GROUP_GAP = 40;
+const CAPTION_ROOM = 24;
 /** Points each curved piece is checked at. */
 const CURVE_CHECKS = 12;
 
@@ -790,8 +798,12 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     const width = gap < 0 ? 0 : columnWidth[gap]!;
     const labels = Math.max(width, ...(gapLabels.get(gap) ?? []).map((label) => label.right)) + GAP_PAD - width;
     const lanes = lanesWidth(gap) === 0 ? 0 : laneFloor(gap) + lanesWidth(gap) + GAP_PAD - width;
-    return Math.max(gap === columns - 1 || gap < 0 ? FLOW.edge : GAP_MIN, labels, lanes);
+    // The steps whose order is not stated stand apart: the gap before them is wider.
+    const apart = gap >= 0 && gap === firstUnordered - 1 ? GROUP_GAP : 0;
+    return Math.max(gap === columns - 1 || gap < 0 ? FLOW.edge : GAP_MIN, labels, lanes) + apart;
   };
+  const unorderedColumns = flow.steps.filter((step) => step.number === null).map(columnOf);
+  const firstUnordered = unorderedColumns.length > 0 ? Math.min(...unorderedColumns) : -1;
   const margin = gapWidth(-1);
   const columnLeft: number[] = [];
   let x = margin;
@@ -812,7 +824,8 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     if (said.chips.length > 0) rowLines[rowOf(step)]!.chips = true;
     if (said.takes) rowLines[rowOf(step)]!.takes = true;
   }
-  let rowTop = 0;
+  // A caption over the steps whose order is not stated takes a band above every row.
+  let rowTop = firstUnordered >= 0 ? CAPTION_ROOM : 0;
   const rowPlaces: FlowRowPlace[] = rows.map((row, index) => {
     const skip = skipLanes[index]! > 0 ? 8 + skipLanes[index]! * ROW_LANE : 0;
     let above: number = FLOW.above;
@@ -973,7 +986,10 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
   });
 
   checkClearance(settledSteps, settledArrows, columnLeft, rowPlaces, work);
-  return { columns, width, height: rowTop, rows: rowPlaces, steps: settledSteps, arrows: settledArrows, work };
+  const unordered = firstUnordered >= 0
+    ? { text: words.orderNotStated, box: box(columnLeft[firstUnordered]!, 4, measure(words.orderNotStated, 'label'), FLOW.labelHeight), at: firstUnordered }
+    : null;
+  return { columns, width: Math.max(width, Math.ceil((unordered?.box.right ?? 0) + FLOW.edge)), height: rowTop, rows: rowPlaces, steps: settledSteps, arrows: settledArrows, work, unordered };
 }
 
 /**
@@ -1105,7 +1121,9 @@ export function spreadFlow(settled: SettledFlow, room: number): FlowGeometry {
       : null;
     return { index: arrow.index, arrow: arrow.arrow, from: arrow.arrow.from, to: arrow.arrow.to, route: arrow.route, d: pathData(body), points, start, end, head, length: pathLength(points), label, pieces };
   });
-  return { width: Math.ceil(settled.width + extra * Math.max(0, settled.columns - 1)), height: settled.height, rows: settled.rows, steps, arrows, gates, marks, words };
+  const unordered = settled.unordered ? { text: settled.unordered.text, box: movedBox(settled.unordered.box, settled.unordered.at) } : null;
+  if (unordered) words.push({ owner: 'unordered', box: unordered.box });
+  return { width: Math.ceil(settled.width + extra * Math.max(0, settled.columns - 1)), height: settled.height, rows: settled.rows, steps, arrows, gates, marks, words, unordered };
 }
 
 /** `settleFlow` then `spreadFlow`: one process drawn for `room`. */

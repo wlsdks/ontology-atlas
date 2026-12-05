@@ -18,6 +18,8 @@
 //!   to a step still on the way is a return; the layers are the longest way from a first step
 //!   along every other arrow, and the steps are in layer order, then in the order the walk
 //!   reached them.
+//! - A step no `then` enters or leaves has no stated order: it comes after every ordered step,
+//!   one layer past the last, with no `number`; the ordered steps are numbered from 1 in order.
 //! - The bases a step rests on are those of its standing `part_of` claims naming the process, of
 //!   the arrows that touch it, and of its standing `done_by` claims.
 //! - `skips`: for an arrow with no written claim, the steps that lie on a written way from its
@@ -92,8 +94,12 @@ pub struct ProcessFlow {
 pub struct FlowStep {
     pub slug: String,
     pub title: String,
-    /// The longest way from a first step, returns left out; a first step is 0.
+    /// The longest way from a first step, returns left out; a first step is 0. A step whose
+    /// order is not stated stands one layer after the last ordered one.
     pub layer: usize,
+    /// Its place among the steps whose order is stated, from 1; `None` when no `then` enters or
+    /// leaves it, so nothing says where it comes.
+    pub number: Option<usize>,
     /// The standing `done_by` answers.
     pub doers: Vec<FlowLink>,
     /// The row the step is drawn in: its first doer, or with none of its own the process's doer
@@ -218,6 +224,8 @@ pub struct FlowCount {
     pub by_basis: Vec<BasisCount>,
     /// Its steps, the process itself left out when a `then` puts it on its own path.
     pub steps: usize,
+    /// The steps some `then` enters or leaves: those with a `number`.
+    pub ordered: usize,
     /// The standing `steps` answers that differ from that count, each with the bases whose count
     /// it differs from.
     pub differing_claims: Vec<FlowValue>,
@@ -610,6 +618,7 @@ impl<'a> FlowReading<'a> {
                 slug: self.slug(at).to_string(),
                 title: self.folder.title_of(self.slug(at)).to_string(),
                 layer: walked.layers.get(node).copied().unwrap_or_default(),
+                number: None,
                 row: doers
                     .first()
                     .map(|doer| doer.slug.clone())
@@ -626,11 +635,42 @@ impl<'a> FlowReading<'a> {
                 only_written: only_written_at(node),
             })
         };
-        let flow_steps: Vec<FlowStep> = walked
+        // A step no `then` enters or leaves has no stated order: it comes after the ordered
+        // steps, one layer past the last, and takes no number.
+        let mut touched = vec![false; nodes.len()];
+        for arrow in &arrows {
+            for end in [arrow.from, arrow.to] {
+                if let Some(seen) = touched.get_mut(end) {
+                    *seen = true;
+                }
+            }
+        }
+        let is_touched = |node: &usize| touched.get(*node) == Some(&true);
+        let after_ordered = walked
             .order
             .iter()
+            .filter(|node| is_touched(node))
+            .filter_map(|node| walked.layers.get(*node))
+            .max()
+            .map_or(0, |layer| layer + 1);
+        let ordered_nodes = walked.order.iter().filter(|node| is_touched(node));
+        let unordered_nodes = walked.order.iter().filter(|node| !is_touched(node));
+        let mut flow_steps: Vec<FlowStep> = ordered_nodes
             .filter_map(|node| step_of(*node))
+            .enumerate()
+            .map(|(position, step)| FlowStep {
+                number: Some(position + 1),
+                ..step
+            })
             .collect();
+        flow_steps.extend(
+            unordered_nodes
+                .filter_map(|node| step_of(*node))
+                .map(|step| FlowStep {
+                    layer: after_ordered,
+                    ..step
+                }),
+        );
         let slug_of_node = |node: usize| nodes.get(node).map(|at| self.slug(*at).to_string());
 
         let mut arrow_order: Vec<usize> = (0..arrows.len()).collect();
@@ -817,6 +857,7 @@ impl<'a> FlowReading<'a> {
             .collect();
 
         let step_count = counted.len();
+        let ordered_count = counted.iter().filter(|step| step.number.is_some()).count();
         ProcessFlow {
             slug: process_slug.to_string(),
             title: self.folder.title_of(process_slug).to_string(),
@@ -828,6 +869,7 @@ impl<'a> FlowReading<'a> {
             goals,
             count: FlowCount {
                 steps: step_count,
+                ordered: ordered_count,
                 by_basis,
                 differing_claims,
             },
@@ -1183,6 +1225,42 @@ mod tests {
         let two = process(&flow, "two-doers");
         assert_eq!(two.steps[0].row, None);
         assert_eq!(two.rows, [None]);
+    }
+
+    #[test]
+    fn a_step_no_then_touches_comes_after_the_ordered_ones_with_no_number() {
+        let flow = organization_flow(
+            &folder(&[
+                work("orders", &[]),
+                work("merge", &[link("part_of", "orders")]),
+                work("take", &[link("part_of", "orders"), link("then", "pack")]),
+                work("pack", &[link("part_of", "orders"), link("then", "ship")]),
+                work("ship", &[link("part_of", "orders")]),
+            ]),
+            TODAY,
+        );
+        let drawn = process(&flow, "orders");
+        let steps: Vec<(&str, usize, Option<usize>)> = drawn
+            .steps
+            .iter()
+            .map(|step| {
+                (
+                    step.slug.trim_start_matches("organization/work/"),
+                    step.layer,
+                    step.number,
+                )
+            })
+            .collect();
+        assert_eq!(
+            steps,
+            [
+                ("take", 0, Some(1)),
+                ("pack", 1, Some(2)),
+                ("ship", 2, Some(3)),
+                ("merge", 3, None),
+            ]
+        );
+        assert_eq!((drawn.count.steps, drawn.count.ordered), (4, 3));
     }
 
     #[test]

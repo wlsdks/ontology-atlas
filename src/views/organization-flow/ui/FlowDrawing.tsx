@@ -189,6 +189,11 @@ export function FlowDrawing({ geometry, emphasis, selected, hovered, onHover, on
           </span>
         ));
       })}
+      {geometry.unordered ? (
+        <span data-testid="flow-unordered-caption" className="absolute whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]" style={{ ...at(geometry.unordered.box.left, geometry.unordered.box.top), lineHeight: `${FLOW.labelHeight}px` }}>
+          {geometry.unordered.text}
+        </span>
+      ) : null}
       {geometry.steps.map((step) => (
         <StepWords key={step.slug} step={step} emphasis={emphasis} differsWord={differsWord} pastDue={t('flow.pastDue')} due={(date) => t('due', { date })} />
       ))}

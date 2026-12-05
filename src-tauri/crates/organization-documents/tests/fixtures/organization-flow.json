@@ -8,6 +8,7 @@
           "slug": "organization/work/register-the-claim",
           "title": "Register the claim",
           "layer": 0,
+          "number": 1,
           "doers": [
             {
               "slug": "organization/roles/intake-clerk",
@@ -40,6 +41,7 @@
           "slug": "organization/work/check-the-policy",
           "title": "Check the policy",
           "layer": 1,
+          "number": 2,
           "doers": [
             {
               "slug": "organization/roles/claims-handler",
@@ -71,6 +73,7 @@
           "slug": "organization/work/inspect-the-photos",
           "title": "Inspect the damage photos",
           "layer": 2,
+          "number": 3,
           "doers": [
             {
               "slug": "organization/roles/warehouse-desk",
@@ -95,6 +98,7 @@
           "slug": "organization/work/assess-the-amount",
           "title": "Assess the amount",
           "layer": 3,
+          "number": 4,
           "doers": [
             {
               "slug": "organization/roles/claims-handler",
@@ -132,6 +136,7 @@
           "slug": "organization/work/pay-the-claim",
           "title": "Pay the claim",
           "layer": 4,
+          "number": 5,
           "doers": [],
           "row": "organization/roles/claims-team-lead",
           "systems": [
@@ -353,6 +358,7 @@
           }
         ],
         "steps": 5,
+        "ordered": 5,
         "differingClaims": [
           {
             "value": "4",
@@ -371,6 +377,7 @@
           "slug": "organization/work/enter-the-details",
           "title": "Enter the customer's details",
           "layer": 0,
+          "number": 1,
           "doers": [
             {
               "slug": "organization/roles/sales-clerk",
@@ -394,6 +401,23 @@
           "slug": "organization/work/print-the-documents",
           "title": "Print the policy documents",
           "layer": 1,
+          "number": 2,
+          "doers": [],
+          "row": null,
+          "systems": [],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "said"
+          ],
+          "onlyWritten": false,
+          "noDoer": true
+        },
+        {
+          "slug": "organization/work/file-a-copy",
+          "title": "File a copy of the policy",
+          "layer": 2,
+          "number": null,
           "doers": [],
           "row": null,
           "systems": [],
@@ -434,10 +458,11 @@
         "byBasis": [
           {
             "basis": "said",
-            "steps": 2
+            "steps": 3
           }
         ],
-        "steps": 2,
+        "steps": 3,
+        "ordered": 2,
         "differingClaims": []
       }
     }

@@ -69,6 +69,12 @@ test.describe("organization flow", () => {
     // The step the manual names no doer for stands in the process's one doer's row, said so.
     await expect(steps.last()).toHaveAccessibleName(/^Step 5 of 5, Pay the claim, done by Claims team lead, as the whole process is; not stated for this step$/);
 
+    // A step no then touches stands after the ordered ones and carries no number.
+    await page.locator('[data-testid="flow-process"][data-process="organization/work/open-a-policy"]').click();
+    await expect(page.getByTestId("flow-unordered-caption")).toHaveText("Order not stated");
+    await expect(steps.first()).toHaveAccessibleName(/^Step 1 of 2, /);
+    await expect(steps.last()).toHaveAccessibleName(/^Order not stated, File a copy of the policy, who does it is not known yet$/);
+
     // Reading the drawing starts no agent.
     expect((await bridgeState(page)).commands.filter((command) => command === "acp_start" || command === "acp_send")).toEqual([]);
 

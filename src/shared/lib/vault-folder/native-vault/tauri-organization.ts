@@ -749,8 +749,10 @@ export interface FlowValue {
 export interface FlowStep {
   slug: string;
   title: string;
-  /** The longest way from a first step, returns left out; a first step is 0. */
+  /** The longest way from a first step, returns left out; a first step is 0. A step whose order is not stated stands one layer after the last ordered one. */
   layer: number;
+  /** Its place among the steps whose order is stated, from 1; `null` when no `then` enters or leaves it. */
+  number: number | null;
   doers: FlowLink[];
   /**
    * The row the step is drawn in: its first doer's slug, or with none of its own the process's
@@ -819,6 +821,8 @@ export interface ProcessFlow {
     byBasis: Array<{ basis: Basis; steps: number }>;
     /** Its steps, the process itself left out. */
     steps: number;
+    /** The steps some `then` enters or leaves: those with a `number`. */
+    ordered: number;
     differingClaims: FlowValue[];
   };
 }

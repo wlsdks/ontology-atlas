@@ -157,6 +157,16 @@
       "pastDue": false
     },
     {
+      "slug": "organization/work/file-a-copy",
+      "type": "work",
+      "title": "File a copy of the policy",
+      "home": null,
+      "notKnown": [
+        "done_by"
+      ],
+      "pastDue": false
+    },
+    {
       "slug": "organization/work/handle-a-damage-claim",
       "type": "work",
       "title": "Handle a damage claim",
@@ -378,6 +388,15 @@
       "from": "organization/work/enter-the-details",
       "says": "then",
       "to": "organization/work/print-the-documents",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/file-a-copy",
+      "says": "part_of",
+      "to": "organization/work/open-a-policy",
       "bases": [
         "said"
       ],

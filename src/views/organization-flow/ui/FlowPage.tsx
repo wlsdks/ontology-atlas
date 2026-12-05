@@ -238,6 +238,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
     due: (date) => t('due', { date: format.date(date) }),
     decides: (who) => t('flow.decides', { who }),
     goal: goalLines,
+    orderNotStated: t('flow.orderNotStated'),
   }), [format, goalLines, t]);
   // The room the drawing may spread over is the body's, panel or not, so opening the panel moves nothing in it.
   const [room, setRoom] = useState(0);
@@ -307,7 +308,9 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
 
   const stepName = (step: StepPlace) => {
     const doers = step.step.doers.map((doer) => doer.title).join(', ');
-    const values = { number: step.index + 1, count: flow.count.steps, title: step.step.title };
+    // Numbered among the ordered steps only: a step no then touches says its order is not stated.
+    const position = step.step.number === null ? t('flow.orderNotStated') : t('flow.stepOrdinal', { number: step.step.number, count: flow.count.ordered });
+    const values = { position, title: step.step.title };
     if (doers) return t('flow.stepName', { ...values, doers });
     const processDoer = step.step.row ? flow.rows.find((row) => row?.slug === step.step.row)?.title : null;
     return processDoer ? t('flow.stepNameProcessDoer', { ...values, doer: processDoer }) : t('flow.stepNameNoDoer', values);
