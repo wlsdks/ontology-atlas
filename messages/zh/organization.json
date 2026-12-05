@@ -600,7 +600,10 @@
         "changedSince": "文件在之后被修改过，因此没有撤销任何内容。",
         "undoLinked": "另一个文档连到了这个文档，因此没有撤销任何内容。请先撤销那个关系。",
         "general": "无法保存，没有写入任何内容。",
-        "undoGeneral": "无法撤销，没有更改任何内容。"
+        "undoGeneral": "无法撤销，没有更改任何内容。",
+        "partOfRing": "这样连接会让一项工作经由其中的步骤归属于它自己。",
+        "thenAcrossProcesses": "下一步连接同一流程中的两个步骤，而这两个不是同一流程的步骤。",
+        "thenWithOwnProcess": "下一步连接两个步骤，而其中一个是另一个所属的流程。"
       },
       "says": {
         "part_of": "{from} 归属于 {to}",

@@ -600,7 +600,10 @@
         "changedSince": "The file was changed since, so nothing was undone.",
         "undoLinked": "Another document links to this one, so nothing was undone. Undo that relation first.",
         "general": "This could not be saved, and nothing was written.",
-        "undoGeneral": "This could not be undone, and nothing was changed."
+        "undoGeneral": "This could not be undone, and nothing was changed.",
+        "partOfRing": "This would make a piece of work part of itself, through the steps already inside it.",
+        "thenAcrossProcesses": "A next step joins two steps of one process, and these two are not steps of the same process.",
+        "thenWithOwnProcess": "A next step joins two steps, and one of these is the process the other is a step of."
       },
       "says": {
         "part_of": "{from} is part of {to}",

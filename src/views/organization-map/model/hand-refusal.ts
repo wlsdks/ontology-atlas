@@ -30,7 +30,27 @@ const SENTENCES = {
   'undo-linked': 'undoLinked',
 } as const satisfies Record<string, string>;
 
-export type RefusalSentence = (typeof SENTENCES)[keyof typeof SENTENCES] | 'fileChanged' | 'general' | 'undoGeneral';
+/**
+ * The judge's order rules, which read other documents: a relation made by hand that breaks one is
+ * refused as `judged` with the rule's code, and is told in the rule's own words.
+ */
+const ORDER_SENTENCES = {
+  'part-of-ring': 'partOfRing',
+  'then-across-processes': 'thenAcrossProcesses',
+  'then-with-own-process': 'thenWithOwnProcess',
+} as const satisfies Record<string, string>;
+
+export type RefusalSentence = (typeof SENTENCES)[keyof typeof SENTENCES] | (typeof ORDER_SENTENCES)[keyof typeof ORDER_SENTENCES] | 'fileChanged' | 'general' | 'undoGeneral';
+
+/** The first order rule among a `judged` refusal's problems (`<code> <location>; …`). */
+function orderSentence(detail: string): RefusalSentence | null {
+  for (const problem of detail.split(';')) {
+    const code = problem.trim().split(' ')[0] ?? '';
+    const sentence = (ORDER_SENTENCES as Record<string, RefusalSentence>)[code];
+    if (sentence) return sentence;
+  }
+  return null;
+}
 
 const FIELDS: Partial<Record<string, RefusalField>> = {
   type: 'type',
@@ -66,6 +86,8 @@ export function readHandRefusal(error: unknown, options: { undo?: boolean } = {}
   const general: RefusalSentence = options.undo ? 'undoGeneral' : 'general';
   if (isFileChanged(error)) return { sentence: 'fileChanged', field: 'general', code: null, taken: null };
   const refusal = handRefusalOf(error);
+  const order = refusal?.code === 'judged' ? orderSentence(refusal.detail) : null;
+  if (order) return { sentence: order, field: 'relation', code: null, taken: null };
   const sentence = refusal ? (SENTENCES as Record<string, RefusalSentence>)[refusal.code] : undefined;
   if (!refusal || !sentence) return { sentence: general, field: 'general', code: raw, taken: null };
   const { code, detail } = refusal;
