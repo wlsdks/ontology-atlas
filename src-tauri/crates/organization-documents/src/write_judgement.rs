@@ -16,7 +16,10 @@ use crate::deliverable_file::{is_deliverable_path, mine_of, DELIVERABLES_DIR, MI
 use crate::document_judgement::{cited_sources, judge_document, Problem, MEASURE_REFUSALS};
 use crate::folder_read::{folder_types, FolderRead};
 use crate::organization_document::{my_reading_of, OrganizationDocument, RawClaim};
-use crate::shape::{type_of_document_slug, DocumentType, MeasureWord, ORGANIZATION_DIR, RULED_OUT};
+use crate::shape::{
+    type_of_document_slug, DocumentType, MeasureWord, JUDGED, ORGANIZATION_DIR, RULED_OUT, SAMPLE,
+    UNIT,
+};
 use crate::source_text::SourceText;
 
 /// What is at the path a write names, before the write.
@@ -173,9 +176,19 @@ pub fn judge_write(
     WriteJudgement { refused, set_aside }
 }
 
+/// The key a measure-shape code is about, for the codes a key's own value can cause.
+fn key_of_code(code: &str) -> Option<&'static str> {
+    match code {
+        "unit-not-on-measure" => Some(UNIT),
+        "sample-not-on-reading" | "bad-sample" => Some(SAMPLE),
+        "judged-not-on-target" | "bad-date:judged" => Some(JUDGED),
+        _ => None,
+    }
+}
+
 /// When `problem` is a measure word's shape on one of the four words' claims, that claim's fields
 /// and the problem's code. A measure key on another claim (`unit` on a fact) is set aside as any
-/// unknown key is.
+/// unknown key is, and a measure key written empty as an empty `since` or `until` is.
 fn measure_shape_problem(
     document: &OrganizationDocument,
     problem: Problem,
@@ -187,6 +200,12 @@ fn measure_shape_problem(
     let claim = document
         .claims()
         .get(number.parse::<usize>().ok()?.checked_sub(1)?)?;
+    let written_empty = key_of_code(&problem.code)
+        .and_then(|key| claim.get(key))
+        .is_some_and(|value| !value.is_filled());
+    if written_empty {
+        return None;
+    }
     claim
         .text("says")
         .and_then(MeasureWord::parse)
@@ -522,6 +541,84 @@ mod tests {
         assert_eq!(
             codes("organization/goals/faster.md", goal, CurrentFile::Absent),
             (vec!["unit-not-on-measure".into()], vec![])
+        );
+    }
+
+    #[test]
+    fn a_measure_key_written_empty_is_set_aside_as_an_empty_since_is_and_a_bad_one_refused() {
+        const GOAL: &str = "organization/goals/faster.md";
+        let goal = |says: &str, value: &str, extra: &str| {
+            format!("---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n  - says: {says}\n    name: days to decide\n    value: \"{value}\"\n{extra}    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"above 500\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+        };
+        let set_aside = |code: &str| (Vec::<String>::new(), vec![code.to_string()]);
+        let refused = |code: &str| (vec![code.to_string()], Vec::<String>::new());
+        assert_eq!(
+            codes(
+                GOAL,
+                &goal("measure", "days", "    since:\n"),
+                CurrentFile::Absent
+            ),
+            set_aside("bad-date:since")
+        );
+        for empty in ["", " \"\""] {
+            let cases = [
+                (
+                    "reading",
+                    "14",
+                    format!("    sample:{empty}\n"),
+                    "bad-sample",
+                ),
+                (
+                    "at_most",
+                    "10",
+                    format!("    judged:{empty}\n"),
+                    "bad-date:judged",
+                ),
+                (
+                    "reading",
+                    "14",
+                    format!("    unit:{empty}\n"),
+                    "unit-not-on-measure",
+                ),
+                (
+                    "measure",
+                    "days",
+                    format!("    sample:{empty}\n"),
+                    "sample-not-on-reading",
+                ),
+            ];
+            for (says, value, extra, code) in cases {
+                assert_eq!(
+                    codes(GOAL, &goal(says, value, &extra), CurrentFile::Absent),
+                    set_aside(code),
+                    "{says} {extra}"
+                );
+            }
+            assert_eq!(
+                codes(
+                    GOAL,
+                    &goal("measure", "days", &format!("    unit:{empty}\n")),
+                    CurrentFile::Absent
+                ),
+                (vec![], vec![]),
+                "an empty unit is no unit"
+            );
+        }
+        assert_eq!(
+            codes(
+                GOAL,
+                &goal("reading", "14", "    sample: many\n"),
+                CurrentFile::Absent
+            ),
+            refused("bad-sample")
+        );
+        assert_eq!(
+            codes(
+                GOAL,
+                &goal("at_most", "10", "    judged: soon\n"),
+                CurrentFile::Absent
+            ),
+            refused("bad-date:judged")
         );
     }
 

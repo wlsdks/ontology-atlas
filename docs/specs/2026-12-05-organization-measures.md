@@ -391,3 +391,6 @@ never reaches the answer.
 - 2026-12-05: a write is refused only for a measure claim's shape the file on disk did not
   already break the same way; one already there is set aside, so an old bad reading no
   longer refuses every later write to its goal, and a measure key on a fact is set aside.
+  `sample`, `judged` or `unit` written with no value is judged as an empty `since` or
+  `until` is: present, its value judged by its own rule, and the claim set aside, not
+  refused.

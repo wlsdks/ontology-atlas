@@ -643,8 +643,12 @@ A write that brings a measure claim breaking its shape is refused, so every
 reading it adds can be drawn. The same claim with the same problem already on
 disk is set aside instead, as other shape problems are, so one old bad claim
 does not refuse every later write to its goal; `unit`, `sample` or `judged` on
-a claim that is not one of the four words is set aside too. At the read the
-overview lists such a claim with its problems and leaves it out. Every other problem of a measure
+a claim that is not one of the four words is set aside too. So is one of the
+three keys written with no value (`sample:` or `sample: ""`): as an empty
+`since` or `until` is, the key is there and its value is judged (an empty
+`sample` is `bad-sample`, an empty `judged` is `bad-date:judged`, an empty
+`unit` on a measure is no unit), and the claim is set aside, never refused. At
+the read the overview lists such a claim with its problems and leaves it out. Every other problem of a measure
 claim (a quote not in its source, a speaker who is not a role) is set aside as
 any claim's is.
 
