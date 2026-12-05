@@ -272,7 +272,7 @@ screen and in every other place that names them.
 |---|---|
 | No goal in the folder | A stage: the chart's axes faint, "A measure belongs to a goal. Read your sources in Organization first." with the link |
 | Goals, no measure | A stage: the goals' titles as a short list, and "Find measures in the sources" |
-| A turn running | The list stays usable; the goal being written shows the working mark; new rows arrive as the files change |
+| A turn running | The list stays usable; the find action reads "Finding measures…" and cannot be pressed again; new rows arrive as the files change. No goal carries a working mark of its own |
 | No agent connected | "Find measures in the sources" is replaced by the sentence the app uses elsewhere for it, linking to Agents; "Add a value" and everything read stay available |
 | The list is being read, or could not be | The wait mark and what is being read; a failed read shows its reason and Read again |
 | A measure with one reading | The dot, the target line if any, and the `one-reading` caution: no line is drawn from a single point |
@@ -372,8 +372,13 @@ never reaches the answer.
 7. Pressing a reading's dot shows its quote and file; with the keyboard alone every reading
    is reachable and Escape returns to the row.
 8. "Find measures in the sources" against a real agent on the hand-test folder writes at
-   least one measure with a reading whose quote is found in its source, and writes nothing
-   outside goal documents (the turn's write rule refuses it, with a test).
+   least one measure with a reading whose quote is found in its source. That it writes only
+   on goal documents is asked in the request, not enforced: the turn's write rule refuses a
+   write outside `organization/` (with a test), and the judge refuses a measure claim that
+   breaks its shape or whose quote is not in its source.
+
+The real-agent runs of criteria 6 and 8 are still owed: the lead does them in the installed
+app after the merge.
 9. "Add a value" writes a note, a reading and a read-log entry that pass the judge; Undo
    removes all three; `about 14` typed as the number is refused in words beside the field.
 
@@ -425,3 +430,8 @@ never reaches the answer.
   of at most 10. The verdict now carries `gap` and the sentence says it; a target with no
   judged day says so. A new measure's value form opens on its name, and each goal on the
   stage for goals without a measure opens that form.
+- 2026-12-05: criterion 8 says what was built: writing only on goal documents is asked, not
+  enforced; the write rule keeps the turn inside `organization/` and the judge refuses a broken
+  shape or quote. The real-agent runs of criteria 6 and 8 are owed, by the lead in the
+  installed app after the merge. "A turn running" says what shows: the find action's own
+  state, and no working mark on a goal.
