@@ -266,6 +266,77 @@ pub fn fact_name_key(name: &str) -> String {
     squash(&compatible.to_lowercase())
 }
 
+/// What a goal's measure says (`docs/specs/2026-12-05-organization-measures.md`, "The shape"):
+/// what is counted, one value read on one day, or the value to reach. Said on a goal only, each
+/// with a `name` (compared as a fact's name is) and a `value`, never a `to`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MeasureWord {
+    Measure,
+    Reading,
+    AtMost,
+    AtLeast,
+}
+
+impl MeasureWord {
+    pub const ALL: [MeasureWord; 4] = [Self::Measure, Self::Reading, Self::AtMost, Self::AtLeast];
+
+    pub fn parse(says: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|word| word.name() == says)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Measure => "measure",
+            Self::Reading => "reading",
+            Self::AtMost => "at_most",
+            Self::AtLeast => "at_least",
+        }
+    }
+
+    /// `at_most` or `at_least`: the value a measure must reach.
+    pub fn is_target(self) -> bool {
+        matches!(self, Self::AtMost | Self::AtLeast)
+    }
+}
+
+/// The longest definition of what a measure counts, in visible characters.
+pub const MEASURE_VALUE_MAX_CHARS: usize = 200;
+/// The longest unit, in visible characters.
+pub const UNIT_MAX_CHARS: usize = 12;
+/// The keys only one of the measure words may carry: `unit` on `measure`, `sample` on `reading`,
+/// `judged` on a target.
+pub const UNIT: &str = "unit";
+pub const SAMPLE: &str = "sample";
+pub const JUDGED: &str = "judged";
+
+/// A reading's or a target's value as a number: an optional leading minus, ASCII digits, and an
+/// optional decimal point with digits after it. Nothing else (`about 14`, `14 days`, `3,500`,
+/// `1e3`, `.5`, `14.`), and nothing too large to be a finite number.
+pub fn plain_number(text: &str) -> Option<f64> {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let (whole, fraction) = match digits.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (digits, None),
+    };
+    let all_digits =
+        |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let shaped = all_digits(whole) && fraction.is_none_or(all_digits);
+    shaped
+        .then(|| text.parse::<f64>().ok())
+        .flatten()
+        .filter(|number| number.is_finite())
+}
+
+/// A reading's `sample`: a whole number of cases, at least one, in ASCII digits.
+pub fn positive_whole_number(text: &str) -> Option<u32> {
+    let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    digits
+        .then(|| text.parse::<u32>().ok())
+        .flatten()
+        .filter(|number| *number > 0)
+}
+
 /// The relation whose newest claim is its answer: a commitment moves forward by nature.
 pub const STATE: &str = "state";
 pub const ENDED: &str = "ended";
@@ -294,7 +365,7 @@ pub fn is_closed_state(state: &str) -> bool {
 /// The frontmatter keys a document may carry.
 pub const DOCUMENT_KEYS: [&str; 4] = ["type", "title", "summary", "claims"];
 /// The keys a claim may carry.
-pub const CLAIM_KEYS: [&str; 12] = [
+pub const CLAIM_KEYS: [&str; 15] = [
     "says",
     "name",
     "to",
@@ -307,6 +378,9 @@ pub const CLAIM_KEYS: [&str; 12] = [
     "since",
     "until",
     "ruled_out",
+    UNIT,
+    SAMPLE,
+    JUDGED,
 ];
 pub const RULED_OUT: &str = "ruled_out";
 /// The body's sections, always, in this order.
@@ -417,6 +491,61 @@ mod tests {
         }
         assert_eq!(visible_text("\u{200B}\u{FEFF}\u{7}"), "");
         assert_eq!(visible_text("a\nb"), "a b");
+    }
+
+    #[test]
+    fn a_plain_number_is_digits_with_an_optional_minus_and_decimal_part_and_nothing_else() {
+        for (text, number) in [
+            ("14", 14.0),
+            ("11.2", 11.2),
+            ("-3", -3.0),
+            ("0.72", 0.72),
+            ("007", 7.0),
+        ] {
+            assert_eq!(plain_number(text), Some(number), "{text}");
+        }
+        let too_large = format!("1{}", "0".repeat(400));
+        for refused in [
+            "about 14",
+            "14 days",
+            "3,500",
+            "1e3",
+            ".5",
+            "14.",
+            "+14",
+            "- 3",
+            "",
+            "-",
+            "1.2.3",
+            "\u{661}4",
+            "NaN",
+            "inf",
+            too_large.as_str(),
+        ] {
+            assert_eq!(plain_number(refused), None, "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn a_sample_is_a_whole_number_of_one_case_or_more() {
+        assert_eq!(positive_whole_number("412"), Some(412));
+        assert_eq!(positive_whole_number("1"), Some(1));
+        for refused in ["0", "-4", "4.0", "+4", "", "four", "99999999999"] {
+            assert_eq!(positive_whole_number(refused), None, "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn the_four_measure_words_name_themselves_back_and_two_are_targets() {
+        for word in MeasureWord::ALL {
+            assert_eq!(MeasureWord::parse(word.name()), Some(word));
+        }
+        assert_eq!(MeasureWord::parse("fact"), None);
+        let targets: Vec<_> = MeasureWord::ALL
+            .into_iter()
+            .filter(|word| word.is_target())
+            .collect();
+        assert_eq!(targets, [MeasureWord::AtMost, MeasureWord::AtLeast]);
     }
 
     #[test]

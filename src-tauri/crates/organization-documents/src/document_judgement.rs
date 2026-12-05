@@ -8,10 +8,12 @@ use serde::Serialize;
 
 use crate::organization_document::{ClaimsField, OrganizationDocument, RawClaim};
 use crate::shape::{
-    commitment_state_rank, fact_name, fact_name_key, fact_says, is_date, relation, visible_text,
-    AnswerKind, Basis, DocumentType, CLAIM_KEYS, DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE,
-    FACT, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, ORGANIZATION_DIR,
-    QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, RULED_OUT, SECTIONS, STATE,
+    commitment_state_rank, fact_name, fact_name_key, fact_says, is_date, plain_number,
+    positive_whole_number, relation, visible_text, AnswerKind, Basis, DocumentType, MeasureWord,
+    CLAIM_KEYS, DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE, FACT, FACT_NAME_MAX_CHARS,
+    FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, JUDGED, MEASURE_VALUE_MAX_CHARS, ORGANIZATION_DIR,
+    QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, RULED_OUT, SAMPLE, SECTIONS, STATE, UNIT,
+    UNIT_MAX_CHARS,
 };
 use crate::source_text::{squash, SourceText};
 
@@ -37,6 +39,21 @@ impl Problem {
         }
     }
 }
+
+/// The codes of a measure word's shape: a write that brings one is refused, never set aside, so
+/// every reading in the folder can be drawn.
+pub const MEASURE_REFUSALS: [&str; 10] = [
+    "measure-not-on-goal",
+    "measure-value",
+    "measure-without-name",
+    "measure-too-long",
+    "measure-value-not-a-number",
+    "unit-not-on-measure",
+    "sample-not-on-reading",
+    "judged-not-on-target",
+    "bad-sample",
+    "bad-date:judged",
+];
 
 /// A claim that passed every check.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,13 +92,33 @@ impl Claim {
     }
 }
 
+/// A goal's claim in one of the four measure words that passed every check. It is never among a
+/// document's [`DocumentJudgement::claims`], so no answer that lists relations sees it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MeasureClaim {
+    /// The claim as every claim is judged: `says` is the word, `answer` the value's visible text.
+    /// Its `relation` is past the table's rows and means nothing here.
+    pub claim: Claim,
+    pub word: MeasureWord,
+    /// The measure's name as written, its visible text.
+    pub name: String,
+    /// A reading's or a target's value; `None` for a `measure`.
+    pub number: Option<f64>,
+    pub unit: Option<String>,
+    pub sample: Option<u32>,
+    pub judged: Option<String>,
+}
+
 /// What the judge found in one document.
 #[derive(Debug, Clone, Default)]
 pub struct DocumentJudgement {
     /// `None` when the type is not one of the seven.
     pub kind: Option<DocumentType>,
     pub problems: Vec<Problem>,
+    /// Every kept claim but a measure's: the claims every answer about relations and facts reads.
     pub claims: Vec<Claim>,
+    /// A goal's kept claims in the four measure words, in the document's order.
+    pub measure_claims: Vec<MeasureClaim>,
 }
 
 /// The type each document of the folder states, by slug; `None` for a type that is not one of
@@ -118,7 +155,7 @@ pub fn judge_document(
         return DocumentJudgement {
             kind: None,
             problems,
-            claims: Vec::new(),
+            ..DocumentJudgement::default()
         };
     };
     let parts: Vec<&str> = slug.split('/').collect();
@@ -166,12 +203,23 @@ pub fn judge_document(
         ));
     }
     let mut claims = Vec::new();
+    let mut measure_claims = Vec::new();
     for (index, raw) in document.claims().iter().enumerate() {
         let location = format!("{slug} claim {}", index + 1);
         let before = problems.len();
-        let claim = judge_claim(&location, index, kind, raw, folder, sources, &mut problems);
-        if let Some(claim) = claim.filter(|_| problems.len() == before) {
-            claims.push(claim);
+        let judged = judge_claim(&location, index, kind, raw, folder, sources, &mut problems);
+        match judged.filter(|_| problems.len() == before) {
+            Some((claim, None)) => claims.push(claim),
+            Some((claim, Some(keys))) => measure_claims.push(MeasureClaim {
+                claim,
+                word: keys.word,
+                name: keys.name,
+                number: keys.number,
+                unit: keys.unit,
+                sample: keys.sample,
+                judged: keys.judged,
+            }),
+            None => {}
         }
     }
     name_facts(&mut claims);
@@ -179,6 +227,96 @@ pub fn judge_document(
         kind: Some(kind),
         problems,
         claims,
+        measure_claims,
+    }
+}
+
+/// What a measure word's claim carries beside every claim's keys.
+struct MeasureKeys {
+    word: MeasureWord,
+    name: String,
+    number: Option<f64>,
+    unit: Option<String>,
+    sample: Option<u32>,
+    judged: Option<String>,
+}
+
+/// The measure's name, value and own keys, or the problems with them: a name as a fact's, a
+/// definition of at most [`MEASURE_VALUE_MAX_CHARS`], a unit of at most [`UNIT_MAX_CHARS`], a
+/// reading's or a target's value a plain number, a sample a positive whole number, a judged day a
+/// date.
+fn judge_measure(
+    raw: &RawClaim,
+    word: MeasureWord,
+    value: &str,
+    report: &mut impl FnMut(String, String),
+) -> MeasureKeys {
+    let name = visible_text(raw.text("name").unwrap_or_default());
+    let name_chars = name.chars().count();
+    if name_chars < FACT_NAME_MIN_CHARS {
+        report(
+            "measure-without-name".into(),
+            format!(
+                "a {} needs a name of {FACT_NAME_MIN_CHARS} to {FACT_NAME_MAX_CHARS} characters",
+                word.name()
+            ),
+        );
+    }
+    let mut too_long = Vec::new();
+    if name_chars > FACT_NAME_MAX_CHARS {
+        too_long.push(format!(
+            "name {name_chars} characters, at most {FACT_NAME_MAX_CHARS}"
+        ));
+    }
+    let value = visible_text(value);
+    let value_chars = value.chars().count();
+    if word == MeasureWord::Measure && value_chars > MEASURE_VALUE_MAX_CHARS {
+        too_long.push(format!(
+            "value {value_chars} characters, at most {MEASURE_VALUE_MAX_CHARS}"
+        ));
+    }
+    let unit = raw.text(UNIT).map(visible_text);
+    let unit_chars = unit.as_deref().map_or(0, |unit| unit.chars().count());
+    if unit_chars > UNIT_MAX_CHARS {
+        too_long.push(format!(
+            "unit {unit_chars} characters, at most {UNIT_MAX_CHARS}"
+        ));
+    }
+    if !too_long.is_empty() {
+        report("measure-too-long".into(), too_long.join("; "));
+    }
+    let number = (word != MeasureWord::Measure).then(|| plain_number(&value));
+    if number == Some(None) {
+        report(
+            "measure-value-not-a-number".into(),
+            format!(
+                "{value:?}: a {} is a plain number such as 14, 11.2 or -3, its unit the measure's",
+                word.name()
+            ),
+        );
+    }
+    let sample = raw.get(SAMPLE).map(|sample| {
+        let text = sample.text().unwrap_or_default();
+        let number = positive_whole_number(text);
+        if number.is_none() && word == MeasureWord::Reading {
+            report("bad-sample".into(), text.into());
+        }
+        number
+    });
+    let judged = raw.get(JUDGED).map(|judged| {
+        let text = judged.text().unwrap_or_default();
+        if !is_date(text) && word.is_target() {
+            report(format!("bad-date:{JUDGED}"), text.into());
+        }
+        text.to_string()
+    });
+    MeasureKeys {
+        word,
+        name,
+        number: number.flatten(),
+        unit: unit.filter(|unit| !unit.is_empty()),
+        sample: sample.flatten(),
+        judged,
     }
 }
 
@@ -232,6 +370,7 @@ fn judge_fact(raw: &RawClaim, value: &str, report: &mut impl FnMut(String, Strin
     name
 }
 
+/// One claim judged: the claim, and what a measure word's claim carries beside it.
 fn judge_claim(
     location: &str,
     index: usize,
@@ -240,7 +379,7 @@ fn judge_claim(
     folder: &FolderTypes,
     sources: &HashMap<String, SourceText>,
     problems: &mut Vec<Problem>,
-) -> Option<Claim> {
+) -> Option<(Claim, Option<MeasureKeys>)> {
     let mut report =
         |code: String, detail: String| problems.push(Problem::new(location, code, detail));
     let Some(fields) = &raw.fields else {
@@ -258,16 +397,49 @@ fn judge_claim(
     }
     let says = raw.text("says").unwrap_or_default();
     let is_fact = says == FACT;
+    let measure_word = MeasureWord::parse(says);
     let table_row = relation(kind, says);
-    if !is_fact && table_row.is_none() {
+    if measure_word.is_some() && kind != DocumentType::Goal {
+        report(
+            "measure-not-on-goal".into(),
+            format!(
+                "a {} cannot say {says}: a measure belongs to a goal",
+                kind.name()
+            ),
+        );
+        return None;
+    }
+    if !is_fact && measure_word.is_none() && table_row.is_none() {
         report(
             "unknown-relation".into(),
             format!("a {} cannot say {says:?}", kind.name()),
         );
         return None;
     }
-    if !is_fact && raw.has("name") {
+    if !is_fact && measure_word.is_none() && raw.has("name") {
         report("name-not-on-fact".into(), format!("{says} takes no name"));
+    }
+    let measure_keys_allowed = [
+        (
+            UNIT,
+            measure_word == Some(MeasureWord::Measure),
+            "unit-not-on-measure",
+        ),
+        (
+            SAMPLE,
+            measure_word == Some(MeasureWord::Reading),
+            "sample-not-on-reading",
+        ),
+        (
+            JUDGED,
+            measure_word.is_some_and(MeasureWord::is_target),
+            "judged-not-on-target",
+        ),
+    ];
+    for (key, allowed, code) in measure_keys_allowed {
+        if raw.has(key) && !allowed {
+            report(code.into(), format!("{says} takes no {key}"));
+        }
     }
     let (answer_kind, answer_key) = match table_row {
         Some((_, row)) => (row.answer, row.answer_key()),
@@ -279,12 +451,22 @@ fn judge_claim(
         .filter(|value| value.is_filled())
         .and_then(|value| value.text());
     let Some(answer_text) = answer_text.filter(|_| !raw.has(other_key)) else {
-        report("claim-value".into(), format!("{says} takes `{answer_key}`"));
+        let code = if measure_word.is_some() {
+            "measure-value"
+        } else {
+            "claim-value"
+        };
+        report(code.into(), format!("{says} takes `{answer_key}`"));
         return None;
     };
-    let (relation_index, says) = match table_row {
-        Some((index, row)) => (index, row.says.to_string()),
-        None => (
+    let mut measure_keys = None;
+    let (relation_index, says) = match (table_row, measure_word) {
+        (Some((index, row)), _) => (index, row.says.to_string()),
+        (None, Some(word)) => {
+            measure_keys = Some(judge_measure(raw, word, answer_text, &mut report));
+            (RELATIONS.len(), word.name().to_string())
+        }
+        (None, None) => (
             RELATIONS.len(),
             fact_says(&judge_fact(raw, answer_text, &mut report)),
         ),
@@ -363,11 +545,11 @@ fn judge_claim(
         }
     }
     let owned = |key: &str| raw.text(key).map(str::to_string);
-    Some(Claim {
+    let claim = Claim {
         index,
         relation: relation_index,
         says,
-        answer: if is_fact {
+        answer: if is_fact || measure_word.is_some() {
             visible_text(answer_text)
         } else {
             squash(answer_text)
@@ -382,7 +564,8 @@ fn judge_claim(
         source: source.to_string(),
         quote,
         quote_checked,
-    })
+    };
+    Some((claim, measure_keys))
 }
 
 #[cfg(test)]
@@ -916,5 +1099,216 @@ mod tests {
         assert_eq!(judgement.problems.len(), 1);
         assert_eq!(judgement.claims.len(), 1);
         assert_eq!(judgement.claims[0].index, 1);
+    }
+
+    const GOAL: &str = "organization/goals/faster";
+
+    /// A claim in one of the measure words on a goal, with `changes` applied as [`decided_by`]
+    /// applies them: a definition for `measure`, the value 14 otherwise.
+    fn measure(says: &str, changes: &[(&str, &str)]) -> Vec<(&'static str, String)> {
+        let value = if says == "measure" {
+            "\"days from receipt to decision\""
+        } else {
+            "\"14\""
+        };
+        let mut all = vec![
+            ("says", says),
+            ("to", ""),
+            ("name", "days to decide"),
+            ("value", value),
+        ];
+        all.extend_from_slice(changes);
+        decided_by(&all)
+    }
+
+    /// The codes `fields` gives on a goal, the claims kept and the measure claims kept, when a
+    /// valid `wanted_by` follows it.
+    fn on_a_goal(
+        fields: &[(&'static str, String)],
+    ) -> (Vec<String>, Vec<Claim>, Vec<MeasureClaim>) {
+        let lines = |fields: &[(&'static str, String)]| {
+            claim_lines(
+                &fields
+                    .iter()
+                    .map(|(key, value)| (*key, value.as_str()))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let text = format!(
+            "---\ntype: goal\ntitle: T\nsummary: S\nclaims:\n{}{}---\n\n{BODY}",
+            lines(fields),
+            lines(&decided_by(&[("says", "wanted_by")]))
+        );
+        let judgement = judged(GOAL, &text);
+        let codes = judgement
+            .problems
+            .into_iter()
+            .map(|problem| problem.code)
+            .collect();
+        (codes, judgement.claims, judgement.measure_claims)
+    }
+
+    #[test]
+    fn a_measure_word_on_a_goal_is_kept_apart_from_the_claims_every_other_answer_reads() {
+        for says in ["measure", "reading", "at_most", "at_least"] {
+            let (codes, claims, measures) = on_a_goal(&measure(says, &[]));
+            assert_eq!(codes, Vec::<String>::new(), "{says}");
+            assert_eq!(claims.len(), 1, "{says}");
+            assert_eq!(claims[0].says, "wanted_by", "{says}");
+            assert_eq!(measures.len(), 1, "{says}");
+            assert_eq!(measures[0].claim.says, says);
+            assert_eq!(measures[0].name, "days to decide");
+            assert_eq!(measures[0].claim.index, 0);
+        }
+        let (_, _, measures) = on_a_goal(&measure("measure", &[("unit", "days")]));
+        assert_eq!(measures[0].claim.answer, "days from receipt to decision");
+        assert_eq!(
+            (measures[0].number, measures[0].unit.as_deref()),
+            (None, Some("days"))
+        );
+    }
+
+    #[test]
+    fn a_reading_is_a_plain_number_and_anything_else_is_refused_naming_the_value() {
+        for (written, number) in [("14", 14.0), ("11.2", 11.2), ("-3", -3.0)] {
+            for says in ["reading", "at_most"] {
+                let quoted = format!("\"{written}\"");
+                let (codes, _, measures) = on_a_goal(&measure(says, &[("value", leak(&quoted))]));
+                assert_eq!(codes, Vec::<String>::new(), "{says} {written}");
+                assert_eq!(measures[0].number, Some(number), "{says} {written}");
+            }
+        }
+        for written in ["about 14", "14 days", "3,500", "1e3", ".5", "14."] {
+            for says in ["reading", "at_least"] {
+                let quoted = format!("\"{written}\"");
+                let fields = measure(says, &[("value", leak(&quoted))]);
+                let (codes, claims, measures) = on_a_goal(&fields);
+                assert_eq!(codes, ["measure-value-not-a-number"], "{says} {written}");
+                assert!(measures.is_empty(), "{says} {written}");
+                assert_eq!(claims.len(), 1, "{says} {written}");
+                let text = format!(
+                    "---\ntype: goal\ntitle: T\nsummary: S\nclaims:\n{}---\n\n{BODY}",
+                    claim_lines(
+                        &fields
+                            .iter()
+                            .map(|(key, value)| (*key, value.as_str()))
+                            .collect::<Vec<_>>()
+                    )
+                );
+                let problems = judged(GOAL, &text).problems;
+                assert!(problems[0].detail.contains(written), "{written}");
+            }
+        }
+    }
+
+    #[test]
+    fn each_measure_rule_sets_the_claim_aside_with_its_own_code_beside_a_neighbour_that_passes() {
+        let name_of = |chars: usize| "n".repeat(chars);
+        let value_of = |chars: usize| format!("\"{}\"", "v".repeat(chars));
+        let cases: Vec<(
+            &str,
+            Vec<(&'static str, String)>,
+            &[&str],
+            Vec<(&'static str, String)>,
+        )> = vec![
+            (
+                "a unit on a reading",
+                measure("reading", &[("unit", "days")]),
+                &["unit-not-on-measure"],
+                measure("measure", &[("unit", "days")]),
+            ),
+            (
+                "a sample on a target",
+                measure("at_most", &[("sample", "40")]),
+                &["sample-not-on-reading"],
+                measure("reading", &[("sample", "40")]),
+            ),
+            (
+                "a judged day on a reading",
+                measure("reading", &[("judged", "2027-01-31")]),
+                &["judged-not-on-target"],
+                measure("at_most", &[("judged", "2027-01-31")]),
+            ),
+            (
+                "a unit on a fact",
+                fact(&[("unit", "days")]),
+                &["unit-not-on-measure"],
+                fact(&[]),
+            ),
+            (
+                "a reading with to",
+                measure("reading", &[("to", LEAD)]),
+                &["measure-value"],
+                measure("reading", &[]),
+            ),
+            (
+                "a measure without a name",
+                measure("measure", &[("name", "")]),
+                &["measure-without-name"],
+                measure("measure", &[("name", "nn")]),
+            ),
+            (
+                "a name over 40 characters",
+                measure("reading", &[("name", leak(&name_of(41)))]),
+                &["measure-too-long"],
+                measure("reading", &[("name", leak(&name_of(40)))]),
+            ),
+            (
+                "a definition over 200 characters",
+                measure("measure", &[("value", leak(&value_of(201)))]),
+                &["measure-too-long"],
+                measure("measure", &[("value", leak(&value_of(200)))]),
+            ),
+            (
+                "a unit over 12 characters",
+                measure("measure", &[("unit", leak(&name_of(13)))]),
+                &["measure-too-long"],
+                measure("measure", &[("unit", leak(&name_of(12)))]),
+            ),
+            (
+                "a sample of no cases",
+                measure("reading", &[("sample", "0")]),
+                &["bad-sample"],
+                measure("reading", &[("sample", "1")]),
+            ),
+            (
+                "a sample that is not whole",
+                measure("reading", &[("sample", "\"about 40\"")]),
+                &["bad-sample"],
+                measure("reading", &[("sample", "\"40\"")]),
+            ),
+            (
+                "a judged day that is not a date",
+                measure("at_least", &[("judged", "January")]),
+                &["bad-date:judged"],
+                measure("at_least", &[("judged", "2027-01-31")]),
+            ),
+        ];
+        for (case, refused, expected, neighbour) in cases {
+            let (codes, claims, _) = on_a_goal(&refused);
+            assert_eq!(codes, expected, "{case}");
+            assert_eq!(claims.len(), 1, "{case}");
+            let (codes, claims, measures) = on_a_goal(&neighbour);
+            assert_eq!(codes, Vec::<String>::new(), "{case}: the neighbour");
+            assert_eq!(claims.len() + measures.len(), 2, "{case}: the neighbour");
+        }
+    }
+
+    #[test]
+    fn a_measure_word_on_any_document_but_a_goal_is_refused_and_a_relation_of_that_name_is_not_one()
+    {
+        for says in ["measure", "reading", "at_most", "at_least"] {
+            let fields = measure(says, &[]);
+            let judgement = judged(SLUG, &document("decision", &fields));
+            let found: Vec<&str> = judgement
+                .problems
+                .iter()
+                .map(|problem| problem.code.as_str())
+                .collect();
+            assert_eq!(found, ["measure-not-on-goal"], "{says}");
+            assert!(judgement.claims.is_empty() && judgement.measure_claims.is_empty());
+        }
+        let (codes, _, _) = on_a_goal(&decided_by(&[("says", "measures")]));
+        assert_eq!(codes, ["unknown-relation"]);
     }
 }

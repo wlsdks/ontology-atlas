@@ -27,7 +27,8 @@ pub use deliverables::{
     Deliverables, ListedDeliverable, Mark, MarkCounts,
 };
 pub use document_judgement::{
-    cited_sources, judge_document, Claim, DocumentJudgement, FolderTypes, Problem,
+    cited_sources, judge_document, Claim, DocumentJudgement, FolderTypes, MeasureClaim, Problem,
+    MEASURE_REFUSALS,
 };
 pub use folder_read::{
     folder_types, is_organization_document, judge_folder, read_folder, FolderRead, ReadDocument,
@@ -55,8 +56,8 @@ pub use ruling::{
     refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out, Ruled, RulingRefusal,
 };
 pub use shape::{
-    relation, type_of_document_slug, AnswerKind, Basis, DocumentType, Relation, ORGANIZATION_DIR,
-    RELATIONS,
+    is_date, plain_number, relation, type_of_document_slug, AnswerKind, Basis, DocumentType,
+    MeasureWord, Relation, ORGANIZATION_DIR, RELATIONS,
 };
 pub use signals::{
     signals, AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand,

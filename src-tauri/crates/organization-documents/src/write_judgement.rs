@@ -3,15 +3,17 @@
 //! claim that gains or loses `ruled_out`, a `## My reading` or a deliverable's `## Mine` that is
 //! not what was on disk, and a file on disk that cannot be read, so neither can be compared. Set
 //! aside, so the write lands and the folder's next read leaves those claims out of every count:
-//! everything else the shape and the quote check find. A deliverable has nothing set aside: the
-//! folder's read reports a deliverable that breaks its shape.
+//! everything else the shape and the quote check find, except a measure word's shape
+//! ([`MEASURE_REFUSALS`]), which is refused so every reading in the folder can be drawn. A
+//! deliverable has nothing set aside: the folder's read reports a deliverable that breaks its
+//! shape.
 
 use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
 
 use crate::deliverable_file::{is_deliverable_path, mine_of, DELIVERABLES_DIR, MINE};
-use crate::document_judgement::{cited_sources, judge_document, Problem};
+use crate::document_judgement::{cited_sources, judge_document, Problem, MEASURE_REFUSALS};
 use crate::folder_read::{folder_types, FolderRead};
 use crate::organization_document::{my_reading_of, OrganizationDocument, RawClaim};
 use crate::shape::{type_of_document_slug, DocumentType, ORGANIZATION_DIR, RULED_OUT};
@@ -149,10 +151,13 @@ pub fn judge_write(
             sources.insert(source.to_string(), text.clone());
         }
     }
-    WriteJudgement {
-        refused,
-        set_aside: judge_document(slug, &document, &types, &sources).problems,
-    }
+    let (measure_refusals, set_aside): (Vec<Problem>, Vec<Problem>) =
+        judge_document(slug, &document, &types, &sources)
+            .problems
+            .into_iter()
+            .partition(|problem| MEASURE_REFUSALS.contains(&problem.code.as_str()));
+    refused.extend(measure_refusals);
+    WriteJudgement { refused, set_aside }
 }
 
 /// A deliverable may be written in full, except for the engineer's own `## Mine` and a `kind:`
@@ -416,6 +421,31 @@ mod tests {
         assert_eq!(
             codes("deliverables/_template.md", &on_disk, CurrentFile::Absent).0,
             ["outside-organization"]
+        );
+    }
+
+    #[test]
+    fn a_reading_that_is_not_a_plain_number_is_refused_and_its_quote_off_by_a_word_is_set_aside() {
+        const GOAL: &str = "organization/goals/faster.md";
+        let goal = |value: &str, quote: &str| {
+            format!("---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n  - says: reading\n    name: days to decide\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+        };
+        assert_eq!(
+            codes(GOAL, &goal("14", "above 500"), CurrentFile::Absent),
+            (vec![], vec![])
+        );
+        assert_eq!(
+            codes(GOAL, &goal("about 14", "above 500"), CurrentFile::Absent),
+            (vec!["measure-value-not-a-number".into()], vec![])
+        );
+        assert_eq!(
+            codes(GOAL, &goal("14", "above 900"), CurrentFile::Absent),
+            (vec![], vec!["quote-not-in-source".into()])
+        );
+        let on_a_decision = goal("14", "above 500").replace("type: goal", "type: decision");
+        assert_eq!(
+            codes(PATH, &on_a_decision, CurrentFile::Absent),
+            (vec!["measure-not-on-goal".into()], vec![])
         );
     }
 
