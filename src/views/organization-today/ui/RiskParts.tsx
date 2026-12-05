@@ -11,15 +11,17 @@ import { partiesOf, riskMarkStep } from '../model/today-layout';
 import { RiskNumber, ROW, RowItem, RowList, TWO_LINES } from './today-parts';
 import type { TodayWords } from './today-words';
 
-/** The words "copy what to ask" puts on the clipboard: what it is about, why, and whom to ask. */
+/** The words "copy what to ask" puts on the clipboard: what it is about, why it matters, what it rests on, and whom to ask. */
 export function askText(risk: OrganizationRisk, words: TodayWords): string {
   const reasons = risk.reasons.map((reason) => {
     const said = reason.answer === null ? words.t('today.risks.nobodySaid') : words.answer(reason.says, reason.answer);
     const step = reason.step ? ` (${words.t(`steps.${reason.step}`)})` : '';
     return `- ${words.says(reason.says)}: ${said}${step}`;
   });
+  const why = words.why(risk);
   return [
-    `${risk.about[0]?.title ?? ''} · ${words.kind(risk.kind)}`,
+    `${risk.about[0]?.title ?? ''} · ${words.kind(risk)}`,
+    ...(why ? [why] : []),
     ...reasons,
     words.t('today.risks.askTo', { seats: risk.ask.map((seat) => seat.title).join(', ') }),
   ].join('\n');
@@ -39,7 +41,7 @@ export function LateWords({ risk, words }: { risk: OrganizationRisk; words: Toda
   return null;
 }
 
-/** The one line of who and when under the first risk's title: a promise's parties and its day, else what joins it. */
+/** For a promise, the one line of who and when under its sentence: whose it is, its parties and its day; empty otherwise. */
 export function leadLine(risk: OrganizationRisk, today: OrganizationToday, words: TodayWords): string {
   const promise = today.promises.find((entry) => entry.commitment.slug === risk.about[0]?.slug);
   if (promise) {
@@ -50,14 +52,12 @@ export function leadLine(risk: OrganizationRisk, today: OrganizationToday, words
     ];
     return parts.filter(Boolean).join(' · ');
   }
-  const joined = risk.about.slice(1).map((about) => about.title).join(', ');
-  const linked = risk.linkedFrom > 0 ? words.t('today.risks.linked', { count: risk.linkedFrom }) : null;
-  return [joined || null, linked].filter(Boolean).join(' · ');
+  return '';
 }
 
 /**
- * The first risk, large: its kind and how late, its title, one line of who and when, its reasons with
- * their step marks, and two actions: what it rests on (opened in place) and, when there are seats to
+ * The first risk, large: its kind and how late, its title, the sentence of why it matters and whom to
+ * ask, for a promise one line of who and when, its reasons with their step marks, and two actions: what it rests on (opened in place) and, when there are seats to
  * ask, copying what to ask them.
  */
 export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
@@ -69,6 +69,7 @@ export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
   openRef: Ref<HTMLButtonElement>;
 }) {
   const line = leadLine(risk, today, words);
+  const sentence = words.whyAndNext(risk);
   return (
     <article
       data-testid="today-risk-lead"
@@ -78,14 +79,15 @@ export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
     >
       <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
         <RiskNumber value={1} />
-        <span>{words.kind(risk.kind)}</span>
+        <span>{words.kind(risk)}</span>
         <LateWords risk={risk} words={words} />
       </p>
       <div className="flex min-w-0 flex-col gap-1">
         <h3 id="today-risk-lead-title" className="break-words text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">
           {risk.about[0]?.title}
         </h3>
-        {line ? <p className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{line}</p> : null}
+        {sentence ? <p data-testid="today-risk-why" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{sentence}</p> : null}
+        {line ? <p className="break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{line}</p> : null}
       </div>
       {risk.reasons.length > 0 ? (
         <ul aria-label={words.t('today.risks.restsOn')} className="flex min-w-0 flex-wrap gap-x-5 gap-y-1.5">
@@ -139,8 +141,8 @@ function AskCell({ risk, words }: { risk: OrganizationRisk; words: TodayWords })
 }
 
 /**
- * The risks after the first, one row each of one height: number, kind, the step mark, what it is
- * about with one clause of why, and whom to ask. A row opens the risk in place.
+ * The risks after the first, one row each: number, the step mark, its kind over the one sentence of
+ * why it matters (whole, so the row grows with it), and whom to ask. A row opens the risk in place.
  */
 export function RiskRows({ risks, offset, words, onOpen }: {
   risks: readonly OrganizationRisk[];
@@ -164,16 +166,13 @@ export function RiskRows({ risks, offset, words, onOpen }: {
               data-index={index}
               data-kind={risk.kind}
               onClick={() => onOpen(index)}
-              className={cn(ROW, 'h-12 grid-cols-[1rem_minmax(0,7.5rem)_0.75rem_minmax(0,1fr)_minmax(0,9rem)]')}
+              className={cn(ROW, 'min-h-14 grid-cols-[1rem_0.75rem_minmax(0,1fr)_minmax(0,9rem)] items-start py-2.5 [&>*:nth-child(-n+2)]:mt-1')}
             >
               <RiskNumber value={index + 1} />
-              <span className={cn(TWO_LINES, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{words.kind(risk.kind)}</span>
               {step ? <StepMark step={step} /> : <NotKnownMark />}
-              <span className={cn(TWO_LINES, 'text-body leading-body')}>
-                <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{risk.about[0]?.title}</span>
-                {why ? (
-                  <span className={cn('ml-2', risk.daysLate !== null ? 'text-[color:var(--color-organization-past-due)]' : 'text-[color:var(--color-text-tertiary)]')}>{why}</span>
-                ) : null}
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className={cn('text-label leading-label', risk.daysLate !== null ? 'text-[color:var(--color-organization-past-due)]' : 'text-[color:var(--color-text-tertiary)]')}>{words.kind(risk)}</span>
+                <span data-testid="today-risk-why" className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{why || risk.about[0]?.title}</span>
               </span>
               <AskCell risk={risk} words={words} />
             </button>
@@ -212,7 +211,7 @@ export function RiskCompactList({ risks, open, words, onOpen }: {
                 <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{risk.about[0]?.title}</span>
                 {risk.daysLate !== null
                   ? <span className="ml-2 text-label tabular-nums text-[color:var(--color-organization-past-due)]">{words.t('today.risks.late', { days: risk.daysLate })}</span>
-                  : <span className="ml-2 text-label text-[color:var(--color-text-tertiary)]">{words.kind(risk.kind)}</span>}
+                  : <span className="ml-2 text-label text-[color:var(--color-text-tertiary)]">{words.kind(risk)}</span>}
               </span>
             </button>
           </RowItem>

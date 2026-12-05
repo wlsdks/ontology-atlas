@@ -38,7 +38,8 @@ function byDocument(reasons: readonly RiskReason[]): Array<{ slug: string; reaso
 }
 
 /**
- * One risk opened in place, at the right of the list: its kind, how late, its title and whom to ask;
+ * One risk opened in place, at the right of the list: its kind, how late, its title, the sentence of why
+ * it matters and whom to ask;
  * Open in Organization on the document it is about; then each reason as an answer with its step,
  * and under it the claims and quotes it stands on, drawn by Organization's own claim line. The
  * heading takes the focus when it opens; Escape and Close hand the focus back to the row.
@@ -59,10 +60,8 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
   }, [index]);
   const subject = risk.about[0];
   const titleOf = (slug: string) => documents?.get(slug)?.title || risk.about.find((about) => about.slug === slug)?.title || slug;
-  const line = [
-    leadLine(risk, today, words) || null,
-    risk.ask.length > 0 ? words.t('today.risks.ask', { seats: risk.ask.map((seat) => seat.title).join(', ') }) : null,
-  ].filter(Boolean).join(' · ');
+  const sentence = words.whyAndNext(risk);
+  const line = leadLine(risk, today, words);
   return (
     <section
       data-testid="today-risk-detail"
@@ -74,7 +73,7 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
         <div className="flex min-w-0 items-start justify-between gap-3">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
             <RiskNumber value={index + 1} />
-            <span>{words.kind(risk.kind)}</span>
+            <span>{words.kind(risk)}</span>
             <LateWords risk={risk} words={words} />
           </p>
           <CloseButton label={words.t('today.risks.close')} onClick={onClose} data-testid="today-risk-close" />
@@ -87,11 +86,11 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
         >
           {subject?.title}
         </h2>
-        {line ? (
-          <p className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{line}</p>
-        ) : risk.mine ? null : (
+        {sentence ? <p data-testid="today-risk-why" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{sentence}</p> : null}
+        {line ? <p className="break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{line}</p> : null}
+        {risk.ask.length === 0 && !risk.mine ? (
           <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{words.t('today.risks.nobodyToAsk')}</p>
-        )}
+        ) : null}
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {subject ? (
             <Link

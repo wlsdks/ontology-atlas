@@ -1,72 +1,117 @@
-import { FileText, Inbox, TriangleAlert } from 'lucide-react';
+import { FileText, Inbox } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { StepMark } from '@/widgets/organization-claim';
 
-import { newRows, nextDays, partiesOf } from '../model/today-layout';
+import { newGroups, nextDays, partiesOf, splitQuestions } from '../model/today-layout';
 import { PromiseMark } from './PromisesSection';
 import { ROW, RowItem, RowList, SectionHeading, TWO_LINES } from './today-parts';
 import type { TodayWords } from './today-words';
 
 /**
- * What arrived in the last seven days: at most six answers as the crate chose and grouped them, each
- * with its step; the document's title on the first row of its group. The heading counts every
- * answer that arrived and says the window in words.
+ * What arrived in the last seven days: at most six answers as the crate chose them, under their
+ * document's title once, each with the word of how sure it is. The heading counts every answer that
+ * arrived. When every answer of the folder arrived in the window, as after a first read, nothing is
+ * news against anything older: one sentence says so instead of six rows.
  */
 export function NewSection({ today, words }: { today: OrganizationToday; words: TodayWords }) {
-  const rows = newRows(today.new.answers);
   if (today.new.total === 0) return null;
+  const groups = newGroups(today.new.answers);
+  const shown = today.new.answers.length;
   return (
-    <section aria-labelledby="today-new" data-testid="today-new" className="flex min-w-0 flex-col">
+    <section aria-labelledby="today-new" data-testid="today-new" data-every-answer-new={today.new.everyAnswerNew || undefined} className="flex min-w-0 flex-col">
       <SectionHeading
         id="today-new"
         title={words.t('today.new.title')}
-        count={today.new.total}
-        aside={(
+        count={today.new.everyAnswerNew ? undefined : today.new.total}
+        aside={today.new.everyAnswerNew ? null : (
           <span className="tabular-nums">
             {[
               today.new.since ? words.t('today.new.since', { date: words.day(today.new.since) }) : null,
-              today.new.total > rows.length ? words.t('today.new.more', { shown: rows.length, total: today.new.total }) : null,
+              today.new.total > shown ? words.t('today.new.more', { shown, total: today.new.total }) : null,
             ].filter(Boolean).join(' · ')}
           </span>
         )}
       />
-      <RowList label={words.t('today.new.title')}>
-        {rows.map(({ answer, opensGroup }, index) => (
-          <RowItem key={`${answer.document.slug}\u0000${answer.says}\u0000${answer.to ?? answer.answer}\u0000${index}`}>
-            <Link
-              to="/$locale/organization/"
-              search={{ document: answer.document.slug, says: answer.says }}
-              data-row
-              data-testid="today-new-row"
-              data-step={answer.step}
-              aria-label={`${answer.document.title}, ${words.says(answer.says)}: ${words.answer(answer.says, answer.answer)}`}
-              className={cn(ROW, 'h-10 grid-cols-[0.75rem_minmax(0,11rem)_minmax(0,1fr)_minmax(0,4rem)]')}
-            >
-              <StepMark step={answer.step} />
-              <span className={cn(TWO_LINES, 'text-body leading-body text-[color:var(--color-text-secondary)]')}>{opensGroup ? answer.document.title : ''}</span>
-              <span className={cn(TWO_LINES, 'text-body leading-body')}>
-                <span className="text-[color:var(--color-text-tertiary)]">{words.says(answer.says)} </span>
-                <span className="text-[color:var(--color-text-primary)]">{words.answer(answer.says, answer.answer)}</span>
-              </span>
-              <span className="text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{words.day(answer.arrived)}</span>
-            </Link>
-          </RowItem>
-        ))}
-      </RowList>
+      {today.new.everyAnswerNew ? (
+        <p data-testid="today-new-all" className="break-words px-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+          {words.t('today.new.allNew', { total: today.new.total })}
+        </p>
+      ) : (
+        <RowList label={words.t('today.new.title')}>
+          {groups.map((group) => (
+            <li key={group.document.slug} data-testid="today-new-group" className="min-w-0 border-b border-[color:var(--color-divider)] py-1.5 last:border-b-0">
+              <Link
+                to="/$locale/organization/"
+                search={{ document: group.document.slug }}
+                data-row
+                data-testid="today-new-document"
+                className={cn(ROW, 'h-8 text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}
+              >
+                <span className="min-w-0 truncate">{group.document.title}</span>
+              </Link>
+              <ul className="flex min-w-0 flex-col">
+                {group.answers.map((answer, index) => (
+                  <li key={`${answer.says}\u0000${answer.to ?? answer.answer}\u0000${index}`} className="min-w-0">
+                    <Link
+                      to="/$locale/organization/"
+                      search={{ document: answer.document.slug, says: answer.says }}
+                      data-row
+                      data-testid="today-new-row"
+                      data-step={answer.step}
+                      aria-label={`${group.document.title}, ${words.says(answer.says)}: ${words.answer(answer.says, answer.answer)}, ${words.t(`steps.${answer.step}`)}`}
+                      className={cn(ROW, 'h-9 grid-cols-[minmax(0,1fr)_minmax(0,6rem)_minmax(0,4rem)] pl-5')}
+                    >
+                      <span className={cn(TWO_LINES, 'text-body leading-body')}>
+                        <span className="text-[color:var(--color-text-tertiary)]">{words.says(answer.says)} </span>
+                        <span className="text-[color:var(--color-text-primary)]">{words.answer(answer.says, answer.answer)}</span>
+                      </span>
+                      <span className={cn('truncate text-label leading-label', answer.step === 'differ' ? 'text-[color:var(--color-organization-tension)]' : 'text-[color:var(--color-text-tertiary)]')}>
+                        {words.t(`steps.${answer.step}`)}
+                      </span>
+                      <span className="text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{words.day(answer.arrived)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </RowList>
+      )}
     </section>
   );
 }
 
+/** One question: its text, whom to ask unless it is the person's own, and in words when it sits on something to check first. */
+function QuestionRow({ question, words, showSeat }: { question: OrganizationToday['toAsk']['questions'][number]; words: TodayWords; showSeat: boolean }) {
+  return (
+    <RowItem>
+      <Link
+        to="/$locale/organization/"
+        search={{ document: question.document.slug }}
+        data-row
+        data-testid="today-ask-row"
+        data-on-risk={question.onRisk || undefined}
+        data-mine={question.mine || undefined}
+        className={cn(ROW, 'min-h-12 py-2', showSeat ? 'grid-cols-[minmax(0,1fr)_minmax(0,8rem)]' : 'grid-cols-[minmax(0,1fr)]')}
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{question.text}</span>
+          {question.onRisk ? <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{words.t('today.ask.onRisk')}</span> : null}
+        </span>
+        {showSeat ? <span className={cn(TWO_LINES, 'text-label leading-label text-[color:var(--color-text-secondary)]')}>{question.ask?.title ?? ''}</span> : null}
+      </Link>
+    </RowItem>
+  );
+}
+
 /**
- * At most four questions to ask, each whole (a question is a sentence, so its row grows with it),
- * with whom to ask ("me" for the person's own seat) and the mark when it sits on something that
- * might break; under them one line: the total and the count per seat, each seat opening
- * Organization's "Before a meeting" with that seat. Never a headline number.
+ * At most four questions: those to ask others, each whole with whom to ask, and apart under their own
+ * heading those asked of the person's own seat; then one line: the total, and a button per other seat
+ * with its count that opens Organization's "Before a meeting" with that seat. Never a headline number.
  */
 export function AskSection({ today, words, questionsShown = true }: {
   today: OrganizationToday;
@@ -76,50 +121,42 @@ export function AskSection({ today, words, questionsShown = true }: {
 }) {
   const { questions, total, bySeat } = today.toAsk;
   if (total === 0) return null;
-  const link = cn(controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' }), 'tabular-nums');
+  const { toOthers, mine } = splitQuestions(questions);
+  const others = bySeat.filter((entry) => !entry.mine);
+  const chip = cn(controlClass({ shape: 'pill', size: 'sm', tone: 'secondary', hoverInk: 'strong' }), 'tabular-nums');
   return (
     <section aria-labelledby="today-ask" data-testid="today-ask" className="flex min-w-0 flex-col">
       <SectionHeading id="today-ask" title={words.t('today.ask.title')} />
-      {questionsShown ? (
+      {questionsShown && toOthers.length > 0 ? (
         <RowList label={words.t('today.ask.title')}>
-          {questions.map((question, index) => (
-            <RowItem key={`${question.document.slug}\u0000${index}`}>
-              <Link
-                to="/$locale/organization/"
-                search={{ document: question.document.slug }}
-                data-row
-                data-testid="today-ask-row"
-                data-on-risk={question.onRisk || undefined}
-                  className={cn(ROW, 'min-h-12 grid-cols-[minmax(0,1fr)_minmax(0,8rem)_0.75rem] py-2')}
-              >
-                <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{question.text}</span>
-                <span className={cn(TWO_LINES, 'text-label leading-label text-[color:var(--color-text-secondary)]')}>{question.mine ? words.t('today.promises.me') : question.ask?.title ?? ''}</span>
-                {question.onRisk ? (
-                  <span role="img" aria-label={words.t('today.ask.onRisk')} title={words.t('today.ask.onRisk')} className="text-[color:var(--color-text-tertiary)]">
-                    <TriangleAlert size={ICON_SIZE.sm} aria-hidden />
-                  </span>
-                ) : <span />}
-              </Link>
-            </RowItem>
-          ))}
+          {toOthers.map((question, index) => <QuestionRow key={`${question.document.slug}\u0000${index}`} question={question} words={words} showSeat />)}
         </RowList>
       ) : null}
-      <p data-testid="today-ask-seats" className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-label leading-label text-[color:var(--color-text-tertiary)]', questionsShown ? 'px-2 pt-2' : 'pt-1')}>
+      {questionsShown && mine.length > 0 ? (
+        <div data-testid="today-ask-mine" className="flex min-w-0 flex-col pt-4">
+          <h3 id="today-ask-mine" className="px-2 pb-1 text-label leading-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{words.t('today.ask.mine')}</h3>
+          <RowList label={words.t('today.ask.mine')}>
+            {mine.map((question, index) => <QuestionRow key={`${question.document.slug}\u0000${index}`} question={question} words={words} showSeat={false} />)}
+          </RowList>
+        </div>
+      ) : null}
+      <div data-testid="today-ask-seats" className={cn('flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]', questionsShown ? 'px-2 pt-3' : 'pt-1')}>
         <span className="tabular-nums">{words.t('today.ask.all', { total })}</span>
-        {bySeat.map((entry) => (
-          <span key={entry.seat.slug} className="inline-flex items-center">
-            <Link
-              to="/$locale/organization/"
-              search={{ view: 'meeting', room: entry.seat.slug }}
-              data-testid="today-ask-seat"
-              aria-label={words.t('today.ask.beforeMeeting', { seat: entry.seat.title })}
-              className={link}
-            >
-              {words.t('today.ask.seat', { seat: entry.mine ? words.t('today.promises.me') : entry.seat.title, count: entry.count })}
-            </Link>
-          </span>
+        {others.length > 0 ? <span aria-hidden>·</span> : null}
+        {others.length > 0 ? <span>{words.t('today.ask.bySeat')}</span> : null}
+        {others.map((entry) => (
+          <Link
+            key={entry.seat.slug}
+            to="/$locale/organization/"
+            search={{ view: 'meeting', room: entry.seat.slug }}
+            data-testid="today-ask-seat"
+            aria-label={words.t('today.ask.seatLink', { seat: entry.seat.title, count: entry.count })}
+            className={chip}
+          >
+            {words.t('today.ask.seat', { seat: entry.seat.title, count: entry.count })}
+          </Link>
         ))}
-      </p>
+      </div>
     </section>
   );
 }

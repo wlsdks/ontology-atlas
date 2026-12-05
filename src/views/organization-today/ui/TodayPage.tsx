@@ -21,6 +21,7 @@ import { RiskDetail } from './RiskDetail';
 import { askText, RiskCompactList, RiskLead, RiskRows } from './RiskParts';
 import { ROW, SectionHeading } from './today-parts';
 import { AskSection, CalmDay, NewSection, WaitingSections } from './TodaySections';
+import { StepKey } from './StepKey';
 import { TodayArtwork } from './TodayArtwork';
 import { TodayField } from './TodayField';
 import { dayDate, useTodayWords, type TodayWords } from './today-words';
@@ -120,15 +121,19 @@ export function TodayPage() {
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <div className={cn(PAGE_FRAME, '@container/today flex flex-col gap-6', shown ? 'pb-16' : PAGE_STAGE_FILL)}>
-          <header className="flex min-w-0 items-baseline gap-3">
-            <h1 className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('today.title')}</h1>
-            {today ? (
-              <p data-testid="today-date" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
-                {words.format.dateTime(dayDate(today.today), { month: 'long', day: 'numeric', weekday: 'long' })}
-              </p>
-            ) : null}
+          <header className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 items-baseline gap-3">
+              <h1 className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('today.title')}</h1>
+              {today ? (
+                <p data-testid="today-date" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
+                  {words.format.dateTime(dayDate(today.today), { month: 'long', day: 'numeric', weekday: 'long' })}
+                </p>
+              ) : null}
+            </div>
+            {/* A sentence of its own, so it still reads whole if the page's title is one day left to the rail. */}
+            {shown ? <p data-testid="today-purpose" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('today.purpose')}</p> : null}
           </header>
-          {shown ? <TodayField label={t('today.field.label')} enterHint={t('today.field.enter')} disabled={!rootPath} onKeep={keepNote} /> : null}
+          {shown ? <TodayField label={t('today.field.label')} what={t('today.field.what', { read: t('readSources') })} disabled={!rootPath} onKeep={keepNote} /> : null}
           {state === 'loading' || state === 'reading' ? (
             <WaitStage mark="mascot" delayed data-testid="today-reading" className={PAGE_WAIT_LIFT} title={t('today.reading')} />
           ) : state === 'failed' ? (
@@ -167,6 +172,7 @@ export function TodayPage() {
               <nav aria-labelledby="today-risks-open" className="min-w-0 @[60rem]/today:sticky @[60rem]/today:top-6 @[60rem]/today:self-start">
                 <SectionHeading id="today-risks-open" title={t('today.risks.title')} count={today.risks.length} />
                 <RiskCompactList risks={today.risks} open={openIndex} words={words} onOpen={open} />
+                <div className="pt-6"><StepKey words={words} /></div>
               </nav>
               <RiskDetail risk={openRisk} today={today} index={openIndex} documents={claims} words={words} onClose={close} onCopy={() => void copyAsk(openRisk)} />
             </div>
@@ -238,6 +244,7 @@ function TodayDay({ today, words, seatLine, leadOpenRef, rowsRef, onOpen, onCopy
           </section>
         ) : null}
         <NewSection today={today} words={words} />
+        <StepKey words={words} />
       </div>
       <div className="flex min-w-0 flex-col gap-12">
         <PromisesSection today={today.today} promises={today.promises} seat={today.seat} words={words} seatLine={seatLine} />

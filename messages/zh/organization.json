@@ -25,7 +25,7 @@
   "setAsideList": "另放的记录",
   "readSources": "读取新来源",
   "readSourcesLine": "读取 {count} 个新来源",
-  "repairLine": "请求改正另放的 {count} 条",
+  "repairLine": "Atlas 无法接受 {count} 行记录，已请求改正",
   "readScope": "一次最多读取 {count} 份。剩下的 {rest} 份可以接着读。",
   "transfer": "智能体读取的内容会发送到该智能体使用的 AI 服务。Atlas 不记录这次传输。",
   "turnRunning": "代理仍在工作。",
@@ -597,47 +597,42 @@
   },
   "today": {
     "title": "今天",
-    "purpose": "每天早上在一处查看可能出问题的事、往来的约定和本周新进的内容。",
+    "purpose": "每天早上在一处查看先要处理的事、往来的约定和最近 7 天新进的内容。",
     "nothingReadTitle": "还没有读取任何资料",
     "nothingReadBody": "请先在“组织”中读取资料。读取后，今天要处理的事项会显示在这里。",
     "reading": "正在读取文件夹",
     "field": {
       "label": "写下你刚听到的内容",
-      "enter": "按 Enter 存为笔记",
-      "kept": "已存为笔记：{file}",
+      "kept": "已存为笔记。下次“{read}”时会读入记录（{file}）。",
       "undo": "撤销",
       "undone": "已撤回笔记",
       "undoRefused": "笔记之后有改动，已保留",
-      "failed": "未能保存笔记：{reason}"
+      "failed": "未能保存笔记：{reason}",
+      "what": "按 Enter 存为笔记，下次点“{read}”时会读入记录。"
     },
     "risks": {
-      "title": "可能出问题的事",
-      "rests": "{count} 个回答依赖这个席位",
+      "title": "先要处理的事",
       "restsOn": "查看依据",
       "copyAsk": "复制要问的内容",
       "copied": "已复制要问的内容",
-      "ask": "问 {seats}",
       "askMore": "{seats} 等 {count} 个",
       "nobodyToAsk": "无人可问：列出以便知晓",
       "openInOrganization": "在组织中打开",
       "close": "关闭",
-      "listLabel": "可能出问题的事，按顺序",
+      "listLabel": "先要处理的事，按顺序",
       "nobodySaid": "还没有人说过",
       "late": "逾期 {days} 天",
       "soon": "{days, plural, =0 {今天到期} other {还剩 # 天}}",
       "due": "{date} 到期",
-      "differ": "{first} 或 {second}",
-      "unknown": "{says}：未知",
-      "linked": "{count} 份文档依赖这里",
       "kinds": {
-        "blocked": "受阻",
-        "differingOnPath": "路径上的出入",
-        "opposed": "对立",
-        "oneSeat": "集中于一个席位",
-        "thinLoadBearing": "薄弱却关键"
+        "blocked": "已逾期的约定",
+        "blockedSoon": "快到期的约定",
+        "differingOnPath": "工作依赖它却没有答案的事",
+        "opposed": "互相冲突的目标",
+        "oneSeat": "集中在一个席位上的工作",
+        "thinLoadBearing": "很多事依赖只听过一次的话"
       },
-      "askTo": "要问：{seats}",
-      "answer": "{says}：{answer}"
+      "askTo": "要问：{seats}"
     },
     "promises": {
       "title": "约定",
@@ -658,14 +653,17 @@
     "new": {
       "title": "最近 7 天新进的内容",
       "since": "自 {date} 起",
-      "more": "共 {total} 个，显示 {shown} 个"
+      "more": "共 {total} 个，显示 {shown} 个",
+      "allNew": "全部 {total} 条记录都来自最近 7 天读取的资料，因此不单独挑出新进内容。"
     },
     "ask": {
       "title": "要问的",
-      "onRisk": "关系到可能出问题的事",
+      "onRisk": "与先要处理的事有关的问题",
       "all": "共 {total} 个",
       "seat": "{seat} {count}",
-      "beforeMeeting": "与 {seat} 见面之前"
+      "mine": "要我回答的",
+      "seatLink": "{seat} {count}：准备会面",
+      "bySeat": "按席位准备会面"
     },
     "drafts": {
       "title": "待处理的草稿"
@@ -677,6 +675,27 @@
       "sentence": "最近 7 天没有新进的内容，也没有逾期的约定",
       "nextDays": "接下来五天",
       "noneNew": "没有新到的"
+    },
+    "why": {
+      "late": "{subject}已逾期 {days} 天，仍未完成。",
+      "soon": "{subject}{days, plural, =0 {今天到期} =1 {明天到期} other {还有 # 天到期}}，仍未完成。",
+      "unknown": "{works}{more, plural, =0 {} other {等 # 项工作}}依赖{subject}，但还没有人说过{says, select, access_granted_by {由谁授予访问权限} decided_by {由谁决定} other {答案}}。",
+      "differ": "{works}{more, plural, =0 {} other {等 # 项工作}}依赖{subject}，但关于“{relation}”的说法不一致（{answers}）。",
+      "opposedBy": "{opposers}反对{subject}，朝这个目标推进的工作可能会停下来。",
+      "pulls": "{subject}和{other}互相冲突，推进其中一个可能会让另一个倒退。",
+      "oneSeat": "只有{subject}能决定或批准的事有 {count} 件，这个席位一空，这些事都会停下来。",
+      "thin": "有 {count} 项依赖{subject}，但这个答案只听说过一次（{relation}：{answer}）。",
+      "ask": "去问{seats}。",
+      "yours": "这件事轮到你来推进。",
+      "withNext": "{why}{next}"
+    },
+    "key": {
+      "label": "可信程度",
+      "firm": "亲眼看到，或从两处以上听到",
+      "stated": "来自一份文档或当事席位本身",
+      "thin": "只从别处听过一次，或已过时",
+      "differ": "说法不一致",
+      "notKnown": "没有人说过"
     }
   },
   "steps": {
