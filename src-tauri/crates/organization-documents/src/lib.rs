@@ -5,6 +5,7 @@ mod deliverables;
 mod document_judgement;
 mod folder_read;
 mod folder_reading;
+mod measures;
 mod meeting_brief;
 pub mod organization_chart;
 mod organization_document;
@@ -34,6 +35,11 @@ pub use folder_read::{
     folder_types, is_organization_document, judge_folder, read_folder, FolderRead, ReadDocument,
 };
 pub use folder_reading::DocumentReference;
+pub use measures::{
+    organization_measures, MeasureCaution, MeasureReading, MeasureTarget, MeasureValue,
+    MeasureVerdict, MeasureVerdictKind, MeasuredGoal, OrganizationMeasure, OrganizationMeasures,
+    TargetBound,
+};
 pub use meeting_brief::{
     meeting_brief, Ask, MeetingBrief, Person, Place, Promise, SaidAbout, Seat, Settle,
     SettleReason, Side, Word,
