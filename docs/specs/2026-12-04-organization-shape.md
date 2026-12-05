@@ -71,7 +71,7 @@ One claim is one statement about this document's subject, as one source gives it
 | key | required | value |
 |---|---|---|
 | `says` | yes | the relation or attribute, from the table below |
-| `name` | when `says: fact` | what the value is a value of, in the sources' language: 2 to 40 characters, one line. Refused on any other claim. |
+| `name` | when `says` is `fact`, `measure`, `reading`, `at_most` or `at_least` | for a fact, what the value is a value of; for a measure's four words, the measure's name. In the sources' language: 2 to 40 characters, one line. Refused on any other claim. |
 | `to` | one of `to` / `value` | the slug of another organization document |
 | `value` | one of `to` / `value` | a literal: a name, a date (`2026-12-01`), an amount, a state, or a short phrase |
 | `basis` | yes | `written`: a document of the organization says so. `said`: a person said so. `seen`: the engineer watched it happen, or a screen, log or record showed it. |
@@ -81,6 +81,10 @@ One claim is one statement about this document's subject, as one source gives it
 | `quote` | yes | the words the claim rests on, copied exactly from that file, one line, at least four characters that are not spaces and at most 200 characters. Atlas checks that the quote is in the file and refuses the document when it is not. |
 | `since` | no | the date from which this answer holds, only when the source itself says the answer changed: a new holder, a reorganization, a decision that replaced an earlier one, a date that was moved. It replaces every earlier answer without making a disagreement. |
 | `until` | no | the date this answer stopped holding, when the source says how things used to be ("it was under the operations office before the reorganization"). A claim with `until` is history. |
+| `unit` | no | on `measure` only: what its values are counted in (`days`, `%`, `claims`), at most 12 characters. Refused on the other measure words. |
+| `sample` | no | on `reading` only: how many cases the value rests on, a whole number of 1 or more. Refused on the other measure words. |
+| `judged` | no | on `at_most` and `at_least` only: the day the target is judged on, `YYYY-MM-DD`. Refused on the other measure words. |
+| `ruled_out` | no | the date a person ruled this claim out in Atlas. Never add, change or remove it. |
 
 An email, a chat message or a signed memo is `said` by its sender. A manual, a policy, a
 contract, a chart or a kickoff document is `written`. What the engineer's own notes record
@@ -130,6 +134,9 @@ show; "many" means several can be true together.
 | goal | `wanted_by` | → unit or role | many |
 | goal | `opposed_by` | → unit or role | many |
 | goal | `pulls_against` | → goal | many |
+| goal | `measure` | = what is counted, with `name` and an optional `unit` (see A measure) | one per name |
+| goal | `reading` | = one value of the measure, a plain number, with `name` and an optional `sample` | one per name and day |
+| goal | `at_most`, `at_least` | = the value the measure must reach, a plain number, with `name` and an optional `judged` | one per name, of either word |
 | any type | `fact` | = a named value about this document's own subject: `name` says what it is a value of, `value` holds it, at most 80 characters, one line; never `to` | one per name |
 
 When a fact changes over time (a new holder, a corrected figure, a new date), add the newer
@@ -172,6 +179,67 @@ what a system holds or cannot hold.
 Not a fact: something one of the fixed relations already says (who decides, a threshold, the
 number of steps); an opinion, a worry or a prediction (those are open questions); something that
 happened once; anything about a person.
+
+#### A measure
+
+A measure is the number a goal is judged by. It goes on the goal's document only, as claims that
+share one `name`, the measure's name (compared as a fact's name is):
+
+- `measure`: what is counted, in `value`: from which point to which, what is left out, where the
+  number comes from, at most 200 characters. Its unit goes in `unit`.
+- `reading`: one value of it, read on the day in `when`. `sample`, when the source gives it, is
+  how many cases the value rests on. Every reading stands for its own day.
+- `at_most` or `at_least`: the value the goal must reach, and in `judged` the day it is judged on,
+  when a source names one.
+
+A reading's and a target's `value` is a plain number: digits, an optional leading minus, and an
+optional decimal point with digits after it (`14`, `11.2`, `-3`, `0.72`), at most 15 significant
+digits. No unit, no "about", no thousands separator: the unit goes on `measure`, and "about"
+stays in the quote. Atlas refuses any other value.
+
+```yaml
+- says: measure
+  name: days to decide a claim
+  value: "calendar days from receipt in the claims system to the approval decision; damage claims only"
+  unit: days
+  basis: said
+  by: organization/roles/claims-team-lead
+  when: 2026-11-10
+  source: sources/2026-11-10-claims-lead-meeting.md
+  quote: "we count from the day it lands in CLM to the day I approve"
+- says: reading
+  name: days to decide a claim
+  value: "14"
+  basis: said
+  by: organization/roles/claims-team-lead
+  when: 2026-11-10
+  source: sources/2026-11-10-claims-lead-meeting.md
+  quote: "about 14 days on average"
+- says: reading
+  name: days to decide a claim
+  value: "11.2"
+  sample: 412
+  basis: seen
+  when: 2026-12-19
+  source: sources/2026-12-19-clm-export-notes.md
+  quote: "412 damage claims decided in December so far, mean 11.2 days"
+- says: at_most
+  name: days to decide a claim
+  value: "10"
+  judged: 2027-01-31
+  basis: written
+  when: 2026-11-09
+  source: sources/2026-11-09-kickoff.md
+  quote: "decide within 10 days by the end of January"
+```
+
+#### What a measure is, and what a fact is
+
+A measure is the number a goal is judged by, read on a day: a number the work is meant to move,
+or agreed to watch so it does not get worse. Every other number stays a fact on the document it
+is about: one that sizes the work and is not expected to move (claims received a month), or a
+rule the work follows (the manual's ten working days), until somebody agrees the goal is judged
+by it. No goal is "not known yet" for lacking a measure.
 
 ## Body
 
@@ -283,3 +351,8 @@ answer and forbids writing about the shape or its keys there.
   (`docs/specs/2026-12-04-organization-facts.md`): the `name` key, one row for every type, and
   what a fact is for.
 - 2026-12-04: a fact's value is written in quotes, as the example shows.
+- 2026-12-05: a goal's measure (`docs/specs/2026-12-05-organization-measures.md`): the four
+  words `measure`, `reading`, `at_most` and `at_least` on a goal, the keys `unit`, `sample` and
+  `judged`, the row for `ruled_out` the judge already accepted, and what a measure is and what
+  a fact is. The worked example's first reading quotes a number the source says, not "about
+  two weeks". Not yet probed.
