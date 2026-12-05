@@ -11,9 +11,9 @@ use crate::shape::{
     commitment_state_rank, fact_name, fact_name_key, fact_says, is_date, plain_number,
     positive_whole_number, relation, visible_text, AnswerKind, Basis, DocumentType, MeasureWord,
     CLAIM_KEYS, DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE, FACT, FACT_NAME_MAX_CHARS,
-    FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, JUDGED, MEASURE_VALUE_MAX_CHARS, NUMBER_DIGITS_MAX,
-    ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, RULED_OUT, SAMPLE, SECTIONS,
-    STATE, UNIT, UNIT_MAX_CHARS,
+    FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, IF, IF_MAX_CHARS, JUDGED, MEASURE_VALUE_MAX_CHARS,
+    NUMBER_DIGITS_MAX, ORGANIZATION_DIR, PART_OF, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS,
+    RULED_OUT, SAMPLE, SECTIONS, STATE, THEN, UNIT, UNIT_MAX_CHARS,
 };
 use crate::source_text::{squash, SourceText};
 
@@ -77,6 +77,8 @@ pub struct Claim {
     pub source: String,
     pub quote: String,
     pub quote_checked: bool,
+    /// A `then` claim's `if`: the condition under which a case goes that way, its visible text.
+    pub condition: Option<String>,
 }
 
 impl Claim {
@@ -205,9 +207,8 @@ pub fn judge_document(
     let mut claims = Vec::new();
     let mut measure_claims = Vec::new();
     for (index, raw) in document.claims().iter().enumerate() {
-        let location = format!("{slug} claim {}", index + 1);
         let before = problems.len();
-        let judged = judge_claim(&location, index, kind, raw, folder, sources, &mut problems);
+        let judged = judge_claim(slug, index, kind, raw, folder, sources, &mut problems);
         match judged.filter(|_| problems.len() == before) {
             Some((claim, None)) => claims.push(claim),
             Some((claim, Some(keys))) => measure_claims.push(MeasureClaim {
@@ -370,9 +371,10 @@ fn judge_fact(raw: &RawClaim, value: &str, report: &mut impl FnMut(String, Strin
     name
 }
 
-/// One claim judged: the claim, and what a measure word's claim carries beside it.
+/// One claim judged, claim `index` of the document `slug`: the claim, and what a measure word's
+/// claim carries beside it.
 fn judge_claim(
-    location: &str,
+    slug: &str,
     index: usize,
     kind: DocumentType,
     raw: &RawClaim,
@@ -380,8 +382,9 @@ fn judge_claim(
     sources: &HashMap<String, SourceText>,
     problems: &mut Vec<Problem>,
 ) -> Option<(Claim, Option<MeasureKeys>)> {
+    let location = format!("{slug} claim {}", index + 1);
     let mut report =
-        |code: String, detail: String| problems.push(Problem::new(location, code, detail));
+        |code: String, detail: String| problems.push(Problem::new(&location, code, detail));
     let Some(fields) = &raw.fields else {
         report("claim-shape".into(), "not a map".into());
         return None;
@@ -441,6 +444,7 @@ fn judge_claim(
             report(code.into(), format!("{says} takes no {key}"));
         }
     }
+    let condition = judge_condition(raw, says, &mut report);
     let (answer_kind, answer_key) = match table_row {
         Some((_, row)) => (row.answer, row.answer_key()),
         None => (AnswerKind::Literal, "value"),
@@ -483,6 +487,18 @@ fn judge_claim(
             ),
             Some(_) => {}
         }
+    }
+    if says == THEN && answer_text == slug {
+        report(
+            "then-to-itself".into(),
+            format!("{slug} cannot be the step after itself"),
+        );
+    }
+    if kind == DocumentType::Work && says == PART_OF && answer_text == slug {
+        report(
+            "part-of-itself".into(),
+            format!("{slug} cannot be a step of itself"),
+        );
     }
     if says == STATE && commitment_state_rank(answer_text).is_none() {
         report("bad-state".into(), answer_text.into());
@@ -564,8 +580,36 @@ fn judge_claim(
         source: source.to_string(),
         quote,
         quote_checked,
+        condition,
     };
     Some((claim, measure_keys))
+}
+
+/// A claim's `if`, its visible text, or the problem with it: only a `then` claim carries one, and
+/// it is one line of 1 to [`IF_MAX_CHARS`] visible characters.
+fn judge_condition(
+    raw: &RawClaim,
+    says: &str,
+    report: &mut impl FnMut(String, String),
+) -> Option<String> {
+    let written = raw.get(IF)?;
+    if says != THEN {
+        report(
+            "if-not-on-then".into(),
+            format!("{says} takes no if: a condition goes on a then"),
+        );
+        return None;
+    }
+    let condition = visible_text(written.text().unwrap_or_default());
+    let chars = condition.chars().count();
+    if chars == 0 || chars > IF_MAX_CHARS {
+        report(
+            "bad-if".into(),
+            format!("an if is one line of 1 to {IF_MAX_CHARS} characters, this has {chars}"),
+        );
+        return None;
+    }
+    Some(condition)
 }
 
 #[cfg(test)]
@@ -1342,5 +1386,173 @@ mod tests {
         }
         let (codes, _, _) = on_a_goal(&decided_by(&[("says", "measures")]));
         assert_eq!(codes, ["unknown-relation"]);
+    }
+
+    const STEP: &str = "organization/work/check";
+    const NEXT: &str = "organization/work/pay";
+    const PROCESS: &str = "organization/work/claims";
+
+    /// The codes `fields` gives as the one claim of a document of `kind` at `slug`, in a folder
+    /// that also holds a process with two steps and a goal.
+    fn order_codes(kind: &str, slug: &str, fields: &[(&'static str, String)]) -> Vec<String> {
+        let folder: FolderTypes = [
+            (LEAD, Some(DocumentType::Role)),
+            (STEP, Some(DocumentType::Work)),
+            (NEXT, Some(DocumentType::Work)),
+            (PROCESS, Some(DocumentType::Work)),
+            (GOAL, Some(DocumentType::Goal)),
+        ]
+        .into_iter()
+        .map(|(slug, kind)| (slug.to_string(), kind))
+        .collect();
+        let sources: HashMap<String, SourceText> = [(
+            NOTES.to_string(),
+            SourceText::Squashed(squash("the lead signs above 500")),
+        )]
+        .into_iter()
+        .collect();
+        let document = OrganizationDocument::read(document(kind, fields)).unwrap();
+        judge_document(slug, &document, &folder, &sources)
+            .problems
+            .into_iter()
+            .map(|problem| problem.code)
+            .collect()
+    }
+
+    /// A written claim `says` with `to`, and `changes` applied as [`decided_by`] applies them.
+    fn order(says: &str, to: &str, changes: &[(&str, &str)]) -> Vec<(&'static str, String)> {
+        let mut all = vec![("says", says), ("to", to), ("basis", "written"), ("by", "")];
+        all.extend_from_slice(changes);
+        decided_by(&all)
+    }
+
+    /// A document's type, its slug and its one claim's fields.
+    type Placed<'a> = (&'a str, &'a str, Vec<(&'static str, String)>);
+    /// A case's name, the claim refused, its neighbour that passes, and the codes refused.
+    type OrderCase<'a> = (&'a str, Placed<'a>, Placed<'a>, &'a [&'a str]);
+
+    #[test]
+    fn each_order_rule_has_its_own_code_beside_a_neighbour_that_passes() {
+        let condition_of = |chars: usize| format!("\"{}\"", "c".repeat(chars));
+        let cases: Vec<OrderCase<'_>> = vec![
+            (
+                "then on a goal",
+                ("goal", GOAL, order("then", NEXT, &[])),
+                ("work", STEP, order("then", NEXT, &[])),
+                &["unknown-relation"],
+            ),
+            (
+                "part_of on a role",
+                ("role", LEAD, order("part_of", PROCESS, &[])),
+                ("work", STEP, order("part_of", PROCESS, &[])),
+                &["unknown-relation"],
+            ),
+            (
+                "changes on a work",
+                ("work", STEP, order("changes", NEXT, &[])),
+                ("goal", GOAL, order("changes", STEP, &[])),
+                &["unknown-relation"],
+            ),
+            (
+                "then to a role",
+                ("work", STEP, order("then", LEAD, &[])),
+                ("work", STEP, order("then", NEXT, &[])),
+                &["target-type"],
+            ),
+            (
+                "an if on done_by",
+                (
+                    "work",
+                    STEP,
+                    order("done_by", LEAD, &[("if", "\"above 500\"")]),
+                ),
+                (
+                    "work",
+                    STEP,
+                    order("then", NEXT, &[("if", "\"above 500\"")]),
+                ),
+                &["if-not-on-then"],
+            ),
+            (
+                "an if on a fact",
+                ("work", STEP, fact(&[("if", "\"above 500\"")])),
+                ("work", STEP, fact(&[])),
+                &["if-not-on-then"],
+            ),
+            (
+                "an if over 80 characters",
+                (
+                    "work",
+                    STEP,
+                    order("then", NEXT, &[("if", leak(&condition_of(81)))]),
+                ),
+                (
+                    "work",
+                    STEP,
+                    order("then", NEXT, &[("if", leak(&condition_of(80)))]),
+                ),
+                &["bad-if"],
+            ),
+            (
+                "an empty if",
+                ("work", STEP, order("then", NEXT, &[("if", "\"\"")])),
+                ("work", STEP, order("then", NEXT, &[("if", "\"x\"")])),
+                &["bad-if"],
+            ),
+            (
+                "a then to its own document",
+                ("work", STEP, order("then", STEP, &[])),
+                ("work", STEP, order("then", NEXT, &[])),
+                &["then-to-itself"],
+            ),
+            (
+                "a part_of to its own document",
+                ("work", PROCESS, order("part_of", PROCESS, &[])),
+                ("work", STEP, order("part_of", PROCESS, &[])),
+                &["part-of-itself"],
+            ),
+        ];
+        for (case, (kind, slug, refused), (neighbour_kind, neighbour_slug, neighbour), expected) in
+            cases
+        {
+            assert_eq!(order_codes(kind, slug, &refused), expected, "{case}");
+            assert_eq!(
+                order_codes(neighbour_kind, neighbour_slug, &neighbour),
+                Vec::<String>::new(),
+                "{case}: the neighbour"
+            );
+        }
+    }
+
+    #[test]
+    fn a_kept_then_carries_its_condition_as_its_visible_text() {
+        let text = document(
+            "work",
+            &order(
+                "then",
+                NEXT,
+                &[("if", "\"  when the\u{200B} parcel   is lost \"")],
+            ),
+        );
+        let folder: FolderTypes = [(NEXT.to_string(), Some(DocumentType::Work))]
+            .into_iter()
+            .collect();
+        let sources: HashMap<String, SourceText> = [(
+            NOTES.to_string(),
+            SourceText::Squashed(squash("the lead signs above 500")),
+        )]
+        .into_iter()
+        .collect();
+        let judgement = judge_document(
+            STEP,
+            &OrganizationDocument::read(text).unwrap(),
+            &folder,
+            &sources,
+        );
+        assert_eq!(judgement.problems, []);
+        assert_eq!(
+            judgement.claims[0].condition.as_deref(),
+            Some("when the parcel is lost")
+        );
     }
 }

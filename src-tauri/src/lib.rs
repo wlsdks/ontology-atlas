@@ -342,6 +342,7 @@ pub fn run() {
             organization::organization_deliverables,
             organization::map::organization_map,
             organization::measures::organization_measures,
+            organization::flow::organization_flow,
             organization::organization_judge_write,
             organization::organization_rule,
             organization::organization_restore,

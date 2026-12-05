@@ -75,6 +75,7 @@ One claim is one statement about this document's subject, as one source gives it
 | `unit` | no | on `measure` only: what its values are counted in (`days`, `%`, `claims`), at most 12 characters. Refused on the other measure words. |
 | `sample` | no | on `reading` only: how many cases the value rests on, a whole number of 1 or more. Refused on the other measure words. |
 | `judged` | no | on `at_most` and `at_least` only: the day the target is judged on, `YYYY-MM-DD`. Refused on the other measure words. |
+| `if` | no | on `then` only: the condition under which a case goes that way, as the source gives it, one line, at most 80 characters. Refused on every other claim. |
 | `ruled_out` | no | the date a person ruled this claim out in Atlas. Never add, change or remove it. |
 
 An email, a chat message or a signed memo is `said` by its sender. A manual, a policy, a
@@ -113,6 +114,8 @@ show; "many" means several can be true together.
 | work | `needs` | → decision | many |
 | work | `steps` | = the number of steps, as a number | one |
 | work | `takes` | = how long it takes, as the source gives it (`9 days`, `2 working days`) | one |
+| work | `part_of` | → work: the process this step belongs to (see Steps and their order) | one |
+| work | `then` | → work: the step a case goes to next, with an optional `if` | many |
 | decision | `decided_by` | → unit or role | one |
 | decision | `threshold` | = the amount or condition that triggers it | one |
 | decision | `outcome` | = what was decided, when it has been | one |
@@ -125,6 +128,7 @@ show; "many" means several can be true together.
 | goal | `wanted_by` | → unit or role | many |
 | goal | `opposed_by` | → unit or role | many |
 | goal | `pulls_against` | → goal | many |
+| goal | `changes` | → work: the step or process this goal means to change | many |
 | goal | `measure` | = what is counted, with `name` and an optional `unit` (see A measure) | one per name |
 | goal | `reading` | = one value of the measure, a plain number, with `name` and an optional `sample` | one per name and day |
 | goal | `at_most`, `at_least` | = the value the measure must reach, a plain number, with `name` and an optional `judged` | one per name, of either word |
@@ -170,6 +174,36 @@ what a system holds or cannot hold.
 Not a fact: something one of the fixed relations already says (who decides, a threshold, the
 number of steps); an opinion, a worry or a prediction (those are open questions); something that
 happened once; anything about a person.
+
+#### Steps and their order
+
+When a source describes a piece of recurring work in order, each step is a `work` document of
+its own that says `part_of` the work it is a step of, and each step says `then` of the step a
+case goes to next. When the source gives the condition under which a case goes that way, write it
+in `if`, one line, as the source gives it. Two arrows out of one step are a branch, not a
+disagreement.
+
+```yaml
+- says: then
+  to: organization/work/inspect-the-photos
+  if: "when the policy number is already on the form"
+  basis: seen
+  when: 2026-11-20
+  source: sources/2026-11-20-shadowing.md
+  quote: "The policy number was already on the form, so the clerk sent it straight to the warehouse desk"
+```
+
+- A `then` joins two steps of one process: both `part_of` the same work, or one is that work
+  itself when a source gives no finer step. Never a `then` to its own document, and never a
+  `part_of` that makes a work part of itself, directly or through other steps.
+- Keep the paths apart: what a manual or a policy says is one set of `then` claims with
+  `basis: written`; what someone said, or what the engineer watched, is another, with its own
+  basis, even where the two agree.
+- Write only the steps a source names, never one inferred to join two others. Keep a source's
+  own steps; join them under another step with `part_of` only when the source itself does. When
+  the order is unclear, write an open question on the work instead.
+- `steps` stays for a source that gives only the number; `takes` on a step is how long that step
+  takes or waits.
 
 #### A measure
 

@@ -1,0 +1,518 @@
+{
+  "nodes": [
+    {
+      "slug": "organization/commitments/fix-the-payment-export",
+      "type": "commitment",
+      "title": "Fix the payment export",
+      "home": "organization/units/it-team",
+      "notKnown": [],
+      "pastDue": true
+    },
+    {
+      "slug": "organization/decisions/approve-a-payout",
+      "type": "decision",
+      "title": "Approve a payout",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/goals/faster-policy-checks",
+      "type": "goal",
+      "title": "Faster policy checks",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/claims-handler",
+      "type": "role",
+      "title": "Claims handler",
+      "home": null,
+      "notKnown": [
+        "in"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/claims-team-lead",
+      "type": "role",
+      "title": "Claims team lead",
+      "home": null,
+      "notKnown": [
+        "in"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/intake-clerk",
+      "type": "role",
+      "title": "Intake clerk",
+      "home": null,
+      "notKnown": [
+        "in"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/sales-clerk",
+      "type": "role",
+      "title": "Sales clerk",
+      "home": null,
+      "notKnown": [
+        "in"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/sales-lead",
+      "type": "role",
+      "title": "Sales lead",
+      "home": null,
+      "notKnown": [
+        "in"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/warehouse-desk",
+      "type": "role",
+      "title": "Warehouse desk",
+      "home": null,
+      "notKnown": [
+        "in"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/systems/claims-system",
+      "type": "system",
+      "title": "Claims system",
+      "home": null,
+      "notKnown": [
+        "owned_by"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/systems/payment-system",
+      "type": "system",
+      "title": "Payment system",
+      "home": null,
+      "notKnown": [
+        "owned_by"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/systems/policy-system",
+      "type": "system",
+      "title": "Policy system",
+      "home": null,
+      "notKnown": [
+        "owned_by"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/units/it-team",
+      "type": "unit",
+      "title": "IT team",
+      "home": "organization/units/it-team",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/answer-customer-calls",
+      "type": "work",
+      "title": "Answer customer calls",
+      "home": null,
+      "notKnown": [
+        "done_by"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/assess-the-amount",
+      "type": "work",
+      "title": "Assess the amount",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/check-the-policy",
+      "type": "work",
+      "title": "Check the policy",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/enter-the-details",
+      "type": "work",
+      "title": "Enter the customer's details",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/handle-a-damage-claim",
+      "type": "work",
+      "title": "Handle a damage claim",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/inspect-the-photos",
+      "type": "work",
+      "title": "Inspect the damage photos",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/open-a-policy",
+      "type": "work",
+      "title": "Open a policy",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/pay-the-claim",
+      "type": "work",
+      "title": "Pay the claim",
+      "home": null,
+      "notKnown": [
+        "done_by"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/print-the-documents",
+      "type": "work",
+      "title": "Print the policy documents",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/register-the-claim",
+      "type": "work",
+      "title": "Register the claim",
+      "home": null,
+      "notKnown": [],
+      "pastDue": false
+    }
+  ],
+  "links": [
+    {
+      "from": "organization/commitments/fix-the-payment-export",
+      "says": "promised_by",
+      "to": "organization/units/it-team",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/commitments/fix-the-payment-export",
+      "says": "promised_to",
+      "to": "organization/roles/claims-handler",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/commitments/fix-the-payment-export",
+      "says": "about",
+      "to": "organization/systems/payment-system",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/decisions/approve-a-payout",
+      "says": "decided_by",
+      "to": "organization/roles/claims-team-lead",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/goals/faster-policy-checks",
+      "says": "wanted_by",
+      "to": "organization/roles/claims-handler",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/goals/faster-policy-checks",
+      "says": "changes",
+      "to": "organization/work/check-the-policy",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/assess-the-amount",
+      "says": "done_by",
+      "to": "organization/roles/claims-handler",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/assess-the-amount",
+      "says": "done_by",
+      "to": "organization/roles/claims-team-lead",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/assess-the-amount",
+      "says": "needs",
+      "to": "organization/decisions/approve-a-payout",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/assess-the-amount",
+      "says": "part_of",
+      "to": "organization/work/handle-a-damage-claim",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/assess-the-amount",
+      "says": "then",
+      "to": "organization/work/pay-the-claim",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/assess-the-amount",
+      "says": "then",
+      "to": "organization/work/check-the-policy",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/check-the-policy",
+      "says": "done_by",
+      "to": "organization/roles/claims-handler",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/check-the-policy",
+      "says": "uses",
+      "to": "organization/systems/policy-system",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/check-the-policy",
+      "says": "part_of",
+      "to": "organization/work/handle-a-damage-claim",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/check-the-policy",
+      "says": "then",
+      "to": "organization/work/inspect-the-photos",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/enter-the-details",
+      "says": "done_by",
+      "to": "organization/roles/sales-clerk",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/enter-the-details",
+      "says": "part_of",
+      "to": "organization/work/open-a-policy",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/enter-the-details",
+      "says": "then",
+      "to": "organization/work/print-the-documents",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/handle-a-damage-claim",
+      "says": "done_by",
+      "to": "organization/roles/claims-team-lead",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/inspect-the-photos",
+      "says": "done_by",
+      "to": "organization/roles/warehouse-desk",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/inspect-the-photos",
+      "says": "part_of",
+      "to": "organization/work/handle-a-damage-claim",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/inspect-the-photos",
+      "says": "then",
+      "to": "organization/work/assess-the-amount",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/inspect-the-photos",
+      "says": "then",
+      "to": "organization/work/pay-the-claim",
+      "bases": [
+        "seen"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/open-a-policy",
+      "says": "done_by",
+      "to": "organization/roles/sales-clerk",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/pay-the-claim",
+      "says": "uses",
+      "to": "organization/systems/payment-system",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/pay-the-claim",
+      "says": "part_of",
+      "to": "organization/work/handle-a-damage-claim",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/print-the-documents",
+      "says": "done_by",
+      "to": "organization/roles/sales-clerk",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/print-the-documents",
+      "says": "part_of",
+      "to": "organization/work/open-a-policy",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/register-the-claim",
+      "says": "done_by",
+      "to": "organization/roles/intake-clerk",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/register-the-claim",
+      "says": "uses",
+      "to": "organization/systems/claims-system",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/register-the-claim",
+      "says": "part_of",
+      "to": "organization/work/handle-a-damage-claim",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/register-the-claim",
+      "says": "then",
+      "to": "organization/work/check-the-policy",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/register-the-claim",
+      "says": "then",
+      "to": "organization/work/inspect-the-photos",
+      "bases": [
+        "seen"
+      ],
+      "differs": false
+    }
+  ]
+}

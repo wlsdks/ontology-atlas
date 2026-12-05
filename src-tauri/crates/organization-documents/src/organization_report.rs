@@ -648,8 +648,12 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
             let paper = paper_out_of_date.get(&key).map_or(&[][..], Vec::as_slice);
             let differ = differs.contains(&key);
             // What a goal's units and seats want or oppose is an opinion: it appears only under
-            // the goals that pull, by that section's rule.
-            if (paper.is_empty() && !differ) || STANCES.contains(&relation.says.as_str()) {
+            // the goals that pull, by that section's rule. The order of steps is Flow's, never
+            // the report's.
+            if (paper.is_empty() && !differ)
+                || STANCES.contains(&relation.says.as_str())
+                || shape::is_order_word(kind, &relation.says)
+            {
                 continue;
             }
             let claims: Vec<(&Claim, bool)> = read

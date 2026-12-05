@@ -12,6 +12,7 @@ use crate::deliverable_file::{is_deliverable_path, DeliverableFile};
 use crate::document_judgement::{
     cited_sources, judge_document, DocumentJudgement, FolderTypes, Problem,
 };
+use crate::order_judgement::{order_problems, OrderProblem, WorkClaims};
 use crate::organization_document::OrganizationDocument;
 use crate::read_log::{read_log_sources, READ_LOG_SLUG};
 use crate::shape::{DocumentType, ORGANIZATION_DIR};
@@ -155,7 +156,7 @@ pub fn judge_folder(
         .map(str::to_string)
         .collect();
     let sources = read_sources(cited);
-    let documents = documents
+    let mut documents: Vec<ReadDocument> = documents
         .into_par_iter()
         .map(|(slug, document)| {
             let judgement = judge_document(&slug, &document, &types, &sources);
@@ -166,6 +167,7 @@ pub fn judge_folder(
             }
         })
         .collect();
+    judge_order(&mut documents);
     FolderRead {
         documents,
         unreadable,
@@ -173,6 +175,42 @@ pub fn judge_folder(
         logged_sources,
         sources,
         deliverable_files: Vec::new(),
+    }
+}
+
+/// The order rules that need more than one document, over every work document: each problem is
+/// added to its document and its claim left out.
+fn judge_order(documents: &mut [ReadDocument]) {
+    let works: Vec<(usize, WorkClaims<'_>)> = documents
+        .iter()
+        .enumerate()
+        .filter(|(_, read)| read.judgement.kind == Some(DocumentType::Work))
+        .map(|(at, read)| {
+            (
+                at,
+                WorkClaims {
+                    slug: &read.slug,
+                    claims: &read.judgement.claims,
+                },
+            )
+        })
+        .collect();
+    let (positions, works): (Vec<usize>, Vec<WorkClaims<'_>>) = works.into_iter().unzip();
+    let found = order_problems(&works);
+    for OrderProblem {
+        document,
+        claim,
+        problem,
+    } in found
+    {
+        let Some(read) = positions
+            .get(document)
+            .and_then(|at| documents.get_mut(*at))
+        else {
+            continue;
+        };
+        read.judgement.claims.retain(|kept| kept.index != claim);
+        read.judgement.problems.push(problem);
     }
 }
 
