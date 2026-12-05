@@ -820,6 +820,38 @@ export async function nativeOrganizationAddRelation(
   return invoke<AddedOrganizationRelation>('organization_add_relation', { rootPath, ...relation });
 }
 
+/** A measure's value made by hand: the note it rests on, the measure's name as the reading carries it, and the receipt for Undo. */
+export interface AddedOrganizationReading {
+  note: string;
+  name: string;
+  receipt: HandReceipt;
+}
+
+/**
+ * States that `goal`'s measure `name` was `value` (as typed) on `when`, `said` by the role `by` or
+ * `seen`, over `sample` cases when given, in one `sentence`: the note, the reading quoting it and
+ * the read log entry are written together. A name the goal has no measure of makes one. `null`
+ * outside the app.
+ */
+export async function nativeOrganizationAddReading(
+  rootPath: string,
+  reading: {
+    goal: string;
+    name: string;
+    value: string;
+    basis: HandBasis;
+    by: string | null;
+    when: string;
+    sample: string | null;
+    sentence: string;
+    today: string;
+  },
+): Promise<AddedOrganizationReading | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<AddedOrganizationReading>('organization_add_reading', { rootPath, ...reading });
+}
+
 /** Undoes a hand write while every file it names is still the version it left. */
 export async function nativeOrganizationUndoHandWrite(rootPath: string, receipt: HandReceipt): Promise<void> {
   const invoke = getTauriInvoke();
@@ -848,6 +880,10 @@ export type OrganizationErrorCode =
   | 'organization-hand-no-free-name'
   | 'organization-hand-receipt'
   | 'organization-hand-changed-since'
+  | 'organization-hand-not-a-goal'
+  | 'organization-hand-measure-name'
+  | 'organization-hand-not-a-number'
+  | 'organization-hand-sample'
   | 'organization-hand-half-written';
 
 const ERROR_CODES: readonly OrganizationErrorCode[] = [
@@ -871,6 +907,10 @@ const ERROR_CODES: readonly OrganizationErrorCode[] = [
   'organization-hand-no-free-name',
   'organization-hand-receipt',
   'organization-hand-changed-since',
+  'organization-hand-not-a-goal',
+  'organization-hand-measure-name',
+  'organization-hand-not-a-number',
+  'organization-hand-sample',
   'organization-hand-half-written',
 ];
 
