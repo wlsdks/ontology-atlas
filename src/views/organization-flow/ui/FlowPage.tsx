@@ -101,7 +101,7 @@ export function FlowPage() {
   );
   const showList = flow !== null && (flow.processes.length > 1 || (flow.withoutSteps.length > 0 && (flow.processes.length > 0 || flow.withoutSteps.length > 1)));
   const transfer = find.dockReady ? (
-    <p id={TRANSFER_ID} data-testid="flow-find-transfer" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('transfer')}</p>
+    <p id={TRANSFER_ID} data-testid="flow-find-transfer" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.transferAction', { action: t('flow.find') })} {t('transfer')}</p>
   ) : null;
   const arrivalLine = arrival ? <FindFlowArrivalLine arrival={arrival} /> : null;
 
@@ -349,9 +349,10 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 id="flow-process-title" data-testid="flow-process-title" className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{flow.title}</h2>
             <p data-testid="flow-process-facts" className="flex flex-wrap items-center gap-x-2 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
-              {flow.count.byBasis.map((entry, index) => (
+              <span>{t('flow.stepsTotal', { count: flow.count.steps })}</span>
+              {flow.count.byBasis.map((entry) => (
                 <span key={entry.basis}>
-                  {index > 0 ? <span aria-hidden className="pr-2">·</span> : null}
+                  <span aria-hidden className="pr-2">·</span>
                   {t(`flow.basisCount.${entry.basis}`, { count: entry.steps })}
                 </span>
               ))}
@@ -363,6 +364,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
               ))}
             </p>
           </div>
+          <p data-testid="flow-purpose" className="max-w-[44rem] text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.purpose')}</p>
           {processGoals.length > 0 || processCommitments.length > 0 ? (
             <p className="flex flex-wrap items-center gap-2">
               {processGoals.map((goal) => (

@@ -408,9 +408,9 @@
     "noSteps": "No steps yet",
     "stepCount": "{count, plural, one {# step} other {# steps}}",
     "basisCount": {
-      "written": "{count, plural, one {# step} other {# steps}} on paper",
-      "seen": "{count, plural, one {# step} other {# steps}} seen",
-      "said": "{count, plural, one {# step} other {# steps}} said"
+      "written": "{count} in documents",
+      "said": "{count} heard said",
+      "seen": "{count} seen first-hand"
     },
     "sourceSays": "a source says {value}",
     "find": "Find the flow in the sources",
@@ -439,6 +439,9 @@
     "goalMeasure": "{goal}: {latest}, target {target}",
     "goalDetail": "{latest} · target {target}",
     "nextNone": "The last step",
+    "purpose": "Shows the order a piece of work really goes in and whose hands it passes through. The style of a line says where that order is known from.",
+    "transferAction": "Pressing “{action}” has the coding agent read the work and its sources.",
+    "stepsTotal": "{count, plural, one {# step} other {# steps}}",
     "stepOrdinal": "Step {number} of {count}",
     "orderNotStated": "Order not stated"
   },

@@ -408,9 +408,9 @@
     "noSteps": "ステップがまだない業務",
     "stepCount": "{count, plural, other {#ステップ}}",
     "basisCount": {
-      "written": "文書：{count, plural, other {#ステップ}}",
-      "seen": "見たこと：{count, plural, other {#ステップ}}",
-      "said": "発言：{count, plural, other {#ステップ}}"
+      "written": "文書にあるもの{count}",
+      "said": "口頭で聞いたもの{count}",
+      "seen": "直接見たもの{count}"
     },
     "sourceSays": "資料では{value}",
     "find": "資料からフローを探す",
@@ -439,6 +439,9 @@
     "goalMeasure": "{goal}：{latest}、目標{target}",
     "goalDetail": "{latest}・目標{target}",
     "nextNone": "最後のステップ",
+    "purpose": "業務が実際にどの順で誰の手を通るかを示します。線の形は、その順序をどこで知ったかを表します。",
+    "transferAction": "「{action}」を押すと、コーディングエージェントが業務と資料を読みます。",
+    "stepsTotal": "ステップ{count}件",
     "stepOrdinal": "{count}ステップ中{number}番目",
     "orderNotStated": "順序不明"
   },

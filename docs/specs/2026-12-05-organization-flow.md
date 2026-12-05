@@ -275,3 +275,9 @@ process on one drawing.
   beside the process name, not a bracket over the steps (a bracket fights the row names and
   the skip lanes for the same room). Left for later: one set-aside `part_of` makes every
   `then` at that step read as across processes until the next read; `if` is shown only in Flow.
+- 2026-12-05: after a run on a second real folder (order processing, eight steps) a step no
+  `then` touched was drawn first and read as the start. Rust now numbers only ordered steps
+  and puts the rest after them, apart under "Order not stated". A commitment's due words
+  take a line of their own, so no line under a step outgrows its column and the five-step
+  drawing fits a 1440 window. The header says what it counts and what the screen is for,
+  and the transfer sentence names the action it is about.

@@ -408,9 +408,9 @@
     "noSteps": "还没有步骤的业务",
     "stepCount": "{count, plural, other {# 步}}",
     "basisCount": {
-      "written": "文档：{count, plural, other {# 步}}",
-      "seen": "所见：{count, plural, other {# 步}}",
-      "said": "说法：{count, plural, other {# 步}}"
+      "written": "文档中有的 {count}",
+      "said": "口头听到的 {count}",
+      "seen": "亲眼所见 {count}"
     },
     "sourceSays": "资料中为 {value}",
     "find": "从资料中查找流程",
@@ -439,6 +439,9 @@
     "goalMeasure": "{goal}：{latest}，目标 {target}",
     "goalDetail": "{latest} · 目标 {target}",
     "nextNone": "最后一步",
+    "purpose": "显示业务实际按什么顺序经过谁的手。线的样式表示这个顺序是从哪里得知的。",
+    "transferAction": "按下“{action}”后，编码智能体会读取业务和资料。",
+    "stepsTotal": "{count} 个步骤",
     "stepOrdinal": "共 {count} 步中的第 {number} 步",
     "orderNotStated": "顺序未说明"
   },

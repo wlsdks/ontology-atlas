@@ -408,9 +408,9 @@
     "noSteps": "단계가 아직 없는 업무",
     "stepCount": "{count, plural, other {#단계}}",
     "basisCount": {
-      "written": "문서 {count, plural, other {#단계}}",
-      "seen": "본 것 {count, plural, other {#단계}}",
-      "said": "말 {count, plural, other {#단계}}"
+      "written": "문서에 있는 것 {count}",
+      "said": "말로 들은 것 {count}",
+      "seen": "직접 본 것 {count}"
     },
     "sourceSays": "자료에는 {value}",
     "find": "자료에서 흐름 찾기",
@@ -439,6 +439,9 @@
     "goalMeasure": "{goal}: {latest}, 목표 {target}",
     "goalDetail": "{latest} · 목표 {target}",
     "nextNone": "마지막 단계",
+    "purpose": "업무가 실제로 어떤 순서로 누구 손을 거치는지 보여줘요. 선 모양은 그 순서를 어디서 알았는지예요.",
+    "transferAction": "‘{action}’ 버튼을 누르면 코딩 에이전트가 업무와 자료를 읽어요.",
+    "stepsTotal": "단계 {count}개",
     "stepOrdinal": "{count}단계 중 {number}번째",
     "orderNotStated": "순서 모름"
   },

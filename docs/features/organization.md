@@ -1058,6 +1058,13 @@ resize only spreads the settled columns (`spreadFlow`). It stays in TypeScript
 because the sizes of words are the browser's; its work is linear in steps and
 arrows, counted by its tests.
 
+- **The header** names the process, then what it counts: "5 steps · 5 in
+  documents · 2 heard said · 3 seen first-hand", and under it one quiet
+  sentence of what the screen is for. At the top right the find action, and
+  beside it the sentence about what it sends, which names the action first:
+  "Pressing “Find the flow in the sources” has the coding agent read the work
+  and its sources." then what the agent's provider receives; the button is
+  described by it.
 - **The drawing.** A row for each seat or unit that holds a step, in the
   answer's order, named at the left, each as tall as its own words need, then
   "Not known yet" for a step that names no doer in a process with no single
