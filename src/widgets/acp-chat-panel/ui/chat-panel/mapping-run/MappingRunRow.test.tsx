@@ -198,7 +198,7 @@ describe('a run shows how far it has come, and the same control stops it', () =>
     const on = renderRow(secondRequest());
     expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'running');
     expect(text('mapping-run-title')).toBe(en.workCard.mapping.title);
-    expect(text('mapping-run-body')).toBe('Request 2' + '48 of 120 abilities on the map (40%)' + 'about 6 minutes left');
+    expect(text('mapping-run-body')).toBe('Request 2' + '48 of 120 features on the map (40%)' + 'about 6 minutes left');
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
     expect(screen.queryByTestId('mapping-run-collapse')).toBeNull();
     expect(text('mapping-run-action')).toBe('Stop');
@@ -240,7 +240,7 @@ describe('each end says why and what comes next', () => {
     { name: 'no progress', reach: () => { workRuns.endMappingBatch(FOLDER, end(96, 60_000)); }, title: 'Stopped: the last request put nothing new on the map', body: 'It stays at 24 of 120. The conversation shows what the agent did.', word: 'Continue' },
     { name: 'an agent error', reach: () => { workRuns.endMappingBatch(FOLDER, end(96, 60_000, { kind: 'failed', usageLimit: false })); }, title: 'Claude Agent ended early', body: '24 of 120 are on the map. What was already written stays.', word: 'Continue' },
     { name: 'a usage limit', reach: () => { workRuns.endMappingBatch(FOLDER, end(96, 60_000, { kind: 'failed', usageLimit: true })); }, title: en.acpChat.trouble.limit.title, body: '24 of 120 are on the map. Continue when the limit resets, or pick another agent and continue.', word: 'Continue' },
-    { name: 'the end of the code', reach: () => { workRuns.endMappingBatch(FOLDER, end(0, 60_000)); }, title: 'Every ability found in the code is on the map', body: '120 abilities, 1 request, 1 minute.', word: 'Close' },
+    { name: 'the end of the code', reach: () => { workRuns.endMappingBatch(FOLDER, end(0, 60_000)); }, title: 'Every feature found in the code is on the map', body: '120 features, 1 request, 1 minute.', word: 'Close' },
     { name: 'a lost line', reach: () => { workRuns.endMappingBatch(FOLDER, end(null, 60_000)); }, title: 'Stopped: the project note no longer says what is left', body: 'It last said 24 of 120. Continue reads the code again.', word: 'Continue' },
     { name: 'a folder switch', reach: () => { workRuns.enterFolderRoot('/Users/probe/other'); workRuns.endMappingBatch(FOLDER, end(96, 60_000, { kind: 'cancelled' })); }, title: 'Ended when you switched folders', body: 'Claude Agent was mapping launch. 24 of 120 are on the map there.', word: 'Close' },
   ];

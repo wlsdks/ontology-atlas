@@ -125,7 +125,7 @@ test.describe('one press maps the rest of the code', () => {
     await expect.poll(() => prompts(page), { message: 'the second request goes out by itself' }).toBe(2);
     await expect(row(page)).toContainText('Request 2');
     await expectOneRequestLine(page, 2);
-    await expect(row(page)).toContainText('48 of 120 abilities on the map (40%)');
+    await expect(row(page)).toContainText('48 of 120 features on the map (40%)');
 
     const motion = await longestRowMotionFrame(page, async () => {
       await requestEnds(page, 40);
@@ -136,13 +136,13 @@ test.describe('one press maps the rest of the code', () => {
     console.log(`longest frame while the row's count and bar moved: ${motion.longestMs.toFixed(1)} ms over ${motion.movingFrames} frames`);
     expect(motion.movingFrames, 'the row never moved, so no frame was timed').toBeGreaterThan(0);
     expect(motion.longestMs, 'a frame over 50 ms while the bar moved').toBeLessThanOrEqual(50);
-    await expect(row(page)).toContainText('80 of 120 abilities on the map (67%)');
+    await expect(row(page)).toContainText('80 of 120 features on the map (67%)');
     // Three requests, three lines: a request the folder's reload refused would have left a second one.
     await expectOneRequestLine(page, 3);
     // One run reads as one conversation: the finished requests stand above the live one, and History holds one row.
     await expect(page.getByTestId('mapping-run-request')).toHaveText([
-      /^Request 1 · 24 abilities put on the map · /,
-      /^Request 2 · 32 abilities put on the map · /,
+      /^Request 1 · 24 features put on the map · /,
+      /^Request 2 · 32 features put on the map · /,
     ]);
     await page.getByTestId('acp-chat-history').click();
     await expect(page.getByTestId('acp-chat-history-run')).toHaveCount(1);
@@ -154,13 +154,13 @@ test.describe('one press maps the rest of the code', () => {
 
     await page.getByTestId('app-nav-rail-item-library').click();
     await expect(page).toHaveURL(/\/library\//);
-    await expect(page.getByTestId('work-run-figures')).toContainText('80 of 120 abilities on the map');
+    await expect(page.getByTestId('work-run-figures')).toContainText('80 of 120 features on the map');
     await requestEnds(page, 10);
     await expect.poll(() => prompts(page), { message: 'the run goes on away from the map' }).toBe(4);
-    await expect(page.getByTestId('work-run-figures')).toContainText('110 of 120 abilities on the map');
+    await expect(page.getByTestId('work-run-figures')).toContainText('110 of 120 features on the map');
 
     await requestEnds(page, null);
-    await expect(page.getByTestId('work-run-title')).toHaveText('Every ability found in the code is on the map');
+    await expect(page.getByTestId('work-run-title')).toHaveText('Every feature found in the code is on the map');
     expect(await prompts(page)).toBe(4);
   });
 

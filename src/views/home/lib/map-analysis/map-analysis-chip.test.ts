@@ -92,6 +92,14 @@ describe('the map analysis chip', () => {
     expect(secondRun?.pill, 'a run on a folder mapped days ago is not its first build').toEqual({ kind: 'running', percent: 62 });
   });
 
+  it('keeps the share during a press of Map the rest of the code, which is never a first build', () => {
+    const at = new Date(NOW - 60_000).toISOString();
+    for (const record of [read(analysis(1, { at })), read()]) {
+      const press = mapAnalysisChipModel({ ...base, record, turnRunning: true, pressRunning: true });
+      expect(press?.pill, 'the chip said a first map was starting while the run\'s row counted the share').toEqual({ kind: 'running', percent: 62 });
+    }
+  });
+
   it('reads as analyzing now from the turn that starts a first map, before any concept is written', () => {
     const starting = mapAnalysisChipModel({ ...base, hasProject: false, noteFigures: null, record: { kind: 'absent' }, turnRunning: true, mapEmpty: true });
     expect(starting?.pill).toEqual({ kind: 'starting' });

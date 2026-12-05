@@ -173,7 +173,7 @@ describe('the work card in the notice seat', () => {
 
 describe('a mapping run on the work card', () => {
   it.each([
-    ['en', 'Filling in the code features missing from the map', 'Request 2·48 of 120 abilities on the map (40%)·about 6 minutes left'],
+    ['en', 'Filling in the code features missing from the map', 'Request 2·48 of 120 features on the map (40%)·about 6 minutes left'],
     ['ko', '지도에 아직 없는 코드 기능을 채우는 중', '요청 2번째·기능 120개 중 48개(40%)·약 6분 남음'],
   ] as const)('shows the request, the count on the map, the time left and what the agent reads in %s', (locale, title, line) => {
     runningMapping();
@@ -190,7 +190,7 @@ describe('a mapping run on the work card', () => {
     openMappingFolder();
     workRuns.beginMapping({ folder: ROOT, folderName: 'launch', project: 'launch', agent: 'Claude Agent', figures: figures(1, 400), startedAt: 10_000 });
     renderCard();
-    expect(screen.getByTestId('work-run-figures').textContent).toBe('Request 1·399 of 400 abilities on the map (99%)·about 4 minutes left');
+    expect(screen.getByTestId('work-run-figures').textContent).toBe('Request 1·399 of 400 features on the map (99%)·about 4 minutes left');
   });
 
   it('stops the whole run from the card through the run key', () => {
@@ -289,7 +289,7 @@ describe('a mapping run on the work card', () => {
   });
 
   it.each([
-    ['en', 'Every ability found in the code is on the map', '120 abilities, 3 requests, 6 minutes.'],
+    ['en', 'Every feature found in the code is on the map', '120 features, 3 requests, 6 minutes.'],
     ['ko', '코드에서 찾은 기능이 모두 지도에 올라갔어요', '기능 120개, 요청 3번, 6분 걸렸어요.'],
   ] as const)('says every ability is on the map once it finished, with Close, in %s', (locale, title, body) => {
     runningMapping();
