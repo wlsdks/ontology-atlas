@@ -262,10 +262,11 @@ describe('flowGeometry', () => {
     expect(goal.box.bottom - goal.box.top).toBe(2 * FLOW.labelHeight);
   });
 
-  it('draws the golden process in rows of the doers that hold a step, then not known yet, and two steps hollow', () => {
+  it('draws the golden process in rows of the doers that hold a step, not known yet only where no doer stands, and two steps hollow', () => {
     const drawing = flowGeometry(CLAIMS, measure, words);
-    // The team lead decides but holds no step: no row of its own.
-    expect(drawing.rows.map((row) => row.slug)).toEqual(['organization/roles/intake-clerk', 'organization/roles/claims-handler', 'organization/roles/warehouse-desk', null]);
+    // The payment names no doer: it stands in the row of the process's one doer, the team lead.
+    expect(drawing.rows.map((row) => row.slug)).toEqual(['organization/roles/intake-clerk', 'organization/roles/claims-handler', 'organization/roles/warehouse-desk', 'organization/roles/claims-team-lead']);
+    expect(flowGeometry(GOLDEN.processes[1]!, measure, words).rows.map((row) => row.slug)).toEqual(['organization/roles/sales-clerk', null]);
     expect(drawing.steps.filter((placed) => placed.hollow).map((placed) => placed.slug)).toEqual(['organization/work/check-the-policy', 'organization/work/assess-the-amount']);
     // Left to right by layer.
     const xs = drawing.steps.map((placed) => placed.x);

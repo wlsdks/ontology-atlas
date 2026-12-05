@@ -8,8 +8,9 @@
 //! The rules the plan leaves open, decided here:
 //!
 //! - A process is a work document another work's standing `part_of` names; its steps are those
-//!   works. The process itself is a step of its own flow only when a standing `then` joins it to
-//!   one of its steps (a source that gives no finer step); it is never counted as a step.
+//!   works. The process itself is never a step of its own flow: the judge sets aside a `then`
+//!   between a process and one of its steps (`then-with-own-process`), and one that survives
+//!   draws no arrow.
 //! - An arrow is every standing `then` between two steps of the process, one per pair of ends.
 //! - The walk that finds returns starts at the first steps (no arrow points to them) in the
 //!   folder's order, then at any step not yet reached; from a step it follows arrows with a
@@ -25,7 +26,9 @@
 //!   skips; an arrow that rests on written claims alone and touches such a step.
 //! - `onlySeenOrSaid`: an arrow with no written claim, in a process some written arrow has; a
 //!   process with one account marks none.
-//! - `noDoer`: a step with no standing `done_by`.
+//! - `noDoer`: a step with no standing `done_by`. Such a step is drawn in the row of its
+//!   process's doer when the process has exactly one standing `done_by`, still `noDoer`: a
+//!   placement default, not a claim. The "not known" row holds only the steps left with no row.
 //! - The count: for each basis, the steps that rest on it. A standing `steps` answer differs when
 //!   its leading whole number is not the count of one of its bases (the number of all steps when
 //!   no step rests on that basis), or when it starts with no number.
@@ -70,7 +73,7 @@ pub struct ProcessFlow {
     /// In order: by layer, then as the walk reached them.
     pub steps: Vec<FlowStep>,
     /// The doers in the order a case first reaches them, then `null` for "not known" when a step
-    /// has no doer.
+    /// has no row: no doer of its own, and no single doer of the process.
     pub rows: Vec<Option<DocumentReference>>,
     /// In the order of their start, then of their end.
     pub arrows: Vec<FlowArrow>,
@@ -93,7 +96,9 @@ pub struct FlowStep {
     pub layer: usize,
     /// The standing `done_by` answers.
     pub doers: Vec<FlowLink>,
-    /// The first doer: the row the step is drawn in; `None` in the "not known" row.
+    /// The row the step is drawn in: its first doer, or with none of its own the process's doer
+    /// when the process has exactly one (a placement default, not a claim); `None` in the "not
+    /// known" row.
     pub row: Option<String>,
     /// The standing `uses` answers.
     pub systems: Vec<FlowLink>,
@@ -104,6 +109,7 @@ pub struct FlowStep {
     /// What the step rests on: its `part_of`, its arrows and its doers.
     pub bases: Vec<Basis>,
     pub only_written: bool,
+    /// No standing `done_by` of its own, whatever row it is drawn in.
     pub no_doer: bool,
 }
 
@@ -478,32 +484,24 @@ impl<'a> FlowReading<'a> {
 
     fn flow(&self, process: usize, steps: &[usize]) -> ProcessFlow {
         let process_slug = self.slug(process);
-        // The process's nodes: its steps, and the process itself when an arrow joins it to one.
-        let mut nodes: Vec<usize> = steps.to_vec();
-        let mut place: HashMap<&str, usize> = nodes
+        // The process's nodes: its steps only. A `then` between the process and a step is set
+        // aside by the judge; one that survives still makes the process no step of its own flow.
+        let nodes: Vec<usize> = steps
+            .iter()
+            .copied()
+            .filter(|at| self.slug(*at) != process_slug)
+            .collect();
+        let place: HashMap<&str, usize> = nodes
             .iter()
             .enumerate()
             .map(|(position, at)| (self.slug(*at), position))
             .collect();
         let mut arrows: Vec<Arrow<'_>> = Vec::new();
         let mut arrow_at: HashMap<(&str, &str), usize> = HashMap::new();
-        for from in std::iter::once(process).chain(steps.iter().copied()) {
+        for from in nodes.iter().copied() {
             for claim in self.reading.standing(from, THEN) {
                 let from_slug = self.slug(from);
                 let to_slug = claim.answer.as_str();
-                let joins_process = from == process || to_slug == process_slug;
-                if !place.contains_key(to_slug) && !joins_process {
-                    continue;
-                }
-                if joins_process && !place.contains_key(to_slug) && !place.contains_key(from_slug) {
-                    continue;
-                }
-                for end in [from_slug, to_slug] {
-                    if !place.contains_key(end) && end == process_slug {
-                        place.insert(process_slug, nodes.len());
-                        nodes.push(process);
-                    }
-                }
                 let (Some(&from_node), Some(&to_node)) = (place.get(from_slug), place.get(to_slug))
                 else {
                     continue;
@@ -598,6 +596,13 @@ impl<'a> FlowReading<'a> {
             .collect();
         let only_written_at = |node: usize| only_written.get(node) == Some(&true);
 
+        // The process's one standing doer, when it has exactly one: the row of a step that names
+        // none of its own. A placement default, never a claim about the step.
+        let process_doers = self.links(process, DONE_BY);
+        let process_doer = match process_doers.as_slice() {
+            [only] => Some(only.slug.clone()),
+            _ => None,
+        };
         let step_of = |node: usize| -> Option<FlowStep> {
             let at = *nodes.get(node)?;
             let doers = self.links(at, DONE_BY);
@@ -605,7 +610,10 @@ impl<'a> FlowReading<'a> {
                 slug: self.slug(at).to_string(),
                 title: self.folder.title_of(self.slug(at)).to_string(),
                 layer: walked.layers.get(node).copied().unwrap_or_default(),
-                row: doers.first().map(|doer| doer.slug.clone()),
+                row: doers
+                    .first()
+                    .map(|doer| doer.slug.clone())
+                    .or_else(|| process_doer.clone()),
                 no_doer: doers.is_empty(),
                 doers,
                 systems: self.links(at, USES),
@@ -674,13 +682,14 @@ impl<'a> FlowReading<'a> {
         let mut rows: Vec<Option<DocumentReference>> = Vec::new();
         let mut row_seen: HashSet<String> = HashSet::new();
         for step in &flow_steps {
-            for doer in &step.doers {
-                if row_seen.insert(doer.slug.clone()) {
-                    rows.push(Some(self.reading.reference(&doer.slug)));
+            let own = step.doers.iter().map(|doer| &doer.slug);
+            for slug in own.chain(step.row.as_ref().filter(|_| step.no_doer)) {
+                if row_seen.insert(slug.clone()) {
+                    rows.push(Some(self.reading.reference(slug)));
                 }
             }
         }
-        if flow_steps.iter().any(|step| step.no_doer) {
+        if flow_steps.iter().any(|step| step.row.is_none()) {
             rows.push(None);
         }
 
@@ -918,8 +927,24 @@ mod tests {
         )
     }
 
+    type OrganizationDocumentText = String;
+
     /// A folder of work documents given as (name, claims), every source unreadable here.
     fn folder(works: &[(String, Vec<String>)]) -> FolderRead {
+        folder_with_roles(works, &[])
+    }
+
+    /// The work documents given as (name, claims) and other documents as (slug, text).
+    fn folder_with_roles(
+        works: &[(String, Vec<String>)],
+        more: &[(String, OrganizationDocumentText)],
+    ) -> FolderRead {
+        let others = more.iter().map(|(slug, text)| {
+            (
+                slug.clone(),
+                OrganizationDocument::read(text.clone()).map_err(|reason| reason.to_string()),
+            )
+        });
         let read = works
             .iter()
             .map(|(name, claims)| {
@@ -936,6 +961,7 @@ mod tests {
                     OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
                 )
             })
+            .chain(others)
             .collect();
         judge_folder(
             read,
@@ -968,8 +994,14 @@ mod tests {
             &folder(&[
                 work("first", &[]),
                 work("second", &[]),
-                work("shared", &[link("part_of", "first"), link("part_of", "second")]),
-                work("only-first", &[link("part_of", "first"), link("then", "shared")]),
+                work(
+                    "shared",
+                    &[link("part_of", "first"), link("part_of", "second")],
+                ),
+                work(
+                    "only-first",
+                    &[link("part_of", "first"), link("then", "shared")],
+                ),
             ]),
             TODAY,
         );
@@ -1027,16 +1059,130 @@ mod tests {
         let flow = organization_flow(
             &folder(&[
                 work("timed", &[]),
-                work("apart", &[link("part_of", "timed"), takes("2 days", "written"), takes("5 days", "seen")]),
-                work("alike", &[link("part_of", "timed"), takes("2 days", "written"), takes("2 days", "seen")]),
+                work(
+                    "apart",
+                    &[
+                        link("part_of", "timed"),
+                        takes("2 days", "written"),
+                        takes("5 days", "seen"),
+                    ],
+                ),
+                work(
+                    "alike",
+                    &[
+                        link("part_of", "timed"),
+                        takes("2 days", "written"),
+                        takes("2 days", "seen"),
+                    ],
+                ),
             ]),
             TODAY,
         );
         let drawn = process(&flow, "timed");
-        let step = |name: &str| drawn.steps.iter().find(|step| step.slug.ends_with(name)).unwrap();
+        let step = |name: &str| {
+            drawn
+                .steps
+                .iter()
+                .find(|step| step.slug.ends_with(name))
+                .unwrap()
+        };
         assert_eq!(step("apart").takes.len(), 2);
         assert!(step("apart").takes_differ);
         assert!(!step("alike").takes_differ);
+    }
+
+    #[test]
+    fn a_process_is_never_a_step_of_its_own_flow_even_when_a_then_to_it_survives() {
+        let mut read = folder(&[
+            work("claims", &[]),
+            work("check", &[link("part_of", "claims"), link("then", "pay")]),
+            work("pay", &[link("part_of", "claims")]),
+        ]);
+        // A then from the process to its step and back, kept as if the judge had let them through.
+        let kept = |read: &FolderRead, name: &str| {
+            read.documents
+                .iter()
+                .position(|doc| doc.slug == format!("organization/work/{name}"))
+                .unwrap()
+        };
+        let check = kept(&read, "check");
+        let then = read.documents[check]
+            .judgement
+            .claims
+            .iter()
+            .find(|claim| claim.says == THEN)
+            .unwrap()
+            .clone();
+        let claims = kept(&read, "claims");
+        read.documents[claims].judgement.claims.push(Claim {
+            answer: "organization/work/check".into(),
+            ..then.clone()
+        });
+        read.documents[check].judgement.claims.push(Claim {
+            answer: "organization/work/claims".into(),
+            ..then
+        });
+        let flow = organization_flow(&read, TODAY);
+        let drawn = process(&flow, "claims");
+        let slugs: Vec<&str> = drawn.steps.iter().map(|step| step.slug.as_str()).collect();
+        assert_eq!(slugs, ["organization/work/check", "organization/work/pay"]);
+        assert_eq!(drawn.count.steps, 2);
+        assert_eq!(drawn.arrows.len(), 1);
+    }
+
+    fn done_by(role: &str) -> String {
+        link("done_by", "x").replace("organization/work/x", &format!("organization/roles/{role}"))
+    }
+
+    fn role(name: &str) -> (String, OrganizationDocumentText) {
+        (
+            format!("organization/roles/{name}"),
+            format!("---\ntype: role\ntitle: {name}\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n"),
+        )
+    }
+
+    #[test]
+    fn a_step_naming_no_doer_takes_the_row_of_its_process_s_one_doer_and_stays_without_one() {
+        let flow = organization_flow(
+            &folder_with_roles(
+                &[
+                    work("one-doer", &[done_by("clerk")]),
+                    work(
+                        "listed",
+                        &[link("part_of", "one-doer"), link("then", "named")],
+                    ),
+                    work("named", &[link("part_of", "one-doer"), done_by("checker")]),
+                    work("two-doers", &[done_by("clerk"), done_by("checker")]),
+                    work("unlisted", &[link("part_of", "two-doers")]),
+                ],
+                &[role("clerk"), role("checker")],
+            ),
+            TODAY,
+        );
+        let one = process(&flow, "one-doer");
+        let listed = one
+            .steps
+            .iter()
+            .find(|step| step.slug.ends_with("/listed"))
+            .unwrap();
+        assert_eq!(listed.row.as_deref(), Some("organization/roles/clerk"));
+        assert!(listed.no_doer && listed.doers.is_empty());
+        let rows: Vec<Option<&str>> = one
+            .rows
+            .iter()
+            .map(|row| row.as_ref().map(|row| row.slug.as_str()))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                Some("organization/roles/clerk"),
+                Some("organization/roles/checker")
+            ]
+        );
+        // A process with two doers gives no default: its step stays in the not known row.
+        let two = process(&flow, "two-doers");
+        assert_eq!(two.steps[0].row, None);
+        assert_eq!(two.rows, [None]);
     }
 
     #[test]
@@ -1051,6 +1197,9 @@ mod tests {
         );
         let drawn = process(&flow, "kept");
         assert_eq!(drawn.count.steps, 2);
-        assert!(drawn.arrows.iter().all(|arrow| !arrow.to.ends_with("/gone")));
+        assert!(drawn
+            .arrows
+            .iter()
+            .all(|arrow| !arrow.to.ends_with("/gone")));
     }
 }

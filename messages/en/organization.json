@@ -203,6 +203,8 @@
   },
   "relations": {
     "part_of": "Part of",
+    "then": "Next step",
+    "changes": "Work it changes",
     "ended": "Ended",
     "in": "In",
     "reports_to": "Reports to",
@@ -271,6 +273,13 @@
     "judgedNotOnTarget": "Only a target carries a judged day; move it to the at_most or at_least claim",
     "badSample": "A sample is not a whole number of cases; write how many cases, such as 40",
     "badJudged": "A judged day is not a date; write it as YYYY-MM-DD",
+    "thenAcrossProcesses": "This then joins two works that are not steps of one process; make both part_of the same process first",
+    "thenWithOwnProcess": "A then joins a process and one of its own steps; join two steps instead",
+    "partOfRing": "This part_of closes a ring: the process it names is already a step of this work",
+    "thenToItself": "A step cannot come after itself; point then at another step",
+    "partOfItself": "A work cannot be a step of itself; point part_of at its process",
+    "ifNotOnThen": "Only a then carries an if; move the condition to the then it chooses",
+    "badIf": "An if is one line of 1 to 80 characters; shorten it or write it",
     "other": "It does not fit the shape"
   },
   "sourceQuote": {
@@ -417,7 +426,10 @@
     "keyGate": "A decision on the way",
     "stepName": "Step {number} of {count}, {title}, done by {doers}",
     "stepNameNoDoer": "Step {number} of {count}, {title}, who does it is not known yet",
+    "stepNameProcessDoer": "Step {number} of {count}, {title}, done by {doer}, as the whole process is; not stated for this step",
     "doneBy": "Who does it",
+    "doerOfProcess": "{doer}, as the whole process is",
+    "notStatedForStep": "not stated for this step",
     "uses": "What it uses",
     "takes": "How long",
     "next": "Next",
@@ -571,6 +583,8 @@
       },
       "says": {
         "part_of": "{from} is part of {to}",
+        "then": "{from} is followed by {to}",
+        "changes": "{from} changes {to}",
         "in": "{from} sits in {to}",
         "reports_to": "{from} reports to {to}",
         "owned_by": "{from} is owned by {to}",

@@ -737,5 +737,9 @@ mod tests {
             (vec![], vec!["then-across-processes".to_string()])
         );
         assert_eq!(judged("check"), (vec![], vec![]));
+        assert_eq!(
+            judged("claims"),
+            (vec![], vec!["then-with-own-process".to_string()])
+        );
     }
 }

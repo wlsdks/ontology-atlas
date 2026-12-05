@@ -3,7 +3,9 @@
 //! the answers a Flow screen and the Map can be pointed at. One process has a manual's five steps
 //! and an observed path of three that goes around two of them under a condition each, a loop, a
 //! gate whose thresholds differ, a past-due commitment about a system a step uses, a goal that
-//! changes a step with a measure, and a step no one is known to do; a second has one account.
+//! changes a step with a measure, and a step its sources name no doer for, drawn in the row of
+//! the process's one doer; a second has one account and no doer of its own, so its step with no
+//! doer stays in the not known row.
 
 use std::path::Path;
 
@@ -148,7 +150,7 @@ fn the_seen_path_skips_a_step_under_each_condition_and_the_loop_returns() {
 }
 
 #[test]
-fn the_rows_follow_the_case_and_the_step_no_one_is_known_to_do_sits_in_the_last() {
+fn the_rows_follow_the_case_and_a_second_doer_makes_no_row_of_its_own_step() {
     let flow = flow();
     let claims = process(&flow, "handle-a-damage-claim");
     let rows: Vec<Option<&str>> = claims
@@ -166,11 +168,8 @@ fn the_rows_follow_the_case_and_the_step_no_one_is_known_to_do_sits_in_the_last(
             Some("claims-handler"),
             Some("warehouse-desk"),
             Some("claims-team-lead"),
-            None
         ]
     );
-    let pay = claims.steps.last().expect("a last step");
-    assert!(pay.no_doer && pay.row.is_none());
     let assess = &claims.steps[3];
     assert_eq!(assess.doers.len(), 2);
     assert_eq!(
@@ -210,15 +209,37 @@ fn a_process_with_one_account_marks_nothing_and_work_with_no_steps_is_listed_apa
     assert!(policy.arrows.iter().all(|arrow| {
         !arrow.only_seen_or_said && !arrow.only_written && !arrow.returns && arrow.skips.is_empty()
     }));
-    assert!(policy
-        .steps
-        .iter()
-        .all(|step| !step.only_written && !step.no_doer));
-    assert_eq!(policy.rows.len(), 1);
+    assert!(policy.steps.iter().all(|step| !step.only_written));
+    assert_eq!(policy.rows.len(), 2);
     let without: Vec<&str> = flow
         .without_steps
         .iter()
         .map(|work| work.slug.as_str())
         .collect();
     assert_eq!(without, [work("answer-customer-calls")]);
+}
+
+#[test]
+fn a_step_naming_no_doer_takes_its_process_s_one_doer_s_row_else_the_not_known_row() {
+    let flow = flow();
+    let claims = process(&flow, "handle-a-damage-claim");
+    let pay = claims
+        .steps
+        .iter()
+        .find(|step| step.slug == work("pay-the-claim"))
+        .unwrap();
+    assert!(pay.no_doer && pay.doers.is_empty());
+    assert_eq!(
+        pay.row.as_deref(),
+        Some("organization/roles/claims-team-lead")
+    );
+    assert!(claims.rows.iter().all(Option::is_some));
+    let policy = process(&flow, "open-a-policy");
+    let print = policy
+        .steps
+        .iter()
+        .find(|step| step.slug == work("print-the-documents"))
+        .unwrap();
+    assert!(print.no_doer && print.row.is_none());
+    assert_eq!(policy.rows.last(), Some(&None));
 }

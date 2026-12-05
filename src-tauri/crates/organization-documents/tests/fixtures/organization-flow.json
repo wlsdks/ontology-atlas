@@ -133,7 +133,7 @@
           "title": "Pay the claim",
           "layer": 4,
           "doers": [],
-          "row": null,
+          "row": "organization/roles/claims-team-lead",
           "systems": [
             {
               "slug": "organization/systems/payment-system",
@@ -169,8 +169,7 @@
         {
           "slug": "organization/roles/claims-team-lead",
           "title": "Claims team lead"
-        },
-        null
+        }
       ],
       "arrows": [
         {
@@ -395,16 +394,8 @@
           "slug": "organization/work/print-the-documents",
           "title": "Print the policy documents",
           "layer": 1,
-          "doers": [
-            {
-              "slug": "organization/roles/sales-clerk",
-              "title": "Sales clerk",
-              "bases": [
-                "said"
-              ]
-            }
-          ],
-          "row": "organization/roles/sales-clerk",
+          "doers": [],
+          "row": null,
           "systems": [],
           "takes": [],
           "takesDiffer": false,
@@ -412,14 +403,15 @@
             "said"
           ],
           "onlyWritten": false,
-          "noDoer": false
+          "noDoer": true
         }
       ],
       "rows": [
         {
           "slug": "organization/roles/sales-clerk",
           "title": "Sales clerk"
-        }
+        },
+        null
       ],
       "arrows": [
         {

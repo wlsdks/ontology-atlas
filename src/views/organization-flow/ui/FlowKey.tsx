@@ -80,10 +80,7 @@ export function FlowKey({ contents, held, onHover, onHold, left }: {
           {contents.differs ? <KeyRow sample={<DiffersMark />}>{t('map.differs')}</KeyRow> : null}
           {contents.notKnown ? (
             <KeyRow sample={(
-              <svg aria-hidden width="28" height="10" viewBox="0 0 28 10" className="text-[color:var(--organization-map-stub)]">
-                <line x1="6" y1="5" x2="19" y2="5" stroke="currentColor" strokeWidth="1" />
-                <circle cx="22" cy="5" r="2.6" fill="none" stroke="currentColor" strokeWidth="1" />
-              </svg>
+              <NotKnownMark />
             )}
             >
               {t('map.notKnownYet')}
@@ -101,5 +98,15 @@ function KeyRow({ sample, children }: { sample: ReactNode; children: ReactNode }
       <span className={SAMPLE}>{sample}</span>
       <span>{children}</span>
     </li>
+  );
+}
+
+/** The mark of a doer not known: the map's stub, a short line to an open ring. */
+export function NotKnownMark() {
+  return (
+    <svg aria-hidden width="28" height="10" viewBox="0 0 28 10" className="flex-none text-[color:var(--organization-map-stub)]">
+      <line x1="6" y1="5" x2="19" y2="5" stroke="currentColor" strokeWidth="1" />
+      <circle cx="22" cy="5" r="2.6" fill="none" stroke="currentColor" strokeWidth="1" />
+    </svg>
   );
 }

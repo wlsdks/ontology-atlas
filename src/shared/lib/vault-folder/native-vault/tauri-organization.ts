@@ -752,7 +752,11 @@ export interface FlowStep {
   /** The longest way from a first step, returns left out; a first step is 0. */
   layer: number;
   doers: FlowLink[];
-  /** The first doer's slug: the row the step is drawn in; `null` in the "not known" row. */
+  /**
+   * The row the step is drawn in: its first doer's slug, or with none of its own the process's
+   * doer when the process has exactly one (a placement default, not a claim; `noDoer` stays
+   * true); `null` in the "not known" row.
+   */
   row: string | null;
   systems: FlowLink[];
   takes: FlowValue[];
@@ -762,6 +766,7 @@ export interface FlowStep {
   bases: Basis[];
   /** Only written claims, and a seen arrow goes around it. */
   onlyWritten: boolean;
+  /** No standing `done_by` of its own, whatever row it is drawn in. */
   noDoer: boolean;
 }
 

@@ -203,6 +203,8 @@
   },
   "relations": {
     "part_of": "上位組織",
+    "then": "次のステップ",
+    "changes": "変えようとする業務",
     "ended": "なくなった日",
     "in": "所属",
     "reports_to": "報告先",
@@ -271,6 +273,13 @@
     "judgedNotOnTarget": "judgedは目標値（at_most、at_least）にだけ書けるので、目標値に移してください",
     "badSample": "sampleが件数を表す整数ではないので、40のように件数だけを書いてください",
     "badJudged": "判定日が日付ではないので、YYYY-MM-DD形式で書いてください",
+    "thenAcrossProcesses": "ひとつの業務のステップではない2つの業務をthenでつないでいるので、先に両方を同じ業務のpart_ofにしてください",
+    "thenWithOwnProcess": "業務とその業務自身のステップをthenでつないでいるので、ステップ同士をつないでください",
+    "partOfRing": "このpart_ofは輪を作ります。指している業務はすでにこの業務のステップです",
+    "thenToItself": "自分自身を次のステップにはできないので、thenが別のステップを指すようにしてください",
+    "partOfItself": "業務は自分自身のステップにはなれないので、part_ofが上位の業務を指すようにしてください",
+    "ifNotOnThen": "ifはthenにだけ書けるので、条件をそのthenに移してください",
+    "badIf": "ifは1〜80文字の1行なので、短くするか書き入れてください",
     "other": "形に合っていません"
   },
   "sourceQuote": {
@@ -417,7 +426,10 @@
     "keyGate": "途中の決定",
     "stepName": "{count}ステップ中{number}番目、{title}、担当：{doers}",
     "stepNameNoDoer": "{count}ステップ中{number}番目、{title}、担当はまだ不明",
+    "stepNameProcessDoer": "{count}ステップ中{number}番目、{title}、担当：{doer}、業務全体の担当、このステップには書かれていない",
     "doneBy": "担当",
+    "doerOfProcess": "{doer}、業務全体の担当",
+    "notStatedForStep": "このステップには書かれていない",
     "uses": "使うシステム",
     "takes": "かかる時間",
     "next": "次のステップ",
@@ -571,6 +583,8 @@
       },
       "says": {
         "part_of": "{from}の上位組織は{to}",
+        "then": "{from}の次のステップは{to}",
+        "changes": "{from}で変えようとする業務は{to}",
         "in": "{from}の所属は{to}",
         "reports_to": "{from}の報告先は{to}",
         "owned_by": "{from}の所有者は{to}",

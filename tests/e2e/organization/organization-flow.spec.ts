@@ -66,6 +66,9 @@ test.describe("organization flow", () => {
     await expect(panel).toHaveCount(0);
     await expect(second).toBeFocused();
 
+    // The step the manual names no doer for stands in the process's one doer's row, said so.
+    await expect(steps.last()).toHaveAccessibleName(/^Step 5 of 5, Pay the claim, done by Claims team lead, as the whole process is; not stated for this step$/);
+
     // Reading the drawing starts no agent.
     expect((await bridgeState(page)).commands.filter((command) => command === "acp_start" || command === "acp_send")).toEqual([]);
 

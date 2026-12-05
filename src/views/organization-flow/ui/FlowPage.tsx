@@ -307,8 +307,10 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
 
   const stepName = (step: StepPlace) => {
     const doers = step.step.doers.map((doer) => doer.title).join(', ');
-    const values = { number: step.index + 1, count: flow.steps.length, title: step.step.title };
-    return doers ? t('flow.stepName', { ...values, doers }) : t('flow.stepNameNoDoer', values);
+    const values = { number: step.index + 1, count: flow.count.steps, title: step.step.title };
+    if (doers) return t('flow.stepName', { ...values, doers });
+    const processDoer = step.step.row ? flow.rows.find((row) => row?.slug === step.step.row)?.title : null;
+    return processDoer ? t('flow.stepNameProcessDoer', { ...values, doer: processDoer }) : t('flow.stepNameNoDoer', values);
   };
   const walk = (from: number, key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown') => focusStep(walkSteps(geometry.steps, from, key));
   const letGoOnEscape = (event: KeyboardEvent) => {

@@ -1,6 +1,7 @@
 //! The judge's rules on the order of work that need more than one document
 //! (`docs/specs/2026-12-05-organization-flow.md`, "Rules the judge and the readers apply"): a
-//! work's `part_of` that closes a ring, and a `then` whose two ends are not of one process. Each
+//! work's `part_of` that closes a ring, a `then` whose two ends are not of one process, and a
+//! `then` between a process and one of its own steps. Each
 //! finding is a problem on its claim, which is then left out like any claim with a problem.
 //!
 //! Only claims no person ruled out count, and every kept `part_of` counts whatever its dates: the
@@ -91,12 +92,27 @@ pub(crate) fn order_problems(works: &[WorkClaims<'_>]) -> Vec<OrderProblem> {
             let Some(&to) = at.get(claim.answer.as_str()) else {
                 continue;
             };
+            // A process is not a step of its own flow: a `then` between it and one of its steps
+            // says nothing about the order of the steps.
+            if processes_of(from).contains(&to) || processes_of(to).contains(&from) {
+                problems.push(OrderProblem {
+                    document: from,
+                    claim: claim.index,
+                    problem: Problem::new(
+                        location(work.slug, claim),
+                        "then-with-own-process",
+                        format!(
+                            "{} and {} are a process and one of its steps: a then joins two steps",
+                            work.slug, claim.answer
+                        ),
+                    ),
+                });
+                continue;
+            }
             let one_process = processes_of(from)
                 .intersection(processes_of(to))
                 .next()
-                .is_some()
-                || processes_of(from).contains(&to)
-                || processes_of(to).contains(&from);
+                .is_some();
             if !one_process {
                 problems.push(OrderProblem {
                     document: from,
@@ -105,7 +121,7 @@ pub(crate) fn order_problems(works: &[WorkClaims<'_>]) -> Vec<OrderProblem> {
                         location(work.slug, claim),
                         "then-across-processes",
                         format!(
-                            "{} and {} are not steps of one process: both are part_of the same work, or one is the process the other is part_of",
+                            "{} and {} are not steps of one process: both are part_of the same work",
                             work.slug, claim.answer
                         ),
                     ),
@@ -265,24 +281,6 @@ mod tests {
     }
 
     #[test]
-    fn a_then_between_two_steps_of_one_process_or_a_process_and_its_step_is_kept() {
-        let (problems, kept) = found(&folder(&[
-            ("claims", vec![link("then", "check")]),
-            (
-                "check",
-                vec![link("part_of", "claims"), link("then", "pay")],
-            ),
-            (
-                "pay",
-                vec![link("part_of", "claims"), link("then", "claims")],
-            ),
-        ]));
-        assert_eq!(problems, Vec::<String>::new());
-        assert_eq!(kept[0].1, ["part_of claims", "then pay"]);
-        assert_eq!(kept[1].1, ["then check"]);
-    }
-
-    #[test]
     fn a_then_across_two_processes_is_left_out_and_its_document_keeps_the_rest() {
         let (problems, kept) = found(&folder(&[
             ("claims", vec![]),
@@ -313,10 +311,38 @@ mod tests {
         ]));
         assert_eq!(
             problems,
-            ["a part-of-ring", "b part-of-ring", "c part-of-ring"]
+            [
+                "a part-of-ring",
+                "b part-of-ring",
+                "c part-of-ring",
+                "e then-with-own-process"
+            ]
         );
         assert_eq!(kept[3].1, ["part_of a"]);
-        assert_eq!(kept[4].1, ["part_of d", "then d"]);
+        assert_eq!(kept[4].1, ["part_of d"]);
+    }
+
+    #[test]
+    fn a_then_between_a_process_and_its_own_step_is_set_aside_either_way() {
+        let (problems, kept) = found(&folder(&[
+            ("claims", vec![link("then", "check")]),
+            (
+                "check",
+                vec![link("part_of", "claims"), link("then", "pay")],
+            ),
+            (
+                "pay",
+                vec![link("part_of", "claims"), link("then", "claims")],
+            ),
+        ]));
+        assert_eq!(
+            problems,
+            ["claims then-with-own-process", "pay then-with-own-process"]
+        );
+        // In slug order: the neighbour between two steps of the process is kept.
+        assert_eq!(kept[0].1, ["part_of claims", "then pay"]);
+        assert_eq!(kept[1].1, Vec::<String>::new());
+        assert_eq!(kept[2].1, ["part_of claims"]);
     }
 
     #[test]
