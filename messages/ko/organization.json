@@ -213,7 +213,7 @@
     "goal": "목표"
   },
   "relations": {
-    "part_of": "속한 곳",
+    "part_of": "상위",
     "then": "다음 단계",
     "changes": "바꾸려는 업무",
     "ended": "없어진 날",
