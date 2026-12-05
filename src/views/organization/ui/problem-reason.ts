@@ -1,4 +1,7 @@
-/** The message key that says a problem code in words; `missing-field:<key>` and `bad-date:<key>` take `{key}`. */
+/**
+ * The message key that says a problem code in words, found by the whole code first and then by
+ * the part before `:`; `missing-field:<key>` and `bad-date:<key>` take `{key}`.
+ */
 const REASON_KEY: Record<string, string> = {
   'kind-present': 'kindPresent',
   'unknown-type': 'unknownType',
@@ -26,9 +29,19 @@ const REASON_KEY: Record<string, string> = {
   'fact-without-name': 'factWithoutName',
   'name-not-on-fact': 'nameNotOnFact',
   'fact-too-long': 'factTooLong',
+  'measure-not-on-goal': 'measureNotOnGoal',
+  'measure-value': 'measureValue',
+  'measure-without-name': 'measureWithoutName',
+  'measure-too-long': 'measureTooLong',
+  'measure-value-not-a-number': 'measureValueNotANumber',
+  'unit-not-on-measure': 'unitNotOnMeasure',
+  'sample-not-on-reading': 'sampleNotOnReading',
+  'judged-not-on-target': 'judgedNotOnTarget',
+  'bad-sample': 'badSample',
+  'bad-date:judged': 'badJudged',
   unreadable: 'unreadable',
 };
 
 export function problemReasonKey(code: string): `problems.${string}` {
-  return `problems.${REASON_KEY[code.split(':')[0] ?? ''] ?? 'other'}`;
+  return `problems.${REASON_KEY[code] ?? REASON_KEY[code.split(':')[0] ?? ''] ?? 'other'}`;
 }

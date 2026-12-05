@@ -242,6 +242,16 @@
     "nameNotOnFact": "It has a name but is not a fact",
     "factTooLong": "Its fact's name or value is too long",
     "unreadable": "The file cannot be read",
+    "measureNotOnGoal": "A measure sits on a document that is not a goal; move it to the goal it measures",
+    "measureValue": "A measure claim has no value, or has a to; write its value under value",
+    "measureWithoutName": "A measure claim has no name; give it a name of 2 to 40 characters",
+    "measureTooLong": "A measure's name, definition or unit is too long; keep them to 40, 200 and 12 characters",
+    "measureValueNotANumber": "A reading or target is not a plain number; write only the number, such as 14 or 11.2, and the unit on the measure",
+    "unitNotOnMeasure": "Only a measure carries a unit; move it to the measure",
+    "sampleNotOnReading": "Only a reading carries a sample; move it to the reading",
+    "judgedNotOnTarget": "Only a target carries a judged day; move it to the at_most or at_least claim",
+    "badSample": "A sample is not a whole number of cases; write how many cases, such as 40",
+    "badJudged": "A judged day is not a date; write it as YYYY-MM-DD",
     "other": "It does not fit the shape"
   },
   "sourceQuote": {

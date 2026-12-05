@@ -242,6 +242,16 @@
     "nameNotOnFact": "사실이 아닌 주장에 name이 있어요",
     "factTooLong": "사실의 이름이나 값이 너무 길어요",
     "unreadable": "파일을 읽을 수 없어요",
+    "measureNotOnGoal": "목표가 아닌 문서에 지표가 있으니 재려는 목표 문서로 옮겨 주세요",
+    "measureValue": "지표에 value가 없거나 to가 있으니 값을 value에 적어 주세요",
+    "measureWithoutName": "지표에 이름이 없으니 2~40자로 이름을 적어 주세요",
+    "measureTooLong": "지표의 이름, 정의, 단위가 너무 기니 각각 40자, 200자, 12자 안으로 줄여 주세요",
+    "measureValueNotANumber": "잰 값이나 목표값이 숫자만으로 적혀 있지 않으니 14나 11.2처럼 숫자만 적고 단위는 지표에 적어 주세요",
+    "unitNotOnMeasure": "unit은 지표에만 적을 수 있으니 지표로 옮겨 주세요",
+    "sampleNotOnReading": "sample은 잰 값에만 적을 수 있으니 잰 값으로 옮겨 주세요",
+    "judgedNotOnTarget": "judged는 목표값(at_most, at_least)에만 적을 수 있으니 목표값으로 옮겨 주세요",
+    "badSample": "sample이 건수를 나타내는 정수가 아니니 40처럼 건수만 적어 주세요",
+    "badJudged": "판정일이 날짜가 아니니 YYYY-MM-DD 형식으로 적어 주세요",
     "other": "모양에 맞지 않아요"
   },
   "sourceQuote": {

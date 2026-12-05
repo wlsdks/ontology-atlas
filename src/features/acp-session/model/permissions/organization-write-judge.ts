@@ -112,6 +112,15 @@ export function problemAdvice({ code, detail }: Pick<OrganizationProblem, 'code'
     case 'mine-changed': return `do not write under ## Mine; it belongs to the person. Leave it exactly as it is on disk.`;
     case 'current-unreadable': return `the file on disk cannot be read as an organization document, so Atlas cannot tell whether a ruling or the person's reading would be lost; ask the person.`;
     case 'quote-too-short': return `the quote is too short to check; quote at least a phrase.`;
+    case 'measure-not-on-goal': return `${detail}; write the measure on the goal document it measures.`;
+    case 'measure-value': return `${detail}; put the value under value, and no to.`;
+    case 'measure-without-name': return `${detail}; name the measure in 2 to 40 characters, the same name on each of its claims.`;
+    case 'measure-too-long': return `${detail}; a measure's name is at most 40 characters, its definition 200 and its unit 12.`;
+    case 'measure-value-not-a-number': return `${detail}; write the number alone, quoted (value: "14"), and keep the unit on the measure claim.`;
+    case 'unit-not-on-measure': return `${detail}; unit belongs on the measure claim only.`;
+    case 'sample-not-on-reading': return `${detail}; sample belongs on a reading only.`;
+    case 'judged-not-on-target': return `${detail}; judged belongs on an at_most or at_least claim only.`;
+    case 'bad-sample': return `sample "${detail}" must be a whole number of cases, 1 or more, such as 40.`;
     default: return `${code}${detail ? ` (${detail})` : ''}.`;
   }
 }
@@ -131,11 +140,13 @@ export type OrganizationWriteDecision = { fits: string } | { reject: string } | 
 
 /**
  * Atlas's judgement of any write that names a path in the vault's `organization/` folder or a
- * deliverable in `deliverables/`, for every session, before the caller's own rule. Only trust is judged here: a write the crate refuses (a
- * changed ruling or reading, a path outside the folder, a file on disk it cannot read) is refused,
- * each problem a sentence. Every other problem of the text (its shape, a link to a document not
- * written yet, a quote not in its source) is set aside by the overview after the turn and never
- * stops the write, so the first document into an empty folder can link the next. A delete or a
+ * deliverable in `deliverables/`, for every session, before the caller's own rule. A write the crate
+ * refuses is refused, each problem a sentence: a changed ruling or reading, a path outside the
+ * folder, a file on disk it cannot read, and a measure claim's broken shape the file on disk did not
+ * already have, so every reading the write brings can be drawn. Every other problem of the text (its
+ * shape, a link to a document not written yet, a quote not in its source) is set aside by the
+ * overview after the turn and never stops the write, so the first document into an empty folder can
+ * link the next. A delete or a
  * move, a request naming two such files, text that cannot be known and a judge that is absent or
  * fails all ask: nothing here allows a write it has not seen. Null means the request names no
  * organization path.

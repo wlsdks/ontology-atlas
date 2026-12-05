@@ -242,6 +242,16 @@
     "nameNotOnFact": "不是事实的主张带有 name",
     "factTooLong": "事实的名称或值太长",
     "unreadable": "无法读取文件",
+    "measureNotOnGoal": "指标写在了不是目标的文档上，请移到它衡量的目标文档",
+    "measureValue": "指标主张没有 value 或带有 to，请把值写在 value 里",
+    "measureWithoutName": "指标没有名称，请写上 2 到 40 个字符的名称",
+    "measureTooLong": "指标的名称、定义或单位太长，请分别控制在 40、200、12 个字符以内",
+    "measureValueNotANumber": "测得值或目标值不是纯数字，请只写数字（如 14 或 11.2），单位写在指标上",
+    "unitNotOnMeasure": "只有指标能带 unit，请把它移到指标上",
+    "sampleNotOnReading": "只有测得值能带 sample，请把它移到测得值上",
+    "judgedNotOnTarget": "只有目标值（at_most、at_least）能带 judged，请把它移到目标值上",
+    "badSample": "sample 不是表示例数的整数，请只写例数，如 40",
+    "badJudged": "判定日不是日期，请按 YYYY-MM-DD 格式写",
     "other": "不符合形状"
   },
   "sourceQuote": {

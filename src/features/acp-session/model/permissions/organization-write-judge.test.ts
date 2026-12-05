@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { organizationPathOf, organizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
+import { organizationPathOf, organizationWriteDecision, problemAdvice, type OrganizationWriteJudge } from './organization-write-judge';
 import type { AcpPermissionRequest } from './permission-request';
 
 const ROOT = '/Users/me/acme';
@@ -61,6 +61,14 @@ describe('organizationWriteDecision', () => {
       reject: 'organization/roles/lead claim 2: do not add or remove ruled_out; only a person does.\n'
         + "organization/roles/lead: the file on disk cannot be read as an organization document, so Atlas cannot tell whether a ruling or the person's reading would be lost; ask the person.",
     });
+  });
+
+  it.each([
+    'measure-not-on-goal', 'measure-value', 'measure-without-name', 'measure-too-long', 'measure-value-not-a-number',
+    'unit-not-on-measure', 'sample-not-on-reading', 'judged-not-on-target', 'bad-sample', 'bad-date:judged',
+  ])('tells the agent what to write instead for the measure code %s', (code) => {
+    expect(problemAdvice({ code: 'an-unknown-code', detail: 'x' })).toBe('an-unknown-code (x).');
+    expect(problemAdvice({ code, detail: 'x' })).not.toBe(`${code} (x).`);
   });
 
   it('lets a write whose problems are all set aside through as fitting: shape is judged when the folder is read', async () => {

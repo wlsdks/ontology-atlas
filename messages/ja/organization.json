@@ -242,6 +242,16 @@
     "nameNotOnFact": "事実ではない主張にnameがあります",
     "factTooLong": "事実の名前か値が長すぎます",
     "unreadable": "ファイルを読めません",
+    "measureNotOnGoal": "目標ではない文書に指標があるので、測る目標の文書に移してください",
+    "measureValue": "指標の主張にvalueがないかtoがあるので、値をvalueに書いてください",
+    "measureWithoutName": "指標に名前がないので、2〜40文字で名前を書いてください",
+    "measureTooLong": "指標の名前、定義、単位が長すぎるので、それぞれ40文字、200文字、12文字以内にしてください",
+    "measureValueNotANumber": "測った値か目標値が数字だけで書かれていないので、14や11.2のように数字だけを書き、単位は指標に書いてください",
+    "unitNotOnMeasure": "unitは指標にだけ書けるので、指標に移してください",
+    "sampleNotOnReading": "sampleは測った値にだけ書けるので、測った値に移してください",
+    "judgedNotOnTarget": "judgedは目標値（at_most、at_least）にだけ書けるので、目標値に移してください",
+    "badSample": "sampleが件数を表す整数ではないので、40のように件数だけを書いてください",
+    "badJudged": "判定日が日付ではないので、YYYY-MM-DD形式で書いてください",
     "other": "形に合っていません"
   },
   "sourceQuote": {
