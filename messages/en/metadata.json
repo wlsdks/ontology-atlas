@@ -29,6 +29,7 @@
     "git": "Review your folder's Git history, read each change as a document, and restore a single file.",
     "workStatus": "See the coding agent sessions and worktrees on this computer, what each one is changing, and what waits for you before a push.",
     "unknowns": "See what this folder's concept documents record as not yet known, gathered in one place.",
+    "today": "What might break, what is owed and what arrived this week in a customer's organization, each row down to the claims it rests on.",
     "organizationMap": "Every document of a customer's organization drawn as a map: what hangs on what, and how each line is known.",
     "organization": "See how a customer's organization really runs, from your notes and their documents, with who said each thing and when.",
     "measures": "For each goal in an organization folder, whether its number has moved toward its target, and how far the comparison can be trusted.",

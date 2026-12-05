@@ -8,7 +8,7 @@ import type { OverviewClaim, OverviewDocument } from '@/shared/lib/vault-folder/
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { controlClass } from '@/shared/ui';
 
-import { holderOf } from '../model/organization-lists';
+import { holderOf } from '../model/standing-answers';
 import { BasisMark } from './basis-mark';
 import { SourceQuoteDialog } from './SourceQuoteDialog';
 

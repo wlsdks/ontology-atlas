@@ -29,8 +29,8 @@ test.describe("organization measures, a value by hand", () => {
     await installDesktopRailRuntime(page, FOLDER, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page);
-    // A folder with a document opens on its Map; the rail goes on to Measures.
-    await page.waitForURL(/\/en\/organization-map\/$/);
+    // A folder with a document opens on Today; the rail goes on to Measures.
+    await page.waitForURL(/\/en\/today\/$/);
     await page.getByTestId("app-nav-rail-item-measures").click();
     await page.waitForURL(/\/en\/measures\/$/);
     await expect(page.getByTestId("measures")).toHaveAttribute("data-measures-state", "rows", { timeout: 30_000 });

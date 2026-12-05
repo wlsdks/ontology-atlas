@@ -7,7 +7,7 @@ import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 import { controlClass } from '@/shared/ui';
 
 import type { AccountPair, OrganizationCounts, OrganizationFigure, Selection } from '../model/organization-lists';
-import { BASIS_ICON, type BasisName } from './basis-mark';
+import { BASIS_ICON, type BasisName } from '@/widgets/organization-claim';
 
 /** The drawing's own coordinates, in CSS pixels: it never scales, so its marks stay crisp. */
 const WIDTH = 620;

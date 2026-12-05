@@ -19,6 +19,9 @@ through the vault's own write path. The clock is never read here: `today` is pas
 | `src/folder_read.rs` | The folder read on the caller's pool and judged, with every deliverable's text |
 | `src/signals.rs` | Which claims stand, and the five lists |
 | `src/overview.rs` | The Organization screen's one value |
+| `src/answer_certainty.rs` | How sure each standing answer is (`docs/specs/2026-12-05-organization-today.md`): its voices, own ground, freshness and step |
+| `src/risks.rs` | What might break: the five kinds, their reasons with steps, and the seats to ask |
+| `src/today.rs` | Today's one read: risks, promises, what arrived since the last look, questions to ask, drafts waiting, sources unread, the calm day |
 | `src/measures.rs` | Each goal's measures (`docs/specs/2026-12-05-organization-measures.md`): readings, baseline, the standing target, the verdict and the cautions |
 | `src/folder_reading.rs` | The standing claims, asks and open commitments the brief and the chart both read |
 | `src/meeting_brief.rs` | Before a meeting: the seats, and for the seats in the room what to ask, what they could settle, their promises, what others said about them, their last word |
@@ -29,7 +32,7 @@ through the vault's own write path. The clock is never read here: `today` is pas
 | `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
 | `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section, a deliverable's `## Mine`, and a measure claim's shape, which refuses it |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
-| `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names |
+| `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names and the day each was first read |
 
 `tests/fixtures/folder` is an English folder that exercises every signal;
 `tests/fixtures/reference-signals.json` is the reference model's answer on it with today
@@ -49,5 +52,10 @@ and `tests/fixtures/deliverable-*.json` are the list and each document on the sa
 (`tests/fixture_deliverables.rs`).
 `tests/fixtures/measures-folder` is an English folder whose goals between them give every
 measure verdict and every caution; `tests/fixtures/organization-measures.json` is its answer with
-today 2026-12-20 (`tests/fixture_measures.rs`). `tests/measures_leave_other_answers.rs` holds that
+today 2026-12-20 (`tests/fixture_measures.rs`). `tests/fixtures/today-folder` is an English folder whose answers sit each beside a neighbour
+that is not one: every step, every kind of risk, promises past due, due tomorrow and in three
+days, six open questions for two seats, a draft waiting and a source unread;
+`tests/fixtures/organization-certainty.json` and `tests/fixtures/organization-today.json` are its
+answers with today 2026-12-10, the person last looking on 2026-12-01 from the engineer's seat
+(`tests/fixture_today.rs`). `tests/measures_leave_other_answers.rs` holds that
 measure claims on a goal of `tests/fixtures/folder` change no other answer by a byte.

@@ -1,6 +1,7 @@
 import { routing } from '@/i18n/routing';
 
 export type AppNavDestinationId =
+  | "today"
   | "organizationMap"
   | "organization"
   | "measures"
@@ -34,6 +35,7 @@ export function resolveActiveNavDestination(pathname: string): AppNavDestination
   if (path.startsWith("/mcp")) return "mcp";
   if (path.startsWith("/library")) return "library";
   if (path.startsWith("/unknowns")) return "unknowns";
+  if (path.startsWith("/today")) return "today";
   if (path.startsWith("/organization-map")) return "organizationMap";
   if (path.startsWith("/organization")) return "organization";
   if (path.startsWith("/measures")) return "measures";

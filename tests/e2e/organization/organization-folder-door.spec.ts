@@ -57,15 +57,16 @@ async function drawnConcepts(page: Page): Promise<number> {
 }
 
 test.describe("organization folder door", () => {
-  test("a folder of organization documents and sources shows the organization rail and lands on its Map", async ({ page }) => {
+  test("a folder of organization documents and sources shows the organization rail, Today first, and lands on Today", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, undefined, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page, "en");
 
-    await page.waitForURL(/\/en\/organization-map\/$/);
-    await expect(page.getByTestId("organization-map-page")).toHaveAttribute("data-organization-map-state", "ready");
-    await expect.poll(() => railOrder(page)).toEqual(["organizationMap", "organization", "measures", "deliverables", "automations", "agents", "git"]);
+    await page.waitForURL(/\/en\/today\/$/);
+    await expect(page.getByTestId("today")).toBeVisible();
+    await expect.poll(() => railOrder(page)).toEqual(["today", "organizationMap", "organization", "measures", "deliverables", "automations", "agents", "git"]);
+    await expect(page.getByTestId("app-nav-rail-item-today")).toHaveAttribute("aria-current", "page");
   });
 
   test("an empty organization folder takes files on its own stage, offers to read them in place, and takes a drop on any view", async ({ page }) => {
@@ -126,8 +127,8 @@ test.describe("organization folder door", () => {
     await installDesktopRailRuntime(page, folder, undefined, { replaceFixture: true, writable: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW, { unreadFromFolder: true });
     await mountDesktopVault(page, "en");
-    // A folder with documents arrives on its Map; a person goes to Organization by the rail.
-    await page.waitForURL(/\/en\/organization-map\/$/);
+    // A folder with documents arrives on Today; a person goes to Organization by the rail.
+    await page.waitForURL(/\/en\/today\/$/);
     await page.getByTestId("app-nav-rail-item-organization").click();
     await page.waitForURL(/\/en\/organization\/$/);
     const screen = page.getByTestId("organization");
@@ -165,6 +166,11 @@ test.describe("organization folder door", () => {
     const codebaseConcepts = await drawnConcepts(page);
     const codebaseRail = await railOrder(page);
     expect(codebaseRail).not.toContain("organization");
+    expect(codebaseRail).not.toContain("today");
+    // Today's address answers a codebase folder with the not-found screen, never a stage of its own.
+    await page.goto("/en/today/?guides=off");
+    await expect(page.getByTestId("today")).toHaveCount(0);
+    await expect(page.getByTestId("not-found-stage")).toBeVisible({ timeout: 30_000 });
 
     // A context of its own: this one already remembers the first folder and would reopen it.
     const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
@@ -187,7 +193,7 @@ test.describe("organization folder door", () => {
     });
     await stubOrganizationBridge(page, { ...FIXTURE_OVERVIEW, sourcesUnread: ["sources/2026-11-30-notes.md"] });
     await mountDesktopVault(page, "en");
-    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.waitForURL(/\/en\/today\/$/);
     await page.getByTestId("app-nav-rail-item-organization").click();
     await page.waitForURL(/\/en\/organization\/$/);
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");

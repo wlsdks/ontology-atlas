@@ -594,5 +594,100 @@
       "close": "길 닫기",
       "failed": "길을 찾지 못했어요. 다시 시도하세요."
     }
+  },
+  "today": {
+    "title": "오늘",
+    "purpose": "깨질 수 있는 것, 주고받을 약속, 이번 주에 들어온 것을 아침마다 한곳에서 봐요.",
+    "nothingReadTitle": "아직 읽은 자료가 없어요",
+    "nothingReadBody": "조직 탭에서 자료를 먼저 읽으세요. 읽고 나면 오늘 챙길 것이 여기에 보여요.",
+    "reading": "폴더를 읽는 중",
+    "field": {
+      "label": "방금 들은 것을 적으세요",
+      "enter": "Enter를 누르면 메모로 남아요",
+      "kept": "메모로 남겼어요: {file}",
+      "undo": "되돌리기",
+      "undone": "메모를 되돌렸어요",
+      "undoRefused": "그 사이 메모가 바뀌어 그대로 두었어요",
+      "failed": "메모를 남기지 못했어요: {reason}"
+    },
+    "risks": {
+      "title": "깨질 수 있는 것",
+      "rests": "답 {count}개가 이 자리에 기대요",
+      "restsOn": "근거 보기",
+      "copyAsk": "물어볼 것 복사",
+      "copied": "물어볼 것을 복사했어요",
+      "ask": "{seats}에게 묻기",
+      "askMore": "{seats} 외 {count}",
+      "nobodyToAsk": "물을 사람 없음: 알아 두라고 보여 줘요",
+      "openInOrganization": "조직에서 열기",
+      "close": "닫기",
+      "listLabel": "깨질 수 있는 것, 순서대로",
+      "nobodySaid": "아직 아무도 말하지 않았어요",
+      "late": "{days}일 지남",
+      "soon": "{days, plural, =0 {오늘까지} other {#일 남음}}",
+      "due": "{date}까지",
+      "differ": "{first} 또는 {second}",
+      "unknown": "{says}: 모름",
+      "linked": "{count}곳이 여기에 기대요",
+      "kinds": {
+        "blocked": "막힘",
+        "differingOnPath": "길 위의 어긋남",
+        "opposed": "맞섬",
+        "oneSeat": "한 자리에 몰림",
+        "thinLoadBearing": "약한데 큰 것"
+      },
+      "askTo": "물어볼 사람: {seats}",
+      "answer": "{says}: {answer}"
+    },
+    "promises": {
+      "title": "약속",
+      "mineCounts": "줄 것 {give} · 받을 것 {receive}",
+      "give": "줄 것",
+      "receive": "받을 것",
+      "me": "나",
+      "parties": "{from} → {to}",
+      "today": "오늘",
+      "dayLine": "기한별 약속, 오늘 표시"
+    },
+    "seat": {
+      "question": "어느 자리가 내 자리인가요? 고르면 약속마다 줄 것과 받을 것을 나눠 보여 줘요.",
+      "chosen": "내 자리",
+      "choose": "내 자리 고르기",
+      "none": "정하지 않음"
+    },
+    "new": {
+      "title": "최근 7일 동안 들어온 것",
+      "since": "{date}부터",
+      "more": "{total}개 중 {shown}개"
+    },
+    "ask": {
+      "title": "물어볼 것",
+      "onRisk": "깨질 수 있는 것에 걸림",
+      "all": "모두 {total}개",
+      "seat": "{seat} {count}",
+      "beforeMeeting": "{seat}와 만나기 전에"
+    },
+    "drafts": {
+      "title": "기다리는 초안"
+    },
+    "unread": {
+      "title": "아직 읽지 않은 자료"
+    },
+    "calm": {
+      "sentence": "최근 7일 동안 들어온 것도, 기한이 지난 약속도 없어요",
+      "nextDays": "앞으로 닷새",
+      "noneNew": "새로 들어온 것 없음"
+    }
+  },
+  "steps": {
+    "firm": "단단함",
+    "stated": "보통",
+    "thin": "약함",
+    "differ": "어긋남",
+    "why": {
+      "differ": "말이 서로 달라요: {answers}",
+      "fresh": "근거 {voices}개, 가장 최근 {date}",
+      "stale": "근거 {voices}개, 가장 최근 {date}, {window}일보다 오래됨"
+    }
   }
 }

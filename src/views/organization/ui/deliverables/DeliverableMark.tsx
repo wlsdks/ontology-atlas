@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { DeliverableMark as Mark } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { BASIS_ICON } from '../basis-mark';
+import { BASIS_ICON } from '@/widgets/organization-claim';
 
 /** The basis marks the drawing already uses, then the four that say what a line does not rest on. */
 const MARK_ICON = {

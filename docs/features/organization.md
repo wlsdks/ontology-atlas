@@ -17,7 +17,7 @@ and never carry `kind:`. The plan, its later slices and their acceptance
 criteria live in [the spec](../specs/2026-12-04-organization-folders.md); the
 shape of a document is [the shape contract](../specs/2026-12-04-organization-shape.md)
 and section 12 of the [specification](../ONTOLOGY-ATLAS-SPEC.md). This page
-describes what ships today: the door and the screen with its three views. Its
+describes what ships today: the door, Today, and the screen with its three views. Its
 second tab, [Deliverables](deliverables.md), holds the report and what the
 engineer sends.
 
@@ -28,19 +28,92 @@ The folder's own files decide, never a setting (`describeVaultShape`):
 - Any concept document makes a folder a codebase folder. Its rail is
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
-  enough) and no concept is an organization folder. Its rail is Map,
+  enough) and no concept is an organization folder. Its rail is Today, Map,
   Organization, Measures, Deliverables, Automations, Agents and Git, with no
   Wiki: files are added on Organization, and the Wiki's screens speak of wiki
-  pages this folder never has. Below `lg` the bottom bar shows Map,
+  pages this folder never has. Below `lg` the bottom bar shows Today, Map,
   Organization, Measures and Deliverables. In the installed
-  app `/` opens `/organization-map` once the folder holds a document carrying
-  one of the seven types (the documents the Map draws), and `/organization`
+  app `/` opens `/today` once the folder holds a document carrying
+  one of the seven types, and `/organization`
   while it holds none, so a folder of only broken documents opens where its
-  problems are listed.
+  problems are listed. A codebase folder and the website never show Today:
+  its address answers them with the not-found screen.
 - An empty folder, or no folder, shows the codebase rail.
 
-`g n` goes to the Map, `g o` to Organization and `g e` to Measures where the
-rail shows them.
+`g t` goes to Today, `g n` to the Map, `g o` to Organization and `g e` to
+Measures where the rail shows them.
+
+## Today
+
+`/today` is the first screen of an organization folder each morning: what
+might break, what is owed and by whom, what arrived and whom to ask. It is one
+read of `organization_today(rootPath, today, since, seat)`, the same folder
+read the other tabs use, settled again when the folder changes; `since` is
+seven days before today, and `seat` is the person's seat. The crate decides
+every step, risk, order, cap and count; the page only lays them out. The
+plan, the answer's shape and the hand test that set its order live in
+[the Today spec](../specs/2026-12-05-organization-today.md).
+
+- **The field.** One line at the top, "Write down what you just heard".
+  Enter, once any IME composition has ended, keeps the sentence exactly as
+  typed as a note at `sources/notes/<date>-<n>.md`, the same path as
+  Organization's Add note, and a toast offers Undo. Undo removes the note
+  while its text is still what was typed, and refuses with a warning when it
+  changed since. No agent turn starts and nothing leaves the computer.
+- **What might break.** The first risk is drawn large: its kind, how late in
+  the past-due red only when a promise is past its day, its title, one line
+  of what else it is about and whom to ask, the answers it rests on each with
+  its step mark, and two actions: What it rests on, and Copy what to ask when
+  a seat to ask exists. The rest are rows of one height: number, kind, step
+  mark (the map's not-known mark where no answer stands), what it is about, one clause why, whom to ask (two seats by name and
+  the rest as a count). A row opens the risk
+  in place, the list at the left and the detail at the right, where each
+  answer it rests on shows the claims and quotes behind it with
+  Organization's own claim line and Open in Organization goes to the
+  document (`?document=&says=`). Escape or Close shuts it and gives the focus
+  back to the row.
+- **Promises.** One line of days with today marked and each open promise a
+  square at its due day, then one row per promise: what, and under it from
+  whom to whom ("me" for the person's seat), the day, and how late or how
+  soon. Each row
+  opens the promise in Organization.
+- **New in the last seven days.** At most six answers, accounts that differ
+  first, then thin answers a risk rests on, then the newest, grouped by
+  document, each with its step mark; the heading counts every answer that
+  arrived and says the window's first day.
+- **To ask.** At most four questions, each whole however long, with whom to
+  ask and a mark when it sits on a risk; under them one line with the total and the count per
+  seat, each seat opening Organization's Before a meeting for that seat.
+  There is no headline number.
+- **Drafts waiting** open Deliverables and **sources not yet read** open
+  Organization, as short rows.
+- **A calm day**, with nothing new and nothing past due, is one column: one
+  sentence, today with the five days after it and each promise named under
+  its day, the seat line, then one line for what might break (it opens the
+  first risk in place) and the to-ask line of seats. No empty section is
+  drawn.
+- **A folder where nothing has been read** (only its template) shows a stage
+  that points to Organization, where sources are read; it reads nothing and
+  is never called a calm day.
+- **The seat.** Until a seat is chosen one quiet line under the promises asks
+  which seat is the person's, with the folder's roles in a list; after, the
+  same line names it and changes it. The seat is kept per folder in local
+  storage with the app's other preferences
+  (`ontology-atlas:organization-seat:v1`, one map from a folder's path to a
+  role), never written into the folder. The person's own seat is never one
+  to ask: the crate leaves it out of a risk's seats to ask and marks the risk
+  as theirs, so a risk only they can move shows no one to ask and offers
+  nothing to copy, and To ask and its count per seat call that seat "me".
+- **Layout.** Two columns from 60rem of the page's own width (risks and new at
+  the left; promises, to ask, drafts and sources at the right), one column
+  below it. Rows of a section are one height, text takes at most two lines,
+  numbers are tabular, and the arrow keys, Home and End walk the rows of a
+  section.
+
+The step mark (`StepMark` in `src/widgets/organization-claim`) is one
+component: three bars, three filled for firm, two for stated, one for thin,
+and a broken pair in amber for accounts that differ, told apart by shape and
+named for a screen reader.
 
 ## Map
 
@@ -390,7 +463,12 @@ the selection. Only the rows near the view are in the page.
 
 The detail is the whole document, scrolled to the selected relation and
 marked: each answer, standing ones first, and under it each claim's basis
-mark, speaker and holder, date and age, quote and source file. A retired
+mark, speaker and holder, date and age, quote and source file. Each standing
+answer carries its step mark (firm, stated, thin, or accounts differ) from one
+`organization_certainty` read per settled read of the folder, named by its
+step, with why as its title: the accounts that differ, or how many voices
+stand behind it and the day of the newest, and when that is older than the
+freshness window. A retired
 answer is struck through with why: Ruled out on a date, Replaced, No longer
 exists, How it was, or Earlier word. Where accounts differ, each standing
 answer offers **This is how it is**: `organization_rule` rules the others out
@@ -980,6 +1058,95 @@ a hand write: such a measure is refused.
 
 A toast says Target set with **Undo**; the verdict sentence then speaks of the
 target.
+
+## How sure, what might break, and Today's answer
+
+Three answers the crate computes from the claims a folder already holds
+([the plan](../specs/2026-12-05-organization-today.md)): a step for every
+standing answer, the risks, and Today's one read. The Today tab draws them
+and Organization's detail shows each answer's step; the step marks on the
+Map and "I checked this" are later slices.
+
+### How sure
+
+Every standing answer gets one step and its reasons, never a number. A
+**voice** is one independent account among the answer's standing claims:
+seeing is the engineer's one voice, a `said` claim is its speaker's, a
+`written` claim is its source file's. A said voice is on its **own ground**
+when the document is the speaker's seat or unit, when that seat or unit does,
+owns, decides or promised it (its standing `done_by`, `owned_by`,
+`decided_by` or `promised_by`), or when the claim is a stance on a goal
+naming that seat or unit, as the secondhand signal reads a stance. An answer
+is **fresh** when its newest standing claim is at most 60 days old
+(`FRESH_WINDOW_DAYS`): 60 days is fresh, 61 is not.
+
+| Step | First that holds |
+|---|---|
+| `differ` | the relation takes one answer at a time and accounts differ there (the overview's own signal) |
+| `firm` | fresh, and seen or at least two voices |
+| `stated` | fresh with one voice that is written or on its own ground; or firm but no longer fresh |
+| `thin` | anything else |
+
+The reasons are data: each voice (basis, the speaker's role when said, the
+file when written, its newest day, its own ground), the newest day, how many
+days old and whether fresh, and for `differ` every standing answer of the
+place with its voices. `organization_certainty(rootPath, today)` answers
+every standing answer of the folder in Organization's order, for the marks
+that will show without Today.
+
+### What might break
+
+| Kind | When | Seats to ask |
+|---|---|---|
+| `blocked` | an open promise past its due day, or due within two days (today counts as zero) | its standing promisers |
+| `differingOnPath` | a decision some work `needs` or a system some work `uses` where accounts differ, its decider is not known, or no access grant stands | the speakers behind the differing answers and the seats those answers name; where nothing stands, the seats its open questions ask |
+| `opposed` | a goal with a standing `opposed_by`, or two goals one of which `pulls_against` the other | those that oppose and those that want |
+| `oneSeat` | a role that is the standing decider of three or more decisions, or the only access grant of a system some work uses | none |
+| `thinLoadBearing` | a thin answer on a document four or more other documents link to | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
+
+The state words hold no step between `promised` and `done`, so every open
+promise counts as one whose state has not moved. Each risk names what it is
+about (the first document is its subject), its reasons as the answers it
+rests on with their steps (an answer of `null` where nothing stands), the
+seats to ask, how many documents link to its subject, and for a blocked
+promise the days late or until. Order: blocked by days late, then those due
+soonest; then the other kinds in the table's order, each by how many
+documents link to its subject, most first. The thresholds are named
+constants (`DUE_SOON_DAYS`, `ONE_SEAT_DECISIONS`, `LOAD_BEARING_LINKS`). No
+kind reads who holds a seat.
+
+### What Today's answer holds
+
+`organization_today(rootPath, today, since, seat)` reads the folder on the
+read pool. `since` is the day the person last looked (`null` on the first
+open) and `seat` the role they said is theirs (`null` when not said; a slug
+that names no role of the folder is no seat). A `today` or `since` that is
+not a date is refused as `organization-bad-today` or
+`organization-bad-since`.
+
+- **Risks**, in the order above.
+- **Promises**: every open promise with from, to, due day, state, days late
+  or days until, and `mine` as `give` or `receive` once the seat is known;
+  past due first, then by due day, those with no day last.
+- **New since**: the standing answers whose newest claim arrived on or after
+  `since`, each with its step, latest first. A claim arrives on the later of
+  its own `when` and the first day the read log lists its source: a manual
+  dated months ago but read this week is new, and a claim whose source no
+  read entry lists arrives on its own day. On the first open the count runs
+  from the folder's first read day, and says so (`fromFirstRead`).
+- **To ask**: at most four open questions, those on a document a risk is
+  about first, each with the seat its `(ask …)` names; the total of every
+  open question; and how many name each seat.
+- **Drafts waiting**: the deliverables with no `## Mine` yet, newest first.
+- **Sources unread**, as the overview counts them.
+- **Calm**: on a day with nothing new and no promise past due, the open
+  promises due within the next five days.
+
+The golden answers for the fixture folder
+`src-tauri/crates/organization-documents/tests/fixtures/today-folder` on
+2026-12-10 are `organization-certainty.json` and `organization-today.json`
+beside it (`tests/fixture_today.rs`); the e2e bridge answers both commands
+from them.
 
 ## Kept apart from code
 

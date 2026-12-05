@@ -55,7 +55,7 @@ import { factName, relationLabel as labelOfRelation, type RelationWords } from '
 import { useOrganizationReport } from '../../model/use-organization-report';
 import { todayStamp, useOrganizationOverview } from '../../model/use-organization-overview';
 import { useOrganizationFolderOpen } from '../../model/use-organization-folder-open';
-import { fileManager } from '../file-manager';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { OrganizationReport } from '../OrganizationReport';
 import type { ReportLineTarget } from '../ReportSections';
 import { DeliverableDocument, DeliverableProblem, lineKey, type LineAddress } from './DeliverableDocument';
