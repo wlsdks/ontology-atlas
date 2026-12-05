@@ -13,7 +13,7 @@ const META = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-label lea
  * One reading opened from its dot or its row: the value, the day, how it is known and from whom,
  * the cases it rests on, the quote and its file, and the goal in Organization. Escape closes it.
  */
-export function ReadingPanel({ reading, amount, date, goalSlug, takeFocus, onClose }: {
+export function ReadingPanel({ reading, amount, date, goalSlug, takeFocus, onClose, handUndo }: {
   reading: MeasureReading;
   /** The value with the measure's unit. */
   amount: string;
@@ -22,6 +22,8 @@ export function ReadingPanel({ reading, amount, date, goalSlug, takeFocus, onClo
   /** Opened from the keyboard: the panel takes the focus, so Tab walks it next. */
   takeFocus: boolean;
   onClose: () => void;
+  /** This value is the last one added by hand on this page: its Undo. */
+  handUndo?: () => void;
 }) {
   const t = useTranslations('organization');
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -60,6 +62,15 @@ export function ReadingPanel({ reading, amount, date, goalSlug, takeFocus, onClo
         </div>
         <CloseButton label={t('close')} onClick={onClose} data-testid="measure-reading-close" />
       </header>
+      {handUndo ? (
+        <p data-testid="measure-reading-hand-line" className="flex flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+          <span>{t('measures.addValue.handLine')}</span>
+          <span aria-hidden>·</span>
+          <button type="button" data-testid="measure-reading-hand-undo" onClick={handUndo} className={controlClass({ shape: 'link', size: 'sm', tone: 'accent' })}>
+            {t('undo')}
+          </button>
+        </p>
+      ) : null}
       <blockquote data-testid="measure-reading-quote" className="m-0 break-words text-body leading-body text-[color:var(--color-text-secondary)]">
         “{reading.quote}”
       </blockquote>

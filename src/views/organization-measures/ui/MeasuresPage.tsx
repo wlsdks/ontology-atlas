@@ -5,8 +5,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
-import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
-import { nativeOrganizationAddReading, type MeasureReading } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { MeasureReading, OrganizationMeasures } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
@@ -16,10 +15,10 @@ import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/
 
 import { amountText, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
 import { folderRoles } from '../model/folder-roles';
-import { listedMeasures, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
+import { listedMeasures, measureKey, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
+import { useAddValue, type AddedValue } from '../model/use-add-value';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
-import { readValueRefusal, type ValueRefusal } from '../model/value-form';
-import { AddValueDialog, type AddValueTarget, type ValueSubmission } from './AddValueDialog';
+import { AddValueDialog, type AddValueTarget } from './AddValueDialog';
 import { MeasureList } from './MeasureList';
 import { MeasuresArtwork } from './MeasuresArtwork';
 import { ReadingPanel } from './ReadingPanel';
@@ -83,19 +82,18 @@ export function MeasuresPage() {
     setChosen(key);
     setPressed(null);
   }, []);
-  // Adding a value by hand: the form's target while it is open, and the folder's roles it offers.
+  // Adding a value by hand: the form's target while it is open, the folder's roles it offers, and
+  // once written the new value selected with its reading open.
   const [adding, setAdding] = useState<AddValueTarget | null>(null);
   const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? []), [vault.manifest]);
-  const addValue = async (value: ValueSubmission): Promise<ValueRefusal | null> => {
-    if (!rootPath) return readValueRefusal(null);
-    try {
-      await withOneRetry(() => nativeOrganizationAddReading(rootPath, { ...value, today: todayStamp() }));
-    } catch (error) {
-      return readValueRefusal(error);
-    }
+  const showAdded = (answer: OrganizationMeasures | null, added: AddedValue) => {
+    const key = measureKey(added.goal, added.name);
+    const reading = answer?.goals.find((goal) => goal.slug === added.goal)?.measures.find((measure) => measure.name === added.name)?.readings.find((entry) => entry.source === added.note);
+    setChosen(key);
+    setPressed(reading ? { key, reading: readingIdentity(reading), via: 'pointer' } : null);
     setAdding(null);
-    return null;
   };
+  const hand = useAddValue({ rootPath, reread: read.reread, onAdded: showAdded });
   const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline'), today: t('measures.today') }), [format, t]);
 
   const state: MeasuresState = vaultLoading
@@ -280,6 +278,7 @@ export function MeasuresPage() {
                       goalSlug={shown.goal.slug}
                       takeFocus={pressed?.via === 'keyboard'}
                       onClose={() => closeReading(pressed?.via === 'keyboard')}
+                      handUndo={hand.last && hand.last.note === pressedReading.source ? () => void hand.undo(hand.last!.receipt) : undefined}
                     />
                   ) : null}
                     </div>
@@ -294,7 +293,7 @@ export function MeasuresPage() {
             target={adding}
             roles={roles}
             today={today}
-            onSubmit={addValue}
+            onSubmit={hand.addValue}
             onClose={() => setAdding(null)}
           />
         ) : null}
