@@ -1,0 +1,156 @@
+//! A goal's measure claims are left out of every other answer: the committed fixture folder's
+//! overview, report, brief before a meeting, deliverables, org chart and map are byte-equal before
+//! and after its goal gains a definition, a reading and a target
+//! (`docs/specs/2026-12-05-organization-measures.md`, acceptance criterion 3).
+
+use std::fs;
+use std::path::Path;
+
+use confined_files::VaultRoot;
+use organization_documents::{
+    deliverables, meeting_brief, organization_chart, organization_graph, organization_measures,
+    organization_report, overview, read_folder, FolderRead,
+};
+
+const TODAY: &str = "2026-11-25";
+const GOAL: &str = "organization/goals/faster-refunds.md";
+
+const MEASURE_CLAIMS: &str = r#"  - says: measure
+    name: days to pay a refund
+    value: "calendar days from the request to the payment"
+    unit: days
+    basis: seen
+    when: 2026-11-20
+    source: sources/2026-11-20-shadowing.md
+    quote: "Watched a refund go through: it took 9 days from request to payment."
+  - says: reading
+    name: days to pay a refund
+    value: "9"
+    sample: 1
+    basis: seen
+    when: 2026-11-20
+    source: sources/2026-11-20-shadowing.md
+    quote: "Watched a refund go through: it took 9 days from request to payment."
+  - says: at_most
+    name: Days to pay a refund
+    value: "7"
+    judged: 2027-01-31
+    basis: said
+    by: organization/roles/claims-team-lead
+    when: 2026-11-12
+    source: sources/2026-11-12-finance-meeting.md
+    quote: "Claims lead: My team wants refunds paid faster."
+"#;
+
+fn copy_folder(from: &Path, to: &Path) {
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            fs::create_dir_all(&target).unwrap();
+            copy_folder(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), &target).unwrap();
+        }
+    }
+}
+
+fn read(root: &Path) -> FolderRead {
+    read_folder(&VaultRoot::open(root).unwrap())
+}
+
+/// Every answer but the measures', each as the JSON the app receives.
+fn answers(folder: &FolderRead) -> Vec<(&'static str, String)> {
+    let room = [
+        "organization/roles/claims-team-lead".to_string(),
+        "organization/roles/finance-lead".to_string(),
+    ];
+    let json = |value: serde_json::Result<String>| value.unwrap();
+    vec![
+        (
+            "overview",
+            json(serde_json::to_string(&overview(folder, TODAY))),
+        ),
+        (
+            "report",
+            json(serde_json::to_string(&organization_report(folder, TODAY))),
+        ),
+        (
+            "meeting brief",
+            json(serde_json::to_string(&meeting_brief(folder, &room, TODAY))),
+        ),
+        (
+            "deliverables",
+            json(serde_json::to_string(&deliverables(folder, TODAY))),
+        ),
+        (
+            "org chart",
+            json(serde_json::to_string(&organization_chart(folder, TODAY))),
+        ),
+        (
+            "map",
+            json(serde_json::to_string(&organization_graph(folder, TODAY))),
+        ),
+    ]
+}
+
+#[test]
+fn a_goal_gaining_measure_claims_changes_no_other_answer_by_a_byte() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder");
+    let root = tempfile::tempdir().unwrap();
+    copy_folder(&fixture, root.path());
+    let before = read(root.path());
+    assert!(organization_measures(&before, TODAY).goals.is_empty());
+
+    let goal_path = root.path().join(GOAL);
+    let text = fs::read_to_string(&goal_path).unwrap();
+    let measured = text.replacen(
+        "---\n\n## Summary",
+        &format!("{MEASURE_CLAIMS}---\n\n## Summary"),
+        1,
+    );
+    assert_ne!(measured, text);
+    fs::write(&goal_path, measured).unwrap();
+    let after = read(root.path());
+
+    let goal = after
+        .documents
+        .iter()
+        .find(|read| format!("{}.md", read.slug) == GOAL)
+        .unwrap();
+    assert_eq!(goal.judgement.problems, []);
+    assert_eq!(goal.judgement.measure_claims.len(), 3);
+    let measures = organization_measures(&after, TODAY);
+    assert_eq!(measures.goals.len(), 1);
+    assert_eq!(measures.goals[0].measures.len(), 1);
+
+    for ((name, before), (_, after)) in answers(&before).into_iter().zip(answers(&after)) {
+        assert!(
+            before == after,
+            "the {name} changed when the goal gained measures"
+        );
+    }
+
+    // The neighbour: the same reading written as a fact is an answer, and the overview shows it.
+    let as_fact = MEASURE_CLAIMS
+        .split("  - says: ")
+        .find(|claim| claim.starts_with("reading"))
+        .map(|claim| format!("  - says: {}", claim.replacen("reading", "fact", 1)))
+        .unwrap()
+        .replace("    sample: 1\n", "");
+    fs::write(
+        &goal_path,
+        text.replacen(
+            "---\n\n## Summary",
+            &format!("{as_fact}---\n\n## Summary"),
+            1,
+        ),
+    )
+    .unwrap();
+    let with_a_fact = read(root.path());
+    let (name, before_overview) = answers(&before).remove(0);
+    let (_, fact_overview) = answers(&with_a_fact).remove(0);
+    assert_eq!(name, "overview");
+    assert_ne!(before_overview, fact_overview);
+    assert!(fact_overview.contains("fact:days to pay a refund"));
+}
