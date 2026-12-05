@@ -302,7 +302,7 @@ function MeasureLine({ measure, line, rowIndex, words, onOpen, rootPath }: { mea
         <span data-testid="organization-report-measure-name" data-withheld={measure.name === null || undefined} className="text-body leading-body text-[color:var(--color-text-tertiary)]">{said.name}</span>
       </LineButton>
       <div className="flex min-w-0 flex-col gap-2 px-2">
-        <p data-testid="organization-report-measure-values" className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-body leading-body tabular-nums text-[color:var(--color-text-primary)]">
+        <p data-testid="organization-report-measure-values" className="flex min-w-0 flex-col text-body leading-body tabular-nums text-[color:var(--color-text-primary)]">
           <span className="min-w-0 break-words">{said.values}</span>
           {said.target ? <span className="min-w-0 break-words text-[color:var(--color-text-tertiary)]">{said.target}</span> : null}
         </p>
