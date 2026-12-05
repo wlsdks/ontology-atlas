@@ -8,7 +8,8 @@ const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean; o
   organization: false,
   ...parts,
 });
-const CODEBASE_RAIL = DESTINATION_IDS.filter((id) => id !== 'organization' && id !== 'organizationMap' && id !== 'deliverables');
+const ORGANIZATION_ONLY = new Set(['organizationMap', 'organization', 'measures', 'deliverables']);
+const CODEBASE_RAIL = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
 describe('destinationsForVaultShape', () => {
   it('hides the map group for a wiki without a map while keeping the standalone destinations', () => {
@@ -17,7 +18,7 @@ describe('destinationsForVaultShape', () => {
     );
   });
 
-  it('draws the codebase rail, never Organization, its Map or Deliverables, for both, a map alone, an empty folder, and no folder', () => {
+  it('draws the codebase rail, never Organization, its Map, Measures or Deliverables, for both, a map alone, an empty folder, and no folder', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), null]) {
       expect([...destinationsForVaultShape(parts)]).toEqual(CODEBASE_RAIL);
     }
@@ -25,7 +26,7 @@ describe('destinationsForVaultShape', () => {
 
   it('draws the organization rail, Map first, in its order and with no Wiki, for an organization folder with or without a wiki', () => {
     for (const parts of [shape({ organization: true }), shape({ organization: true, wiki: true })]) {
-      expect([...destinationsForVaultShape(parts)]).toEqual(['organizationMap', 'organization', 'deliverables', 'automations', 'agents', 'git']);
+      expect([...destinationsForVaultShape(parts)]).toEqual(['organizationMap', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git']);
     }
   });
 

@@ -13,6 +13,7 @@ import {
   Blocks,
   Bot,
   Building2,
+  ChartLine,
   CalendarClock,
   CircleHelp,
   FolderKanban,
@@ -152,6 +153,7 @@ export function AppNavRail({
     // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
     { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map"), Icon: MapIcon },
     { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization"), Icon: Building2 },
+    { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures"), Icon: ChartLine },
     { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables"), Icon: ScrollText },
     { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map"), Icon: MapIcon },
     { id: "architecture", address: DESTINATION_ADDRESS.architecture, label: t("architecture"), Icon: Blocks },

@@ -12,13 +12,14 @@ through the vault's own write path. The clock is never read here: `today` is pas
 
 | File | Owns |
 |---|---|
-| `src/shape.rs` | The seven types and their folders, the three bases, the relation table |
+| `src/shape.rs` | The seven types and their folders, the three bases, the relation table, a goal's four measure words and the plain number |
 | `src/organization_document.rs` | One file read: frontmatter as YAML, headings, open questions, the person's section, each claim's line |
 | `src/source_text.rs` | A source's text for the quote check (NFC, whitespace squashed), each read once |
-| `src/document_judgement.rs` | One document against the shape and its quotes; every problem code |
+| `src/document_judgement.rs` | One document against the shape and its quotes; every problem code; a goal's measure claims kept apart from the claims every other answer reads |
 | `src/folder_read.rs` | The folder read on the caller's pool and judged, with every deliverable's text |
 | `src/signals.rs` | Which claims stand, and the five lists |
 | `src/overview.rs` | The Organization screen's one value |
+| `src/measures.rs` | Each goal's measures (`docs/specs/2026-12-05-organization-measures.md`): readings, baseline, the standing target, the verdict and the cautions |
 | `src/folder_reading.rs` | The standing claims, asks and open commitments the brief and the chart both read |
 | `src/meeting_brief.rs` | Before a meeting: the seats, and for the seats in the room what to ask, what they could settle, their promises, what others said about them, their last word |
 | `src/organization_chart.rs` | The org chart: rooms, seats, what each holds, the goals with tension and the tray of what no one holds |
@@ -26,7 +27,7 @@ through the vault's own write path. The clock is never read here: `today` is pas
 | `src/organization_report.rs` | The report for the customer: where paper and practice differ, more than one answer, what no one holds, goals that pull, not known yet, promises past due, and what it leaves out; no speaker and no spoken words |
 | `src/deliverable_file.rs` | One deliverable read: frontmatter, sections by order, lines, citations, `## Mine`, its numbers |
 | `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
-| `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section and a deliverable's `## Mine` |
+| `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section, a deliverable's `## Mine`, and a measure claim's shape, which refuses it |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names |
 
@@ -46,3 +47,7 @@ nor a source only such claims cite, is in it).
 and both flags, a field note with too few sections, and furniture; `tests/fixtures/deliverables.json`
 and `tests/fixtures/deliverable-*.json` are the list and each document on the same day
 (`tests/fixture_deliverables.rs`).
+`tests/fixtures/measures-folder` is an English folder whose goals between them give every
+measure verdict and every caution; `tests/fixtures/organization-measures.json` is its answer with
+today 2026-12-20 (`tests/fixture_measures.rs`). `tests/measures_leave_other_answers.rs` holds that
+measure claims on a goal of `tests/fixtures/folder` change no other answer by a byte.

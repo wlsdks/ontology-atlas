@@ -39,6 +39,8 @@ area: architecture
 │ │                          documents as a graph        │
 │ ├─ /organization           how an organization runs:   │
 │ │                          organization folders only   │
+│ ├─ /measures               each goal's number over     │
+│ │                          time, against its target    │
 │ ├─ /deliverables           what the engineer sends,    │
 │ │                          each line with its basis    │
 │ ├─ /automations            ontology reviews + document │
@@ -304,6 +306,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/guide/[segment]` | `_site` | yes | `src/app/routes/$locale/_site/guide/$segment.tsx` |
 | `/library` | `_app` | yes | `src/app/routes/$locale/_app/library.tsx` |
 | `/mcp` | `_app` | yes | `src/app/routes/$locale/_app/mcp.tsx` |
+| `/measures` | `_app` | yes | `src/app/routes/$locale/_app/measures.tsx` |
 | `/ontology` | `_app` | yes | `src/app/routes/$locale/_app/ontology/index.tsx` |
 | `/ontology/edit` | `_app` | yes | `src/app/routes/$locale/_app/ontology/edit.tsx` |
 | `/ontology/insights` | `_app` | yes | `src/app/routes/$locale/_app/ontology/insights.tsx` |
@@ -1118,6 +1121,12 @@ app's route tree has no `/sample`, like `/download`.
                            shows the lede and how many documents of each type the folder
                            holds, a stage that opens Sources when it holds none, or the
                            open-a-folder stage with no folder open
+/measures                  for each goal of an organization folder, whether its number has
+                           moved and how far the comparison can be trusted: the readings as a
+                           run chart against the target (docs/specs/2026-12-05-organization-measures.md),
+                           read from `organization_measures`. Only an organization folder shows
+                           it, after Organization; in any other folder the address lands where
+                           an unknown one does
 /deliverables              what the engineer sends, drafted by their agent from the
                            organization folder: "Where things stand" (the computed report) and
                            the documents under deliverables/, each line marked with what it
@@ -1214,7 +1223,7 @@ organization folder: any concept document makes it a codebase folder, and an emp
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
 Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
 `organization/` and no concept is an organization folder: its rail is Map (`/organization-map`),
-Organization, Deliverables, Automations, Agents and Git, its bottom bar Map, Organization and Deliverables, and the app's
+Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Map, Organization, Measures and Deliverables, and the app's
 `/` opens `/organization-map` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves

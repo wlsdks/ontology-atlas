@@ -14,13 +14,14 @@ use confined_files::VaultRoot;
 use organization_documents::{
     judge_folder, new_document, new_relation, overview, read_folder, read_log_sources, relation,
     relation_choices, undo_hand_write, AnswerKind, DocumentType, FileNow, FileWrite, FolderRead,
-    HandReceipt, HandRefusal, HandWrite, OrganizationDocument, RelationRequest, SourceText,
-    READ_LOG_PATH, RELATIONS,
+    HandReceipt, HandRefusal, HandWrite, MeasureWord, OrganizationDocument, RelationRequest,
+    SourceText, READ_LOG_PATH, RELATIONS,
 };
 
 const TODAY: &str = "2026-12-05";
 const VENDOR: &str = "organization/decisions/vendor-choice";
 const LEAD: &str = "organization/roles/claims-team-lead";
+const GOAL: &str = "organization/goals/faster-refunds";
 const FINANCE_LEAD: &str = "organization/roles/finance-lead";
 const SENTENCE: &str = "The finance lead picks the payment vendor, she said.";
 
@@ -254,6 +255,62 @@ fn the_choices_for_two_types_are_the_link_rows_of_the_table_and_a_pair_without_o
         })
         .sum();
     assert_eq!(offered, links);
+}
+
+#[test]
+fn no_pair_of_types_is_offered_a_measure_word_and_one_named_by_hand_is_refused() {
+    let measure_words: Vec<&str> = MeasureWord::ALL.iter().map(|word| word.name()).collect();
+    for subject in DocumentType::ALL {
+        for object in DocumentType::ALL {
+            let choices = relation_choices(subject, object);
+            assert!(
+                choices.iter().all(|says| !measure_words.contains(says)),
+                "{subject:?} {object:?} {choices:?}"
+            );
+        }
+    }
+    // The neighbour: a goal is offered relations onto a role, just none of the measure words.
+    assert!(!relation_choices(DocumentType::Goal, DocumentType::Role).is_empty());
+    let folder = Folder::copy();
+    let read = folder.read();
+    for says in measure_words {
+        let request = said(GOAL, says, LEAD);
+        let refused = new_relation(
+            &read,
+            folder.text(READ_LOG_PATH).as_deref(),
+            &request,
+            folder.taken(),
+        )
+        .unwrap_err();
+        assert_eq!(refused.code(), "relation", "{says}");
+    }
+}
+
+#[test]
+fn a_relation_onto_a_goal_that_already_holds_a_bad_reading_lands() {
+    let folder = Folder::copy();
+    let path = folder.root.join(format!("{GOAL}.md"));
+    let goal = std::fs::read_to_string(&path).unwrap();
+    let bad_reading = "  - says: reading\n    name: days to pay\n    value: \"about 14\"\n    basis: said\n    by: organization/roles/claims-team-lead\n    when: 2026-11-12\n    source: sources/2026-11-12-finance-meeting.md\n    quote: \"Claims lead: My team wants refunds paid faster.\"\n";
+    std::fs::write(
+        &path,
+        goal.replacen(
+            "---\n\n## Summary",
+            &format!("{bad_reading}---\n\n## Summary"),
+            1,
+        ),
+    )
+    .unwrap();
+    let read = folder.read();
+    assert!(codes_of(&read, GOAL).contains(&"measure-value-not-a-number".to_string()));
+    let request = said(GOAL, "wanted_by", FINANCE_LEAD);
+    let made = new_relation(
+        &read,
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    );
+    assert!(made.is_ok(), "{:?}", made.err());
 }
 
 #[test]

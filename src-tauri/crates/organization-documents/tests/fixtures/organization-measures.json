@@ -1,0 +1,448 @@
+{
+  "goals": [
+    {
+      "slug": "organization/goals/faster-decisions",
+      "title": "Faster refund decisions",
+      "measures": [
+        {
+          "name": "days to decide a claim",
+          "counted": "calendar days from receipt in the claims system to the approval decision; damage claims only",
+          "unit": "days",
+          "target": {
+            "bound": "at_most",
+            "value": 10,
+            "judged": "2027-01-31",
+            "basis": "written",
+            "by": null,
+            "byTitle": null,
+            "when": "2026-11-09",
+            "source": "sources/2026-11-09-kickoff.md",
+            "quote": "decide within 10 days by the end of January"
+          },
+          "readings": [
+            {
+              "value": 14,
+              "when": "2026-11-10",
+              "basis": "said",
+              "by": "organization/roles/claims-team-lead",
+              "byTitle": "Claims team lead",
+              "sample": null,
+              "source": "sources/2026-11-10-claims-lead-meeting.md",
+              "quote": "about two weeks on average",
+              "baseline": true
+            },
+            {
+              "value": 11.2,
+              "when": "2026-12-19",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": 412,
+              "source": "sources/2026-12-19-clm-export-notes.md",
+              "quote": "412 damage claims decided in December so far, mean 11.2 days",
+              "baseline": false
+            }
+          ],
+          "definitionChanges": [],
+          "verdict": {
+            "kind": "not-yet",
+            "reading": 1
+          },
+          "cautions": [
+            {
+              "kind": "targets-differ"
+            },
+            {
+              "kind": "baseline-said",
+              "role": "Claims team lead",
+              "latestBasis": "seen"
+            }
+          ]
+        },
+        {
+          "name": "share decided first time",
+          "counted": "share of claims decided without asking for more documents",
+          "unit": "%",
+          "target": null,
+          "readings": [
+            {
+              "value": 61,
+              "when": "2026-11-12",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-11-12-claims-dashboard.md",
+              "quote": "61% decided without asking for more documents",
+              "baseline": true
+            },
+            {
+              "value": 64,
+              "when": "2026-12-19",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": 6,
+              "source": "sources/2026-12-19-clm-export-notes.md",
+              "quote": "6 claims sampled by hand, 64% decided first time",
+              "baseline": false
+            }
+          ],
+          "definitionChanges": [],
+          "verdict": {
+            "kind": "no-target",
+            "reading": 1
+          },
+          "cautions": [
+            {
+              "kind": "small-sample",
+              "sample": 6
+            }
+          ]
+        },
+        {
+          "name": "claims waiting over 30 days",
+          "counted": "open claims older than 30 calendar days on the day of the count",
+          "unit": "claims",
+          "target": {
+            "bound": "at_most",
+            "value": 90,
+            "judged": "2026-12-01",
+            "basis": "written",
+            "by": null,
+            "byTitle": null,
+            "when": "2026-11-09",
+            "source": "sources/2026-11-09-kickoff.md",
+            "quote": "no more than 90 claims waiting over 30 days by 1 December"
+          },
+          "readings": [
+            {
+              "value": 120,
+              "when": "2026-11-12",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-11-12-claims-dashboard.md",
+              "quote": "Open claims older than 30 days: 120",
+              "baseline": true
+            },
+            {
+              "value": 118,
+              "when": "2026-11-12",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-19-clm-export-notes.md",
+              "quote": "On 12 November the export listed 118 claims older than 30 days",
+              "baseline": false
+            },
+            {
+              "value": 80,
+              "when": "2026-12-08",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-19-clm-export-notes.md",
+              "quote": "Open claims older than 30 days on 8 December: 80",
+              "baseline": false
+            }
+          ],
+          "definitionChanges": [],
+          "verdict": {
+            "kind": "met",
+            "reading": 2
+          },
+          "cautions": [
+            {
+              "kind": "readings-differ",
+              "date": "2026-11-12"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "organization/goals/faster-first-answer",
+      "title": "Faster first answer to complaints",
+      "measures": [
+        {
+          "name": "hours to first answer",
+          "counted": "hours from a complaint to the first answer",
+          "unit": "hours",
+          "target": {
+            "bound": "at_most",
+            "value": 48,
+            "judged": "2026-12-01",
+            "basis": "written",
+            "by": null,
+            "byTitle": null,
+            "when": "2026-11-09",
+            "source": "sources/2026-11-09-kickoff.md",
+            "quote": "first answer to a complaint within 48 hours by 1 December"
+          },
+          "readings": [
+            {
+              "value": 70,
+              "when": "2026-11-05",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-15-complaints-log.md",
+              "quote": "Mean first answer time in October: 70 hours",
+              "baseline": true
+            },
+            {
+              "value": 40,
+              "when": "2026-12-10",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-15-complaints-log.md",
+              "quote": "Mean first answer time to 10 December: 40 hours",
+              "baseline": false
+            }
+          ],
+          "definitionChanges": [
+            "2026-11-20"
+          ],
+          "verdict": {
+            "kind": "cannot-say",
+            "reading": 1
+          },
+          "cautions": [
+            {
+              "kind": "definitions-differ"
+            },
+            {
+              "kind": "definition-changed",
+              "date": "2026-11-20"
+            },
+            {
+              "kind": "no-balance",
+              "goal": "Hold total payouts"
+            }
+          ]
+        },
+        {
+          "name": "answered the same day",
+          "counted": "share of complaints answered on the day they arrive",
+          "unit": "%",
+          "target": {
+            "bound": "at_least",
+            "value": 50,
+            "judged": "2026-12-01",
+            "basis": "written",
+            "by": null,
+            "byTitle": null,
+            "when": "2026-11-09",
+            "source": "sources/2026-11-09-kickoff.md",
+            "quote": "half of complaints answered the same day by 1 December"
+          },
+          "readings": [
+            {
+              "value": 52,
+              "when": "2026-12-10",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-15-complaints-log.md",
+              "quote": "Answered the same day, to 10 December: 52%",
+              "baseline": true
+            }
+          ],
+          "definitionChanges": [],
+          "verdict": {
+            "kind": "cannot-say",
+            "reading": 0
+          },
+          "cautions": [
+            {
+              "kind": "one-reading"
+            },
+            {
+              "kind": "no-balance",
+              "goal": "Hold total payouts"
+            }
+          ]
+        },
+        {
+          "name": "complaints passed to finance",
+          "counted": "complaints passed to finance for a decision",
+          "unit": "complaints",
+          "target": null,
+          "readings": [],
+          "definitionChanges": [],
+          "verdict": {
+            "kind": "no-readings"
+          },
+          "cautions": [
+            {
+              "kind": "no-balance",
+              "goal": "Hold total payouts"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "organization/goals/fewer-complaints",
+      "title": "Fewer complaints about refunds",
+      "measures": [
+        {
+          "name": "complaints a week",
+          "counted": "written complaints about refunds logged in the week",
+          "unit": "complaints",
+          "target": {
+            "bound": "at_most",
+            "value": 25,
+            "judged": "2026-12-10",
+            "basis": "written",
+            "by": null,
+            "byTitle": null,
+            "when": "2026-11-09",
+            "source": "sources/2026-11-09-kickoff.md",
+            "quote": "no more than 25 complaints a week by 10 December"
+          },
+          "readings": [
+            {
+              "value": 40,
+              "when": "2026-11-02",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-15-complaints-log.md",
+              "quote": "Week to 2 November: 40 complaints about refunds",
+              "baseline": true
+            },
+            {
+              "value": 35,
+              "when": "2026-12-12",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-15-complaints-log.md",
+              "quote": "Week to 12 December: 35 complaints about refunds",
+              "baseline": false
+            }
+          ],
+          "definitionChanges": [],
+          "verdict": {
+            "kind": "not-met",
+            "reading": 1
+          },
+          "cautions": []
+        },
+        {
+          "name": "refunds paid within 10 days",
+          "counted": "share of refunds paid within 10 calendar days of the request",
+          "unit": "%",
+          "target": {
+            "bound": "at_least",
+            "value": 60,
+            "judged": "2026-12-15",
+            "basis": "written",
+            "by": null,
+            "byTitle": null,
+            "when": "2026-11-09",
+            "source": "sources/2026-11-09-kickoff.md",
+            "quote": "at least 60 percent of refunds paid within 10 days by 15 December"
+          },
+          "readings": [
+            {
+              "value": 48,
+              "when": "2026-11-01",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-11-12-claims-dashboard.md",
+              "quote": "Paid within 10 days in October: 48%",
+              "baseline": true
+            },
+            {
+              "value": 55,
+              "when": "2026-11-15",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-11-12-claims-dashboard.md",
+              "quote": "Paid within 10 days, first half of November: 55%",
+              "baseline": false
+            }
+          ],
+          "definitionChanges": [],
+          "verdict": {
+            "kind": "not-read-since",
+            "reading": 1
+          },
+          "cautions": []
+        },
+        {
+          "name": "status calls a week",
+          "counted": null,
+          "unit": null,
+          "target": {
+            "bound": "at_most",
+            "value": 250,
+            "judged": "2026-12-14",
+            "basis": "written",
+            "by": null,
+            "byTitle": null,
+            "when": "2026-11-09",
+            "source": "sources/2026-11-09-kickoff.md",
+            "quote": "no more than 250 status calls a week by 14 December"
+          },
+          "readings": [
+            {
+              "value": 300,
+              "when": "2026-11-03",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-15-call-log.md",
+              "quote": "Calls asking where a refund is: 300 in the week to 3 November",
+              "baseline": true
+            },
+            {
+              "value": 210,
+              "when": "2026-12-15",
+              "basis": "seen",
+              "by": null,
+              "byTitle": null,
+              "sample": null,
+              "source": "sources/2026-12-15-call-log.md",
+              "quote": "Calls asking where a refund is: 210 in the week to 15 December",
+              "baseline": false
+            }
+          ],
+          "definitionChanges": [],
+          "verdict": {
+            "kind": "cannot-say",
+            "reading": 1
+          },
+          "cautions": [
+            {
+              "kind": "not-defined"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "goalsWithout": [
+    {
+      "slug": "organization/goals/payout-total",
+      "title": "Hold total payouts"
+    }
+  ]
+}

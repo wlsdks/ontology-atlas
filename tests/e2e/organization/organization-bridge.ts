@@ -73,6 +73,18 @@ export const FIXTURE_DELIVERABLES: DeliverablesTable = {
   })),
 };
 
+/**
+ * What `organization_measures` answers for the crate's measures fixture folder on 2026-12-20: its
+ * golden file, which between its goals gives every verdict and every caution, and a goal without a
+ * measure.
+ */
+export const FIXTURE_MEASURES = GOLDEN("organization-measures.json") as OrganizationMeasuresJson;
+
+export type OrganizationMeasuresJson = {
+  goals: Array<{ slug: string; title: string; measures: Array<{ name: string; verdict: { kind: string; reading?: number }; readings: Array<{ quote: string; source: string; [key: string]: unknown }>; [key: string]: unknown }> }>;
+  goalsWithout: Array<{ slug: string; title: string }>;
+};
+
 /** A report with nothing in any section: what a folder answers before anything differs or falls due. */
 export const NOTHING_TO_REPORT: OrganizationReportJson = {
   ...FIXTURE_REPORT,
@@ -143,6 +155,10 @@ export type OrganizationBridgeWindow = {
     commands: string[];
     /** What `organization_map` lays out: the graph, its positions where it carries them. */
     mapGraph: OrganizationMapGraphJson;
+    /** What `organization_measures` answers. */
+    measures: OrganizationMeasuresJson;
+    /** While true, every `organization_measures` read fails. */
+    measuresFail: boolean;
     /** Every hand write the page made, in order, and whether its Undo has run. */
     handWrites: Array<{ command: string; args: Record<string, unknown>; key: string; undone: boolean }>;
     /** While true, `organization_undo_hand_write` refuses as the crate does when a file changed since. */
@@ -165,6 +181,10 @@ export interface OrganizationBridgeOptions {
   mapGraph?: OrganizationMapGraphJson;
   /** Defaults to the crate's golden deliverables of the fixture folder. */
   deliverables?: DeliverablesTable;
+  /** Defaults to the crate's golden measures of its measures fixture folder. */
+  measures?: OrganizationMeasuresJson;
+  /** Every `organization_measures` read fails until `letMeasuresRead`. */
+  measuresFail?: boolean;
   /**
    * Answer `sourcesUnread` from the files the desktop fake holds under `sources/` at each read, as
    * the crate does for a folder with no documents to cite them.
@@ -183,12 +203,12 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __desktopFake?: { list(root: string): string[] | null };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, handWrites: [], undoRefused: false };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, handWrites: [], undoRefused: false };
     /*
      * The shape's linking relations (`shape.rs` `RELATIONS`, the rows whose answer is a document):
      * what `organization_relation_choices` answers, in the table's order.
@@ -322,6 +342,10 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       // The file manager is the computer's; the page only asks for the folder to be shown.
       if (command === "reveal_sources_folder") return later(null);
       if (command === "organization_report") return later(structuredClone(state.report));
+      if (command === "organization_measures") {
+        if (state.measuresFail) return new Promise((_, reject) => setTimeout(() => reject("io: the folder could not be read"), 40));
+        return later(structuredClone(state.measures));
+      }
       if (command === "organization_deliverables") {
         const { items, documents } = state.deliverables;
         return later(structuredClone({ items, documents: items.flatMap((item) => (documents[item.path] ? [documents[item.path]] : [])) }));
@@ -406,6 +430,8 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     deliverables: options.deliverables ?? FIXTURE_DELIVERABLES,
     unreadFromFolder: options.unreadFromFolder ?? false,
     mapGraph: options.mapGraph ?? FIXTURE_MAP_GRAPH,
+    measures: options.measures ?? FIXTURE_MEASURES,
+    measuresFail: options.measuresFail ?? false,
   });
 }
 
@@ -422,3 +448,7 @@ export const letReadsSucceed = (page: Page) =>
 /** Replaces what the deliverable commands answer, as a turn's write would change the folder. */
 export const setDeliverables = (page: Page, deliverables: DeliverablesTable) =>
   page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.deliverables = next; }, deliverables);
+
+/** Lets every later `organization_measures` read answer. */
+export const letMeasuresRead = (page: Page) =>
+  page.evaluate(() => { (window as unknown as OrganizationBridgeWindow).__organization.measuresFail = false; });

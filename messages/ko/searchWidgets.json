@@ -171,6 +171,7 @@
       "goTo_unknowns": "모르는 것으로",
       "goTo_organizationMap": "지도로",
       "goTo_organization": "조직으로",
+      "goTo_measures": "지표로",
       "goTo_deliverables": "산출물로"
     },
     "keys": {
