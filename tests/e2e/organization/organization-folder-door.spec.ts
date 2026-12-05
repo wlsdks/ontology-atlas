@@ -166,6 +166,11 @@ test.describe("organization folder door", () => {
     const codebaseConcepts = await drawnConcepts(page);
     const codebaseRail = await railOrder(page);
     expect(codebaseRail).not.toContain("organization");
+    expect(codebaseRail).not.toContain("today");
+    // Today's address answers a codebase folder with the not-found screen, never a stage of its own.
+    await page.goto("/en/today/?guides=off");
+    await expect(page.getByTestId("today")).toHaveCount(0);
+    await expect(page.getByTestId("not-found-stage")).toBeVisible({ timeout: 30_000 });
 
     // A context of its own: this one already remembers the first folder and would reopen it.
     const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
