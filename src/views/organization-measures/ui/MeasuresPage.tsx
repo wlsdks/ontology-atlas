@@ -60,13 +60,13 @@ export function MeasuresPage() {
   };
   const valuesRef = useRef<HTMLUListElement | null>(null);
   // Escape lets the reading go and hands the focus back to its row in the list of values.
-  const closeReading = useCallback((returnFocus: boolean) => {
+  const closeReading = (returnFocus: boolean) => {
     const index = pressedIndex;
     setPressed(null);
     if (!returnFocus || index === null) return;
     const rows = valuesRef.current?.querySelectorAll<HTMLElement>('[data-testid="measure-value-row"]');
     rows?.[index]?.focus();
-  }, [pressedIndex]);
+  };
   const letGoOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || pressedReading === null) return;
     event.stopPropagation();
