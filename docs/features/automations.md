@@ -181,3 +181,67 @@ definition in words and one press that allows it; Run now waits until then. A re
 exception above: a folder cannot hand this Mac a schedule that commits. Saving,
 editing or resuming a schedule here allows it, pausing keeps the allowance, and removing
 forgets it.
+
+### The automation file (not yet reachable from a screen)
+
+Block automations (`docs/specs/2026-12-05-block-automations.md`) are files: `automations/<name>.md`
+at the root of the opened folder, in an organization folder and in a codebase folder alike. The
+codebase folder keeps them there too, not under `.ontology-atlas/`, because that folder is this
+computer's state and ignored by Git, and an automation is shared and reviewed like any other
+file. The crate `automation-flow` reads and judges them, and the app's `list_automations` lists
+them; no screen shows them yet, and the schedules above are unchanged.
+
+The frontmatter holds `title`, `blocks` and `lines`. Each block has an `id` (a short lowercase
+word), a `kind` (`start`, `read`, `branch`, `for-each`, `ai-step`, `make`, `ask-me`, `connect`),
+its choice (`when`, `what`, `test`, `action`) and that choice's fields. A line is written
+`from -> to`; a branch leaves by `from.yes` or `from.no`, a For each by `from.body` (run once per
+item) or `from.after`. A field that uses an earlier block's result picks it as `${id}`, and that
+form is the only thing read inside a field. The body holds each AI step's instruction under a
+`## <id>` heading. The file holds no canvas positions, no on or off switch, and no allow for
+sends: the first is computed and the other two belong to a person and a computer.
+
+```markdown
+---
+title: A follow-up on a promise
+blocks:
+  - id: due
+    kind: start
+    when: promise-nears-due
+    days: 2
+  - id: record
+    kind: read
+    what: record-around
+  - id: reminder
+    kind: ai-step
+    title: Write a short reminder
+    result: text
+  - id: ask
+    kind: ask-me
+    question: Send this reminder to the project channel?
+  - id: post
+    kind: connect
+    action: send
+    service: team chat
+    to: "#project"
+    text: ${reminder}
+lines:
+  - due -> record
+  - record -> reminder
+  - reminder -> ask
+  - ask -> post
+---
+
+## reminder
+
+A promise is due in two days. Write a short, friendly reminder to the person who made it.
+```
+
+The judge refuses a file whose block or field is outside the set or belongs to the other kind of
+folder, a missing or repeated id, a line to a block that is not there, anything but one Start, a
+block no line reaches, a loop, a branch exit used twice, an AI step without its section or a
+section no step owns, a Make or send that does not end its path (only an Ask me may follow one,
+leading on to Makes and sends), a send whose service, channel or address holds a pick, and a pick
+of a block that does not run before the picking block in every run that reaches it. Each refusal
+names the block and the field. A refused file is listed with its refusals beside its valid
+neighbours. The six ready-made automations of an organization folder are in
+`templates/organization/automations/`.

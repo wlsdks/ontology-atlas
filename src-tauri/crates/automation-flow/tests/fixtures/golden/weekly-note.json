@@ -1,0 +1,229 @@
+{
+  "automation": {
+    "blocks": [
+      {
+        "id": "thursday",
+        "step": {
+          "kind": "start",
+          "when": {
+            "choice": "atSetTimes",
+            "schedule": {
+              "at": {
+                "hour": 14,
+                "minute": 0
+              },
+              "every": "week",
+              "on": "thursday"
+            }
+          }
+        }
+      },
+      {
+        "id": "week",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "newSources"
+          }
+        }
+      },
+      {
+        "id": "record",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "recordAround"
+          }
+        }
+      },
+      {
+        "id": "draft",
+        "step": {
+          "bot": null,
+          "instruction": "Write the note for this week's review: what arrived, what was decided, which promises\nmoved and which measures changed. Keep each point to one line and cite the document it\ncomes from.",
+          "kind": "aiStep",
+          "result": "text",
+          "title": "Draft the weekly note"
+        }
+      },
+      {
+        "id": "late",
+        "step": {
+          "kind": "branch",
+          "test": {
+            "choice": "pastDue",
+            "subject": "record"
+          }
+        }
+      },
+      {
+        "id": "flag",
+        "step": {
+          "content": [
+            {
+              "pick": "record"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "todayLine"
+          }
+        }
+      },
+      {
+        "id": "note",
+        "step": {
+          "content": [
+            {
+              "pick": "draft"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "deliverableDraft",
+            "title": [
+              {
+                "literal": "Weekly note"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "lines": [
+      {
+        "exit": "next",
+        "from": "thursday",
+        "to": "week"
+      },
+      {
+        "exit": "next",
+        "from": "thursday",
+        "to": "record"
+      },
+      {
+        "exit": "next",
+        "from": "week",
+        "to": "draft"
+      },
+      {
+        "exit": "next",
+        "from": "record",
+        "to": "draft"
+      },
+      {
+        "exit": "next",
+        "from": "draft",
+        "to": "late"
+      },
+      {
+        "exit": "next",
+        "from": "draft",
+        "to": "note"
+      },
+      {
+        "exit": "yes",
+        "from": "late",
+        "to": "flag"
+      }
+    ],
+    "notes": "",
+    "title": "The weekly note"
+  },
+  "layout": {
+    "layers": [
+      [
+        "thursday"
+      ],
+      [
+        "week",
+        "record"
+      ],
+      [
+        "draft"
+      ],
+      [
+        "late",
+        "note"
+      ],
+      [
+        "flag"
+      ]
+    ]
+  },
+  "sentence": {
+    "aiSteps": [
+      {
+        "block": "draft",
+        "bot": null,
+        "title": "Draft the weekly note"
+      }
+    ],
+    "branches": [
+      {
+        "block": "late",
+        "no": [],
+        "test": {
+          "choice": "pastDue",
+          "subject": "record"
+        },
+        "yes": [
+          {
+            "asksFirst": false,
+            "block": "flag",
+            "forEach": null,
+            "part": "made",
+            "what": {
+              "choice": "todayLine"
+            }
+          }
+        ]
+      }
+    ],
+    "ends": [
+      {
+        "asksFirst": false,
+        "block": "note",
+        "forEach": null,
+        "part": "made",
+        "what": {
+          "choice": "deliverableDraft",
+          "title": [
+            {
+              "literal": "Weekly note"
+            }
+          ]
+        }
+      }
+    ],
+    "reads": [
+      {
+        "block": "week",
+        "what": {
+          "choice": "newSources"
+        }
+      },
+      {
+        "block": "record",
+        "what": {
+          "choice": "recordAround"
+        }
+      }
+    ],
+    "start": {
+      "block": "thursday",
+      "when": {
+        "choice": "atSetTimes",
+        "schedule": {
+          "at": {
+            "hour": 14,
+            "minute": 0
+          },
+          "every": "week",
+          "on": "thursday"
+        }
+      }
+    }
+  },
+  "state": "judged"
+}

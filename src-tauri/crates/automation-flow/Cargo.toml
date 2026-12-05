@@ -1,0 +1,32 @@
+[package]
+name = "automation-flow"
+version = "0.1.0"
+description = "An automation as a Markdown file: its blocks, the lines between them and the AI steps' instructions; the judge every writer passes, the layout order, the parts of its sentence and the writer"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "standing-work"
+
+[dependencies]
+# The folder's listing and each file under `automations/`.
+confined-files = { path = "../confined-files" }
+# Splits a file into frontmatter and body as the vault reads every file (byte-order mark, CRLF).
+vault-document = { path = "../vault-document" }
+# The nested `blocks` list, which the vault's own frontmatter reader does not read (it holds lists
+# of text only). MIT OR Apache-2.0; already in the lockfile through `organization-documents`.
+saphyr = "0.4"
+# The frontmatter's events, read before any tree is built so an alias, an anchor or deep nesting is
+# refused first. MIT OR Apache-2.0; already in the lockfile.
+saphyr-parser = "0.4"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+# The folder test plants a temporary folder.
+tempfile = "3"
+
+[lints]
+workspace = true

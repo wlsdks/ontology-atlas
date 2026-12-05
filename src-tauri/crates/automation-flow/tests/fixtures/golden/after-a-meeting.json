@@ -1,0 +1,232 @@
+{
+  "automation": {
+    "blocks": [
+      {
+        "id": "arrives",
+        "step": {
+          "kind": "start",
+          "when": {
+            "choice": "sourceArrives"
+          }
+        }
+      },
+      {
+        "id": "minutes",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "newSources"
+          }
+        }
+      },
+      {
+        "id": "record",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "recordAround"
+          }
+        }
+      },
+      {
+        "id": "extract",
+        "step": {
+          "bot": null,
+          "instruction": "From the minutes that just arrived, list what was decided, who promised what by when,\nand the questions still open. Quote the sentence each one rests on and name who said it.",
+          "kind": "aiStep",
+          "result": "list",
+          "title": "Pull out decisions, promises and questions"
+        }
+      },
+      {
+        "id": "differs",
+        "step": {
+          "kind": "branch",
+          "test": {
+            "choice": "differsFromRecord",
+            "subject": "extract"
+          }
+        }
+      },
+      {
+        "id": "today",
+        "step": {
+          "content": [
+            {
+              "pick": "extract"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "todayLine"
+          }
+        }
+      },
+      {
+        "id": "ask",
+        "step": {
+          "kind": "askMe",
+          "question": [
+            {
+              "literal": "Draft a summary of what differs from the record?"
+            }
+          ]
+        }
+      },
+      {
+        "id": "summary",
+        "step": {
+          "content": [
+            {
+              "pick": "extract"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "deliverableDraft",
+            "title": [
+              {
+                "literal": "Meeting summary"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "lines": [
+      {
+        "exit": "next",
+        "from": "arrives",
+        "to": "minutes"
+      },
+      {
+        "exit": "next",
+        "from": "arrives",
+        "to": "record"
+      },
+      {
+        "exit": "next",
+        "from": "minutes",
+        "to": "extract"
+      },
+      {
+        "exit": "next",
+        "from": "record",
+        "to": "extract"
+      },
+      {
+        "exit": "next",
+        "from": "extract",
+        "to": "differs"
+      },
+      {
+        "exit": "yes",
+        "from": "differs",
+        "to": "ask"
+      },
+      {
+        "exit": "no",
+        "from": "differs",
+        "to": "today"
+      },
+      {
+        "exit": "next",
+        "from": "ask",
+        "to": "summary"
+      }
+    ],
+    "notes": "",
+    "title": "After a meeting"
+  },
+  "layout": {
+    "layers": [
+      [
+        "arrives"
+      ],
+      [
+        "minutes",
+        "record"
+      ],
+      [
+        "extract"
+      ],
+      [
+        "differs"
+      ],
+      [
+        "ask",
+        "today"
+      ],
+      [
+        "summary"
+      ]
+    ]
+  },
+  "sentence": {
+    "aiSteps": [
+      {
+        "block": "extract",
+        "bot": null,
+        "title": "Pull out decisions, promises and questions"
+      }
+    ],
+    "branches": [
+      {
+        "block": "differs",
+        "no": [
+          {
+            "asksFirst": false,
+            "block": "today",
+            "forEach": null,
+            "part": "made",
+            "what": {
+              "choice": "todayLine"
+            }
+          }
+        ],
+        "test": {
+          "choice": "differsFromRecord",
+          "subject": "extract"
+        },
+        "yes": [
+          {
+            "asksFirst": true,
+            "block": "summary",
+            "forEach": null,
+            "part": "made",
+            "what": {
+              "choice": "deliverableDraft",
+              "title": [
+                {
+                  "literal": "Meeting summary"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "ends": [],
+    "reads": [
+      {
+        "block": "minutes",
+        "what": {
+          "choice": "newSources"
+        }
+      },
+      {
+        "block": "record",
+        "what": {
+          "choice": "recordAround"
+        }
+      }
+    ],
+    "start": {
+      "block": "arrives",
+      "when": {
+        "choice": "sourceArrives"
+      }
+    }
+  },
+  "state": "judged"
+}

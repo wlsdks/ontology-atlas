@@ -1,0 +1,335 @@
+//! The judge's refusals, one small file each, beside a neighbour it accepts; and a folder where a
+//! malformed file and a valid one are both listed.
+
+#![allow(
+    clippy::disallowed_methods,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "this test plants the files of a temporary folder, which the reader then walks; a helper outside a test may fail it"
+)]
+
+use automation_flow::{
+    judge, read_automations, Answer, BlockId, Exit, Field, FolderKind, Refusal, Unreadable,
+};
+use confined_files::VaultRoot;
+
+const ORGANIZATION: FolderKind = FolderKind::Organization;
+
+fn id(text: &str) -> BlockId {
+    BlockId::parse(text).unwrap()
+}
+
+/// A file from its block lines and line lines, with one AI step's section when `ai` names it.
+fn file(blocks: &str, lines: &[&str], sections: &[&str]) -> String {
+    let mut text = format!("---\ntitle: A test\nblocks:\n{blocks}");
+    if lines.is_empty() {
+        text.push_str("lines: []\n");
+    } else {
+        text.push_str("lines:\n");
+        for line in lines {
+            text.push_str(&format!("  - {line}\n"));
+        }
+    }
+    text.push_str("---\n");
+    for section in sections {
+        text.push_str(&format!("\n## {section}\n\nDo the work.\n"));
+    }
+    text
+}
+
+const START: &str = "  - id: go\n    kind: start\n    when: by-hand\n";
+const READ: &str = "  - id: read\n    kind: read\n    what: new-sources\n";
+const AI: &str = "  - id: think\n    kind: ai-step\n    title: Think\n    result: list\n";
+const BRANCH: &str =
+    "  - id: fork\n    kind: branch\n    test: list-empty\n    subject: ${think}\n";
+const TODAY: &str = "  - id: today\n    kind: make\n    what: today-line\n    content: ${think}\n";
+const DRAFT: &str = "  - id: draft\n    kind: make\n    what: deliverable-draft\n    title: Draft\n    content: ${think}\n";
+const ASK: &str = "  - id: ask\n    kind: ask-me\n    question: Go on?\n";
+
+fn refusals_of(text: &str) -> Vec<Refusal> {
+    judge(text, ORGANIZATION).err().unwrap_or_default()
+}
+
+#[test]
+fn the_neighbour_every_case_starts_from_is_accepted() {
+    let text = file(
+        &[START, READ, AI, BRANCH, TODAY, ASK, DRAFT].concat(),
+        &[
+            "go -> read",
+            "read -> think",
+            "think -> fork",
+            "fork.no -> today",
+            "fork.yes -> ask",
+            "ask -> draft",
+        ],
+        &["think"],
+    );
+    assert_eq!(refusals_of(&text), []);
+}
+
+#[test]
+fn each_refusal_names_the_block_and_the_field() {
+    let chain = ["go -> read", "read -> think", "think -> today"];
+    let ok_blocks = [START, READ, AI, TODAY].concat();
+    let cases: Vec<(&str, String, Vec<Refusal>)> = vec![
+        (
+            "an unknown block kind",
+            file(&[START, "  - id: wait\n    kind: sleep\n"].concat(), &["go -> wait"], &[]),
+            vec![Refusal::UnknownKind { block: id("wait"), kind: Some("sleep".into()) }],
+        ),
+        (
+            "an unknown field",
+            file(&[START, "  - id: read\n    kind: read\n    what: new-sources\n    colour: red\n"].concat(), &["go -> read"], &[]),
+            vec![Refusal::UnknownField { block: id("read"), field: "colour".into() }],
+        ),
+        (
+            "an unknown choice",
+            file(&[START, "  - id: read\n    kind: read\n    what: everything\n"].concat(), &["go -> read"], &[]),
+            vec![Refusal::UnknownChoice { block: id("read"), field: Field::What, choice: "everything".into() }],
+        ),
+        (
+            "a choice of the other kind of folder",
+            file(&[START, "  - id: read\n    kind: read\n    what: changed-concepts\n"].concat(), &["go -> read"], &[]),
+            vec![Refusal::ChoiceForOtherFolder { block: id("read"), field: Field::What, choice: "changed-concepts".into() }],
+        ),
+        (
+            "a missing field",
+            file(&[START, "  - id: ask\n    kind: ask-me\n"].concat(), &["go -> ask"], &[]),
+            vec![Refusal::MissingField { block: id("ask"), field: Field::Question }],
+        ),
+        (
+            "a missing id",
+            file(&[START, "  - kind: ask-me\n    question: Go?\n"].concat(), &[], &[]),
+            vec![Refusal::MissingId { index: 1 }],
+        ),
+        (
+            "an id that is not a short word",
+            file(&[START, "  - id: Ask Me\n    kind: ask-me\n    question: Go?\n"].concat(), &[], &[]),
+            vec![Refusal::MalformedId { index: 1, id: "Ask Me".into() }],
+        ),
+        (
+            "a repeated id",
+            file(&[START, READ, READ].concat(), &["go -> read"], &[]),
+            vec![Refusal::RepeatedId { block: id("read") }],
+        ),
+        (
+            "a line to a block that does not exist",
+            file(&[START, READ].concat(), &["go -> read", "read -> nowhere"], &[]),
+            vec![Refusal::LineToUnknownBlock { index: 1, id: "nowhere".into() }],
+        ),
+        (
+            "a line from a block that does not exist",
+            file(&[START, READ].concat(), &["go -> read", "ghost -> read"], &[]),
+            vec![Refusal::LineToUnknownBlock { index: 1, id: "ghost".into() }],
+        ),
+        ("no start", file(READ, &[], &[]), vec![Refusal::NoStart]),
+        (
+            "two starts",
+            file(&[START, "  - id: again\n    kind: start\n    when: source-arrives\n", READ].concat(), &["go -> read", "again -> read"], &[]),
+            vec![Refusal::MoreThanOneStart { blocks: vec![id("go"), id("again")] }],
+        ),
+        (
+            "a block no line reaches",
+            file(&[START, READ, ASK].concat(), &["go -> read"], &[]),
+            vec![Refusal::Unreached { block: id("ask") }],
+        ),
+        (
+            "a cycle",
+            file(&[START, READ, ASK].concat(), &["go -> read", "read -> ask", "ask -> read"], &[]),
+            vec![Refusal::Cycle { block: id("read") }, Refusal::Cycle { block: id("ask") }],
+        ),
+        (
+            "a branch exit used twice",
+            file(
+                &[START, READ, AI, BRANCH, TODAY, ASK].concat(),
+                &["go -> read", "read -> think", "think -> fork", "fork.yes -> today", "fork.yes -> ask"],
+                &["think"],
+            ),
+            vec![Refusal::ExitUsedTwice { block: id("fork"), exit: Exit::Yes }],
+        ),
+        (
+            "an exit the block does not have",
+            file(&[START, READ, ASK].concat(), &["go -> read", "read.yes -> ask"], &[]),
+            vec![Refusal::ExitNotOnBlock { block: id("read"), exit: Exit::Yes }, Refusal::Unreached { block: id("ask") }],
+        ),
+        (
+            "an AI step with no instruction",
+            file(&ok_blocks, &chain, &[]),
+            vec![Refusal::MissingInstruction { block: id("think") }],
+        ),
+        (
+            "a section no block owns",
+            file(&ok_blocks, &chain, &["think", "read"]),
+            vec![Refusal::SectionNoBlockOwns { heading: "read".into() }],
+        ),
+        (
+            "a Make that is not the end of its path",
+            file(&[START, READ, AI, TODAY, "  - id: more\n    kind: read\n    what: record-around\n"].concat(), &[&chain[..], &["today -> more"]].concat(), &["think"]),
+            vec![Refusal::NotAnEnd { block: id("today"), next: id("more") }],
+        ),
+        (
+            "an Ask me after a Make that leads anywhere but to an end",
+            file(
+                &[START, READ, AI, TODAY, ASK, "  - id: more\n    kind: read\n    what: record-around\n"].concat(),
+                &[&chain[..], &["today -> ask", "ask -> more"]].concat(),
+                &["think"],
+            ),
+            vec![Refusal::NotAnEnd { block: id("ask"), next: id("more") }],
+        ),
+        (
+            "a pick of a block that comes after",
+            file(
+                &[START, "  - id: ask\n    kind: ask-me\n    question: About ${think}?\n", AI].concat(),
+                &["go -> ask", "ask -> think"],
+                &["think"],
+            ),
+            vec![Refusal::PickNotBefore { block: id("ask"), field: Field::Question, pick: id("think") }],
+        ),
+        (
+            "a pick of a block on another way of a branch",
+            file(
+                &[START, READ, AI, BRANCH, ASK, "  - id: today\n    kind: make\n    what: today-line\n    content: ${ask}\n"].concat(),
+                &["go -> read", "read -> think", "think -> fork", "fork.yes -> ask", "fork.no -> today"],
+                &["think"],
+            ),
+            vec![Refusal::PickNotBefore { block: id("today"), field: Field::Content, pick: id("ask") }],
+        ),
+        (
+            "a pick of a block that does not exist",
+            file(&[START, "  - id: ask\n    kind: ask-me\n    question: About ${ghost}?\n"].concat(), &["go -> ask"], &[]),
+            vec![Refusal::PickNamesUnknownBlock { block: id("ask"), field: Field::Question, pick: "ghost".into() }],
+        ),
+        (
+            "a malformed pick",
+            file(&[START, "  - id: ask\n    kind: ask-me\n    question: About ${think?\n"].concat(), &["go -> ask"], &[]),
+            vec![Refusal::MalformedPick { block: id("ask"), field: Field::Question }],
+        ),
+        (
+            "a For each body entered from outside",
+            file(
+                &[
+                    START,
+                    READ,
+                    AI,
+                    "  - id: each\n    kind: for-each\n    over: ${think}\n    cap: 5\n",
+                    "  - id: today\n    kind: make\n    what: today-line\n    content: ${think}\n",
+                ]
+                .concat(),
+                &["go -> read", "read -> think", "think -> each", "each.body -> today", "think -> today"],
+                &["think"],
+            ),
+            vec![Refusal::EntersForEachBody { block: id("today"), for_each: id("each") }],
+        ),
+        (
+            "an address that is not https",
+            file(
+                &[START, "  - id: post\n    kind: connect\n    action: send-to-address\n    address: http://example.com/in\n    text: Hello\n"].concat(),
+                &["go -> post"],
+                &[],
+            ),
+            vec![Refusal::InvalidValue { block: id("post"), field: Field::Address }],
+        ),
+        (
+            "an unreadable file",
+            "title: no frontmatter\n".to_string(),
+            vec![Refusal::Unreadable { reason: Unreadable::NoFrontmatter }],
+        ),
+        (
+            "an unknown top-level key",
+            file(START, &[], &[]).replace("title: A test\n", "title: A test\nenabled: true\n"),
+            vec![Refusal::UnknownKey { key: "enabled".into() }],
+        ),
+    ];
+    for (case, text, expected) in cases {
+        assert_eq!(refusals_of(&text), expected, "{case}\n{text}");
+    }
+}
+
+#[test]
+fn a_send_whose_destination_is_a_pick_is_refused_and_a_typed_one_passes() {
+    let send = |to: &str| {
+        file(
+            &[START, READ, AI, ASK, &format!("  - id: post\n    kind: connect\n    action: send\n    service: team chat\n    to: {to}\n    text: ${{think}}\n")].concat(),
+            &["go -> read", "read -> think", "think -> ask", "ask -> post"],
+            &["think"],
+        )
+    };
+    assert_eq!(
+        refusals_of(&send("${think}")),
+        [Refusal::DestinationIsPick {
+            block: id("post"),
+            field: Field::To
+        }]
+    );
+    assert_eq!(
+        refusals_of(&send("\"#channel-${read}\"")),
+        [Refusal::DestinationIsPick {
+            block: id("post"),
+            field: Field::To
+        }]
+    );
+    assert_eq!(refusals_of(&send("\"#claims-pilot\"")), []);
+    let address = file(
+        &[START, "  - id: post\n    kind: connect\n    action: send-to-address\n    address: https://hooks.example.com/${go}\n    text: Hi\n"].concat(),
+        &["go -> post"],
+        &[],
+    );
+    assert_eq!(
+        refusals_of(&address),
+        [Refusal::DestinationIsPick {
+            block: id("post"),
+            field: Field::Address
+        }]
+    );
+}
+
+#[test]
+fn a_folder_lists_a_malformed_file_beside_its_valid_neighbour() {
+    let folder = tempfile::tempdir().unwrap();
+    let automations = folder.path().join("automations");
+    std::fs::create_dir_all(automations.join("drafts")).unwrap();
+    std::fs::write(
+        automations.join("broken.md"),
+        file(&[START, READ].concat(), &["go -> nowhere"], &[]),
+    )
+    .unwrap();
+    std::fs::write(
+        automations.join("fine.md"),
+        file(&[START, READ].concat(), &["go -> read"], &[]),
+    )
+    .unwrap();
+    std::fs::write(automations.join("drafts/deeper.md"), "not an automation").unwrap();
+    std::fs::write(folder.path().join("elsewhere.md"), "not an automation").unwrap();
+    let root = VaultRoot::open(folder.path()).unwrap();
+    let listed = read_automations(&root, ORGANIZATION);
+    let summary: Vec<(&str, &str, bool)> = listed
+        .iter()
+        .map(|item| {
+            (
+                item.path.as_str(),
+                item.name.as_str(),
+                matches!(item.answer, Answer::Judged { .. }),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("automations/broken.md", "broken", false),
+            ("automations/fine.md", "fine", true)
+        ]
+    );
+    let Answer::Refused { refusals } = &listed[0].answer else {
+        unreachable!()
+    };
+    assert_eq!(
+        refusals,
+        &[
+            Refusal::LineToUnknownBlock {
+                index: 0,
+                id: "nowhere".into()
+            },
+            Refusal::Unreached { block: id("read") },
+        ]
+    );
+}
