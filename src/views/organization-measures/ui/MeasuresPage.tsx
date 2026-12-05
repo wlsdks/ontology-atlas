@@ -8,11 +8,12 @@ import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
-import { amountText, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
+import { amountText, cautionLines, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
 import { listedMeasures, shownMeasure } from '../model/measure-selection';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
 import { MeasureList } from './MeasureList';
 import { RunChart, type RunChartWords } from './RunChart';
+import { VerdictMark } from './VerdictMark';
 
 type MeasuresState = 'loading' | 'reading' | 'failed' | 'rows';
 
@@ -124,6 +125,21 @@ export function MeasuresPage() {
                       words={chartWords}
                       label={t('measures.chart', { name: shown.measure.name })}
                     />
+                  ) : null}
+                  {shown ? (
+                    <div data-testid="measure-judgement" className="flex min-w-0 flex-col gap-2">
+                      <p data-testid="measure-verdict" data-verdict={shown.measure.verdict.kind} className="flex min-w-0 items-start gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">
+                        <span className="flex h-[var(--leading-body-lg)] flex-none items-center"><VerdictMark kind={shown.measure.verdict.kind} size={16} word={false} /></span>
+                        <span className="min-w-0">{verdictSentence(tMeasures, format, shown.measure)}</span>
+                      </p>
+                      {cautionLines(tMeasures, format, shown.measure).length > 0 ? (
+                        <ul data-testid="measure-cautions" className="flex min-w-0 flex-col gap-1 pl-6">
+                          {cautionLines(tMeasures, format, shown.measure).map((line, index) => (
+                            <li key={index} data-testid="measure-caution" className="text-body leading-body text-[color:var(--color-text-secondary)]">{line}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
                   ) : null}
                 </section>
               </div>
