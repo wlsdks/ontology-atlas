@@ -1,0 +1,898 @@
+//! Each process's flow (`docs/specs/2026-12-05-organization-flow.md`, "The shape" and "Rules the
+//! judge and the readers apply"): from the folder as it stands on `today`, the steps of every
+//! process in order, who does each, the arrows between them in the basis each rests on, the gates,
+//! and what hangs on the process. Standing answers, accounts that differ, open and past-due
+//! commitments and measures are the signals' and the measures' own; nothing here decides them a
+//! second way.
+//!
+//! The rules the plan leaves open, decided here:
+//!
+//! - A process is a work document another work's standing `part_of` names; its steps are those
+//!   works. The process itself is a step of its own flow only when a standing `then` joins it to
+//!   one of its steps (a source that gives no finer step); it is never counted as a step.
+//! - An arrow is every standing `then` between two steps of the process, one per pair of ends.
+//! - The walk that finds returns starts at the first steps (no arrow points to them) in the
+//!   folder's order, then at any step not yet reached; from a step it follows arrows with a
+//!   written claim first, then the rest, each in the order its first claim is written. An arrow
+//!   to a step still on the way is a return; the layers are the longest way from a first step
+//!   along every other arrow, and the steps are in layer order, then in the order the walk
+//!   reached them.
+//! - The bases a step rests on are those of its standing `part_of` claims naming the process, of
+//!   the arrows that touch it, and of its standing `done_by` claims.
+//! - `skips`: for an arrow with no written claim, the steps that lie on a written way from its
+//!   start to its end, returns left out.
+//! - `onlyWritten`: a step that rests on written claims alone and that an arrow with a seen claim
+//!   skips; an arrow that rests on written claims alone and touches such a step.
+//! - `onlySeenOrSaid`: an arrow with no written claim, in a process some written arrow has; a
+//!   process with one account marks none.
+//! - `noDoer`: a step with no standing `done_by`.
+//! - The count: for each basis, the steps that rest on it. A standing `steps` answer differs when
+//!   its leading whole number is not the count of one of its bases (the number of all steps when
+//!   no step rests on that basis), or when it starts with no number.
+
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+
+use serde::Serialize;
+
+use crate::document_judgement::Claim;
+use crate::folder_read::FolderRead;
+use crate::folder_reading::{DocumentReference, Reading};
+use crate::measures::{
+    organization_measures, MeasureValue, MeasureVerdictKind, OrganizationMeasure, TargetBound,
+};
+use crate::shape::{Basis, DocumentType, CHANGES, PART_OF, THEN};
+
+const DONE_BY: &str = "done_by";
+const USES: &str = "uses";
+const NEEDS: &str = "needs";
+const TAKES: &str = "takes";
+const STEPS: &str = "steps";
+const THRESHOLD: &str = "threshold";
+const DECIDED_BY: &str = "decided_by";
+const ABOUT: &str = "about";
+
+/// The flows of the folder.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationFlow {
+    /// Every process, the most steps first, then in the folder's order.
+    pub processes: Vec<ProcessFlow>,
+    /// The work documents that have no step and are no standing step of another, in the folder's
+    /// order: where "Find the flow in the sources" can begin.
+    pub without_steps: Vec<DocumentReference>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessFlow {
+    pub slug: String,
+    pub title: String,
+    /// In order: by layer, then as the walk reached them.
+    pub steps: Vec<FlowStep>,
+    /// The doers in the order a case first reaches them, then `null` for "not known" when a step
+    /// has no doer.
+    pub rows: Vec<Option<DocumentReference>>,
+    /// In the order of their start, then of their end.
+    pub arrows: Vec<FlowArrow>,
+    /// One per decision a step needs, in the order of the steps.
+    pub gates: Vec<FlowGate>,
+    /// The open commitments about a system a step uses, a step, or the process: past due first,
+    /// then by date.
+    pub commitments: Vec<FlowCommitment>,
+    /// The goals that change the process or a step, in the folder's order.
+    pub goals: Vec<FlowGoal>,
+    pub count: FlowCount,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowStep {
+    pub slug: String,
+    pub title: String,
+    /// The longest way from a first step, returns left out; a first step is 0.
+    pub layer: usize,
+    /// The standing `done_by` answers.
+    pub doers: Vec<FlowLink>,
+    /// The first doer: the row the step is drawn in; `None` in the "not known" row.
+    pub row: Option<String>,
+    /// The standing `uses` answers.
+    pub systems: Vec<FlowLink>,
+    /// The standing `takes` answers.
+    pub takes: Vec<FlowValue>,
+    /// What the step rests on: its `part_of`, its arrows and its doers.
+    pub bases: Vec<Basis>,
+    pub only_written: bool,
+    pub no_doer: bool,
+}
+
+/// A standing answer that names a document, with the bases of the claims behind it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowLink {
+    pub slug: String,
+    pub title: String,
+    pub bases: Vec<Basis>,
+}
+
+/// A standing literal answer, with the bases of the claims behind it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowValue {
+    pub value: String,
+    pub bases: Vec<Basis>,
+}
+
+/// An arrow's condition as one basis gives it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowCondition {
+    pub basis: Basis,
+    #[serde(rename = "if")]
+    pub condition: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowArrow {
+    pub from: String,
+    pub to: String,
+    pub bases: Vec<Basis>,
+    /// Each distinct condition with the basis of a claim that gives it.
+    pub conditions: Vec<FlowCondition>,
+    pub only_written: bool,
+    pub only_seen_or_said: bool,
+    /// It goes back to a step on the way to its start.
+    pub returns: bool,
+    /// The steps of the written way it goes around, in order; empty for an arrow with a written
+    /// claim.
+    pub skips: Vec<String>,
+}
+
+/// A decision a step needs, drawn on the way out of the step.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowGate {
+    pub step: String,
+    pub slug: String,
+    pub title: String,
+    pub thresholds: Vec<FlowValue>,
+    /// The overview lists the decision's `threshold` as a place where accounts differ.
+    pub thresholds_differ: bool,
+    pub decided_by: Vec<FlowLink>,
+    pub decided_by_differs: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowCommitment {
+    pub slug: String,
+    pub title: String,
+    /// The first standing `about` answer that is the process, a step, or a system a step uses.
+    pub about: String,
+    pub due: Option<String>,
+    pub state: Option<String>,
+    pub past_due: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowGoal {
+    pub slug: String,
+    pub title: String,
+    /// The standing `changes` answers that are the process or one of its steps.
+    pub changes: Vec<String>,
+    pub measures: Vec<FlowMeasure>,
+}
+
+/// A goal's measure as the measures answer it: its latest reading, target and verdict.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowMeasure {
+    pub name: String,
+    pub unit: Option<String>,
+    pub latest: Option<MeasureValue>,
+    pub latest_when: Option<String>,
+    pub target: Option<FlowTarget>,
+    pub verdict: MeasureVerdictKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowTarget {
+    pub bound: TargetBound,
+    pub value: MeasureValue,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowCount {
+    /// For each basis some step rests on, how many steps do.
+    pub by_basis: Vec<BasisCount>,
+    /// The standing `steps` answers that differ from that count, each with the bases whose count
+    /// it differs from.
+    pub differing_claims: Vec<FlowValue>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BasisCount {
+    pub basis: Basis,
+    pub steps: usize,
+}
+
+fn bases_of<'a>(claims: impl IntoIterator<Item = &'a Claim>) -> Vec<Basis> {
+    claims
+        .into_iter()
+        .map(|claim| claim.basis)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+/// The distinct answers of `claims` in the order first written, each with its claims.
+fn by_answer<'a>(claims: &[&'a Claim]) -> Vec<(&'a str, Vec<&'a Claim>)> {
+    let mut answers: Vec<(&str, Vec<&Claim>)> = Vec::new();
+    for claim in claims {
+        match answers
+            .iter_mut()
+            .find(|(answer, _)| *answer == claim.answer)
+        {
+            Some((_, behind)) => behind.push(claim),
+            None => answers.push((claim.answer.as_str(), vec![claim])),
+        }
+    }
+    answers
+}
+
+/// One arrow while a flow is gathered: its ends as places among the process's nodes, and its
+/// standing claims in the order they were met.
+struct Arrow<'a> {
+    from: usize,
+    to: usize,
+    claims: Vec<&'a Claim>,
+}
+
+impl Arrow<'_> {
+    fn has(&self, basis: Basis) -> bool {
+        self.claims.iter().any(|claim| claim.basis == basis)
+    }
+}
+
+/// What the walk finds: which arrows return, each node's layer, and the nodes in order.
+struct Walk {
+    returns: Vec<bool>,
+    layers: Vec<usize>,
+    order: Vec<usize>,
+}
+
+/// The walk of the plan's rules over `nodes` nodes and `arrows`, with explicit stacks so a long
+/// process cannot overflow the call stack: a depth-first walk that marks returns, then the longest
+/// way over every other arrow in topological order. Linear in nodes and arrows, with a sort of
+/// each node's arrows.
+fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
+    let mut out: Vec<Vec<usize>> = vec![Vec::new(); nodes];
+    let mut pointed = vec![false; nodes];
+    for (at, arrow) in arrows.iter().enumerate() {
+        if let Some(list) = out.get_mut(arrow.from) {
+            list.push(at);
+        }
+        if let Some(flag) = pointed.get_mut(arrow.to) {
+            *flag = true;
+        }
+    }
+    let first_index = |at: &usize| {
+        arrows
+            .get(*at)
+            .and_then(|arrow| arrow.claims.iter().map(|claim| claim.index).min())
+            .unwrap_or(usize::MAX)
+    };
+    for list in &mut out {
+        list.sort_by_key(|at| {
+            let written = arrows
+                .get(*at)
+                .is_some_and(|arrow| arrow.has(Basis::Written));
+            (!written, first_index(at))
+        });
+    }
+    #[derive(Clone, Copy, PartialEq)]
+    enum State {
+        New,
+        OnTheWay,
+        Done,
+    }
+    let mut state = vec![State::New; nodes];
+    let mut returns = vec![false; arrows.len()];
+    let mut reached = Vec::with_capacity(nodes);
+    let starts = (0..nodes)
+        .filter(|node| pointed.get(*node) == Some(&false))
+        .chain(0..nodes);
+    for start in starts {
+        if state.get(start) != Some(&State::New) {
+            continue;
+        }
+        if let Some(slot) = state.get_mut(start) {
+            *slot = State::OnTheWay;
+        }
+        reached.push(start);
+        let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
+        while let Some(&(node, next)) = stack.last() {
+            let Some(&arrow_at) = out.get(node).and_then(|list| list.get(next)) else {
+                if let Some(slot) = state.get_mut(node) {
+                    *slot = State::Done;
+                }
+                stack.pop();
+                continue;
+            };
+            if let Some(top) = stack.last_mut() {
+                top.1 += 1;
+            }
+            let Some(to) = arrows.get(arrow_at).map(|arrow| arrow.to) else {
+                continue;
+            };
+            match state.get(to) {
+                Some(State::New) => {
+                    if let Some(slot) = state.get_mut(to) {
+                        *slot = State::OnTheWay;
+                    }
+                    reached.push(to);
+                    stack.push((to, 0));
+                }
+                Some(State::OnTheWay) => {
+                    if let Some(slot) = returns.get_mut(arrow_at) {
+                        *slot = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut waiting = vec![0usize; nodes];
+    for (at, arrow) in arrows.iter().enumerate() {
+        if returns.get(at) == Some(&false) {
+            if let Some(count) = waiting.get_mut(arrow.to) {
+                *count += 1;
+            }
+        }
+    }
+    let mut layers = vec![0usize; nodes];
+    let mut ready: VecDeque<usize> = reached
+        .iter()
+        .copied()
+        .filter(|node| waiting.get(*node) == Some(&0))
+        .collect();
+    while let Some(node) = ready.pop_front() {
+        let layer = layers.get(node).copied().unwrap_or_default();
+        for arrow_at in out.get(node).into_iter().flatten() {
+            if returns.get(*arrow_at) != Some(&false) {
+                continue;
+            }
+            let Some(to) = arrows.get(*arrow_at).map(|arrow| arrow.to) else {
+                continue;
+            };
+            if let Some(slot) = layers.get_mut(to) {
+                *slot = (*slot).max(layer + 1);
+            }
+            if let Some(count) = waiting.get_mut(to) {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    ready.push_back(to);
+                }
+            }
+        }
+    }
+    let place: HashMap<usize, usize> = reached
+        .iter()
+        .enumerate()
+        .map(|(position, node)| (*node, position))
+        .collect();
+    let mut order = reached;
+    order.sort_by_key(|node| (layers.get(*node).copied(), place.get(node).copied()));
+    Walk {
+        returns,
+        layers,
+        order,
+    }
+}
+
+/// The nodes reachable from `start` along `edges`, `start` left out.
+fn reach(start: usize, edges: &[Vec<usize>]) -> HashSet<usize> {
+    let mut found = HashSet::new();
+    let mut stack = vec![start];
+    while let Some(node) = stack.pop() {
+        for next in edges.get(node).into_iter().flatten() {
+            if *next != start && found.insert(*next) {
+                stack.push(*next);
+            }
+        }
+    }
+    found
+}
+
+/// The leading whole number of a `steps` answer.
+fn leading_number(value: &str) -> Option<usize> {
+    let digits: String = value
+        .trim()
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    digits.parse().ok()
+}
+
+/// The folder's reading on one day, shared by every process.
+struct FlowReading<'a> {
+    folder: &'a FolderRead,
+    reading: Reading<'a>,
+    today: &'a str,
+    measures: HashMap<String, Vec<OrganizationMeasure>>,
+}
+
+impl<'a> FlowReading<'a> {
+    fn kind(&self, at: usize) -> Option<DocumentType> {
+        self.folder.documents.get(at)?.judgement.kind
+    }
+
+    fn slug(&self, at: usize) -> &'a str {
+        self.folder
+            .documents
+            .get(at)
+            .map(|read| read.slug.as_str())
+            .unwrap_or_default()
+    }
+
+    fn reference(&self, at: usize) -> DocumentReference {
+        self.reading.reference(self.slug(at))
+    }
+
+    fn links(&self, at: usize, says: &str) -> Vec<FlowLink> {
+        by_answer(&self.reading.standing(at, says))
+            .into_iter()
+            .map(|(slug, claims)| FlowLink {
+                slug: slug.to_string(),
+                title: self.folder.title_of(slug).to_string(),
+                bases: bases_of(claims),
+            })
+            .collect()
+    }
+
+    fn values(&self, at: usize, says: &str) -> Vec<FlowValue> {
+        by_answer(&self.reading.standing(at, says))
+            .into_iter()
+            .map(|(value, claims)| FlowValue {
+                value: value.to_string(),
+                bases: bases_of(claims),
+            })
+            .collect()
+    }
+
+    fn differs(&self, slug: &str, says: &str) -> bool {
+        self.reading
+            .signals
+            .accounts_differ
+            .iter()
+            .any(|row| row.slug == slug && row.says == says)
+    }
+
+    fn flow(&self, process: usize, steps: &[usize]) -> ProcessFlow {
+        let process_slug = self.slug(process);
+        // The process's nodes: its steps, and the process itself when an arrow joins it to one.
+        let mut nodes: Vec<usize> = steps.to_vec();
+        let mut place: HashMap<&str, usize> = nodes
+            .iter()
+            .enumerate()
+            .map(|(position, at)| (self.slug(*at), position))
+            .collect();
+        let mut arrows: Vec<Arrow<'_>> = Vec::new();
+        let mut arrow_at: HashMap<(&str, &str), usize> = HashMap::new();
+        for from in std::iter::once(process).chain(steps.iter().copied()) {
+            for claim in self.reading.standing(from, THEN) {
+                let from_slug = self.slug(from);
+                let to_slug = claim.answer.as_str();
+                let joins_process = from == process || to_slug == process_slug;
+                if !place.contains_key(to_slug) && !joins_process {
+                    continue;
+                }
+                if joins_process && !place.contains_key(to_slug) && !place.contains_key(from_slug) {
+                    continue;
+                }
+                for end in [from_slug, to_slug] {
+                    if !place.contains_key(end) && end == process_slug {
+                        place.insert(process_slug, nodes.len());
+                        nodes.push(process);
+                    }
+                }
+                let (Some(&from_node), Some(&to_node)) = (place.get(from_slug), place.get(to_slug))
+                else {
+                    continue;
+                };
+                let at = *arrow_at.entry((from_slug, to_slug)).or_insert_with(|| {
+                    arrows.push(Arrow {
+                        from: from_node,
+                        to: to_node,
+                        claims: Vec::new(),
+                    });
+                    arrows.len() - 1
+                });
+                if let Some(arrow) = arrows.get_mut(at) {
+                    arrow.claims.push(claim);
+                }
+            }
+        }
+        let walked = walk(nodes.len(), &arrows);
+        let rank: HashMap<usize, usize> = walked
+            .order
+            .iter()
+            .enumerate()
+            .map(|(position, node)| (*node, position))
+            .collect();
+
+        // The written way, returns left out, and what each arrow without a written claim skips.
+        let mut written_out: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+        let mut written_in: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+        for (at, arrow) in arrows.iter().enumerate() {
+            if arrow.has(Basis::Written) && walked.returns.get(at) == Some(&false) {
+                if let Some(list) = written_out.get_mut(arrow.from) {
+                    list.push(arrow.to);
+                }
+                if let Some(list) = written_in.get_mut(arrow.to) {
+                    list.push(arrow.from);
+                }
+            }
+        }
+        let skips: Vec<Vec<usize>> = arrows
+            .iter()
+            .map(|arrow| {
+                if arrow.has(Basis::Written) {
+                    return Vec::new();
+                }
+                let after = reach(arrow.from, &written_out);
+                let before = reach(arrow.to, &written_in);
+                let mut between: Vec<usize> = after
+                    .intersection(&before)
+                    .copied()
+                    .filter(|node| *node != arrow.from && *node != arrow.to)
+                    .collect();
+                between.sort_by_key(|node| rank.get(node).copied());
+                between
+            })
+            .collect();
+        let has_written_arrow = arrows.iter().any(|arrow| arrow.has(Basis::Written));
+
+        // Each node's bases: its part_of naming the process, its arrows, its doers.
+        let mut node_bases: Vec<BTreeSet<Basis>> = nodes
+            .iter()
+            .map(|at| {
+                self.reading
+                    .standing(*at, PART_OF)
+                    .into_iter()
+                    .filter(|claim| claim.answer == process_slug)
+                    .chain(self.reading.standing(*at, DONE_BY))
+                    .map(|claim| claim.basis)
+                    .collect()
+            })
+            .collect();
+        for arrow in &arrows {
+            for end in [arrow.from, arrow.to] {
+                if let Some(bases) = node_bases.get_mut(end) {
+                    bases.extend(arrow.claims.iter().map(|claim| claim.basis));
+                }
+            }
+        }
+        let skipped_by_seen: HashSet<usize> = arrows
+            .iter()
+            .zip(&skips)
+            .filter(|(arrow, _)| arrow.has(Basis::Seen))
+            .flat_map(|(_, skipped)| skipped.iter().copied())
+            .collect();
+        let only_written: Vec<bool> = node_bases
+            .iter()
+            .enumerate()
+            .map(|(node, bases)| {
+                bases.iter().all(|basis| *basis == Basis::Written)
+                    && !bases.is_empty()
+                    && skipped_by_seen.contains(&node)
+            })
+            .collect();
+        let only_written_at = |node: usize| only_written.get(node) == Some(&true);
+
+        let step_of = |node: usize| -> Option<FlowStep> {
+            let at = *nodes.get(node)?;
+            let doers = self.links(at, DONE_BY);
+            Some(FlowStep {
+                slug: self.slug(at).to_string(),
+                title: self.folder.title_of(self.slug(at)).to_string(),
+                layer: walked.layers.get(node).copied().unwrap_or_default(),
+                row: doers.first().map(|doer| doer.slug.clone()),
+                no_doer: doers.is_empty(),
+                doers,
+                systems: self.links(at, USES),
+                takes: self.values(at, TAKES),
+                bases: node_bases
+                    .get(node)
+                    .map(|bases| bases.iter().copied().collect())
+                    .unwrap_or_default(),
+                only_written: only_written_at(node),
+            })
+        };
+        let flow_steps: Vec<FlowStep> = walked
+            .order
+            .iter()
+            .filter_map(|node| step_of(*node))
+            .collect();
+        let slug_of_node = |node: usize| nodes.get(node).map(|at| self.slug(*at).to_string());
+
+        let mut arrow_order: Vec<usize> = (0..arrows.len()).collect();
+        arrow_order.sort_by_key(|at| {
+            arrows
+                .get(*at)
+                .map(|arrow| (rank.get(&arrow.from).copied(), rank.get(&arrow.to).copied()))
+        });
+        let flow_arrows: Vec<FlowArrow> = arrow_order
+            .into_iter()
+            .filter_map(|at| {
+                let arrow = arrows.get(at)?;
+                let mut conditions: Vec<FlowCondition> = Vec::new();
+                for claim in &arrow.claims {
+                    let Some(condition) = claim.condition.as_ref() else {
+                        continue;
+                    };
+                    let given = FlowCondition {
+                        basis: claim.basis,
+                        condition: condition.clone(),
+                    };
+                    if !conditions.contains(&given) {
+                        conditions.push(given);
+                    }
+                }
+                let all_written = arrow
+                    .claims
+                    .iter()
+                    .all(|claim| claim.basis == Basis::Written);
+                Some(FlowArrow {
+                    from: slug_of_node(arrow.from)?,
+                    to: slug_of_node(arrow.to)?,
+                    bases: bases_of(arrow.claims.iter().copied()),
+                    conditions,
+                    only_written: all_written
+                        && (only_written_at(arrow.from) || only_written_at(arrow.to)),
+                    only_seen_or_said: !arrow.has(Basis::Written) && has_written_arrow,
+                    returns: walked.returns.get(at) == Some(&true),
+                    skips: skips
+                        .get(at)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|node| slug_of_node(*node))
+                        .collect(),
+                })
+            })
+            .collect();
+
+        let mut rows: Vec<Option<DocumentReference>> = Vec::new();
+        let mut row_seen: HashSet<String> = HashSet::new();
+        for step in &flow_steps {
+            for doer in &step.doers {
+                if row_seen.insert(doer.slug.clone()) {
+                    rows.push(Some(self.reading.reference(&doer.slug)));
+                }
+            }
+        }
+        if flow_steps.iter().any(|step| step.no_doer) {
+            rows.push(None);
+        }
+
+        let mut gates = Vec::new();
+        for step in &flow_steps {
+            let Some(step_at) = self.reading.position(&step.slug) else {
+                continue;
+            };
+            for decision in by_answer(&self.reading.standing(step_at, NEEDS)) {
+                let (slug, _) = decision;
+                let Some(at) = self.reading.position(slug) else {
+                    continue;
+                };
+                gates.push(FlowGate {
+                    step: step.slug.clone(),
+                    slug: slug.to_string(),
+                    title: self.folder.title_of(slug).to_string(),
+                    thresholds: self.values(at, THRESHOLD),
+                    thresholds_differ: self.differs(slug, THRESHOLD),
+                    decided_by: self.links(at, DECIDED_BY),
+                    decided_by_differs: self.differs(slug, DECIDED_BY),
+                });
+            }
+        }
+
+        let touched: HashSet<&str> = std::iter::once(process_slug)
+            .chain(flow_steps.iter().map(|step| step.slug.as_str()))
+            .chain(
+                flow_steps
+                    .iter()
+                    .flat_map(|step| step.systems.iter().map(|system| system.slug.as_str())),
+            )
+            .collect();
+        let commitments = self
+            .reading
+            .open_commitments(self.today)
+            .into_iter()
+            .filter_map(|commitment| {
+                let at = self.reading.position(commitment.slug)?;
+                let about = self
+                    .reading
+                    .standing_answers(at, ABOUT)
+                    .into_iter()
+                    .find(|answer| touched.contains(answer))?;
+                Some(FlowCommitment {
+                    slug: commitment.slug.to_string(),
+                    title: self.folder.title_of(commitment.slug).to_string(),
+                    about: about.to_string(),
+                    due: commitment.due.map(str::to_string),
+                    state: commitment.state.map(str::to_string),
+                    past_due: commitment.past_due,
+                })
+            })
+            .collect();
+
+        let changed: HashSet<&str> = std::iter::once(process_slug)
+            .chain(flow_steps.iter().map(|step| step.slug.as_str()))
+            .collect();
+        let goals = (0..self.folder.documents.len())
+            .filter(|at| self.kind(*at) == Some(DocumentType::Goal))
+            .filter_map(|at| {
+                let changes: Vec<String> = self
+                    .reading
+                    .standing_answers(at, CHANGES)
+                    .into_iter()
+                    .filter(|answer| changed.contains(answer))
+                    .map(str::to_string)
+                    .collect();
+                if changes.is_empty() {
+                    return None;
+                }
+                let slug = self.slug(at);
+                Some(FlowGoal {
+                    slug: slug.to_string(),
+                    title: self.folder.title_of(slug).to_string(),
+                    changes,
+                    measures: self
+                        .measures
+                        .get(slug)
+                        .into_iter()
+                        .flatten()
+                        .map(flow_measure)
+                        .collect(),
+                })
+            })
+            .collect();
+
+        let counted: Vec<&FlowStep> = flow_steps
+            .iter()
+            .filter(|step| step.slug != process_slug)
+            .collect();
+        let by_basis: Vec<BasisCount> = [Basis::Written, Basis::Said, Basis::Seen]
+            .into_iter()
+            .map(|basis| BasisCount {
+                basis,
+                steps: counted
+                    .iter()
+                    .filter(|step| step.bases.contains(&basis))
+                    .count(),
+            })
+            .filter(|count| count.steps > 0)
+            .collect();
+        let count_of = |basis: Basis| {
+            by_basis
+                .iter()
+                .find(|count| count.basis == basis)
+                .map_or(counted.len(), |count| count.steps)
+        };
+        let differing_claims = self
+            .values(process, STEPS)
+            .into_iter()
+            .filter_map(|claimed| {
+                let number = leading_number(&claimed.value);
+                let bases: Vec<Basis> = claimed
+                    .bases
+                    .iter()
+                    .copied()
+                    .filter(|basis| number != Some(count_of(*basis)))
+                    .collect();
+                (!bases.is_empty()).then_some(FlowValue {
+                    value: claimed.value,
+                    bases,
+                })
+            })
+            .collect();
+
+        ProcessFlow {
+            slug: process_slug.to_string(),
+            title: self.folder.title_of(process_slug).to_string(),
+            steps: flow_steps,
+            rows,
+            arrows: flow_arrows,
+            gates,
+            commitments,
+            goals,
+            count: FlowCount {
+                by_basis,
+                differing_claims,
+            },
+        }
+    }
+}
+
+fn flow_measure(measure: &OrganizationMeasure) -> FlowMeasure {
+    let latest = measure.readings.last();
+    FlowMeasure {
+        name: measure.name.clone(),
+        unit: measure.unit.clone(),
+        latest: latest.map(|reading| reading.value),
+        latest_when: latest.map(|reading| reading.when.clone()),
+        target: measure.target.as_ref().map(|target| FlowTarget {
+            bound: target.bound,
+            value: target.value,
+        }),
+        verdict: measure.verdict.kind,
+    }
+}
+
+/// The flow of every process of `folder` on `today` (`YYYY-MM-DD`). The reading of the folder and
+/// its measures are linear in its claims (the measures' own cost aside); each process then walks
+/// its steps and arrows once, linear in them, and finds what each arrow without a written claim
+/// skips with two searches of the written way: arrows times (steps plus arrows) per process.
+pub fn organization_flow(folder: &FolderRead, today: &str) -> OrganizationFlow {
+    let measures = organization_measures(folder, today)
+        .goals
+        .into_iter()
+        .map(|goal| (goal.slug, goal.measures))
+        .collect();
+    let reading = FlowReading {
+        folder,
+        reading: Reading::new(folder, today),
+        today,
+        measures,
+    };
+    let works: Vec<usize> = (0..folder.documents.len())
+        .filter(|at| reading.kind(*at) == Some(DocumentType::Work))
+        .collect();
+    let mut steps_of: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut is_step: HashSet<usize> = HashSet::new();
+    for at in &works {
+        for process in reading.reading.standing_answers(*at, PART_OF) {
+            let is_work = reading
+                .reading
+                .position(process)
+                .and_then(|process_at| reading.kind(process_at))
+                == Some(DocumentType::Work);
+            if is_work && process != reading.slug(*at) {
+                steps_of.entry(process).or_default().push(*at);
+                is_step.insert(*at);
+            }
+        }
+    }
+    let mut processes: Vec<ProcessFlow> = works
+        .iter()
+        .filter_map(|at| {
+            let steps = steps_of.get(reading.slug(*at))?;
+            Some(reading.flow(*at, steps))
+        })
+        .collect();
+    processes.sort_by_key(|process| std::cmp::Reverse(process.count_steps()));
+    let without_steps = works
+        .iter()
+        .filter(|at| !steps_of.contains_key(reading.slug(**at)) && !is_step.contains(at))
+        .map(|at| reading.reference(*at))
+        .collect();
+    OrganizationFlow {
+        processes,
+        without_steps,
+    }
+}
+
+impl ProcessFlow {
+    /// Its steps, the process itself left out.
+    fn count_steps(&self) -> usize {
+        self.steps
+            .iter()
+            .filter(|step| step.slug != self.slug)
+            .count()
+    }
+}
