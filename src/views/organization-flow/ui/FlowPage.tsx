@@ -30,11 +30,8 @@ import { StepPanel } from './StepPanel';
 type FlowState = 'no-folder' | 'loading' | 'failed' | 'none' | 'ready';
 
 /** The row names' column, which stays in view while the drawing scrolls sideways. */
-const NAMES_WIDTH = 184;
-/** The panel's width (24rem) and its insets (1rem each side), which a pressed step is kept clear of; the drawing always leaves that room at its right, so a press moves nothing. */
-const PANEL_INSET_PX = 24 * 16 + 2 * 16;
-/** Room under the last row so it can scroll clear of the key. */
-const KEY_ROOM_PX = 180;
+const NAMES_WIDTH = 176;
+const KEY_ROOM_PX = 64;
 const TRANSFER_ID = 'flow-find-transfer';
 
 /**
@@ -226,19 +223,33 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
   const format = useMeasureFormat();
   const measure = useTextMeasure();
   const amount = useCallback((value: number, unit: string | null) => amountText(tMeasures, format, value, unit), [format, tMeasures]);
+  const targetText = useCallback((measure: ProcessFlow['goals'][number]['measures'][number]) => (measure.target ? `${measure.target.bound === 'at_most' ? '≤' : '≥'} ${amount(measure.target.value, measure.unit)}` : '–'), [amount]);
   const goalWords = useCallback((goal: ProcessFlow['goals'][number]) => {
     const first = goal.measures[0];
     if (!first || first.latest === null) return goal.title;
-    const target = first.target ? `${first.target.bound === 'at_most' ? '≤' : '≥'} ${amount(first.target.value, first.unit)}` : '–';
-    return t('flow.goalMeasure', { goal: goal.title, latest: amount(first.latest, first.unit), target });
-  }, [amount, t]);
+    return t('flow.goalMeasure', { goal: goal.title, latest: amount(first.latest, first.unit), target: targetText(first) });
+  }, [amount, t, targetText]);
+  const goalLines = useCallback((goal: ProcessFlow['goals'][number]) => {
+    const first = goal.measures[0];
+    return { name: goal.title, detail: first && first.latest !== null ? t('flow.goalDetail', { latest: amount(first.latest, first.unit), target: targetText(first) }) : null };
+  }, [amount, t, targetText]);
   const words: FlowWords = useMemo(() => ({
     pastDue: t('flow.pastDue'),
     due: (date) => t('due', { date: format.date(date) }),
     decides: (who) => t('flow.decides', { who }),
-    goal: goalWords,
-  }), [format, goalWords, t]);
-  const geometry = useMemo(() => flowGeometry(flow, measure, words), [flow, measure, words]);
+    goal: goalLines,
+  }), [format, goalLines, t]);
+  // The room the drawing may spread over is the body's, panel or not, so opening the panel moves nothing in it.
+  const [room, setRoom] = useState(0);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setRoom(Math.max(0, Math.floor(body.clientWidth - NAMES_WIDTH))));
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, []);
+  const geometry = useMemo(() => flowGeometry(flow, measure, words, room), [flow, measure, words, room]);
 
   // The key: what is hovered or focused shows for as long as it is; what is pressed holds.
   const [hoveredBasis, setHoveredBasis] = useState<Basis | null>(null);
@@ -273,7 +284,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
   useEffect(() => {
     const pane = paneRef.current;
     if (!pane || !pressedStep) return;
-    const visibleRight = pane.scrollLeft + pane.clientWidth - PANEL_INSET_PX;
+    const visibleRight = pane.scrollLeft + pane.clientWidth;
     const right = NAMES_WIDTH + pressedStep.extent.right + 24;
     const left = pressedStep.extent.left - 24;
     let next = pane.scrollLeft;
@@ -367,12 +378,13 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
         </div>
         {header}
       </header>
+      <div ref={bodyRef} className="relative flex min-h-0 flex-1">
       <div
         ref={paneRef}
         data-testid="flow-pane"
-        className="atlas-scroll-quiet relative min-h-0 flex-1 overflow-auto"
+        className="atlas-scroll-quiet relative min-h-0 min-w-0 flex-1 overflow-auto"
       >
-        <div className="relative flex" style={{ width: NAMES_WIDTH + geometry.width + PANEL_INSET_PX, paddingBottom: KEY_ROOM_PX, paddingTop: 8 }}>
+        <div className="relative flex" style={{ width: NAMES_WIDTH + geometry.width, paddingBottom: KEY_ROOM_PX, paddingTop: 8 }}>
           {geometry.rows.slice(1).map((row) => (
             <div key={`edge-${row.top}`} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-[color:var(--color-border-soft)]" style={{ top: 8 + row.top }} />
           ))}
@@ -410,7 +422,8 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
           />
         </div>
       </div>
-      <FlowKey contents={keyContents} held={held} onHover={setHoveredBasis} onHold={setHeld} />
+      <FlowKey contents={keyContents} held={held} onHover={setHoveredBasis} onHold={setHeld} left={NAMES_WIDTH} />
+      {/* The panel takes its own place beside the drawing, so it covers no step; the drawing scrolls instead. */}
       {pressedStep ? (
         <StepPanel
           key={pressedStep.slug}
@@ -421,6 +434,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
           onClose={() => closePanel(true)}
         />
       ) : null}
+      </div>
     </section>
   );
 }

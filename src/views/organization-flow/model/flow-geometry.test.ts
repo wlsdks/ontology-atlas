@@ -25,7 +25,7 @@ const words: FlowWords = {
   pastDue: 'past due',
   due: (date) => `due ${date}`,
   decides: (who) => `decided by ${who}`,
-  goal: (goal) => goal.title,
+  goal: (goal) => ({ name: goal.title, detail: goal.measures[0]?.latest != null ? `${goal.measures[0].latest} days · target ≤ ${goal.measures[0].target?.value ?? '–'} days` : null }),
 };
 
 const step = (slug: string, layer: number, row: string | null, bases: Basis[] = ['written'], extra: Partial<FlowStep> = {}): FlowStep => ({
@@ -149,16 +149,64 @@ describe('flowGeometry', () => {
     }
   });
 
-  it.each(SHAPES)('gives every row of %s one height and stands each step on its own row', (_, flow) => {
+  it.each(SHAPES)('gives every row of %s the least height or what its own words need, and stands each step on its own row', (_, flow) => {
     const drawing = flowGeometry(flow, measure, words);
-    const heights = drawing.rows.map((row, index) => (drawing.rows[index + 1]?.top ?? drawing.height) - row.top);
-    expect(new Set(heights)).toEqual(new Set([drawing.rowHeight]));
+    let top = 0;
+    for (const row of drawing.rows) {
+      expect(row.top).toBe(top);
+      expect(row.height).toBeGreaterThanOrEqual(FLOW.rowMin);
+      top += row.height;
+      // A row grows only for its own steps: nothing of a step reaches past its row.
+      for (const placed of drawing.steps.filter((entry) => drawing.rows[entry.row] === row)) {
+        expect(placed.extent.top).toBeGreaterThanOrEqual(row.top);
+        expect(placed.extent.bottom).toBeLessThanOrEqual(row.top + row.height);
+      }
+    }
+    expect(drawing.height).toBe(top);
     for (const placed of drawing.steps) expect(placed.y).toBe(drawing.rows[placed.row]!.markY);
     // One text start line per column: every step of a column starts its words where its mark's left edge is.
     for (const placed of drawing.steps) {
       expect(placed.titleBox.left).toBe(placed.x - FLOW.radius);
       for (const chip of placed.chips.slice(0, 1)) expect(chip.box.left).toBe(placed.x - FLOW.radius);
+      if (placed.takes) expect(placed.takes.box.left).toBe(placed.x - FLOW.radius);
     }
+    for (const gate of drawing.gates) {
+      const owner = drawing.steps.find((entry) => entry.slug === gate.step)!;
+      for (const line of gate.lines) {
+        expect(line.box.left).toBe(owner.x - FLOW.radius);
+        expect(line.box.right).toBe(gate.lines[0]!.box.right);
+      }
+    }
+  });
+
+  it.each(SHAPES)('sets every condition of %s whole, wrapped at the label width, and draws each arrow as one curve', (_, flow) => {
+    const drawing = flowGeometry(flow, measure, words);
+    for (const placed of drawing.arrows) {
+      if (placed.label) {
+        expect(placed.label.lines.join(' ')).toBe(placed.arrow.conditions[0]!.if);
+        for (const line of placed.label.lines) if (line.includes(' ')) expect(measure(line, 'label')).toBeLessThanOrEqual(FLOW.labelWidth);
+      }
+      // One piece: a line or a single cubic, never a run of corners.
+      expect(placed.d.startsWith('M')).toBe(true);
+      expect(['straight', 'arc', 'curve', 'return']).toContain(placed.route);
+    }
+  });
+
+  it('keeps the golden process as close as its words allow in a short room, and spreads it over a wide one', () => {
+    const compact = flowGeometry(CLAIMS, measure, words);
+    const narrow = flowGeometry(CLAIMS, measure, words, compact.width - 100);
+    expect(narrow.width).toBe(compact.width);
+    const wide = flowGeometry(CLAIMS, measure, words, 1480);
+    expect(wide.width).toBeGreaterThan(narrow.width);
+    expect(wide.width).toBeLessThanOrEqual(1480 + FLOW.edge);
+  });
+
+  it('sets a goal above its step whole: its name, then its latest value and target', () => {
+    const drawing = flowGeometry(CLAIMS, measure, words);
+    const goal = drawing.steps.flatMap((placed) => placed.goals)[0]!;
+    expect(goal.title).toBe('Faster policy checks');
+    expect(goal.detail).toBe('3 days · target ≤ 1 days');
+    expect(goal.box.bottom - goal.box.top).toBe(2 * FLOW.labelHeight);
   });
 
   it('draws the golden process in rows of the doers that hold a step, then not known yet, and two steps hollow', () => {

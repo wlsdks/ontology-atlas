@@ -425,6 +425,7 @@
     "decides": "{who}が決定",
     "pastDue": "期限切れ",
     "goalMeasure": "{goal}：{latest}、目標{target}",
+    "goalDetail": "{latest}・目標{target}",
     "nextNone": "最後のステップ"
   },
   "deliverables": {

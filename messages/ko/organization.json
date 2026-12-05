@@ -425,6 +425,7 @@
     "decides": "{who} 결정",
     "pastDue": "기한 지남",
     "goalMeasure": "{goal}: {latest}, 목표 {target}",
+    "goalDetail": "{latest} · 목표 {target}",
     "nextNone": "마지막 단계"
   },
   "deliverables": {

@@ -18,7 +18,7 @@ export function ProcessList({ flow, shown, onShow, findFor }: {
 }) {
   const t = useTranslations('organization');
   return (
-    <nav aria-label={t('flow.processes')} data-testid="flow-processes" className="atlas-scroll-quiet flex w-56 flex-none flex-col gap-5 overflow-y-auto py-4 pl-4 pr-2">
+    <nav aria-label={t('flow.processes')} data-testid="flow-processes" className="atlas-scroll-quiet flex w-52 flex-none flex-col gap-5 overflow-y-auto py-4 pl-4 pr-2">
       {flow.processes.length > 0 ? (
         <section className="flex flex-col gap-1">
           <h2 className="px-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.processes')}</h2>

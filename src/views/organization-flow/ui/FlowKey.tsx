@@ -23,8 +23,10 @@ const SAMPLE = 'flex w-7 flex-none items-center justify-center';
  * account's row shows that account alone while the pointer or the focus is on it; pressed, it
  * holds until pressed again or Escape.
  */
-export function FlowKey({ contents, held, onHover, onHold }: {
+export function FlowKey({ contents, held, onHover, onHold, left }: {
   contents: FlowKeyContents;
+  /** Where the drawing starts, right of the row names; the key stands there in one line. */
+  left: number;
   held: Basis | null;
   onHover: (basis: Basis | null) => void;
   onHold: (basis: Basis | null) => void;
@@ -34,10 +36,11 @@ export function FlowKey({ contents, held, onHover, onHold }: {
   return (
     <div
       data-testid="flow-key"
-      className="absolute bottom-4 left-4 z-10 flex flex-col gap-0.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]"
+      style={{ left }}
+      className="absolute bottom-3 z-10 flex items-center gap-1 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-1 text-label leading-label text-[color:var(--color-text-tertiary)]"
     >
       {contents.bases.length > 0 ? (
-        <ul aria-label={t('map.key')} className="flex flex-col gap-0.5">
+        <ul aria-label={t('map.key')} className="flex items-center gap-0.5">
           {contents.bases.map((basis) => (
             <li key={basis}>
               <button
@@ -52,7 +55,7 @@ export function FlowKey({ contents, held, onHover, onHold }: {
                 onClick={() => onHold(held === basis ? null : basis)}
                 className={cn(
                   controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift', hoverInk: 'strong' }),
-                  'h-6 w-full gap-2 px-1.5 text-label leading-label text-[color:var(--color-text-secondary)] aria-pressed:bg-[color:var(--color-overlay-2)] aria-pressed:text-[color:var(--color-text-primary)]',
+                  'h-6 gap-2 px-1.5 text-label leading-label text-[color:var(--color-text-secondary)] aria-pressed:bg-[color:var(--color-overlay-2)] aria-pressed:text-[color:var(--color-text-primary)]',
                 )}
               >
                 <span className={SAMPLE}><BasisStrokeSample basis={basis} /></span>
@@ -63,7 +66,7 @@ export function FlowKey({ contents, held, onHover, onHold }: {
         </ul>
       ) : null}
       {contents.hollow || contents.differs || contents.notKnown ? (
-        <ul className={cn('flex flex-col', contents.bases.length > 0 && 'mt-1 border-t border-[color:var(--color-border-soft)] pt-1')}>
+        <ul className={cn('flex items-center gap-1', contents.bases.length > 0 && 'ml-0.5 border-l border-[color:var(--color-border-soft)] pl-1.5')}>
           {contents.hollow ? (
             <KeyRow sample={(
               <svg aria-hidden width="16" height="16" viewBox="0 0 16 16">

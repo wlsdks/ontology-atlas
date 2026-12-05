@@ -425,6 +425,7 @@
     "decides": "decided by {who}",
     "pastDue": "past due",
     "goalMeasure": "{goal}: {latest}, target {target}",
+    "goalDetail": "{latest} · target {target}",
     "nextNone": "The last step"
   },
   "deliverables": {

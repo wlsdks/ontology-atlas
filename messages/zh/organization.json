@@ -425,6 +425,7 @@
     "decides": "由{who}决定",
     "pastDue": "已逾期",
     "goalMeasure": "{goal}：{latest}，目标 {target}",
+    "goalDetail": "{latest} · 目标 {target}",
     "nextNone": "最后一步"
   },
   "deliverables": {

@@ -49,7 +49,7 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
       ref={panelRef}
       data-testid="flow-panel"
       aria-label={step.title}
-      className="absolute bottom-4 right-4 top-4 z-20 flex w-[min(24rem,calc(100%-2rem))] flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]"
+      className="relative z-20 mb-4 mr-4 mt-1 flex w-[min(24rem,45%)] flex-none flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]"
     >
       <header className="flex items-start gap-3 px-4 pb-2 pt-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">

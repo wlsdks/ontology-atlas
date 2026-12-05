@@ -166,10 +166,10 @@ export function FlowDrawing({ geometry, emphasis, selected, hovered, onHover, on
         <span
           key={`${arrow.from}>${arrow.to}`}
           data-testid="flow-arrow-label"
-          className={cn('absolute flex items-center justify-center whitespace-nowrap rounded-micro bg-[color:var(--organization-map-ground)] text-label leading-label text-[color:var(--color-text-secondary)]', INK_EASE)}
-          style={{ ...at(arrow.label.box.left, arrow.label.box.top), width: arrow.label.box.right - arrow.label.box.left, height: arrow.label.box.bottom - arrow.label.box.top, ...ink(keepsInk([arrow.label.basis], emphasis)) }}
+          className={cn('absolute flex flex-col items-center justify-center whitespace-nowrap rounded-micro bg-[color:var(--organization-map-ground)] text-center text-label text-[color:var(--color-text-secondary)]', INK_EASE)}
+          style={{ ...at(arrow.label.box.left, arrow.label.box.top), width: arrow.label.box.right - arrow.label.box.left, height: arrow.label.box.bottom - arrow.label.box.top, lineHeight: `${FLOW.labelLine}px`, ...ink(keepsInk([arrow.label.basis], emphasis)) }}
         >
-          {arrow.label.text}
+          {arrow.label.lines.map((line, index) => <span key={index}>{line}</span>)}
         </span>
       ) : null))}
       {geometry.gates.map((gate) => {
@@ -180,11 +180,12 @@ export function FlowDrawing({ geometry, emphasis, selected, hovered, onHover, on
             data-testid="flow-gate-line"
             data-kind={line.kind}
             className={cn('absolute flex items-center gap-1.5 whitespace-nowrap text-label leading-label', line.kind === 'title' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]', INK_EASE)}
-            style={{ ...at(line.box.left, line.box.top), height: FLOW.lineHeight, ...ink(line.kind === 'title' ? keepsInk(step.step.bases, emphasis) : keepsInk(line.bases, emphasis)) }}
+            style={{ ...at(line.box.left, line.box.top), width: line.box.right - line.box.left, height: FLOW.lineHeight, ...ink(line.kind === 'title' ? keepsInk(step.step.bases, emphasis) : keepsInk(line.bases, emphasis)) }}
           >
             {line.kind === 'title' ? <TypeGlyphSvg type="decision" size={10} className="flex-none text-[color:var(--color-text-tertiary)]" /> : <BasisStrokeSample basis={strokeBasis(line.bases, emphasis)} width={14} />}
             <span>{line.text}</span>
-            {line.differ ? <DiffersMark /> : null}
+            {/* The differs marks of one gate stand in one column at its lines' right. */}
+            {line.differ ? <span className="ml-auto flex flex-none"><DiffersMark /></span> : null}
           </span>
         ));
       })}
@@ -290,9 +291,14 @@ function StepWords({ step, emphasis, differsWord, pastDue, due }: { step: StepPl
         </span>
       ))}
       {step.goals.map((goal) => (
-        <span key={goal.slug} data-testid="flow-goal" className={cn('absolute flex items-center gap-1.5 whitespace-nowrap pl-4 text-label leading-label text-[color:var(--color-text-secondary)]', INK_EASE)} style={{ ...at(goal.box.left, goal.box.top), height: FLOW.labelHeight, ...ink(emphasis === null) }}>
+        <span key={goal.slug} data-testid="flow-goal" className={cn('absolute flex flex-col whitespace-nowrap pl-4 text-label text-[color:var(--color-text-secondary)]', INK_EASE)} style={{ ...at(goal.box.left, goal.box.top), height: goal.box.bottom - goal.box.top, lineHeight: `${FLOW.labelHeight}px`, ...ink(emphasis === null) }}>
           <span>{goal.title}</span>
-          {goal.verdict ? <VerdictMark kind={goal.verdict} size={12} word={false} /> : null}
+          {goal.detail ? (
+            <span className="flex items-center gap-1.5 tabular-nums text-[color:var(--color-text-tertiary)]">
+              {goal.detail}
+              {goal.verdict ? <VerdictMark kind={goal.verdict} size={12} word={false} /> : null}
+            </span>
+          ) : null}
         </span>
       ))}
     </>
