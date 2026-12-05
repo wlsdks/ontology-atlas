@@ -1,0 +1,200 @@
+---
+title: Today, how sure an answer is, and what might break
+doc_type: spec
+status: draft
+area: product
+date: 2026-12-05
+decisions: [4a783c06]
+---
+
+# Today, how sure, and what might break
+
+## One-minute summary
+
+The owner, who will work as a forward deployed engineer, asked two things of the
+organization folder: show how far a piece of information can be trusted, and show where
+the risk is; and said to judge everything by what a person looking at the screen needs in
+order to be helped. A public reading the same week says a graph does not bring a person
+back each day; a page of what changed and what is owed does
+(`2026-12-05-organization-folder-direction`).
+
+This plan adds three things, all computed in Rust from claims the folder already holds:
+
+1. **How sure**: every standing answer gets one of four steps (firm, stated, thin,
+   accounts differ) and the reasons for it. Not a number.
+2. **What might break**: risks found from where blocked, opposed, thin or differing things
+   sit on what the work rests on, each with its reasons and one next move. Never typed,
+   never an opinion about a person.
+3. **Today**, a new first tab of an organization folder: the one thing to do next, the
+   risks in order, promises by day, what arrived since the last look, a few questions to
+   ask by whom, drafts waiting, and one field that takes anything typed.
+
+Mockups on the hand-test folder's real data were sent to the owner on 2026-12-05; "What
+the mockups showed" records the lead's review. The owner's answer is recorded in
+Revisions when it comes.
+
+## Person and moment
+
+Monday morning, third week inside a customer, alone. Before the first meeting the engineer
+needs to know in half a minute: what am I late on, what am I waiting for, what changed
+since Friday, and which of the things I am about to say rests on one person's word.
+
+## Why Atlas and not a task list or a risk log
+
+A task list knows nothing of the organization; a risk log kept by hand is a snapshot of
+week two. Here each row is derived from records that carry who said it, when, and a quote
+found in a source, so a row can be opened down to the sentence it rests on, and it changes
+when the folder does.
+
+## What already worked elsewhere
+
+- **Steps with reasons, not a score.** Intelligence reporting grades the source and the
+  information separately (the NATO "Admiralty" grading); medicine grades certainty of
+  evidence in four steps and writes why it was lowered (GRADE; Guyatt et al., BMJ 2008);
+  newsrooms ask for two independent sources.
+- **What changed and what is owed as the first screen**; a graph as the view around one
+  record (the reading in the direction plan: user threads on a note tool's graph view,
+  2023 to 2024; the daily-note practice, Appleton 2022).
+- **Repeats are ignored.** Each repeated reminder cut acceptance (Ancker et al., 2017):
+  a row shown and dismissed does not return until its record changes.
+- **A hand-kept risk log goes stale** (practitioner accounts of RAID logs): compute it.
+
+## How sure
+
+For each standing answer (an answer no ruling removed), from its claims and today's date.
+A **voice** is one independent account: `seen` is the engineer's one voice; a `said` claim
+is the voice of its speaker; a `written` claim is the voice of its source file. **Own
+ground** is a speaker talking about their own seat, their own unit, or something their
+seat or unit does, owns, decides or promised. **Fresh** is a newest claim within the
+window.
+
+| Step | Rule, first that holds | Reasons shown |
+|---|---|---|
+| Accounts differ | the relation takes one answer at a time and two stand | both answers, each with its voices |
+| Firm | fresh, and either seen or at least two voices | the voices, the newest day |
+| Stated | fresh, with one voice that is written or own ground; or what would be firm but is no longer fresh | the one voice and its day; "nothing newer than N days" |
+| Thin | anything else: one voice speaking of another's ground, or a stated answer no longer fresh | the one voice, how old |
+
+The window is 60 days. `assumption`: one figure for every relation; to be judged in the
+owner's use (a manual's threshold ages slower than a promise's state).
+
+Where it shows: a three-part mark (three, two or one filled parts; told apart without
+colour) and the reason line beside each row of the Map's panel and Organization's detail;
+on the Map and on Flow a thin answer's line is drawn fainter and a firm one at full ink,
+with no new hue; a report or deliverable line that rests on a thin answer is flagged and
+counted.
+
+**I checked this.** On a row that is not firm, shown when the row is hovered or focused:
+how (saw it, or told by a seat) and one sentence. Rust writes one more claim through the
+hand writer (`new_relation`'s path: the dated note, the claim, the read-log entry, the
+judge), so the step rises because another voice stands, and Undo takes it back.
+
+## What might break
+
+Computed per folder; each risk names its kind, the documents it is about, its reasons (the
+answers it rests on, each with its step) and one next move.
+
+| Kind | When | Next move |
+|---|---|---|
+| Blocked | an open promise is past its due day (the existing signal), or is due within two days and its state has not moved | the promiser's seat to ask; a follow-up draft when the playbook exists |
+| Differing on the path | a decision some work `needs`, or a system some work `uses`, has an answer whose accounts differ, or whose decider or access grant is not known | the seats whose accounts differ, to ask |
+| Opposed | a goal has a standing `opposed_by`, or two goals `pulls_against` each other | the seat that opposes, and the seat that wants |
+| One seat | one seat is the standing decider of three or more decisions, or the only grant of access to a system that work uses | none computed: it is shown so it is known |
+| Thin and load-bearing | a thin answer on a document that four or more others link to | the voice that could confirm it |
+
+Order: blocked by days late, then differing on the path, opposed, one seat, thin and
+load-bearing; within a kind, by how many documents link to what it is about. `assumption`:
+the thresholds (two days, three decisions, four links) are first figures.
+
+A promise is "mine to give" or "mine to receive" only when the engineer has said which
+seat is theirs: one choice per folder, kept on this computer, asked once on Today.
+
+## Today, the tab
+
+First in an organization folder's rail. Route `/today`. The app only.
+
+- **The field**: one line at the top, "Write down what you just heard". Enter keeps it as
+  a dated note in `sources/notes/` (the existing typed-note path); reading it into records
+  is the read turn, started by the person, or by the assistant once that exists.
+- **The first risk** large, with its one action; the rest as rows of one height, each
+  with its kind, what it is about, how sure, and whom to ask.
+- **Promises** on one line of days, then rows: what, from whom to whom, the day, how late
+  or how soon.
+- **New since the last look**: answers written since the day this person last opened
+  Today (kept on this computer), each with its step; in a folder shared through Git, who
+  recorded it.
+- **To ask**: the open questions that sit on a risk first, at most four, by whom to ask,
+  with the total beside "all" (the hand-test folder holds sixty: a number that large is
+  noise as a headline).
+- **Drafts waiting** under Deliverables, and sources not yet read.
+- **A day with nothing**: one sentence and the next five days of promises. No empty boxes.
+- A row opens in place (a list at the left, the detail at the right), down to the claims
+  and quotes; "Show on the Map" from there.
+
+## States
+
+| State | What is shown |
+|---|---|
+| No seat chosen | Promises without "mine"; one quiet question which seat is the person's |
+| Nothing changed, nothing owed | The one sentence and the next five days |
+| First open | "New" counts from the folder's first read; said as such |
+| A folder with no documents | The folder's own first-read stage, as today |
+| A turn running | Its own state on the row that started it |
+
+## Acceptance criteria
+
+1. The crate answers the step and reasons of every standing answer of a fixture folder,
+   golden-tested, with a neighbour for each rule (one voice against two; own ground
+   against another's; fresh against one day past the window; one answer against two).
+2. The crate answers the risks of a fixture folder in order, each kind present once with
+   its neighbour that is not a risk (a promise due in three days; a decider of two
+   decisions; a thin answer on a document three others link to).
+3. "I checked this" writes one claim, the step in the next answer is higher, and Undo
+   restores every file byte for byte.
+4. Today's answer for the fixture lists the first risk, the promises by day, what is new
+   since a given day, and at most four questions with the total (golden).
+5. The existing answers (overview, signals, report, map input) do not move for a folder
+   read on the same day (their goldens are unchanged).
+6. Journeys on the stubbed bridge: Today opens first in an organization folder; the first
+   risk's row opens its detail and Escape returns focus; a typed note is kept with Enter
+   after an IME composition ends; a day with nothing shows the one sentence.
+7. Used by hand in the installed app on the hand-test folder for three working days: the
+   lead writes down each morning what Today led with and whether that was the right first
+   thing; two wrong mornings of three means the order is wrong.
+
+## Slices
+
+1. Rust: voices, steps and reasons; risks; Today's answer; the command and binding.
+2. Today, the tab (after the owner's answer on the mockups).
+3. The step marks and "I checked this" in the Map's panel and Organization's detail; thin
+   lines fainter on the Map.
+4. The seat that is the person's; promises as mine to give and to receive.
+
+## What the mockups showed
+
+Five mockups on the hand-test folder (2026-12-05). Kept: one large first thing with its
+draft a press away; rows of one height; the three-part mark read without colour at 12 px;
+the calm day as one sentence and five days. To change before building: "To ask" led with
+a total of 61, which is noise (hence at most four); the right column was a list of lists;
+"I checked this" on every row was loud (hence on hover or focus of a row that is not
+firm). The mock's counts (10 differing, 5 not known, 1 past due) did not match the app's
+(2, 9, 3): the mock counted by its own reading, and slice 1's golden settles one rule.
+
+## Out of scope
+
+A score or percentage; a risk typed by hand (an open question is the place for a worry);
+any opinion about a person; sending anything; the assistant's look-around
+(`2026-12-05-engagement-assistant`); a per-relation window.
+
+## Risks
+
+- **A step that looks surer than it is.** Two voices that repeat one rumour count as two.
+  The reasons are always shown beside the mark, and "told by" claims keep their speaker.
+- **Noise.** Risks capped by rule thresholds, questions by four, and criterion 7.
+- **A new first tab moves the Map from first place.** The Map stays one press away and
+  Today links into it; the direction plan's reading is the ground for the change.
+
+## Revisions
+
+- 2026-12-05: first draft, from the owner's requests that day and the lead's review of
+  the mockups.
