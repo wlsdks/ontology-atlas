@@ -749,7 +749,9 @@ does not stand yet.
   `not-met` (the judged reading inside or outside the target); `cannot-say`
   (a would-be `met` while a marked caution holds). `verdict.reading` is the
   place in `readings` of the reading it speaks of: the judged one, or the
-  latest.
+  latest. `verdict.gap` is how far that reading is outside the target, for
+  every `not-met` and for a `not-yet` whose latest reading is outside; absent
+  at or inside it.
 - **Cautions**, in this order, the marked ones turning `met` into
   `cannot-say`: `not-defined`\*, `definitions-differ`\*, `targets-differ`\*
   (two standing targets differ in bound, value or judged day),

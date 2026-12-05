@@ -179,6 +179,11 @@ never stands in for it).
 | `not-met` | the judged reading is outside the target |
 | `cannot-say` | the judged reading exists, and a caution below marked * holds |
 
+A `not-met` verdict, and a `not-yet` whose latest reading is outside the target, carries
+`gap`: how far that reading is from the target, rounded to the decimals the two numbers were
+written with. The sentence says it ("4 days from the target"), and a `not-yet` whose target
+names no `judged` day says first that no day is set for judging it.
+
 **Cautions**, each shown as a short line under the chart, in this order:
 
 | caution | when | the line (en) |
@@ -415,3 +420,8 @@ never reaches the answer.
   `not-a-goal`, `measure-name`, `not-a-number` and `sample`; a day after today reuses
   `when`. The number of cases sits beside the day rather than behind a toggle, and
   the told-by role list comes from the folder's role documents.
+- 2026-12-05: used in the installed app on a real folder, a measure whose target names no
+  judged day read "not judged yet" and never said its latest value of 14 was 4 over a target
+  of at most 10. The verdict now carries `gap` and the sentence says it; a target with no
+  judged day says so. A new measure's value form opens on its name, and each goal on the
+  stage for goals without a measure opens that form.
