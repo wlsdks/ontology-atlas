@@ -163,10 +163,13 @@ async fn write_one(root_path: &str, file: &PreparedFile) -> Result<Option<f64>, 
     }
 }
 
-/// Takes back, last first, the files of a call already written. Answers the paths it could not.
+/// Takes back, last first, the files of a call already written. Stops at the first it cannot,
+/// since a later file can rest on an earlier one (the document's new claim cites the note), and
+/// answers the paths left as the call wrote them: that one and every one before it.
 async fn take_back(root_path: &str, done: Vec<(FileWrite, Option<f64>)>) -> Vec<String> {
     let mut failed = Vec::new();
-    for (write, left) in done.into_iter().rev() {
+    let mut last_first = done.into_iter().rev();
+    while let Some((write, left)) = last_first.next() {
         let mut inverse = PreparedFile {
             read_version: left,
             write: FileWrite {
@@ -190,6 +193,8 @@ async fn take_back(root_path: &str, done: Vec<(FileWrite, Option<f64>)>) -> Vec<
         }
         if write_one(root_path, &inverse).await.is_err() {
             failed.push(inverse.write.path);
+            failed.extend(last_first.map(|(write, _)| write.path));
+            break;
         }
     }
     failed
@@ -591,6 +596,27 @@ mod tests {
         );
         assert_eq!(folder.texts(&files), before);
         assert!(!folder.vault.join(NOTE).exists());
+    }
+
+    #[test]
+    fn a_take_back_that_fails_on_the_document_keeps_the_note_its_claim_cites() {
+        let folder = Folder::plant("take-back-stops");
+        let vault = open(&folder.root()).unwrap();
+        let (_, _, prepared) =
+            prepare_add_relation(&vault, &folder.root(), &form("The vendor is my call.")).unwrap();
+        let mut done = Vec::new();
+        for file in prepared.into_iter().take(2) {
+            let left = block_on(write_one(&folder.root(), &file)).unwrap();
+            done.push((file.write, left));
+        }
+        // Someone edits the document between its write and the take-back: it cannot be taken
+        // back, so the note its new claim cites must stay.
+        let edited = format!("{}\nMine.\n", folder.text(VENDOR_FILE).unwrap());
+        std::fs::write(folder.vault.join(VENDOR_FILE), &edited).unwrap();
+        let left = block_on(take_back(&folder.root(), done));
+        assert_eq!(left, vec![VENDOR_FILE.to_string(), NOTE.to_string()]);
+        assert!(folder.text(NOTE).is_some());
+        assert_eq!(folder.text(VENDOR_FILE), Some(edited));
     }
 
     #[test]
