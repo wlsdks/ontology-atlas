@@ -73,7 +73,7 @@ import {
 import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
 import { useOrganizationChart } from '../model/use-organization-chart';
-import { readDifference, type ReadDifference } from '../model/read-difference';
+import { afterTurnParts, readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
@@ -570,7 +570,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       {blockedReason ? (
         <p id="organization-read-blocked">{blockedReason}</p>
       ) : readsFewerThanWait(toSend.length, overview?.sourcesUnread.length ?? 0) ? (
-        <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length, total: overview?.sourcesUnread.length ?? 0 })}</p>
+        <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length, rest: (overview?.sourcesUnread.length ?? 0) - toSend.length })}</p>
       ) : null}
       <p>{t('transfer')}</p>
     </div>
@@ -821,7 +821,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 </p>
               ) : shownDifference ? (
                 <p data-testid="organization-after-turn" role="status" className="text-body text-[color:var(--color-text-secondary)]">
-                  {t('afterTurn', { ...shownDifference })}
+                  {afterTurnParts(shownDifference).map((part) => t(`afterTurnPart.${part}`, { count: shownDifference[part] })).join(' · ')}
                 </p>
               ) : null}
               {firstProblem ? (

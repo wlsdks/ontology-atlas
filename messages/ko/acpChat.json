@@ -254,7 +254,7 @@
   "work": {
     "thinking": "생각하는 중",
     "answering": "답을 쓰는 중",
-    "steps": "{count}단계",
+    "steps": "작업 {count}번",
     "plan": "할 일 {done}/{total}",
     "done": "끝났어요",
     "progressLabel": "에이전트 작업 진행",

@@ -199,7 +199,7 @@ test.describe("organization read-the-sources turn", () => {
     // The sentence of what changed waits on the list for when they return there.
     await showList(page);
     await expect(page.getByTestId("organization-after-turn")).toHaveText(
-      "1 claims added · 1 new places where accounts differ · 0 things no longer unknown",
+      "1 claim added · 1 new place where accounts differ",
     );
     await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
     await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");

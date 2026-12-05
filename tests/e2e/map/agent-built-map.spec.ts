@@ -164,7 +164,7 @@ test("the agent reading the project leaves the map unselected and the camera whe
   const before = await page.evaluate(() => window.__atlasMap!.cameraTarget!());
 
   await harness.tool(page, { toolCallId: "read-project", title: "mcp__atlas-vault__get_concepts", kind: "other", status: "completed", rawInput: { slugs: [PROJECT] } });
-  await expect(page.getByTestId("acp-turn-work-count"), "the panel has taken the read into its turn").toHaveText("1 step");
+  await expect(page.getByTestId("acp-turn-work-count"), "the panel has taken the read into its turn").toHaveText("1 action");
   await waitForMapStill(page, { what: "camera" });
 
   const selection = await page.evaluate(() => window.__atlasMap!.selection().nodeId);
