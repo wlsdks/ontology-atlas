@@ -254,7 +254,7 @@
   "work": {
     "thinking": "Thinking",
     "answering": "Writing the answer",
-    "steps": "{count, plural, one {# step} other {# steps}}",
+    "steps": "{count, plural, one {# action} other {# actions}}",
     "plan": "{done} of {total, plural, one {# task} other {# tasks}}",
     "done": "Done",
     "progressLabel": "Agent work progress",

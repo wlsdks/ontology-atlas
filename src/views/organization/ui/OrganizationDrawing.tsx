@@ -244,54 +244,59 @@ export function OrganizationDrawing({
       data-running={running || undefined}
       className="grid min-w-0 gap-x-8 gap-y-4 @[60rem]/organization:grid-cols-[38.75rem_minmax(12rem,1fr)]"
     >
-      <div className="relative h-[13.5rem] w-[38.75rem] max-w-full flex-none">
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden className="absolute inset-0 h-full w-full overflow-visible">
-          {pairs.map((pair) => <Connector key={pair} pair={pair} count={counts.pairs[pair]} drawn={drawn} />)}
-        </svg>
-        {(Object.keys(CENTER) as BasisName[]).map((basis) => {
-          const Icon: ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }> = BASIS_ICON[basis];
-          return (
-            <div
-              key={basis}
-              data-testid={`organization-mark-${basis}`}
-              style={{ left: CENTER[basis] - TILE / 2, top: TILE_TOP, width: TILE }}
-              className="absolute flex flex-col items-center"
-            >
-              <div className="flex h-14 w-14 items-center justify-center rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-[color:var(--color-text-secondary)]">
-                <Icon size={24} strokeWidth={1.5} aria-hidden />
+      <figure className="m-0 flex min-w-0 flex-col gap-2">
+        <figcaption data-testid="organization-drawing-caption" className="text-label leading-label text-[color:var(--color-text-secondary)]">
+          {t('drawingCaption')}
+        </figcaption>
+        <div className="relative h-[13.5rem] w-[38.75rem] max-w-full flex-none">
+          <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden className="absolute inset-0 h-full w-full overflow-visible">
+            {pairs.map((pair) => <Connector key={pair} pair={pair} count={counts.pairs[pair]} drawn={drawn} />)}
+          </svg>
+          {(Object.keys(CENTER) as BasisName[]).map((basis) => {
+            const Icon: ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }> = BASIS_ICON[basis];
+            return (
+              <div
+                key={basis}
+                data-testid={`organization-mark-${basis}`}
+                style={{ left: CENTER[basis] - TILE / 2, top: TILE_TOP, width: TILE }}
+                className="absolute flex flex-col items-center"
+              >
+                <div className="flex h-14 w-14 items-center justify-center rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-[color:var(--color-text-secondary)]">
+                  <Icon size={24} strokeWidth={1.5} aria-hidden />
+                </div>
+                <span style={{ top: NAME_TOP - TILE_TOP }} className="absolute whitespace-nowrap text-body text-[color:var(--color-text-secondary)]">
+                  {name(basis)}
+                </span>
               </div>
-              <span style={{ top: NAME_TOP - TILE_TOP }} className="absolute whitespace-nowrap text-body text-[color:var(--color-text-secondary)]">
-                {name(basis)}
-              </span>
+            );
+          })}
+          {pairs.map(countAt)}
+          {counts.paper > 0 ? (
+            <button
+              type="button"
+              data-testid="organization-figure-paper"
+              data-count={counts.paper}
+              aria-pressed={paperPressed}
+              onClick={() => onSelect('paper')}
+              style={{ left: CENTER.written, top: NAME_TOP + 34 }}
+              className={controlClass({
+                shape: 'pill',
+                size: 'sm',
+                active: paperPressed,
+                className: cn('absolute -translate-x-1/2 gap-1.5 whitespace-nowrap', FOCUS_RING, paperPressed ? PRESSED_COUNT : 'bg-[color:var(--color-canvas)] hover:bg-[color:var(--color-overlay-2)]'),
+              })}
+            >
+              <span>{t('paperOutOfDate')}</span>
+              <span className="font-[var(--font-weight-strong)] tabular-nums">{counts.paper}</span>
+            </button>
+          ) : null}
+          {running ? (
+            <div data-testid="organization-drawing-working" style={{ left: CENTER.said - 90, top: HEIGHT - 12, width: 180 }} className="absolute">
+              <WorkProgress phase="running" done={0} total={null} label={t('turnRunning')} />
             </div>
-          );
-        })}
-        {pairs.map(countAt)}
-        {counts.paper > 0 ? (
-          <button
-            type="button"
-            data-testid="organization-figure-paper"
-            data-count={counts.paper}
-            aria-pressed={paperPressed}
-            onClick={() => onSelect('paper')}
-            style={{ left: CENTER.written, top: NAME_TOP + 34 }}
-            className={controlClass({
-              shape: 'pill',
-              size: 'sm',
-              active: paperPressed,
-              className: cn('absolute -translate-x-1/2 gap-1.5 whitespace-nowrap', FOCUS_RING, paperPressed ? PRESSED_COUNT : 'bg-[color:var(--color-canvas)] hover:bg-[color:var(--color-overlay-2)]'),
-            })}
-          >
-            <span>{t('paperOutOfDate')}</span>
-            <span className="font-[var(--font-weight-strong)] tabular-nums">{counts.paper}</span>
-          </button>
-        ) : null}
-        {running ? (
-          <div data-testid="organization-drawing-working" style={{ left: CENTER.said - 90, top: HEIGHT - 12, width: 180 }} className="absolute">
-            <WorkProgress phase="running" done={0} total={null} label={t('turnRunning')} />
-          </div>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      </figure>
       <div className="grid min-w-0 grid-cols-3 gap-2 @[60rem]/organization:grid-cols-1 @[60rem]/organization:self-center @[72rem]/organization:grid-cols-3 @[72rem]/organization:gap-3">
         {figure('secondhand')}
         {figure('notKnown')}

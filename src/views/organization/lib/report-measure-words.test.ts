@@ -19,11 +19,11 @@ const LINE: ReportMeasureLine = {
   goal: { slug: 'organization/goals/faster', title: 'Faster refund decisions' },
   name: 'days to decide a claim',
   unit: 'days',
-  baseline: { value: 14, when: '2026-11-10' },
-  latest: { value: 11.2, when: '2026-12-19' },
+  baseline: { value: 14, when: '2026-11-10', basis: 'written' },
+  latest: { value: 11.2, when: '2026-12-19', basis: 'written' },
   target: { bound: 'at_most', value: 10, judged: '2027-01-31' },
   verdict: 'not-yet',
-  verdictValue: { value: 11.2, when: '2026-12-19' },
+  verdictValue: { value: 11.2, when: '2026-12-19', basis: 'written' },
   gap: 1.2,
   reason: null,
   written: [], writtenMore: 0, said: null, seen: null,
@@ -37,6 +37,15 @@ describe("a measure's line in the report", () => {
     expect(say({ latest: null }).values).toBe('14 days on 2026-11-10');
   });
 
+  it('says a said baseline and a written latest value each with its basis, never as a change between them', () => {
+    const accounts = { baseline: { value: 42, when: '2026-11-24', basis: 'said' as const }, latest: { value: 38, when: '2026-12-02', basis: 'written' as const }, unit: null };
+    expect(say(accounts).values).toBe('Said: 42 (2026-11-24). Written: 38 (2026-12-02).');
+    const korean = words(ko as typeof en, 'ko');
+    expect(reportMeasureWords({ ...LINE, ...accounts }, korean.t, korean.tMeasures, format).values).toBe('말로는 42(2026-11-24), 문서로는 38(2026-12-02)');
+    // The neighbour: two written values are one account over time.
+    expect(say({ ...accounts, baseline: { ...accounts.baseline, basis: 'written' } }).values).toBe('From 42 on 2026-11-24 to 38 on 2026-12-02');
+  });
+
   it("names the target in Measures' words, with its judged day only when it has one", () => {
     expect(say({}).target).toBe('Target: 10 days or less, judged 2027-01-31');
     expect(say({ target: { bound: 'at_least', value: 60, judged: null } }).target).toBe('Target: 60 days or more');
@@ -48,9 +57,9 @@ describe("a measure's line in the report", () => {
     expect(say({ gap: null }).verdict).toBe('Not judged yet; the latest value is inside the target.');
     expect(say({ target: { bound: 'at_most', value: 10, judged: null } }).verdict)
       .toBe('Not judged yet; the latest value is 1.2 days from the target. No day is set for judging it.');
-    expect(say({ verdict: 'not-met', gap: 10, verdictValue: { value: 35, when: '2026-12-12' } }).verdict)
+    expect(say({ verdict: 'not-met', gap: 10, verdictValue: { value: 35, when: '2026-12-12', basis: 'written' } }).verdict)
       .toBe('Not met: 35 days on 2026-12-12, 10 days from the target.');
-    expect(say({ verdict: 'met', gap: null, verdictValue: { value: 80, when: '2026-12-08' } }).verdict).toBe('Met: 80 days on 2026-12-08.');
+    expect(say({ verdict: 'met', gap: null, verdictValue: { value: 80, when: '2026-12-08', basis: 'written' } }).verdict).toBe('Met: 80 days on 2026-12-08.');
   });
 
   it('writes cannot say with its reason, a baseline someone said without naming them, and never "because"', () => {
