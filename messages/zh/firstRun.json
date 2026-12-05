@@ -7,6 +7,8 @@
   "codeTitle": "从代码项目开始",
   "codeBody": "选择代码文件夹，Atlas 会在其中创建 atlas 文件夹。创建前会先显示路径；如果已连接编码智能体，它会阅读代码并写出第一张地图。",
   "codeFailed": "无法打开代码文件夹。请重试。",
+  "organizationTitle": "从客户组织文件夹开始",
+  "organizationBody": "选一个空文件夹，放入会议笔记、会议纪要和收到的文档，整理出谁决定什么、文档与实际在哪里不一致。不读取代码。",
   "justStartTitle": "在主目录中创建",
   "justStartBody": "在主目录的 Ontology Atlas 下创建，无需选择。你的编码智能体也能读写它。",
   "justStartBusy": "正在创建…",

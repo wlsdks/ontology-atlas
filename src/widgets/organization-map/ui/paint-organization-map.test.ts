@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { fitTarget } from '../model/map-camera';
 import type { OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
-import { DIFFERS_SIGN, paintOrganizationMap, type MapCaption, type OrganizationMapFrameReport } from './paint-organization-map';
+import denseFolder from './most-documents-without-a-unit.map.json';
+import { BETWEEN_GROUP_LINES_AT_REST_MAX, DIFFERS_SIGN, paintOrganizationMap, type MapCaption, type OrganizationMapFrameReport } from './paint-organization-map';
 import type { OrganizationMapTokens } from './read-organization-map-tokens';
 
 type Stroke = { dash: number[]; ink: string; alpha: number };
@@ -145,6 +147,117 @@ describe('lines inside a family and between two', () => {
       familyOf: (slug) => family[slug],
     });
     expect(recorder.strokes.filter((stroke) => stroke.ink.startsWith('link')).map((stroke) => stroke.ink).sort()).toEqual(['link', 'link-faint']);
+  });
+});
+
+describe('lines between groups in a folder with many of them', () => {
+  /**
+   * A unit `u` with its member `m` in group `one`, and `count` documents of group `two` in a row,
+   * each linked from `m`; then one line inside group `one` and one between the groups whose
+   * accounts differ, from `u`. Returns the lines the frame drew, by their ends.
+   */
+  const drawnLines = (count: number, selectedSlug: string | null = null) => {
+    const documents = [doc('u', 0, 0, { type: 'unit', group: 'one' }), doc('m', 0, -40, { home: 'u', group: 'one' }), doc('x', 40, 0, { group: 'two' })];
+    for (let index = 0; index < count; index += 1) documents.push(doc(`q${index}`, 20 * index, 200, { group: 'two' }));
+    const link = (from: string, to: string, differs = false): OrganizationMapLink => ({ from, to, says: 'uses', bases: ['said'], differs });
+    const links = [link('m', 'u'), link('u', 'x', true), ...documents.filter((entry) => entry.slug.startsWith('q')).map((entry) => link('m', entry.slug))];
+    const report: OrganizationMapFrameReport = { documents: [], links: [], titles: [], labels: [] };
+    paintScene({ documents, links, selectedSlug, report, scale: 0.2 });
+    return report.links.map((line) => `${line.from}-${line.to}`);
+  };
+
+  it('draws every line at rest while the folder has at most the limit between groups', () => {
+    // The limit counts the line whose accounts differ too.
+    const lines = drawnLines(BETWEEN_GROUP_LINES_AT_REST_MAX - 1);
+    expect(lines).toHaveLength(BETWEEN_GROUP_LINES_AT_REST_MAX + 1);
+  });
+
+  it('rests the lines between groups beyond the limit, keeping the lines inside a group and the one whose accounts differ', () => {
+    expect(drawnLines(BETWEEN_GROUP_LINES_AT_REST_MAX).sort()).toEqual(['m-u', 'u-x']);
+  });
+
+  it('draws the pressed document’s lines between groups, and a pressed unit’s documents’ lines', () => {
+    expect(drawnLines(BETWEEN_GROUP_LINES_AT_REST_MAX, 'q3').sort()).toEqual(['m-q3', 'm-u', 'u-x']);
+    expect(drawnLines(BETWEEN_GROUP_LINES_AT_REST_MAX, 'u')).toHaveLength(BETWEEN_GROUP_LINES_AT_REST_MAX + 2);
+  });
+});
+
+describe('names at rest: the units, then the seats', () => {
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const titledAt = (scene: Parameters<typeof paintScene>[0]) => {
+    const report: OrganizationMapFrameReport = { documents: [], links: [], titles: [], labels: [] };
+    paintScene({ ...scene, report });
+    return new Map(report.titles.map((title) => [title.slug, title]));
+  };
+
+  /**
+   * The folder mostly without units as the layout places it (written by the map-layout crate's
+   * test), fitted as the Map fits it in a window `width` by `height`: the rail, the floating list
+   * on the left and the key along the bottom cover the canvas's edges.
+   */
+  const denseAtRest = (width: number, height: number) => {
+    const degree = new Map<string, number>();
+    for (const link of denseFolder.links) for (const end of [link.from, link.to]) degree.set(end, (degree.get(end) ?? 0) + 1);
+    const documents: OrganizationMapDocument[] = denseFolder.documents.map((entry) => ({
+      slug: entry.slug, type: entry.type as OrganizationMapDocument['type'], title: 'n'.repeat(entry.titleChars), x: entry.x, y: entry.y,
+      home: entry.home, notKnown: [], pastDue: false, degree: degree.get(entry.slug) ?? 0, titleSide: entry.titleSide as OrganizationMapDocument['titleSide'], group: entry.group,
+      unit: entry.type === 'unit' ? { parent: entry.parent, subtree: { unit: 0, role: 0, system: 0, work: 0, decision: 0, commitment: 0, goal: 0 }, differs: 0, notKnown: 0, pastDue: 0 } : undefined,
+    }));
+    const links: OrganizationMapLink[] = denseFolder.links.map((link) => ({ ...link, says: 'uses', bases: ['said'], differs: false }));
+    const viewport = { width: width - 64, height };
+    const target = fitTarget(denseFolder.extent, viewport, 56, 3, { left: 300, top: 0, right: 0, bottom: 56 });
+    const recorder = recordingContext();
+    const report: OrganizationMapFrameReport = { documents: [], links: [], titles: [], labels: [] };
+    paintOrganizationMap({
+      ctx: recorder.context, viewport, dpr: 1, view: { x: target.tx, y: target.ty, scale: target.tscale },
+      documents, links, positionOf: (slug) => documents.find((document) => document.slug === slug) ?? null,
+      emphasisOf: () => 1, selectedSlug: null, hoveredSlug: null, keyboardSlug: null, stubAngleOf: () => 0,
+      tokens: TOKENS, relationLabel: (says) => says, typeLabel: (type) => type, report,
+    });
+    return { documents, scale: target.tscale, titles: report.titles };
+  };
+
+  it.each([[1440, 900], [1920, 1080]])('names every unit and some seats of the folder mostly without units at its fit in a %i window, no name on another', (width, height) => {
+    const { documents, scale, titles } = denseAtRest(width, height);
+    // The premise: a document's own title is under the least legible size here.
+    expect(11 * scale).toBeLessThan(8);
+    const named = new Set(titles.map((title) => title.slug));
+    expect(documents.filter((document) => document.type === 'unit' && !named.has(document.slug)).map((document) => document.slug)).toEqual([]);
+    const seatNames = titles.filter((title) => documents.some((document) => document.slug === title.slug && document.type !== 'unit'));
+    expect(seatNames.length).toBeGreaterThan(0);
+    for (const title of seatNames) expect(title.bottom - title.top).toBeGreaterThanOrEqual(TOKENS.titleMinPx * (16 / 11) - 1e-9);
+    for (const [index, a] of titles.entries()) for (const b of titles.slice(index + 1)) expect(overlaps(a, b), `${a.slug} on ${b.slug}`).toBe(false);
+  });
+
+  it('names a seat with members at a zoom too far for its members’ titles', () => {
+    const titles = titledAt({
+      scale: 0.3,
+      documents: [doc('seat', 0, 0, { group: 'seat', titleSide: 'below' }), doc('member', 100, -100, { group: 'seat', titleSide: 'right' }), doc('alone', -300, 0, { titleSide: 'right' })],
+    });
+    expect([...titles.keys()]).toEqual(['seat']);
+    // At the least legible size, the floor the units' names keep, not at its world size of 3.3 px.
+    const box = titles.get('seat')!;
+    expect(box.bottom - box.top).toBeGreaterThanOrEqual(TOKENS.titleMinPx * (16 / 11) - 1e-9);
+  });
+
+  it('skips a seat whose name at the least legible size would cover a unit’s name, and names it once there is room', () => {
+    // At 0.3 a unit's name is drawn 8 px tall just under its mark; the seat sits left of it, its name running right across.
+    const k = 0.3;
+    const scene = (unitAt: number) => ({
+      scale: k,
+      documents: [
+        doc('unit', unitAt / k, 0, { type: 'unit', title: 'Unit name here', group: 'unit', titleSide: 'below' }),
+        doc('seat', -40 / k, 17 / k, { title: 'A seat with a long name', group: 'seat', titleSide: 'right' }),
+        doc('member', -40 / k, -60 / k, { group: 'seat', titleSide: 'right' }),
+      ],
+    });
+    const covered = titledAt(scene(0));
+    expect(covered.has('unit')).toBe(true);
+    expect(covered.has('seat')).toBe(false);
+    const apart = titledAt(scene(300));
+    expect(apart.has('unit')).toBe(true);
+    expect(apart.has('seat')).toBe(true);
   });
 });
 

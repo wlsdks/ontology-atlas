@@ -45,6 +45,7 @@ fn member(id: &str, home: Option<&str>, rank: u8) -> UnitLayoutDocument {
         place: UnitPlace::Member {
             home: home.map(str::to_string),
             rank,
+            stands_with: None,
         },
         mark: 18.0,
         title: title(id.rsplit('/').next().unwrap()),
@@ -192,8 +193,22 @@ fn estimated_mark(degree: usize, hub: Option<bool>) -> f64 {
 /// A real organization folder's shape with every name taken out (`fixtures/fifty-documents.json`):
 /// 50 documents in ten units, four of them top-level, 84 links, three documents with no links.
 fn fifty() -> UnitLayoutInput {
-    let shape: serde_json::Value =
-        serde_json::from_str(include_str!("fixtures/fifty-documents.json")).unwrap();
+    from_shape(include_str!("fixtures/fifty-documents.json"))
+}
+
+/// A real folder read from manuals and interviews before any organization chart, every name taken
+/// out (`fixtures/most-documents-without-a-unit.json`): 176 documents, 16 units, 393 links; 21 of
+/// its 27 roles are in no unit, so 116 documents have no home, 72 of them with a seat by the
+/// organization map's rule (the role their first home relation names, else the work they are
+/// part of). A title's characters are its Hangul ones and a narrow one for every four.
+fn without_units() -> UnitLayoutInput {
+    from_shape(include_str!("fixtures/most-documents-without-a-unit.json"))
+}
+
+/// A folder's shape as the fixtures write it: each document's id, type, home, parent unit, seat
+/// and title length, and its links; marks and titles estimated by the organization map's rules.
+fn from_shape(text: &str) -> UnitLayoutInput {
+    let shape: serde_json::Value = serde_json::from_str(text).unwrap();
     let links: Vec<UnitLayoutLink> = shape["links"]
         .as_array()
         .unwrap()
@@ -226,6 +241,7 @@ fn fifty() -> UnitLayoutInput {
                     UnitPlace::Member {
                         home: d["home"].as_str().map(str::to_string),
                         rank: rank(kind),
+                        stands_with: d["standsWith"].as_str().map(str::to_string),
                     }
                 },
                 mark: estimated_mark(degree(id), hub),
@@ -736,6 +752,229 @@ fn assert_golden(text: &str, golden: &str, name: &str) {
         eprintln!("--- actual {name} ---\n{text}--- end ---");
     }
     assert_eq!(text, golden);
+}
+
+fn assert_seated_nearest_their_hub(input: &UnitLayoutInput, layout: &UnitLayout) {
+    let distance = |a: Point, b: Point| ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt();
+    let is_unit = |id: &str| {
+        input
+            .documents
+            .iter()
+            .any(|d| d.id == id && matches!(d.place, UnitPlace::Hub { .. }))
+    };
+    let units = input
+        .documents
+        .iter()
+        .filter(|d| matches!(d.place, UnitPlace::Hub { .. }))
+        .map(|d| d.id.as_str());
+    let loose = layout
+        .groups
+        .iter()
+        .map(|g| g.id.as_str())
+        .filter(|id| !is_unit(id));
+    let hubs: Vec<Point> = units.chain(loose).map(|id| at(layout, id).at).collect();
+    let mut seated = 0;
+    for doc in &input.documents {
+        let UnitPlace::Member {
+            home: None,
+            stands_with: Some(seat),
+            ..
+        } = &doc.place
+        else {
+            continue;
+        };
+        let placed = at(layout, &doc.id);
+        if placed.group.as_deref() != Some(seat.as_str()) {
+            continue;
+        }
+        seated += 1;
+        let own = at(layout, seat).at;
+        let mine = distance(placed.at, own);
+        for hub in hubs.iter().filter(|&&h| h != own) {
+            assert!(
+                mine < distance(placed.at, *hub),
+                "{} is nearer another hub than its seat {seat}",
+                doc.id
+            );
+        }
+    }
+    assert!(seated > 0, "no document stands in its seat's tile");
+}
+
+/// Members per tile: a unit's documents, or a loose group's other than its hub.
+fn tile_sizes(input: &UnitLayoutInput, layout: &UnitLayout) -> Vec<(String, usize)> {
+    let mut sizes: HashMap<String, usize> = HashMap::new();
+    for doc in &input.documents {
+        if let UnitPlace::Member {
+            home: Some(home), ..
+        } = &doc.place
+        {
+            *sizes.entry(home.clone()).or_default() += 1;
+        }
+    }
+    for group in &layout.groups {
+        let hub = input.documents.iter().find(|d| d.id == group.id).unwrap();
+        if matches!(hub.place, UnitPlace::Hub { .. }) {
+            continue;
+        }
+        let members = layout
+            .documents
+            .iter()
+            .filter(|d| d.group.as_deref() == Some(group.id.as_str()) && d.id != group.id)
+            .count();
+        sizes.insert(group.id.clone(), members);
+    }
+    let mut sizes: Vec<(String, usize)> = sizes.into_iter().collect();
+    sizes.sort();
+    sizes
+}
+
+#[test]
+fn a_folder_mostly_without_units_stands_each_document_with_its_seat_in_small_tiles() {
+    let input = without_units();
+    let layout = assert_sound(&input);
+    assert_seated_nearest_their_hub(&input, &layout);
+    let sizes = tile_sizes(&input, &layout);
+    let largest = sizes.iter().map(|(_, n)| *n).max().unwrap();
+    assert!(largest <= 16, "a tile holds {largest} members: {sizes:?}");
+    let shape = shape_of(&layout);
+    assert!((1.2..=2.2).contains(&shape), "width over height is {shape}");
+}
+
+#[test]
+fn a_loose_group_found_by_links_alone_keeps_twelve_members_and_the_rest_stand_alone() {
+    let mut input = UnitLayoutInput::default();
+    input.documents.push(member("work/hub", None, 2));
+    for at in 0..15 {
+        let id = format!("work/w{at:02}");
+        input.documents.push(member(&id, None, 2));
+        input.links.push(link(&id, "work/hub"));
+    }
+    let layout = assert_sound(&input);
+    let sizes = tile_sizes(&input, &layout);
+    assert_eq!(sizes, [("work/hub".to_string(), 12)]);
+    let alone = layout
+        .documents
+        .iter()
+        .filter(|d| d.group.is_none())
+        .count();
+    assert_eq!(alone, 3);
+}
+
+#[test]
+fn a_seat_others_stand_with_is_a_hub_and_one_standing_with_another_hub_keeps_its_own_tile() {
+    let seated = |id: &str, seat: &str| UnitLayoutDocument {
+        place: UnitPlace::Member {
+            home: None,
+            rank: 2,
+            stands_with: Some(seat.to_string()),
+        },
+        ..member(id, None, 2)
+    };
+    let input = UnitLayoutInput {
+        documents: vec![
+            member("roles/clerk", None, 0),
+            seated("work/intake", "roles/clerk"),
+            seated("work/check", "roles/clerk"),
+            seated("roles/helper", "roles/clerk"),
+            seated("work/sort", "roles/helper"),
+            member("work/other", None, 2),
+        ],
+        links: vec![
+            link("work/intake", "roles/clerk"),
+            link("work/check", "roles/clerk"),
+            link("roles/helper", "roles/clerk"),
+            link("work/sort", "roles/helper"),
+            link("work/other", "work/sort"),
+        ],
+        ..UnitLayoutInput::default()
+    };
+    let layout = assert_sound(&input);
+    let group = |id: &str| at(&layout, id).group.clone();
+    let clerk = Some("roles/clerk".to_string());
+    let helper = Some("roles/helper".to_string());
+    assert_eq!(
+        [
+            group("work/intake"),
+            group("work/check"),
+            group("roles/clerk")
+        ],
+        [clerk.clone(), clerk.clone(), clerk]
+    );
+    assert_eq!(
+        [group("roles/helper"), group("work/sort")],
+        [helper.clone(), helper]
+    );
+    assert_eq!(
+        group("work/other"),
+        None,
+        "linked only to a tile, it stands alone"
+    );
+    assert_seated_nearest_their_hub(&input, &layout);
+}
+
+/// The folder mostly without units as the organization map's painter receives it: each document's
+/// type, title length, place, title side, group, home and parent unit, and the links, for the
+/// painter's test of the seats' names (`paint-organization-map.test.ts`). Compared as text, so a
+/// change in the picture is a diff of the file; `ATLAS_WRITE_DENSE_MAP=1` rewrites it.
+#[test]
+fn the_folder_mostly_without_units_is_the_painters_fixture() {
+    let shape: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/most-documents-without-a-unit.json")).unwrap();
+    let input = without_units();
+    let layout = layout_by_unit(&input);
+    let documents: Vec<serde_json::Value> = shape["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let placed = at(&layout, d["id"].as_str().unwrap());
+            let side = match placed.title {
+                TitleSide::Right => "right",
+                TitleSide::Left => "left",
+                TitleSide::Below => "below",
+            };
+            serde_json::json!({
+                "slug": placed.id,
+                "type": d["type"],
+                "titleChars": d["titleChars"],
+                "x": placed.at.x,
+                "y": placed.at.y,
+                "titleSide": side,
+                "group": placed.group,
+                "home": d["home"],
+                "parent": d["parent"],
+            })
+        })
+        .collect();
+    let answer = serde_json::json!({
+        "documents": documents,
+        "links": shape["links"],
+        "extent": {
+            "minX": layout.extent.min_x,
+            "minY": layout.extent.min_y,
+            "maxX": layout.extent.max_x,
+            "maxY": layout.extent.max_y,
+        },
+    });
+    let text = serde_json::to_string(&answer).unwrap() + "\n";
+    if std::env::var_os("ATLAS_WRITE_DENSE_MAP").is_some() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../src/widgets/organization-map/ui/most-documents-without-a-unit.map.json",
+        );
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "a test rewriting its own fixture in the repository, not a vault file"
+        )]
+        std::fs::write(file, &text).unwrap();
+    }
+    assert_golden(
+        &text,
+        include_str!(
+            "../../../../src/widgets/organization-map/ui/most-documents-without-a-unit.map.json"
+        ),
+        "the painter's fixture",
+    );
 }
 
 /// The positions of the small folder and of the fifty documents: a change in either picture is a
