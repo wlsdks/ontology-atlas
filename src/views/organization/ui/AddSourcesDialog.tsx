@@ -9,7 +9,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { noteIsSavable } from '../lib/note-source';
+import { noteIsSavable } from '@/shared/lib/organization/note-source';
 import { todayStamp } from '../model/use-organization-overview';
 import type { useOrganizationSources } from '../model/use-organization-sources';
 

@@ -6,10 +6,27 @@ import { openWikiPlace } from "../library/wiki-place";
 import { bridgeState, FIXTURE_OVERVIEW, letReadsSucceed, setOverview, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
 import { openOrganization, ORGANIZATION_FOLDER, showList } from "./organization-screen-harness";
 
+/** How sure two of Refund threshold's standing answers are, as `organization_certainty` would say. */
+const THRESHOLD = "organization/decisions/refund-threshold";
+const CERTAINTY = {
+  today: "2026-12-05",
+  windowDays: 30,
+  answers: [
+    {
+      slug: THRESHOLD, says: "decided_by", answer: "Finance lead", to: "organization/roles/finance-lead", step: "differ",
+      voices: [], newest: "2026-11-12", daysOld: 23, fresh: true,
+      differing: [
+        { answer: "Claims team lead", to: "organization/roles/claims-team-lead", voices: [] },
+        { answer: "Finance lead", to: "organization/roles/finance-lead", voices: [] },
+      ],
+    },
+  ],
+};
+
 test.describe("organization screen", () => {
   test("arrives on the largest pair, shows a disagreement's answers with their claims, and a ruling moves the count until Undo", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openOrganization(page, FIXTURE_OVERVIEW);
+    await openOrganization(page, FIXTURE_OVERVIEW, { certainty: CERTAINTY });
     await showList(page);
 
     // Written against Said holds the most places, a relation and a fact; it is selected.
@@ -46,6 +63,10 @@ test.describe("organization screen", () => {
     const decidedBy = detail.locator('[data-relation="decided_by"]');
     await expect(decidedBy).toHaveAttribute("data-marked", "true");
     const finance = decidedBy.getByTestId("organization-answer").filter({ hasText: "Finance lead" });
+    // How sure the answer is sits beside it, named by its step, with why as its title.
+    const step = finance.getByRole("img", { name: "Accounts differ" });
+    await expect(step).toHaveAttribute("title", "Accounts differ: Claims team lead, Finance lead");
+    await expect(detail.locator('[data-relation="about"]').getByTestId("step-mark")).toHaveCount(0);
     const claim = finance.getByTestId("organization-claim");
     await expect(claim).toHaveAttribute("data-basis", "said");
     await expect(claim.getByRole("img", { name: "Said" })).toBeVisible();

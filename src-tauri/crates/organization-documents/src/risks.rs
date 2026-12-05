@@ -85,6 +85,9 @@ pub struct Risk {
     pub reasons: Vec<RiskReason>,
     /// The next move: the seats or units to ask, in slug order; empty when none is computed.
     pub ask: Vec<DocumentReference>,
+    /// The person's own seat was one to ask and is left out of `ask`: the next move is theirs.
+    /// Only Today knows the seat, so it is always `false` from [`organization_risks`].
+    pub mine: bool,
     /// How many other documents link to the first of `about`.
     pub linked_from: usize,
     /// A blocked promise past its due day: by how many days.
@@ -197,6 +200,7 @@ impl<'r, 'a> RiskReading<'r, 'a> {
             about: self.references(about),
             reasons,
             ask: self.references(ask),
+            mine: false,
             days_late: None,
             days_until: None,
         }

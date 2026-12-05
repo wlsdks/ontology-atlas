@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import type { ReportLeftOut as LeftOutCounts } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { VerdictMark } from '@/widgets/organization-measure';
 
-import { BasisMark } from './basis-mark';
+import { BasisMark } from '@/widgets/organization-claim';
 import { StanceGlyph } from './chart/StanceMark';
 
 /** One kind left out: its mark, then how many. A kind with none left out is not shown. */

@@ -4,7 +4,7 @@
 //! nothing owed, the promises of the next days. Every standing answer, signal, step and risk is
 //! computed once, by the functions that own it.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 
@@ -19,6 +19,9 @@ use crate::shape::DocumentType;
 
 /// At most this many questions are listed; the rest are counted.
 pub const QUESTIONS_SHOWN: usize = 4;
+/// At most this many new answers are listed; the rest are counted. Shown on the hand-test folder,
+/// where a week of reading made every one of 169 answers new, six still read in one glance.
+pub const NEW_SHOWN: usize = 6;
 /// On a day with nothing new and nothing owed, the promises due within this many days from today
 /// (today counting as zero) are listed.
 pub const CALM_DAYS_AHEAD: i64 = 5;
@@ -77,8 +80,12 @@ pub struct NewSince {
     pub since: Option<String>,
     /// No last look was given: counted from the folder's first read.
     pub from_first_read: bool,
-    /// Latest arrival first, then in the folder's order of answers.
+    /// At most [`NEW_SHOWN`], chosen as [`shown_new`] chooses them: answers whose accounts differ,
+    /// then thin answers a risk rests on, then the latest arrivals; grouped by document, the
+    /// documents in the order their first answer was chosen.
     pub answers: Vec<NewAnswer>,
+    /// How many answers arrived, shown or not.
+    pub total: usize,
 }
 
 /// An open question with the seat that could answer it.
@@ -89,6 +96,8 @@ pub struct TodayQuestion {
     pub text: String,
     /// The seat its `(ask <slug>)` names.
     pub ask: Option<DocumentReference>,
+    /// `ask` is the person's own seat.
+    pub mine: bool,
     /// It sits on a document one of the risks is about.
     pub on_risk: bool,
 }
@@ -98,6 +107,8 @@ pub struct TodayQuestion {
 pub struct SeatCount {
     pub seat: DocumentReference,
     pub count: usize,
+    /// The seat is the person's own.
+    pub mine: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -164,17 +175,20 @@ pub fn organization_today(
 ) -> OrganizationToday {
     let reading = Reading::new(folder, today);
     let certainty = certainty_of(&reading, today);
-    let risks = risks_of(&reading, &certainty, today);
     let seat = seat.filter(|seat| {
         reading
             .position(seat)
             .and_then(|at| folder.documents.get(at))
             .is_some_and(|read| read.judgement.kind == Some(DocumentType::Role))
     });
+    let risks = risks_of(&reading, &certainty, today)
+        .into_iter()
+        .map(|risk| without_own_seat(risk, seat))
+        .collect::<Vec<_>>();
     let promises = promises_of(&reading, today, seat);
-    let new = new_since(&reading, &certainty, since);
+    let new = new_since(&reading, &certainty, &risks, since);
     let owed = promises.iter().any(|promise| promise.days_late.is_some());
-    let calm = (new.answers.is_empty() && !owed).then(|| CalmDay {
+    let calm = (new.total == 0 && !owed).then(|| CalmDay {
         next_days: promises
             .iter()
             .filter(|promise| {
@@ -188,7 +202,7 @@ pub fn organization_today(
     OrganizationToday {
         today: today.to_string(),
         seat: seat.map(|seat| reading.reference(seat)),
-        to_ask: to_ask(&reading, &risks),
+        to_ask: to_ask(&reading, &risks, seat),
         risks,
         promises,
         new,
@@ -244,18 +258,35 @@ pub(crate) fn arrived_on<'a>(when: &'a str, logged: Option<&'a str>) -> &'a str 
 }
 
 /// The standing answers that arrived on or after `since`, or, with no `since`, on or after the
-/// first day the read log names (every answer when it names none). Each answer's arrival is
-/// the latest of its standing claims' [`arrived_on`].
+/// first day the read log names (every answer when it names none), as [`shown_new`] lists them.
+/// Each answer's arrival is the latest of its standing claims' [`arrived_on`].
 fn new_since(
     reading: &Reading<'_>,
     certainty: &[AnswerCertainty],
+    risks: &[Risk],
     since: Option<&str>,
 ) -> NewSince {
-    let folder = reading.folder;
     let from_first_read = since.is_none();
     let since = since
         .map(str::to_string)
-        .or_else(|| folder.logged_on.values().min().cloned());
+        .or_else(|| reading.folder.logged_on.values().min().cloned());
+    let answers = arrivals(reading, certainty, since.as_deref());
+    NewSince {
+        from_first_read,
+        since,
+        total: answers.len(),
+        answers: shown_new(answers, risks),
+    }
+}
+
+/// Every standing answer that arrived on or after `since` (every one with no `since`), latest
+/// arrival first, then in the folder's order of answers.
+fn arrivals(
+    reading: &Reading<'_>,
+    certainty: &[AnswerCertainty],
+    since: Option<&str>,
+) -> Vec<NewAnswer> {
+    let folder = reading.folder;
     let mut arrived: BTreeMap<(&str, &str, &str), &str> = BTreeMap::new();
     for (at, read) in folder.documents.iter().enumerate() {
         for claim in reading.standing_claims(at) {
@@ -280,7 +311,7 @@ fn new_since(
         .filter_map(|answer| {
             let key = answer.to.as_deref().unwrap_or(&answer.answer);
             let day = *arrived.get(&(answer.slug.as_str(), answer.says.as_str(), key))?;
-            if since.as_deref().is_some_and(|since| day < since) {
+            if since.is_some_and(|since| day < since) {
                 return None;
             }
             Some(NewAnswer {
@@ -294,15 +325,85 @@ fn new_since(
         })
         .collect();
     answers.sort_by(|left, right| right.arrived.cmp(&left.arrived));
-    NewSince {
-        from_first_read,
-        since,
-        answers,
-    }
+    answers
 }
 
-/// The questions to ask: see [`ToAsk`] for the order.
-fn to_ask(reading: &Reading<'_>, risks: &[Risk]) -> ToAsk {
+/// At most [`NEW_SHOWN`] of `arrived` (latest arrival first): every answer whose accounts differ,
+/// then the thin answers one of `risks` rests on, then the rest in arrival order, each kind in
+/// arrival order; then grouped by document, the documents in the order their first answer was
+/// chosen and each document's answers in the order they were chosen. One sort of `arrived`, and
+/// one pass over the risks' reasons.
+fn shown_new(arrived: Vec<NewAnswer>, risks: &[Risk]) -> Vec<NewAnswer> {
+    let rested_on: HashSet<(&str, &str, &str)> = risks
+        .iter()
+        .flat_map(|risk| &risk.reasons)
+        .filter_map(|reason| {
+            let named = reason.to.as_deref().or(reason.answer.as_deref())?;
+            Some((reason.slug.as_str(), reason.says.as_str(), named))
+        })
+        .collect();
+    let rank = |answer: &NewAnswer| -> u8 {
+        let named = answer.to.as_deref().unwrap_or(&answer.answer);
+        match answer.step {
+            Step::Differ => 0,
+            Step::Thin
+                if rested_on.contains(&(
+                    answer.document.slug.as_str(),
+                    answer.says.as_str(),
+                    named,
+                )) =>
+            {
+                1
+            }
+            _ => 2,
+        }
+    };
+    let mut ranked: Vec<(u8, usize)> = arrived
+        .iter()
+        .enumerate()
+        .map(|(at, answer)| (rank(answer), at))
+        .collect();
+    ranked.sort_unstable();
+    ranked.truncate(NEW_SHOWN);
+    let mut chosen: Vec<usize> = ranked.into_iter().map(|(_, at)| at).collect();
+    let mut first_of: HashMap<&str, usize> = HashMap::new();
+    for (order, at) in chosen.iter().enumerate() {
+        if let Some(answer) = arrived.get(*at) {
+            first_of
+                .entry(answer.document.slug.as_str())
+                .or_insert(order);
+        }
+    }
+    let group = |at: &usize| {
+        arrived
+            .get(*at)
+            .and_then(|answer| first_of.get(answer.document.slug.as_str()))
+            .copied()
+            .unwrap_or(usize::MAX)
+    };
+    // A stable sort: within a document, the order they were chosen in.
+    chosen.sort_by_key(group);
+    let mut slots: Vec<Option<NewAnswer>> = arrived.into_iter().map(Some).collect();
+    chosen
+        .into_iter()
+        .filter_map(|at| slots.get_mut(at).and_then(Option::take))
+        .collect()
+}
+
+/// `risk` with the person's own seat out of whom to ask, and marked as theirs when it was there:
+/// nobody asks themselves.
+fn without_own_seat(mut risk: Risk, seat: Option<&str>) -> Risk {
+    if let Some(seat) = seat {
+        let before = risk.ask.len();
+        risk.ask.retain(|asked| asked.slug != seat);
+        risk.mine = risk.ask.len() < before;
+    }
+    risk
+}
+
+/// The questions to ask: see [`ToAsk`] for the order. A question or count for the person's own
+/// seat says so.
+fn to_ask(reading: &Reading<'_>, risks: &[Risk], seat: Option<&str>) -> ToAsk {
     let folder = reading.folder;
     let mut on_risk: Vec<&str> = Vec::new();
     for risk in risks {
@@ -316,7 +417,8 @@ fn to_ask(reading: &Reading<'_>, risks: &[Risk]) -> ToAsk {
     let question = |slug: &str, text: &str, ask: Option<&str>| TodayQuestion {
         document: reading.reference(slug),
         text: text.to_string(),
-        ask: ask.map(|seat| reading.reference(seat)),
+        ask: ask.map(|asked| reading.reference(asked)),
+        mine: ask.is_some() && ask == seat,
         on_risk: on_risk_set.contains(slug),
     };
     let documents = || {
@@ -359,9 +461,10 @@ fn to_ask(reading: &Reading<'_>, risks: &[Risk]) -> ToAsk {
         total,
         by_seat: by_seat
             .into_iter()
-            .map(|(seat, count)| SeatCount {
-                seat: reading.reference(seat),
+            .map(|(asked, count)| SeatCount {
+                seat: reading.reference(asked),
                 count,
+                mine: Some(asked) == seat,
             })
             .collect(),
     }
@@ -478,6 +581,110 @@ mod tests {
         let something_new = today_with(&["2026-12-15"], "2026-11-01");
         assert!(!something_new.new.answers.is_empty());
         assert_eq!(next_days(&something_new), None);
+    }
+
+    /// An answer of document `document` that arrived on `arrived`, with `step`.
+    fn arrived(document: &str, answer: &str, step: Step, arrived: &str) -> NewAnswer {
+        NewAnswer {
+            document: DocumentReference {
+                slug: format!("organization/work/{document}"),
+                title: document.to_string(),
+            },
+            says: "fact:note".to_string(),
+            answer: answer.to_string(),
+            to: None,
+            step,
+            arrived: arrived.to_string(),
+        }
+    }
+
+    #[test]
+    fn new_shows_six_differing_first_then_thin_a_risk_rests_on_then_the_latest_by_document() {
+        // Latest arrival first, as `arrivals` answers them.
+        let all = vec![
+            arrived("a", "stated", Step::Stated, "2026-12-09"),
+            arrived("b", "thin", Step::Thin, "2026-12-09"),
+            arrived("c", "differs", Step::Differ, "2026-12-08"),
+            arrived("a", "thin and rested on", Step::Thin, "2026-12-08"),
+            arrived("d", "firm", Step::Firm, "2026-12-07"),
+            arrived("c", "differs too", Step::Differ, "2026-12-07"),
+            arrived("e", "older", Step::Stated, "2026-12-06"),
+            arrived("b", "oldest", Step::Stated, "2026-12-05"),
+        ];
+        let risk = Risk {
+            kind: crate::risks::RiskKind::ThinLoadBearing,
+            about: Vec::new(),
+            reasons: vec![crate::risks::RiskReason {
+                slug: "organization/work/a".to_string(),
+                says: "fact:note".to_string(),
+                answer: Some("thin and rested on".to_string()),
+                to: None,
+                step: Some(Step::Thin),
+            }],
+            ask: Vec::new(),
+            mine: false,
+            linked_from: 0,
+            days_late: None,
+            days_until: None,
+        };
+        let answers = |shown: Vec<NewAnswer>| -> Vec<String> {
+            shown.into_iter().map(|answer| answer.answer).collect()
+        };
+        let shown = answers(shown_new(all.clone(), std::slice::from_ref(&risk)));
+        assert_eq!(
+            shown,
+            [
+                "differs",
+                "differs too",
+                "thin and rested on",
+                "stated",
+                "thin",
+                "firm"
+            ]
+        );
+        // With no risk resting on it, the thin answer waits its turn among the latest.
+        let without = answers(shown_new(all, &[]));
+        assert_eq!(
+            without,
+            [
+                "differs",
+                "differs too",
+                "stated",
+                "thin and rested on",
+                "thin",
+                "firm"
+            ]
+        );
+        assert!(shown_new(Vec::new(), &[]).is_empty());
+    }
+
+    #[test]
+    fn an_answer_is_new_by_the_read_log_or_by_its_own_day_whichever_is_later() {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/today-folder");
+        let folder = confined_files::VaultRoot::open(&path)
+            .map(|root| crate::folder_read::read_folder(&root))
+            .unwrap_or_default();
+        let reading = Reading::new(&folder, TODAY);
+        let certainty = certainty_of(&reading, TODAY);
+        let all = arrivals(&reading, &certainty, Some("2026-12-01"));
+        let arrived = |slug: &str, says: &str| {
+            all.iter()
+                .find(|answer| {
+                    answer.document.slug == format!("organization/{slug}") && answer.says == says
+                })
+                .map(|answer| answer.arrived.as_str())
+        };
+        // Written on 2026-11-30, read on 2026-12-03: new by the read log.
+        assert_eq!(arrived("work/intake", "done_by"), Some("2026-12-03"));
+        // Said on 2026-12-09 in a file no read entry names: new by its own day.
+        assert_eq!(arrived("work/intake", "needs"), Some("2026-12-09"));
+        // Said on 2026-11-20, read on 2026-11-21.
+        assert_eq!(arrived("commitments/ledger-access", "due"), None);
+        assert_eq!(
+            all.first().map(|answer| answer.arrived.as_str()),
+            Some("2026-12-09")
+        );
     }
 
     #[test]

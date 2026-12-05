@@ -39,6 +39,7 @@
           "title": "Finance lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 0,
       "daysLate": 3,
       "daysUntil": null
@@ -67,12 +68,8 @@
           "step": "stated"
         }
       ],
-      "ask": [
-        {
-          "slug": "organization/roles/engineer",
-          "title": "Engineer"
-        }
-      ],
+      "ask": [],
+      "mine": true,
       "linkedFrom": 0,
       "daysLate": null,
       "daysUntil": 1
@@ -104,6 +101,7 @@
           "title": "Claims lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 1,
       "daysLate": null,
       "daysUntil": null
@@ -146,6 +144,7 @@
           "title": "Finance lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 1,
       "daysLate": null,
       "daysUntil": null
@@ -177,6 +176,7 @@
           "title": "Finance lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 0,
       "daysLate": null,
       "daysUntil": null
@@ -212,6 +212,7 @@
           "title": "Claims lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 0,
       "daysLate": null,
       "daysUntil": null
@@ -271,6 +272,7 @@
         }
       ],
       "ask": [],
+      "mine": false,
       "linkedFrom": 8,
       "daysLate": null,
       "daysUntil": null
@@ -298,6 +300,7 @@
           "title": "Claims lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 6,
       "daysLate": null,
       "daysUntil": null
@@ -380,6 +383,39 @@
     "answers": [
       {
         "document": {
+          "slug": "organization/decisions/refund-limit",
+          "title": "Refund limit"
+        },
+        "says": "decided_by",
+        "answer": "Claims lead",
+        "to": "organization/roles/claims-lead",
+        "step": "differ",
+        "arrived": "2026-12-03"
+      },
+      {
+        "document": {
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds"
+        },
+        "says": "pulls_against",
+        "answer": "Fewer errors",
+        "to": "organization/goals/fewer-errors",
+        "step": "thin",
+        "arrived": "2026-12-08"
+      },
+      {
+        "document": {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        },
+        "says": "fact:team size",
+        "answer": "twelve",
+        "to": null,
+        "step": "thin",
+        "arrived": "2026-12-08"
+      },
+      {
+        "document": {
           "slug": "organization/work/intake",
           "title": "Intake"
         },
@@ -410,316 +446,9 @@
         "to": "organization/roles/ops-lead",
         "step": "stated",
         "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/commitments/vendor-memo",
-          "title": "Vendor memo"
-        },
-        "says": "promised_to",
-        "answer": "Engineer",
-        "to": "organization/roles/engineer",
-        "step": "stated",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/commitments/vendor-memo",
-          "title": "Vendor memo"
-        },
-        "says": "due",
-        "answer": "2026-12-13",
-        "to": null,
-        "step": "stated",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/commitments/vendor-memo",
-          "title": "Vendor memo"
-        },
-        "says": "state",
-        "answer": "promised",
-        "to": null,
-        "step": "stated",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/goals/faster-refunds",
-          "title": "Faster refunds"
-        },
-        "says": "pulls_against",
-        "answer": "Fewer errors",
-        "to": "organization/goals/fewer-errors",
-        "step": "thin",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/goals/fewer-errors",
-          "title": "Fewer errors"
-        },
-        "says": "wanted_by",
-        "answer": "Auditor",
-        "to": "organization/roles/auditor",
-        "step": "stated",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/roles/claims-lead",
-          "title": "Claims lead"
-        },
-        "says": "fact:team size",
-        "answer": "twelve",
-        "to": null,
-        "step": "thin",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/roles/engineer",
-          "title": "Engineer"
-        },
-        "says": "fact:start day",
-        "answer": "2026-11-30",
-        "to": null,
-        "step": "thin",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/roles/ops-lead",
-          "title": "Operations lead"
-        },
-        "says": "reports_to",
-        "answer": "Claims lead",
-        "to": "organization/roles/claims-lead",
-        "step": "thin",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/work/refunds",
-          "title": "Refunds"
-        },
-        "says": "uses",
-        "answer": "Ledger",
-        "to": "organization/systems/ledger",
-        "step": "firm",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
-          "slug": "organization/commitments/sample-report",
-          "title": "Sample report"
-        },
-        "says": "promised_by",
-        "answer": "Engineer",
-        "to": "organization/roles/engineer",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/commitments/sample-report",
-          "title": "Sample report"
-        },
-        "says": "promised_to",
-        "answer": "Claims lead",
-        "to": "organization/roles/claims-lead",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/commitments/sample-report",
-          "title": "Sample report"
-        },
-        "says": "due",
-        "answer": "2026-12-11",
-        "to": null,
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/commitments/sample-report",
-          "title": "Sample report"
-        },
-        "says": "state",
-        "answer": "promised",
-        "to": null,
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/decisions/intake-rules",
-          "title": "Intake rules"
-        },
-        "says": "decided_by",
-        "answer": "Claims lead",
-        "to": "organization/roles/claims-lead",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/decisions/refund-limit",
-          "title": "Refund limit"
-        },
-        "says": "decided_by",
-        "answer": "Claims lead",
-        "to": "organization/roles/claims-lead",
-        "step": "differ",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/decisions/refund-limit",
-          "title": "Refund limit"
-        },
-        "says": "threshold",
-        "answer": "500",
-        "to": null,
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/goals/faster-refunds",
-          "title": "Faster refunds"
-        },
-        "says": "wanted_by",
-        "answer": "Claims lead",
-        "to": "organization/roles/claims-lead",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/roles/engineer",
-          "title": "Engineer"
-        },
-        "says": "in",
-        "answer": "Claims team",
-        "to": "organization/units/claims-team",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/systems/claims-db",
-          "title": "Claims database"
-        },
-        "says": "access_granted_by",
-        "answer": "Claims lead",
-        "to": "organization/roles/claims-lead",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/systems/claims-db",
-          "title": "Claims database"
-        },
-        "says": "access_granted_by",
-        "answer": "Operations lead",
-        "to": "organization/roles/ops-lead",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/work/intake",
-          "title": "Intake"
-        },
-        "says": "done_by",
-        "answer": "Claims team",
-        "to": "organization/units/claims-team",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/work/intake",
-          "title": "Intake"
-        },
-        "says": "uses",
-        "answer": "Claims database",
-        "to": "organization/systems/claims-db",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/work/intake",
-          "title": "Intake"
-        },
-        "says": "needs",
-        "answer": "Intake rules",
-        "to": "organization/decisions/intake-rules",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/work/intake",
-          "title": "Intake"
-        },
-        "says": "takes",
-        "answer": "two days",
-        "to": null,
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/work/refunds",
-          "title": "Refunds"
-        },
-        "says": "done_by",
-        "answer": "Claims team",
-        "to": "organization/units/claims-team",
-        "step": "firm",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/work/refunds",
-          "title": "Refunds"
-        },
-        "says": "uses",
-        "answer": "Claims database",
-        "to": "organization/systems/claims-db",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/work/refunds",
-          "title": "Refunds"
-        },
-        "says": "needs",
-        "answer": "Refund limit",
-        "to": "organization/decisions/refund-limit",
-        "step": "stated",
-        "arrived": "2026-12-03"
-      },
-      {
-        "document": {
-          "slug": "organization/work/refunds",
-          "title": "Refunds"
-        },
-        "says": "needs",
-        "answer": "Vendor choice",
-        "to": "organization/decisions/vendor",
-        "step": "stated",
-        "arrived": "2026-12-03"
       }
-    ]
+    ],
+    "total": 31
   },
   "toAsk": {
     "questions": [
@@ -733,6 +462,7 @@
           "slug": "organization/roles/claims-lead",
           "title": "Claims lead"
         },
+        "mine": false,
         "onRisk": true
       },
       {
@@ -745,6 +475,7 @@
           "slug": "organization/roles/claims-lead",
           "title": "Claims lead"
         },
+        "mine": false,
         "onRisk": true
       },
       {
@@ -757,6 +488,7 @@
           "slug": "organization/roles/finance-lead",
           "title": "Finance lead"
         },
+        "mine": false,
         "onRisk": true
       },
       {
@@ -769,6 +501,7 @@
           "slug": "organization/roles/claims-lead",
           "title": "Claims lead"
         },
+        "mine": false,
         "onRisk": true
       }
     ],
@@ -779,14 +512,16 @@
           "slug": "organization/roles/claims-lead",
           "title": "Claims lead"
         },
-        "count": 3
+        "count": 3,
+        "mine": false
       },
       {
         "seat": {
           "slug": "organization/roles/finance-lead",
           "title": "Finance lead"
         },
-        "count": 2
+        "count": 2,
+        "mine": false
       }
     ]
   },

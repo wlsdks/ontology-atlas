@@ -8,7 +8,7 @@ use std::path::Path;
 use confined_files::VaultRoot;
 use organization_documents::{
     organization_certainty, organization_risks, organization_today, read_folder, AnswerCertainty,
-    FolderRead, Mine, OrganizationToday, RiskKind, Step,
+    FolderRead, Mine, OrganizationToday, RiskKind, Step, NEW_SHOWN,
 };
 
 const TODAY: &str = "2026-12-10";
@@ -145,7 +145,10 @@ fn each_rule_of_how_sure_holds_beside_a_neighbour_it_does_not_hold_for() {
 #[test]
 fn the_risks_come_in_the_plans_order_and_leave_each_neighbour_out() {
     let today = today_of(Some(SINCE), Some(ENGINEER));
-    assert_eq!(organization_risks(&fixture_folder(), TODAY), today.risks);
+    assert_eq!(
+        organization_risks(&fixture_folder(), TODAY),
+        today_of(Some(SINCE), None).risks
+    );
     let rows: Vec<(RiskKind, &str)> = today
         .risks
         .iter()
@@ -256,29 +259,12 @@ fn today_lists_promises_by_day_what_arrived_and_at_most_four_questions_of_six() 
             ),
         ]
     );
-    let arrived = |slug: &str, says: &str| {
-        today
-            .new
-            .answers
-            .iter()
-            .find(|answer| {
-                answer.document.slug == format!("organization/{slug}") && answer.says == says
-            })
-            .map(|answer| answer.arrived.as_str())
-    };
-    // Written on 2026-11-30, read on 2026-12-03: new by the read log.
-    assert_eq!(arrived("work/intake", "done_by"), Some("2026-12-03"));
-    // Said on 2026-12-09 in a file no read entry names: new by its own day.
-    assert_eq!(arrived("work/intake", "needs"), Some("2026-12-09"));
-    // Said on 2026-11-20, read on 2026-11-21.
-    assert_eq!(arrived("commitments/ledger-access", "due"), None);
+    // Every answer that arrived is counted; six are shown, the differing ones first.
+    assert!(today.new.total > NEW_SHOWN);
+    assert_eq!(today.new.answers.len(), NEW_SHOWN);
     assert_eq!(
-        today
-            .new
-            .answers
-            .first()
-            .map(|answer| answer.arrived.as_str()),
-        Some("2026-12-09")
+        today.new.answers.first().map(|answer| answer.step),
+        Some(Step::Differ)
     );
 
     assert_eq!(today.to_ask.questions.len(), 4);
@@ -312,6 +298,50 @@ fn today_lists_promises_by_day_what_arrived_and_at_most_four_questions_of_six() 
 }
 
 #[test]
+fn the_persons_own_seat_is_never_one_to_ask_and_reads_as_theirs() {
+    // The engineer promised the sample report: the risk asks nobody else and is theirs.
+    let engineer = today_of(Some(SINCE), Some(ENGINEER));
+    let sample = &engineer.risks[1];
+    assert_eq!(
+        sample.about[0].slug,
+        "organization/commitments/sample-report"
+    );
+    assert!(sample.ask.is_empty());
+    assert!(sample.mine);
+    // Its neighbour, the ledger the finance lead owes, still asks the finance lead.
+    let ledger = &engineer.risks[0];
+    assert!(!ledger.mine);
+    assert_eq!(ledger.ask[0].slug, "organization/roles/finance-lead");
+
+    // Sitting in the claims lead's seat: no risk asks that seat, and its questions and its
+    // count read as the person's own while the finance lead's do not.
+    let lead = "organization/roles/claims-lead";
+    let today = today_of(Some(SINCE), Some(lead));
+    assert!(today
+        .risks
+        .iter()
+        .all(|risk| risk.ask.iter().all(|asked| asked.slug != lead)));
+    assert!(today.risks.iter().any(|risk| risk.mine));
+    for question in &today.to_ask.questions {
+        let asks_lead = question
+            .ask
+            .as_ref()
+            .is_some_and(|asked| asked.slug == lead);
+        assert_eq!(question.mine, asks_lead, "{}", question.text);
+    }
+    let mine: Vec<(&str, bool)> = today
+        .to_ask
+        .by_seat
+        .iter()
+        .map(|row| (row.seat.slug.as_str(), row.mine))
+        .collect();
+    assert_eq!(
+        mine,
+        [(lead, true), ("organization/roles/finance-lead", false)]
+    );
+}
+
+#[test]
 fn without_a_seat_that_is_a_role_no_promise_is_mine() {
     for seat in [
         None,
@@ -335,8 +365,8 @@ fn on_the_first_open_new_counts_from_the_folders_first_read() {
     let every = organization_certainty(&fixture_folder(), TODAY)
         .answers
         .len();
-    assert_eq!(today.new.answers.len(), every);
+    assert_eq!(today.new.total, every);
     let since_last_look = today_of(Some(SINCE), Some(ENGINEER));
     assert!(!since_last_look.new.from_first_read);
-    assert!(since_last_look.new.answers.len() < every);
+    assert!(since_last_look.new.total < every);
 }

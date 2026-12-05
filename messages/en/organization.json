@@ -578,5 +578,98 @@
       "close": "Close the way",
       "failed": "The way could not be found. Try again."
     }
+  },
+  "today": {
+    "title": "Today",
+    "purpose": "What might break, what is owed and what arrived this week, in one place each morning.",
+    "reading": "Reading the folder",
+    "field": {
+      "label": "Write down what you just heard",
+      "enter": "Enter keeps it as a note",
+      "kept": "Kept as a note: {file}",
+      "undo": "Undo",
+      "undone": "The note is taken back",
+      "undoRefused": "The note changed since, so it stays",
+      "failed": "The note was not kept: {reason}"
+    },
+    "risks": {
+      "title": "What might break",
+      "rests": "{count, plural, one {# answer rests on this seat} other {# answers rest on this seat}}",
+      "restsOn": "What it rests on",
+      "copyAsk": "Copy what to ask",
+      "copied": "Copied what to ask",
+      "ask": "Ask {seats}",
+      "askMore": "{seats} +{count}",
+      "nobodyToAsk": "Nobody to ask: shown so it is known",
+      "openInOrganization": "Open in Organization",
+      "close": "Close",
+      "listLabel": "What might break, in order",
+      "nobodySaid": "Nobody has said",
+      "late": "{days, plural, one {# day late} other {# days late}}",
+      "soon": "{days, plural, =0 {Due today} one {Due tomorrow} other {Due in # days}}",
+      "due": "Due {date}",
+      "differ": "{first} or {second}",
+      "unknown": "{says}: not known",
+      "linked": "{count, plural, one {# document links here} other {# documents link here}}",
+      "kinds": {
+        "blocked": "Blocked",
+        "differingOnPath": "Differing on the path",
+        "opposed": "Opposed",
+        "oneSeat": "One seat",
+        "thinLoadBearing": "Thin and load-bearing"
+      },
+      "askTo": "Ask: {seats}",
+      "answer": "{says}: {answer}"
+    },
+    "promises": {
+      "title": "Promises",
+      "mineCounts": "{give} mine to give · {receive} mine to receive",
+      "give": "Mine to give",
+      "receive": "Mine to receive",
+      "me": "me",
+      "parties": "{from} → {to}",
+      "today": "Today",
+      "dayLine": "Promises by due day, today marked"
+    },
+    "seat": {
+      "question": "Which seat is yours? Promises then say which are yours to give and to receive.",
+      "chosen": "Your seat",
+      "choose": "Choose your seat",
+      "none": "Not set"
+    },
+    "new": {
+      "title": "New in the last 7 days",
+      "since": "Since {date}",
+      "more": "{shown} of {total} shown"
+    },
+    "ask": {
+      "title": "To ask",
+      "onRisk": "On something that might break",
+      "all": "{total} in all",
+      "seat": "{seat} {count}",
+      "beforeMeeting": "Before a meeting with {seat}"
+    },
+    "drafts": {
+      "title": "Drafts waiting"
+    },
+    "unread": {
+      "title": "Sources not yet read"
+    },
+    "calm": {
+      "sentence": "Nothing arrived in the last 7 days, and nothing is past due.",
+      "nextDays": "The next five days",
+      "noneNew": "nothing new"
+    }
+  },
+  "steps": {
+    "firm": "Firm",
+    "stated": "Stated",
+    "thin": "Thin",
+    "differ": "Accounts differ",
+    "why": {
+      "differ": "Accounts differ: {answers}",
+      "fresh": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}",
+      "stale": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}, older than {window} days"
+    }
   }
 }

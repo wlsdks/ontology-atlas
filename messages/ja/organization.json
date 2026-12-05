@@ -578,5 +578,98 @@
       "close": "道を閉じる",
       "failed": "道を見つけられませんでした。もう一度お試しください。"
     }
+  },
+  "today": {
+    "title": "今日",
+    "purpose": "崩れそうなこと、やり取りする約束、今週届いたことを、毎朝一か所で確認できます。",
+    "reading": "フォルダーを読み込み中",
+    "field": {
+      "label": "今聞いたことを書き留める",
+      "enter": "Enterでメモとして残ります",
+      "kept": "メモとして残しました：{file}",
+      "undo": "元に戻す",
+      "undone": "メモを取り消しました",
+      "undoRefused": "その後メモが変わったため、そのまま残しました",
+      "failed": "メモを残せませんでした：{reason}"
+    },
+    "risks": {
+      "title": "崩れそうなこと",
+      "rests": "{count}件の答えがこの席に依存",
+      "restsOn": "根拠を見る",
+      "copyAsk": "聞くことをコピー",
+      "copied": "聞くことをコピーしました",
+      "ask": "{seats}に聞く",
+      "askMore": "{seats}ほか{count}",
+      "nobodyToAsk": "聞く相手なし：知っておくために表示",
+      "openInOrganization": "組織で開く",
+      "close": "閉じる",
+      "listLabel": "崩れそうなこと（順番どおり）",
+      "nobodySaid": "まだ誰も言っていません",
+      "late": "{days}日超過",
+      "soon": "{days, plural, =0 {今日まで} other {あと#日}}",
+      "due": "{date}まで",
+      "differ": "{first}または{second}",
+      "unknown": "{says}：不明",
+      "linked": "{count}件の文書がここに依存",
+      "kinds": {
+        "blocked": "停滞",
+        "differingOnPath": "経路上の食い違い",
+        "opposed": "対立",
+        "oneSeat": "一席に集中",
+        "thinLoadBearing": "弱いのに重いもの"
+      },
+      "askTo": "聞く相手：{seats}",
+      "answer": "{says}：{answer}"
+    },
+    "promises": {
+      "title": "約束",
+      "mineCounts": "渡すもの{give}・受け取るもの{receive}",
+      "give": "渡すもの",
+      "receive": "受け取るもの",
+      "me": "自分",
+      "parties": "{from} → {to}",
+      "today": "今日",
+      "dayLine": "期限別の約束（今日を表示）"
+    },
+    "seat": {
+      "question": "どの席が自分の席ですか？選ぶと、約束ごとに渡すものと受け取るものを分けて表示します。",
+      "chosen": "自分の席",
+      "choose": "自分の席を選ぶ",
+      "none": "未設定"
+    },
+    "new": {
+      "title": "直近7日間に入ったもの",
+      "since": "{date}から",
+      "more": "{total}件中{shown}件"
+    },
+    "ask": {
+      "title": "聞くこと",
+      "onRisk": "崩れそうなことに関係",
+      "all": "全{total}件",
+      "seat": "{seat}{count}件",
+      "beforeMeeting": "{seat}と会う前に"
+    },
+    "drafts": {
+      "title": "待っている下書き"
+    },
+    "unread": {
+      "title": "まだ読んでいない資料"
+    },
+    "calm": {
+      "sentence": "直近7日間に入ったものも、期限を過ぎた約束もありません",
+      "nextDays": "これからの5日間",
+      "noneNew": "新着なし"
+    }
+  },
+  "steps": {
+    "firm": "確か",
+    "stated": "普通",
+    "thin": "弱い",
+    "differ": "食い違い",
+    "why": {
+      "differ": "話が食い違っています：{answers}",
+      "fresh": "根拠{voices}件、最新は{date}",
+      "stale": "根拠{voices}件、最新は{date}、{window}日より前"
+    }
   }
 }
