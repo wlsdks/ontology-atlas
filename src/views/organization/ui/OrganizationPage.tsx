@@ -857,7 +857,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                   ) : null}
                 </div>
               ) : null}
-              <div className="grid min-w-0 gap-6 @[44rem]/organization:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]">
+              <div className="grid min-w-0 gap-6 @[44rem]/organization:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)] @[72rem]/organization:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] @[72rem]/organization:gap-8">
                 <div className="flex min-w-0 flex-col gap-2">
                   <OrganizationListHeading selection={selection} count={listCount} onShowEverything={() => select('everything')} />
                   <OrganizationList

@@ -27,12 +27,12 @@ const MEASURES: OrganizationMeasures = {
   goalsWithout: [{ slug: 'organization/goals/payouts', title: 'Hold payouts' }],
 };
 
-function List() {
+function List({ onAddMeasure }: { onAddMeasure?: (goal: { slug: string; title: string }) => void }) {
   const [selected, setSelected] = useState<string | null>('organization/goals/faster#days to decide');
   return (
     <IntlProvider locale="ko" messages={koMessages}>
       <p data-testid="selected">{selected}</p>
-      <MeasureList measures={MEASURES} selected={selected} onSelect={setSelected} today="2026-12-05" amount={(value, unit) => `${value} ${unit}`} />
+      <MeasureList measures={MEASURES} selected={selected} onSelect={setSelected} onAddMeasure={onAddMeasure} today="2026-12-05" amount={(value, unit) => `${value} ${unit}`} />
     </IntlProvider>
   );
 }
@@ -62,9 +62,17 @@ describe('the list of measures', () => {
     expect(first.getAttribute('aria-current')).toBe('true');
   });
 
-  it('lists the goals without a measure last, by title only', () => {
-    render(<List />);
+  it('lists the goals without a measure last, each with the action that gives it its first measure', () => {
+    const asked: { slug: string; title: string }[] = [];
+    render(<List onAddMeasure={(goal) => asked.push(goal)} />);
     expect(screen.getByTestId('measure-goals-without').textContent).toContain('Hold payouts');
     expect(screen.getAllByTestId('measure-row')).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('measure-goal-add'));
+    expect(asked).toEqual([{ slug: 'organization/goals/payouts', title: 'Hold payouts' }]);
+  });
+
+  it('offers no first measure while no folder can be written', () => {
+    render(<List />);
+    expect(screen.getByTestId('measure-goal-add')).toHaveProperty('disabled', true);
   });
 });

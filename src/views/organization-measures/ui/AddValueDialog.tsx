@@ -209,7 +209,7 @@ export function AddValueDialog({
         />
 
         <Textarea
-          label={t('map.hand.sentence')}
+          label={t('measures.sentenceLabel')}
           placeholder={t('measures.addValue.sentencePlaceholder')}
           rows={2}
           autoGrow
