@@ -24,6 +24,11 @@ import { TypeGlyph } from './type-mark';
  * relation start their text on one line: a relation's box shows its edge only when it is marked.
  */
 const DETAIL_BLOCK = 'border border-transparent px-3';
+/**
+ * Where the detail's blocks (a goal's measures, each relation, the open questions) are laid: one column, and two
+ * once the detail itself is wide enough for two readable ones, so a wide window is used and no block is split.
+ */
+const DETAIL_FLOW = 'flex min-w-0 flex-col gap-5 @[60rem]/detail:block @[60rem]/detail:columns-2 @[60rem]/detail:gap-x-8 @[60rem]/detail:[&>*]:mb-5 @[60rem]/detail:[&>*]:break-inside-avoid';
 
 /** The newest ruling among an answer's claims. */
 function ruledOutOn(answer: OverviewAnswer): string {
@@ -100,7 +105,7 @@ export function OrganizationDetail({
       aria-live="polite"
       data-testid="organization-detail"
       data-slug={document.slug}
-      className="flex min-w-0 max-w-[var(--measure-prose)] flex-col gap-5 pb-6"
+      className="@container/detail flex min-w-0 flex-col gap-5 pb-6"
     >
       <div data-detail-title className={cn(DETAIL_BLOCK, 'sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1')}>
         {back ? (
@@ -117,7 +122,7 @@ export function OrganizationDetail({
         </h2>
       </div>
       <header className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-1.5')}>
-        {document.summary ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
+        {document.summary ? <p className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
           {rootPath ? (
             <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`)} className={linkClass}>
@@ -129,40 +134,42 @@ export function OrganizationDetail({
           <p data-testid="organization-detail-reading" className="text-label text-[color:var(--color-text-tertiary)]">{t('hasReading')}</p>
         ) : null}
       </header>
-      <GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} />
-      {document.relations.map((relation) => (
-        <RelationBlock
-          key={relation.says}
-          relation={relation}
-          marked={marks.relation === relation.says}
-          differs={differing.has(relation.says)}
-          documents={documents}
-          titleOf={titleOf}
-          rulingBlockedReason={rulingBlockedReason}
-          onRule={(answer) => onRule(relation, answer)}
-          onShowDocument={onShowDocument}
-        />
-      ))}
-      {document.openQuestions.length > 0 ? (
-        <div
-          data-testid="organization-detail-questions"
-          className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-2 rounded-card py-2.5', marks.questions && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]')}
-        >
-          <h3 className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('openQuestions')}</h3>
-          <ul className="flex min-w-0 flex-col gap-2">
-            {document.openQuestions.map((question, index) => (
-              <li key={index} className="flex min-w-0 flex-col gap-0.5">
-                <span className="break-words text-body text-[color:var(--color-text-primary)]">{question.text}</span>
-                {question.ask ? (
-                  <button type="button" onClick={() => onShowDocument(question.ask!)} className={cn(linkClass, 'self-start')}>
-                    {titleOf(question.ask)}
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <div className={DETAIL_FLOW}>
+        <GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} />
+        {document.relations.map((relation) => (
+          <RelationBlock
+            key={relation.says}
+            relation={relation}
+            marked={marks.relation === relation.says}
+            differs={differing.has(relation.says)}
+            documents={documents}
+            titleOf={titleOf}
+            rulingBlockedReason={rulingBlockedReason}
+            onRule={(answer) => onRule(relation, answer)}
+            onShowDocument={onShowDocument}
+          />
+        ))}
+        {document.openQuestions.length > 0 ? (
+          <div
+            data-testid="organization-detail-questions"
+            className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-2 rounded-card py-2.5', marks.questions && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]')}
+          >
+            <h3 className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('openQuestions')}</h3>
+            <ul className="flex min-w-0 flex-col gap-2">
+              {document.openQuestions.map((question, index) => (
+                <li key={index} className="flex min-w-0 flex-col gap-0.5">
+                  <span className="break-words text-body text-[color:var(--color-text-primary)]">{question.text}</span>
+                  {question.ask ? (
+                    <button type="button" onClick={() => onShowDocument(question.ask!)} className={cn(linkClass, 'self-start')}>
+                      {titleOf(question.ask)}
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

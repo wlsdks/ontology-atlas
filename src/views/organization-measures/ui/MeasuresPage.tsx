@@ -14,7 +14,7 @@ import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
 import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
@@ -143,7 +143,8 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
   );
   const place = findMeasuresPlace(state);
   // The header's action has no room for what leaves the computer: the line stands under the action,
-  // at the page's right edge on the arrival line's row, and the action names it as its description.
+  // at the page's right edge beside the lede, opens with the action's own name, and the action names
+  // it as its description.
   const headerTransfer = place === 'header' && find.dockReady;
   const findAction = place ? (
     <FindMeasuresAction
@@ -225,7 +226,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                           onClick={() => setAdding({ goal: { slug: goal.slug, title: goal.title }, measure: null })}
                           className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor flex-none')}
                         >
-                          {t('measures.addValue.button')}
+                          {t('measures.addValue.newButton')}
                         </button>
                       </span>
                     ))}
@@ -242,16 +243,15 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
             />
           ) : state === 'rows' && read.value ? (
             <div className="@container/measures flex min-w-0 flex-1 flex-col gap-4">
-              {arrivalLine || headerTransfer ? (
-                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  {arrivalLine}
-                  {headerTransfer ? (
-                    <p id={HEADER_TRANSFER_ID} data-testid="measures-find-transfer" className="ml-auto text-right text-label leading-label text-[color:var(--color-text-tertiary)]">
-                      {t('transfer')}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-8 gap-y-2">
+                <p data-testid="measures-lede" className={`max-w-prose ${PAGE_LEDE}`}>{t('measures.lede')}</p>
+                {headerTransfer ? (
+                  <p id={HEADER_TRANSFER_ID} data-testid="measures-find-transfer" className="max-w-[28rem] text-label leading-label text-[color:var(--color-text-tertiary)]">
+                    {t('measures.findLead', { action: t('measures.findMore') })} {t('transfer')}
+                  </p>
+                ) : null}
+              </div>
+              {arrivalLine}
               {read.staleAfterFailure ? (
                 <p data-testid="measures-kept" role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
                   {t('measures.readFailedKept')}
@@ -259,7 +259,14 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
               ) : null}
               <div className="grid min-w-0 flex-1 gap-8 @[48rem]/measures:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
                 <nav aria-label={t('measures.title')} className="min-w-0 @[48rem]/measures:sticky @[48rem]/measures:top-19 @[48rem]/measures:self-start">
-                  <MeasureList measures={read.value} selected={shown?.key ?? null} onSelect={select} today={today} amount={amount} />
+                  <MeasureList
+                    measures={read.value}
+                    selected={shown?.key ?? null}
+                    onSelect={select}
+                    onAddMeasure={rootPath === null ? undefined : (goal) => setAdding({ goal, measure: null })}
+                    today={today}
+                    amount={amount}
+                  />
                 </nav>
                 <section aria-labelledby="measure-name" className="flex min-w-0 flex-col gap-4">
                   {shown ? (

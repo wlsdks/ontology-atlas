@@ -242,7 +242,7 @@ export function OrganizationDrawing({
       aria-label={t('title')}
       data-testid="organization-drawing"
       data-running={running || undefined}
-      className="grid min-w-0 gap-x-8 gap-y-4 @[60rem]/organization:grid-cols-[38.75rem_minmax(12rem,15rem)]"
+      className="grid min-w-0 gap-x-8 gap-y-4 @[60rem]/organization:grid-cols-[38.75rem_minmax(12rem,1fr)]"
     >
       <div className="relative h-[13.5rem] w-[38.75rem] max-w-full flex-none">
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden className="absolute inset-0 h-full w-full overflow-visible">
@@ -292,7 +292,7 @@ export function OrganizationDrawing({
           </div>
         ) : null}
       </div>
-      <div className="grid min-w-0 grid-cols-3 gap-2 @[60rem]/organization:grid-cols-1 @[60rem]/organization:self-center">
+      <div className="grid min-w-0 grid-cols-3 gap-2 @[60rem]/organization:grid-cols-1 @[60rem]/organization:self-center @[72rem]/organization:grid-cols-3 @[72rem]/organization:gap-3">
         {figure('secondhand')}
         {figure('notKnown')}
         {figure('pastDue')}
