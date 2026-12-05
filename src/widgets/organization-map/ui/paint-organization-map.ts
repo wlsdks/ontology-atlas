@@ -34,6 +34,17 @@ export interface OrganizationMapPaint {
   textWidths?: Map<string, number>;
   /** The relation being drawn: from a document to the pointer or the target, in world units. */
   pending?: { from: MapPoint; to: MapPoint } | null;
+  /** Filled with what this frame drew, for the testability state; absent in the frame loop. */
+  report?: OrganizationMapFrameReport | null;
+}
+
+/** What one frame drew, in canvas pixels: read by automation, never by the painter itself. */
+export interface OrganizationMapFrameReport {
+  documents: Array<{ slug: string; type: OrganizationMapDocument['type']; x: number; y: number; diameterPx: number; glyphPx: number }>;
+  links: Array<{ from: string; to: string; x1: number; y1: number; x2: number; y2: number; patterned: boolean }>;
+  /** Each drawn word's box: a title by its document, a line name by its two ends. */
+  titles: Array<{ slug: string; left: number; top: number; right: number; bottom: number; backingAlpha: number }>;
+  labels: Array<{ from: string; to: string }>;
 }
 
 const LINK_WIDTH_PX = 1;
@@ -135,12 +146,14 @@ function paintLink(paint: OrganizationMapPaint, link: OrganizationMapLink, from:
   ctx.strokeStyle = link.differs ? tokens.ink.differs : lit ? tokens.ink.linkLit : tokens.ink.link;
   ctx.lineWidth = width;
   ctx.lineCap = stroke === 'dotted' ? 'round' : 'butt';
-  ctx.setLineDash(strokeDash(stroke, width));
+  const dash = strokeDash(stroke, width);
+  ctx.setLineDash(dash);
   ctx.beginPath();
   ctx.moveTo(from.x, from.y);
   ctx.lineTo(to.x, to.y);
   ctx.stroke();
   ctx.setLineDash([]);
+  paint.report?.links.push({ from: link.from, to: link.to, x1: from.x, y1: from.y, x2: to.x, y2: to.y, patterned: dash.length > 0 });
   if (!link.differs) return;
   const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
   ctx.fillStyle = tokens.ink.ground;
@@ -176,6 +189,7 @@ function paintNode(paint: OrganizationMapPaint, document: OrganizationMapDocumen
   ctx.lineWidth = NODE_RING_WIDTH_PX;
   ctx.stroke();
   const glyph = dot ? null : typeGlyphPath(document.type);
+  paint.report?.documents.push({ slug: document.slug, type: document.type, x: at.x, y: at.y, diameterPx: r * 2, glyphPx: dot ? 0 : r * GLYPH_SHARE_OF_RADIUS });
   if (glyph) {
     const side = r * GLYPH_SHARE_OF_RADIUS;
     const k = side / GLYPH_UNITS;
@@ -347,6 +361,7 @@ function paintWords(
       ctx.globalAlpha = emphasis * TITLE_BACKING_ALPHA;
       ctx.fillStyle = tokens.ink.ground;
       ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+      paint.report?.titles.push({ slug: word.slug, left: box.left, top: box.top, right: box.right, bottom: box.bottom, backingAlpha: ctx.globalAlpha });
       ctx.globalAlpha = emphasis;
       ctx.font = titleFont;
       ctx.textBaseline = 'top';
@@ -355,6 +370,7 @@ function paintWords(
         ctx.fillText(line, word.at.x, word.at.y + index * lineHeight);
       });
     } else {
+      paint.report?.labels.push({ from: word.link.from, to: word.link.to });
       ctx.globalAlpha = LABEL_BACKING_ALPHA;
       ctx.fillStyle = tokens.ink.ground;
       ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);

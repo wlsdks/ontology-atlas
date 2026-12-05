@@ -48,7 +48,7 @@ import {
 import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
 import { forgetRemovedEmphasis, litSet, stepEmphasis, stubAngles } from '../model/map-focus';
-import { paintOrganizationMap } from './paint-organization-map';
+import { paintOrganizationMap, type OrganizationMapFrameReport } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
 
@@ -219,7 +219,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
       paint();
       return moving;
     };
-    const paint = () => {
+    const paint = (report: OrganizationMapFrameReport | null = null) => {
       const context = canvas.getContext('2d');
       if (!context || state.viewport.width === 0) return;
       paintOrganizationMap({
@@ -240,6 +240,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         typeLabel: state.props.typeLabel,
         textWidths: state.textWidths,
         pending: pendingLine(state),
+        report,
       });
     };
     const loop = createFrameLoop(frame, {
@@ -256,6 +257,12 @@ export function OrganizationMap(props: OrganizationMapProps) {
         return { x: rect.left + at.x, y: rect.top + at.y };
       },
       isAsleep: () => loop.isAsleep(),
+      frame: () => {
+        const report: OrganizationMapFrameReport = { documents: [], links: [], titles: [], labels: [] };
+        paint(report);
+        const rect = canvas.getBoundingClientRect();
+        return { ...report, canvas: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } };
+      },
     };
     const resize = () => {
       const rect = container.getBoundingClientRect();
