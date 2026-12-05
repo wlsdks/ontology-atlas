@@ -193,9 +193,16 @@ disagreement.
   quote: "The policy number was already on the form, so the clerk sent it straight to the warehouse desk"
 ```
 
-- A `then` joins two steps of one process: both `part_of` the same work, or one is that work
-  itself when a source gives no finer step. Never a `then` to its own document, and never a
-  `part_of` that makes a work part of itself, directly or through other steps.
+- A `then` joins two steps of one process: both `part_of` the same work. Never a `then` from or
+  to the process itself, never one to its own document, and never a `part_of` that makes a work
+  part of itself, directly or through other steps.
+- The quote of a `then` gives the order: an arrow such as "A → B", a sentence with then, after
+  or next, or, in a numbered list the source introduces as an order, the numbered line of the
+  step the case goes to.
+- When a source says a step happens only in some cases, or is skipped, but not after which step,
+  write no `then`: write an open question on that step asking after which step, naming the seat
+  to ask when the source names one.
+- Write a step's `done_by` only when a source says it for that step.
 - Keep the paths apart: what a manual or a policy says is one set of `then` claims with
   `basis: written`; what someone said, or what the engineer watched, is another, with its own
   basis, even where the two agree.
