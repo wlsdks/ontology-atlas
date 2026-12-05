@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { OverviewAnswer, OverviewClaim, OverviewDocument, OverviewRelation } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import type { OrganizationMapDocument, OrganizationMapLink } from '@/widgets/organization-map';
 
-import { connectionsOf, documentPanelModel } from './document-panel';
+import { connectionsOf, documentPanelModel, readableQuote } from './document-panel';
 
 const COMMITMENT = 'organization/commitments/ledger-access';
 const ENGINEER = 'organization/roles/engineer';
@@ -99,5 +99,25 @@ describe('the map panel of one document', () => {
     expect(model.sources.map((source) => source.quote)).toEqual(['Sentence 3.', 'Sentence 1.', 'Sentence 2.']);
     expect(model.moreSources).toBe(1);
     expect(model.openQuestions).toBe(2);
+  });
+});
+
+describe('a quote as the panel shows it', () => {
+  it('shows a Markdown table row as its cells without the pipes, a separator row as nothing, and any other quote as it is', () => {
+    expect(readableQuote('| Claims team | Claims lead | approves |')).toBe('Claims team · Claims lead · approves');
+    expect(readableQuote('|---|:---:|')).toBe('');
+    expect(readableQuote('The lead approves over 100,000.')).toBe('The lead approves over 100,000.');
+  });
+});
+
+describe('lines arriving at a document', () => {
+  it('stands one relation’s arrivals together, in the order each relation first arrives, so its name is said once', () => {
+    const lines = [link(ENGINEER, 'uses', LEDGER), link(COMMITMENT, 'about', LEDGER), link(FINANCE_LEAD, 'uses', LEDGER)];
+    const model = documentPanelModel(null, connectionsOf(LEDGER, lines, drawn));
+    expect(model.arriving.map((line) => [line.link.says, line.neighbour.slug])).toEqual([
+      ['uses', ENGINEER],
+      ['uses', FINANCE_LEAD],
+      ['about', COMMITMENT],
+    ]);
   });
 });
