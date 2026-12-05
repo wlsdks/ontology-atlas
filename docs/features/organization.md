@@ -968,6 +968,94 @@ a hand write: such a measure is refused.
 A toast says Target set with **Undo**; the verdict sentence then speaks of the
 target.
 
+## How sure, what might break, and Today's answer
+
+Three answers the crate computes from the claims a folder already holds
+([the plan](../specs/2026-12-05-organization-today.md)): a step for every
+standing answer, the risks, and Today's one read. No screen draws them yet:
+the Today tab, the step marks and "I checked this" are later slices.
+
+### How sure
+
+Every standing answer gets one step and its reasons, never a number. A
+**voice** is one independent account among the answer's standing claims:
+seeing is the engineer's one voice, a `said` claim is its speaker's, a
+`written` claim is its source file's. A said voice is on its **own ground**
+when the document is the speaker's seat or unit, when that seat or unit does,
+owns, decides or promised it (its standing `done_by`, `owned_by`,
+`decided_by` or `promised_by`), or when the claim is a stance on a goal
+naming that seat or unit, as the secondhand signal reads a stance. An answer
+is **fresh** when its newest standing claim is at most 60 days old
+(`FRESH_WINDOW_DAYS`): 60 days is fresh, 61 is not.
+
+| Step | First that holds |
+|---|---|
+| `differ` | the relation takes one answer at a time and accounts differ there (the overview's own signal) |
+| `firm` | fresh, and seen or at least two voices |
+| `stated` | fresh with one voice that is written or on its own ground; or firm but no longer fresh |
+| `thin` | anything else |
+
+The reasons are data: each voice (basis, the speaker's role when said, the
+file when written, its newest day, its own ground), the newest day, how many
+days old and whether fresh, and for `differ` every standing answer of the
+place with its voices. `organization_certainty(rootPath, today)` answers
+every standing answer of the folder in Organization's order, for the marks
+that will show without Today.
+
+### What might break
+
+| Kind | When | Seats to ask |
+|---|---|---|
+| `blocked` | an open promise past its due day, or due within two days (today counts as zero) | its standing promisers |
+| `differingOnPath` | a decision some work `needs` or a system some work `uses` where accounts differ, its decider is not known, or no access grant stands | the speakers behind the differing answers and the seats those answers name; where nothing stands, the seats its open questions ask |
+| `opposed` | a goal with a standing `opposed_by`, or two goals one of which `pulls_against` the other | those that oppose and those that want |
+| `oneSeat` | a role that is the standing decider of three or more decisions, or the only access grant of a system some work uses | none |
+| `thinLoadBearing` | a thin answer on a document four or more other documents link to | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
+
+The state words hold no step between `promised` and `done`, so every open
+promise counts as one whose state has not moved. Each risk names what it is
+about (the first document is its subject), its reasons as the answers it
+rests on with their steps (an answer of `null` where nothing stands), the
+seats to ask, how many documents link to its subject, and for a blocked
+promise the days late or until. Order: blocked by days late, then those due
+soonest; then the other kinds in the table's order, each by how many
+documents link to its subject, most first. The thresholds are named
+constants (`DUE_SOON_DAYS`, `ONE_SEAT_DECISIONS`, `LOAD_BEARING_LINKS`). No
+kind reads who holds a seat.
+
+### What Today's answer holds
+
+`organization_today(rootPath, today, since, seat)` reads the folder on the
+read pool. `since` is the day the person last looked (`null` on the first
+open) and `seat` the role they said is theirs (`null` when not said; a slug
+that names no role of the folder is no seat). A `today` or `since` that is
+not a date is refused as `organization-bad-today` or
+`organization-bad-since`.
+
+- **Risks**, in the order above.
+- **Promises**: every open promise with from, to, due day, state, days late
+  or days until, and `mine` as `give` or `receive` once the seat is known;
+  past due first, then by due day, those with no day last.
+- **New since**: the standing answers whose newest claim arrived on or after
+  `since`, each with its step, latest first. A claim arrives on the later of
+  its own `when` and the first day the read log lists its source: a manual
+  dated months ago but read this week is new, and a claim whose source no
+  read entry lists arrives on its own day. On the first open the count runs
+  from the folder's first read day, and says so (`fromFirstRead`).
+- **To ask**: at most four open questions, those on a document a risk is
+  about first, each with the seat its `(ask …)` names; the total of every
+  open question; and how many name each seat.
+- **Drafts waiting**: the deliverables with no `## Mine` yet, newest first.
+- **Sources unread**, as the overview counts them.
+- **Calm**: on a day with nothing new and no promise past due, the open
+  promises due within the next five days.
+
+The golden answers for the fixture folder
+`src-tauri/crates/organization-documents/tests/fixtures/today-folder` on
+2026-12-10 are `organization-certainty.json` and `organization-today.json`
+beside it (`tests/fixture_today.rs`); the e2e bridge answers both commands
+from them.
+
 ## Kept apart from code
 
 An organization document never carries `kind:`, so the map, the concept count

@@ -106,6 +106,22 @@ pub fn folder_signals(folder: &FolderRead, today: &str) -> Signals {
     signals(&documents, today)
 }
 
+/// The files under `sources/` that no claim cites and no read entry of the log names, in name
+/// order. Linear in the claims and the files.
+pub(crate) fn sources_unread(folder: &FolderRead) -> Vec<String> {
+    let cited: BTreeSet<&str> = folder
+        .documents
+        .iter()
+        .flat_map(|read| crate::document_judgement::cited_sources(&read.document))
+        .collect();
+    folder
+        .source_files
+        .iter()
+        .filter(|path| !cited.contains(path.as_str()) && !folder.logged_sources.contains(*path))
+        .cloned()
+        .collect()
+}
+
 /// The overview of a judged folder on `today`.
 pub fn overview(folder: &FolderRead, today: &str) -> Overview {
     let signals = folder_signals(folder, today);
@@ -131,17 +147,7 @@ pub fn overview(folder: &FolderRead, today: &str) -> Overview {
             })
         })
         .collect();
-    let cited: BTreeSet<&str> = folder
-        .documents
-        .iter()
-        .flat_map(|read| crate::document_judgement::cited_sources(&read.document))
-        .collect();
-    let sources_unread = folder
-        .source_files
-        .iter()
-        .filter(|path| !cited.contains(path.as_str()) && !folder.logged_sources.contains(*path))
-        .cloned()
-        .collect();
+    let sources_unread = sources_unread(folder);
     let mut problems = folder.unreadable.clone();
     problems.extend(
         folder
