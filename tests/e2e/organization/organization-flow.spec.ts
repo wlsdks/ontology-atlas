@@ -23,7 +23,7 @@ test.describe("organization flow", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openOrganization(page, OVERVIEW);
     const rail = page.locator('[data-testid^="app-nav-rail-item-"]');
-    await expect.poll(async () => (await rail.evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")))).slice(0, 2)).toEqual(["app-nav-rail-item-organizationMap", "app-nav-rail-item-flow"]);
+    await expect.poll(async () => (await rail.evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")))).slice(0, 3)).toEqual(["app-nav-rail-item-today", "app-nav-rail-item-organizationMap", "app-nav-rail-item-flow"]);
     await page.getByTestId("app-nav-rail-item-flow").click();
     await page.waitForURL(/\/en\/flow\/$/);
     const screen = page.getByTestId("flow");
