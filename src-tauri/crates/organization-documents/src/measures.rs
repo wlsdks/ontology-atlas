@@ -97,12 +97,13 @@ pub struct MeasureVerdict {
 }
 
 /// A line under the chart: what the sources above call a failure of the comparison. Listed in
-/// this order; the first five turn a would-be `met` into `cannot-say`.
+/// this order; the first six turn a would-be `met` into `cannot-say`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum MeasureCaution {
     NotDefined,
     DefinitionsDiffer,
+    TargetsDiffer,
     DefinitionChanged {
         date: String,
     },
@@ -131,6 +132,7 @@ impl MeasureCaution {
             self,
             Self::NotDefined
                 | Self::DefinitionsDiffer
+                | Self::TargetsDiffer
                 | Self::DefinitionChanged { .. }
                 | Self::OneReading
                 | Self::BaselineSaid { .. }
@@ -230,29 +232,62 @@ struct FolderContext<'a> {
 }
 
 impl<'a> FolderContext<'a> {
-    /// The claims of `group` that stand on `today`, with one answer at a time or each standing for
-    /// itself, by the signals' rule.
-    fn standing(&self, group: &[&'a MeasureClaim], one_at_a_time: bool) -> Vec<&'a MeasureClaim> {
-        let claims: Vec<&Claim> = group.iter().map(|claim| &claim.claim).collect();
+    /// The claims of `group` that stand on `day`, with one answer at a time or each standing for
+    /// itself, by the signals' rule; a claim dated after `day` has not been said yet.
+    fn standing_on(
+        &self,
+        group: &[&'a MeasureClaim],
+        one_at_a_time: bool,
+        day: &str,
+    ) -> Vec<&'a MeasureClaim> {
+        let said: Vec<&'a MeasureClaim> = group
+            .iter()
+            .copied()
+            .filter(|claim| claim.claim.when.as_str() <= day)
+            .collect();
+        let claims: Vec<&Claim> = said.iter().map(|claim| &claim.claim).collect();
         let status = standing_of(
             &claims,
             one_at_a_time,
             &HashMap::new(),
-            self.today,
+            day,
             &self.one_holder,
         );
-        group
-            .iter()
+        said.into_iter()
             .zip(status)
             .filter(|(_, why)| why.is_none())
-            .map(|(claim, _)| *claim)
+            .map(|(claim, _)| claim)
             .collect()
+    }
+
+    fn standing(&self, group: &[&'a MeasureClaim], one_at_a_time: bool) -> Vec<&'a MeasureClaim> {
+        self.standing_on(group, one_at_a_time, self.today)
     }
 
     fn role_title(&self, by: Option<&str>) -> Option<String> {
         let read = self.folder.document(by?)?;
         read.document.text("title").map(str::to_string)
     }
+}
+
+/// A text that sorts after every date before `day` and before `day` itself, so that the claims
+/// standing on it are those standing the day before. Dates are `YYYY-MM-DD` and end in a digit.
+fn just_before(day: &str) -> String {
+    let mut bytes = day.as_bytes().to_vec();
+    if let Some(last) = bytes.last_mut() {
+        *last = last.saturating_sub(1);
+    }
+    String::from_utf8(bytes).unwrap_or_default()
+}
+
+/// Whether two definitions count the same thing: the same text and the same unit.
+fn counts_the_same(left: &MeasureClaim, right: &MeasureClaim) -> bool {
+    left.claim.answer == right.claim.answer && left.unit == right.unit
+}
+
+/// Whether two targets ask the same: the same bound, value and judged day.
+fn sets_the_same_target(left: &MeasureClaim, right: &MeasureClaim) -> bool {
+    left.word == right.word && left.number == right.number && left.judged == right.judged
 }
 
 /// By day, then by the order in the file.
@@ -275,11 +310,7 @@ fn measure(
     by_day(&mut definitions);
     let mut targets = context.standing(&claims.targets, true);
     by_day(&mut targets);
-    let mut standing_readings: Vec<&MeasureClaim> = context
-        .standing(&claims.readings, false)
-        .into_iter()
-        .filter(|claim| claim.claim.when.as_str() <= today)
-        .collect();
+    let mut standing_readings: Vec<&MeasureClaim> = context.standing(&claims.readings, false);
     by_day(&mut standing_readings);
     let readings: Vec<(&MeasureClaim, f64)> = standing_readings
         .into_iter()
@@ -303,8 +334,16 @@ fn measure(
             .definitions
             .iter()
             .filter(|claim| claim.claim.ruled_out.is_none())
+            .filter(|claim| {
+                let when = claim.claim.when.as_str();
+                when > first.claim.when.as_str() && when <= last.claim.when.as_str()
+            })
+            .filter(|claim| {
+                let before =
+                    context.standing_on(&claims.definitions, true, &just_before(&claim.claim.when));
+                !before.is_empty() && !before.iter().any(|held| counts_the_same(held, claim))
+            })
             .map(|claim| claim.claim.when.as_str())
-            .filter(|when| *when > first.claim.when.as_str() && *when <= last.claim.when.as_str())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .map(str::to_string)
@@ -322,6 +361,14 @@ fn measure(
         .collect();
     if distinct_definitions.len() > 1 {
         cautions.push(MeasureCaution::DefinitionsDiffer);
+    }
+    if let Some(first) = targets.first() {
+        if targets
+            .iter()
+            .any(|claim| !sets_the_same_target(claim, first))
+        {
+            cautions.push(MeasureCaution::TargetsDiffer);
+        }
     }
     for date in &definition_changes {
         cautions.push(MeasureCaution::DefinitionChanged { date: date.clone() });
@@ -449,7 +496,8 @@ fn measure(
 }
 
 /// The measures of every goal of `folder` on `today` (`YYYY-MM-DD`): goals in the folder's order,
-/// as the overview lists them. Linear in the goals' measure claims, with a sort per measure.
+/// as the overview lists them. Per measure, a sort of its claims and, for each definition dated
+/// inside its readings, the standing rule over its definitions again: quadratic in definitions.
 pub fn organization_measures(folder: &FolderRead, today: &str) -> OrganizationMeasures {
     let documents: Vec<SignalDocument<'_>> = folder
         .documents
@@ -501,7 +549,8 @@ pub fn organization_measures(folder: &FolderRead, today: &str) -> OrganizationMe
             });
             continue;
         }
-        // The goals this one pulls against or that pull against it, in the folder's order.
+        // The goals this one pulls against or that pull against it, in the folder's order. Each
+        // other goal's check scans the goal list again: G * (G + P) per goal, cubic in goals.
         let unbalanced: Vec<String> = pulls
             .iter()
             .filter(|(other, targets)| {
@@ -880,6 +929,127 @@ mod tests {
             );
             assert_eq!(measure.verdict.kind, Met, "{outside}");
         }
+    }
+
+    #[test]
+    fn a_definition_said_again_or_first_written_after_the_baseline_is_no_change() {
+        let mut again = met();
+        again.push(claim(
+            "measure",
+            "days from receipt to decision",
+            "2026-11-20",
+            &[("unit", "days"), ("source", "sources/other.md")],
+        ));
+        let measure = measure_of(&again);
+        assert_eq!(measure.definition_changes, Vec::<String>::new());
+        assert_eq!(cautions_of(&again), (vec![], Met));
+
+        let written_late: Vec<String> = met()
+            .into_iter()
+            .skip(1)
+            .chain([definition("2026-11-20")])
+            .collect();
+        let measure = measure_of(&written_late);
+        assert_eq!(measure.definition_changes, Vec::<String>::new());
+        assert_eq!(cautions_of(&written_late), (vec![], Met));
+
+        // The neighbour: the same text in another unit is a change.
+        let mut other_unit = met();
+        other_unit.push(claim(
+            "measure",
+            "days from receipt to decision",
+            "2026-11-20",
+            &[("unit", "hours"), ("since", "2026-11-20")],
+        ));
+        let measure = measure_of(&other_unit);
+        assert_eq!(measure.definition_changes, ["2026-11-20"]);
+        assert_eq!(measure.verdict.kind, CannotSay);
+    }
+
+    #[test]
+    fn two_standing_targets_that_ask_differently_differ_and_the_first_by_date_is_the_target() {
+        let mut two = met();
+        two.push(claim(
+            "at_most",
+            "12",
+            "2026-10-02",
+            &[("judged", "2026-12-01"), ("source", "sources/other.md")],
+        ));
+        let measure = measure_of(&two);
+        assert_eq!(measure.cautions, [MeasureCaution::TargetsDiffer]);
+        assert_eq!(measure.verdict.kind, CannotSay);
+        let target = measure
+            .target
+            .as_ref()
+            .map(|target| (target.value.0, target.when.as_str()));
+        assert_eq!(target, Some((10.0, "2026-10-01")));
+
+        let mut agreeing = met();
+        agreeing.push(claim(
+            "at_most",
+            "10",
+            "2026-10-02",
+            &[("judged", "2026-12-01"), ("source", "sources/other.md")],
+        ));
+        assert_eq!(cautions_of(&agreeing), (vec![], Met));
+        let mut other_day = met();
+        other_day.push(claim(
+            "at_most",
+            "10",
+            "2026-10-02",
+            &[("judged", "2026-12-02"), ("source", "sources/other.md")],
+        ));
+        assert_eq!(
+            cautions_of(&other_day),
+            (vec![MeasureCaution::TargetsDiffer], CannotSay)
+        );
+    }
+
+    #[test]
+    fn a_definition_or_target_dated_after_today_does_not_stand_yet() {
+        let mut later_target = met();
+        later_target.push(claim(
+            "at_least",
+            "100",
+            "2026-12-21",
+            &[("since", "2026-12-21"), ("judged", "2026-12-01")],
+        ));
+        let measure = measure_of(&later_target);
+        let target = measure
+            .target
+            .as_ref()
+            .map(|target| (target.bound, target.value.0));
+        assert_eq!(target, Some((TargetBound::AtMost, 10.0)));
+        assert_eq!(measure.verdict.kind, Met);
+
+        let mut later_definition = met();
+        later_definition.push(claim(
+            "measure",
+            "days from receipt to payment",
+            "2026-12-21",
+            &[("since", "2026-12-21")],
+        ));
+        let measure = measure_of(&later_definition);
+        assert_eq!(
+            measure.counted.as_deref(),
+            Some("days from receipt to decision")
+        );
+        assert_eq!(measure.cautions, []);
+
+        // The neighbour: the same target dated today stands and replaces the older one.
+        let mut today_target = met();
+        today_target.push(claim(
+            "at_least",
+            "100",
+            TODAY,
+            &[("since", TODAY), ("judged", "2026-12-01")],
+        ));
+        let measure = measure_of(&today_target);
+        let target = measure
+            .target
+            .as_ref()
+            .map(|target| (target.bound, target.value.0));
+        assert_eq!(target, Some((TargetBound::AtLeast, 100.0)));
     }
 
     #[test]

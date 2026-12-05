@@ -157,6 +157,9 @@ Measures. A reading cited from a deliverable is the last slice.
 
 Computed in Rust (`organization-documents`), from the folder as it is on the given day.
 
+A claim dated after today has not been said yet: no reading, definition or target dated
+after today stands.
+
 **Baseline**: the earliest reading. **Latest**: the last reading on or before today.
 **Judged reading**: when the target has a `judged` day that has passed, the first reading made
 on or after that day (so a reading taken the week after counts, and one taken a month before
@@ -180,7 +183,8 @@ never stands in for it).
 |---|---|---|
 | `not-defined` * | readings or a target, and no standing `measure` claim | What is counted has not been written down. |
 | `definitions-differ` * | two standing definitions | Two sources define it differently. |
-| `definition-changed` * | a `measure` claim dated after the baseline and on or before the latest reading | The definition changed on {date}: values before and after are not the same count. |
+| `targets-differ` * | two standing targets that differ in bound, value or judged day | The sources give different targets. |
+| `definition-changed` * | a `measure` claim dated after the baseline and on or before the latest reading whose text or unit differs from every definition standing the day before; a first definition written after the baseline, or the same text and unit said again, is no change | The definition changed on {date}: values before and after are not the same count. |
 | `one-reading` * | exactly one reading | One value so far: there is nothing to compare it with. |
 | `baseline-said` * | the baseline is `said` and the latest reading is not | The baseline is what {role} said; the latest value was {seen or written}. |
 | `readings-differ` | two readings of one day differ | Two values for {date}. |
@@ -379,3 +383,7 @@ never reaches the answer.
 ## Revisions
 
 - 2026-12-05: first version.
+- 2026-12-05: a definition counts as changed only when its text or unit differs from the
+  one standing the day before (a first definition written after the baseline is dated by
+  the meeting, not the period); two standing targets that differ add `targets-differ`, a
+  marked caution; a definition or target dated after today does not stand yet.

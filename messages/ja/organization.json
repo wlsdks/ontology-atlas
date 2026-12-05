@@ -282,6 +282,7 @@
     "caution": {
       "notDefined": "何を数えるかが書かれていません。",
       "definitionsDiffer": "資料によって数え方が異なります。",
+      "targetsDiffer": "資料によって目標値が異なります。",
       "definitionChanged": "{date}に数え方が変わりました。その前後の値は同じ数ではありません。",
       "oneReading": "値が一つだけなので、比べるものがありません。",
       "baselineSaidSeen": "基準値は{role}から聞いた話で、最新の値は直接見た値です。",

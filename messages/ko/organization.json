@@ -282,6 +282,7 @@
     "caution": {
       "notDefined": "무엇을 세는지 적혀 있지 않아요.",
       "definitionsDiffer": "자료마다 세는 방법이 달라요.",
+      "targetsDiffer": "자료마다 목표값이 달라요.",
       "definitionChanged": "{date}에 세는 방법이 바뀌었어요. 그 앞뒤 값은 같은 숫자가 아니에요.",
       "oneReading": "값이 하나뿐이라 비교할 것이 없어요.",
       "baselineSaidSeen": "기준선은 {role}에게 들은 말이고, 최근 값은 직접 본 값이에요.",

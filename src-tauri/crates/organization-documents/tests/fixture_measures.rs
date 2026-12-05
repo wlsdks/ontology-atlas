@@ -88,6 +88,7 @@ fn between_them_the_fixtures_goals_give_every_verdict_and_every_caution() {
         every(&[
             "not-defined",
             "definitions-differ",
+            "targets-differ",
             "definition-changed",
             "one-reading",
             "baseline-said",

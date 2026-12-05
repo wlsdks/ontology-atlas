@@ -282,6 +282,7 @@
     "caution": {
       "notDefined": "What is counted has not been written down.",
       "definitionsDiffer": "Two sources define it differently.",
+      "targetsDiffer": "The sources give different targets.",
       "definitionChanged": "The definition changed on {date}: values before and after are not the same count.",
       "oneReading": "One value so far: there is nothing to compare it with.",
       "baselineSaidSeen": "The baseline is what {role} said; the latest value was seen.",

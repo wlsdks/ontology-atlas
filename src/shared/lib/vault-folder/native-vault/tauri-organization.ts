@@ -657,6 +657,7 @@ export type MeasureVerdictKind = 'no-readings' | 'no-target' | 'not-yet' | 'not-
 export type MeasureCaution =
   | { kind: 'not-defined' }
   | { kind: 'definitions-differ' }
+  | { kind: 'targets-differ' }
   | { kind: 'one-reading' }
   | { kind: 'definition-changed'; date: string }
   | { kind: 'baseline-said'; role: string | null; latestBasis: 'seen' | 'written' }

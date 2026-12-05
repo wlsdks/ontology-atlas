@@ -46,6 +46,8 @@ export function cautionLine(t: MeasuresTranslate, format: MeasureFormat, caution
       return t('caution.notDefined');
     case 'definitions-differ':
       return t('caution.definitionsDiffer');
+    case 'targets-differ':
+      return t('caution.targetsDiffer');
     case 'definition-changed':
       return t('caution.definitionChanged', { date: format.date(known.date) });
     case 'one-reading':

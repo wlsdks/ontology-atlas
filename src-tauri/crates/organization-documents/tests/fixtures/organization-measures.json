@@ -50,6 +50,9 @@
           },
           "cautions": [
             {
+              "kind": "targets-differ"
+            },
+            {
               "kind": "baseline-said",
               "role": "Claims team lead",
               "latestBasis": "seen"
@@ -330,19 +333,12 @@
               "baseline": false
             }
           ],
-          "definitionChanges": [
-            "2026-11-09"
-          ],
+          "definitionChanges": [],
           "verdict": {
             "kind": "not-met",
             "reading": 1
           },
-          "cautions": [
-            {
-              "kind": "definition-changed",
-              "date": "2026-11-09"
-            }
-          ]
+          "cautions": []
         },
         {
           "name": "refunds paid within 10 days",
@@ -383,19 +379,12 @@
               "baseline": false
             }
           ],
-          "definitionChanges": [
-            "2026-11-09"
-          ],
+          "definitionChanges": [],
           "verdict": {
             "kind": "not-read-since",
             "reading": 1
           },
-          "cautions": [
-            {
-              "kind": "definition-changed",
-              "date": "2026-11-09"
-            }
-          ]
+          "cautions": []
         },
         {
           "name": "status calls a week",

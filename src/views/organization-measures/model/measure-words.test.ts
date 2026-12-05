@@ -29,6 +29,7 @@ const measure = (kind: string, cautions: MeasureCaution[] = []): OrganizationMea
 const CAUTIONS: MeasureCaution[] = [
   { kind: 'not-defined' },
   { kind: 'definitions-differ' },
+  { kind: 'targets-differ' },
   { kind: 'one-reading' },
   { kind: 'definition-changed', date: '2026-12-01' },
   { kind: 'baseline-said', role: 'Claims team lead', latestBasis: 'seen' },

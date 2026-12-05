@@ -36,6 +36,15 @@ claims:
     when: 2026-11-09
     source: sources/2026-11-09-kickoff.md
     quote: "decide within 10 days by the end of January"
+  - says: at_most
+    name: days to decide a claim
+    value: "12"
+    judged: 2027-01-31
+    basis: said
+    by: organization/roles/finance-lead
+    when: 2026-11-20
+    source: sources/2026-11-20-finance-call.md
+    quote: "a refund decision within 12 days by the end of January"
   - says: measure
     name: share decided first time
     value: "share of claims decided without asking for more documents"

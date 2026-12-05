@@ -664,7 +664,8 @@ answers each goal's measures on `today`; a `today` that is not a date is
 refused as `organization-bad-today`. Goals come in the overview's order, those
 with no measure last under `goalsWithout`; measures in the order their first
 claim is written; readings by day, then by their order in the file, only those
-standing on or before today.
+standing on or before today. A reading, definition or target dated after today
+does not stand yet.
 
 - **Baseline**: the earliest reading. **Latest**: the last.
 - **Judged reading**: once the target's `judged` day has come, the first
@@ -677,9 +678,12 @@ standing on or before today.
   place in `readings` of the reading it speaks of: the judged one, or the
   latest.
 - **Cautions**, in this order, the marked ones turning `met` into
-  `cannot-say`: `not-defined`\*, `definitions-differ`\*,
-  `definition-changed`\* (one per day a definition is dated after the
-  baseline and on or before the latest reading), `one-reading`\*,
+  `cannot-say`: `not-defined`\*, `definitions-differ`\*, `targets-differ`\*
+  (two standing targets differ in bound, value or judged day),
+  `definition-changed`\* (one per day after the baseline and on or before the
+  latest reading on which a definition's text or unit differs from every
+  definition standing the day before; a first definition written after the
+  baseline, or the same words said again, is no change), `one-reading`\*,
   `baseline-said`\* (a said baseline beside a seen or written latest value),
   `readings-differ` (one per day with two values), `small-sample` (the latest
   value rests on under 10 cases), `no-balance` (one per goal this one pulls

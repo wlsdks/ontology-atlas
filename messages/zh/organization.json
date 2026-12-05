@@ -282,6 +282,7 @@
     "caution": {
       "notDefined": "没有写明统计的是什么。",
       "definitionsDiffer": "两份资料的统计口径不同。",
+      "targetsDiffer": "各份资料给出的目标值不同。",
       "definitionChanged": "统计口径在 {date} 发生了变化：前后的值不是同一个数。",
       "oneReading": "目前只有一个值，没有可比较的。",
       "baselineSaidSeen": "基线是 {role} 说的，最新值是亲眼所见。",
