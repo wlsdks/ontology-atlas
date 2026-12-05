@@ -36,8 +36,11 @@ function FamilySample({ outline }: { outline: 'square' | 'disc' | 'diamond' }) {
   );
 }
 
-/** What the key's row covers at the stage's bottom (its row and its inset), which the camera keeps clear. */
-export const KEY_INSET_PX = 44;
+/**
+ * What the key covers at the stage's bottom (its row, the lit strokes' row over it and the inset),
+ * which the camera and a card docked at the bottom keep clear.
+ */
+export const KEY_INSET_PX = 64;
 
 /**
  * The map's quiet key in one row at the bottom centre of the free stage (between the list at

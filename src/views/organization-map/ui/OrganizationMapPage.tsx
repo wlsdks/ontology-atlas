@@ -222,10 +222,12 @@ export function OrganizationMapPage() {
     }),
     [t],
   );
-  // A new answer takes the focus to its card, so Tab walks its documents and Escape ends it.
+  // A new answer takes the focus to its card once the card is docked and shown (a hidden card
+  // cannot take it), so Tab walks its documents and Escape ends it.
+  const wayShown = wayAnswer !== null && docked?.answer === wayAnswer;
   useEffect(() => {
-    if (wayAnswer) wayHeadingRef.current?.focus({ preventScroll: true });
-  }, [wayAnswer]);
+    if (wayShown) wayHeadingRef.current?.focus({ preventScroll: true });
+  }, [wayShown, wayAnswer]);
   const askWay = (from: string, to: string) => {
     if (from === to) return;
     way.ask(from, to);

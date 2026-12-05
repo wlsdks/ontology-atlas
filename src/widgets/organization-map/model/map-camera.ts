@@ -162,10 +162,12 @@ export function revealTarget(
   const fits = Math.min(roomX / Math.max(maxX - minX, 1e-6), roomY / Math.max(maxY - minY, 1e-6));
   const tscale = Math.max(Math.min(target.tscale, fits), Math.min(scaleMin, target.tscale));
   // The centres a camera at `tscale` may take so that [lo, hi] lies within [from, to] on one axis;
-  // the nearest to `now` is the least pan. When the span cannot fit, the first point is centred.
+  // the nearest to `now` is the least pan. A span the scale was chosen to fit exactly may miss by a
+  // rounding error, under a pixel: it is centred. When the span cannot fit, the first point is.
   const axis = (now: number, lo: number, hi: number, from: number, to: number, half: number, first: number) => {
     const least = hi - (to - padPx - half) / tscale;
     const most = lo - (from + padPx - half) / tscale;
+    if (least > most && (least - most) * tscale < 1) return (least + most) / 2;
     if (least > most) return first - ((from + to) / 2 - half) / tscale;
     return Math.min(most, Math.max(least, now));
   };
