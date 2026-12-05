@@ -14,3 +14,4 @@ export {
   useVaultAgentRuntime,
   type VaultAgentRuntime,
 } from './model/use-vault-agent-runtime';
+export { useOrganizationShapeRefresh } from './model/use-organization-shape-refresh';

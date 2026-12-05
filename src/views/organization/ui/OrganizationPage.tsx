@@ -38,7 +38,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { useChatWidth } from '@/widgets/acp-chat-panel';
+import { useChatWidth, useOrganizationShapeRefresh } from '@/widgets/acp-chat-panel';
 
 import { saveNoteSource } from '../lib/note-source';
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
@@ -316,13 +316,17 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const toSend = useMemo(() => sourcesToSend(overview?.sourcesUnread ?? []), [overview]);
 
   const { start: startAgent } = agent;
-  const send = useCallback((next: StartingRequest) => {
+  const refreshShapeFile = useOrganizationShapeRefresh();
+  // Both requests hand the agent the shape file, so it is made the app's text first; a failed write sends nothing.
+  const send = useCallback(async (next: StartingRequest): Promise<boolean> => {
+    if (!(await refreshShapeFile())) return false;
     // The ref too: a session already ready starts the turn before the next render.
     startingRef.current = next;
     setStarting(next);
     if (next.kind === 'read-sources') setSentSources(next.sent);
     startAgent(next.text, next.shown);
-  }, [startAgent]);
+    return true;
+  }, [refreshShapeFile, startAgent]);
   const startReading = () => {
     if (!rootPath || !overview || toSend.length === 0 || blockedReason) return;
     const text = buildReadSourcesRequest({
@@ -331,12 +335,12 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '', facts: factNames(doc.relations) })),
       locale,
     });
-    send({ rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview });
+    void send({ rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview });
   };
   const repairable = overview ? problemsToRepair(overview.problems) : [];
   const startRepair = () => {
     if (!rootPath || !overview || repairable.length === 0 || blockedReason) return;
-    send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), shown: t('repairLine', { count: repairable.length }), sent: [], before: overview });
+    void send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), shown: t('repairLine', { count: repairable.length }), sent: [], before: overview });
   };
   // A request the session did not start, or one the person closed the dock on, is taken back.
   const { withdraw } = agent;
@@ -398,8 +402,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       // Shape is judged by reading: one repair turn per press, in this dock, before the sentence.
       const toRepair = problemsToRepair(after.problems);
       if (pending.kind === 'read-sources' && completion.outcome === 'completed' && toRepair.length > 0) {
-        send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before });
-        return;
+        if (await send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before })) return;
       }
       // The sentence of what changed waits on the list; the view the person is on stays theirs. An
       // address naming no view follows the folder, so the view it showed before the read is written.
