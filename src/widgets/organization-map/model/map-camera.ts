@@ -101,8 +101,8 @@ export function cameraAtRest(camera: CameraAxes, target: CameraTarget): boolean 
 
 /**
  * The target that brings every point of `points` (world units, each with the screen radius it is
- * drawn at) into the free ground: the viewport less `coveredRightPx` at the right and `marginPx`
- * on each side. `null` when they already lie there, so a press on something in view moves nothing.
+ * drawn at) into the free ground: the viewport less `coveredRightPx` at the right, `coveredTopPx`
+ * at the top (the way card) and `marginPx` on each side. `null` when they already lie there, so a press on something in view moves nothing.
  * Pans first; zooms out only as far as the points need to fit, never below `scaleMin`; never zooms
  * in. When they cannot fit even at `scaleMin`, the first point (the pressed document) is centred
  * in the free ground. O(points).
@@ -114,9 +114,10 @@ export function revealTarget(
   marginPx: number,
   points: ReadonlyArray<MapPoint & { radiusPx: number }>,
   scaleMin: number,
+  coveredTopPx = 0,
 ): CameraTarget | null {
   if (points.length === 0 || viewport.width === 0) return null;
-  const free = { left: marginPx, top: marginPx, right: viewport.width - coveredRightPx - marginPx, bottom: viewport.height - marginPx };
+  const free = { left: marginPx, top: coveredTopPx + marginPx, right: viewport.width - coveredRightPx - marginPx, bottom: viewport.height - marginPx };
   if (free.right <= free.left || free.bottom <= free.top) return null;
   const view = { x: target.tx, y: target.ty, scale: target.tscale };
   const inFree = points.every((point) => {

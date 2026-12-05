@@ -18,6 +18,7 @@ mod ruling;
 mod shape;
 mod signals;
 mod source_text;
+mod ways;
 mod write_judgement;
 
 pub use deliverable_file::{
@@ -78,4 +79,5 @@ pub use signals::{
     SignalDocument, Signals,
 };
 pub use source_text::{read_sources, squash, SourceText, SOURCE_MAX_BYTES};
+pub use ways::{ways_between, NoWay, UnknownEnd, Way, WayHop, Ways, WAYS_MAX, WAY_HOPS_MAX};
 pub use write_judgement::{judge_write, CurrentFile, WriteJudgement};

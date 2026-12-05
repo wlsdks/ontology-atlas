@@ -549,6 +549,34 @@
         "opposed_by": "{from}に反対するのは{to}",
         "pulls_against": "{from}と相反する目標は{to}"
       }
+    },
+    "find": {
+      "label": "文書を探す",
+      "placeholder": "文書を探す",
+      "pickingPlaceholder": "{title}からの道の行き先…",
+      "pickingLabel": "{title}からの道の行き先の文書を探す",
+      "none": "この名前の文書はありません",
+      "listLabel": "文書"
+    },
+    "way": {
+      "findWay": "道を探す…",
+      "pickLine": "{title}からの道の行き先の文書を押すか、「文書を探す」に名前を入力してください",
+      "label": "{from}から{to}への道",
+      "ways": "道{count}本",
+      "hops": "{count}段階",
+      "weakest": "最初の道で最も弱い根拠：<basis></basis>",
+      "weakestOne": "最も弱い根拠：<basis></basis>",
+      "noBasis": "根拠なし",
+      "differs": "食い違う段階{count}件",
+      "more": "同じ長さの道がほかにもありますが、表示していません。",
+      "none": "フォルダーには{from}と{to}をつなぐものがありません。",
+      "beyond": "{from}と{to}は六段階より離れています。",
+      "joinsNothing": "フォルダーにはまだつながりがありません。",
+      "nearest": "両側で最も近い文書",
+      "hop": "{relation}、{basis}",
+      "parts": "ここで分かれる",
+      "close": "道を閉じる",
+      "failed": "道を見つけられませんでした。もう一度お試しください。"
     }
   }
 }

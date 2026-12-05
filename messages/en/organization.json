@@ -549,6 +549,34 @@
         "opposed_by": "{from} is opposed by {to}",
         "pulls_against": "{from} pulls against {to}"
       }
+    },
+    "find": {
+      "label": "Find a document",
+      "placeholder": "Find a document",
+      "pickingPlaceholder": "The way from {title} to…",
+      "pickingLabel": "Find the document the way from {title} goes to",
+      "none": "No document is named like this",
+      "listLabel": "Documents"
+    },
+    "way": {
+      "findWay": "Find the way to…",
+      "pickLine": "Press the document the way from {title} goes to, or type its name in Find",
+      "label": "The way from {from} to {to}",
+      "ways": "{count, plural, one {# way} other {# ways}}",
+      "hops": "{count, plural, one {# step} other {# steps}}",
+      "weakest": "Weakest on the first: <basis></basis>",
+      "weakestOne": "Weakest step: <basis></basis>",
+      "noBasis": "no basis",
+      "differs": "{count, plural, one {# step where accounts differ} other {# steps where accounts differ}}",
+      "more": "More ways of the same length are not shown.",
+      "none": "Nothing in the folder joins {from} and {to}.",
+      "beyond": "{from} and {to} are more than six steps apart.",
+      "joinsNothing": "The folder joins nothing yet.",
+      "nearest": "Nearest on each side",
+      "hop": "{relation}, {basis}",
+      "parts": "Parts here",
+      "close": "Close the way",
+      "failed": "The way could not be found. Try again."
     }
   }
 }

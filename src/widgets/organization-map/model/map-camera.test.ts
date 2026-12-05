@@ -49,6 +49,16 @@ describe('the camera making room for the panel', () => {
     expect(next.tscale).toBe(0.3);
   });
 
+  it('keeps the points below a card covering the top, and leaves them be when they already are', () => {
+    const card = 160;
+    // y -250 is 50 pixels from the top: under the card.
+    const points = [at(-100, -250), at(-200, 50)];
+    expect(revealTarget(camera, VIEWPORT, COVERED, MARGIN, points, 0.2)).toBeNull();
+    const next = revealTarget(camera, VIEWPORT, COVERED, MARGIN, points, 0.2, card)!;
+    for (const point of points) expect(screenOf(next, point).y - point.radiusPx).toBeGreaterThanOrEqual(card + MARGIN - 1e-6);
+    expect(revealTarget(next, VIEWPORT, COVERED, MARGIN, points, 0.2, card)).toBeNull();
+  });
+
   it('centres the pressed document in the free ground when even the least scale cannot hold its neighbours', () => {
     const next = revealTarget(camera, VIEWPORT, COVERED, MARGIN, [at(300, 0), at(-5000, 0)], 0.5)!;
     expect(next.tscale).toBe(0.5);

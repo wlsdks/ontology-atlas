@@ -549,6 +549,34 @@
         "opposed_by": "{from}의 반대자는 {to}",
         "pulls_against": "{from}의 상충 목표는 {to}"
       }
+    },
+    "find": {
+      "label": "문서 찾기",
+      "placeholder": "문서 찾기",
+      "pickingPlaceholder": "{title}에서 가는 길의 끝…",
+      "pickingLabel": "{title}에서 가는 길의 끝 문서 찾기",
+      "none": "이런 이름의 문서가 없어요",
+      "listLabel": "문서"
+    },
+    "way": {
+      "findWay": "길 찾기",
+      "pickLine": "{title}에서 갈 문서를 누르거나 문서 찾기에 이름을 입력하세요",
+      "label": "{from}에서 {to}까지 가는 길",
+      "ways": "길 {count}개",
+      "hops": "{count}단계",
+      "weakest": "첫 길의 가장 약한 근거: <basis></basis>",
+      "weakestOne": "가장 약한 근거: <basis></basis>",
+      "noBasis": "근거 없음",
+      "differs": "어긋난 단계 {count}개",
+      "more": "같은 길이의 길이 더 있지만 보이지 않아요.",
+      "none": "{from}에서 {to}까지 폴더에 이어진 길이 없어요.",
+      "beyond": "{from}에서 {to}까지는 여섯 단계보다 멀어요.",
+      "joinsNothing": "폴더에 아직 이어진 것이 없어요.",
+      "nearest": "양쪽에서 가장 가까운 문서",
+      "hop": "{relation}, {basis}",
+      "parts": "여기서 갈라짐",
+      "close": "길 닫기",
+      "failed": "길을 찾지 못했어요. 다시 시도하세요."
     }
   }
 }

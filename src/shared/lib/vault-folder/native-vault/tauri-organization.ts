@@ -656,6 +656,60 @@ export async function nativeOrganizationMap(
   return invoke<OrganizationMap>('organization_map', { rootPath, today, held });
 }
 
+/** One hop of a way, in the way's order; `forward` when the link itself points from `from` to `to`. */
+export interface OrganizationWayHop {
+  from: string;
+  to: string;
+  says: string;
+  forward: boolean;
+  /** The link's strongest basis; `null` when none is left. */
+  basis: Basis | null;
+  differs: boolean;
+}
+
+export interface OrganizationWay {
+  hops: OrganizationWayHop[];
+  /** The weakest basis among the hops; `null` when a hop has none. */
+  weakest: Basis | null;
+}
+
+/**
+ * Every shortest way between two documents, at most eight and six hops, best first. `none` says why
+ * there is no way: `beyond` when the two are joined by more than six hops; otherwise `nearest`
+ * names the document nearest each end, when there is a pair to name.
+ */
+export interface OrganizationWays {
+  ways: OrganizationWay[];
+  more: boolean;
+  none: { beyond: boolean; nearest: [string, string] | null } | null;
+}
+
+/** Every shortest way from `from` to `to` in the folder at `rootPath` on `today`; `null` outside the installed app. */
+export async function nativeOrganizationMapWays(rootPath: string, today: string, from: string, to: string): Promise<OrganizationWays | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationWays>('organization_map_ways', { rootPath, today, from, to });
+}
+
+/** A document Find lists: `score` 7 for the whole title down to 3 for Hangul typed in progress. */
+export interface OrganizationFoundDocument {
+  slug: string;
+  score: number;
+}
+
+/**
+ * The map's documents whose title matches `query` by the app's name matcher, best first, at most
+ * eight; `null` outside the installed app.
+ */
+export async function nativeOrganizationMapFind(
+  query: string,
+  documents: ReadonlyArray<{ slug: string; title: string }>,
+): Promise<OrganizationFoundDocument[] | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationFoundDocument[]>('organization_map_find', { query, documents: documents.map(({ slug, title }) => ({ slug, title })) });
+}
+
 /** How a measure's reading or target is known: the claim's basis. */
 export type MeasureBasis = Basis;
 
