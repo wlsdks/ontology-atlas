@@ -98,3 +98,59 @@ export function cameraAtRest(camera: CameraAxes, target: CameraTarget): boolean 
     Math.abs(camera.scale.velocity) < 1e-3
   );
 }
+
+/**
+ * The target that brings every point of `points` (world units, each with the screen radius it is
+ * drawn at) into the free ground: the viewport less `coveredRightPx` at the right and `marginPx`
+ * on each side. `null` when they already lie there, so a press on something in view moves nothing.
+ * Pans first; zooms out only as far as the points need to fit, never below `scaleMin`; never zooms
+ * in. When they cannot fit even at `scaleMin`, the first point (the pressed document) is centred
+ * in the free ground. O(points).
+ */
+export function revealTarget(
+  target: CameraTarget,
+  viewport: Viewport,
+  coveredRightPx: number,
+  marginPx: number,
+  points: ReadonlyArray<MapPoint & { radiusPx: number }>,
+  scaleMin: number,
+): CameraTarget | null {
+  if (points.length === 0 || viewport.width === 0) return null;
+  const free = { left: marginPx, top: marginPx, right: viewport.width - coveredRightPx - marginPx, bottom: viewport.height - marginPx };
+  if (free.right <= free.left || free.bottom <= free.top) return null;
+  const view = { x: target.tx, y: target.ty, scale: target.tscale };
+  const inFree = points.every((point) => {
+    const at = worldToScreen(view, viewport, point);
+    return at.x - point.radiusPx >= free.left && at.x + point.radiusPx <= free.right && at.y - point.radiusPx >= free.top && at.y + point.radiusPx <= free.bottom;
+  });
+  if (inFree) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let padPx = 0;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+    padPx = Math.max(padPx, point.radiusPx);
+  }
+  const roomX = free.right - free.left - padPx * 2;
+  const roomY = free.bottom - free.top - padPx * 2;
+  const fits = Math.min(roomX / Math.max(maxX - minX, 1e-6), roomY / Math.max(maxY - minY, 1e-6));
+  const tscale = Math.max(Math.min(target.tscale, fits), Math.min(scaleMin, target.tscale));
+  // The centres a camera at `tscale` may take so that [lo, hi] lies within [from, to] on one axis;
+  // the nearest to `now` is the least pan. When the span cannot fit, the first point is centred.
+  const axis = (now: number, lo: number, hi: number, from: number, to: number, half: number, first: number) => {
+    const least = hi - (to - padPx - half) / tscale;
+    const most = lo - (from + padPx - half) / tscale;
+    if (least > most) return first - ((from + to) / 2 - half) / tscale;
+    return Math.min(most, Math.max(least, now));
+  };
+  return {
+    tscale,
+    tx: axis(target.tx, minX, maxX, free.left, free.right, viewport.width / 2, points[0].x),
+    ty: axis(target.ty, minY, maxY, free.top, free.bottom, viewport.height / 2, points[0].y),
+  };
+}

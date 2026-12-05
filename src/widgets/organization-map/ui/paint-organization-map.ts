@@ -55,7 +55,8 @@ export interface OrganizationMapPaint {
 /** What one frame drew, in canvas pixels: read by automation, never by the painter itself. */
 export interface OrganizationMapFrameReport {
   documents: Array<{ slug: string; type: OrganizationMapDocument['type']; x: number; y: number; diameterPx: number; glyphPx: number }>;
-  links: Array<{ from: string; to: string; x1: number; y1: number; x2: number; y2: number; patterned: boolean }>;
+  /** `lit` 0 at rest to 1 lit; `patterned` when the frame drew its basis pattern at all. */
+  links: Array<{ from: string; to: string; x1: number; y1: number; x2: number; y2: number; lit: number; patterned: boolean }>;
   /** Each drawn word's box: a title by its document, a line name by its two ends. */
   titles: Array<{ slug: string; left: number; top: number; right: number; bottom: number; backingAlpha: number }>;
   labels: Array<{ from: string; to: string }>;
@@ -211,7 +212,7 @@ function paintLink(paint: OrganizationMapPaint, link: OrganizationMapLink, from:
     ctx.stroke();
     ctx.setLineDash(NO_DASH);
   }
-  paint.report?.links.push({ from: link.from, to: link.to, x1: from.x, y1: from.y, x2: to.x, y2: to.y, patterned: dash.length > 0 });
+  paint.report?.links.push({ from: link.from, to: link.to, x1: from.x, y1: from.y, x2: to.x, y2: to.y, lit: litShare, patterned: dash.length > 0 });
   if (!link.differs) return;
   const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
   ctx.globalAlpha = alpha;

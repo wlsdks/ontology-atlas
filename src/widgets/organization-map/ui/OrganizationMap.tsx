@@ -28,6 +28,7 @@ import {
   cameraAt,
   cameraAtRest,
   fitTarget,
+  revealTarget,
   screenToWorld,
   viewOf,
   worldToScreen,
@@ -48,6 +49,7 @@ import {
 import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
 import { forgetRemovedEmphasis, litSet, stepEmphasis, stepLineLit, stubAngles } from '../model/map-focus';
+import { nodeRadius } from '../model/node-shape';
 import { paintOrganizationMap, type OrganizationMapFrameReport } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
@@ -64,7 +66,10 @@ export interface OrganizationMapProps {
   typeLabel: (type: OrganizationMapDocument['type']) => string;
   /** The canvas's accessible name, with the count of documents. */
   label: string;
-  /** Screen pixels at the right a panel covers while a document is selected; a selection pans clear of them. */
+  /**
+   * Screen pixels at the right the open panel covers (0 when closed): a pressed document and its
+   * neighbours under it, or off the ground it leaves, glide into that ground.
+   */
   rightInsetPx?: number;
   /** Whether some line is lit (under the pointer, keyboard focus or pressed), each time that changes: the key shows the bases then. */
   onLitChange?: (lit: boolean) => void;
@@ -233,6 +238,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
       paint();
       return moving;
     };
+    const lineLitOf = (slug: string) => state.lineLit.get(slug) ?? 0;
     const paint = (report: OrganizationMapFrameReport | null = null) => {
       const context = canvas.getContext('2d');
       if (!context || state.viewport.width === 0) return;
@@ -245,7 +251,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         links: state.props.links,
         positionOf: (slug) => drawnPosition(state.motion, slug),
         emphasisOf: (slug) => state.emphasis.get(slug) ?? 1,
-        lineLitOf: (slug) => state.lineLit.get(slug) ?? 0,
+        lineLitOf,
         pointer: state.pointer,
         selectedSlug: state.props.selectedSlug,
         hoveredSlug: state.hovered,
@@ -651,19 +657,23 @@ function zoomAbout(state: LiveState & { loop: FrameLoop | null }, anchor: { x: n
   state.loop?.wake();
 }
 
-/** A selected document under the panel, or off screen, pans to the middle of what the panel leaves free. */
-function revealClearOfInset(state: LiveState, slug: string, insetPx: number): void {
-  const place = drawnPosition(state.motion, slug);
+/**
+ * A selected document, or one of its neighbours, under the panel or off the free ground glides
+ * the camera so all of them sit in the ground the panel leaves (`revealTarget`). Nothing moves when
+ * they are already there, nor while a hand moves the camera or a node.
+ */
+function revealClearOfInset(state: LiveState & { neighbours: ReadonlyMap<string, ReadonlySet<string>>; gesture: PointerGesture | null }, slug: string, insetPx: number): void {
   const tokens = state.tokens;
-  if (!place || !tokens || state.viewport.width === 0) return;
-  const view = { x: state.target.tx, y: state.target.ty, scale: state.target.tscale };
-  const at = worldToScreen(view, state.viewport, place);
-  const freeRight = state.viewport.width - insetPx;
-  const margin = tokens.fitMarginPx;
-  if (at.x >= margin && at.x <= freeRight - margin && at.y >= margin && at.y <= state.viewport.height - margin) return;
-  const dx = (at.x - freeRight / 2) / view.scale;
-  const dy = at.y < margin || at.y > state.viewport.height - margin ? (at.y - state.viewport.height / 2) / view.scale : 0;
-  state.target = { ...state.target, tx: state.target.tx + dx, ty: state.target.ty + dy };
+  if (!tokens || state.gesture !== null || state.viewport.width === 0 || !drawnPosition(state.motion, slug)) return;
+  const radiusOf = new Map(state.props.documents.map((document) => [document.slug, nodeRadius(document.degree, tokens)]));
+  const points: Array<MapPoint & { radiusPx: number }> = [];
+  for (const each of [slug, ...(state.neighbours.get(slug) ?? [])]) {
+    const place = drawnPosition(state.motion, each);
+    if (place) points.push({ x: place.x, y: place.y, radiusPx: (radiusOf.get(each) ?? tokens.radius) * state.target.tscale });
+  }
+  const next = revealTarget(state.target, state.viewport, insetPx, tokens.fitMarginPx, points, state.scaleMin);
+  if (!next) return;
+  state.target = next;
   state.angularFrequency = tokens.cameraAngfreqTransition;
   if (state.reducedMotion) state.camera = cameraAt(state.target);
 }
