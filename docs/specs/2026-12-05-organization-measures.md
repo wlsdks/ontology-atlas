@@ -400,3 +400,9 @@ never reaches the answer.
   `until` is: present, its value judged by its own rule, and the claim set aside, not
   refused. A value of more than 15 significant digits is not a plain number. Criterion 3
   names the privacy rules' exception it always had.
+- 2026-12-05: Add a value is built (flow 3): `organization_add_reading` writes the
+  note, the `reading` and the read-log entry as a hand relation does and is undone by
+  the same Undo; a new name makes a measure with that one value. Its own refusals are
+  `not-a-goal`, `measure-name`, `not-a-number` and `sample`; a day after today reuses
+  `when`. The number of cases sits beside the day rather than behind a toggle, and
+  the told-by role list comes from the folder's role documents.

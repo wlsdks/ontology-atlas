@@ -95,7 +95,9 @@ a codebase folder answers the address as an unknown one.
 ### Making by hand
 
 Two forms on the map write by hand, through the commands below
-(`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`).
+(`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`);
+a third, on Measures, adds a measure's value the same way ("Adding a value
+by hand").
 
 - **Add** in the map's header (primary while the folder has no documents), or
   a double press on empty ground, opens a compact form at the pressed place
@@ -487,6 +489,8 @@ fails after a good one says so in one quiet line and keeps what was read.
   it is (day, value, file, quote): a re-read that adds an earlier value keeps
   it open, and one that drops it closes it. Escape closes it; opened from
   its row, the focus returns to that row.
+- **Add a value**, in the selected measure's heading, writes a value by hand
+  ("Adding a value by hand", under Measures).
 - **States**: no goal in the folder (a stage pointing to Organization), goals
   without a measure (their titles, and that measures appear once a goal's
   document carries them), reading, and a failed read with **Read
@@ -711,6 +715,53 @@ does not stand yet.
 Numbers are JSON numbers (`14`, `11.2`). A golden answer for a fixture folder
 whose goals give every verdict and every caution is
 `src-tauri/crates/organization-documents/tests/fixtures/organization-measures.json`.
+
+### Adding a value by hand
+
+**Add a value** in the selected measure's heading on `/measures` opens the
+Map relation form's sibling (the same dialog): the number, holding the focus
+as the form opens, with the measure's unit beside it; the day, today unless
+changed, with the number of cases (optional) beside it; how the person knows
+it (I was told, by which of the folder's roles, or I saw it; never written);
+and one sentence. Enter in the number or the sentence adds it once the day,
+the basis and the sentence would pass the write's own checks; whether the
+number is a plain number is the write's to say, beside the number. Escape
+closes the form and the focus goes back to Add a value. The form also takes a
+goal without a measure and a typed name.
+
+`organization_add_reading(rootPath, goal, name, value, basis, by, when,
+sample, sentence, today)` (`hand_write.rs` `new_reading`) writes what a hand
+relation writes, from one read and through the same judge: the note
+`sources/notes/<when>-<n>.md` holding the sentence (the speaker's role title
+on its first line for `said`), a `reading` claim on the goal quoting it, and
+the read log naming the note. The claim carries the name, the value as typed
+(trimmed), `sample` when given, the basis, `by` for `said`, `when`, the note
+and the quote; the goal's other bytes stay. A name the goal's measure claims
+already carry, compared as fact names are, is written as that measure
+carries it; any other makes a new measure whose one value this is (no
+target). It answers the note, the name as written and the receipt; a failed
+later file takes the earlier ones back, as for a relation.
+
+| code (`organization-hand-…`) | when |
+|---|---|
+| `not-a-document` | the goal is not a readable document of the folder |
+| `not-a-goal` | the document is not a goal |
+| `measure-name` | a name shorter than 2 or longer than 40 visible characters |
+| `not-a-number` | the value is not a plain number (`about 9`, `3,500`); the detail is the value |
+| `sample` | the number of cases is not a whole number of 1 or more |
+| `written-by-hand`, `basis`, `speaker` | as for a relation |
+| `when` | not a date, or after today |
+| `sentence` | as for a relation |
+| `judged`, `claims-layout`, `no-free-name` | as for a relation |
+
+The page marks the goal and the read log as the app's own before the call and
+the note after it (a refusal takes the marks back), re-reads, and shows the
+new value selected on the chart with its reading open. A toast says Value
+added with **Undo**, and the reading says Added by hand just now · Undo while
+it is this page's last hand write; receipts live in memory only. Undo is
+`organization_undo_hand_write`, as on the Map: it takes the three files back
+only while each is the version the write left, and a refused Undo says the
+file changed since and changes nothing.
 
 ## Kept apart from code
 
