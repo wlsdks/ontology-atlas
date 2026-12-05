@@ -261,5 +261,7 @@ request that adds this plan.
   offset and only free documents give way; units part of each other in a circle lose the
   least slug's `part_of` for the layout; two linked documents with no home already form a
   loose group; and the placement adds a small pull toward the picture's centre so groups
-  with no lines still gather. A title's room is estimated from its characters (wide from
-  U+1100, narrow otherwise), so a run of wide Latin letters can overrun it.
+  with no lines still gather, and a cost for a picture narrower than 1.6 times its
+  height (the stage is a landscape window). A title's room is estimated from its
+  characters (wide from U+1100, narrow otherwise), so a run of wide Latin letters can
+  overrun it.
