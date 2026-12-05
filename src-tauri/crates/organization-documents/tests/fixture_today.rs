@@ -302,7 +302,10 @@ fn the_persons_own_seat_is_never_one_to_ask_and_reads_as_theirs() {
     // The engineer promised the sample report: the risk asks nobody else and is theirs.
     let engineer = today_of(Some(SINCE), Some(ENGINEER));
     let sample = &engineer.risks[1];
-    assert_eq!(sample.about[0].slug, "organization/commitments/sample-report");
+    assert_eq!(
+        sample.about[0].slug,
+        "organization/commitments/sample-report"
+    );
     assert!(sample.ask.is_empty());
     assert!(sample.mine);
     // Its neighbour, the ledger the finance lead owes, still asks the finance lead.
@@ -320,7 +323,10 @@ fn the_persons_own_seat_is_never_one_to_ask_and_reads_as_theirs() {
         .all(|risk| risk.ask.iter().all(|asked| asked.slug != lead)));
     assert!(today.risks.iter().any(|risk| risk.mine));
     for question in &today.to_ask.questions {
-        let asks_lead = question.ask.as_ref().is_some_and(|asked| asked.slug == lead);
+        let asks_lead = question
+            .ask
+            .as_ref()
+            .is_some_and(|asked| asked.slug == lead);
         assert_eq!(question.mine, asks_lead, "{}", question.text);
     }
     let mine: Vec<(&str, bool)> = today
