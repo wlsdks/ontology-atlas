@@ -376,6 +376,7 @@
         "noFreeName": "No free file name is left for this name. Try another name.",
         "fileChanged": "The folder changed while saving. Try again.",
         "changedSince": "The file was changed since, so nothing was undone.",
+        "undoLinked": "Another document links to this one, so nothing was undone. Undo that relation first.",
         "general": "This could not be saved, and nothing was written.",
         "undoGeneral": "This could not be undone, and nothing was changed."
       },

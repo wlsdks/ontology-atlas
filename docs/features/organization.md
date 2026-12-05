@@ -152,6 +152,9 @@ Two forms on the map write by hand, through the commands below
   removed, the claim and the log entry cut out) only while every one of those
   files is still the version the call left; otherwise nothing changes. When a
   later file of one call fails, the earlier ones are taken back.
+  A created document is not removed while another document's claim names it
+  as its `to` or `by` (`organization-hand-undo-linked`, with that document's
+  slug): that relation is undone first.
 
 ## Starting one
 

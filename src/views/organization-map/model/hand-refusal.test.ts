@@ -22,6 +22,7 @@ const CODES: Array<[string, string, string]> = [
   ['organization-hand-claims-layout: organization/roles/lead', 'claimsLayout', 'general'],
   ['organization-hand-no-free-name: organization/roles/role-2026-12-05', 'noFreeName', 'title'],
   ['organization-hand-changed-since: organization/roles/lead.md', 'changedSince', 'general'],
+  ['organization-hand-undo-linked: organization/decisions/vendor-choice', 'undoLinked', 'general'],
 ];
 
 describe('a hand write refused', () => {

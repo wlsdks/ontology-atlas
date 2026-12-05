@@ -380,7 +380,8 @@ fn prepare_undo(
     let now: HashMap<String, Result<Option<ReadText>, String>> = paths
         .map(|path| (path.clone(), read_file(vault, root_path, path)))
         .collect();
-    let undo = undo_hand_write(receipt, |path| match now.get(path) {
+    let folder = read_folder(vault);
+    let undo = undo_hand_write(receipt, &folder, |path| match now.get(path) {
         Some(Ok(Some(read))) => FileNow::Text(&read.text),
         Some(Ok(None)) | None => FileNow::Absent,
         Some(Err(_)) => FileNow::Unreadable,

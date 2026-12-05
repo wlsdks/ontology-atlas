@@ -303,6 +303,10 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         const from = write.command === "organization_add_relation" ? String(write.args.from) : null;
         const rewritten = from !== null && state.handWrites.slice(index + 1).some((later) => !later.undone && later.command === "organization_add_relation" && later.args.from === from);
         if (rewritten) return refuse(`organization-hand-changed-since: ${from}.md`);
+        // As the crate refuses removing a document another document's claim still points to.
+        const made = write.command === "organization_add_document" ? key.replace(/\.md$/, "") : null;
+        const linking = made === null ? undefined : state.mapGraph.links.find((link) => link.to === made && link.from !== made);
+        if (linking) return refuse(`organization-hand-undo-linked: ${linking.from}`);
         write.undone = true;
         if (write.command === "organization_add_document") {
           const slug = key.replace(/\.md$/, "");

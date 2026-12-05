@@ -78,7 +78,7 @@ impl Folder {
             .chain(receipt.changed.iter().map(|file| &file.path))
             .filter_map(|path| Some((path.clone(), self.text(path)?)))
             .collect();
-        undo_hand_write(receipt, |path| match texts.get(path) {
+        undo_hand_write(receipt, &self.read(), |path| match texts.get(path) {
             Some(text) => FileNow::Text(text),
             None => FileNow::Absent,
         })
@@ -678,6 +678,51 @@ fn undo_of_a_relation_keeps_a_later_entry_of_the_read_log_and_cuts_only_its_own(
         format!("# Read log\n{later}")
     );
     assert!(folder.text(&made.note).is_none());
+}
+
+#[test]
+fn undo_of_a_new_document_is_refused_while_another_document_links_to_it() {
+    let folder = Folder::copy();
+    let made = new_document(
+        &folder.read(),
+        "role",
+        "Payments officer",
+        TODAY,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let officer: &'static str = Box::leak(made.slug.clone().into_boxed_str());
+    let receipt = made.write.receipt();
+    // As the role a claim is about, and as the role who said one.
+    for request in [
+        RelationRequest {
+            basis: "seen",
+            by: None,
+            ..said(VENDOR, "decided_by", officer)
+        },
+        RelationRequest {
+            by: Some(officer),
+            ..said(VENDOR, "decided_by", FINANCE_LEAD)
+        },
+    ] {
+        let related = new_relation(
+            &folder.read(),
+            folder.text(READ_LOG_PATH).as_deref(),
+            &request,
+            folder.taken(),
+        )
+        .unwrap();
+        folder.apply(&related.write);
+        assert_eq!(
+            folder.undo(&receipt),
+            Err(HandRefusal::UndoLinked(VENDOR.to_string()))
+        );
+        assert_eq!(HandRefusal::UndoLinked(VENDOR.into()).code(), "undo-linked");
+        folder.apply(&folder.undo(&related.write.receipt()).unwrap());
+    }
+    folder.apply(&folder.undo(&receipt).unwrap());
+    assert!(folder.text(&format!("{officer}.md")).is_none());
 }
 
 #[test]

@@ -72,6 +72,9 @@ pub enum HandRefusal {
     Receipt(String),
     /// A file of the receipt is no longer the version the write left: its path.
     ChangedSince(String),
+    /// A document the write created is the `to` or `by` of another document's claim: that
+    /// document's slug. Removing it would leave the claim pointing at nothing.
+    UndoLinked(String),
 }
 
 impl HandRefusal {
@@ -93,6 +96,7 @@ impl HandRefusal {
             Self::NoFreeName(_) => "no-free-name",
             Self::Receipt(_) => "receipt",
             Self::ChangedSince(_) => "changed-since",
+            Self::UndoLinked(_) => "undo-linked",
         }
     }
 
@@ -117,7 +121,8 @@ impl HandRefusal {
             | Self::ClaimsLayout(detail)
             | Self::NoFreeName(detail)
             | Self::Receipt(detail)
-            | Self::ChangedSince(detail) => detail.clone(),
+            | Self::ChangedSince(detail)
+            | Self::UndoLinked(detail) => detail.clone(),
         }
     }
 }
@@ -823,12 +828,30 @@ fn hand_written_path(path: &str) -> bool {
     document || note || path == READ_LOG_PATH
 }
 
+/// The first document of `folder` other than `slug` with a claim whose `to` or `by` is `slug`.
+fn linking_document<'a>(folder: &'a FolderRead, slug: &str) -> Option<&'a str> {
+    folder
+        .documents
+        .iter()
+        .filter(|read| read.slug != slug)
+        .find(|read| {
+            read.document.claims().iter().any(|claim| {
+                ["to", "by"]
+                    .iter()
+                    .any(|key| claim.get(key).and_then(|value| value.text()) == Some(slug))
+            })
+        })
+        .map(|read| read.slug.as_str())
+}
+
 /// The Undo of the hand write `receipt` describes, given what each of its files is `now`: the
 /// created files removed, and each changed file with the stretch the write changed put back.
 /// Refused, changing nothing, when any of them is no longer the version the write left; the read
-/// log, which only grows, when the stretch the write added no longer sits where it was written.
+/// log, which only grows, when the stretch the write added no longer sits where it was written;
+/// and while a document of `folder` links to a document the write created.
 pub fn undo_hand_write<'a>(
     receipt: &HandReceipt,
+    folder: &FolderRead,
     now: impl Fn(&str) -> FileNow<'a>,
 ) -> Result<HandWrite, HandRefusal> {
     let mut paths = BTreeSet::new();
@@ -872,6 +895,11 @@ pub fn undo_hand_write<'a>(
     }
     for created in &receipt.created {
         let text = as_left(&created.path, &created.version)?;
+        if let Some(slug) = created.path.strip_suffix(".md") {
+            if let Some(linking) = linking_document(folder, slug) {
+                return Err(HandRefusal::UndoLinked(linking.to_string()));
+            }
+        }
         files.push(FileWrite {
             path: created.path.clone(),
             before: Some(text.to_string()),
