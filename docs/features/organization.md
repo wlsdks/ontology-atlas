@@ -439,6 +439,12 @@ writer is handed, one English text, from `templates/organization/_template.md`)
 and an empty `sources/`. It writes no concept starter, agent guide, agent
 skills or MCP configuration: those describe code.
 
+The first screen also carries that choice as a door of its own, second after
+the code project: **Start a customer organization folder** picks an empty
+folder and writes the same starter without the question. A person who came for
+this kind of folder otherwise had to guess that it sits behind "Start in an
+empty folder".
+
 First run asks only when it creates a folder. A folder opened as it is, with
 no map document, no wiki and no `organization/` (a folder of meeting notes,
 say), lands on the map's first card, which carries one quiet line: Notes and
