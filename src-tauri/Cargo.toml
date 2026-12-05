@@ -34,6 +34,7 @@ members = [
   "crates/document-absorption",
   "crates/wiki-pages",
   "crates/organization-documents",
+  "crates/automation-flow",
   "crates/project-source",
   "crates/project-meaning",
   "crates/name-match",
@@ -138,6 +139,8 @@ confined-files = { path = "crates/confined-files" }
 vault-document = { path = "crates/vault-document" }
 # The organization folder's rules behind its commands (`src/organization/`).
 organization-documents = { path = "crates/organization-documents" }
+# The automation file and its judge behind `list_automations` (`src/automations.rs`).
+automation-flow = { path = "crates/automation-flow" }
 # The organization map's clustered layout (`src/organization/map.rs`); a workspace crate whose
 # only dependency, libm, is already in the lock.
 map-layout = { path = "crates/map-layout" }

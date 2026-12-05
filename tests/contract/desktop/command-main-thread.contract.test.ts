@@ -50,6 +50,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'organization/flow.rs', fn: 'organization_flow', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/today.rs', fn: 'organization_today', because: 'reads every organization document, the sources they cite and every deliverable' },
   { file: 'organization/today.rs', fn: 'organization_certainty', because: 'reads every organization document and the sources they cite' },
+  { file: 'automations.rs', fn: 'list_automations', because: 'walks the folder and reads every automation file' },
   { file: 'organization/mod.rs', fn: 'organization_deliverables', because: 'reads every organization document, the sources they cite and every deliverable' },
   { file: 'organization/mod.rs', fn: 'organization_judge_write', because: 'reads the organization folder and the sources a write cites' },
   { file: 'organization/mod.rs', fn: 'organization_rule', because: 'reads the organization folder and syncs a document' },

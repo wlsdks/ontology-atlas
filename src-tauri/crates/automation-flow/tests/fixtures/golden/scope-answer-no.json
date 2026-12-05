@@ -1,0 +1,202 @@
+{
+  "automation": {
+    "blocks": [
+      {
+        "id": "arrives",
+        "step": {
+          "kind": "start",
+          "when": {
+            "choice": "sourceArrives"
+          }
+        }
+      },
+      {
+        "id": "request",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "newSources"
+          }
+        }
+      },
+      {
+        "id": "record",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "recordAround"
+          }
+        }
+      },
+      {
+        "id": "outside",
+        "step": {
+          "bot": null,
+          "instruction": "List each request in the new source that falls outside the scope the record agreed. For\neach, name the decision that sets the scope and quote its line, so the reply can say no\nwith the reason.",
+          "kind": "aiStep",
+          "result": "list",
+          "title": "Find requests outside the agreed scope"
+        }
+      },
+      {
+        "id": "none",
+        "step": {
+          "kind": "branch",
+          "test": {
+            "choice": "listEmpty",
+            "subject": "outside"
+          }
+        }
+      },
+      {
+        "id": "ask",
+        "step": {
+          "kind": "askMe",
+          "question": [
+            {
+              "literal": "Draft a reply that declines these requests?"
+            }
+          ]
+        }
+      },
+      {
+        "id": "reply",
+        "step": {
+          "content": [
+            {
+              "pick": "outside"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "deliverableDraft",
+            "title": [
+              {
+                "literal": "Scope reply"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "lines": [
+      {
+        "exit": "next",
+        "from": "arrives",
+        "to": "request"
+      },
+      {
+        "exit": "next",
+        "from": "arrives",
+        "to": "record"
+      },
+      {
+        "exit": "next",
+        "from": "request",
+        "to": "outside"
+      },
+      {
+        "exit": "next",
+        "from": "record",
+        "to": "outside"
+      },
+      {
+        "exit": "next",
+        "from": "outside",
+        "to": "none"
+      },
+      {
+        "exit": "no",
+        "from": "none",
+        "to": "ask"
+      },
+      {
+        "exit": "next",
+        "from": "ask",
+        "to": "reply"
+      }
+    ],
+    "notes": "",
+    "title": "A scope answer that says no"
+  },
+  "layout": {
+    "layers": [
+      [
+        "arrives"
+      ],
+      [
+        "request",
+        "record"
+      ],
+      [
+        "outside"
+      ],
+      [
+        "none"
+      ],
+      [
+        "ask"
+      ],
+      [
+        "reply"
+      ]
+    ]
+  },
+  "sentence": {
+    "aiSteps": [
+      {
+        "block": "outside",
+        "bot": null,
+        "title": "Find requests outside the agreed scope"
+      }
+    ],
+    "branches": [
+      {
+        "block": "none",
+        "no": [
+          {
+            "asksFirst": true,
+            "block": "reply",
+            "forEach": null,
+            "part": "made",
+            "what": {
+              "choice": "deliverableDraft",
+              "title": [
+                {
+                  "literal": "Scope reply"
+                }
+              ]
+            }
+          }
+        ],
+        "test": {
+          "choice": "listEmpty",
+          "subject": "outside"
+        },
+        "yes": []
+      }
+    ],
+    "ends": [],
+    "reads": [
+      {
+        "block": "request",
+        "what": {
+          "choice": "newSources"
+        }
+      },
+      {
+        "block": "record",
+        "what": {
+          "choice": "recordAround"
+        }
+      }
+    ],
+    "start": {
+      "block": "arrives",
+      "when": {
+        "choice": "sourceArrives"
+      }
+    }
+  },
+  "state": "judged"
+}
