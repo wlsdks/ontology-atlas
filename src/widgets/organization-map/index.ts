@@ -1,5 +1,5 @@
 export { OrganizationMap, type MapPicking, type OrganizationMapControls } from './ui/OrganizationMap';
-export type { MapWayHop, MapWays } from './model/way-light';
+export type { MapWays } from './model/way-light';
 export type {
   MapPosition,
   OrganizationMapBasis,

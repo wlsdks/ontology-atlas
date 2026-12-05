@@ -93,10 +93,3 @@ export function hopKey(hop: OrganizationWayHop): string {
   const [from, to] = hop.forward ? [hop.from, hop.to] : [hop.to, hop.from];
   return `${from}\u0000${hop.says}\u0000${to}`;
 }
-
-/** Every document on any way. */
-export function wayDocumentSet(answer: OrganizationWays): Set<string> {
-  const documents = new Set<string>();
-  for (const way of answer.ways) for (const slug of wayDocuments(way.hops)) documents.add(slug);
-  return documents;
-}
