@@ -234,6 +234,7 @@ export class PaintScratch {
   readonly byEmphasis: OrganizationMapDocument[] = [];
   readonly ranked: OrganizationMapDocument[] = [];
   readonly named: OrganizationMapLink[] = [];
+  readonly seats: OrganizationMapDocument[] = [];
   readonly room = new TextRoom({ width: 0, height: 0 });
   readonly linkIndex = new Map<OrganizationMapLink, number>();
   private readonly boxes: RoomBox[] = [];
@@ -248,8 +249,8 @@ export class PaintScratch {
   gradients: { tokens: OrganizationMapTokens; ctx: CanvasRenderingContext2D; list: CanvasGradient[] } | null = null;
   /** A title cut to its kept width, by font and title. */
   readonly cut = new Map<string, string>();
-  /** The lines between groups that rest undrawn, and each document's home, kept per answer. */
-  resting: { documents: readonly OrganizationMapDocument[]; links: readonly OrganizationMapLink[]; hidden: ReadonlySet<OrganizationMapLink> | null; homes: ReadonlyMap<string, string | null> } | null = null;
+  /** What one answer gives every frame (`answerFacts`), kept until the documents or links change. */
+  answer: AnswerFacts | null = null;
 
   begin(): void {
     this.boxCount = 0;
@@ -328,7 +329,7 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     scratch.linkIndex.set(link, index);
   });
   ordered.sort((a, b) => litOf(a) - litOf(b));
-  const resting = restingLines(paint, scratch);
+  const resting = answerFacts(paint, scratch);
   const selected = paint.selectedSlug;
   const selectedUnit = selected !== null && resting.hidden && paint.documents.some((document) => document.slug === selected && document.type === 'unit') ? selected : null;
   for (const link of ordered) {
@@ -587,28 +588,47 @@ function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: Org
   ctx.fillText(DIFFERS_SIGN, mid.x, mid.y + 0.5);
 }
 
+interface AnswerFacts {
+  documents: readonly OrganizationMapDocument[];
+  links: readonly OrganizationMapLink[];
+  /** The lines between groups that rest undrawn, or `null` when every line rests drawn. */
+  hidden: ReadonlySet<OrganizationMapLink> | null;
+  homes: ReadonlyMap<string, string | null>;
+  /** Each seat (a document other than a unit that is its loose group's hub) by its members' count. */
+  seats: ReadonlyMap<string, number>;
+}
+
 /**
- * Which lines between two groups rest undrawn: none while the folder has at most
- * `BETWEEN_GROUP_LINES_AT_REST_MAX` of them, else every one that carries no disagreement. A line is
- * inside a group only when both ends name the same `group` (the layout's answer); a document in
- * no group shares one with nobody. Kept until the documents or links change. O(n + L).
+ * What one answer gives every frame. Which lines between two groups rest undrawn: none while the
+ * folder has at most `BETWEEN_GROUP_LINES_AT_REST_MAX` of them, else every one that carries no
+ * disagreement. A line is inside a group only when both ends name the same `group` (the layout's
+ * answer); a document in no group shares one with nobody. And the seats: a loose group is named
+ * by its hub (`group` equal to its own slug), so a seat's members are the others naming it.
+ * Kept until the documents or links change. O(n + L).
  */
-function restingLines(paint: OrganizationMapPaint, scratch: PaintScratch): NonNullable<PaintScratch['resting']> {
-  const kept = scratch.resting;
+function answerFacts(paint: OrganizationMapPaint, scratch: PaintScratch): AnswerFacts {
+  const kept = scratch.answer;
   if (kept && kept.documents === paint.documents && kept.links === paint.links) return kept;
   const groups = new Map<string, string | null>();
   const homes = new Map<string, string | null>();
+  const sizes = new Map<string, number>();
   for (const document of paint.documents) {
-    groups.set(document.slug, document.group ?? null);
+    const group = document.group ?? null;
+    groups.set(document.slug, group);
     homes.set(document.slug, document.home);
+    if (group !== null && group !== document.slug) sizes.set(group, (sizes.get(group) ?? 0) + 1);
+  }
+  const seats = new Map<string, number>();
+  for (const document of paint.documents) {
+    if (document.type !== 'unit' && document.group === document.slug) seats.set(document.slug, sizes.get(document.slug) ?? 0);
   }
   const between = paint.links.filter((link) => {
     const from = groups.get(link.from) ?? null;
     return from === null || from !== (groups.get(link.to) ?? null);
   });
   const hidden = between.length > BETWEEN_GROUP_LINES_AT_REST_MAX ? new Set(between.filter((link) => !link.differs)) : null;
-  scratch.resting = { documents: paint.documents, links: paint.links, hidden, homes };
-  return scratch.resting;
+  scratch.answer = { documents: paint.documents, links: paint.links, hidden, homes, seats };
+  return scratch.answer;
 }
 
 function isFaintAtRest(paint: OrganizationMapPaint, link: OrganizationMapLink): boolean {
@@ -784,6 +804,7 @@ function paintWords(paint: OrganizationMapPaint, scratch: PaintScratch, litLinks
   const isLitDocument = (slug: string) => (way ? way.documents.has(slug) : slug === selected || litLinks.some((link) => link.from === slug || link.to === slug));
   const room = scratch.room;
   room.reset(viewport, WORD_GAP_PX);
+  const seats = answerFacts(paint, scratch).seats;
   const k = view.scale;
   const memberLegible = MEMBER_TITLE_SIZE * k >= tokens.titleMinPx;
   const toScreenX = (x: number) => (x - view.x) * k + viewport.width / 2;
@@ -834,12 +855,14 @@ function paintWords(paint: OrganizationMapPaint, scratch: PaintScratch, litLinks
     const at = scratch.screens.get(document.slug);
     if (!position || !at) return false;
     const unit = document.type === 'unit';
+    const seat = !unit && seats.has(document.slug);
     const hovered = document.slug === paint.hoveredSlug;
     const strong = hovered || document.slug === selected || isEnd(document.slug);
     const worldSize = titleSize(document);
-    // Drawn at the layout's size under the camera's scale; a lit or unit title at least legible.
-    const kText = Math.max(k, lit || unit || hovered ? tokens.titleMinPx / worldSize : 0);
-    const step = titleStep(document.type, document.degree);
+    // Drawn at the layout's size under the camera's scale; a lit, unit or seat title at least legible.
+    const kText = Math.max(k, lit || unit || seat || hovered ? tokens.titleMinPx / worldSize : 0);
+    // A seat's name is one step under a unit's: the member hub step's weight and ink.
+    const step = seat ? 'hub' : titleStep(document.type, document.degree);
     const font = unit ? (isTopUnit(document) ? fonts.topHub : fonts.childHub) : fonts.member[step];
     const text = cutTitle(font, document.title, unit ? HUB_TITLE_WIDTH_CAP : TITLE_WIDTH_CAP);
     const textWidth = measure(font, text) + TITLE_PAD * 2;
@@ -945,6 +968,8 @@ function paintWords(paint: OrganizationMapPaint, scratch: PaintScratch, litLinks
 
   const differs = paint.differsSlugs ?? differingEnds(paint.links);
   const ranked = scratch.ranked;
+  const seatOrder = scratch.seats;
+  seatOrder.length = 0;
   ranked.length = 0;
   for (const document of paint.documents) ranked.push(document);
   const rank = (document: OrganizationMapDocument) =>
@@ -957,13 +982,21 @@ function paintWords(paint: OrganizationMapPaint, scratch: PaintScratch, litLinks
     const order = litLinks.slice().sort((a, b) => labelOrder(a) - labelOrder(b));
     for (const link of order) placeLabel(link);
   }
+  const restAlpha = (document: OrganizationMapDocument) => (lit ? paint.emphasisOf(document.slug) : 1);
+  // At rest a title sits in the room the layout kept; receded, it gives way to what is lit. The
+  // units' names first, then the seats' at any zoom, most members first, each only where it
+  // covers no name or mark already drawn, then the members' titles while legible.
   for (const document of ranked) {
     if (rank(document) !== 0) continue;
-    const unit = document.type === 'unit';
-    if (dots && !unit) continue;
-    if (!unit && !memberLegible) continue;
-    // At rest a title sits in the room the layout kept; receded, it gives way to what is lit.
-    placeTitle(document, unit && !lit, false, lit ? paint.emphasisOf(document.slug) : 1);
+    if (document.type === 'unit') placeTitle(document, !lit, false, restAlpha(document));
+    else if (seats.has(document.slug)) seatOrder.push(document);
+  }
+  seatOrder.sort((a, b) => (seats.get(b.slug) ?? 0) - (seats.get(a.slug) ?? 0) || (a.slug < b.slug ? -1 : 1));
+  for (const document of seatOrder) placeTitle(document, false, false, restAlpha(document));
+  for (const document of ranked) {
+    if (rank(document) !== 0 || document.type === 'unit' || seats.has(document.slug)) continue;
+    if (dots || !memberLegible) continue;
+    placeTitle(document, false, false, restAlpha(document));
   }
 
   for (let index = 0; index < scratch.wordCount; index += 1) {

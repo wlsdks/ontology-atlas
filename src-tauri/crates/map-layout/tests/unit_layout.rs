@@ -913,6 +913,68 @@ fn a_seat_others_stand_with_is_a_hub_and_one_standing_with_another_hub_keeps_its
     assert_seated_nearest_their_hub(&input, &layout);
 }
 
+/// The folder mostly without units as the organization map's painter receives it: each document's
+/// type, title length, place, title side, group, home and parent unit, and the links, for the
+/// painter's test of the seats' names (`paint-organization-map.test.ts`). Compared as text, so a
+/// change in the picture is a diff of the file; `ATLAS_WRITE_DENSE_MAP=1` rewrites it.
+#[test]
+fn the_folder_mostly_without_units_is_the_painters_fixture() {
+    let shape: serde_json::Value = serde_json::from_str(include_str!(
+        "fixtures/most-documents-without-a-unit.json"
+    ))
+    .unwrap();
+    let input = without_units();
+    let layout = layout_by_unit(&input);
+    let documents: Vec<serde_json::Value> = shape["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let placed = at(&layout, d["id"].as_str().unwrap());
+            let side = match placed.title {
+                TitleSide::Right => "right",
+                TitleSide::Left => "left",
+                TitleSide::Below => "below",
+            };
+            serde_json::json!({
+                "slug": placed.id,
+                "type": d["type"],
+                "titleChars": d["titleChars"],
+                "x": placed.at.x,
+                "y": placed.at.y,
+                "titleSide": side,
+                "group": placed.group,
+                "home": d["home"],
+                "parent": d["parent"],
+            })
+        })
+        .collect();
+    let answer = serde_json::json!({
+        "documents": documents,
+        "links": shape["links"],
+        "extent": {
+            "minX": layout.extent.min_x,
+            "minY": layout.extent.min_y,
+            "maxX": layout.extent.max_x,
+            "maxY": layout.extent.max_y,
+        },
+    });
+    let text = serde_json::to_string(&answer).unwrap() + "\n";
+    if std::env::var_os("ATLAS_WRITE_DENSE_MAP").is_some() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../src/widgets/organization-map/ui/most-documents-without-a-unit.map.json",
+        );
+        std::fs::write(file, &text).unwrap();
+    }
+    assert_golden(
+        &text,
+        include_str!(
+            "../../../../src/widgets/organization-map/ui/most-documents-without-a-unit.map.json"
+        ),
+        "the painter's fixture",
+    );
+}
+
 /// The positions of the small folder and of the fifty documents: a change in either picture is a
 /// diff of its file.
 #[test]
