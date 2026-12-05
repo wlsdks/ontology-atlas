@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: product
 date: 2026-12-05
-decisions: [4a783c06]
+decisions: [4a783c06, 25fee6af, 62b146b2]
 ---
 
 # Measures
@@ -314,7 +314,7 @@ Slices 1 and 2 are built side by side and merged together; 3 follows; 4 follows 
           "name": "days to decide a claim",
           "counted": "calendar days from receipt in the claims system to the approval decision; damage claims only",
           "unit": "days",
-          "target": { "bound": "at_most", "value": 10, "judged": "2027-01-31", "basis": "written", "when": "2026-11-09", "source": "sources/2026-11-09-kickoff.md", "quote": "decide within 10 days by the end of January" },
+          "target": { "bound": "at_most", "value": 10, "judged": "2027-01-31", "basis": "written", "by": null, "byTitle": null, "when": "2026-11-09", "source": "sources/2026-11-09-kickoff.md", "quote": "decide within 10 days by the end of January" },
           "readings": [
             { "value": 14, "when": "2026-11-10", "basis": "said", "by": "organization/roles/claims-team-lead", "byTitle": "Claims team lead", "sample": null, "source": "sources/2026-11-10-claims-lead-meeting.md", "quote": "about two weeks on average", "baseline": true },
             { "value": 11.2, "when": "2026-12-19", "basis": "seen", "by": null, "byTitle": null, "sample": 412, "source": "sources/2026-12-19-clm-export-notes.md", "quote": "412 damage claims decided in December so far, mean 11.2 days", "baseline": false }
