@@ -69,8 +69,8 @@ it('holds one still neutral pose in the centre under reduced motion, and ticks n
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it('ticks nothing while the floor is off screen or the window hidden, and walks once it shows', () => {
-  render(stage('thinking'));
+it('ticks nothing while the floor is off screen, the window hidden or the panel closed, and walks once it shows', () => {
+  const { unmount } = render(stage('thinking'));
   expect(vi.getTimerCount(), 'before the floor is seen').toBe(0);
   show();
   expect(floor()).toHaveAttribute('data-waiting-motion', 'running');
@@ -84,6 +84,13 @@ it('ticks nothing while the floor is off screen or the window hidden, and walks 
     document.dispatchEvent(new Event('visibilitychange'));
   });
   expect(vi.getTimerCount()).toBe(0);
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(vi.getTimerCount(), 'shown again').toBe(1);
+  unmount();
+  expect(vi.getTimerCount(), 'the panel closed').toBe(0);
 });
 
 it('acts the kind of work, walks the floor in small steps and never jumps when the work changes kind', () => {
