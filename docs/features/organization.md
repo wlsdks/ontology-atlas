@@ -186,7 +186,9 @@ the room the layout kept stays clear. A title wider than the kept 160 (320 for
 a hub) is cut with an ellipsis; hovering shows it whole with its type. When the
 zoom would draw a document's title below `--organization-map-title-min-px`
 (8 px on screen) it is not drawn at rest and the units keep their names at
-that size; at a 1920 by 1080 window a 50-document folder fits above it, at 1440
+that size, then each seat (the hub of a loose tile) one step quieter, most
+members first, skipped while its name would cover a name or mark already
+drawn; at a 1920 by 1080 window a 50-document folder fits above it, at 1440
 by 900 it does not.
 
 A line is one quadratic curve from its source to its target, routed when the

@@ -318,3 +318,8 @@ request that adds this plan.
   or focused end, a way, or a pressed unit's documents, and a line whose accounts differ
   stays. Not built: a tile wider than two columns (decision 3); the measured folder's
   largest tile is nine, so two columns hold it.
+- 2026-12-06: the seats slice's second round. At rest the seat tiles were anonymous (0 of
+  29 seat names on the dense folder at 1440 and 1920): a seat's name now keeps the floor
+  the unit names keep, one step quieter (the member hub step), placed after the units'
+  names, most members first, and skipped while it would cover a name or mark already
+  drawn. Members' titles keep the 8 px rule.
