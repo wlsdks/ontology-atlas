@@ -289,8 +289,8 @@ named person's output, and says so in its reply.
 - Events on the chart other than a definition change (the day a feature went live): the
   folder has no place for a one-off event yet.
 - A measure on anything but a goal; units converted between readings; currencies.
-- The read request that "Read new sources" sends: it does not learn measures in this plan.
-  It changes what every read writes, so it follows a sealed run of its own.
+- A sealed run of the read request that "Read new sources" sends. It learned measures without
+  one (the revision below), so what every read writes has changed unmeasured.
 
 ## Slices
 
@@ -400,3 +400,12 @@ never reaches the answer.
   `until` is: present, its value judged by its own rule, and the claim set aside, not
   refused. A value of more than 15 significant digits is not a plain number. Criterion 3
   names the privacy rules' exception it always had.
+- 2026-12-05: the agent learns to write measures. The shape file every writer is handed
+  names the four words, the three keys and what a measure is; before a request that hands it
+  is sent (read, repair, find), an absent or older `organization/_template.md` is replaced by
+  the app's text, as the app's own write, and never on opening a folder. Reading the sources
+  writes measures in a step after the facts, and its existing-documents block names each
+  goal's measures. "Find measures in the sources" reads the goals and the files they cite and
+  asks for measure claims and open questions on goal documents only: asked, not enforced, since
+  the write rule keeps it inside `organization/` and the judge refuses only what breaks the
+  shape or a quote. The goal being written carries no working mark yet.
