@@ -28,7 +28,7 @@ The folder's own files decide, never a setting (`describeVaultShape`):
 - Any concept document makes a folder a codebase folder. Its rail is
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
-  enough) and no concept is an organization folder. Its rail is Map,
+  enough) and no concept is an organization folder. Its rail is Map, Flow,
   Organization, Measures, Deliverables, Automations, Agents and Git, with no
   Wiki: files are added on Organization, and the Wiki's screens speak of wiki
   pages this folder never has. Below `lg` the bottom bar shows Map,
@@ -39,8 +39,9 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   problems are listed.
 - An empty folder, or no folder, shows the codebase rail.
 
-`g n` goes to the Map, `g o` to Organization and `g e` to Measures where the
-rail shows them.
+`g n` goes to the Map, `g f` to Flow, `g o` to Organization and `g e` to
+Measures where the rail shows them. Flow has no place in the bottom bar: it is
+read at a desk.
 
 ## Map
 
@@ -930,8 +931,8 @@ A piece of recurring work can say its steps and their order
 document that is `part_of` its process, a step says `then` of the step a case
 goes to next, and a goal says `changes` of the step or process it means to
 change. Each is a claim with its basis, date, file and quote, so the manual's
-path and the path the engineer saw stand side by side. The Flow tab that draws
-them is not built yet; the Map shows them as ordinary relations.
+path and the path the engineer saw stand side by side. The Flow tab draws them
+(below); the Map shows them as ordinary relations.
 
 ### The shape
 
@@ -1028,6 +1029,60 @@ order and open questions inside `organization/work/` only. Its words are
 English in every locale; any other locale is asked for an answer in its own
 language. The button that sends it, after the same shape file refresh as Find
 measures in the sources, belongs to the Flow tab.
+
+### Flow: the tab
+
+`/flow` (`src/views/organization-flow/`) draws one process of the folder from
+`organization_flow`. Rust decides everything but pixels: the order of steps,
+the rows, the columns, which arrow returns or skips, the marks and the counts;
+`flowGeometry` (`model/flow-geometry.ts`) only turns them into places, with
+words measured in the page's own type.
+
+- **The drawing.** A row for each seat or unit that holds a step, in the
+  answer's order, all one height and named at the left, then "Not known yet"
+  for steps nobody is said to do; a row whose seat holds no step is not drawn.
+  Columns are the answer's layers, and two steps of one layer in one row stand
+  side by side. A step is a disc with the work glyph, its title and system
+  chips under it on one line per row; a step only the written account has is
+  hollow. An arrow wears the stroke of its basis, as on the Map: straight
+  within a row, an arc over the steps it skips, one smooth turn between rows,
+  and a return runs under its row. Every arrow ends the same gap from the mark
+  it meets, its `if` sits centred on it on the ground colour, and nothing
+  crosses another mark or word. A decision is a diamond on the way out of its
+  step, every arrow out of the step leaves from it, and under the step it lists
+  the thresholds by each account and who decides, with the differs mark where
+  accounts differ. How long a step takes is words beside it, one value per
+  account in that account's ink. A commitment hangs from its system or step,
+  red only past due; a goal that changes a step is a mark above it with its
+  first measure, and a goal that changes the process is a chip beside its name
+  with the latest value, the target and the verdict.
+- **The key**, at the bottom left, names only what the process has. While the
+  pointer or the focus is on an account, that account stays in full ink and the
+  rest recede to the Map's recede alpha; pressed, it holds until pressed again
+  or Escape. Nothing moves or hides. Each step and arrow carries `data-ink`.
+- **A step pressed** opens a compact panel at the right inset: the type and
+  title, then one table of who does it, what it uses, how long by each
+  account, where a case goes next and under which condition, and what it
+  needs decided, each answer with its basis stroke; then Open in Organization.
+  The drawing always keeps the panel's width free at its right, so a press
+  moves nothing, and the pane scrolls only when the panel would cover the
+  step or its gate's lines. Each step is a button named "Step 2 of 5, Check
+  the policy, done by Claims handler"; the arrow keys walk the steps in order
+  and across rows, and Escape closes the panel and returns the focus.
+- **Several processes** list at the left, most steps first, the work without
+  steps under "No steps yet" with Find the flow in the sources beside each. A
+  process with steps offers it quietly at the top right. One press refreshes
+  the shape file, sends one request and opens the folder's conversation, a
+  second press sends nothing, and the turn's end says how many steps and
+  questions arrived. A folder with no steps at all is one stage with a small
+  drawing of three steps in the three strokes and that one action.
+- **Arrival.** The first time a process is drawn, a light runs once along its
+  seen path, else its written one, from first to last step, at the Map light's
+  speed; what it passed stays lit until it ends, then it rests. A re-render
+  does not restart it, and with reduced motion it does not run.
+
+The Map reads no search parameter that would select a step, so the panel does
+not offer "Show on Map".
 
 ## Kept apart from code
 

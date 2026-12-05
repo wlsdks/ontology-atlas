@@ -237,3 +237,11 @@ process on one drawing.
   word; the overview, the signals and the Map read them as any relation, and the org chart
   reads only units. The find request's words are English in every locale, and the read
   request's new step is English in its Korean text too, until Korean wording is written.
+- 2026-12-05: the Flow tab built (`/flow`). Decided beyond the plan: the panel offers only
+  Open in Organization, since the Map reads no search parameter that selects a node and the
+  slice added none; a gate lists its thresholds and then one "decided by" line, since the answer
+  does not pair a threshold with its decider; a seat that holds no step gets no row, and a
+  step's second doer appears in its panel only; the process list also shows when one process
+  stands beside work without steps; Flow has no place in the bottom bar; the drawing keeps the
+  panel's width free at its right so a press moves nothing; every arrow out of a gated step
+  leaves from its gate.
