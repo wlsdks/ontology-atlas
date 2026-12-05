@@ -12,7 +12,7 @@ use crate::folder_read::FolderRead;
 use crate::folder_reading::{only_answer, DocumentReference, OpenCommitment, Reading};
 use crate::organization_document::OpenQuestion;
 use crate::overview::OverviewClaim;
-use crate::shape::{Basis, DocumentType, ENDED, HELD_BY, IN};
+use crate::shape::{is_order_word, Basis, DocumentType, ENDED, HELD_BY, IN};
 
 /// The relations whose answer decides, owns or does what their document is about.
 const DECIDES: [&str; 3] = ["decided_by", "owned_by", "done_by"];
@@ -292,6 +292,11 @@ impl<'a> Reading<'a> {
             .iter()
             .filter_map(|row| {
                 let at = self.position(&row.slug)?;
+                let kind = self.folder.documents.get(at)?.judgement.kind?;
+                // The brief lists no step: which process a step belongs to is Flow's.
+                if is_order_word(kind, &row.says) {
+                    return None;
+                }
                 let claims = self.standing(at, &row.says);
                 let says = claims.first()?.says.as_str();
                 let mut answers: Vec<StandingAnswer<'a>> = Vec::new();
@@ -403,7 +408,9 @@ impl<'a> Reading<'a> {
             .iter()
             .enumerate()
             .flat_map(|(at, read)| {
+                let kind = read.judgement.kind;
                 self.standing_claims(at)
+                    .filter(move |claim| !kind.is_some_and(|kind| is_order_word(kind, &claim.says)))
                     .filter(|claim| claim.basis == Basis::Said && claim.by.as_deref() == Some(seat))
                     .map(move |claim| (read.slug.as_str(), claim))
                     .collect::<Vec<_>>()
