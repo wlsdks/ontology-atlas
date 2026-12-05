@@ -1,0 +1,704 @@
+//! What a person makes by hand on the organization map: a new document, a relation resting on one
+//! typed sentence, and the Undo of either. The rules are `organization_documents::hand_write`;
+//! every file of one call is prepared from one read and checked against that read when it is
+//! written, and when a later file of the call fails the earlier ones are taken back, so a
+//! relation is never half written.
+
+use std::collections::HashMap;
+
+use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
+use organization_documents::{
+    new_document, new_relation, read_folder, relation_choices, undo_hand_write, DocumentType,
+    FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, RelationRequest, READ_LOG_SLUG,
+};
+use serde::Serialize;
+
+use super::{open, read_text, ReadText, FILE_CHANGED, NOT_UTF8};
+use crate::blocking::run_blocking;
+use crate::coded_error::coded;
+use crate::open_vault::pool::{run_on, Pool};
+use crate::vault::create::create_vault_text_file;
+use crate::vault::scope::{canonical_root, normalize_relative_path};
+use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file};
+
+/// A later file of a call failed and an earlier one could not be taken back: the paths left as the
+/// call wrote them.
+const HALF_WRITTEN: &str = "organization-hand-half-written";
+
+/// `organization-hand-<code>`, with the refusal's machine fact behind it.
+fn hand_error(refusal: HandRefusal) -> String {
+    coded(
+        &format!("organization-hand-{}", refusal.code()),
+        refusal.detail(),
+    )
+}
+
+/// The largest note read back: a note this app wrote is a heading and one quote, far below it.
+const NOTE_MAX_BYTES: u64 = 64 * 1024;
+
+/// The text and version of the folder file `path`, `None` when nothing is there. A note under
+/// `sources/` is read by the vault's confined raw-source reader, which the slug reader is not:
+/// it refuses a path that runs through a link and a file over [`NOTE_MAX_BYTES`].
+fn read_file(vault: &VaultRoot, root_path: &str, path: &str) -> Result<Option<ReadText>, String> {
+    if !path.starts_with("sources/") {
+        let slug = path.strip_suffix(".md").unwrap_or(path);
+        return read_text(vault, slug);
+    }
+    let source = RawSourcePath::parse(path).map_err(|refusal| refusal.to_string())?;
+    let bytes = match vault.read_raw_source(&source, NOTE_MAX_BYTES) {
+        Ok(bytes) => bytes,
+        Err(RawSourceReadRefusal::NotFound) => return Ok(None),
+        Err(RawSourceReadRefusal::NotRegular | RawSourceReadRefusal::Changed) => {
+            return Err(coded(FILE_CHANGED, path))
+        }
+        Err(refusal) => return Err(refusal.to_string()),
+    };
+    // Only after the confined read found a plain file at the path: its time is the version a
+    // write is checked against, and a change between the two is caught by the text compared.
+    let file = canonical_root(root_path)?.join(normalize_relative_path(path)?);
+    let modified = std::fs::symlink_metadata(&file)
+        .and_then(|metadata| metadata.modified())
+        .map_err(|error| error.to_string())?;
+    let text = String::from_utf8(bytes).map_err(|_| coded(NOT_UTF8, path))?;
+    Ok(Some(ReadText {
+        text,
+        last_modified: crate::vault::read::whole_milliseconds_since_epoch(modified) as f64,
+    }))
+}
+
+/// Whether anything is at the folder path `path`; a path that cannot be looked at counts as
+/// taken, so a name is never given to a place that may hold something.
+fn taken(root_path: &str, path: &str) -> bool {
+    let Ok(relative) = normalize_relative_path(path) else {
+        return true;
+    };
+    let Ok(root) = canonical_root(root_path) else {
+        return true;
+    };
+    match std::fs::symlink_metadata(root.join(relative)) {
+        Ok(_) => true,
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
+/// One file of a write and the version of it the read saw (`None` for a file that was not there).
+#[derive(Debug)]
+struct PreparedFile {
+    write: FileWrite,
+    read_version: Option<f64>,
+}
+
+/// Each file of `write` with its version, read again now: a file that is no longer the text the
+/// write was made from is refused as changed.
+fn prepare_files(
+    vault: &VaultRoot,
+    root_path: &str,
+    write: HandWrite,
+) -> Result<Vec<PreparedFile>, String> {
+    write
+        .files
+        .into_iter()
+        .map(|file| {
+            let read = read_file(vault, root_path, &file.path)?;
+            if read.as_ref().map(|read| read.text.as_str()) != file.before.as_deref() {
+                return Err(coded(FILE_CHANGED, &file.path));
+            }
+            Ok(PreparedFile {
+                read_version: read.map(|read| read.last_modified),
+                write: file,
+            })
+        })
+        .collect()
+}
+
+fn parent_of(path: &str) -> Option<&str> {
+    path.rsplit_once('/').map(|(parent, _)| parent)
+}
+
+/// Writes one file as `file` says, refused when it is no longer the version read. Answers the
+/// version it left for a changed file.
+async fn write_one(root_path: &str, file: &PreparedFile) -> Result<Option<f64>, String> {
+    let path = file.write.path.clone();
+    let changed = || coded(FILE_CHANGED, &path);
+    match (&file.write.before, &file.write.after) {
+        (None, Some(text)) => {
+            if let Some(parent) = parent_of(&path) {
+                ensure_vault_directory(root_path.to_string(), parent.to_string()).await?;
+            }
+            let created =
+                create_vault_text_file(root_path.to_string(), path.clone(), text.clone()).await?;
+            if created {
+                Ok(None)
+            } else {
+                Err(changed())
+            }
+        }
+        (Some(_), Some(text)) => {
+            let left = write_vault_text_file(
+                root_path.to_string(),
+                path.clone(),
+                text.clone(),
+                file.read_version,
+            )
+            .await
+            .map_err(|error| {
+                if error.starts_with("Vault conflict") {
+                    changed()
+                } else {
+                    error
+                }
+            })?;
+            Ok(Some(left as f64))
+        }
+        (Some(before), None) => {
+            let root = root_path.to_string();
+            let looked_at = path.clone();
+            let now = run_blocking(move || {
+                let vault = open(&root)?;
+                read_file(&vault, &root, &looked_at)
+            })
+            .await?;
+            let same = now.is_some_and(|now| {
+                now.text == *before && Some(now.last_modified) == file.read_version
+            });
+            if !same {
+                return Err(changed());
+            }
+            remove_vault_entry(root_path.to_string(), path.clone(), None).await?;
+            Ok(None)
+        }
+        (None, None) => Ok(None),
+    }
+}
+
+/// Takes back, last first, the files of a call already written. Stops at the first it cannot,
+/// since a later file can rest on an earlier one (the document's new claim cites the note), and
+/// answers the paths left as the call wrote them: that one and every one before it.
+async fn take_back(root_path: &str, done: Vec<(FileWrite, Option<f64>)>) -> Vec<String> {
+    let mut failed = Vec::new();
+    let mut last_first = done.into_iter().rev();
+    while let Some((write, left)) = last_first.next() {
+        let mut inverse = PreparedFile {
+            read_version: left,
+            write: FileWrite {
+                path: write.path,
+                before: write.after,
+                after: write.before,
+            },
+        };
+        if inverse.write.after.is_none() {
+            // A file this call created: it must still be exactly what the call wrote.
+            let root = root_path.to_string();
+            let path = inverse.write.path.clone();
+            inverse.read_version = run_blocking(move || {
+                let vault = open(&root)?;
+                read_file(&vault, &root, &path)
+            })
+            .await
+            .ok()
+            .flatten()
+            .map(|read| read.last_modified);
+        }
+        if write_one(root_path, &inverse).await.is_err() {
+            failed.push(inverse.write.path);
+            failed.extend(last_first.map(|(write, _)| write.path));
+            break;
+        }
+    }
+    failed
+}
+
+/// Writes every file in order; when one fails, the ones before it are taken back.
+async fn write_all(root_path: &str, files: Vec<PreparedFile>) -> Result<(), String> {
+    let mut done = Vec::with_capacity(files.len());
+    for file in files {
+        match write_one(root_path, &file).await {
+            Ok(left) => done.push((file.write, left)),
+            Err(error) => {
+                let failed = take_back(root_path, done).await;
+                return Err(if failed.is_empty() {
+                    error
+                } else {
+                    coded(HALF_WRITTEN, failed.join(" "))
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A document made by hand: its slug, and the receipt its Undo hands back.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AddedDocument {
+    slug: String,
+    receipt: HandReceipt,
+}
+
+/// A relation made by hand: the note it rests on, and the receipt its Undo hands back.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AddedRelation {
+    note: String,
+    receipt: HandReceipt,
+}
+
+fn prepare_add_document(
+    vault: &VaultRoot,
+    root_path: &str,
+    kind: &str,
+    title: &str,
+    today: &str,
+) -> Result<(String, HandReceipt, Vec<PreparedFile>), String> {
+    let folder = read_folder(vault);
+    let made = new_document(&folder, kind, title, today, |path| taken(root_path, path))
+        .map_err(hand_error)?;
+    let receipt = made.write.receipt();
+    Ok((
+        made.slug,
+        receipt,
+        prepare_files(vault, root_path, made.write)?,
+    ))
+}
+
+/// Adds a document of `type` titled `title` on `today`, with no claims.
+#[tauri::command]
+pub(crate) async fn organization_add_document(
+    root_path: String,
+    r#type: String,
+    title: String,
+    today: String,
+) -> Result<AddedDocument, String> {
+    let vault = open(&root_path)?;
+    let root = root_path.clone();
+    let (slug, receipt, files) = run_on(Pool::Read, move || {
+        Ok(prepare_add_document(&vault, &root, &r#type, &title, &today))
+    })
+    .await??;
+    write_all(&root_path, files).await?;
+    Ok(AddedDocument { slug, receipt })
+}
+
+/// The relations a document of `from_type` may say of a document of `to_type`, in the table's
+/// order: what the hand form offers.
+#[tauri::command]
+pub(crate) fn organization_relation_choices(
+    from_type: String,
+    to_type: String,
+) -> Result<Vec<String>, String> {
+    let parse = |name: &str| {
+        DocumentType::parse(name).ok_or_else(|| hand_error(HandRefusal::Type(name.to_string())))
+    };
+    Ok(relation_choices(parse(&from_type)?, parse(&to_type)?)
+        .into_iter()
+        .map(str::to_string)
+        .collect())
+}
+
+/// What a person typed into the relation form.
+struct RelationForm {
+    from: String,
+    says: String,
+    to: String,
+    basis: String,
+    by: Option<String>,
+    when: String,
+    sentence: String,
+    today: String,
+}
+
+fn prepare_add_relation(
+    vault: &VaultRoot,
+    root_path: &str,
+    form: &RelationForm,
+) -> Result<(String, HandReceipt, Vec<PreparedFile>), String> {
+    let folder = read_folder(vault);
+    let log = read_text(vault, READ_LOG_SLUG)?;
+    let request = RelationRequest {
+        from: &form.from,
+        says: &form.says,
+        to: &form.to,
+        basis: &form.basis,
+        by: form.by.as_deref(),
+        when: &form.when,
+        sentence: &form.sentence,
+        today: &form.today,
+    };
+    let made = new_relation(
+        &folder,
+        log.as_ref().map(|log| log.text.as_str()),
+        &request,
+        |path| taken(root_path, path),
+    )
+    .map_err(hand_error)?;
+    let receipt = made.write.receipt();
+    Ok((
+        made.note,
+        receipt,
+        prepare_files(vault, root_path, made.write)?,
+    ))
+}
+
+/// States that `from` `says` `to`, as `basis` (`said` by the role `by`, or `seen`) on `when`, in
+/// one `sentence`, on `today`: a note under `sources/notes/`, the claim on `from` quoting it, and
+/// the read log naming it, written together.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub(crate) async fn organization_add_relation(
+    root_path: String,
+    from: String,
+    says: String,
+    to: String,
+    basis: String,
+    by: Option<String>,
+    when: String,
+    sentence: String,
+    today: String,
+) -> Result<AddedRelation, String> {
+    let vault = open(&root_path)?;
+    let root = root_path.clone();
+    let form = RelationForm {
+        from,
+        says,
+        to,
+        basis,
+        by,
+        when,
+        sentence,
+        today,
+    };
+    let (note, receipt, files) = run_on(Pool::Read, move || {
+        Ok(prepare_add_relation(&vault, &root, &form))
+    })
+    .await??;
+    write_all(&root_path, files).await?;
+    Ok(AddedRelation { note, receipt })
+}
+
+fn prepare_undo(
+    vault: &VaultRoot,
+    root_path: &str,
+    receipt: &HandReceipt,
+) -> Result<Vec<PreparedFile>, String> {
+    let paths = receipt
+        .created
+        .iter()
+        .map(|file| &file.path)
+        .chain(receipt.changed.iter().map(|file| &file.path));
+    let now: HashMap<String, Result<Option<ReadText>, String>> = paths
+        .map(|path| (path.clone(), read_file(vault, root_path, path)))
+        .collect();
+    let folder = read_folder(vault);
+    let undo = undo_hand_write(receipt, &folder, |path| match now.get(path) {
+        Some(Ok(Some(read))) => FileNow::Text(&read.text),
+        Some(Ok(None)) | None => FileNow::Absent,
+        Some(Err(_)) => FileNow::Unreadable,
+    })
+    .map_err(hand_error)?;
+    prepare_files(vault, root_path, undo)
+}
+
+/// Undoes the hand write `receipt` describes, only while every file it names is still the
+/// version that write left; otherwise nothing changes and the answer names the changed file.
+#[tauri::command]
+pub(crate) async fn organization_undo_hand_write(
+    root_path: String,
+    receipt: HandReceipt,
+) -> Result<(), String> {
+    let vault = open(&root_path)?;
+    let root = root_path.clone();
+    let files = run_on(Pool::Read, move || {
+        Ok(prepare_undo(&vault, &root, &receipt))
+    })
+    .await??;
+    write_all(&root_path, files).await
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use super::*;
+    use crate::vault::grants::EnforcedScope;
+    use organization_documents::{overview, READ_LOG_PATH};
+    use tauri::async_runtime::block_on;
+
+    const LEAD: &str = "organization/roles/claims-team-lead";
+    const FINANCE_LEAD: &str = "organization/roles/finance-lead";
+    const VENDOR: &str = "organization/decisions/vendor-choice";
+    const TODAY: &str = "2026-12-05";
+
+    /// A granted copy of the crate's fixture folder and a read log, every file dated long ago so a
+    /// write made during the test always moves its modification time. Removed when dropped.
+    struct Folder {
+        base: PathBuf,
+        vault: PathBuf,
+        _scope: EnforcedScope,
+    }
+
+    impl Folder {
+        fn plant(name: &str) -> Self {
+            let base = std::env::temp_dir().join(format!(
+                "atlas-organization-hand-{name}-{}",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&base);
+            let vault = base.join("vault");
+            let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("crates/organization-documents/tests/fixtures/folder");
+            copy_dated_long_ago(&fixture, &vault);
+            dated_long_ago(&vault.join(READ_LOG_PATH), b"# Read log\n");
+            let vault = std::fs::canonicalize(vault).unwrap();
+            Self {
+                _scope: EnforcedScope::granting(std::slice::from_ref(&vault)),
+                base,
+                vault,
+            }
+        }
+
+        fn root(&self) -> String {
+            self.vault.to_string_lossy().to_string()
+        }
+
+        fn text(&self, path: &str) -> Option<String> {
+            std::fs::read_to_string(self.vault.join(path)).ok()
+        }
+
+        fn texts(&self, paths: &[&str]) -> Vec<Option<String>> {
+            paths.iter().map(|path| self.text(path)).collect()
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.base);
+        }
+    }
+
+    fn dated_long_ago(path: &Path, bytes: &[u8]) {
+        std::fs::write(path, bytes).unwrap();
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(UNIX_EPOCH + Duration::from_secs(1_000_000_000))
+            .unwrap();
+    }
+
+    fn copy_dated_long_ago(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let target = to.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_dated_long_ago(&entry.path(), &target);
+            } else {
+                dated_long_ago(&target, &std::fs::read(entry.path()).unwrap());
+            }
+        }
+    }
+
+    fn form(sentence: &str) -> RelationForm {
+        RelationForm {
+            from: VENDOR.into(),
+            says: "decided_by".into(),
+            to: FINANCE_LEAD.into(),
+            basis: "said".into(),
+            by: Some(LEAD.into()),
+            when: "2026-12-04".into(),
+            sentence: sentence.into(),
+            today: TODAY.into(),
+        }
+    }
+
+    fn add_relation(folder: &Folder, form: RelationForm) -> Result<AddedRelation, String> {
+        block_on(organization_add_relation(
+            folder.root(),
+            form.from,
+            form.says,
+            form.to,
+            form.basis,
+            form.by,
+            form.when,
+            form.sentence,
+            form.today,
+        ))
+    }
+
+    const NOTE: &str = "sources/notes/2026-12-04-1.md";
+    const VENDOR_FILE: &str = "organization/decisions/vendor-choice.md";
+
+    #[test]
+    fn a_relation_is_written_read_as_standing_and_undone_byte_for_byte() {
+        let folder = Folder::plant("relation");
+        let files = [NOTE, VENDOR_FILE, READ_LOG_PATH];
+        let before = folder.texts(&files);
+        let added = add_relation(&folder, form("Finance lead: the vendor is my call.")).unwrap();
+        assert_eq!(added.note, NOTE);
+        let json = serde_json::to_value(&added).unwrap();
+        assert_eq!(json["receipt"]["created"][0]["path"], NOTE);
+        assert_eq!(json["receipt"]["changed"][0]["path"], VENDOR_FILE);
+        assert_eq!(json["receipt"]["changed"][1]["path"], READ_LOG_PATH);
+
+        let answer = block_on(crate::organization::organization_overview(
+            folder.root(),
+            TODAY.into(),
+        ))
+        .unwrap();
+        assert!(answer.problems.is_empty(), "{:?}", answer.problems);
+        assert!(!answer.sources_unread.contains(&NOTE.to_string()));
+        let vault = open(&folder.root()).unwrap();
+        let read = read_folder(&vault);
+        let claims = &read.document(VENDOR).unwrap().judgement.claims;
+        assert_eq!(claims.len(), 1);
+        assert!(claims[0].quote_checked);
+        assert!(overview(&read, TODAY).sources_unread.is_empty());
+
+        let edited = folder.text(VENDOR_FILE).unwrap();
+        std::fs::write(folder.vault.join(VENDOR_FILE), format!("{edited}\nMine.\n")).unwrap();
+        let refused = block_on(organization_undo_hand_write(
+            folder.root(),
+            added.receipt.clone(),
+        ));
+        assert_eq!(
+            refused,
+            Err(format!("organization-hand-changed-since: {VENDOR_FILE}"))
+        );
+        assert!(
+            folder.text(NOTE).is_some(),
+            "a refused undo changes nothing"
+        );
+        std::fs::write(folder.vault.join(VENDOR_FILE), edited).unwrap();
+
+        block_on(organization_undo_hand_write(folder.root(), added.receipt)).unwrap();
+        assert_eq!(folder.texts(&files), before);
+    }
+
+    #[test]
+    fn a_failed_later_write_takes_the_earlier_ones_of_the_call_back() {
+        let folder = Folder::plant("take-back");
+        let vault = open(&folder.root()).unwrap();
+        let files = [NOTE, VENDOR_FILE, READ_LOG_PATH];
+
+        // The document changes after the read: the note written first is removed again.
+        let (_, _, prepared) =
+            prepare_add_relation(&vault, &folder.root(), &form("The vendor is my call.")).unwrap();
+        let by_an_agent = folder
+            .text(VENDOR_FILE)
+            .unwrap()
+            .replace("Vendor choice", "Vendor");
+        std::fs::write(folder.vault.join(VENDOR_FILE), &by_an_agent).unwrap();
+        let before = folder.texts(&files);
+        assert_eq!(
+            block_on(write_all(&folder.root(), prepared)),
+            Err(coded(FILE_CHANGED, VENDOR_FILE))
+        );
+        assert_eq!(folder.texts(&files), before);
+
+        // The log changes after the read: the document and the note are both taken back.
+        dated_long_ago(&folder.vault.join(VENDOR_FILE), by_an_agent.as_bytes());
+        let (_, _, prepared) =
+            prepare_add_relation(&vault, &folder.root(), &form("The vendor is my call.")).unwrap();
+        std::fs::write(folder.vault.join(READ_LOG_PATH), "# Read log\n\n").unwrap();
+        let before = folder.texts(&files);
+        assert_eq!(
+            block_on(write_all(&folder.root(), prepared)),
+            Err(coded(FILE_CHANGED, READ_LOG_PATH))
+        );
+        assert_eq!(folder.texts(&files), before);
+        assert!(!folder.vault.join(NOTE).exists());
+    }
+
+    #[test]
+    fn a_take_back_that_fails_on_the_document_keeps_the_note_its_claim_cites() {
+        let folder = Folder::plant("take-back-stops");
+        let vault = open(&folder.root()).unwrap();
+        let (_, _, prepared) =
+            prepare_add_relation(&vault, &folder.root(), &form("The vendor is my call.")).unwrap();
+        let mut done = Vec::new();
+        for file in prepared.into_iter().take(2) {
+            let left = block_on(write_one(&folder.root(), &file)).unwrap();
+            done.push((file.write, left));
+        }
+        // Someone edits the document between its write and the take-back: it cannot be taken
+        // back, so the note its new claim cites must stay.
+        let edited = format!("{}\nMine.\n", folder.text(VENDOR_FILE).unwrap());
+        std::fs::write(folder.vault.join(VENDOR_FILE), &edited).unwrap();
+        let left = block_on(take_back(&folder.root(), done));
+        assert_eq!(left, vec![VENDOR_FILE.to_string(), NOTE.to_string()]);
+        assert!(folder.text(NOTE).is_some());
+        assert_eq!(folder.text(VENDOR_FILE), Some(edited));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn on_unix_undo_naming_a_note_under_a_linked_notes_folder_reads_and_removes_nothing_outside() {
+        let folder = Folder::plant("linked-notes");
+        let outside = folder.base.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        let text = "2026-12-04\n\nSomeone else's file.\n";
+        std::fs::write(outside.join("2026-12-04-1.md"), text).unwrap();
+        std::os::unix::fs::symlink(&outside, folder.vault.join("sources/notes")).unwrap();
+        let receipt = HandReceipt {
+            created: vec![organization_documents::CreatedFile {
+                path: NOTE.into(),
+                version: organization_documents::version_of(text),
+            }],
+            changed: Vec::new(),
+        };
+        assert_eq!(
+            block_on(organization_undo_hand_write(folder.root(), receipt)),
+            Err(format!("organization-hand-changed-since: {NOTE}"))
+        );
+        assert_eq!(
+            std::fs::read_to_string(outside.join("2026-12-04-1.md")).unwrap(),
+            text
+        );
+    }
+
+    #[test]
+    fn a_document_is_added_and_undone_and_refusals_arrive_coded() {
+        let folder = Folder::plant("document");
+        let added = block_on(organization_add_document(
+            folder.root(),
+            "system".into(),
+            "Payment gateway".into(),
+            TODAY.into(),
+        ))
+        .unwrap();
+        assert_eq!(added.slug, "organization/systems/payment-gateway");
+        let path = format!("{}.md", added.slug);
+        assert!(folder
+            .text(&path)
+            .unwrap()
+            .starts_with("---\ntype: system\n"));
+        let taken = block_on(organization_add_document(
+            folder.root(),
+            "system".into(),
+            "payment  GATEWAY".into(),
+            TODAY.into(),
+        ));
+        assert_eq!(
+            taken.unwrap_err(),
+            "organization-hand-title-taken: organization/systems/payment-gateway"
+        );
+        block_on(organization_undo_hand_write(folder.root(), added.receipt)).unwrap();
+        assert!(folder.text(&path).is_none());
+
+        let written = add_relation(
+            &folder,
+            RelationForm {
+                basis: "written".into(),
+                by: None,
+                ..form("The manual says so.")
+            },
+        );
+        assert_eq!(written.unwrap_err(), "organization-hand-written-by-hand");
+        assert_eq!(
+            organization_relation_choices("goal".into(), "role".into()),
+            Ok(vec!["wanted_by".to_string(), "opposed_by".to_string()])
+        );
+        assert_eq!(
+            organization_relation_choices("person".into(), "role".into()),
+            Err("organization-hand-type: person".to_string())
+        );
+    }
+}

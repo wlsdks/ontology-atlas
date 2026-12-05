@@ -5,6 +5,7 @@ mod deliverables;
 mod document_judgement;
 mod folder_read;
 mod folder_reading;
+mod hand_write;
 mod meeting_brief;
 pub mod organization_chart;
 mod organization_document;
@@ -33,6 +34,11 @@ pub use folder_read::{
     folder_types, is_organization_document, judge_folder, read_folder, FolderRead, ReadDocument,
 };
 pub use folder_reading::DocumentReference;
+pub use hand_write::{
+    new_document, new_relation, note_path, relation_choices, undo_hand_write, version_of,
+    ChangedFile, CreatedFile, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, NewDocument,
+    NewRelation, RelationRequest, HAND_TITLE_MAX_CHARS, HAND_WRITER, NAME_NUMBER_LIMIT, NOTES_DIR,
+};
 pub use meeting_brief::{
     meeting_brief, Ask, MeetingBrief, Person, Place, Promise, SaidAbout, Seat, Settle,
     SettleReason, Side, Word,

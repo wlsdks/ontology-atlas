@@ -1,0 +1,747 @@
+//! A document and a relation made by hand, against a copy of the committed fixture folder: what
+//! each rule writes, what the folder then reads, every refusal, and Undo.
+
+#![allow(
+    clippy::disallowed_methods,
+    clippy::unwrap_used,
+    reason = "the helpers plant, apply and read the files of a temporary copy of the fixture folder"
+)]
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+
+use confined_files::VaultRoot;
+use organization_documents::{
+    judge_folder, new_document, new_relation, overview, read_folder, read_log_sources, relation,
+    relation_choices, undo_hand_write, AnswerKind, DocumentType, FileNow, FileWrite, FolderRead,
+    HandReceipt, HandRefusal, HandWrite, OrganizationDocument, RelationRequest, SourceText,
+    READ_LOG_PATH, RELATIONS,
+};
+
+const TODAY: &str = "2026-12-05";
+const VENDOR: &str = "organization/decisions/vendor-choice";
+const LEAD: &str = "organization/roles/claims-team-lead";
+const FINANCE_LEAD: &str = "organization/roles/finance-lead";
+const SENTENCE: &str = "The finance lead picks the payment vendor, she said.";
+
+/// A copy of the fixture folder in a temporary directory, removed when dropped.
+struct Folder {
+    _directory: tempfile::TempDir,
+    root: PathBuf,
+}
+
+impl Folder {
+    fn copy() -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("vault");
+        copy(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder"),
+            &root,
+        );
+        Self {
+            _directory: directory,
+            root,
+        }
+    }
+
+    fn read(&self) -> FolderRead {
+        read_folder(&VaultRoot::open(&self.root).unwrap())
+    }
+
+    fn text(&self, path: &str) -> Option<String> {
+        std::fs::read_to_string(self.root.join(path)).ok()
+    }
+
+    fn taken(&self) -> impl Fn(&str) -> bool + '_ {
+        move |path: &str| self.root.join(path).exists()
+    }
+
+    /// Writes every file of `write` as it says.
+    fn apply(&self, write: &HandWrite) {
+        for FileWrite { path, after, .. } in &write.files {
+            let file = self.root.join(path);
+            match after {
+                Some(text) => {
+                    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+                    std::fs::write(file, text).unwrap();
+                }
+                None => std::fs::remove_file(file).unwrap(),
+            }
+        }
+    }
+
+    fn undo(&self, receipt: &HandReceipt) -> Result<HandWrite, HandRefusal> {
+        let texts: HashMap<String, String> = receipt
+            .created
+            .iter()
+            .map(|file| &file.path)
+            .chain(receipt.changed.iter().map(|file| &file.path))
+            .filter_map(|path| Some((path.clone(), self.text(path)?)))
+            .collect();
+        undo_hand_write(receipt, &self.read(), |path| match texts.get(path) {
+            Some(text) => FileNow::Text(text),
+            None => FileNow::Absent,
+        })
+    }
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+fn said(from: &'static str, says: &'static str, to: &'static str) -> RelationRequest<'static> {
+    RelationRequest {
+        from,
+        says,
+        to,
+        basis: "said",
+        by: Some(LEAD),
+        when: "2026-12-04",
+        sentence: SENTENCE,
+        today: TODAY,
+    }
+}
+
+fn codes_of(folder: &FolderRead, slug: &str) -> Vec<String> {
+    folder
+        .document(slug)
+        .unwrap()
+        .judgement
+        .problems
+        .iter()
+        .map(|problem| problem.code.clone())
+        .collect()
+}
+
+#[test]
+fn a_new_document_passes_the_shape_and_a_title_without_ascii_words_gets_the_dated_slug() {
+    let folder = Folder::copy();
+    let read = folder.read();
+    let made = new_document(&read, "role", "Payments Officer", TODAY, folder.taken()).unwrap();
+    assert_eq!(made.slug, "organization/roles/payments-officer");
+    folder.apply(&made.write);
+    let korean = "\u{ACB0}\u{C81C} \u{B2F4}\u{B2F9}";
+    let dated = new_document(&folder.read(), "role", korean, TODAY, folder.taken()).unwrap();
+    assert_eq!(dated.slug, "organization/roles/role-2026-12-05");
+    folder.apply(&dated.write);
+    let again = new_document(
+        &folder.read(),
+        "role",
+        "\u{C2E0}\u{ADDC}",
+        TODAY,
+        folder.taken(),
+    );
+    assert_eq!(again.unwrap().slug, "organization/roles/role-2026-12-05-2");
+
+    let after = folder.read();
+    for slug in [made.slug.as_str(), dated.slug.as_str()] {
+        assert_eq!(codes_of(&after, slug), Vec::<String>::new(), "{slug}");
+        assert_eq!(
+            after.document(slug).unwrap().judgement.kind,
+            Some(DocumentType::Role)
+        );
+    }
+    assert_eq!(after.title_of(&dated.slug), korean);
+    assert_eq!(made.write.receipt().created.len(), 1);
+}
+
+#[test]
+fn a_title_a_document_of_the_same_type_carries_is_refused_with_its_slug() {
+    let folder = Folder::copy();
+    let read = folder.read();
+    let refused = new_document(
+        &read,
+        "role",
+        "  claims TEAM\u{200B} lead ",
+        TODAY,
+        folder.taken(),
+    );
+    assert_eq!(refused, Err(HandRefusal::TitleTaken(LEAD.into())));
+    let as_a_unit = new_document(&read, "unit", "Claims team lead", TODAY, folder.taken());
+    assert_eq!(
+        as_a_unit.unwrap().slug,
+        "organization/units/claims-team-lead"
+    );
+    for (title, code) in [
+        ("", "title"),
+        (" \u{200B} ", "title"),
+        (&*"x".repeat(121), "title"),
+    ] {
+        let refused = new_document(&read, "role", title, TODAY, folder.taken()).unwrap_err();
+        assert_eq!(refused.code(), code, "{title:?}");
+    }
+    assert!(new_document(&read, "role", &"x".repeat(120), TODAY, folder.taken()).is_ok());
+    let refused = new_document(&read, "person", "Dana", TODAY, folder.taken()).unwrap_err();
+    assert_eq!(refused.code(), "type");
+}
+
+#[test]
+fn the_choices_for_two_types_are_the_link_rows_of_the_table_and_a_pair_without_one_has_none() {
+    assert_eq!(
+        relation_choices(DocumentType::Decision, DocumentType::Role),
+        ["decided_by"]
+    );
+    assert_eq!(
+        relation_choices(DocumentType::Goal, DocumentType::Role),
+        ["wanted_by", "opposed_by"]
+    );
+    assert_eq!(
+        relation_choices(DocumentType::Unit, DocumentType::Role),
+        Vec::<&str>::new()
+    );
+    assert_eq!(
+        relation_choices(DocumentType::Role, DocumentType::Commitment),
+        Vec::<&str>::new()
+    );
+    let mut offered = 0;
+    for subject in DocumentType::ALL {
+        for object in DocumentType::ALL {
+            for says in relation_choices(subject, object) {
+                let (_, row) = relation(subject, says).unwrap();
+                assert!(
+                    matches!(row.answer, AnswerKind::Link(targets) if targets.contains(&object)),
+                    "{subject:?} {says} {object:?}"
+                );
+                offered += 1;
+            }
+        }
+    }
+    let links: usize = RELATIONS
+        .iter()
+        .map(|row| match row.answer {
+            AnswerKind::Link(targets) => targets.len(),
+            AnswerKind::Literal => 0,
+        })
+        .sum();
+    assert_eq!(offered, links);
+}
+
+#[test]
+fn a_relation_passes_the_judge_its_quote_is_in_its_note_and_the_note_is_read() {
+    let folder = Folder::copy();
+    let before = folder.read();
+    let lead_before = folder.text(&format!("{LEAD}.md")).unwrap();
+    let request = RelationRequest {
+        from: LEAD,
+        says: "reports_to",
+        to: FINANCE_LEAD,
+        basis: "seen",
+        by: None,
+        ..said(LEAD, "reports_to", FINANCE_LEAD)
+    };
+    let made = new_relation(
+        &before,
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    )
+    .unwrap();
+    assert_eq!(made.note, "sources/notes/2026-12-04-1.md");
+    folder.apply(&made.write);
+    assert_eq!(
+        folder.text(&made.note).unwrap(),
+        format!("2026-12-04\n\n{SENTENCE}\n")
+    );
+
+    let receipt = made.write.receipt();
+    let document = receipt
+        .changed
+        .iter()
+        .find(|file| file.path == format!("{LEAD}.md"))
+        .unwrap();
+    assert_eq!(document.replaced, "");
+    let lead_after = folder.text(&format!("{LEAD}.md")).unwrap();
+    let mut without = lead_after.clone();
+    without.replace_range(document.at..document.at + document.written.len(), "");
+    assert_eq!(without, lead_before, "only the claim was added");
+    assert_eq!(
+        document.written,
+        format!("  - says: reports_to\n    to: {FINANCE_LEAD}\n    basis: seen\n    when: 2026-12-04\n    source: sources/notes/2026-12-04-1.md\n    quote: \"{SENTENCE}\"\n")
+    );
+
+    let after = folder.read();
+    assert_eq!(codes_of(&after, LEAD), Vec::<String>::new());
+    let claims = &after.document(LEAD).unwrap().judgement.claims;
+    let added = claims.last().unwrap();
+    assert_eq!(
+        (added.says.as_str(), added.source.as_str()),
+        ("reports_to", made.note.as_str())
+    );
+    assert!(added.quote_checked);
+    assert_eq!(
+        claims.len(),
+        before.document(LEAD).unwrap().judgement.claims.len() + 1
+    );
+    assert!(after.logged_sources.contains(&made.note));
+    assert!(!overview(&after, TODAY).sources_unread.contains(&made.note));
+}
+
+#[test]
+fn a_said_relation_onto_an_empty_claims_list_names_the_speaker_in_its_note() {
+    let folder = Folder::copy();
+    let request = said(VENDOR, "decided_by", FINANCE_LEAD);
+    let made = new_relation(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    assert_eq!(
+        folder.text(&made.note).unwrap(),
+        format!("2026-12-04 \u{00B7} Claims team lead\n\n{SENTENCE}\n")
+    );
+    let vendor = folder.text(&format!("{VENDOR}.md")).unwrap();
+    assert!(vendor.starts_with(&format!(
+        "---\ntype: decision\ntitle: Vendor choice\nsummary: Which payment vendor to use.\nclaims:\n  - says: decided_by\n    to: {FINANCE_LEAD}\n    basis: said\n    by: {LEAD}\n    when: 2026-12-04\n"
+    )), "{vendor}");
+    let after = folder.read();
+    assert_eq!(codes_of(&after, VENDOR), Vec::<String>::new());
+    assert_eq!(after.document(VENDOR).unwrap().judgement.claims.len(), 1);
+
+    let second = new_relation(
+        &after,
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    );
+    assert_eq!(
+        second.unwrap().note,
+        "sources/notes/2026-12-04-2.md",
+        "the first free number"
+    );
+}
+
+#[test]
+fn a_note_name_a_document_cites_is_not_given_again_while_its_file_is_missing() {
+    let folder = Folder::copy();
+    let request = said(VENDOR, "decided_by", FINANCE_LEAD);
+    let made = new_relation(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    std::fs::remove_file(folder.root.join(&made.note)).unwrap();
+    let after = folder.read();
+    assert!(!after.source_files.contains(&made.note));
+    assert!(after.sources.contains_key(&made.note));
+    let second = new_relation(
+        &after,
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    );
+    assert_eq!(second.unwrap().note, "sources/notes/2026-12-04-2.md");
+}
+
+#[test]
+fn a_document_made_by_hand_takes_a_relation_made_by_hand() {
+    let folder = Folder::copy();
+    let made = new_document(
+        &folder.read(),
+        "system",
+        "Payment gateway",
+        TODAY,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let slug: &'static str = Box::leak(made.slug.into_boxed_str());
+    let request = RelationRequest {
+        basis: "seen",
+        by: None,
+        ..said(slug, "owned_by", FINANCE_LEAD)
+    };
+    let related = new_relation(&folder.read(), None, &request, folder.taken()).unwrap();
+    folder.apply(&related.write);
+    let after = folder.read();
+    assert_eq!(codes_of(&after, slug), Vec::<String>::new());
+    assert_eq!(after.document(slug).unwrap().judgement.claims.len(), 1);
+    assert!(after.logged_sources.contains(&related.note));
+}
+
+#[test]
+fn each_refusal_has_its_code_and_writes_nothing() {
+    let folder = Folder::copy();
+    let read = folder.read();
+    let base = said(VENDOR, "decided_by", FINANCE_LEAD);
+    let long = "word ".repeat(41);
+    let cases: Vec<(RelationRequest<'_>, &str)> = vec![
+        (
+            RelationRequest {
+                basis: "written",
+                by: None,
+                ..base
+            },
+            "written-by-hand",
+        ),
+        (
+            RelationRequest {
+                basis: "heard",
+                ..base
+            },
+            "basis",
+        ),
+        (RelationRequest { by: None, ..base }, "speaker"),
+        (
+            RelationRequest {
+                by: Some("organization/units/finance"),
+                ..base
+            },
+            "speaker",
+        ),
+        (
+            RelationRequest {
+                by: Some("organization/roles/nobody"),
+                ..base
+            },
+            "speaker",
+        ),
+        (
+            RelationRequest {
+                basis: "seen",
+                ..base
+            },
+            "speaker",
+        ),
+        (
+            RelationRequest {
+                when: "2026-12-06",
+                ..base
+            },
+            "when",
+        ),
+        (
+            RelationRequest {
+                when: "2026-02-30",
+                ..base
+            },
+            "when",
+        ),
+        (
+            RelationRequest {
+                when: "yesterday",
+                ..base
+            },
+            "when",
+        ),
+        (
+            RelationRequest {
+                sentence: "  ",
+                ..base
+            },
+            "sentence",
+        ),
+        (
+            RelationRequest {
+                sentence: "one\ntwo",
+                ..base
+            },
+            "sentence",
+        ),
+        (
+            RelationRequest {
+                sentence: "one\u{2028}two",
+                ..base
+            },
+            "sentence",
+        ),
+        (
+            RelationRequest {
+                sentence: &long,
+                ..base
+            },
+            "sentence",
+        ),
+        (
+            RelationRequest {
+                sentence: "ok",
+                ..base
+            },
+            "sentence",
+        ),
+        (
+            RelationRequest {
+                from: "organization/decisions/none",
+                ..base
+            },
+            "not-a-document",
+        ),
+        (
+            RelationRequest {
+                to: "sources/2025-06-01-claims-manual",
+                ..base
+            },
+            "not-a-document",
+        ),
+        (
+            RelationRequest {
+                says: "owned_by",
+                ..base
+            },
+            "relation",
+        ),
+        (
+            RelationRequest {
+                says: "threshold",
+                ..base
+            },
+            "relation",
+        ),
+        (
+            RelationRequest {
+                to: "organization/goals/faster-refunds",
+                ..base
+            },
+            "relation",
+        ),
+        (
+            RelationRequest {
+                from: FINANCE_LEAD,
+                says: "reports_to",
+                ..base
+            },
+            "same",
+        ),
+    ];
+    for (request, code) in cases {
+        let refused = new_relation(&read, None, &request, folder.taken()).unwrap_err();
+        assert_eq!(refused.code(), code, "{request:?}");
+    }
+    assert!(new_relation(
+        &read,
+        None,
+        &RelationRequest {
+            when: TODAY,
+            ..base
+        },
+        folder.taken()
+    )
+    .is_ok());
+    assert!(!folder.root.join("sources/notes").exists());
+}
+
+#[test]
+fn a_relation_on_a_file_with_crlf_line_endings_keeps_them() {
+    let crlf = "---\r\ntype: decision\r\ntitle: Refunds\r\nsummary: Who approves.\r\nclaims:\r\n  # the manual\r\n  - says: threshold\r\n    value: '300'\r\n    basis: written\r\n    when: 2025-06-01\r\n    source: sources/manual.md\r\n    quote: \"above 300 needs approval\" # copied\r\n\r\n---\r\n\r\n## Summary\r\n\r\n## Open questions\r\n\r\n## My reading\r\nMine.\r\n";
+    let role = "---\ntype: role\ntitle: Lead\nsummary: Leads.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
+    let documents = [
+        ("organization/decisions/refunds", crlf),
+        ("organization/roles/lead", role),
+    ]
+    .map(|(slug, text)| {
+        (
+            slug.to_string(),
+            OrganizationDocument::read(text).map_err(|e| e.to_string()),
+        )
+    });
+    let folder = judge_folder(
+        documents.into(),
+        |cited| {
+            cited
+                .into_iter()
+                .map(|path| {
+                    (
+                        path,
+                        SourceText::Squashed("above 300 needs approval".into()),
+                    )
+                })
+                .collect()
+        },
+        vec!["sources/manual.md".into()],
+        BTreeSet::new(),
+    );
+    let request = RelationRequest {
+        from: "organization/decisions/refunds",
+        to: "organization/roles/lead",
+        by: Some("organization/roles/lead"),
+        ..said(VENDOR, "decided_by", FINANCE_LEAD)
+    };
+    let made = new_relation(&folder, None, &request, |_| false).unwrap();
+    let document = made.write.files[1].after.as_deref().unwrap();
+    assert_eq!(
+        document.matches('\n').count(),
+        document.matches("\r\n").count()
+    );
+    assert!(document.contains(
+        "approval\" # copied\r\n  - says: decided_by\r\n    to: organization/roles/lead\r\n"
+    ));
+    assert!(document.ends_with("## My reading\r\nMine.\r\n"));
+    let log = made.write.files[2].after.as_deref().unwrap();
+    assert_eq!(read_log_sources(log), BTreeSet::from([made.note.clone()]));
+}
+
+#[test]
+fn undo_gives_back_the_three_files_byte_for_byte_and_after_an_outside_edit_changes_nothing() {
+    let folder = Folder::copy();
+    std::fs::write(folder.root.join(READ_LOG_PATH), "# Read log\n").unwrap();
+    let before: Vec<Option<String>> = [format!("{LEAD}.md"), READ_LOG_PATH.into()]
+        .iter()
+        .map(|path| folder.text(path))
+        .collect();
+    let request = RelationRequest {
+        basis: "seen",
+        by: None,
+        ..said(LEAD, "reports_to", FINANCE_LEAD)
+    };
+    let made = new_relation(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let receipt = made.write.receipt();
+    assert_eq!((receipt.created.len(), receipt.changed.len()), (1, 2));
+
+    // The note and the document are checked by their whole version; the log, which only grows,
+    // by its written stretch still sitting where it was written.
+    for (edited, before_the_stretch) in [
+        (made.note.clone(), false),
+        (format!("{LEAD}.md"), false),
+        (READ_LOG_PATH.to_string(), true),
+    ] {
+        let original = folder.text(&edited).unwrap();
+        let changed = if before_the_stretch {
+            format!("# {original}")
+        } else {
+            format!("{original} ")
+        };
+        std::fs::write(folder.root.join(&edited), changed).unwrap();
+        assert_eq!(
+            folder.undo(&receipt),
+            Err(HandRefusal::ChangedSince(edited.clone()))
+        );
+        std::fs::write(folder.root.join(&edited), original).unwrap();
+    }
+    std::fs::remove_file(folder.root.join(&made.note)).unwrap();
+    assert_eq!(
+        folder.undo(&receipt),
+        Err(HandRefusal::ChangedSince(made.note.clone()))
+    );
+    std::fs::write(
+        folder.root.join(&made.note),
+        made.write.files[0].after.as_deref().unwrap(),
+    )
+    .unwrap();
+
+    let undo = folder.undo(&receipt).unwrap();
+    folder.apply(&undo);
+    let after: Vec<Option<String>> = [format!("{LEAD}.md"), READ_LOG_PATH.into()]
+        .iter()
+        .map(|path| folder.text(path))
+        .collect();
+    assert_eq!(after, before);
+    assert!(folder.text(&made.note).is_none());
+}
+
+#[test]
+fn undo_of_a_relation_keeps_a_later_entry_of_the_read_log_and_cuts_only_its_own() {
+    let folder = Folder::copy();
+    std::fs::write(folder.root.join(READ_LOG_PATH), "# Read log\n").unwrap();
+    let request = RelationRequest {
+        basis: "seen",
+        by: None,
+        ..said(LEAD, "reports_to", FINANCE_LEAD)
+    };
+    let made = new_relation(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let receipt = made.write.receipt();
+    let later = "\n## [2026-12-05] read | 1 source | agent\n- sources/2026-11-20-shadowing.md\n";
+    let logged = folder.text(READ_LOG_PATH).unwrap();
+    std::fs::write(folder.root.join(READ_LOG_PATH), format!("{logged}{later}")).unwrap();
+
+    let undo = folder.undo(&receipt).unwrap();
+    folder.apply(&undo);
+    assert_eq!(
+        folder.text(READ_LOG_PATH).unwrap(),
+        format!("# Read log\n{later}")
+    );
+    assert!(folder.text(&made.note).is_none());
+}
+
+#[test]
+fn undo_of_a_new_document_is_refused_while_another_document_links_to_it() {
+    let folder = Folder::copy();
+    let made = new_document(
+        &folder.read(),
+        "role",
+        "Payments officer",
+        TODAY,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let officer: &'static str = Box::leak(made.slug.clone().into_boxed_str());
+    let receipt = made.write.receipt();
+    // As the role a claim is about, and as the role who said one.
+    for request in [
+        RelationRequest {
+            basis: "seen",
+            by: None,
+            ..said(VENDOR, "decided_by", officer)
+        },
+        RelationRequest {
+            by: Some(officer),
+            ..said(VENDOR, "decided_by", FINANCE_LEAD)
+        },
+    ] {
+        let related = new_relation(
+            &folder.read(),
+            folder.text(READ_LOG_PATH).as_deref(),
+            &request,
+            folder.taken(),
+        )
+        .unwrap();
+        folder.apply(&related.write);
+        assert_eq!(
+            folder.undo(&receipt),
+            Err(HandRefusal::UndoLinked(VENDOR.to_string()))
+        );
+        assert_eq!(HandRefusal::UndoLinked(VENDOR.into()).code(), "undo-linked");
+        folder.apply(&folder.undo(&related.write.receipt()).unwrap());
+    }
+    folder.apply(&folder.undo(&receipt).unwrap());
+    assert!(folder.text(&format!("{officer}.md")).is_none());
+}
+
+#[test]
+fn a_receipt_naming_a_file_no_hand_write_makes_is_refused() {
+    let folder = Folder::copy();
+    let made = new_document(
+        &folder.read(),
+        "goal",
+        "Fewer chargebacks",
+        TODAY,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let mut receipt = made.write.receipt();
+    receipt.created[0].path = "sources/2025-06-01-claims-manual.md".into();
+    assert_eq!(folder.undo(&receipt).unwrap_err().code(), "receipt");
+    let receipt = made.write.receipt();
+    let undo = folder.undo(&receipt).unwrap();
+    folder.apply(&undo);
+    assert!(folder.text(&format!("{}.md", made.slug)).is_none());
+}

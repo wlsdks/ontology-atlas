@@ -63,8 +63,8 @@ test.describe("organization map", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("organization-map-panel-title")).toBeFocused();
     const openInOrganization = page.getByTestId("organization-map-open-in-organization");
-    // Close, one row per line, then the link: no more presses than the panel has controls.
-    for (let press = 0; press < lines.length + 2; press += 1) {
+    // Close, Draw relation, one row per line, then the link: no more presses than the panel has controls.
+    for (let press = 0; press < lines.length + 3; press += 1) {
       await page.keyboard.press("Tab");
       if (await openInOrganization.evaluate((link) => link === document.activeElement)) break;
     }
@@ -72,6 +72,14 @@ test.describe("organization map", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(leadButton).toBeFocused();
+
+    // A fact reads as its name: the `fact:` its file keeps is never shown.
+    await page.getByTestId("organization-map-document").filter({ hasText: /^Finance,/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("heading", { name: "books closed", exact: true })).toBeVisible();
+    await expect(panel).not.toContainText("fact:");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
 
     // Open in Organization arrives on that document; an address naming no document keeps the arrival rule.
     await page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ }).focus();
@@ -85,5 +93,69 @@ test.describe("organization map", () => {
     expect(arrival).not.toBe("Claims team lead");
     await page.goto("/en/organization/?view=list&document=organization/roles/nobody");
     await expect(page.getByTestId("organization-detail-title")).toHaveText(arrival!, { timeout: 30_000 });
+  });
+
+  test("a node made from Add and a relation drawn to it as told by a role show in Connected, and Undo takes the relation back", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+    await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+    await mountDesktopVault(page);
+    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.goto("/en/organization-map/?e2e=1");
+    const map = page.getByTestId("organization-map-page");
+    await expect(map).toHaveAttribute("data-organization-map-state", "ready", { timeout: 30_000 });
+    const documents = page.getByTestId("organization-map-document");
+    await expect(documents).toHaveCount(FIXTURE_MAP_GRAPH.nodes.length);
+
+    // Add in the header: a role by default, a name, Enter; the node is selected with its panel open.
+    await page.getByTestId("organization-map-add").click();
+    await expect(page.getByTestId("organization-map-add-node-type").and(page.locator('[aria-checked="true"]'))).toHaveAttribute("data-type", "role");
+    await page.getByTestId("organization-map-add-node-title").fill("Field engineer");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
+    await expect(documents).toHaveCount(FIXTURE_MAP_GRAPH.nodes.length + 1);
+    await expect(page.getByTestId("organization-map-add-node")).toHaveCount(0);
+
+    // Draw relation, then press an existing node on the map.
+    await page.getByTestId("organization-map-draw-relation").click();
+    await expect(page.getByTestId("organization-map-pick-line")).toContainText("Press the node to connect from Field engineer");
+    await expect.poll(() => asleep(page)).toBe(true);
+    const lead = await pointOf(page, LEAD);
+    await page.mouse.click(lead!.x, lead!.y);
+    const form = page.getByTestId("organization-map-relation-dialog");
+    await expect(form).toBeVisible();
+    await expect(page.getByTestId("organization-map-pick-line")).toHaveCount(0);
+    await form.getByTestId("organization-map-relation-option").filter({ hasText: "Field engineer reports to Claims team lead" }).click();
+    await form.getByTestId("organization-map-relation-basis-said").click();
+    await form.getByTestId("organization-map-relation-role-search").fill("claims");
+    await form.getByTestId("organization-map-relation-role").filter({ hasText: "Claims team lead" }).click();
+    await form.getByTestId("organization-map-relation-sentence").fill("The lead told me the field engineer reports to her.");
+    await form.getByTestId("organization-map-relation-save").click();
+    await expect(form).toHaveCount(0);
+    // Only the last hand write is undoable: the node's toast, and its Undo, leave.
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Relation added" })).toHaveCount(1);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Field engineer added" })).toHaveCount(0);
+
+    const panel = page.getByTestId("organization-map-panel");
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
+    const row = panel.locator(`[data-testid="organization-map-connection"][data-neighbour="${LEAD}"]`);
+    await expect(row).toHaveCount(1);
+    const written = await page.evaluate(() => (window as unknown as { __organization: { handWrites: Array<{ command: string; args: Record<string, unknown> }> } }).__organization.handWrites);
+    expect(written.at(-1)).toMatchObject({ command: "organization_add_relation", args: { says: "reports_to", to: LEAD, basis: "said", by: LEAD } });
+
+    // The toast's Undo takes the relation back; the row leaves Connected.
+    await page.locator("[data-sonner-toast]").filter({ hasText: "Relation added" }).getByRole("button", { name: "Undo" }).click();
+    await expect(row).toHaveCount(0);
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
+
+    // Draw relation by keyboard puts the focus on the first document that can be joined: from a
+    // commitment, past the other commitment (two commitments have no relation) to a decision.
+    await documents.filter({ hasText: /^Ledger access,/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Ledger access");
+    await page.getByTestId("organization-map-draw-relation").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-pick-line")).toBeVisible();
+    await expect(documents.filter({ hasText: /^Refund threshold,/ })).toBeFocused();
   });
 });

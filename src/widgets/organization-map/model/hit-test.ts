@@ -31,3 +31,28 @@ export function documentAt(
   }
   return inside?.slug ?? near?.slug ?? null;
 }
+
+/** How far past a selected node's outline, in screen pixels, a press still takes its ring. */
+export const RING_REACH_PX = 12;
+
+/**
+ * Whether a press at world point `at` lands on the selected document's ring rather than its disc:
+ * outside the drawn outline (or a small mark's widened reach) and within `RING_REACH_PX` beyond it.
+ * A press on the ring starts a relation; one on the disc still moves the node. O(1).
+ */
+export function onSelectionRing(
+  at: MapPoint,
+  document: OrganizationMapDocument,
+  position: MapPoint,
+  scale: number,
+  tokens: NodeSizeTokens & { pickMinPx: number },
+): boolean {
+  const radius = nodeRadius(document.degree, tokens);
+  const dx = at.x - position.x;
+  const dy = at.y - position.y;
+  const safeScale = Math.max(scale, 1e-6);
+  const inner = Math.max(radius, tokens.pickMinPx / safeScale);
+  const distance = Math.hypot(dx, dy);
+  if (nodeContains(document.type, radius, dx, dy) || distance <= inner) return false;
+  return distance <= inner + RING_REACH_PX / safeScale;
+}

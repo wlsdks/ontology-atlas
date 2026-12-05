@@ -62,7 +62,7 @@ import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } 
 import { turnToolEvents } from '../model/turn-tool-events';
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { readDifference, type ReadDifference } from '../model/read-difference';
-import { factNames, relationLabel as labelOfRelation, type RelationWords } from '../model/relation-label';
+import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { organizationDocumentSlug, organizationDocumentWritten } from '../model/documents-written';
 import { ORGANIZATION_TURN_SILENCE_MS, readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';

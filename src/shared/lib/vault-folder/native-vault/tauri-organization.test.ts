@@ -11,6 +11,12 @@ describe('organizationErrorCode', () => {
     expect(organizationErrorCode(codedFailure('organization-not-utf8', 'organization/a.md'))).toBe('organization-not-utf8');
   });
 
+  it('tells a hand-write code from a longer one it begins', () => {
+    expect(organizationErrorCode('organization-hand-title: empty')).toBe('organization-hand-title');
+    expect(organizationErrorCode('organization-hand-title-taken: organization/roles/a')).toBe('organization-hand-title-taken');
+    expect(organizationErrorCode('organization-hand-written-by-hand')).toBe('organization-hand-written-by-hand');
+  });
+
   it('is null for any other failure, and for an Error whose message only looks like a code', () => {
     expect(organizationErrorCode('io: the disk is full')).toBeNull();
     expect(organizationErrorCode('organization-file-changedx')).toBeNull();

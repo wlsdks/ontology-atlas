@@ -143,6 +143,10 @@ export type OrganizationBridgeWindow = {
     commands: string[];
     /** What `organization_map` lays out: the graph, its positions where it carries them. */
     mapGraph: OrganizationMapGraphJson;
+    /** Every hand write the page made, in order, and whether its Undo has run. */
+    handWrites: Array<{ command: string; args: Record<string, unknown>; key: string; undone: boolean }>;
+    /** While true, `organization_undo_hand_write` refuses as the crate does when a file changed since. */
+    undoRefused: boolean;
   };
 };
 
@@ -184,7 +188,25 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __desktopFake?: { list(root: string): string[] | null };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, handWrites: [], undoRefused: false };
+    /*
+     * The shape's linking relations (`shape.rs` `RELATIONS`, the rows whose answer is a document):
+     * what `organization_relation_choices` answers, in the table's order.
+     */
+    const UNIT_OR_ROLE = ["unit", "role"];
+    const LINKS: Array<[string, string, string[]]> = [
+      ["unit", "part_of", ["unit"]], ["role", "in", ["unit"]], ["role", "reports_to", ["role"]],
+      ["system", "owned_by", UNIT_OR_ROLE], ["system", "access_granted_by", UNIT_OR_ROLE],
+      ["work", "done_by", UNIT_OR_ROLE], ["work", "uses", ["system"]], ["work", "needs", ["decision"]],
+      ["decision", "decided_by", UNIT_OR_ROLE], ["decision", "about", ["work", "system", "goal"]],
+      ["commitment", "promised_by", UNIT_OR_ROLE], ["commitment", "promised_to", UNIT_OR_ROLE],
+      ["commitment", "about", ["system", "work", "decision", "goal"]],
+      ["goal", "wanted_by", UNIT_OR_ROLE], ["goal", "opposed_by", UNIT_OR_ROLE], ["goal", "pulls_against", ["goal"]],
+    ];
+    const FOLDERS: Record<string, string> = { unit: "units", role: "roles", system: "systems", work: "work", decision: "decisions", commitment: "commitments", goal: "goals" };
+    const refuse = (reason: string) => new Promise((_, reject) => setTimeout(() => reject(reason), 40));
+    /** A hand write's receipt names its first file; Undo finds the write by it. */
+    const receiptKey = (receipt: { created: Array<{ path: string }> }) => receipt.created[0]?.path ?? "";
     type Claim = { ruledOut?: unknown };
     type Answer = OrganizationOverviewJson["documents"][number]["relations"][number]["answers"][number];
     /** Each claim of a document with its number, its answer and its relation. */
@@ -230,6 +252,72 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           return { ...node, x, y, degree: node.degree ?? degree.get(node.slug) ?? 0 };
         });
         return later({ documents, links: structuredClone(graph.links), extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
+      }
+      if (command === "organization_relation_choices") {
+        return later(LINKS.filter(([subject, , objects]) => subject === args.fromType && objects.includes(String(args.toType))).map(([, says]) => says));
+      }
+      if (command === "organization_add_document") {
+        const { type, title, today } = args as Record<string, string>;
+        const shown = title.trim();
+        if (!shown) return refuse("organization-hand-title: empty");
+        const taken = state.mapGraph.nodes.find((node) => node.type === type && node.title.toLowerCase() === shown.toLowerCase());
+        if (taken) return refuse(`organization-hand-title-taken: ${taken.slug}`);
+        const words = shown.toLowerCase().match(/[a-z0-9]+/g);
+        const stem = `organization/${FOLDERS[type]}/${words ? words.join("-") : `${type}-${today}`}`;
+        let slug = stem;
+        for (let n = 2; state.mapGraph.nodes.some((node) => node.slug === slug); n += 1) slug = `${stem}-${n}`;
+        state.mapGraph = { ...state.mapGraph, nodes: [...state.mapGraph.nodes, { slug, type, title: shown, home: null, notKnown: [], pastDue: false }] };
+        state.overview = { ...state.overview, documents: [...state.overview.documents, { slug, type, title: shown, summary: shown, relations: [], openQuestions: [], hasReading: false }] };
+        const receipt = { created: [{ path: `${slug}.md`, version: `v${state.handWrites.length + 1}` }], changed: [] };
+        state.handWrites.push({ command, args, key: receiptKey(receipt), undone: false });
+        return later({ slug, receipt });
+      }
+      if (command === "organization_add_relation") {
+        const { from, says, to, basis, by, when } = args as Record<string, string | null>;
+        if (from === to) return refuse("organization-hand-same");
+        if (basis === "written") return refuse("organization-hand-written-by-hand");
+        if ((basis === "said") !== Boolean(by)) return refuse(`organization-hand-speaker: ${by ?? ""}`);
+        const ends = [from, to].map((slug) => state.mapGraph.nodes.find((node) => node.slug === slug));
+        if (!ends[0] || !ends[1]) return refuse(`organization-hand-not-a-document: ${ends[0] ? to : from}`);
+        const allowed = LINKS.some(([subject, name, objects]) => subject === ends[0]!.type && name === says && objects.includes(ends[1]!.type));
+        if (!allowed) return refuse(`organization-hand-relation: ${says}`);
+        const notes = state.handWrites.filter((write) => write.command === command).length;
+        const note = `sources/notes/${when}-${notes + 1}.md`;
+        state.mapGraph = { ...state.mapGraph, links: [...state.mapGraph.links, { from: from!, says: says!, to: to!, bases: [basis!], differs: false }] };
+        const receipt = {
+          created: [{ path: note, version: `v${state.handWrites.length + 1}` }],
+          changed: [{ path: `${from}.md`, version: `v${state.handWrites.length + 1}`, at: 0, written: "", replaced: "" }],
+        };
+        state.handWrites.push({ command, args, key: receiptKey(receipt), undone: false });
+        return later({ note, receipt });
+      }
+      if (command === "organization_undo_hand_write") {
+        const receipt = args.receipt as { created: Array<{ path: string }>; changed: Array<{ path: string }> };
+        if (state.undoRefused) return refuse(`organization-hand-changed-since: ${receipt.changed[0]?.path ?? receiptKey(receipt)}`);
+        const key = receiptKey(receipt);
+        const index = state.handWrites.findIndex((write) => !write.undone && write.key === key);
+        if (index < 0) return refuse(`organization-hand-receipt: ${key}`);
+        const write = state.handWrites[index];
+        // As the crate checks the document by its version: a later relation from the same document
+        // wrote it again, so Undo of the earlier one is refused.
+        const from = write.command === "organization_add_relation" ? String(write.args.from) : null;
+        const rewritten = from !== null && state.handWrites.slice(index + 1).some((later) => !later.undone && later.command === "organization_add_relation" && later.args.from === from);
+        if (rewritten) return refuse(`organization-hand-changed-since: ${from}.md`);
+        // As the crate refuses removing a document another document's claim still points to.
+        const made = write.command === "organization_add_document" ? key.replace(/\.md$/, "") : null;
+        const linking = made === null ? undefined : state.mapGraph.links.find((link) => link.to === made && link.from !== made);
+        if (linking) return refuse(`organization-hand-undo-linked: ${linking.from}`);
+        write.undone = true;
+        if (write.command === "organization_add_document") {
+          const slug = key.replace(/\.md$/, "");
+          state.mapGraph = { ...state.mapGraph, nodes: state.mapGraph.nodes.filter((node) => node.slug !== slug) };
+          state.overview = { ...state.overview, documents: state.overview.documents.filter((document) => document.slug !== slug) };
+        } else {
+          const { from, says, to } = write.args as Record<string, string>;
+          const at = state.mapGraph.links.findLastIndex((link) => link.from === from && link.says === says && link.to === to);
+          state.mapGraph = { ...state.mapGraph, links: state.mapGraph.links.filter((_, linkAt) => linkAt !== at) };
+        }
+        return later(null);
       }
       // The file manager is the computer's; the page only asks for the folder to be shown.
       if (command === "reveal_sources_folder") return later(null);

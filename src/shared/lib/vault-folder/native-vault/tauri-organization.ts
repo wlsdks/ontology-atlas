@@ -667,17 +667,136 @@ export async function nativeOrganizationLogRead(rootPath: string, sources: reado
   await invoke('organization_log_read', { rootPath, sources, writer, at });
 }
 
+/** A file a hand write created, and the version it left there. */
+export interface HandCreatedFile {
+  path: string;
+  version: string;
+}
+
+/** A file a hand write changed: the version it left, and the one stretch it changed (at byte `at`, `written` where `replaced` was). */
+export interface HandChangedFile {
+  path: string;
+  version: string;
+  at: number;
+  written: string;
+  replaced: string;
+}
+
+/** What a hand write did; its Undo hands it back unchanged. */
+export interface HandReceipt {
+  created: HandCreatedFile[];
+  changed: HandChangedFile[];
+}
+
+/** A document made by hand: its slug, and the receipt for Undo. */
+export interface AddedOrganizationDocument {
+  slug: string;
+  receipt: HandReceipt;
+}
+
+/** A relation made by hand: the note it rests on (`sources/notes/<when>-<n>.md`), and the receipt for Undo. */
+export interface AddedOrganizationRelation {
+  note: string;
+  receipt: HandReceipt;
+}
+
+/** The basis a person may give a relation by hand: never `written`. */
+export type HandBasis = Exclude<Basis, 'written'>;
+
+/** Adds a document of `type` titled `title`, with no claims, on `today`; `null` outside the app. */
+export async function nativeOrganizationAddDocument(
+  rootPath: string,
+  document: { type: OrganizationType; title: string; today: string },
+): Promise<AddedOrganizationDocument | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<AddedOrganizationDocument>('organization_add_document', { rootPath, ...document });
+}
+
+/** The relations a document of `fromType` may say of one of `toType`, in the shape's order; `null` outside the app. */
+export async function nativeOrganizationRelationChoices(
+  fromType: OrganizationType,
+  toType: OrganizationType,
+): Promise<string[] | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<string[]>('organization_relation_choices', { fromType, toType });
+}
+
+/**
+ * States that `from` `says` `to`, `said` by the role `by` or `seen`, on `when`, in one `sentence`:
+ * the note, the claim quoting it and the read log entry are written together. `null` outside the app.
+ */
+export async function nativeOrganizationAddRelation(
+  rootPath: string,
+  relation: {
+    from: string;
+    says: string;
+    to: string;
+    basis: HandBasis;
+    by: string | null;
+    when: string;
+    sentence: string;
+    today: string;
+  },
+): Promise<AddedOrganizationRelation | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<AddedOrganizationRelation>('organization_add_relation', { rootPath, ...relation });
+}
+
+/** Undoes a hand write while every file it names is still the version it left. */
+export async function nativeOrganizationUndoHandWrite(rootPath: string, receipt: HandReceipt): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return;
+  await invoke('organization_undo_hand_write', { rootPath, receipt });
+}
+
 export type OrganizationErrorCode =
   | 'organization-file-changed'
   | 'organization-not-utf8'
   | 'organization-not-a-document'
-  | 'organization-ruling-refused';
+  | 'organization-ruling-refused'
+  | 'organization-hand-type'
+  | 'organization-hand-title'
+  | 'organization-hand-title-taken'
+  | 'organization-hand-basis'
+  | 'organization-hand-written-by-hand'
+  | 'organization-hand-speaker'
+  | 'organization-hand-when'
+  | 'organization-hand-sentence'
+  | 'organization-hand-not-a-document'
+  | 'organization-hand-relation'
+  | 'organization-hand-same'
+  | 'organization-hand-judged'
+  | 'organization-hand-claims-layout'
+  | 'organization-hand-no-free-name'
+  | 'organization-hand-receipt'
+  | 'organization-hand-changed-since'
+  | 'organization-hand-half-written';
 
 const ERROR_CODES: readonly OrganizationErrorCode[] = [
   'organization-file-changed',
   'organization-not-utf8',
   'organization-not-a-document',
   'organization-ruling-refused',
+  'organization-hand-type',
+  'organization-hand-title',
+  'organization-hand-title-taken',
+  'organization-hand-basis',
+  'organization-hand-written-by-hand',
+  'organization-hand-speaker',
+  'organization-hand-when',
+  'organization-hand-sentence',
+  'organization-hand-not-a-document',
+  'organization-hand-relation',
+  'organization-hand-same',
+  'organization-hand-judged',
+  'organization-hand-claims-layout',
+  'organization-hand-no-free-name',
+  'organization-hand-receipt',
+  'organization-hand-changed-since',
+  'organization-hand-half-written',
 ];
 
 const isOrganizationErrorCode = (code: string | null): code is OrganizationErrorCode =>

@@ -1,16 +1,24 @@
 import { notFound, useNavigate } from '@tanstack/react-router';
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Plus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
-import { Button, FeatureStage, WaitStage } from '@/shared/ui';
-import { OrganizationMap, type MapPosition, type OrganizationMapControls, type OrganizationMapDocumentType } from '@/widgets/organization-map';
+import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { OrganizationMap, type MapPosition, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
-import { shownSelection, type MapSelection } from '../model/map-selection';
-import { holdPositions, useOrganizationMapRead } from '../model/use-organization-map-read';
+import type { HandRefusal } from '../model/hand-refusal';
+import { ofOpenFolder, shownSelection, type MapSelection } from '../model/map-selection';
+import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
+import { useHandWrites } from '../model/use-hand-writes';
+import { holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
+import { AddNodePopover } from './AddNodePopover';
 import { connectionsOf, DocumentPanel } from './DocumentPanel';
+import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
 import { MapKey } from './MapKey';
 import { TypeGlyphSvg } from './TypeGlyphSvg';
@@ -22,6 +30,22 @@ const PANEL_INSET_PX = 24 * 16 + 16;
 /** The gap (1rem) between the map's edge, or the panel, and the zoom tiles. */
 const EDGE_INSET_PX = 16;
 
+/** The node form: the folder it opened in, where (pixels in the stage, `null` from the header), the world point the node takes, and where the focus returns. */
+interface Adding {
+  rootPath: string | null;
+  at: { x: number; y: number } | null;
+  world: { x: number; y: number };
+  returnFocus: HTMLElement | null;
+}
+
+/** The relation form: the folder it opened in, the document the drawing started from, the one picked, and what the two types allow. */
+interface Joining {
+  rootPath: string | null;
+  from: OrganizationMapDocument;
+  to: OrganizationMapDocument;
+  options: RelationOption[];
+}
+
 /**
  * `/organization-map`: an organization folder's documents as a graph to touch. The canvas fills the
  * pane; a press opens the compact panel at its right inset; Escape lets go. Another folder's
@@ -29,6 +53,7 @@ const EDGE_INSET_PX = 16;
  */
 export function OrganizationMapPage() {
   const t = useTranslations('organization');
+  const tRail = useTranslations('navRail');
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
@@ -47,8 +72,8 @@ export function OrganizationMapPage() {
   const onMoved = useCallback((positions: MapPosition[]) => {
     if (rootPath) holdPositions(rootPath, positions);
   }, [rootPath]);
-  const relationWords = t.raw('relations') as Record<string, string>;
-  const relationLabel = useCallback((says: string) => relationWords[says] ?? says.replace(/_/g, ' '), [relationWords]);
+  const relationWords = t.raw('relations') as RelationWords;
+  const relationLabel = useCallback((says: string) => labelOfRelation(says, relationWords), [relationWords]);
   const typeLabel = useCallback((type: OrganizationMapDocumentType) => t(`types.${type}`), [t]);
   const mapDocuments = useMemo(() => new Map((documents ?? []).map((document) => [document.slug, document])), [documents]);
   const shown = shownSelection(selected, rootPath, mapDocuments);
@@ -70,14 +95,135 @@ export function OrganizationMapPage() {
     select(null);
   }, [select, selectedSlug]);
 
+  const { addDocument, addRelation, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
+  const canWrite = rootPath !== null;
+  const [table, setTable] = useState<RelationTable | null>(null);
+  useEffect(() => {
+    if (!canWrite) return;
+    let live = true;
+    void readRelationTable().then((answer) => {
+      if (live) setTable(answer);
+    });
+    return () => {
+      live = false;
+    };
+  }, [canWrite]);
+  const documentOf = useCallback((slug: string) => mapDocuments.get(slug) ?? null, [mapDocuments]);
+  const roles = useMemo(() => (documents ?? []).filter((document) => document.type === 'role').sort((a, b) => a.title.localeCompare(b.title)), [documents]);
+
+  const [heldAdding, setAdding] = useState<Adding | null>(null);
+  // A form belongs to the folder it opened in: another folder opening lets it go.
+  const adding = ofOpenFolder(heldAdding, rootPath);
+  if (heldAdding && !adding) setAdding(null);
+  const openAdd = useCallback((at: Adding['at'], world: Adding['world']) => {
+    setAdding({ rootPath, at, world, returnFocus: window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null });
+  }, [rootPath]);
+  const closeAdd = useCallback(() => {
+    setAdding((current) => {
+      const back = current?.returnFocus;
+      if (back?.isConnected) window.requestAnimationFrame(() => back.focus({ preventScroll: true }));
+      return null;
+    });
+  }, []);
+  const addFromHeader = () => openAdd(null, controls.current?.centre() ?? { x: 0, y: 0 });
+  const submitNode = async (type: OrganizationMapDocumentType, title: string): Promise<HandRefusal | null> => {
+    if (!adding) return null;
+    const answer = await addDocument(type, title, adding.world);
+    if (!('slug' in answer)) return answer;
+    rememberTypeMade(type);
+    setAdding(null);
+    select(answer.slug, 'keyboard');
+    return null;
+  };
+
+  // The pick-a-target state runs from the selected document; it ends with the selection.
+  const [pickingFrom, setPickingFrom] = useState<string | null>(null);
+  const [cannotJoin, setCannotJoin] = useState<string | null>(null);
+  // Letting go of the selection, or choosing another document, ends the state for good.
+  if (pickingFrom !== null && pickingFrom !== selectedSlug) setPickingFrom(null);
+  const picking = pickingFrom !== null && pickingFrom === selectedSlug ? pickingFrom : null;
+  const pickingDocument = picking ? mapDocuments.get(picking) ?? null : null;
+  const joinable = useMemo(
+    () => (pickingDocument && table ? joinableSlugs(pickingDocument, documents ?? [], table) : null),
+    [documents, pickingDocument, table],
+  );
+  const mapPicking = useMemo(() => (picking ? { from: picking, joinable } : null), [joinable, picking]);
+  const leavePicking = useCallback(() => {
+    setPickingFrom(null);
+    setCannotJoin(null);
+  }, []);
+  const startPicking = useCallback((from: string, via?: 'keyboard' | 'pointer') => {
+    setPickingFrom(from);
+    setCannotJoin(null);
+    if (via !== 'keyboard') return;
+    // Without a pointer, the documents' buttons choose the target: the focus goes to the first that
+    // can be joined to `from`, worked out here since the render's set is for the pick before this one.
+    const fromDocument = mapDocuments.get(from);
+    const joinableNow = fromDocument && table ? joinableSlugs(fromDocument, documents ?? [], table) : null;
+    const firstJoinable = (documents ?? []).find((document) => document.slug !== from && (!joinableNow || joinableNow.has(document.slug)));
+    window.requestAnimationFrame(() => controls.current?.focusDocument(firstJoinable?.slug ?? null));
+  }, [documents, mapDocuments, table]);
+
+  const [heldJoining, setJoining] = useState<Joining | null>(null);
+  const joining = ofOpenFolder(heldJoining, rootPath);
+  if (heldJoining && !joining) setJoining(null);
+  const pick = (target: string | null) => {
+    if (target === null || !pickingDocument) {
+      leavePicking();
+      return;
+    }
+    const to = mapDocuments.get(target);
+    if (!to || !table) return;
+    const options = relationOptions(pickingDocument, to, table);
+    if (options.length === 0) {
+      setCannotJoin(target);
+      return;
+    }
+    leavePicking();
+    setJoining({ rootPath, from: pickingDocument, to, options });
+  };
+  const submitRelation = async (submission: RelationSubmission): Promise<HandRefusal | null> => {
+    const refused = await addRelation({ ...submission.option, basis: submission.basis, by: submission.by, when: submission.when, sentence: submission.sentence });
+    if (!refused) setJoining(null);
+    return refused;
+  };
+  const showTaken = (slug: string) => {
+    setAdding(null);
+    setJoining(null);
+    select(slug, 'keyboard');
+  };
+
   // Another folder's address answers as an unknown one does; thrown after every hook has run.
   if (mode === 'local' && vault.status === 'loaded' && !organizationFolder) throw notFound();
 
   const letGoOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || selectedSlug === null) return;
+    if (event.key !== 'Escape') return;
+    if (picking) {
+      event.stopPropagation();
+      leavePicking();
+      return;
+    }
+    if (selectedSlug === null) return;
     event.stopPropagation();
     closePanel();
   };
+  const addButton = (testId: string, primary: boolean) => (
+    <Button
+      type="button"
+      size="sm"
+      variant={primary ? 'primary' : 'outline'}
+      disabled={!canWrite}
+      aria-haspopup="dialog"
+      data-testid={testId}
+      onClick={addFromHeader}
+      className="atlas-touch-floor gap-2"
+    >
+      <Plus size={ICON_SIZE.sm} aria-hidden />
+      {t('map.hand.add')}
+    </Button>
+  );
+  // The last hand write stays undoable from the panel of a document it touched.
+  const undoHere = lastHandWrite && selectedSlug && lastHandWrite.touched.has(selectedSlug) ? lastHandWrite.receipt : null;
 
   return (
     <main
@@ -86,9 +232,16 @@ export function OrganizationMapPage() {
       data-testid="organization-map-page"
       data-organization-map-state={state}
       onKeyDown={letGoOnEscape}
-      className="relative flex min-h-0 flex-1 overflow-hidden bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
     >
       <h1 className="sr-only">{t('map.label', { count: documents?.length ?? 0 })}</h1>
+      <PageHeaderBar
+        frame="page"
+        titleAs="p"
+        title={tRail('map')}
+        actions={state === 'ready' || state === 'empty' ? addButton('organization-map-add', state === 'empty') : null}
+      />
+      <div data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">
       {state === 'ready' && read.value ? (
         <>
           <OrganizationMap
@@ -102,7 +255,29 @@ export function OrganizationMapPage() {
             label={t('map.label', { count: read.value.map.documents.length })}
             rightInsetPx={selectedDocument ? PANEL_INSET_PX : 0}
             controlsRef={controls}
+            onGroundDoublePress={canWrite ? ({ world, screen }) => openAdd(screen, world) : undefined}
+            picking={mapPicking}
+            onPickStart={canWrite ? startPicking : undefined}
+            onPick={pick}
           />
+          {pickingDocument ? (
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
+              <p
+                role="status"
+                data-testid="organization-map-pick-line"
+                className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-4 pr-1.5 text-body leading-body shadow-[var(--shadow-elevation-1)]"
+              >
+                <span className="min-w-0 truncate">
+                  {cannotJoin && mapDocuments.get(cannotJoin)
+                    ? t('map.hand.pickNone', { from: pickingDocument.title, to: mapDocuments.get(cannotJoin)!.title })
+                    : t('map.hand.pickLine', { title: pickingDocument.title })}
+                </span>
+                <button type="button" data-testid="organization-map-pick-cancel" onClick={leavePicking} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'border-transparent' })}>
+                  {t('map.hand.pickCancel')}
+                </button>
+              </p>
+            </div>
+          ) : null}
           <MapKey />
           <MapZoomControls controls={controls} rightPx={(selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX} />
           {selectedDocument ? (
@@ -116,6 +291,9 @@ export function OrganizationMapPage() {
               takeFocus={shown?.focusPanel === true}
               onSelect={walkTo}
               onClose={closePanel}
+              onDrawRelation={canWrite ? (via) => (picking ? leavePicking() : startPicking(selectedDocument.slug, via)) : undefined}
+              drawing={picking === selectedDocument.slug}
+              handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}
         </>
@@ -139,13 +317,46 @@ export function OrganizationMapPage() {
             title={t('map.emptyTitle')}
             body={t('map.emptyBody')}
             action={(
-              <Button type="button" size="sm" className="atlas-touch-floor" data-testid="organization-map-go-to-organization" onClick={() => void navigate({ to: '/$locale/organization/' })}>
-                {t('map.goToOrganization')}
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+                {addButton('organization-map-empty-add', true)}
+                <button
+                  type="button"
+                  data-testid="organization-map-go-to-organization"
+                  onClick={() => void navigate({ to: '/$locale/organization/' })}
+                  className={controlClass({ shape: 'link', size: 'md', tone: 'accent', className: 'atlas-touch-floor' })}
+                >
+                  {t('map.goToOrganization')}
+                </button>
+              </div>
             )}
           />
         </div>
       )}
+      {adding ? (
+        <AddNodePopover
+          at={adding.at}
+          defaultType={typeToMake()}
+          onSubmit={submitNode}
+          onClose={closeAdd}
+          onShowTaken={showTaken}
+          documentOf={documentOf}
+        />
+      ) : null}
+      </div>
+      {joining ? (
+        <RelationDialog
+          open
+          from={joining.from}
+          to={joining.to}
+          options={joining.options}
+          roles={roles}
+          today={todayStamp()}
+          documentOf={documentOf}
+          onSubmit={submitRelation}
+          onClose={() => setJoining(null)}
+          onShowTaken={showTaken}
+        />
+      ) : null}
     </main>
   );
 }
