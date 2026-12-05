@@ -142,9 +142,10 @@ Two forms on the map write by hand, through the commands below
 
 - **A new document** has a type and a title (at most 120 visible characters)
   and no claims; its summary is its title until someone writes one. Its slug
-  is the title's ASCII words, lowercased and hyphenated, or `<type>-<date>`
-  when the title has none (a Korean title), with `-2`, `-3` appended while the
-  path is taken. A title a document of the same type already carries,
+  is the title's words in the script they were typed in, composed (NFC),
+  lowercased and hyphenated, at most 60 characters cut at a word, or
+  `<type>-<date>` when the title has no letter or digit, with `-2`, `-3`
+  appended while the path is taken. A title a document of the same type already carries,
   compared as fact names are, is refused with that document's slug.
 - **A relation** is offered only where the shape's table allows it between
   the two types, and is never `written`: paper is what the organization

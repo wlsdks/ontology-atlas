@@ -124,35 +124,66 @@ fn codes_of(folder: &FolderRead, slug: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_new_document_passes_the_shape_and_a_title_without_ascii_words_gets_the_dated_slug() {
+fn a_new_document_passes_the_shape_named_by_its_title_or_by_the_date_when_it_has_no_word() {
     let folder = Folder::copy();
     let read = folder.read();
     let made = new_document(&read, "role", "Payments Officer", TODAY, folder.taken()).unwrap();
     assert_eq!(made.slug, "organization/roles/payments-officer");
     folder.apply(&made.write);
     let korean = "\u{ACB0}\u{C81C} \u{B2F4}\u{B2F9}";
-    let dated = new_document(&folder.read(), "role", korean, TODAY, folder.taken()).unwrap();
+    let named = new_document(&folder.read(), "role", korean, TODAY, folder.taken()).unwrap();
+    assert_eq!(
+        named.slug,
+        "organization/roles/\u{ACB0}\u{C81C}-\u{B2F4}\u{B2F9}"
+    );
+    folder.apply(&named.write);
+    let dated = new_document(&folder.read(), "role", "?!", TODAY, folder.taken()).unwrap();
     assert_eq!(dated.slug, "organization/roles/role-2026-12-05");
     folder.apply(&dated.write);
-    let again = new_document(
-        &folder.read(),
-        "role",
-        "\u{C2E0}\u{ADDC}",
-        TODAY,
-        folder.taken(),
-    );
+    let again = new_document(&folder.read(), "role", "...", TODAY, folder.taken());
     assert_eq!(again.unwrap().slug, "organization/roles/role-2026-12-05-2");
 
     let after = folder.read();
-    for slug in [made.slug.as_str(), dated.slug.as_str()] {
+    for slug in [made.slug.as_str(), named.slug.as_str(), dated.slug.as_str()] {
         assert_eq!(codes_of(&after, slug), Vec::<String>::new(), "{slug}");
         assert_eq!(
             after.document(slug).unwrap().judgement.kind,
             Some(DocumentType::Role)
         );
     }
-    assert_eq!(after.title_of(&dated.slug), korean);
+    assert_eq!(after.title_of(&named.slug), korean);
     assert_eq!(made.write.receipt().created.len(), 1);
+
+    // A relation from and to a document named in Hangul lands and reads back as a link.
+    for (from, to) in [
+        (named.slug.as_str(), LEAD),
+        (made.slug.as_str(), named.slug.as_str()),
+    ] {
+        let request = RelationRequest {
+            from,
+            says: "reports_to",
+            to,
+            basis: "said",
+            by: Some(named.slug.as_str()),
+            when: "2026-12-04",
+            sentence: SENTENCE,
+            today: TODAY,
+        };
+        let drawn = new_relation(
+            &folder.read(),
+            folder.text(READ_LOG_PATH).as_deref(),
+            &request,
+            folder.taken(),
+        )
+        .unwrap();
+        folder.apply(&drawn.write);
+        let read = folder.read();
+        assert_eq!(codes_of(&read, from), Vec::<String>::new(), "{from}");
+        let claims = &read.document(from).unwrap().judgement.claims;
+        let link = claims.last().unwrap();
+        assert_eq!((link.answer.as_str(), link.is_link), (to, true), "{from}");
+        assert_eq!(link.by.as_deref(), Some(named.slug.as_str()), "{from}");
+    }
 }
 
 #[test]

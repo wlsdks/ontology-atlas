@@ -282,7 +282,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         if (!shown) return refuse("organization-hand-title: empty");
         const taken = state.mapGraph.nodes.find((node) => node.type === type && node.title.toLowerCase() === shown.toLowerCase());
         if (taken) return refuse(`organization-hand-title-taken: ${taken.slug}`);
-        const words = shown.toLowerCase().match(/[a-z0-9]+/g);
+        const words = shown.toLowerCase().normalize("NFC").match(/[\p{L}\p{N}]+/gu);
         const stem = `organization/${FOLDERS[type]}/${words ? words.join("-") : `${type}-${today}`}`;
         let slug = stem;
         for (let n = 2; state.mapGraph.nodes.some((node) => node.slug === slug); n += 1) slug = `${stem}-${n}`;
