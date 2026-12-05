@@ -31,7 +31,7 @@
     "unknowns": "See what this folder's concept documents record as not yet known, gathered in one place.",
     "today": "What might break, what is owed and what arrived this week in a customer's organization, each row down to the claims it rests on.",
     "organizationMap": "Every document of a customer's organization drawn as a map: what hangs on what, and how each line is known.",
-    "flow": "One process of an organization folder drawn left to right: who does each step, what it uses, how long it takes, and where the account on paper and the one seen part.",
+    "flow": "One process of an organization folder drawn left to right: who does each step, what it uses, how long it takes, and where paper and practice part.",
     "organization": "See how a customer's organization really runs, from your notes and their documents, with who said each thing and when.",
     "measures": "For each goal in an organization folder, whether its number has moved toward its target, and how far the comparison can be trusted.",
     "deliverables": "Read the weekly update, scope and note to the product team an agent drafted from the organization folder, with what each line rests on, before you send it."
