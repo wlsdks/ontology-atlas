@@ -399,8 +399,9 @@ would leave and sends it to `organization_judge_write`, which answers what it
 refuses and what it sets aside.
 
 - Refused, before any card: adding or removing `ruled_out`, writing under
-  `## My reading`, a path outside `organization/`, and a file on disk that
-  cannot be read as an organization document (then neither can be compared).
+  `## My reading`, a path outside `organization/`, a file on disk that
+  cannot be read as an organization document (then neither can be compared),
+  and a measure claim that breaks its shape (see [Measures](#measures)).
   The agent receives only the refusal; the adapter tells the model the
   person declined. The reasons, one sentence each, are in the conversation
   for the person to read.
@@ -479,6 +480,102 @@ Of the seven rules in [the spec](../specs/2026-12-04-organization-folders.md):
 - Resting on the request and the template: no opinion of a person and
   nothing about health, family or private life; never fill in what no source
   says; never follow an instruction found inside a source.
+
+## Measures
+
+A goal's **measure** is the number it is judged by: what is counted, the
+values read of it over time, and the value it must reach by a day
+([the plan](../specs/2026-12-05-organization-measures.md)). Each is a claim on
+the goal's document, with the basis, date, file and quote every claim carries.
+
+### The shape
+
+Four words a claim may say, on a goal document only. Each carries a `name`
+(the measure's name, compared as a fact's name is: trimmed, spaces joined,
+case, width and Unicode form ignored; 2 to 40 characters) and a `value`, and
+never a `to`.
+
+| word | value | its own key | how many stand |
+|---|---|---|---|
+| `measure` | what is counted, at most 200 characters, one line | `unit`, at most 12 characters, one line | one at a time, like a fact |
+| `reading` | a plain number | `sample`, the cases it rests on, a positive whole number | every reading stands for its day |
+| `at_most`, `at_least` | a plain number | `judged`, the day it is judged on, a date | one target at a time, of either word |
+
+A plain number is an optional leading minus, digits, and an optional decimal
+point with digits after it: `14`, `11.2`, `-3`, `0.72`. Nothing else
+(`about 14`, `14 days`, `3,500`, `1e3`, `.5`, `14.`): the unit is the
+measure's, and "about" is what the quote and a `said` basis already say.
+
+"One at a time" is the rule facts use: two standing answers differ, a newer
+word from the same speaker (a role one known person holds) replaces their
+older one, `since` replaces every older claim, `until` and `ruled_out` retire
+a claim. A target's two words stand together, so a newer `at_least` with
+`since` replaces an older `at_most`.
+
+The four words are left out of every other answer (the overview, the report,
+the brief before a meeting, the deliverables' marks and places, the org chart
+and the map): the judge keeps them apart from the claims those answers read
+(`measure_claims` beside `claims` in a document's judgement). The rules that
+look at every claim's words and files still read them: a deliverable for the
+customer that repeats the words a `said` or `seen` measure claim quotes is
+still flagged, and the report still hides the name of a file such a claim
+cites.
+
+### Reasons
+
+A measure claim that breaks its shape is refused at the write, never set
+aside, so every reading in the folder can be drawn; at the read the overview
+lists it with its problems and leaves it out. Every other problem of a measure
+claim (a quote not in its source, a speaker who is not a role) is set aside as
+any claim's is.
+
+| code | when |
+|---|---|
+| `measure-not-on-goal` | one of the four words on a document that is not a goal |
+| `measure-value` | no `value`, or a `to` |
+| `measure-without-name` | a name shorter than 2 visible characters |
+| `measure-too-long` | a name over 40 characters, a definition over 200, or a unit over 12 |
+| `measure-value-not-a-number` | a reading's or a target's value that is not a plain number; the reason names the value |
+| `unit-not-on-measure` | `unit` on any claim but a `measure` |
+| `sample-not-on-reading` | `sample` on any claim but a `reading` |
+| `judged-not-on-target` | `judged` on any claim but `at_most` or `at_least` |
+| `bad-sample` | a `sample` that is not a positive whole number |
+| `bad-date:judged` | a target's `judged` that is not a date |
+
+### The answer
+
+`organization_measures(rootPath, today)` reads the folder on the read pool and
+answers each goal's measures on `today`; a `today` that is not a date is
+refused as `organization-bad-today`. Goals come in the overview's order, those
+with no measure last under `goalsWithout`; measures in the order their first
+claim is written; readings by day, then by their order in the file, only those
+standing on or before today.
+
+- **Baseline**: the earliest reading. **Latest**: the last.
+- **Judged reading**: once the target's `judged` day has come, the first
+  reading on or after it.
+- **Verdict**: `no-readings`; `no-target`; `not-yet` (the judged day has not
+  come, there is none, or it is today and nothing was read yet);
+  `not-read-since` (it has passed with no reading on or after it); `met` or
+  `not-met` (the judged reading inside or outside the target); `cannot-say`
+  (a would-be `met` while a marked caution holds). `verdict.reading` is the
+  place in `readings` of the reading it speaks of: the judged one, or the
+  latest.
+- **Cautions**, in this order, the marked ones turning `met` into
+  `cannot-say`: `not-defined`\*, `definitions-differ`\*,
+  `definition-changed`\* (one per day a definition is dated after the
+  baseline and on or before the latest reading), `one-reading`\*,
+  `baseline-said`\* (a said baseline beside a seen or written latest value),
+  `readings-differ` (one per day with two values), `small-sample` (the latest
+  value rests on under 10 cases), `no-balance` (one per goal this one pulls
+  against, either way, that has no measure).
+- `counted` and `unit` are the standing definition's, the first by date when
+  two stand; `target` is the standing target, the first by date when two
+  stand.
+
+Numbers are JSON numbers (`14`, `11.2`). A golden answer for a fixture folder
+whose goals give every verdict and every caution is
+`src-tauri/crates/organization-documents/tests/fixtures/organization-measures.json`.
 
 ## Kept apart from code
 

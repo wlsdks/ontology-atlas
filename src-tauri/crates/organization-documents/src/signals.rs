@@ -145,6 +145,15 @@ fn roles_with_one_holder<'a>(
         .collect()
 }
 
+/// The roles one known person holds on `today`: the speakers whose newest word replaces their
+/// older one.
+pub(crate) fn speakers_with_one_holder<'a>(
+    documents: &[SignalDocument<'a>],
+    today: &str,
+) -> HashSet<&'a str> {
+    roles_with_one_holder(documents, &ended_on(documents), today)
+}
+
 /// The claims of one relation of one document: which stand and why the others do not.
 ///
 /// Ruled out, history (`until` on or before today) and naming something that ended come first.
@@ -152,7 +161,7 @@ fn roles_with_one_holder<'a>(
 /// one day the furthest along; a claim with `since` on or before today replaces every claim older
 /// than it; and the newest word of a speaker in `one_holder` (a role one known person holds)
 /// replaces that speaker's earlier word. Linear in the claims.
-fn standing_of(
+pub(crate) fn standing_of(
     claims: &[&Claim],
     one_at_a_time: bool,
     ended: &HashMap<&str, &str>,
