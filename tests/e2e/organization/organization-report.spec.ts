@@ -81,7 +81,7 @@ test.describe("organization report", () => {
     await openDeliverables(page);
     const nothing = page.getByTestId("organization-report-nothing");
     await expect(nothing).toContainText("Nothing to report yet.");
-    await expect(nothing).toContainText("It fills as accounts differ, documents fall out of date and promises pass their date.");
+    await expect(nothing).toContainText("It fills as accounts differ, documents stop matching practice and promises pass their date.");
     await expect(page.getByTestId("organization-copy-report")).toHaveCount(0);
 
     await page.reload();
