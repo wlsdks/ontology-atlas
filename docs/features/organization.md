@@ -363,7 +363,12 @@ drawn broken where the count sits, and the count selects the list; one with
 none is a quiet unbroken line. Under Written, Paper out of date appears when a
 written claim no longer stands. Beside the row stand three figures:
 Secondhand, Not known yet (relations nobody has answered and every open
-question) and Past due. On arrival each connector draws from its two marks to
+question) and Past due; they take the width the drawing leaves, stacked in a
+medium page and side by side in a wide one, so the band ends at the page's
+right edge. Under them the list takes the left column and the pressed
+document the rest: its summary keeps the reading measure, and its relations,
+measures and open questions fill the column, in two columns once it is wide
+enough for two. On arrival each connector draws from its two marks to
 the break once; with reduced motion it is simply there.
 
 The list opens on the pair with the most places, else Paper out of date, Past
@@ -558,8 +563,11 @@ fails after a good one says so in one quiet line and keeps what was read.
 - **The list**, at the left: the measures under their goal's title, each row
   its name, a small copy of its run chart, the latest value with its unit,
   and the verdict as a mark and one word. The marks differ in shape as well
-  as colour. Goals without a measure come last, by title only. The first
+  as colour. A row stands on its own surface at rest and the selected one
+  is outlined. Goals without a measure come last, each with **Add a
+  measure**, which opens the form on that goal. The first
   measure is selected on arrival; the arrow keys move the selection.
+- **Above the list**, one sentence says what the screen is for.
 - **The run chart**, at the right: time across, value up. Each value is a
   dot in the folder's basis mark (a page for written, a speech mark for said,
   an eye for seen), the baseline ringed, the pressed one its own ring drawn
@@ -584,7 +592,7 @@ fails after a good one says so in one quiet line and keeps what was read.
   it is (day, value, file, quote): a re-read that adds an earlier value keeps
   it open, and one that drops it closes it. Escape closes it; opened from
   its row, the focus returns to that row.
-- **Add a value**, in the selected measure's heading, writes a value by hand
+- **Record a number**, in the selected measure's heading, writes a value by hand
   ("Adding a value by hand", under Measures).
 - **Set a target**, one quiet action after the verdict sentence of a measure
   with no target, sets one by hand ("Setting a target by hand", under
@@ -617,11 +625,12 @@ claim. It asks for measure claims and
 open questions on goal documents and nothing else, for no measure of one named
 person's output, and for a report of what it wrote, asked and left out.
 
-Before either is pressed, the page says what leaves the computer (the coding
-agent sends requests directly to its provider, unrecorded by Atlas): under
-the stage's action, and beside a list in a quiet line under the header's
-action, at the page's right edge on the row where the sentence of what
-arrived appears, which the header action names as its description.
+Before either is pressed, the page says what leaves the computer (what the
+agent reads goes to the AI service that agent uses, unrecorded by Atlas):
+under the stage's action, and beside a list in a quiet line under the header's
+action, at the page's right edge beside the screen's opening sentence; there
+it opens with the action's own name, and the header action names it as its
+description.
 
 It runs in the conversation Organization uses, docked beside the page, as the
 turn `find-measures`: its card opens Measures and it rings the Measures row.
@@ -890,7 +899,7 @@ whose goals give every verdict and every caution is
 
 ### Adding a value by hand
 
-**Add a value** in the selected measure's heading on `/measures` opens the
+**Record a number** in the selected measure's heading on `/measures` opens the
 Map relation form's sibling (the same dialog): the number, holding the focus
 as the form opens, with the measure's unit beside it; the day, today unless
 changed, with the number of cases (optional) beside it; how the person knows
@@ -898,7 +907,7 @@ it (I was told, by which of the folder's roles, or I saw it; never written);
 and one sentence. Enter in the number or the sentence adds it once the day,
 the basis and the sentence would pass the write's own checks; whether the
 number is a plain number is the write's to say, beside the number. Escape
-closes the form and the focus goes back to Add a value. The form also takes a
+closes the form and the focus goes back to Record a number. The form also takes a
 goal without a measure and a typed name.
 
 `organization_add_reading(rootPath, goal, name, value, basis, by, when,
@@ -938,7 +947,7 @@ file changed since and changes nothing.
 ### Setting a target by hand
 
 **Set a target** after the verdict sentence of a measure with no standing
-target opens Add a value's sibling: the number first, holding the focus as the
+target opens Record a number's sibling: the number first, holding the focus as the
 form opens, with the measure's unit beside it and **At most** or **At least**
 on the same line (at most unless changed); the day it is judged on
 (optional, any day); how the person knows it (told by a role, or saw it); and

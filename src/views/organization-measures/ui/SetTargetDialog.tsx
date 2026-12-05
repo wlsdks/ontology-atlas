@@ -194,7 +194,7 @@ export function SetTargetDialog({
         />
 
         <Textarea
-          label={t('map.hand.sentence')}
+          label={t('measures.sentenceLabel')}
           placeholder={t('measures.setTarget.sentencePlaceholder')}
           rows={2}
           autoGrow

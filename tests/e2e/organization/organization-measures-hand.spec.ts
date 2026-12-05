@@ -64,7 +64,7 @@ test.describe("organization measures, a value by hand", () => {
     await expect(reading.getByTestId("measure-reading-hand-line")).toBeVisible();
 
     // The toast's Undo takes it back: the value and its reading leave.
-    await page.locator("[data-sonner-toast]").filter({ hasText: "Value added" }).getByRole("button", { name: "Undo" }).click();
+    await page.locator("[data-sonner-toast]").filter({ hasText: "Number recorded" }).getByRole("button", { name: "Undo" }).click();
     await expect(values).toHaveCount(FIRST.readings.length);
     await expect(reading).toHaveCount(0);
     expect((await bridgeState(page)).handWrites[0]!.undone).toBe(true);
