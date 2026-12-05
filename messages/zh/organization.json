@@ -509,6 +509,34 @@
         "opposed_by": "{to} 反对 {from}",
         "pulls_against": "{from} 与 {to} 相冲突"
       }
+    },
+    "find": {
+      "label": "查找文档",
+      "placeholder": "查找文档",
+      "pickingPlaceholder": "从 {title} 出发的路的终点…",
+      "pickingLabel": "查找从 {title} 出发的路通往的文档",
+      "none": "没有这样命名的文档",
+      "listLabel": "文档"
+    },
+    "way": {
+      "findWay": "查找路径…",
+      "pickLine": "按下从 {title} 出发要到达的文档，或在查找文档中输入它的名称",
+      "label": "从 {from} 到 {to} 的路径",
+      "ways": "{count} 条路径",
+      "hops": "{count} 步",
+      "weakest": "第一条路径上最弱的依据：<basis></basis>",
+      "weakestOne": "最弱的依据：<basis></basis>",
+      "noBasis": "无依据",
+      "differs": "{count} 步说法不一",
+      "more": "还有同样长度的路径未显示。",
+      "none": "文件夹中没有连接 {from} 和 {to} 的内容。",
+      "beyond": "{from} 和 {to} 相隔超过六步。",
+      "joinsNothing": "文件夹中还没有任何连接。",
+      "nearest": "两侧最近的文档",
+      "hop": "{relation}，{basis}",
+      "parts": "在此分开",
+      "close": "关闭路径",
+      "failed": "没有找到路径。请重试。"
     }
   }
 }
