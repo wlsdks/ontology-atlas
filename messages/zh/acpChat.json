@@ -254,7 +254,7 @@
   "work": {
     "thinking": "正在思考",
     "answering": "正在写回答",
-    "steps": "{count} 步",
+    "steps": "操作 {count} 次",
     "plan": "任务 {done}/{total}",
     "done": "已完成",
     "progressLabel": "代理工作进度",
