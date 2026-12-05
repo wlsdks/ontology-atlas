@@ -607,6 +607,7 @@ export interface OrganizationMapDocument {
   slug: string;
   type: OrganizationType;
   title: string;
+  /** Laid out by unit (`map-layout`'s `unit_layout`), in the map's world units: CSS pixels at zoom 1. */
   x: number;
   y: number;
   /** The unit it gathers around: a unit itself, a role's unit, or the unit of whoever owns, does, decides, promised or wants it. */
@@ -616,6 +617,25 @@ export interface OrganizationMapDocument {
   pastDue: boolean;
   /** How many lines meet it. */
   degree: number;
+  /** Where the layout kept room for its title: beside the mark, facing away from its hub, or under it. */
+  titleSide: 'right' | 'left' | 'below';
+  /** A unit's parent and what its hub captions; absent on every other document. */
+  unit?: OrganizationMapUnit;
+}
+
+/**
+ * What a unit's hub captions. Its subtree is every document whose home is the unit or a unit below
+ * it, other than the unit itself; a child unit counts as a unit.
+ */
+export interface OrganizationMapUnit {
+  /** The unit its first standing `part_of` names, when that is a unit of the folder. */
+  parent: string | null;
+  subtree: Record<OrganizationType, number>;
+  /** Documents of the subtree with a line leaving them whose accounts differ. */
+  differs: number;
+  /** Documents of the subtree with an expected relation nobody answered. */
+  notKnown: number;
+  pastDue: number;
 }
 
 /** A standing answer that names another document, drawn as a line. */
