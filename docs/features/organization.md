@@ -404,7 +404,8 @@ fails after a good one says so in one quiet line and keeps what was read.
 - **A value**: pressing a dot, or its row in the list of values that follows
   the chart for the keyboard and screen readers, shows the value, day, basis,
   who said it, the number of cases, the quote and its file, and **Open in
-  Organization**, which opens the goal there. Escape returns to the dot or row.
+  Organization**, which opens the goal there. Escape closes it; opened from
+  its row, the focus returns to that row.
 - **States**: no goal in the folder (a stage pointing to Organization), goals
   without a measure (their titles, and that measures arrive when the agent
   finds them or a value is added), reading, and a failed read with **Read
