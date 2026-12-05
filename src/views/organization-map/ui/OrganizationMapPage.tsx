@@ -11,13 +11,14 @@ import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, type MapPosition, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
+import { connectionsOf } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
 import { ofOpenFolder, shownSelection, type MapSelection } from '../model/map-selection';
 import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
 import { useHandWrites } from '../model/use-hand-writes';
 import { holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
 import { AddNodePopover } from './AddNodePopover';
-import { connectionsOf, DocumentPanel } from './DocumentPanel';
+import { DocumentPanel } from './DocumentPanel';
 import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
 import { MapKey } from './MapKey';
