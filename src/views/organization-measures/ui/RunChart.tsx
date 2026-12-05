@@ -3,19 +3,20 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { BASIS_ICON } from './basis-icon';
-import { runChartGeometry, todayLabelFits, type RunChartBox, type RunChartGeometry } from '../model/run-chart';
+import { runChartGeometry, strokesClearOfMarks, todayLabelFits, type RunChartBox, type RunChartGeometry } from '../model/run-chart';
 
 /** The full chart takes the height its pane leaves it, within these bounds. */
 const CHART_MIN_HEIGHT = 240;
 const CHART_MAX_HEIGHT = 360;
 /** The inset that holds the value labels (left), day labels (below) and marks above the line. */
 const FULL_INSET = { top: 28, right: 24, bottom: 30, left: 52 };
-/** A reading's dot, the ring that marks the baseline, the ring that marks the pressed one, and the area a press finds. */
+/** A reading's dot, the ring that marks the baseline, and the area a press finds. The pressed one is its own ring, stronger. */
 const DOT_RADIUS = 9;
 const BASIS_GLYPH = 11;
 const BASELINE_RING = 13;
-const SELECTED_RING = 12;
 const PRESS_RADIUS = 15;
+/** The line stops this far short of a mark's outermost ring, the same at every mark. */
+const LINE_GAP = 4;
 /** Two values of one day stand this far apart, and value labels at least this far. */
 const SAME_DAY_SPREAD = 22;
 const LABEL_GAP = 14;
@@ -34,7 +35,6 @@ const INK = {
   line: 'var(--color-text-secondary)',
   target: 'var(--color-text-tertiary)',
   faint: 'var(--color-text-quaternary)',
-  dotRing: 'var(--color-border-strong)',
   ground: 'var(--color-canvas)',
   glyph: 'var(--color-text-secondary)',
   selected: 'var(--color-text-primary)',
@@ -138,8 +138,8 @@ export function RunChart({ measure, today, drawKey, selected, onPress, words, la
             height={height}
             className="motion-progress-reveal absolute inset-0 overflow-visible"
           >
-            {chart.segments.map((segment, index) => (
-              <path key={index} d={linePath(segment)} fill="none" stroke={INK.line} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+            {strokesClearOfMarks(chart.segments, (index) => (measure.readings[index]?.baseline ? BASELINE_RING : DOT_RADIUS) + LINE_GAP).map((stroke, index) => (
+              <line key={index} x1={stroke.x1} y1={stroke.y1} x2={stroke.x2} y2={stroke.y2} stroke={INK.line} strokeWidth={1.75} strokeLinecap="round" />
             ))}
           </svg>
           <ChartDots chart={chart} width={width} height={height} selected={selected} onPress={onPress} baselineWord={words.baseline} />
@@ -261,9 +261,9 @@ function ChartDots({ chart, width, height, selected, onPress, baselineWord }: {
       >
         <circle r={PRESS_RADIUS} fill="transparent" />
         {dot.reading.baseline ? <circle r={BASELINE_RING} fill="none" stroke={INK.target} strokeWidth={1} /> : null}
-        {selected === dot.index ? <circle data-testid="measure-chart-selected" r={SELECTED_RING} fill="none" stroke={INK.selected} strokeWidth={1.5} /> : null}
-        <circle r={DOT_RADIUS} fill={INK.ground} stroke={INK.dotRing} strokeWidth={1} />
-        <Glyph x={-BASIS_GLYPH / 2} y={-BASIS_GLYPH / 2} width={BASIS_GLYPH} height={BASIS_GLYPH} strokeWidth={1.75} color={INK.glyph} />
+        <circle r={DOT_RADIUS} fill={INK.ground} stroke={INK.target} strokeWidth={1} />
+        {selected === dot.index ? <circle data-testid="measure-chart-selected" r={DOT_RADIUS} fill="none" stroke={INK.selected} strokeWidth={1.75} /> : null}
+        <Glyph x={-BASIS_GLYPH / 2} y={-BASIS_GLYPH / 2} width={BASIS_GLYPH} height={BASIS_GLYPH} strokeWidth={1.75} color={selected === dot.index ? INK.selected : INK.glyph} />
         {dot.reading.baseline ? (
           <text y={labelAbove ? -(BASELINE_RING + 6) : BASELINE_RING + 14} textAnchor="middle" className="pointer-events-none fill-[color:var(--color-text-tertiary)] text-label">
             {baselineWord}
