@@ -157,6 +157,16 @@
       "pastDue": false
     },
     {
+      "slug": "organization/work/file-a-copy",
+      "type": "work",
+      "title": "File a copy of the policy",
+      "home": null,
+      "notKnown": [
+        "done_by"
+      ],
+      "pastDue": false
+    },
+    {
       "slug": "organization/work/handle-a-damage-claim",
       "type": "work",
       "title": "Handle a damage claim",
@@ -177,7 +187,9 @@
       "type": "work",
       "title": "Open a policy",
       "home": null,
-      "notKnown": [],
+      "notKnown": [
+        "done_by"
+      ],
       "pastDue": false
     },
     {
@@ -195,7 +207,9 @@
       "type": "work",
       "title": "Print the policy documents",
       "home": null,
-      "notKnown": [],
+      "notKnown": [
+        "done_by"
+      ],
       "pastDue": false
     },
     {
@@ -380,6 +394,15 @@
       "differs": false
     },
     {
+      "from": "organization/work/file-a-copy",
+      "says": "part_of",
+      "to": "organization/work/open-a-policy",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
       "from": "organization/work/handle-a-damage-claim",
       "says": "done_by",
       "to": "organization/roles/claims-team-lead",
@@ -425,15 +448,6 @@
       "differs": false
     },
     {
-      "from": "organization/work/open-a-policy",
-      "says": "done_by",
-      "to": "organization/roles/sales-clerk",
-      "bases": [
-        "said"
-      ],
-      "differs": false
-    },
-    {
       "from": "organization/work/pay-the-claim",
       "says": "uses",
       "to": "organization/systems/payment-system",
@@ -448,15 +462,6 @@
       "to": "organization/work/handle-a-damage-claim",
       "bases": [
         "written"
-      ],
-      "differs": false
-    },
-    {
-      "from": "organization/work/print-the-documents",
-      "says": "done_by",
-      "to": "organization/roles/sales-clerk",
-      "bases": [
-        "said"
       ],
       "differs": false
     },

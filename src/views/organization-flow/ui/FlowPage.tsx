@@ -16,7 +16,7 @@ import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
 import { amountText, useMeasureFormat, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
 import type { FindFlowArrival } from '../model/find-flow-arrival';
-import { arrivalWay, flowGeometry, processBases, walkSteps, type FlowWords, type StepPlace } from '../model/flow-geometry';
+import { arrivalWay, processBases, settleFlow, spreadFlow, walkSteps, type FlowWords, type StepPlace } from '../model/flow-geometry';
 import { useFindFlow } from '../model/use-find-flow';
 import { useFlowRead } from '../model/use-flow-read';
 import { useTextMeasure } from '../model/use-text-measure';
@@ -101,7 +101,7 @@ export function FlowPage() {
   );
   const showList = flow !== null && (flow.processes.length > 1 || (flow.withoutSteps.length > 0 && (flow.processes.length > 0 || flow.withoutSteps.length > 1)));
   const transfer = find.dockReady ? (
-    <p id={TRANSFER_ID} data-testid="flow-find-transfer" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('transfer')}</p>
+    <p id={TRANSFER_ID} data-testid="flow-find-transfer" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.transferAction', { action: t('flow.find') })} {t('transfer')}</p>
   ) : null;
   const arrivalLine = arrival ? <FindFlowArrivalLine arrival={arrival} /> : null;
 
@@ -238,6 +238,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
     due: (date) => t('due', { date: format.date(date) }),
     decides: (who) => t('flow.decides', { who }),
     goal: goalLines,
+    orderNotStated: t('flow.orderNotStated'),
   }), [format, goalLines, t]);
   // The room the drawing may spread over is the body's, panel or not, so opening the panel moves nothing in it.
   const [room, setRoom] = useState(0);
@@ -249,7 +250,9 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
     observer.observe(body);
     return () => observer.disconnect();
   }, []);
-  const geometry = useMemo(() => flowGeometry(flow, measure, words, room), [flow, measure, words, room]);
+  // Settled once per process and type; a resize only spreads the settled columns over the room.
+  const settled = useMemo(() => settleFlow(flow, measure, words), [flow, measure, words]);
+  const geometry = useMemo(() => spreadFlow(settled, room), [settled, room]);
 
   // The key: what is hovered or focused shows for as long as it is; what is pressed holds.
   const [hoveredBasis, setHoveredBasis] = useState<Basis | null>(null);
@@ -258,7 +261,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
   const keyContents: FlowKeyContents = useMemo(() => ({
     bases: processBases(flow),
     hollow: flow.steps.some((step) => step.onlyWritten),
-    differs: flow.steps.some((step) => step.takes.length > 1) || flow.gates.some((gate) => gate.thresholdsDiffer || gate.decidedByDiffers) || flow.count.differingClaims.length > 0,
+    differs: flow.steps.some((step) => step.takesDiffer) || flow.gates.some((gate) => gate.thresholdsDiffer || gate.decidedByDiffers) || flow.count.differingClaims.length > 0,
     notKnown: flow.steps.some((step) => step.noDoer),
   }), [flow]);
 
@@ -305,8 +308,12 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
 
   const stepName = (step: StepPlace) => {
     const doers = step.step.doers.map((doer) => doer.title).join(', ');
-    const values = { number: step.index + 1, count: flow.steps.length, title: step.step.title };
-    return doers ? t('flow.stepName', { ...values, doers }) : t('flow.stepNameNoDoer', values);
+    // Numbered among the ordered steps only: a step no then touches says its order is not stated.
+    const position = step.step.number === null ? t('flow.orderNotStated') : t('flow.stepOrdinal', { number: step.step.number, count: flow.count.ordered });
+    const values = { position, title: step.step.title };
+    if (doers) return t('flow.stepName', { ...values, doers });
+    const processDoer = step.step.row ? flow.rows.find((row) => row?.slug === step.step.row)?.title : null;
+    return processDoer ? t('flow.stepNameProcessDoer', { ...values, doer: processDoer }) : t('flow.stepNameNoDoer', values);
   };
   const walk = (from: number, key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown') => focusStep(walkSteps(geometry.steps, from, key));
   const letGoOnEscape = (event: KeyboardEvent) => {
@@ -342,9 +349,10 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 id="flow-process-title" data-testid="flow-process-title" className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{flow.title}</h2>
             <p data-testid="flow-process-facts" className="flex flex-wrap items-center gap-x-2 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
-              {flow.count.byBasis.map((entry, index) => (
+              <span>{t('flow.stepsTotal', { count: flow.count.steps })}</span>
+              {flow.count.byBasis.map((entry) => (
                 <span key={entry.basis}>
-                  {index > 0 ? <span aria-hidden className="pr-2">·</span> : null}
+                  <span aria-hidden className="pr-2">·</span>
                   {t(`flow.basisCount.${entry.basis}`, { count: entry.steps })}
                 </span>
               ))}
@@ -356,6 +364,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
               ))}
             </p>
           </div>
+          <p data-testid="flow-purpose" className="max-w-[44rem] text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.purpose')}</p>
           {processGoals.length > 0 || processCommitments.length > 0 ? (
             <p className="flex flex-wrap items-center gap-2">
               {processGoals.map((goal) => (

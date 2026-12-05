@@ -14,11 +14,18 @@ describe('findFlowArrival', () => {
     expect(findFlowArrival(CLAIMS, before, AFTER, 2, 3)).toEqual({ process: CLAIMS.slug, title: CLAIMS.title, steps: 5, questions: 1 });
   });
 
-  it('counts only the steps the process did not hold, and never a negative number of questions', () => {
+  it('counts the steps the answer added, and never a negative number of questions', () => {
     const [claims] = AFTER.processes;
-    const before: OrganizationFlow = { ...AFTER, processes: [{ ...claims!, steps: claims!.steps.slice(0, 3) }] };
+    const before: OrganizationFlow = { ...AFTER, processes: [{ ...claims!, count: { ...claims!.count, steps: 3 } }] };
     expect(findFlowArrival(CLAIMS, before, AFTER, 4, 2)).toMatchObject({ steps: 2, questions: 0 });
     expect(findFlowArrival(CLAIMS, AFTER, AFTER, 0, 0)).toMatchObject({ steps: 0 });
+  });
+
+  it('takes the answer\'s count, which leaves the process itself out, over the steps it draws', () => {
+    const [claims] = AFTER.processes;
+    const drawn = { ...claims!, steps: [...claims!.steps, { ...claims!.steps[0]!, slug: CLAIMS.slug }] };
+    const before: OrganizationFlow = { processes: [], withoutSteps: [CLAIMS] };
+    expect(findFlowArrival(CLAIMS, before, { ...AFTER, processes: [drawn] }, 0, 0)).toMatchObject({ steps: claims!.count.steps });
   });
 });
 

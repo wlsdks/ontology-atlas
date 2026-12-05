@@ -749,17 +749,26 @@ export interface FlowValue {
 export interface FlowStep {
   slug: string;
   title: string;
-  /** The longest way from a first step, returns left out; a first step is 0. */
+  /** The longest way from a first step, returns left out; a first step is 0. A step whose order is not stated stands one layer after the last ordered one. */
   layer: number;
+  /** Its place among the steps whose order is stated, from 1; `null` when no `then` enters or leaves it. */
+  number: number | null;
   doers: FlowLink[];
-  /** The first doer's slug: the row the step is drawn in; `null` in the "not known" row. */
+  /**
+   * The row the step is drawn in: its first doer's slug, or with none of its own the process's
+   * doer when the process has exactly one (a placement default, not a claim; `noDoer` stays
+   * true); `null` in the "not known" row.
+   */
   row: string | null;
   systems: FlowLink[];
   takes: FlowValue[];
+  /** The accounts give different values for how long it takes. */
+  takesDiffer: boolean;
   /** What the step rests on: its `part_of`, its arrows and its doers. */
   bases: Basis[];
   /** Only written claims, and a seen arrow goes around it. */
   onlyWritten: boolean;
+  /** No standing `done_by` of its own, whatever row it is drawn in. */
   noDoer: boolean;
 }
 
@@ -808,7 +817,14 @@ export interface ProcessFlow {
     measures: Array<{ name: string; unit: string | null; latest: number | null; latestWhen: string | null; target: { bound: 'at_most' | 'at_least'; value: number } | null; verdict: MeasureVerdictKind }>;
   }>;
   /** The folder's own number of steps per basis, and each `steps` answer that differs from it with the bases it differs in. */
-  count: { byBasis: Array<{ basis: Basis; steps: number }>; differingClaims: FlowValue[] };
+  count: {
+    byBasis: Array<{ basis: Basis; steps: number }>;
+    /** Its steps, the process itself left out. */
+    steps: number;
+    /** The steps some `then` enters or leaves: those with a `number`. */
+    ordered: number;
+    differingClaims: FlowValue[];
+  };
 }
 
 /** Every process of the folder, the most steps first, and the work that has no steps yet. */

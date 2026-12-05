@@ -203,6 +203,8 @@
   },
   "relations": {
     "part_of": "상위 조직",
+    "then": "다음 단계",
+    "changes": "바꾸려는 업무",
     "ended": "없어진 날",
     "in": "소속",
     "reports_to": "보고 대상",
@@ -271,6 +273,13 @@
     "judgedNotOnTarget": "judged는 목표값(at_most, at_least)에만 적을 수 있으니 목표값으로 옮겨 주세요",
     "badSample": "sample이 건수를 나타내는 정수가 아니니 40처럼 건수만 적어 주세요",
     "badJudged": "판정일이 날짜가 아니니 YYYY-MM-DD 형식으로 적어 주세요",
+    "thenAcrossProcesses": "한 업무의 단계가 아닌 두 업무를 then으로 이었으니 먼저 둘 다 같은 업무의 part_of로 묶어 주세요",
+    "thenWithOwnProcess": "업무와 그 업무의 단계를 then으로 이었으니 두 단계끼리 이어 주세요",
+    "partOfRing": "이 part_of는 고리를 만들어요. 가리킨 업무가 이미 이 업무의 단계예요",
+    "thenToItself": "자기 자신을 다음 단계로 둘 수 없으니 then이 다른 단계를 가리키게 해 주세요",
+    "partOfItself": "업무가 자기 자신의 단계일 수는 없으니 part_of가 상위 업무를 가리키게 해 주세요",
+    "ifNotOnThen": "if는 then에만 적을 수 있으니 조건을 그 then으로 옮겨 주세요",
+    "badIf": "if는 1~80자의 한 줄이어야 하니 줄이거나 채워 주세요",
     "other": "모양에 맞지 않아요"
   },
   "sourceQuote": {
@@ -399,9 +408,9 @@
     "noSteps": "단계가 아직 없는 업무",
     "stepCount": "{count, plural, other {#단계}}",
     "basisCount": {
-      "written": "문서 {count, plural, other {#단계}}",
-      "seen": "본 것 {count, plural, other {#단계}}",
-      "said": "말 {count, plural, other {#단계}}"
+      "written": "문서에 있는 것 {count}",
+      "said": "말로 들은 것 {count}",
+      "seen": "직접 본 것 {count}"
     },
     "sourceSays": "자료에는 {value}",
     "find": "자료에서 흐름 찾기",
@@ -415,9 +424,12 @@
     "onlyWritten": "문서에만",
     "keyStep": "단계",
     "keyGate": "가는 길의 결정",
-    "stepName": "{count}단계 중 {number}번째, {title}, 하는 곳 {doers}",
-    "stepNameNoDoer": "{count}단계 중 {number}번째, {title}, 하는 곳은 아직 모름",
+    "stepName": "{position}, {title}, 하는 곳 {doers}",
+    "stepNameNoDoer": "{position}, {title}, 하는 곳은 아직 모름",
+    "stepNameProcessDoer": "{position}, {title}, 하는 곳 {doer}, 업무 전체의 담당, 이 단계에는 적혀 있지 않음",
     "doneBy": "하는 곳",
+    "doerOfProcess": "{doer}, 업무 전체의 담당",
+    "notStatedForStep": "이 단계에는 적혀 있지 않음",
     "uses": "쓰는 시스템",
     "takes": "걸리는 시간",
     "next": "다음 단계",
@@ -426,7 +438,12 @@
     "pastDue": "기한 지남",
     "goalMeasure": "{goal}: {latest}, 목표 {target}",
     "goalDetail": "{latest} · 목표 {target}",
-    "nextNone": "마지막 단계"
+    "nextNone": "마지막 단계",
+    "purpose": "업무가 실제로 어떤 순서로 누구 손을 거치는지 보여줘요. 선 모양은 그 순서를 어디서 알았는지예요.",
+    "transferAction": "‘{action}’ 버튼을 누르면 코딩 에이전트가 업무와 자료를 읽어요.",
+    "stepsTotal": "단계 {count}개",
+    "stepOrdinal": "{count}단계 중 {number}번째",
+    "orderNotStated": "순서 모름"
   },
   "deliverables": {
     "title": "산출물",
@@ -571,6 +588,8 @@
       },
       "says": {
         "part_of": "{from}의 상위 조직은 {to}",
+        "then": "{from}의 다음 단계는 {to}",
+        "changes": "{from}에서 바꾸려는 업무는 {to}",
         "in": "{from}의 소속은 {to}",
         "reports_to": "{from}의 보고 대상은 {to}",
         "owned_by": "{from}의 소유자는 {to}",

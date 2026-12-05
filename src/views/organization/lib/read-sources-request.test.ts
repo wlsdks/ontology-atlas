@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FLOW_RULE, READ_MEASURE_STEP, READ_SOURCES_LIMIT } from '@/shared/lib/agent-request/organization-request';
+import { FLOW_ORDER_RULES, FLOW_RULE, READ_MEASURE_STEP, READ_SOURCES_LIMIT } from '@/shared/lib/agent-request/organization-request';
 
 import { buildReadSourcesRequest, sourcesToSend } from './read-sources-request';
 
@@ -80,6 +80,9 @@ describe('buildReadSourcesRequest', () => {
       expect(steps[3]).toBe(step);
       expect(steps[4]).toBe(`5. ${READ_MEASURE_STEP[locale]}`);
       expect(steps[5]).toBe(`6. ${FLOW_RULE[locale]}`);
+      // The step of ordered work carries every rule a then and a doer keep.
+      for (const rule of Object.values(FLOW_ORDER_RULES)) expect(steps[5]).toContain(rule[locale]);
+      for (const named of ['`then`', '→', '`done_by`']) expect(steps[5]).toContain(named);
       expect(steps[2]).toContain('quote');
       expect(steps[9]).toContain('## My reading');
     });

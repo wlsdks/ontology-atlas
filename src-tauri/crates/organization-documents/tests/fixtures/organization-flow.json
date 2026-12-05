@@ -8,6 +8,7 @@
           "slug": "organization/work/register-the-claim",
           "title": "Register the claim",
           "layer": 0,
+          "number": 1,
           "doers": [
             {
               "slug": "organization/roles/intake-clerk",
@@ -28,6 +29,7 @@
             }
           ],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "written",
             "seen"
@@ -39,6 +41,7 @@
           "slug": "organization/work/check-the-policy",
           "title": "Check the policy",
           "layer": 1,
+          "number": 2,
           "doers": [
             {
               "slug": "organization/roles/claims-handler",
@@ -59,6 +62,7 @@
             }
           ],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "written"
           ],
@@ -69,6 +73,7 @@
           "slug": "organization/work/inspect-the-photos",
           "title": "Inspect the damage photos",
           "layer": 2,
+          "number": 3,
           "doers": [
             {
               "slug": "organization/roles/warehouse-desk",
@@ -81,6 +86,7 @@
           "row": "organization/roles/warehouse-desk",
           "systems": [],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "written",
             "seen"
@@ -92,6 +98,7 @@
           "slug": "organization/work/assess-the-amount",
           "title": "Assess the amount",
           "layer": 3,
+          "number": 4,
           "doers": [
             {
               "slug": "organization/roles/claims-handler",
@@ -118,6 +125,7 @@
               ]
             }
           ],
+          "takesDiffer": false,
           "bases": [
             "written"
           ],
@@ -128,8 +136,9 @@
           "slug": "organization/work/pay-the-claim",
           "title": "Pay the claim",
           "layer": 4,
+          "number": 5,
           "doers": [],
-          "row": null,
+          "row": "organization/roles/claims-team-lead",
           "systems": [
             {
               "slug": "organization/systems/payment-system",
@@ -140,6 +149,7 @@
             }
           ],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "written",
             "seen"
@@ -164,8 +174,7 @@
         {
           "slug": "organization/roles/claims-team-lead",
           "title": "Claims team lead"
-        },
-        null
+        }
       ],
       "arrows": [
         {
@@ -348,6 +357,8 @@
             "steps": 3
           }
         ],
+        "steps": 5,
+        "ordered": 5,
         "differingClaims": [
           {
             "value": "4",
@@ -366,6 +377,7 @@
           "slug": "organization/work/enter-the-details",
           "title": "Enter the customer's details",
           "layer": 0,
+          "number": 1,
           "doers": [
             {
               "slug": "organization/roles/sales-clerk",
@@ -378,6 +390,7 @@
           "row": "organization/roles/sales-clerk",
           "systems": [],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "said"
           ],
@@ -388,30 +401,41 @@
           "slug": "organization/work/print-the-documents",
           "title": "Print the policy documents",
           "layer": 1,
-          "doers": [
-            {
-              "slug": "organization/roles/sales-clerk",
-              "title": "Sales clerk",
-              "bases": [
-                "said"
-              ]
-            }
-          ],
-          "row": "organization/roles/sales-clerk",
+          "number": 2,
+          "doers": [],
+          "row": null,
           "systems": [],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "said"
           ],
           "onlyWritten": false,
-          "noDoer": false
+          "noDoer": true
+        },
+        {
+          "slug": "organization/work/file-a-copy",
+          "title": "File a copy of the policy",
+          "layer": 2,
+          "number": null,
+          "doers": [],
+          "row": null,
+          "systems": [],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "said"
+          ],
+          "onlyWritten": false,
+          "noDoer": true
         }
       ],
       "rows": [
         {
           "slug": "organization/roles/sales-clerk",
           "title": "Sales clerk"
-        }
+        },
+        null
       ],
       "arrows": [
         {
@@ -434,9 +458,11 @@
         "byBasis": [
           {
             "basis": "said",
-            "steps": 2
+            "steps": 3
           }
         ],
+        "steps": 3,
+        "ordered": 2,
         "differingClaims": []
       }
     }

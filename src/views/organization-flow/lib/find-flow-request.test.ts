@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FLOW_RULE, READ_SOURCES_LIMIT, WHAT_NOT_TO_DO } from '@/shared/lib/agent-request/organization-request';
+import { FLOW_ORDER_RULES, FLOW_RULE, READ_SOURCES_LIMIT, WHAT_NOT_TO_DO } from '@/shared/lib/agent-request/organization-request';
 import type { OrganizationOverview, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { buildFindFlowRequest, processToFind, sourcesForFlow } from './find-flow-request';
@@ -61,6 +61,10 @@ describe('buildFindFlowRequest', () => {
       expect(dataBlocks(text)).toContain(`${PROCESS} | Handle a claim | organization/work/check; organization/work/pay`);
       expect(outsideFences(text)).toContain('`organization/_template.md`');
       expect(text).toContain(`2. ${FLOW_RULE[locale]}`);
+      // Each rule of the order in the step the agent reads, and what each rule names.
+      const step = text.split('\n').find((line) => line.startsWith('2. '))!;
+      for (const rule of Object.values(FLOW_ORDER_RULES)) expect(step).toContain(rule[locale]);
+      for (const named of ['`then`', '→', '`done_by`']) expect(step).toContain(named);
       expect(text).toContain(writeRule);
       for (const rule of WHAT_NOT_TO_DO[locale]) expect(text).toContain(rule);
     });
@@ -105,5 +109,13 @@ describe('processToFind', () => {
     const overview = overviewOf([work(PROCESS, []), work('organization/work/check', [], PROCESS), work('organization/work/other', [])]);
     expect(processToFind(overview, PROCESS)).toEqual({ slug: PROCESS, title: `Title of ${PROCESS}`, steps: ['organization/work/check'] });
     expect(processToFind(overview, 'organization/roles/lead')).toBeNull();
+  });
+
+  it('leaves out a work whose part_of was retired', () => {
+    const retired = work('organization/work/moved', [], PROCESS);
+    const partOf = retired.relations.find((relation) => relation.says === 'part_of')!;
+    partOf.answers = partOf.answers.map((answer) => ({ ...answer, standing: false }));
+    const overview = overviewOf([work(PROCESS, []), work('organization/work/check', [], PROCESS), retired]);
+    expect(processToFind(overview, PROCESS)?.steps).toEqual(['organization/work/check']);
   });
 });

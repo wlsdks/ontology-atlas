@@ -203,6 +203,8 @@
   },
   "relations": {
     "part_of": "上级组织",
+    "then": "下一步",
+    "changes": "要改变的工作",
     "ended": "撤销日期",
     "in": "所属",
     "reports_to": "汇报对象",
@@ -271,6 +273,13 @@
     "judgedNotOnTarget": "只有目标值（at_most、at_least）能带 judged，请把它移到目标值上",
     "badSample": "sample 不是表示例数的整数，请只写例数，如 40",
     "badJudged": "判定日不是日期，请按 YYYY-MM-DD 格式写",
+    "thenAcrossProcesses": "这个 then 连接了不属于同一流程的两项工作，请先让两者都 part_of 同一流程",
+    "thenWithOwnProcess": "这个 then 连接了流程和它自己的步骤，请改为连接两个步骤",
+    "partOfRing": "这个 part_of 形成了环：它指向的流程已经是这项工作的步骤",
+    "thenToItself": "步骤不能排在自己之后，请让 then 指向另一个步骤",
+    "partOfItself": "工作不能是自己的步骤，请让 part_of 指向它的流程",
+    "ifNotOnThen": "只有 then 能带 if，请把条件移到它所选择的 then 上",
+    "badIf": "if 是 1 到 80 个字符的一行，请缩短或填写",
     "other": "不符合形状"
   },
   "sourceQuote": {
@@ -399,9 +408,9 @@
     "noSteps": "还没有步骤的业务",
     "stepCount": "{count, plural, other {# 步}}",
     "basisCount": {
-      "written": "文档：{count, plural, other {# 步}}",
-      "seen": "所见：{count, plural, other {# 步}}",
-      "said": "说法：{count, plural, other {# 步}}"
+      "written": "文档中有的 {count}",
+      "said": "口头听到的 {count}",
+      "seen": "亲眼所见 {count}"
     },
     "sourceSays": "资料中为 {value}",
     "find": "从资料中查找流程",
@@ -415,9 +424,12 @@
     "onlyWritten": "仅文档",
     "keyStep": "步骤",
     "keyGate": "途中的决定",
-    "stepName": "共 {count} 步中的第 {number} 步，{title}，由{doers}负责",
-    "stepNameNoDoer": "共 {count} 步中的第 {number} 步，{title}，负责方尚不知道",
+    "stepName": "{position}，{title}，由{doers}负责",
+    "stepNameNoDoer": "{position}，{title}，负责方尚不知道",
+    "stepNameProcessDoer": "{position}，{title}，按整个流程由{doer}负责，这一步未写明",
     "doneBy": "负责方",
+    "doerOfProcess": "{doer}，整个流程的负责方",
+    "notStatedForStep": "这一步未写明",
     "uses": "使用的系统",
     "takes": "所需时间",
     "next": "下一步",
@@ -426,7 +438,12 @@
     "pastDue": "已逾期",
     "goalMeasure": "{goal}：{latest}，目标 {target}",
     "goalDetail": "{latest} · 目标 {target}",
-    "nextNone": "最后一步"
+    "nextNone": "最后一步",
+    "purpose": "显示业务实际按什么顺序经过谁的手。线的样式表示这个顺序是从哪里得知的。",
+    "transferAction": "按下“{action}”后，编码智能体会读取业务和资料。",
+    "stepsTotal": "{count} 个步骤",
+    "stepOrdinal": "共 {count} 步中的第 {number} 步",
+    "orderNotStated": "顺序未说明"
   },
   "deliverables": {
     "title": "交付物",
@@ -571,6 +588,8 @@
       },
       "says": {
         "part_of": "{from} 的上级是 {to}",
+        "then": "{from} 的下一步是 {to}",
+        "changes": "{from} 要改变的工作是 {to}",
         "in": "{from} 隶属于 {to}",
         "reports_to": "{from} 向 {to} 汇报",
         "owned_by": "{from} 的所有者是 {to}",

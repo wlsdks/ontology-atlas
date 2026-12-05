@@ -28,10 +28,10 @@ export interface FindFlowRequestInput {
   locale: string;
 }
 
-/** The work documents whose `part_of` names `process`: its steps, in the overview's order. */
+/** The work documents whose standing `part_of` names `process`: its steps, in the overview's order. A retired answer no longer makes a step. */
 function stepsOf(overview: OrganizationOverview, process: string): OrganizationOverview['documents'] {
   return overview.documents.filter((doc) => doc.type === 'work'
-    && doc.relations.some((relation) => relation.says === 'part_of' && relation.answers.some((answer) => answer.to === process)));
+    && doc.relations.some((relation) => relation.says === 'part_of' && relation.answers.some((answer) => answer.standing && answer.to === process)));
 }
 
 /** The work `slug` as the request names it, with the slugs of its steps; `null` when no work has that slug. */

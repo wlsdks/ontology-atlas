@@ -7,6 +7,8 @@ import { CloseButton, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { BasisStrokeSample, DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
 
+import { NotKnownMark } from './FlowKey';
+
 const HEADING = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
 const LINE = 'col-start-2 flex min-h-7 min-w-0 items-center gap-3 py-0.5 text-body leading-body text-[color:var(--color-text-primary)]';
 
@@ -35,7 +37,9 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
   const basisWord = (basis: Basis) => (basis === 'written' ? t('map.onPaper') : t(basis));
   const titleOf = (slug: string) => flow.steps.find((entry) => entry.slug === slug)?.title ?? slug;
   const next = flow.arrows.filter((arrow) => arrow.from === step.slug);
-  const gate = flow.gates.find((entry) => entry.step === step.slug) ?? null;
+  const gates = flow.gates.filter((entry) => entry.step === step.slug);
+  // A step naming no doer drawn in a doer's row: the process's one doer, not stated for the step.
+  const processDoer = step.noDoer && step.row ? flow.rows.find((row) => row?.slug === step.row)?.title ?? null : null;
   const answer = (key: string, text: ReactNode, bases: readonly Basis[]) => (
     <dd key={key} className={LINE}>
       <span className="min-w-0 flex-1 break-words">{text}</span>
@@ -65,10 +69,20 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
       </header>
       <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
         <dl data-testid="flow-panel-table" className="flex flex-col gap-1">
-          <Row label={t('flow.doneBy')} count={step.doers.length}>
-            {step.doers.length === 0
-              ? <dd className={cn(LINE, 'text-[color:var(--color-text-tertiary)]')}>{t('map.notKnownYet')}</dd>
-              : step.doers.map((doer) => answer(doer.slug, doer.title, doer.bases))}
+          <Row label={t('flow.doneBy')} count={Math.max(1, step.doers.length)}>
+            {step.doers.length > 0
+              ? step.doers.map((doer) => answer(doer.slug, doer.title, doer.bases))
+              : processDoer
+                ? (
+                  <dd data-testid="flow-panel-process-doer" className={cn(LINE, 'flex-wrap gap-y-0.5')}>
+                    <span className="min-w-0 break-words">{t('flow.doerOfProcess', { doer: processDoer })}</span>
+                    <span className="flex flex-none items-center gap-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                      <NotKnownMark />
+                      {t('flow.notStatedForStep')}
+                    </span>
+                  </dd>
+                )
+                : <dd className={cn(LINE, 'text-[color:var(--color-text-tertiary)]')}>{t('map.notKnownYet')}</dd>}
           </Row>
           {step.systems.length > 0 ? (
             <Row label={t('flow.uses')} count={step.systems.length}>
@@ -76,7 +90,7 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
             </Row>
           ) : null}
           {step.takes.length > 0 ? (
-            <Row label={t('flow.takes')} count={step.takes.length} differs={step.takes.length > 1 ? t('map.differs') : null}>
+            <Row label={t('flow.takes')} count={step.takes.length} differs={step.takesDiffer ? t('map.differs') : null}>
               {step.takes.map((value, index) => answer(`${value.value}-${index}`, value.value, value.bases))}
             </Row>
           ) : null}
@@ -94,8 +108,8 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
                 arrow.bases,
               ))}
           </Row>
-          {gate ? (
-            <Row label={t('flow.needs')} count={1 + gate.thresholds.length + (gate.decidedBy.length > 0 ? 1 : 0)} differs={gate.thresholdsDiffer || gate.decidedByDiffers ? t('map.differs') : null}>
+          {gates.map((gate) => (
+            <Row key={gate.slug} label={t('flow.needs')} count={1 + gate.thresholds.length + (gate.decidedBy.length > 0 ? 1 : 0)} differs={gate.thresholdsDiffer || gate.decidedByDiffers ? t('map.differs') : null}>
               <dd className={LINE}>
                 <TypeGlyphSvg type="decision" size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
                 <span className="min-w-0 flex-1 break-words">{gate.title}</span>
@@ -105,7 +119,7 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
                 ? answer('decided-by', t('flow.decides', { who: gate.decidedBy.map((who) => who.title).join(', ') }), gate.decidedBy.flatMap((who) => who.bases))
                 : null}
             </Row>
-          ) : null}
+          ))}
         </dl>
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-[color:var(--color-divider)] px-4 py-3">
