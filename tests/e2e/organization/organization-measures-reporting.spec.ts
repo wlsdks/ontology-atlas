@@ -12,12 +12,15 @@ const KICKOFF = "sources/2026-11-09-kickoff.md";
 const KICKOFF_QUOTE = "decide within 10 days by the end of January";
 const TARGET_SENTENCE = "The sponsor wants 70 percent decided first time by January.";
 
+/** What the fixture folder's own goal says, lent to the measures folder's goals so a detail holds measures and relations together. */
+const GOAL_RELATIONS = FIXTURE_OVERVIEW.documents.find((document) => document.slug === "organization/goals/faster-refunds")!.relations;
+
 /** The fixture folder's overview with the measures folder's goals beside its documents, so a goal opens in Organization. */
 const OVERVIEW = {
   ...FIXTURE_OVERVIEW,
   documents: [
     ...FIXTURE_OVERVIEW.documents,
-    ...FIXTURE_MEASURES.goals.map((goal) => ({ slug: goal.slug, type: "goal", title: goal.title, summary: goal.title, relations: [], openQuestions: [], hasReading: false })),
+    ...FIXTURE_MEASURES.goals.map((goal) => ({ slug: goal.slug, type: "goal", title: goal.title, summary: goal.title, relations: GOAL_RELATIONS, openQuestions: [], hasReading: false })),
   ],
 };
 
@@ -42,6 +45,23 @@ test.describe("organization measures, reported", () => {
     expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-measure")))).toEqual(FIRST_GOAL!.measures.map((measure) => measure.name));
     const heights = await rows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height));
     expect(new Set(heights).size).toBe(1);
+    // One start line down the detail: the title, the Measures heading, a row's name and every relation's heading.
+    const starts = await page.getByTestId("organization-detail").evaluate((detail) => {
+      const left = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return Math.round(range.getBoundingClientRect().left * 2) / 2;
+      };
+      const texts = [
+        detail.querySelector('[data-testid="organization-detail-title"]'),
+        detail.querySelector("#organization-goal-measures-title"),
+        detail.querySelector('[data-testid="organization-goal-measure"] span'),
+        ...detail.querySelectorAll("[data-relation] > h3"),
+      ];
+      return texts.map((element) => (element ? left(element) : null));
+    });
+    expect(starts.length).toBeGreaterThan(3);
+    expect(new Set(starts).size, JSON.stringify(starts)).toBe(1);
     // A row says the verdict in Measures' own words.
     const notYet = rows.filter({ has: page.locator('[data-verdict="not-yet"]') }).first();
     await expect(notYet.getByTestId("measure-verdict-mark")).toHaveText("Not yet");
