@@ -2,8 +2,10 @@
 //! domain's capabilities through a local ForceAtlas2 with partner domains as weak far anchors, and
 //! elements on a closed-form golden-angle fan; the picture is then fitted to the screen area,
 //! keeping every domain's title block clear at the scale the fit will show. The organization map's
-//! documents go through stress majorization over link lengths with each home as an anchor, a home
-//! at a time when the folder is large (`clustered.rs`, `stress.rs`).
+//! documents are laid out by unit (`unit_layout.rs`): each unit a hub with its own documents in two
+//! columns above it, a family of units in one row, the rows and loose groups placed one at a time
+//! by the length of their links. The earlier organization layout, stress majorization over link
+//! lengths with each home as an anchor (`clustered.rs`, `stress.rs`), is kept with its tests.
 //!
 //! Pure and single-threaded: no Tauri, no async runtime, and every transcendental function from
 //! `libm`, so one input gives the same bytes on every OS. The look follows the WebView's
@@ -17,6 +19,7 @@ mod force_atlas2;
 mod seed;
 mod separate;
 mod stress;
+mod unit_layout;
 mod untangle;
 
 use std::collections::HashMap;
@@ -25,6 +28,10 @@ pub use clustered::{
     layout_clustered_graph, ClusteredBody, ClusteredInput, ClusteredLayout, ClusteredLink,
 };
 pub use fit::layout_flat_graph;
+pub use unit_layout::{
+    layout_by_unit, title_bounds, PlacedDocument, PlacedGroup, TitleSide, TitleSize, UnitLayout,
+    UnitLayoutDocument, UnitLayoutInput, UnitLayoutLink, UnitPlace,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {

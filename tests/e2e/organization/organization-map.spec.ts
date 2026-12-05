@@ -70,13 +70,14 @@ test.describe("organization map", () => {
     await expect(panel).toHaveCount(0);
 
     // A press on the document nearest the right edge, where the panel opens: the camera glides it
-    // and its neighbours clear of the panel, by what the map reports drawing.
+    // and its neighbours clear of the panel, by what the map reports drawing. The layout may line
+    // documents with no line up along the right edge, so the nearest may have no neighbour.
     await page.getByTestId("organization-map-canvas").focus();
     await page.keyboard.press("0");
     await expect.poll(() => asleep(page)).toBe(true);
     const fitted = (await frame(page))!;
     const linked = (slug: string) => FIXTURE_MAP_GRAPH.links.filter((link) => link.from === slug || link.to === slug);
-    const rightmost = [...fitted.documents].filter((document) => linked(document.slug).length > 0).sort((a, b) => b.x - a.x)[0];
+    const rightmost = [...fitted.documents].sort((a, b) => b.x - a.x)[0];
     const edge = await pointOf(page, rightmost.slug);
     expect(edge!.x).toBeGreaterThan(1440 - 400);
     await page.mouse.click(edge!.x, edge!.y);

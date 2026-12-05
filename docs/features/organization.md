@@ -149,6 +149,37 @@ mark for more lines, `≠` and the stub; while a line is lit the three strokes
 ease in above them. Tiles at the bottom right fit everything back in view,
 zoom in and zoom out.
 
+The app lays the map out by unit (`unit_layout.rs` in the `map-layout`
+crate). Each document has a home: a unit is its own, a role's is the unit it
+is `in`, and any other document's is the unit named by its first standing
+owner, doer, decider, promiser or wanter, or that role's unit; otherwise it
+has none. Each unit is a hub, its own documents standing above its mark in
+two columns, each on the side its lines leaving the unit pull toward, roles
+nearest, every row only as much higher as its documents need and a little
+further in, so the straight line from the hub to one of its documents passes
+no other one's mark or title. A top-level unit and the units below it by
+`part_of` form one band: a row with the parent in the middle, a unit's caption
+passing under its neighbour's outer titles. When that row would be wider than
+1,400 or a share of the square root of all the tiles' area (1.6 and 2.0 are
+both tried), the children that do not fit go, with their own children, to
+rows under the parent's. Documents with no home that link each other gather
+around the most linked of them; one linked only into units sits near what it
+links, outside every group; those with no line line up along the picture's
+lower or right edge, in a corner it leaves empty where there is one. Groups
+are placed one at a time, a fixed clear distance apart, beside, above or below
+the groups already placed, where their lines are shortest, fewest cross a
+third group and the picture stays nearest the stage's landscape shape; then
+each slides toward the middle as far as it can. Each way of folding is placed
+at three prices for outgrowing that shape and the most compact picture wins,
+so the same folder gives the same picture on every computer. A real folder of
+50 documents comes out about 1,700 by 1,080.
+A held position is kept exactly: the rest is laid out as if nothing were
+held, moved onto the held documents, and a free document that would land on
+one moves to the nearest free place. The answer says, per document, on
+which side the layout kept room for its title, and per unit its parent and
+what its subtree holds by type, with how many of those carry a `≠` line, a
+not-known relation or a past-due promise.
+
 The map moves like the code map's Flat view, on the same camera and pointer
 core: drag the ground to pan with momentum; wheel, pinch, `+`, `-` and `0`
 zoom toward the pointer or fit; a press selects and a drag moves. A dragged

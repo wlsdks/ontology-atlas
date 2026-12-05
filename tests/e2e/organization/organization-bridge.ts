@@ -127,19 +127,36 @@ export const NOTHING_TO_REPORT: OrganizationReportJson = {
 };
 
 /**
- * What `organization_map` answers for the same fixture folder on the same day: the crate's golden
- * graph. The golden holds no positions (the layout is the crate's own test), so the bridge places
- * the documents on a ring in slug order, keeps every `held` position as the command does, and counts
- * each document's lines.
+ * What `organization_map` answers for the same fixture folder on the same day, nothing held: the
+ * app's own answer (`fixture-map.json`, held equal to `place` by the map's Rust test; run that test
+ * with `ATLAS_WRITE_FIXTURE_MAP=1` to rewrite it). The bridge keeps every `held` position as the
+ * command does, places a document the answer does not hold (one made by hand) on a ring in slug
+ * order, and counts each document's lines.
  */
-export const FIXTURE_MAP_GRAPH = JSON.parse(readFileSync(
-  path.resolve(import.meta.dirname, "../../../src-tauri/crates/organization-documents/tests/fixtures/organization-map.json"),
-  "utf8",
-)) as OrganizationMapGraphJson;
+const FIXTURE_MAP = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "fixture-map.json"), "utf8")) as {
+  documents: MapNodeJson[];
+  links: MapLinkJson[];
+  extent: MapExtentJson;
+};
+/** The answer as a graph without its counts of lines, which the bridge counts at every read so a line drawn by hand counts. */
+export const FIXTURE_MAP_GRAPH: OrganizationMapGraphJson = {
+  nodes: FIXTURE_MAP.documents.map((document) => {
+    const node = { ...document };
+    delete node.degree;
+    return node;
+  }),
+  links: FIXTURE_MAP.links,
+  extent: FIXTURE_MAP.extent,
+};
 
-type MapNodeJson = { slug: string; type: string; title: string; home: string | null; notKnown: string[]; pastDue: boolean; x?: number; y?: number; degree?: number };
+type MapUnitJson = { parent: string | null; subtree: Record<string, number>; differs: number; notKnown: number; pastDue: number };
+type MapNodeJson = {
+  slug: string; type: string; title: string; home: string | null; notKnown: string[]; pastDue: boolean;
+  x?: number; y?: number; degree?: number; titleSide?: "right" | "left" | "below"; unit?: MapUnitJson;
+};
 type MapLinkJson = { from: string; says: string; to: string; bases: string[]; differs: boolean };
-export type OrganizationMapGraphJson = { nodes: MapNodeJson[]; links: MapLinkJson[] };
+type MapExtentJson = { minX: number; minY: number; maxX: number; maxY: number };
+export type OrganizationMapGraphJson = { nodes: MapNodeJson[]; links: MapLinkJson[]; extent?: MapExtentJson };
 
 type ChartRef = { slug: string; title: string };
 type ChartHoldingJson = { slug: string; title: string; short: string; type: string; hold: string; differs: boolean; others: ChartRef[]; paperOnly: ChartRef[] };
@@ -314,9 +331,9 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           const kept = held.get(node.slug);
           const x = kept?.x ?? node.x ?? Math.cos(angle) * ring / Math.PI;
           const y = kept?.y ?? node.y ?? Math.sin(angle) * ring / Math.PI;
-          return { ...node, x, y, degree: node.degree ?? degree.get(node.slug) ?? 0 };
+          return { ...node, x, y, degree: node.degree ?? degree.get(node.slug) ?? 0, titleSide: node.titleSide ?? "right" };
         });
-        return later({ documents, links: structuredClone(graph.links), extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
+        return later({ documents, links: structuredClone(graph.links), extent: graph.extent ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
       }
       if (command === "organization_map_find") {
         // The name matcher's ladder as far as Latin titles reach it: the whole title, a prefix, a part.
