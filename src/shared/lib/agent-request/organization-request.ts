@@ -67,6 +67,14 @@ export const FIND_MEASURE_STEP: Readonly<Record<'en' | 'ko', string>> = {
   ko: `${MEASURE_RULE.ko} 다른 숫자는 빼.`,
 };
 
+/**
+ * How the steps of a piece of recurring work and their order are written, for the read and for
+ * Find the flow in the sources. English only: the Korean read request carries it as it is until
+ * its own words are written.
+ */
+export const FLOW_RULE =
+  'When a source describes a piece of recurring work in order, write its steps: each step is a `work` document that says `part_of` the work it is a step of, and each step says `then` of the step a case goes to next, quoting the words that give the order. When the source gives the condition under which a case goes that way, write it in `if`, one line, as the source gives it. Keep the paths apart: what a manual or a policy says is one set of `then` claims with `basis: written`, and what someone said or what the engineer watched is another, each with its own basis, even where they agree. Write only the steps a source names, never one inferred to join two others; keep a source\'s own steps, and put them under another step with `part_of` only when the source itself does. When the order is unclear, write an open question on the work instead of guessing.';
+
 /** Where a note typed by hand through Atlas lands, one file per note: `<date>-<n>.md`. */
 export const NOTES_FOLDER = 'sources/notes';
 
