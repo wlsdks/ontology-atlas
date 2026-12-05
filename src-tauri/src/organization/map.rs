@@ -7,13 +7,21 @@ use std::collections::HashMap;
 use map_layout::{
     layout_clustered_graph, ClusteredBody, ClusteredInput, ClusteredLayout, ClusteredLink, Point,
 };
+use name_match::{NameQuery, NodeNames};
 use organization_documents::{
-    organization_graph, read_folder, DocumentType, OrganizationGraph, OrganizationLink,
+    organization_graph, read_folder, ways_between, DocumentType, OrganizationGraph,
+    OrganizationLink, Ways,
 };
 use serde::{Deserialize, Serialize};
 
 use super::open;
+use crate::coded_error::coded;
 use crate::open_vault::pool::{run_on, Pool};
+
+/// An end of a way names no document of the folder (it was removed or renamed since the map read).
+const WAY_UNKNOWN_END: &str = "organization-way-unknown-end";
+/// The most rows Find lists.
+const FIND_ROWS_MAX: usize = 8;
 
 /// The room a document keeps clear around its centre, in pixels: its mark's, which grows with the
 /// square root of how many lines meet it, or half its title's width when that is wider, so the
@@ -219,6 +227,76 @@ pub(crate) async fn organization_map(
     .await?
 }
 
+/// Every shortest way between the documents `from` and `to` of the granted folder at `root_path` on
+/// `today` (`docs/specs/2026-12-05-organization-map-questions.md`, "The way"). An end that is not a
+/// document of the folder is refused with its slug.
+#[tauri::command]
+pub(crate) async fn organization_map_ways(
+    root_path: String,
+    today: String,
+    from: String,
+    to: String,
+) -> Result<Ways, String> {
+    let vault = open(&root_path)?;
+    run_on(Pool::Read, move || {
+        Ok(ways_between(
+            &organization_graph(&read_folder(&vault), &today),
+            &from,
+            &to,
+        )
+        .map_err(|unknown| coded(WAY_UNKNOWN_END, unknown.0)))
+    })
+    .await?
+}
+
+/// A document Find may list: the map holds the documents, so Find reads no file.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct FindCandidate {
+    slug: String,
+    title: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct FoundDocument {
+    slug: String,
+    /// 7 the whole title to 3 Hangul typed in progress or by initials (`name_match::NameTier`).
+    score: u8,
+}
+
+/// The documents whose title matches `query` by the app's name matcher, best first: the stronger
+/// match, then the shorter title, then the map's order; at most [`FIND_ROWS_MAX`]. O(n · |title|).
+fn find_documents(query: &str, candidates: &[FindCandidate]) -> Vec<FoundDocument> {
+    let query = NameQuery::new(query);
+    let mut found: Vec<(u8, usize, usize)> = candidates
+        .iter()
+        .enumerate()
+        .filter_map(|(at, candidate)| {
+            let names = NodeNames::new(&candidate.title, None, std::iter::empty());
+            let found = names.find(&query)?;
+            Some((found.tier.score(), candidate.title.chars().count(), at))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    found
+        .into_iter()
+        .take(FIND_ROWS_MAX)
+        .map(|(score, _, at)| FoundDocument {
+            slug: candidates[at].slug.clone(),
+            score,
+        })
+        .collect()
+}
+
+/// Find on the organization map: the map's `documents` whose title matches `query`, best first.
+/// Pure: no file is read, so it answers within a keystroke on the main thread.
+#[tauri::command]
+pub(crate) fn organization_map_find(
+    query: String,
+    documents: Vec<FindCandidate>,
+) -> Vec<FoundDocument> {
+    find_documents(&query, &documents)
+}
+
 #[cfg(test)]
 mod tests {
     use organization_documents::OrganizationNode;
@@ -365,5 +443,65 @@ mod tests {
             assert!(finite(layout(Point { x: bad, y: 0.5 }, 1.0)).is_err());
             assert!(finite(layout(Point { x: 0.5, y: 0.5 }, bad)).is_err());
         }
+    }
+
+    fn candidates(titles: &[&str]) -> Vec<FindCandidate> {
+        titles
+            .iter()
+            .enumerate()
+            .map(|(at, title)| FindCandidate {
+                slug: format!("organization/work/{at}"),
+                title: title.to_string(),
+            })
+            .collect()
+    }
+
+    fn found_titles<'a>(query: &str, titles: &[&'a str]) -> Vec<&'a str> {
+        find_documents(query, &candidates(titles))
+            .iter()
+            .map(|found| {
+                let at: usize = found.slug.rsplit('/').next().unwrap().parse().unwrap();
+                titles[at]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn find_lists_the_whole_title_then_a_prefix_then_a_part_and_drops_what_does_not_match() {
+        let titles = ["Claims database", "Refund claims", "Claims", "Ledger"];
+        assert_eq!(
+            found_titles("claims", &titles),
+            ["Claims", "Claims database", "Refund claims"]
+        );
+        assert!(found_titles("vendor", &titles).is_empty());
+        assert!(found_titles("   ", &titles).is_empty());
+    }
+
+    #[test]
+    fn find_matches_hangul_typed_in_progress_and_by_initials() {
+        let titles = [
+            "\u{BCF4}\u{C0C1}\u{D300}",
+            "\u{C815}\u{BCF4}\u{C2DC}\u{C2A4}\u{D15C}\u{D300}",
+            "\u{C7AC}\u{BB34}\u{D300}",
+        ];
+        assert_eq!(
+            found_titles("\u{BCF4}\u{C0AC}", &titles),
+            ["\u{BCF4}\u{C0C1}\u{D300}"]
+        );
+        assert_eq!(
+            found_titles("\u{3148}\u{3142}", &titles),
+            ["\u{C815}\u{BCF4}\u{C2DC}\u{C2A4}\u{D15C}\u{D300}"]
+        );
+    }
+
+    #[test]
+    fn find_lists_at_most_eight_rows_shorter_titles_first_among_equals() {
+        let titles: Vec<String> = (0..12)
+            .map(|at| format!("Team {}", "x".repeat(12 - at)))
+            .collect();
+        let names: Vec<&str> = titles.iter().map(String::as_str).collect();
+        let found = found_titles("team", &names);
+        assert_eq!(found.len(), FIND_ROWS_MAX);
+        assert_eq!(found[0], "Team x");
     }
 }
