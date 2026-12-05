@@ -955,6 +955,38 @@ fn a_reading_by_hand_writes_its_note_its_claim_and_the_log_from_one_read() {
 }
 
 #[test]
+fn a_measure_name_that_looks_like_yaml_is_written_as_one_quoted_name_in_one_claim() {
+    let folder = Folder::copy_of("measures-folder");
+    let goal_path = format!("{DECISIONS_GOAL}.md");
+    let goal_before = folder.text(&goal_path).unwrap();
+    let request = ReadingRequest {
+        name: "days \"x\"\n---\nsays: fact: y",
+        ..seen_reading()
+    };
+    let made = new_reading(&folder.read(), None, &request, folder.taken()).unwrap();
+    assert_eq!(made.name, "days \"x\" --- says: fact: y");
+    folder.apply(&made.write);
+    let receipt = made.write.receipt();
+    let document = receipt
+        .changed
+        .iter()
+        .find(|file| file.path == goal_path)
+        .unwrap();
+    assert_eq!(
+        document.written,
+        format!("  - says: reading\n    name: \"days \\\"x\\\" --- says: fact: y\"\n    value: \"9.5\"\n    basis: seen\n    when: 2026-12-18\n    source: {}\n    quote: \"{READING_SENTENCE}\"\n", made.note)
+    );
+    let mut without = folder.text(&goal_path).unwrap();
+    without.replace_range(document.at..document.at + document.written.len(), "");
+    assert_eq!(without, goal_before, "only the one claim was added");
+    let after = folder.read();
+    assert_eq!(codes_of(&after, DECISIONS_GOAL), Vec::<String>::new());
+    let measure = measure_of(&after, DECISIONS_GOAL, &made.name, MEASURES_TODAY).unwrap();
+    assert_eq!(measure.readings.len(), 1);
+    assert_eq!(measure.readings[0].source, made.note);
+}
+
+#[test]
 fn a_said_reading_under_a_new_name_makes_a_measure_with_one_reading_and_no_target() {
     let folder = Folder::copy();
     let request = ReadingRequest {
