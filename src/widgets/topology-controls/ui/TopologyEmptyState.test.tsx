@@ -50,6 +50,48 @@ describe("TopologyEmptyState", () => {
     expect(screen.queryByTestId("empty-create-node")).not.toBeInTheDocument();
   });
 
+  it('says an agent is filling in the map, and offers no create door, while its turn writes into a map without relations', () => {
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <TopologyEmptyState conceptCount={1} reason="no-relations" agentBuilding canCreateNode onCreateNode={() => {}} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole("status", { name: new RegExp(EMPTY.titleAgentFilling) })).toBeInTheDocument();
+    expect(screen.queryByText(EMPTY.titleNoDeps), 'the card invited a hand-made relation while the agent wrote').not.toBeInTheDocument();
+    expect(screen.queryByTestId("empty-create-node")).not.toBeInTheDocument();
+  });
+
+  it('keeps the build-from-code door on an empty folder it can write to, and sends from it', () => {
+    const build = vi.fn();
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <TopologyEmptyState conceptCount={0} canCreateNode onCreateNode={() => {}} onBuildFromCode={build} />
+      </IntlProvider>,
+    );
+    const door = screen.getByTestId("empty-build-from-code");
+    expect(door).toHaveTextContent(EMPTY.ctaBuildFromCode);
+    door.click();
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("empty-create-node")).toBeInTheDocument();
+  });
+
+  it('offers the build-from-code door only on an empty folder, with an agent and a folder to write', () => {
+    const cases = [
+      { conceptCount: 2, reason: "no-relations" as const, canCreateNode: true, onBuildFromCode: () => {} },
+      { conceptCount: 0, canCreateNode: false, onBuildFromCode: () => {} },
+      { conceptCount: 0, canCreateNode: true, onBuildFromCode: null },
+    ];
+    for (const props of cases) {
+      const { unmount } = render(
+        <IntlProvider locale="ko" messages={koMessages}>
+          <TopologyEmptyState {...props} onCreateNode={() => {}} />
+        </IntlProvider>,
+      );
+      expect(screen.queryByTestId("empty-build-from-code"), JSON.stringify({ ...props, onBuildFromCode: Boolean(props.onBuildFromCode) })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it('does not suggest browsing when there are no concepts', () => {
     renderEmpty(0);
     expect(screen.queryByText(EMPTY.ctaTree)).not.toBeInTheDocument();

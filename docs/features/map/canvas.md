@@ -168,7 +168,12 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
 - **Empty state** (0–1 nodes) → `TopologyEmptyState` explains whether the
   vault lacks projects or relations, then offers the applicable next actions:
   bootstrap from found docs, create a node, open Topology INDEX, open the new-concept editor (`/topology/?workbench=create`),
-  or choose a vault.
+  or choose a vault. An empty writable folder with an in-app agent leads with
+  **Read the code and build the map**, which sends the same first-map request as
+  the start steps; those step aside while the conversation is open, so the card
+  keeps that door. While an agent turn writes into the folder the card says so
+  instead of offering actions: "drawing the first map" on an empty folder,
+  "filling in the map" on one with concepts but no relations yet.
 - **Filter active** → bottom-left "filter · N / TOTAL" badge
 - **Four map views, chosen in one picker** — the current-view chip in the top tool
   lane opens **Flat** (the ordinary 2D map, default), **Hex board**, **3D**, and

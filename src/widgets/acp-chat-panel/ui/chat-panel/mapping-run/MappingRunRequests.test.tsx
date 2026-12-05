@@ -29,7 +29,7 @@ describe('a run\'s finished requests above the conversation', () => {
   it('reads each as one line, says plainly when one put nothing new on the map, and opens its conversation', () => {
     const on = renderLines(requests(3), { shownSession: 's-3' });
     expect(lines()).toEqual([
-      'Request 1 · 24 abilities put on the map · 2 minutes',
+      'Request 1 · 24 features put on the map · 2 minutes',
       'Request 2 · nothing new put on the map · 2 minutes',
     ]);
     fireEvent.click(screen.getAllByTestId('mapping-run-request')[0]!);

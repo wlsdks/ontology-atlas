@@ -136,7 +136,9 @@ export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisCh
   const running = input.pressRunning || input.turnRunning || runningUntilMs !== null;
   // A first build rewrites the project's line as it goes; its share means something once it ends.
   const firstBuild = analyses.length === 0 || (analyses.length === 1 && runningUntilMs !== null);
-  if (input.turnRunning && firstBuild) return { ...startingModel(input.record.kind), rows: rowsOf(analyses) };
+  // A press of Map the rest of the code starts from a share already on the map, so it is never a
+  // first build: the chip keeps that share, the figure the press's own progress row counts.
+  if (input.turnRunning && !input.pressRunning && firstBuild) return { ...startingModel(input.record.kind), rows: rowsOf(analyses) };
   const when = latestAtMs !== null ? analysisWhen(latestAtMs, input.nowMs) : null;
 
   let pill: MapAnalysisPill;

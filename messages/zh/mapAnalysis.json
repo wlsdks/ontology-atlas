@@ -16,8 +16,8 @@
   },
   "panel": {
     "title": "代码分析",
-    "share": "代码中找到的 {total, number} 项能力中有 {mapped, number} 项（{percent, number}%）在地图上。",
-    "shareAll": "代码中找到的 {total, number} 项能力已全部在地图上。",
+    "share": "代码中找到的 {total, number} 项功能中有 {mapped, number} 项（{percent, number}%）在地图上。",
+    "shareAll": "代码中找到的 {total, number} 项功能已全部在地图上。",
     "counted": "这是第 {number, number} 次分析（{when}）时统计的数字。之后变更的代码还没有计入。",
     "listTitle": "在这个文件夹里做过的分析",
     "row": "第 {number, number} 次分析 · {date} · {agent}",
