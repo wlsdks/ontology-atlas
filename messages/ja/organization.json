@@ -28,7 +28,7 @@
   "readScope": "待っている{total}件のうち、先に{count}件を読みます",
   "transfer": "コーディングエージェントはプロバイダに直接リクエストを送り、Atlasはその通信を記録しません。",
   "turnRunning": "エージェントはまだ作業中です。",
-  "shapeFileReplaced": "Atlas が {file} を最新の内容にしました。",
+  "shapeFileReplaced": "Atlasが{file}を最新の内容にしました。",
   "afterTurn": "主張{claims}件追加 · 新たに食い違った箇所{differ}件 · 分かったこと{known}件",
   "settle": "実際はこうです",
   "ruledOutToast": "ほかの答え{count}件を除外しました",
