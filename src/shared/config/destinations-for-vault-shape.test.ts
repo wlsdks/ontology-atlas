@@ -8,7 +8,7 @@ const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean; o
   organization: false,
   ...parts,
 });
-const ORGANIZATION_ONLY = new Set(['today', 'organizationMap', 'organization', 'measures', 'deliverables']);
+const ORGANIZATION_ONLY = new Set(['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
 const CODEBASE_RAIL = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
 describe('destinationsForVaultShape', () => {
@@ -26,7 +26,7 @@ describe('destinationsForVaultShape', () => {
 
   it('draws the organization rail, Today first, in its order and with no Wiki, for an organization folder with or without a wiki', () => {
     for (const parts of [shape({ organization: true }), shape({ organization: true, wiki: true })]) {
-      expect([...destinationsForVaultShape(parts)]).toEqual(['today', 'organizationMap', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git']);
+      expect([...destinationsForVaultShape(parts)]).toEqual(['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git']);
     }
   });
 

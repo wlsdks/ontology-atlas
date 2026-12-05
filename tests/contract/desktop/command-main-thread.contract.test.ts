@@ -47,6 +47,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'organization/map.rs', fn: 'organization_map', because: 'reads every organization document and the sources they cite, then lays them out' },
   { file: 'organization/map.rs', fn: 'organization_map_ways', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/measures.rs', fn: 'organization_measures', because: 'reads every organization document and the sources they cite' },
+  { file: 'organization/flow.rs', fn: 'organization_flow', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/today.rs', fn: 'organization_today', because: 'reads every organization document, the sources they cite and every deliverable' },
   { file: 'organization/today.rs', fn: 'organization_certainty', because: 'reads every organization document and the sources they cite' },
   { file: 'automations.rs', fn: 'list_automations', because: 'walks the folder and reads every automation file' },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { READ_MEASURE_STEP, READ_SOURCES_LIMIT } from '@/shared/lib/agent-request/organization-request';
+import { FLOW_ORDER_RULES, FLOW_RULE, READ_MEASURE_STEP, READ_SOURCES_LIMIT } from '@/shared/lib/agent-request/organization-request';
 
 import { buildReadSourcesRequest, sourcesToSend } from './read-sources-request';
 
@@ -73,14 +73,18 @@ describe('buildReadSourcesRequest', () => {
     ['en', '4. For a count, a volume, a duration, a deadline, a schedule, a limit, a rule the work must follow, or something a system holds or cannot hold, write a fact on the document it is about: `says: fact`, a short `name` for what the value is, and the `value` in quotes. Use a name that document already has when it is the same thing. Only what would change a decision about the project. What one of the shape file\'s relations can say (who decides, who holds, a threshold, the number of steps, how long the work takes, the date a commitment is due) is written as that relation, never as a fact. No opinion, worry or guess, nothing about who is for or against something, no small talk, no one-off event, nothing about a person.'],
     ['ko', '4. 건수, 물량, 걸리는 시간, 기한, 주기, 한도, 업무가 따라야 하는 규칙, 시스템이 담고 있거나 담지 못하는 것은 그것에 대한 문서에 사실로 적어: `says: fact`, 값이 무엇의 값인지 짧게 적은 `name`, 그리고 따옴표로 감싼 `value`. 같은 것이면 그 문서에 이미 있는 이름을 그대로 써. 프로젝트에 대한 결정을 바꿀 만한 것만 적어. 모양 파일의 관계로 적을 수 있는 것(누가 정하는지, 누가 쥐는지, 기준 금액, 단계 수, 업무에 걸리는 기간, 약속의 기한)은 사실이 아니라 그 관계로 적어. 의견, 걱정, 짐작, 누가 찬성하거나 반대하는지, 잡담, 한 번 있었던 일, 사람에 대한 것은 적지 마.'],
   ] as const) {
-    it(`asks for facts in the step after the claims, measures in the step after the facts, and numbers the rest after them (${locale})`, () => {
+    it(`asks for facts in the step after the claims, measures after the facts, the steps of ordered work after the measures, and numbers the rest after them (${locale})`, () => {
       const text = buildReadSourcesRequest({ vaultRoot: '/v', sources: ['sources/a.md'], documents: [], locale });
       const steps = text.split('\n').filter((line) => /^\d+\. /.test(line));
-      expect(steps.map((line) => line.split('.')[0])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+      expect(steps.map((line) => line.split('.')[0])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
       expect(steps[3]).toBe(step);
       expect(steps[4]).toBe(`5. ${READ_MEASURE_STEP[locale]}`);
+      expect(steps[5]).toBe(`6. ${FLOW_RULE[locale]}`);
+      // The step of ordered work carries every rule a then and a doer keep.
+      for (const rule of Object.values(FLOW_ORDER_RULES)) expect(steps[5]).toContain(rule[locale]);
+      for (const named of ['`then`', '→', '`done_by`']) expect(steps[5]).toContain(named);
       expect(steps[2]).toContain('quote');
-      expect(steps[8]).toContain('## My reading');
+      expect(steps[9]).toContain('## My reading');
     });
   }
 

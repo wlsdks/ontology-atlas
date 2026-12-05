@@ -517,6 +517,7 @@ mod tests {
                 source: "sources/notes.md".into(),
                 quote: "q".into(),
                 quote_checked: true,
+                condition: None,
             },
         }
     }

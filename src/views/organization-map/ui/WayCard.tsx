@@ -4,11 +4,9 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { Basis, OrganizationWayHop } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { CloseButton, controlClass } from '@/shared/ui';
-import { linkStroke, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
+import { BasisStrokeSample, DiffersMark, linkStroke, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
 import type { WayCard as WayCardModel, WayCardRow } from '../model/way-card';
-import { DiffersMark } from './DiffersMark';
-import { BasisStrokeSample } from './MapKey';
 
 /** A document's name in the card: a button that selects it, cut to one line. */
 const DOCUMENT_BUTTON = controlClass({ shape: 'row', size: 'sm', hoverInk: 'strong', hoverSurface: 'lift', className: 'min-h-8 min-w-0 max-w-[12rem] gap-1.5 px-1.5 text-[color:var(--color-text-primary)]' });

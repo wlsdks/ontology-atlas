@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: product
 date: 2026-12-05
-decisions: [4a783c06]
+decisions: [4a783c06, 135d4029]
 ---
 
 # The ontology says how work flows
@@ -218,3 +218,66 @@ process on one drawing.
 
 - 2026-12-05: first draft, after the owner asked whether the organization folder really
   helps a deployed engineer and said the ontology alone must make the flow understood.
+- 2026-12-05: the shape and the answer built. Decided beyond the plan: `if` is at most
+  80 visible characters, a fact's value's limit, and is refused on every word but `then`
+  (`if-not-on-then`, `bad-if`); the three words on another type keep the table's
+  `unknown-relation`, and a target of the wrong type `target-type`; a work `part_of` itself
+  is `part-of-itself`, every `part_of` on a ring is `part-of-ring` (no one claim of a ring is
+  more wrong than another), and a `then` whose ends share no process is
+  `then-across-processes`. Every one is set aside at a write, never refused: the two that read
+  other documents depend on writes the same turn may still bring. Only claims no person ruled
+  out count for the ring and the process, whatever their dates. The process itself is a step
+  of its own flow only when a `then` joins it to a step, and is never counted. The walk that
+  finds returns follows written arrows first, so the manual's order decides which arrow of a
+  loop returns. A step rests on its `part_of`, its arrows and its doers; only written needs
+  an arrow with a seen claim going around it; only seen or said is marked only where the
+  process has a written arrow; a `steps` answer is compared with the count of its own basis,
+  or with all steps when none rests on that basis. The report and the brief before a meeting
+  leave `then` and a step's `part_of` out of their places, and the brief out of a seat's last
+  word; the overview, the signals and the Map read them as any relation, and the org chart
+  reads only units.
+- 2026-12-05: the read request's step and the find request are written in Korean as well as
+  English, since a Korean reader sees the request in the conversation; any other locale gets
+  the English words and the line asking for an answer in its language.
+- 2026-12-05: the Flow tab built (`/flow`). Decided beyond the plan: the panel offers only
+  Open in Organization, since the Map reads no search parameter that selects a node and the
+  slice added none; a gate lists its thresholds and then one "decided by" line, since the answer
+  does not pair a threshold with its decider; a seat that holds no step gets no row, and a
+  step's second doer appears in its panel only; the process list also shows when one process
+  stands beside work without steps; Flow has no place in the bottom bar; every arrow out of a
+  gated step leaves from its gate. After the first look: each arrow is one smooth curve (two
+  halves meeting level where a single S finds no room) and columns move apart until no arrow
+  meets a mark or a word; a row is as tall as its own words need rather than all one height;
+  a condition and a goal's value are set whole; the panel takes its place beside the drawing
+  instead of over it, and the key is one line beside the row names.
+- 2026-12-05: after an independent review and a real find turn. The drawing is built by
+  construction, not searched: the old layout wrapped a condition by calling itself and moved
+  columns apart until nothing met, which made one 80-character condition 57 million measures
+  and 40 steps 9.6 s, re-run on every resize. Now each arrow takes one fixed shape, gaps and
+  rows reserve the room their lanes and conditions need, a condition stands over its arrow where
+  it leaves, and a resize only spreads the settled columns. The layout stays in TypeScript,
+  where the browser gives the sizes of words, and runs once per process; if a process of real
+  size still settles slowly, it moves to `map-layout` with measured boxes passed in. A step's
+  count and whether its takes differ come from Rust. A `then` between a process and one of its
+  own steps is set aside (`then-with-own-process`) and never draws the process as a step: a
+  real turn wrote one for a step its sources placed only "for loss cases", and the process drew
+  as step 2 of 7. The read and find requests now say that a `then` joins two steps, that its
+  quote gives the order, that a step placed only in some cases gets an open question instead of
+  a `then`, and that a doer is written only where a source names one for that step. A step that
+  names no doer stands in the row of its process's one doer, still marked as not stated for
+  the step: on the real folder four of six steps named none and the rows stopped meaning
+  anything.
+  Not built: an arrowhead on a lit `then` on the Map, and the light along a pressed process
+  (the Map's own light reads no order yet); adding a step by hand from the Flow tab (the Map's
+  forms are the only hand write, and Flow links to Organization). Built differently: `takes` is
+  words beside the step, one value per account, not a mark drawn wider (a length read as a
+  duration would claim a scale no account gives); a goal that changes the process is a chip
+  beside the process name, not a bracket over the steps (a bracket fights the row names and
+  the skip lanes for the same room). Left for later: one set-aside `part_of` makes every
+  `then` at that step read as across processes until the next read; `if` is shown only in Flow.
+- 2026-12-05: after a run on a second real folder (order processing, eight steps) a step no
+  `then` touched was drawn first and read as the start. Rust now numbers only ordered steps
+  and puts the rest after them, apart under "Order not stated". A commitment's due words
+  take a line of their own, so no line under a step outgrows its column and the five-step
+  drawing fits a 1440 window. The header says what it counts and what the screen is for,
+  and the transfer sentence names the action it is about.

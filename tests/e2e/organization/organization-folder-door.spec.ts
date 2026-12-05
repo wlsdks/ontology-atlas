@@ -65,7 +65,7 @@ test.describe("organization folder door", () => {
 
     await page.waitForURL(/\/en\/today\/$/);
     await expect(page.getByTestId("today")).toBeVisible();
-    await expect.poll(() => railOrder(page)).toEqual(["today", "organizationMap", "organization", "measures", "deliverables", "automations", "agents", "git"]);
+    await expect.poll(() => railOrder(page)).toEqual(["today", "organizationMap", "flow", "organization", "measures", "deliverables", "automations", "agents", "git"]);
     await expect(page.getByTestId("app-nav-rail-item-today")).toHaveAttribute("aria-current", "page");
   });
 

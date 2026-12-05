@@ -7,11 +7,9 @@ import type { Basis, OverviewDocument } from '@/shared/lib/vault-folder/native-v
 import { Button, CloseButton, controlClass } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
-import { TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
+import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
 import { documentPanelModel, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
-import { DiffersMark } from './DiffersMark';
-import { BasisStrokeSample } from './MapKey';
 
 /** A row that selects the document at a line's other end; its inset sits in the margin, so its text lines up with the text around it. */
 const NEIGHBOUR_ROW = cn(controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift' }), 'min-w-0 gap-3 text-[color:var(--color-text-primary)]');

@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
+import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import {
   nativeOrganizationAddReading,
   nativeOrganizationSetTarget,
@@ -12,7 +13,6 @@ import {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
 
-import { todayStamp } from './use-measures-read';
 import { readTargetRefusal, type TargetRefusal } from './target-form';
 import { readValueRefusal, type ValueRefusal } from './value-form';
 

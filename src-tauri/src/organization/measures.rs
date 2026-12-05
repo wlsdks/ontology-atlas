@@ -10,7 +10,7 @@ use crate::open_vault::pool::{run_on, Pool};
 /// `today` is not a calendar day written `YYYY-MM-DD`, so no verdict can be dated against it.
 const BAD_TODAY: &str = "organization-bad-today";
 
-/// `today` as a day the verdicts are judged on, or the coded refusal.
+/// `today` as a day the verdicts are judged on, or the coded refusal; the flow reads on a day too.
 pub(super) fn checked_today(today: &str) -> Result<(), String> {
     if is_date(today) {
         Ok(())

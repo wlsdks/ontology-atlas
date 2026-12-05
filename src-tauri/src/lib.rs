@@ -345,6 +345,7 @@ pub fn run() {
             organization::map::organization_map_ways,
             organization::map::organization_map_find,
             organization::measures::organization_measures,
+            organization::flow::organization_flow,
             organization::today::organization_today,
             organization::today::organization_certainty,
             automations::list_automations,

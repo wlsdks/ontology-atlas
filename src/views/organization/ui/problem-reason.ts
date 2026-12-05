@@ -39,6 +39,13 @@ const REASON_KEY: Record<string, string> = {
   'judged-not-on-target': 'judgedNotOnTarget',
   'bad-sample': 'badSample',
   'bad-date:judged': 'badJudged',
+  'then-across-processes': 'thenAcrossProcesses',
+  'then-with-own-process': 'thenWithOwnProcess',
+  'part-of-ring': 'partOfRing',
+  'then-to-itself': 'thenToItself',
+  'part-of-itself': 'partOfItself',
+  'if-not-on-then': 'ifNotOnThen',
+  'bad-if': 'badIf',
   unreadable: 'unreadable',
 };
 
