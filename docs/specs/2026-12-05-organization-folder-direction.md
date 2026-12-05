@@ -126,6 +126,28 @@ Rules, each from a documented failure of automatic briefs and digests:
   one is left out and counted.
 - A run says what changed since the last run, not the state of everything.
 
+## An assistant for the engagement
+
+The owner asked whether Atlas could hold a bot made only for this work, in the manner of
+the open-source personal agent bots. Most of one exists in parts: the conversation with
+the person's own coding agent, the automations above, the folder as its memory, and
+Deliverables as its outbox. What would make it one thing:
+
+- **One standing conversation per folder** that starts from the folder's state, not from
+  an empty box, and whose memory is the folder itself (no second store).
+- **It speaks first, on Today**: what an automation found is said there once.
+- **Playbooks as files.** What it knows how to do (notes after a session, the weekly note,
+  a follow-up, a scope refusal, a note for the product team) is Markdown in the folder
+  that the person can read, edit and see in a Git diff; Atlas runs no plugin code.
+- **Its limits are the automations' rules**: drafts only, silent when nothing changed,
+  quotes checked, nothing closed by itself.
+
+Two things are decisions before they are work, and neither is taken here: running while
+the app is closed (a background process the person switches on), and reaching it from a
+messenger or a phone. The second sends a customer's internal facts through a third
+party's service; it could only be an opt-in the screen spells out and the local log
+records, and never a channel to the customer. The first version lives inside the app.
+
 ## A folder shared through Git
 
 A team that clones one folder and keeps pulling is using it together; no server, no login,
@@ -162,4 +184,4 @@ is the evidence that outranks all of this.
 
 - 2026-12-05: first draft, from the owner's questions that day and three public readings;
   the owner then asked for trust and risk to be shown, added as "How sure, and what might
-  break".
+  break". The owner asked about a bot for this work: "An assistant for the engagement".
