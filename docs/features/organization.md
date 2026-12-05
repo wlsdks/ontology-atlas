@@ -46,8 +46,10 @@ bottom bar: it is read at a desk.
 
 ## Today
 
-`/today` is the first screen of an organization folder each morning: what
-might break, what is owed and by whom, what arrived and whom to ask. It is one
+`/today` is the first screen of an organization folder each morning: what to
+check first, what is owed and by whom, what arrived and whom to ask. Under the
+page's title one sentence says so, written to read whole without the title. It
+is one
 read of `organization_today(rootPath, today, since, seat)`, the same folder
 read the other tabs use, settled again when the folder changes; `since` is
 seven days before today, and `seat` is the person's seat. The crate decides
@@ -55,18 +57,32 @@ every step, risk, order, cap and count; the page only lays them out. The
 plan, the answer's shape and the hand test that set its order live in
 [the Today spec](../specs/2026-12-05-organization-today.md).
 
-- **The field.** One line at the top, "Write down what you just heard".
-  Enter, once any IME composition has ended, keeps the sentence exactly as
-  typed as a note at `sources/notes/<date>-<n>.md`, the same path as
-  Organization's Add note, and a toast offers Undo. Undo removes the note
+- **The field.** One line at the top, "Write down what you just heard", and
+  under it one line that says what happens: Enter keeps it as a note, and the
+  next Read the new sources takes it into the records. Enter, once any IME
+  composition has ended, keeps the sentence exactly as typed as a note at
+  `sources/notes/<date>-<n>.md`, the same path as Organization's Add note,
+  and a toast says the same (the file's name after it) and offers Undo. Undo removes the note
   while its text is still what was typed, and refuses with a warning when it
   changed since. No agent turn starts and nothing leaves the computer.
-- **What might break.** The first risk is drawn large: its kind, how late in
-  the past-due red only when a promise is past its day, its title, one line
-  of what else it is about and whom to ask, the answers it rests on each with
-  its step mark, and two actions: What it rests on, and Copy what to ask when
-  a seat to ask exists. The rest are rows of one height: number, kind, step
-  mark (the map's not-known mark where no answer stands), what it is about, one clause why, whom to ask (two seats by name and
+- **To check first** (the risks). Each kind has a plain name: Promise past
+  due (Promise due soon while it is not yet late), Work relies on it, no
+  clear answer, Goals that clash, Work piled on one seat, Much rests on
+  something heard once. Each risk says in one sentence why it matters, built
+  from the answer's own facts with one message per shape and locale: a
+  promise's days late or until; the work that rests on a decision or system
+  and the relation nobody answers ("Order entry rests on ERP, and nobody has
+  said who grants access to it") or the answers that differ; who opposes a
+  goal, or the two goals that clash; how many things one seat alone decides or
+  grants; how many documents rest on a thin answer, with the answer. Then the
+  next move as its own sentence: whom to ask, or that it is the person's to
+  move. The first risk is drawn large: its kind, how late in the past-due red
+  only when a promise is past its day, its title, the sentence, for a promise
+  one line of whose it is, its parties and its day, the answers it rests on
+  each with its step mark, and two actions: What it rests on, and Copy what to
+  ask when a seat to ask exists. The rest are rows: number, step mark (the
+  map's not-known mark where no answer stands), the kind over the whole
+  sentence, so the row grows with it, and whom to ask (two seats by name and
   the rest as a count). A row opens the risk
   in place, the list at the left and the detail at the right, where each
   answer it rests on shows the claims and quotes behind it with
@@ -79,18 +95,25 @@ plan, the answer's shape and the hand test that set its order live in
   soon. Each row
   opens the promise in Organization.
 - **New in the last seven days.** At most six answers, accounts that differ
-  first, then thin answers a risk rests on, then the newest, grouped by
-  document, each with its step mark; the heading counts every answer that
-  arrived and says the window's first day.
-- **To ask.** At most four questions, each whole however long, with whom to
-  ask and a mark when it sits on a risk; under them one line with the total and the count per
-  seat, each seat opening Organization's Before a meeting for that seat.
+  first, then thin answers a risk rests on, then the newest, under their
+  document's title once (the title opens the document), each with its step
+  in words; the heading counts every answer that arrived and says the
+  window's first day. When every standing answer of the folder arrived in
+  the window, as after a first read, one sentence says that all of them come
+  from sources read in those days instead of listing six as news.
+- **To ask.** At most four questions, each whole however long. Those to ask
+  others name whom to ask; those asked of the person's own seat stand apart
+  under Mine to answer. A question on something to check first says so in
+  words under it. Under them one line: the total, then Prepare a meeting by
+  seat and one bordered button per other seat with its count, each opening
+  Organization's Before a meeting for that seat (its accessible name, such as
+  "CEO 17: prepare the meeting", needs no particle after the seat's name).
   There is no headline number.
 - **Drafts waiting** open Deliverables and **sources not yet read** open
   Organization, as short rows.
 - **A calm day**, with nothing new and nothing past due, is one column: one
   sentence, today with the five days after it and each promise named under
-  its day, the seat line, then one line for what might break (it opens the
+  its day, the seat line, then one line for what to check first (it opens the
   first risk in place) and the to-ask line of seats. No empty section is
   drawn.
 - **A folder where nothing has been read** (only its template) shows a stage
@@ -107,9 +130,13 @@ plan, the answer's shape and the hand test that set its order live in
   nothing to copy, and To ask and its count per seat call that seat "me".
 - **Layout.** Two columns from 60rem of the page's own width (risks and new at
   the left; promises, to ask, drafts and sources at the right), one column
-  below it. Rows of a section are one height, text takes at most two lines,
-  numbers are tabular, and the arrow keys, Home and End walk the rows of a
-  section.
+  below it. Rows of a section are one height except a risk's and a
+  question's, which grow with their sentence; other text takes at most two
+  lines, numbers are tabular, and the arrow keys, Home and End walk the rows
+  of a section. Under the left column (and under the list while a risk is
+  open) a key names each mark: three, two and one filled bars, the split mark
+  of accounts that differ and the not-known stub, each with its word and what
+  earns it.
 
 The step mark (`StepMark` in `src/widgets/organization-claim`) is one
 component: three bars, three filled for firm, two for stated, one for thin,
@@ -760,7 +787,8 @@ source introduces as an order); a step a source places only in some cases
 without saying after which step gets no `then` but an open question on it,
 naming the seat to ask when the source does; and a `done_by` only where a
 source says it for that step. The Korean request says all of it in Korean. It hands over `organization/_template.md`. The conversation shows the request as one line,
-Read 2 new sources (a repair turn: Ask to correct 3 set aside), with See what
+Read 2 new sources (a repair turn: Atlas could not accept 3 record lines and
+asked for them to be corrected), with See what
 was sent, which opens the whole request in a dialog; the agent receives it
 unchanged.
 
@@ -1312,7 +1340,7 @@ that will show without Today.
 | `differingOnPath` | a decision some work `needs` or a system some work `uses` where accounts differ, its decider is not known, or no access grant stands | the speakers behind the differing answers and the seats those answers name; where nothing stands, the seats its open questions ask |
 | `opposed` | a goal with a standing `opposed_by`, or two goals one of which `pulls_against` the other | those that oppose and those that want |
 | `oneSeat` | a role that is the standing decider of three or more decisions, or the only access grant of a system some work uses | none |
-| `thinLoadBearing` | a thin answer on a document four or more other documents link to | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
+| `thinLoadBearing` | a thin answer on a document four or more other documents link to, on a relation those documents act through (`LOAD_BEARING_RELATIONS`: who owns, grants access, does, decides or promises; what is used, needed, due or decided; who wants or opposes a goal) | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
 
 The state words hold no step between `promised` and `done`, so every open
 promise counts as one whose state has not moved. Each risk names what it is
@@ -1323,7 +1351,12 @@ promise the days late or until. Order: blocked by days late, then those due
 soonest; then the other kinds in the table's order, each by how many
 documents link to its subject, most first. The thresholds are named
 constants (`DUE_SOON_DAYS`, `ONE_SEAT_DECISIONS`, `LOAD_BEARING_LINKS`). No
-kind reads who holds a seat.
+kind reads who holds a seat. Where a seat sits in the chart (`in`,
+`reports_to`, `part_of`), who holds it, an end day, a work's steps and time,
+`about` and a free fact never make a thin answer load-bearing: nothing that
+links to the document rests on them, so no sentence could say what would go
+wrong. A seat is linked from everything it does, so before this rule a
+seat's membership heard once was listed as a risk.
 
 ### What Today's answer holds
 
@@ -1344,6 +1377,8 @@ not a date is refused as `organization-bad-today` or
   dated months ago but read this week is new, and a claim whose source no
   read entry lists arrives on its own day. On the first open the count runs
   from the folder's first read day, and says so (`fromFirstRead`).
+  `everyAnswerNew` is set when every standing answer of the folder arrived
+  in the window, so none of them is news against an older one.
 - **To ask**: at most four open questions, those on a document a risk is
   about first, each with the seat its `(ask …)` names; the total of every
   open question; and how many name each seat.

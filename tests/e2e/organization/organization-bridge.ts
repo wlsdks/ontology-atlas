@@ -120,7 +120,7 @@ export type OrganizationTodayJson = {
   seat: TodayRef | null;
   risks: Array<{ kind: string; about: TodayRef[]; reasons: Array<{ slug: string; says: string; answer: string | null; to: string | null; step: string | null }>; ask: TodayRef[]; [key: string]: unknown }>;
   promises: Array<{ commitment: TodayRef; due: string | null; mine: string | null; [key: string]: unknown }>;
-  new: { since: string | null; fromFirstRead: boolean; answers: Array<{ document: TodayRef; says: string; step: string; arrived: string; [key: string]: unknown }>; total: number };
+  new: { since: string | null; fromFirstRead: boolean; answers: Array<{ document: TodayRef; says: string; step: string; arrived: string; [key: string]: unknown }>; total: number; everyAnswerNew: boolean };
   toAsk: { questions: Array<{ document: TodayRef; text: string; ask: TodayRef | null; onRisk: boolean }>; total: number; bySeat: Array<{ seat: TodayRef; count: number }> };
   calm: { nextDays: Array<Record<string, unknown>> } | null;
   [key: string]: unknown;

@@ -25,7 +25,7 @@
   "setAsideList": "別にした記録",
   "readSources": "新しい資料を読む",
   "readSourcesLine": "新しい資料{count}件を読む",
-  "repairLine": "別にした{count}件の修正を依頼",
+  "repairLine": "Atlasが受け付けられなかった記録{count}行の修正を依頼しました",
   "readScope": "一度に{count}件まで読みます。残りの{rest}件は続けて読めます。",
   "transfer": "エージェントが読んだ内容は、そのエージェントが使うAIサービスに送信されます。Atlasはこの送信を記録しません。",
   "turnRunning": "エージェントはまだ作業中です。",
@@ -656,47 +656,42 @@
   },
   "today": {
     "title": "今日",
-    "purpose": "崩れそうなこと、やり取りする約束、今週届いたことを、毎朝一か所で確認できます。",
+    "purpose": "先に確認すること、やり取りする約束、直近7日間に入ったものを、毎朝一か所で確認できます。",
     "nothingReadTitle": "まだ読んだ資料がありません",
     "nothingReadBody": "まず組織タブで資料を読んでください。読み終えると、今日確認することがここに表示されます。",
     "reading": "フォルダーを読み込み中",
     "field": {
       "label": "今聞いたことを書き留める",
-      "enter": "Enterでメモとして残ります",
-      "kept": "メモとして残しました：{file}",
+      "kept": "メモとして残しました。次の「{read}」で記録に入ります（{file}）。",
       "undo": "元に戻す",
       "undone": "メモを取り消しました",
       "undoRefused": "その後メモが変わったため、そのまま残しました",
-      "failed": "メモを残せませんでした：{reason}"
+      "failed": "メモを残せませんでした：{reason}",
+      "what": "Enterでメモとして残り、次に「{read}」を押すと記録に入ります。"
     },
     "risks": {
-      "title": "崩れそうなこと",
-      "rests": "{count}件の答えがこの席に依存",
+      "title": "先に確認すること",
       "restsOn": "根拠を見る",
       "copyAsk": "聞くことをコピー",
       "copied": "聞くことをコピーしました",
-      "ask": "{seats}に聞く",
       "askMore": "{seats}ほか{count}",
       "nobodyToAsk": "聞く相手なし：知っておくために表示",
       "openInOrganization": "組織で開く",
       "close": "閉じる",
-      "listLabel": "崩れそうなこと（順番どおり）",
+      "listLabel": "先に確認すること（順番どおり）",
       "nobodySaid": "まだ誰も言っていません",
       "late": "{days}日超過",
       "soon": "{days, plural, =0 {今日まで} other {あと#日}}",
       "due": "{date}まで",
-      "differ": "{first}または{second}",
-      "unknown": "{says}：不明",
-      "linked": "{count}件の文書がここに依存",
       "kinds": {
-        "blocked": "停滞",
-        "differingOnPath": "経路上の食い違い",
-        "opposed": "対立",
-        "oneSeat": "一席に集中",
-        "thinLoadBearing": "弱いのに重いもの"
+        "blocked": "期限を過ぎた約束",
+        "blockedSoon": "期限が近い約束",
+        "differingOnPath": "仕事が頼っているのに答えがないもの",
+        "opposed": "ぶつかり合う目標",
+        "oneSeat": "一つの席に集まった仕事",
+        "thinLoadBearing": "一度聞いた話に大きく頼っているもの"
       },
-      "askTo": "聞く相手：{seats}",
-      "answer": "{says}：{answer}"
+      "askTo": "聞く相手：{seats}"
     },
     "promises": {
       "title": "約束",
@@ -717,14 +712,17 @@
     "new": {
       "title": "直近7日間に入ったもの",
       "since": "{date}から",
-      "more": "{total}件中{shown}件"
+      "more": "{total}件中{shown}件",
+      "allNew": "記録{total}件はすべて直近7日間に読んだ資料から来ているため、新着として選び出しません。"
     },
     "ask": {
       "title": "聞くこと",
-      "onRisk": "崩れそうなことに関係",
+      "onRisk": "先に確認することに関係する質問",
       "all": "全{total}件",
       "seat": "{seat}{count}件",
-      "beforeMeeting": "{seat}と会う前に"
+      "mine": "自分が答えること",
+      "seatLink": "{seat} {count}：打ち合わせの準備",
+      "bySeat": "席ごとに打ち合わせの準備"
     },
     "drafts": {
       "title": "待っている下書き"
@@ -736,6 +734,29 @@
       "sentence": "直近7日間に入ったものも、期限を過ぎた約束もありません",
       "nextDays": "これからの5日間",
       "noneNew": "新着なし"
+    },
+    "why": {
+      "late": "{subject}：期限を{days}日過ぎても終わっていません。",
+      "soon": "{subject}：{days, plural, =0 {今日が期限ですが} =1 {明日が期限ですが} other {期限まであと#日ですが}}、まだ終わっていません。",
+      "lateHere": "期限を{days}日過ぎても終わっていません。",
+      "soonHere": "{days, plural, =0 {今日が期限ですが} =1 {明日が期限ですが} other {期限まであと#日ですが}}、まだ終わっていません。",
+      "unknown": "{works}{more, plural, =0 {} other {ほか#件}}が頼る{subject}：{says, select, access_granted_by {誰がアクセス権を与えるのか} decided_by {誰が決めるのか} other {答えが何か}}、まだ誰も言っていません。",
+      "differ": "{works}{more, plural, =0 {} other {ほか#件}}が頼る{subject}：「{relation}」について話が食い違っています（{answers}）。",
+      "opposedBy": "{subject}には{opposers}が反対しているため、この目標に向けた仕事が止まるかもしれません。",
+      "pulls": "{subject}と{other}は互いにぶつかり、片方を進めるともう片方が後退するかもしれません。",
+      "oneSeat": "{subject}だけが決めたり許可したりすることが{count}件あり、この席が空くとすべて止まります。",
+      "thin": "{count}件が{subject}に頼っていますが、この答えは一度聞いただけです（{relation}：{answer}）。",
+      "ask": "{seats}に聞いてください。",
+      "yours": "自分が動く番です。",
+      "withNext": "{why}{next}"
+    },
+    "key": {
+      "label": "どれだけ確かか",
+      "firm": "自分で見た、または二か所以上から聞いた",
+      "stated": "文書か当事者の一か所から聞いた",
+      "thin": "他の席のことを一度聞いただけ、または古い",
+      "differ": "話が食い違う",
+      "notKnown": "誰も言っていない"
     }
   },
   "steps": {

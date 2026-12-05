@@ -25,7 +25,7 @@
   "setAsideList": "Set aside",
   "readSources": "Read the new sources",
   "readSourcesLine": "{count, plural, one {Read # new source} other {Read # new sources}}",
-  "repairLine": "Ask to correct {count} set aside",
+  "repairLine": "Atlas could not accept {count, plural, one {# record line} other {# record lines}} and asked for {count, plural, one {it} other {them}} to be corrected",
   "readScope": "Reads up to {count} at a time. The {rest} left can be read next.",
   "transfer": "What the agent reads is sent to the AI service that agent uses. Atlas keeps no record of that transfer.",
   "turnRunning": "The agent is still working.",
@@ -656,47 +656,42 @@
   },
   "today": {
     "title": "Today",
-    "purpose": "What might break, what is owed and what arrived this week, in one place each morning.",
+    "purpose": "What to check first, what is owed, and what arrived in the last 7 days, in one place each morning.",
     "nothingReadTitle": "Nothing has been read yet",
     "nothingReadBody": "Read your sources in Organization first. What they say then shows here each morning.",
     "reading": "Reading the folder",
     "field": {
       "label": "Write down what you just heard",
-      "enter": "Enter keeps it as a note",
-      "kept": "Kept as a note: {file}",
+      "kept": "Kept as a note. The next “{read}” takes it into the records ({file}).",
       "undo": "Undo",
       "undone": "The note is taken back",
       "undoRefused": "The note changed since, so it stays",
-      "failed": "The note was not kept: {reason}"
+      "failed": "The note was not kept: {reason}",
+      "what": "Enter keeps it as a note; the next “{read}” takes it into the records."
     },
     "risks": {
-      "title": "What might break",
-      "rests": "{count, plural, one {# answer rests on this seat} other {# answers rest on this seat}}",
+      "title": "To check first",
       "restsOn": "What it rests on",
       "copyAsk": "Copy what to ask",
       "copied": "Copied what to ask",
-      "ask": "Ask {seats}",
       "askMore": "{seats} +{count}",
       "nobodyToAsk": "Nobody to ask: shown so it is known",
       "openInOrganization": "Open in Organization",
       "close": "Close",
-      "listLabel": "What might break, in order",
+      "listLabel": "To check first, in order",
       "nobodySaid": "Nobody has said",
       "late": "{days, plural, one {# day late} other {# days late}}",
       "soon": "{days, plural, =0 {Due today} one {Due tomorrow} other {Due in # days}}",
       "due": "Due {date}",
-      "differ": "{first} or {second}",
-      "unknown": "{says}: not known",
-      "linked": "{count, plural, one {# document links here} other {# documents link here}}",
       "kinds": {
-        "blocked": "Blocked",
-        "differingOnPath": "Differing on the path",
-        "opposed": "Opposed",
-        "oneSeat": "One seat",
-        "thinLoadBearing": "Thin and load-bearing"
+        "blocked": "Promise past due",
+        "blockedSoon": "Promise due soon",
+        "differingOnPath": "Work relies on it, no clear answer",
+        "opposed": "Goals that clash",
+        "oneSeat": "Work piled on one seat",
+        "thinLoadBearing": "Much rests on something heard once"
       },
-      "askTo": "Ask: {seats}",
-      "answer": "{says}: {answer}"
+      "askTo": "Ask: {seats}"
     },
     "promises": {
       "title": "Promises",
@@ -717,14 +712,17 @@
     "new": {
       "title": "New in the last 7 days",
       "since": "Since {date}",
-      "more": "{shown} of {total} shown"
+      "more": "{shown} of {total} shown",
+      "allNew": "All {total} records come from sources read in the last 7 days, so none is singled out as new."
     },
     "ask": {
       "title": "To ask",
-      "onRisk": "On something that might break",
+      "onRisk": "Tied to something to check first",
       "all": "{total} in all",
       "seat": "{seat} {count}",
-      "beforeMeeting": "Before a meeting with {seat}"
+      "mine": "Mine to answer",
+      "seatLink": "{seat} {count}: prepare the meeting",
+      "bySeat": "Prepare a meeting by seat"
     },
     "drafts": {
       "title": "Drafts waiting"
@@ -736,6 +734,29 @@
       "sentence": "Nothing arrived in the last 7 days, and nothing is past due.",
       "nextDays": "The next five days",
       "noneNew": "nothing new"
+    },
+    "why": {
+      "late": "{subject} is {days, plural, one {# day} other {# days}} past due and not done.",
+      "soon": "{subject} is due {days, plural, =0 {today} one {tomorrow} other {in # days}} and not done yet.",
+      "lateHere": "{days, plural, one {# day} other {# days}} past due and not done.",
+      "soonHere": "Due {days, plural, =0 {today} one {tomorrow} other {in # days}} and not done yet.",
+      "unknown": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and nobody has said {says, select, access_granted_by {who grants access to it} decided_by {who decides it} other {the answer}}.",
+      "differ": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and accounts of “{relation}” differ: {answers}.",
+      "opposedBy": "{opposers} {count, plural, one {opposes} other {oppose}} {subject}, so work toward it may stall.",
+      "pulls": "{subject} and {other} pull against each other, so progress on one can undo the other.",
+      "oneSeat": "Only {subject} decides or grants {count, plural, one {# thing} other {# things}}, so {count, plural, one {it waits} other {they all wait}} whenever that seat is empty.",
+      "thin": "{count, plural, one {# record rests} other {# records rest}} on {subject}, but this answer was heard only once ({relation}: {answer}).",
+      "ask": "Ask {seats}.",
+      "yours": "This one is yours to move.",
+      "withNext": "{why} {next}"
+    },
+    "key": {
+      "label": "How sure",
+      "firm": "seen, or heard from two or more",
+      "stated": "from one document or the seat itself",
+      "thin": "heard once about another seat, or old",
+      "differ": "accounts disagree",
+      "notKnown": "nobody has said"
     }
   },
   "steps": {

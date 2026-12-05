@@ -1008,6 +1008,8 @@ export interface OrganizationToday {
     fromFirstRead: boolean;
     answers: Array<{ document: OrganizationDocumentRef; says: string; answer: string; to: string | null; step: CertaintyStep; arrived: string }>;
     total: number;
+    /** Every standing answer of the folder arrived in the window, as after a first read: none of them is news. */
+    everyAnswerNew: boolean;
   };
   /** At most four questions, those on a risk first; `total` counts every open question. */
   toAsk: {

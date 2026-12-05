@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { OrganizationRisk } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { dayLine, daysFrom, newRows, nextDays, nextRowIndex, partiesOf, riskMarkStep, riskWhy } from './today-layout';
+import { dayLine, daysFrom, newGroups, nextDays, nextRowIndex, partiesOf, riskLabel, riskMarkStep, riskNext, riskSentence, splitQuestions } from './today-layout';
 
 const risk = (parts: Partial<OrganizationRisk>): OrganizationRisk => ({
   kind: 'differingOnPath', about: [{ slug: 'organization/decisions/limit', title: 'Limit' }], reasons: [], ask: [], mine: false, linkedFrom: 0, daysLate: null, daysUntil: null, ...parts,
@@ -16,14 +16,42 @@ describe('a risk row', () => {
     expect(riskMarkStep(risk({ reasons: [reason(null, null)] }))).toBeNull();
   });
 
-  it('says why from its own values: late or soon first, then the differing answers, an unknown place or the first answer', () => {
-    expect(riskWhy(risk({ kind: 'blocked', daysLate: 3 }))).toEqual({ kind: 'late', days: 3 });
-    expect(riskWhy(risk({ kind: 'blocked', daysUntil: 0 }))).toEqual({ kind: 'soon', days: 0 });
-    expect(riskWhy(risk({ reasons: [reason('differ', 'Claims lead'), reason('differ', 'Finance lead')] }))).toEqual({ kind: 'differ', answers: ['Claims lead', 'Finance lead'] });
-    expect(riskWhy(risk({ reasons: [reason(null, null)] }))).toEqual({ kind: 'unknown', says: 'decided_by' });
-    expect(riskWhy(risk({ kind: 'oneSeat', reasons: [reason('thin'), reason('stated'), reason('stated')] }))).toEqual({ kind: 'rests', count: 3 });
-    expect(riskWhy(risk({ kind: 'opposed', reasons: [reason('stated', 'Finance lead')] }))).toEqual({ kind: 'answer', says: 'decided_by', answer: 'Finance lead' });
-    expect(riskWhy(risk({}))).toBeNull();
+  it('says why it matters from its own values, one sentence shape per kind', () => {
+    const limit = { slug: 'organization/decisions/limit', title: 'Limit' };
+    const refunds = { slug: 'organization/work/refunds', title: 'Refunds' };
+    const intake = { slug: 'organization/work/intake', title: 'Intake' };
+    expect(riskSentence(risk({ kind: 'blocked', daysLate: 3 }))).toEqual({ kind: 'late', subject: 'Limit', days: 3 });
+    expect(riskSentence(risk({ kind: 'blocked', daysUntil: 0 }))).toEqual({ kind: 'soon', subject: 'Limit', days: 0 });
+    // On the path: what rests on it is the first work and a count of the rest; differing before unknown.
+    expect(riskSentence(risk({ about: [limit, refunds, intake], reasons: [reason(null, null), reason('differ', 'Claims lead'), reason('differ', 'Finance lead')] })))
+      .toEqual({ kind: 'differ', subject: 'Limit', works: 'Refunds', more: 1, says: 'decided_by', answers: ['Claims lead', 'Finance lead'] });
+    expect(riskSentence(risk({ about: [limit, refunds], reasons: [{ ...reason(null, null), says: 'access_granted_by' }] })))
+      .toEqual({ kind: 'unknown', subject: 'Limit', works: 'Refunds', more: 0, says: 'access_granted_by' });
+    expect(riskSentence(risk({ kind: 'opposed', reasons: [{ ...reason('stated', 'Finance lead'), says: 'opposed_by' }] }))).toEqual({ kind: 'opposedBy', subject: 'Limit', opposers: ['Finance lead'] });
+    expect(riskSentence(risk({ kind: 'opposed', about: [limit, intake] }))).toEqual({ kind: 'pulls', subject: 'Limit', other: 'Intake' });
+    expect(riskSentence(risk({ kind: 'oneSeat', about: [limit, refunds, intake] }))).toEqual({ kind: 'oneSeat', subject: 'Limit', count: 2 });
+    expect(riskSentence(risk({ kind: 'thinLoadBearing', linkedFrom: 4, reasons: [reason('thin', 'Finance lead')] })))
+      .toEqual({ kind: 'thin', subject: 'Limit', count: 4, says: 'decided_by', answer: 'Finance lead' });
+  });
+
+  it('says nothing when a part its sentence needs is missing', () => {
+    expect(riskSentence(risk({ reasons: [reason(null, null)] }))).toBeNull();
+    expect(riskSentence(risk({ kind: 'oneSeat' }))).toBeNull();
+    expect(riskSentence(risk({ kind: 'thinLoadBearing', reasons: [reason('stated')] }))).toBeNull();
+    expect(riskSentence(risk({ about: [] }))).toBeNull();
+  });
+
+  it('names a blocked promise not yet past due as due soon', () => {
+    expect(riskLabel(risk({ kind: 'blocked', daysLate: 2 }))).toBe('blocked');
+    expect(riskLabel(risk({ kind: 'blocked', daysUntil: 1 }))).toBe('blockedSoon');
+    expect(riskLabel(risk({ kind: 'oneSeat' }))).toBe('oneSeat');
+  });
+
+  it('ends with the seats to ask, else with the person themselves, else with nothing', () => {
+    const lead = { slug: 'organization/roles/lead', title: 'Lead' };
+    expect(riskNext(risk({ ask: [lead], mine: true }))).toEqual({ kind: 'ask', seats: ['Lead'] });
+    expect(riskNext(risk({ mine: true }))).toEqual({ kind: 'yours' });
+    expect(riskNext(risk({}))).toBeNull();
   });
 });
 
@@ -36,9 +64,19 @@ describe('a promise’s parties', () => {
 });
 
 describe('new answers', () => {
-  it('show a document’s title on the first row of its group only', () => {
-    const answer = (slug: string) => ({ document: { slug, title: slug }, says: 'due', answer: 'x', to: null, step: 'firm' as const, arrived: '2026-12-09' });
-    expect(newRows([answer('a'), answer('a'), answer('b'), answer('a')]).map((row) => row.opensGroup)).toEqual([true, false, true, true]);
+  it('stand under their document once, in the order each document first comes', () => {
+    const answer = (slug: string, says: string) => ({ document: { slug, title: slug }, says, answer: 'x', to: null, step: 'firm' as const, arrived: '2026-12-09' });
+    const groups = newGroups([answer('a', 'due'), answer('a', 'state'), answer('b', 'due'), answer('a', 'about')]);
+    expect(groups.map((group) => [group.document.slug, group.answers.map((entry) => entry.says)])).toEqual([['a', ['due', 'state', 'about']], ['b', ['due']]]);
+  });
+});
+
+describe('the questions', () => {
+  it('asked of the person’s own seat stand apart from those to ask others, each keeping its order', () => {
+    const question = (text: string, mine: boolean) => ({ document: { slug: 'd', title: 'D' }, text, ask: null, mine, onRisk: false });
+    const { toOthers, mine } = splitQuestions([question('one', false), question('two', true), question('three', false), question('four', true)]);
+    expect(toOthers.map((entry) => entry.text)).toEqual(['one', 'three']);
+    expect(mine.map((entry) => entry.text)).toEqual(['two', 'four']);
   });
 });
 

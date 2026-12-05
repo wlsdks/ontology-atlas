@@ -169,7 +169,7 @@ fn the_risks_come_in_the_plans_order_and_leave_each_neighbour_out() {
             (RiskKind::Opposed, "goals/faster-refunds"),
             (RiskKind::Opposed, "goals/faster-refunds"),
             (RiskKind::OneSeat, "roles/finance-lead"),
-            (RiskKind::ThinLoadBearing, "roles/claims-lead"),
+            (RiskKind::ThinLoadBearing, "decisions/budget"),
         ]
     );
     let late: Vec<(Option<i64>, Option<i64>)> = today.risks[..2]
@@ -190,7 +190,9 @@ fn the_risks_come_in_the_plans_order_and_leave_each_neighbour_out() {
         ]
     );
     // The neighbours: a promise due in three days, a seat deciding two decisions, a system two
-    // seats grant access to, and a thin answer on a document three others link to.
+    // seats grant access to, a thin answer on a document three others link to, and a seat six
+    // documents link to whose only thin answer is a fact heard once: where a seat sits or what
+    // size its team is, nothing that links to it rests on.
     let about_any: Vec<&str> = today
         .risks
         .iter()
@@ -201,11 +203,12 @@ fn the_risks_come_in_the_plans_order_and_leave_each_neighbour_out() {
         "organization/commitments/vendor-memo",
         "organization/systems/claims-db",
         "organization/roles/engineer",
+        "organization/roles/claims-lead",
     ] {
         assert!(!about_any.contains(&neighbour), "{neighbour}");
     }
     assert_eq!(today.risks[6].reasons.len(), 4);
-    assert_eq!(today.risks[7].linked_from, 6);
+    assert_eq!(today.risks[7].linked_from, 4);
     for risk in &today.risks {
         for ask in &risk.ask {
             assert!(
@@ -366,7 +369,9 @@ fn on_the_first_open_new_counts_from_the_folders_first_read() {
         .answers
         .len();
     assert_eq!(today.new.total, every);
+    assert!(today.new.every_answer_new);
     let since_last_look = today_of(Some(SINCE), Some(ENGINEER));
     assert!(!since_last_look.new.from_first_read);
     assert!(since_last_look.new.total < every);
+    assert!(!since_last_look.new.every_answer_new);
 }
