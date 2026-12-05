@@ -1,7 +1,9 @@
 //! A goal's measure claims are left out of every other answer: the committed fixture folder's
 //! overview, report, brief before a meeting, deliverables, org chart and map are byte-equal before
 //! and after its goal gains a definition, a reading and a target
-//! (`docs/specs/2026-12-05-organization-measures.md`, acceptance criterion 3).
+//! (`docs/specs/2026-12-05-organization-measures.md`, acceptance criterion 3). The one exception is
+//! the privacy rule, which reads every claim's raw words: a said or seen measure claim citing a
+//! file hides that file's name in the report.
 
 #![allow(
     clippy::disallowed_methods,
@@ -158,4 +160,67 @@ fn a_goal_gaining_measure_claims_changes_no_other_answer_by_a_byte() {
     assert_eq!(name, "overview");
     assert_ne!(before_overview, fact_overview);
     assert!(fact_overview.contains("fact:days to pay a refund"));
+}
+
+/// Every `"source"` of `value` that names `file`, made null: what the report's privacy rule does
+/// to a file a said or seen claim cites.
+fn withheld(value: &mut serde_json::Value, file: &str) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for (key, inner) in map.iter_mut() {
+                if key == "source" && inner.as_str() == Some(file) {
+                    *inner = serde_json::Value::Null;
+                } else {
+                    withheld(inner, file);
+                }
+            }
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(|item| withheld(item, file)),
+        _ => {}
+    }
+}
+
+#[test]
+fn a_seen_reading_citing_a_file_only_written_claims_cited_hides_that_file_in_the_report_alone() {
+    const MANUAL: &str = "sources/2025-06-01-claims-manual.md";
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder");
+    let root = tempfile::tempdir().unwrap();
+    copy_folder(&fixture, root.path());
+    let before = read(root.path());
+
+    let goal_path = root.path().join(GOAL);
+    let text = fs::read_to_string(&goal_path).unwrap();
+    let reading = format!(
+        "  - says: reading\n    name: days to approve a refund\n    value: \"2\"\n    basis: seen\n    when: 2025-06-01\n    source: {MANUAL}\n    quote: \"A refund approval takes 2 days.\"\n"
+    );
+    fs::write(
+        &goal_path,
+        text.replacen(
+            "---\n\n## Summary",
+            &format!("{reading}---\n\n## Summary"),
+            1,
+        ),
+    )
+    .unwrap();
+    let after = read(root.path());
+    assert_eq!(organization_measures(&after, TODAY).goals.len(), 1);
+
+    for ((name, before), (_, after)) in answers(&before).into_iter().zip(answers(&after)) {
+        if name != "report" {
+            assert!(before == after, "the {name} changed");
+            continue;
+        }
+        assert!(
+            before.contains(MANUAL),
+            "the report named the manual before"
+        );
+        assert!(!after.contains(MANUAL), "the report still names the manual");
+        let mut expected: serde_json::Value = serde_json::from_str(&before).unwrap();
+        withheld(&mut expected, MANUAL);
+        let after: serde_json::Value = serde_json::from_str(&after).unwrap();
+        assert_eq!(
+            after, expected,
+            "the report changed beyond the withheld file"
+        );
+    }
 }

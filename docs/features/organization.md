@@ -636,7 +636,9 @@ and the map): the judge keeps them apart from the claims those answers read
 look at every claim's words and files still read them: a deliverable for the
 customer that repeats the words a `said` or `seen` measure claim quotes is
 still flagged, and the report still hides the name of a file such a claim
-cites.
+cites. Those two are the only ways a measure claim changes another answer
+(the plan's criterion 3); a seen reading citing a file only written claims
+cited changes the report by exactly that withheld name.
 
 ### Reasons
 

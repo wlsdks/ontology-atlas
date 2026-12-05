@@ -350,7 +350,11 @@ never reaches the answer.
    `readings-differ`. A second standing `measure` claim from another source produces
    `definitions-differ`.
 3. The overview, report, meeting brief, deliverable marks and map of a folder are equal,
-   answer for answer, before and after measure claims are added to one of its goals.
+   answer for answer, before and after measure claims are added to one of its goals, with
+   one exception on purpose: the privacy rules read every claim's raw words, so a `said` or
+   `seen` measure claim citing a file hides that file's name in the report, and a deliverable
+   repeating its quote is flagged, as for any claim. A seen reading citing a file only
+   `written` claims cited changes the report by exactly that withheld name and nothing else.
 4. Each verdict in the table has a folder that produces it and a neighbour that does not:
    in particular a reading eight days after the `judged` day is the judged reading when it
    is the first on or after that day, and a reading a month before it produces
@@ -394,4 +398,5 @@ never reaches the answer.
   longer refuses every later write to its goal, and a measure key on a fact is set aside.
   `sample`, `judged` or `unit` written with no value is judged as an empty `since` or
   `until` is: present, its value judged by its own rule, and the claim set aside, not
-  refused. A value of more than 15 significant digits is not a plain number.
+  refused. A value of more than 15 significant digits is not a plain number. Criterion 3
+  names the privacy rules' exception it always had.
