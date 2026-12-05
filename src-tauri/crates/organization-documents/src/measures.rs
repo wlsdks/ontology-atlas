@@ -110,7 +110,8 @@ fn decimals(value: f64) -> i32 {
 
 /// How far `value` is outside a target of `goal`, or `None` at or inside it. The difference is
 /// rounded to the decimals the two numbers were written with, so `11.2` against `10` is `1.2`
-/// and not the double's `1.1999999999999993`.
+/// and not the double's `1.1999999999999993`; a difference that rounds to nothing, past those
+/// decimals, is kept unrounded, so a reading outside its target never reads as 0 away from it.
 fn outside_by(bound: TargetBound, value: f64, goal: f64) -> Option<MeasureValue> {
     let inside = match bound {
         TargetBound::AtMost => value <= goal,
@@ -119,12 +120,13 @@ fn outside_by(bound: TargetBound, value: f64, goal: f64) -> Option<MeasureValue>
     if inside {
         return None;
     }
+    let difference = (value - goal).abs();
     let scale = 10f64.powi(decimals(value).max(decimals(goal)).min(15));
-    let gap = ((value - goal).abs() * scale).round() / scale;
-    Some(MeasureValue(if gap.is_finite() {
+    let gap = (difference * scale).round() / scale;
+    Some(MeasureValue(if gap.is_finite() && gap > 0.0 {
         gap
     } else {
-        (value - goal).abs()
+        difference
     }))
 }
 
@@ -876,6 +878,25 @@ mod tests {
             "value: \"80\"",
         );
         assert_eq!(gap(&under), Some(68.8));
+    }
+
+    #[test]
+    fn a_difference_past_fifteen_decimals_keeps_its_unrounded_size_and_one_at_the_line_has_none() {
+        // Fifteen decimals is where rounding stops: `0.0000000000000001` over `0` rounds to 0.
+        let past = 0.000_000_000_000_000_1;
+        assert_eq!(
+            outside_by(TargetBound::AtMost, past, 0.0),
+            Some(MeasureValue(past))
+        );
+        assert_eq!(
+            outside_by(TargetBound::AtMost, 0.000_000_000_000_01, 0.0),
+            Some(MeasureValue(0.000_000_000_000_01))
+        );
+        assert_eq!(outside_by(TargetBound::AtLeast, 80.0, 80.0), None);
+        assert_eq!(
+            outside_by(TargetBound::AtLeast, 79.5, 80.0),
+            Some(MeasureValue(0.5))
+        );
     }
 
     #[test]
