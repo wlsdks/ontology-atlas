@@ -2,21 +2,24 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'reac
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
-import { Button, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { amountText, cautionLines, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
 import { listedMeasures, shownMeasure } from '../model/measure-selection';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
 import { MeasureList } from './MeasureList';
+import { MeasuresArtwork } from './MeasuresArtwork';
 import { ReadingPanel } from './ReadingPanel';
 import { RunChart, type RunChartWords } from './RunChart';
 import { VerdictMark } from './VerdictMark';
 
-type MeasuresState = 'loading' | 'reading' | 'failed' | 'rows';
+type MeasuresState = 'no-folder' | 'loading' | 'reading' | 'failed' | 'no-goal' | 'no-measure' | 'rows';
 
 /**
  * `/measures`: for each goal of an organization folder, whether its number has moved and how far
@@ -70,8 +73,20 @@ export function MeasuresPage() {
   }, []);
   const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline') }), [format, t]);
 
-  const state: MeasuresState = vaultLoading ? 'loading' : read.failed ? 'failed' : read.value ? 'rows' : 'reading';
-
+  const state: MeasuresState = vaultLoading
+    ? 'loading'
+    : mode === 'no-folder'
+      ? 'no-folder'
+      : read.failed
+        ? 'failed'
+        : !read.value
+          ? 'reading'
+          : listed.length > 0 ? 'rows' : read.value.goalsWithout.length > 0 ? 'no-measure' : 'no-goal';
+  const toOrganization = (
+    <Link to="/$locale/organization/" data-testid="measures-to-organization" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>
+      {t('map.goToOrganization')}
+    </Link>
+  );
 
   return (
     <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
@@ -99,7 +114,41 @@ export function MeasuresPage() {
                 </Button>
               )}
             />
-          ) : read.value ? (
+          ) : state === 'no-folder' ? (
+            <FeatureStage
+              data-testid="measures-no-folder"
+              art={() => <MeasuresArtwork />}
+              title={t('measures.title')}
+              body={t('measures.purpose')}
+              action={<OpenVaultCta testId="measures-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+            />
+          ) : state === 'no-goal' ? (
+            <FeatureStage
+              data-testid="measures-no-goal"
+              art={() => <MeasuresArtwork />}
+              title={t('measures.noGoalTitle')}
+              body={t('measures.noGoalBody')}
+              action={toOrganization}
+            />
+          ) : state === 'no-measure' && read.value ? (
+            <FeatureStage
+              data-testid="measures-no-measure"
+              art={() => <MeasuresArtwork />}
+              title={t('measures.noMeasureTitle')}
+              body={(
+                <span className="flex flex-col gap-3">
+                  <span>{t('measures.noMeasureBody')}</span>
+                  <span className="flex flex-col gap-1">
+                    <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('measures.goalsWithout')}</span>
+                    {read.value.goalsWithout.map((goal) => (
+                      <span key={goal.slug} data-testid="measures-goal-without" className="text-body leading-body text-[color:var(--color-text-secondary)]">{goal.title}</span>
+                    ))}
+                  </span>
+                </span>
+              )}
+              action={toOrganization}
+            />
+          ) : state === 'rows' && read.value ? (
             <div className="@container/measures flex min-w-0 flex-col gap-4">
               {read.staleAfterFailure ? (
                 <p data-testid="measures-kept" role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
