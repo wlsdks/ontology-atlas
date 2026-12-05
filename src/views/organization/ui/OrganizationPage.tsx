@@ -54,14 +54,15 @@ import {
   type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
-import { saveNoteSource } from '../lib/note-source';
+import { holderOf } from '@/widgets/organization-claim';
+
+import { saveNoteSource } from '@/shared/lib/organization/note-source';
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
 import { buildRepairRequest, problemsToRepair } from '../lib/repair-request';
 import {
   arrivalSelection,
   documentKey,
   documentsBySlug,
-  holderOf,
   organizationCounts,
   rowRelation,
   selectionCount,
@@ -87,7 +88,7 @@ import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
-import { fileManager } from './file-manager';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';

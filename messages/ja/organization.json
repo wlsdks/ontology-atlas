@@ -581,5 +581,11 @@
   },
   "today": {
     "title": "今日"
+  },
+  "steps": {
+    "firm": "確か",
+    "stated": "普通",
+    "thin": "弱い",
+    "differ": "食い違い"
   }
 }

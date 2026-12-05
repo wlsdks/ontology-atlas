@@ -581,5 +581,11 @@
   },
   "today": {
     "title": "Today"
+  },
+  "steps": {
+    "firm": "Firm",
+    "stated": "Stated",
+    "thin": "Thin",
+    "differ": "Accounts differ"
   }
 }

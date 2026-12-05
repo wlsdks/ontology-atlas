@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui';
 
 import { isAccountPair, type Selection } from '../model/organization-lists';
-import { BASIS_ICON, type BasisName } from './basis-mark';
+import { BASIS_ICON, type BasisName } from '@/widgets/organization-claim';
 
 export const ORGANIZATION_LIST_HEADING_ID = 'organization-list-heading';
 

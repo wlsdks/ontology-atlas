@@ -13,9 +13,9 @@ import { Button, controlClass } from '@/shared/ui';
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
-import { ClaimLine } from './ClaimLine';
+import { ClaimLine } from '@/widgets/organization-claim';
 import { GoalMeasures } from './GoalMeasures';
-import { fileManager } from './file-manager';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { TypeGlyph } from './type-mark';
 
 

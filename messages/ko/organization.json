@@ -581,5 +581,11 @@
   },
   "today": {
     "title": "오늘"
+  },
+  "steps": {
+    "firm": "단단함",
+    "stated": "보통",
+    "thin": "약함",
+    "differ": "어긋남"
   }
 }

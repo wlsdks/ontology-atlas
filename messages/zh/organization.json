@@ -581,5 +581,11 @@
   },
   "today": {
     "title": "今天"
+  },
+  "steps": {
+    "firm": "牢靠",
+    "stated": "一般",
+    "thin": "薄弱",
+    "differ": "有出入"
   }
 }
