@@ -106,6 +106,7 @@ export function MeasuresPage() {
           ) : state === 'failed' ? (
             <WaitStage
               title={t('readFailed')}
+              detail={read.failedReason ?? undefined}
               data-testid="measures-failed"
               className={PAGE_WAIT_LIFT}
               action={(
@@ -217,17 +218,6 @@ export function MeasuresPage() {
                       ))}
                     </ul>
                   ) : null}
-                  {shown && pressedReading && pressedIndex !== null ? (
-                    <ReadingPanel
-                      key={`${shown.key}-${pressedIndex}`}
-                      reading={pressedReading}
-                      amount={amount(pressedReading.value, shown.measure.unit)}
-                      date={format.date(pressedReading.when)}
-                      goalSlug={shown.goal.slug}
-                      takeFocus={pressed?.via === 'keyboard'}
-                      onClose={() => closeReading(pressed?.via === 'keyboard')}
-                    />
-                  ) : null}
                   {shown ? (
                     <div data-testid="measure-judgement" className="flex min-w-0 flex-col gap-2">
                       <p data-testid="measure-verdict" data-verdict={shown.measure.verdict.kind} className="flex min-w-0 items-start gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">
@@ -241,6 +231,17 @@ export function MeasuresPage() {
                           ))}
                         </ul>
                       ) : null}
+                  {shown && pressedReading && pressedIndex !== null ? (
+                    <ReadingPanel
+                      key={`${shown.key}-${pressedIndex}`}
+                      reading={pressedReading}
+                      amount={amount(pressedReading.value, shown.measure.unit)}
+                      date={format.date(pressedReading.when)}
+                      goalSlug={shown.goal.slug}
+                      takeFocus={pressed?.via === 'keyboard'}
+                      onClose={() => closeReading(pressed?.via === 'keyboard')}
+                    />
+                  ) : null}
                     </div>
                   ) : null}
                 </section>
