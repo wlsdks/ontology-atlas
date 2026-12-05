@@ -756,6 +756,8 @@ export interface FlowStep {
   row: string | null;
   systems: FlowLink[];
   takes: FlowValue[];
+  /** The accounts give different values for how long it takes. */
+  takesDiffer: boolean;
   /** What the step rests on: its `part_of`, its arrows and its doers. */
   bases: Basis[];
   /** Only written claims, and a seen arrow goes around it. */
@@ -808,7 +810,12 @@ export interface ProcessFlow {
     measures: Array<{ name: string; unit: string | null; latest: number | null; latestWhen: string | null; target: { bound: 'at_most' | 'at_least'; value: number } | null; verdict: MeasureVerdictKind }>;
   }>;
   /** The folder's own number of steps per basis, and each `steps` answer that differs from it with the bases it differs in. */
-  count: { byBasis: Array<{ basis: Basis; steps: number }>; differingClaims: FlowValue[] };
+  count: {
+    byBasis: Array<{ basis: Basis; steps: number }>;
+    /** Its steps, the process itself left out. */
+    steps: number;
+    differingClaims: FlowValue[];
+  };
 }
 
 /** Every process of the folder, the most steps first, and the work that has no steps yet. */

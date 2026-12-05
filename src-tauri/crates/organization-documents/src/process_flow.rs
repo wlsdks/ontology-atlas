@@ -99,6 +99,8 @@ pub struct FlowStep {
     pub systems: Vec<FlowLink>,
     /// The standing `takes` answers.
     pub takes: Vec<FlowValue>,
+    /// The accounts give different values for how long it takes.
+    pub takes_differ: bool,
     /// What the step rests on: its `part_of`, its arrows and its doers.
     pub bases: Vec<Basis>,
     pub only_written: bool,
@@ -208,6 +210,8 @@ pub struct FlowTarget {
 pub struct FlowCount {
     /// For each basis some step rests on, how many steps do.
     pub by_basis: Vec<BasisCount>,
+    /// Its steps, the process itself left out when a `then` puts it on its own path.
+    pub steps: usize,
     /// The standing `steps` answers that differ from that count, each with the bases whose count
     /// it differs from.
     pub differing_claims: Vec<FlowValue>,
@@ -606,6 +610,7 @@ impl<'a> FlowReading<'a> {
                 doers,
                 systems: self.links(at, USES),
                 takes: self.values(at, TAKES),
+                takes_differ: self.differs(self.slug(at), TAKES),
                 bases: node_bases
                     .get(node)
                     .map(|bases| bases.iter().copied().collect())
@@ -802,6 +807,7 @@ impl<'a> FlowReading<'a> {
             })
             .collect();
 
+        let step_count = counted.len();
         ProcessFlow {
             slug: process_slug.to_string(),
             title: self.folder.title_of(process_slug).to_string(),
@@ -812,6 +818,7 @@ impl<'a> FlowReading<'a> {
             commitments,
             goals,
             count: FlowCount {
+                steps: step_count,
                 by_basis,
                 differing_claims,
             },
@@ -890,9 +897,160 @@ pub fn organization_flow(folder: &FolderRead, today: &str) -> OrganizationFlow {
 impl ProcessFlow {
     /// Its steps, the process itself left out.
     fn count_steps(&self) -> usize {
-        self.steps
+        self.count.steps
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use crate::folder_read::judge_folder;
+    use crate::organization_document::OrganizationDocument;
+    use crate::source_text::SourceText;
+
+    const TODAY: &str = "2026-12-10";
+
+    fn link(says: &str, to: &str) -> String {
+        format!(
+            "  - says: {says}\n    to: organization/work/{to}\n    basis: written\n    when: 2025-06-01\n    source: sources/manual.md\n    quote: \"{says} {to}\"\n"
+        )
+    }
+
+    /// A folder of work documents given as (name, claims), every source unreadable here.
+    fn folder(works: &[(String, Vec<String>)]) -> FolderRead {
+        let read = works
             .iter()
-            .filter(|step| step.slug != self.slug)
-            .count()
+            .map(|(name, claims)| {
+                let listed = if claims.is_empty() {
+                    "claims: []\n".to_string()
+                } else {
+                    format!("claims:\n{}", claims.concat())
+                };
+                let text = format!(
+                    "---\ntype: work\ntitle: {name}\nsummary: S.\n{listed}---\n\n## Summary\n\n## Open questions\n\n## My reading\n"
+                );
+                (
+                    format!("organization/work/{name}"),
+                    OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+                )
+            })
+            .collect();
+        judge_folder(
+            read,
+            |cited| {
+                cited
+                    .into_iter()
+                    .map(|path| (path, SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            BTreeSet::new(),
+        )
+    }
+
+    fn work(name: &str, claims: &[String]) -> (String, Vec<String>) {
+        (name.to_string(), claims.to_vec())
+    }
+
+    fn process<'a>(flow: &'a OrganizationFlow, name: &str) -> &'a ProcessFlow {
+        let slug = format!("organization/work/{name}");
+        flow.processes
+            .iter()
+            .find(|process| process.slug == slug)
+            .expect("the process is in the answer")
+    }
+
+    #[test]
+    fn a_step_in_two_processes_is_a_step_of_each() {
+        let flow = organization_flow(
+            &folder(&[
+                work("first", &[]),
+                work("second", &[]),
+                work("shared", &[link("part_of", "first"), link("part_of", "second")]),
+                work("only-first", &[link("part_of", "first"), link("then", "shared")]),
+            ]),
+            TODAY,
+        );
+        assert_eq!(process(&flow, "first").count.steps, 2);
+        assert_eq!(process(&flow, "second").count.steps, 1);
+        assert!(process(&flow, "second").arrows.is_empty());
+    }
+
+    #[test]
+    fn a_cycle_with_no_first_step_still_draws_every_step_once() {
+        let flow = organization_flow(
+            &folder(&[
+                work("loop", &[]),
+                work("a", &[link("part_of", "loop"), link("then", "b")]),
+                work("b", &[link("part_of", "loop"), link("then", "c")]),
+                work("c", &[link("part_of", "loop"), link("then", "a")]),
+            ]),
+            TODAY,
+        );
+        let drawn = process(&flow, "loop");
+        assert_eq!(drawn.steps.len(), 3);
+        assert_eq!(drawn.count.steps, 3);
+        assert_eq!(drawn.arrows.len(), 3);
+        // A loop has a way back: exactly one arrow of the ring returns, the rest go forward a layer.
+        assert_eq!(drawn.arrows.iter().filter(|arrow| arrow.returns).count(), 1);
+    }
+
+    #[test]
+    fn a_chain_of_five_hundred_steps_has_five_hundred_layers() {
+        let mut works = vec![work("long", &[])];
+        for index in 0..500 {
+            let mut claims = vec![link("part_of", "long")];
+            if index + 1 < 500 {
+                claims.push(link("then", &format!("step-{}", index + 1)));
+            }
+            works.push(work(&format!("step-{index}"), &claims));
+        }
+        let flow = organization_flow(&folder(&works), TODAY);
+        let drawn = process(&flow, "long");
+        assert_eq!(drawn.count.steps, 500);
+        let mut layers: Vec<usize> = drawn.steps.iter().map(|step| step.layer).collect();
+        layers.sort_unstable();
+        assert_eq!(layers, (0..500).collect::<Vec<_>>());
+        assert!(drawn.arrows.iter().all(|arrow| !arrow.returns));
+    }
+
+    fn takes(value: &str, basis: &str) -> String {
+        format!(
+            "  - says: takes\n    value: \"{value}\"\n    basis: {basis}\n    when: 2025-06-01\n    source: sources/manual.md\n    quote: \"takes {value}\"\n"
+        )
+    }
+
+    #[test]
+    fn takes_differ_only_when_the_accounts_give_different_values() {
+        let flow = organization_flow(
+            &folder(&[
+                work("timed", &[]),
+                work("apart", &[link("part_of", "timed"), takes("2 days", "written"), takes("5 days", "seen")]),
+                work("alike", &[link("part_of", "timed"), takes("2 days", "written"), takes("2 days", "seen")]),
+            ]),
+            TODAY,
+        );
+        let drawn = process(&flow, "timed");
+        let step = |name: &str| drawn.steps.iter().find(|step| step.slug.ends_with(name)).unwrap();
+        assert_eq!(step("apart").takes.len(), 2);
+        assert!(step("apart").takes_differ);
+        assert!(!step("alike").takes_differ);
+    }
+
+    #[test]
+    fn an_arrow_to_a_document_that_is_gone_is_not_drawn() {
+        let flow = organization_flow(
+            &folder(&[
+                work("kept", &[]),
+                work("a", &[link("part_of", "kept"), link("then", "gone")]),
+                work("b", &[link("part_of", "kept")]),
+            ]),
+            TODAY,
+        );
+        let drawn = process(&flow, "kept");
+        assert_eq!(drawn.count.steps, 2);
+        assert!(drawn.arrows.iter().all(|arrow| !arrow.to.ends_with("/gone")));
     }
 }

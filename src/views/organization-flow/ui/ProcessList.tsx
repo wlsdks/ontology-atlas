@@ -37,7 +37,7 @@ export function ProcessList({ flow, shown, onShow, findFor }: {
                   )}
                 >
                   <span className="min-w-0 break-words text-left">{process.title}</span>
-                  <span className="flex-none text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{t('flow.stepCount', { count: process.steps.length })}</span>
+                  <span className="flex-none text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{t('flow.stepCount', { count: process.count.steps })}</span>
                 </button>
               </li>
             ))}

@@ -28,6 +28,7 @@
             }
           ],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "written",
             "seen"
@@ -59,6 +60,7 @@
             }
           ],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "written"
           ],
@@ -81,6 +83,7 @@
           "row": "organization/roles/warehouse-desk",
           "systems": [],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "written",
             "seen"
@@ -118,6 +121,7 @@
               ]
             }
           ],
+          "takesDiffer": false,
           "bases": [
             "written"
           ],
@@ -140,6 +144,7 @@
             }
           ],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "written",
             "seen"
@@ -348,6 +353,7 @@
             "steps": 3
           }
         ],
+        "steps": 5,
         "differingClaims": [
           {
             "value": "4",
@@ -378,6 +384,7 @@
           "row": "organization/roles/sales-clerk",
           "systems": [],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "said"
           ],
@@ -400,6 +407,7 @@
           "row": "organization/roles/sales-clerk",
           "systems": [],
           "takes": [],
+          "takesDiffer": false,
           "bases": [
             "said"
           ],
@@ -437,6 +445,7 @@
             "steps": 2
           }
         ],
+        "steps": 2,
         "differingClaims": []
       }
     }
