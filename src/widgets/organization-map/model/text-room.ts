@@ -14,14 +14,8 @@ export interface RoomBox {
   top: number;
   right: number;
   bottom: number;
-}
-
-/** Titles longer than this many characters end in an ellipsis. */
-export const TITLE_MAX_CHARS = 22;
-
-export function shortTitle(title: string): string {
-  const characters = Array.from(title);
-  return characters.length > TITLE_MAX_CHARS ? `${characters.slice(0, TITLE_MAX_CHARS - 1).join('').trimEnd()}…` : title;
+  /** A lit line's piece: a title keeps clear of it, a line's name may sit on it. */
+  soft?: boolean;
 }
 
 /** About a title's height and half a short title's width: most boxes cover one to four cells. */
@@ -33,8 +27,8 @@ const cellKey = (x: number, y: number) => (x + CELL_SPAN / 2) * CELL_SPAN + (y +
 
 export class TextRoom {
   private readonly cells = new Map<number, RoomBox[]>();
-  private readonly viewport: { width: number; height: number };
-  private readonly gapPx: number;
+  private viewport: { width: number; height: number };
+  private gapPx: number;
 
   constructor(viewport: { width: number; height: number }, occupied: readonly RoomBox[] = [], gapPx = 0) {
     this.viewport = viewport;
@@ -42,11 +36,20 @@ export class TextRoom {
     for (const box of occupied) this.take(box);
   }
 
+  /** Empties the room for another frame, keeping its cells' arrays so a frame allocates none. */
+  reset(viewport: { width: number; height: number }, gapPx: number): void {
+    this.viewport = viewport;
+    this.gapPx = gapPx;
+    for (const cell of this.cells.values()) cell.length = 0;
+    if (this.cells.size > 4096) this.cells.clear();
+  }
+
   /**
    * Whether the box `left, top, right, bottom` may be taken: some of it on screen, and no taken box
-   * nearer than the gap but the one whose id is `owner` (a title's own node).
+   * nearer than the gap but the one whose id is `owner` (a title's own node), and, with
+   * `overSoft`, any soft box (a lit line a name sits on).
    */
-  fits(left: number, top: number, right: number, bottom: number, owner?: string): boolean {
+  fits(left: number, top: number, right: number, bottom: number, owner?: string, overSoft = false): boolean {
     if (right < 0 || left > this.viewport.width || bottom < 0 || top > this.viewport.height) return false;
     const l = left - this.gapPx;
     const t = top - this.gapPx;
@@ -57,7 +60,7 @@ export class TextRoom {
         const cell = this.cells.get(cellKey(x, y));
         if (!cell) continue;
         for (const other of cell) {
-          if (other.id !== owner && l < other.right && r > other.left && t < other.bottom && b > other.top) return false;
+          if (other.id !== owner && !(overSoft && other.soft) && l < other.right && r > other.left && t < other.bottom && b > other.top) return false;
         }
       }
     }

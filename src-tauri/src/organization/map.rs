@@ -145,6 +145,10 @@ pub(crate) struct MapDocument {
     /// How many lines meet the document.
     degree: usize,
     title_side: MapTitleSide,
+    /// The top-level unit whose band the document stands in: the topmost unit above its home by
+    /// `part_of` (a unit's own when it has no parent); none without a home. The map lights each
+    /// family as one place and draws a line between two families faint.
+    family: Option<String>,
     /// A unit's parent and what its hub captions; absent on every other document.
     #[serde(skip_serializing_if = "Option::is_none")]
     unit: Option<MapUnit>,
@@ -300,6 +304,20 @@ fn unit_facts(graph: &OrganizationGraph, parent: &HashMap<&str, &str>) -> HashMa
     facts
 }
 
+/// The top-level unit above `home`: its parents followed until one has none, or until the walk
+/// comes back to a unit it passed (then the last unit before the loop). O(depth).
+fn family_of<'a>(home: Option<&'a str>, parent: &HashMap<&'a str, &'a str>) -> Option<&'a str> {
+    let mut unit = home?;
+    let mut seen: HashSet<&str> = HashSet::from([unit]);
+    while let Some(&above) = parent.get(unit) {
+        if !seen.insert(above) {
+            break;
+        }
+        unit = above;
+    }
+    Some(unit)
+}
+
 /// `layout` when every coordinate in it is a finite number; otherwise an error, so the map never
 /// sends a `null` coordinate.
 fn finite(layout: UnitLayout) -> Result<UnitLayout, String> {
@@ -409,6 +427,7 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organization
                 past_due: node.past_due,
                 degree: degree_of(&node.slug),
                 title_side: side.into(),
+                family: family_of(node.home.as_deref(), &parent).map(str::to_string),
                 unit: facts.remove(&node.slug),
             }
         })
@@ -684,6 +703,17 @@ mod tests {
         );
         // A parent that is not a unit of the folder is none.
         assert_eq!(unit(OTHER).expect("a unit").parent, None);
+        // Each document stands in its top-level unit's family; a unit with no parent is its own.
+        let family = |slug: &str| {
+            map.documents
+                .iter()
+                .find(|document| document.slug == slug)
+                .and_then(|document| document.family.clone())
+        };
+        for slug in [DEPARTMENT, TEAM, LEAD, WORK, LATE] {
+            assert_eq!(family(slug).as_deref(), Some(DEPARTMENT), "{slug}");
+        }
+        assert_eq!(family(OTHER).as_deref(), Some(OTHER));
         assert!(unit(LEAD).is_none() && unit(WORK).is_none());
         let sides: Vec<(&str, MapTitleSide)> = map
             .documents
@@ -697,6 +727,16 @@ mod tests {
         assert!(json["documents"][1].get("unit").is_none());
         assert_eq!(json["documents"][0]["unit"]["notKnown"], 1);
         assert_eq!(json["documents"][0]["titleSide"], "below");
+    }
+
+    #[test]
+    fn a_family_is_the_top_unit_above_a_home_and_a_loop_stops_where_it_comes_back() {
+        let parent: HashMap<&str, &str> =
+            HashMap::from([("a", "b"), ("b", "c"), ("x", "y"), ("y", "x")]);
+        assert_eq!(family_of(Some("a"), &parent), Some("c"));
+        assert_eq!(family_of(Some("c"), &parent), Some("c"));
+        assert_eq!(family_of(Some("x"), &parent), Some("y"));
+        assert_eq!(family_of(None, &parent), None);
     }
 
     /// The fixture folder's whole map on its day is the bridge stub's answer

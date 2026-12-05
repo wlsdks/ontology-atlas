@@ -152,7 +152,7 @@ export const FIXTURE_MAP_GRAPH: OrganizationMapGraphJson = {
 type MapUnitJson = { parent: string | null; subtree: Record<string, number>; differs: number; notKnown: number; pastDue: number };
 type MapNodeJson = {
   slug: string; type: string; title: string; home: string | null; notKnown: string[]; pastDue: boolean;
-  x?: number; y?: number; degree?: number; titleSide?: "right" | "left" | "below"; unit?: MapUnitJson;
+  x?: number; y?: number; degree?: number; titleSide?: "right" | "left" | "below"; family?: string | null; unit?: MapUnitJson;
 };
 type MapLinkJson = { from: string; says: string; to: string; bases: string[]; differs: boolean };
 type MapExtentJson = { minX: number; minY: number; maxX: number; maxY: number };

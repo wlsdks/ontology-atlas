@@ -581,6 +581,19 @@
       "parts": "Parts here",
       "close": "Close the way",
       "failed": "The way could not be found. Try again."
+    },
+    "stage": {
+      "purpose": "Who decides, does and promises what in this organization, drawn from your sources.",
+      "listLabel": "Map list",
+      "unitsLabel": "Units",
+      "showUnit": "Show {title} on the map, {count, plural, one {# document} other {# documents}}"
+    },
+    "caption": {
+      "count": "{type} {count}",
+      "total": "{count, plural, one {# document} other {# documents}}",
+      "differs": "Differ {count}",
+      "notKnown": "Not known {count}",
+      "pastDue": "Past due {count}"
     }
   },
   "today": {

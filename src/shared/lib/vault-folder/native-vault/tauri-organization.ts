@@ -619,6 +619,8 @@ export interface OrganizationMapDocument {
   degree: number;
   /** Where the layout kept room for its title: beside the mark, facing away from its hub, or under it. */
   titleSide: 'right' | 'left' | 'below';
+  /** The top-level unit whose family it stands in, by `part_of` above its home; `null` without a home. */
+  family: string | null;
   /** A unit's parent and what its hub captions; absent on every other document. */
   unit?: OrganizationMapUnit;
 }

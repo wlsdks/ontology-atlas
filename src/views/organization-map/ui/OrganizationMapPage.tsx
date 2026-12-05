@@ -1,6 +1,6 @@
 import { notFound, useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
@@ -9,9 +9,9 @@ import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/l
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, controlClass, FeatureStage, useToast, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { OrganizationMap, TypeGlyphSvg, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
+import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType, type WayCardSide } from '@/widgets/organization-map';
 
 import { connectionsOf } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
@@ -27,7 +27,8 @@ import { MapFind } from './MapFind';
 import { WayCard } from './WayCard';
 import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
-import { MapKey } from './MapKey';
+import { MapKey, KEY_INSET_PX } from './MapKey';
+import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 
@@ -35,8 +36,12 @@ type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 const PANEL_INSET_PX = 24 * 16 + 16;
 /** The gap (1rem) between the map's edge, or the panel, and the zoom tiles. */
 const EDGE_INSET_PX = 16;
-/** The way card's offset from the map's top (0.75rem), which the camera keeps clear with the card. */
-const CARD_TOP_PX = 12;
+/** The way card's offset from the stage's edge it docks to (1rem), which the camera keeps clear with the card. */
+const CARD_EDGE_PX = 16;
+/** What the floating list covers at the stage's left: its width and its inset. */
+const LIST_COVER_PX = LIST_PANEL_INSET_PX + LIST_PANEL_WIDTH_PX;
+/** The zoom tiles' column at the stage's right (a tile and its inset), which a card docked at the bottom stops short of. */
+const ZOOM_COLUMN_PX = 36 + 16;
 
 /** The node form: the folder it opened in, where (pixels in the stage, `null` from the header), the world point the node takes, and where the focus returns. */
 interface Adding {
@@ -61,7 +66,6 @@ interface Joining {
  */
 export function OrganizationMapPage() {
   const t = useTranslations('organization');
-  const tRail = useTranslations('navRail');
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
@@ -194,10 +198,36 @@ export function OrganizationMapPage() {
     observer?.observe(cardElement);
     return () => observer?.disconnect();
   }, [cardElement]);
-  // A new answer takes the focus to its card, so Tab walks its documents and Escape ends it.
+  // The card docks along the top or the bottom of the free stage, whichever leaves the way more
+  // room, decided once per answer before the card is painted; the camera then keeps the way clear.
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [docked, setDocked] = useState<{ answer: unknown; side: WayCardSide } | null>(null);
+  const cardSide: WayCardSide = docked && docked.answer === wayAnswer ? docked.side : 'top';
+  const rightCover = selectedDocument ? PANEL_INSET_PX : 0;
+  useLayoutEffect(() => {
+    if (!wayAnswer || !cardElement || docked?.answer === wayAnswer) return;
+    const stage = stageRef.current?.getBoundingClientRect();
+    if (!stage) return;
+    const slugs = new Set<string>([wayAnswer.from, wayAnswer.to]);
+    for (const each of wayAnswer.answer.ways) for (const hop of each.hops) slugs.add(hop.from).add(hop.to);
+    const free = { left: LIST_COVER_PX, top: 0, right: stage.width - rightCover, bottom: stage.height - KEY_INSET_PX };
+    const height = cardElement.getBoundingClientRect().height + CARD_EDGE_PX;
+    setDocked({ answer: wayAnswer, side: wayCardSide(free, controls.current?.screenBox(slugs) ?? null, height) });
+  }, [cardElement, docked, rightCover, wayAnswer]);
+  const captionWords = useMemo<CaptionWords>(
+    () => ({
+      count: (type, count) => t('map.caption.count', { type: t(`types.${type}`), count }),
+      total: (count) => t('map.caption.total', { count }),
+      signal: (kind, count) => t(`map.caption.${kind}`, { count }),
+    }),
+    [t],
+  );
+  // A new answer takes the focus to its card once the card is docked and shown (a hidden card
+  // cannot take it), so Tab walks its documents and Escape ends it.
+  const wayShown = wayAnswer !== null && docked?.answer === wayAnswer;
   useEffect(() => {
-    if (wayAnswer) wayHeadingRef.current?.focus({ preventScroll: true });
-  }, [wayAnswer]);
+    if (wayShown) wayHeadingRef.current?.focus({ preventScroll: true });
+  }, [wayShown, wayAnswer]);
   const askWay = (from: string, to: string) => {
     if (from === to) return;
     way.ask(from, to);
@@ -326,29 +356,7 @@ export function OrganizationMapPage() {
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
     >
       <h1 className="sr-only">{t('map.label', { count: documents?.length ?? 0 })}</h1>
-      <PageHeaderBar
-        frame="page"
-        titleAs="p"
-        title={tRail('map')}
-        className="z-30"
-        actions={state === 'ready' || state === 'empty' ? (
-          <>
-            {state === 'ready' && documents ? (
-              <MapFind
-                documents={documents}
-                documentOf={documentOf}
-                typeLabel={typeLabel}
-                pickingFrom={wayPickingDocument?.title ?? null}
-                onChoose={chooseFound}
-                onEscape={() => controls.current?.focusDocument(null)}
-                inputRef={findRef}
-              />
-            ) : null}
-            {addButton('organization-map-add', state === 'empty')}
-          </>
-        ) : null}
-      />
-      <div data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">
+      <div ref={stageRef} data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">
       {state === 'ready' && read.value ? (
         <>
           <OrganizationMap
@@ -360,7 +368,10 @@ export function OrganizationMapPage() {
             relationLabel={relationLabel}
             typeLabel={typeLabel}
             label={t('map.label', { count: read.value.map.documents.length })}
-            rightInsetPx={selectedDocument ? PANEL_INSET_PX : 0}
+            rightInsetPx={rightCover}
+            leftInsetPx={LIST_COVER_PX}
+            bottomInsetPx={KEY_INSET_PX + (wayCard && cardElement && cardSide === 'bottom' ? cardHeight + CARD_EDGE_PX : 0)}
+            captionWords={captionWords}
             onLitChange={setMapLit}
             controlsRef={controls}
             onGroundDoublePress={canWrite ? ({ world, screen }) => openAdd(screen, world) : undefined}
@@ -368,14 +379,40 @@ export function OrganizationMapPage() {
             onPickStart={canWrite ? startPicking : undefined}
             onPick={pick}
             ways={mapWays}
-            topInsetPx={wayCard && cardElement ? cardHeight + CARD_TOP_PX : 0}
+            topInsetPx={wayCard && cardElement && cardSide === 'top' ? cardHeight + CARD_EDGE_PX : 0}
           />
+          <MapListPanel
+            documents={read.value.map.documents}
+            onShowUnit={(slug) => controls.current?.showUnit(slug)}
+            find={(
+              <MapFind
+                documents={read.value.map.documents}
+                documentOf={documentOf}
+                typeLabel={typeLabel}
+                pickingFrom={wayPickingDocument?.title ?? null}
+                onChoose={chooseFound}
+                onEscape={() => controls.current?.focusDocument(null)}
+                inputRef={findRef}
+              />
+            )}
+          />
+          <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
+            <div className="pointer-events-auto">{addButton('organization-map-add', false)}</div>
+          </div>
           {wayAnswer && wayCard ? (
             <div
-              className="pointer-events-none absolute left-4 top-3 z-20 flex justify-center"
-              style={{ right: (selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX, bottom: EDGE_INSET_PX }}
+              data-testid="organization-map-way-dock"
+              data-side={cardSide}
+              className={`pointer-events-none absolute z-20 flex justify-center ${cardSide === 'top' ? 'items-start' : 'items-end'}`}
+              style={{
+                left: LIST_COVER_PX + CARD_EDGE_PX,
+                right: rightCover + EDGE_INSET_PX + (cardSide === 'bottom' ? ZOOM_COLUMN_PX : 0),
+                top: CARD_EDGE_PX,
+                bottom: KEY_INSET_PX,
+                visibility: docked?.answer === wayAnswer ? undefined : 'hidden',
+              }}
             >
-              <div className="flex max-h-full min-w-0 max-w-full items-start">
+              <div className="flex max-h-full min-w-0 max-w-full">
                 <WayCard
                   card={wayCard}
                   from={mapDocuments.get(wayAnswer.from)!}
@@ -424,7 +461,7 @@ export function OrganizationMapPage() {
               </p>
             </div>
           ) : null}
-          <MapKey lit={mapLit} />
+          <MapKey lit={mapLit} leftPx={LIST_COVER_PX} rightPx={rightCover + ZOOM_COLUMN_PX} />
           <MapZoomControls controls={controls} rightPx={(selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX} />
           {selectedDocument ? (
             <DocumentPanel

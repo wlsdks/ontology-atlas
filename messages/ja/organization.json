@@ -581,6 +581,19 @@
       "parts": "ここで分かれる",
       "close": "道を閉じる",
       "failed": "道を見つけられませんでした。もう一度お試しください。"
+    },
+    "stage": {
+      "purpose": "この組織で誰が何を決め、担い、約束しているかを、資料から読んだとおりに描いた地図です。",
+      "listLabel": "地図の一覧",
+      "unitsLabel": "組織単位",
+      "showUnit": "地図で{title}を表示、文書 {count} 件"
+    },
+    "caption": {
+      "count": "{type} {count}",
+      "total": "文書 {count}",
+      "differs": "食い違い {count}",
+      "notKnown": "まだ不明 {count}",
+      "pastDue": "期限切れ {count}"
     }
   },
   "today": {

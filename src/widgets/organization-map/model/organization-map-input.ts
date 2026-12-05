@@ -40,6 +40,11 @@ export interface OrganizationMapDocument {
    * always sends it; optional so a document made by hand in a test need not.
    */
   titleSide?: OrganizationMapTitleSide;
+  /**
+   * The top-level unit whose family it stands in (a top unit's own slug), or none without a home:
+   * the family is lit as one place, and a line between two families is drawn faint.
+   */
+  family?: string | null;
   /** A unit's parent and what its hub captions; absent on every other document. */
   unit?: OrganizationMapUnit;
 }

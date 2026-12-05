@@ -119,35 +119,63 @@ named for a screen reader.
 
 `/organization-map` draws every organization document as a node and every
 standing answer that names another document as a line
-([the plan](../specs/2026-12-04-organization-map.md)). A node's outline names
-its family: who (a unit or a seat) a rounded square, what is done and with
-what (work, a system) a disc, what was decided, promised or wanted (a
-decision, a commitment, a goal) a diamond, with the list's own type glyph
-inside. Its size says how many lines meet it, one step per doubling (fewer
-than two, two or three, four to seven, eight or more), so the busiest
-document is twice as wide as one nothing meets; far out the glyph becomes a
-dot, every node at the same zoom, in its own outline and size. At rest every
-line is one thin quiet stroke; the lines of the document under the pointer,
-under keyboard focus or pressed light up in their basis: seen solid, on paper
-dashed, said dotted, the first of those present when there are several, and
-the pattern fades in and out rather than snapping. A line whose accounts
-differ is drawn in the tension ink with `≠` in a ring at its middle, at rest
-too; a commitment past due wears the past-due ring; a place nobody knows yet
-is a short stub ending in a ring, with the count beside it above one. Titles
-sit under their nodes on the map's own ground, so no line runs through the
-words, in three steps: a unit's strongest, a document in the top size step
-next, the rest quiet. When room is short they are placed in the order of
-what matters (a unit, then a document in the top size step, then one with a
-past-due, not-known or `≠` signal, then the rest), each trying below, right,
-left and above its mark, with a clear gap between any two, so a quieter title
-gives way first. They thin with zoom, and once
-every node is a dot only the units, the hovered, the selected and its
-neighbours keep theirs; no title or line name is drawn over a node, a `≠`
-mark or another word. A key at the bottom left, on the panel's opaque
-ground, shows the three outlines with what they hold, a small and a large
-mark for more lines, `≠` and the stub; while a line is lit the three strokes
-ease in above them. Tiles at the bottom right fit everything back in view,
-zoom in and zoom out.
+([the plan](../specs/2026-12-04-organization-map.md)). It is a stage, as the
+code map is: no page header, the canvas fills the page and the folder's tools
+float on it. At the top left a list says in one sentence what the Map is for,
+holds Find, and under it lists the units as a short tree (each unit's name,
+the swatch of its family's light and how many documents its subtree holds,
+with a locate mark); pressing a unit moves the camera to its hub and the
+documents whose home it is. Add floats at the top right (left of the panel while one is open), the zoom tiles at
+the bottom right above the key, and the key sits in one row at the bottom
+centre of the ground the list and the panel leave, on no ground of its own.
+The camera fits and reveals in that free ground, clear of the list and the
+key.
+
+A node's outline names its family: who (a unit or a seat) a rounded square,
+what is done and with what (work, a system) a disc, what was decided, promised
+or wanted (a decision, a commitment, a goal) a diamond, with the list's own
+type glyph inside. Its size says how many lines meet it, one step per doubling
+(fewer than two, two or three, four to seven, eight or more), so the busiest
+document is twice as wide as one nothing meets; a unit's hub is at least 28
+across its radius at the top level and 22 below it, the sizes the layout kept
+room for. Far out the glyph becomes a dot, every node at the same zoom.
+
+Each top-level unit is a place: its family (the unit, the units below it and
+every document whose home is one of them, `family` in the answer) stands in
+one soft radial pool of light centred on the box round its marks and titles,
+in one of four cool hues by the top unit's slug order (under reduced
+transparency a flat, opaque tint of the same shape). Under its hub its name is
+set at 21 and one caption line follows: the subtree's counts by type that are
+not zero ("Role 3 · System 1 · Decision 1"), or the total when those and the
+signals do not fit the block the layout kept, then the signals as small chips
+only when not zero (accounts differ in amber, not known in the stub's ink,
+past due in red). A child unit's name is 15 and it has no pool of its own.
+
+Every title is drawn in the box the layout kept for it (`titleSide`: beside
+the mark facing away from its hub, five out and on its line, or a hub's block
+eight under it), at the layout's size times the zoom (11 for a document), so
+the room the layout kept stays clear. A title wider than the kept 160 (320 for
+a hub) is cut with an ellipsis; hovering shows it whole with its type. When the
+zoom would draw a document's title below `--organization-map-title-min-px`
+(8 px on screen) it is not drawn at rest and the units keep their names at
+that size; at a 1920 by 1080 window a 50-document folder fits above it, at 1440
+by 900 it does not.
+
+A line is one quadratic curve from its source to its target, routed when the
+positions change (a read, a drop; `line-route.ts`): the straightest of a set
+of candidate bends that keeps `--organization-map-line-clear` (4) from every
+mark but its own two ends and from every title box, its ends' own titles
+included; two lines between the same pair part. A drag keeps each line's bend
+while it moves and routes again once everything settles. At rest a line inside
+one family is one thin stroke in the line ink and a line between two families
+(or to a document in none) is faint; lit (the document under the pointer,
+under keyboard focus or pressed) it takes its basis: seen solid, on paper
+dashed, said dotted, the first of those present when there are several, the
+pattern fading in and out rather than snapping. A line whose accounts differ is
+drawn in the tension ink with `≠` in a ring at its middle, at rest too; a
+commitment past due wears the past-due ring; a place nobody knows yet is a
+short stub ending in a ring, with the count beside it above one. While a line
+is lit the key's three strokes ease in above its row.
 
 The app lays the map out by unit (`unit_layout.rs` in the `map-layout`
 crate). Each document has a home: a unit is its own, a role's is the unit it
@@ -185,16 +213,24 @@ core: drag the ground to pan with momentum; wheel, pinch, `+`, `-` and `0`
 zoom toward the pointer or fit; a press selects and a drag moves. A dragged
 node tugs its neighbours one and two lines away, which spring back when it is
 dropped, and it stays where it was dropped. The camera fits everything on the
-first read; documents an agent writes later appear among the rest and move
-nothing already shown. The positions shown are kept per folder for the
+first read, and opening settles once (`arrival.ts`, the choreography step,
+1.2 s): the camera eases in from a little farther out while the units and
+their pools come in first and their members and lines after them; it never
+restarts, and reduced motion shows the settled picture at once. Documents an
+agent writes later appear among the rest and move nothing already shown. The positions shown are kept per folder for the
 session, in memory only, and sent with each read so the layout keeps them.
 Reduced motion: no glide, no tug, focus changes at once. The frame loop
-requests no frame at rest.
+requests no frame at rest, and a frame routes no line: panning a folder of
+2,000 documents redraws the routes kept from the last settle.
 
-Pressing a node keeps it, its neighbours and their lines at full ink, names
-every one of those lines where there is room (the middle of the line first,
-else a place either side; of two names that would overlap, the line nearer
-the pointer keeps its own, else the shorter), and recedes the rest. When the
+Pressing a node keeps it, its neighbours and their lines at full ink and
+recedes the rest. Every lit document shows its title, at least the legible
+size, and a receded title gives way: it is drawn only where room is left. The
+lit lines count as taken, so a lit title that would sit on one tries its own
+side, then right, left, under and over its mark. Each lit line is named by
+its relation, the word centred on its curve (the middle first, else a place
+either side) touching no title and no mark; of two names that would overlap,
+the line nearer the pointer keeps its own, else the shorter. When the
 pressed document or a neighbour lies under the panel or off the ground it
 leaves, the camera glides (at once under reduced motion) until all of them
 sit in that ground: it pans first and zooms out only as far as they need,
@@ -236,7 +272,7 @@ a codebase folder answers the address as an unknown one.
 The map answers two questions an engineer asks of an organization
 ([the plan](../specs/2026-12-05-organization-map-questions.md)).
 
-**Find** sits in the header left of Add and takes the focus on `/` (not while
+**Find** sits at the top of the floating list and takes the focus on `/` (not while
 typing in another field or while a dialog is open; a query left there is
 selected). Typing lists at most eight documents, best match first, by the name
 matcher the palette uses (`organization_map_find`, which matches the titles
@@ -247,7 +283,7 @@ selects it and opens its panel with the focus on its title; Enter pressed
 before the latest answer arrives waits for it. Escape closes the list and
 returns the focus to the map, leaving the camera where it is. No match says so
 in one line. The field is a combobox whose rows are options, named by
-`aria-activedescendant`; the list opens below the header and never covers Add.
+`aria-activedescendant`; its list opens below the field, over the map.
 
 **The way.** Find the way to… in a document's panel, beside Draw relation,
 starts a pick like Draw relation's: any other document can be pressed, or its
@@ -267,7 +303,10 @@ way once from the first end to the other, lighting each hop's basis pattern
 and relation name as it crosses, then fades and the loop sleeps; under reduced
 motion the lines are lit at once and no light is drawn.
 
-The card at the top of the map heads with how many ways, how many steps, and
+The card docks along the top or the bottom of the free ground, whichever
+leaves the lit way more room once it is there (`way-card-side.ts`), and the
+camera keeps every document on the ways in the ground it leaves, so it covers
+neither end. It heads with how many ways, how many steps, and
 the weakest basis on the best way in words with its stroke, and how many steps
 have accounts that differ. One row per way, every row the same columns: a
 document (glyph and title, a button that selects it while the ways stay lit),
@@ -289,17 +328,17 @@ Two forms on the map write by hand, through the commands below
 a third, on Measures, adds a measure's value the same way ("Adding a value
 by hand").
 
-- **Add** in the map's header (primary while the folder has no documents), or
+- **Add** at the stage's top right (primary on the empty stage), or
   a double press on empty ground, opens a compact form at the pressed place
-  (centred from the header): the seven types as tiles with the list's glyphs
+  (centred from Add): the seven types as tiles with the list's glyphs
   and names, starting on the last type made this session or a role, and a
   name. Enter or Add writes it; Escape or a press outside closes it and the
   focus goes back where it was. The node appears where the form opened (from
-  the header, at the middle of what is on screen), held there, selected, its
+  Add, at the middle of the free ground), held there, selected, its
   panel open, and a toast says it was added with Undo.
 - **Draw relation** in the panel, or a drag that starts on the selected
   node's ring (the disc still moves the node), picks a second node: a line
-  under the header names the starting node, a lit line follows the pointer
+  at the stage's top names the starting node, a lit line follows the pointer
   from it (reduced motion: only once it lands on a node), and nodes no
   relation can join recede. Escape, Cancel or a press on the ground leaves;
   without a pointer the documents' hidden buttons pick. A node no relation

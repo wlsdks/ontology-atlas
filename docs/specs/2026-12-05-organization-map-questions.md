@@ -287,3 +287,20 @@ request that adds this plan.
   The nearest-hub rule still holds everywhere and costs room: a band cannot come down over
   a tall unit until its hubs are farther from that unit's top members than their own hub
   is, so the fixture keeps about 190 instead of 80 under one of its top groups.
+- 2026-12-05: the stage slice. The Map has no page header: the canvas has the page, a list
+  floats at the top left (one sentence on what the Map is for, Find, then the units as a short
+  tree, each pressed to move the camera to it), Add floats at the top right, the zoom tiles at
+  the bottom right and the key in one row at the bottom centre, on no ground of its own. The
+  camera fits and reveals in the ground the list and the key leave. Each top-level unit's
+  family stands in a soft radial pool in one of the four hues above (a flat tint under reduced
+  transparency), its name at 21 under its hub over one caption line. Decided beyond the plan:
+  the answer gains `family`, each document's top-level unit, so the pools and the faint lines
+  between families read the answer instead of walking parents in TypeScript; titles are drawn
+  in the box the layout kept at its size times the zoom, so a document's title is not drawn at
+  rest below 8 px on screen (a 50-document folder at 1440 by 900 falls under it; units keep
+  their names); a caption shows the counts by type when they fit the block the layout kept and
+  the total otherwise, because the layout kept room for about "Documents 15 · Differ 2 · Past
+  due 1"; lines are quadratic curves routed clear of marks and titles when positions settle,
+  never per frame; the way card docks along the top or the bottom (a side dock would cut its
+  rows), whichever covers less of the way; opening settles once over the choreography step,
+  units before members.
