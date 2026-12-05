@@ -1069,6 +1069,25 @@ fn judge_picks(
                 });
                 continue;
             };
+            if let (Some(step), Some(picked_step)) = (
+                &entry.step,
+                entries.get(picked).and_then(|picked| picked.step.as_ref()),
+            ) {
+                let needs = step.needs(*field);
+                let fits = match (picked_step.result(), needs) {
+                    (None, _) => false,
+                    (Some(_), None) => true,
+                    (Some(held), Some(needed)) => held == needed,
+                };
+                if !fits {
+                    refusals.push(Refusal::PickWrongShape {
+                        block: entry.id.clone(),
+                        field: *field,
+                        pick: pick.clone(),
+                        needs,
+                    });
+                }
+            }
             let Some((start, deciding)) = &deciding else {
                 continue;
             };

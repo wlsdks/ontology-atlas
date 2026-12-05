@@ -127,7 +127,22 @@ export type AutomationRefusal =
   | { refusal: 'repeatedId'; block: string }
   | { refusal: 'unknownKind'; block: string; kind: string | null }
   | { refusal: 'unknownField'; block: string; field: string }
-  | { refusal: 'missingField' | 'fieldNotText' | 'invalidValue' | 'malformedPick' | 'notOnePick' | 'destinationIsPick'; block: string; field: AutomationField }
+  | {
+      refusal:
+        | 'missingField'
+        | 'fieldNotText'
+        | 'invalidValue'
+        | 'pickNotAllowed'
+        | 'addressInFile'
+        | 'addressNotPublic'
+        | 'folderNotWritable'
+        | 'malformedPick'
+        | 'notOnePick'
+        | 'destinationIsPick';
+      block: string;
+      field: AutomationField;
+    }
+  | { refusal: 'pickWrongShape'; block: string; field: AutomationField; pick: string; needs: 'text' | 'list' | null }
   | { refusal: 'unknownChoice' | 'choiceForOtherFolder'; block: string; field: AutomationField; choice: string }
   | { refusal: 'malformedLine' | 'repeatedLine'; index: number }
   | { refusal: 'lineToUnknownBlock'; index: number; id: string }

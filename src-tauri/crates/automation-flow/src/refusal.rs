@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 
+use crate::blocks::ResultShape;
 use crate::values::BlockId;
 
 /// A field a block or the file holds, by its key in the file.

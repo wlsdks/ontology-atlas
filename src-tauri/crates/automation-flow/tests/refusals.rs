@@ -189,11 +189,11 @@ fn each_refusal_names_the_block_and_the_field() {
         (
             "a pick of a block on another way of a branch",
             file(
-                &[START, READ, AI, BRANCH, ASK, "  - id: today\n    kind: make\n    what: today-line\n    content: ${ask}\n"].concat(),
-                &["go -> read", "read -> think", "think -> fork", "fork.yes -> ask", "fork.no -> today"],
+                &[START, READ, AI, BRANCH, DRAFT, "  - id: today\n    kind: make\n    what: today-line\n    content: ${draft}\n"].concat(),
+                &["go -> read", "read -> think", "think -> fork", "fork.yes -> draft", "fork.no -> today"],
                 &["think"],
             ),
-            vec![Refusal::PickNotBefore { block: id("today"), field: Field::Content, pick: id("ask") }],
+            vec![Refusal::PickNotBefore { block: id("today"), field: Field::Content, pick: id("draft") }],
         ),
         (
             "a pick of a block that does not exist",

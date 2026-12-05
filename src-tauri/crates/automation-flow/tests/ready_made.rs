@@ -161,8 +161,11 @@ fn a_value_yaml_could_misread_is_written_so_it_reads_back_the_same() {
         "    kind: start\n",
         "    when: by-hand\n",
         "  - id: \"true\"\n",
+        "    kind: read\n",
+        "    what: changed-files\n",
+        "  - id: \"yes\"\n",
         "    kind: ask-me\n",
-        "    question: \"- yes: {really} ${null}?\"\n",
+        "    question: \"- yes: {really} ${true}?\"\n",
         "  - id: post\n",
         "    kind: connect\n",
         "    action: send\n",
@@ -172,7 +175,8 @@ fn a_value_yaml_could_misread_is_written_so_it_reads_back_the_same() {
         "    tries: 3\n",
         "lines:\n",
         "  - null -> true\n",
-        "  - true -> post\n",
+        "  - true -> yes\n",
+        "  - yes -> post\n",
         "---\n",
     );
     let automation = judge(text, FolderKind::Codebase).unwrap();

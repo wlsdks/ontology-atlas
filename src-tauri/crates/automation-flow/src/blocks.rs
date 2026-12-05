@@ -487,6 +487,38 @@ impl ResultShape {
     }
 }
 
+impl Step {
+    /// What a later block can pick of this one's result: a list, a text, or nothing (a Start, a
+    /// Branch, an Ask me and a send leave no result).
+    pub fn result(&self) -> Option<ResultShape> {
+        match self {
+            Self::Start { .. } | Self::Branch { .. } | Self::AskMe { .. } => None,
+            Self::Connect(Connect::Send { .. } | Connect::SendToAddress { .. }) => None,
+            Self::Connect(Connect::Fetch { .. }) => Some(ResultShape::List),
+            Self::Read { what } => Some(match what {
+                ReadWhat::Process { .. } | ReadWhat::NamedFile { .. } => ResultShape::Text,
+                _ => ResultShape::List,
+            }),
+            Self::AiStep(step) => Some(step.result),
+            // A For each's result is the item it is on; a Make's is what it made.
+            Self::ForEach { .. } | Self::Make { .. } => Some(ResultShape::Text),
+        }
+    }
+
+    /// The shape a field of this block needs of what it picks; `None` when any result will do.
+    pub(crate) fn needs(&self, field: Field) -> Option<ResultShape> {
+        let needs_list = match (self, field) {
+            (Self::ForEach { .. }, Field::Over) => true,
+            (Self::Branch { test }, Field::Subject) => matches!(
+                test,
+                BranchTest::ListEmpty { .. } | BranchTest::ListLongerThan { .. }
+            ),
+            _ => false,
+        };
+        needs_list.then_some(ResultShape::List)
+    }
+}
+
 /// What a Make block leaves in the folder. `content` is what it is made from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
