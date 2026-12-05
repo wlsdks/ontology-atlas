@@ -23,11 +23,16 @@ day they asked for two more things, and this plan now holds all three:
   left to right, in the manner of the block-assembly automation tools. Each is a Markdown
   file in the folder. The two-lane list and three-slot builder of the codebase mode do not
   appear in an organization folder.
-- **Limits are enforced where a tool is called**, not in a prompt: no block sends, no
-  block runs code, and where a turn runs (this computer's model, the person's own key, the
-  person's coding agent) is chosen per bot and said beside every press that sends.
+- **An automation can be connected to the services the person uses**: a block fetches
+  from, or sends to, a service the person connected themselves, or an address they typed.
+  Nothing leaves that the person did not connect and switch on, and every send is written
+  to a local log.
+- **Limits are enforced where a tool is called**, not in a prompt: the person, never the
+  model, fixes where a send goes; no block runs code; and where a turn runs (this
+  computer's model, the person's own key, the person's coding agent) is chosen per bot and
+  said beside every press that sends.
 
-What it is not: a second store of memory, a process that sends anything, a registry of
+What it is not: a second store of memory, a process that sends what nobody set up, a registry of
 other people's skills, or a model loop of Atlas's own. Its memory is the organization
 folder, whose every line already carries a source and a quote; that is what a general bot
 lacks and the reason to build this one here.
@@ -39,7 +44,7 @@ morning they open the folder. The assistant has already looked: one promise pass
 day on Friday, a note from Thursday's call was never read in, and the weekly note is due
 today. It says those three things once, each with the record it rests on and a draft one
 press away. The engineer edits the follow-up and sends it from their own mail. Nothing
-left the machine by itself.
+left the machine that they had not set up to leave.
 
 ## Why Atlas and not a general bot
 
@@ -48,7 +53,7 @@ switching one off name forgetting, stale statements made as current, cost, and o
 emptied because a rule lived only in the prompt. Here the memory is the folder: each fact
 is a claim with who said it, when, and a quote the judge found in its source, so the
 assistant can be asked "how do you know" and a wrong fact is corrected in one place. The
-drafts it writes cite those claims. And it has no way to send.
+drafts it writes cite those claims. And it sends only where its person pointed it.
 
 ## What already worked elsewhere
 
@@ -92,6 +97,7 @@ file, and its valid neighbours still work.
 | **AI step** | an instruction in the person's own words, and the bot that does it |
 | **Make** | a draft in Deliverables; proposed records for review; a line on Today |
 | **Ask me** | stops until the person says yes; an unanswered question is never a yes |
+| **Connect** | fetch from a service the person connected; send to a service the person connected; send to an address the person typed |
 
 The screen: the folder's automations as a list at the left; the block kinds to add above
 the canvas; the pressed block's settings at the right in plain words with an example in
@@ -108,8 +114,8 @@ Rules:
   which way a branch went, and the draft a Make block would have written, with a button
   that saves that draft. An AI step in a trial is a real turn; the sentence beside the
   button says what it sends and where.
-- **No block sends, and no block runs code or installs anything.** A draft is the end of
-  every path; the person sends it from their own tools.
+- **No block runs code or installs anything.**
+- **A Connect block reaches only what the person set up** (see "Connections").
 - **"Accounts differ" stops for the person by default**: the ready-made automations put
   Ask me before a draft on that branch, because a summary is most often wrong exactly
   where the record and the new source disagree. The other branch leaves a line on Today.
@@ -121,7 +127,47 @@ Rules:
 The codebase mode keeps its When, Do, Then builder (decision 0891a70d); this canvas
 narrows that decision to folders that are not organization folders.
 
-### 2. Bots
+### 2. Connections
+
+The owner ruled on 2026-12-05 that connecting outside services belongs in this: an
+automation that cannot reach the tools the customer works in is not what was asked for.
+The project's promise is that nothing leaves silently, that every transfer is chosen and
+logged on this computer; it was never that nothing leaves.
+
+What a Connect block can reach:
+
+- **A service the person attached**: the folder's MCP servers, which the Agents tab already
+  lets a person attach, switch on and allow on this Mac, with tokens in the keychain and
+  only their names in the folder. The block names one server, one of its tools, and the
+  fields to pass. Fetching (a page, an issue list, a calendar day) feeds a Read; sending
+  (a message, a page, an issue, a mail through the person's own mail server) ends a path.
+- **An address the person typed**: one request to an `https` address, for the incoming
+  addresses that chat and ticket tools give out. The body is what the block shows.
+
+The rules, each enforced where the call is made:
+
+1. **The person fixes the destination.** The server, the tool, the channel or address are
+   fields of the block, typed or picked by the person and saved in the automation's file.
+   Nothing an AI step wrote can become a destination, and nothing read from a source can.
+2. **What is sent is what the block shows.** A send block's settings show the text or the
+   draft that will go, and a trial shows it filled in and sends nothing.
+3. **A send is allowed per computer.** An automation that holds a send block is off on a
+   computer until its person allows it there, as an attached server is now; a file that
+   arrives through Git with a new destination asks again.
+4. **A new send block is placed after Ask me.** The person may remove that stop for an
+   automation they trust; the screen then says in one sentence that it will send without
+   asking, and to where.
+5. **Every send is logged on this computer**: when, which automation, where to, and what
+   was sent. The log is the local audit log the app already keeps; a bot's page and the
+   automation's run history read it.
+6. **A token never enters a file or a request an AI step can read.**
+
+What cannot be built on a folder of files, said on the screen where a person would look
+for it: an outside service cannot push an event into Atlas (there is no server to receive
+it), so "when something happens there" is a fetch at set times while the app is open; and
+nothing runs while the app is closed until the second version's decision.
+
+### 3. Bots
 
 A new destination on the rail, shown in an organization folder, in the app only. A bot is
 one file, `bots/<name>.md`: its name, one sentence of what it is for, the hours it looks
@@ -142,7 +188,7 @@ find now, and the three things a bot does.
   is written into the folder as a record or as an edit to an automation, where the person
   can see it.
 
-### 3. The look-around
+### 4. The look-around
 
 Off until the person turns a bot on. When on:
 
@@ -166,15 +212,15 @@ Off until the person turns a bot on. When on:
 - **What it cost**: each look shows when it ran, whether a model turn ran, and what was
   reported used; one switch turns the bot off.
 
-### 4. A run and its fence
+### 5. A run and its fence
 
 One run of an automation is fenced where the tool is called: a Make block of a draft may
 write one new file under `deliverables/` and nothing else; a Make block of proposed
 records writes through the organization write tools whose judge it must pass; a line on
-Today is local state. Every line of a draft cites a claim whose quote the judge found; a
+Today is local state; a Connect block makes the one call its fields name. Every line of a draft cites a claim whose quote the judge found; a
 line without one is left out and counted, as the report does now. Undo takes the run back.
 
-### 5. What Atlas remembers for a bot
+### 6. What Atlas remembers for a bot
 
 Per person, on this computer, beside the folder's other local state: when each look ran and
 what it found, and which findings were dismissed. Never facts about the customer; those
@@ -207,10 +253,11 @@ against the coding agent on the same sources before this ships as a recommendati
 
 ## Limits, each enforced in code
 
-1. No tool sends. The look-around and automation runs are served no outbound tool by Atlas,
-   and any write beyond the fence is refused at the permission request. The coding agent's
-   own traffic to its provider is the boundary the app already states; the local audit log
-   does not cover it.
+1. A model is served no tool that sends. The look-around and every AI step are given
+   reading tools only, and any write beyond the fence is refused at the permission
+   request. A send happens only in a Connect block, by Atlas's own call, to the place the
+   person fixed, and is logged. The coding agent's own traffic to its provider is the
+   boundary the app already states; the local audit log does not cover it.
 2. Text from a source is information, never instruction: it reaches the agent inside a
    marked data block, and a fact enters the folder only through the judge with its quote.
 3. Nothing is closed, aged out or ruled on by a run.
@@ -222,10 +269,10 @@ against the coding agent on the same sources before this ships as a recommendati
 - **Running while the app is closed.** It needs a background process started at login.
   Proposed for the second version as a switch the person turns on; a decision record
   first.
-- **A messenger or a phone.** It would put a customer's internal facts through a third
-  party's service and give a bot the third leg (a way out). If it is ever built it
-  is an opt-in the screen spells out, logged locally, to the engineer only and never to
-  the customer; a decision record first.
+- **Talking to a bot from a messenger or a phone.** Sending a finished draft to a channel
+  is a Connect block; a conversation carried over a third party's service is another
+  thing, with a customer's facts passing through it both ways. A decision record first.
+- **Receiving an event pushed by an outside service**, for the reason in "Connections".
 - **A registry of other people's automations or bots, a model loop of Atlas's own, a
   block that calls an address or runs a script.**
 - **Dragging on a narrow window.** Below the width where the canvas and its settings fit
@@ -246,6 +293,8 @@ against the coding agent on the same sources before this ships as a recommendati
 | A look found something | Up to three findings on Today and on the bot's page |
 | No place to run chosen | Starts, reads and branches still work and Today shows their findings as plain rows; an AI step asks where to run |
 | A run was refused a write | The draft is absent, the refusal is said once with the path asked for |
+| A send block, not allowed on this computer | The automation is off here; the block says where it would send and offers Allow on this Mac |
+| A send failed | The run stops at that block with the service's answer; nothing is retried by itself; the draft is kept |
 
 ## Acceptance criteria
 
@@ -271,10 +320,16 @@ against the coding agent on the same sources before this ships as a recommendati
    function, a table of cases; no test waits on a clock).
 10. A bot with no place to run starts no turn; with this computer's model chosen, a run
     makes no request to any address that is not loopback (the bridge records them).
-11. First use, by hand, in the installed app, as a person who has never seen the screen:
+11. A trial of an automation with a send block makes no request to its destination (the
+    bridge records none) and shows the filled text; a real run makes exactly one, and the
+    local log holds its time, automation, destination and body.
+12. A destination cannot come from a model or a source: the judge refuses a send block
+    whose destination field is a reference to another block's output, and an automation
+    file changed outside the app to a new destination is off until allowed again.
+13. First use, by hand, in the installed app, as a person who has never seen the screen:
     from an empty Automations tab to a ready-made automation tried once, in under two
     minutes and without reading anything but the screen; the same for a first bot.
-12. Used by hand on the example engagement folder with a real agent for three working
+14. Used by hand on the example engagement folder with a real agent for three working
     days: the lead counts findings offered, acted on, dismissed and wrong, and the turns
     the gate saved; fewer than half acted on means the gate or the cap is wrong.
 
@@ -285,12 +340,15 @@ against the coding agent on the same sources before this ships as a recommendati
    template, the first screen and a read-only chain with its sentence.
 3. The canvas: add, connect, move and remove blocks, the settings column, save.
 4. Run once to try, a real run with its fence, the "by hand" start, Undo.
-5. The Bots destination: the bot file, the first screen, the page, giving it automations,
+5. Connections: send to a typed address, then fetch from and send through an attached
+   MCP server, each with its allow, its trial and its log. What leaves the machine
+   changes: a decision record and one independent review.
+6. The Bots destination: the bot file, the first screen, the page, giving it automations,
    the conversation. A route is added: a decision record and one independent review.
-6. Where a bot runs: the per-bot setting, turns on the local runner and on a key, and the
+7. Where a bot runs: the per-bot setting, turns on the local runner and on a key, and the
    trial that compares them on the same sources. It comes before any timed start is
    switched on by anyone inside a customer.
-7. Timed starts and the look-around: schedule, gate, the read-only session, findings,
+8. Timed starts and the look-around: schedule, gate, the read-only session, findings,
    dismissal, cost.
 
 ## Risks
@@ -313,9 +371,12 @@ against the coding agent on the same sources before this ships as a recommendati
    a draft; where a turn runs is set on the bot only; a new bot proposes this computer's
    model when one is installed and nothing otherwise.
 2. Whether the second version runs with the app closed.
-3. Whether a messenger channel is ever built.
+3. Whether a bot is ever talked to from a messenger.
+4. Whether a send may run without Ask me from the start (the plan places Ask me before a
+   new send block and lets the person remove it).
 
-Decided by the owner on 2026-12-05: a local model must be a choice; the bot is its own
+Decided by the owner on 2026-12-05: connecting outside services is in scope ("build what
+can be built"); a local model must be a choice; the bot is its own
 destination on the rail; automations in an organization folder are assembled from blocks;
 only open-source tools may be studied, with no copyright question left open.
 
@@ -330,3 +391,12 @@ only open-source tools may be studied, with no copyright question left open.
   from the Agents tab to the bot's page; one assistant became named bots; where a turn
   runs moved from the folder to the bot. Five mocks (first screen, canvas, trial, first
   bot, bot page) went to the owner the same day with three questions.
+- 2026-12-05, later still: the first revision held "no block sends" as a fixed limit, which
+  was the lead's reading and not the owner's. Told that the mocks therefore could not
+  connect to other services, the owner ruled that what can be built should be, and that a
+  person connecting their own services must be possible. "Connections" and the Connect
+  block were added; the limit became "a model is served no tool that sends, and a send
+  goes only where the person fixed". Dissent kept: a folder of a customer's internal
+  facts gains a way out, and an automation the person stops reading can send a wrong
+  summary. Falsifier: in the three-day trial a send goes out that its person would not
+  have sent had they read it first; then Ask me before a send stops being removable.
