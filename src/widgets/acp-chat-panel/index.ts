@@ -24,4 +24,4 @@ export {
   useOrganizationAgent,
   type OrganizationRequestKind,
 } from './model/organization-turn/use-organization-agent';
-export { useOrganizationShapeRefresh } from './model/organization-turn/use-organization-shape-refresh';
+export { useOrganizationRequestPress } from './model/organization-turn/use-organization-request-press';

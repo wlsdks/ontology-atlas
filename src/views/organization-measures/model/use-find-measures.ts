@@ -16,7 +16,7 @@ import {
   organizationTurnScope,
   turnToolEvents,
   useOrganizationAgent,
-  useOrganizationShapeRefresh,
+  useOrganizationRequestPress,
   type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
@@ -55,13 +55,11 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
   const toast = useToast();
   const { markSelfWrite } = useLocalVaultActions();
   const agent = useOrganizationAgent(rootPath);
-  const refreshShapeFile = useOrganizationShapeRefresh();
+  const { preparing, prepare } = useOrganizationRequestPress(rootPath);
   const owner = `measures:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);
   const folderTurnActive = useActiveTurn(folder) !== null;
 
-  const pressingRef = useRef(false);
-  const [preparing, setPreparing] = useState<string | null>(null);
   const startingRef = useRef<FindRequest | null>(null);
   const [starting, setStarting] = useState<FindRequest | null>(null);
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
@@ -75,7 +73,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
 
   const here = (path: string | null) => path !== null && path === rootPath;
   /** This screen's own request, from the press until the read after its turn. */
-  const finding = here(preparing) || here(starting?.rootPath ?? null) || here(ownTurn);
+  const finding = preparing || here(starting?.rootPath ?? null) || here(ownTurn);
   const running = finding || here(turnRootPath) || folderTurnActive;
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath);
   const connecting = !dockReady && agent.route !== 'unavailable';
@@ -92,30 +90,29 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
   }, [folder, setDockOpen, snapshot]);
 
   const press = useCallback(async () => {
-    if (!rootPath || !dockReady || running || pressingRef.current) return;
-    pressingRef.current = true;
-    setPreparing(rootPath);
-    try {
+    if (!rootPath || !dockReady || running) return;
+    const read = async (): Promise<FindRequest | null> => {
       const today = todayStamp();
       const [overview, before] = await Promise.all([nativeOrganizationOverview(rootPath, today), nativeOrganizationMeasures(rootPath, today)]);
-      if (!overview || openRootRef.current !== rootPath) return;
-      if (!(await refreshShapeFile())) return;
+      if (!overview) return null;
       const sources = sourcesForMeasures(overview, before);
       const text = buildFindMeasuresRequest({ vaultRoot: rootPath, goals: goalsToSearch(overview, before), sources, locale });
-      const next: FindRequest = { rootPath, text, sources, before: before ?? NOTHING, questionsBefore: goalQuestions(overview) };
+      return { rootPath, text, sources, before: before ?? NOTHING, questionsBefore: goalQuestions(overview) };
+    };
+    const send = (next: FindRequest) => {
       // The ref too: a session already ready starts the turn before the next render.
       startingRef.current = next;
       setStarting(next);
-      setSentSources(sources);
+      setSentSources(next.sources);
       setArrived(null);
-      start(text, t('measures.findLine', { count: sources.length }), 'find-measures');
+      start(next.text, t('measures.findLine', { count: next.sources.length }), 'find-measures');
+    };
+    try {
+      await prepare(rootPath, read, send);
     } catch {
       toast.show(t('readFailed'), 'error');
-    } finally {
-      pressingRef.current = false;
-      setPreparing(null);
     }
-  }, [dockReady, locale, refreshShapeFile, rootPath, running, start, t, toast]);
+  }, [dockReady, locale, prepare, rootPath, running, start, t, toast]);
 
   // A request the session did not start, or one the person closed the dock on, is taken back.
   const openingNonce = agent.openingRequest?.nonce ?? null;

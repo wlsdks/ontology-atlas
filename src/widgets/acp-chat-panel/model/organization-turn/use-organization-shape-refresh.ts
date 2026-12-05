@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState } from '@/entities/vault-session';
@@ -11,16 +11,14 @@ import { useToast } from '@/shared/ui';
  * app's text. Opening or reading a folder never calls it. A file that held another text is replaced
  * and one quiet toast names it; an absent one is written and a current one left, both unsaid. It
  * answers whether the request may go: false after a write that failed, which the toast says in the
- * folder's write-failure words, and while an earlier press is still refreshing.
+ * folder's write-failure words. A press reaches it only through `useOrganizationRequestPress`.
  */
 export function useOrganizationShapeRefresh(): () => Promise<boolean> {
   const t = useTranslations('organization');
   const toast = useToast();
   const { handle } = useLocalVaultState('handle');
-  const refreshingRef = useRef(false);
   return useCallback(async () => {
-    if (!handle || refreshingRef.current) return false;
-    refreshingRef.current = true;
+    if (!handle) return false;
     try {
       if ((await refreshOrganizationShapeFile(handle)) === 'replaced') {
         toast.show(t('shapeFileReplaced', { file: ORGANIZATION_TEMPLATE_PATH }), 'info');
@@ -29,8 +27,6 @@ export function useOrganizationShapeRefresh(): () => Promise<boolean> {
     } catch {
       toast.show(t('errors.failed'), 'error');
       return false;
-    } finally {
-      refreshingRef.current = false;
     }
   }, [handle, t, toast]);
 }

@@ -5,11 +5,12 @@ const world = vi.hoisted(() => ({
   started: [] as Array<{ text: string; shown: string; kind: string }>,
   refreshes: [] as boolean[],
   route: 'agent' as string,
+  marked: [] as string[],
 }));
 
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/shared/ui', () => ({ useToast: () => ({ show: vi.fn() }) }));
-vi.mock('@/entities/vault-session', () => ({ useLocalVaultActions: () => ({ markSelfWrite: vi.fn() }) }));
+vi.mock('@/entities/vault-session', () => ({ useLocalVaultActions: () => ({ markSelfWrite: (slug: string) => world.marked.push(slug) }) }));
 vi.mock('@/features/work-run', () => ({
   turnScreen: () => 'measures',
   useActiveTurn: () => null,
@@ -24,9 +25,13 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', () => ({
   }),
   nativeOrganizationMeasures: async () => ({ goals: [], goalsWithout: [{ slug: 'organization/goals/faster', title: 'Faster' }] }),
 }));
-vi.mock('@/widgets/acp-chat-panel', () => ({
-  organizationDocumentSlug: () => null,
-  organizationDocumentWritten: () => null,
+// The real press guard, over a shape-file refresh that answers from `world`.
+vi.mock('@/widgets/acp-chat-panel/model/organization-turn/use-organization-shape-refresh', () => ({
+  useOrganizationShapeRefresh: () => async () => world.refreshes.shift() ?? true,
+}));
+vi.mock('@/widgets/acp-chat-panel', async () => ({
+  organizationDocumentSlug: (path: string | null) => path?.replace(/^\/acme\//, '').replace(/\.md$/, '') ?? null,
+  organizationDocumentWritten: (event: { rawInput: { file_path: string } }) => event.rawInput.file_path.replace(/^\/acme\//, '').replace(/\.md$/, ''),
   organizationTurnScope: () => null,
   turnToolEvents: () => [],
   useOrganizationAgent: () => ({
@@ -38,7 +43,7 @@ vi.mock('@/widgets/acp-chat-panel', () => ({
     withdraw: vi.fn(),
     start: (text: string, shown: string, kind: string) => world.started.push({ text, shown, kind }),
   }),
-  useOrganizationShapeRefresh: () => async () => world.refreshes.shift() ?? true,
+  useOrganizationRequestPress: (await vi.importActual<typeof import('@/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press')>('@/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press')).useOrganizationRequestPress,
 }));
 
 import { useFindMeasures } from './use-find-measures';
@@ -52,6 +57,7 @@ describe('useFindMeasures', () => {
     world.started = [];
     world.refreshes = [];
     world.route = 'agent';
+    world.marked = [];
   });
 
   it('sends one request for two presses in a row, at the find door, naming the shape file and the goal', async () => {

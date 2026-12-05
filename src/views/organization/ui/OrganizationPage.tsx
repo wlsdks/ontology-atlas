@@ -50,7 +50,7 @@ import {
   turnToolEvents,
   useChatWidth,
   useOrganizationAgent,
-  useOrganizationShapeRefresh,
+  useOrganizationRequestPress,
   type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
@@ -184,7 +184,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const reading = pageTurnHere?.kind === 'read-sources'
     ? { sources: pageTurnHere.sent.size, read: pageTurnHere.read.size, written: pageTurnHere.written.size }
     : startingHere?.kind === 'read-sources' ? { sources: startingHere.sent.length, read: 0, written: 0 } : null;
-  const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
+  // Both requests hand the agent the shape file: a press reads, makes the file current, then sends.
+  const { preparing, prepare } = useOrganizationRequestPress(rootPath);
+  const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null || preparing;
   const { overview, failed, readNow } = useOrganizationOverview(
     mode === 'local' && !vaultLoading && organizationFolder ? rootPath : null,
     vault.manifest,
@@ -324,41 +326,41 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const toSend = useMemo(() => sourcesToSend(overview?.sourcesUnread ?? []), [overview]);
 
   const { start: startAgent } = agent;
-  const refreshShapeFile = useOrganizationShapeRefresh();
-  // Both requests hand the agent the shape file, so it is made the app's text first; a failed write sends nothing.
-  const send = useCallback(async (next: StartingRequest): Promise<boolean> => {
-    if (!(await refreshShapeFile())) return false;
+  const send = useCallback((next: StartingRequest) => {
     // The ref too: a session already ready starts the turn before the next render.
     startingRef.current = next;
     setStarting(next);
     if (next.kind === 'read-sources') setSentSources(next.sent);
     startAgent(next.text, next.shown);
-    return true;
-  }, [refreshShapeFile, startAgent]);
-  const startReading = async () => {
+  }, [startAgent]);
+  const startReading = () => {
     if (!rootPath || !overview || toSend.length === 0 || blockedReason) return;
-    // Measures are left out of the overview; a goal's names are read so the agent reuses them, and
-    // a failed read only leaves them out.
-    const measureNames = measureNamesByGoal(await nativeOrganizationMeasures(rootPath, todayStamp()).catch(() => null));
-    const text = buildReadSourcesRequest({
-      vaultRoot: rootPath,
-      sources: toSend,
-      documents: overview.documents.map((doc) => ({
-        slug: doc.slug,
-        type: doc.type,
-        title: doc.title,
-        holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '',
-        facts: factNames(doc.relations),
-        measures: measureNames.get(doc.slug) ?? [],
-      })),
-      locale,
-    });
-    void send({ rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview });
+    const read = async (): Promise<StartingRequest> => {
+      // Measures are left out of the overview; a goal's names are read so the agent reuses them, and
+      // a failed read only leaves them out.
+      const measureNames = measureNamesByGoal(await nativeOrganizationMeasures(rootPath, todayStamp()).catch(() => null));
+      const text = buildReadSourcesRequest({
+        vaultRoot: rootPath,
+        sources: toSend,
+        documents: overview.documents.map((doc) => ({
+          slug: doc.slug,
+          type: doc.type,
+          title: doc.title,
+          holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '',
+          facts: factNames(doc.relations),
+          measures: measureNames.get(doc.slug) ?? [],
+        })),
+        locale,
+      });
+      return { rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview };
+    };
+    void prepare(rootPath, read, send);
   };
   const repairable = overview ? problemsToRepair(overview.problems) : [];
   const startRepair = () => {
     if (!rootPath || !overview || repairable.length === 0 || blockedReason) return;
-    void send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), shown: t('repairLine', { count: repairable.length }), sent: [], before: overview });
+    const request: StartingRequest = { rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), shown: t('repairLine', { count: repairable.length }), sent: [], before: overview };
+    void prepare(rootPath, async () => request, send);
   };
   // A request the session did not start, or one the person closed the dock on, is taken back.
   const { withdraw } = agent;
@@ -420,7 +422,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       // Shape is judged by reading: one repair turn per press, in this dock, before the sentence.
       const toRepair = problemsToRepair(after.problems);
       if (pending.kind === 'read-sources' && completion.outcome === 'completed' && toRepair.length > 0) {
-        if (await send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before })) return;
+        const repair: StartingRequest = { rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before };
+        if (await prepare(startedIn, async () => repair, send)) return;
       }
       // The sentence of what changed waits on the list; the view the person is on stays theirs. An
       // address naming no view follows the folder, so the view it showed before the read is written.
@@ -436,7 +439,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         changePageTurn((current) => (current?.serial === serial ? null : current));
       }
     };
-  }, [agent.runtime?.label, agentName, changePageTurn, folder, locale, owner, readNow, replaceSearch, send, t, vault.handle?.name]);
+  }, [agent.runtime?.label, agentName, changePageTurn, folder, locale, owner, prepare, readNow, replaceSearch, send, t, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
@@ -553,7 +556,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       data-testid={testId}
       disabled={blockedReason !== null || toSend.length === 0}
       aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
-      onClick={() => void startReading()}
+      onClick={startReading}
       className={cn('gap-2', size === 'lg' ? TOUCH : 'atlas-touch-floor')}
     >
       {t('readSources')}
