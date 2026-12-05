@@ -267,21 +267,26 @@ pub(crate) struct FoundDocument {
 /// match, then the shorter title, then the map's order; at most [`FIND_ROWS_MAX`]. O(n · |title|).
 fn find_documents(query: &str, candidates: &[FindCandidate]) -> Vec<FoundDocument> {
     let query = NameQuery::new(query);
-    let mut found: Vec<(u8, usize, usize)> = candidates
+    let mut found: Vec<(u8, usize, usize, &FindCandidate)> = candidates
         .iter()
         .enumerate()
         .filter_map(|(at, candidate)| {
             let names = NodeNames::new(&candidate.title, None, std::iter::empty());
             let found = names.find(&query)?;
-            Some((found.tier.score(), candidate.title.chars().count(), at))
+            Some((
+                found.tier.score(),
+                candidate.title.chars().count(),
+                at,
+                candidate,
+            ))
         })
         .collect();
     found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
     found
         .into_iter()
         .take(FIND_ROWS_MAX)
-        .map(|(score, _, at)| FoundDocument {
-            slug: candidates[at].slug.clone(),
+        .map(|(score, _, _, candidate)| FoundDocument {
+            slug: candidate.slug.clone(),
             score,
         })
         .collect()
