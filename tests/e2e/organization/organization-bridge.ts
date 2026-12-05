@@ -85,6 +85,18 @@ export type OrganizationMeasuresJson = {
   goalsWithout: Array<{ slug: string; title: string }>;
 };
 
+/**
+ * What `organization_flow` answers for the crate's flow fixture folder on 2026-12-10: its golden
+ * file, a process with a manual's five steps and an observed three, a process with one account,
+ * and a work with no steps.
+ */
+const FIXTURE_FLOW = GOLDEN("organization-flow.json") as OrganizationFlowJson;
+
+type OrganizationFlowJson = {
+  processes: Array<{ slug: string; title: string; steps: Array<{ slug: string; layer: number; onlyWritten: boolean; [key: string]: unknown }>; arrows: Array<{ from: string; to: string; bases: string[]; [key: string]: unknown }>; [key: string]: unknown }>;
+  withoutSteps: Array<{ slug: string; title: string }>;
+};
+
 /** A report with nothing in any section: what a folder answers before anything differs or falls due. */
 export const NOTHING_TO_REPORT: OrganizationReportJson = {
   ...FIXTURE_REPORT,
@@ -159,6 +171,8 @@ export type OrganizationBridgeWindow = {
     measures: OrganizationMeasuresJson;
     /** While true, every `organization_measures` read fails. */
     measuresFail: boolean;
+    /** What `organization_flow` answers. */
+    flow: OrganizationFlowJson;
     /** Every hand write the page made, in order, and whether its Undo has run. */
     handWrites: Array<{ command: string; args: Record<string, unknown>; key: string; undone: boolean }>;
     /** While true, `organization_undo_hand_write` refuses as the crate does when a file changed since. */
@@ -185,6 +199,8 @@ export interface OrganizationBridgeOptions {
   measures?: OrganizationMeasuresJson;
   /** Every `organization_measures` read fails until `letMeasuresRead`. */
   measuresFail?: boolean;
+  /** Defaults to the crate's golden flow of its flow fixture folder. */
+  flow?: OrganizationFlowJson;
   /**
    * Answer `sourcesUnread` from the files the desktop fake holds under `sources/` at each read, as
    * the crate does for a folder with no documents to cite them.
@@ -203,12 +219,12 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail, flow }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __desktopFake?: { list(root: string): string[] | null };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, handWrites: [], undoRefused: false };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, flow, handWrites: [], undoRefused: false };
     /*
      * The shape's linking relations (`shape.rs` `RELATIONS`, the rows whose answer is a document):
      * what `organization_relation_choices` answers, in the table's order.
@@ -218,10 +234,12 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       ["unit", "part_of", ["unit"]], ["role", "in", ["unit"]], ["role", "reports_to", ["role"]],
       ["system", "owned_by", UNIT_OR_ROLE], ["system", "access_granted_by", UNIT_OR_ROLE],
       ["work", "done_by", UNIT_OR_ROLE], ["work", "uses", ["system"]], ["work", "needs", ["decision"]],
+      ["work", "part_of", ["work"]], ["work", "then", ["work"]],
       ["decision", "decided_by", UNIT_OR_ROLE], ["decision", "about", ["work", "system", "goal"]],
       ["commitment", "promised_by", UNIT_OR_ROLE], ["commitment", "promised_to", UNIT_OR_ROLE],
       ["commitment", "about", ["system", "work", "decision", "goal"]],
       ["goal", "wanted_by", UNIT_OR_ROLE], ["goal", "opposed_by", UNIT_OR_ROLE], ["goal", "pulls_against", ["goal"]],
+      ["goal", "changes", ["work"]],
     ];
     const FOLDERS: Record<string, string> = { unit: "units", role: "roles", system: "systems", work: "work", decision: "decisions", commitment: "commitments", goal: "goals" };
     const refuse = (reason: string) => new Promise((_, reject) => setTimeout(() => reject(reason), 40));
@@ -386,6 +404,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         if (state.measuresFail) return new Promise((_, reject) => setTimeout(() => reject("io: the folder could not be read"), 40));
         return later(structuredClone(state.measures));
       }
+      if (command === "organization_flow") return later(structuredClone(state.flow));
       if (command === "organization_deliverables") {
         const { items, documents } = state.deliverables;
         return later(structuredClone({ items, documents: items.flatMap((item) => (documents[item.path] ? [documents[item.path]] : [])) }));
@@ -472,6 +491,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     mapGraph: options.mapGraph ?? FIXTURE_MAP_GRAPH,
     measures: options.measures ?? FIXTURE_MEASURES,
     measuresFail: options.measuresFail ?? false,
+    flow: options.flow ?? FIXTURE_FLOW,
   });
 }
 

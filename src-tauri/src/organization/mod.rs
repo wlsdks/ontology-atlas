@@ -1,10 +1,11 @@
 //! The organization folder's commands: the Organization screen's one read, the brief before a
 //! meeting, the org chart, the report, the map (`map.rs`) and what a person makes by hand on it
-//! (`hand.rs`), the measures (`measures.rs`), the deliverables and each one judged line by line,
-//! the judge of an agent's write, a person's ruling and its Undo, and the read log. The rules
+//! (`hand.rs`), the measures (`measures.rs`), each process's flow (`flow.rs`), the deliverables
+//! and each one judged line by line, the judge of an agent's write, a person's ruling and its Undo, and the read log. The rules
 //! are `organization_documents`; reads run on the folder's read pool, and every write goes
 //! through the path a person's save takes, checked against the version that was read.
 
+pub(crate) mod flow;
 pub(crate) mod hand;
 pub(crate) mod map;
 pub(crate) mod measures;

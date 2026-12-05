@@ -695,6 +695,98 @@ export async function nativeOrganizationMeasures(rootPath: string, today: string
   return invoke<OrganizationMeasures>('organization_measures', { rootPath, today });
 }
 
+/** A standing answer that names a document, with the bases of the claims behind it. */
+export interface FlowLink {
+  slug: string;
+  title: string;
+  bases: Basis[];
+}
+
+/** A standing literal answer, with the bases of the claims behind it. */
+export interface FlowValue {
+  value: string;
+  bases: Basis[];
+}
+
+/** One step of a process, as `organization_flow` places it. */
+export interface FlowStep {
+  slug: string;
+  title: string;
+  /** The longest way from a first step, returns left out; a first step is 0. */
+  layer: number;
+  doers: FlowLink[];
+  /** The first doer's slug: the row the step is drawn in; `null` in the "not known" row. */
+  row: string | null;
+  systems: FlowLink[];
+  takes: FlowValue[];
+  /** What the step rests on: its `part_of`, its arrows and its doers. */
+  bases: Basis[];
+  /** Only written claims, and a seen arrow goes around it. */
+  onlyWritten: boolean;
+  noDoer: boolean;
+}
+
+/** A `then` between two steps, every claim of it gathered. */
+export interface FlowArrow {
+  from: string;
+  to: string;
+  bases: Basis[];
+  conditions: Array<{ basis: Basis; if: string }>;
+  onlyWritten: boolean;
+  /** No written claim, in a process that has written arrows. */
+  onlySeenOrSaid: boolean;
+  /** It goes back to a step on the way to its start. */
+  returns: boolean;
+  /** The steps of the written way it goes around, in order. */
+  skips: string[];
+}
+
+/** A decision a step needs, with its thresholds and who decides. */
+export interface FlowGate {
+  step: string;
+  slug: string;
+  title: string;
+  thresholds: FlowValue[];
+  thresholdsDiffer: boolean;
+  decidedBy: FlowLink[];
+  decidedByDiffers: boolean;
+}
+
+/** One process: its steps in order, the rows they sit in, the arrows, gates and what hangs on it. */
+export interface ProcessFlow {
+  slug: string;
+  title: string;
+  steps: FlowStep[];
+  /** The doers in the order a case first reaches them; `null` is the "not known" row. */
+  rows: Array<{ slug: string; title: string } | null>;
+  arrows: FlowArrow[];
+  gates: FlowGate[];
+  /** Open commitments about the process, a step, or a system a step uses: past due first. */
+  commitments: Array<{ slug: string; title: string; about: string; due: string | null; state: string | null; pastDue: boolean }>;
+  /** The goals that change the process or a step, each measure with its latest value, target and verdict. */
+  goals: Array<{
+    slug: string;
+    title: string;
+    changes: string[];
+    measures: Array<{ name: string; unit: string | null; latest: number | null; latestWhen: string | null; target: { bound: 'at_most' | 'at_least'; value: number } | null; verdict: MeasureVerdictKind }>;
+  }>;
+  /** The folder's own number of steps per basis, and each `steps` answer that differs from it with the bases it differs in. */
+  count: { byBasis: Array<{ basis: Basis; steps: number }>; differingClaims: FlowValue[] };
+}
+
+/** Every process of the folder, the most steps first, and the work that has no steps yet. */
+export interface OrganizationFlow {
+  processes: ProcessFlow[];
+  withoutSteps: Array<{ slug: string; title: string }>;
+}
+
+/** The flow of every process of the folder at `rootPath` on `today` (`YYYY-MM-DD`); `null` outside the installed app. */
+export async function nativeOrganizationFlow(rootPath: string, today: string): Promise<OrganizationFlow | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationFlow>('organization_flow', { rootPath, today });
+}
+
 /**
  * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
  * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a
