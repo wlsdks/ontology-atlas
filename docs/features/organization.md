@@ -469,7 +469,9 @@ fails after a good one says so in one quiet line and keeps what was read.
   measure is selected on arrival; the arrow keys move the selection.
 - **The run chart**, at the right: time across, value up. Each value is a
   dot in the folder's basis mark (a page for written, a speech mark for said,
-  an eye for seen), the baseline ringed; the target is a level line ending in
+  an eye for seen), the baseline ringed, the pressed one its own ring drawn
+  stronger; the line stops the same short gap off every mark's outermost ring
+  and runs through none; the target is a level line ending in
   a tick at its judged day, or running to the edge when it has none; a day on
   which what is counted changed is a break in the line; today is a faint tick
   on the time axis, named today unless that word would touch the first or last
