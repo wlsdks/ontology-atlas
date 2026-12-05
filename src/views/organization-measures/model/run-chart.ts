@@ -9,6 +9,8 @@ export interface RunChartBox {
   inset: { top: number; right: number; bottom: number; left: number };
   /** How far apart two values of one day stand, centre to centre. */
   sameDaySpread: number;
+  /** Room inside the axes, so a mark at either end of a range stands clear of them. */
+  breathing?: { x: number; y: number };
 }
 
 export interface RunChartDot {
@@ -120,8 +122,9 @@ export function runChartGeometry(measure: OrganizationMeasure, today: string, bo
     last += 1;
   }
   const valueRange = niceValueRange([...readings.map((reading) => reading.value), ...(target ? [target.value] : [])]);
-  const x = (day: number) => plot.left + ((day - first) / (last - first)) * (plot.right - plot.left);
-  const y = (value: number) => plot.bottom - ((value - valueRange.low) / (valueRange.high - valueRange.low)) * (plot.bottom - plot.top);
+  const room = box.breathing ?? { x: 0, y: 0 };
+  const x = (day: number) => plot.left + room.x + ((day - first) / (last - first)) * (plot.right - plot.left - 2 * room.x);
+  const y = (value: number) => plot.bottom - room.y - ((value - valueRange.low) / (valueRange.high - valueRange.low)) * (plot.bottom - plot.top - 2 * room.y);
 
   const byDay = new Map<number, number[]>();
   readings.forEach((reading, index) => {

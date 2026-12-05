@@ -17,6 +17,8 @@ const PRESS_RADIUS = 15;
 /** Two values of one day stand this far apart, and value labels at least this far. */
 const SAME_DAY_SPREAD = 22;
 const LABEL_GAP = 14;
+/** Room inside the axes: the first and last dots stand clear of the value axis and the edge. */
+const BREATHING = { x: 24, y: 12 };
 
 /** The small copy beside a list row. */
 const SPARK_BOX: RunChartBox = { width: 72, height: 24, inset: { top: 3, right: 3, bottom: 3, left: 3 }, sameDaySpread: 3 };
@@ -104,7 +106,7 @@ export function RunChart({ measure, today, drawKey, selected, onPress, words, la
 }) {
   const { ref, width } = useBoxWidth();
   const chart = width > 0
-    ? runChartGeometry(measure, today, { width, height: FULL_HEIGHT, inset: FULL_INSET, sameDaySpread: SAME_DAY_SPREAD }, LABEL_GAP)
+    ? runChartGeometry(measure, today, { width, height: FULL_HEIGHT, inset: FULL_INSET, sameDaySpread: SAME_DAY_SPREAD, breathing: BREATHING }, LABEL_GAP)
     : null;
   return (
     <figure ref={ref} aria-label={label} data-testid="measure-chart" className="relative m-0 w-full min-w-0" style={{ height: FULL_HEIGHT }}>

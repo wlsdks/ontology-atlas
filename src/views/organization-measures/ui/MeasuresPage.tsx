@@ -12,6 +12,7 @@ import { amountText, type MeasureFormat, type MeasuresTranslate } from '../model
 import { listedMeasures, shownMeasure } from '../model/measure-selection';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
 import { MeasureList } from './MeasureList';
+import { RunChart, type RunChartWords } from './RunChart';
 
 type MeasuresState = 'loading' | 'reading' | 'failed' | 'rows';
 
@@ -42,6 +43,14 @@ export function MeasuresPage() {
   const listed = useMemo(() => (read.value ? listedMeasures(read.value) : []), [read.value]);
   const [chosen, setChosen] = useState<string | null>(null);
   const shown = shownMeasure(listed, chosen);
+  // The reading pressed, for the measure it belongs to; another measure shows none.
+  const [pressed, setPressed] = useState<{ key: string; index: number } | null>(null);
+  const pressedIndex = shown && pressed?.key === shown.key ? pressed.index : null;
+  const select = useCallback((key: string) => {
+    setChosen(key);
+    setPressed(null);
+  }, []);
+  const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline') }), [format, t]);
 
   const state: MeasuresState = vaultLoading ? 'loading' : read.failed ? 'failed' : read.value ? 'rows' : 'reading';
 
@@ -79,7 +88,7 @@ export function MeasuresPage() {
               ) : null}
               <div className="grid min-w-0 gap-8 @[48rem]/measures:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
                 <nav aria-label={t('measures.title')} className="min-w-0 @[48rem]/measures:sticky @[48rem]/measures:top-19 @[48rem]/measures:self-start">
-                  <MeasureList measures={read.value} selected={shown?.key ?? null} onSelect={setChosen} today={today} amount={amount} />
+                  <MeasureList measures={read.value} selected={shown?.key ?? null} onSelect={select} today={today} amount={amount} />
                 </nav>
                 <section aria-labelledby="measure-name" className="flex min-w-0 flex-col gap-4">
                   {shown ? (
@@ -93,7 +102,28 @@ export function MeasuresPage() {
                           {shown.measure.counted}
                         </p>
                       ) : null}
+                      {shown.measure.target ? (
+                        <p data-testid="measure-target" className="flex min-w-0 flex-wrap gap-x-3 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
+                          <span>
+                            {t(shown.measure.target.bound === 'at_least' ? 'measures.targetAtLeast' : 'measures.targetAtMost', {
+                              amount: amount(shown.measure.target.value, shown.measure.unit),
+                            })}
+                          </span>
+                          {shown.measure.target.judged ? <span>{t('measures.judged', { date: format.date(shown.measure.target.judged) })}</span> : null}
+                        </p>
+                      ) : null}
                     </header>
+                  ) : null}
+                  {shown ? (
+                    <RunChart
+                      measure={shown.measure}
+                      today={today}
+                      drawKey={shown.key}
+                      selected={pressedIndex}
+                      onPress={(index) => setPressed({ key: shown.key, index })}
+                      words={chartWords}
+                      label={t('measures.chart', { name: shown.measure.name })}
+                    />
                   ) : null}
                 </section>
               </div>
