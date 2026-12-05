@@ -11,13 +11,14 @@ import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, TypeGlyphSvg, type MapPosition, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
+import { connectionsOf } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
 import { ofOpenFolder, shownSelection, type MapSelection } from '../model/map-selection';
 import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
 import { useHandWrites } from '../model/use-hand-writes';
 import { holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
 import { AddNodePopover } from './AddNodePopover';
-import { connectionsOf, DocumentPanel } from './DocumentPanel';
+import { DocumentPanel } from './DocumentPanel';
 import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
 import { MapKey } from './MapKey';
@@ -86,6 +87,7 @@ export function OrganizationMapPage() {
     [mapDocuments, read.value, selectedSlug],
   );
   const controls = useRef<OrganizationMapControls | null>(null);
+  const [mapLit, setMapLit] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   // Closing while the focus is in the panel hands it back to the document's button in the map's
   // list (or the canvas), before the panel and its focused control leave.
@@ -253,6 +255,7 @@ export function OrganizationMapPage() {
             typeLabel={typeLabel}
             label={t('map.label', { count: read.value.map.documents.length })}
             rightInsetPx={selectedDocument ? PANEL_INSET_PX : 0}
+            onLitChange={setMapLit}
             controlsRef={controls}
             onGroundDoublePress={canWrite ? ({ world, screen }) => openAdd(screen, world) : undefined}
             picking={mapPicking}
@@ -277,7 +280,7 @@ export function OrganizationMapPage() {
               </p>
             </div>
           ) : null}
-          <MapKey />
+          <MapKey lit={mapLit} />
           <MapZoomControls controls={controls} rightPx={(selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX} />
           {selectedDocument ? (
             <DocumentPanel

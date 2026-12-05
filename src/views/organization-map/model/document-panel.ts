@@ -1,0 +1,124 @@
+import type { Basis, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { OrganizationMapDocument, OrganizationMapLink } from '@/widgets/organization-map';
+
+/** One line meeting the pressed document, read from its side: the document at the other end and which way the line runs. */
+export interface Connection {
+  link: OrganizationMapLink;
+  neighbour: OrganizationMapDocument;
+  /** The line leaves the pressed document (it says this of the neighbour). */
+  outgoing: boolean;
+}
+
+/** The pressed document's lines, leaving it first, each set in link order. */
+export function connectionsOf(slug: string, links: readonly OrganizationMapLink[], documents: ReadonlyMap<string, OrganizationMapDocument>): Connection[] {
+  const leaving: Connection[] = [];
+  const arriving: Connection[] = [];
+  for (const link of links) {
+    const outgoing = link.from === slug;
+    if (!outgoing && link.to !== slug) continue;
+    const neighbour = documents.get(outgoing ? link.to : link.from);
+    if (neighbour) (outgoing ? leaving : arriving).push({ link, neighbour, outgoing });
+  }
+  return [...leaving, ...arriving];
+}
+
+/** One standing answer on a row. */
+export interface PanelAnswer {
+  /** The answer as the overview gives it: the target's title for a link, the literal otherwise. */
+  text: string;
+  /** The document at the line's other end, for an answer that links. */
+  neighbour: OrganizationMapDocument | null;
+  /** The firmest basis behind it, in the map's order (seen, written, said): the stroke its line takes. */
+  basis: Basis;
+}
+
+/** One relation of the pressed document: what stands now, and how many answers no longer do. */
+export interface PanelRow {
+  says: string;
+  /** Standing answers, in the overview's order; empty when only earlier ones remain. */
+  answers: PanelAnswer[];
+  /** A relation with one answer at a time holds more than one standing answer: the accounts differ. */
+  differs: boolean;
+  /** Answers replaced, ruled out or otherwise set aside: counted here, listed in Organization. */
+  earlier: number;
+}
+
+/** One source sentence behind the rows, printed once however many claims it backs. */
+export interface PanelSource {
+  source: string;
+  quote: string;
+  basis: Basis;
+  /** The newest day a claim cites it. */
+  when: string;
+  /** The `says` of each row it backs, in row order. */
+  backs: string[];
+}
+
+export interface DocumentPanelModel {
+  rows: PanelRow[];
+  /** Lines arriving at the pressed document. */
+  arriving: Connection[];
+  /** The newest distinct sentences, at most `SOURCES_SHOWN`. */
+  sources: PanelSource[];
+  /** Sentences beyond those shown, which Organization lists. */
+  moreSources: number;
+  openQuestions: number;
+}
+
+export const SOURCES_SHOWN = 3;
+
+/** The map's stroke order: the first basis present sets a line's stroke. */
+const FIRMNESS: readonly Basis[] = ['seen', 'written', 'said'];
+
+const firmest = (bases: readonly Basis[]): Basis => FIRMNESS.find((basis) => bases.includes(basis)) ?? 'seen';
+
+/**
+ * What the map's document panel shows, from the overview's reading of the document and the lines
+ * meeting it on the map. Each relation is one row of its standing answers; an answer set aside is
+ * only counted. A line leaving the document that no standing answer names (the overview not read
+ * yet, or a hand write the next read will carry) is still a row, so every leaving line is reachable
+ * once and only once. Source sentences are gathered once each, with the rows they back.
+ */
+export function documentPanelModel(document: OverviewDocument | null, connections: readonly Connection[]): DocumentPanelModel {
+  const leaving = connections.filter((connection) => connection.outgoing);
+  const rows: PanelRow[] = [];
+  const sources = new Map<string, PanelSource>();
+  for (const relation of document?.relations ?? []) {
+    const standing = relation.answers.filter((answer) => answer.standing);
+    const row: PanelRow = { says: relation.says, answers: [], differs: relation.one && standing.length > 1, earlier: relation.answers.length - standing.length };
+    for (const answer of standing) {
+      const claims = answer.claims.filter((claim) => claim.ruledOut === null);
+      const line = answer.to ? leaving.find(({ link }) => link.says === relation.says && link.to === answer.to) : undefined;
+      row.answers.push({ text: answer.answer, neighbour: line?.neighbour ?? null, basis: firmest(claims.map((claim) => claim.basis)) });
+      for (const claim of claims) {
+        if (!claim.quote) continue;
+        const key = `${claim.source}\u0000${claim.quote}`;
+        const known = sources.get(key);
+        if (!known) {
+          sources.set(key, { source: claim.source, quote: claim.quote, basis: claim.basis, when: claim.when, backs: [relation.says] });
+          continue;
+        }
+        if (claim.when > known.when) known.when = claim.when;
+        if (!known.backs.includes(relation.says)) known.backs.push(relation.says);
+      }
+    }
+    if (row.answers.length > 0 || row.earlier > 0) rows.push(row);
+  }
+  for (const { link, neighbour } of leaving) {
+    const named = rows.some((row) => row.says === link.says && row.answers.some((answer) => answer.neighbour?.slug === neighbour.slug));
+    if (named) continue;
+    const answer: PanelAnswer = { text: neighbour.title, neighbour, basis: firmest(link.bases) };
+    const row = rows.find((candidate) => candidate.says === link.says);
+    if (row) row.answers.push(answer);
+    else rows.push({ says: link.says, answers: [answer], differs: link.differs, earlier: 0 });
+  }
+  // Newest first; a stable sort keeps the reading order among sentences of one day.
+  const sentences = [...sources.values()].sort((a, b) => (a.when === b.when ? 0 : a.when > b.when ? -1 : 1));
+  return {
+    rows,
+    arriving: connections.filter((connection) => !connection.outgoing),
+    sources: sentences.slice(0, SOURCES_SHOWN),
+    moreSources: Math.max(0, sentences.length - SOURCES_SHOWN),
+    openQuestions: document?.openQuestions.length ?? 0,
+  };
+}

@@ -74,18 +74,32 @@ chart stays: it answers "who sits where", the map answers "what hangs on what".
 
 ## What is drawn
 
-**Nodes.** One per organization document: a quiet disc, a unit a rounded square, in neutral
-inks through `--organization-map-*` tokens, sized gently by how many lines meet it. Inside
-sits the type's glyph, the same seven the list already uses, so there is no second set of
-signs to learn; far out, the glyph gives way to a dot. Hue is kept for signals: a relation
-where accounts differ, a commitment past due.
+**Nodes.** One per organization document, in neutral inks through `--organization-map-*`
+tokens. Its outline names its family, three a person can name: who (unit, role) a rounded
+square, as an org chart boxes its seats; what is done and with what (work, system) a disc;
+what was decided, promised or wanted (decision, commitment, goal) a diamond. Inside sits the
+type's glyph, the same seven the list already uses, so there is no second set of signs to
+learn. Its size is how many lines meet it, one step per doubling (fewer than two, two or
+three, four to seven, eight or more), the busiest twice as wide as one nothing meets; at the
+size the map opens at, the smallest glyph is at least 12 pixels. Far out, the glyph gives way
+to a dot that keeps the outline and the size. Hue is kept for signals: a relation where
+accounts differ, a commitment past due.
 
-A node's label is its title. A role's holder is not drawn on the map: a person is not a node.
+A node's label is its title, on the map's own ground so no line runs through it, in three
+steps: a unit's strongest (the units anchor the picture), a document in the top size step
+next, the rest quiet. Room goes in that order of what matters, a document carrying a signal
+before the rest, larger marks before smaller; a title tries below, right, left and above its
+mark and keeps a clear gap from every other word and mark, so a quiet title gives way first.
+A role's holder is not drawn on the map: a person is not a node.
 
-**Lines.** One per standing answer that names another document. Its style is its basis: seen
-solid, written dashed, said dotted; with several, the first of those present. Its relation
-word shows on hover and for the focused node's lines. A line whose accounts differ carries
-the `≠` mark at its middle, in the organization's differ ink. A retired answer draws nothing.
+**Lines.** One per standing answer that names another document. At rest every line is one
+thin solid stroke in a quiet ink, whatever it rests on. A lit line (of the document under the
+pointer, under keyboard focus or pressed, and the line being drawn by hand) takes its basis:
+seen solid, written dashed, said dotted; with several, the first of those present. The pattern
+cross-fades in and out with the focus's easing, and the key shows the three strokes only
+while a line is lit. A pressed document names every lit line where there is room. A line whose
+accounts differ carries the `≠` mark at its middle, in the organization's differ ink, at rest
+and lit. A retired answer draws nothing.
 
 **Stubs.** A place the folder expects and has no answer for (not known) is a short open line
 leaving the node, ending in a small ring. A commitment past its due date wears the past-due
@@ -103,8 +117,9 @@ decides, promised or wants them). No hull is drawn in the first version.
 2. **Look.** The whole graph, fitted. Drag the ground to pan, scroll or pinch to zoom, drag a
    node and its neighbours follow.
 3. **Press a node.** It and what it touches stay lit, the rest recede; the compact panel at
-   the right inset shows the document's existing detail. Escape, or a press on the ground,
-   lets go.
+   the right inset shows the document's existing detail. When the node or a neighbour lies
+   under the panel, the camera glides them into the ground it leaves, panning first and
+   zooming out only as far as needed. Escape, or a press on the ground, lets go.
 4. **Make a node.** Double-press the ground, or Add at the top: pick a type, type a title,
    Enter. The document is written and the node stays where it was made, selected, with Undo
    in a toast.
@@ -269,3 +284,41 @@ from an agent.
   script they were typed in, and the dated name is left for a title with no letter or digit.
   Seen and left: only the last hand write can be undone, so a document made before a
   relation stays once the relation is undone, and the Map offers no way to delete it.
+- 2026-12-05: the owner looked at the Map on a real Korean folder of 54 documents and 84
+  lines and found it dizzying and hard to read, and said nothing had a basis for its size.
+  Counted at rest at 1440 by 900 before the change: 79 of 84 lines patterned, 16 titles a
+  line visibly ran through, the smallest glyph 7 pixels, marks 13 to 21 pixels across. Now a
+  line at rest is one thin quiet stroke whatever its basis, and the pattern belongs to lit
+  lines, cross-fading in and out; this overturns "its style is its basis" for lines at rest.
+  Titles stand on the map's own ground in three steps (units strongest), a mark's outline
+  names one of three families and its size one step per doubling of its lines (19 to 38
+  pixels across, the smallest glyph 12), the room a document keeps rises to
+  18 + 4·√degree, a pressed document names every lit line that has room, and the camera
+  glides a pressed document and its neighbours clear of the panel. Dissent: the whole map no
+  longer shows at a glance how much of it is hearsay; the basis waits for a press or a
+  hover. Falsifier: if a person reading a folder asks how much of the map rests on what
+  someone said, or presses document after document to find the said lines, the basis
+  returns at rest in a form that does not shimmer (one quiet ink step for said, say). Line
+  pairs that cross went from 55 to 61 with the larger room; the layout was not asked to
+  change.
+- 2026-12-05: titles at rest. The largest marks went unnamed (most-connected first left a
+  unit and a hub without room) and two titles could touch and read as one. Room now goes by
+  what matters (a unit, the top size step, a signal, the rest; larger step first), each title
+  tries eight places around its mark (a title that matters, a second ring a line out), and
+  every word keeps a third of a line clear of others and of marks. On the 54-document folder
+  at 1440 by 900: units and top-step documents without a title 0, title pairs closer than the
+  gap 0, titles over another mark 0, titles drawn 44 to 51. One past-due decision in the
+  densest knot stays unnamed: a unit's and two hubs' titles and three marks hold every place.
+  Falsifier: a capture where a quiet title holds the place a unit, hub or signalled title
+  needed.
+- 2026-12-05: the owner looked at a document's panel on a real Korean folder and found it
+  dizzying and hard to read. A commitment with five relations printed six blocks of four
+  lines, the same source sentence five times, every block at one weight, a state as its
+  raw word, a replaced answer as fully as the standing one, and Connected repeating every
+  leaving line. The panel is now short and core first: one table of the standing answers
+  (the relation's name in a quiet column, a linking answer as the button that walks to its
+  document, an answer set aside only counted as "1 earlier"), Arrives here for the lines
+  arriving, and each source sentence once, newest first, at most three, with the rows it
+  backs. Draw relation moved to the footer beside Open in Organization, so the content is
+  what the eye meets first. On the stubbed Korean commitment the panel went from 52 text
+  lines to 27, and its sentence from five prints to one.

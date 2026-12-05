@@ -1,7 +1,10 @@
 /*
- * The organization map (src/widgets/organization-map). Neutral inks at rest: a document is a quiet
- * disc, a unit a rounded square, its type a glyph inside, never a hue. The only colours at rest are
- * the organization's two signals, accounts differ and past due, and the selection's indigo ring.
+ * The organization map (src/widgets/organization-map). Neutral inks at rest: a document's outline
+ * names its family (who a rounded square, what is done a disc, what was decided, promised or wanted
+ * a diamond), its type a glyph inside, never a hue; every line one thin solid stroke until it is
+ * lit. The only colours at rest are the organization's two signals, accounts differ and past due,
+ * and the selection's indigo ring. Titles take three steps: a unit's anchors the picture, a
+ * document many lines meet is next, the rest are quiet.
  * Numbers are world units at camera scale 1 unless they end in `-px` (screen pixels).
  */
 @layer base {
@@ -9,7 +12,9 @@
     --organization-map-node-fill: var(--color-panel);
     --organization-map-node-ring: var(--color-border-strong);
     --organization-map-glyph: var(--color-text-secondary);
-    --organization-map-title: var(--color-text-secondary);
+    --organization-map-title: var(--color-text-tertiary);
+    --organization-map-title-hub: var(--color-text-secondary);
+    --organization-map-title-anchor: var(--color-text-primary);
     --organization-map-title-strong: var(--color-text-primary);
     --organization-map-link: var(--color-text-quaternary);
     --organization-map-link-lit: var(--color-text-tertiary);
@@ -20,9 +25,10 @@
     --organization-map-differs: var(--color-organization-tension);
     --organization-map-past-due: var(--color-organization-past-due);
 
-    /* A node's radius grows with the square root of the lines meeting it; the layout leaves 14 + 3·√degree. */
-    --organization-map-node-radius: 9;
-    --organization-map-node-radius-gain: 1.6;
+    /* The least node's radius, then one step wider per doubling of the lines meeting it (2, 4, 8):
+       the busiest node is twice the quietest across. */
+    --organization-map-node-radius: 14;
+    --organization-map-node-step-ratio: 1.26;
     /* When the least node's drawn radius falls below this, every node becomes a dot at once. */
     --organization-map-dot-below-px: 5;
     /* A press within this many pixels of a mark too small to aim at still takes it. */
