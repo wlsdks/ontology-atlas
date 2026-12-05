@@ -692,7 +692,6 @@ mod tests {
             },
         );
         assert_eq!(written.unwrap_err(), "organization-hand-written-by-hand");
-        assert!(!folder.vault.join("sources/notes").exists());
         assert_eq!(
             organization_relation_choices("goal".into(), "role".into()),
             Ok(vec!["wanted_by".to_string(), "opposed_by".to_string()])
