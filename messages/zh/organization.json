@@ -247,6 +247,10 @@
   "sourceQuote": {
     "close": "关闭"
   },
+  "measures": {
+    "title": "指标",
+    "purpose": "每个目标的数字是否有变化，以及有多可信。"
+  },
   "deliverables": {
     "title": "交付物",
     "report": "现状",

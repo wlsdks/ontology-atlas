@@ -247,6 +247,10 @@
   "sourceQuote": {
     "close": "Close"
   },
+  "measures": {
+    "title": "Measures",
+    "purpose": "Whether each goal's number has moved, and how far you can trust it."
+  },
   "deliverables": {
     "title": "Deliverables",
     "report": "Where things stand",

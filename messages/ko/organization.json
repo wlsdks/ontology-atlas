@@ -247,6 +247,10 @@
   "sourceQuote": {
     "close": "닫기"
   },
+  "measures": {
+    "title": "지표",
+    "purpose": "목표마다 숫자가 움직였는지, 얼마나 믿을 수 있는지 보여줘요."
+  },
   "deliverables": {
     "title": "산출물",
     "report": "현황",

@@ -33,5 +33,6 @@
     "cost": "费用",
     "costReported": "{agent} 报告的估算值"
   },
-  "deliverables": "交付物"
+  "deliverables": "交付物",
+  "measures": "指标"
 }

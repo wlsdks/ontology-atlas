@@ -247,6 +247,10 @@
   "sourceQuote": {
     "close": "閉じる"
   },
+  "measures": {
+    "title": "指標",
+    "purpose": "目標ごとに数値が動いたか、どこまで信頼できるかを示します。"
+  },
   "deliverables": {
     "title": "成果物",
     "report": "現況",

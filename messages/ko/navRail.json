@@ -33,5 +33,6 @@
     "cost": "비용",
     "costReported": "{agent}에서 알려준 추정치"
   },
-  "deliverables": "산출물"
+  "deliverables": "산출물",
+  "measures": "지표"
 }
