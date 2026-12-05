@@ -46,7 +46,8 @@
           "definitionChanges": [],
           "verdict": {
             "kind": "not-yet",
-            "reading": 1
+            "reading": 1,
+            "gap": 1.2
           },
           "cautions": [
             {
@@ -336,7 +337,8 @@
           "definitionChanges": [],
           "verdict": {
             "kind": "not-met",
-            "reading": 1
+            "reading": 1,
+            "gap": 10
           },
           "cautions": []
         },

@@ -272,7 +272,10 @@
     "verdict": {
       "met": "达成：{date} 为 {amount}。",
       "notMet": "未达成：{date} 为 {amount}。",
-      "notYet": "尚未判定。最新值：{date} 为 {amount}。",
+      "notMetBy": "未达成：{date} 为 {amount}，距目标 {gap}。",
+      "notYetOutside": "目前在目标之外。最新值：{date} 为 {amount}，距目标 {gap}。",
+      "notYetInside": "目前在目标之内。最新值：{date} 为 {amount}。",
+      "noJudgedDay": "尚未定下判定日。",
       "notReadSince": "判定日已过，此后没有测得的值。",
       "cannotSay": "无法判断：{caution}",
       "noTarget": "还没有目标值。",

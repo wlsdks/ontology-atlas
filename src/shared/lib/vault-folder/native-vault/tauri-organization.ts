@@ -677,7 +677,8 @@ export interface OrganizationMeasure {
   /** Days on which what is counted changed. */
   definitionChanges: string[];
   /** `reading` indexes `readings`: the latest, or the judged one; absent for `no-readings`. */
-  verdict: { kind: MeasureVerdictKind; reading?: number };
+  /** `gap`: how far the reading the verdict speaks of is outside the target; absent at or inside it. */
+  verdict: { kind: MeasureVerdictKind; reading?: number; gap?: number };
   cautions: MeasureCaution[];
 }
 

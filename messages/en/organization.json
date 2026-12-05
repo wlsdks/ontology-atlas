@@ -272,7 +272,10 @@
     "verdict": {
       "met": "Met: {amount} on {date}.",
       "notMet": "Not met: {amount} on {date}.",
-      "notYet": "Not judged yet. Latest: {amount} on {date}.",
+      "notMetBy": "Not met: {amount} on {date}, {gap} from the target.",
+      "notYetOutside": "Outside the target so far. Latest: {amount} on {date}, {gap} from the target.",
+      "notYetInside": "Inside the target so far. Latest: {amount} on {date}.",
+      "noJudgedDay": "No day is set for judging it.",
       "notReadSince": "The judged day has passed and nothing was read since.",
       "cannotSay": "Cannot say: {caution}",
       "noTarget": "No target yet.",

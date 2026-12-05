@@ -272,7 +272,10 @@
     "verdict": {
       "met": "달성: {date}에 {amount}.",
       "notMet": "미달: {date}에 {amount}.",
-      "notYet": "아직 판정 전이에요. 최근 값: {date}에 {amount}.",
+      "notMetBy": "미달: {date}에 {amount}, 목표까지 {gap}.",
+      "notYetOutside": "아직 목표 밖이에요. 최근 값: {date}에 {amount}, 목표까지 {gap}.",
+      "notYetInside": "지금은 목표 안이에요. 최근 값: {date}에 {amount}.",
+      "noJudgedDay": "판정일이 정해지지 않았어요.",
       "notReadSince": "판정일이 지났는데 그 뒤로 잰 값이 없어요.",
       "cannotSay": "판단하기 어려워요: {caution}",
       "noTarget": "목표값이 아직 없어요.",

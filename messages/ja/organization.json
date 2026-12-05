@@ -272,7 +272,10 @@
     "verdict": {
       "met": "達成：{date}に{amount}。",
       "notMet": "未達：{date}に{amount}。",
-      "notYet": "まだ判定前です。最新の値：{date}に{amount}。",
+      "notMetBy": "未達：{date}に{amount}、目標まで{gap}。",
+      "notYetOutside": "まだ目標の外です。最新の値：{date}に{amount}、目標まで{gap}。",
+      "notYetInside": "いまは目標の内です。最新の値：{date}に{amount}。",
+      "noJudgedDay": "判定日が決まっていません。",
       "notReadSince": "判定日を過ぎましたが、その後に測った値がありません。",
       "cannotSay": "判断できません：{caution}",
       "noTarget": "目標値はまだありません。",
