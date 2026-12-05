@@ -33,5 +33,6 @@
     "cost": "Cost",
     "costReported": "Estimate reported by {agent}"
   },
-  "deliverables": "Deliverables"
+  "deliverables": "Deliverables",
+  "measures": "Measures"
 }

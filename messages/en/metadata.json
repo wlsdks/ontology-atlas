@@ -31,6 +31,7 @@
     "unknowns": "See what this folder's concept documents record as not yet known, gathered in one place.",
     "organizationMap": "Every document of a customer's organization drawn as a map: what hangs on what, and how each line is known.",
     "organization": "See how a customer's organization really runs, from your notes and their documents, with who said each thing and when.",
+    "measures": "For each goal in an organization folder, whether its number has moved toward its target, and how far the comparison can be trusted.",
     "deliverables": "Read the weekly update, scope and note to the product team an agent drafted from the organization folder, with what each line rests on, before you send it."
   },
   "guideDescriptions": {

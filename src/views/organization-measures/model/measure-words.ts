@@ -1,0 +1,90 @@
+import type { MeasureCaution, MeasureVerdictKind, OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+
+/** The `organization.measures` translator, as far as these sentences use it. */
+export type MeasuresTranslate = (key: string, values?: Record<string, string | number>) => string;
+
+/** How the screen writes a measure's numbers and days in the person's language. */
+export interface MeasureFormat {
+  number: (value: number) => string;
+  /** A `YYYY-MM-DD` day. */
+  date: (stamp: string) => string;
+}
+
+/** Each verdict's message key: its sentence under `verdict.`, its word under `verdictWord.`. */
+const VERDICT_KEY: Readonly<Record<MeasureVerdictKind, string>> = {
+  met: 'met',
+  'not-met': 'notMet',
+  'not-yet': 'notYet',
+  'not-read-since': 'notReadSince',
+  'cannot-say': 'cannotSay',
+  'no-target': 'noTarget',
+  'no-readings': 'noReadings',
+};
+
+/** The message key of a verdict kind; a kind this screen does not know is `unknown`. */
+export function verdictKey(kind: string): string {
+  return Object.hasOwn(VERDICT_KEY, kind) ? VERDICT_KEY[kind as MeasureVerdictKind] : 'unknown';
+}
+
+/**
+ * A value with the measure's unit, as the language writes it: a percentage keeps its sign on the
+ * number, and a unit in Latin letters stands a space apart in every language.
+ */
+export function amountText(t: MeasuresTranslate, format: MeasureFormat, value: number, unit: string | null): string {
+  const number = format.number(value);
+  if (!unit) return number;
+  if (unit === '%') return `${number}%`;
+  if (/^[A-Za-z]/u.test(unit)) return `${number} ${unit}`;
+  return t('amount', { value: number, unit });
+}
+
+/** One caution as its short line; a kind this screen does not know reads as the general one. */
+export function cautionLine(t: MeasuresTranslate, format: MeasureFormat, caution: MeasureCaution | { kind: string }): string {
+  const known = caution as MeasureCaution;
+  switch (known.kind) {
+    case 'not-defined':
+      return t('caution.notDefined');
+    case 'definitions-differ':
+      return t('caution.definitionsDiffer');
+    case 'definition-changed':
+      return t('caution.definitionChanged', { date: format.date(known.date) });
+    case 'one-reading':
+      return t('caution.oneReading');
+    case 'baseline-said':
+      return t(known.latestBasis === 'written' ? 'caution.baselineSaidWritten' : 'caution.baselineSaidSeen', {
+        role: known.role ?? t('caution.someone'),
+      });
+    case 'readings-differ':
+      return t('caution.readingsDiffer', { date: format.date(known.date) });
+    case 'small-sample':
+      return t('caution.smallSample', { n: known.sample });
+    case 'no-balance':
+      return t('caution.noBalance', { goal: known.goal });
+    default:
+      return t('caution.unknown');
+  }
+}
+
+/**
+ * The verdict in one sentence. A verdict about a reading names its value and day; "cannot say"
+ * reads as its first caution.
+ */
+export function verdictSentence(t: MeasuresTranslate, format: MeasureFormat, measure: OrganizationMeasure): string {
+  const key = verdictKey(measure.verdict.kind);
+  if (key === 'cannotSay') {
+    const [first] = measure.cautions;
+    return t('verdict.cannotSay', { caution: first ? cautionLine(t, format, first) : t('caution.unknown') });
+  }
+  if (key === 'met' || key === 'notMet' || key === 'notYet') {
+    const reading = measure.readings[measure.verdict.reading ?? measure.readings.length - 1];
+    if (!reading) return t('verdict.unknown');
+    return t(`verdict.${key}`, { amount: amountText(t, format, reading.value, measure.unit), date: format.date(reading.when) });
+  }
+  return t(`verdict.${key}`);
+}
+
+/** The cautions under the verdict, in the order given; "cannot say" has already said its first. */
+export function cautionLines(t: MeasuresTranslate, format: MeasureFormat, measure: OrganizationMeasure): string[] {
+  const shown = verdictKey(measure.verdict.kind) === 'cannotSay' ? measure.cautions.slice(1) : measure.cautions;
+  return shown.map((caution) => cautionLine(t, format, caution));
+}

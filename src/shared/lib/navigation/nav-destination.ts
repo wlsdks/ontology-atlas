@@ -3,6 +3,7 @@ import { routing } from '@/i18n/routing';
 export type AppNavDestinationId =
   | "organizationMap"
   | "organization"
+  | "measures"
   | "deliverables"
   | "map"
   | "architecture"
@@ -35,6 +36,7 @@ export function resolveActiveNavDestination(pathname: string): AppNavDestination
   if (path.startsWith("/unknowns")) return "unknowns";
   if (path.startsWith("/organization-map")) return "organizationMap";
   if (path.startsWith("/organization")) return "organization";
+  if (path.startsWith("/measures")) return "measures";
   if (path.startsWith("/deliverables")) return "deliverables";
   if (path.startsWith("/automations")) return "automations";
   if (path.startsWith("/docs")) return "map";

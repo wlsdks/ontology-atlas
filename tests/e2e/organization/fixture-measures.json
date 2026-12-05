@@ -1,0 +1,134 @@
+{
+  "goals": [
+    {
+      "slug": "organization/goals/faster-refunds",
+      "title": "Faster refunds",
+      "measures": [
+        {
+          "name": "days to decide a claim",
+          "counted": "calendar days from receipt in the claims system to the approval decision; damage claims only",
+          "unit": "days",
+          "target": { "bound": "at_most", "value": 10, "judged": "2027-01-29", "basis": "written", "by": null, "byTitle": null, "when": "2026-10-05", "source": "sources/2026-10-05-kickoff.md", "quote": "decide within 10 days by the end of January" },
+          "readings": [
+            { "value": 14, "when": "2026-10-06", "basis": "said", "by": "organization/roles/claims-team-lead", "byTitle": "Claims team lead", "sample": null, "source": "sources/2026-10-06-claims-lead-meeting.md", "quote": "about two weeks on average", "baseline": true },
+            { "value": 12.5, "when": "2026-10-27", "basis": "seen", "by": null, "byTitle": null, "sample": 20, "source": "sources/2026-10-27-timed-cases.md", "quote": "twenty cases timed by hand, mean 12.5 days", "baseline": false },
+            { "value": 11.2, "when": "2026-12-01", "basis": "seen", "by": null, "byTitle": null, "sample": 412, "source": "sources/2026-12-01-claims-export-notes.md", "quote": "412 damage claims decided in November, mean 11.2 days", "baseline": false }
+          ],
+          "definitionChanges": [],
+          "verdict": { "kind": "not-yet", "reading": 2 },
+          "cautions": [{ "kind": "baseline-said", "role": "Claims team lead", "latestBasis": "seen" }]
+        },
+        {
+          "name": "claims reopened after a decision",
+          "counted": "decided claims reopened within 30 days, as a share of claims decided that week",
+          "unit": "%",
+          "target": { "bound": "at_most", "value": 5, "judged": "2026-11-30", "basis": "written", "by": null, "byTitle": null, "when": "2026-10-05", "source": "sources/2026-10-05-kickoff.md", "quote": "reopened claims under five percent by the end of November" },
+          "readings": [
+            { "value": 8.1, "when": "2026-10-01", "basis": "written", "by": null, "byTitle": null, "sample": 640, "source": "sources/2026-10-01-quality-report.md", "quote": "8.1% of decided claims were reopened", "baseline": true },
+            { "value": 7.6, "when": "2026-10-08", "basis": "seen", "by": null, "byTitle": null, "sample": 151, "source": "sources/2026-10-08-weekly-export.md", "quote": "reopened 7.6% this week", "baseline": false },
+            { "value": 7.9, "when": "2026-10-15", "basis": "seen", "by": null, "byTitle": null, "sample": 148, "source": "sources/2026-10-15-weekly-export.md", "quote": "reopened 7.9% this week", "baseline": false },
+            { "value": 7.0, "when": "2026-10-22", "basis": "seen", "by": null, "byTitle": null, "sample": 160, "source": "sources/2026-10-22-weekly-export.md", "quote": "reopened 7.0% this week", "baseline": false },
+            { "value": 6.4, "when": "2026-10-29", "basis": "seen", "by": null, "byTitle": null, "sample": 155, "source": "sources/2026-10-29-weekly-export.md", "quote": "reopened 6.4% this week", "baseline": false },
+            { "value": 6.8, "when": "2026-11-05", "basis": "seen", "by": null, "byTitle": null, "sample": 149, "source": "sources/2026-11-05-weekly-export.md", "quote": "reopened 6.8% this week", "baseline": false },
+            { "value": 6.1, "when": "2026-11-12", "basis": "seen", "by": null, "byTitle": null, "sample": 152, "source": "sources/2026-11-12-weekly-export.md", "quote": "reopened 6.1% this week", "baseline": false },
+            { "value": 6.6, "when": "2026-11-12", "basis": "written", "by": null, "byTitle": null, "sample": null, "source": "sources/2026-11-12-quality-memo.md", "quote": "the quality team puts reopened claims at 6.6% for the week", "baseline": false },
+            { "value": 5.9, "when": "2026-11-19", "basis": "seen", "by": null, "byTitle": null, "sample": 158, "source": "sources/2026-11-19-weekly-export.md", "quote": "reopened 5.9% this week", "baseline": false },
+            { "value": 6.3, "when": "2026-12-01", "basis": "seen", "by": null, "byTitle": null, "sample": 161, "source": "sources/2026-12-01-weekly-export.md", "quote": "reopened 6.3% in the week to 30 November", "baseline": false }
+          ],
+          "definitionChanges": [],
+          "verdict": { "kind": "not-met", "reading": 9 },
+          "cautions": [{ "kind": "readings-differ", "date": "2026-11-12" }]
+        },
+        {
+          "name": "claims decided in the first week",
+          "counted": "share of damage claims decided within seven calendar days of receipt",
+          "unit": "%",
+          "target": { "bound": "at_least", "value": 60, "judged": "2026-11-27", "basis": "said", "by": "organization/roles/finance-lead", "byTitle": "Finance lead", "when": "2026-10-05", "source": "sources/2026-10-05-kickoff.md", "quote": "if six in ten are done inside a week we are happy" },
+          "readings": [
+            { "value": 41, "when": "2026-10-02", "basis": "written", "by": null, "byTitle": null, "sample": 640, "source": "sources/2026-10-01-quality-report.md", "quote": "41% of damage claims were decided within a week", "baseline": true },
+            { "value": 52, "when": "2026-11-04", "basis": "seen", "by": null, "byTitle": null, "sample": 33, "source": "sources/2026-11-04-timed-cases.md", "quote": "17 of 33 timed cases decided inside a week", "baseline": false },
+            { "value": 63, "when": "2026-11-27", "basis": "seen", "by": null, "byTitle": null, "sample": 8, "source": "sources/2026-11-27-desk-sample.md", "quote": "5 of the 8 claims we followed were decided inside a week", "baseline": false }
+          ],
+          "definitionChanges": [],
+          "verdict": { "kind": "met", "reading": 2 },
+          "cautions": [{ "kind": "small-sample", "sample": 8 }]
+        }
+      ]
+    },
+    {
+      "slug": "organization/goals/fewer-payment-errors",
+      "title": "Fewer payment errors",
+      "measures": [
+        {
+          "name": "payments sent to the wrong account",
+          "counted": "refund payments returned by the bank as a wrong account, per calendar month",
+          "unit": "a month",
+          "target": { "bound": "at_most", "value": 2, "judged": "2026-11-30", "basis": "written", "by": null, "byTitle": null, "when": "2026-10-05", "source": "sources/2026-10-05-kickoff.md", "quote": "no more than two misdirected payments a month by December" },
+          "readings": [
+            { "value": 6, "when": "2026-09-30", "basis": "written", "by": null, "byTitle": null, "sample": null, "source": "sources/2026-09-30-payments-report.md", "quote": "six refund payments were returned in September", "baseline": true },
+            { "value": 5, "when": "2026-10-31", "basis": "written", "by": null, "byTitle": null, "sample": null, "source": "sources/2026-10-31-payments-report.md", "quote": "five refund payments were returned in October", "baseline": false },
+            { "value": 2, "when": "2026-11-30", "basis": "seen", "by": null, "byTitle": null, "sample": null, "source": "sources/2026-11-30-bank-returns.md", "quote": "two returns marked wrong account in November", "baseline": false }
+          ],
+          "definitionChanges": ["2026-11-01"],
+          "verdict": { "kind": "cannot-say", "reading": 2 },
+          "cautions": [{ "kind": "definition-changed", "date": "2026-11-01" }]
+        },
+        {
+          "name": "refunds checked twice",
+          "counted": null,
+          "unit": "a week",
+          "target": { "bound": "at_most", "value": 10, "judged": null, "basis": "said", "by": "organization/roles/ops-manager", "byTitle": "Operations manager", "when": "2026-11-20", "source": "sources/2026-11-20-ops-call.md", "quote": "ten a week would be fine" },
+          "readings": [
+            { "value": 18, "when": "2026-11-20", "basis": "said", "by": "organization/roles/ops-manager", "byTitle": "Operations manager", "sample": null, "source": "sources/2026-11-20-ops-call.md", "quote": "we check about eighteen a week twice", "baseline": true }
+          ],
+          "definitionChanges": [],
+          "verdict": { "kind": "not-yet", "reading": 0 },
+          "cautions": [{ "kind": "not-defined" }, { "kind": "one-reading" }]
+        },
+        {
+          "name": "manual corrections",
+          "counted": "payment records corrected by hand after approval, per month",
+          "unit": "a month",
+          "target": null,
+          "readings": [
+            { "value": 31, "when": "2026-10-15", "basis": "seen", "by": null, "byTitle": null, "sample": null, "source": "sources/2026-10-15-ledger-export.md", "quote": "31 hand corrections in the ledger for September", "baseline": true },
+            { "value": 27, "when": "2026-11-15", "basis": "seen", "by": null, "byTitle": null, "sample": null, "source": "sources/2026-11-15-ledger-export.md", "quote": "27 hand corrections in the ledger for October", "baseline": false }
+          ],
+          "definitionChanges": [],
+          "verdict": { "kind": "no-target", "reading": 1 },
+          "cautions": [{ "kind": "no-balance", "goal": "Hold total payouts" }]
+        }
+      ]
+    },
+    {
+      "slug": "organization/goals/shorter-waits",
+      "title": "Shorter customer waits",
+      "measures": [
+        {
+          "name": "minutes on hold",
+          "counted": "minutes from joining the queue to a person answering, weekday calls",
+          "unit": "min",
+          "target": { "bound": "at_most", "value": 4, "judged": "2026-11-16", "basis": "written", "by": null, "byTitle": null, "when": "2026-10-05", "source": "sources/2026-10-05-kickoff.md", "quote": "hold time under four minutes by mid November" },
+          "readings": [
+            { "value": 9, "when": "2026-10-01", "basis": "said", "by": "organization/roles/ops-manager", "byTitle": "Operations manager", "sample": null, "source": "sources/2026-10-01-ops-call.md", "quote": "people wait nine minutes, give or take", "baseline": true },
+            { "value": 7, "when": "2026-10-29", "basis": "said", "by": "organization/roles/ops-manager", "byTitle": "Operations manager", "sample": null, "source": "sources/2026-10-29-ops-call.md", "quote": "it is more like seven minutes now", "baseline": false }
+          ],
+          "definitionChanges": [],
+          "verdict": { "kind": "not-read-since", "reading": 1 },
+          "cautions": [{ "kind": "definitions-differ" }]
+        },
+        {
+          "name": "callbacks promised and not made",
+          "counted": "callbacks logged as promised and not logged as made within two working days",
+          "unit": "a week",
+          "target": { "bound": "at_most", "value": 3, "judged": "2027-01-15", "basis": "written", "by": null, "byTitle": null, "when": "2026-10-05", "source": "sources/2026-10-05-kickoff.md", "quote": "missed callbacks down to three a week" },
+          "readings": [],
+          "definitionChanges": [],
+          "verdict": { "kind": "no-readings" },
+          "cautions": []
+        }
+      ]
+    }
+  ],
+  "goalsWithout": [{ "slug": "organization/goals/payout-total", "title": "Hold total payouts" }]
+}

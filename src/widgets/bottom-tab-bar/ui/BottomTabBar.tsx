@@ -3,7 +3,7 @@ import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-addre
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
-import { Blocks, Building2, FolderKanban, Library, Map as MapIcon, ScrollText } from 'lucide-react';
+import { Blocks, Building2, ChartLine, FolderKanban, Library, Map as MapIcon, ScrollText } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
@@ -55,11 +55,17 @@ const WIKI_ONLY_TABS: ReadonlyArray<TabItem> = WIKI_ONLY_MOBILE_DESTINATION_IDS.
   labelKey: id,
   icon: Library,
 }));
+const ORGANIZATION_TAB_ICON = {
+  organizationMap: MapIcon,
+  organization: Building2,
+  measures: ChartLine,
+  deliverables: ScrollText,
+} satisfies Record<(typeof ORGANIZATION_MOBILE_DESTINATION_IDS)[number], typeof MapIcon>;
 const ORGANIZATION_TABS: ReadonlyArray<TabItem> = ORGANIZATION_MOBILE_DESTINATION_IDS.map((id) => ({
   id,
   address: DESTINATION_ADDRESS[id],
   labelKey: id === 'organizationMap' ? 'map' : id,
-  icon: id === 'organization' ? Building2 : id === 'organizationMap' ? MapIcon : ScrollText,
+  icon: ORGANIZATION_TAB_ICON[id],
 }));
 
 export function BottomTabBar() {

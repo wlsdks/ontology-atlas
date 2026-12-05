@@ -29,17 +29,18 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
   enough) and no concept is an organization folder. Its rail is Map,
-  Organization, Deliverables, Automations, Agents and Git, with no Wiki: files
-  are added on Organization, and the Wiki's screens speak of wiki pages this
-  folder never has. Below `lg` the bottom bar shows Map, Organization and
-  Deliverables. In the installed
+  Organization, Measures, Deliverables, Automations, Agents and Git, with no
+  Wiki: files are added on Organization, and the Wiki's screens speak of wiki
+  pages this folder never has. Below `lg` the bottom bar shows Map,
+  Organization, Measures and Deliverables. In the installed
   app `/` opens `/organization-map` once the folder holds a document carrying
   one of the seven types (the documents the Map draws), and `/organization`
   while it holds none, so a folder of only broken documents opens where its
   problems are listed.
 - An empty folder, or no folder, shows the codebase rail.
 
-`g n` goes to the Map and `g o` to Organization where the rail shows them.
+`g n` goes to the Map, `g o` to Organization and `g e` to Measures where the
+rail shows them.
 
 ## Map
 
@@ -373,6 +374,44 @@ stand**. An address that still names `view=report` opens the folder's own
 first view. A line of the report opens its document here, in the list,
 scrolled to its relation: the address carries `document` and `says`, which the page
 reads once and drops.
+
+## Measures: the screen
+
+`/measures` answers, for each goal, whether its number has moved and how far
+the comparison can be trusted (`docs/specs/2026-12-05-organization-measures.md`).
+It reads `organization_measures` when it opens and again after the folder's
+files change; a re-read keeps the last answer on screen, and a re-read that
+fails after a good one says so in one quiet line and keeps what was read.
+
+- **The list**, at the left: the measures under their goal's title, each row
+  its name, a small copy of its run chart, the latest value with its unit,
+  and the verdict as a mark and one word. The marks differ in shape as well
+  as colour. Goals without a measure come last, by title only. The first
+  measure is selected on arrival; the arrow keys move the selection.
+- **The run chart**, at the right: time across, value up. Each value is a
+  dot in the folder's basis mark (a page for written, a speech mark for said,
+  an eye for seen), the baseline ringed; the target is a level line ending in
+  a tick at its judged day, or running to the edge when it has none; a day on
+  which what is counted changed is a break in the line; today is a faint tick
+  on the time axis. Only the first and last days and the baseline, target and
+  latest values are labelled. One value draws its dot and no line; two values
+  of one day sit side by side with the differ sign. The line draws once from
+  the baseline to the latest value when a measure is shown, and is simply
+  there under reduced motion.
+- **Under the chart**: the verdict in one sentence, then each caution as a
+  short line, in the order the command gives them. "Cannot say" reads as its
+  first caution.
+- **A value**: pressing a dot, or its row in the list of values that follows
+  the chart for the keyboard and screen readers, shows the value, day, basis,
+  who said it, the number of cases, the quote and its file, and **Open in
+  Organization**, which opens the goal there. Escape closes it; opened from
+  its row, the focus returns to that row.
+- **States**: no goal in the folder (a stage pointing to Organization), goals
+  without a measure (their titles, and that measures arrive when the agent
+  finds them or a value is added), reading, and a failed read with **Read
+  again**.
+
+Reading the screen starts no agent and sends nothing out of the computer.
 
 ## Reading the new sources
 

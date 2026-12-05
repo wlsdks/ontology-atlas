@@ -24,6 +24,7 @@ import { Route as LocaleAppDocsRouteImport } from './routes/$locale/_app/docs';
 import { Route as LocaleAppGitRouteImport } from './routes/$locale/_app/git';
 import { Route as LocaleAppLibraryRouteImport } from './routes/$locale/_app/library';
 import { Route as LocaleAppMcpRouteImport } from './routes/$locale/_app/mcp';
+import { Route as LocaleAppMeasuresRouteImport } from './routes/$locale/_app/measures';
 import { Route as LocaleAppOrganizationRouteImport } from './routes/$locale/_app/organization';
 import { Route as LocaleAppOrganizationMapRouteImport } from './routes/$locale/_app/organization-map';
 import { Route as LocaleAppProjectsRouteImport } from './routes/$locale/_app/projects';
@@ -113,6 +114,11 @@ const LocaleAppLibraryRoute = LocaleAppLibraryRouteImport.update({
 const LocaleAppMcpRoute = LocaleAppMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => LocaleAppRouteRoute,
+} as any);
+const LocaleAppMeasuresRoute = LocaleAppMeasuresRouteImport.update({
+  id: '/measures',
+  path: '/measures',
   getParentRoute: () => LocaleAppRouteRoute,
 } as any);
 const LocaleAppOrganizationRoute = LocaleAppOrganizationRouteImport.update({
@@ -217,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/$locale/git': typeof LocaleAppGitRoute;
   '/$locale/library': typeof LocaleAppLibraryRoute;
   '/$locale/mcp': typeof LocaleAppMcpRoute;
+  '/$locale/measures': typeof LocaleAppMeasuresRoute;
   '/$locale/organization': typeof LocaleAppOrganizationRoute;
   '/$locale/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/projects': typeof LocaleAppProjectsRoute;
@@ -249,6 +256,7 @@ export interface FileRoutesByTo {
   '/$locale/git': typeof LocaleAppGitRoute;
   '/$locale/library': typeof LocaleAppLibraryRoute;
   '/$locale/mcp': typeof LocaleAppMcpRoute;
+  '/$locale/measures': typeof LocaleAppMeasuresRoute;
   '/$locale/organization': typeof LocaleAppOrganizationRoute;
   '/$locale/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/projects': typeof LocaleAppProjectsRoute;
@@ -283,6 +291,7 @@ export interface FileRoutesById {
   '/$locale/_app/git': typeof LocaleAppGitRoute;
   '/$locale/_app/library': typeof LocaleAppLibraryRoute;
   '/$locale/_app/mcp': typeof LocaleAppMcpRoute;
+  '/$locale/_app/measures': typeof LocaleAppMeasuresRoute;
   '/$locale/_app/organization': typeof LocaleAppOrganizationRoute;
   '/$locale/_app/organization-map': typeof LocaleAppOrganizationMapRoute;
   '/$locale/_app/projects': typeof LocaleAppProjectsRoute;
@@ -317,6 +326,7 @@ export interface FileRouteTypes {
     | '/$locale/git'
     | '/$locale/library'
     | '/$locale/mcp'
+    | '/$locale/measures'
     | '/$locale/organization'
     | '/$locale/organization-map'
     | '/$locale/projects'
@@ -349,6 +359,7 @@ export interface FileRouteTypes {
     | '/$locale/git'
     | '/$locale/library'
     | '/$locale/mcp'
+    | '/$locale/measures'
     | '/$locale/organization'
     | '/$locale/organization-map'
     | '/$locale/projects'
@@ -382,6 +393,7 @@ export interface FileRouteTypes {
     | '/$locale/_app/git'
     | '/$locale/_app/library'
     | '/$locale/_app/mcp'
+    | '/$locale/_app/measures'
     | '/$locale/_app/organization'
     | '/$locale/_app/organization-map'
     | '/$locale/_app/projects'
@@ -512,6 +524,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp';
       fullPath: '/$locale/mcp';
       preLoaderRoute: typeof LocaleAppMcpRouteImport;
+      parentRoute: typeof LocaleAppRouteRoute;
+    };
+    '/$locale/_app/measures': {
+      id: '/$locale/_app/measures';
+      path: '/measures';
+      fullPath: '/$locale/measures';
+      preLoaderRoute: typeof LocaleAppMeasuresRouteImport;
       parentRoute: typeof LocaleAppRouteRoute;
     };
     '/$locale/_app/organization': {
@@ -647,6 +666,7 @@ interface LocaleAppRouteRouteChildren {
   LocaleAppGitRoute: typeof LocaleAppGitRoute;
   LocaleAppLibraryRoute: typeof LocaleAppLibraryRoute;
   LocaleAppMcpRoute: typeof LocaleAppMcpRoute;
+  LocaleAppMeasuresRoute: typeof LocaleAppMeasuresRoute;
   LocaleAppOrganizationRoute: typeof LocaleAppOrganizationRoute;
   LocaleAppOrganizationMapRoute: typeof LocaleAppOrganizationMapRoute;
   LocaleAppProjectsRoute: typeof LocaleAppProjectsRoute;
@@ -673,6 +693,7 @@ const LocaleAppRouteRouteChildren: LocaleAppRouteRouteChildren = {
   LocaleAppGitRoute: LocaleAppGitRoute,
   LocaleAppLibraryRoute: LocaleAppLibraryRoute,
   LocaleAppMcpRoute: LocaleAppMcpRoute,
+  LocaleAppMeasuresRoute: LocaleAppMeasuresRoute,
   LocaleAppOrganizationRoute: LocaleAppOrganizationRoute,
   LocaleAppOrganizationMapRoute: LocaleAppOrganizationMapRoute,
   LocaleAppProjectsRoute: LocaleAppProjectsRoute,

@@ -171,6 +171,7 @@
       "goTo_unknowns": "Go to Unknowns",
       "goTo_organizationMap": "Go to map",
       "goTo_organization": "Go to Organization",
+      "goTo_measures": "Go to Measures",
       "goTo_deliverables": "Go to Deliverables"
     },
     "keys": {
