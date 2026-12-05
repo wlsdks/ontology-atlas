@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
@@ -69,8 +70,8 @@ export function OrganizationMapPage() {
   const onMoved = useCallback((positions: MapPosition[]) => {
     if (rootPath) holdPositions(rootPath, positions);
   }, [rootPath]);
-  const relationWords = t.raw('relations') as Record<string, string>;
-  const relationLabel = useCallback((says: string) => relationWords[says] ?? says.replace(/_/g, ' '), [relationWords]);
+  const relationWords = t.raw('relations') as RelationWords;
+  const relationLabel = useCallback((says: string) => labelOfRelation(says, relationWords), [relationWords]);
   const typeLabel = useCallback((type: OrganizationMapDocumentType) => t(`types.${type}`), [t]);
   const mapDocuments = useMemo(() => new Map((documents ?? []).map((document) => [document.slug, document])), [documents]);
   const shown = shownSelection(selected, rootPath, mapDocuments);

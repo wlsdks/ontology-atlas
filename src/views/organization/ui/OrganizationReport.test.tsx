@@ -8,7 +8,7 @@ import enMessages from '../../../../messages/en.json';
 import golden from '../../../../src-tauri/crates/organization-documents/tests/fixtures/organization-report.json';
 import fixtureOverview from '../../../../tests/e2e/organization/fixture-overview.json';
 import { renderInAppRouter } from '../../../../tests/helpers/app-router';
-import { relationLabel } from '../model/relation-label';
+import { relationLabel } from '@/shared/lib/organization/relation-label';
 import { todayStamp } from '../model/use-organization-overview';
 import { OrganizationReport } from './OrganizationReport';
 import type { ReportLineTarget } from './ReportSections';

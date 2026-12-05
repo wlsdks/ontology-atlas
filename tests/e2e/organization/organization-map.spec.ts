@@ -73,6 +73,14 @@ test.describe("organization map", () => {
     await expect(panel).toHaveCount(0);
     await expect(leadButton).toBeFocused();
 
+    // A fact reads as its name: the `fact:` its file keeps is never shown.
+    await page.getByTestId("organization-map-document").filter({ hasText: /^Finance,/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("heading", { name: "books closed", exact: true })).toBeVisible();
+    await expect(panel).not.toContainText("fact:");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+
     // Open in Organization arrives on that document; an address naming no document keeps the arrival rule.
     await page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ }).focus();
     await page.keyboard.press("Enter");

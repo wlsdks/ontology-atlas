@@ -46,7 +46,7 @@ import {
 import { useDeliverables } from '../../model/deliverables/use-deliverables';
 import { ORGANIZATION_TURN_SILENCE_MS } from '../../model/reading-progress';
 import { turnToolEvents } from '../../model/turn-tool-events';
-import { factName, relationLabel as labelOfRelation, type RelationWords } from '../../model/relation-label';
+import { factName, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { useOrganizationAgent, type OrganizationRequestKind } from '../../model/use-organization-agent';
 import { useOrganizationReport } from '../../model/use-organization-report';
 import { todayStamp, useOrganizationOverview } from '../../model/use-organization-overview';
