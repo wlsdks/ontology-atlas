@@ -37,6 +37,8 @@ area: architecture
 │ │                          record as unknown           │
 │ ├─ /organization-map       an organization folder's    │
 │ │                          documents as a graph        │
+│ ├─ /flow                   one process's steps, left   │
+│ │                          to right, row by doer       │
 │ ├─ /organization           how an organization runs:   │
 │ │                          organization folders only   │
 │ ├─ /measures               each goal's number over     │
@@ -301,6 +303,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/deliverables` | `_app` | yes | `src/app/routes/$locale/_app/deliverables.tsx` |
 | `/docs` | `_app` | yes | `src/app/routes/$locale/_app/docs.tsx` |
 | `/download` | `_site` | no | `src/app/routes/$locale/_site/download.tsx` |
+| `/flow` | `_app` | yes | `src/app/routes/$locale/_app/flow.tsx` |
 | `/git` | `_app` | yes | `src/app/routes/$locale/_app/git.tsx` |
 | `/guide` | `_site` | yes | `src/app/routes/$locale/_site/guide/index.tsx` |
 | `/guide/[segment]` | `_site` | yes | `src/app/routes/$locale/_site/guide/$segment.tsx` |
@@ -1115,6 +1118,13 @@ app's route tree has no `/sample`, like `/download`.
                            (docs/specs/2026-12-04-organization-map.md): `organization_map`
                            gives positions and lines, `src/widgets/organization-map/` paints
                            them on the shared camera and pointer core; first on that rail
+/flow                      one process of an organization folder drawn left to right
+                           (docs/specs/2026-12-05-organization-flow.md): rows are the seats and
+                           units that do its steps, each arrow wears its basis, a decision is
+                           a gate on the way out of a step; read from `organization_flow`, Rust
+                           decides order, rows, columns and marks and the view only pixels.
+                           Only an organization folder shows it, after Map; in any other folder
+                           the address lands where an unknown one does
 /organization              how a customer's organization runs, from the documents under
                            organization/ (docs/specs/2026-12-04-organization-folders.md).
                            Only an organization folder shows it, first on its rail; today it
@@ -1222,7 +1232,7 @@ which list shows comes from the open folder's files (`describeVaultShape`,
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
 Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
-`organization/` and no concept is an organization folder: its rail is Map (`/organization-map`),
+`organization/` and no concept is an organization folder: its rail is Map (`/organization-map`), Flow,
 Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Map, Organization, Measures and Deliverables, and the app's
 `/` opens `/organization-map` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.

@@ -34,5 +34,6 @@
     "costReported": "{agent}에서 알려준 추정치"
   },
   "deliverables": "산출물",
-  "measures": "지표"
+  "measures": "지표",
+  "flow": "흐름"
 }

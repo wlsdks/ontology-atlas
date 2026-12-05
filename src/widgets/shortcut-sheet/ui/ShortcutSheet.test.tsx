@@ -252,6 +252,7 @@ describe("ShortcutSheet — destinations the open folder's rail shows", () => {
     const goTo = rowsOf(sections.navigation).filter((row) => row.includes(": G "));
     expect(goTo).toEqual([
       `${rows.goTo_organizationMap}: G N`,
+      `${rows.goTo_flow}: G F`,
       `${rows.goTo_organization}: G O`,
       `${rows.goTo_measures}: G E`,
       `${rows.goTo_deliverables}: G V`,

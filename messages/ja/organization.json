@@ -391,6 +391,42 @@
       }
     }
   },
+  "flow": {
+    "title": "フロー",
+    "reading": "フローを読み込んでいます",
+    "label": "{title}のフロー",
+    "processes": "業務",
+    "noSteps": "ステップがまだない業務",
+    "stepCount": "{count, plural, other {#ステップ}}",
+    "basisCount": {
+      "written": "文書：{count, plural, other {#ステップ}}",
+      "seen": "見たこと：{count, plural, other {#ステップ}}",
+      "said": "発言：{count, plural, other {#ステップ}}"
+    },
+    "sourceSays": "資料では{value}",
+    "find": "資料からフローを探す",
+    "finding": "フローを探しています…",
+    "findLine": "{count, plural, other {#件の資料からフローを探す}}",
+    "foundSteps": "{title}に新しいステップ{count, plural, other {#件}}",
+    "foundNothing": "資料には{title}の新しいステップがありません。",
+    "emptyTitle": "フローはまだありません",
+    "emptyBody": "エージェントが資料を読み、業務ごとにステップと順序を引用とともに書きます。",
+    "noWorkBody": "まず組織で業務を追加すると、そのステップを資料から探せます。",
+    "onlyWritten": "文書のみ",
+    "keyStep": "ステップ",
+    "keyGate": "途中の決定",
+    "stepName": "{count}ステップ中{number}番目、{title}、担当：{doers}",
+    "stepNameNoDoer": "{count}ステップ中{number}番目、{title}、担当はまだ不明",
+    "doneBy": "担当",
+    "uses": "使うシステム",
+    "takes": "かかる時間",
+    "next": "次のステップ",
+    "needs": "必要な決定",
+    "decides": "{who}が決定",
+    "pastDue": "期限切れ",
+    "goalMeasure": "{goal}：{latest}、目標{target}",
+    "nextNone": "最後のステップ"
+  },
   "deliverables": {
     "title": "成果物",
     "report": "現況",

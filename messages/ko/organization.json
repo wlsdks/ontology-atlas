@@ -391,6 +391,42 @@
       }
     }
   },
+  "flow": {
+    "title": "흐름",
+    "reading": "흐름을 읽는 중",
+    "label": "{title}의 흐름",
+    "processes": "업무",
+    "noSteps": "단계가 아직 없는 업무",
+    "stepCount": "{count, plural, other {#단계}}",
+    "basisCount": {
+      "written": "문서 {count, plural, other {#단계}}",
+      "seen": "본 것 {count, plural, other {#단계}}",
+      "said": "말 {count, plural, other {#단계}}"
+    },
+    "sourceSays": "자료에는 {value}",
+    "find": "자료에서 흐름 찾기",
+    "finding": "흐름을 찾는 중…",
+    "findLine": "{count, plural, other {자료 #개에서 흐름 찾기}}",
+    "foundSteps": "{title}에 새 단계 {count, plural, other {#개}}",
+    "foundNothing": "자료에 {title}의 새 단계가 없어요.",
+    "emptyTitle": "흐름이 아직 없어요",
+    "emptyBody": "에이전트가 자료를 읽고, 업무마다 단계와 순서를 인용과 함께 적어요.",
+    "noWorkBody": "먼저 조직에서 업무를 추가하면, 그 단계를 자료에서 찾을 수 있어요.",
+    "onlyWritten": "문서에만",
+    "keyStep": "단계",
+    "keyGate": "가는 길의 결정",
+    "stepName": "{count}단계 중 {number}번째, {title}, 하는 곳 {doers}",
+    "stepNameNoDoer": "{count}단계 중 {number}번째, {title}, 하는 곳은 아직 모름",
+    "doneBy": "하는 곳",
+    "uses": "쓰는 시스템",
+    "takes": "걸리는 시간",
+    "next": "다음 단계",
+    "needs": "필요한 결정",
+    "decides": "{who} 결정",
+    "pastDue": "기한 지남",
+    "goalMeasure": "{goal}: {latest}, 목표 {target}",
+    "nextNone": "마지막 단계"
+  },
   "deliverables": {
     "title": "산출물",
     "report": "현황",

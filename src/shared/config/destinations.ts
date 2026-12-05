@@ -12,7 +12,9 @@ import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address
 export const DESTINATION_IDS = [
   // An organization folder's documents drawn as a graph; only an organization folder shows it, first.
   'organizationMap',
-  // How a customer's organization runs; only an organization folder shows it, after its Map.
+  // How one process of an organization runs, step by step; only an organization folder shows it, after its Map.
+  'flow',
+  // How a customer's organization runs; only an organization folder shows it, after Flow.
   'organization',
   // Whether each goal's number has moved, read over time; only an organization folder shows it.
   'measures',
@@ -61,6 +63,7 @@ export type MobileDestinationId = (typeof MOBILE_DESTINATION_IDS)[number];
  */
 export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
   organizationMap: { to: '/$locale/organization-map/' },
+  flow: { to: '/$locale/flow/' },
   organization: { to: '/$locale/organization/' },
   measures: { to: '/$locale/measures/' },
   deliverables: { to: '/$locale/deliverables/' },
@@ -92,6 +95,8 @@ export const NAV_LEADER_KEY = 'g';
 export const DESTINATION_KEY: Record<DestinationId, string> = {
   // `m` belongs to the code map, which never shares a rail with it; `n` for the nodes it draws.
   organizationMap: 'n',
+  // `f` for the flow it draws.
+  flow: 'f',
   organization: 'o',
   // `m` belongs to the code map; `e` is the next free letter of the word.
   measures: 'e',
@@ -127,14 +132,14 @@ export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
 };
 
 /**
- * The rail of an organization folder, in its order; a codebase folder never shows `organization`,
- * `measures` or `deliverables`. No Wiki: files are added on Organization, and the Wiki's screens promise wiki
+ * The rail of an organization folder, in its order; a codebase folder never shows `flow`,
+ * `organization`, `measures` or `deliverables`. No Wiki: files are added on Organization, and the Wiki's screens promise wiki
  * pages this folder has none of.
  */
-const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['organizationMap', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git'];
+const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git'];
 
 /** The destinations only an organization folder has. */
-const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['organizationMap', 'organization', 'measures', 'deliverables']);
+const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
 
 const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 

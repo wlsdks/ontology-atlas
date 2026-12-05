@@ -97,6 +97,8 @@ export interface CommitmentPlace {
 export interface GoalPlace {
   slug: string;
   title: string;
+  /** The verdict of the goal's first measure, as Measures gives it. */
+  verdict: string | null;
   box: Box;
   mark: Point;
 }
@@ -381,7 +383,7 @@ interface StepWords {
   takes: { values: Array<{ value: string; bases: Basis[] }>; width: number; differ: boolean } | null;
   gate: { slug: string; title: string; lines: Array<Omit<GateLine, 'box'> & { width: number }> } | null;
   commitments: Array<{ slug: string; title: string; pastDue: boolean; due: string | null; width: number; about: string }>;
-  goals: Array<{ slug: string; title: string; width: number }>;
+  goals: Array<{ slug: string; title: string; verdict: string | null; width: number }>;
   width: number;
 }
 
@@ -397,6 +399,8 @@ export interface FlowWords {
 const CLOCK = 12;
 const SAMPLE = 14;
 const DIFFERS = 12;
+/** The room a goal's diamond, or its verdict mark, takes beside its words. */
+const GOAL_MARK = 18;
 
 function wordsOf(flow: ProcessFlow, step: FlowStep, measure: MeasureText, words: FlowWords, several: boolean): StepWords {
   const room = FLOW.slotMax;
@@ -453,8 +457,9 @@ function wordsOf(flow: ProcessFlow, step: FlowStep, measure: MeasureText, words:
   const goals = flow.goals
     .filter((goal) => goal.changes.includes(step.slug))
     .map((goal) => {
-      const text = fitText(words.goal(goal), room - 18, 'label', measure);
-      return { slug: goal.slug, title: text, width: 18 + measure(text, 'label') };
+      // The goal's diamond before its words, its first measure's verdict mark after them.
+      const text = fitText(words.goal(goal), room - 2 * GOAL_MARK, 'label', measure);
+      return { slug: goal.slug, title: text, verdict: goal.measures[0]?.verdict ?? null, width: 2 * GOAL_MARK + measure(text, 'label') };
     });
   const chipsWidth = chips.reduce((sum, chip) => sum + chip.width + FLOW.chipGap, 0) - FLOW.chipGap;
   const width = Math.max(
@@ -529,7 +534,7 @@ export function flowGeometry(flow: ProcessFlow, measure: MeasureText, words: Flo
   const columnOf = (step: FlowStep) => (firstColumn.get(step.layer) ?? 0) + (subIndex.get(step.slug) ?? 0);
 
   const stepWords = new Map(flow.steps.map((step) => [step.slug, wordsOf(flow, step, measure, words, several)]));
-  const slotWidth = Array.from({ length: columns }, () => FLOW.slotMin);
+  const slotWidth = Array.from({ length: columns }, (): number => FLOW.slotMin);
   for (const step of flow.steps) {
     const column = columnOf(step);
     slotWidth[column] = Math.min(FLOW.slotMax, Math.max(slotWidth[column]!, stepWords.get(step.slug)!.width));
@@ -605,7 +610,7 @@ export function flowGeometry(flow: ProcessFlow, measure: MeasureText, words: Flo
     }
     const goals: GoalPlace[] = said.goals.map((goal, order) => {
       const centre = markY - FLOW.radius - 26 - order * FLOW.labelHeight;
-      return { slug: goal.slug, title: goal.title, mark: { x: left + 6, y: centre }, box: box(left, centre - FLOW.labelHeight / 2, goal.width, FLOW.labelHeight) };
+      return { slug: goal.slug, title: goal.title, verdict: goal.verdict, mark: { x: left + 6, y: centre }, box: box(left, centre - FLOW.labelHeight / 2, goal.width, FLOW.labelHeight) };
     });
     const place: StepPlace = {
       slug: step.slug,
