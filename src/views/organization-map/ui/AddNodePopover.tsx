@@ -7,12 +7,11 @@ import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-grou
 import { Button, controlClass, Surface } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
-import type { OrganizationMapDocument, OrganizationMapDocumentType } from '@/widgets/organization-map';
+import { TypeGlyphSvg, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
 import type { HandRefusal } from '../model/hand-refusal';
 import { DOCUMENT_TYPES } from '../model/relation-options';
 import { HandRefusalText } from './HandRefusalText';
-import { TypeGlyphSvg } from './TypeGlyphSvg';
 
 /** The gap between the pressed place and the form, and between the form and the map's edges. */
 const GAP_PX = 12;

@@ -9,7 +9,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { OrganizationMap, type MapPosition, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
+import { OrganizationMap, TypeGlyphSvg, type MapPosition, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
 import type { HandRefusal } from '../model/hand-refusal';
 import { ofOpenFolder, shownSelection, type MapSelection } from '../model/map-selection';
@@ -21,7 +21,6 @@ import { connectionsOf, DocumentPanel } from './DocumentPanel';
 import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
 import { MapKey } from './MapKey';
-import { TypeGlyphSvg } from './TypeGlyphSvg';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 

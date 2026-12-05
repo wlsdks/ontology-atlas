@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import en from '../../../../messages/en/organization.json';
 import ja from '../../../../messages/ja/organization.json';
 import ko from '../../../../messages/ko/organization.json';
 import zh from '../../../../messages/zh/organization.json';
-import { readHandRefusal, withOneRetry } from './hand-refusal';
+import { readHandRefusal } from './hand-refusal';
 
 /** Every refusal code the hand commands answer (`docs/features/organization.md`), with the sentence and field it shows. */
 const CODES: Array<[string, string, string]> = [
@@ -53,19 +53,8 @@ describe('a hand write refused', () => {
 });
 
 describe('a hand write when the folder changed under it', () => {
-  it('is tried once more and answers the second call', async () => {
-    const write = vi.fn().mockRejectedValueOnce('organization-file-changed: organization/_log.md').mockResolvedValueOnce('written');
-    await expect(withOneRetry(write)).resolves.toBe('written');
-    expect(write).toHaveBeenCalledTimes(2);
-  });
-
-  it('refuses as the folder changed when the second call meets a change too, and never retries another refusal', async () => {
-    const changed = vi.fn().mockRejectedValue('organization-file-changed');
-    await expect(withOneRetry(changed)).rejects.toBe('organization-file-changed');
-    expect(changed).toHaveBeenCalledTimes(2);
+  it('reads as the folder changed, never as a general refusal', () => {
     expect(readHandRefusal('organization-file-changed')).toMatchObject({ sentence: 'fileChanged', code: null });
-    const refused = vi.fn().mockRejectedValue('organization-hand-same');
-    await expect(withOneRetry(refused)).rejects.toBe('organization-hand-same');
-    expect(refused).toHaveBeenCalledTimes(1);
+    expect(readHandRefusal('organization-file-changed: organization/_log.md')).toMatchObject({ sentence: 'fileChanged', code: null });
   });
 });

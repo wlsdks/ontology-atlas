@@ -1,20 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { basisChoices, relationDraftReady, sentenceLength, type RelationDraft } from './relation-form';
+import { relationDraftReady, type RelationDraft } from './relation-form';
 
 const TODAY = '2026-12-05';
 const told: RelationDraft = { option: 0, basis: 'said', by: 'organization/roles/lead', when: TODAY, sentence: 'Mina approves refunds above the line.' };
-
-describe('how a person may say they know a relation', () => {
-  it('is told or saw it, and never written', () => {
-    expect(basisChoices(3)).toEqual(['said', 'seen']);
-    expect(basisChoices(3)).not.toContain('written');
-  });
-
-  it('is only "saw it" when the folder has no role to have been told by', () => {
-    expect(basisChoices(0)).toEqual(['seen']);
-  });
-});
 
 describe('the relation form', () => {
   it('can be saved once a told relation names who told it, a date up to today and one sentence', () => {
@@ -42,10 +31,5 @@ describe('the relation form', () => {
     for (const breaks of ['\u2028', '\u2029', '\u0085', '\u000B', '\u000C']) {
       expect(relationDraftReady({ ...told, sentence: `first line${breaks}second line` }, TODAY), JSON.stringify(breaks)).toBe(false);
     }
-  });
-
-  it('counts squashed spaces once and a character outside the basic plane once', () => {
-    expect(sentenceLength('  a   b  ')).toBe(3);
-    expect(sentenceLength('\u{1F600}ab')).toBe(3);
   });
 });

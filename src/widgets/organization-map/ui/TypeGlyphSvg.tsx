@@ -1,4 +1,5 @@
-import { TYPE_GLYPH_PATHS, type OrganizationMapDocumentType } from '@/widgets/organization-map';
+import { TYPE_GLYPH_PATHS } from '../lib/type-glyph-paths';
+import type { OrganizationMapDocumentType } from '../model/organization-map-input';
 
 /** A document type's glyph from the map's own outline paths, so the panel and the empty stage draw the map's signs. */
 export function TypeGlyphSvg({ type, size, className }: { type: OrganizationMapDocumentType; size: number; className?: string }) {

@@ -7,10 +7,9 @@ import type { OverviewAnswer, OverviewDocument } from '@/shared/lib/vault-folder
 import { Button, CloseButton, controlClass } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
-import type { OrganizationMapDocument, OrganizationMapLink } from '@/widgets/organization-map';
+import { TypeGlyphSvg, type OrganizationMapDocument, type OrganizationMapLink } from '@/widgets/organization-map';
 
 import { BasisStrokeSample } from './MapKey';
-import { TypeGlyphSvg } from './TypeGlyphSvg';
 
 /** The newest ruling among an answer's claims, or `null` when nothing ruled it out. */
 function ruledOutOn(answer: OverviewAnswer): string | null {

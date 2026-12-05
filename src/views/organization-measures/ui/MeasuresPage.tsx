@@ -1,19 +1,25 @@
+import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
-import type { MeasureReading } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
+import { nativeOrganizationAddReading, type MeasureReading } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { amountText, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
+import { folderRoles } from '../model/folder-roles';
 import { listedMeasures, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
+import { readValueRefusal, type ValueRefusal } from '../model/value-form';
+import { AddValueDialog, type AddValueTarget, type ValueSubmission } from './AddValueDialog';
 import { MeasureList } from './MeasureList';
 import { MeasuresArtwork } from './MeasuresArtwork';
 import { ReadingPanel } from './ReadingPanel';
@@ -77,6 +83,19 @@ export function MeasuresPage() {
     setChosen(key);
     setPressed(null);
   }, []);
+  // Adding a value by hand: the form's target while it is open, and the folder's roles it offers.
+  const [adding, setAdding] = useState<AddValueTarget | null>(null);
+  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? []), [vault.manifest]);
+  const addValue = async (value: ValueSubmission): Promise<ValueRefusal | null> => {
+    if (!rootPath) return readValueRefusal(null);
+    try {
+      await withOneRetry(() => nativeOrganizationAddReading(rootPath, { ...value, today: todayStamp() }));
+    } catch (error) {
+      return readValueRefusal(error);
+    }
+    setAdding(null);
+    return null;
+  };
   const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline'), today: t('measures.today') }), [format, t]);
 
   const state: MeasuresState = vaultLoading
@@ -169,9 +188,24 @@ export function MeasuresPage() {
                 <section aria-labelledby="measure-name" className="flex min-w-0 flex-col gap-4">
                   {shown ? (
                     <header className="flex min-w-0 flex-col gap-1">
-                      <h2 id="measure-name" data-testid="measure-name" className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-                        {shown.measure.name}
-                      </h2>
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <h2 id="measure-name" data-testid="measure-name" className="min-w-0 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+                          {shown.measure.name}
+                        </h2>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={rootPath === null}
+                          aria-haspopup="dialog"
+                          data-testid="measure-add-value"
+                          onClick={() => setAdding({ goal: shown.goal, measure: { name: shown.measure.name, unit: shown.measure.unit } })}
+                          className="atlas-touch-floor flex-none gap-2"
+                        >
+                          <Plus size={ICON_SIZE.sm} aria-hidden />
+                          {t('measures.addValue.button')}
+                        </Button>
+                      </div>
                       {shown.measure.counted ? (
                         <p data-testid="measure-counted" className="text-body leading-body text-[color:var(--color-text-secondary)]">
                           <span className="text-[color:var(--color-text-tertiary)]">{t('measures.counted')}: </span>
@@ -255,6 +289,15 @@ export function MeasuresPage() {
             </div>
           ) : null}
         </div>
+        {adding ? (
+          <AddValueDialog
+            target={adding}
+            roles={roles}
+            today={today}
+            onSubmit={addValue}
+            onClose={() => setAdding(null)}
+          />
+        ) : null}
       </main>
     </div>
   );
