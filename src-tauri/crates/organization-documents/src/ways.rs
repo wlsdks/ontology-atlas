@@ -98,18 +98,29 @@ fn basis_of_rank(rank: u8) -> Option<Basis> {
 
 const UNREACHED: usize = usize::MAX;
 
+/// Hops to `at` in a distance list; unreached when `at` is out of it.
+fn hops_to(distance: &[usize], at: usize) -> usize {
+    distance.get(at).copied().unwrap_or(UNREACHED)
+}
+
+/// One neighbour of a document: where it leads, the link that joins the pair and that link's rank.
+struct Step<'a> {
+    to: usize,
+    link: &'a OrganizationLink,
+    rank: u8,
+}
+
 /// The folder's documents joined undirected: per document its neighbours in slug order, each with
 /// the link that joins the pair (the strongest basis among parallel links, then the folder's order).
 struct Reach<'a> {
     graph: &'a OrganizationGraph,
-    /// `(neighbour, link index, rank)`, the neighbours in slug order.
-    next: Vec<Vec<(usize, usize, u8)>>,
+    next: Vec<Vec<Step<'a>>>,
 }
 
 impl<'a> Reach<'a> {
     fn new(graph: &'a OrganizationGraph, index: &HashMap<&str, usize>) -> Self {
-        let mut best: HashMap<(usize, usize), usize> = HashMap::new();
-        for (at, link) in graph.links.iter().enumerate() {
+        let mut best: HashMap<(usize, usize), &'a OrganizationLink> = HashMap::new();
+        for link in &graph.links {
             let (Some(&a), Some(&b)) = (index.get(link.from.as_str()), index.get(link.to.as_str()))
             else {
                 continue;
@@ -119,38 +130,68 @@ impl<'a> Reach<'a> {
             }
             let pair = (a.min(b), a.max(b));
             match best.get(&pair) {
-                Some(&held) if rank(&graph.links[held]) <= rank(link) => {}
+                Some(held) if rank(held) <= rank(link) => {}
                 _ => {
-                    best.insert(pair, at);
+                    best.insert(pair, link);
                 }
             }
         }
-        let mut next: Vec<Vec<(usize, usize, u8)>> = vec![Vec::new(); graph.nodes.len()];
+        let mut next: Vec<Vec<Step<'a>>> = (0..graph.nodes.len()).map(|_| Vec::new()).collect();
         for ((a, b), link) in best {
-            let link_rank = rank(&graph.links[link]);
-            next[a].push((b, link, link_rank));
-            next[b].push((a, link, link_rank));
+            let link_rank = rank(link);
+            for (here, there) in [(a, b), (b, a)] {
+                if let Some(steps) = next.get_mut(here) {
+                    steps.push(Step {
+                        to: there,
+                        link,
+                        rank: link_rank,
+                    });
+                }
+            }
         }
-        for neighbours in &mut next {
-            neighbours
-                .sort_by(|left, right| graph.nodes[left.0].slug.cmp(&graph.nodes[right.0].slug));
+        for steps in &mut next {
+            steps.sort_by(|left, right| slug_in(graph, left.to).cmp(slug_in(graph, right.to)));
         }
         Self { graph, next }
+    }
+
+    fn slug(&self, at: usize) -> &'a str {
+        slug_in(self.graph, at)
+    }
+
+    fn steps(&self, at: usize) -> &[Step<'a>] {
+        self.next.get(at).map_or(&[], Vec::as_slice)
+    }
+
+    /// The step from `a` to its neighbour `b`.
+    fn step(&self, a: usize, b: usize) -> &Step<'a> {
+        self.steps(a)
+            .iter()
+            .find(|step| step.to == b)
+            .expect("a way's hop joins neighbours")
     }
 
     /// Hops from `start` to every document over links no weaker than `weakest`, up to `limit`.
     fn distances(&self, start: usize, weakest: u8, limit: usize) -> Vec<usize> {
         let mut distance = vec![UNREACHED; self.next.len()];
-        distance[start] = 0;
+        if let Some(slot) = distance.get_mut(start) {
+            *slot = 0;
+        }
         let mut queue = VecDeque::from([start]);
         while let Some(at) = queue.pop_front() {
-            if distance[at] == limit {
+            let here = hops_to(&distance, at);
+            if here >= limit {
                 continue;
             }
-            for &(neighbour, _, link_rank) in &self.next[at] {
-                if link_rank <= weakest && distance[neighbour] == UNREACHED {
-                    distance[neighbour] = distance[at] + 1;
-                    queue.push_back(neighbour);
+            for step in self.steps(at) {
+                if step.rank > weakest {
+                    continue;
+                }
+                if let Some(slot) = distance.get_mut(step.to) {
+                    if *slot == UNREACHED {
+                        *slot = here + 1;
+                        queue.push_back(step.to);
+                    }
                 }
             }
         }
@@ -161,22 +202,22 @@ impl<'a> Reach<'a> {
     /// any other type, then slug order; the end itself when no line meets it.
     fn nearest(&self, end: usize) -> usize {
         let distance = self.distances(end, NO_BASIS, usize::MAX);
-        let type_rank = |at: usize| match self.graph.nodes[at].kind {
-            DocumentType::Unit => 0,
-            DocumentType::Role => 1,
-            _ => 2,
+        let type_rank = |at: usize| {
+            self.graph.nodes.get(at).map_or(2, |node| match node.kind {
+                DocumentType::Unit => 0,
+                DocumentType::Role => 1,
+                _ => 2,
+            })
         };
         (0..self.next.len())
-            .filter(|&at| at != end && distance[at] != UNREACHED)
-            .min_by(|&a, &b| {
-                (distance[a], type_rank(a), &self.graph.nodes[a].slug).cmp(&(
-                    distance[b],
-                    type_rank(b),
-                    &self.graph.nodes[b].slug,
-                ))
-            })
+            .filter(|&at| at != end && hops_to(&distance, at) != UNREACHED)
+            .min_by_key(|&at| (hops_to(&distance, at), type_rank(at), self.slug(at)))
             .unwrap_or(end)
     }
+}
+
+fn slug_in(graph: &OrganizationGraph, at: usize) -> &str {
+    graph.nodes.get(at).map_or("", |node| node.slug.as_str())
 }
 
 /// Every shortest way from `from` to `to` in `graph`, at most [`WAY_HOPS_MAX`] hops and
@@ -202,17 +243,17 @@ pub fn ways_between(graph: &OrganizationGraph, from: &str, to: &str) -> Result<W
         return Ok(nothing);
     }
     let reach = Reach::new(graph, &index);
-    let hops = reach.distances(start, NO_BASIS, WAY_HOPS_MAX)[end];
+    let hops = hops_to(&reach.distances(start, NO_BASIS, WAY_HOPS_MAX), end);
     if hops == UNREACHED {
-        let beyond = reach.distances(start, NO_BASIS, usize::MAX)[end] != UNREACHED;
+        let beyond = hops_to(&reach.distances(start, NO_BASIS, usize::MAX), end) != UNREACHED;
         let nearest = if beyond {
             None
         } else {
             let pair = (reach.nearest(start), reach.nearest(end));
             (pair != (start, end)).then(|| {
                 (
-                    graph.nodes[pair.0].slug.clone(),
-                    graph.nodes[pair.1].slug.clone(),
+                    reach.slug(pair.0).to_string(),
+                    reach.slug(pair.1).to_string(),
                 )
             })
         };
@@ -230,7 +271,7 @@ pub fn ways_between(graph: &OrganizationGraph, from: &str, to: &str) -> Result<W
         }
         let ahead = reach.distances(start, weakest, hops);
         let behind = reach.distances(end, weakest, hops);
-        if ahead[end] != hops {
+        if hops_to(&ahead, end) != hops {
             continue;
         }
         let mut path = vec![start];
@@ -271,45 +312,39 @@ fn walk(
         }
         return;
     }
-    for &(neighbour, _, link_rank) in &reach.next[at] {
-        if link_rank <= weakest
-            && ahead[neighbour] == depth + 1
-            && behind[neighbour] == hops - depth - 1
+    for step in reach.steps(at) {
+        if step.rank <= weakest
+            && hops_to(ahead, step.to) == depth + 1
+            && hops_to(behind, step.to) == hops - depth - 1
         {
-            path.push(neighbour);
+            path.push(step.to);
             walk(reach, ahead, behind, hops, weakest, path, found);
             path.pop();
         }
     }
 }
 
-fn hop_link(reach: &Reach<'_>, a: usize, b: usize) -> (usize, u8) {
-    reach.next[a]
-        .iter()
-        .find(|(neighbour, _, _)| *neighbour == b)
-        .map(|&(_, link, link_rank)| (link, link_rank))
-        .expect("a way's hop joins neighbours")
+/// Each hop of `path` as `(from, to)`, in order.
+fn pairs(path: &[usize]) -> impl Iterator<Item = (usize, usize)> + '_ {
+    path.iter().copied().zip(path.iter().copied().skip(1))
 }
 
 fn path_rank(reach: &Reach<'_>, path: &[usize]) -> u8 {
-    path.windows(2)
-        .map(|pair| hop_link(reach, pair[0], pair[1]).1)
+    pairs(path)
+        .map(|(a, b)| reach.step(a, b).rank)
         .max()
         .unwrap_or(0)
 }
 
 fn way_of(reach: &Reach<'_>, path: &[usize]) -> Way {
-    let nodes = &reach.graph.nodes;
-    let hops: Vec<WayHop> = path
-        .windows(2)
-        .map(|pair| {
-            let (link, _) = hop_link(reach, pair[0], pair[1]);
-            let link = &reach.graph.links[link];
+    let hops: Vec<WayHop> = pairs(path)
+        .map(|(a, b)| {
+            let link = reach.step(a, b).link;
             WayHop {
-                from: nodes[pair[0]].slug.clone(),
-                to: nodes[pair[1]].slug.clone(),
+                from: reach.slug(a).to_string(),
+                to: reach.slug(b).to_string(),
                 says: link.says.clone(),
-                forward: link.from == nodes[pair[0]].slug,
+                forward: link.from == reach.slug(a),
                 basis: basis_of_rank(rank(link)),
                 differs: link.differs,
             }
