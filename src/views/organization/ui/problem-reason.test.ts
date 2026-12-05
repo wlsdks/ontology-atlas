@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../../../../messages/en.json';
 import { problemReasonKey } from './problem-reason';
 
-const english = createTranslator({ locale: 'en', messages: en, namespace: 'organization' });
+const english = createTranslator({ locale: 'en', messages: en, namespace: 'organization' }) as unknown as (key: string, values?: Record<string, string>) => string;
 const MEASURE_CODES = [
   'measure-not-on-goal', 'measure-value', 'measure-without-name', 'measure-too-long', 'measure-value-not-a-number',
   'unit-not-on-measure', 'sample-not-on-reading', 'judged-not-on-target', 'bad-sample', 'bad-date:judged',
