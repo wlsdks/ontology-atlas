@@ -65,7 +65,7 @@ plan, the answer's shape and the hand test that set its order live in
   of what else it is about and whom to ask, the answers it rests on each with
   its step mark, and two actions: What it rests on, and Copy what to ask when
   a seat to ask exists. The rest are rows of one height: number, kind, step
-  mark, what it is about, one clause why, whom to ask (two seats by name and
+  mark (the map's not-known mark where no answer stands), what it is about, one clause why, whom to ask (two seats by name and
   the rest as a count). A row opens the risk
   in place, the list at the left and the detail at the right, where each
   answer it rests on shows the claims and quotes behind it with
@@ -81,8 +81,8 @@ plan, the answer's shape and the hand test that set its order live in
   first, then thin answers a risk rests on, then the newest, grouped by
   document, each with its step mark; the heading counts every answer that
   arrived and says the window's first day.
-- **To ask.** At most four questions, each with whom to ask and a mark when
-  it sits on a risk; under them one line with the total and the count per
+- **To ask.** At most four questions, each whole however long, with whom to
+  ask and a mark when it sits on a risk; under them one line with the total and the count per
   seat, each seat opening Organization's Before a meeting for that seat.
   There is no headline number.
 - **Drafts waiting** open Deliverables and **sources not yet read** open
@@ -94,9 +94,13 @@ plan, the answer's shape and the hand test that set its order live in
   drawn.
 - **The seat.** Until a seat is chosen one quiet line under the promises asks
   which seat is the person's, with the folder's roles in a list; after, the
-  same line names it and changes it. The choice is a preference on this
-  computer (`ontology-atlas:organization-seat:v1` in local storage, one map
-  from a folder's path to a role), never written into the folder.
+  same line names it and changes it. The seat is kept per folder in local
+  storage with the app's other preferences
+  (`ontology-atlas:organization-seat:v1`, one map from a folder's path to a
+  role), never written into the folder. The person's own seat is never one
+  to ask: the crate leaves it out of a risk's seats to ask and marks the risk
+  as theirs, so a risk only they can move shows no one to ask and offers
+  nothing to copy, and To ask and its count per seat call that seat "me".
 - **Layout.** Two columns from 60rem of the page's own width (risks and new at
   the left; promises, to ask, drafts and sources at the right), one column
   below it. Rows of a section are one height, text takes at most two lines,
@@ -448,7 +452,12 @@ the selection. Only the rows near the view are in the page.
 
 The detail is the whole document, scrolled to the selected relation and
 marked: each answer, standing ones first, and under it each claim's basis
-mark, speaker and holder, date and age, quote and source file. A retired
+mark, speaker and holder, date and age, quote and source file. Each standing
+answer carries its step mark (firm, stated, thin, or accounts differ) from one
+`organization_certainty` read per settled read of the folder, named by its
+step, with why as its title: the accounts that differ, or how many voices
+stand behind it and the day of the newest, and when that is older than the
+freshness window. A retired
 answer is struck through with why: Ruled out on a date, Replaced, No longer
 exists, How it was, or Earlier word. Where accounts differ, each standing
 answer offers **This is how it is**: `organization_rule` rules the others out

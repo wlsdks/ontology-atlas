@@ -263,3 +263,13 @@ any opinion about a person; sending anything; the assistant's look-around
   - A calm day is one column, as the quiet mock drew it: the sentence, the five days, the
     seat line, then one line for the risks (opening the first in place) and the to-ask line.
   - Whom to ask in a risk row names two seats and counts the rest, so no name is cut.
+- 2026-12-05: the lead's review of the built tab, corrected:
+  - Nobody asks themselves. The crate leaves the person's seat out of a risk's seats to ask
+    and marks the risk `mine`; a question and a count per seat for that seat carry `mine`, and
+    the tab calls it "me". A risk only the person can move shows no one to ask and nothing to
+    copy.
+  - A risk whose answer does not stand draws the map's not-known mark in the step column.
+  - Organization's detail shows each standing answer's step mark from one
+    `organization_certainty` read per settled read of the folder, with why as its title. Only
+    the mark: "I checked this" stays with slice 3.
+  - A question in To ask wraps whole; its row grows with it.

@@ -642,7 +642,10 @@ first.
 
 Three things are deliberately **not** shared. The "last opened vault" record:
 the app keeps it in its own IndexedDB (carrying the folder's absolute path). API keys: they live in the operating
-system's credential store, app only. UI preferences: localStorage. API keys and
+system's credential store, app only. UI preferences: localStorage, among them
+the seat a person sits in for each organization folder, which Today reads
+(`ontology-atlas:organization-seat:v1`, one map from a folder's path to a
+role). API keys and
 personal display settings are not part of the shared model, so they stay out of
 the vault.
 
