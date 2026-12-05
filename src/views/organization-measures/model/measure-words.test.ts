@@ -5,7 +5,7 @@ import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
 import type { MeasureCaution, MeasureVerdictKind, OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { amountText, cautionLine, cautionLines, verdictSentence, type MeasuresTranslate } from './measure-words';
+import { amountText, cautionLine, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasuresTranslate } from './measure-words';
 
 const english = createTranslator({ locale: 'en', messages: en, namespace: 'organization.measures' }) as unknown as MeasuresTranslate;
 const korean = createTranslator({ locale: 'ko', messages: ko, namespace: 'organization.measures' }) as unknown as MeasuresTranslate;
@@ -76,5 +76,14 @@ describe('the sentences a measure reads as', () => {
     expect(amountText(korean, format, 11.2, 'days')).toBe('11.2 days');
     expect(amountText(korean, format, 11, '일')).toBe('11일');
     expect(amountText(english, format, 3, null)).toBe('3');
+  });
+
+  it('writes a value with every digit it was written with, so one just past its target never reads as the target', () => {
+    const written = { number: (value: number) => new Intl.NumberFormat('en', { maximumSignificantDigits: MEASURE_SIGNIFICANT_DIGITS }).format(value), date: (stamp: string) => stamp };
+    const justOver = { ...measure('not-met'), readings: [reading(14, '2026-11-10'), reading(10.004, '2026-12-19')] };
+    expect(verdictSentence(english, written, justOver)).toBe('Not met: 10.004 days on 2026-12-19.');
+    expect(written.number(0.000123456789012345)).toBe('0.000123456789012345');
+    expect(written.number(-1234567890.12345)).toBe('-1,234,567,890.12345');
+    expect(written.number(14)).toBe('14');
   });
 });

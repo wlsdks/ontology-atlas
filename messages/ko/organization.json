@@ -283,7 +283,7 @@
       "met": "달성",
       "notMet": "미달",
       "notYet": "판정 전",
-      "notReadSince": "잰 값 없음",
+      "notReadSince": "판정일 지남",
       "cannotSay": "판단 어려움",
       "noTarget": "목표값 없음",
       "noReadings": "값 없음",
@@ -300,7 +300,7 @@
       "someone": "누군가",
       "readingsDiffer": "{date} 값이 두 개예요.",
       "smallSample": "최근 값은 {n}건을 센 것이에요.",
-      "noBalance": "{goal}이(가) 이 목표와 서로 당기는데 지표가 없어요.",
+      "noBalance": "서로 당기는 목표 \"{goal}\"에는 지표가 없어요.",
       "unknown": "이 비교는 믿기 전에 한 번 확인해 보세요."
     },
     "goalsWithout": "지표가 없는 목표",
@@ -310,7 +310,7 @@
     "noGoalTitle": "지표는 목표에 딸려 있어요.",
     "noGoalBody": "먼저 조직에서 자료를 읽으세요.",
     "noMeasureTitle": "지표가 아직 없어요",
-    "noMeasureBody": "에이전트가 자료에서 지표를 찾거나 값을 추가하면 여기에 나타나요.",
+    "noMeasureBody": "목표 문서에 지표가 적히면 여기에 나타나요.",
     "today": "오늘"
   },
   "deliverables": {

@@ -4,14 +4,15 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
+import type { MeasureReading } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
-import { amountText, cautionLines, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
-import { listedMeasures, shownMeasure } from '../model/measure-selection';
+import { amountText, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
+import { listedMeasures, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
 import { MeasureList } from './MeasureList';
 import { MeasuresArtwork } from './MeasuresArtwork';
@@ -40,7 +41,7 @@ export function MeasuresPage() {
   const today = todayStamp();
 
   const format: MeasureFormat = useMemo(() => ({
-    number: (value) => intl.number(value, { maximumFractionDigits: 2 }),
+    number: (value) => intl.number(value, { maximumSignificantDigits: MEASURE_SIGNIFICANT_DIGITS }),
     date: (stamp) => intl.dateTime(new Date(`${stamp}T00:00:00Z`), { dateStyle: 'medium', timeZone: 'UTC' }),
   }), [intl]);
   const amount = useCallback((value: number, unit: string | null) => amountText(tMeasures, format, value, unit), [format, tMeasures]);
@@ -48,10 +49,15 @@ export function MeasuresPage() {
   const listed = useMemo(() => (read.value ? listedMeasures(read.value) : []), [read.value]);
   const [chosen, setChosen] = useState<string | null>(null);
   const shown = shownMeasure(listed, chosen);
-  // The reading pressed, for the measure it belongs to; another measure shows none.
-  const [pressed, setPressed] = useState<{ key: string; index: number; via: 'pointer' | 'keyboard' } | null>(null);
-  const pressedIndex = shown && pressed?.key === shown.key && shown.measure.readings[pressed.index] ? pressed.index : null;
+  // The reading pressed, by what it is, for the measure it belongs to; another measure shows none,
+  // and a re-read that drops it closes it.
+  const [pressed, setPressed] = useState<{ key: string; reading: ReadingIdentity; via: 'pointer' | 'keyboard' } | null>(null);
+  const pressedIndex = shown && pressed?.key === shown.key ? readingIndexOf(shown.measure.readings, pressed.reading) : null;
+  if (pressed && pressed.key === shown?.key && pressedIndex === null) setPressed(null);
   const pressedReading = pressedIndex !== null ? shown?.measure.readings[pressedIndex] ?? null : null;
+  const press = (key: string, reading: MeasureReading | undefined, via: 'pointer' | 'keyboard') => {
+    if (reading) setPressed({ key, reading: readingIdentity(reading), via });
+  };
   const valuesRef = useRef<HTMLUListElement | null>(null);
   // Escape lets the reading go and hands the focus back to its row in the list of values.
   const closeReading = useCallback((returnFocus: boolean) => {
@@ -71,7 +77,7 @@ export function MeasuresPage() {
     setChosen(key);
     setPressed(null);
   }, []);
-  const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline') }), [format, t]);
+  const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline'), today: t('measures.today') }), [format, t]);
 
   const state: MeasuresState = vaultLoading
     ? 'loading'
@@ -100,7 +106,7 @@ export function MeasuresPage() {
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar frame="page" title={t('measures.title')} />
-        <div className={cn(PAGE_FRAME, state !== 'rows' && PAGE_STAGE_FILL)}>
+        <div className={cn(PAGE_FRAME, state === 'rows' ? 'flex flex-1 flex-col' : PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage mark="mascot" delayed data-testid="measures-reading" className={PAGE_WAIT_LIFT} title={t('measures.reading')} />
           ) : state === 'failed' ? (
@@ -150,13 +156,13 @@ export function MeasuresPage() {
               action={toOrganization}
             />
           ) : state === 'rows' && read.value ? (
-            <div className="@container/measures flex min-w-0 flex-col gap-4">
+            <div className="@container/measures flex min-w-0 flex-1 flex-col gap-4">
               {read.staleAfterFailure ? (
                 <p data-testid="measures-kept" role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
                   {t('measures.readFailedKept')}
                 </p>
               ) : null}
-              <div className="grid min-w-0 gap-8 @[48rem]/measures:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
+              <div className="grid min-w-0 flex-1 gap-8 @[48rem]/measures:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
                 <nav aria-label={t('measures.title')} className="min-w-0 @[48rem]/measures:sticky @[48rem]/measures:top-19 @[48rem]/measures:self-start">
                   <MeasureList measures={read.value} selected={shown?.key ?? null} onSelect={select} today={today} amount={amount} />
                 </nav>
@@ -190,7 +196,7 @@ export function MeasuresPage() {
                       today={today}
                       drawKey={shown.key}
                       selected={pressedIndex}
-                      onPress={(index) => setPressed({ key: shown.key, index, via: 'pointer' })}
+                      onPress={(index) => press(shown.key, shown.measure.readings[index], 'pointer')}
                       words={chartWords}
                       label={t('measures.chart', { name: shown.measure.name })}
                     />
@@ -209,7 +215,7 @@ export function MeasuresPage() {
                             data-testid="measure-value-row"
                             data-index={index}
                             aria-pressed={pressedIndex === index}
-                            onClick={() => setPressed({ key: shown.key, index, via: 'keyboard' })}
+                            onClick={() => press(shown.key, reading, 'keyboard')}
                             className="rounded-chip px-2 py-1 text-label leading-label tabular-nums text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-pressed:bg-[color:var(--color-overlay-2)]"
                           >
                             {t('measures.valueRow', { amount: amount(reading.value, shown.measure.unit), date: format.date(reading.when), basis: t(reading.basis) })}
@@ -233,7 +239,7 @@ export function MeasuresPage() {
                       ) : null}
                   {shown && pressedReading && pressedIndex !== null ? (
                     <ReadingPanel
-                      key={`${shown.key}-${pressedIndex}`}
+                      key={`${shown.key}-${pressedReading.when}-${pressedReading.value}-${pressedReading.source}`}
                       reading={pressedReading}
                       amount={amount(pressedReading.value, shown.measure.unit)}
                       date={format.date(pressedReading.when)}

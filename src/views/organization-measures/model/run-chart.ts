@@ -186,3 +186,17 @@ export function runChartGeometry(measure: OrganizationMeasure, today: string, bo
     valueLabels: spreadLabels(labels, labelGap, plot.top, plot.bottom),
   };
 }
+
+/** The horizontal extent of a label on the time axis. */
+export interface AxisLabelSpan {
+  left: number;
+  right: number;
+}
+
+/**
+ * Whether today's label, `width` wide and centred on `x`, stands clear of the first and last day
+ * labels by at least `gap`; otherwise the tick goes unnamed.
+ */
+export function todayLabelFits(x: number, width: number, first: AxisLabelSpan, last: AxisLabelSpan, gap: number): boolean {
+  return x - width / 2 >= first.right + gap && x + width / 2 <= last.left - gap;
+}

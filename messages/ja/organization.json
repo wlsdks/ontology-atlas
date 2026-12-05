@@ -283,7 +283,7 @@
       "met": "達成",
       "notMet": "未達",
       "notYet": "判定前",
-      "notReadSince": "未計測",
+      "notReadSince": "判定日経過",
       "cannotSay": "判断不可",
       "noTarget": "目標値なし",
       "noReadings": "値なし",
@@ -310,7 +310,7 @@
     "noGoalTitle": "指標は目標に属します。",
     "noGoalBody": "まず組織で資料を読んでください。",
     "noMeasureTitle": "指標はまだありません",
-    "noMeasureBody": "エージェントが資料から指標を見つけるか、値を追加すると、ここに表示されます。",
+    "noMeasureBody": "目標の文書に指標が書かれると、ここに表示されます。",
     "today": "今日"
   },
   "deliverables": {

@@ -10,6 +10,12 @@ export interface MeasureFormat {
   date: (stamp: string) => string;
 }
 
+/**
+ * How a measure's numbers are written: every significant digit the folder may hold (the crate
+ * refuses a value of more than 15), so no value is shown rounded to a neighbour of its target.
+ */
+export const MEASURE_SIGNIFICANT_DIGITS = 15;
+
 /** Each verdict's message key: its sentence under `verdict.`, its word under `verdictWord.`. */
 const VERDICT_KEY: Readonly<Record<MeasureVerdictKind, string>> = {
   met: 'met',

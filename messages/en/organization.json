@@ -283,7 +283,7 @@
       "met": "Met",
       "notMet": "Not met",
       "notYet": "Not yet",
-      "notReadSince": "Not read",
+      "notReadSince": "Past its day",
       "cannotSay": "Cannot say",
       "noTarget": "No target",
       "noReadings": "No value",
@@ -310,7 +310,7 @@
     "noGoalTitle": "A measure belongs to a goal.",
     "noGoalBody": "Read your sources in Organization first.",
     "noMeasureTitle": "No measure yet",
-    "noMeasureBody": "Measures arrive here when your agent finds them in the sources, or when you add a value.",
+    "noMeasureBody": "Measures appear here once a goal's document carries them.",
     "today": "Today"
   },
   "deliverables": {

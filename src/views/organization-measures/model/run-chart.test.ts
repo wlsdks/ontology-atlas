@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MeasureReading, MeasureTarget, OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { niceValueRange, runChartGeometry, type RunChartBox } from './run-chart';
+import { niceValueRange, runChartGeometry, todayLabelFits, type RunChartBox } from './run-chart';
 
 const BOX: RunChartBox = { width: 400, height: 200, inset: { top: 10, right: 10, bottom: 10, left: 40 }, sameDaySpread: 20 };
 
@@ -64,5 +64,15 @@ describe('the run chart of a measure', () => {
     const ys = near.valueLabels.map((label) => label.labelY).sort((a, b) => a - b);
     expect(ys).toHaveLength(3);
     for (let i = 1; i < ys.length; i += 1) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(14);
+  });
+
+  it('names today under the axis only where its label stays clear of the first and last day labels', () => {
+    const first = { left: 40, right: 110 };
+    const last = { left: 320, right: 390 };
+    expect(todayLabelFits(215, 40, first, last, 8)).toBe(true);
+    expect(todayLabelFits(135, 40, first, last, 8)).toBe(false);
+    expect(todayLabelFits(138, 40, first, last, 8)).toBe(true);
+    expect(todayLabelFits(300, 40, first, last, 8)).toBe(false);
+    expect(todayLabelFits(292, 40, first, last, 8)).toBe(true);
   });
 });

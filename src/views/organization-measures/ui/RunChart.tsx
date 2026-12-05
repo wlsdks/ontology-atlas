@@ -3,10 +3,12 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { BASIS_ICON } from './basis-icon';
-import { runChartGeometry, type RunChartBox, type RunChartGeometry } from '../model/run-chart';
+import { runChartGeometry, todayLabelFits, type RunChartBox, type RunChartGeometry } from '../model/run-chart';
 
-/** The full chart's height and the inset that holds its value labels (left), day labels (below) and marks above the line. */
-const FULL_HEIGHT = 248;
+/** The full chart takes the height its pane leaves it, within these bounds. */
+const CHART_MIN_HEIGHT = 240;
+const CHART_MAX_HEIGHT = 360;
+/** The inset that holds the value labels (left), day labels (below) and marks above the line. */
 const FULL_INSET = { top: 28, right: 24, bottom: 30, left: 52 };
 /** A reading's dot, the ring that marks the baseline, the ring that marks the pressed one, and the area a press finds. */
 const DOT_RADIUS = 9;
@@ -17,6 +19,10 @@ const PRESS_RADIUS = 15;
 /** Two values of one day stand this far apart, and value labels at least this far. */
 const SAME_DAY_SPREAD = 22;
 const LABEL_GAP = 14;
+/** Today's label stands at least this far from the first and last day labels, or is not shown. */
+const TODAY_LABEL_GAP = 12;
+/** Day labels sit this far above the chart's bottom edge. */
+const DAY_LABEL_LIFT = 6;
 /** Room inside the axes: the first and last dots stand clear of the value axis and the edge. */
 const BREATHING = { x: 24, y: 12 };
 
@@ -66,20 +72,21 @@ export function SparkChart({ measure, today }: { measure: OrganizationMeasure; t
   );
 }
 
-/** The width the chart's box has, kept as the box resizes. */
-function useBoxWidth() {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(0);
+/** The size the chart's box has, kept as the box resizes. */
+function useBoxSize() {
+  const ref = useRef<HTMLElement | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const box = ref.current;
     if (!box) return undefined;
-    setWidth(box.getBoundingClientRect().width);
+    const { width, height } = box.getBoundingClientRect();
+    setSize({ width, height });
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    const observer = new ResizeObserver(([entry]) => setSize({ width: entry?.contentRect.width ?? 0, height: entry?.contentRect.height ?? 0 }));
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
-  return { ref, width };
+  return { ref, ...size };
 }
 
 export interface RunChartWords {
@@ -87,13 +94,15 @@ export interface RunChartWords {
   day: (stamp: string) => string;
   number: (value: number) => string;
   baseline: string;
+  today: string;
 }
 
 /**
  * The run chart: time across, value up; each reading a dot in its basis mark, the baseline ringed;
  * the target a level line ending in a tick at its judged day; a change of definition a break.
  * The line draws once from the baseline to the latest value each time a measure is shown, keyed by
- * `drawKey`; nothing moves at rest. A press on a dot opens that reading.
+ * `drawKey`; nothing moves at rest. A press on a dot opens that reading. It grows into the
+ * height its column leaves it, between its two bounds.
  */
 export function RunChart({ measure, today, drawKey, selected, onPress, words, label }: {
   measure: OrganizationMeasure;
@@ -104,41 +113,73 @@ export function RunChart({ measure, today, drawKey, selected, onPress, words, la
   words: RunChartWords;
   label: string;
 }) {
-  const { ref, width } = useBoxWidth();
+  const { ref, width, height: boxHeight } = useBoxSize();
+  const height = Math.max(CHART_MIN_HEIGHT, boxHeight);
   const chart = width > 0
-    ? runChartGeometry(measure, today, { width, height: FULL_HEIGHT, inset: FULL_INSET, sameDaySpread: SAME_DAY_SPREAD, breathing: BREATHING }, LABEL_GAP)
+    ? runChartGeometry(measure, today, { width, height, inset: FULL_INSET, sameDaySpread: SAME_DAY_SPREAD, breathing: BREATHING }, LABEL_GAP)
     : null;
   return (
-    <figure ref={ref} aria-label={label} data-testid="measure-chart" className="relative m-0 w-full min-w-0" style={{ height: FULL_HEIGHT }}>
+    <figure
+      ref={ref}
+      aria-label={label}
+      data-testid="measure-chart"
+      className="relative m-0 w-full min-w-0 flex-1"
+      style={{ minHeight: CHART_MIN_HEIGHT, maxHeight: CHART_MAX_HEIGHT }}
+    >
       {chart ? (
         <>
-          <ChartGround chart={chart} measure={measure} width={width} words={words} />
+          <ChartGround chart={chart} measure={measure} width={width} height={height} words={words} />
           <svg
             key={drawKey}
             aria-hidden
             data-testid="measure-chart-line"
             data-segments={chart.segments.length}
             width={width}
-            height={FULL_HEIGHT}
+            height={height}
             className="motion-progress-reveal absolute inset-0 overflow-visible"
           >
             {chart.segments.map((segment, index) => (
               <path key={index} d={linePath(segment)} fill="none" stroke={INK.line} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
             ))}
           </svg>
-          <ChartDots chart={chart} width={width} selected={selected} onPress={onPress} baselineWord={words.baseline} />
+          <ChartDots chart={chart} width={width} height={height} selected={selected} onPress={onPress} baselineWord={words.baseline} />
         </>
       ) : null}
     </figure>
   );
 }
 
+/** The rendered width of an SVG text, where the browser lays text out. */
+const textWidth = (text: SVGTextElement | null) => text?.getComputedTextLength?.() ?? 0;
+
 /** What stands behind the line: the axes, the target, the changes of definition, today and the labels. */
-function ChartGround({ chart, measure, width, words }: { chart: RunChartGeometry; measure: OrganizationMeasure; width: number; words: RunChartWords }) {
+function ChartGround({ chart, measure, width, height, words }: {
+  chart: RunChartGeometry;
+  measure: OrganizationMeasure;
+  width: number;
+  height: number;
+  words: RunChartWords;
+}) {
   const { plot } = chart;
   const bound = measure.target?.bound === 'at_least' ? '≥' : '≤';
+  const firstRef = useRef<SVGTextElement | null>(null);
+  const lastRef = useRef<SVGTextElement | null>(null);
+  const todayRef = useRef<SVGTextElement | null>(null);
+  const [todayNamed, setTodayNamed] = useState(false);
+  const firstDay = words.day(chart.dayRange.first);
+  const lastDay = words.day(chart.dayRange.last);
+  useLayoutEffect(() => {
+    setTodayNamed(chart.today !== null && todayLabelFits(
+      chart.today,
+      textWidth(todayRef.current),
+      { left: plot.left, right: plot.left + textWidth(firstRef.current) },
+      { left: plot.right - textWidth(lastRef.current), right: plot.right },
+      TODAY_LABEL_GAP,
+    ));
+  }, [chart.today, plot.left, plot.right, firstDay, lastDay, words.today]);
+  const dayLabelY = height - DAY_LABEL_LIFT;
   return (
-    <svg aria-hidden width={width} height={FULL_HEIGHT} className="absolute inset-0 overflow-visible">
+    <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
       <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} stroke={INK.axis} strokeWidth={1} />
       <line x1={plot.left} x2={plot.left} y1={plot.top} y2={plot.bottom} stroke={INK.axis} strokeWidth={1} />
       {chart.breaks.map((x, index) => (
@@ -170,20 +211,35 @@ function ChartGround({ chart, measure, width, words }: { chart: RunChartGeometry
           </text>
         </g>
       ))}
-      <text x={plot.left} y={FULL_HEIGHT - 6} className="fill-[color:var(--color-text-tertiary)] text-label tabular-nums">
-        {words.day(chart.dayRange.first)}
+      <text ref={firstRef} x={plot.left} y={dayLabelY} className="fill-[color:var(--color-text-tertiary)] text-label tabular-nums">
+        {firstDay}
       </text>
-      <text x={plot.right} y={FULL_HEIGHT - 6} textAnchor="end" className="fill-[color:var(--color-text-tertiary)] text-label tabular-nums">
-        {words.day(chart.dayRange.last)}
+      <text ref={lastRef} x={plot.right} y={dayLabelY} textAnchor="end" className="fill-[color:var(--color-text-tertiary)] text-label tabular-nums">
+        {lastDay}
       </text>
+      {chart.today !== null ? (
+        <text
+          ref={todayRef}
+          x={chart.today}
+          y={dayLabelY}
+          textAnchor="middle"
+          data-testid="measure-chart-today-label"
+          data-named={todayNamed || undefined}
+          visibility={todayNamed ? 'visible' : 'hidden'}
+          className="fill-[color:var(--color-text-tertiary)] text-label"
+        >
+          {words.today}
+        </text>
+      ) : null}
     </svg>
   );
 }
 
 /** The readings' dots, each in its basis mark; pressing one opens it. Keyboard and screen readers reach them through the list of values. */
-function ChartDots({ chart, width, selected, onPress, baselineWord }: {
+function ChartDots({ chart, width, height, selected, onPress, baselineWord }: {
   chart: RunChartGeometry;
   width: number;
+  height: number;
   selected: number | null;
   onPress: (index: number) => void;
   baselineWord: string;
@@ -217,7 +273,7 @@ function ChartDots({ chart, width, selected, onPress, baselineWord }: {
     );
   }
   return (
-    <svg aria-hidden width={width} height={FULL_HEIGHT} className="absolute inset-0 overflow-visible">
+    <svg aria-hidden width={width} height={height} className="absolute inset-0 overflow-visible">
       {marks}
       {chart.differs.map((sign, index) => (
         <DiffersSign key={index} x={sign.x} y={sign.y - DOT_RADIUS - 10} />

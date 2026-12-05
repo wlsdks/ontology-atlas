@@ -469,8 +469,10 @@ fails after a good one says so in one quiet line and keeps what was read.
   an eye for seen), the baseline ringed; the target is a level line ending in
   a tick at its judged day, or running to the edge when it has none; a day on
   which what is counted changed is a break in the line; today is a faint tick
-  on the time axis. Only the first and last days and the baseline, target and
-  latest values are labelled. One value draws its dot and no line; two values
+  on the time axis, named today unless that word would touch the first or last
+  day's label. Only the first and last days, today and the baseline, target and
+  latest values are labelled, each value with every digit it was written with.
+  The chart takes the height its column leaves it, from 240 to 360 pixels. One value draws its dot and no line; two values
   of one day sit side by side with the differ sign. The line draws once from
   the baseline to the latest value when a measure is shown, and is simply
   there under reduced motion.
@@ -480,11 +482,13 @@ fails after a good one says so in one quiet line and keeps what was read.
 - **A value**: pressing a dot, or its row in the list of values that follows
   the chart for the keyboard and screen readers, shows the value, day, basis,
   who said it, the number of cases, the quote and its file, and **Open in
-  Organization**, which opens the goal there. Escape closes it; opened from
+  Organization**, which opens the goal there. The open value is kept by what
+  it is (day, value, file, quote): a re-read that adds an earlier value keeps
+  it open, and one that drops it closes it. Escape closes it; opened from
   its row, the focus returns to that row.
 - **States**: no goal in the folder (a stage pointing to Organization), goals
-  without a measure (their titles, and that measures arrive when the agent
-  finds them or a value is added), reading, and a failed read with **Read
+  without a measure (their titles, and that measures appear once a goal's
+  document carries them), reading, and a failed read with **Read
   again**.
 
 Reading the screen starts no agent and sends nothing out of the computer.

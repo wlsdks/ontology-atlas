@@ -283,7 +283,7 @@
       "met": "达成",
       "notMet": "未达成",
       "notYet": "未判定",
-      "notReadSince": "未测量",
+      "notReadSince": "已过判定日",
       "cannotSay": "无法判断",
       "noTarget": "无目标值",
       "noReadings": "无值",
@@ -310,7 +310,7 @@
     "noGoalTitle": "指标属于目标。",
     "noGoalBody": "请先在组织中阅读资料。",
     "noMeasureTitle": "还没有指标",
-    "noMeasureBody": "代理从资料中找到指标，或你添加一个值后，指标会出现在这里。",
+    "noMeasureBody": "目标文档写上指标后，会显示在这里。",
     "today": "今天"
   },
   "deliverables": {
