@@ -87,6 +87,7 @@ export function OrganizationMapPage() {
     [mapDocuments, read.value, selectedSlug],
   );
   const controls = useRef<OrganizationMapControls | null>(null);
+  const [mapLit, setMapLit] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   // Closing while the focus is in the panel hands it back to the document's button in the map's
   // list (or the canvas), before the panel and its focused control leave.
@@ -254,6 +255,7 @@ export function OrganizationMapPage() {
             typeLabel={typeLabel}
             label={t('map.label', { count: read.value.map.documents.length })}
             rightInsetPx={selectedDocument ? PANEL_INSET_PX : 0}
+            onLitChange={setMapLit}
             controlsRef={controls}
             onGroundDoublePress={canWrite ? ({ world, screen }) => openAdd(screen, world) : undefined}
             picking={mapPicking}
@@ -278,7 +280,7 @@ export function OrganizationMapPage() {
               </p>
             </div>
           ) : null}
-          <MapKey />
+          <MapKey lit={mapLit} />
           <MapZoomControls controls={controls} rightPx={(selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX} />
           {selectedDocument ? (
             <DocumentPanel

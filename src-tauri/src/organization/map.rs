@@ -17,9 +17,12 @@ use crate::open_vault::pool::{run_on, Pool};
 
 /// The room a document keeps clear around its centre, in pixels: its mark's, which grows with the
 /// square root of how many lines meet it, or half its title's width when that is wider, so the
-/// titles of neighbours do not sit on each other.
-const ROOM_BASE: f64 = 14.0;
-const ROOM_PER_LINE: f64 = 3.0;
+/// titles of neighbours do not sit on each other. The map draws the least mark's radius 14 and the
+/// busiest's 28 (`--organization-map-node-radius`, one step per doubling of its lines); this room
+/// is wider than that radius at every step, and of the rooms tried it left the most titles drawn
+/// at the size the map opens at, on a 54-document folder at 1440 by 900.
+const ROOM_BASE: f64 = 18.0;
+const ROOM_PER_LINE: f64 = 4.0;
 /// A title's width estimated at the map's label size: a character from U+1100 on (Hangul, kana,
 /// CJK) is wide, every other narrow. Titles wider than the cap are cut short where drawn.
 const NARROW_CHARACTER_PX: f64 = 6.2;

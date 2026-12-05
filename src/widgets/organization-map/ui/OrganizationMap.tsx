@@ -47,7 +47,7 @@ import {
 } from '../model/node-motion';
 import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
-import { forgetRemovedEmphasis, litSet, stepEmphasis, stubAngles } from '../model/map-focus';
+import { forgetRemovedEmphasis, litSet, stepEmphasis, stepLineLit, stubAngles } from '../model/map-focus';
 import { paintOrganizationMap, type OrganizationMapFrameReport } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
@@ -66,6 +66,8 @@ export interface OrganizationMapProps {
   label: string;
   /** Screen pixels at the right a panel covers while a document is selected; a selection pans clear of them. */
   rightInsetPx?: number;
+  /** Whether some line is lit (under the pointer, keyboard focus or pressed), each time that changes: the key shows the bases then. */
+  onLitChange?: (lit: boolean) => void;
   /** The zoom buttons' hold on the camera: the same moves as `0`, `+` and `-` on the canvas. */
   controlsRef?: Ref<OrganizationMapControls>;
   /** A double press on empty ground: the place in world units, and in pixels from the map's top left. */
@@ -146,7 +148,12 @@ export function OrganizationMap(props: OrganizationMapProps) {
     degree: new Map<string, number>(),
     stubAngle: new Map<string, number>(),
     emphasis: new Map<string, number>(),
+    lineLit: new Map<string, number>(),
+    /** What `onLitChange` last said. */
+    litSaid: false,
     hovered: null as string | null,
+    /** The pointer over the canvas in its pixels, or `null` once it leaves. */
+    pointer: null as MapPoint | null,
     machine: INITIAL_POINTER_MACHINE_STATE as PointerMachineState,
     gesture: null as PointerGesture | null,
     pinchWheel: createPinchWheelStream(),
@@ -216,6 +223,13 @@ export function OrganizationMap(props: OrganizationMapProps) {
       const picking = state.props.picking;
       const lit = picking ? pickLit(picking, state.motion.places) : litSet(state.props.selectedSlug, state.neighbours, state.motion.places);
       if (stepEmphasis(state.emphasis, state.props.documents, lit, tokens.recedeAlpha, dt, state.reducedMotion)) moving = true;
+      const selected = state.motion.places.has(state.props.selectedSlug ?? '') ? state.props.selectedSlug : null;
+      if (stepLineLit(state.lineLit, state.props.documents, state.hovered, state.keyboardSlug, selected, dt, state.reducedMotion)) moving = true;
+      const anyLit = hasLines(state.degree, state.hovered) || hasLines(state.degree, state.keyboardSlug) || hasLines(state.degree, selected);
+      if (anyLit !== state.litSaid) {
+        state.litSaid = anyLit;
+        state.props.onLitChange?.(anyLit);
+      }
       paint();
       return moving;
     };
@@ -231,6 +245,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
         links: state.props.links,
         positionOf: (slug) => drawnPosition(state.motion, slug),
         emphasisOf: (slug) => state.emphasis.get(slug) ?? 1,
+        lineLitOf: (slug) => state.lineLit.get(slug) ?? 0,
+        pointer: state.pointer,
         selectedSlug: state.props.selectedSlug,
         hoveredSlug: state.hovered,
         keyboardSlug: state.keyboardSlug,
@@ -318,6 +334,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
     state.motion.places = placed;
     forgetRemoved(state.motion);
     forgetRemovedEmphasis(state.emphasis, placed);
+    forgetRemovedEmphasis(state.lineLit, placed);
     state.neighbours = neighbourMap(links);
     state.degree = new Map(documents.map((document) => [document.slug, document.degree]));
     state.stubAngle = stubAngles(documents, placed, state.neighbours);
@@ -412,6 +429,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
     const state = live.current;
     if (!state.tokens) return;
     const point = pointFrom(event);
+    state.pointer = point;
     const gesture = state.gesture;
     if (!gesture || gesture.pointerId !== event.pointerId || gesture.relationFrom !== null) {
       const view = viewOf(state.camera);
@@ -508,6 +526,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         onPointerCancel={(event) => endGesture(event, true)}
         onLostPointerCapture={(event) => endGesture(event, true)}
         onPointerLeave={() => {
+          live.current.pointer = null;
           if (live.current.hovered === null) return;
           live.current.hovered = null;
           live.current.loop?.wake();
@@ -539,6 +558,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
 }
 
 type LiveState = {
+  props: OrganizationMapProps;
   tokens: OrganizationMapTokens | null;
   viewport: Viewport;
   camera: CameraAxes;
@@ -551,7 +571,6 @@ type LiveState = {
 };
 
 type GestureState = LiveState & {
-  props: OrganizationMapProps;
   machine: PointerMachineState;
   gesture: PointerGesture | null;
   loop: FrameLoop | null;
@@ -569,6 +588,11 @@ function ringFrom(state: GestureState, world: MapPoint): string | null {
   const position = drawnPosition(state.motion, selected);
   if (!document || !position) return null;
   return onSelectionRing(world, document, position, state.camera.scale.value, tokens) ? selected : null;
+}
+
+/** Whether `slug` names a document some line meets. */
+function hasLines(degree: ReadonlyMap<string, number>, slug: string | null): boolean {
+  return slug !== null && (degree.get(slug) ?? 0) > 0;
 }
 
 /** While picking, the picked-from document and every one a relation can join keep full ink. */

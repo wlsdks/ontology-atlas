@@ -109,7 +109,7 @@ describe('a drag on the organization map', () => {
   it('starts a relation from a drag that begins on the selected ring, and moves the node from one on its disc', () => {
     const { frames, heard, canvas } = restingMap();
     const centre = hook().pointOf('a')!;
-    const ringX = centre.x + nodeRadius(1, { radius: 9, radiusGain: 1.6 }) * pixelsPerWorld() + 6;
+    const ringX = centre.x + nodeRadius(1, { radius: 14, stepRatio: 1.26 }) * pixelsPerWorld() + 6;
     const placedReports = heard.moved.length;
     fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: ringX, clientY: centre.y });
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: ringX + 40, clientY: centre.y + 30 });
@@ -136,7 +136,7 @@ describe('a drag on the organization map', () => {
     const { frames, heard, canvas } = restingMap();
     const centre = hook().pointOf('a')!;
     const target = hook().pointOf('b')!;
-    const ringX = centre.x + nodeRadius(1, { radius: 9, radiusGain: 1.6 }) * pixelsPerWorld() + 6;
+    const ringX = centre.x + nodeRadius(1, { radius: 14, stepRatio: 1.26 }) * pixelsPerWorld() + 6;
     fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: ringX, clientY: centre.y });
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: target.x, clientY: target.y });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: target.x, clientY: target.y });

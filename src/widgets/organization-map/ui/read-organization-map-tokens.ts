@@ -7,6 +7,8 @@ export interface OrganizationMapTokens {
     nodeRing: string;
     glyph: string;
     title: string;
+    titleHub: string;
+    titleAnchor: string;
     titleStrong: string;
     link: string;
     linkLit: string;
@@ -18,7 +20,7 @@ export interface OrganizationMapTokens {
     pastDue: string;
   };
   radius: number;
-  radiusGain: number;
+  stepRatio: number;
   dotBelowPx: number;
   pickMinPx: number;
   titlePx: number;
@@ -53,6 +55,8 @@ export function readOrganizationMapTokens(element: Element): OrganizationMapToke
       nodeRing: ink('node-ring'),
       glyph: ink('glyph'),
       title: ink('title'),
+      titleHub: ink('title-hub'),
+      titleAnchor: ink('title-anchor'),
       titleStrong: ink('title-strong'),
       link: ink('link'),
       linkLit: ink('link-lit'),
@@ -63,8 +67,8 @@ export function readOrganizationMapTokens(element: Element): OrganizationMapToke
       differs: ink('differs'),
       pastDue: ink('past-due'),
     },
-    radius: num('node-radius', 9),
-    radiusGain: num('node-radius-gain', 1.6),
+    radius: num('node-radius', 14),
+    stepRatio: num('node-step-ratio', 1.26),
     dotBelowPx: num('dot-below-px', 5),
     pickMinPx: num('pick-min-px', 6),
     titlePx: num('title-px', 11),

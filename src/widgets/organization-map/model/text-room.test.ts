@@ -16,4 +16,10 @@ describe('room for words on the organization map', () => {
     expect([...chooseTextRoom([box('title', 210, 215, 40, 12)], viewport, [outline])]).toEqual([]);
     expect([...chooseTextRoom([box('selected', 210, 215, 40, 12, true)], viewport, [outline])]).toEqual(['selected']);
   });
+
+  it('places a word at the first of its places that fits, and only there', () => {
+    const taken = box('title', 100, 100, 40, 12);
+    const places = [{ ...box('name@middle', 110, 104, 30, 10), group: 'name' }, { ...box('name@near', 200, 104, 30, 10), group: 'name' }, { ...box('name@far', 300, 104, 30, 10), group: 'name' }];
+    expect([...chooseTextRoom([taken, ...places], viewport)]).toEqual(['title', 'name@near']);
+  });
 });

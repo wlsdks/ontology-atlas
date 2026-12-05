@@ -46,6 +46,36 @@ export function stepEmphasis(
   return easing;
 }
 
+/**
+ * One frame of which documents' lines are lit: the document under the pointer, under keyboard
+ * focus and the selected one ease to 1, every other to 0, with the emphasis's easing; reduced
+ * motion changes at once. A line is as lit as the more lit of its two ends, and draws its basis
+ * pattern in proportion. Returns whether any document is still easing. O(n), no allocation.
+ */
+export function stepLineLit(
+  lineLit: Map<string, number>,
+  documents: readonly OrganizationMapDocument[],
+  hovered: string | null,
+  keyboard: string | null,
+  selected: string | null,
+  dt: number,
+  reducedMotion: boolean,
+): boolean {
+  let easing = false;
+  for (const { slug } of documents) {
+    const target = slug === hovered || slug === keyboard || slug === selected ? 1 : 0;
+    const current = lineLit.get(slug) ?? 0;
+    if (current === target) continue;
+    const next = reducedMotion ? target : stepTugAxis(current, target, dt, EMPHASIS_TAU_SECONDS);
+    if (Math.abs(next - target) < EMPHASIS_EPSILON) lineLit.set(slug, target);
+    else {
+      lineLit.set(slug, next);
+      easing = true;
+    }
+  }
+  return easing;
+}
+
 /** Forgets the emphasis of documents the input no longer holds, so it never grows with removals. O(n). */
 export function forgetRemovedEmphasis(emphasis: Map<string, number>, drawn: ReadonlyMap<string, unknown>): void {
   for (const slug of emphasis.keys()) if (!drawn.has(slug)) emphasis.delete(slug);

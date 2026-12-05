@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { documentAt } from './hit-test';
-import { nodeRadius, UNIT_HALF_SIDE_RATIO } from './node-shape';
+import { nodeRadius, outlineExtent, UNIT_HALF_SIDE_RATIO } from './node-shape';
 import type { OrganizationMapDocument } from './organization-map-input';
 
-const TOKENS = { radius: 9, radiusGain: 1.6, pickMinPx: 6 };
+const TOKENS = { radius: 9, stepRatio: 1.26, pickMinPx: 6 };
 
 const at = (slug: string, type: OrganizationMapDocument['type'], degree: number): OrganizationMapDocument => ({
   slug, type, title: slug, x: 0, y: 0, home: null, notKnown: [], pastDue: false, degree,
@@ -12,11 +12,23 @@ const at = (slug: string, type: OrganizationMapDocument['type'], degree: number)
 
 describe('a press on the organization map', () => {
   it('takes a disc one pixel inside its drawn edge and not one pixel outside it', () => {
-    const decision = at('decision', 'decision', 4);
+    const work = at('work', 'work', 4);
     const edge = nodeRadius(4, TOKENS);
-    const press = (x: number) => documentAt({ x, y: 0 }, [decision], () => ({ x: 0, y: 0 }), 1, TOKENS);
-    expect(press(edge - 1)).toBe('decision');
+    const press = (x: number) => documentAt({ x, y: 0 }, [work], () => ({ x: 0, y: 0 }), 1, TOKENS);
+    expect(press(edge - 1)).toBe('work');
     expect(press(edge + 1)).toBeNull();
+  });
+
+  it('takes a diamond one pixel inside its tip and not one pixel outside it, nor beside its edge where a disc would reach', () => {
+    const decision = at('decision', 'decision', 4);
+    const radius = nodeRadius(4, TOKENS);
+    const tip = outlineExtent('diamond', radius);
+    const press = (x: number, y: number) => documentAt({ x, y }, [decision], () => ({ x: 0, y: 0 }), 1, TOKENS);
+    expect(press(tip - 1, 0)).toBe('decision');
+    expect(press(tip + 1, 0)).toBeNull();
+    // On the diagonal, inside the disc of the same radius but past the diamond's edge.
+    expect(press(radius * 0.66, radius * 0.66)).toBeNull();
+    expect(press(radius * 0.4, radius * 0.4)).toBe('decision');
   });
 
   it('takes a unit square one pixel inside its side and not one pixel outside it', () => {

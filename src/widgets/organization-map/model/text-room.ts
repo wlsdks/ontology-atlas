@@ -18,6 +18,8 @@ export interface RoomBox {
 
 export interface RoomCandidate extends RoomBox {
   force?: boolean;
+  /** Candidates sharing a group are one word's places, best first: the first that fits takes it. */
+  group?: string;
 }
 
 /** Titles longer than this many characters end in an ellipsis. */
@@ -66,7 +68,7 @@ class BoxGrid {
 
 /**
  * The ids of the candidates drawn, in priority order. `occupied` (node outlines and marks) blocks
- * every candidate except a forced one.
+ * every candidate except a forced one; of a group, at most its first candidate that fits is drawn.
  */
 export function chooseTextRoom(
   candidates: readonly RoomCandidate[],
@@ -76,11 +78,14 @@ export function chooseTextRoom(
   const grid = new BoxGrid();
   for (const box of occupied) grid.add(box);
   const chosen = new Set<string>();
+  const placed = new Set<string>();
   for (const box of candidates) {
+    if (box.group !== undefined && placed.has(box.group)) continue;
     if (box.right < 0 || box.left > viewport.width || box.bottom < 0 || box.top > viewport.height) continue;
     if (!box.force && grid.hits(box)) continue;
     grid.add(box);
     chosen.add(box.id);
+    if (box.group !== undefined) placed.add(box.group);
   }
   return chosen;
 }
