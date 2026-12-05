@@ -1024,9 +1024,9 @@ for one work: one turn that names the folder, the work, its existing steps and
 at most eight sources (those the work and its steps cite, newest first, then
 the newest files no claim cites; never a typed note) only inside fenced data
 blocks, hands over `organization/_template.md`, and asks for steps, their
-order and open questions inside `organization/work/` only. Its words are
-English in every locale; any other locale is asked for an answer in its own
-language. The button that sends it, after the same shape file refresh as Find
+order and open questions inside `organization/work/` only. It is written in
+English and Korean; any other locale gets the English words and is asked for
+an answer in its own language. The button that sends it, after the same shape file refresh as Find
 measures in the sources, belongs to the Flow tab.
 
 ## Kept apart from code

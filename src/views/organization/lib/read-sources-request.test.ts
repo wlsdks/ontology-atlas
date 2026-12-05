@@ -79,7 +79,7 @@ describe('buildReadSourcesRequest', () => {
       expect(steps.map((line) => line.split('.')[0])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
       expect(steps[3]).toBe(step);
       expect(steps[4]).toBe(`5. ${READ_MEASURE_STEP[locale]}`);
-      expect(steps[5]).toBe(`6. ${FLOW_RULE}`);
+      expect(steps[5]).toBe(`6. ${FLOW_RULE[locale]}`);
       expect(steps[2]).toContain('quote');
       expect(steps[9]).toContain('## My reading');
     });

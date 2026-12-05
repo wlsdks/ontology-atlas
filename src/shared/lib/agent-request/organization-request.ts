@@ -67,13 +67,11 @@ export const FIND_MEASURE_STEP: Readonly<Record<'en' | 'ko', string>> = {
   ko: `${MEASURE_RULE.ko} 다른 숫자는 빼.`,
 };
 
-/**
- * How the steps of a piece of recurring work and their order are written, for the read and for
- * Find the flow in the sources. English only: the Korean read request carries it as it is until
- * its own words are written.
- */
-export const FLOW_RULE =
-  'When a source describes a piece of recurring work in order, write its steps: each step is a `work` document that says `part_of` the work it is a step of, and each step says `then` of the step a case goes to next, quoting the words that give the order. When the source gives the condition under which a case goes that way, write it in `if`, one line, as the source gives it. Keep the paths apart: what a manual or a policy says is one set of `then` claims with `basis: written`, and what someone said or what the engineer watched is another, each with its own basis, even where they agree. Write only the steps a source names, never one inferred to join two others; keep a source\'s own steps, and put them under another step with `part_of` only when the source itself does. When the order is unclear, write an open question on the work instead of guessing.';
+/** How the steps of a piece of recurring work and their order are written, for the read and for Find the flow in the sources. */
+export const FLOW_RULE: Readonly<Record<'en' | 'ko', string>> = {
+  en: 'When a source describes a piece of recurring work in order, write its steps: each step is a `work` document that says `part_of` the work it is a step of, and each step says `then` of the step a case goes to next, quoting the words that give the order. When the source gives the condition under which a case goes that way, write it in `if`, one line, as the source gives it. Keep the paths apart: what a manual or a policy says is one set of `then` claims with `basis: written`, and what someone said or what the engineer watched is another, each with its own basis, even where they agree. Write only the steps a source names, never one inferred to join two others; keep a source\'s own steps, and put them under another step with `part_of` only when the source itself does. When the order is unclear, write an open question on the work instead of guessing.',
+  ko: '원자료가 되풀이되는 업무를 순서대로 설명하면 그 단계를 적어. 단계 하나가 `work` 문서 하나고, 자기가 속한 업무를 `part_of` 로 가리켜. 단계마다 건이 다음에 가는 단계를 `then` 으로 적고, 그 순서를 말하는 문장을 인용해. 어떤 조건일 때 그쪽으로 가는지 원자료가 말하면 `if` 에 한 줄로, 원자료가 말한 그대로 적어. 길은 섞지 마: 매뉴얼이나 규정이 말하는 것은 `basis: written` 인 `then` 주장 한 벌이고, 누가 말한 것이나 엔지니어가 지켜본 것은 각자의 basis 를 가진 다른 한 벌이야. 둘이 같더라도 따로 적어. 원자료가 이름을 댄 단계만 적고, 두 단계를 잇느라 짐작한 단계는 만들지 마. 원자료의 단계는 그대로 두고, 원자료가 직접 그렇게 말할 때만 `part_of` 로 다른 단계 아래에 넣어. 순서가 분명하지 않으면 짐작하지 말고 그 업무에 열린 질문을 적어.',
+};
 
 /** Where a note typed by hand through Atlas lands, one file per note: `<date>-<n>.md`. */
 export const NOTES_FOLDER = 'sources/notes';

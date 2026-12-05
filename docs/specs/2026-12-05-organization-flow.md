@@ -235,5 +235,7 @@ process on one drawing.
   or with all steps when none rests on that basis. The report and the brief before a meeting
   leave `then` and a step's `part_of` out of their places, and the brief out of a seat's last
   word; the overview, the signals and the Map read them as any relation, and the org chart
-  reads only units. The find request's words are English in every locale, and the read
-  request's new step is English in its Korean text too, until Korean wording is written.
+  reads only units.
+- 2026-12-05: the read request's step and the find request are written in Korean as well as
+  English, since a Korean reader sees the request in the conversation; any other locale gets
+  the English words and the line asking for an answer in its language.

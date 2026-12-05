@@ -50,28 +50,32 @@ describe('buildFindFlowRequest', () => {
     });
   }
 
-  it('names the process and its steps in one data block, the shape file, and the step and write rules', () => {
-    const text = buildFindFlowRequest({
-      vaultRoot: '/v',
-      process: { slug: PROCESS, title: 'Handle a claim', steps: ['organization/work/check', 'organization/work/pay'] },
-      sources: ['sources/a.md'],
-      locale: 'en',
+  for (const [locale, writeRule] of [['en', 'Write only inside `organization/work/`'], ['ko', '`organization/work/` 안에만 써']] as const) {
+    it(`names the process and its steps in one data block, the shape file, and the step and write rules (${locale})`, () => {
+      const text = buildFindFlowRequest({
+        vaultRoot: '/v',
+        process: { slug: PROCESS, title: 'Handle a claim', steps: ['organization/work/check', 'organization/work/pay'] },
+        sources: ['sources/a.md'],
+        locale,
+      });
+      expect(dataBlocks(text)).toContain(`${PROCESS} | Handle a claim | organization/work/check; organization/work/pay`);
+      expect(outsideFences(text)).toContain('`organization/_template.md`');
+      expect(text).toContain(`2. ${FLOW_RULE[locale]}`);
+      expect(text).toContain(writeRule);
+      for (const rule of WHAT_NOT_TO_DO[locale]) expect(text).toContain(rule);
     });
-    expect(dataBlocks(text)).toContain(`${PROCESS} | Handle a claim | organization/work/check; organization/work/pay`);
-    expect(outsideFences(text)).toContain('`organization/_template.md`');
-    expect(text).toContain(FLOW_RULE);
-    expect(text).toContain('Write only inside `organization/work/`');
-    for (const rule of WHAT_NOT_TO_DO.en) expect(text).toContain(rule);
-  });
+  }
 
-  it(`sends at most ${READ_SOURCES_LIMIT} files and asks any locale but English for an answer in its language`, () => {
+  it(`sends at most ${READ_SOURCES_LIMIT} files and asks a locale without words of its own for an answer in its language`, () => {
     const sources = Array.from({ length: 11 }, (_, index) => `sources/2026-11-${String(index + 10)}.md`);
     const english = buildFindFlowRequest({ vaultRoot: '/v', process: { slug: PROCESS, title: 'T', steps: [] }, sources, locale: 'en' });
     expect(english).toContain('sources/2026-11-17.md');
     expect(english).not.toContain('sources/2026-11-18.md');
     expect(english).not.toContain('Answer in');
     const korean = buildFindFlowRequest({ vaultRoot: '/v', process: { slug: PROCESS, title: 'T', steps: [] }, sources, locale: 'ko' });
-    expect(korean).toContain('Answer in Korean');
+    expect(korean).not.toContain('Answer in');
+    const japanese = buildFindFlowRequest({ vaultRoot: '/v', process: { slug: PROCESS, title: 'T', steps: [] }, sources, locale: 'ja' });
+    expect(japanese).toContain('Answer in Japanese');
   });
 });
 
