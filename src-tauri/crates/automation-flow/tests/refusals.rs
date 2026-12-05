@@ -333,3 +333,130 @@ fn a_folder_lists_a_malformed_file_beside_its_valid_neighbour() {
         ]
     );
 }
+
+fn refusals_in(kind: FolderKind, text: &str) -> Vec<Refusal> {
+    judge(text, kind).err().unwrap_or_default()
+}
+
+/// A Markdown-file Make after the AI step `think`, writing `name` into `folder`.
+fn markdown_file(folder: &str, name: &str) -> String {
+    file(
+        &[
+            START,
+            READ,
+            AI,
+            &format!(
+                "  - id: page\n    kind: make\n    what: markdown-file\n    folder: {folder}\n    name: {name}\n    content: ${{think}}\n"
+            ),
+        ]
+        .concat(),
+        &["go -> read", "read -> think", "think -> page"],
+        &["think"],
+    )
+}
+
+#[test]
+fn a_make_writes_one_safe_file_name_under_deliverables_only() {
+    assert_eq!(
+        refusals_of(&markdown_file("deliverables/handover", "${think}")),
+        []
+    );
+    assert_eq!(
+        refusals_of(&markdown_file("deliverables", "Notes ${think}")),
+        []
+    );
+    let name = |field| Refusal::InvalidValue {
+        block: id("page"),
+        field,
+    };
+    let not_writable = Refusal::FolderNotWritable {
+        block: id("page"),
+        field: Field::Folder,
+    };
+    for (folder, file_name, expected) in [
+        (
+            "deliverables",
+            "../../.git/hooks/post-merge",
+            name(Field::Name),
+        ),
+        ("deliverables", "\".${think}\"", name(Field::Name)),
+        ("deliverables", "nul", name(Field::Name)),
+        ("deliverables", "\"a: b\"", name(Field::Name)),
+        ("automations", "x", not_writable.clone()),
+        ("organization/roles", "x", not_writable.clone()),
+        ("sources", "x", not_writable.clone()),
+        ("deliverables/../organization", "x", name(Field::Folder)),
+        ("deliverables/.git", "x", name(Field::Folder)),
+        (
+            "deliverables/${think}",
+            "x",
+            Refusal::PickNotAllowed {
+                block: id("page"),
+                field: Field::Folder,
+            },
+        ),
+    ] {
+        assert_eq!(
+            refusals_of(&markdown_file(folder, file_name)),
+            [expected],
+            "{folder} {file_name}"
+        );
+    }
+}
+
+#[test]
+fn a_typed_name_or_path_refuses_a_pick_and_a_branch_is_a_git_branch() {
+    let start = |when: &str| file(&format!("  - id: go\n    kind: start\n{when}"), &[], &[]);
+    let codebase = FolderKind::Codebase;
+    let commit = |branch: &str| start(&format!("    when: commit-lands\n    branch: {branch}\n"));
+    assert_eq!(refusals_in(codebase, &commit("release/2.9")), []);
+    for branch in ["\"-f\"", "a..b", "x.lock", "\"--upload-pack=evil\""] {
+        assert_eq!(
+            refusals_in(codebase, &commit(branch)),
+            [Refusal::InvalidValue {
+                block: id("go"),
+                field: Field::Branch
+            }],
+            "{branch}"
+        );
+    }
+    let picked = |field| Refusal::PickNotAllowed {
+        block: id("go"),
+        field,
+    };
+    assert_eq!(
+        refusals_in(codebase, &commit("${go}")),
+        [picked(Field::Branch)]
+    );
+    assert_eq!(
+        refusals_in(
+            codebase,
+            &start("    when: path-changes\n    path: src/${go}\n")
+        ),
+        [picked(Field::Path)]
+    );
+    let ai_with_bot = file(
+        &[START, "  - id: think\n    kind: ai-step\n    title: Think\n    bot: ${go}\n    result: text\n"].concat(),
+        &["go -> think"],
+        &["think"],
+    );
+    assert_eq!(
+        refusals_of(&ai_with_bot),
+        [Refusal::PickNotAllowed {
+            block: id("think"),
+            field: Field::Bot
+        }]
+    );
+    let word = file(
+        &[START, READ, AI, "  - id: fork\n    kind: branch\n    test: text-holds\n    subject: ${think}\n    word: ${read}\n"].concat(),
+        &["go -> read", "read -> think", "think -> fork"],
+        &["think"],
+    );
+    assert_eq!(
+        refusals_of(&word),
+        [Refusal::PickNotAllowed {
+            block: id("fork"),
+            field: Field::Word
+        }]
+    );
+}

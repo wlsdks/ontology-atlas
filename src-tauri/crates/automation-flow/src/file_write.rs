@@ -171,7 +171,7 @@ fn step_fields(step: &Step) -> Vec<(Field, String)> {
                 }
                 MakeWhat::MarkdownFile { folder, name } => {
                     fields.push((Field::Folder, scalar(folder.as_str())));
-                    fields.push((Field::Name, text(name)));
+                    fields.push((Field::Name, text(name.text())));
                 }
                 MakeWhat::RecordProposals
                 | MakeWhat::TodayLine

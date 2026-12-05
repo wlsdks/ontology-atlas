@@ -70,8 +70,8 @@ impl OfferedIn {
     }
 }
 
-/// A path inside the opened folder, `/`-separated: no leading `/`, no `..` or `.`, no empty, hidden
-/// or backslashed part. It is only a name here; a run resolves it through the confined access.
+/// A path inside the opened folder, `/`-separated, each part one segment
+/// ([`crate::file_names::is_segment`]): no leading `/`, no `..`, no empty or hidden part. It is only a name here; a run resolves it through the confined access.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
 pub struct FolderPath(String);
@@ -79,13 +79,7 @@ pub struct FolderPath(String);
 impl FolderPath {
     pub fn parse(text: &str) -> Option<Self> {
         let trimmed = text.strip_suffix('/').unwrap_or(text);
-        let plain = !trimmed.is_empty()
-            && trimmed.split('/').all(|part| {
-                !part.is_empty()
-                    && !part.starts_with('.')
-                    && part.trim() == part
-                    && !part.contains(['\\', '\0', ':'])
-            });
+        let plain = !trimmed.is_empty() && trimmed.split('/').all(crate::file_names::is_segment);
         plain.then(|| Self(trimmed.to_string()))
     }
 

@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::file_names::{FileName, WritableFolder};
 use crate::values::{BlockId, FolderPath, HttpsAddress, OfferedIn, Text};
 
 /// One block of an automation.
@@ -493,13 +494,20 @@ impl ResultShape {
     rename_all_fields = "camelCase"
 )]
 pub enum MakeWhat {
-    DeliverableDraft { title: Text },
+    DeliverableDraft {
+        title: Text,
+    },
     RecordProposals,
     TodayLine,
     ReviewProposal,
     AccurateStamp,
-    WikiDraft { title: Text },
-    MarkdownFile { folder: FolderPath, name: Text },
+    WikiDraft {
+        title: Text,
+    },
+    MarkdownFile {
+        folder: WritableFolder,
+        name: FileName,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

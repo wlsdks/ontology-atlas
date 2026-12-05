@@ -11,11 +11,12 @@ use crate::blocks::{
     TimeOfDay, BRANCH_CHOICES, CONNECT_CHOICES, DAYS, KINDS, MAKE_CHOICES, MOST_DAYS_AHEAD,
     MOST_ITEMS, MOST_TRIES, READ_CHOICES, START_CHOICES,
 };
+use crate::file_names::{is_branch_name, FileName, FolderRefusal, WritableFolder};
 use crate::file_read::{read_file, RawBlock, RawSection, RawValue};
 use crate::refusal::{Exit, Field, Refusal};
 use crate::structure::{Edge, Graph};
 use crate::values::{
-    is_word, BlockId, FolderKind, FolderPath, HttpsAddress, OfferedIn, Text, TextPart,
+    is_word, BlockId, FolderKind, FolderPath, HttpsAddress, OfferedIn, Text, TextPart, PICK_OPEN,
 };
 
 /// The most blocks a file holds.
@@ -372,15 +373,28 @@ impl<'a> Fields<'a> {
     }
 
     fn name(&mut self, field: Field) -> Option<String> {
-        let written = self.required(field)?;
-        self.checked(field, written, |text| {
-            is_name(text).then(|| text.to_string())
-        })
+        self.parsed(field, |text| is_name(text).then(|| text.to_string()))
     }
 
+    /// A field the person types whole: a name, a path, a word. A pick there is refused rather than
+    /// kept as literal text, so `${` never silently means two things.
     fn parsed<T>(&mut self, field: Field, parse: impl Fn(&str) -> Option<T>) -> Option<T> {
         let written = self.required(field)?;
+        if !self.no_pick(field, &written) {
+            return None;
+        }
         self.checked(field, written, parse)
+    }
+
+    fn no_pick(&mut self, field: Field, written: &str) -> bool {
+        let clean = !written.contains(PICK_OPEN);
+        if !clean {
+            self.refuse(Refusal::PickNotAllowed {
+                block: self.block.clone(),
+                field,
+            });
+        }
+        clean
     }
 
     fn checked<T>(
@@ -495,8 +509,11 @@ fn read_step(kind: StepKind, fields: &mut Fields<'_>) -> Option<Step> {
         StepKind::AiStep => {
             let title = fields.name(Field::Title);
             let bot = fields.optional(Field::Bot);
+            let bot_has_no_pick = bot
+                .as_deref()
+                .is_none_or(|bot| fields.no_pick(Field::Bot, bot));
             let bot_is_name = bot.as_deref().is_none_or(is_name);
-            if !bot_is_name {
+            if bot_has_no_pick && !bot_is_name {
                 fields.refuse(Refusal::InvalidValue {
                     block: fields.block.clone(),
                     field: Field::Bot,
@@ -538,7 +555,9 @@ fn read_start(fields: &mut Fields<'_>) -> Option<StartWhen> {
         StartChoice::AccountsDiffer => StartWhen::AccountsDiffer,
         StartChoice::MeasureMovesAway => StartWhen::MeasureMovesAway,
         StartChoice::CommitLands => StartWhen::CommitLands {
-            branch: fields.name(Field::Branch)?,
+            branch: fields.parsed(Field::Branch, |text| {
+                is_branch_name(text).then(|| text.to_string())
+            })?,
         },
         StartChoice::ConceptCodeChanged => StartWhen::ConceptCodeChanged,
         StartChoice::PathChanges => StartWhen::PathChanges {
@@ -634,14 +653,48 @@ fn read_make(choice: MakeChoice, fields: &mut Fields<'_>) -> Option<MakeWhat> {
             title: fields.text(Field::Title)?,
         },
         MakeChoice::MarkdownFile => {
-            let folder = fields.parsed(Field::Folder, FolderPath::parse);
-            let name = fields.text(Field::Name);
+            let folder = read_writable_folder(fields);
+            let name = fields.text(Field::Name).and_then(|name| {
+                let checked = FileName::new(name);
+                if checked.is_none() {
+                    fields.refuse(Refusal::InvalidValue {
+                        block: fields.block.clone(),
+                        field: Field::Name,
+                    });
+                }
+                checked
+            });
             MakeWhat::MarkdownFile {
                 folder: folder?,
                 name: name?,
             }
         }
     })
+}
+
+/// The folder a Markdown-file Make writes into: a path of segments under `deliverables/`.
+fn read_writable_folder(fields: &mut Fields<'_>) -> Option<WritableFolder> {
+    let written = fields.required(Field::Folder)?;
+    if !fields.no_pick(Field::Folder, &written) {
+        return None;
+    }
+    match WritableFolder::parse(&written) {
+        Ok(folder) => Some(folder),
+        Err(reason) => {
+            let block = fields.block.clone();
+            fields.refuse(match reason {
+                FolderRefusal::NotAPath => Refusal::InvalidValue {
+                    block,
+                    field: Field::Folder,
+                },
+                FolderRefusal::NotWritable => Refusal::FolderNotWritable {
+                    block,
+                    field: Field::Folder,
+                },
+            });
+            None
+        }
+    }
 }
 
 fn read_connect(fields: &mut Fields<'_>) -> Option<Connect> {

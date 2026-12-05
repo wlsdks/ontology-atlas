@@ -6,6 +6,7 @@
 //! whether a send is allowed on this computer, are not in the file.
 
 mod blocks;
+mod file_names;
 mod file_read;
 mod file_write;
 mod folder;
@@ -19,6 +20,9 @@ mod values;
 pub use blocks::{
     AiStep, Block, BranchTest, Connect, DayOfWeek, MakeWhat, ReadWhat, ResultShape, Schedule,
     StartWhen, Step, StepKind, TimeOfDay, MOST_DAYS_AHEAD, MOST_ITEMS, MOST_TRIES,
+};
+pub use file_names::{
+    is_branch_name, is_segment, FileName, WritableFolder, FILE_NAME_MAX_CHARS, WRITABLE_ROOT,
 };
 pub use file_read::FRONTMATTER_MAX_BYTES;
 pub use file_write::write_automation;

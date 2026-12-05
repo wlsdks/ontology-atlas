@@ -180,6 +180,17 @@ pub enum Refusal {
         block: BlockId,
         field: Field,
     },
+    /// `${` in a field that holds a name or a path the person types: nothing a run read or wrote
+    /// may stand in it.
+    PickNotAllowed {
+        block: BlockId,
+        field: Field,
+    },
+    /// A Markdown-file Make names a folder outside `deliverables/`.
+    FolderNotWritable {
+        block: BlockId,
+        field: Field,
+    },
     /// `${` that does not close on a block id with `}`.
     MalformedPick {
         block: BlockId,
