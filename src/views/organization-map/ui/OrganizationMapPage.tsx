@@ -12,7 +12,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, type MapPosition, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
 import type { HandRefusal } from '../model/hand-refusal';
-import { shownSelection, type MapSelection } from '../model/map-selection';
+import { ofOpenFolder, shownSelection, type MapSelection } from '../model/map-selection';
 import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
 import { useHandWrites } from '../model/use-hand-writes';
 import { holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
@@ -30,15 +30,17 @@ const PANEL_INSET_PX = 24 * 16 + 16;
 /** The gap (1rem) between the map's edge, or the panel, and the zoom tiles. */
 const EDGE_INSET_PX = 16;
 
-/** The node form: where it opened (pixels in the stage, `null` from the header), the world point the node takes, and where the focus returns. */
+/** The node form: the folder it opened in, where (pixels in the stage, `null` from the header), the world point the node takes, and where the focus returns. */
 interface Adding {
+  rootPath: string | null;
   at: { x: number; y: number } | null;
   world: { x: number; y: number };
   returnFocus: HTMLElement | null;
 }
 
-/** The relation form: the document the drawing started from, the one picked, and what the two types allow. */
+/** The relation form: the folder it opened in, the document the drawing started from, the one picked, and what the two types allow. */
 interface Joining {
+  rootPath: string | null;
   from: OrganizationMapDocument;
   to: OrganizationMapDocument;
   options: RelationOption[];
@@ -109,10 +111,13 @@ export function OrganizationMapPage() {
   const documentOf = useCallback((slug: string) => mapDocuments.get(slug) ?? null, [mapDocuments]);
   const roles = useMemo(() => (documents ?? []).filter((document) => document.type === 'role').sort((a, b) => a.title.localeCompare(b.title)), [documents]);
 
-  const [adding, setAdding] = useState<Adding | null>(null);
+  const [heldAdding, setAdding] = useState<Adding | null>(null);
+  // A form belongs to the folder it opened in: another folder opening lets it go.
+  const adding = ofOpenFolder(heldAdding, rootPath);
+  if (heldAdding && !adding) setAdding(null);
   const openAdd = useCallback((at: Adding['at'], world: Adding['world']) => {
-    setAdding({ at, world, returnFocus: window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null });
-  }, []);
+    setAdding({ rootPath, at, world, returnFocus: window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null });
+  }, [rootPath]);
   const closeAdd = useCallback(() => {
     setAdding((current) => {
       const back = current?.returnFocus;
@@ -159,7 +164,9 @@ export function OrganizationMapPage() {
     window.requestAnimationFrame(() => controls.current?.focusDocument(firstJoinable?.slug ?? null));
   }, [documents, mapDocuments, table]);
 
-  const [joining, setJoining] = useState<Joining | null>(null);
+  const [heldJoining, setJoining] = useState<Joining | null>(null);
+  const joining = ofOpenFolder(heldJoining, rootPath);
+  if (heldJoining && !joining) setJoining(null);
   const pick = (target: string | null) => {
     if (target === null || !pickingDocument) {
       leavePicking();
@@ -173,7 +180,7 @@ export function OrganizationMapPage() {
       return;
     }
     leavePicking();
-    setJoining({ from: pickingDocument, to, options });
+    setJoining({ rootPath, from: pickingDocument, to, options });
   };
   const submitRelation = async (submission: RelationSubmission): Promise<HandRefusal | null> => {
     const refused = await addRelation({ ...submission.option, basis: submission.basis, by: submission.by, when: submission.when, sentence: submission.sentence });
