@@ -1,52 +1,32 @@
 import { Spline } from 'lucide-react';
-import { useEffect, useRef, type Ref } from 'react';
-import { useTranslations } from 'use-intl';
+import { useEffect, useId, useRef, type Ref } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import type { OverviewAnswer, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { Basis, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, CloseButton, controlClass } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
-import { TypeGlyphSvg, type OrganizationMapDocument, type OrganizationMapLink } from '@/widgets/organization-map';
+import { TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
+import { documentPanelModel, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
+import { DiffersMark } from './DiffersMark';
 import { BasisStrokeSample } from './MapKey';
 
-/** The newest ruling among an answer's claims, or `null` when nothing ruled it out. */
-function ruledOutOn(answer: OverviewAnswer): string | null {
-  let newest: string | null = null;
-  for (const claim of answer.claims) if (claim.ruledOut && (!newest || claim.ruledOut > newest)) newest = claim.ruledOut;
-  return newest;
-}
-
-/** One line meeting the pressed document, read from its side: the document at the other end and which way the line runs. */
-export interface Connection {
-  link: OrganizationMapLink;
-  neighbour: OrganizationMapDocument;
-  /** The line leaves the pressed document (it says this of the neighbour). */
-  outgoing: boolean;
-}
-
-/** The pressed document's lines, leaving it first, each set in link order. */
-export function connectionsOf(slug: string, links: readonly OrganizationMapLink[], documents: ReadonlyMap<string, OrganizationMapDocument>): Connection[] {
-  const leaving: Connection[] = [];
-  const arriving: Connection[] = [];
-  for (const link of links) {
-    const outgoing = link.from === slug;
-    if (!outgoing && link.to !== slug) continue;
-    const neighbour = documents.get(outgoing ? link.to : link.from);
-    if (neighbour) (outgoing ? leaving : arriving).push({ link, neighbour, outgoing });
-  }
-  return [...leaving, ...arriving];
-}
-
-const CONNECTION_ROW = cn(controlClass({ shape: 'row', size: 'sm' }), 'min-w-0 gap-2 rounded-chip px-2 hover:bg-[color:var(--color-overlay-1)]');
+/** A row that selects the document at a line's other end; its inset sits in the margin, so its text lines up with the text around it. */
+const NEIGHBOUR_ROW = cn(controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift' }), 'min-w-0 gap-3 text-[color:var(--color-text-primary)]');
+/** Every answer line has the height of one control row; a lone literal answer may take a second line. */
+const ANSWER_LINE = 'flex min-h-7 min-w-0 items-center gap-3';
+const HEADING = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * The pressed document at the map's right inset: its type, title and summary, each relation with
- * its answers and the claims behind them (basis as the map draws it, date, quote), where a ruling
- * set one aside, then every line meeting it (Connected), each a button that selects the document
- * at its other end, and one link that opens the document in Organization. Read-only: rulings are
- * made there. A document the overview has not read yet shows its title and lines only.
+ * The pressed document at the map's right inset, short and core first: its type and title, the
+ * summary, then one table of what it says (each relation's name and its standing answers, a
+ * linking answer being the button that walks to the document at its other end), the lines that
+ * arrive here, and the source sentences behind the table, each printed once. Answers set aside are
+ * counted, never listed: Organization holds the history, one press away in the footer, beside
+ * Draw relation. A document the overview has not read yet shows its title and lines only.
  */
 export function DocumentPanel({
   mapDocument,
@@ -66,7 +46,7 @@ export function DocumentPanel({
   connections: readonly Connection[];
   relationLabel: (says: string) => string;
   panelRef?: Ref<HTMLElement>;
-  /** Chosen by keyboard (the map's button list or a Connected row): the title takes the focus, so Tab walks the panel next. */
+  /** Chosen by keyboard (the map's button list or a line in the panel): the title takes the focus, so Tab walks the panel next. */
   takeFocus: boolean;
   onSelect: (slug: string) => void;
   onClose: () => void;
@@ -78,10 +58,19 @@ export function DocumentPanel({
   handUndo?: (() => void) | null;
 }) {
   const t = useTranslations('organization');
+  const format = useFormatter();
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const arrivingId = useId();
+  const sourcesId = useId();
   useEffect(() => {
     if (takeFocus) titleRef.current?.focus({ preventScroll: true });
   }, [takeFocus]);
+  const model = documentPanelModel(document, connections);
+  const basisWord = (basis: Basis) => (basis === 'written' ? t('map.onPaper') : t(basis));
+  // A document made by hand carries its title as its summary until someone writes one.
+  const summary = document?.summary && document.summary.trim() !== mapDocument.title.trim() ? document.summary : null;
+  const inOrganization = { to: '/$locale/organization/', search: { view: 'list', document: mapDocument.slug } } as const;
+
   return (
     <aside
       ref={panelRef}
@@ -89,9 +78,9 @@ export function DocumentPanel({
       aria-label={mapDocument.title}
       className="absolute bottom-4 right-4 top-4 flex w-[min(24rem,calc(100%-2rem))] flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]"
     >
-      <header className="flex items-start gap-3 border-b border-[color:var(--color-divider)] px-4 py-3">
+      <header className="flex items-start gap-3 px-4 pb-2 pt-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+          <span className={cn('flex items-center gap-1.5', HEADING)}>
             <TypeGlyphSvg type={mapDocument.type} size={12} />
             {t(`types.${mapDocument.type}`)}
           </span>
@@ -101,8 +90,93 @@ export function DocumentPanel({
         </div>
         <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" />
       </header>
-      {onDrawRelation || handUndo ? (
-        <div className="flex flex-col items-start gap-2 border-b border-[color:var(--color-divider)] px-4 py-3">
+      <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+        {summary ? (
+          <p title={summary} className="line-clamp-3 text-body leading-body text-[color:var(--color-text-secondary)]">
+            {summary}
+          </p>
+        ) : null}
+        {model.rows.length > 0 || model.openQuestions > 0 ? (
+          <div className="flex flex-col">
+            {model.rows.length > 0 ? (
+              <dl data-testid="organization-map-panel-table" className="flex flex-col gap-1">
+                {model.rows.map((row) => (
+                  <RelationRow key={row.says} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
+                ))}
+              </dl>
+            ) : null}
+            {model.openQuestions > 0 ? (
+              <Link
+                {...inOrganization}
+                data-testid="organization-map-open-questions"
+                className={controlClass({ shape: 'row', size: 'sm', tone: 'default', hoverSurface: 'lift', hoverInk: 'secondary', className: '-mx-2 mt-1 w-[calc(100%+1rem)] text-label leading-label' })}
+              >
+                {t('map.openQuestions', { count: model.openQuestions })}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+        {model.arriving.length > 0 ? (
+          <section aria-labelledby={arrivingId} data-testid="organization-map-arriving" className="flex flex-col gap-1">
+            <h3 id={arrivingId} className={HEADING}>{t('map.arrivesHere')}</h3>
+            <ul className="flex flex-col">
+              {model.arriving.map(({ link, neighbour }, index) => {
+                const relation = relationLabel(link.says);
+                return (
+                  <li key={`${link.from}-${link.says}-${index}`}>
+                    <button
+                      type="button"
+                      className={cn(NEIGHBOUR_ROW, '-mx-2 w-[calc(100%+1rem)]')}
+                      data-testid="organization-map-connection"
+                      data-direction="in"
+                      data-neighbour={neighbour.slug}
+                      aria-label={t('map.linkIn', { relation, title: neighbour.title })}
+                      onClick={() => onSelect(neighbour.slug)}
+                    >
+                      <span className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
+                        {relation}
+                      </span>
+                      <Neighbour document={neighbour} />
+                      <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+        {model.sources.length > 0 ? (
+          <section aria-labelledby={sourcesId} data-testid="organization-map-sources" className="flex flex-col gap-2">
+            <h3 id={sourcesId} className={HEADING}>{t('map.sources')}</h3>
+            <ul className="flex flex-col gap-3">
+              {model.sources.map((source) => (
+                <li key={`${source.source}\u0000${source.quote}`} data-testid="organization-map-source" data-basis={source.basis} className="flex min-w-0 flex-col gap-1">
+                  <q title={source.quote} className="line-clamp-3 break-words text-label leading-label text-[color:var(--color-text-secondary)]">{source.quote}</q>
+                  <p className="flex min-w-0 items-center gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                    <BasisStrokeSample basis={source.basis} />
+                    <span className="sr-only">{basisWord(source.basis)}</span>
+                    <span className="flex-none tabular-nums">{source.when}</span>
+                    <span aria-hidden className="flex-none">·</span>
+                    <span className="min-w-0 truncate">{format.list(source.backs.map(relationLabel), { type: 'conjunction', style: 'narrow' })}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {model.moreSources > 0 ? <p className={HEADING}>{t('map.moreSources', { count: model.moreSources })}</p> : null}
+          </section>
+        ) : null}
+      </div>
+      <footer className="flex flex-col gap-2 border-t border-[color:var(--color-divider)] px-4 py-3">
+        {handUndo ? (
+          <p data-testid="organization-map-hand-line" className="flex flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+            <span>{t('map.hand.handLine')}</span>
+            <span aria-hidden>·</span>
+            <button type="button" data-testid="organization-map-hand-undo" onClick={handUndo} className={controlClass({ shape: 'link', size: 'sm', tone: 'accent' })}>
+              {t('undo')}
+            </button>
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {onDrawRelation ? (
             <Button
               type="button"
@@ -117,89 +191,92 @@ export function DocumentPanel({
               {t('map.hand.drawRelation')}
             </Button>
           ) : null}
-          {handUndo ? (
-            <p data-testid="organization-map-hand-line" className="flex flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
-              <span>{t('map.hand.handLine')}</span>
-              <span aria-hidden>·</span>
-              <button type="button" data-testid="organization-map-hand-undo" onClick={handUndo} className={controlClass({ shape: 'link', size: 'sm', tone: 'accent' })}>
-                {t('undo')}
-              </button>
-            </p>
-          ) : null}
+          <Link {...inOrganization} data-testid="organization-map-open-in-organization" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
+            {t('map.openInOrganization')}
+          </Link>
         </div>
-      ) : null}
-      <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
-        {document?.summary ? <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
-        {document?.relations.map((relation) => (
-          <section key={relation.says} className="flex flex-col gap-2">
-            <h3 className="text-label leading-label text-[color:var(--color-text-tertiary)]">{relationLabel(relation.says)}</h3>
-            <ul className="flex flex-col gap-3">
-              {relation.answers.map((answer, index) => {
-                const ruledOut = ruledOutOn(answer);
-                return (
-                  <li key={`${answer.answer}-${index}`} data-standing={answer.standing} className={cn('flex flex-col gap-1.5', !answer.standing && 'opacity-60')}>
-                    <span className="text-body leading-body text-[color:var(--color-text-primary)]">{answer.answer}</span>
-                    {ruledOut ? <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('ruledOut', { date: ruledOut })}</span> : null}
-                    <ul className="flex flex-col gap-1.5">
-                      {answer.claims.map((claim, claimIndex) => (
-                        <li key={claimIndex} data-basis={claim.basis} className="flex flex-col gap-0.5">
-                          <span className="flex items-center gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
-                            <BasisStrokeSample basis={claim.basis} />
-                            {claim.basis === 'written' ? t('map.onPaper') : t(claim.basis)}
-                            <span className="tabular-nums">{claim.when}</span>
-                          </span>
-                          <q className="break-words text-label leading-label text-[color:var(--color-text-secondary)]">{claim.quote}</q>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-        {connections.length > 0 ? (
-          <section className="flex flex-col gap-1" data-testid="organization-map-connected">
-            <h3 className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('map.connected')}</h3>
-            <ul className="-mx-2 flex flex-col">
-              {connections.map(({ link, neighbour, outgoing }, index) => {
-                const relation = relationLabel(link.says);
-                return (
-                  <li key={`${link.from}-${link.says}-${link.to}-${index}`}>
-                    <button
-                      type="button"
-                      className={CONNECTION_ROW}
-                      data-testid="organization-map-connection"
-                      data-neighbour={neighbour.slug}
-                      aria-label={outgoing ? t('map.linkOut', { relation, title: neighbour.title }) : t('map.linkIn', { relation, title: neighbour.title })}
-                      onClick={() => onSelect(neighbour.slug)}
-                    >
-                      <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
-                      <span className={cn('max-w-[45%] flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
-                        {relation}
-                      </span>
-                      {/* Which way the line runs: it leaves this document, or arrives from the other. */}
-                      <span aria-hidden className="flex-none text-label leading-label text-[color:var(--color-text-quaternary)]">{outgoing ? '→' : '←'}</span>
-                      <TypeGlyphSvg type={neighbour.type} size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
-                      <span className="min-w-0 flex-1 truncate text-body leading-body text-[color:var(--color-text-primary)]">{neighbour.title}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ) : null}
-      </div>
-      <footer className="border-t border-[color:var(--color-divider)] px-4 py-3">
-        <Link
-          to="/$locale/organization/"
-          search={{ view: 'list', document: mapDocument.slug }}
-          data-testid="organization-map-open-in-organization"
-          className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}
-        >
-          {t('map.openInOrganization')}
-        </Link>
       </footer>
     </aside>
+  );
+}
+
+/**
+ * One relation: its name in a fixed quiet column, under it whether the accounts differ and how many
+ * earlier answers Organization keeps, and its standing answers beside it, one line each.
+ */
+function RelationRow({ row, label, basisWord, onSelect }: { row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
+  const t = useTranslations('organization');
+  const earlier = row.earlier > 0 ? t('map.earlier', { count: row.earlier }) : null;
+  const several = row.answers.length > 1;
+  return (
+    <div data-testid="organization-map-panel-row" data-says={row.says} data-differs={row.differs || undefined} className="grid grid-cols-[7rem_minmax(0,1fr)] content-start gap-x-3">
+      <dt title={label} style={{ gridRow: `1 / span ${Math.max(1, row.answers.length)}` }} className="col-start-1 flex min-w-0 flex-col py-1.5">
+        <span className={cn('truncate text-label leading-label', row.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>{label}</span>
+        {row.differs ? (
+          <span className="flex items-center gap-1 text-caption leading-caption text-[color:var(--organization-map-differs)]">
+            <DiffersMark />
+            {t('map.differs')}
+          </span>
+        ) : null}
+        {earlier && row.answers.length > 0 ? <span className="text-caption leading-caption text-[color:var(--color-text-tertiary)]">{earlier}</span> : null}
+      </dt>
+      {row.answers.length === 0 ? (
+        <dd className={cn('col-start-2', ANSWER_LINE, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{earlier}</dd>
+      ) : (
+        row.answers.map((answer, index) => (
+          <dd key={`${answer.neighbour?.slug ?? answer.text}\u0000${index}`} data-testid="organization-map-panel-answer" className={cn('col-start-2', ANSWER_LINE)}>
+            {answer.neighbour ? (
+              <button
+                type="button"
+                className={cn(NEIGHBOUR_ROW, '-mx-2 flex-1')}
+                data-testid="organization-map-connection"
+                data-direction="out"
+                data-neighbour={answer.neighbour.slug}
+                aria-label={t('map.linkOut', { relation: label, title: answer.neighbour.title })}
+                onClick={() => onSelect(answer.neighbour!.slug)}
+              >
+                <Neighbour document={answer.neighbour} title={answer.text} />
+                <BasisStrokeSample basis={answer.basis} />
+              </button>
+            ) : (
+              <>
+                <AnswerText answer={answer} says={row.says} oneLine={several} />
+                <BasisStrokeSample basis={answer.basis} />
+                <span className="sr-only">{basisWord(answer.basis)}</span>
+              </>
+            )}
+          </dd>
+        ))
+      )}
+    </div>
+  );
+}
+
+/** A literal answer: a state in the locale's words, a day in even figures, at most two lines (one beside another answer). */
+function AnswerText({ answer, says, oneLine }: { answer: PanelAnswer; says: string; oneLine: boolean }) {
+  const t = useTranslations('organization');
+  const text = says === 'state' && t.has(`states.${answer.text}`) ? t(`states.${answer.text}`) : answer.text;
+  return (
+    <span
+      title={text}
+      className={cn(
+        'min-w-0 flex-1 break-words text-body leading-body text-[color:var(--color-text-primary)]',
+        oneLine ? 'truncate' : 'line-clamp-2',
+        ISO_DAY.test(text) && 'tabular-nums',
+      )}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** The document at a line's other end: its type mark and title, cut to the line. */
+function Neighbour({ document, title }: { document: OrganizationMapDocument; title?: string }) {
+  const shown = title || document.title;
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+      <TypeGlyphSvg type={document.type} size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
+      <span title={shown} className="min-w-0 truncate text-body leading-body">{shown}</span>
+    </span>
   );
 }

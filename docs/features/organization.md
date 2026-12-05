@@ -95,16 +95,30 @@ pressed document or a neighbour lies under the panel or off the ground it
 leaves, the camera glides (at once under reduced motion) until all of them
 sit in that ground: it pans first and zooms out only as far as they need,
 never in; a press on something already in view, closing the panel, or a hand
-already moving the camera moves nothing. The compact panel at the right inset shows the document's
-type, title, summary and each relation's answers with their claims (basis as
-the map strokes it, date, quote, and the date a ruling set one aside), then
-Connected: every line meeting it, leaving or arriving, with its stroke, its
-name, and the other document's glyph and title. A row selects that document
-and the map pans to it, so a person walks the map from the panel. Open in
-Organization opens the document there (`document=<slug>` on the address). Escape, or a press on the
+already moving the camera moves nothing. The compact panel at the right inset is short and core
+first. Under the document's type, title and summary (at most three lines; a
+document made by hand, whose summary is its title, shows none) one table says
+what it says, as a description list: each relation's name in a fixed quiet
+column, beside it each standing answer on a line of one height (a lone answer
+may take two lines, then is cut with the whole text in its title), with the
+stroke the map gives its basis. A state reads in words, a fact by its name. A
+linking answer is the button that selects the document at its other end, with
+that document's glyph; two standing answers of a one-answer relation both stay,
+the name marked `≠` and Accounts differ; an answer replaced or ruled out is no
+line, only a quiet count under the name ("1 earlier"). A count of open
+questions, when there are any, closes the table and opens the document in
+Organization. Arrives here lists the lines arriving at the document (relation,
+glyph and title), each selecting the document at its other end, so every line
+meeting it is in the panel once. Sources lists the distinct sentences behind
+the table once each, newest first, at most three (cut at three lines), with
+basis, day and the rows each backs; more say how many Organization holds. The
+footer holds Draw relation, the hand line and Open in Organization, which
+opens the document there (`document=<slug>` on the address); it is also where
+an earlier answer's history is. Selecting a document from the panel pans the
+map to it, so a person walks the map from the panel. Escape, or a press on the
 ground, lets go. Without a pointer, the canvas carries the map's name and its
 count, and a visually hidden list of the documents as buttons selects as a
-press does. A choice by keyboard (that list or a Connected row) moves the
+press does. A choice by keyboard (that list or a line in the panel) moves the
 focus to the panel's title, so Tab walks the panel's own controls next;
 closing the panel from inside it returns the focus to the document's button,
 or to the canvas once the document is gone. A folder with no documents shows a
@@ -141,7 +155,7 @@ by hand").
   role in the folder only I saw it), and takes one sentence, with a counter
   from 160 of its 200 characters. Add relation is offered once the write's
   own checks would pass. The line appears, the starting node stays selected
-  with the row in Connected, and a toast says so with Undo.
+  with the new answer in its panel's table, and a toast says so with Undo.
 - **Undo** sits in the toast of the last hand write; a new hand write
   dismisses the earlier toast. The last hand write also stays undoable from
   the panels of the documents it touched (Added by hand just now · Undo)
