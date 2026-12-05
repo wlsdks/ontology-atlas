@@ -1,32 +1,31 @@
 import { describe, expect, it } from 'vitest';
 
-import { FIND_LIST_CLOSED, findListAfterQuery, findListKey } from './find-list';
+import { FIND_LIST_CLOSED, findListAfterQuery, findListMove } from './find-list';
 
 describe("Find's list keyboard", () => {
   const open = (active: number) => ({ open: true, active });
 
   it('moves down and up through the rows and wraps at either end', () => {
-    expect(findListKey(open(0), 'ArrowDown', 3).state).toEqual(open(1));
-    expect(findListKey(open(2), 'ArrowDown', 3).state).toEqual(open(0));
-    expect(findListKey(open(0), 'ArrowUp', 3).state).toEqual(open(2));
+    expect(findListMove(open(0), 'down', 3).state).toEqual(open(1));
+    expect(findListMove(open(2), 'down', 3).state).toEqual(open(0));
+    expect(findListMove(open(0), 'up', 3).state).toEqual(open(2));
     // From a closed list, down opens on the first row and up on the last.
-    expect(findListKey(FIND_LIST_CLOSED, 'ArrowDown', 3).state).toEqual(open(0));
-    expect(findListKey(FIND_LIST_CLOSED, 'ArrowUp', 3).state).toEqual(open(2));
+    expect(findListMove(FIND_LIST_CLOSED, 'down', 3).state).toEqual(open(0));
+    expect(findListMove(FIND_LIST_CLOSED, 'up', 3).state).toEqual(open(2));
     // No rows: the arrows are the field's own.
-    expect(findListKey(open(-1), 'ArrowDown', 0).handled).toBe(false);
+    expect(findListMove(open(-1), 'down', 0).handled).toBe(false);
   });
 
-  it('chooses the active row on Enter, the first when none is active, and nothing from a closed list', () => {
-    expect(findListKey(open(2), 'Enter', 3)).toMatchObject({ action: 'choose', state: open(2), handled: true });
-    expect(findListKey(open(-1), 'Enter', 3)).toMatchObject({ action: 'choose', state: open(0) });
-    expect(findListKey(FIND_LIST_CLOSED, 'Enter', 3)).toMatchObject({ action: 'none', handled: false });
-    expect(findListKey(open(-1), 'Enter', 0)).toMatchObject({ action: 'none', handled: false });
+  it('chooses the active row, the first when none is active, and nothing from a closed list', () => {
+    expect(findListMove(open(2), 'choose', 3)).toMatchObject({ action: 'choose', state: open(2), handled: true });
+    expect(findListMove(open(-1), 'choose', 3)).toMatchObject({ action: 'choose', state: open(0) });
+    expect(findListMove(FIND_LIST_CLOSED, 'choose', 3)).toMatchObject({ action: 'none', handled: false });
+    expect(findListMove(open(-1), 'choose', 0)).toMatchObject({ action: 'none', handled: false });
   });
 
-  it('closes on Escape and hands the focus back, open or not', () => {
-    expect(findListKey(open(1), 'Escape', 3)).toEqual({ state: FIND_LIST_CLOSED, action: 'close', handled: true });
-    expect(findListKey(FIND_LIST_CLOSED, 'Escape', 0).action).toBe('close');
-    expect(findListKey(open(1), 'a', 3)).toMatchObject({ action: 'none', handled: false, state: open(1) });
+  it('closes and hands the focus back, open or not', () => {
+    expect(findListMove(open(1), 'close', 3)).toEqual({ state: FIND_LIST_CLOSED, action: 'close', handled: true });
+    expect(findListMove(FIND_LIST_CLOSED, 'close', 0).action).toBe('close');
   });
 
   it('opens on the first row after a query with rows, and closes for an empty one', () => {

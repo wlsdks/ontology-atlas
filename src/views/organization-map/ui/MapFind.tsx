@@ -9,7 +9,7 @@ import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
-import { FIND_LIST_CLOSED, findListAfterQuery, findListKey, type FindListState } from '../model/find-list';
+import { FIND_LIST_CLOSED, findListAfterQuery, findListMove, type FindListMove, type FindListState } from '../model/find-list';
 
 /**
  * Find, in the Map's header: typing lists the documents whose title matches, by the app's name
@@ -85,13 +85,22 @@ export function MapFind({
   }, [documents, query]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter reaches the list only once a composition has ended, so the list itself knows no key.
+    const findMove = (key: string): FindListMove | undefined => {
+      if (key === 'ArrowDown') return 'down';
+      if (key === 'ArrowUp') return 'up';
+      if (key === 'Escape') return 'close';
+      return key === 'Enter' && !isImeComposing(event) ? 'choose' : undefined;
+    };
     if (event.key === 'Enter' && isImeComposing(event)) return;
     if (event.key === 'Enter' && query.trim() !== '' && rowsFor !== query) {
       event.preventDefault();
       chooseOnAnswer.current = true;
       return;
     }
-    const step = findListKey(list, event.key, rows.length);
+    const move = findMove(event.key);
+    if (move === undefined) return;
+    const step = findListMove(list, move, rows.length);
     if (!step.handled) return;
     event.preventDefault();
     event.stopPropagation();
