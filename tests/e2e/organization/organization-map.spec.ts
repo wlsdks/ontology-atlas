@@ -46,10 +46,17 @@ test.describe("organization map", () => {
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Claims team lead");
     await expect(page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ })).toHaveAttribute("aria-pressed", "true");
 
-    // Connected lists every line meeting it; a row selects the document at its other end.
+    // Every line meeting it is in the panel once: a line leaving it is the answer in its table row,
+    // a line arriving is a row under Arrives here, and each selects the document at its other end.
     const lines = FIXTURE_MAP_GRAPH.links.filter((link) => link.from === LEAD || link.to === LEAD);
     await expect(panel.getByTestId("organization-map-connection")).toHaveCount(lines.length);
-    await panel.locator(`[data-testid="organization-map-connection"][data-neighbour="${TEAM}"]`).click();
+    await expect(panel.getByTestId("organization-map-arriving").getByTestId("organization-map-connection")).toHaveCount(lines.filter((link) => link.to === LEAD).length);
+    // An answer replaced since is counted on its row, not listed.
+    const heldBy = panel.locator('[data-testid="organization-map-panel-row"][data-says="held_by"]');
+    await expect(heldBy).toContainText("Rui");
+    await expect(heldBy).toContainText("1 earlier");
+    await expect(heldBy).not.toContainText("Dana");
+    await panel.getByTestId("organization-map-panel-table").locator(`[data-testid="organization-map-connection"][data-neighbour="${TEAM}"]`).click();
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText(titleOf(TEAM));
     await expect(page.getByTestId("organization-map-document").filter({ hasText: new RegExp(`^${titleOf(TEAM)},`) })).toHaveAttribute("aria-pressed", "true");
 
@@ -63,7 +70,7 @@ test.describe("organization map", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("organization-map-panel-title")).toBeFocused();
     const openInOrganization = page.getByTestId("organization-map-open-in-organization");
-    // Close, Draw relation, one row per line, then the link: no more presses than the panel has controls.
+    // Close, one stop per line, Draw relation, then the link: no more presses than the panel has controls.
     for (let press = 0; press < lines.length + 3; press += 1) {
       await page.keyboard.press("Tab");
       if (await openInOrganization.evaluate((link) => link === document.activeElement)) break;
@@ -76,7 +83,7 @@ test.describe("organization map", () => {
     // A fact reads as its name: the `fact:` its file keeps is never shown.
     await page.getByTestId("organization-map-document").filter({ hasText: /^Finance,/ }).focus();
     await page.keyboard.press("Enter");
-    await expect(panel.getByRole("heading", { name: "books closed", exact: true })).toBeVisible();
+    await expect(panel.getByRole("term").filter({ hasText: "books closed" })).toHaveText("books closed");
     await expect(panel).not.toContainText("fact:");
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
@@ -95,7 +102,7 @@ test.describe("organization map", () => {
     await expect(page.getByTestId("organization-detail-title")).toHaveText(arrival!, { timeout: 30_000 });
   });
 
-  test("a node made from Add and a relation drawn to it as told by a role show in Connected, and Undo takes the relation back", async ({ page }) => {
+  test("a node made from Add and a relation drawn to it as told by a role show in its panel, and Undo takes the relation back", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
@@ -140,12 +147,13 @@ test.describe("organization map", () => {
 
     const panel = page.getByTestId("organization-map-panel");
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
-    const row = panel.locator(`[data-testid="organization-map-connection"][data-neighbour="${LEAD}"]`);
+    // The new line is a row of the table before the next read names it.
+    const row = panel.getByTestId("organization-map-panel-table").locator(`[data-testid="organization-map-connection"][data-neighbour="${LEAD}"]`);
     await expect(row).toHaveCount(1);
     const written = await page.evaluate(() => (window as unknown as { __organization: { handWrites: Array<{ command: string; args: Record<string, unknown> }> } }).__organization.handWrites);
     expect(written.at(-1)).toMatchObject({ command: "organization_add_relation", args: { says: "reports_to", to: LEAD, basis: "said", by: LEAD } });
 
-    // The toast's Undo takes the relation back; the row leaves Connected.
+    // The toast's Undo takes the relation back; its row leaves the panel.
     await page.locator("[data-sonner-toast]").filter({ hasText: "Relation added" }).getByRole("button", { name: "Undo" }).click();
     await expect(row).toHaveCount(0);
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
