@@ -8,7 +8,7 @@ import { FIXTURE_MAP_GRAPH, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./o
 import { AGENT_RUNTIME } from "./organization-screen-harness";
 
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
-/** A folder holding one organization document beyond its template: something to draw, so it opens on Map. */
+/** A folder holding one organization document beyond its template: something to draw on the Map. */
 const FOLDER_WITH_DOCUMENTS = {
   "organization/_template.md": TEMPLATE,
   "organization/roles/claims-team-lead.md": "---\ntype: role\ntitle: Claims team lead\n---\n\nLeads the claims team.\n",
@@ -31,12 +31,12 @@ const asleep = (page: Page) =>
 const frame = (page: Page) => page.evaluate(() => (window as unknown as { __organizationMap?: MapHook }).__organizationMap?.frame() ?? null);
 
 test.describe("organization map", () => {
-  test("a folder with documents opens on Map; a press opens the panel, its lines walk the map, and it opens in Organization", async ({ page }) => {
+  test("a folder with documents draws on Map; a press opens the panel, its lines walk the map, and it opens in Organization", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page);
-    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.waitForURL(/\/en\/today\/$/);
     // The inspection hook attaches only under the e2e query; the folder stays open across the load.
     await page.goto("/en/organization-map/?e2e=1");
     const map = page.getByTestId("organization-map-page");
@@ -188,7 +188,7 @@ test.describe("organization map", () => {
     await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page);
-    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.waitForURL(/\/en\/today\/$/);
     await page.goto("/en/organization-map/?e2e=1");
     const map = page.getByTestId("organization-map-page");
     await expect(map).toHaveAttribute("data-organization-map-state", "ready", { timeout: 30_000 });

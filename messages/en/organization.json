@@ -578,5 +578,8 @@
       "close": "Close the way",
       "failed": "The way could not be found. Try again."
     }
+  },
+  "today": {
+    "title": "Today"
   }
 }
