@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useVaultAgentRuntime } from '../use-vault-agent-runtime';
 
 /** The requests the organization folder's screens send: Organization's read, Measures' find, and Deliverables' two. */
-export type OrganizationRequestKind = 'read-sources' | 'find-measures' | 'write-deliverable' | 'fix-deliverable';
+export type OrganizationRequestKind = 'read-sources' | 'find-measures' | 'find-flow' | 'write-deliverable' | 'fix-deliverable';
 
 /** Long enough for an agent composing dozens of documents in one answer, which sends nothing meanwhile. */
 export const ORGANIZATION_TURN_SILENCE_MS = 6 * 60_000;

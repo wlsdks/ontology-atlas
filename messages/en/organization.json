@@ -391,6 +391,43 @@
       }
     }
   },
+  "flow": {
+    "title": "Flow",
+    "reading": "Reading the flow",
+    "label": "The flow of {title}",
+    "processes": "Processes",
+    "noSteps": "No steps yet",
+    "stepCount": "{count, plural, one {# step} other {# steps}}",
+    "basisCount": {
+      "written": "{count, plural, one {# step} other {# steps}} on paper",
+      "seen": "{count, plural, one {# step} other {# steps}} seen",
+      "said": "{count, plural, one {# step} other {# steps}} said"
+    },
+    "sourceSays": "a source says {value}",
+    "find": "Find the flow in the sources",
+    "finding": "Finding the flow…",
+    "findLine": "{count, plural, one {Find the flow in # source} other {Find the flow in # sources}}",
+    "foundSteps": "{count, plural, one {# new step} other {# new steps}} in {title}",
+    "foundNothing": "The sources name no new step of {title}.",
+    "emptyTitle": "No flow yet",
+    "emptyBody": "The agent reads your sources and writes each piece of work's steps in order, each with its quote.",
+    "noWorkBody": "Add a piece of work in Organization first; its steps are then found in the sources.",
+    "onlyWritten": "Only on paper",
+    "keyStep": "A step",
+    "keyGate": "A decision on the way",
+    "stepName": "Step {number} of {count}, {title}, done by {doers}",
+    "stepNameNoDoer": "Step {number} of {count}, {title}, who does it is not known yet",
+    "doneBy": "Who does it",
+    "uses": "What it uses",
+    "takes": "How long",
+    "next": "Next",
+    "needs": "Needs decided",
+    "decides": "decided by {who}",
+    "pastDue": "past due",
+    "goalMeasure": "{goal}: {latest}, target {target}",
+    "goalDetail": "{latest} · target {target}",
+    "nextNone": "The last step"
+  },
   "deliverables": {
     "title": "Deliverables",
     "report": "Where things stand",

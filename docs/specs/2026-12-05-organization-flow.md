@@ -239,3 +239,14 @@ process on one drawing.
 - 2026-12-05: the read request's step and the find request are written in Korean as well as
   English, since a Korean reader sees the request in the conversation; any other locale gets
   the English words and the line asking for an answer in its language.
+- 2026-12-05: the Flow tab built (`/flow`). Decided beyond the plan: the panel offers only
+  Open in Organization, since the Map reads no search parameter that selects a node and the
+  slice added none; a gate lists its thresholds and then one "decided by" line, since the answer
+  does not pair a threshold with its decider; a seat that holds no step gets no row, and a
+  step's second doer appears in its panel only; the process list also shows when one process
+  stands beside work without steps; Flow has no place in the bottom bar; every arrow out of a
+  gated step leaves from its gate. After the first look: each arrow is one smooth curve (two
+  halves meeting level where a single S finds no room) and columns move apart until no arrow
+  meets a mark or a word; a row is as tall as its own words need rather than all one height;
+  a condition and a goal's value are set whole; the panel takes its place beside the drawing
+  instead of over it, and the key is one line beside the row names.

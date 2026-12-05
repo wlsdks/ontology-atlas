@@ -103,6 +103,7 @@ describe('the screen a turn belongs to', () => {
     expect(turnScreen({ door: 'fix-deliverable' })).toBe('deliverables');
     expect(turnScreen({ door: 'read-sources' })).toBe('organization');
     expect(turnScreen({ door: 'find-measures' })).toBe('measures');
+    expect(turnScreen({ door: 'find-flow' })).toBe('flow');
     expect(turnScreen({ door: 'settle' })).toBe('unknowns');
     expect(turnScreen({ door: 'compile' })).toBe('library');
   });

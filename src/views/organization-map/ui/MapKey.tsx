@@ -1,29 +1,10 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { linkStroke, type OrganizationMapBasis } from '@/widgets/organization-map';
+import { BasisStrokeSample } from '@/widgets/organization-map';
 
 const SAMPLE_WIDTH = 28;
 const OUTLINE = 'fill-[color:var(--organization-map-node-fill)] stroke-[color:var(--organization-map-glyph)]';
-
-/** A basis drawn as the map draws its line, for the key and the panel. */
-export function BasisStrokeSample({ basis }: { basis: OrganizationMapBasis }) {
-  const stroke = linkStroke([basis]);
-  return (
-    <svg aria-hidden width={SAMPLE_WIDTH} height="8" viewBox={`0 0 ${SAMPLE_WIDTH} 8`} className="flex-none text-[color:var(--organization-map-link-lit)]">
-      <line
-        x1="1"
-        y1="4"
-        x2={SAMPLE_WIDTH - 1}
-        y2="4"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap={stroke === 'dotted' ? 'round' : 'butt'}
-        strokeDasharray={stroke === 'dashed' ? '5 4' : stroke === 'dotted' ? '0.01 4.2' : undefined}
-      />
-    </svg>
-  );
-}
 
 /** The three outlines the map gives a document's family, at the key's size. */
 function FamilySample({ outline }: { outline: 'square' | 'disc' | 'diamond' }) {

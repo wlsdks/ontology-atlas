@@ -3,11 +3,11 @@ import type { WorkRunCardState, WorkRunToolLabel } from './work-run';
 /**
  * A turn that may write, held by the app session so it outlives the screen that started it: the
  * Library's, Unknowns' `settle` and `answer`, Organization's `read-sources`, Measures'
- * `find-measures`, or Deliverables' `write-deliverable` and `fix-deliverable`. Its facts are what the agent reported: files are
+ * `find-measures`, Flow's `find-flow`, or Deliverables' `write-deliverable` and `fix-deliverable`. Its facts are what the agent reported: files are
  * counted from completed tool calls, not the disk.
  */
 
-export type TurnRunDoor = 'compile' | 'fix' | 'import' | 'propose' | 'typed' | 'settle' | 'answer' | 'read-sources' | 'find-measures' | 'write-deliverable' | 'fix-deliverable';
+export type TurnRunDoor = 'compile' | 'fix' | 'import' | 'propose' | 'typed' | 'settle' | 'answer' | 'read-sources' | 'find-measures' | 'find-flow' | 'write-deliverable' | 'fix-deliverable';
 
 export type TurnRunPhase = 'running' | 'asking' | 'stopping' | 'written' | 'answered' | 'stopped' | 'ended' | 'switched';
 
@@ -79,13 +79,14 @@ const CONCEPT_WRITE_TOOLS = new Set([
 ]);
 
 /** The screens besides the Library that start a writing turn of their own. */
-export type TurnScreen = 'library' | 'unknowns' | 'organization' | 'measures' | 'deliverables';
+export type TurnScreen = 'library' | 'unknowns' | 'organization' | 'measures' | 'flow' | 'deliverables';
 
 /** The screen that started the turn: its rail row rings for it, and its card opens there. */
 export function turnScreen(run: Pick<TurnRun, 'door'>): TurnScreen {
   if (run.door === 'settle' || run.door === 'answer') return 'unknowns';
   if (run.door === 'read-sources') return 'organization';
   if (run.door === 'find-measures') return 'measures';
+  if (run.door === 'find-flow') return 'flow';
   if (run.door === 'write-deliverable' || run.door === 'fix-deliverable') return 'deliverables';
   return 'library';
 }

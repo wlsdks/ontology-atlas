@@ -98,9 +98,9 @@ export const FIXTURE_REPORT_MEASURES = GOLDEN("organization-report-measures.json
  * file, a process with a manual's five steps and an observed three, a process with one account,
  * and a work with no steps.
  */
-const FIXTURE_FLOW = GOLDEN("organization-flow.json") as OrganizationFlowJson;
+export const FIXTURE_FLOW = GOLDEN("organization-flow.json") as OrganizationFlowJson;
 
-type OrganizationFlowJson = {
+export type OrganizationFlowJson = {
   processes: Array<{ slug: string; title: string; steps: Array<{ slug: string; layer: number; onlyWritten: boolean; [key: string]: unknown }>; arrows: Array<{ from: string; to: string; bases: string[]; [key: string]: unknown }>; [key: string]: unknown }>;
   withoutSteps: Array<{ slug: string; title: string }>;
 };

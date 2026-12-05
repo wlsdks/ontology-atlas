@@ -391,6 +391,43 @@
       }
     }
   },
+  "flow": {
+    "title": "流程",
+    "reading": "正在读取流程",
+    "label": "{title}的流程",
+    "processes": "业务",
+    "noSteps": "还没有步骤的业务",
+    "stepCount": "{count, plural, other {# 步}}",
+    "basisCount": {
+      "written": "文档：{count, plural, other {# 步}}",
+      "seen": "所见：{count, plural, other {# 步}}",
+      "said": "说法：{count, plural, other {# 步}}"
+    },
+    "sourceSays": "资料中为 {value}",
+    "find": "从资料中查找流程",
+    "finding": "正在查找流程…",
+    "findLine": "{count, plural, other {从 # 份资料中查找流程}}",
+    "foundSteps": "{title}新增 {count, plural, other {# 步}}",
+    "foundNothing": "资料中没有{title}的新步骤。",
+    "emptyTitle": "还没有流程",
+    "emptyBody": "代理会阅读资料，为每项业务按顺序写下步骤，并附上引文。",
+    "noWorkBody": "先在组织中添加一项业务，再从资料中查找它的步骤。",
+    "onlyWritten": "仅文档",
+    "keyStep": "步骤",
+    "keyGate": "途中的决定",
+    "stepName": "共 {count} 步中的第 {number} 步，{title}，由{doers}负责",
+    "stepNameNoDoer": "共 {count} 步中的第 {number} 步，{title}，负责方尚不知道",
+    "doneBy": "负责方",
+    "uses": "使用的系统",
+    "takes": "所需时间",
+    "next": "下一步",
+    "needs": "需要的决定",
+    "decides": "由{who}决定",
+    "pastDue": "已逾期",
+    "goalMeasure": "{goal}：{latest}，目标 {target}",
+    "goalDetail": "{latest} · 目标 {target}",
+    "nextNone": "最后一步"
+  },
   "deliverables": {
     "title": "交付物",
     "report": "现状",
