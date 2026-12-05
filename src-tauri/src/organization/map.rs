@@ -731,7 +731,8 @@ mod tests {
 
     #[test]
     fn a_family_is_the_top_unit_above_a_home_and_a_loop_stops_where_it_comes_back() {
-        let parent: HashMap<&str, &str> = HashMap::from([("a", "b"), ("b", "c"), ("x", "y"), ("y", "x")]);
+        let parent: HashMap<&str, &str> =
+            HashMap::from([("a", "b"), ("b", "c"), ("x", "y"), ("y", "x")]);
         assert_eq!(family_of(Some("a"), &parent), Some("c"));
         assert_eq!(family_of(Some("c"), &parent), Some("c"));
         assert_eq!(family_of(Some("x"), &parent), Some("y"));
