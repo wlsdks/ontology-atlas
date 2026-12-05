@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use confined_files::VaultRoot;
+use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
 use organization_documents::{
     new_document, new_relation, read_folder, relation_choices, undo_hand_write, DocumentType,
     FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, RelationRequest, READ_LOG_SLUG,
@@ -33,24 +33,32 @@ fn hand_error(refusal: HandRefusal) -> String {
     )
 }
 
+/// The largest note read back: a note this app wrote is a heading and one quote, far below it.
+const NOTE_MAX_BYTES: u64 = 64 * 1024;
+
 /// The text and version of the folder file `path`, `None` when nothing is there. A note under
-/// `sources/` is read by its path, which the vault's slug reader refuses for a raw source.
+/// `sources/` is read by the vault's confined raw-source reader, which the slug reader is not:
+/// it refuses a path that runs through a link and a file over [`NOTE_MAX_BYTES`].
 fn read_file(vault: &VaultRoot, root_path: &str, path: &str) -> Result<Option<ReadText>, String> {
     if !path.starts_with("sources/") {
         let slug = path.strip_suffix(".md").unwrap_or(path);
         return read_text(vault, slug);
     }
-    let file = canonical_root(root_path)?.join(normalize_relative_path(path)?);
-    let metadata = match std::fs::symlink_metadata(&file) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.to_string()),
+    let source = RawSourcePath::parse(path).map_err(|refusal| refusal.to_string())?;
+    let bytes = match vault.read_raw_source(&source, NOTE_MAX_BYTES) {
+        Ok(bytes) => bytes,
+        Err(RawSourceReadRefusal::NotFound) => return Ok(None),
+        Err(RawSourceReadRefusal::NotRegular | RawSourceReadRefusal::Changed) => {
+            return Err(coded(FILE_CHANGED, path))
+        }
+        Err(refusal) => return Err(refusal.to_string()),
     };
-    if !metadata.is_file() {
-        return Err(coded(FILE_CHANGED, path));
-    }
-    let bytes = std::fs::read(&file).map_err(|error| error.to_string())?;
-    let modified = metadata.modified().map_err(|error| error.to_string())?;
+    // Only after the confined read found a plain file at the path: its time is the version a
+    // write is checked against, and a change between the two is caught by the text compared.
+    let file = canonical_root(root_path)?.join(normalize_relative_path(path)?);
+    let modified = std::fs::symlink_metadata(&file)
+        .and_then(|metadata| metadata.modified())
+        .map_err(|error| error.to_string())?;
     let text = String::from_utf8(bytes).map_err(|_| coded(NOT_UTF8, path))?;
     Ok(Some(ReadText {
         text,
@@ -163,10 +171,13 @@ async fn write_one(root_path: &str, file: &PreparedFile) -> Result<Option<f64>, 
     }
 }
 
-/// Takes back, last first, the files of a call already written. Answers the paths it could not.
+/// Takes back, last first, the files of a call already written. Stops at the first it cannot,
+/// since a later file can rest on an earlier one (the document's new claim cites the note), and
+/// answers the paths left as the call wrote them: that one and every one before it.
 async fn take_back(root_path: &str, done: Vec<(FileWrite, Option<f64>)>) -> Vec<String> {
     let mut failed = Vec::new();
-    for (write, left) in done.into_iter().rev() {
+    let mut last_first = done.into_iter().rev();
+    while let Some((write, left)) = last_first.next() {
         let mut inverse = PreparedFile {
             read_version: left,
             write: FileWrite {
@@ -190,6 +201,8 @@ async fn take_back(root_path: &str, done: Vec<(FileWrite, Option<f64>)>) -> Vec<
         }
         if write_one(root_path, &inverse).await.is_err() {
             failed.push(inverse.write.path);
+            failed.extend(last_first.map(|(write, _)| write.path));
+            break;
         }
     }
     failed
@@ -375,7 +388,8 @@ fn prepare_undo(
     let now: HashMap<String, Result<Option<ReadText>, String>> = paths
         .map(|path| (path.clone(), read_file(vault, root_path, path)))
         .collect();
-    let undo = undo_hand_write(receipt, |path| match now.get(path) {
+    let folder = read_folder(vault);
+    let undo = undo_hand_write(receipt, &folder, |path| match now.get(path) {
         Some(Ok(Some(read))) => FileNow::Text(&read.text),
         Some(Ok(None)) | None => FileNow::Absent,
         Some(Err(_)) => FileNow::Unreadable,
@@ -594,6 +608,53 @@ mod tests {
     }
 
     #[test]
+    fn a_take_back_that_fails_on_the_document_keeps_the_note_its_claim_cites() {
+        let folder = Folder::plant("take-back-stops");
+        let vault = open(&folder.root()).unwrap();
+        let (_, _, prepared) =
+            prepare_add_relation(&vault, &folder.root(), &form("The vendor is my call.")).unwrap();
+        let mut done = Vec::new();
+        for file in prepared.into_iter().take(2) {
+            let left = block_on(write_one(&folder.root(), &file)).unwrap();
+            done.push((file.write, left));
+        }
+        // Someone edits the document between its write and the take-back: it cannot be taken
+        // back, so the note its new claim cites must stay.
+        let edited = format!("{}\nMine.\n", folder.text(VENDOR_FILE).unwrap());
+        std::fs::write(folder.vault.join(VENDOR_FILE), &edited).unwrap();
+        let left = block_on(take_back(&folder.root(), done));
+        assert_eq!(left, vec![VENDOR_FILE.to_string(), NOTE.to_string()]);
+        assert!(folder.text(NOTE).is_some());
+        assert_eq!(folder.text(VENDOR_FILE), Some(edited));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn on_unix_undo_naming_a_note_under_a_linked_notes_folder_reads_and_removes_nothing_outside() {
+        let folder = Folder::plant("linked-notes");
+        let outside = folder.base.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        let text = "2026-12-04\n\nSomeone else's file.\n";
+        std::fs::write(outside.join("2026-12-04-1.md"), text).unwrap();
+        std::os::unix::fs::symlink(&outside, folder.vault.join("sources/notes")).unwrap();
+        let receipt = HandReceipt {
+            created: vec![organization_documents::CreatedFile {
+                path: NOTE.into(),
+                version: organization_documents::version_of(text),
+            }],
+            changed: Vec::new(),
+        };
+        assert_eq!(
+            block_on(organization_undo_hand_write(folder.root(), receipt)),
+            Err(format!("organization-hand-changed-since: {NOTE}"))
+        );
+        assert_eq!(
+            std::fs::read_to_string(outside.join("2026-12-04-1.md")).unwrap(),
+            text
+        );
+    }
+
+    #[test]
     fn a_document_is_added_and_undone_and_refusals_arrive_coded() {
         let folder = Folder::plant("document");
         let added = block_on(organization_add_document(
@@ -631,7 +692,6 @@ mod tests {
             },
         );
         assert_eq!(written.unwrap_err(), "organization-hand-written-by-hand");
-        assert!(!folder.vault.join("sources/notes").exists());
         assert_eq!(
             organization_relation_choices("goal".into(), "role".into()),
             Ok(vec!["wanted_by".to_string(), "opposed_by".to_string()])

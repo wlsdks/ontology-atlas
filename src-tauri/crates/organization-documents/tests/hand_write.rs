@@ -78,7 +78,7 @@ impl Folder {
             .chain(receipt.changed.iter().map(|file| &file.path))
             .filter_map(|path| Some((path.clone(), self.text(path)?)))
             .collect();
-        undo_hand_write(receipt, |path| match texts.get(path) {
+        undo_hand_write(receipt, &self.read(), |path| match texts.get(path) {
             Some(text) => FileNow::Text(text),
             None => FileNow::Absent,
         })
@@ -320,6 +320,31 @@ fn a_said_relation_onto_an_empty_claims_list_names_the_speaker_in_its_note() {
         "sources/notes/2026-12-04-2.md",
         "the first free number"
     );
+}
+
+#[test]
+fn a_note_name_a_document_cites_is_not_given_again_while_its_file_is_missing() {
+    let folder = Folder::copy();
+    let request = said(VENDOR, "decided_by", FINANCE_LEAD);
+    let made = new_relation(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    std::fs::remove_file(folder.root.join(&made.note)).unwrap();
+    let after = folder.read();
+    assert!(!after.source_files.contains(&made.note));
+    assert!(after.sources.contains_key(&made.note));
+    let second = new_relation(
+        &after,
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    );
+    assert_eq!(second.unwrap().note, "sources/notes/2026-12-04-2.md");
 }
 
 #[test]
@@ -583,13 +608,20 @@ fn undo_gives_back_the_three_files_byte_for_byte_and_after_an_outside_edit_chang
     let receipt = made.write.receipt();
     assert_eq!((receipt.created.len(), receipt.changed.len()), (1, 2));
 
-    for edited in [
-        made.note.clone(),
-        format!("{LEAD}.md"),
-        READ_LOG_PATH.to_string(),
+    // The note and the document are checked by their whole version; the log, which only grows,
+    // by its written stretch still sitting where it was written.
+    for (edited, before_the_stretch) in [
+        (made.note.clone(), false),
+        (format!("{LEAD}.md"), false),
+        (READ_LOG_PATH.to_string(), true),
     ] {
         let original = folder.text(&edited).unwrap();
-        std::fs::write(folder.root.join(&edited), format!("{original} ")).unwrap();
+        let changed = if before_the_stretch {
+            format!("# {original}")
+        } else {
+            format!("{original} ")
+        };
+        std::fs::write(folder.root.join(&edited), changed).unwrap();
         assert_eq!(
             folder.undo(&receipt),
             Err(HandRefusal::ChangedSince(edited.clone()))
@@ -615,6 +647,82 @@ fn undo_gives_back_the_three_files_byte_for_byte_and_after_an_outside_edit_chang
         .collect();
     assert_eq!(after, before);
     assert!(folder.text(&made.note).is_none());
+}
+
+#[test]
+fn undo_of_a_relation_keeps_a_later_entry_of_the_read_log_and_cuts_only_its_own() {
+    let folder = Folder::copy();
+    std::fs::write(folder.root.join(READ_LOG_PATH), "# Read log\n").unwrap();
+    let request = RelationRequest {
+        basis: "seen",
+        by: None,
+        ..said(LEAD, "reports_to", FINANCE_LEAD)
+    };
+    let made = new_relation(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let receipt = made.write.receipt();
+    let later = "\n## [2026-12-05] read | 1 source | agent\n- sources/2026-11-20-shadowing.md\n";
+    let logged = folder.text(READ_LOG_PATH).unwrap();
+    std::fs::write(folder.root.join(READ_LOG_PATH), format!("{logged}{later}")).unwrap();
+
+    let undo = folder.undo(&receipt).unwrap();
+    folder.apply(&undo);
+    assert_eq!(
+        folder.text(READ_LOG_PATH).unwrap(),
+        format!("# Read log\n{later}")
+    );
+    assert!(folder.text(&made.note).is_none());
+}
+
+#[test]
+fn undo_of_a_new_document_is_refused_while_another_document_links_to_it() {
+    let folder = Folder::copy();
+    let made = new_document(
+        &folder.read(),
+        "role",
+        "Payments officer",
+        TODAY,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let officer: &'static str = Box::leak(made.slug.clone().into_boxed_str());
+    let receipt = made.write.receipt();
+    // As the role a claim is about, and as the role who said one.
+    for request in [
+        RelationRequest {
+            basis: "seen",
+            by: None,
+            ..said(VENDOR, "decided_by", officer)
+        },
+        RelationRequest {
+            by: Some(officer),
+            ..said(VENDOR, "decided_by", FINANCE_LEAD)
+        },
+    ] {
+        let related = new_relation(
+            &folder.read(),
+            folder.text(READ_LOG_PATH).as_deref(),
+            &request,
+            folder.taken(),
+        )
+        .unwrap();
+        folder.apply(&related.write);
+        assert_eq!(
+            folder.undo(&receipt),
+            Err(HandRefusal::UndoLinked(VENDOR.to_string()))
+        );
+        assert_eq!(HandRefusal::UndoLinked(VENDOR.into()).code(), "undo-linked");
+        folder.apply(&folder.undo(&related.write.receipt()).unwrap());
+    }
+    folder.apply(&folder.undo(&receipt).unwrap());
+    assert!(folder.text(&format!("{officer}.md")).is_none());
 }
 
 #[test]

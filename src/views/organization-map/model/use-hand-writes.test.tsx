@@ -12,6 +12,7 @@ const native = vi.hoisted(() => ({
 }));
 const shown = vi.hoisted(() => [] as Array<{ message: string; tone?: string; action?: { label: string; onClick: () => void }; metadata?: { description?: string } }>);
 const marked = vi.hoisted(() => [] as string[]);
+const dismissed = vi.hoisted(() => [] as string[]);
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', () => native);
 vi.mock('@/shared/ui', () => ({
@@ -20,10 +21,19 @@ vi.mock('@/shared/ui', () => ({
       shown.push({ message, tone, action, metadata });
       return String(shown.length);
     },
-    dismiss: () => {},
+    dismiss: (id: string) => dismissed.push(id),
   }),
 }));
-vi.mock('@/entities/vault-session', () => ({ useLocalVaultActions: () => ({ markSelfWrite: (slug: string) => marked.push(slug) }) }));
+// The ledger as the folder's change toasts read it: marked once, removed by an unmark.
+vi.mock('@/entities/vault-session', () => ({
+  useLocalVaultActions: () => ({
+    markSelfWrite: (slug: string) => marked.push(slug),
+    unmarkSelfWrite: (slug: string) => {
+      const at = marked.indexOf(slug);
+      if (at >= 0) marked.splice(at, 1);
+    },
+  }),
+}));
 
 const { useHandWrites } = await import('./use-hand-writes');
 const { heldPositionsOf } = await import('./use-organization-map-read');
@@ -40,6 +50,7 @@ const RELATION = { from: 'organization/roles/agent', says: 'reports_to', to: 'or
 beforeEach(() => {
   shown.length = 0;
   marked.length = 0;
+  dismissed.length = 0;
   vi.clearAllMocks();
 });
 
@@ -77,9 +88,39 @@ describe('undo of a hand write', () => {
     await act(async () => {
       await view.result.current.addRelation(RELATION);
     });
+    marked.length = 0;
     await act(async () => view.result.current.undo(RECEIPT));
     expect(reread).toHaveBeenCalledTimes(1);
     expect(shown.at(-1)).toMatchObject({ message: 'The file was changed since, so nothing was undone.', tone: 'error' });
+    // Nothing was written, so the next outside change to those files is still announced.
+    expect(marked).toEqual([]);
+  });
+});
+
+describe('a relation made by hand', () => {
+  it('takes the Undo away from the toast of the hand write before it', async () => {
+    native.nativeOrganizationAddDocument.mockResolvedValue({ slug: 'organization/roles/field-engineer', receipt: { created: [{ path: 'organization/roles/field-engineer.md', version: 'v1' }], changed: [] } });
+    native.nativeOrganizationAddRelation.mockResolvedValue({ note: 'sources/notes/2026-12-05-1.md', receipt: RECEIPT });
+    const { view } = hands();
+    await act(async () => {
+      await view.result.current.addDocument('role', 'Field engineer', { x: 0, y: 0 });
+    });
+    const first = String(shown.length);
+    expect(dismissed).toEqual([]);
+    await act(async () => {
+      await view.result.current.addRelation(RELATION);
+    });
+    expect(dismissed).toEqual([first]);
+    expect(view.result.current.last?.receipt).toBe(RECEIPT);
+  });
+
+  it('leaves no mark on its files when it is refused, so an outside change to them is still announced', async () => {
+    native.nativeOrganizationAddRelation.mockRejectedValue('organization-hand-same');
+    const { view } = hands();
+    await act(async () => {
+      expect(await view.result.current.addRelation(RELATION)).toMatchObject({ sentence: 'same' });
+    });
+    expect(marked).toEqual([]);
   });
 });
 

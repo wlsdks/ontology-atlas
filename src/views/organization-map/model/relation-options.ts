@@ -54,6 +54,12 @@ export function joinableTypes(type: OrganizationMapDocumentType, table: Relation
   return joinable;
 }
 
+/** The slugs of `documents`, besides `from` itself, that some relation joins to `from` either way. */
+export function joinableSlugs(from: End, documents: readonly End[], table: RelationTable): Set<string> {
+  const types = joinableTypes(from.type, table);
+  return new Set(documents.filter((document) => document.slug !== from.slug && types.has(document.type)).map((document) => document.slug));
+}
+
 let tableRead: Promise<RelationTable | null> | null = null;
 
 /**

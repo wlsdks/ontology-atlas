@@ -25,6 +25,7 @@ const SENTENCES = {
   'claims-layout': 'claimsLayout',
   'no-free-name': 'noFreeName',
   'changed-since': 'changedSince',
+  'undo-linked': 'undoLinked',
 } as const satisfies Record<string, string>;
 
 export type RefusalSentence = (typeof SENTENCES)[keyof typeof SENTENCES] | 'fileChanged' | 'general' | 'undoGeneral';

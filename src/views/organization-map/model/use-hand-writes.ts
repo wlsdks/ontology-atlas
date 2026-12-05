@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions } from '@/entities/vault-session';
@@ -45,30 +45,40 @@ const outsideTheApp = (): HandRefusal => ({ sentence: 'general', field: 'general
 export function useHandWrites({ rootPath, reread }: { rootPath: string | null; reread: () => Promise<void> }) {
   const t = useTranslations('organization');
   const toast = useToast();
-  const { markSelfWrite } = useLocalVaultActions();
+  const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
   const [last, setLast] = useState<LastHandWrite | null>(null);
 
   const undo = useCallback(async (receipt: HandReceipt) => {
     if (!rootPath) return;
-    for (const slug of receiptSlugs(receipt)) markSelfWrite(slug);
+    const marked = receiptSlugs(receipt);
+    for (const slug of marked) markSelfWrite(slug);
     const forget = () => setLast((current) => (current?.receipt === receipt ? null : current));
     try {
       await nativeOrganizationUndoHandWrite(rootPath, receipt);
-      forget();
-      await reread();
-      toast.show(t('map.hand.undone'), 'success');
     } catch (error) {
-      // Refused, nothing was taken back: this receipt can no longer be undone, so its line goes.
+      // Refused, nothing was taken back: the marks go, or the ledger would swallow the next
+      // outside change to these files; and this receipt can no longer be undone, so its line goes.
+      for (const slug of marked) unmarkSelfWrite(slug);
       forget();
       const refusal = readHandRefusal(error, { undo: true });
       const words = t(`map.hand.refusal.${refusal.sentence}`);
       toast.show(words, 'error', undefined, refusal.code ? { description: t('map.hand.codeLabel', { code: refusal.code }) } : undefined);
+      return;
     }
-  }, [markSelfWrite, reread, rootPath, t, toast]);
+    forget();
+    await reread();
+    toast.show(t('map.hand.undone'), 'success');
+  }, [markSelfWrite, reread, rootPath, t, toast, unmarkSelfWrite]);
 
+  // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
+  const offeredRef = useRef<string | null>(null);
   const offerUndo = useCallback((message: string, write: LastHandWrite) => {
     setLast(write);
-    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
+    const earlier = offeredRef.current;
+    const id = toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
+    // A toast of the same words is the same toast, already showing the new Undo.
+    if (earlier !== null && earlier !== id) toast.dismiss(earlier);
+    offeredRef.current = id;
   }, [t, toast, undo]);
 
   /** Writes a document of `type` titled `title`, held at `world`; its slug, or the refusal. */
@@ -93,19 +103,29 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
   /** States `from` `says` `to` as told or seen, in one sentence; `null` once written, or the refusal. */
   const addRelation = useCallback(async (relation: { from: string; says: string; to: string; basis: HandBasis; by: string | null; when: string; sentence: string }): Promise<HandRefusal | null> => {
     if (!rootPath) return outsideTheApp();
-    markSelfWrite(relation.from);
-    markSelfWrite(READ_LOG_SLUG);
+    const marked = [relation.from, READ_LOG_SLUG];
+    for (const slug of marked) markSelfWrite(slug);
+    // A refused write leaves its files as they were, so their marks go with it.
+    const refused = (refusal: HandRefusal) => {
+      for (const slug of marked) unmarkSelfWrite(slug);
+      return refusal;
+    };
+    let added: Awaited<ReturnType<typeof nativeOrganizationAddRelation>>;
     try {
-      const added = await withOneRetry(() => nativeOrganizationAddRelation(rootPath, { ...relation, today: todayStamp() }));
-      if (!added) return outsideTheApp();
-      for (const slug of [slugOfPath(added.note), ...receiptSlugs(added.receipt)]) markSelfWrite(slug);
+      added = await withOneRetry(() => nativeOrganizationAddRelation(rootPath, { ...relation, today: todayStamp() }));
+    } catch (error) {
+      return refused(readHandRefusal(error));
+    }
+    if (!added) return refused(outsideTheApp());
+    for (const slug of [slugOfPath(added.note), ...receiptSlugs(added.receipt)]) markSelfWrite(slug);
+    try {
       await reread();
       offerUndo(t('map.hand.relationAdded'), { rootPath, touched: new Set([relation.from, relation.to]), receipt: added.receipt });
       return null;
     } catch (error) {
       return readHandRefusal(error);
     }
-  }, [markSelfWrite, offerUndo, reread, rootPath, t]);
+  }, [markSelfWrite, offerUndo, reread, rootPath, t, unmarkSelfWrite]);
 
   const shown = last && last.rootPath === rootPath ? last : null;
   return { addDocument, addRelation, undo, last: shown };

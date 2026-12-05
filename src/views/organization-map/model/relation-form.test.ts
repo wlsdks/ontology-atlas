@@ -33,6 +33,17 @@ describe('the relation form', () => {
     expect(relationDraftReady({ ...told, sentence: 'first line\nsecond line' }, TODAY)).toBe(false);
   });
 
+  it('needs four characters besides spaces, as the write counts its shortest quote', () => {
+    expect(relationDraftReady({ ...told, sentence: 'ab c' }, TODAY)).toBe(false);
+    expect(relationDraftReady({ ...told, sentence: 'abcd' }, TODAY)).toBe(true);
+  });
+
+  it('refuses every line break the write refuses', () => {
+    for (const breaks of ['\u2028', '\u2029', '\u0085', '\u000B', '\u000C']) {
+      expect(relationDraftReady({ ...told, sentence: `first line${breaks}second line` }, TODAY), JSON.stringify(breaks)).toBe(false);
+    }
+  });
+
   it('counts squashed spaces once and a character outside the basic plane once', () => {
     expect(sentenceLength('  a   b  ')).toBe(3);
     expect(sentenceLength('\u{1F600}ab')).toBe(3);

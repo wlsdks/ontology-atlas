@@ -132,6 +132,9 @@ test.describe("organization map", () => {
     await form.getByTestId("organization-map-relation-sentence").fill("The lead told me the field engineer reports to her.");
     await form.getByTestId("organization-map-relation-save").click();
     await expect(form).toHaveCount(0);
+    // Only the last hand write is undoable: the node's toast, and its Undo, leave.
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Relation added" })).toHaveCount(1);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Field engineer added" })).toHaveCount(0);
 
     const panel = page.getByTestId("organization-map-panel");
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
@@ -144,5 +147,15 @@ test.describe("organization map", () => {
     await page.locator("[data-sonner-toast]").filter({ hasText: "Relation added" }).getByRole("button", { name: "Undo" }).click();
     await expect(row).toHaveCount(0);
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
+
+    // Draw relation by keyboard puts the focus on the first document that can be joined: from a
+    // commitment, past the other commitment (two commitments have no relation) to a decision.
+    await documents.filter({ hasText: /^Ledger access,/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Ledger access");
+    await page.getByTestId("organization-map-draw-relation").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-pick-line")).toBeVisible();
+    await expect(documents.filter({ hasText: /^Refund threshold,/ })).toBeFocused();
   });
 });
