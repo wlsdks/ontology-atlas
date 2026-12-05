@@ -148,6 +148,12 @@ const LABEL_PLACES = [0.5, 0.6, 0.4, 0.7, 0.3, 0.78, 0.22] as const;
 const SCREEN_MARGIN_PX = 40;
 /** Below this, a line's lit share is not drawn: an eased value never quite reaches 0 on its own. */
 const LIT_EPSILON = 0.004;
+/**
+ * The most lines between two groups a folder rests with drawn. Beyond it those lines are drawn only
+ * while one of their ends (or the unit it stands in) is pressed or hovered, or when they carry a
+ * disagreement: the picture at rest is the groups, not a web across them.
+ */
+export const BETWEEN_GROUP_LINES_AT_REST_MAX = 60;
 const NO_DASH: number[] = [];
 /** The pending way's dots: a round cap on a zero dash, three pixels apart. */
 const WAY_PENDING_DASH = [0.01, 4];
@@ -228,6 +234,7 @@ export class PaintScratch {
   readonly byEmphasis: OrganizationMapDocument[] = [];
   readonly ranked: OrganizationMapDocument[] = [];
   readonly named: OrganizationMapLink[] = [];
+  readonly seats: OrganizationMapDocument[] = [];
   readonly room = new TextRoom({ width: 0, height: 0 });
   readonly linkIndex = new Map<OrganizationMapLink, number>();
   private readonly boxes: RoomBox[] = [];
@@ -242,6 +249,8 @@ export class PaintScratch {
   gradients: { tokens: OrganizationMapTokens; ctx: CanvasRenderingContext2D; list: CanvasGradient[] } | null = null;
   /** A title cut to its kept width, by font and title. */
   readonly cut = new Map<string, string>();
+  /** What one answer gives every frame (`answerFacts`), kept until the documents or links change. */
+  answer: AnswerFacts | null = null;
 
   begin(): void {
     this.boxCount = 0;
@@ -320,7 +329,19 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     scratch.linkIndex.set(link, index);
   });
   ordered.sort((a, b) => litOf(a) - litOf(b));
-  for (const link of ordered) paintLink(paint, scratch, link, litOf(link));
+  const resting = answerFacts(paint, scratch);
+  const selected = paint.selectedSlug;
+  const selectedUnit = selected !== null && resting.hidden && paint.documents.some((document) => document.slug === selected && document.type === 'unit') ? selected : null;
+  for (const link of ordered) {
+    let shown = 1;
+    if (resting.hidden?.has(link)) {
+      // A line between groups shows as far as an end lights, the way crosses it, or its unit is pressed.
+      const unitLit = selectedUnit !== null && (resting.homes.get(link.from) === selectedUnit || resting.homes.get(link.to) === selectedUnit) ? lineLitOf(selectedUnit) : 0;
+      shown = Math.max(litOf(link), unitLit);
+      if (shown < LIT_EPSILON) continue;
+    }
+    paintLink(paint, scratch, link, litOf(link), shown);
+  }
   if (paint.pending) paintPendingLine(paint, paint.pending);
   if (way) paintWayLight(paint, scratch, way);
 
@@ -337,7 +358,6 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     paintNode(paint, document, at, r, dots);
   }
 
-  const selected = paint.selectedSlug;
   const named = scratch.named;
   named.length = 0;
   for (const link of paint.links) {
@@ -507,7 +527,7 @@ function traceCurve(ctx: CanvasRenderingContext2D, from: MapPoint, c: MapPoint, 
  * the pattern arrives and leaves without a snap. A line whose accounts differ keeps the differ ink
  * and its `≠` mark, at the curve's middle, at rest and lit alike.
  */
-function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: OrganizationMapLink, lit: number): void {
+function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: OrganizationMapLink, lit: number, shown = 1): void {
   const { ctx, tokens, viewport } = paint;
   const from = scratch.screens.get(link.from);
   const to = scratch.screens.get(link.to);
@@ -518,7 +538,7 @@ function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: Org
   const top = Math.min(from.y, to.y, c.y);
   const bottom = Math.max(from.y, to.y, c.y);
   if (right < -SCREEN_MARGIN_PX || left > viewport.width + SCREEN_MARGIN_PX || bottom < -SCREEN_MARGIN_PX || top > viewport.height + SCREEN_MARGIN_PX) return;
-  const alpha = Math.min(paint.emphasisOf(link.from), paint.emphasisOf(link.to));
+  const alpha = Math.min(paint.emphasisOf(link.from), paint.emphasisOf(link.to)) * shown;
   const stroke = linkStroke(link.bases);
   const litShare = lit < LIT_EPSILON ? 0 : lit > 1 - LIT_EPSILON ? 1 : lit;
   const faint = !link.differs && isFaintAtRest(paint, link);
@@ -566,6 +586,49 @@ function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: Org
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(DIFFERS_SIGN, mid.x, mid.y + 0.5);
+}
+
+interface AnswerFacts {
+  documents: readonly OrganizationMapDocument[];
+  links: readonly OrganizationMapLink[];
+  /** The lines between groups that rest undrawn, or `null` when every line rests drawn. */
+  hidden: ReadonlySet<OrganizationMapLink> | null;
+  homes: ReadonlyMap<string, string | null>;
+  /** Each seat (a document other than a unit that is its loose group's hub) by its members' count. */
+  seats: ReadonlyMap<string, number>;
+}
+
+/**
+ * What one answer gives every frame. Which lines between two groups rest undrawn: none while the
+ * folder has at most `BETWEEN_GROUP_LINES_AT_REST_MAX` of them, else every one that carries no
+ * disagreement. A line is inside a group only when both ends name the same `group` (the layout's
+ * answer); a document in no group shares one with nobody. And the seats: a loose group is named
+ * by its hub (`group` equal to its own slug), so a seat's members are the others naming it.
+ * Kept until the documents or links change. O(n + L).
+ */
+function answerFacts(paint: OrganizationMapPaint, scratch: PaintScratch): AnswerFacts {
+  const kept = scratch.answer;
+  if (kept && kept.documents === paint.documents && kept.links === paint.links) return kept;
+  const groups = new Map<string, string | null>();
+  const homes = new Map<string, string | null>();
+  const sizes = new Map<string, number>();
+  for (const document of paint.documents) {
+    const group = document.group ?? null;
+    groups.set(document.slug, group);
+    homes.set(document.slug, document.home);
+    if (group !== null && group !== document.slug) sizes.set(group, (sizes.get(group) ?? 0) + 1);
+  }
+  const seats = new Map<string, number>();
+  for (const document of paint.documents) {
+    if (document.type !== 'unit' && document.group === document.slug) seats.set(document.slug, sizes.get(document.slug) ?? 0);
+  }
+  const between = paint.links.filter((link) => {
+    const from = groups.get(link.from) ?? null;
+    return from === null || from !== (groups.get(link.to) ?? null);
+  });
+  const hidden = between.length > BETWEEN_GROUP_LINES_AT_REST_MAX ? new Set(between.filter((link) => !link.differs)) : null;
+  scratch.answer = { documents: paint.documents, links: paint.links, hidden, homes, seats };
+  return scratch.answer;
 }
 
 function isFaintAtRest(paint: OrganizationMapPaint, link: OrganizationMapLink): boolean {
@@ -741,6 +804,7 @@ function paintWords(paint: OrganizationMapPaint, scratch: PaintScratch, litLinks
   const isLitDocument = (slug: string) => (way ? way.documents.has(slug) : slug === selected || litLinks.some((link) => link.from === slug || link.to === slug));
   const room = scratch.room;
   room.reset(viewport, WORD_GAP_PX);
+  const seats = answerFacts(paint, scratch).seats;
   const k = view.scale;
   const memberLegible = MEMBER_TITLE_SIZE * k >= tokens.titleMinPx;
   const toScreenX = (x: number) => (x - view.x) * k + viewport.width / 2;
@@ -791,12 +855,14 @@ function paintWords(paint: OrganizationMapPaint, scratch: PaintScratch, litLinks
     const at = scratch.screens.get(document.slug);
     if (!position || !at) return false;
     const unit = document.type === 'unit';
+    const seat = !unit && seats.has(document.slug);
     const hovered = document.slug === paint.hoveredSlug;
     const strong = hovered || document.slug === selected || isEnd(document.slug);
     const worldSize = titleSize(document);
-    // Drawn at the layout's size under the camera's scale; a lit or unit title at least legible.
-    const kText = Math.max(k, lit || unit || hovered ? tokens.titleMinPx / worldSize : 0);
-    const step = titleStep(document.type, document.degree);
+    // Drawn at the layout's size under the camera's scale; a lit, unit or seat title at least legible.
+    const kText = Math.max(k, lit || unit || seat || hovered ? tokens.titleMinPx / worldSize : 0);
+    // A seat's name is one step under a unit's: the member hub step's weight and ink.
+    const step = seat ? 'hub' : titleStep(document.type, document.degree);
     const font = unit ? (isTopUnit(document) ? fonts.topHub : fonts.childHub) : fonts.member[step];
     const text = cutTitle(font, document.title, unit ? HUB_TITLE_WIDTH_CAP : TITLE_WIDTH_CAP);
     const textWidth = measure(font, text) + TITLE_PAD * 2;
@@ -902,6 +968,8 @@ function paintWords(paint: OrganizationMapPaint, scratch: PaintScratch, litLinks
 
   const differs = paint.differsSlugs ?? differingEnds(paint.links);
   const ranked = scratch.ranked;
+  const seatOrder = scratch.seats;
+  seatOrder.length = 0;
   ranked.length = 0;
   for (const document of paint.documents) ranked.push(document);
   const rank = (document: OrganizationMapDocument) =>
@@ -914,13 +982,21 @@ function paintWords(paint: OrganizationMapPaint, scratch: PaintScratch, litLinks
     const order = litLinks.slice().sort((a, b) => labelOrder(a) - labelOrder(b));
     for (const link of order) placeLabel(link);
   }
+  const restAlpha = (document: OrganizationMapDocument) => (lit ? paint.emphasisOf(document.slug) : 1);
+  // At rest a title sits in the room the layout kept; receded, it gives way to what is lit. The
+  // units' names first, then the seats' at any zoom, most members first, each only where it
+  // covers no name or mark already drawn, then the members' titles while legible.
   for (const document of ranked) {
     if (rank(document) !== 0) continue;
-    const unit = document.type === 'unit';
-    if (dots && !unit) continue;
-    if (!unit && !memberLegible) continue;
-    // At rest a title sits in the room the layout kept; receded, it gives way to what is lit.
-    placeTitle(document, unit && !lit, false, lit ? paint.emphasisOf(document.slug) : 1);
+    if (document.type === 'unit') placeTitle(document, !lit, false, restAlpha(document));
+    else if (seats.has(document.slug)) seatOrder.push(document);
+  }
+  seatOrder.sort((a, b) => (seats.get(b.slug) ?? 0) - (seats.get(a.slug) ?? 0) || (a.slug < b.slug ? -1 : 1));
+  for (const document of seatOrder) placeTitle(document, false, false, restAlpha(document));
+  for (const document of ranked) {
+    if (rank(document) !== 0 || document.type === 'unit' || seats.has(document.slug)) continue;
+    if (dots || !memberLegible) continue;
+    placeTitle(document, false, false, restAlpha(document));
   }
 
   for (let index = 0; index < scratch.wordCount; index += 1) {

@@ -14,7 +14,7 @@ use crate::shape::{Basis, DocumentType, IN};
 
 /// The relations whose first standing link gives a document other than a unit or a role its home.
 /// Each type answers at most one of them.
-const HOME_RELATIONS: [&str; 5] = [
+pub const HOME_RELATIONS: [&str; 5] = [
     "owned_by",
     "done_by",
     "decided_by",

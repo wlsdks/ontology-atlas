@@ -335,6 +335,24 @@ describe('FirstRunPage', () => {
     });
   });
 
+  it('the organization door starts an organization folder without the choice of what to hold', async () => {
+    let unmountPage = () => undefined as void;
+    swappingVault(() => unmountPage());
+    const { unmount } = render(<FirstRunPage />);
+    unmountPage = unmount;
+
+    fireEvent.click(screen.getByTestId('first-run-organization'));
+
+    expect(screen.queryByTestId('first-run-shape')).toBeNull();
+    await waitFor(() => {
+      expect(mocks.vault.open).toHaveBeenCalledWith(
+        expect.objectContaining({
+          starter: expect.objectContaining({ shape: { map: false, wiki: false, organization: true } }),
+        }),
+      );
+    });
+  });
+
   it('a starter that could not be written is said in a toast, because the page is gone by then', async () => {
     mocks.vault.openRecent = vi.fn(async () => ({
       opened: true,

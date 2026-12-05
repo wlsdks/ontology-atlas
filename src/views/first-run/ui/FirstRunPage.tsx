@@ -330,6 +330,27 @@ export function FirstRunPage() {
             </span>
           </button>
 
+          {/* The second kind of folder has its own door: behind "empty folder" nobody who needs it finds it. */}
+          <button
+            type="button"
+            onClick={() => void handleCreate({ map: false, wiki: false, organization: true })}
+            disabled={busy}
+            data-testid="first-run-organization"
+            className={`${secondaryCardBase} border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)]`}
+          >
+            <span className={`${secondaryIconChip} text-[color:var(--color-text-tertiary)]`}>
+              <Building2 size={ICON_SIZE.md} aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+                {t("organizationTitle")}
+              </span>
+              <span className="mt-0.5 block break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
+                {t("organizationBody")}
+              </span>
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setChoosingFor("just-start")}
