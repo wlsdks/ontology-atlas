@@ -10,6 +10,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::{Deserialize, Serialize};
 
 use crate::document_judgement::Problem;
@@ -30,8 +31,9 @@ pub const NOTES_DIR: &str = "sources/notes";
 pub const NAME_NUMBER_LIMIT: usize = 1000;
 /// The longest title a person types, in visible characters.
 pub const HAND_TITLE_MAX_CHARS: usize = 120;
-/// The longest slug made from a title's words, in bytes; it is cut at a word.
-const SLUG_MAX_BYTES: usize = 60;
+/// The longest slug made from a title's words, in characters; it is cut at a word. A path is
+/// counted in characters on Windows, and sixty of any script stay inside a file name's bytes.
+const SLUG_MAX_CHARS: usize = 60;
 /// Who the read log says read a typed note.
 pub const HAND_WRITER: &str = "person";
 /// What separates the date from the speaker's role title on a note's first line.
@@ -246,20 +248,27 @@ pub struct NewDocument {
     pub write: HandWrite,
 }
 
-/// The slug a title makes: its ASCII words, lowercased and joined by hyphens, cut at a word within
-/// [`SLUG_MAX_BYTES`]; `None` when it has none.
+/// The slug a title makes: its words in whatever script they are written, composed (NFC),
+/// lowercased and joined by hyphens, cut at a word within [`SLUG_MAX_CHARS`]; `None` when the title
+/// has no letter or digit. The file is then named for what it is in the language it was typed in.
 fn slug_of_title(title: &str) -> Option<String> {
+    let composed = ComposingNormalizerBorrowed::new_nfc()
+        .normalize(&title.to_lowercase())
+        .into_owned();
     let mut slug = String::new();
-    for word in title
-        .split(|character: char| !character.is_ascii_alphanumeric())
+    let mut length = 0;
+    for word in composed
+        .split(|character: char| !character.is_alphanumeric())
         .filter(|word| !word.is_empty())
     {
-        let word = word.to_ascii_lowercase();
+        let word_length = word.chars().count();
         if slug.is_empty() {
-            slug = word.chars().take(SLUG_MAX_BYTES).collect();
-        } else if slug.len() + 1 + word.len() <= SLUG_MAX_BYTES {
+            slug = word.chars().take(SLUG_MAX_CHARS).collect();
+            length = word_length.min(SLUG_MAX_CHARS);
+        } else if length + 1 + word_length <= SLUG_MAX_CHARS {
             slug.push('-');
-            slug.push_str(&word);
+            slug.push_str(word);
+            length += 1 + word_length;
         } else {
             break;
         }
@@ -929,20 +938,29 @@ mod tests {
     }
 
     #[test]
-    fn a_title_makes_a_slug_of_its_ascii_words_or_none() {
+    fn a_title_makes_a_slug_of_its_words_in_any_script_or_none() {
         assert_eq!(
             slug_of_title("Approving a refund above 500").as_deref(),
             Some("approving-a-refund-above-500")
         );
         assert_eq!(
             slug_of_title("SAP \u{B2F4}\u{B2F9}").as_deref(),
-            Some("sap")
+            Some("sap-\u{B2F4}\u{B2F9}")
         );
-        assert_eq!(slug_of_title("\u{D658}\u{BD88} \u{C2B9}\u{C778}"), None);
-        let long = slug_of_title(&"word ".repeat(40)).unwrap();
+        // Decomposed Hangul (as a macOS file name pastes) makes the composed slug.
+        assert_eq!(
+            slug_of_title("\u{1112}\u{116A}\u{11AB}\u{BD88} (\u{C2B9}\u{C778})").as_deref(),
+            Some("\u{D658}\u{BD88}-\u{C2B9}\u{C778}")
+        );
+        assert_eq!(slug_of_title("?! \u{2192} ..."), None);
+        let long = slug_of_title(&"\u{B2E8}\u{C5B4} ".repeat(40)).unwrap();
         assert!(
-            long.len() <= SLUG_MAX_BYTES && long.ends_with("word"),
+            long.chars().count() <= SLUG_MAX_CHARS && long.ends_with("\u{B2E8}\u{C5B4}"),
             "{long}"
+        );
+        assert_eq!(
+            slug_of_title(&"\u{AC00}".repeat(90)).map(|slug| slug.chars().count()),
+            Some(SLUG_MAX_CHARS)
         );
     }
 
