@@ -256,6 +256,19 @@ describe('flowGeometry', () => {
     expect(wide.width).toBeLessThanOrEqual(1480 + FLOW.edge);
   });
 
+  it('fits the golden process into the 1168 px pane a 1440 by 900 window gives it, every line under a step within its column', () => {
+    const drawing = flowGeometry(CLAIMS, measure, words, 1168);
+    expect(drawing.width).toBeLessThanOrEqual(1168);
+    // The past-due commitment sets its due words on a line of their own, under its title.
+    const commitment = drawing.steps.flatMap((placed) => placed.commitments)[0]!;
+    expect(commitment.box.bottom - commitment.box.top).toBe((commitment.lines.length + 1) * FLOW.lineHeight);
+    for (const placed of drawing.steps) {
+      const right = Math.max(placed.titleBox.right, ...placed.chips.map((chip) => chip.box.right));
+      for (const entry of placed.commitments) expect(entry.box.right - (placed.x - FLOW.radius)).toBeLessThanOrEqual(FLOW.slotMax);
+      expect(right - (placed.x - FLOW.radius)).toBeLessThanOrEqual(placed.extent.right - placed.extent.left);
+    }
+  });
+
   it('sets steps no then touches apart after the ordered ones, under a caption, never first', () => {
     const orders = process(
       [step('merge', 3, 'desk', ['written'], { number: null }), step('take', 0, 'desk'), step('pack', 1, 'floor'), step('ship', 2, 'desk')],

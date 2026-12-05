@@ -123,7 +123,7 @@ export function FlowDrawing({ geometry, emphasis, selected, hovered, onHover, on
                 </g>
               ))}
               {step.commitments.map((commitment) => {
-                const mark = { x: commitment.box.left + 8, y: (commitment.box.top + commitment.box.bottom) / 2 };
+                const mark = { x: commitment.box.left + 8, y: commitment.box.top + FLOW.lineHeight / 2 };
                 return (
                   <g key={commitment.slug}>
                     <line x1={commitment.tieFrom.x} y1={commitment.tieFrom.y + 2} x2={mark.x} y2={mark.y - 6} stroke="var(--color-text-quaternary)" strokeWidth={1} />
@@ -290,8 +290,8 @@ function StepWords({ step, emphasis, differsWord, pastDue, due }: { step: StepPl
         </span>
       ) : null}
       {step.commitments.map((commitment) => (
-        <span key={commitment.slug} data-testid="flow-commitment" data-past-due={commitment.pastDue || undefined} className={cn('absolute flex items-center gap-2 whitespace-nowrap pl-4 text-label leading-label text-[color:var(--color-text-secondary)]', INK_EASE)} style={{ ...at(commitment.box.left, commitment.box.top), height: FLOW.lineHeight, ...ink(emphasis === null) }}>
-          <span>{commitment.title}</span>
+        <span key={commitment.slug} data-testid="flow-commitment" data-past-due={commitment.pastDue || undefined} className={cn('absolute flex flex-col whitespace-nowrap pl-4 text-label text-[color:var(--color-text-secondary)]', INK_EASE)} style={{ ...at(commitment.box.left, commitment.box.top), height: commitment.box.bottom - commitment.box.top, lineHeight: `${FLOW.lineHeight}px`, ...ink(emphasis === null) }}>
+          {commitment.lines.map((line, index) => <span key={index}>{line}</span>)}
           {commitment.pastDue ? <span className="text-[color:var(--organization-map-past-due)]">{pastDue}</span> : commitment.due ? <span className="text-[color:var(--color-text-tertiary)]">{due(commitment.due)}</span> : null}
         </span>
       ))}

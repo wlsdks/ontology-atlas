@@ -102,6 +102,8 @@ export interface TakesPlace {
 export interface CommitmentPlace {
   slug: string;
   title: string;
+  /** Its title wrapped at the step's word width; its due day or past due stands on a line under them. */
+  lines: string[];
   pastDue: boolean;
   due: string | null;
   box: Box;
@@ -367,7 +369,7 @@ interface StepWords {
   chips: Array<{ slug: string; text: string; width: number; only: Basis | null }>;
   takes: { values: Array<{ value: string; bases: Basis[] }>; width: number; differ: boolean } | null;
   gates: Array<{ slug: string; title: string; lines: Array<Omit<GateLine, 'box'> & { width: number }> }>;
-  commitments: Array<{ slug: string; title: string; pastDue: boolean; due: string | null; width: number; about: string }>;
+  commitments: Array<{ slug: string; title: string; lines: string[]; dueLine: boolean; pastDue: boolean; due: string | null; width: number; about: string }>;
   goals: Array<{ slug: string; title: string; detail: string | null; verdict: string | null; width: number }>;
   width: number;
 }
@@ -437,9 +439,14 @@ function wordsOf(flow: ProcessFlow, step: FlowStep, measure: MeasureText, words:
   const commitments = flow.commitments
     .filter((commitment) => commitment.about === step.slug || systems.has(commitment.about))
     .map((commitment) => {
+      // The title wrapped at the step's word width, the due day or past due on a line of its own.
       const said = commitment.pastDue ? words.pastDue : commitment.due ? words.due(commitment.due) : '';
-      const text = fitText(commitment.title, room - 16 - measure(said, 'label') - 8, 'label', measure);
-      return { slug: commitment.slug, title: text, pastDue: commitment.pastDue, due: commitment.due, about: commitment.about, width: 16 + measure(text, 'label') + 8 + measure(said, 'label') };
+      // It hangs under the chip it is about, so it wraps in what is left of the width from there.
+      const about = chips.findIndex((chip) => chip.slug === commitment.about);
+      const offset = chips.slice(0, Math.max(0, about)).reduce((sum, chip) => sum + chip.width + FLOW.chipGap, 0);
+      const lines = wrapText(commitment.title, room - offset - 16, 'label', measure);
+      const width = offset + 16 + Math.max(...lines.map((line) => measure(line, 'label')), said ? measure(said, 'label') : 0);
+      return { slug: commitment.slug, title: commitment.title, lines, dueLine: said !== '', pastDue: commitment.pastDue, due: commitment.due, about: commitment.about, width };
     });
   const goals = flow.goals
     .filter((goal) => goal.changes.includes(step.slug))
@@ -475,7 +482,7 @@ function wordsBelow(lines: RowLines, said: StepWords): number {
   if (lines.chips) height += 4 + FLOW.chipHeight;
   if (lines.takes) height += 4 + FLOW.lineHeight;
   if (said.gates.length > 0) height += 6 + said.gates.reduce((sum, gate) => sum + gate.lines.length, 0) * FLOW.lineHeight;
-  if (said.commitments.length > 0) height += 8 + said.commitments.length * FLOW.lineHeight;
+  if (said.commitments.length > 0) height += 8 + said.commitments.reduce((sum, entry) => sum + (entry.lines.length + (entry.dueLine ? 1 : 0)) * FLOW.lineHeight, 0);
   return height;
 }
 
@@ -893,15 +900,18 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     if (said.commitments.length > 0) top += 8;
     for (const commitment of said.commitments) {
       const chip = chips.find((candidate) => candidate.slug === commitment.about);
+      const tall = (commitment.lines.length + (commitment.dueLine ? 1 : 0)) * FLOW.lineHeight;
+      const from = chip ? chip.box.left : left;
       commitments.push({
         slug: commitment.slug,
         title: commitment.title,
+        lines: commitment.lines,
         pastDue: commitment.pastDue,
         due: commitment.due,
-        box: box(chip ? chip.box.left : left, top, commitment.width, FLOW.lineHeight),
+        box: box(from, top, commitment.width - (from - left), tall),
         tieFrom: chip ? { x: chip.box.left + 8, y: chip.box.bottom } : { x: left + 8, y: titleBox.bottom },
       });
-      top += FLOW.lineHeight;
+      top += tall;
     }
     let goalBottom = markY - FLOW.radius - 10;
     const goals: GoalPlace[] = said.goals.map((goal) => {
