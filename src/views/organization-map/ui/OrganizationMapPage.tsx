@@ -13,7 +13,7 @@ import { OrganizationMap, type MapPosition, type OrganizationMapControls, type O
 
 import type { HandRefusal } from '../model/hand-refusal';
 import { shownSelection, type MapSelection } from '../model/map-selection';
-import { joinableTypes, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
+import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
 import { useHandWrites } from '../model/use-hand-writes';
 import { holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
 import { AddNodePopover } from './AddNodePopover';
@@ -138,11 +138,10 @@ export function OrganizationMapPage() {
   if (pickingFrom !== null && pickingFrom !== selectedSlug) setPickingFrom(null);
   const picking = pickingFrom !== null && pickingFrom === selectedSlug ? pickingFrom : null;
   const pickingDocument = picking ? mapDocuments.get(picking) ?? null : null;
-  const joinable = useMemo(() => {
-    if (!pickingDocument || !table) return null;
-    const types = joinableTypes(pickingDocument.type, table);
-    return new Set((documents ?? []).filter((document) => document.slug !== pickingDocument.slug && types.has(document.type)).map((document) => document.slug));
-  }, [documents, pickingDocument, table]);
+  const joinable = useMemo(
+    () => (pickingDocument && table ? joinableSlugs(pickingDocument, documents ?? [], table) : null),
+    [documents, pickingDocument, table],
+  );
   const mapPicking = useMemo(() => (picking ? { from: picking, joinable } : null), [joinable, picking]);
   const leavePicking = useCallback(() => {
     setPickingFrom(null);
@@ -152,10 +151,13 @@ export function OrganizationMapPage() {
     setPickingFrom(from);
     setCannotJoin(null);
     if (via !== 'keyboard') return;
-    // Without a pointer, the documents' buttons choose the target: the focus goes to the first that can be joined.
-    const firstJoinable = (documents ?? []).find((document) => document.slug !== from && (!joinable || joinable.has(document.slug)));
+    // Without a pointer, the documents' buttons choose the target: the focus goes to the first that
+    // can be joined to `from`, worked out here since the render's set is for the pick before this one.
+    const fromDocument = mapDocuments.get(from);
+    const joinableNow = fromDocument && table ? joinableSlugs(fromDocument, documents ?? [], table) : null;
+    const firstJoinable = (documents ?? []).find((document) => document.slug !== from && (!joinableNow || joinableNow.has(document.slug)));
     window.requestAnimationFrame(() => controls.current?.focusDocument(firstJoinable?.slug ?? null));
-  }, [documents, joinable]);
+  }, [documents, mapDocuments, table]);
 
   const [joining, setJoining] = useState<Joining | null>(null);
   const pick = (target: string | null) => {

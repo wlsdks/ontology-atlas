@@ -147,5 +147,15 @@ test.describe("organization map", () => {
     await page.locator("[data-sonner-toast]").filter({ hasText: "Relation added" }).getByRole("button", { name: "Undo" }).click();
     await expect(row).toHaveCount(0);
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");
+
+    // Draw relation by keyboard puts the focus on the first document that can be joined: from a
+    // commitment, past the other commitment (two commitments have no relation) to a decision.
+    await documents.filter({ hasText: /^Ledger access,/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Ledger access");
+    await page.getByTestId("organization-map-draw-relation").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-pick-line")).toBeVisible();
+    await expect(documents.filter({ hasText: /^Refund threshold,/ })).toBeFocused();
   });
 });
