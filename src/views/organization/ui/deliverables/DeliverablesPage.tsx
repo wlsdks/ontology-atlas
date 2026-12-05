@@ -25,7 +25,15 @@ import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage 
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { useChatWidth } from '@/widgets/acp-chat-panel';
+import {
+  ORGANIZATION_TURN_SILENCE_MS,
+  OrganizationAgentDock,
+  turnToolEvents,
+  useChatWidth,
+  useOrganizationAgent,
+  type OrganizationRequestKind,
+  type OrganizationTurnWrite,
+} from '@/widgets/acp-chat-panel';
 
 import {
   buildFixDeliverableRequest,
@@ -34,7 +42,6 @@ import {
   isMarkedForFixing,
 } from '../../lib/deliverables/deliverable-requests';
 import { deliverableWriteScope } from '../../lib/deliverables/deliverable-write-scope';
-import type { ReadSourcesScopeRequest } from '../../lib/read-sources-scope';
 import { takeCopyWarning } from '../../model/deliverables/copy-warning';
 import { isForCustomer } from '../../model/deliverables/deliverable-kinds';
 import {
@@ -44,15 +51,11 @@ import {
   nextDeliverablePath,
 } from '../../model/deliverables/deliverable-text';
 import { useDeliverables } from '../../model/deliverables/use-deliverables';
-import { ORGANIZATION_TURN_SILENCE_MS } from '../../model/reading-progress';
-import { turnToolEvents } from '../../model/turn-tool-events';
 import { factName, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
-import { useOrganizationAgent, type OrganizationRequestKind } from '../../model/use-organization-agent';
 import { useOrganizationReport } from '../../model/use-organization-report';
 import { todayStamp, useOrganizationOverview } from '../../model/use-organization-overview';
 import { useOrganizationFolderOpen } from '../../model/use-organization-folder-open';
 import { fileManager } from '../file-manager';
-import { OrganizationAgentDock } from '../OrganizationAgentDock';
 import { OrganizationReport } from '../OrganizationReport';
 import type { ReportLineTarget } from '../ReportSections';
 import { DeliverableDocument, DeliverableProblem, lineKey, type LineAddress } from './DeliverableDocument';
@@ -282,7 +285,7 @@ export function DeliverablesPage() {
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
   }, [owner, rootPath]);
   // A deliverable this page's turn writes is shown here, not announced by the folder's change toasts.
-  const autoDecide = useCallback((request: ReadSourcesScopeRequest) => {
+  const autoDecide = useCallback((request: OrganizationTurnWrite) => {
     if (!rootPath) return null;
     if (request.toolKind === 'edit' && request.filePath) {
       const relative = request.filePath.startsWith(`${rootPath}/`) ? request.filePath.slice(rootPath.length + 1) : null;

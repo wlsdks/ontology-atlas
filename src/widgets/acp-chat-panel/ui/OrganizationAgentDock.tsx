@@ -3,13 +3,13 @@ import { Building2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { AcpChatPanel, AgentDockFrame } from '@/widgets/acp-chat-panel';
-
-import type { OrganizationOpeningRequest } from '../model/use-organization-agent';
+import type { OrganizationOpeningRequest } from '../model/organization-turn/use-organization-agent';
+import { AcpChatPanel } from './AcpChatPanel';
+import { AgentDockFrame } from './AgentDockFrame';
 
 type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
 
-/** The conversation docked beside Organization or Deliverables, where their turns run and are undone. */
+/** The conversation docked beside an organization folder's screens, where their turns run and are undone. */
 export function OrganizationAgentDock({
   open,
   runtime,

@@ -40,11 +40,22 @@ import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { useChatWidth, useOrganizationShapeRefresh } from '@/widgets/acp-chat-panel';
+import {
+  ORGANIZATION_TURN_SILENCE_MS,
+  OrganizationAgentDock,
+  organizationDocumentSlug,
+  organizationDocumentWritten,
+  organizationTurnScope,
+  toolPathInFolder,
+  turnToolEvents,
+  useChatWidth,
+  useOrganizationAgent,
+  useOrganizationShapeRefresh,
+  type OrganizationTurnWrite,
+} from '@/widgets/acp-chat-panel';
 
 import { saveNoteSource } from '../lib/note-source';
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
-import { readSourcesScope, type ReadSourcesScopeRequest } from '../lib/read-sources-scope';
 import { buildRepairRequest, problemsToRepair } from '../lib/repair-request';
 import {
   arrivalSelection,
@@ -61,21 +72,16 @@ import {
 } from '../model/organization-lists';
 import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
-import { turnToolEvents } from '../model/turn-tool-events';
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
-import { organizationDocumentSlug, organizationDocumentWritten } from '../model/documents-written';
-import { ORGANIZATION_TURN_SILENCE_MS, readingStep, readsFewerThanWait } from '../model/reading-progress';
+import { readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
-import { toolPathInFolder } from '../model/tool-path';
 import { useOrganizationSources } from '../model/use-organization-sources';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
-import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
 import { AddSourcesDialog } from './AddSourcesDialog';
-import { OrganizationAgentDock } from './OrganizationAgentDock';
 import { OrganizationDetail } from './OrganizationDetail';
 import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
@@ -460,10 +466,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     if (!path || !turn.sent.has(path) || turn.read.has(path)) return;
     changePageTurn((current) => (current?.serial === turn.serial ? { ...current, read: new Set(current.read).add(path) } : current));
   }, [changePageTurn, owner, quietWrite, rootPath]);
-  const autoDecide = useCallback((request: ReadSourcesScopeRequest) => {
+  const autoDecide = useCallback((request: OrganizationTurnWrite) => {
     if (!rootPath) return null;
     if (request.toolKind === 'edit') quietWrite(organizationDocumentSlug(request.filePath, rootPath), false);
-    return readSourcesScope(request, rootPath);
+    return organizationTurnScope(request, rootPath);
   }, [quietWrite, rootPath]);
 
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
