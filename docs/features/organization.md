@@ -506,9 +506,12 @@ folder already read: the request names the folder, each goal (slug, title and
 the names of its measures) and the source files to read, every value only
 inside fenced data blocks, and hands over `organization/_template.md`, whose
 "A measure" section says how a measure is written. The files are those the
-goals' claims and measures cite, newest name first, at most eight (the read's
+goals' claims and measures cite, newest first by the day their file name
+starts with (then by name; a name with no day last), at most eight (the read's
 limit); when no goal cites a file, the folder's newest sources (every file a
-claim cites and every one waiting to be read). It asks for measure claims and
+claim cites and every one waiting to be read). A note typed by hand
+(`sources/notes/<date>-<n>.md`) is never among them: what it says is already a
+claim. It asks for measure claims and
 open questions on goal documents and nothing else, for no measure of one named
 person's output, and for a report of what it wrote, asked and left out.
 
@@ -534,7 +537,8 @@ judged like any other write.
 ## Reading the new sources
 
 **Read the new sources** starts one agent turn over at most eight of the
-sources no claim cites and the read log does not name, oldest name first. The
+sources no claim cites and the read log does not name, oldest first by the
+day their file name starts with (then by name; a name with no day last). The
 request names the folder, the files and the existing documents (slug, type,
 title, holder, the names of their facts and a goal's measure names) only
 inside fenced data blocks, and asks for a fact for each count, duration,

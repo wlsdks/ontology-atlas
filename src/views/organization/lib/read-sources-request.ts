@@ -6,6 +6,7 @@ import {
   ORGANIZATION_SHAPE_PATH,
   READ_MEASURE_STEP,
   READ_SOURCES_LIMIT,
+  sourcesByDay,
   tableCell,
   WHAT_NOT_TO_DO,
 } from '@/shared/lib/agent-request/organization-request';
@@ -24,15 +25,15 @@ export interface ExistingDocument {
 
 export interface ReadSourcesRequestInput {
   vaultRoot: string;
-  /** The unread sources in name order; the first `READ_SOURCES_LIMIT` are sent. */
+  /** The unread sources; the `READ_SOURCES_LIMIT` oldest by day are sent. */
   sources: readonly string[];
   documents: readonly ExistingDocument[];
   locale: string;
 }
 
-/** The files one turn sends: the oldest names first, at most `READ_SOURCES_LIMIT`. */
+/** The files one turn sends: the oldest day first, at most `READ_SOURCES_LIMIT`. */
 export function sourcesToSend(sourcesUnread: readonly string[]): string[] {
-  return sourcesUnread.slice(0, READ_SOURCES_LIMIT);
+  return sourcesByDay(sourcesUnread, 'oldest-first').slice(0, READ_SOURCES_LIMIT);
 }
 
 function sourcesBlock(sources: readonly string[]): string {

@@ -1,5 +1,4 @@
-/** Where a typed note lands: a source like any file the person adds, one per note. */
-export const NOTES_FOLDER = 'sources/notes';
+import { NOTES_FOLDER } from '@/shared/lib/agent-request/organization-request';
 
 /** Numbers tried before the note is refused; a day with this many notes is a folder problem. */
 const NOTE_NUMBER_LIMIT = 1000;

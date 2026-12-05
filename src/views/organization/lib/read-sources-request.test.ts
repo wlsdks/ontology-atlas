@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { READ_MEASURE_STEP, READ_SOURCES_LIMIT } from '@/shared/lib/agent-request/organization-request';
 
-import { buildReadSourcesRequest } from './read-sources-request';
+import { buildReadSourcesRequest, sourcesToSend } from './read-sources-request';
 
 /** The request with every fenced data block taken out: what remains is the instruction text. */
 function outsideFences(text: string): string {
@@ -41,6 +41,11 @@ describe('buildReadSourcesRequest', () => {
     const text = buildReadSourcesRequest({ vaultRoot: '/v', sources, documents: [], locale: 'en' });
     expect(text).toContain('sources/2026-11-17.md');
     expect(text).not.toContain('sources/2026-11-18.md');
+  });
+
+  it('sends the oldest day first across folders, a typed note among them, and names with no day last', () => {
+    const unread = ['sources/2026-12-01-export.md', 'sources/meeting.md', 'sources/notes/2026-11-20-1.md', 'sources/exports/2026-11-01-clm.md'];
+    expect(sourcesToSend(unread)).toEqual(['sources/exports/2026-11-01-clm.md', 'sources/notes/2026-11-20-1.md', 'sources/2026-12-01-export.md', 'sources/meeting.md']);
   });
 
   it("lists an existing document by slug, type, title, holder, its fact names and a goal's measure names, an empty column when it has none", () => {

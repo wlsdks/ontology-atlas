@@ -133,6 +133,19 @@ describe('sourcesForMeasures', () => {
     expect(chosen).not.toContain('sources/2026-12-01-other.md');
   });
 
+  it('leaves hand notes out, so eight of them cited by hand readings do not crowd out a dated source', () => {
+    const notes = Array.from({ length: READ_SOURCES_LIMIT }, (_, index) => `sources/notes/2026-12-0${String(index + 1)}-1.md`);
+    const overview = overviewOf([cited('organization/goals/faster', 'goal', ['sources/2026-11-09-kickoff.md'])]);
+    expect(sourcesForMeasures(overview, measures(notes))).toEqual(['sources/2026-11-09-kickoff.md']);
+    // The neighbour: a file in the notes folder that is not a typed note's name is a source like any other.
+    expect(sourcesForMeasures(overview, measures(['sources/notes/2026-12-01-export.md']))).toEqual(['sources/notes/2026-12-01-export.md', 'sources/2026-11-09-kickoff.md']);
+  });
+
+  it('sorts sources in different folders by the day their names start with, newest first', () => {
+    const overview = overviewOf([cited('organization/goals/faster', 'goal', ['sources/2026-11-09-kickoff.md', 'sources/exports/2026-12-01-clm.md', 'sources/2026-10-01-plan.md'])]);
+    expect(sourcesForMeasures(overview, null)).toEqual(['sources/exports/2026-12-01-clm.md', 'sources/2026-11-09-kickoff.md', 'sources/2026-10-01-plan.md']);
+  });
+
   it('with no file a goal cites, takes the newest of every cited and waiting source', () => {
     const overview = overviewOf(
       [cited('organization/goals/faster', 'goal', []), cited('organization/roles/lead', 'role', ['sources/2026-11-01-a.md', 'sources/2026-11-03-c.md'])],

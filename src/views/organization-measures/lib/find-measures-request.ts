@@ -4,9 +4,11 @@ import {
   FIND_MEASURE_STEP,
   folderBlock,
   HOW_TO_READ,
+  isHandNote,
   measureNamesByGoal,
   ORGANIZATION_SHAPE_PATH,
   READ_SOURCES_LIMIT,
+  sourcesByDay,
   tableCell,
   WHAT_NOT_TO_DO,
 } from '@/shared/lib/agent-request/organization-request';
@@ -22,7 +24,7 @@ export interface MeasureGoal {
 export interface FindMeasuresRequestInput {
   vaultRoot: string;
   goals: readonly MeasureGoal[];
-  /** Newest name first, at most `READ_SOURCES_LIMIT`: `sourcesForMeasures`. */
+  /** Newest day first, at most `READ_SOURCES_LIMIT`: `sourcesForMeasures`. */
   sources: readonly string[];
   locale: string;
 }
@@ -35,12 +37,14 @@ export function goalsToSearch(overview: OrganizationOverview, measures: Organiza
     .map((doc) => ({ slug: doc.slug, title: doc.title, measures: names.get(doc.slug) ?? [] }));
 }
 
-const newestFirst = (files: Iterable<string>) => [...new Set(files)].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+/** Newest day first; a hand note is left out, its one sentence already the claim it gave. */
+const newestFirst = (files: Iterable<string>) => sourcesByDay([...files].filter((path) => !isHandNote(path)), 'newest-first');
 
 /**
  * The source files one find turn reads: those the goals' claims and measures already cite, newest
- * name first; with none, the folder's newest sources (every file a claim cites, and every one
- * waiting to be read). At most `READ_SOURCES_LIMIT`, the read's own limit.
+ * day first; with none, the folder's newest sources (every file a claim cites, and every one
+ * waiting to be read). Notes typed by hand are never among them. At most `READ_SOURCES_LIMIT`, the
+ * read's own limit.
  */
 export function sourcesForMeasures(overview: OrganizationOverview, measures: OrganizationMeasures | null): string[] {
   const citedBy = (docs: OrganizationOverview['documents']) =>

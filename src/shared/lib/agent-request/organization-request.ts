@@ -67,6 +67,41 @@ export const FIND_MEASURE_STEP: Readonly<Record<'en' | 'ko', string>> = {
   ko: `${MEASURE_RULE.ko} 다른 숫자는 빼.`,
 };
 
+/** Where a note typed by hand through Atlas lands, one file per note: `<date>-<n>.md`. */
+export const NOTES_FOLDER = 'sources/notes';
+
+const HAND_NOTE = new RegExp(`^${NOTES_FOLDER}/\\d{4}-\\d{2}-\\d{2}-\\d+\\.md$`, 'u');
+const LEADING_DAY = /^\d{4}-\d{2}-\d{2}/u;
+
+/** Whether `path` is a note typed by hand through Atlas, whose words a read or Add a value already wrote as claims. */
+export function isHandNote(path: string): boolean {
+  return HAND_NOTE.test(path);
+}
+
+/** The day a source's file name starts with (`2026-11-09-kickoff.md`), or null when it names none. */
+function sourceDay(path: string): string | null {
+  return LEADING_DAY.exec(path.slice(path.lastIndexOf('/') + 1))?.[0] ?? null;
+}
+
+/**
+ * Sources by the day their file name starts with, then by path, in `order`, each once; a name
+ * with no day comes after every dated one either way. O(n log n). The whole path would put a
+ * `sources/notes/` file after every `sources/2026-...` one, whatever its day.
+ */
+export function sourcesByDay(files: Iterable<string>, order: 'oldest-first' | 'newest-first'): string[] {
+  const direction = order === 'oldest-first' ? 1 : -1;
+  const keyed = [...new Set(files)].map((path) => ({ path, day: sourceDay(path) }));
+  keyed.sort((a, b) => {
+    if (a.day !== b.day) {
+      if (a.day === null) return 1;
+      if (b.day === null) return -1;
+      return (a.day < b.day ? -1 : 1) * direction;
+    }
+    return a.path === b.path ? 0 : (a.path < b.path ? -1 : 1) * direction;
+  });
+  return keyed.map(({ path }) => path);
+}
+
 /** Each goal's measure names by its slug, in the command's order, so a request asks the agent to reuse them. */
 export function measureNamesByGoal(measures: OrganizationMeasures | null): ReadonlyMap<string, readonly string[]> {
   return new Map((measures?.goals ?? []).map((goal) => [goal.slug, goal.measures.map((measure) => measure.name)]));
