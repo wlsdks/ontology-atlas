@@ -311,7 +311,33 @@
     "noGoalBody": "请先在组织中阅读资料。",
     "noMeasureTitle": "还没有指标",
     "noMeasureBody": "目标文档写上指标后，会显示在这里。",
-    "today": "今天"
+    "today": "今天",
+    "addValue": {
+      "button": "添加值",
+      "title": "为 {name} 添加值",
+      "titleNew": "为 {goal} 添加值",
+      "name": "指标",
+      "namePlaceholder": "这个数字数的是什么，简短写",
+      "value": "值",
+      "valuePlaceholder": "只写数字，如 14",
+      "when": "日期",
+      "sample": "例数",
+      "samplePlaceholder": "可选",
+      "sentencePlaceholder": "用一句话写下这个数字是从哪里听到或看到的",
+      "sentenceHelp": "保存为带日期的笔记，值会引用这句话。",
+      "add": "添加",
+      "added": "已添加值",
+      "handLine": "刚刚手动添加",
+      "refusal": {
+        "notADocument": "无法读取这个目标的文档。请等指标重新读取后再试一次。",
+        "notAGoal": "值只能添加到目标的指标上，这个文档不是目标。",
+        "measureName": "指标名称请写 2 到 40 个字符。",
+        "notANumber": "只写数字，如 14、11.2、-3：不要单位、逗号或“大约”。",
+        "sample": "例数是 1 或以上的整数。",
+        "writtenByHand": "这里添加的值是听到或看到的。组织写下的文档请在组织中读取。",
+        "claimsLayout": "这个目标文档的内容写法无法追加新的值。请在组织中打开检查。"
+      }
+    }
   },
   "deliverables": {
     "title": "交付物",

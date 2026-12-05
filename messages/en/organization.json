@@ -311,7 +311,33 @@
     "noGoalBody": "Read your sources in Organization first.",
     "noMeasureTitle": "No measure yet",
     "noMeasureBody": "Measures appear here once a goal's document carries them.",
-    "today": "Today"
+    "today": "Today",
+    "addValue": {
+      "button": "Add a value",
+      "title": "Add a value to {name}",
+      "titleNew": "Add a value to {goal}",
+      "name": "Measure",
+      "namePlaceholder": "What the number counts, in a few words",
+      "value": "Value",
+      "valuePlaceholder": "A number, such as 14",
+      "when": "Day",
+      "sample": "Cases",
+      "samplePlaceholder": "Optional",
+      "sentencePlaceholder": "Where the number comes from, in one sentence",
+      "sentenceHelp": "Saved as a dated note the value quotes.",
+      "add": "Add",
+      "added": "Value added",
+      "handLine": "Added by hand just now",
+      "refusal": {
+        "notADocument": "This goal's document could not be read. Wait for Measures to update and try again.",
+        "notAGoal": "A value belongs to a measure of a goal, and this document is not a goal.",
+        "measureName": "A measure needs a name of 2 to 40 characters.",
+        "notANumber": "Write the number alone, such as 14, 11.2 or -3: no unit, comma or \"about\".",
+        "sample": "The number of cases is a whole number, 1 or more.",
+        "writtenByHand": "A value added here is what you were told or saw. What the organization wrote is read from its documents in Organization.",
+        "claimsLayout": "This goal's claims are written in a way a new value cannot be added to. Open it in Organization to check it."
+      }
+    }
   },
   "deliverables": {
     "title": "Deliverables",
