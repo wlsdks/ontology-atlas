@@ -1,23 +1,28 @@
+import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
-import type { MeasureReading } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { MeasureReading, OrganizationMeasures } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { findMeasuresPlace } from '../model/find-arrival';
 import { amountText, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
-import { listedMeasures, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
+import { folderRoles } from '../model/folder-roles';
+import { listedMeasures, measureKey, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
+import { useAddValue, type AddedValue } from '../model/use-add-value';
 import { useFindMeasures } from '../model/use-find-measures';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
+import { AddValueDialog, type AddValueTarget } from './AddValueDialog';
 import { FindArrivalLine } from './FindArrivalLine';
 import { FindMeasuresAction } from './FindMeasuresAction';
 import { MeasureList } from './MeasureList';
@@ -90,6 +95,18 @@ export function MeasuresPage() {
     setChosen(key);
     setPressed(null);
   }, []);
+  // Adding a value by hand: the form's target while it is open, the folder's roles it offers, and
+  // once written the new value selected with its reading open.
+  const [adding, setAdding] = useState<AddValueTarget | null>(null);
+  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? []), [vault.manifest]);
+  const showAdded = (answer: OrganizationMeasures | null, added: AddedValue) => {
+    const key = measureKey(added.goal, added.name);
+    const reading = answer?.goals.find((goal) => goal.slug === added.goal)?.measures.find((measure) => measure.name === added.name)?.readings.find((entry) => entry.source === added.note);
+    setChosen(key);
+    setPressed(reading ? { key, reading: readingIdentity(reading), via: 'pointer' } : null);
+    setAdding(null);
+  };
+  const hand = useAddValue({ rootPath, reread: read.reread, onAdded: showAdded });
   const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline'), today: t('measures.today') }), [format, t]);
 
   const state: MeasuresState = vaultLoading
@@ -167,7 +184,21 @@ export function MeasuresPage() {
                   <span className="flex flex-col gap-1">
                     <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('measures.goalsWithout')}</span>
                     {read.value.goalsWithout.map((goal) => (
-                      <span key={goal.slug} data-testid="measures-goal-without" className="text-body leading-body text-[color:var(--color-text-secondary)]">{goal.title}</span>
+                      <span key={goal.slug} data-testid="measures-goal-without" className="flex items-center justify-center gap-3 text-body leading-body text-[color:var(--color-text-secondary)]">
+                        {goal.title}
+                        {/* A number heard today need not wait for the agent: the form takes a goal and a typed name. */}
+                        <button
+                          type="button"
+                          disabled={rootPath === null}
+                          aria-haspopup="dialog"
+                          aria-label={t('measures.addValue.titleNew', { goal: goal.title })}
+                          data-testid="measures-goal-add-value"
+                          onClick={() => setAdding({ goal: { slug: goal.slug, title: goal.title }, measure: null })}
+                          className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor flex-none')}
+                        >
+                          {t('measures.addValue.button')}
+                        </button>
+                      </span>
                     ))}
                   </span>
                 </span>
@@ -195,9 +226,24 @@ export function MeasuresPage() {
                 <section aria-labelledby="measure-name" className="flex min-w-0 flex-col gap-4">
                   {shown ? (
                     <header className="flex min-w-0 flex-col gap-1">
-                      <h2 id="measure-name" data-testid="measure-name" className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-                        {shown.measure.name}
-                      </h2>
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <h2 id="measure-name" data-testid="measure-name" className="min-w-0 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+                          {shown.measure.name}
+                        </h2>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={rootPath === null}
+                          aria-haspopup="dialog"
+                          data-testid="measure-add-value"
+                          onClick={() => setAdding({ goal: shown.goal, measure: { name: shown.measure.name, unit: shown.measure.unit } })}
+                          className="atlas-touch-floor flex-none gap-2"
+                        >
+                          <Plus size={ICON_SIZE.sm} aria-hidden />
+                          {t('measures.addValue.button')}
+                        </Button>
+                      </div>
                       {shown.measure.counted ? (
                         <p data-testid="measure-counted" className="text-body leading-body text-[color:var(--color-text-secondary)]">
                           <span className="text-[color:var(--color-text-tertiary)]">{t('measures.counted')}: </span>
@@ -272,6 +318,7 @@ export function MeasuresPage() {
                       goalSlug={shown.goal.slug}
                       takeFocus={pressed?.via === 'keyboard'}
                       onClose={() => closeReading(pressed?.via === 'keyboard')}
+                      handUndo={hand.last && hand.last.note === pressedReading.source ? () => void hand.undo(hand.last!.receipt) : undefined}
                     />
                   ) : null}
                     </div>
@@ -281,6 +328,15 @@ export function MeasuresPage() {
             </div>
           ) : null}
         </div>
+        {adding ? (
+          <AddValueDialog
+            target={adding}
+            roles={roles}
+            today={today}
+            onSubmit={hand.addValue}
+            onClose={() => setAdding(null)}
+          />
+        ) : null}
       </main>
       {dockShown && find.agent.runtime && rootPath ? (
         <OrganizationAgentDock

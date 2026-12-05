@@ -322,7 +322,33 @@
     "foundValues": "{goals, plural, other {#件}}の目標に新しい値が{values, plural, other {#件}}",
     "foundNothing": "資料にはこれらの目標の数値がありません。",
     "questionsAsked": "{count, plural, other {#件}}の質問を残しました",
-    "today": "今日"
+    "today": "今日",
+    "addValue": {
+      "button": "値を追加",
+      "title": "{name}に値を追加",
+      "titleNew": "{goal}に値を追加",
+      "name": "指標",
+      "namePlaceholder": "何を数える数字か、短く",
+      "value": "値",
+      "valuePlaceholder": "数字だけ、例：14",
+      "when": "日付",
+      "sample": "件数",
+      "samplePlaceholder": "任意",
+      "sentencePlaceholder": "この数字をどこで聞いたか見たかを一文で",
+      "sentenceHelp": "日付つきのメモとして保存され、値がこの一文を引用します。",
+      "add": "追加",
+      "added": "値を追加しました",
+      "handLine": "いま手で追加しました",
+      "refusal": {
+        "notADocument": "この目標の文書を読めませんでした。指標が読み直されてから、もう一度試してください。",
+        "notAGoal": "値は目標の指標にだけ追加できます。この文書は目標ではありません。",
+        "measureName": "指標の名前は2文字から40文字で書いてください。",
+        "notANumber": "数字だけを書いてください。例：14、11.2、-3。単位、カンマ、「約」は外してください。",
+        "sample": "件数は1以上の整数で書いてください。",
+        "writtenByHand": "ここで追加する値は聞いたことか見たことです。組織が書いた文書は組織タブで読みます。",
+        "claimsLayout": "この目標の文書の内容は、新しい値を書き足せない形で書かれています。組織タブで開いて確認してください。"
+      }
+    }
   },
   "deliverables": {
     "title": "成果物",

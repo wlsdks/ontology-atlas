@@ -42,6 +42,8 @@ export interface MeasuresRead {
   staleAfterFailure: boolean;
   failedReason: string | null;
   retry: () => void;
+  /** Reads now, as after the app's own write; answers what was read, or `null`. */
+  reread: () => Promise<OrganizationMeasures | null>;
 }
 
 /**
@@ -56,15 +58,20 @@ export function useMeasuresRead(rootPath: string | null, folderStamp: unknown): 
   const stampRef = useRef<unknown>(undefined);
   const timerRef = useRef<number | null>(null);
 
-  const readNow = useCallback((path: string) => {
+  /** Reads now; answers what was read, or `null` when it failed or a newer read overtook it. */
+  const readNow = useCallback((path: string): Promise<OrganizationMeasures | null> => {
     const serial = ++serialRef.current;
-    void nativeOrganizationMeasures(path, todayStamp()).then(
+    return nativeOrganizationMeasures(path, todayStamp()).then(
       (answer) => {
-        if (serial === serialRef.current) setRead((last) => settleMeasuresRead(last, path, { value: answer ?? NOTHING }));
+        if (serial !== serialRef.current) return null;
+        const value = answer ?? NOTHING;
+        setRead((last) => settleMeasuresRead(last, path, { value }));
+        return value;
       },
       (error: unknown) => {
         const failure = error instanceof Error ? error.message : String(error);
         if (serial === serialRef.current) setRead((last) => settleMeasuresRead(last, path, { failure }));
+        return null;
       },
     );
   }, []);
@@ -83,7 +90,7 @@ export function useMeasuresRead(rootPath: string | null, folderStamp: unknown): 
       readRootRef.current = rootPath;
       stampRef.current = folderStamp;
       clear();
-      readNow(rootPath);
+      void readNow(rootPath);
       return undefined;
     }
     if (stampRef.current === folderStamp) return undefined;
@@ -91,7 +98,7 @@ export function useMeasuresRead(rootPath: string | null, folderStamp: unknown): 
     clear();
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      readNow(rootPath);
+      void readNow(rootPath);
     }, SETTLE_MS);
     return undefined;
   }, [rootPath, folderStamp, readNow]);
@@ -101,8 +108,9 @@ export function useMeasuresRead(rootPath: string | null, folderStamp: unknown): 
   }, []);
 
   const retry = useCallback(() => {
-    if (rootPath) readNow(rootPath);
+    if (rootPath) void readNow(rootPath);
   }, [readNow, rootPath]);
+  const reread = useCallback(async () => (rootPath ? readNow(rootPath) : null), [readNow, rootPath]);
   const shown = read && read.rootPath === rootPath ? read : null;
   return {
     value: shown?.value ?? null,
@@ -111,5 +119,6 @@ export function useMeasuresRead(rootPath: string | null, folderStamp: unknown): 
     staleAfterFailure: shown !== null && shown.value !== null && shown.failure !== null,
     failedReason: shown?.failure ?? null,
     retry,
+    reread,
   };
 }

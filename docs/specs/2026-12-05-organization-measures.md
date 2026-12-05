@@ -409,3 +409,9 @@ never reaches the answer.
   asks for measure claims and open questions on goal documents only: asked, not enforced, since
   the write rule keeps it inside `organization/` and the judge refuses only what breaks the
   shape or a quote. The goal being written carries no working mark yet.
+- 2026-12-05: Add a value is built (flow 3): `organization_add_reading` writes the
+  note, the `reading` and the read-log entry as a hand relation does and is undone by
+  the same Undo; a new name makes a measure with that one value. Its own refusals are
+  `not-a-goal`, `measure-name`, `not-a-number` and `sample`; a day after today reuses
+  `when`. The number of cases sits beside the day rather than behind a toggle, and
+  the told-by role list comes from the folder's role documents.

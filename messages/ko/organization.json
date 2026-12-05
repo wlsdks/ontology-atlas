@@ -322,7 +322,33 @@
     "foundValues": "목표 {goals, plural, other {#개}}에 새 값 {values, plural, other {#개}}",
     "foundNothing": "자료에 이 목표들의 숫자가 없어요.",
     "questionsAsked": "질문 {count, plural, other {#개}}를 남겼어요",
-    "today": "오늘"
+    "today": "오늘",
+    "addValue": {
+      "button": "값 추가",
+      "title": "{name}에 값 추가",
+      "titleNew": "{goal}에 값 추가",
+      "name": "지표",
+      "namePlaceholder": "무엇을 세는 숫자인지 짧게",
+      "value": "값",
+      "valuePlaceholder": "숫자만, 예: 14",
+      "when": "날짜",
+      "sample": "건수",
+      "samplePlaceholder": "없어도 돼요",
+      "sentencePlaceholder": "이 숫자를 어디서 듣거나 봤는지 한 문장으로",
+      "sentenceHelp": "날짜가 붙은 메모로 저장되고, 값이 이 문장을 인용해요.",
+      "add": "추가",
+      "added": "값 추가됨",
+      "handLine": "방금 손으로 추가함",
+      "refusal": {
+        "notADocument": "이 목표 문서를 읽을 수 없어요. 지표가 다시 읽힌 뒤 다시 해 보세요.",
+        "notAGoal": "값은 목표의 지표에만 더할 수 있어요. 이 문서는 목표가 아니에요.",
+        "measureName": "지표 이름은 2자에서 40자 사이로 쓰세요.",
+        "notANumber": "숫자만 쓰세요. 예: 14, 11.2, -3. 단위, 쉼표, \"약\"은 빼세요.",
+        "sample": "건수는 1 이상의 정수로 쓰세요.",
+        "writtenByHand": "여기서 더하는 값은 듣거나 본 것이에요. 조직이 쓴 문서는 조직 탭에서 읽혀요.",
+        "claimsLayout": "이 목표 문서의 내용이 새 값을 덧붙일 수 없는 모양으로 적혀 있어요. 조직 탭에서 열어 확인하세요."
+      }
+    }
   },
   "deliverables": {
     "title": "산출물",

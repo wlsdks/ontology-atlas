@@ -109,6 +109,12 @@ test.describe("organization measures", () => {
 
     // The stage names the goals and offers the one action; pressed twice, it sends once.
     await expect(page.getByTestId("measures-goal-without")).toHaveCount(goals.length + FIXTURE_MEASURES.goalsWithout.length);
+    // A number heard today need not wait for the agent: each goal opens the value form on its name.
+    await page.getByTestId("measures-goal-add-value").first().click();
+    const form = page.getByTestId("measure-add-value-dialog");
+    await expect(form.getByTestId("measure-add-value-name")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
     const find = page.getByTestId("measures-find");
     await expect(find).toHaveText("Find measures in the sources");
     await find.dblclick();

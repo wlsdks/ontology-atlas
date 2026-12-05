@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions } from '@/entities/vault-session';
+import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import {
   nativeOrganizationAddDocument,
   nativeOrganizationAddRelation,
@@ -12,7 +13,7 @@ import {
 import { useToast } from '@/shared/ui';
 import type { OrganizationMapDocumentType } from '@/widgets/organization-map';
 
-import { readHandRefusal, withOneRetry, type HandRefusal } from './hand-refusal';
+import { readHandRefusal, type HandRefusal } from './hand-refusal';
 import { heldPositionsOf, holdPositions, todayStamp } from './use-organization-map-read';
 
 /** The read log every relation write enters its note in. */
