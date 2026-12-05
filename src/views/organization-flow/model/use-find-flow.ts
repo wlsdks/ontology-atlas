@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, type TurnWorkReport } from '@/features/work-run';
-import { todayStamp } from '@/shared/lib/organization/use-folder-read';
+import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import {
   nativeOrganizationFlow,
   nativeOrganizationOverview,

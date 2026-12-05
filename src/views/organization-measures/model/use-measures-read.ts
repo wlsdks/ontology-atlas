@@ -1,8 +1,6 @@
 import { nativeOrganizationMeasures, type OrganizationMeasures } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useFolderRead, type FolderRead } from '@/shared/lib/organization/use-folder-read';
 
-export { todayStamp } from '@/shared/lib/organization/use-folder-read';
-
 const NOTHING: OrganizationMeasures = { goals: [], goalsWithout: [] };
 
 

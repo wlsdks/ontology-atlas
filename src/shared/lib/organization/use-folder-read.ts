@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { todayStamp } from './today-stamp';
+
 /** A burst of folder changes (an agent writing several files) is read once, this long after its last change. */
 const SETTLE_MS = 300;
-
-/** Today in the person's own calendar, `YYYY-MM-DD`, as the command takes it. */
-export function todayStamp(now = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 /** One folder's last answer, and the reason the read after it failed, if it did. */
 interface FolderReadState<T> {
