@@ -1,0 +1,211 @@
+{
+  "automation": {
+    "blocks": [
+      {
+        "id": "by-hand",
+        "step": {
+          "kind": "start",
+          "when": {
+            "choice": "byHand"
+          }
+        }
+      },
+      {
+        "id": "record",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "recordAround"
+          }
+        }
+      },
+      {
+        "id": "open",
+        "step": {
+          "bot": null,
+          "instruction": "List every promise still open and every question still unanswered in the record, each\nwith the person who holds it.",
+          "kind": "aiStep",
+          "result": "list",
+          "title": "List what is still open"
+        }
+      },
+      {
+        "id": "each",
+        "step": {
+          "cap": 50,
+          "kind": "forEach",
+          "over": "open"
+        }
+      },
+      {
+        "id": "brief",
+        "step": {
+          "bot": null,
+          "instruction": "For this item, write two lines: where it stands now, and whom to ask about it.",
+          "kind": "aiStep",
+          "result": "text",
+          "title": "Say where it stands and whom to ask"
+        }
+      },
+      {
+        "id": "page",
+        "step": {
+          "content": [
+            {
+              "pick": "brief"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "markdownFile",
+            "folder": "deliverables/handover",
+            "name": [
+              {
+                "pick": "each"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "summary",
+        "step": {
+          "content": [
+            {
+              "pick": "open"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "deliverableDraft",
+            "title": [
+              {
+                "literal": "Handover"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "lines": [
+      {
+        "exit": "next",
+        "from": "by-hand",
+        "to": "record"
+      },
+      {
+        "exit": "next",
+        "from": "record",
+        "to": "open"
+      },
+      {
+        "exit": "next",
+        "from": "open",
+        "to": "each"
+      },
+      {
+        "exit": "body",
+        "from": "each",
+        "to": "brief"
+      },
+      {
+        "exit": "next",
+        "from": "brief",
+        "to": "page"
+      },
+      {
+        "exit": "after",
+        "from": "each",
+        "to": "summary"
+      }
+    ],
+    "notes": "",
+    "title": "A handover"
+  },
+  "layout": {
+    "layers": [
+      [
+        "by-hand"
+      ],
+      [
+        "record"
+      ],
+      [
+        "open"
+      ],
+      [
+        "each"
+      ],
+      [
+        "brief"
+      ],
+      [
+        "page"
+      ],
+      [
+        "summary"
+      ]
+    ]
+  },
+  "sentence": {
+    "aiSteps": [
+      {
+        "block": "open",
+        "bot": null,
+        "title": "List what is still open"
+      },
+      {
+        "block": "brief",
+        "bot": null,
+        "title": "Say where it stands and whom to ask"
+      }
+    ],
+    "branches": [],
+    "ends": [
+      {
+        "asksFirst": false,
+        "block": "page",
+        "forEach": "each",
+        "part": "made",
+        "what": {
+          "choice": "markdownFile",
+          "folder": "deliverables/handover",
+          "name": [
+            {
+              "pick": "each"
+            }
+          ]
+        }
+      },
+      {
+        "asksFirst": false,
+        "block": "summary",
+        "forEach": null,
+        "part": "made",
+        "what": {
+          "choice": "deliverableDraft",
+          "title": [
+            {
+              "literal": "Handover"
+            }
+          ]
+        }
+      }
+    ],
+    "reads": [
+      {
+        "block": "record",
+        "what": {
+          "choice": "recordAround"
+        }
+      }
+    ],
+    "start": {
+      "block": "by-hand",
+      "when": {
+        "choice": "byHand"
+      }
+    }
+  },
+  "state": "judged"
+}

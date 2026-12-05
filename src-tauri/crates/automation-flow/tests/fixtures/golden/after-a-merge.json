@@ -1,0 +1,227 @@
+{
+  "automation": {
+    "blocks": [
+      {
+        "id": "merged",
+        "step": {
+          "kind": "start",
+          "when": {
+            "branch": "main",
+            "choice": "commitLands"
+          }
+        }
+      },
+      {
+        "id": "changed",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "changedConcepts"
+          }
+        }
+      },
+      {
+        "id": "recheck",
+        "step": {
+          "bot": null,
+          "instruction": "Reread each concept whose code changed in this merge against its document. List the ones\nwhere the document no longer says what the code does, with the document's line and the\ncode's line side by side.",
+          "kind": "aiStep",
+          "result": "list",
+          "title": "Reread whether documents and code still match"
+        }
+      },
+      {
+        "id": "matches",
+        "step": {
+          "kind": "branch",
+          "test": {
+            "choice": "listEmpty",
+            "subject": "recheck"
+          }
+        }
+      },
+      {
+        "id": "stamp",
+        "step": {
+          "content": [
+            {
+              "pick": "changed"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "accurateStamp"
+          }
+        }
+      },
+      {
+        "id": "each",
+        "step": {
+          "cap": 20,
+          "kind": "forEach",
+          "over": "recheck"
+        }
+      },
+      {
+        "id": "issue",
+        "step": {
+          "action": "send",
+          "kind": "connect",
+          "service": "issue tracker",
+          "text": [
+            {
+              "pick": "each"
+            }
+          ],
+          "to": "example/repository",
+          "tries": 0
+        }
+      },
+      {
+        "id": "proposal",
+        "step": {
+          "content": [
+            {
+              "pick": "each"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "reviewProposal"
+          }
+        }
+      }
+    ],
+    "lines": [
+      {
+        "exit": "next",
+        "from": "merged",
+        "to": "changed"
+      },
+      {
+        "exit": "next",
+        "from": "changed",
+        "to": "recheck"
+      },
+      {
+        "exit": "next",
+        "from": "recheck",
+        "to": "matches"
+      },
+      {
+        "exit": "yes",
+        "from": "matches",
+        "to": "stamp"
+      },
+      {
+        "exit": "no",
+        "from": "matches",
+        "to": "each"
+      },
+      {
+        "exit": "body",
+        "from": "each",
+        "to": "issue"
+      },
+      {
+        "exit": "body",
+        "from": "each",
+        "to": "proposal"
+      }
+    ],
+    "notes": "",
+    "title": "After a merge"
+  },
+  "layout": {
+    "layers": [
+      [
+        "merged"
+      ],
+      [
+        "changed"
+      ],
+      [
+        "recheck"
+      ],
+      [
+        "matches"
+      ],
+      [
+        "stamp",
+        "each"
+      ],
+      [
+        "issue",
+        "proposal"
+      ]
+    ]
+  },
+  "sentence": {
+    "aiSteps": [
+      {
+        "block": "recheck",
+        "bot": null,
+        "title": "Reread whether documents and code still match"
+      }
+    ],
+    "branches": [
+      {
+        "block": "matches",
+        "no": [
+          {
+            "asksFirst": false,
+            "block": "issue",
+            "forEach": "each",
+            "part": "sent",
+            "to": {
+              "service": "issue tracker",
+              "to": "example/repository",
+              "via": "service"
+            }
+          },
+          {
+            "asksFirst": false,
+            "block": "proposal",
+            "forEach": "each",
+            "part": "made",
+            "what": {
+              "choice": "reviewProposal"
+            }
+          }
+        ],
+        "test": {
+          "choice": "listEmpty",
+          "subject": "recheck"
+        },
+        "yes": [
+          {
+            "asksFirst": false,
+            "block": "stamp",
+            "forEach": null,
+            "part": "made",
+            "what": {
+              "choice": "accurateStamp"
+            }
+          }
+        ]
+      }
+    ],
+    "ends": [],
+    "reads": [
+      {
+        "block": "changed",
+        "what": {
+          "choice": "changedConcepts"
+        }
+      }
+    ],
+    "start": {
+      "block": "merged",
+      "when": {
+        "branch": "main",
+        "choice": "commitLands"
+      }
+    }
+  },
+  "state": "judged"
+}

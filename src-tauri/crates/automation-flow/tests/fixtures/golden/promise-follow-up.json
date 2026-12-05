@@ -1,0 +1,143 @@
+{
+  "automation": {
+    "blocks": [
+      {
+        "id": "due",
+        "step": {
+          "kind": "start",
+          "when": {
+            "choice": "promiseNearsDue",
+            "days": 2
+          }
+        }
+      },
+      {
+        "id": "record",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "recordAround"
+          }
+        }
+      },
+      {
+        "id": "reminder",
+        "step": {
+          "bot": null,
+          "instruction": "A promise is due in two days. Write a short, friendly reminder to the person who made it:\nwhat they promised, to whom, by when, and the meeting where it was said.",
+          "kind": "aiStep",
+          "result": "text",
+          "title": "Write a short reminder"
+        }
+      },
+      {
+        "id": "ask",
+        "step": {
+          "kind": "askMe",
+          "question": [
+            {
+              "literal": "Send this reminder to the project channel?"
+            }
+          ]
+        }
+      },
+      {
+        "id": "post",
+        "step": {
+          "action": "send",
+          "kind": "connect",
+          "service": "team chat",
+          "text": [
+            {
+              "pick": "reminder"
+            }
+          ],
+          "to": "#project",
+          "tries": 0
+        }
+      }
+    ],
+    "lines": [
+      {
+        "exit": "next",
+        "from": "due",
+        "to": "record"
+      },
+      {
+        "exit": "next",
+        "from": "record",
+        "to": "reminder"
+      },
+      {
+        "exit": "next",
+        "from": "reminder",
+        "to": "ask"
+      },
+      {
+        "exit": "next",
+        "from": "ask",
+        "to": "post"
+      }
+    ],
+    "notes": "",
+    "title": "A follow-up on a promise"
+  },
+  "layout": {
+    "layers": [
+      [
+        "due"
+      ],
+      [
+        "record"
+      ],
+      [
+        "reminder"
+      ],
+      [
+        "ask"
+      ],
+      [
+        "post"
+      ]
+    ]
+  },
+  "sentence": {
+    "aiSteps": [
+      {
+        "block": "reminder",
+        "bot": null,
+        "title": "Write a short reminder"
+      }
+    ],
+    "branches": [],
+    "ends": [
+      {
+        "asksFirst": true,
+        "block": "post",
+        "forEach": null,
+        "part": "sent",
+        "to": {
+          "service": "team chat",
+          "to": "#project",
+          "via": "service"
+        }
+      }
+    ],
+    "reads": [
+      {
+        "block": "record",
+        "what": {
+          "choice": "recordAround"
+        }
+      }
+    ],
+    "start": {
+      "block": "due",
+      "when": {
+        "choice": "promiseNearsDue",
+        "days": 2
+      }
+    }
+  },
+  "state": "judged"
+}
