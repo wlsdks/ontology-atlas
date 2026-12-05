@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use confined_files::VaultRoot;
+use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
 use organization_documents::{
     new_document, new_relation, read_folder, relation_choices, undo_hand_write, DocumentType,
     FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, RelationRequest, READ_LOG_SLUG,
@@ -33,24 +33,32 @@ fn hand_error(refusal: HandRefusal) -> String {
     )
 }
 
+/// The largest note read back: a note this app wrote is a heading and one quote, far below it.
+const NOTE_MAX_BYTES: u64 = 64 * 1024;
+
 /// The text and version of the folder file `path`, `None` when nothing is there. A note under
-/// `sources/` is read by its path, which the vault's slug reader refuses for a raw source.
+/// `sources/` is read by the vault's confined raw-source reader, which the slug reader is not:
+/// it refuses a path that runs through a link and a file over [`NOTE_MAX_BYTES`].
 fn read_file(vault: &VaultRoot, root_path: &str, path: &str) -> Result<Option<ReadText>, String> {
     if !path.starts_with("sources/") {
         let slug = path.strip_suffix(".md").unwrap_or(path);
         return read_text(vault, slug);
     }
-    let file = canonical_root(root_path)?.join(normalize_relative_path(path)?);
-    let metadata = match std::fs::symlink_metadata(&file) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.to_string()),
+    let source = RawSourcePath::parse(path).map_err(|refusal| refusal.to_string())?;
+    let bytes = match vault.read_raw_source(&source, NOTE_MAX_BYTES) {
+        Ok(bytes) => bytes,
+        Err(RawSourceReadRefusal::NotFound) => return Ok(None),
+        Err(RawSourceReadRefusal::NotRegular | RawSourceReadRefusal::Changed) => {
+            return Err(coded(FILE_CHANGED, path))
+        }
+        Err(refusal) => return Err(refusal.to_string()),
     };
-    if !metadata.is_file() {
-        return Err(coded(FILE_CHANGED, path));
-    }
-    let bytes = std::fs::read(&file).map_err(|error| error.to_string())?;
-    let modified = metadata.modified().map_err(|error| error.to_string())?;
+    // Only after the confined read found a plain file at the path: its time is the version a
+    // write is checked against, and a change between the two is caught by the text compared.
+    let file = canonical_root(root_path)?.join(normalize_relative_path(path)?);
+    let modified = std::fs::symlink_metadata(&file)
+        .and_then(|metadata| metadata.modified())
+        .map_err(|error| error.to_string())?;
     let text = String::from_utf8(bytes).map_err(|_| coded(NOT_UTF8, path))?;
     Ok(Some(ReadText {
         text,
@@ -618,6 +626,32 @@ mod tests {
         assert_eq!(left, vec![VENDOR_FILE.to_string(), NOTE.to_string()]);
         assert!(folder.text(NOTE).is_some());
         assert_eq!(folder.text(VENDOR_FILE), Some(edited));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn on_unix_undo_naming_a_note_under_a_linked_notes_folder_reads_and_removes_nothing_outside() {
+        let folder = Folder::plant("linked-notes");
+        let outside = folder.base.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        let text = "2026-12-04\n\nSomeone else's file.\n";
+        std::fs::write(outside.join("2026-12-04-1.md"), text).unwrap();
+        std::os::unix::fs::symlink(&outside, folder.vault.join("sources/notes")).unwrap();
+        let receipt = HandReceipt {
+            created: vec![organization_documents::CreatedFile {
+                path: NOTE.into(),
+                version: organization_documents::version_of(text),
+            }],
+            changed: Vec::new(),
+        };
+        assert_eq!(
+            block_on(organization_undo_hand_write(folder.root(), receipt)),
+            Err(format!("organization-hand-changed-since: {NOTE}"))
+        );
+        assert_eq!(
+            std::fs::read_to_string(outside.join("2026-12-04-1.md")).unwrap(),
+            text
+        );
     }
 
     #[test]
