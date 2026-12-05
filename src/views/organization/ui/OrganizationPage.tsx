@@ -14,6 +14,7 @@ import {
   workRuns,
   type TurnWorkReport,
 } from '@/features/work-run';
+import { measureNamesByGoal } from '@/shared/lib/agent-request/organization-request';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
@@ -21,6 +22,7 @@ import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import {
   nativeOrganizationLogRead,
+  nativeOrganizationMeasures,
   nativeOrganizationRestore,
   nativeOrganizationRule,
   organizationErrorCode,
@@ -38,11 +40,22 @@ import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { useChatWidth } from '@/widgets/acp-chat-panel';
+import {
+  ORGANIZATION_TURN_SILENCE_MS,
+  OrganizationAgentDock,
+  organizationDocumentSlug,
+  organizationDocumentWritten,
+  organizationTurnScope,
+  toolPathInFolder,
+  turnToolEvents,
+  useChatWidth,
+  useOrganizationAgent,
+  useOrganizationShapeRefresh,
+  type OrganizationTurnWrite,
+} from '@/widgets/acp-chat-panel';
 
 import { saveNoteSource } from '../lib/note-source';
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
-import { readSourcesScope, type ReadSourcesScopeRequest } from '../lib/read-sources-scope';
 import { buildRepairRequest, problemsToRepair } from '../lib/repair-request';
 import {
   arrivalSelection,
@@ -59,21 +72,16 @@ import {
 } from '../model/organization-lists';
 import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
-import { turnToolEvents } from '../model/turn-tool-events';
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
-import { organizationDocumentSlug, organizationDocumentWritten } from '../model/documents-written';
-import { ORGANIZATION_TURN_SILENCE_MS, readingStep, readsFewerThanWait } from '../model/reading-progress';
+import { readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
-import { toolPathInFolder } from '../model/tool-path';
 import { useOrganizationSources } from '../model/use-organization-sources';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
-import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
 import { AddSourcesDialog } from './AddSourcesDialog';
-import { OrganizationAgentDock } from './OrganizationAgentDock';
 import { OrganizationDetail } from './OrganizationDetail';
 import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
@@ -316,27 +324,41 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const toSend = useMemo(() => sourcesToSend(overview?.sourcesUnread ?? []), [overview]);
 
   const { start: startAgent } = agent;
-  const send = useCallback((next: StartingRequest) => {
+  const refreshShapeFile = useOrganizationShapeRefresh();
+  // Both requests hand the agent the shape file, so it is made the app's text first; a failed write sends nothing.
+  const send = useCallback(async (next: StartingRequest): Promise<boolean> => {
+    if (!(await refreshShapeFile())) return false;
     // The ref too: a session already ready starts the turn before the next render.
     startingRef.current = next;
     setStarting(next);
     if (next.kind === 'read-sources') setSentSources(next.sent);
     startAgent(next.text, next.shown);
-  }, [startAgent]);
-  const startReading = () => {
+    return true;
+  }, [refreshShapeFile, startAgent]);
+  const startReading = async () => {
     if (!rootPath || !overview || toSend.length === 0 || blockedReason) return;
+    // Measures are left out of the overview; a goal's names are read so the agent reuses them, and
+    // a failed read only leaves them out.
+    const measureNames = measureNamesByGoal(await nativeOrganizationMeasures(rootPath, todayStamp()).catch(() => null));
     const text = buildReadSourcesRequest({
       vaultRoot: rootPath,
       sources: toSend,
-      documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '', facts: factNames(doc.relations) })),
+      documents: overview.documents.map((doc) => ({
+        slug: doc.slug,
+        type: doc.type,
+        title: doc.title,
+        holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '',
+        facts: factNames(doc.relations),
+        measures: measureNames.get(doc.slug) ?? [],
+      })),
       locale,
     });
-    send({ rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview });
+    void send({ rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview });
   };
   const repairable = overview ? problemsToRepair(overview.problems) : [];
   const startRepair = () => {
     if (!rootPath || !overview || repairable.length === 0 || blockedReason) return;
-    send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), shown: t('repairLine', { count: repairable.length }), sent: [], before: overview });
+    void send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), shown: t('repairLine', { count: repairable.length }), sent: [], before: overview });
   };
   // A request the session did not start, or one the person closed the dock on, is taken back.
   const { withdraw } = agent;
@@ -398,8 +420,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       // Shape is judged by reading: one repair turn per press, in this dock, before the sentence.
       const toRepair = problemsToRepair(after.problems);
       if (pending.kind === 'read-sources' && completion.outcome === 'completed' && toRepair.length > 0) {
-        send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before });
-        return;
+        if (await send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before })) return;
       }
       // The sentence of what changed waits on the list; the view the person is on stays theirs. An
       // address naming no view follows the folder, so the view it showed before the read is written.
@@ -445,10 +466,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     if (!path || !turn.sent.has(path) || turn.read.has(path)) return;
     changePageTurn((current) => (current?.serial === turn.serial ? { ...current, read: new Set(current.read).add(path) } : current));
   }, [changePageTurn, owner, quietWrite, rootPath]);
-  const autoDecide = useCallback((request: ReadSourcesScopeRequest) => {
+  const autoDecide = useCallback((request: OrganizationTurnWrite) => {
     if (!rootPath) return null;
     if (request.toolKind === 'edit') quietWrite(organizationDocumentSlug(request.filePath, rootPath), false);
-    return readSourcesScope(request, rootPath);
+    return organizationTurnScope(request, rootPath);
   }, [quietWrite, rootPath]);
 
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
@@ -532,7 +553,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       data-testid={testId}
       disabled={blockedReason !== null || toSend.length === 0}
       aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
-      onClick={startReading}
+      onClick={() => void startReading()}
       className={cn('gap-2', size === 'lg' ? TOUCH : 'atlas-touch-floor')}
     >
       {t('readSources')}

@@ -1,8 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { bridgeState, FIXTURE_MEASURES, FIXTURE_OVERVIEW } from "./organization-bridge";
-import { openOrganization } from "./organization-screen-harness";
+import { seedFirstRunSeen } from "../first-run-seed";
+import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
+import { bridgeState, FIXTURE_MEASURES, FIXTURE_OVERVIEW, setMeasures, stubOrganizationBridge } from "./organization-bridge";
+import { openOrganization, ORGANIZATION_FOLDER } from "./organization-screen-harness";
 
 const [FIRST_GOAL] = FIXTURE_MEASURES.goals;
 const FIRST = FIRST_GOAL!.measures[0]!;
@@ -83,5 +85,51 @@ test.describe("organization measures", () => {
     await expect(codebase.getByTestId("app-nav-rail-item-map")).toBeVisible();
     await expect(codebase.getByTestId("app-nav-rail-item-measures")).toHaveCount(0);
     await elsewhere.close();
+  });
+
+  /** The text of every request the agent received, in order. */
+  async function prompts(page: Page, harness: LibraryWorkHarness): Promise<string[]> {
+    const calls = (await harness.snapshot(page)).calls.filter((call) => call.method === "session/prompt");
+    return calls.map((call) => (call.params as { params?: { prompt?: Array<{ text?: string }> } }).params?.prompt?.map((block) => block.text ?? "").join("\n") ?? "");
+  }
+
+  test("goals without a measure offer Find measures in the sources, which sends one find request in the folder's conversation, and when the turn ends the list shows what it wrote and says how many", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedFirstRunSeen(page);
+    const harness = await installLibraryWorkHarness(page, { files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false });
+    const goals = FIXTURE_MEASURES.goals.map((goal) => ({ slug: goal.slug, title: goal.title }));
+    await stubOrganizationBridge(page, OVERVIEW, { measures: { goals: [], goalsWithout: [...goals, ...FIXTURE_MEASURES.goalsWithout] } });
+    await page.goto("/en/?guides=off");
+    await page.getByTestId("first-run-open").click();
+    await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
+    await page.getByTestId("app-nav-rail-item-measures").click();
+    await page.waitForURL(/\/en\/measures\/$/);
+    const screen = page.getByTestId("measures");
+    await expect(screen).toHaveAttribute("data-measures-state", "no-measure", { timeout: 30_000 });
+
+    // The stage names the goals and offers the one action; pressed twice, it sends once.
+    await expect(page.getByTestId("measures-goal-without")).toHaveCount(goals.length + FIXTURE_MEASURES.goalsWithout.length);
+    const find = page.getByTestId("measures-find");
+    await expect(find).toHaveText("Find measures in the sources");
+    await find.dblclick();
+    await expect.poll(async () => (await prompts(page, harness)).length, { message: "the find request reaches the agent", timeout: 30_000 }).toBe(1);
+    const request = (await prompts(page, harness))[0]!;
+    expect(request).toContain("`organization/_template.md`");
+    expect(request).toContain(`${FIRST_GOAL!.slug} | ${FIRST_GOAL!.title} | \n`);
+    // It runs at the find door: Measures' rail row rings, and the action cannot be pressed again.
+    await expect(page.getByTestId("app-nav-rail-item-measures")).toHaveAttribute("data-work-run", "running");
+    await expect(page.getByTestId("organization-agent-dock").locator('[data-acp-entry="user"]')).toHaveText(/^Find measures in \d+ sources?$/);
+    await expect(find).toBeDisabled();
+    await expect(find).toHaveText("Finding measures…");
+
+    // The turn ends, and the folder now answers the measures it wrote.
+    await setMeasures(page, FIXTURE_MEASURES);
+    await harness.answer(page, "Done.");
+    await expect(screen).toHaveAttribute("data-measures-state", "rows", { timeout: 30_000 });
+    const written = FIXTURE_MEASURES.goals.reduce((count, goal) => count + goal.measures.length, 0);
+    await expect(page.getByTestId("measures-arrival")).toHaveText(`${written} measures on ${goals.length} goals`);
+    await expect(page.getByTestId("measure-row")).toHaveCount(written);
+    await expect(page.getByTestId("measures-find-more")).toBeEnabled();
+    expect(await prompts(page, harness)).toHaveLength(1);
   });
 });

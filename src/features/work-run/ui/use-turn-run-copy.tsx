@@ -116,11 +116,13 @@ export function useTurnRunCopy(run: TurnRun, elapsed: string | null, waited: str
               ? tUnknowns('answerAction')
               : run.door === 'read-sources'
                 ? tOrganization('readSources')
-                : run.door === 'write-deliverable'
-                  ? tOrganization('deliverables.runWrite')
-                  : run.door === 'fix-deliverable'
-                    ? tOrganization('deliverables.runFix')
-                    : tLibrary('wiki.propose');
+                : run.door === 'find-measures'
+                  ? tOrganization('measures.find')
+                  : run.door === 'write-deliverable'
+                    ? tOrganization('deliverables.runWrite')
+                    : run.door === 'fix-deliverable'
+                      ? tOrganization('deliverables.runFix')
+                      : tLibrary('wiki.propose');
   const figures = t.rich('figures', { written, elapsed: elapsed ?? '', count: () => marks.count(written) });
   const lineText = useTurnLineText(marks);
   const firstName = run.written[0] ? fileName(run.written[0]) : '';

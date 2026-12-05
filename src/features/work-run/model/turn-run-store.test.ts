@@ -98,10 +98,11 @@ describe('a Library turn that may write, held by the app session', () => {
 });
 
 describe('the screen a turn belongs to', () => {
-  it("sends a deliverable's write and fix to Deliverables, the read to Organization, and the rest to the Library", () => {
+  it("sends a deliverable's write and fix to Deliverables, the read to Organization, the find to Measures, and the rest to the Library", () => {
     expect(turnScreen({ door: 'write-deliverable' })).toBe('deliverables');
     expect(turnScreen({ door: 'fix-deliverable' })).toBe('deliverables');
     expect(turnScreen({ door: 'read-sources' })).toBe('organization');
+    expect(turnScreen({ door: 'find-measures' })).toBe('measures');
     expect(turnScreen({ door: 'settle' })).toBe('unknowns');
     expect(turnScreen({ door: 'compile' })).toBe('library');
   });

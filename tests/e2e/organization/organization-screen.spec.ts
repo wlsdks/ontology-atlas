@@ -159,7 +159,7 @@ test.describe("organization read-the-sources turn", () => {
     const request = await lastPrompt(page, harness);
     expect(request).toMatch(/```data\nsources\/2026-11-25-standup\.md\nsources\/2026-11-26-review\.md\n```/);
     expect(request).toContain("organization/roles/claims-team-lead | role | Claims team lead | Rui");
-    expect(request).toContain("organization/work/refund-approval | work | Refund approval |  | refunds a month\n");
+    expect(request).toContain("organization/work/refund-approval | work | Refund approval |  | refunds a month | \n");
     // An organization folder's sessions carry no Atlas concept tools.
     expect(await sessionServers(page, harness)).toEqual([[]]);
     // The conversation shows the request as one line; what was sent opens whole in a dialog.

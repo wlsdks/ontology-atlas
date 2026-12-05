@@ -310,7 +310,15 @@
     "noGoalTitle": "指標は目標に属します。",
     "noGoalBody": "まず組織で資料を読んでください。",
     "noMeasureTitle": "指標はまだありません",
-    "noMeasureBody": "目標の文書に指標が書かれると、ここに表示されます。",
+    "find": "資料から指標を探す",
+    "findMore": "資料からさらに探す",
+    "finding": "指標を探しています…",
+    "findLine": "{count, plural, other {#件の資料から指標を探す}}",
+    "findBody": "エージェントが目標とその目標が引用する資料を読み、目標ごとの数値を引用とともに書きます。",
+    "foundMeasures": "{goals, plural, other {#件}}の目標に{measures, plural, other {#件}}の指標",
+    "foundValues": "{goals, plural, other {#件}}の目標に新しい値が{values, plural, other {#件}}",
+    "foundNothing": "資料にはこれらの目標の数値がありません。",
+    "questionsAsked": "{count, plural, other {#件}}の質問を残しました",
     "today": "今日"
   },
   "deliverables": {

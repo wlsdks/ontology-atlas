@@ -310,7 +310,15 @@
     "noGoalTitle": "指标属于目标。",
     "noGoalBody": "请先在组织中阅读资料。",
     "noMeasureTitle": "还没有指标",
-    "noMeasureBody": "目标文档写上指标后，会显示在这里。",
+    "find": "从资料中查找指标",
+    "findMore": "从资料中查找更多",
+    "finding": "正在查找指标…",
+    "findLine": "{count, plural, other {从 # 份资料中查找指标}}",
+    "findBody": "智能体会阅读目标及其引用的资料，为每个目标写下数字和引文。",
+    "foundMeasures": "{goals, plural, other {# 个目标}}上有 {measures, plural, other {# 个指标}}",
+    "foundValues": "{goals, plural, other {# 个目标}}上有 {values, plural, other {# 个新值}}",
+    "foundNothing": "资料中没有这些目标的数字。",
+    "questionsAsked": "{count, plural, other {留下了 # 个问题}}",
     "today": "今天"
   },
   "deliverables": {

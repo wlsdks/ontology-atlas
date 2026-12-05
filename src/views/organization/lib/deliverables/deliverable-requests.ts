@@ -8,7 +8,7 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { isForCustomer, KIND_REQUEST_WORDS } from '../../model/deliverables/deliverable-kinds';
-import { folderBlock } from '../read-sources-request';
+import { folderBlock } from '@/shared/lib/agent-request/organization-request';
 
 type Language = 'ko' | 'en';
 

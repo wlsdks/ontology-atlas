@@ -564,6 +564,46 @@ mod tests {
         assert_eq!(targets, [MeasureWord::AtMost, MeasureWord::AtLeast]);
     }
 
+    /// The shape file every writer is handed, from the repository's `templates/`.
+    const TEMPLATE: &str = include_str!("../../../../templates/organization/_template.md");
+
+    /// Each word, key, section and limit the judge holds that `template` does not name, its
+    /// white space joined so a limit broken across two lines still reads as one.
+    fn unnamed_in(template: &str) -> Vec<String> {
+        let text = template.split_whitespace().collect::<Vec<_>>().join(" ");
+        let words = RELATIONS
+            .iter()
+            .map(|row| row.says)
+            .chain([FACT])
+            .chain(MeasureWord::ALL.map(MeasureWord::name))
+            .chain(CLAIM_KEYS)
+            .chain(DOCUMENT_KEYS)
+            .map(|word| format!("`{word}`"));
+        let sections = SECTIONS.iter().map(|section| format!("## {section}"));
+        let limits = [
+            format!("{FACT_NAME_MIN_CHARS} to {FACT_NAME_MAX_CHARS} characters"),
+            format!("at most {FACT_VALUE_MAX_CHARS} characters"),
+            format!("at most {QUOTE_MAX_CHARS} characters"),
+            format!("at most {MEASURE_VALUE_MAX_CHARS} characters"),
+            format!("at most {UNIT_MAX_CHARS} characters"),
+            format!("at most {NUMBER_DIGITS_MAX} significant digits"),
+        ];
+        words
+            .chain(sections)
+            .chain(limits)
+            .filter(|named| !text.contains(named.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn the_shape_file_names_every_word_key_section_and_limit_the_judge_holds() {
+        assert_eq!(unnamed_in(TEMPLATE), Vec::<String>::new());
+        let without_readings = TEMPLATE.replace("`reading`", "a reading");
+        assert_eq!(unnamed_in(&without_readings), ["`reading`"]);
+        let older_unit_limit = TEMPLATE.replace("at most 12 characters", "at most 20 characters");
+        assert_eq!(unnamed_in(&older_unit_limit), ["at most 12 characters"]);
+    }
+
     #[test]
     fn a_date_is_a_calendar_day_in_ten_ascii_characters() {
         for day in ["2026-11-12", "2024-02-29", "2000-02-29", "2026-12-31"] {

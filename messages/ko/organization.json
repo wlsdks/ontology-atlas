@@ -310,7 +310,15 @@
     "noGoalTitle": "지표는 목표에 딸려 있어요.",
     "noGoalBody": "먼저 조직에서 자료를 읽으세요.",
     "noMeasureTitle": "지표가 아직 없어요",
-    "noMeasureBody": "목표 문서에 지표가 적히면 여기에 나타나요.",
+    "find": "자료에서 지표 찾기",
+    "findMore": "자료에서 지표 더 찾기",
+    "finding": "지표를 찾는 중…",
+    "findLine": "{count, plural, other {자료 #개에서 지표 찾기}}",
+    "findBody": "에이전트가 목표와 목표가 인용한 자료를 읽고, 목표마다 숫자를 인용과 함께 적어요.",
+    "foundMeasures": "목표 {goals, plural, other {#개}}에 지표 {measures, plural, other {#개}}",
+    "foundValues": "목표 {goals, plural, other {#개}}에 새 값 {values, plural, other {#개}}",
+    "foundNothing": "자료에 이 목표들의 숫자가 없어요.",
+    "questionsAsked": "질문 {count, plural, other {#개}}를 남겼어요",
     "today": "오늘"
   },
   "deliverables": {

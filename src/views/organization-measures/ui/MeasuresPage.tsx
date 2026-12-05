@@ -1,19 +1,25 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
-import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
 import type { MeasureReading } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
+import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
 
+import { findMeasuresPlace } from '../model/find-arrival';
 import { amountText, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
 import { listedMeasures, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
+import { useFindMeasures } from '../model/use-find-measures';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
+import { FindArrivalLine } from './FindArrivalLine';
+import { FindMeasuresAction } from './FindMeasuresAction';
 import { MeasureList } from './MeasureList';
 import { MeasuresArtwork } from './MeasuresArtwork';
 import { ReadingPanel } from './ReadingPanel';
@@ -26,7 +32,8 @@ type MeasuresState = 'no-folder' | 'loading' | 'reading' | 'failed' | 'no-goal' 
  * `/measures`: for each goal of an organization folder, whether its number has moved and how far
  * the comparison can be trusted. The list of measures stands at the left, the selected one's run
  * chart at the right; the first is selected on arrival. The folder is read on arrival and after its
- * files change; a re-read keeps what was read.
+ * files change; a re-read keeps what was read. "Find measures in the sources" sends an agent turn in
+ * the folder's conversation, docked beside the page.
  */
 export function MeasuresPage() {
   const t = useTranslations('organization');
@@ -39,6 +46,12 @@ export function MeasuresPage() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const read = useMeasuresRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
   const today = todayStamp();
+  const locale = useLocale();
+  const folder = useVaultSessionIdentityScope();
+  const find = useFindMeasures({ rootPath: organizationFolder ? rootPath : null, folder, folderName: vault.handle?.name ?? '', locale, reread: read.retry });
+  const chatWidth = useChatWidth();
+  const dockShown = find.dockReady && organizationFolder && rootPath !== null && find.agent.runtime !== null;
+  const dockCoversPage = useViewportBelow(1280) && dockShown && find.agent.open;
 
   const format: MeasureFormat = useMemo(() => ({
     number: (value) => intl.number(value, { maximumSignificantDigits: MEASURE_SIGNIFICANT_DIGITS }),
@@ -93,19 +106,25 @@ export function MeasuresPage() {
       {t('map.goToOrganization')}
     </Link>
   );
+  const place = findMeasuresPlace(state);
+  const findAction = place ? (
+    <FindMeasuresAction place={place} dockReady={find.dockReady} connecting={find.connecting} finding={find.finding} running={find.running} onPress={() => void find.press()} />
+  ) : null;
+  const arrivalLine = find.arrival && !find.finding ? <FindArrivalLine arrival={find.arrival} /> : null;
 
   return (
     <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
+        inert={dockCoversPage}
         data-testid="measures"
         data-measures-state={state}
         data-measures-selected={state === 'rows' ? shown?.key : undefined}
         onKeyDown={letGoOnEscape}
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
-        <PageHeaderBar frame="page" title={t('measures.title')} />
+        <PageHeaderBar frame="page" title={t('measures.title')} actions={place === 'header' ? findAction : null} />
         <div className={cn(PAGE_FRAME, state === 'rows' ? 'flex flex-1 flex-col' : PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage mark="mascot" delayed data-testid="measures-reading" className={PAGE_WAIT_LIFT} title={t('measures.reading')} />
@@ -144,7 +163,7 @@ export function MeasuresPage() {
               title={t('measures.noMeasureTitle')}
               body={(
                 <span className="flex flex-col gap-3">
-                  <span>{t('measures.noMeasureBody')}</span>
+                  <span>{t('measures.findBody')}</span>
                   <span className="flex flex-col gap-1">
                     <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('measures.goalsWithout')}</span>
                     {read.value.goalsWithout.map((goal) => (
@@ -153,10 +172,17 @@ export function MeasuresPage() {
                   </span>
                 </span>
               )}
-              action={toOrganization}
+              action={findAction}
+              note={(
+                <span className="flex flex-col items-center gap-2">
+                  {arrivalLine}
+                  <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('transfer')}</span>
+                </span>
+              )}
             />
           ) : state === 'rows' && read.value ? (
             <div className="@container/measures flex min-w-0 flex-1 flex-col gap-4">
+              {arrivalLine}
               {read.staleAfterFailure ? (
                 <p data-testid="measures-kept" role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
                   {t('measures.readFailedKept')}
@@ -256,6 +282,22 @@ export function MeasuresPage() {
           ) : null}
         </div>
       </main>
+      {dockShown && find.agent.runtime && rootPath ? (
+        <OrganizationAgentDock
+          label={t('measures.title')}
+          open={find.agent.open}
+          runtime={find.agent.runtime}
+          runtimes={find.agent.runtimes}
+          onRuntimeChange={find.agent.setRuntimeId}
+          vaultRoot={rootPath}
+          mcpServers={find.agent.mcpServers}
+          openingRequest={find.agent.openingRequest}
+          {...find.dock}
+          // A find this screen sent reads several sources and writes in one answer, quiet meanwhile.
+          turnSilenceLimitMs={find.finding ? ORGANIZATION_TURN_SILENCE_MS : undefined}
+          chatWidth={chatWidth}
+        />
+      ) : null}
     </div>
   );
 }

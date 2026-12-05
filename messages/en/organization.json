@@ -310,7 +310,15 @@
     "noGoalTitle": "A measure belongs to a goal.",
     "noGoalBody": "Read your sources in Organization first.",
     "noMeasureTitle": "No measure yet",
-    "noMeasureBody": "Measures appear here once a goal's document carries them.",
+    "find": "Find measures in the sources",
+    "findMore": "Find more in the sources",
+    "finding": "Finding measures…",
+    "findLine": "{count, plural, one {Find measures in # source} other {Find measures in # sources}}",
+    "findBody": "The agent reads your goals and the sources they cite, and writes each goal's number with its quote.",
+    "foundMeasures": "{measures, plural, one {# measure} other {# measures}} on {goals, plural, one {# goal} other {# goals}}",
+    "foundValues": "{values, plural, one {# new value} other {# new values}} on {goals, plural, one {# goal} other {# goals}}",
+    "foundNothing": "The sources name no number for these goals.",
+    "questionsAsked": "{count, plural, one {# question asked} other {# questions asked}}",
     "today": "Today"
   },
   "deliverables": {
