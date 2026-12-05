@@ -435,19 +435,6 @@ function wordsOf(flow: ProcessFlow, step: FlowStep, measure: MeasureText, words:
     for (const line of lines) line.width = widest;
     return { slug: need.slug, title: need.title, lines };
   });
-  const systems = new Set(step.systems.map((system) => system.slug));
-  const commitments = flow.commitments
-    .filter((commitment) => commitment.about === step.slug || systems.has(commitment.about))
-    .map((commitment) => {
-      // The title wrapped at the step's word width, the due day or past due on a line of its own.
-      const said = commitment.pastDue ? words.pastDue : commitment.due ? words.due(commitment.due) : '';
-      // It hangs under the chip it is about, so it wraps in what is left of the width from there.
-      const about = chips.findIndex((chip) => chip.slug === commitment.about);
-      const offset = chips.slice(0, Math.max(0, about)).reduce((sum, chip) => sum + chip.width + FLOW.chipGap, 0);
-      const lines = wrapText(commitment.title, room - offset - 16, 'label', measure);
-      const width = offset + 16 + Math.max(...lines.map((line) => measure(line, 'label')), said ? measure(said, 'label') : 0);
-      return { slug: commitment.slug, title: commitment.title, lines, dueLine: said !== '', pastDue: commitment.pastDue, due: commitment.due, about: commitment.about, width };
-    });
   const goals = flow.goals
     .filter((goal) => goal.changes.includes(step.slug))
     .map((goal) => {
@@ -458,15 +445,32 @@ function wordsOf(flow: ProcessFlow, step: FlowStep, measure: MeasureText, words:
       return { slug: goal.slug, title: said.name, detail: said.detail, verdict, width };
     });
   const chipsWidth = chips.reduce((sum, chip) => sum + chip.width + FLOW.chipGap, 0) - FLOW.chipGap;
-  const width = Math.max(
+  const ownWidth = Math.max(
     measure(title, 'title'),
     chipsWidth,
     takes?.width ?? 0,
     ...gates.flatMap((gate) => gate.lines.map((line) => line.width)),
-    ...commitments.map((commitment) => commitment.width),
     ...goals.map((goal) => goal.width),
     2 * FLOW.radius + gates.length * (FLOW.gateLead + 2 * FLOW.gateTip),
   );
+  // A commitment hangs under the step's own words and wraps at their width, never past it:
+  // a line under a step that grew its column is what pushed the drawing past its pane.
+  const wrapAt = Math.max(ownWidth, COMMITMENT_MIN);
+  const systems = new Set(step.systems.map((system) => system.slug));
+  const commitments = flow.commitments
+    .filter((commitment) => commitment.about === step.slug || systems.has(commitment.about))
+    .map((commitment) => {
+      // The title wrapped at the step's word width, the due day or past due on a line of its own.
+      const said = commitment.pastDue ? words.pastDue : commitment.due ? words.due(commitment.due) : '';
+      // It hangs under the chip it is about, so it wraps in what is left of the width from there.
+      const about = chips.findIndex((chip) => chip.slug === commitment.about);
+      const offset = chips.slice(0, Math.max(0, about)).reduce((sum, chip) => sum + chip.width + FLOW.chipGap, 0);
+      const lines = wrapText(commitment.title, wrapAt - offset - 16, 'label', measure);
+      const due = said ? fitText(said, wrapAt - offset - 16, 'label', measure) : '';
+      const width = offset + 16 + Math.max(...lines.map((line) => measure(line, 'label')), due ? measure(due, 'label') : 0);
+      return { slug: commitment.slug, title: commitment.title, lines, dueLine: due !== '', pastDue: commitment.pastDue, due: commitment.due, about: commitment.about, width };
+    });
+  const width = Math.max(ownWidth, ...commitments.map((commitment) => commitment.width));
   return { title, chips, takes, gates, commitments, goals, width };
 }
 
@@ -606,6 +610,8 @@ const GAP_PAD = 10;
 const ROW_LANE = 12;
 /** How far a mark's ports fan either side of its line. */
 const FAN_REACH = FLOW.radius + FLOW.gap - 3;
+/** The narrowest a commitment under a step wraps at, so a short title does not stack it one word a line. */
+const COMMITMENT_MIN = 120;
 /** The extra gap before the steps whose order is not stated, and the band their caption takes above the rows. */
 const GROUP_GAP = 40;
 const CAPTION_ROOM = 24;

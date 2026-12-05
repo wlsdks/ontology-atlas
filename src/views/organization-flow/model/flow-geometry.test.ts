@@ -264,7 +264,8 @@ describe('flowGeometry', () => {
     expect(commitment.box.bottom - commitment.box.top).toBe((commitment.lines.length + 1) * FLOW.lineHeight);
     for (const placed of drawing.steps) {
       const right = Math.max(placed.titleBox.right, ...placed.chips.map((chip) => chip.box.right));
-      for (const entry of placed.commitments) expect(entry.box.right - (placed.x - FLOW.radius)).toBeLessThanOrEqual(FLOW.slotMax);
+      // A commitment wraps at the step's own words, so it never widens the column past them.
+      for (const entry of placed.commitments) expect(entry.box.right).toBeLessThanOrEqual(Math.max(right, placed.x - FLOW.radius + 120));
       expect(right - (placed.x - FLOW.radius)).toBeLessThanOrEqual(placed.extent.right - placed.extent.left);
     }
   });
