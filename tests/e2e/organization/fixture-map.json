@@ -2,6 +2,7 @@
   "documents": [
     {
       "degree": 3,
+      "family": "organization/units/finance",
       "home": "organization/units/finance",
       "notKnown": [],
       "pastDue": true,
@@ -14,6 +15,7 @@
     },
     {
       "degree": 2,
+      "family": "organization/units/claims-team",
       "home": "organization/units/claims-team",
       "notKnown": [],
       "pastDue": false,
@@ -26,6 +28,7 @@
     },
     {
       "degree": 3,
+      "family": "organization/units/claims-team",
       "home": "organization/units/claims-team",
       "notKnown": [],
       "pastDue": false,
@@ -38,6 +41,7 @@
     },
     {
       "degree": 0,
+      "family": null,
       "home": null,
       "notKnown": [
         "decided_by"
@@ -52,6 +56,7 @@
     },
     {
       "degree": 3,
+      "family": "organization/units/claims-team",
       "home": "organization/units/claims-team",
       "notKnown": [],
       "pastDue": false,
@@ -64,6 +69,7 @@
     },
     {
       "degree": 5,
+      "family": "organization/units/claims-team",
       "home": "organization/units/claims-team",
       "notKnown": [],
       "pastDue": false,
@@ -76,6 +82,7 @@
     },
     {
       "degree": 3,
+      "family": "organization/units/claims-team",
       "home": "organization/units/claims-team",
       "notKnown": [],
       "pastDue": false,
@@ -88,6 +95,7 @@
     },
     {
       "degree": 4,
+      "family": "organization/units/finance",
       "home": "organization/units/finance",
       "notKnown": [],
       "pastDue": false,
@@ -100,6 +108,7 @@
     },
     {
       "degree": 0,
+      "family": null,
       "home": null,
       "notKnown": [
         "in"
@@ -114,6 +123,7 @@
     },
     {
       "degree": 2,
+      "family": "organization/units/claims-team",
       "home": "organization/units/claims-team",
       "notKnown": [],
       "pastDue": false,
@@ -126,6 +136,7 @@
     },
     {
       "degree": 1,
+      "family": null,
       "home": null,
       "notKnown": [
         "owned_by"
@@ -140,6 +151,7 @@
     },
     {
       "degree": 3,
+      "family": "organization/units/claims-team",
       "home": "organization/units/claims-team",
       "notKnown": [],
       "pastDue": false,
@@ -167,6 +179,7 @@
     },
     {
       "degree": 2,
+      "family": "organization/units/finance",
       "home": "organization/units/finance",
       "notKnown": [],
       "pastDue": false,
@@ -194,6 +207,7 @@
     },
     {
       "degree": 0,
+      "family": "organization/units/operations-office",
       "home": "organization/units/operations-office",
       "notKnown": [],
       "pastDue": false,
@@ -221,6 +235,7 @@
     },
     {
       "degree": 3,
+      "family": "organization/units/claims-team",
       "home": "organization/units/claims-team",
       "notKnown": [],
       "pastDue": false,
