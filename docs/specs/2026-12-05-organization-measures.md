@@ -435,3 +435,13 @@ app after the merge.
   shape or quote. The real-agent runs of criteria 6 and 8 are owed, by the lead in the
   installed app after the merge. "A turn running" says what shows: the find action's own
   state, and no working mark on a goal.
+- 2026-12-05: the real-agent runs of criteria 6 and 8 were done by the lead in the installed
+  app on the Korean hand-test folder. Add a value from the keyboard alone (a number, "saw
+  it", one sentence, Enter) wrote the dated note, the reading and the log entry, and the
+  sentence under the chart moved from 4 to 2 from the target. "Find more in the sources"
+  ran one turn of about two minutes with a real agent: it wrote one measure and its reading
+  on one goal, each quoting the transcript, left eight open questions on two goals, wrote
+  nothing outside goal documents, and the page said "1 measure on 1 goal" and how many
+  questions it left. It also said, in the conversation, that a target and a baseline already
+  in the folder do not match the sources, and did not change them since they were not its
+  own. One run on one folder; no button yet asks the agent to correct what it flagged.
