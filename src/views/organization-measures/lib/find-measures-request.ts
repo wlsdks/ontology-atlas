@@ -1,9 +1,9 @@
 import { withAnswerLanguage } from '@/i18n/answer-language';
 import { dataBlock, oneLine } from '@/shared/lib/agent-request/data-block';
 import {
+  FIND_MEASURE_STEP,
   folderBlock,
   HOW_TO_READ,
-  MEASURE_STEP,
   measureNamesByGoal,
   ORGANIZATION_SHAPE_PATH,
   READ_SOURCES_LIMIT,
@@ -88,7 +88,7 @@ function composeFindMeasuresRequest({ vaultRoot, goals, sources, locale }: FindM
       HOW_TO_READ.ko,
       '',
       '1. 위에 나열한 목표 문서와 원자료 파일을 처음부터 끝까지 다 읽은 뒤에 쓰기 시작해.',
-      `2. ${MEASURE_STEP.ko}`,
+      `2. ${FIND_MEASURE_STEP.ko}`,
       '3. 인용은 파일에서 글자 그대로 복사해. 다듬거나 번역하거나 두 줄을 잇지 마. 목표에 같은 파일에서 온 같은 값이 이미 있으면 다시 쓰지 마.',
       '4. 지표는 일을 세지, 사람을 세지 않아. 이름이 있는 한 사람의 실적을 세는 지표는 쓰지 마. 원자료가 그런 숫자를 주면 빼고, 뺐다고 답에 적어.',
       '5. 위에 나열한 목표 문서에만, `measure`, `reading`, `at_most`, `at_least` 주장과 열린 질문만 써. 다른 주장, 다른 문서, 다른 파일은 더하지도 바꾸지도 마. `## My reading` 은 그대로 둬.',
@@ -126,7 +126,7 @@ function composeFindMeasuresRequest({ vaultRoot, goals, sources, locale }: FindM
     HOW_TO_READ.en,
     '',
     '1. Read every goal document and every file listed above from start to finish before writing anything.',
-    `2. ${MEASURE_STEP.en}`,
+    `2. ${FIND_MEASURE_STEP.en}`,
     '3. Copy each quote from its file character for character; do not tidy it, translate it or join two lines. A value the goal already holds from the same file is written once.',
     '4. A measure counts work, never people: write no measure of one named person\'s output. If a source gives such a number, leave it out and say so in your reply.',
     '5. Write only `measure`, `reading`, `at_most` and `at_least` claims and open questions, and only on the goal documents listed above. Add or change no other claim, document or file. Leave `## My reading` as it is.',

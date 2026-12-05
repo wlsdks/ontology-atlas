@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { READ_SOURCES_LIMIT } from '@/shared/lib/agent-request/organization-request';
+import { FIND_MEASURE_STEP, READ_SOURCES_LIMIT, WHAT_NOT_TO_DO } from '@/shared/lib/agent-request/organization-request';
 import type { OrganizationMeasures, OrganizationOverview, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { buildFindMeasuresRequest, goalsToSearch, sourcesForMeasures } from './find-measures-request';
@@ -17,8 +17,23 @@ function outsideFences(text: string): string {
   }
 }
 
+/** The backticked words a line names, in order. */
+const namedWords = (line: string) => [...line.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+
+/** Each fenced data block's body, in order. */
+const dataBlocks = (text: string) => [...text.matchAll(/^(`{3,})data\n([\s\S]*?)\n\1$/gm)].map((match) => match[2]!);
+
+/** The list lines under the request's "what not to do" heading, in either language. */
+function ruleLines(text: string): string[] {
+  const lines = text.split('\n');
+  const heading = lines.findIndex((line) => line === '## What not to do' || line === '## 하지 말 것');
+  expect(heading).toBeGreaterThan(-1);
+  const after = lines.slice(heading + 2);
+  return after.slice(0, after.findIndex((line) => !line.startsWith('- ')));
+}
+
 /** The numbered steps of a request, each reduced to the backticked words it names. */
-const stepWords = (text: string) => text.split('\n').filter((line) => /^\d+\. /.test(line)).map((line) => [...line.matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+const stepWords = (text: string) => text.split('\n').filter((line) => /^\d+\. /.test(line)).map(namedWords);
 
 /** A document citing `sources` through one claim each. */
 function cited(slug: string, type: OverviewDocument['type'], sources: string[]): OverviewDocument {
@@ -77,6 +92,28 @@ describe('buildFindMeasuresRequest', () => {
     expect(english).toHaveLength(6);
     expect(stepWords(buildFindMeasuresRequest({ ...input, locale: 'ko' }))).toEqual(english);
     expect(english.flat()).toContain('## Open questions');
+  });
+
+  it('sends the same data, within the same limit, and the same rules of what not to do in English and Korean', () => {
+    const input = {
+      vaultRoot: '/v',
+      goals: [{ slug: 'organization/goals/faster', title: 'Faster', measures: ['days'] }],
+      sources: Array.from({ length: READ_SOURCES_LIMIT + 3 }, (_, index) => `sources/2026-11-${String(10 + index)}.md`),
+    };
+    const [english, korean] = (['en', 'ko'] as const).map((locale) => buildFindMeasuresRequest({ ...input, locale }));
+    expect(dataBlocks(korean!)).toEqual(dataBlocks(english!));
+    expect(dataBlocks(english!)[2]!.split('\n')).toHaveLength(READ_SOURCES_LIMIT);
+    const [englishRules, koreanRules] = [english!, korean!].map(ruleLines);
+    expect(englishRules).toEqual(WHAT_NOT_TO_DO.en.filter((line) => line.startsWith('- ')));
+    expect(koreanRules).toEqual(WHAT_NOT_TO_DO.ko.filter((line) => line.startsWith('- ')));
+    expect(koreanRules!.map(namedWords)).toEqual(englishRules!.map(namedWords));
+  });
+
+  it("asks in its measure step to leave any other number out, in each language", () => {
+    for (const locale of ['en', 'ko'] as const) {
+      const steps = buildFindMeasuresRequest({ vaultRoot: '/v', goals: [], sources: [], locale }).split('\n').filter((line) => /^\d+\. /.test(line));
+      expect(steps[1]).toBe(`2. ${FIND_MEASURE_STEP[locale]}`);
+    }
   });
 });
 

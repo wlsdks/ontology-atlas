@@ -49,10 +49,22 @@ export function tableCell(text: string): string {
   return oneLine(text).replace(/\|/g, '/');
 }
 
-/** The step after the facts: the number a goal is judged by, written as a measure on the goal. */
-export const MEASURE_STEP: Readonly<Record<'en' | 'ko', string>> = {
-  en: 'When a source gives the number a goal is judged by, write it on that goal\'s document as a measure, all under one `name`: `says: measure` with what is counted in `value` and its `unit`; `says: reading` for each value, with the day it was read in `when` and, when the source gives it, how many cases it rests on in `sample`; `says: at_most` or `says: at_least` for the number to reach, with `judged` when the source names the day it is judged. A reading\'s and a target\'s `value` is the plain number alone (`14`, `11.2`): no unit, no words, no thousands separator. A value said with words around it is a reading only when the source gives the number itself: "about 14 days" is the reading `14`, its words kept in the quote; "about two weeks" is no reading. When the source does not say what is counted, write the reading and ask what is counted under the goal\'s `## Open questions`. Use a measure name the goal already has when it is the same number. Any other number stays a fact.',
-  ko: '목표를 판단하는 숫자를 원자료가 말하면 그 목표의 문서에 지표로 적어. 모두 `name` 하나 아래에: 무엇을 세는지는 `says: measure` 의 `value` 에, 단위는 `unit` 에. 값마다 `says: reading` 을 쓰고, 읽은 날은 `when` 에, 원자료가 몇 건에 바탕을 두는지 말하면 그 수는 `sample` 에. 도달할 숫자는 `says: at_most` 나 `says: at_least` 로 쓰고, 원자료가 판단하는 날을 말하면 `judged` 에. 값과 목표의 `value` 는 숫자만 적어(`14`, `11.2`). 단위도, 말도, 천 단위 쉼표도 붙이지 마. 말이 붙은 값은 원자료가 숫자 자체를 말할 때만 값이야: "14일쯤" 은 값 `14` 이고 그 말은 인용에 남아. "2주쯤" 은 값이 아니야. 무엇을 세는지 원자료가 말하지 않으면 값은 적고, 무엇을 세는지는 그 목표의 `## Open questions` 에 질문으로 적어. 같은 숫자면 그 목표에 이미 있는 지표 이름을 그대로 써. 다른 숫자는 사실로 남겨.',
+/** How a number a goal is judged by is written as a measure on the goal; each request ends it with what to do with any other number. */
+const MEASURE_RULE: Readonly<Record<'en' | 'ko', string>> = {
+  en: 'When a source gives the number a goal is judged by, write it on that goal\'s document as a measure, all under one `name`: `says: measure` with what is counted in `value` and its `unit`; `says: reading` for each value, with the day it was read in `when` and, when the source gives it, how many cases it rests on in `sample`; `says: at_most` or `says: at_least` for the number to reach, with `judged` when the source names the day it is judged. A reading\'s and a target\'s `value` is the plain number alone (`14`, `11.2`): no unit, no words, no thousands separator. A value said with words around it is a reading only when the source gives the number itself: "about 14 days" is the reading `14`, its words kept in the quote; "about two weeks" is no reading. When the source does not say what is counted, write the reading and ask what is counted under the goal\'s `## Open questions`. Use a measure name the goal already has when it is the same number.',
+  ko: '목표를 판단하는 숫자를 원자료가 말하면 그 목표의 문서에 지표로 적어. 모두 `name` 하나 아래에: 무엇을 세는지는 `says: measure` 의 `value` 에, 단위는 `unit` 에. 값마다 `says: reading` 을 쓰고, 읽은 날은 `when` 에, 원자료가 몇 건에 바탕을 두는지 말하면 그 수는 `sample` 에. 도달할 숫자는 `says: at_most` 나 `says: at_least` 로 쓰고, 원자료가 판단하는 날을 말하면 `judged` 에. 값과 목표의 `value` 는 숫자만 적어(`14`, `11.2`). 단위도, 말도, 천 단위 쉼표도 붙이지 마. 말이 붙은 값은 원자료가 숫자 자체를 말할 때만 값이야: "14일쯤" 은 값 `14` 이고 그 말은 인용에 남아. "2주쯤" 은 값이 아니야. 무엇을 세는지 원자료가 말하지 않으면 값은 적고, 무엇을 세는지는 그 목표의 `## Open questions` 에 질문으로 적어. 같은 숫자면 그 목표에 이미 있는 지표 이름을 그대로 써.',
+};
+
+/** Reading the sources: the step after the facts, where a number that is not a goal's measure stays a fact. */
+export const READ_MEASURE_STEP: Readonly<Record<'en' | 'ko', string>> = {
+  en: `${MEASURE_RULE.en} Any other number stays a fact.`,
+  ko: `${MEASURE_RULE.ko} 다른 숫자는 사실로 남겨.`,
+};
+
+/** Finding measures: the turn writes only measures and open questions, so any other number is left out. */
+export const FIND_MEASURE_STEP: Readonly<Record<'en' | 'ko', string>> = {
+  en: `${MEASURE_RULE.en} Leave any other number out.`,
+  ko: `${MEASURE_RULE.ko} 다른 숫자는 빼.`,
 };
 
 /** Each goal's measure names by its slug, in the command's order, so a request asks the agent to reuse them. */

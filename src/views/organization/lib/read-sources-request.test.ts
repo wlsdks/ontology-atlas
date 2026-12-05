@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MEASURE_STEP, READ_SOURCES_LIMIT } from '@/shared/lib/agent-request/organization-request';
+import { READ_MEASURE_STEP, READ_SOURCES_LIMIT } from '@/shared/lib/agent-request/organization-request';
 
 import { buildReadSourcesRequest } from './read-sources-request';
 
@@ -73,7 +73,7 @@ describe('buildReadSourcesRequest', () => {
       const steps = text.split('\n').filter((line) => /^\d+\. /.test(line));
       expect(steps.map((line) => line.split('.')[0])).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
       expect(steps[3]).toBe(step);
-      expect(steps[4]).toBe(`5. ${MEASURE_STEP[locale]}`);
+      expect(steps[4]).toBe(`5. ${READ_MEASURE_STEP[locale]}`);
       expect(steps[2]).toContain('quote');
       expect(steps[8]).toContain('## My reading');
     });
