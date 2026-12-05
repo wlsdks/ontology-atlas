@@ -9,8 +9,8 @@
       "title": "Ledger access",
       "titleSide": "left",
       "type": "commitment",
-      "x": 451.9827560000001,
-      "y": -153.55180000000001
+      "x": -196.77473200000003,
+      "y": -408.59708
     },
     {
       "degree": 2,
@@ -21,8 +21,8 @@
       "title": "Sample analysis",
       "titleSide": "right",
       "type": "commitment",
-      "x": 110.536396,
-      "y": -155.80180000000001
+      "x": 81.78111490909089,
+      "y": -190.55072
     },
     {
       "degree": 3,
@@ -31,10 +31,10 @@
       "pastDue": false,
       "slug": "organization/decisions/refund-threshold",
       "title": "Refund threshold",
-      "titleSide": "right",
+      "titleSide": "left",
       "type": "decision",
-      "x": 120.536396,
-      "y": -94.68108000000001
+      "x": -95.2916770909091,
+      "y": -89.40672
     },
     {
       "degree": 0,
@@ -47,8 +47,8 @@
       "title": "Vendor choice",
       "titleSide": "right",
       "type": "decision",
-      "x": -248.19675600000002,
-      "y": 136.29999999999998
+      "x": 301.6414749090909,
+      "y": -8.099999999999994
     },
     {
       "degree": 3,
@@ -57,10 +57,10 @@
       "pastDue": false,
       "slug": "organization/goals/faster-refunds",
       "title": "Faster refunds",
-      "titleSide": "right",
+      "titleSide": "left",
       "type": "goal",
-      "x": 100.536396,
-      "y": -216.92252
+      "x": -85.2916770909091,
+      "y": -139.97872
     },
     {
       "degree": 5,
@@ -69,9 +69,9 @@
       "pastDue": false,
       "slug": "organization/roles/claims-team-lead",
       "title": "Claims team lead",
-      "titleSide": "left",
+      "titleSide": "right",
       "type": "role",
-      "x": -130.536396,
+      "x": 111.78111490909089,
       "y": -33.56036
     },
     {
@@ -81,9 +81,9 @@
       "pastDue": false,
       "slug": "organization/roles/engineer",
       "title": "Engineer",
-      "titleSide": "right",
+      "titleSide": "left",
       "type": "role",
-      "x": 130.536396,
+      "x": -105.2916770909091,
       "y": -33.56036
     },
     {
@@ -93,10 +93,10 @@
       "pastDue": false,
       "slug": "organization/roles/finance-lead",
       "title": "Finance lead",
-      "titleSide": "left",
+      "titleSide": "right",
       "type": "role",
-      "x": 441.9827560000001,
-      "y": -92.43108000000001
+      "x": -61.254012000000046,
+      "y": -408.59708
     },
     {
       "degree": 0,
@@ -109,8 +109,8 @@
       "title": "Operations manager",
       "titleSide": "right",
       "type": "role",
-      "x": -86.39675600000001,
-      "y": 136.29999999999998
+      "x": 301.6414749090909,
+      "y": 64.1
     },
     {
       "degree": 2,
@@ -119,10 +119,10 @@
       "pastDue": false,
       "slug": "organization/systems/claims-db",
       "title": "Claims database",
-      "titleSide": "left",
+      "titleSide": "right",
       "type": "system",
-      "x": -120.536396,
-      "y": -94.68108000000001
+      "x": 101.78111490909089,
+      "y": -89.40672
     },
     {
       "degree": 1,
@@ -135,8 +135,8 @@
       "title": "Ledger",
       "titleSide": "right",
       "type": "system",
-      "x": 415.9827560000001,
-      "y": -215.9056290724796
+      "x": -232.77473200000006,
+      "y": -470.9509090724796
     },
     {
       "degree": 3,
@@ -162,7 +162,7 @@
           "work": 1
         }
       },
-      "x": 0.0,
+      "x": 3.244718909090892,
       "y": 0.0
     },
     {
@@ -189,8 +189,8 @@
           "work": 0
         }
       },
-      "x": 539.7431160000001,
-      "y": -58.870720000000006
+      "x": -129.01437200000004,
+      "y": -375.03672
     },
     {
       "degree": 0,
@@ -216,8 +216,8 @@
           "work": 0
         }
       },
-      "x": 358.5995223030302,
-      "y": -401.40852
+      "x": 232.31543890909091,
+      "y": -375.03672
     },
     {
       "degree": 3,
@@ -226,17 +226,17 @@
       "pastDue": false,
       "slug": "organization/work/refund-approval",
       "title": "Refund approval",
-      "titleSide": "left",
+      "titleSide": "right",
       "type": "work",
-      "x": -110.536396,
-      "y": -155.80180000000001
+      "x": 91.78111490909089,
+      "y": -139.97872
     }
   ],
   "extent": {
-    "maxX": 619.7431160000001,
-    "maxY": 154.39999999999998,
-    "minX": -266.296756,
-    "minY": -435.60852
+    "maxX": 440.34147490909095,
+    "maxY": 82.19999999999999,
+    "minX": -313.16073200000005,
+    "minY": -489.0509090724796
   },
   "links": [
     {
