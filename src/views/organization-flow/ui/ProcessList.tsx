@@ -36,7 +36,7 @@ export function ProcessList({ flow, shown, onShow, findFor }: {
                     'w-full justify-between gap-3 text-[color:var(--color-text-secondary)] aria-[current=true]:bg-[color:var(--color-overlay-2)] aria-[current=true]:text-[color:var(--color-text-primary)]',
                   )}
                 >
-                  <span className="min-w-0 truncate">{process.title}</span>
+                  <span className="min-w-0 break-words text-left">{process.title}</span>
                   <span className="flex-none text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{t('flow.stepCount', { count: process.steps.length })}</span>
                 </button>
               </li>
@@ -49,8 +49,8 @@ export function ProcessList({ flow, shown, onShow, findFor }: {
           <h2 className="px-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.noSteps')}</h2>
           <ul className="flex flex-col gap-0.5">
             {flow.withoutSteps.map((work) => (
-              <li key={work.slug} data-testid="flow-work-without-steps" className="flex min-h-8 items-center justify-between gap-2 px-2 text-body leading-body text-[color:var(--color-text-secondary)]">
-                <span className="min-w-0 truncate">{work.title}</span>
+              <li key={work.slug} data-testid="flow-work-without-steps" className="flex flex-col items-start gap-0.5 px-2 py-1 text-body leading-body text-[color:var(--color-text-secondary)]">
+                <span className="min-w-0 break-words">{work.title}</span>
                 {findFor(work)}
               </li>
             ))}

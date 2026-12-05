@@ -8,7 +8,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { BasisStrokeSample, DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
 
 const HEADING = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
-const LINE = 'col-start-2 flex min-h-7 min-w-0 items-center gap-3 text-body leading-body text-[color:var(--color-text-primary)]';
+const LINE = 'col-start-2 flex min-h-7 min-w-0 items-center gap-3 py-0.5 text-body leading-body text-[color:var(--color-text-primary)]';
 
 /** The first basis of an answer, the one its mark draws: seen, then written, then said. */
 const firstBasis = (bases: readonly Basis[]): Basis => (['seen', 'written', 'said'] as const).find((basis) => bases.includes(basis)) ?? 'written';
@@ -38,7 +38,7 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
   const gate = flow.gates.find((entry) => entry.step === step.slug) ?? null;
   const answer = (key: string, text: ReactNode, bases: readonly Basis[]) => (
     <dd key={key} className={LINE}>
-      <span className="min-w-0 flex-1 truncate">{text}</span>
+      <span className="min-w-0 flex-1 break-words">{text}</span>
       <BasisStrokeSample basis={firstBasis(bases)} />
       <span className="sr-only">{bases.map(basisWord).join(', ')}</span>
     </dd>
@@ -98,7 +98,7 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
             <Row label={t('flow.needs')} count={1 + gate.thresholds.length + (gate.decidedBy.length > 0 ? 1 : 0)} differs={gate.thresholdsDiffer || gate.decidedByDiffers ? t('map.differs') : null}>
               <dd className={LINE}>
                 <TypeGlyphSvg type="decision" size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
-                <span className="min-w-0 flex-1 truncate">{gate.title}</span>
+                <span className="min-w-0 flex-1 break-words">{gate.title}</span>
               </dd>
               {gate.thresholds.map((threshold, index) => answer(`threshold-${index}`, threshold.value, threshold.bases))}
               {gate.decidedBy.length > 0
