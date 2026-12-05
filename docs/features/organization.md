@@ -1039,24 +1039,29 @@ the rows, the columns, which arrow returns or skips, the marks and the counts;
 words measured in the page's own type.
 
 - **The drawing.** A row for each seat or unit that holds a step, in the
-  answer's order, all one height and named at the left, then "Not known yet"
-  for steps nobody is said to do; a row whose seat holds no step is not drawn.
+  answer's order, named at the left, each as tall as its own words need, then
+  "Not known yet" when a step has nobody said to do it; a row whose seat holds
+  no step is not drawn.
   Columns are the answer's layers, and two steps of one layer in one row stand
   side by side. A step is a disc with the work glyph, its title and system
   chips under it on one line per row; a step only the written account has is
-  hollow. An arrow wears the stroke of its basis, as on the Map: straight
-  within a row, an arc over the steps it skips, one smooth turn between rows,
-  and a return runs under its row. Every arrow ends the same gap from the mark
-  it meets, its `if` sits centred on it on the ground colour, and nothing
-  crosses another mark or word. A decision is a diamond on the way out of its
+  hollow. An arrow wears the stroke of its basis, as on the Map, and is one
+  smooth curve from the right of the mark it leaves to the left of the one it
+  enters: straight within a row, an S between rows, an arc over the steps it
+  skips, an arc under its row for a return; two arrows between the same steps
+  part at mid-span. Every arrow ends the same gap from the mark it meets, its
+  `if` sits whole on it, wrapped and centred on the ground colour, and no
+  arrow crosses another mark, a word or another arrow's `if`; where one would,
+  the columns move apart. A decision is a diamond on the way out of its
   step, every arrow out of the step leaves from it, and under the step it lists
   the thresholds by each account and who decides, with the differs mark where
   accounts differ. How long a step takes is words beside it, one value per
   account in that account's ink. A commitment hangs from its system or step,
   red only past due; a goal that changes a step is a mark above it with its
-  first measure, and a goal that changes the process is a chip beside its name
+  name and, under it, its first measure's latest value and target, and a goal that changes the process is a chip beside its name
   with the latest value, the target and the verdict.
-- **The key**, at the bottom left, names only what the process has. While the
+- **The key**, one line at the bottom beside the row names, names only what
+  the process has. While the
   pointer or the focus is on an account, that account stays in full ink and the
   rest recede to the Map's recede alpha; pressed, it holds until pressed again
   or Escape. Nothing moves or hides. Each step and arrow carries `data-ink`.
@@ -1064,9 +1069,8 @@ words measured in the page's own type.
   title, then one table of who does it, what it uses, how long by each
   account, where a case goes next and under which condition, and what it
   needs decided, each answer with its basis stroke; then Open in Organization.
-  The drawing always keeps the panel's width free at its right, so a press
-  moves nothing, and the pane scrolls only when the panel would cover the
-  step or its gate's lines. Each step is a button named "Step 2 of 5, Check
+  The panel takes its own place beside the drawing, which keeps its layout
+  and scrolls so the pressed step and its gate's lines stay in view. Each step is a button named "Step 2 of 5, Check
   the policy, done by Claims handler"; the arrow keys walk the steps in order
   and across rows, and Escape closes the panel and returns the focus.
 - **Several processes** list at the left, most steps first, the work without

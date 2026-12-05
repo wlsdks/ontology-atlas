@@ -242,6 +242,9 @@ process on one drawing.
   slice added none; a gate lists its thresholds and then one "decided by" line, since the answer
   does not pair a threshold with its decider; a seat that holds no step gets no row, and a
   step's second doer appears in its panel only; the process list also shows when one process
-  stands beside work without steps; Flow has no place in the bottom bar; the drawing keeps the
-  panel's width free at its right so a press moves nothing; every arrow out of a gated step
-  leaves from its gate.
+  stands beside work without steps; Flow has no place in the bottom bar; every arrow out of a
+  gated step leaves from its gate. After the first look: each arrow is one smooth curve (two
+  halves meeting level where a single S finds no room) and columns move apart until no arrow
+  meets a mark or a word; a row is as tall as its own words need rather than all one height;
+  a condition and a goal's value are set whole; the panel takes its place beside the drawing
+  instead of over it, and the key is one line beside the row names.
