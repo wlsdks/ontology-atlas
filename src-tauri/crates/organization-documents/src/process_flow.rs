@@ -13,7 +13,8 @@
 //!   draws no arrow.
 //! - An arrow is every standing `then` between two steps of the process, one per pair of ends.
 //! - The walk that finds returns starts at the first steps (no arrow points to them) in the
-//!   folder's order, then at any step not yet reached; from a step it follows arrows with a
+//!   folder's order, then at a step every arrow into which carries an `if` (a loop back to the
+//!   first step), then at any step not yet reached; from a step it follows arrows with a
 //!   written claim first, then the rest, each in the order its first claim is written. An arrow
 //!   to a step still on the way is a return; the layers are the longest way from a first step
 //!   along every other arrow, and the steps are in layer order, then in the order the walk
@@ -274,6 +275,11 @@ impl Arrow<'_> {
     fn has(&self, basis: Basis) -> bool {
         self.claims.iter().any(|claim| claim.basis == basis)
     }
+
+    /// Some claim of it gives the condition under which a case goes this way.
+    fn conditional(&self) -> bool {
+        self.claims.iter().any(|claim| claim.condition.is_some())
+    }
 }
 
 /// What the walk finds: which arrows return, each node's layer, and the nodes in order.
@@ -290,12 +296,20 @@ struct Walk {
 fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
     let mut out: Vec<Vec<usize>> = vec![Vec::new(); nodes];
     let mut pointed = vec![false; nodes];
+    // A step every arrow into which carries an `if` is entered only in some cases: where every
+    // step is entered, a case still starts at such a step rather than at the folder's first.
+    let mut entered_always = vec![false; nodes];
     for (at, arrow) in arrows.iter().enumerate() {
         if let Some(list) = out.get_mut(arrow.from) {
             list.push(at);
         }
         if let Some(flag) = pointed.get_mut(arrow.to) {
             *flag = true;
+        }
+        if !arrow.conditional() {
+            if let Some(flag) = entered_always.get_mut(arrow.to) {
+                *flag = true;
+            }
         }
     }
     let first_index = |at: &usize| {
@@ -323,6 +337,7 @@ fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
     let mut reached = Vec::with_capacity(nodes);
     let starts = (0..nodes)
         .filter(|node| pointed.get(*node) == Some(&false))
+        .chain((0..nodes).filter(|node| entered_always.get(*node) == Some(&false)))
         .chain(0..nodes);
     for start in starts {
         if state.get(start) != Some(&State::New) {
@@ -1069,6 +1084,70 @@ mod tests {
         assert_eq!(drawn.arrows.len(), 3);
         // A loop has a way back: exactly one arrow of the ring returns, the rest go forward a layer.
         assert_eq!(drawn.arrows.iter().filter(|arrow| arrow.returns).count(), 1);
+    }
+
+    fn then_if(to: &str, condition: &str) -> String {
+        format!(
+            "  - says: then\n    to: organization/work/{to}\n    if: \"{condition}\"\n    basis: seen\n    when: 2025-06-01\n    source: sources/manual.md\n    quote: \"then {to}\"\n"
+        )
+    }
+
+    #[test]
+    fn a_loop_back_to_the_first_step_starts_at_the_step_entered_without_a_condition_first() {
+        // Every step is entered, and the folder's first slug is `assess`; the way back to
+        // `register` carries an `if`, so a case starts at `register` and that way returns.
+        let flow = organization_flow(
+            &folder(&[
+                work("claims", &[]),
+                work(
+                    "assess",
+                    &[
+                        link("part_of", "claims"),
+                        then_if("register", "documents missing"),
+                    ],
+                ),
+                work(
+                    "check",
+                    &[link("part_of", "claims"), link("then", "assess")],
+                ),
+                work(
+                    "register",
+                    &[link("part_of", "claims"), link("then", "check")],
+                ),
+            ]),
+            TODAY,
+        );
+        let drawn = process(&flow, "claims");
+        let numbered: Vec<(&str, Option<usize>)> = drawn
+            .steps
+            .iter()
+            .map(|step| {
+                (
+                    step.slug.trim_start_matches("organization/work/"),
+                    step.number,
+                )
+            })
+            .collect();
+        assert_eq!(
+            numbered,
+            [
+                ("register", Some(1)),
+                ("check", Some(2)),
+                ("assess", Some(3))
+            ]
+        );
+        let returning: Vec<(&str, &str)> = drawn
+            .arrows
+            .iter()
+            .filter(|arrow| arrow.returns)
+            .map(|arrow| {
+                (
+                    arrow.from.trim_start_matches("organization/work/"),
+                    arrow.to.trim_start_matches("organization/work/"),
+                )
+            })
+            .collect();
+        assert_eq!(returning, [("assess", "register")]);
     }
 
     #[test]
