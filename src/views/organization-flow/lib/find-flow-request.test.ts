@@ -106,4 +106,12 @@ describe('processToFind', () => {
     expect(processToFind(overview, PROCESS)).toEqual({ slug: PROCESS, title: `Title of ${PROCESS}`, steps: ['organization/work/check'] });
     expect(processToFind(overview, 'organization/roles/lead')).toBeNull();
   });
+
+  it('leaves out a work whose part_of was retired', () => {
+    const retired = work('organization/work/moved', [], PROCESS);
+    const partOf = retired.relations.find((relation) => relation.says === 'part_of')!;
+    partOf.answers = partOf.answers.map((answer) => ({ ...answer, standing: false }));
+    const overview = overviewOf([work(PROCESS, []), work('organization/work/check', [], PROCESS), retired]);
+    expect(processToFind(overview, PROCESS)?.steps).toEqual(['organization/work/check']);
+  });
 });

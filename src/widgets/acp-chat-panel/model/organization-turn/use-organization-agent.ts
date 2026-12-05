@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { useVaultAgentRuntime } from '../use-vault-agent-runtime';
 
-/** The requests the organization folder's screens send: Organization's read, Measures' find, and Deliverables' two. */
+/** The requests the organization folder's screens send: Organization's read, Measures' find, Flow's find, and Deliverables' two. */
 export type OrganizationRequestKind = 'read-sources' | 'find-measures' | 'find-flow' | 'write-deliverable' | 'fix-deliverable';
 
 /** Long enough for an agent composing dozens of documents in one answer, which sends nothing meanwhile. */
@@ -18,7 +18,7 @@ export interface OrganizationOpeningRequest {
 }
 
 /**
- * The conversation of an organization folder's screen (Organization, Measures, Deliverables): which agent, whether its dock is open, and the request
+ * The conversation of an organization folder's screen (Organization, Measures, Flow, Deliverables): which agent, whether its dock is open, and the request
  * it sends. A request belongs to the folder it was pressed in: another folder never sends it.
  */
 export function useOrganizationAgent(vaultRoot: string | null) {
