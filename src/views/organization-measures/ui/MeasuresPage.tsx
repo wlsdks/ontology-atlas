@@ -1,4 +1,5 @@
-import { useTranslations } from 'use-intl';
+import { useCallback, useMemo, useState } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
@@ -7,23 +8,41 @@ import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
-import { useMeasuresRead } from '../model/use-measures-read';
+import { amountText, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
+import { listedMeasures, shownMeasure } from '../model/measure-selection';
+import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
+import { MeasureList } from './MeasureList';
 
 type MeasuresState = 'loading' | 'reading' | 'failed' | 'rows';
 
 /**
  * `/measures`: for each goal of an organization folder, whether its number has moved and how far
- * the comparison can be trusted. The folder is read on arrival and after its files change; a
- * re-read keeps what was read.
+ * the comparison can be trusted. The list of measures stands at the left, the selected one's run
+ * chart at the right; the first is selected on arrival. The folder is read on arrival and after its
+ * files change; a re-read keeps what was read.
  */
 export function MeasuresPage() {
   const t = useTranslations('organization');
+  const tMeasures = useTranslations('organization.measures') as unknown as MeasuresTranslate;
+  const intl = useFormatter();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const read = useMeasuresRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
+  const today = todayStamp();
+
+  const format: MeasureFormat = useMemo(() => ({
+    number: (value) => intl.number(value, { maximumFractionDigits: 2 }),
+    date: (stamp) => intl.dateTime(new Date(`${stamp}T00:00:00Z`), { dateStyle: 'medium', timeZone: 'UTC' }),
+  }), [intl]);
+  const amount = useCallback((value: number, unit: string | null) => amountText(tMeasures, format, value, unit), [format, tMeasures]);
+
+  const listed = useMemo(() => (read.value ? listedMeasures(read.value) : []), [read.value]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const shown = shownMeasure(listed, chosen);
+
   const state: MeasuresState = vaultLoading ? 'loading' : read.failed ? 'failed' : read.value ? 'rows' : 'reading';
 
   return (
@@ -33,6 +52,7 @@ export function MeasuresPage() {
         tabIndex={-1}
         data-testid="measures"
         data-measures-state={state}
+        data-measures-selected={state === 'rows' ? shown?.key : undefined}
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar frame="page" title={t('measures.title')} />
@@ -50,15 +70,35 @@ export function MeasuresPage() {
                 </Button>
               )}
             />
-          ) : (
-            <div className="flex min-w-0 flex-col gap-4">
+          ) : read.value ? (
+            <div className="@container/measures flex min-w-0 flex-col gap-4">
               {read.staleAfterFailure ? (
                 <p data-testid="measures-kept" role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
                   {t('measures.readFailedKept')}
                 </p>
               ) : null}
+              <div className="grid min-w-0 gap-8 @[48rem]/measures:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
+                <nav aria-label={t('measures.title')} className="min-w-0 @[48rem]/measures:sticky @[48rem]/measures:top-19 @[48rem]/measures:self-start">
+                  <MeasureList measures={read.value} selected={shown?.key ?? null} onSelect={setChosen} today={today} amount={amount} />
+                </nav>
+                <section aria-labelledby="measure-name" className="flex min-w-0 flex-col gap-4">
+                  {shown ? (
+                    <header className="flex min-w-0 flex-col gap-1">
+                      <h2 id="measure-name" data-testid="measure-name" className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+                        {shown.measure.name}
+                      </h2>
+                      {shown.measure.counted ? (
+                        <p data-testid="measure-counted" className="text-body leading-body text-[color:var(--color-text-secondary)]">
+                          <span className="text-[color:var(--color-text-tertiary)]">{t('measures.counted')}: </span>
+                          {shown.measure.counted}
+                        </p>
+                      ) : null}
+                    </header>
+                  ) : null}
+                </section>
+              </div>
             </div>
-          )}
+          ) : null}
         </div>
       </main>
     </div>

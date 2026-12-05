@@ -8,7 +8,7 @@ const SETTLE_MS = 300;
 const NOTHING: OrganizationMeasures = { goals: [], goalsWithout: [] };
 
 /** Today in the person's own calendar, `YYYY-MM-DD`, as the command takes it. */
-function todayStamp(now = new Date()): string {
+export function todayStamp(now = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
