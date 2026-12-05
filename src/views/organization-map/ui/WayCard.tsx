@@ -156,7 +156,7 @@ function WayRow({
               {index < row.partsAt ? (
                 row.rails.includes(index) ? <BranchMark rail /> : null
               ) : index === row.partsAt ? (
-                <BranchMark sharedTitle={name(slug)} runsOn={row.branchContinues} />
+                <BranchMark sharedSlug={slug} sharedTitle={name(slug)} runsOn={row.branchContinues} />
               ) : document ? (
                 <DocumentButton document={document} strong={ends.includes(slug)} onSelect={onSelect} />
               ) : null}
@@ -185,12 +185,12 @@ function DocumentButton({ document, strong, onSelect }: { document: Organization
  * row's first step, running on down when a later row hangs from the same document. `rail`: only the
  * stroke down, through a row the branch passes.
  */
-function BranchMark({ sharedTitle, runsOn = false, rail = false }: { sharedTitle?: string; runsOn?: boolean; rail?: boolean }) {
+function BranchMark({ sharedSlug, sharedTitle, runsOn = false, rail = false }: { sharedSlug?: string; sharedTitle?: string; runsOn?: boolean; rail?: boolean }) {
   // The cell is 44 high; the stroke starts 10 above it, under the shared document's name, and turns
   // at the height of the steps' strokes (31).
   const down = rail ? 'M12 -10 V44' : `M12 -10 V27 Q12 31 16 31 H24${runsOn ? ' M12 27 V44' : ''}`;
   return (
-    <span className="flex h-full w-6 flex-none items-stretch" data-testid={rail ? undefined : 'organization-map-way-branch'}>
+    <span className="flex h-full w-6 flex-none items-stretch" data-testid={rail ? undefined : 'organization-map-way-branch'} data-slug={sharedSlug}>
       {sharedTitle ? <span className="sr-only">{sharedTitle}</span> : null}
       <svg aria-hidden width="24" height="44" viewBox="0 0 24 44" className="overflow-visible text-[color:var(--color-text-quaternary)]">
         <path d={down} fill="none" stroke="currentColor" strokeWidth="1" />

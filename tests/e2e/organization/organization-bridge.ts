@@ -273,6 +273,86 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         });
         return later({ documents, links: structuredClone(graph.links), extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
       }
+      if (command === "organization_map_find") {
+        // The name matcher's ladder as far as Latin titles reach it: the whole title, a prefix, a part.
+        const query = String(args.query).trim().toLowerCase();
+        const candidates = args.documents as Array<{ slug: string; title: string }>;
+        if (!query) return later([]);
+        const scored = candidates.flatMap((candidate, index) => {
+          const title = candidate.title.toLowerCase();
+          const score = title === query ? 7 : title.startsWith(query) ? 6 : title.includes(query) ? 5 : 0;
+          return score ? [{ slug: candidate.slug, score, length: candidate.title.length, index }] : [];
+        });
+        scored.sort((a, b) => b.score - a.score || a.length - b.length || a.index - b.index);
+        return later(scored.slice(0, 8).map(({ slug, score }) => ({ slug, score })));
+      }
+      if (command === "organization_map_ways") {
+        // Every shortest way over the graph's links, undirected, at most six hops and eight ways,
+        // the weakest basis best first, then slug order; parallel links are one hop on the stronger.
+        const { from, to } = args as Record<string, string>;
+        const graph = state.mapGraph;
+        const known = new Set(graph.nodes.map((node) => node.slug));
+        for (const end of [from, to]) if (!known.has(end)) return refuse(`organization-way-unknown-end: ${end}`);
+        if (from === to) return later({ ways: [], more: false, none: null });
+        const RANK: Record<string, number> = { seen: 0, written: 1, said: 2 };
+        const rankOf = (link: MapLinkJson) => Math.min(3, ...link.bases.map((basis) => RANK[basis] ?? 3));
+        const pairKey = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
+        const best = new Map<string, MapLinkJson>();
+        for (const link of graph.links) {
+          const key = pairKey(link.from, link.to);
+          const held = best.get(key);
+          if (!held || rankOf(link) < rankOf(held)) best.set(key, link);
+        }
+        const next = new Map<string, string[]>();
+        for (const link of best.values()) {
+          next.set(link.from, [...(next.get(link.from) ?? []), link.to]);
+          next.set(link.to, [...(next.get(link.to) ?? []), link.from]);
+        }
+        for (const list of next.values()) list.sort();
+        const distance = (start: string) => {
+          const hops = new Map([[start, 0]]);
+          const queue = [start];
+          while (queue.length) {
+            const at = queue.shift()!;
+            for (const neighbour of next.get(at) ?? []) if (!hops.has(neighbour)) { hops.set(neighbour, hops.get(at)! + 1); queue.push(neighbour); }
+          }
+          return hops;
+        };
+        const ahead = distance(from);
+        const behind = distance(to);
+        const length = ahead.get(to);
+        if (length === undefined || length > 6) {
+          // The document nearest each end other than itself: fewest hops, a unit, then a role, then slug.
+          const typeRank = (slug: string) => ({ unit: 0, role: 1 } as Record<string, number>)[graph.nodes.find((node) => node.slug === slug)!.type] ?? 2;
+          const nearest = (end: string) => [...distance(end)].filter(([slug]) => slug !== end)
+            .sort(([a, hopsA], [b, hopsB]) => hopsA - hopsB || typeRank(a) - typeRank(b) || (a < b ? -1 : 1))[0]?.[0] ?? end;
+          const pair = [nearest(from), nearest(to)];
+          const named = length === undefined && (pair[0] !== from || pair[1] !== to) ? pair : null;
+          return later({ ways: [], more: false, none: { beyond: length !== undefined, nearest: named } });
+        }
+        const paths: string[][] = [];
+        const walk = (path: string[]) => {
+          const at = path[path.length - 1];
+          if (at === to) { paths.push(path); return; }
+          for (const neighbour of next.get(at) ?? []) if (ahead.get(neighbour) === path.length && behind.get(neighbour) === length - path.length) walk([...path, neighbour]);
+        };
+        walk([from]);
+        const hopsOf = (path: string[]) => path.slice(1).map((slug, index) => {
+          const link = best.get(pairKey(path[index], slug))!;
+          const rank = rankOf(link);
+          return { from: path[index], to: slug, says: link.says, forward: link.from === path[index], basis: (["seen", "written", "said"][rank] ?? null), differs: link.differs, rank };
+        });
+        const ways = paths.map((path) => {
+          const hops = hopsOf(path);
+          const weakest = Math.max(...hops.map((hop) => hop.rank));
+          return { path, weakest, hops: hops.map(({ rank: _rank, ...hop }) => hop) };
+        }).sort((a, b) => a.weakest - b.weakest || (a.path.join("\u0000") < b.path.join("\u0000") ? -1 : 1));
+        return later({
+          ways: ways.slice(0, 8).map(({ hops, weakest }) => ({ hops, weakest: ["seen", "written", "said"][weakest] ?? null })),
+          more: ways.length > 8,
+          none: null,
+        });
+      }
       if (command === "organization_relation_choices") {
         return later(LINKS.filter(([subject, , objects]) => subject === args.fromType && objects.includes(String(args.toType))).map(([, says]) => says));
       }
