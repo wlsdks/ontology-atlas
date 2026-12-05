@@ -853,7 +853,11 @@ fn a_loose_group_found_by_links_alone_keeps_twelve_members_and_the_rest_stand_al
     let layout = assert_sound(&input);
     let sizes = tile_sizes(&input, &layout);
     assert_eq!(sizes, [("work/hub".to_string(), 12)]);
-    let alone = layout.documents.iter().filter(|d| d.group.is_none()).count();
+    let alone = layout
+        .documents
+        .iter()
+        .filter(|d| d.group.is_none())
+        .count();
     assert_eq!(alone, 3);
 }
 
@@ -901,7 +905,11 @@ fn a_seat_others_stand_with_is_a_hub_and_one_standing_with_another_hub_keeps_its
         [group("roles/helper"), group("work/sort")],
         [helper.clone(), helper]
     );
-    assert_eq!(group("work/other"), None, "linked only to a tile, it stands alone");
+    assert_eq!(
+        group("work/other"),
+        None,
+        "linked only to a tile, it stands alone"
+    );
     assert_seated_nearest_their_hub(&input, &layout);
 }
 

@@ -672,7 +672,11 @@ mod tests {
                 .find(|document| document.slug == slug)
                 .map(|document| document.home.clone())
         };
-        assert_eq!(home_of(step), Some(None), "a seat leaves the home unchanged");
+        assert_eq!(
+            home_of(step),
+            Some(None),
+            "a seat leaves the home unchanged"
+        );
         assert_eq!(home_of(WORK), Some(Some(TEAM.to_string())));
     }
 

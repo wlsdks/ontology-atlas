@@ -556,7 +556,10 @@ fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
     let mut seated: Vec<Vec<usize>> = vec![Vec::new(); count];
     for at in (0..count).filter(|&at| homeless(at)) {
         let seat = docs.get(at).and_then(|doc| doc.seat);
-        if let Some(list) = seat.filter(|&s| homeless(s)).and_then(|s| seated.get_mut(s)) {
+        if let Some(list) = seat
+            .filter(|&s| homeless(s))
+            .and_then(|s| seated.get_mut(s))
+        {
             list.push(at);
         }
     }
