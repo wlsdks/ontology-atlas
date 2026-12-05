@@ -4,6 +4,7 @@ doc_type: spec
 status: draft
 area: product
 date: 2026-12-05
+decisions: [5fa6ae74]
 ---
 
 # The organization map answers questions
