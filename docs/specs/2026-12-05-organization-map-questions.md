@@ -242,3 +242,11 @@ request that adds this plan.
   the answer; a name in the card reopens one. The card keeps the plan's one row per way but
   writes shared beginnings once and draws each later way as a branch from the document
   it shares, which the mock's dense card showed was needed.
+- 2026-12-05: the owner compared the Map with the codebase map and called it flat, with an
+  odd top: a page header holding only a title and Add over a plain canvas. The Map takes
+  the codebase map's stage instead (`2026-12-05-organization-folder-direction`, "The
+  order"): no page header, a full-bleed canvas, tools floating on it, a list with search
+  at the top left, and each top-level unit in a pool of its own light with a caption. This
+  replaces the outlined regions of "Regions" and moves Find from the header into that
+  list; the way, the walk and the rest stand. Slice 1 was built before this and keeps its
+  header field until the stage slice moves it.
