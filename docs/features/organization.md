@@ -516,7 +516,8 @@ refuses and what it sets aside.
 - Refused, before any card: adding or removing `ruled_out`, writing under
   `## My reading`, a path outside `organization/`, a file on disk that
   cannot be read as an organization document (then neither can be compared),
-  and a measure claim that breaks its shape (see [Measures](#measures)).
+  and a measure claim that breaks its shape and was not already on disk
+  the same way (see [Measures](#measures)).
   The agent receives only the refusal; the adapter tells the model the
   person declined. The reasons, one sentence each, are in the conversation
   for the person to read.
@@ -638,9 +639,12 @@ cites.
 
 ### Reasons
 
-A measure claim that breaks its shape is refused at the write, never set
-aside, so every reading in the folder can be drawn; at the read the overview
-lists it with its problems and leaves it out. Every other problem of a measure
+A write that brings a measure claim breaking its shape is refused, so every
+reading it adds can be drawn. The same claim with the same problem already on
+disk is set aside instead, as other shape problems are, so one old bad claim
+does not refuse every later write to its goal; `unit`, `sample` or `judged` on
+a claim that is not one of the four words is set aside too. At the read the
+overview lists such a claim with its problems and leaves it out. Every other problem of a measure
 claim (a quote not in its source, a speaker who is not a role) is set aside as
 any claim's is.
 

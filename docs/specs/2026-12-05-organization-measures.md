@@ -136,7 +136,8 @@ optional decimal point (`14`, `11.2`, `-3`, `0.72`). No unit, no thousands separ
 say. The judge refuses anything else, so every reading can be drawn.
 
 Three keys join the keys a claim may carry: `unit` (on `measure` only), `sample` (on
-`reading` only), `judged` (on a target only, a date). Each is refused elsewhere.
+`reading` only), `judged` (on a target only, a date). On another of the four words each is
+refused; on any other claim it is set aside, as an unknown key is.
 
 **What a measure is, and what a fact is.** A number the engagement is meant to move, or
 agreed to watch so it does not get worse, is a measure on the goal that wants it. A number
@@ -387,3 +388,6 @@ never reaches the answer.
   one standing the day before (a first definition written after the baseline is dated by
   the meeting, not the period); two standing targets that differ add `targets-differ`, a
   marked caution; a definition or target dated after today does not stand yet.
+- 2026-12-05: a write is refused only for a measure claim's shape the file on disk did not
+  already break the same way; one already there is set aside, so an old bad reading no
+  longer refuses every later write to its goal, and a measure key on a fact is set aside.

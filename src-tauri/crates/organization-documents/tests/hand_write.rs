@@ -256,6 +256,33 @@ fn no_pair_of_types_is_offered_a_measure_word_and_one_named_by_hand_is_refused()
 }
 
 #[test]
+fn a_relation_onto_a_goal_that_already_holds_a_bad_reading_lands() {
+    let folder = Folder::copy();
+    let path = folder.root.join(format!("{GOAL}.md"));
+    let goal = std::fs::read_to_string(&path).unwrap();
+    let bad_reading = "  - says: reading\n    name: days to pay\n    value: \"about 14\"\n    basis: said\n    by: organization/roles/claims-team-lead\n    when: 2026-11-12\n    source: sources/2026-11-12-finance-meeting.md\n    quote: \"Claims lead: My team wants refunds paid faster.\"\n";
+    std::fs::write(
+        &path,
+        goal.replacen(
+            "---\n\n## Summary",
+            &format!("{bad_reading}---\n\n## Summary"),
+            1,
+        ),
+    )
+    .unwrap();
+    let read = folder.read();
+    assert!(codes_of(&read, GOAL).contains(&"measure-value-not-a-number".to_string()));
+    let request = said(GOAL, "wanted_by", FINANCE_LEAD);
+    let made = new_relation(
+        &read,
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    );
+    assert!(made.is_ok(), "{:?}", made.err());
+}
+
+#[test]
 fn a_relation_passes_the_judge_its_quote_is_in_its_note_and_the_note_is_read() {
     let folder = Folder::copy();
     let before = folder.read();

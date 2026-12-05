@@ -4,9 +4,9 @@
 //! not what was on disk, and a file on disk that cannot be read, so neither can be compared. Set
 //! aside, so the write lands and the folder's next read leaves those claims out of every count:
 //! everything else the shape and the quote check find, except a measure word's shape
-//! ([`MEASURE_REFUSALS`]), which is refused so every reading in the folder can be drawn. A
-//! deliverable has nothing set aside: the folder's read reports a deliverable that breaks its
-//! shape.
+//! ([`MEASURE_REFUSALS`]) on a measure word's claim the file on disk did not already break the
+//! same way, which is refused so every reading the write brings can be drawn. A deliverable has
+//! nothing set aside: the folder's read reports a deliverable that breaks its shape.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -16,7 +16,7 @@ use crate::deliverable_file::{is_deliverable_path, mine_of, DELIVERABLES_DIR, MI
 use crate::document_judgement::{cited_sources, judge_document, Problem, MEASURE_REFUSALS};
 use crate::folder_read::{folder_types, FolderRead};
 use crate::organization_document::{my_reading_of, OrganizationDocument, RawClaim};
-use crate::shape::{type_of_document_slug, DocumentType, ORGANIZATION_DIR, RULED_OUT};
+use crate::shape::{type_of_document_slug, DocumentType, MeasureWord, ORGANIZATION_DIR, RULED_OUT};
 use crate::source_text::SourceText;
 
 /// What is at the path a write names, before the write.
@@ -151,13 +151,46 @@ pub fn judge_write(
             sources.insert(source.to_string(), text.clone());
         }
     }
+    let already: Vec<(Vec<(String, String)>, String)> = on_disk
+        .as_ref()
+        .map(|(_, disk)| {
+            judge_document(slug, disk, &types, &sources)
+                .problems
+                .into_iter()
+                .filter_map(|problem| measure_shape_problem(disk, problem))
+                .collect()
+        })
+        .unwrap_or_default();
     let (measure_refusals, set_aside): (Vec<Problem>, Vec<Problem>) =
         judge_document(slug, &document, &types, &sources)
             .problems
             .into_iter()
-            .partition(|problem| MEASURE_REFUSALS.contains(&problem.code.as_str()));
+            .partition(|problem| {
+                measure_shape_problem(&document, problem.clone())
+                    .is_some_and(|claim_and_code| !already.contains(&claim_and_code))
+            });
     refused.extend(measure_refusals);
     WriteJudgement { refused, set_aside }
+}
+
+/// When `problem` is a measure word's shape on one of the four words' claims, that claim's fields
+/// and the problem's code. A measure key on another claim (`unit` on a fact) is set aside as any
+/// unknown key is.
+fn measure_shape_problem(
+    document: &OrganizationDocument,
+    problem: Problem,
+) -> Option<(Vec<(String, String)>, String)> {
+    if !MEASURE_REFUSALS.contains(&problem.code.as_str()) {
+        return None;
+    }
+    let (_, number) = problem.location.rsplit_once(" claim ")?;
+    let claim = document
+        .claims()
+        .get(number.parse::<usize>().ok()?.checked_sub(1)?)?;
+    claim
+        .text("says")
+        .and_then(MeasureWord::parse)
+        .map(|_| (fields_as_text(claim), problem.code))
 }
 
 /// A deliverable may be written in full, except for the engineer's own `## Mine` and a `kind:`
@@ -446,6 +479,49 @@ mod tests {
         assert_eq!(
             codes(PATH, &on_a_decision, CurrentFile::Absent),
             (vec!["measure-not-on-goal".into()], vec![])
+        );
+    }
+
+    #[test]
+    fn a_bad_measure_claim_already_on_disk_is_set_aside_and_one_the_write_brings_is_refused() {
+        const GOAL: &str = "organization/goals/faster.md";
+        let reading = |value: &str| {
+            format!("  - says: reading\n    name: days to decide\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: {SOURCE}\n    quote: \"above 500\"\n")
+        };
+        let goal = |claims: &[String]| {
+            format!("---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n{}---\n\n## Summary\n\n## Open questions\n\n## My reading\n", claims.concat())
+        };
+        let on_disk = goal(&[reading("about 14")]);
+        let added = goal(&[reading("about 14"), reading("12")]);
+        assert_eq!(
+            codes(GOAL, &added, CurrentFile::Text(&on_disk)),
+            (vec![], vec!["measure-value-not-a-number".into()])
+        );
+        assert_eq!(
+            codes(GOAL, &added, CurrentFile::Text(&goal(&[reading("12")]))),
+            (vec!["measure-value-not-a-number".into()], vec![]),
+            "the same bad reading brought by the write"
+        );
+        let changed = goal(&[reading("about 15"), reading("12")]);
+        assert_eq!(
+            codes(GOAL, &changed, CurrentFile::Text(&on_disk)),
+            (vec!["measure-value-not-a-number".into()], vec![]),
+            "another bad reading in its place"
+        );
+    }
+
+    #[test]
+    fn a_unit_on_a_fact_is_set_aside_and_on_a_reading_is_refused() {
+        let on_a_fact = document(None, "", "above 500")
+            .replace("    basis: seen\n", "    unit: days\n    basis: seen\n");
+        assert_eq!(
+            codes(PATH, &on_a_fact, CurrentFile::Absent),
+            (vec![], vec!["unit-not-on-measure".into()])
+        );
+        let goal = "---\ntype: goal\ntitle: Faster\nsummary: Sooner.\nclaims:\n  - says: reading\n    name: days to decide\n    value: \"14\"\n    unit: days\n    basis: seen\n    when: 2026-11-20\n    source: sources/notes.md\n    quote: \"above 500\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
+        assert_eq!(
+            codes("organization/goals/faster.md", goal, CurrentFile::Absent),
+            (vec!["unit-not-on-measure".into()], vec![])
         );
     }
 
