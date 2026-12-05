@@ -18,11 +18,56 @@ const LEAD = "organization/roles/claims-team-lead";
 const TEAM = "organization/units/claims-team";
 const titleOf = (slug: string) => FIXTURE_MAP_GRAPH.nodes.find((node) => node.slug === slug)!.title;
 
+type Box = { left: number; top: number; right: number; bottom: number };
 type MapFrame = {
-  documents: Array<{ slug: string; x: number; y: number; diameterPx: number }>;
-  links: Array<{ from: string; to: string; lit: number }>;
+  documents: Array<{ slug: string; x: number; y: number; diameterPx: number; reachPx: number; titled: boolean }>;
+  links: Array<{ from: string; to: string; lit: number; faint: boolean; path: number[] }>;
+  titles: Array<Box & { slug: string }>;
+  clearPx: number;
   canvas: { left: number; top: number; width: number; height: number };
 };
+
+/** The distance from a point to a segment, in canvas pixels. */
+const segmentDistance = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length));
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+};
+
+/**
+ * Each drawn line that comes within its clearance of a mark or a title not its own ends', by what
+ * the frame reports. A line may still have to cross one of its own ends' titles where no single
+ * curve leaves its end clear of it; the router prefers a route that does not.
+ */
+function linesTooNear(drawn: MapFrame): string[] {
+  // Half a pixel for the curve's sampling and rounding.
+  const clear = drawn.clearPx - 0.5;
+  const near: string[] = [];
+  for (const link of drawn.links) {
+    const path = link.path;
+    for (let index = 2; index < path.length; index += 2) {
+      const [ax, ay, bx, by] = [path[index - 2], path[index - 1], path[index], path[index + 1]];
+      for (const mark of drawn.documents) {
+        if (mark.slug === link.from || mark.slug === link.to) continue;
+        if (segmentDistance(mark.x, mark.y, ax, ay, bx, by) < mark.reachPx + clear) near.push(`${link.from} → ${link.to} under ${mark.slug}`);
+      }
+      for (const title of drawn.titles) {
+        if (title.slug === link.from || title.slug === link.to) continue;
+        for (let step = 0; step <= 8; step += 1) {
+          const x = ax + ((bx - ax) * step) / 8;
+          const y = ay + ((by - ay) * step) / 8;
+          if (x > title.left - clear && x < title.right + clear && y > title.top - clear && y < title.bottom + clear) {
+            near.push(`${link.from} → ${link.to} behind the title of ${title.slug}`);
+            break;
+          }
+        }
+      }
+    }
+  }
+  return [...new Set(near)];
+}
 type MapHook = { pointOf(slug: string): { x: number; y: number } | null; isAsleep(): boolean; frame(): MapFrame | null };
 const pointOf = (page: Page, slug: string) =>
   page.evaluate((target) => (window as unknown as { __organizationMap?: MapHook }).__organizationMap?.pointOf(target) ?? null, slug);
@@ -157,6 +202,18 @@ test.describe("organization map", () => {
     const rows = card.getByTestId("organization-map-way-row");
     await expect(rows).toHaveCount(2);
     await expect.poll(() => asleep(page)).toBe(true);
+    // The card docks where it covers neither end of the way, and both ends stay in view.
+    const cardBox = (await card.boundingBox())!;
+    const stageBox = (await page.getByTestId("organization-map-canvas").boundingBox())!;
+    const wayFrame = (await frame(page))!;
+    for (const end of ["organization/roles/engineer", "organization/units/finance"]) {
+      const at = (await pointOf(page, end))!;
+      const reach = wayFrame.documents.find((document) => document.slug === end)?.reachPx ?? 0;
+      expect(reach, `${end} is drawn`).toBeGreaterThan(0);
+      expect(at.x > stageBox.x && at.x < stageBox.x + stageBox.width && at.y > stageBox.y && at.y < stageBox.y + stageBox.height, `${end} in view`).toBe(true);
+      const clear = at.x + reach < cardBox.x || at.x - reach > cardBox.x + cardBox.width || at.y + reach < cardBox.y || at.y - reach > cardBox.y + cardBox.height;
+      expect(clear, `the card covers ${end}`).toBe(true);
+    }
     // Each row from where it starts: the branch names the document it hangs from, then its documents.
     const sequences = await rows.evaluateAll((elements) => elements.map((row) => [...row.querySelectorAll("[data-testid=organization-map-way-branch], [data-testid=organization-map-way-document]")].map((element) => element.getAttribute("data-slug"))));
     expect(sequences[0][0]).toBe("organization/roles/engineer");
@@ -184,6 +241,61 @@ test.describe("organization map", () => {
     await expect(page.getByTestId("organization-detail-title")).toHaveText(arrival!, { timeout: 30_000 });
   });
 
+  test("the Map is a stage: no page header, Find in the floating list opens a document, a unit in the list brings its hub into view, and at rest no line runs under a mark or behind a title not its own", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+    await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+    await mountDesktopVault(page);
+    await page.waitForURL(/\/en\/today\/$/);
+    await page.goto("/en/organization-map/?e2e=1");
+    const map = page.getByTestId("organization-map-page");
+    await expect(map).toHaveAttribute("data-organization-map-state", "ready", { timeout: 30_000 });
+    await page.mouse.move(1, 1);
+    await expect.poll(() => asleep(page)).toBe(true);
+
+    // No page header: the canvas has the page, and the list floats on it with what the Map is for.
+    await expect(map.locator("[data-page-header-row]")).toHaveCount(0);
+    const list = page.getByTestId("organization-map-list");
+    await expect(list.getByTestId("organization-map-purpose")).toBeVisible();
+    const canvasBox = (await page.getByTestId("organization-map-canvas").boundingBox())!;
+    const pageBox = (await map.boundingBox())!;
+    expect(canvasBox.y).toBe(pageBox.y);
+
+    // At rest every line keeps its clearance from every mark and title but its two ends',
+    // and a line between two families is faint.
+    const rest = (await frame(page))!;
+    expect(rest.links.length).toBe(FIXTURE_MAP_GRAPH.links.length);
+    expect(linesTooNear(rest)).toEqual([]);
+    const familyOf = new Map(FIXTURE_MAP_GRAPH.nodes.map((node) => [node.slug, node.family ?? null]));
+    for (const link of rest.links) {
+      const crossing = familyOf.get(link.from) === null || familyOf.get(link.from) !== familyOf.get(link.to);
+      const differs = FIXTURE_MAP_GRAPH.links.find((each) => each.from === link.from && each.to === link.to)!.differs;
+      expect(link.faint, `${link.from} → ${link.to}`).toBe(crossing && !differs);
+    }
+
+    // Find in the list: three characters and Enter open the document with its panel.
+    const find = list.getByTestId("organization-map-find");
+    await find.fill("Led");
+    await expect(list.getByTestId("organization-map-find-row").first()).toHaveAttribute("data-slug", "organization/systems/ledger");
+    await find.press("Enter");
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Ledger");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("organization-map-panel")).toHaveCount(0);
+
+    // Zoomed in on one corner, a unit pressed in the list brings its hub into view beside the list.
+    await page.getByTestId("organization-map-canvas").focus();
+    for (let press = 0; press < 4; press += 1) await page.keyboard.press("+");
+    await expect.poll(() => asleep(page)).toBe(true);
+    await list.locator(`[data-testid="organization-map-unit-row"][data-slug="${TEAM}"]`).click();
+    await expect.poll(() => asleep(page)).toBe(true);
+    const hub = (await pointOf(page, TEAM))!;
+    const listBox = (await list.boundingBox())!;
+    expect(hub.x).toBeGreaterThan(listBox.x + listBox.width);
+    expect(hub.x).toBeLessThan(canvasBox.x + canvasBox.width);
+    expect(hub.y).toBeGreaterThan(canvasBox.y);
+    expect(hub.y).toBeLessThan(canvasBox.y + canvasBox.height);
+  });
+
   test("a node made from Add and a relation drawn to it as told by a role show in its panel, and Undo takes the relation back", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
@@ -196,7 +308,7 @@ test.describe("organization map", () => {
     const documents = page.getByTestId("organization-map-document");
     await expect(documents).toHaveCount(FIXTURE_MAP_GRAPH.nodes.length);
 
-    // Add in the header: a role by default, a name, Enter; the node is selected with its panel open.
+    // Add, floating on the stage: a role by default, a name, Enter; the node is selected with its panel open.
     await page.getByTestId("organization-map-add").click();
     await expect(page.getByTestId("organization-map-add-node-type").and(page.locator('[aria-checked="true"]'))).toHaveAttribute("data-type", "role");
     // The name holds the focus as the form opens, so the first keystroke is the name's.
