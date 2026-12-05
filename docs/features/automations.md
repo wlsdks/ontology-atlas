@@ -184,7 +184,7 @@ forgets it.
 
 ### The automation file (not yet reachable from a screen)
 
-Block automations (`docs/specs/2026-12-05-block-automations.md`) are files: `automations/<name>.md`
+Block automations (the plan of 2026-12-05, not yet merged) are files: `automations/<name>.md`
 at the root of the opened folder, in an organization folder and in a codebase folder alike. The
 codebase folder keeps them there too, not under `.ontology-atlas/`, because that folder is this
 computer's state and ignored by Git, and an automation is shared and reviewed like any other
