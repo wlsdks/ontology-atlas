@@ -351,8 +351,10 @@ function drawPose(rig, pose, shapes, props, art) {
     && x + sprite.w / 2 > left - DRAWN && x - sprite.w / 2 < left + paw.w + DRAWN && y + sprite.h / 2 > top - DRAWN && y - sprite.h / 2 < top + paw.h + DRAWN);
   for (const whisker of rig.whiskers) { const [x, y] = place(whisker.x, whisker.y); if (!underPaw(whisker, x, y)) markAt(whisker, x, y); }
 
+  // A prop held or written on sits under the paws that hold it, in front of the body.
+  for (const prop of props) if (prop.underPaws) prop.draw(canvas, size);
   for (const placed of placedFlippers) if (!placed.behind) drawFlipper(placed);
-  for (const prop of props) if (!prop.behind) prop.draw(canvas, size);
+  for (const prop of props) if (!prop.behind && !prop.underPaws) prop.draw(canvas, size);
   absorbCrumbs(canvas, size, rig.tailEdge + Math.min(0, slide));
   seal(canvas, size);
   return shapes.mirror ? mirrored(canvas, size) : canvas;
