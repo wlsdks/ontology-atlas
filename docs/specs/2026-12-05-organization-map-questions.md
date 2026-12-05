@@ -265,3 +265,25 @@ request that adds this plan.
   height (the stage is a landscape window). A title's room is estimated from its
   characters (wide from U+1100, narrow otherwise), so a run of wide Latin letters can
   overrun it.
+- 2026-12-05: the layout's second round. The real folder's 50 documents came out 3,896 by
+  836, a strip four and a half times as wide as high. A fixture of that shape (English,
+  generic names of the same lengths) is now a second golden, and the tests hold its
+  picture inside 1,800 by 1,100 and every fixture's between 1.2 and 2.2 times as wide as
+  high (200 units: 1.0 to 2.6); it now comes out about 1,700 by 1,080. Families stack into
+  bands: a placement is priced by the least 1.6:1 box holding the picture, so growing too
+  tall costs as growing too wide does, charged only beyond the room every group needs at
+  three-fifths full; spots are offered above and below placed groups, edges aligned, and
+  around the eight placed last; after placement each group slides toward the middle. A
+  family's row folds past max(1,400, share times the square root of all tiles' area): the
+  children that do not fit go, with their own children, to rows under the parent's, so a
+  child is never above its parent and never leaves its group, which replaces "a child unit
+  sits in its parent's row" for wide families. Both shares 1.6 and 2.0 are placed at three
+  fit prices, and the most compact placement wins, a quarter of its mean link length
+  counted against it. Tiles are tighter: each row only as high as its own members need,
+  the column offset the least at which every spoke clears every nearer mark (checked pair
+  by pair), and a unit's caption may pass under a neighbour's outer titles. A column holds
+  at most half the members rounded up (two while there are fewer than four). Documents with
+  no line line up along the lower or the right edge, whichever keeps the picture smaller.
+  The nearest-hub rule still holds everywhere and costs room: a band cannot come down over
+  a tall unit until its hubs are farther from that unit's top members than their own hub
+  is, so the fixture keeps about 190 instead of 80 under one of its top groups.

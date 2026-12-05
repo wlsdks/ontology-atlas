@@ -82,15 +82,24 @@ is `in`, and any other document's is the unit named by its first standing
 owner, doer, decider, promiser or wanter, or that role's unit; otherwise it
 has none. Each unit is a hub, its own documents standing above its mark in
 two columns, each on the side its lines leaving the unit pull toward, roles
-nearest, every row a step higher and a little further in, so the straight
-line from the hub to one of its documents passes no other one's mark or
-title. A top-level unit and the units below it by `part_of` form one row,
-the parent in the middle. Documents with no home that link each other
-gather around the most linked of them; one linked only into units sits near
-what it links, outside every group; those with no line wait in a row under
-the picture. Groups are placed one at a time, a fixed clear distance apart,
-where their lines to the groups already placed are shortest and fewest cross
-a third group, so the same folder gives the same picture on every computer.
+nearest, every row only as much higher as its documents need and a little
+further in, so the straight line from the hub to one of its documents passes
+no other one's mark or title. A top-level unit and the units below it by
+`part_of` form one band: a row with the parent in the middle, a unit's caption
+passing under its neighbour's outer titles. When that row would be wider than
+1,400 or a share of the square root of all the tiles' area (1.6 and 2.0 are
+both tried), the children that do not fit go, with their own children, to
+rows under the parent's. Documents with no home that link each other gather
+around the most linked of them; one linked only into units sits near what it
+links, outside every group; those with no line line up along the picture's
+lower or right edge, in a corner it leaves empty where there is one. Groups
+are placed one at a time, a fixed clear distance apart, beside, above or below
+the groups already placed, where their lines are shortest, fewest cross a
+third group and the picture stays nearest the stage's landscape shape; then
+each slides toward the middle as far as it can. Each way of folding is placed
+at three prices for outgrowing that shape and the most compact picture wins,
+so the same folder gives the same picture on every computer. A real folder of
+50 documents comes out about 1,700 by 1,080.
 A held position is kept exactly: the rest is laid out as if nothing were
 held, moved onto the held documents, and a free document that would land on
 one moves to the nearest free place. The answer says, per document, on
