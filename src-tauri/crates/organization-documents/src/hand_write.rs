@@ -548,9 +548,15 @@ pub fn new_relation(
         return Err(HandRefusal::When(when.to_string()));
     }
     let sentence = sentence_of(sentence)?;
+    // A name is free only when nothing is there and no document cites it: a cited note whose file
+    // is missing would make the new claim read as citing that missing source.
     let note = (1..=NAME_NUMBER_LIMIT)
         .map(|number| note_path(when, number))
-        .find(|path| !taken(path) && !folder.source_files.contains(path))
+        .find(|path| {
+            !taken(path)
+                && !folder.source_files.contains(path)
+                && !folder.sources.contains_key(path)
+        })
         .ok_or_else(|| HandRefusal::NoFreeName(note_path(when, 0)))?;
     let note_text = match &speaker {
         Some((_, title)) => format!("{when}{NOTE_HEADING_SEPARATOR}{title}\n\n{sentence}\n"),

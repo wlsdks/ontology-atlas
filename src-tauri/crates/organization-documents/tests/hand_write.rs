@@ -323,6 +323,31 @@ fn a_said_relation_onto_an_empty_claims_list_names_the_speaker_in_its_note() {
 }
 
 #[test]
+fn a_note_name_a_document_cites_is_not_given_again_while_its_file_is_missing() {
+    let folder = Folder::copy();
+    let request = said(VENDOR, "decided_by", FINANCE_LEAD);
+    let made = new_relation(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    std::fs::remove_file(folder.root.join(&made.note)).unwrap();
+    let after = folder.read();
+    assert!(!after.source_files.contains(&made.note));
+    assert!(after.sources.contains_key(&made.note));
+    let second = new_relation(
+        &after,
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    );
+    assert_eq!(second.unwrap().note, "sources/notes/2026-12-04-2.md");
+}
+
+#[test]
 fn a_document_made_by_hand_takes_a_relation_made_by_hand() {
     let folder = Folder::copy();
     let made = new_document(
