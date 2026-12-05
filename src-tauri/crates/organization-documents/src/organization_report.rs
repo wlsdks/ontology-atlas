@@ -172,12 +172,15 @@ pub struct Late {
     pub days_late: i64,
 }
 
-/// A reading's value and its day: never who read it nor its words.
+/// A reading's value, its day and how it is known: never who read it nor its words. The basis
+/// keeps two accounts of one value (said in a meeting, written in a tally) from reading as a
+/// change between them.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportValue {
     pub value: MeasureValue,
     pub when: String,
+    pub basis: shape::Basis,
 }
 
 /// A measure's standing target: the side it is met on, its value and the day it is judged.
@@ -358,6 +361,7 @@ fn measure_line(
         measure.readings.get(at).map(|reading| ReportValue {
             value: reading.value,
             when: reading.when.clone(),
+            basis: reading.basis,
         })
     };
     let last = measure.readings.len().checked_sub(1)?;
@@ -648,8 +652,12 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
             let paper = paper_out_of_date.get(&key).map_or(&[][..], Vec::as_slice);
             let differ = differs.contains(&key);
             // What a goal's units and seats want or oppose is an opinion: it appears only under
-            // the goals that pull, by that section's rule.
-            if (paper.is_empty() && !differ) || STANCES.contains(&relation.says.as_str()) {
+            // the goals that pull, by that section's rule. The order of steps is Flow's, never
+            // the report's.
+            if (paper.is_empty() && !differ)
+                || STANCES.contains(&relation.says.as_str())
+                || shape::is_order_word(kind, &relation.says)
+            {
                 continue;
             }
             let claims: Vec<(&Claim, bool)> = read

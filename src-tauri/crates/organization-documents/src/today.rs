@@ -86,6 +86,9 @@ pub struct NewSince {
     pub answers: Vec<NewAnswer>,
     /// How many answers arrived, shown or not.
     pub total: usize,
+    /// Every standing answer of the folder arrived in the window, as after a first read: nothing
+    /// older stands to tell the new from, so none of them is news.
+    pub every_answer_new: bool,
 }
 
 /// An open question with the seat that could answer it.
@@ -285,6 +288,7 @@ fn new_since(
     NewSince {
         from_first_read,
         since,
+        every_answer_new: !answers.is_empty() && answers.len() == certainty.len(),
         total: answers.len(),
         answers: shown_new(answers, risks),
     }
@@ -585,6 +589,20 @@ mod tests {
                 .filter_map(|promise| promise.due.as_deref())
                 .collect()
         })
+    }
+
+    #[test]
+    fn every_answer_is_new_only_when_no_older_answer_stands() {
+        let first_read = today_with(&["2026-12-15"], "2026-11-01");
+        assert_eq!(
+            (first_read.new.total, first_read.new.every_answer_new),
+            (4, true)
+        );
+        let nothing_new = today_with(&["2026-12-15"], "2026-11-02");
+        assert_eq!(
+            (nothing_new.new.total, nothing_new.new.every_answer_new),
+            (0, false)
+        );
     }
 
     #[test]

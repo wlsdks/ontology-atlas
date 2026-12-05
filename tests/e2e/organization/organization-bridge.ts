@@ -94,6 +94,18 @@ export type OrganizationMeasuresJson = {
 export const FIXTURE_REPORT_MEASURES = GOLDEN("organization-report-measures.json") as OrganizationReportJson;
 
 /**
+ * What `organization_flow` answers for the crate's flow fixture folder on 2026-12-10: its golden
+ * file, a process with a manual's five steps and an observed three, a process with one account,
+ * and a work with no steps.
+ */
+export const FIXTURE_FLOW = GOLDEN("organization-flow.json") as OrganizationFlowJson;
+
+export type OrganizationFlowJson = {
+  processes: Array<{ slug: string; title: string; steps: Array<{ slug: string; layer: number; onlyWritten: boolean; [key: string]: unknown }>; arrows: Array<{ from: string; to: string; bases: string[]; [key: string]: unknown }>; [key: string]: unknown }>;
+  withoutSteps: Array<{ slug: string; title: string }>;
+};
+
+/**
  * What `organization_today` and `organization_certainty` answer for the crate's Today fixture
  * folder (`tests/fixtures/today-folder`) on 2026-12-10, for a person who last looked on 2026-12-01
  * in the engineer's seat: its golden files, which hold every kind of risk, a promise past due, due
@@ -108,7 +120,7 @@ export type OrganizationTodayJson = {
   seat: TodayRef | null;
   risks: Array<{ kind: string; about: TodayRef[]; reasons: Array<{ slug: string; says: string; answer: string | null; to: string | null; step: string | null }>; ask: TodayRef[]; [key: string]: unknown }>;
   promises: Array<{ commitment: TodayRef; due: string | null; mine: string | null; [key: string]: unknown }>;
-  new: { since: string | null; fromFirstRead: boolean; answers: Array<{ document: TodayRef; says: string; step: string; arrived: string; [key: string]: unknown }>; total: number };
+  new: { since: string | null; fromFirstRead: boolean; answers: Array<{ document: TodayRef; says: string; step: string; arrived: string; [key: string]: unknown }>; total: number; everyAnswerNew: boolean };
   toAsk: { questions: Array<{ document: TodayRef; text: string; ask: TodayRef | null; onRisk: boolean }>; total: number; bySeat: Array<{ seat: TodayRef; count: number }> };
   calm: { nextDays: Array<Record<string, unknown>> } | null;
   [key: string]: unknown;
@@ -211,6 +223,8 @@ export type OrganizationBridgeWindow = {
     measures: OrganizationMeasuresJson;
     /** While true, every `organization_measures` read fails. */
     measuresFail: boolean;
+    /** What `organization_flow` answers. */
+    flow: OrganizationFlowJson;
     /** What `organization_today` answers. */
     today: OrganizationTodayJson;
     /** The `since` and `seat` of every `organization_today` read, in order. */
@@ -243,6 +257,8 @@ export interface OrganizationBridgeOptions {
   measures?: OrganizationMeasuresJson;
   /** Every `organization_measures` read fails until `letMeasuresRead`. */
   measuresFail?: boolean;
+  /** Defaults to the crate's golden flow of its flow fixture folder. */
+  flow?: OrganizationFlowJson;
   /** Defaults to the crate's golden Today of its Today fixture folder. */
   today?: OrganizationTodayJson;
   /** Defaults to the crate's golden certainty of its Today fixture folder. */
@@ -265,12 +281,12 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail, todayAnswer, certainty }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail, flow, todayAnswer, certainty }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __desktopFake?: { list(root: string): string[] | null };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, handWrites: [], undoRefused: false, today: todayAnswer, todayReads: [], certainty };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, handWrites: [], undoRefused: false, flow, today: todayAnswer, todayReads: [], certainty };
     /*
      * The shape's linking relations (`shape.rs` `RELATIONS`, the rows whose answer is a document):
      * what `organization_relation_choices` answers, in the table's order.
@@ -280,10 +296,12 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       ["unit", "part_of", ["unit"]], ["role", "in", ["unit"]], ["role", "reports_to", ["role"]],
       ["system", "owned_by", UNIT_OR_ROLE], ["system", "access_granted_by", UNIT_OR_ROLE],
       ["work", "done_by", UNIT_OR_ROLE], ["work", "uses", ["system"]], ["work", "needs", ["decision"]],
+      ["work", "part_of", ["work"]], ["work", "then", ["work"]],
       ["decision", "decided_by", UNIT_OR_ROLE], ["decision", "about", ["work", "system", "goal"]],
       ["commitment", "promised_by", UNIT_OR_ROLE], ["commitment", "promised_to", UNIT_OR_ROLE],
       ["commitment", "about", ["system", "work", "decision", "goal"]],
       ["goal", "wanted_by", UNIT_OR_ROLE], ["goal", "opposed_by", UNIT_OR_ROLE], ["goal", "pulls_against", ["goal"]],
+      ["goal", "changes", ["work"]],
     ];
     const FOLDERS: Record<string, string> = { unit: "units", role: "roles", system: "systems", work: "work", decision: "decisions", commitment: "commitments", goal: "goals" };
     const refuse = (reason: string) => new Promise((_, reject) => setTimeout(() => reject(reason), 40));
@@ -574,6 +592,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         if (state.measuresFail) return new Promise((_, reject) => setTimeout(() => reject("io: the folder could not be read"), 40));
         return later(structuredClone(state.measures));
       }
+      if (command === "organization_flow") return later(structuredClone(state.flow));
       if (command === "organization_deliverables") {
         const { items, documents } = state.deliverables;
         return later(structuredClone({ items, documents: items.flatMap((item) => (documents[item.path] ? [documents[item.path]] : [])) }));
@@ -660,6 +679,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     mapGraph: options.mapGraph ?? FIXTURE_MAP_GRAPH,
     measures: options.measures ?? FIXTURE_MEASURES,
     measuresFail: options.measuresFail ?? false,
+    flow: options.flow ?? FIXTURE_FLOW,
     todayAnswer: options.today ?? FIXTURE_TODAY,
     certainty: options.certainty ?? FIXTURE_CERTAINTY,
   });

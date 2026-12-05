@@ -35,6 +35,14 @@ describe('a hand write refused', () => {
     expect(readHandRefusal('organization-hand-title: empty').taken).toBeNull();
   });
 
+  it.each([
+    ['organization-hand-judged: part-of-ring organization/work/handle-a-damage-claim claim 2', 'partOfRing'],
+    ['organization-hand-judged: then-across-processes organization/work/enter-the-details claim 3', 'thenAcrossProcesses'],
+    ['organization-hand-judged: quote-not-found claims[0].quote; then-with-own-process organization/work/check claim 2', 'thenWithOwnProcess'],
+  ])('tells the order rule %s in its own words beside the relation', (raw, sentence) => {
+    expect(readHandRefusal(raw)).toEqual({ sentence, field: 'relation', code: null, taken: null });
+  });
+
   it('reads the judge and any unknown code as the general sentence with the raw code beside it', () => {
     const judged = 'organization-hand-judged: claims[0].quote quote-not-found';
     expect(readHandRefusal(judged)).toEqual({ sentence: 'general', field: 'general', code: judged, taken: null });

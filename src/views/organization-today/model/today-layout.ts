@@ -3,6 +3,7 @@ import type {
   OrganizationDocumentRef,
   OrganizationRisk,
   OrganizationToday,
+  RiskKind,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 /*
@@ -18,24 +19,70 @@ export function riskMarkStep(risk: OrganizationRisk): CertaintyStep | null {
   return WEAKEST_FIRST.find((step) => steps.has(step)) ?? null;
 }
 
-/** The one clause of why a risk's row says, chosen from the risk's own values. */
-export type RiskWhy =
-  | { kind: 'late'; days: number }
-  | { kind: 'soon'; days: number }
-  | { kind: 'differ'; answers: string[] }
-  | { kind: 'unknown'; says: string }
-  | { kind: 'rests'; count: number }
-  | { kind: 'answer'; says: string; answer: string };
+/**
+ * The parts of the one sentence that says why a risk matters, one shape per kind of sentence, every
+ * part one of the risk's own values: what it is about, the relation in question, what rests on it
+ * and how many, the answers that differ. The words put them into one message per shape and locale.
+ */
+export type RiskSentence =
+  | { kind: 'late'; subject: string; days: number }
+  | { kind: 'soon'; subject: string; days: number }
+  | { kind: 'unknown'; subject: string; works: string; more: number; says: string }
+  | { kind: 'differ'; subject: string; works: string; more: number; says: string; answers: string[] }
+  | { kind: 'opposedBy'; subject: string; opposers: string[] }
+  | { kind: 'pulls'; subject: string; other: string }
+  | { kind: 'oneSeat'; subject: string; count: number }
+  | { kind: 'thin'; subject: string; count: number; says: string; answer: string };
 
-export function riskWhy(risk: OrganizationRisk): RiskWhy | null {
-  if (risk.daysLate !== null) return { kind: 'late', days: risk.daysLate };
-  if (risk.daysUntil !== null) return { kind: 'soon', days: risk.daysUntil };
-  const differing = risk.reasons.filter((reason) => reason.step === 'differ' && reason.answer !== null);
-  if (differing.length > 1) return { kind: 'differ', answers: differing.map((reason) => reason.answer!) };
-  if (risk.kind === 'oneSeat') return { kind: 'rests', count: risk.reasons.length };
-  const first = risk.reasons[0];
+const titleOf = (ref: OrganizationDocumentRef | undefined) => (ref ? ref.title || ref.slug : '');
+
+/**
+ * Why `risk` matters, as the parts of one sentence; `null` when the risk lacks a part its sentence
+ * needs. A place on the path whose accounts differ says so before one nobody answers.
+ */
+export function riskSentence(risk: OrganizationRisk): RiskSentence | null {
+  const [first, ...rest] = risk.about;
+  const subject = titleOf(first);
   if (!first) return null;
-  return first.answer === null ? { kind: 'unknown', says: first.says } : { kind: 'answer', says: first.says, answer: first.answer };
+  switch (risk.kind) {
+    case 'blocked':
+      if (risk.daysLate !== null) return { kind: 'late', subject, days: risk.daysLate };
+      return risk.daysUntil === null ? null : { kind: 'soon', subject, days: risk.daysUntil };
+    case 'differingOnPath': {
+      const [work, ...more] = rest;
+      if (!work) return null;
+      const place = { subject, works: titleOf(work), more: more.length };
+      const differing = risk.reasons.filter((reason) => reason.step === 'differ' && reason.answer !== null);
+      if (differing.length > 1) return { kind: 'differ', ...place, says: differing[0]!.says, answers: differing.map((reason) => reason.answer!) };
+      const unknown = risk.reasons.find((reason) => reason.answer === null);
+      return unknown ? { kind: 'unknown', ...place, says: unknown.says } : null;
+    }
+    case 'opposed': {
+      const other = rest[0];
+      if (other) return { kind: 'pulls', subject, other: titleOf(other) };
+      const opposers = risk.reasons.flatMap((reason) => (reason.answer === null ? [] : [reason.answer]));
+      return opposers.length > 0 ? { kind: 'opposedBy', subject, opposers } : null;
+    }
+    case 'oneSeat':
+      return rest.length > 0 ? { kind: 'oneSeat', subject, count: rest.length } : null;
+    case 'thinLoadBearing': {
+      const thin = risk.reasons.find((reason) => reason.step === 'thin' && reason.answer !== null);
+      return thin ? { kind: 'thin', subject, count: risk.linkedFrom, says: thin.says, answer: thin.answer! } : null;
+    }
+  }
+}
+
+/** The name a risk's kind goes by: a blocked promise not yet past due is named as due soon, not as late. */
+export function riskLabel(risk: OrganizationRisk): RiskKind | 'blockedSoon' {
+  return risk.kind === 'blocked' && risk.daysLate === null ? 'blockedSoon' : risk.kind;
+}
+
+/** The next move a risk's sentence ends with: the seats to ask, the person themselves, or none computed. */
+export type RiskNext = { kind: 'ask'; seats: string[] } | { kind: 'yours' } | null;
+
+export function riskNext(risk: OrganizationRisk): RiskNext {
+  if (risk.ask.length > 0) return { kind: 'ask', seats: risk.ask.map(titleOf) };
+  return risk.mine ? { kind: 'yours' } : null;
 }
 
 /** One party of a promise: its title, or the person themselves when it is their seat. */
@@ -51,15 +98,28 @@ export function partiesOf(refs: readonly OrganizationDocumentRef[], seat: Organi
 
 type NewAnswer = OrganizationToday['new']['answers'][number];
 
-/** A new answer and whether it opens its document's group: the document's title shows on that row only. */
-export interface NewRow {
-  answer: NewAnswer;
-  opensGroup: boolean;
+/** One document's new answers, under its title once. */
+export interface NewGroup {
+  document: OrganizationDocumentRef;
+  answers: NewAnswer[];
 }
 
-/** The crate's new answers, already grouped by document, marked where each group opens. */
-export function newRows(answers: readonly NewAnswer[]): NewRow[] {
-  return answers.map((answer, index) => ({ answer, opensGroup: index === 0 || answers[index - 1]!.document.slug !== answer.document.slug }));
+/** The crate's new answers by document, each document where its first answer stands, its answers in their order. */
+export function newGroups(answers: readonly NewAnswer[]): NewGroup[] {
+  const groups = new Map<string, NewGroup>();
+  for (const answer of answers) {
+    const group = groups.get(answer.document.slug);
+    if (group) group.answers.push(answer);
+    else groups.set(answer.document.slug, { document: answer.document, answers: [answer] });
+  }
+  return [...groups.values()];
+}
+
+type TodayQuestion = OrganizationToday['toAsk']['questions'][number];
+
+/** The questions to ask others, and apart from them those asked of the person's own seat, each in the crate's order. */
+export function splitQuestions(questions: readonly TodayQuestion[]): { toOthers: TodayQuestion[]; mine: TodayQuestion[] } {
+  return { toOthers: questions.filter((question) => !question.mine), mine: questions.filter((question) => question.mine) };
 }
 
 /** The row a key moves to among `count` rows of one section; `null` for a key that walks nothing. */

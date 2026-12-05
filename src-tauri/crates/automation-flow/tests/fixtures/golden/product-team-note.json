@@ -1,0 +1,224 @@
+{
+  "automation": {
+    "blocks": [
+      {
+        "id": "friday",
+        "step": {
+          "kind": "start",
+          "when": {
+            "choice": "atSetTimes",
+            "schedule": {
+              "at": {
+                "hour": 16,
+                "minute": 0
+              },
+              "every": "week",
+              "on": "friday"
+            }
+          }
+        }
+      },
+      {
+        "id": "week",
+        "step": {
+          "kind": "read",
+          "what": {
+            "choice": "newSources"
+          }
+        }
+      },
+      {
+        "id": "asks",
+        "step": {
+          "bot": null,
+          "instruction": "From this week's sources, list what customers asked the product to do or change. Name the\ncustomer, quote the request and say how often it came up.",
+          "kind": "aiStep",
+          "result": "list",
+          "title": "Collect what customers asked for"
+        }
+      },
+      {
+        "id": "empty",
+        "step": {
+          "kind": "branch",
+          "test": {
+            "choice": "listEmpty",
+            "subject": "asks"
+          }
+        }
+      },
+      {
+        "id": "note",
+        "step": {
+          "content": [
+            {
+              "pick": "asks"
+            }
+          ],
+          "kind": "make",
+          "what": {
+            "choice": "deliverableDraft",
+            "title": [
+              {
+                "literal": "Note for the product team"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "ask",
+        "step": {
+          "kind": "askMe",
+          "question": [
+            {
+              "literal": "Send this note to the product team?"
+            }
+          ]
+        }
+      },
+      {
+        "id": "post",
+        "step": {
+          "action": "sendToAddress",
+          "connection": "product team chat",
+          "kind": "connect",
+          "text": [
+            {
+              "pick": "note"
+            }
+          ],
+          "tries": 0
+        }
+      }
+    ],
+    "lines": [
+      {
+        "exit": "next",
+        "from": "friday",
+        "to": "week"
+      },
+      {
+        "exit": "next",
+        "from": "week",
+        "to": "asks"
+      },
+      {
+        "exit": "next",
+        "from": "asks",
+        "to": "empty"
+      },
+      {
+        "exit": "no",
+        "from": "empty",
+        "to": "note"
+      },
+      {
+        "exit": "next",
+        "from": "note",
+        "to": "ask"
+      },
+      {
+        "exit": "next",
+        "from": "ask",
+        "to": "post"
+      }
+    ],
+    "notes": "",
+    "title": "A note for the product team"
+  },
+  "layout": {
+    "layers": [
+      [
+        "friday"
+      ],
+      [
+        "week"
+      ],
+      [
+        "asks"
+      ],
+      [
+        "empty"
+      ],
+      [
+        "note"
+      ],
+      [
+        "ask"
+      ],
+      [
+        "post"
+      ]
+    ]
+  },
+  "sentence": {
+    "aiSteps": [
+      {
+        "block": "asks",
+        "bot": null,
+        "title": "Collect what customers asked for"
+      }
+    ],
+    "branches": [
+      {
+        "block": "empty",
+        "no": [
+          {
+            "asksFirst": false,
+            "block": "note",
+            "forEach": null,
+            "part": "made",
+            "what": {
+              "choice": "deliverableDraft",
+              "title": [
+                {
+                  "literal": "Note for the product team"
+                }
+              ]
+            }
+          },
+          {
+            "asksFirst": true,
+            "block": "post",
+            "forEach": null,
+            "part": "sent",
+            "to": {
+              "connection": "product team chat",
+              "via": "connection"
+            }
+          }
+        ],
+        "test": {
+          "choice": "listEmpty",
+          "subject": "asks"
+        },
+        "yes": []
+      }
+    ],
+    "ends": [],
+    "reads": [
+      {
+        "block": "week",
+        "what": {
+          "choice": "newSources"
+        }
+      }
+    ],
+    "start": {
+      "block": "friday",
+      "when": {
+        "choice": "atSetTimes",
+        "schedule": {
+          "at": {
+            "hour": 16,
+            "minute": 0
+          },
+          "every": "week",
+          "on": "friday"
+        }
+      }
+    }
+  },
+  "state": "judged"
+}

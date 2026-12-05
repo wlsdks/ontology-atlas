@@ -15,11 +15,13 @@
       "unit": "days",
       "baseline": {
         "value": 14,
-        "when": "2026-11-10"
+        "when": "2026-11-10",
+        "basis": "said"
       },
       "latest": {
         "value": 11.2,
-        "when": "2026-12-19"
+        "when": "2026-12-19",
+        "basis": "seen"
       },
       "target": {
         "bound": "at_most",
@@ -29,7 +31,8 @@
       "verdict": "not-yet",
       "verdictValue": {
         "value": 11.2,
-        "when": "2026-12-19"
+        "when": "2026-12-19",
+        "basis": "seen"
       },
       "gap": 1.2,
       "reason": null,
@@ -60,17 +63,20 @@
       "unit": "%",
       "baseline": {
         "value": 61,
-        "when": "2026-11-12"
+        "when": "2026-11-12",
+        "basis": "seen"
       },
       "latest": {
         "value": 64,
-        "when": "2026-12-19"
+        "when": "2026-12-19",
+        "basis": "seen"
       },
       "target": null,
       "verdict": "no-target",
       "verdictValue": {
         "value": 64,
-        "when": "2026-12-19"
+        "when": "2026-12-19",
+        "basis": "seen"
       },
       "gap": null,
       "reason": null,
@@ -91,11 +97,13 @@
       "unit": "claims",
       "baseline": {
         "value": 120,
-        "when": "2026-11-12"
+        "when": "2026-11-12",
+        "basis": "seen"
       },
       "latest": {
         "value": 80,
-        "when": "2026-12-08"
+        "when": "2026-12-08",
+        "basis": "seen"
       },
       "target": {
         "bound": "at_most",
@@ -105,7 +113,8 @@
       "verdict": "met",
       "verdictValue": {
         "value": 80,
-        "when": "2026-12-08"
+        "when": "2026-12-08",
+        "basis": "seen"
       },
       "gap": null,
       "reason": null,
@@ -133,11 +142,13 @@
       "unit": "hours",
       "baseline": {
         "value": 70,
-        "when": "2026-11-05"
+        "when": "2026-11-05",
+        "basis": "seen"
       },
       "latest": {
         "value": 40,
-        "when": "2026-12-10"
+        "when": "2026-12-10",
+        "basis": "seen"
       },
       "target": {
         "bound": "at_most",
@@ -147,7 +158,8 @@
       "verdict": "cannot-say",
       "verdictValue": {
         "value": 40,
-        "when": "2026-12-10"
+        "when": "2026-12-10",
+        "basis": "seen"
       },
       "gap": null,
       "reason": {
@@ -177,7 +189,8 @@
       "unit": "%",
       "baseline": {
         "value": 52,
-        "when": "2026-12-10"
+        "when": "2026-12-10",
+        "basis": "seen"
       },
       "latest": null,
       "target": {
@@ -188,7 +201,8 @@
       "verdict": "cannot-say",
       "verdictValue": {
         "value": 52,
-        "when": "2026-12-10"
+        "when": "2026-12-10",
+        "basis": "seen"
       },
       "gap": null,
       "reason": {
@@ -218,11 +232,13 @@
       "unit": "complaints",
       "baseline": {
         "value": 40,
-        "when": "2026-11-02"
+        "when": "2026-11-02",
+        "basis": "seen"
       },
       "latest": {
         "value": 35,
-        "when": "2026-12-12"
+        "when": "2026-12-12",
+        "basis": "seen"
       },
       "target": {
         "bound": "at_most",
@@ -232,7 +248,8 @@
       "verdict": "not-met",
       "verdictValue": {
         "value": 35,
-        "when": "2026-12-12"
+        "when": "2026-12-12",
+        "basis": "seen"
       },
       "gap": 10,
       "reason": null,
@@ -260,11 +277,13 @@
       "unit": "%",
       "baseline": {
         "value": 48,
-        "when": "2026-11-01"
+        "when": "2026-11-01",
+        "basis": "seen"
       },
       "latest": {
         "value": 55,
-        "when": "2026-11-15"
+        "when": "2026-11-15",
+        "basis": "seen"
       },
       "target": {
         "bound": "at_least",
@@ -274,7 +293,8 @@
       "verdict": "not-read-since",
       "verdictValue": {
         "value": 55,
-        "when": "2026-11-15"
+        "when": "2026-11-15",
+        "basis": "seen"
       },
       "gap": null,
       "reason": null,
@@ -302,11 +322,13 @@
       "unit": null,
       "baseline": {
         "value": 300,
-        "when": "2026-11-03"
+        "when": "2026-11-03",
+        "basis": "seen"
       },
       "latest": {
         "value": 210,
-        "when": "2026-12-15"
+        "when": "2026-12-15",
+        "basis": "seen"
       },
       "target": {
         "bound": "at_most",
@@ -316,7 +338,8 @@
       "verdict": "cannot-say",
       "verdictValue": {
         "value": 210,
-        "when": "2026-12-15"
+        "when": "2026-12-15",
+        "basis": "seen"
       },
       "gap": null,
       "reason": {

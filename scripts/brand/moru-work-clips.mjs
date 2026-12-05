@@ -127,6 +127,67 @@ const NOTICE = {
     '  #  #  #  ',
   ],
 };
+/** An upright notepad: ivory paper in a muted board, so it reads against the ivory belly it is held before. */
+const NOTEPAD = [
+  'mmmmmm',
+  'm....m',
+  'm....m',
+  'm....m',
+  'm....m',
+  'm....m',
+  'm....m',
+  'mmmmmm',
+];
+/** One jotted line on the notepad's paper. */
+const JOTTED = ['iiii'];
+/** Two sheets of one account told twice: the second has a shorter line and a block where the first has a line. */
+const SHEETS = {
+  first: [
+    '......',
+    '.iiii.',
+    '......',
+    '.iiii.',
+    '......',
+    '.iii..',
+    '......',
+  ],
+  second: [
+    '......',
+    '.iiii.',
+    '......',
+    '.ii...',
+    '......',
+    '.mmm..',
+    '......',
+  ],
+};
+/** A pin board with one note already on it, and the note Moru pins: ivory with an indigo pin. */
+const PIN_BOARD = [
+  'mmmmmmmmm',
+  'mmmmm...m',
+  'mmmmm...m',
+  'mmmmm...m',
+  'mmmmmmmmm',
+  'mmmmmmmmm',
+  'mmmmmmmmm',
+  'mmmmmmmmm',
+  'mmmmmmmmm',
+];
+const NOTE = ['.i.', '...', '...'];
+/** A small board of two boxes joined by a line, the shape of a relation and nothing more. */
+const BOXES_BOARD = [
+  '.........',
+  '.iii.....',
+  '.iii.....',
+  '.iii.....',
+  '..m......',
+  '..mmmm...',
+  '.....m...',
+  '....iii..',
+  '....iii..',
+  '....iii..',
+  '.........',
+];
 const KNOB = [' ii ', 'iiii', 'iiii', ' ii '];
 const PLATE = ['sssssssss'];
 
@@ -154,6 +215,12 @@ function art({ pixelMap, stamp, snap, rig, INK, MUTED, INDIGO, STONE, IVORY }) {
     flippers: { raised: pixelMap(PAW, { i: INDIGO, m: MUTED }, 5, 5) },
     crate: pixelMap(CRATE, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
     laptop: pixelMap(LAPTOP, { m: MUTED, '.': IVORY }, UNIT, RING),
+    notepad: pixelMap(NOTEPAD, { m: MUTED, '.': IVORY }, UNIT, RING),
+    jotted: pixelMap(JOTTED, { i: INDIGO }, UNIT),
+    sheets: maps(SHEETS, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
+    pinBoard: pixelMap(PIN_BOARD, { m: MUTED, '.': IVORY }, UNIT, RING),
+    note: pixelMap(NOTE, { '.': IVORY, i: INDIGO }, UNIT, RING),
+    boxesBoard: pixelMap(BOXES_BOARD, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
     snore: maps(SNORE, { z: INDIGO }, UNIT),
     spark: maps(SPARK, { '#': INDIGO }, UNIT),
     puff: maps(PUFF, { '#': INDIGO }, UNIT),
@@ -163,8 +230,8 @@ function art({ pixelMap, stamp, snap, rig, INK, MUTED, INDIGO, STONE, IVORY }) {
   };
 }
 
-/** A drawing placed by its left and top, in front of Moru unless `behind`. */
-const placed = (art, sprite, left, top, { behind = false, only } = {}) => ({ behind, draw: (canvas, size) => art.stamp(canvas, size, sprite, art.snap(left), art.snap(top), only) });
+/** A drawing placed by its left and top, in front of Moru unless `behind`, and under the front paws when `underPaws`. */
+const placed = (art, sprite, left, top, { behind = false, underPaws = false, only } = {}) => ({ behind, underPaws, draw: (canvas, size) => art.stamp(canvas, size, sprite, art.snap(left), art.snap(top), only) });
 /** Where the top of Moru's head is in a pose. */
 const crownOf = (pose, { rig }) => ({ x: rig.centre + (rig.crownX - rig.centre) * pose.wide * (1 - pose.bulge) + pose.lean + pose.bend + pose.slide, y: rig.floor - (rig.floor - rig.crown) * pose.tall - pose.lift });
 
@@ -615,4 +682,197 @@ const DESK_TYPE = {
   props: [(pose, shapes, index, art) => pose.lap > 0.02 ? [placed(art, art.laptop, LAPTOP_LEFT, art.rig.ground - art.snap(pose.lap * art.laptop.h), { only: (x, y) => y < art.rig.ground })] : []],
 };
 
-export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT] };
+/** Props of the organization clips rise from the floor line, so each opens and closes on the neutral pose. */
+const aboveFloor = art => (x, y) => y < art.rig.ground;
+const rising = (art, sprite, left, share) => [left, art.rig.ground - art.snap(share * sprite.h)];
+
+/** The notepad's left edge, and how high the near paw holds it off the floor line, before the belly. */
+const PAD_LEFT = 150;
+const PAD_HELD = 14;
+const AT_PAD = { pad: 1, faceX: 6, faceY: 2, gazeX: 3, gazeY: 2, rightX: -8, rightY: -8 };
+/** Looking up and away, toward whoever is talking. */
+const LISTEN = { pad: 1, faceX: -6, faceY: -6, gazeX: -3, lean: -3, tall: 1.03, wide: 0.98 };
+const JOT = { ...AT_PAD, leftX: 24, leftY: -24, tail: 4 };
+const JOT_DOWN = { ...AT_PAD, leftX: 26, leftY: -16, faceY: 4, tall: 0.99, tail: 0 };
+const NOTEPAD_JOT = {
+  id: 'notepad-jot',
+  label: 'Notepad jot',
+  context: 'Conversation panel, organization folder: the agent reads. A notepad comes up in front of Moru; it listens, nods and jots a line at a time, then lets the pad down. It claims nothing about what was read.',
+  frames: 24,
+  durationsMs: [360, 120, 110, 160, 260, 180, 160, 200, 180, 120, 150, 140, 240, 160, 180, 180, 130, 200, 220, 160, 120, 110, 130, 500],
+  rest: { pad: 0, lines: 0 },
+  keys: [
+    { at: 1, pose: { faceX: 4, faceY: 1, gazeX: 3, pad: 0.35, tall: 0.99, wide: 1.01 }, ease: 'out' },
+    { at: 2, pose: { ...AT_PAD, pad: 0.7, tail: 6 } },
+    { at: 3, pose: { ...AT_PAD, tail: 2 } },
+    { at: 4, pose: { ...LISTEN, tail: 6 } },
+    { at: 5, pose: { ...LISTEN, faceY: -2, tall: 1.01, tail: 2 }, shapes: BLINK },
+    { at: 6, pose: { ...LISTEN, tail: 4 } },
+    { at: 7, pose: { ...LISTEN, faceY: -3, tall: 1.02, tail: 6 } },
+    { at: 8, pose: JOT, shapes: STRUCK },
+    { at: 9, pose: { ...JOT_DOWN, lines: 1 }, shapes: STRUCK },
+    { at: 10, pose: { ...JOT, lines: 1 }, shapes: STRUCK },
+    { at: 11, pose: { ...JOT_DOWN, lines: 2 }, shapes: { ...BLINK, ...STRUCK } },
+    { at: 12, pose: { ...LISTEN, lines: 2, tail: 6 } },
+    { at: 13, pose: { ...LISTEN, lines: 2, faceY: -2, tall: 1.01, tail: 2 }, shapes: BLINK },
+    { at: 14, pose: { ...LISTEN, lines: 2, tail: 4 } },
+    { at: 15, pose: { ...JOT, lines: 2 }, shapes: STRUCK },
+    { at: 16, pose: { ...JOT_DOWN, lines: 3 }, shapes: STRUCK },
+    { at: 17, pose: { ...JOT, lines: 3, tail: 6 }, shapes: { ...GLAD, ...STRUCK } },
+    { at: 18, pose: { ...AT_PAD, lines: 3, tail: 2 }, shapes: GLAD },
+    { at: 19, pose: { ...AT_PAD, lines: 3, tail: 6 } },
+    { at: 20, pose: { faceX: 4, gazeX: 2, pad: 0.6, lines: 3, tail: 4 } },
+    { at: 21, pose: { faceX: 2, pad: 0.25, lines: 3, tail: 2 } },
+    { at: 22, pose: { tall: 0.99, wide: 1.01, lines: 3 } },
+  ],
+  // The pad rises from the floor line in front of the near flank; each jotted line stays once written.
+  props: [(pose, shapes, index, art) => {
+    if (pose.pad <= 0.02) return [];
+    const [left, rise] = rising(art, art.notepad, PAD_LEFT, pose.pad), only = aboveFloor(art), top = rise - art.snap(PAD_HELD * pose.pad);
+    return [
+      placed(art, art.notepad, left, top, { underPaws: true, only }),
+      ...Array.from({ length: Math.round(pose.lines) }, (_, line) => placed(art, art.jotted, left + RING + UNIT, top + RING + UNIT * (2 + 2 * line), { underPaws: true, only })),
+    ];
+  }],
+};
+
+/** Where each sheet stands, by its left edge: in front of each flank. */
+const SHEET_LEFT = { first: 84, second: 170 };
+const HOLDING = { sheets: 1, held: 1, leftX: -6, leftY: -20, rightX: -4, rightY: -20 };
+const AT_FIRST = { ...HOLDING, faceX: -8, gazeX: -4, lean: -4, tall: 1.02, wide: 0.99 };
+const AT_SECOND = { ...HOLDING, faceX: 8, gazeX: 4, lean: 4, tall: 1.02, wide: 0.99 };
+const TWO_SHEETS = {
+  id: 'two-sheets',
+  label: 'Two sheets',
+  context: 'Conversation panel, organization folder: the agent searches or compares. Moru holds up two sheets that tell one account differently and looks from one to the other. It claims no finding.',
+  frames: 24,
+  durationsMs: [360, 120, 120, 140, 160, 260, 220, 140, 280, 220, 140, 260, 160, 120, 300, 180, 240, 160, 200, 140, 120, 110, 130, 500],
+  rest: { sheets: 0, held: 0 },
+  keys: [
+    { at: 1, pose: { sheets: 0.35, tall: 0.98, wide: 1.01, faceY: 2 }, ease: 'out' },
+    { at: 2, pose: { sheets: 0.7, faceY: 3 } },
+    { at: 3, pose: { sheets: 1, faceY: 2, leftX: -12, rightX: 8, leftY: -4, rightY: -4 } },
+    { at: 4, pose: { ...HOLDING, faceY: -2, tall: 1.02, tail: 6 } },
+    { at: 5, pose: { ...AT_FIRST, tail: 4 } },
+    { at: 7, pose: { ...AT_FIRST, tail: 8 }, shapes: BLINK },
+    { at: 8, pose: { ...AT_SECOND, tail: 4 }, ease: 'inOut' },
+    { at: 10, pose: { ...AT_SECOND, tail: 6 } },
+    { at: 11, pose: { ...AT_FIRST, tail: 2 } },
+    { at: 12, pose: { ...AT_FIRST, faceY: -2, tail: 6 } },
+    { at: 13, pose: { ...AT_SECOND, tail: 4 }, shapes: BLINK },
+    { at: 14, pose: { ...AT_SECOND, cant: 2, bend: 2, tail: 8 } },
+    { at: 16, pose: { ...AT_SECOND, cant: 2, bend: 2, tail: 4 } },
+    { at: 17, pose: { ...HOLDING, faceY: 2, tail: 2 }, shapes: { eyes: 'half' } },
+    { at: 18, pose: { ...HOLDING, faceY: 0, tail: 6 } },
+    { at: 19, pose: { sheets: 1, held: 0.4, leftX: -12, rightX: 8, leftY: -4, rightY: -4, tail: 2 } },
+    { at: 20, pose: { sheets: 0.65 } },
+    { at: 21, pose: { sheets: 0.3, tall: 0.99 } },
+    { at: 22, pose: { tall: 0.99, wide: 1.01 } },
+  ],
+  // Each sheet rises from the floor line in front of a flank, then is lifted by the paw under it.
+  props: [(pose, shapes, index, art) => {
+    if (pose.sheets <= 0.02) return [];
+    const only = aboveFloor(art);
+    return Object.entries(SHEET_LEFT).map(([name, left]) => {
+      const sheet = art.sheets[name], [x, top] = rising(art, sheet, left, pose.sheets);
+      return placed(art, sheet, x, top - art.snap(pose.held * 22), { only });
+    });
+  }],
+};
+
+/** The board's left edge and its floor slot: in front of the near flank, as the crate's slot is. */
+const BOARD_LEFT = 200;
+const BOARD_SLOT = { centre: 223, squares: 12 };
+const AT_BOARD = { faceX: 6, faceY: 1, gazeX: 3, board: 1, slot: 1 };
+/** Where the new note goes on the pin board: low on the side nearest Moru, below and left of the one already there. */
+const PINNED = { noteX: BOARD_LEFT + UNIT };
+const PIN_NOTE = {
+  id: 'pin-note',
+  label: 'Pin note',
+  context: 'Conversation panel, organization folder: the agent writes. A pin board comes up beside Moru; it pins a note beside one already there and pats it down. It claims nothing about what was written.',
+  frames: 24,
+  durationsMs: [360, 120, 120, 140, 150, 130, 130, 150, 200, 110, 110, 180, 200, 160, 240, 260, 160, 200, 140, 120, 110, 110, 130, 500],
+  rest: { board: 0, slot: 0, note: 0, noteX: 168, noteY: 20 },
+  keys: [
+    { at: 1, pose: { faceX: 4, gazeX: 2, slot: 0.5, tall: 0.99, wide: 1.01 }, ease: 'out' },
+    { at: 2, pose: { ...AT_BOARD, board: 0.5, tail: 4 } },
+    { at: 3, pose: { ...AT_BOARD, tail: 6 } },
+    { at: 4, pose: { ...AT_BOARD, rightX: -10, rightY: -12, note: 1, noteX: 168, noteY: 20, tail: 2 }, shapes: BLINK },
+    { at: 5, pose: { ...AT_BOARD, rightX: -8, rightY: -20, note: 1, noteX: 180, noteY: 14, tall: 1.02, tail: 4 } },
+    { at: 6, pose: { ...AT_BOARD, rightX: -4, rightY: -18, note: 1, noteX: 194, noteY: 20, tall: 1.03, tail: 6 } },
+    { at: 7, pose: { ...AT_BOARD, ...PINNED, rightX: 0, rightY: -14, note: 2, bend: 3, cant: 1, tall: 1.02 }, shapes: EFFORT },
+    { at: 8, pose: { ...AT_BOARD, ...PINNED, rightX: 2, rightY: -14, note: 2, bend: 5, cant: 2, tail: 8 }, shapes: EFFORT },
+    { at: 9, pose: { ...AT_BOARD, ...PINNED, rightX: -4, rightY: -14, note: 2, bend: 2, tail: 4 } },
+    { at: 10, pose: { ...AT_BOARD, ...PINNED, rightX: 2, rightY: -14, note: 2, bend: 4, cant: 1, tail: 8 }, shapes: BLINK },
+    { at: 11, pose: { ...AT_BOARD, ...PINNED, rightX: -6, rightY: -6, note: 2, tail: 4 } },
+    { at: 12, pose: { ...AT_BOARD, ...PINNED, note: 2, tall: 1.02, tail: 8 }, shapes: GLAD },
+    { at: 13, pose: { ...AT_BOARD, ...PINNED, note: 2, faceY: 3, tall: 0.98, wide: 1.02, tail: 2 }, shapes: GLAD },
+    { at: 14, pose: { ...AT_BOARD, ...PINNED, note: 2, faceX: 0, gazeX: 0, faceY: 0, tail: 6 } },
+    { at: 16, pose: { ...AT_BOARD, ...PINNED, note: 2, faceX: 2, gazeX: 1, tail: 2 }, shapes: { eyes: 'half' } },
+    { at: 17, pose: { ...AT_BOARD, ...PINNED, note: 2, tail: 6 } },
+    { at: 18, pose: { ...AT_BOARD, ...PINNED, note: 2, board: 0.75, tail: 4 } },
+    { at: 19, pose: { ...AT_BOARD, ...PINNED, note: 2, board: 0.45 } },
+    { at: 20, pose: { faceX: 4, gazeX: 2, ...PINNED, note: 2, board: 0.15, slot: 0.8 } },
+    { at: 21, pose: { faceX: 2, slot: 0.3 } },
+    { at: 22, pose: { tall: 0.99, wide: 1.01 } },
+  ],
+  // The board rises through its slot; the note comes up from behind the belly in the paw and, once pinned, goes down with the board.
+  props: [
+    (pose, shapes, index, art) => {
+      if (pose.board <= 0.02) return [];
+      const [left, top] = rising(art, art.pinBoard, BOARD_LEFT, pose.board), only = aboveSlot(art), out = [placed(art, art.pinBoard, left, top, { only })];
+      if (pose.note >= 1.5) out.push(placed(art, art.note, pose.noteX, top + UNIT * 5, { only }));
+      return out;
+    },
+    (pose, shapes, index, art) => pose.note >= 0.5 && pose.note < 1.5 ? [placed(art, art.note, pose.noteX, 150 + pose.noteY, { behind: index === 4 })] : [],
+    (pose, shapes, index, art) => slotOf(BOARD_SLOT, pose, art),
+  ],
+};
+
+/** Pointing at the first box, then along the line to the second. */
+const AT_BOXES = { faceX: 6, faceY: 1, gazeX: 3, board: 1, slot: 1 };
+const POINT_FIRST = { ...AT_BOXES, rightX: -10, rightY: -40, gazeY: -2 };
+const POINT_SECOND = { ...AT_BOXES, rightX: -6, rightY: -16, gazeX: 4, faceY: 3 };
+const BOARD_POINT = {
+  id: 'board-point',
+  label: 'Board point',
+  context: 'Conversation panel, organization folder: the agent answers. A small board of two boxes joined by a line comes up; Moru points along it and looks out to whoever asked. It claims no conclusion.',
+  frames: 24,
+  durationsMs: [360, 120, 120, 150, 160, 240, 180, 150, 150, 160, 240, 200, 160, 260, 200, 260, 180, 160, 140, 120, 110, 110, 130, 500],
+  rest: { board: 0, slot: 0 },
+  keys: [
+    { at: 1, pose: { faceX: 4, gazeX: 2, slot: 0.5, tall: 0.99, wide: 1.01 }, ease: 'out' },
+    { at: 2, pose: { ...AT_BOXES, board: 0.5, tail: 4 } },
+    { at: 3, pose: { ...AT_BOXES, tail: 6 } },
+    { at: 4, pose: { ...AT_BOXES, rightX: -8, rightY: -20, tail: 4 } },
+    { at: 5, pose: { ...POINT_FIRST, tail: 6 } },
+    { at: 6, pose: { ...POINT_FIRST, tail: 2 }, shapes: BLINK },
+    { at: 7, pose: { ...POINT_FIRST, rightX: -8, rightY: -32, tail: 4 } },
+    { at: 8, pose: { ...POINT_FIRST, rightX: -6, rightY: -24, gazeX: 4, faceY: 2, tail: 6 } },
+    { at: 9, pose: { ...POINT_SECOND, tail: 4 } },
+    { at: 10, pose: { ...POINT_SECOND, tail: 8 } },
+    { at: 11, pose: { ...POINT_SECOND, faceX: 0, gazeX: 0, faceY: -2, tall: 1.02, tail: 4 }, shapes: GLAD },
+    { at: 12, pose: { ...POINT_SECOND, faceX: -2, gazeX: -1, faceY: 1, tall: 0.99, wide: 1.01, tail: 8 }, shapes: GLAD },
+    { at: 13, pose: { ...POINT_SECOND, faceX: 0, gazeX: 0, faceY: -1, tall: 1.01, tail: 4 } },
+    { at: 14, pose: { ...POINT_FIRST, faceX: 2, gazeX: 1, tail: 6 } },
+    { at: 15, pose: { ...POINT_FIRST, tail: 2 }, shapes: BLINK },
+    { at: 16, pose: { ...POINT_SECOND, tail: 6 } },
+    { at: 17, pose: { ...AT_BOXES, rightX: -6, rightY: -6, faceX: 0, gazeX: 0, tail: 4 }, shapes: GLAD },
+    { at: 18, pose: { ...AT_BOXES, faceX: 2, gazeX: 1, board: 0.7, tail: 2 } },
+    { at: 19, pose: { ...AT_BOXES, board: 0.4 } },
+    { at: 20, pose: { faceX: 4, gazeX: 2, board: 0.1, slot: 0.8 } },
+    { at: 21, pose: { faceX: 2, slot: 0.3 } },
+    { at: 22, pose: { tall: 0.99, wide: 1.01 } },
+  ],
+  // The board rises through its slot in front of the near flank and sinks back; the pointing paw touches its edge from behind.
+  props: [
+    (pose, shapes, index, art) => {
+      if (pose.board <= 0.02) return [];
+      const [left, top] = rising(art, art.boxesBoard, BOARD_LEFT, pose.board);
+      return [placed(art, art.boxesBoard, left, top, { only: aboveSlot(art) })];
+    },
+    (pose, shapes, index, art) => slotOf(BOARD_SLOT, pose, art),
+  ],
+};
+
+export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT] };

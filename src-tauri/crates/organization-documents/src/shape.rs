@@ -181,7 +181,7 @@ const fn literal(subject: DocumentType, says: &'static str) -> Relation {
 }
 
 /// What each type may say, in the shape's order; the overview lists relations in this order.
-pub const RELATIONS: [Relation; 25] = {
+pub const RELATIONS: [Relation; 28] = {
     use DocumentType::{Commitment, Decision, Goal, Role, System, Unit, Work};
     [
         link(Unit, "part_of", &[Unit], true),
@@ -197,6 +197,8 @@ pub const RELATIONS: [Relation; 25] = {
         link(Work, "needs", &[Decision], false),
         literal(Work, "steps"),
         literal(Work, "takes"),
+        link(Work, PART_OF, &[Work], true),
+        link(Work, THEN, &[Work], false),
         link(Decision, "decided_by", UNIT_OR_ROLE, true),
         literal(Decision, "threshold"),
         literal(Decision, "outcome"),
@@ -209,11 +211,12 @@ pub const RELATIONS: [Relation; 25] = {
         link(Goal, "wanted_by", UNIT_OR_ROLE, false),
         link(Goal, "opposed_by", UNIT_OR_ROLE, false),
         link(Goal, "pulls_against", &[Goal], false),
+        link(Goal, CHANGES, &[Work], false),
     ]
 };
 
 /// The row for `says` on a document of `subject`, and its place in the table. A linear look over
-/// 25 rows, cheaper than building a map.
+/// 28 rows, cheaper than building a map.
 pub fn relation(subject: DocumentType, says: &str) -> Option<(usize, &'static Relation)> {
     RELATIONS
         .iter()
@@ -347,6 +350,26 @@ pub fn positive_whole_number(text: &str) -> Option<u32> {
         .filter(|number| *number > 0)
 }
 
+/// The order of work (`docs/specs/2026-12-05-organization-flow.md`, "The shape"): a step is a
+/// work `part_of` its process, a step says `then` of the step a case goes to next, and a goal says
+/// `changes` of the step or process it means to change. A unit's `part_of` is the same word in
+/// another row of the table.
+pub const PART_OF: &str = "part_of";
+pub const THEN: &str = "then";
+pub const CHANGES: &str = "changes";
+/// The key only a `then` claim may carry: the condition under which a case goes that way, one
+/// line as the source gives it, at most [`IF_MAX_CHARS`] visible characters.
+pub const IF: &str = "if";
+/// The longest condition, in visible characters: a short label on an arrow, as long as a fact's
+/// value and shorter than a measure's definition.
+pub const IF_MAX_CHARS: usize = 80;
+
+/// Whether `says` on a document of `kind` gives the order of work: a step's `part_of` or a `then`.
+/// The report and the brief before a meeting list no step.
+pub fn is_order_word(kind: DocumentType, says: &str) -> bool {
+    kind == DocumentType::Work && (says == PART_OF || says == THEN)
+}
+
 /// The relation whose newest claim is its answer: a commitment moves forward by nature.
 pub const STATE: &str = "state";
 pub const ENDED: &str = "ended";
@@ -375,7 +398,7 @@ pub fn is_closed_state(state: &str) -> bool {
 /// The frontmatter keys a document may carry.
 pub const DOCUMENT_KEYS: [&str; 4] = ["type", "title", "summary", "claims"];
 /// The keys a claim may carry.
-pub const CLAIM_KEYS: [&str; 15] = [
+pub const CLAIM_KEYS: [&str; 16] = [
     "says",
     "name",
     "to",
@@ -391,6 +414,7 @@ pub const CLAIM_KEYS: [&str; 15] = [
     UNIT,
     SAMPLE,
     JUDGED,
+    IF,
 ];
 pub const RULED_OUT: &str = "ruled_out";
 /// The body's sections, always, in this order.
@@ -587,6 +611,7 @@ mod tests {
             format!("at most {MEASURE_VALUE_MAX_CHARS} characters"),
             format!("at most {UNIT_MAX_CHARS} characters"),
             format!("at most {NUMBER_DIGITS_MAX} significant digits"),
+            format!("at most {IF_MAX_CHARS} characters"),
         ];
         words
             .chain(sections)

@@ -1524,3 +1524,51 @@ fn a_target_set_by_hand_refuses_a_second_and_its_undo_gives_back_each_file_byte_
     let measure = measure_of(&folder.read(), DECISIONS_GOAL, UNTARGETED, MEASURES_TODAY).unwrap();
     assert_eq!(measure.verdict.kind, MeasureVerdictKind::NoTarget);
 }
+
+/// What the form answers when a person states `from` `says` `to` as seen in the flow fixture folder.
+fn flow_relation(from: &'static str, says: &'static str, to: &'static str) -> Vec<String> {
+    let folder = Folder::copy_of("flow-folder");
+    let read = folder.read();
+    let request = RelationRequest {
+        basis: "seen",
+        by: None,
+        ..said(from, says, to)
+    };
+    match new_relation(
+        &read,
+        folder.text(READ_LOG_PATH).as_deref(),
+        &request,
+        folder.taken(),
+    ) {
+        Err(HandRefusal::Judged(problems)) => {
+            problems.into_iter().map(|problem| problem.code).collect()
+        }
+        // Taken, or refused for another reason: a value the assertion shows beside the codes.
+        other => vec![format!("not judged: {:?}", other.map(|_| ()))],
+    }
+}
+
+#[test]
+fn a_part_of_that_closes_a_ring_is_refused_at_the_form_with_the_order_rule_s_code() {
+    // The check step is part of the claims process; the process part of its own step closes a ring.
+    assert_eq!(
+        flow_relation(
+            "organization/work/handle-a-damage-claim",
+            "part_of",
+            "organization/work/check-the-policy"
+        ),
+        ["part-of-ring"]
+    );
+}
+
+#[test]
+fn a_then_across_two_processes_is_refused_at_the_form_with_the_order_rule_s_code() {
+    assert_eq!(
+        flow_relation(
+            "organization/work/enter-the-details",
+            "then",
+            "organization/work/check-the-policy"
+        ),
+        ["then-across-processes"]
+    );
+}

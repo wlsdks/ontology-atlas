@@ -1,0 +1,476 @@
+{
+  "processes": [
+    {
+      "slug": "organization/work/handle-a-damage-claim",
+      "title": "Handle a damage claim",
+      "steps": [
+        {
+          "slug": "organization/work/register-the-claim",
+          "title": "Register the claim",
+          "layer": 0,
+          "number": 1,
+          "doers": [
+            {
+              "slug": "organization/roles/intake-clerk",
+              "title": "Intake clerk",
+              "bases": [
+                "written"
+              ]
+            }
+          ],
+          "row": "organization/roles/intake-clerk",
+          "systems": [
+            {
+              "slug": "organization/systems/claims-system",
+              "title": "Claims system",
+              "bases": [
+                "written"
+              ]
+            }
+          ],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "written",
+            "seen"
+          ],
+          "onlyWritten": false,
+          "noDoer": false
+        },
+        {
+          "slug": "organization/work/check-the-policy",
+          "title": "Check the policy",
+          "layer": 1,
+          "number": 2,
+          "doers": [
+            {
+              "slug": "organization/roles/claims-handler",
+              "title": "Claims handler",
+              "bases": [
+                "written"
+              ]
+            }
+          ],
+          "row": "organization/roles/claims-handler",
+          "systems": [
+            {
+              "slug": "organization/systems/policy-system",
+              "title": "Policy system",
+              "bases": [
+                "written"
+              ]
+            }
+          ],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "written"
+          ],
+          "onlyWritten": true,
+          "noDoer": false
+        },
+        {
+          "slug": "organization/work/inspect-the-photos",
+          "title": "Inspect the damage photos",
+          "layer": 2,
+          "number": 3,
+          "doers": [
+            {
+              "slug": "organization/roles/warehouse-desk",
+              "title": "Warehouse desk",
+              "bases": [
+                "written"
+              ]
+            }
+          ],
+          "row": "organization/roles/warehouse-desk",
+          "systems": [],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "written",
+            "seen"
+          ],
+          "onlyWritten": false,
+          "noDoer": false
+        },
+        {
+          "slug": "organization/work/assess-the-amount",
+          "title": "Assess the amount",
+          "layer": 3,
+          "number": 4,
+          "doers": [
+            {
+              "slug": "organization/roles/claims-handler",
+              "title": "Claims handler",
+              "bases": [
+                "written"
+              ]
+            },
+            {
+              "slug": "organization/roles/claims-team-lead",
+              "title": "Claims team lead",
+              "bases": [
+                "written"
+              ]
+            }
+          ],
+          "row": "organization/roles/claims-handler",
+          "systems": [],
+          "takes": [
+            {
+              "value": "2 days",
+              "bases": [
+                "said"
+              ]
+            }
+          ],
+          "takesDiffer": false,
+          "bases": [
+            "written"
+          ],
+          "onlyWritten": true,
+          "noDoer": false
+        },
+        {
+          "slug": "organization/work/pay-the-claim",
+          "title": "Pay the claim",
+          "layer": 4,
+          "number": 5,
+          "doers": [],
+          "row": "organization/roles/claims-team-lead",
+          "systems": [
+            {
+              "slug": "organization/systems/payment-system",
+              "title": "Payment system",
+              "bases": [
+                "written"
+              ]
+            }
+          ],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "written",
+            "seen"
+          ],
+          "onlyWritten": false,
+          "noDoer": true
+        }
+      ],
+      "rows": [
+        {
+          "slug": "organization/roles/intake-clerk",
+          "title": "Intake clerk"
+        },
+        {
+          "slug": "organization/roles/claims-handler",
+          "title": "Claims handler"
+        },
+        {
+          "slug": "organization/roles/warehouse-desk",
+          "title": "Warehouse desk"
+        },
+        {
+          "slug": "organization/roles/claims-team-lead",
+          "title": "Claims team lead"
+        }
+      ],
+      "arrows": [
+        {
+          "from": "organization/work/register-the-claim",
+          "to": "organization/work/check-the-policy",
+          "bases": [
+            "written"
+          ],
+          "conditions": [],
+          "onlyWritten": true,
+          "onlySeenOrSaid": false,
+          "returns": false,
+          "skips": []
+        },
+        {
+          "from": "organization/work/register-the-claim",
+          "to": "organization/work/inspect-the-photos",
+          "bases": [
+            "seen"
+          ],
+          "conditions": [
+            {
+              "basis": "seen",
+              "if": "when the policy number is already on the form"
+            }
+          ],
+          "onlyWritten": false,
+          "onlySeenOrSaid": true,
+          "returns": false,
+          "skips": [
+            "organization/work/check-the-policy"
+          ]
+        },
+        {
+          "from": "organization/work/check-the-policy",
+          "to": "organization/work/inspect-the-photos",
+          "bases": [
+            "written"
+          ],
+          "conditions": [],
+          "onlyWritten": true,
+          "onlySeenOrSaid": false,
+          "returns": false,
+          "skips": []
+        },
+        {
+          "from": "organization/work/inspect-the-photos",
+          "to": "organization/work/assess-the-amount",
+          "bases": [
+            "written"
+          ],
+          "conditions": [],
+          "onlyWritten": true,
+          "onlySeenOrSaid": false,
+          "returns": false,
+          "skips": []
+        },
+        {
+          "from": "organization/work/inspect-the-photos",
+          "to": "organization/work/pay-the-claim",
+          "bases": [
+            "seen"
+          ],
+          "conditions": [
+            {
+              "basis": "seen",
+              "if": "when the amount is below 200"
+            }
+          ],
+          "onlyWritten": false,
+          "onlySeenOrSaid": true,
+          "returns": false,
+          "skips": [
+            "organization/work/assess-the-amount"
+          ]
+        },
+        {
+          "from": "organization/work/assess-the-amount",
+          "to": "organization/work/check-the-policy",
+          "bases": [
+            "written"
+          ],
+          "conditions": [
+            {
+              "basis": "written",
+              "if": "when a document is missing"
+            }
+          ],
+          "onlyWritten": true,
+          "onlySeenOrSaid": false,
+          "returns": true,
+          "skips": []
+        },
+        {
+          "from": "organization/work/assess-the-amount",
+          "to": "organization/work/pay-the-claim",
+          "bases": [
+            "written"
+          ],
+          "conditions": [],
+          "onlyWritten": true,
+          "onlySeenOrSaid": false,
+          "returns": false,
+          "skips": []
+        }
+      ],
+      "gates": [
+        {
+          "step": "organization/work/assess-the-amount",
+          "slug": "organization/decisions/approve-a-payout",
+          "title": "Approve a payout",
+          "thresholds": [
+            {
+              "value": "above 500",
+              "bases": [
+                "written",
+                "seen"
+              ]
+            },
+            {
+              "value": "above 1000",
+              "bases": [
+                "said"
+              ]
+            }
+          ],
+          "thresholdsDiffer": true,
+          "decidedBy": [
+            {
+              "slug": "organization/roles/claims-team-lead",
+              "title": "Claims team lead",
+              "bases": [
+                "written"
+              ]
+            }
+          ],
+          "decidedByDiffers": false
+        }
+      ],
+      "commitments": [
+        {
+          "slug": "organization/commitments/fix-the-payment-export",
+          "title": "Fix the payment export",
+          "about": "organization/systems/payment-system",
+          "due": "2026-11-30",
+          "state": "promised",
+          "pastDue": true
+        }
+      ],
+      "goals": [
+        {
+          "slug": "organization/goals/faster-policy-checks",
+          "title": "Faster policy checks",
+          "changes": [
+            "organization/work/check-the-policy"
+          ],
+          "measures": [
+            {
+              "name": "days to check a policy",
+              "unit": "days",
+              "latest": 3,
+              "latestWhen": "2026-11-24",
+              "target": {
+                "bound": "at_most",
+                "value": 1
+              },
+              "verdict": "not-yet"
+            }
+          ]
+        }
+      ],
+      "count": {
+        "byBasis": [
+          {
+            "basis": "written",
+            "steps": 5
+          },
+          {
+            "basis": "seen",
+            "steps": 3
+          }
+        ],
+        "steps": 5,
+        "ordered": 5,
+        "differingClaims": [
+          {
+            "value": "4",
+            "bases": [
+              "said"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "organization/work/open-a-policy",
+      "title": "Open a policy",
+      "steps": [
+        {
+          "slug": "organization/work/enter-the-details",
+          "title": "Enter the customer's details",
+          "layer": 0,
+          "number": 1,
+          "doers": [
+            {
+              "slug": "organization/roles/sales-clerk",
+              "title": "Sales clerk",
+              "bases": [
+                "said"
+              ]
+            }
+          ],
+          "row": "organization/roles/sales-clerk",
+          "systems": [],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "said"
+          ],
+          "onlyWritten": false,
+          "noDoer": false
+        },
+        {
+          "slug": "organization/work/print-the-documents",
+          "title": "Print the policy documents",
+          "layer": 1,
+          "number": 2,
+          "doers": [],
+          "row": null,
+          "systems": [],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "said"
+          ],
+          "onlyWritten": false,
+          "noDoer": true
+        },
+        {
+          "slug": "organization/work/file-a-copy",
+          "title": "File a copy of the policy",
+          "layer": 2,
+          "number": null,
+          "doers": [],
+          "row": null,
+          "systems": [],
+          "takes": [],
+          "takesDiffer": false,
+          "bases": [
+            "said"
+          ],
+          "onlyWritten": false,
+          "noDoer": true
+        }
+      ],
+      "rows": [
+        {
+          "slug": "organization/roles/sales-clerk",
+          "title": "Sales clerk"
+        },
+        null
+      ],
+      "arrows": [
+        {
+          "from": "organization/work/enter-the-details",
+          "to": "organization/work/print-the-documents",
+          "bases": [
+            "said"
+          ],
+          "conditions": [],
+          "onlyWritten": false,
+          "onlySeenOrSaid": false,
+          "returns": false,
+          "skips": []
+        }
+      ],
+      "gates": [],
+      "commitments": [],
+      "goals": [],
+      "count": {
+        "byBasis": [
+          {
+            "basis": "said",
+            "steps": 3
+          }
+        ],
+        "steps": 3,
+        "ordered": 2,
+        "differingClaims": []
+      }
+    }
+  ],
+  "withoutSteps": [
+    {
+      "slug": "organization/work/answer-customer-calls",
+      "title": "Answer customer calls"
+    }
+  ]
+}

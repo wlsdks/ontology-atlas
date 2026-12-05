@@ -30,6 +30,15 @@ function unknownKeys(overview: OrganizationOverview): Map<string, string> {
 }
 
 /**
+ * The parts the after-turn sentence says, in its order: each figure that is not zero. A turn that
+ * changed none of them still says all three, so the person sees it ended and found nothing.
+ */
+export function afterTurnParts(difference: ReadDifference): (keyof ReadDifference)[] {
+  const parts = (['claims', 'differ', 'known'] as const).filter((part) => difference[part] > 0);
+  return parts.length > 0 ? parts : ['claims', 'differ', 'known'];
+}
+
+/**
  * The after-turn sentence's figures. An edit a person made while the turn ran counts with the
  * agent's: the sentence reports the folder. No figure goes below zero.
  */

@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, type TurnWorkReport } from '@/features/work-run';
+import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import {
   nativeOrganizationMeasures,
   nativeOrganizationOverview,
@@ -22,7 +23,6 @@ import {
 
 import { buildFindMeasuresRequest, goalsToSearch, sourcesForMeasures } from '../lib/find-measures-request';
 import { findArrival, goalQuestions, type FindArrival } from './find-arrival';
-import { todayStamp } from './use-measures-read';
 
 const NOTHING: OrganizationMeasures = { goals: [], goalsWithout: [] };
 

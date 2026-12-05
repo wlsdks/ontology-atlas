@@ -3,7 +3,7 @@
   "lede": "How this organization really runs, with who said it and when.",
   "emptyTitle": "Nothing has been read yet.",
   "emptyBody": "Drop your notes, minutes and documents here, or press Add files.",
-  "sourcesWaitingBody": "{count, plural, one {# source is waiting. Reading it writes this organization's first documents.} other {# sources are waiting. Reading them writes this organization's first documents.}}",
+  "sourcesWaitingBody": "{count, plural, one {# source is waiting.} other {# sources are waiting.}} Reading sorts out who decides what, where accounts differ, and what was promised by when.",
   "readingTitle": "Reading your sources",
   "readingWritten": "{count, plural, one {# document written so far} other {# documents written so far}}",
   "readingSources": "{count, plural, one {Reading # source} other {Reading # sources}}",
@@ -15,7 +15,8 @@
   "seen": "Seen",
   "gap": "{count} places where {left} and {right} disagree",
   "gapSame": "{count} places where two {name} accounts disagree",
-  "paperOutOfDate": "Paper out of date",
+  "paperOutOfDate": "Paper unlike practice",
+  "drawingCaption": "Where documents, what people say and what you saw differ",
   "secondhand": "Secondhand",
   "notKnown": "Not known yet",
   "pastDue": "Past due",
@@ -24,12 +25,16 @@
   "setAsideList": "Set aside",
   "readSources": "Read the new sources",
   "readSourcesLine": "{count, plural, one {Read # new source} other {Read # new sources}}",
-  "repairLine": "Ask to correct {count} set aside",
-  "readScope": "Reads {count} of the {total} waiting first",
+  "repairLine": "Atlas could not accept {count, plural, one {# record line} other {# record lines}} and asked for {count, plural, one {it} other {them}} to be corrected",
+  "readScope": "Reads up to {count} at a time. The {rest} left can be read next.",
   "transfer": "What the agent reads is sent to the AI service that agent uses. Atlas keeps no record of that transfer.",
   "turnRunning": "The agent is still working.",
   "shapeFileReplaced": "Atlas brought {file} up to date.",
-  "afterTurn": "{claims} claims added · {differ} new places where accounts differ · {known} things no longer unknown",
+  "afterTurnPart": {
+    "claims": "{count, plural, one {# claim} other {# claims}} added",
+    "differ": "{count, plural, one {# new place} other {# new places}} where accounts differ",
+    "known": "{count, plural, one {# thing} other {# things}} no longer unknown"
+  },
   "settle": "This is how it is",
   "ruledOutToast": "{count, plural, one {Ruled out the other answer} other {Ruled out the other # answers}}",
   "undo": "Undo",
@@ -167,10 +172,16 @@
     },
     "copy": "Copy the report",
     "nothingTitle": "Nothing to report yet.",
-    "nothingBody": "It fills as accounts differ, documents fall out of date and promises pass their date.",
+    "nothingBody": "It fills as accounts differ, documents stop matching practice and promises pass their date.",
     "back": "Back to the report",
     "measure": {
       "values": "From {baseline} on {from} to {latest} on {to}",
+      "byBasis": "{baselineBasis}: {baseline} ({from}). {latestBasis}: {latest} ({to}).",
+      "basis": {
+        "written": "Written",
+        "said": "Said",
+        "seen": "Seen"
+      },
       "value": "{amount} on {date}",
       "targetJudged": "{target}, judged {date}",
       "withheld": "A measure named in someone's own words",
@@ -203,6 +214,8 @@
   },
   "relations": {
     "part_of": "Part of",
+    "then": "Next step",
+    "changes": "Work it changes",
     "ended": "Ended",
     "in": "In",
     "reports_to": "Reports to",
@@ -271,6 +284,13 @@
     "judgedNotOnTarget": "Only a target carries a judged day; move it to the at_most or at_least claim",
     "badSample": "A sample is not a whole number of cases; write how many cases, such as 40",
     "badJudged": "A judged day is not a date; write it as YYYY-MM-DD",
+    "thenAcrossProcesses": "This then joins two works that are not steps of one process; make both part_of the same process first",
+    "thenWithOwnProcess": "A then joins a process and one of its own steps; join two steps instead",
+    "partOfRing": "This part_of closes a ring: the process it names is already a step of this work",
+    "thenToItself": "A step cannot come after itself; point then at another step",
+    "partOfItself": "A work cannot be a step of itself; point part_of at its process",
+    "ifNotOnThen": "Only a then carries an if; move the condition to the then it chooses",
+    "badIf": "An if is one line of 1 to 80 characters; shorten it or write it",
     "other": "It does not fit the shape"
   },
   "sourceQuote": {
@@ -287,6 +307,7 @@
     "sentenceLabel": "Where it comes from, in one sentence",
     "baseline": "Baseline",
     "amount": "{value} {unit}",
+    "points": "{value} points",
     "targetAtMost": "Target: {amount} or less",
     "targetAtLeast": "Target: {amount} or more",
     "judged": "Judged {date}",
@@ -394,6 +415,51 @@
         "judgedDay": "Write the judged day as a date, or leave it empty."
       }
     }
+  },
+  "flow": {
+    "title": "Flow",
+    "reading": "Reading the flow",
+    "label": "The flow of {title}",
+    "processes": "Processes",
+    "noSteps": "No steps yet",
+    "stepCount": "{count, plural, one {# step} other {# steps}}",
+    "basisCount": {
+      "written": "{count} in documents",
+      "said": "{count} heard said",
+      "seen": "{count} seen first-hand"
+    },
+    "sourceSays": "a source says {value}",
+    "find": "Find the flow in the sources",
+    "finding": "Finding the flow…",
+    "findLine": "{count, plural, one {Find the flow in # source} other {Find the flow in # sources}}",
+    "foundSteps": "{count, plural, one {# new step} other {# new steps}} in {title}",
+    "foundNothing": "The sources name no new step of {title}.",
+    "emptyTitle": "No flow yet",
+    "emptyBody": "The agent reads your sources and writes each piece of work's steps in order, each with its quote.",
+    "noWorkBody": "Add a piece of work in Organization first; its steps are then found in the sources.",
+    "onlyWritten": "Only on paper",
+    "keyStep": "A step",
+    "keyGate": "A decision on the way",
+    "stepName": "{position}, {title}, done by {doers}",
+    "stepNameNoDoer": "{position}, {title}, who does it is not known yet",
+    "stepNameProcessDoer": "{position}, {title}, done by {doer}, as the whole process is; not stated for this step",
+    "doneBy": "Who does it",
+    "doerOfProcess": "{doer}, as the whole process is",
+    "notStatedForStep": "not stated for this step",
+    "uses": "What it uses",
+    "takes": "How long",
+    "next": "Next",
+    "needs": "Needs decided",
+    "decides": "decided by {who}",
+    "pastDue": "past due",
+    "goalMeasure": "{goal}: {latest}, target {target}",
+    "goalDetail": "{latest} · target {target}",
+    "nextNone": "The last step",
+    "purpose": "Shows the order a piece of work really goes in and whose hands it passes through. The style of a line says where that order is known from.",
+    "transferAction": "Pressing “{action}” has the coding agent read the work and its sources.",
+    "stepsTotal": "{count, plural, one {# step} other {# steps}}",
+    "stepOrdinal": "Step {number} of {count}",
+    "orderNotStated": "Order not stated"
   },
   "deliverables": {
     "title": "Deliverables",
@@ -534,10 +600,15 @@
         "changedSince": "The file was changed since, so nothing was undone.",
         "undoLinked": "Another document links to this one, so nothing was undone. Undo that relation first.",
         "general": "This could not be saved, and nothing was written.",
-        "undoGeneral": "This could not be undone, and nothing was changed."
+        "undoGeneral": "This could not be undone, and nothing was changed.",
+        "partOfRing": "This would make a piece of work part of itself, through the steps already inside it.",
+        "thenAcrossProcesses": "A next step joins two steps of one process, and these two are not steps of the same process.",
+        "thenWithOwnProcess": "A next step joins two steps, and one of these is the process the other is a step of."
       },
       "says": {
         "part_of": "{from} is part of {to}",
+        "then": "{from} is followed by {to}",
+        "changes": "{from} changes {to}",
         "in": "{from} sits in {to}",
         "reports_to": "{from} reports to {to}",
         "owned_by": "{from} is owned by {to}",
@@ -598,47 +669,42 @@
   },
   "today": {
     "title": "Today",
-    "purpose": "What might break, what is owed and what arrived this week, in one place each morning.",
+    "purpose": "What to check first, what is owed, and what arrived in the last 7 days, in one place each morning.",
     "nothingReadTitle": "Nothing has been read yet",
     "nothingReadBody": "Read your sources in Organization first. What they say then shows here each morning.",
     "reading": "Reading the folder",
     "field": {
       "label": "Write down what you just heard",
-      "enter": "Enter keeps it as a note",
-      "kept": "Kept as a note: {file}",
+      "kept": "Kept as a note. The next “{read}” takes it into the records ({file}).",
       "undo": "Undo",
       "undone": "The note is taken back",
       "undoRefused": "The note changed since, so it stays",
-      "failed": "The note was not kept: {reason}"
+      "failed": "The note was not kept: {reason}",
+      "what": "Enter keeps it as a note; the next “{read}” takes it into the records."
     },
     "risks": {
-      "title": "What might break",
-      "rests": "{count, plural, one {# answer rests on this seat} other {# answers rest on this seat}}",
+      "title": "To check first",
       "restsOn": "What it rests on",
       "copyAsk": "Copy what to ask",
       "copied": "Copied what to ask",
-      "ask": "Ask {seats}",
       "askMore": "{seats} +{count}",
       "nobodyToAsk": "Nobody to ask: shown so it is known",
       "openInOrganization": "Open in Organization",
       "close": "Close",
-      "listLabel": "What might break, in order",
+      "listLabel": "To check first, in order",
       "nobodySaid": "Nobody has said",
       "late": "{days, plural, one {# day late} other {# days late}}",
       "soon": "{days, plural, =0 {Due today} one {Due tomorrow} other {Due in # days}}",
       "due": "Due {date}",
-      "differ": "{first} or {second}",
-      "unknown": "{says}: not known",
-      "linked": "{count, plural, one {# document links here} other {# documents link here}}",
       "kinds": {
-        "blocked": "Blocked",
-        "differingOnPath": "Differing on the path",
-        "opposed": "Opposed",
-        "oneSeat": "One seat",
-        "thinLoadBearing": "Thin and load-bearing"
+        "blocked": "Promise past due",
+        "blockedSoon": "Promise due soon",
+        "differingOnPath": "Work relies on it, no clear answer",
+        "opposed": "Goals that clash",
+        "oneSeat": "Work piled on one seat",
+        "thinLoadBearing": "Much rests on something heard once"
       },
-      "askTo": "Ask: {seats}",
-      "answer": "{says}: {answer}"
+      "askTo": "Ask: {seats}"
     },
     "promises": {
       "title": "Promises",
@@ -659,14 +725,17 @@
     "new": {
       "title": "New in the last 7 days",
       "since": "Since {date}",
-      "more": "{shown} of {total} shown"
+      "more": "{shown} of {total} shown",
+      "allNew": "All {total} records come from sources read in the last 7 days, so none is singled out as new."
     },
     "ask": {
       "title": "To ask",
-      "onRisk": "On something that might break",
+      "onRisk": "Tied to something to check first",
       "all": "{total} in all",
       "seat": "{seat} {count}",
-      "beforeMeeting": "Before a meeting with {seat}"
+      "mine": "Mine to answer",
+      "seatLink": "{seat} {count}: prepare the meeting",
+      "bySeat": "Prepare a meeting by seat"
     },
     "drafts": {
       "title": "Drafts waiting"
@@ -678,6 +747,29 @@
       "sentence": "Nothing arrived in the last 7 days, and nothing is past due.",
       "nextDays": "The next five days",
       "noneNew": "nothing new"
+    },
+    "why": {
+      "late": "{subject} is {days, plural, one {# day} other {# days}} past due and not done.",
+      "soon": "{subject} is due {days, plural, =0 {today} one {tomorrow} other {in # days}} and not done yet.",
+      "lateHere": "{days, plural, one {# day} other {# days}} past due and not done.",
+      "soonHere": "Due {days, plural, =0 {today} one {tomorrow} other {in # days}} and not done yet.",
+      "unknown": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and nobody has said {says, select, access_granted_by {who grants access to it} decided_by {who decides it} other {the answer}}.",
+      "differ": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and accounts of “{relation}” differ: {answers}.",
+      "opposedBy": "{opposers} {count, plural, one {opposes} other {oppose}} {subject}, so work toward it may stall.",
+      "pulls": "{subject} and {other} pull against each other, so progress on one can undo the other.",
+      "oneSeat": "Only {subject} decides or grants {count, plural, one {# thing} other {# things}}, so {count, plural, one {it waits} other {they all wait}} whenever that seat is empty.",
+      "thin": "{count, plural, one {# record rests} other {# records rest}} on {subject}, but this answer was heard only once ({relation}: {answer}).",
+      "ask": "Ask {seats}.",
+      "yours": "This one is yours to move.",
+      "withNext": "{why} {next}"
+    },
+    "key": {
+      "label": "How sure",
+      "firm": "seen, or heard from two or more",
+      "stated": "from one document or the seat itself",
+      "thin": "heard once about another seat, or old",
+      "differ": "accounts disagree",
+      "notKnown": "nobody has said"
     }
   },
   "steps": {

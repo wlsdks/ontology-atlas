@@ -39,6 +39,8 @@ area: architecture
 │ │                          owed, what arrived          │
 │ ├─ /organization-map       an organization folder's    │
 │ │                          documents as a graph        │
+│ ├─ /flow                   one process's steps, left   │
+│ │                          to right, row by doer       │
 │ ├─ /organization           how an organization runs:   │
 │ │                          organization folders only   │
 │ ├─ /measures               each goal's number over     │
@@ -159,6 +161,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `app-unsafe-confined.contract.test.ts` fails on `unsafe` anywhere else. |
+| `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. The app's `list_automations` (`src-tauri/src/automations.rs`) lists the opened folder's files through it. No screen reads it yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
 These modules preserve the existing React lifecycle, frame order, query result
@@ -269,6 +272,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
+| `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
 | `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
 | `map-layout` | rule | vault | `src-tauri/crates/map-layout` |
@@ -303,6 +307,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/deliverables` | `_app` | yes | `src/app/routes/$locale/_app/deliverables.tsx` |
 | `/docs` | `_app` | yes | `src/app/routes/$locale/_app/docs.tsx` |
 | `/download` | `_site` | no | `src/app/routes/$locale/_site/download.tsx` |
+| `/flow` | `_app` | yes | `src/app/routes/$locale/_app/flow.tsx` |
 | `/git` | `_app` | yes | `src/app/routes/$locale/_app/git.tsx` |
 | `/guide` | `_site` | yes | `src/app/routes/$locale/_site/guide/index.tsx` |
 | `/guide/[segment]` | `_site` | yes | `src/app/routes/$locale/_site/guide/$segment.tsx` |
@@ -1131,6 +1136,15 @@ app's route tree has no `/sample`, like `/download`.
                            them on the shared camera and pointer core; Find matches titles
                            through `organization_map_find` and the way between two documents
                            comes from `organization_map_ways`; after Today on that rail
+/flow                      one process of an organization folder drawn left to right
+                           (docs/specs/2026-12-05-organization-flow.md): rows are the seats and
+                           units that do its steps, each arrow wears its basis, a decision is
+                           a gate on the way out of a step; read from `organization_flow`, Rust
+                           decides order, rows, layers, marks and counts; the view makes columns
+                           of the layers and sizes lanes, gaps and rows to measured words, once
+                           per process, and a resize only spreads the columns.
+                           Only an organization folder shows it, after Map; in any other folder
+                           the address lands where an unknown one does
 /organization              how a customer's organization runs, from the documents under
                            organization/ (docs/specs/2026-12-04-organization-folders.md).
                            Only an organization folder shows it, first on its rail; today it
@@ -1238,7 +1252,7 @@ which list shows comes from the open folder's files (`describeVaultShape`,
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
 Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
-`organization/` and no concept is an organization folder: its rail is Today (`/today`), Map (`/organization-map`),
+`organization/` and no concept is an organization folder: its rail is Today (`/today`), Map (`/organization-map`), Flow,
 Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Today, Map, Organization, Measures and Deliverables, and the app's
 `/` opens `/today` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.

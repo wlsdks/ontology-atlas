@@ -40,6 +40,12 @@ claims:
     when: 2026-11-30
     source: sources/2026-11-30-handbook.md
     quote: "Refunds need the vendor choice."
+  - says: needs
+    to: "organization/decisions/budget"
+    basis: written
+    when: 2026-11-15
+    source: sources/2026-11-15-org-chart.md
+    quote: "Intake and refunds both wait on the yearly budget."
 ---
 
 ## Summary

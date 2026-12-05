@@ -15,6 +15,7 @@ use serde::Serialize;
 use crate::deliverable_file::{is_deliverable_path, mine_of, DELIVERABLES_DIR, MINE};
 use crate::document_judgement::{cited_sources, judge_document, Problem, MEASURE_REFUSALS};
 use crate::folder_read::{folder_types, FolderRead};
+use crate::order_judgement::{order_problems, WorkClaims};
 use crate::organization_document::{my_reading_of, OrganizationDocument, RawClaim};
 use crate::shape::{
     type_of_document_slug, DocumentType, MeasureWord, JUDGED, ORGANIZATION_DIR, RULED_OUT, SAMPLE,
@@ -164,16 +165,47 @@ pub fn judge_write(
                 .collect()
         })
         .unwrap_or_default();
-    let (measure_refusals, set_aside): (Vec<Problem>, Vec<Problem>) =
-        judge_document(slug, &document, &types, &sources)
-            .problems
-            .into_iter()
-            .partition(|problem| {
-                measure_shape_problem(&document, problem.clone())
-                    .is_some_and(|claim_and_code| !already.contains(&claim_and_code))
-            });
+    let judgement = judge_document(slug, &document, &types, &sources);
+    let order = if judgement.kind == Some(DocumentType::Work) {
+        order_problems_of_write(slug, &judgement.claims, folder)
+    } else {
+        Vec::new()
+    };
+    let (measure_refusals, mut set_aside): (Vec<Problem>, Vec<Problem>) =
+        judgement.problems.into_iter().partition(|problem| {
+            measure_shape_problem(&document, problem.clone())
+                .is_some_and(|claim_and_code| !already.contains(&claim_and_code))
+        });
+    set_aside.extend(order);
     refused.extend(measure_refusals);
     WriteJudgement { refused, set_aside }
+}
+
+/// The order problems of the written work document `slug`, whose kept claims are `claims`, among
+/// the folder's other work documents as the folder's read kept them. Set aside like every shape
+/// problem, never refused: they depend on other documents, which a later write of the same turn
+/// may bring, and the folder's next read judges them again.
+fn order_problems_of_write(
+    slug: &str,
+    claims: &[crate::Claim],
+    folder: &FolderRead,
+) -> Vec<Problem> {
+    let mut works: Vec<WorkClaims<'_>> = folder
+        .documents
+        .iter()
+        .filter(|read| read.slug != slug && read.judgement.kind == Some(DocumentType::Work))
+        .map(|read| WorkClaims {
+            slug: &read.slug,
+            claims: &read.judgement.claims,
+        })
+        .collect();
+    works.push(WorkClaims { slug, claims });
+    let written = works.len() - 1;
+    order_problems(&works)
+        .into_iter()
+        .filter(|found| found.document == written)
+        .map(|found| found.problem)
+        .collect()
 }
 
 /// The key a measure-shape code is about, for the codes a key's own value can cause.
@@ -636,5 +668,78 @@ mod tests {
                 "{current:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_then_across_processes_in_a_write_is_set_aside_and_a_then_inside_one_is_not() {
+        let work = |claims: &[String]| {
+            let listed = if claims.is_empty() {
+                "claims: []\n".to_string()
+            } else {
+                format!("claims:\n{}", claims.concat())
+            };
+            format!("---\ntype: work\ntitle: T\nsummary: S.\n{listed}---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+        };
+        let link = |says: &str, to: &str| {
+            format!("  - says: {says}\n    to: organization/work/{to}\n    basis: written\n    when: 2025-06-01\n    source: {SOURCE}\n    quote: \"above 500\"\n")
+        };
+        let documents = [
+            ("claims", work(&[])),
+            ("sales", work(&[])),
+            ("check", work(&[link("part_of", "claims")])),
+            ("offer", work(&[link("part_of", "sales")])),
+        ];
+        let folder = judge_folder(
+            documents
+                .iter()
+                .map(|(name, text)| {
+                    (
+                        format!("organization/work/{name}"),
+                        OrganizationDocument::read(text.as_str())
+                            .map_err(|reason| reason.to_string()),
+                    )
+                })
+                .collect(),
+            |cited| {
+                cited
+                    .into_iter()
+                    .map(|path| (path, SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            BTreeSet::new(),
+        );
+        let judged = |then: &str| {
+            let text = work(&[link("part_of", "claims"), link("then", then)]);
+            let read = |cited: BTreeSet<String>| {
+                cited
+                    .into_iter()
+                    .map(|path| (path, SourceText::Squashed("above 500".into())))
+                    .collect()
+            };
+            let judged = judge_write(
+                "organization/work/pay.md",
+                &text,
+                CurrentFile::Absent,
+                &folder,
+                read,
+            );
+            let codes = |problems: Vec<Problem>| {
+                problems
+                    .into_iter()
+                    .map(|problem| problem.code)
+                    .collect::<Vec<_>>()
+            };
+            (codes(judged.refused), codes(judged.set_aside))
+        };
+        assert_eq!(
+            judged("offer"),
+            (vec![], vec!["then-across-processes".to_string()])
+        );
+        assert_eq!(judged("check"), (vec![], vec![]));
+        assert_eq!(
+            judged("claims"),
+            (vec![], vec!["then-with-own-process".to_string()])
+        );
     }
 }

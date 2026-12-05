@@ -7,6 +7,7 @@ mod agent_undo;
 mod analysis_archive;
 mod app_shell;
 mod audit_read;
+mod automations;
 mod blocking;
 mod child_process;
 mod code_reader;
@@ -344,8 +345,10 @@ pub fn run() {
             organization::map::organization_map_ways,
             organization::map::organization_map_find,
             organization::measures::organization_measures,
+            organization::flow::organization_flow,
             organization::today::organization_today,
             organization::today::organization_certainty,
+            automations::list_automations,
             organization::organization_judge_write,
             organization::organization_rule,
             organization::organization_restore,

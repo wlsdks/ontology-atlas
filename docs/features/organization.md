@@ -28,7 +28,7 @@ The folder's own files decide, never a setting (`describeVaultShape`):
 - Any concept document makes a folder a codebase folder. Its rail is
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
-  enough) and no concept is an organization folder. Its rail is Today, Map,
+  enough) and no concept is an organization folder. Its rail is Today, Map, Flow,
   Organization, Measures, Deliverables, Automations, Agents and Git, with no
   Wiki: files are added on Organization, and the Wiki's screens speak of wiki
   pages this folder never has. Below `lg` the bottom bar shows Today, Map,
@@ -40,13 +40,16 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   its address answers them with the not-found screen.
 - An empty folder, or no folder, shows the codebase rail.
 
-`g t` goes to Today, `g n` to the Map, `g o` to Organization and `g e` to
-Measures where the rail shows them.
+`g t` goes to Today, `g n` to the Map, `g f` to Flow, `g o` to Organization
+and `g e` to Measures where the rail shows them. Flow has no place in the
+bottom bar: it is read at a desk.
 
 ## Today
 
-`/today` is the first screen of an organization folder each morning: what
-might break, what is owed and by whom, what arrived and whom to ask. It is one
+`/today` is the first screen of an organization folder each morning: what to
+check first, what is owed and by whom, what arrived and whom to ask. Under the
+page's title one sentence says so, written to read whole without the title. It
+is one
 read of `organization_today(rootPath, today, since, seat)`, the same folder
 read the other tabs use, settled again when the folder changes; `since` is
 seven days before today, and `seat` is the person's seat. The crate decides
@@ -54,18 +57,32 @@ every step, risk, order, cap and count; the page only lays them out. The
 plan, the answer's shape and the hand test that set its order live in
 [the Today spec](../specs/2026-12-05-organization-today.md).
 
-- **The field.** One line at the top, "Write down what you just heard".
-  Enter, once any IME composition has ended, keeps the sentence exactly as
-  typed as a note at `sources/notes/<date>-<n>.md`, the same path as
-  Organization's Add note, and a toast offers Undo. Undo removes the note
+- **The field.** One line at the top, "Write down what you just heard", and
+  under it one line that says what happens: Enter keeps it as a note, and the
+  next Read the new sources takes it into the records. Enter, once any IME
+  composition has ended, keeps the sentence exactly as typed as a note at
+  `sources/notes/<date>-<n>.md`, the same path as Organization's Add note,
+  and a toast says the same (the file's name after it) and offers Undo. Undo removes the note
   while its text is still what was typed, and refuses with a warning when it
   changed since. No agent turn starts and nothing leaves the computer.
-- **What might break.** The first risk is drawn large: its kind, how late in
-  the past-due red only when a promise is past its day, its title, one line
-  of what else it is about and whom to ask, the answers it rests on each with
-  its step mark, and two actions: What it rests on, and Copy what to ask when
-  a seat to ask exists. The rest are rows of one height: number, kind, step
-  mark (the map's not-known mark where no answer stands), what it is about, one clause why, whom to ask (two seats by name and
+- **To check first** (the risks). Each kind has a plain name: Promise past
+  due (Promise due soon while it is not yet late), Work relies on it, no
+  clear answer, Goals that clash, Work piled on one seat, Much rests on
+  something heard once. Each risk says in one sentence why it matters, built
+  from the answer's own facts with one message per shape and locale: a
+  promise's days late or until; the work that rests on a decision or system
+  and the relation nobody answers ("Order entry rests on ERP, and nobody has
+  said who grants access to it") or the answers that differ; who opposes a
+  goal, or the two goals that clash; how many things one seat alone decides or
+  grants; how many documents rest on a thin answer, with the answer. Then the
+  next move as its own sentence: whom to ask, or that it is the person's to
+  move. The first risk is drawn large: its kind, how late in the past-due red
+  only when a promise is past its day, its title, the sentence, for a promise
+  one line of whose it is, its parties and its day, the answers it rests on
+  each with its step mark, and two actions: What it rests on, and Copy what to
+  ask when a seat to ask exists. The rest are rows: number, step mark (the
+  map's not-known mark where no answer stands), the kind over the whole
+  sentence, so the row grows with it, and whom to ask (two seats by name and
   the rest as a count). A row opens the risk
   in place, the list at the left and the detail at the right, where each
   answer it rests on shows the claims and quotes behind it with
@@ -78,18 +95,25 @@ plan, the answer's shape and the hand test that set its order live in
   soon. Each row
   opens the promise in Organization.
 - **New in the last seven days.** At most six answers, accounts that differ
-  first, then thin answers a risk rests on, then the newest, grouped by
-  document, each with its step mark; the heading counts every answer that
-  arrived and says the window's first day.
-- **To ask.** At most four questions, each whole however long, with whom to
-  ask and a mark when it sits on a risk; under them one line with the total and the count per
-  seat, each seat opening Organization's Before a meeting for that seat.
+  first, then thin answers a risk rests on, then the newest, under their
+  document's title once (the title opens the document), each with its step
+  in words; the heading counts every answer that arrived and says the
+  window's first day. When every standing answer of the folder arrived in
+  the window, as after a first read, one sentence says that all of them come
+  from sources read in those days instead of listing six as news.
+- **To ask.** At most four questions, each whole however long. Those to ask
+  others name whom to ask; those asked of the person's own seat stand apart
+  under Mine to answer. A question on something to check first says so in
+  words under it. Under them one line: the total, then Prepare a meeting by
+  seat and one bordered button per other seat with its count, each opening
+  Organization's Before a meeting for that seat (its accessible name, such as
+  "CEO 17: prepare the meeting", needs no particle after the seat's name).
   There is no headline number.
 - **Drafts waiting** open Deliverables and **sources not yet read** open
   Organization, as short rows.
 - **A calm day**, with nothing new and nothing past due, is one column: one
   sentence, today with the five days after it and each promise named under
-  its day, the seat line, then one line for what might break (it opens the
+  its day, the seat line, then one line for what to check first (it opens the
   first risk in place) and the to-ask line of seats. No empty section is
   drawn.
 - **A folder where nothing has been read** (only its template) shows a stage
@@ -106,9 +130,13 @@ plan, the answer's shape and the hand test that set its order live in
   nothing to copy, and To ask and its count per seat call that seat "me".
 - **Layout.** Two columns from 60rem of the page's own width (risks and new at
   the left; promises, to ask, drafts and sources at the right), one column
-  below it. Rows of a section are one height, text takes at most two lines,
-  numbers are tabular, and the arrow keys, Home and End walk the rows of a
-  section.
+  below it. Rows of a section are one height except a risk's and a
+  question's, which grow with their sentence; other text takes at most two
+  lines, numbers are tabular, and the arrow keys, Home and End walk the rows
+  of a section. Under the left column (and under the list while a risk is
+  open) a key names each mark: three, two and one filled bars, the split mark
+  of accounts that differ and the not-known stub, each with its word and what
+  earns it.
 
 The step mark (`StepMark` in `src/widgets/organization-claim`) is one
 component: three bars, three filled for firm, two for stated, one for thin,
@@ -448,7 +476,8 @@ out.
   sources dialog. When something goes in the folder is read again and the
   stage turns, in place, into the next one. **Sources waiting and no
   documents:** the same stage, whose line counts the sources waiting and says
-  reading them writes the first documents, with Read the new sources; the
+  what reading them sorts out: who decides what, where accounts differ, and
+  what was promised by when, with Read the new sources; the
   header holds Add sources. Both stages keep Open sources as a quiet link that
   shows the folder's `sources/` in the file manager (Finder, File Explorer),
   for looking at what the folder holds; the page stays where it is.
@@ -484,7 +513,8 @@ out.
   the same place in every view. Add sources stands in the header; Read the new
   sources beside it, and the sentence about what leaves the computer beside
   the lede, only while sources wait. When a press sends fewer sources than
-  wait, a line under it says Reads 8 of the 12 waiting first; when it sends
+  wait, a line under it says Reads up to 8 at a time. The 4 left can be read
+  next; when it sends
   them all, the button's count says it and no line does. The address keeps the view the person chose
   (`view`); an address that names none opens the org chart when the folder
   holds a unit or a seat, and the list (the drawing, the list and the detail)
@@ -496,14 +526,15 @@ out.
 
 ### The drawing
 
-Three marks in a row: Written (a page), Said (a speech mark) and Seen (an
+A caption above it says what it shows: where documents, what people say and
+what you saw differ. Three marks in a row: Written (a page), Said (a speech mark) and Seen (an
 eye). A connector joins Written and Said, Said and Seen, an arc beneath joins
 Written and Seen, and a loop above Said stands for two people who say
 different things (a loop above Written or Seen appears only when such places
 exist). Each carries the number of places where those two disagree, counted
 from the `between` of each place accounts differ. A connector with a count is
 drawn broken where the count sits, and the count selects the list; one with
-none is a quiet unbroken line. Under Written, Paper out of date appears when a
+none is a quiet unbroken line. Under Written, Paper unlike practice appears when a
 written claim no longer stands. Beside the row stand three figures:
 Secondhand, Not known yet (relations nobody has answered and every open
 question) and Past due; they take the width the drawing leaves, stacked in a
@@ -514,7 +545,7 @@ measures and open questions fill the column, in two columns once it is wide
 enough for two. On arrival each connector draws from its two marks to
 the break once; with reduced motion it is simply there.
 
-The list opens on the pair with the most places, else Paper out of date, Past
+The list opens on the pair with the most places, else Paper unlike practice, Past
 due, Not known yet, Secondhand, and else every document. A person's own pick
 holds per folder. The list's heading names what it shows as the drawing names
 it (a pair's two marks with `≠` between, or a figure) and how many; Show
@@ -522,7 +553,7 @@ everything, at its right end, lists every document by type.
 
 ### List and detail
 
-The list groups a pair or Paper out of date by document, Secondhand by the
+The list groups a pair or Paper unlike practice by document, Secondhand by the
 role or unit it is about (each row the goal, then who wants or opposes it and
 who said so), Not known yet by the role to ask (nobody named
 last), Past due not at all. It holds one tab stop; Up, Down, Home and End move
@@ -813,9 +844,21 @@ measure on that goal: what is counted with its unit, each value with the day it
 was read, the number to reach with the day it is judged, all under one name; a
 value said with words around it is a reading only when the source gives the
 number, the words kept in the quote; when the source does not say what is
-counted, the reading is written and the question asked on the goal. It hands
-over `organization/_template.md`. The conversation shows the request as one line,
-Read 2 new sources (a repair turn: Ask to correct 3 set aside), with See what
+counted, the reading is written and the question asked on the goal. In the
+step after the measures it asks, for each piece of recurring work a source
+describes in order, for the steps as work documents `part_of` it, each `then`
+with its quote and an `if` where the source gives a condition, the manual's
+path and an observed path as separate claims with their own basis, no step a
+source does not name, and an open question where the order is unclear (see
+[Flow](#flow-the-order-of-work)). Four rules ride in that step: a `then` goes
+from one step to the next, never from or to the process; its quote gives the
+order (an arrow, a then/after/next sentence, or the numbered line of a list the
+source introduces as an order); a step a source places only in some cases
+without saying after which step gets no `then` but an open question on it,
+naming the seat to ask when the source does; and a `done_by` only where a
+source says it for that step. The Korean request says all of it in Korean. It hands over `organization/_template.md`. The conversation shows the request as one line,
+Read 2 new sources (a repair turn: Atlas could not accept 3 record lines and
+asked for them to be corrected), with See what
 was sent, which opens the whole request in a dialog; the agent receives it
 unchanged.
 
@@ -906,8 +949,9 @@ events show it read; a cancelled or failed turn logs nothing, and a source
 sent and not read stays unread. After the turn, or after its repair turn when
 one was sent, the page says from the read before the press and the read
 after the last turn alone how many claims were added, how many new places
-accounts differ, and how many things are no longer unknown; a document that
-left the overview counts for none of them. That sentence stands in the list
+accounts differ, and how many things are no longer unknown, leaving out each
+figure that is zero (a turn that changed none says all three); a document
+that left the overview counts for none of them. That sentence stands in the list
 and waits there: the view the person is on stays, and an address that named no
 view keeps the one it showed before the read. The conversation stays open.
 `organization/_log.md` and `organization/_template.md` are the app's own
@@ -1125,6 +1169,204 @@ a hand write: such a measure is refused.
 A toast says Target set with **Undo**; the verdict sentence then speaks of the
 target.
 
+## Flow: the order of work
+
+A piece of recurring work can say its steps and their order
+([the plan](../specs/2026-12-05-organization-flow.md)): a step is a `work`
+document that is `part_of` its process, a step says `then` of the step a case
+goes to next, and a goal says `changes` of the step or process it means to
+change. Each is a claim with its basis, date, file and quote, so the manual's
+path and the path the engineer saw stand side by side. The Flow tab draws them
+(below); the Map shows them as ordinary relations.
+
+### The shape
+
+| type | says | value | how many |
+|---|---|---|---|
+| work | `part_of` | → work: the process this step belongs to | one |
+| work | `then` | → work: the step a case goes to next | many |
+| goal | `changes` | → work: the step or process this goal means to change | many |
+
+A `then` claim may carry `if`: the condition under which a case goes that way,
+one line as the source gives it, at most 80 visible characters (a fact's
+value's limit; it is a label on an arrow). A unit's `part_of` keeps its own
+row and meaning.
+
+| code | when |
+|---|---|
+| `unknown-relation` | `part_of` on a type other than a unit or a work, `then` on any type but a work, `changes` on any type but a goal |
+| `target-type` | a `then` or a work's `part_of` to anything but a work, a `changes` to anything but a work |
+| `if-not-on-then` | `if` on any other word, a fact and a measure word among them |
+| `bad-if` | an `if` that is empty or over 80 visible characters |
+| `then-to-itself` | a `then` to its own document |
+| `part-of-itself` | a work `part_of` itself |
+| `part-of-ring` | a work `part_of` that closes a ring: every `part_of` on the ring |
+| `then-with-own-process` | a `then` between a work that has steps and one of its own steps, either way |
+| `then-across-processes` | a `then` whose two ends are not both `part_of` one work |
+
+The last three read every work document of the folder: only claims no person
+ruled out count, every kept `part_of` counts whatever its dates, and a ring is
+judged first, so a `part_of` on a ring makes no process. Every code is set
+aside at a write, never refused: the three that read other documents depend on
+writes the same turn may still bring, and the folder's next read judges them
+again. `steps` and `takes` are unchanged.
+
+Which answers read the new words: the overview and the Map's input list them
+as any relation (`then` and a step's `part_of` are lines between work
+documents); the signals treat them as any relation (two standing `part_of`
+answers of a step differ); the org chart reads only units' `part_of`; the
+report and the brief before a meeting list no step: neither lists a `then` or a
+step's `part_of` among its places, and the brief leaves them out of a seat's
+last word. A step with no doer is "not known yet" in every answer, as any work
+with no `done_by` is. No answer of a folder without the new words changes: the
+existing golden files hold it.
+
+### The answer
+
+`organization_flow(rootPath, today)` reads the folder on the read pool and
+answers every process on `today`; a `today` that is not a date is refused as
+`organization-bad-today`. A process is a work another work's standing
+`part_of` names; processes come with the most steps first, then in the
+folder's order, and the work documents that have no step and are no step of
+another are listed under `withoutSteps`. Per process:
+
+- **steps**, in order: the layer (the longest way from a first step, a step no
+  `then` points to, with loops cut at the returning arrow), the doers (standing
+  `done_by` answers with their bases), the row (the first doer; with none of
+  its own, the process's doer when the process has exactly one standing
+  `done_by`; else none), the
+  systems it uses, each `takes` answer, the bases it rests on (its `part_of`,
+  its arrows, its doers), and `onlyWritten` and `noDoer`;
+- **rows**: the doers in the order a case first reaches them, then "not known"
+  (`null`) when a step has no row;
+- **arrows**: the bases, each `if` with its basis, `onlyWritten`,
+  `onlySeenOrSaid`, `returns`, and `skips`;
+- **gates**: each decision a step needs, its thresholds and who decides, each
+  with its bases, and whether accounts differ (the overview's own list);
+- **commitments**: the open ones about the process, a step, or a system a step
+  uses, with their due date and whether it has passed (the signals' own rule);
+- **goals** that change the process or a step, each measure with its latest
+  value, target and verdict from the measures' answer;
+- **count**: the steps resting on each basis, and each standing `steps` answer
+  whose number differs from the count of its basis.
+
+The four marks: `onlyWritten` is a step resting on written claims alone that
+an arrow with a seen claim goes around, and a written-only arrow touching such
+a step; `onlySeenOrSaid` is an arrow with no written claim in a process some
+written arrow has (a process with one account marks none); `noDoer` is a step
+with no standing `done_by` of its own, even when it is drawn in its process's
+doer's row: that row is a placement default, not a claim that the doer does the
+step; `returns` is an arrow back to a step on the way to
+its start, the walk following written arrows first. `skips` lists, for an
+arrow with no written claim, the steps on a written way from its start to its
+end. The process itself is never a step of its own flow: a `then` between it
+and a step is set aside, and one that survives draws nothing. **count** has
+`steps`, the process's steps, and `ordered`, those some `then` enters or
+leaves; the list and a find turn's arrival read `steps`. A step no `then`
+touches has no stated order: it comes after every ordered step, one layer past
+the last, and its `number` is null; the ordered steps are numbered from 1. A
+step's `takesDiffer` says the accounts of how long it takes differ. The rules in full are the doc comment of
+`process_flow.rs`. A golden answer for a fixture folder with a manual's five
+steps, an observed path of three, a loop, a gate whose thresholds differ, a
+past-due commitment and a goal with a measure, and a second process with one
+account, is
+`src-tauri/crates/organization-documents/tests/fixtures/organization-flow.json`;
+its Map input is `organization-flow-map.json` beside it.
+
+### Find the flow in the sources
+
+`buildFindFlowRequest` (`src/views/organization-flow/lib/`) builds the request
+for one work: one turn that names the folder, the work, its existing steps and
+at most eight sources (those the work and its steps cite, newest first, then
+the newest files no claim cites; never a typed note) only inside fenced data
+blocks, hands over `organization/_template.md`, and asks for steps, their
+order and open questions inside `organization/work/` only. It is written in
+English and Korean; any other locale gets the English words and is asked for
+an answer in its own language. The button that sends it, after the same shape file refresh as Find
+measures in the sources, belongs to the Flow tab.
+
+### Flow: the tab
+
+`/flow` (`src/views/organization-flow/`) draws one process of the folder from
+`organization_flow`. Rust decides the order of steps, each step's row and
+layer, which arrow returns or skips, the marks, whether accounts differ and the
+counts. `settleFlow` (`model/flow-geometry.ts`) turns them into places with
+words measured in the page's own type: it makes a layer as many columns as the
+steps it puts in one row, gives each arrow one fixed shape and its lanes, wraps
+conditions, and sizes columns, gaps and rows. It runs once per process; a
+resize only spreads the settled columns (`spreadFlow`). It stays in TypeScript
+because the sizes of words are the browser's; its work is linear in steps and
+arrows, counted by its tests.
+
+- **The header** names the process, then what it counts: "5 steps · 5 in
+  documents · 2 heard said · 3 seen first-hand", and under it one quiet
+  sentence of what the screen is for. At the top right the find action, and
+  beside it the sentence about what it sends, which names the action first:
+  "Pressing “Find the flow in the sources” has the coding agent read the work
+  and its sources." then what the agent's provider receives; the button is
+  described by it.
+- **The drawing.** A row for each seat or unit that holds a step, in the
+  answer's order, named at the left, each as tall as its own words need, then
+  "Not known yet" for a step that names no doer in a process with no single
+  doer; a row whose seat holds no step is not drawn. A step that names no doer
+  in a process with one doer stands in that doer's row, and its panel line and
+  its name say so: "done by Claims team lead, as the whole process is; not
+  stated for this step", with the not-known mark.
+  Columns are the answer's layers, and two steps of one layer in one row stand
+  side by side. A step is a disc with the work glyph, its title and system
+  chips under it on one line per row; a step only the written account has is
+  hollow. An arrow wears the stroke of its basis, as on the Map, and is one
+  smooth curve from the right of the mark it leaves to the left of the one it
+  enters: straight within a row, an S between rows, an arc over the steps it
+  skips, a turn under its row for a return; it bends only in a lane of a gap
+  between columns. Two arrows between the same steps share their ports and
+  part in their own lanes. Every arrow starts and ends the same gap from the
+  marks it meets, and its `if` stands whole over the arrow where it leaves,
+  wrapped, stacked upward when a step has several. Guaranteed and tested: no
+  arrow comes nearer another mark than that gap, and none within 4 px of a
+  word or another arrow's `if`; no word overlaps another. Not guaranteed:
+  arrows may cross each other. Gaps and rows reserve that room; nothing is
+  moved until it fits. Every decision a step needs is a diamond on the way out
+  of it, one after another, every arrow out of the step leaves from the last,
+  and under the step each lists
+  the thresholds by each account and who decides, with the differs mark where
+  accounts differ. How long a step takes is words beside it, one value per
+  account in that account's ink. A commitment hangs from its system or step,
+  red only past due; a goal that changes a step is a mark above it with its
+  name and, under it, its first measure's latest value and target, and a goal that changes the process is a chip beside its name
+  with the latest value, the target and the verdict.
+  Steps whose order no `then` states stand apart at the right end, after a
+  wider gap and under the caption "Order not stated"; they are never numbered
+  among the ordered ones, so none of them reads as the start.
+- **The key**, one line at the bottom beside the row names, names only what
+  the process has. While the
+  pointer or the focus is on an account, that account stays in full ink and the
+  rest recede to the Map's recede alpha; pressed, it holds until pressed again
+  or Escape. Nothing moves or hides. Each step and arrow carries `data-ink`.
+- **A step pressed** opens a compact panel at the right inset: the type and
+  title, then one table of who does it, what it uses, how long by each
+  account, where a case goes next and under which condition, and what it
+  needs decided, each answer with its basis stroke; then Open in Organization.
+  The panel takes its own place beside the drawing, which keeps its layout
+  and scrolls so the pressed step and its gate's lines stay in view. Each step is a button named "Step 2 of 5, Check
+  the policy, done by Claims handler", counted among the ordered steps, or
+  "Order not stated, …" for a step no `then` touches; the arrow keys walk the steps in order
+  and across rows, and Escape closes the panel and returns the focus.
+- **Several processes** list at the left, most steps first, the work without
+  steps under "No steps yet" with Find the flow in the sources beside each. A
+  process with steps offers it quietly at the top right. One press refreshes
+  the shape file, sends one request and opens the folder's conversation, a
+  second press sends nothing, and the turn's end says how many steps and
+  questions arrived. A folder with no steps at all is one stage with a small
+  drawing of three steps in the three strokes and that one action.
+- **Arrival.** The first time a process is drawn, a light runs once along its
+  seen path, else its written one, from first to last step, at the Map light's
+  speed; what it passed stays lit until it ends, then it rests. A re-render
+  does not restart it, and with reduced motion it does not run.
+
+The Map reads no search parameter that would select a step, so the panel does
+not offer "Show on Map".
+
 ## How sure, what might break, and Today's answer
 
 Three answers the crate computes from the claims a folder already holds
@@ -1168,7 +1410,7 @@ that will show without Today.
 | `differingOnPath` | a decision some work `needs` or a system some work `uses` where accounts differ, its decider is not known, or no access grant stands | the speakers behind the differing answers and the seats those answers name; where nothing stands, the seats its open questions ask |
 | `opposed` | a goal with a standing `opposed_by`, or two goals one of which `pulls_against` the other | those that oppose and those that want |
 | `oneSeat` | a role that is the standing decider of three or more decisions, or the only access grant of a system some work uses | none |
-| `thinLoadBearing` | a thin answer on a document four or more other documents link to | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
+| `thinLoadBearing` | a thin answer on a document four or more other documents link to, on a relation those documents act through (`LOAD_BEARING_RELATIONS`: who owns, grants access, does, decides or promises; what is used, needed, due or decided; who wants or opposes a goal) | whose word there would be own ground: the role itself, a unit's roles, or the document's doers, owners, deciders and promisers |
 
 The state words hold no step between `promised` and `done`, so every open
 promise counts as one whose state has not moved. Each risk names what it is
@@ -1179,7 +1421,12 @@ promise the days late or until. Order: blocked by days late, then those due
 soonest; then the other kinds in the table's order, each by how many
 documents link to its subject, most first. The thresholds are named
 constants (`DUE_SOON_DAYS`, `ONE_SEAT_DECISIONS`, `LOAD_BEARING_LINKS`). No
-kind reads who holds a seat.
+kind reads who holds a seat. Where a seat sits in the chart (`in`,
+`reports_to`, `part_of`), who holds it, an end day, a work's steps and time,
+`about` and a free fact never make a thin answer load-bearing: nothing that
+links to the document rests on them, so no sentence could say what would go
+wrong. A seat is linked from everything it does, so before this rule a
+seat's membership heard once was listed as a risk.
 
 ### What Today's answer holds
 
@@ -1200,6 +1447,8 @@ not a date is refused as `organization-bad-today` or
   dated months ago but read this week is new, and a claim whose source no
   read entry lists arrives on its own day. On the first open the count runs
   from the folder's first read day, and says so (`fromFirstRead`).
+  `everyAnswerNew` is set when every standing answer of the folder arrived
+  in the window, so none of them is news against an older one.
 - **To ask**: at most four open questions, those on a document a risk is
   about first, each with the seat its `(ask …)` names; the total of every
   open question; and how many name each seat.

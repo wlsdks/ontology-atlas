@@ -3,7 +3,7 @@
   "lede": "이 조직이 실제로 어떻게 돌아가는지, 누가 언제 말했는지와 함께 보여줘요.",
   "emptyTitle": "아직 읽은 자료가 없어요.",
   "emptyBody": "메모, 회의록, 받은 문서를 여기에 끌어다 놓거나 「파일 넣기」를 누르세요.",
-  "sourcesWaitingBody": "자료 {count}개가 기다리고 있어요. 읽으면 이 조직의 첫 문서가 만들어져요.",
+  "sourcesWaitingBody": "자료 {count}개가 기다리고 있어요. 읽으면 누가 무엇을 정하는지, 말이 서로 다른 곳, 약속과 기한이 정리돼요.",
   "readingTitle": "자료를 읽고 있어요",
   "readingWritten": "문서 {count}개를 썼어요",
   "readingSources": "자료 {count}개를 읽는 중이에요",
@@ -15,21 +15,26 @@
   "seen": "본 것",
   "gap": "어긋나는 곳 {count}군데: {left} ≠ {right}",
   "gapSame": "{name}끼리 어긋나는 곳 {count}군데",
-  "paperOutOfDate": "낡은 문서",
+  "paperOutOfDate": "실제와 달라진 문서",
+  "drawingCaption": "문서, 사람들 말, 직접 본 것이 서로 다른 곳",
   "secondhand": "전해 들은 말",
   "notKnown": "아직 모르는 것",
   "pastDue": "기한 지난 약속",
   "showEverything": "전체 보기",
   "documents": "문서",
-  "setAsideList": "따로 둔 주장",
+  "setAsideList": "따로 둔 기록",
   "readSources": "새 자료 읽기",
   "readSourcesLine": "새 자료 {count}개 읽기",
-  "repairLine": "따로 둔 것 {count}개 고쳐 달라고 요청",
-  "readScope": "기다리는 {total}개 중 먼저 {count}개를 읽어요",
+  "repairLine": "Atlas가 받아들이지 못한 기록 {count}줄을 고쳐 달라고 요청했어요",
+  "readScope": "한 번에 {count}개까지 읽어요. 남은 {rest}개는 이어서 읽을 수 있어요.",
   "transfer": "에이전트가 읽은 내용은 그 에이전트가 쓰는 AI 서비스로 전송돼요. Atlas는 이 전송을 기록하지 않아요.",
   "turnRunning": "에이전트가 아직 작업 중이에요.",
   "shapeFileReplaced": "Atlas가 {file} 파일을 최신 내용으로 맞췄어요.",
-  "afterTurn": "주장 {claims}개 추가 · 새로 어긋난 곳 {differ}군데 · 알게 된 것 {known}개",
+  "afterTurnPart": {
+    "claims": "기록 {count}줄 추가",
+    "differ": "서로 다른 말 {count}곳 새로 발견",
+    "known": "모르던 것 {count}개 해결"
+  },
   "settle": "실제로는 이래요",
   "ruledOutToast": "다른 답 {count}개를 제외했어요",
   "undo": "되돌리기",
@@ -47,8 +52,8 @@
   "due": "기한 {date}",
   "hasReading": "이 문서에 직접 쓴 메모가 있어요.",
   "quoteUnchecked": "인용 확인 못 함: 이 파일은 여기서 읽을 수 없어요",
-  "setAside": "주장 {count}개를 따로 뒀어요",
-  "setAsideReason": "주장 {count}개를 따로 뒀어요: {reason}",
+  "setAside": "기록 {count}줄을 따로 뒀어요",
+  "setAsideReason": "기록 {count}줄을 따로 뒀어요: {reason}",
   "repair": "고치게 하기",
   "stance": "{says, select, opposed_by {반대하는 곳} other {원하는 곳}} {subject} · 말한 사람 {speaker}",
   "openQuestions": "열린 질문",
@@ -137,7 +142,7 @@
   },
   "report": {
     "title": "조직 현황 · {date}",
-    "basis": "자료 {sources}개, 주장 {claims}개 기준 · {from} ~ {to}",
+    "basis": "자료 {sources}개에서 뽑은 기록 {claims}줄 기준 · {from} ~ {to}",
     "sections": {
       "measures": "지표 현황",
       "paperAndPractice": "문서와 실제가 다른 곳",
@@ -167,10 +172,16 @@
     },
     "copy": "보고서 복사",
     "nothingTitle": "아직 보고할 것이 없어요.",
-    "nothingBody": "어긋나는 곳, 낡은 문서, 기한 지난 약속이 생기면 채워져요.",
+    "nothingBody": "어긋나는 곳, 실제와 달라진 문서, 기한 지난 약속이 생기면 채워져요.",
     "back": "보고서로 돌아가기",
     "measure": {
       "values": "{baseline}({from})에서 {latest}({to})로",
+      "byBasis": "{baselineBasis} {baseline}({from}), {latestBasis} {latest}({to})",
+      "basis": {
+        "written": "문서로는",
+        "said": "말로는",
+        "seen": "직접 본 것으로는"
+      },
       "value": "{date}에 {amount}",
       "targetJudged": "{target}, 판정일 {date}",
       "withheld": "누군가의 말 그대로인 지표 이름",
@@ -202,7 +213,9 @@
     "goal": "목표"
   },
   "relations": {
-    "part_of": "상위 조직",
+    "part_of": "상위",
+    "then": "다음 단계",
+    "changes": "바꾸려는 업무",
     "ended": "없어진 날",
     "in": "소속",
     "reports_to": "보고 대상",
@@ -239,9 +252,9 @@
     "wrongFolder": "종류에 맞는 폴더 밖에 있어요",
     "unknownKey": "모양에 없는 키가 있어요",
     "missingField": "빠진 항목: {key}",
-    "claimShape": "주장이 키 목록으로 적혀 있지 않아요",
+    "claimShape": "기록이 키 목록으로 적혀 있지 않아요",
     "sectionOrder": "섹션이 Summary, Open questions, My reading 순서가 아니에요",
-    "unknownClaimKey": "주장에 모양에 없는 키가 있어요",
+    "unknownClaimKey": "기록에 모양에 없는 키가 있어요",
     "unknownRelation": "그 종류가 말할 수 없는 관계를 말해요",
     "claimValue": "값 자리에 링크가, 또는 링크 자리에 값이 있어요",
     "targetMissing": "없는 문서를 가리켜요",
@@ -258,7 +271,7 @@
     "quoteTooLong": "인용이 200자보다 길어요",
     "quoteNotInSource": "인용이 자료에 글자 그대로 없어요",
     "factWithoutName": "사실에 이름이 없어요",
-    "nameNotOnFact": "사실이 아닌 주장에 name이 있어요",
+    "nameNotOnFact": "사실이 아닌 기록에 name이 있어요",
     "factTooLong": "사실의 이름이나 값이 너무 길어요",
     "unreadable": "파일을 읽을 수 없어요",
     "measureNotOnGoal": "목표가 아닌 문서에 지표가 있으니 재려는 목표 문서로 옮겨 주세요",
@@ -271,6 +284,13 @@
     "judgedNotOnTarget": "judged는 목표값(at_most, at_least)에만 적을 수 있으니 목표값으로 옮겨 주세요",
     "badSample": "sample이 건수를 나타내는 정수가 아니니 40처럼 건수만 적어 주세요",
     "badJudged": "판정일이 날짜가 아니니 YYYY-MM-DD 형식으로 적어 주세요",
+    "thenAcrossProcesses": "한 업무의 단계가 아닌 두 업무를 then으로 이었으니 먼저 둘 다 같은 업무의 part_of로 묶어 주세요",
+    "thenWithOwnProcess": "업무와 그 업무의 단계를 then으로 이었으니 두 단계끼리 이어 주세요",
+    "partOfRing": "이 part_of는 고리를 만들어요. 가리킨 업무가 이미 이 업무의 단계예요",
+    "thenToItself": "자기 자신을 다음 단계로 둘 수 없으니 then이 다른 단계를 가리키게 해 주세요",
+    "partOfItself": "업무가 자기 자신의 단계일 수는 없으니 part_of가 상위 업무를 가리키게 해 주세요",
+    "ifNotOnThen": "if는 then에만 적을 수 있으니 조건을 그 then으로 옮겨 주세요",
+    "badIf": "if는 1~80자의 한 줄이어야 하니 줄이거나 채워 주세요",
     "other": "모양에 맞지 않아요"
   },
   "sourceQuote": {
@@ -287,6 +307,7 @@
     "sentenceLabel": "근거 한 문장",
     "baseline": "기준선",
     "amount": "{value}{unit}",
+    "points": "{value}%p",
     "targetAtMost": "목표: {amount} 이하",
     "targetAtLeast": "목표: {amount} 이상",
     "judged": "기한 {date}",
@@ -394,6 +415,51 @@
         "judgedDay": "기한은 날짜로 쓰거나 비워 두세요."
       }
     }
+  },
+  "flow": {
+    "title": "흐름",
+    "reading": "흐름을 읽는 중",
+    "label": "{title}의 흐름",
+    "processes": "업무",
+    "noSteps": "단계가 아직 없는 업무",
+    "stepCount": "{count, plural, other {#단계}}",
+    "basisCount": {
+      "written": "문서에 있는 것 {count}",
+      "said": "말로 들은 것 {count}",
+      "seen": "직접 본 것 {count}"
+    },
+    "sourceSays": "자료에는 {value}",
+    "find": "자료에서 흐름 찾기",
+    "finding": "흐름을 찾는 중…",
+    "findLine": "{count, plural, other {자료 #개에서 흐름 찾기}}",
+    "foundSteps": "{title}에 새 단계 {count, plural, other {#개}}",
+    "foundNothing": "자료에 {title}의 새 단계가 없어요.",
+    "emptyTitle": "흐름이 아직 없어요",
+    "emptyBody": "에이전트가 자료를 읽고, 업무마다 단계와 순서를 인용과 함께 적어요.",
+    "noWorkBody": "먼저 조직에서 업무를 추가하면, 그 단계를 자료에서 찾을 수 있어요.",
+    "onlyWritten": "문서에만",
+    "keyStep": "단계",
+    "keyGate": "가는 길의 결정",
+    "stepName": "{position}, {title}, 하는 곳 {doers}",
+    "stepNameNoDoer": "{position}, {title}, 하는 곳은 아직 모름",
+    "stepNameProcessDoer": "{position}, {title}, 하는 곳 {doer}, 업무 전체의 담당, 이 단계에는 적혀 있지 않음",
+    "doneBy": "하는 곳",
+    "doerOfProcess": "{doer}, 업무 전체의 담당",
+    "notStatedForStep": "이 단계에는 적혀 있지 않음",
+    "uses": "쓰는 시스템",
+    "takes": "걸리는 시간",
+    "next": "다음 단계",
+    "needs": "필요한 결정",
+    "decides": "{who} 결정",
+    "pastDue": "기한 지남",
+    "goalMeasure": "{goal}: {latest}, 목표 {target}",
+    "goalDetail": "{latest} · 목표 {target}",
+    "nextNone": "마지막 단계",
+    "purpose": "업무가 실제로 어떤 순서로 누구 손을 거치는지 보여줘요. 선 모양은 그 순서를 어디서 알았는지예요.",
+    "transferAction": "‘{action}’ 버튼을 누르면 코딩 에이전트가 업무와 자료를 읽어요.",
+    "stepsTotal": "단계 {count}개",
+    "stepOrdinal": "{count}단계 중 {number}번째",
+    "orderNotStated": "순서 모름"
   },
   "deliverables": {
     "title": "산출물",
@@ -534,10 +600,15 @@
         "changedSince": "그 뒤에 파일이 바뀌어서 아무것도 되돌리지 않았어요.",
         "undoLinked": "다른 문서가 이 문서로 이어져 있어서 되돌리지 않았어요. 그 관계부터 되돌리세요.",
         "general": "저장하지 못했어요. 아무것도 쓰지 않았어요.",
-        "undoGeneral": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
+        "undoGeneral": "되돌리지 못했어요. 아무것도 바꾸지 않았어요.",
+        "partOfRing": "이렇게 이으면 업무가 자기 안의 단계를 거쳐 자기 자신에 속하게 돼요.",
+        "thenAcrossProcesses": "다음 단계는 한 업무의 두 단계를 이어요. 이 둘은 같은 업무의 단계가 아니에요.",
+        "thenWithOwnProcess": "다음 단계는 두 단계를 이어요. 이 중 하나는 다른 하나가 속한 업무예요."
       },
       "says": {
-        "part_of": "{from}의 상위 조직은 {to}",
+        "part_of": "{to}에 속한 {from}",
+        "then": "{from}의 다음 단계는 {to}",
+        "changes": "{from}에서 바꾸려는 업무는 {to}",
         "in": "{from}의 소속은 {to}",
         "reports_to": "{from}의 보고 대상은 {to}",
         "owned_by": "{from}의 소유자는 {to}",
@@ -598,47 +669,42 @@
   },
   "today": {
     "title": "오늘",
-    "purpose": "깨질 수 있는 것, 주고받을 약속, 이번 주에 들어온 것을 아침마다 한곳에서 봐요.",
+    "purpose": "먼저 챙길 것, 주고받을 약속, 최근 7일 동안 들어온 것을 아침마다 한곳에서 봐요.",
     "nothingReadTitle": "아직 읽은 자료가 없어요",
     "nothingReadBody": "조직 탭에서 자료를 먼저 읽으세요. 읽고 나면 오늘 챙길 것이 여기에 보여요.",
     "reading": "폴더를 읽는 중",
     "field": {
       "label": "방금 들은 것을 적으세요",
-      "enter": "Enter를 누르면 메모로 남아요",
-      "kept": "메모로 남겼어요: {file}",
+      "kept": "메모로 남겼어요. 다음 「{read}」 때 기록에 들어가요({file}).",
       "undo": "되돌리기",
       "undone": "메모를 되돌렸어요",
       "undoRefused": "그 사이 메모가 바뀌어 그대로 두었어요",
-      "failed": "메모를 남기지 못했어요: {reason}"
+      "failed": "메모를 남기지 못했어요: {reason}",
+      "what": "Enter를 누르면 메모로 남고, 다음에 「{read}」 버튼을 누르면 기록에 들어가요."
     },
     "risks": {
-      "title": "깨질 수 있는 것",
-      "rests": "답 {count}개가 이 자리에 기대요",
+      "title": "먼저 챙길 것",
       "restsOn": "근거 보기",
       "copyAsk": "물어볼 것 복사",
       "copied": "물어볼 것을 복사했어요",
-      "ask": "{seats}에게 묻기",
       "askMore": "{seats} 외 {count}",
       "nobodyToAsk": "물을 사람 없음: 알아 두라고 보여 줘요",
       "openInOrganization": "조직에서 열기",
       "close": "닫기",
-      "listLabel": "깨질 수 있는 것, 순서대로",
+      "listLabel": "먼저 챙길 것, 순서대로",
       "nobodySaid": "아직 아무도 말하지 않았어요",
       "late": "{days}일 지남",
       "soon": "{days, plural, =0 {오늘까지} other {#일 남음}}",
       "due": "{date}까지",
-      "differ": "{first} 또는 {second}",
-      "unknown": "{says}: 모름",
-      "linked": "{count}곳이 여기에 기대요",
       "kinds": {
-        "blocked": "막힘",
-        "differingOnPath": "길 위의 어긋남",
-        "opposed": "맞섬",
-        "oneSeat": "한 자리에 몰림",
-        "thinLoadBearing": "약한데 큰 것"
+        "blocked": "기한 지난 약속",
+        "blockedSoon": "기한이 다가온 약속",
+        "differingOnPath": "일이 기대는데 답이 없는 것",
+        "opposed": "서로 부딪히는 목표",
+        "oneSeat": "한 자리에 몰린 일",
+        "thinLoadBearing": "한 번 들은 말에 많이 기대는 것"
       },
-      "askTo": "물어볼 사람: {seats}",
-      "answer": "{says}: {answer}"
+      "askTo": "물어볼 사람: {seats}"
     },
     "promises": {
       "title": "약속",
@@ -659,14 +725,17 @@
     "new": {
       "title": "최근 7일 동안 들어온 것",
       "since": "{date}부터",
-      "more": "{total}개 중 {shown}개"
+      "more": "{total}개 중 {shown}개",
+      "allNew": "기록 {total}개가 모두 최근 7일 동안 읽은 자료에서 나왔어요. 새로 들어온 것을 따로 고르지 않아요."
     },
     "ask": {
       "title": "물어볼 것",
-      "onRisk": "깨질 수 있는 것에 걸림",
+      "onRisk": "먼저 챙길 것과 이어진 질문",
       "all": "모두 {total}개",
       "seat": "{seat} {count}",
-      "beforeMeeting": "{seat}와 만나기 전에"
+      "mine": "내가 답할 것",
+      "seatLink": "{seat} {count}: 미팅 준비",
+      "bySeat": "자리별 미팅 준비"
     },
     "drafts": {
       "title": "기다리는 초안"
@@ -678,6 +747,29 @@
       "sentence": "최근 7일 동안 들어온 것도, 기한이 지난 약속도 없어요",
       "nextDays": "앞으로 닷새",
       "noneNew": "새로 들어온 것 없음"
+    },
+    "why": {
+      "late": "{subject}: 기한이 {days}일 지났는데 아직 끝나지 않았어요.",
+      "soon": "{subject}: {days, plural, =0 {오늘이 기한인데} =1 {내일이 기한인데} other {기한이 #일 남았는데}} 아직 끝나지 않았어요.",
+      "lateHere": "기한이 {days}일 지났는데 아직 끝나지 않았어요.",
+      "soonHere": "{days, plural, =0 {오늘이 기한인데} =1 {내일이 기한인데} other {기한이 #일 남았는데}} 아직 끝나지 않았어요.",
+      "unknown": "{works}{more, plural, =0 {} other { 외 #곳}}에 필요한 {subject}: {says, select, access_granted_by {누가 접근 권한을 주는지} decided_by {누가 정하는지} other {답이 무엇인지}} 아직 아무도 말하지 않았어요.",
+      "differ": "{works}{more, plural, =0 {} other { 외 #곳}}에 필요한 {subject}: {relation}에 대한 말이 서로 달라요({answers}).",
+      "opposedBy": "{subject} 목표는 {opposers} 쪽의 반대에 부딪혀, 이 목표로 가는 일이 막힐 수 있어요.",
+      "pulls": "{subject}, {other}: 두 목표가 서로 부딪혀서 한쪽으로 가는 일이 다른 쪽을 되돌릴 수 있어요.",
+      "oneSeat": "{subject} 한 자리만 정하거나 허락하는 일이 {count}가지라서, 이 자리가 비면 모두 멈춰요.",
+      "thin": "{count}곳이 {subject}에 기대는데, 이 답은 한 번 들은 말뿐이에요({relation}: {answer}).",
+      "ask": "{seats}에게 물어보세요.",
+      "yours": "내가 움직일 차례예요.",
+      "withNext": "{why} {next}"
+    },
+    "key": {
+      "label": "얼마나 믿을 만한지",
+      "firm": "직접 봤거나 두 곳 이상에서 들음",
+      "stated": "문서나 당사자 한 곳에서 들음",
+      "thin": "남의 일을 한 번 들었거나 오래됨",
+      "differ": "말이 서로 다름",
+      "notKnown": "아무도 말하지 않음"
     }
   },
   "steps": {
