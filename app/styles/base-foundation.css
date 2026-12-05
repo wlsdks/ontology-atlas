@@ -169,12 +169,21 @@
      would shrink the native art. Keep sprite cells and busy micro marks at 1:1. */
   .topology-ui-scale .atlas-waiting-mark,
   .topology-ui-scale .atlas-moru-greeting,
+  .topology-ui-scale .atlas-moru-floor,
   .topology-ui-scale .atlas-inline-waiting-mark {
     zoom: calc(1 / var(--topology-ui-scale-factor));
   }
 
   .atlas-waiting-mark-2x {
     zoom: 2;
+  }
+
+  /* The work band's floor draws native 128px cells one CSS pixel per exported pixel; a script steps
+     the cell and the walk together (`moru-floor-player.ts`), so no keyframe runs here. */
+  .atlas-moru-floor-cell {
+    background-repeat: no-repeat;
+    background-position: 0 0;
+    image-rendering: pixelated;
   }
 
   .atlas-waiting-mark[data-waiting-motion='running'] {
