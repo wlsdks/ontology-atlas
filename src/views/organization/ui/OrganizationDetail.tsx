@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
@@ -13,9 +13,10 @@ import { Button, controlClass } from '@/shared/ui';
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
-import { ClaimLine } from './ClaimLine';
+import { ClaimLine, StepMark } from '@/widgets/organization-claim';
+import { markOf, type CertaintyIndex, type CertaintyReason } from '../model/answer-certainty';
 import { GoalMeasures } from './GoalMeasures';
-import { fileManager } from './file-manager';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { TypeGlyph } from './type-mark';
 
 
@@ -55,6 +56,7 @@ export function OrganizationDetail({
   marks,
   differing,
   rootPath,
+  certainty,
   rulingBlockedReason,
   onRule,
   onShowDocument,
@@ -66,6 +68,8 @@ export function OrganizationDetail({
   /** The relations of this document where accounts differ. */
   differing: ReadonlySet<string>;
   rootPath: string | null;
+  /** How sure each standing answer of the folder is; empty until it is read. */
+  certainty: CertaintyIndex;
   rulingBlockedReason: string | null;
   onRule: (relation: OverviewRelation, answer: OverviewAnswer) => void;
   onShowDocument: (slug: string) => void;
@@ -139,6 +143,8 @@ export function OrganizationDetail({
         {document.relations.map((relation) => (
           <RelationBlock
             key={relation.says}
+            slug={document.slug}
+            certainty={certainty}
             relation={relation}
             marked={marks.relation === relation.says}
             differs={differing.has(relation.says)}
@@ -175,6 +181,8 @@ export function OrganizationDetail({
 }
 
 function RelationBlock({
+  slug,
+  certainty,
   relation,
   marked,
   differs,
@@ -184,6 +192,8 @@ function RelationBlock({
   onRule,
   onShowDocument,
 }: {
+  slug: string;
+  certainty: CertaintyIndex;
   relation: OverviewRelation;
   marked: boolean;
   differs: boolean;
@@ -194,7 +204,15 @@ function RelationBlock({
   onShowDocument: (slug: string) => void;
 }) {
   const t = useTranslations('organization');
+  const format = useFormatter();
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'text-left');
+  const why = (reason: CertaintyReason) => (reason.kind === 'differ'
+    ? t('steps.why.differ', { answers: reason.answers.join(', ') })
+    : t(reason.fresh ? 'steps.why.fresh' : 'steps.why.stale', {
+      voices: reason.voices,
+      date: format.dateTime(new Date(`${reason.newest}T00:00:00`), { month: 'short', day: 'numeric' }),
+      window: reason.windowDays,
+    }));
   const label = relationLabel(relation.says, t.raw('relations') as RelationWords);
   const fact = factName(relation.says);
   const retiredWords = (answer: OverviewAnswer) => {
@@ -227,9 +245,11 @@ function RelationBlock({
       {relation.answers.map((answer, index) => {
         const words = retiredWords(answer);
         const value = relation.says === 'state' && t.has(`states.${answer.answer}`) ? t(`states.${answer.answer}`) : answer.answer;
+        const mark = markOf(certainty, slug, relation.says, answer);
         return (
           <div key={`${answer.to ?? answer.answer}\u0000${index}`} data-testid="organization-answer" data-standing={answer.standing} className="flex min-w-0 flex-col gap-1.5">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+              {mark ? <StepMark step={mark.step} reason={why(mark.reason)} className="self-center" /> : null}
               {answer.to ? (
                 <button
                   type="button"

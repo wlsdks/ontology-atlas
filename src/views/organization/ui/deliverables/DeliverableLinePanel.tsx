@@ -6,8 +6,7 @@ import type { DeliverableAnswer, DeliverableCite, DeliverableLine, OverviewClaim
 import { CloseButton, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
-import { BasisMark } from '../basis-mark';
-import { SourceQuoteDialog } from '../SourceQuoteDialog';
+import { BasisMark, SourceQuoteDialog } from '@/widgets/organization-claim';
 import { DeliverableMark } from './DeliverableMark';
 
 const DIM = 'text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]';

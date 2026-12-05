@@ -34,5 +34,6 @@
     "costReported": "{agent} 报告的估算值"
   },
   "deliverables": "交付物",
-  "measures": "指标"
+  "measures": "指标",
+  "today": "今天"
 }
