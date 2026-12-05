@@ -377,8 +377,8 @@ never reaches the answer.
    write outside `organization/` (with a test), and the judge refuses a measure claim that
    breaks its shape or whose quote is not in its source.
 
-The real-agent runs of criteria 6 and 8 are still owed: the lead does them in the installed
-app after the merge.
+The real-agent runs of criteria 6 and 8 were done by the lead in the installed app after the
+merge; the last revision says what they showed.
 9. "Add a value" writes a note, a reading and a read-log entry that pass the judge; Undo
    removes all three; `about 14` typed as the number is refused in words beside the field.
 
