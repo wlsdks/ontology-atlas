@@ -304,3 +304,17 @@ request that adds this plan.
   never per frame; the way card docks along the top or the bottom (a side dock would cut its
   rows), whichever covers less of the way; opening settles once over the choreography step,
   units before members.
+- 2026-12-06: the seats slice, after the owner saw the Map of a folder read from manuals
+  before any organization chart: 21 of its 27 roles in no unit left 116 of 176 documents
+  with no home, and every connected set of those became one loose group, about 120
+  documents in one tile of two sixty-row columns, with all its lines drawn at rest. A
+  document with no home now stands with its seat (the role its first home relation names,
+  else the work it is `part_of`), named by the app for the layout only, so `home` and every
+  screen reading it keep their meaning; a seat others stand with is a loose hub of those
+  documents, a hub standing with another hub keeps its own tile, and the documents left
+  over keep the connected-set rule with at most twelve members, the rest standing alone.
+  The answer gains `group`, the layout's own group per document, and in a folder with more
+  than 60 lines between groups those lines rest undrawn: they show for a pressed, hovered
+  or focused end, a way, or a pressed unit's documents, and a line whose accounts differ
+  stays. Not built: a tile wider than two columns (decision 3); the measured folder's
+  largest tile is nine, so two columns hold it.

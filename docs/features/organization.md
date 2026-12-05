@@ -202,7 +202,12 @@ dashed, said dotted, the first of those present when there are several, the
 pattern fading in and out rather than snapping. A line whose accounts differ is
 drawn in the tension ink with `≠` in a ring at its middle, at rest too; a
 commitment past due wears the past-due ring; a place nobody knows yet is a
-short stub ending in a ring, with the count beside it above one. While a line
+short stub ending in a ring, with the count beside it above one. In a folder
+with more than 60 lines between two groups (a group is a family or a loose
+hub's tile, `group` in the answer), those lines rest undrawn: one shows while
+an end of it is under the pointer, under keyboard focus, pressed or on a way,
+or while the unit an end stands in is pressed, and one whose accounts differ
+stays; lines inside a group are drawn as before. While a line
 is lit the key's three strokes ease in above its row.
 
 The app lays the map out by unit (`unit_layout.rs` in the `map-layout`
@@ -218,9 +223,13 @@ no other one's mark or title. A top-level unit and the units below it by
 passing under its neighbour's outer titles. When that row would be wider than
 1,400 or a share of the square root of all the tiles' area (1.6 and 2.0 are
 both tried), the children that do not fit go, with their own children, to
-rows under the parent's. Documents with no home that link each other gather
-around the most linked of them; one linked only into units sits near what it
-links, outside every group; those with no line line up along the picture's
+rows under the parent's. A document with no home stands with its seat (the
+role in no unit its first owner, doer, decider, promiser or wanter names, else
+the work it is `part_of`; its `home` stays empty): a seat others stand with is
+a loose hub with those of them as its documents, and a hub that stands with
+another hub keeps its own tile. The documents with no home left over that link
+each other gather around the most linked of them, twelve at most; one linked
+only into groups sits near what it links, outside every group; those with no line line up along the picture's
 lower or right edge, in a corner it leaves empty where there is one. Groups
 are placed one at a time, a fixed clear distance apart, beside, above or below
 the groups already placed, where their lines are shortest, fewest cross a
