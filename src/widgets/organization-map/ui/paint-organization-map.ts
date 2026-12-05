@@ -159,7 +159,6 @@ const LIGHT_HALO_ALPHA = 0.24;
 const CHIP_PAD = 4;
 const CHIP_GAP = 6;
 const CHIP_HEIGHT = 14;
-const CAPTION_SEPARATOR = ' · ';
 export const DIFFERS_SIGN = '≠';
 const ELLIPSIS = '…';
 
