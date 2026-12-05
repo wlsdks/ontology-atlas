@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
@@ -12,6 +12,7 @@ import { amountText, cautionLines, verdictSentence, type MeasureFormat, type Mea
 import { listedMeasures, shownMeasure } from '../model/measure-selection';
 import { todayStamp, useMeasuresRead } from '../model/use-measures-read';
 import { MeasureList } from './MeasureList';
+import { ReadingPanel } from './ReadingPanel';
 import { RunChart, type RunChartWords } from './RunChart';
 import { VerdictMark } from './VerdictMark';
 
@@ -45,8 +46,24 @@ export function MeasuresPage() {
   const [chosen, setChosen] = useState<string | null>(null);
   const shown = shownMeasure(listed, chosen);
   // The reading pressed, for the measure it belongs to; another measure shows none.
-  const [pressed, setPressed] = useState<{ key: string; index: number } | null>(null);
-  const pressedIndex = shown && pressed?.key === shown.key ? pressed.index : null;
+  const [pressed, setPressed] = useState<{ key: string; index: number; via: 'pointer' | 'keyboard' } | null>(null);
+  const pressedIndex = shown && pressed?.key === shown.key && shown.measure.readings[pressed.index] ? pressed.index : null;
+  const pressedReading = pressedIndex !== null ? shown?.measure.readings[pressedIndex] ?? null : null;
+  const valuesRef = useRef<HTMLUListElement | null>(null);
+  // Escape lets the reading go and hands the focus back to its row in the list of values.
+  const closeReading = useCallback((returnFocus: boolean) => {
+    const index = pressedIndex;
+    setPressed(null);
+    if (!returnFocus || index === null) return;
+    const rows = valuesRef.current?.querySelectorAll<HTMLElement>('[data-testid="measure-value-row"]');
+    rows?.[index]?.focus();
+  }, [pressedIndex]);
+  const letGoOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || pressedReading === null) return;
+    event.stopPropagation();
+    const within = event.target instanceof Node && Boolean(valuesRef.current?.parentElement?.contains(event.target));
+    closeReading(within || pressed?.via === 'keyboard');
+  };
   const select = useCallback((key: string) => {
     setChosen(key);
     setPressed(null);
@@ -54,6 +71,7 @@ export function MeasuresPage() {
   const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline') }), [format, t]);
 
   const state: MeasuresState = vaultLoading ? 'loading' : read.failed ? 'failed' : read.value ? 'rows' : 'reading';
+
 
   return (
     <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
@@ -63,6 +81,7 @@ export function MeasuresPage() {
         data-testid="measures"
         data-measures-state={state}
         data-measures-selected={state === 'rows' ? shown?.key : undefined}
+        onKeyDown={letGoOnEscape}
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar frame="page" title={t('measures.title')} />
@@ -121,9 +140,43 @@ export function MeasuresPage() {
                       today={today}
                       drawKey={shown.key}
                       selected={pressedIndex}
-                      onPress={(index) => setPressed({ key: shown.key, index })}
+                      onPress={(index) => setPressed({ key: shown.key, index, via: 'pointer' })}
                       words={chartWords}
                       label={t('measures.chart', { name: shown.measure.name })}
+                    />
+                  ) : null}
+                  {shown && shown.measure.readings.length > 0 ? (
+                    <ul
+                      ref={valuesRef}
+                      aria-label={t('measures.valuesOf', { name: shown.measure.name })}
+                      data-testid="measure-values"
+                      className="sr-only focus-within:not-sr-only focus-within:flex focus-within:flex-wrap focus-within:gap-1"
+                    >
+                      {shown.measure.readings.map((reading, index) => (
+                        <li key={`${reading.when}-${index}`}>
+                          <button
+                            type="button"
+                            data-testid="measure-value-row"
+                            data-index={index}
+                            aria-pressed={pressedIndex === index}
+                            onClick={() => setPressed({ key: shown.key, index, via: 'keyboard' })}
+                            className="rounded-chip px-2 py-1 text-label leading-label tabular-nums text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-pressed:bg-[color:var(--color-overlay-2)]"
+                          >
+                            {t('measures.valueRow', { amount: amount(reading.value, shown.measure.unit), date: format.date(reading.when), basis: t(reading.basis) })}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {shown && pressedReading && pressedIndex !== null ? (
+                    <ReadingPanel
+                      key={`${shown.key}-${pressedIndex}`}
+                      reading={pressedReading}
+                      amount={amount(pressedReading.value, shown.measure.unit)}
+                      date={format.date(pressedReading.when)}
+                      goalSlug={shown.goal.slug}
+                      takeFocus={pressed?.via === 'keyboard'}
+                      onClose={() => closeReading(pressed?.via === 'keyboard')}
                     />
                   ) : null}
                   {shown ? (
