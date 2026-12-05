@@ -11,9 +11,9 @@ use crate::shape::{
     commitment_state_rank, fact_name, fact_name_key, fact_says, is_date, plain_number,
     positive_whole_number, relation, visible_text, AnswerKind, Basis, DocumentType, MeasureWord,
     CLAIM_KEYS, DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE, FACT, FACT_NAME_MAX_CHARS,
-    FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, JUDGED, MEASURE_VALUE_MAX_CHARS, ORGANIZATION_DIR,
-    QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, RULED_OUT, SAMPLE, SECTIONS, STATE, UNIT,
-    UNIT_MAX_CHARS,
+    FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, JUDGED, MEASURE_VALUE_MAX_CHARS, NUMBER_DIGITS_MAX,
+    ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, RULED_OUT, SAMPLE, SECTIONS,
+    STATE, UNIT, UNIT_MAX_CHARS,
 };
 use crate::source_text::{squash, SourceText};
 
@@ -290,7 +290,7 @@ fn judge_measure(
         report(
             "measure-value-not-a-number".into(),
             format!(
-                "{value:?}: a {} is a plain number such as 14, 11.2 or -3, its unit the measure's",
+                "{value:?}: a {} is a plain number of at most {NUMBER_DIGITS_MAX} digits such as 14, 11.2 or -3, its unit the measure's",
                 word.name()
             ),
         );
@@ -1170,7 +1170,12 @@ mod tests {
 
     #[test]
     fn a_reading_is_a_plain_number_and_anything_else_is_refused_naming_the_value() {
-        for (written, number) in [("14", 14.0), ("11.2", 11.2), ("-3", -3.0)] {
+        for (written, number) in [
+            ("14", 14.0),
+            ("11.2", 11.2),
+            ("-3", -3.0),
+            ("10.0040000000001", 10.004_000_000_000_1),
+        ] {
             for says in ["reading", "at_most"] {
                 let quoted = format!("\"{written}\"");
                 let (codes, _, measures) = on_a_goal(&measure(says, &[("value", leak(&quoted))]));
@@ -1178,7 +1183,15 @@ mod tests {
                 assert_eq!(measures[0].number, Some(number), "{says} {written}");
             }
         }
-        for written in ["about 14", "14 days", "3,500", "1e3", ".5", "14."] {
+        for written in [
+            "about 14",
+            "14 days",
+            "3,500",
+            "1e3",
+            ".5",
+            "14.",
+            "10.00400000000001",
+        ] {
             for says in ["reading", "at_least"] {
                 let quoted = format!("\"{written}\"");
                 let fields = measure(says, &[("value", leak(&quoted))]);

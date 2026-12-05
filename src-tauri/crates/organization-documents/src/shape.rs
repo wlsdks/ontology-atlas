@@ -310,9 +310,13 @@ pub const UNIT: &str = "unit";
 pub const SAMPLE: &str = "sample";
 pub const JUDGED: &str = "judged";
 
+/// The most significant digits a reading's or a target's value may have: a double holds 15
+/// decimal digits exactly, so a longer value would be drawn and compared rounded.
+pub const NUMBER_DIGITS_MAX: usize = 15;
+
 /// A reading's or a target's value as a number: an optional leading minus, ASCII digits, and an
-/// optional decimal point with digits after it. Nothing else (`about 14`, `14 days`, `3,500`,
-/// `1e3`, `.5`, `14.`), and nothing too large to be a finite number.
+/// optional decimal point with digits after it, at most [`NUMBER_DIGITS_MAX`] of them after the
+/// leading zeros. Nothing else (`about 14`, `14 days`, `3,500`, `1e3`, `.5`, `14.`).
 pub fn plain_number(text: &str) -> Option<f64> {
     let digits = text.strip_prefix('-').unwrap_or(text);
     let (whole, fraction) = match digits.split_once('.') {
@@ -321,7 +325,13 @@ pub fn plain_number(text: &str) -> Option<f64> {
     };
     let all_digits =
         |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
-    let shaped = all_digits(whole) && fraction.is_none_or(all_digits);
+    let significant = whole
+        .bytes()
+        .chain(fraction.unwrap_or_default().bytes())
+        .skip_while(|byte| *byte == b'0')
+        .count();
+    let shaped =
+        all_digits(whole) && fraction.is_none_or(all_digits) && significant <= NUMBER_DIGITS_MAX;
     shaped
         .then(|| text.parse::<f64>().ok())
         .flatten()
@@ -501,6 +511,9 @@ mod tests {
             ("-3", -3.0),
             ("0.72", 0.72),
             ("007", 7.0),
+            ("123456789012345", 123_456_789_012_345.0),
+            ("0.000123456789012345", 0.000_123_456_789_012_345),
+            ("-1234567890.12345", -1_234_567_890.123_45),
         ] {
             assert_eq!(plain_number(text), Some(number), "{text}");
         }
@@ -521,6 +534,9 @@ mod tests {
             "NaN",
             "inf",
             too_large.as_str(),
+            "1234567890123456",
+            "10.004000000000001",
+            "-0.1234567890123456",
         ] {
             assert_eq!(plain_number(refused), None, "{refused:?}");
         }

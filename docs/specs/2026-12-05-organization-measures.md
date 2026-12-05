@@ -131,7 +131,8 @@ width and Unicode form ignored) and a `value`, and never a `to`.
 | `at_most`, `at_least` | the value to reach, and `judged`, the day it is judged on (optional) | one target at a time for a measure, of either word, like a fact |
 
 A reading's and a target's `value` is a plain number: digits, an optional leading minus, an
-optional decimal point (`14`, `11.2`, `-3`, `0.72`). No unit, no thousands separator, no
+optional decimal point (`14`, `11.2`, `-3`, `0.72`), at most 15 significant digits (what a
+double holds exactly). No unit, no thousands separator, no
 "about": the unit is the measure's, and "about" is what the quote and a `said` basis already
 say. The judge refuses anything else, so every reading can be drawn.
 
@@ -393,4 +394,4 @@ never reaches the answer.
   longer refuses every later write to its goal, and a measure key on a fact is set aside.
   `sample`, `judged` or `unit` written with no value is judged as an empty `since` or
   `until` is: present, its value judged by its own rule, and the claim set aside, not
-  refused.
+  refused. A value of more than 15 significant digits is not a plain number.

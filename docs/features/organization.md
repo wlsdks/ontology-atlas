@@ -618,7 +618,8 @@ never a `to`.
 | `at_most`, `at_least` | a plain number | `judged`, the day it is judged on, a date | one target at a time, of either word |
 
 A plain number is an optional leading minus, digits, and an optional decimal
-point with digits after it: `14`, `11.2`, `-3`, `0.72`. Nothing else
+point with digits after it: `14`, `11.2`, `-3`, `0.72`, with at most 15
+significant digits, the most a double holds exactly. Nothing else
 (`about 14`, `14 days`, `3,500`, `1e3`, `.5`, `14.`): the unit is the
 measure's, and "about" is what the quote and a `said` basis already say.
 
