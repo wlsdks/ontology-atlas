@@ -1,5 +1,6 @@
 //! What a person makes by hand on the organization map: a new document, and a relation from one
-//! document to another resting on one sentence they type. The sentence becomes a dated note under
+//! document to another resting on one sentence they type; and on the Measures tab, a value of a
+//! goal's measure resting on one sentence the same way. The sentence becomes a dated note under
 //! `sources/notes/` that the claim quotes and the read log names, so a hand-made claim has a
 //! source and a checked quote like any other, and it passes the same judge an agent's write
 //! passes. Every rule here is text in, text or a refusal out; the caller reads and writes.
@@ -14,12 +15,13 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::{Deserialize, Serialize};
 
 use crate::document_judgement::Problem;
-use crate::folder_read::FolderRead;
+use crate::folder_read::{FolderRead, ReadDocument};
 use crate::organization_document::{ClaimsField, OrganizationDocument};
 use crate::read_log::{append_read_entry, READ_LOG_PATH};
 use crate::shape::{
-    fact_name_key, is_date, type_of_document_slug, visible_text, AnswerKind, Basis, DocumentType,
-    ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS,
+    fact_name_key, is_date, plain_number, positive_whole_number, type_of_document_slug,
+    visible_text, AnswerKind, Basis, DocumentType, MeasureWord, FACT_NAME_MAX_CHARS,
+    FACT_NAME_MIN_CHARS, ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, SAMPLE,
 };
 use crate::source_text::{squash, SourceText};
 use crate::write_judgement::{judge_write, CurrentFile};
@@ -77,6 +79,14 @@ pub enum HandRefusal {
     /// A document the write created is the `to` or `by` of another document's claim: that
     /// document's slug. Removing it would leave the claim pointing at nothing.
     UndoLinked(String),
+    /// A reading's document is readable but not a goal: its slug. A measure belongs to a goal.
+    NotAGoal(String),
+    /// A measure's name shorter or longer than a fact's name may be: why.
+    MeasureName(String),
+    /// A reading's value that is not a plain number: the value as typed.
+    NotANumber(String),
+    /// A reading's number of cases that is not a positive whole number: as typed.
+    Sample(String),
 }
 
 impl HandRefusal {
@@ -99,6 +109,10 @@ impl HandRefusal {
             Self::Receipt(_) => "receipt",
             Self::ChangedSince(_) => "changed-since",
             Self::UndoLinked(_) => "undo-linked",
+            Self::NotAGoal(_) => "not-a-goal",
+            Self::MeasureName(_) => "measure-name",
+            Self::NotANumber(_) => "not-a-number",
+            Self::Sample(_) => "sample",
         }
     }
 
@@ -124,7 +138,11 @@ impl HandRefusal {
             | Self::NoFreeName(detail)
             | Self::Receipt(detail)
             | Self::ChangedSince(detail)
-            | Self::UndoLinked(detail) => detail.clone(),
+            | Self::UndoLinked(detail)
+            | Self::NotAGoal(detail)
+            | Self::MeasureName(detail)
+            | Self::NotANumber(detail)
+            | Self::Sample(detail) => detail.clone(),
         }
     }
 }
@@ -540,6 +558,52 @@ pub fn new_relation(
             to_kind.name()
         )));
     }
+    let (basis, speaker) = basis_and_speaker(folder, basis, by)?;
+    day_up_to_today(when, today)?;
+    let sentence = sentence_of(sentence)?;
+    let note = free_note(folder, when, &taken)?;
+    let mut fields: Vec<(&str, String)> = vec![
+        ("says", says.to_string()),
+        ("to", plain_or_quoted(to)),
+        ("basis", basis.name().to_string()),
+    ];
+    if let Some(speaker) = &speaker {
+        fields.push(("by", plain_or_quoted(speaker.slug)));
+    }
+    fields.extend([
+        ("when", when.to_string()),
+        ("source", plain_or_quoted(&note)),
+        ("quote", double_quoted(sentence)),
+    ]);
+    let write = claim_with_note(
+        folder,
+        read,
+        log,
+        ClaimNote {
+            path: &note,
+            when,
+            speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
+            sentence,
+        },
+        &fields,
+        today,
+    )?;
+    Ok(NewRelation { note, write })
+}
+
+/// Who said what a person was told: a role of the folder, and its title as the note names it.
+struct Speaker<'a> {
+    slug: &'a str,
+    title: String,
+}
+
+/// The basis a person may give a claim by hand (`said` or `seen`, never `written`) and, for
+/// `said`, the speaker: `by`, a role of `folder`.
+fn basis_and_speaker<'a>(
+    folder: &FolderRead,
+    basis: &str,
+    by: Option<&'a str>,
+) -> Result<(Basis, Option<Speaker<'a>>), HandRefusal> {
     let basis = match Basis::parse(basis) {
         Some(Basis::Written) => return Err(HandRefusal::WrittenByHand),
         Some(basis) => basis,
@@ -552,46 +616,77 @@ pub fn new_relation(
                 .document(by)
                 .filter(|read| read.judgement.kind == Some(DocumentType::Role))
                 .ok_or_else(|| HandRefusal::Speaker(by.to_string()))?;
-            Some((by, squash(role.document.text("title").unwrap_or(by))))
+            Some(Speaker {
+                slug: by,
+                title: squash(role.document.text("title").unwrap_or(by)),
+            })
         }
         (Basis::Said, None) => return Err(HandRefusal::Speaker(String::new())),
         (_, Some(by)) => return Err(HandRefusal::Speaker(by.to_string())),
         (_, None) => None,
     };
+    Ok((basis, speaker))
+}
+
+/// `when` is a date on or before `today`, itself a date.
+fn day_up_to_today(when: &str, today: &str) -> Result<(), HandRefusal> {
     if !is_date(today) || !is_date(when) || when > today {
         return Err(HandRefusal::When(when.to_string()));
     }
-    let sentence = sentence_of(sentence)?;
-    // A name is free only when nothing is there and no document cites it: a cited note whose file
-    // is missing would make the new claim read as citing that missing source.
-    let note = (1..=NAME_NUMBER_LIMIT)
+    Ok(())
+}
+
+/// The first free note name of `when`. A name is free only when nothing is there and no document
+/// cites it: a cited note whose file is missing would make the new claim read as citing that
+/// missing source.
+fn free_note(
+    folder: &FolderRead,
+    when: &str,
+    taken: &impl Fn(&str) -> bool,
+) -> Result<String, HandRefusal> {
+    (1..=NAME_NUMBER_LIMIT)
         .map(|number| note_path(when, number))
         .find(|path| {
             !taken(path)
                 && !folder.source_files.contains(path)
                 && !folder.sources.contains_key(path)
         })
-        .ok_or_else(|| HandRefusal::NoFreeName(note_path(when, 0)))?;
-    let note_text = match &speaker {
-        Some((_, title)) => format!("{when}{NOTE_HEADING_SEPARATOR}{title}\n\n{sentence}\n"),
+        .ok_or_else(|| HandRefusal::NoFreeName(note_path(when, 0)))
+}
+
+/// The typed note a hand-made claim quotes: its path, its day, the speaker's role title for
+/// `said`, and the sentence.
+struct ClaimNote<'a> {
+    path: &'a str,
+    when: &'a str,
+    speaker: Option<&'a str>,
+    sentence: &'a str,
+}
+
+/// The write of a claim of `fields` appended to `read`'s document, resting on `note`: the note
+/// created, the document changed, and the read log naming the note, in that order. The resulting
+/// document passes the write judge before anything is returned.
+fn claim_with_note(
+    folder: &FolderRead,
+    read: &ReadDocument,
+    log: Option<&str>,
+    note: ClaimNote<'_>,
+    fields: &[(&str, String)],
+    today: &str,
+) -> Result<HandWrite, HandRefusal> {
+    let ClaimNote {
+        path: note,
+        when,
+        speaker,
+        sentence,
+    } = note;
+    let note_text = match speaker {
+        Some(title) => format!("{when}{NOTE_HEADING_SEPARATOR}{title}\n\n{sentence}\n"),
         None => format!("{when}\n\n{sentence}\n"),
     };
-    let mut fields: Vec<(&str, String)> = vec![
-        ("says", says.to_string()),
-        ("to", plain_or_quoted(to)),
-        ("basis", basis.name().to_string()),
-    ];
-    if let Some((by, _)) = speaker {
-        fields.push(("by", plain_or_quoted(by)));
-    }
-    fields.extend([
-        ("when", when.to_string()),
-        ("source", plain_or_quoted(&note)),
-        ("quote", double_quoted(sentence)),
-    ]);
-    let document_text = append_claim(&read.document, &fields)?;
-    let path = format!("{from}.md");
-    let sources = HashMap::from([(note.clone(), SourceText::Squashed(squash(&note_text)))]);
+    let document_text = append_claim(&read.document, fields)?;
+    let path = format!("{}.md", read.slug);
+    let sources = HashMap::from([(note.to_string(), SourceText::Squashed(squash(&note_text)))]);
     judged(
         folder,
         &path,
@@ -600,29 +695,140 @@ pub fn new_relation(
         &read.judgement.problems,
         sources,
     )?;
-    let log_text = append_read_entry(log, today, std::slice::from_ref(&note), HAND_WRITER);
-    Ok(NewRelation {
-        note: note.clone(),
-        write: HandWrite {
-            files: vec![
-                FileWrite {
-                    path: note,
-                    before: None,
-                    after: Some(note_text),
-                },
-                FileWrite {
-                    path,
-                    before: Some(read.document.raw.clone()),
-                    after: Some(document_text),
-                },
-                FileWrite {
-                    path: READ_LOG_PATH.to_string(),
-                    before: log.map(str::to_string),
-                    after: Some(log_text),
-                },
-            ],
-        },
+    let log_text = append_read_entry(log, today, &[note.to_string()], HAND_WRITER);
+    Ok(HandWrite {
+        files: vec![
+            FileWrite {
+                path: note.to_string(),
+                before: None,
+                after: Some(note_text),
+            },
+            FileWrite {
+                path,
+                before: Some(read.document.raw.clone()),
+                after: Some(document_text),
+            },
+            FileWrite {
+                path: READ_LOG_PATH.to_string(),
+                before: log.map(str::to_string),
+                after: Some(log_text),
+            },
+        ],
     })
+}
+
+/// What a person reads by hand on the Measures tab: `goal`'s measure `name` was `value` (as
+/// typed) on `when`, as `basis` (`said` by the role `by`, or `seen`), over `sample` cases when
+/// given, in `sentence`, on `today`.
+#[derive(Debug, Clone, Copy)]
+pub struct ReadingRequest<'a> {
+    pub goal: &'a str,
+    pub name: &'a str,
+    pub value: &'a str,
+    pub basis: &'a str,
+    pub by: Option<&'a str>,
+    pub when: &'a str,
+    pub sample: Option<&'a str>,
+    pub sentence: &'a str,
+    pub today: &'a str,
+}
+
+/// The note a reading rests on, the measure's name as the reading carries it, and the write: the
+/// note created, the goal's document with the `reading` appended, and the read log with the note
+/// entered, in that order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewReading {
+    pub note: String,
+    pub name: String,
+    pub write: HandWrite,
+}
+
+/// A value of a goal's measure read by hand, made from one read as [`new_relation`] makes a
+/// relation. A name the goal's measure claims already carry, compared as fact names are, is
+/// written as that measure carries it; any other makes a new measure whose one reading this is.
+pub fn new_reading(
+    folder: &FolderRead,
+    log: Option<&str>,
+    request: &ReadingRequest<'_>,
+    taken: impl Fn(&str) -> bool,
+) -> Result<NewReading, HandRefusal> {
+    let ReadingRequest {
+        goal,
+        name,
+        value,
+        basis,
+        by,
+        when,
+        sample,
+        sentence,
+        today,
+    } = *request;
+    let read = folder
+        .document(goal)
+        .filter(|read| read.judgement.kind.is_some())
+        .ok_or_else(|| HandRefusal::NotADocument(goal.to_string()))?;
+    if read.judgement.kind != Some(DocumentType::Goal) {
+        return Err(HandRefusal::NotAGoal(goal.to_string()));
+    }
+    let typed_name = visible_text(name);
+    let name_length = typed_name.chars().count();
+    if !(FACT_NAME_MIN_CHARS..=FACT_NAME_MAX_CHARS).contains(&name_length) {
+        return Err(HandRefusal::MeasureName(format!(
+            "{name_length} characters, {FACT_NAME_MIN_CHARS} to {FACT_NAME_MAX_CHARS}"
+        )));
+    }
+    let key = fact_name_key(&typed_name);
+    let name = read
+        .judgement
+        .measure_claims
+        .iter()
+        .find(|claim| fact_name_key(&claim.name) == key)
+        .map_or(typed_name, |claim| claim.name.clone());
+    let value = value.trim();
+    if plain_number(value).is_none() {
+        return Err(HandRefusal::NotANumber(value.to_string()));
+    }
+    let sample = match sample.map(str::trim).filter(|sample| !sample.is_empty()) {
+        Some(typed) => Some(
+            positive_whole_number(typed).ok_or_else(|| HandRefusal::Sample(typed.to_string()))?,
+        ),
+        None => None,
+    };
+    let (basis, speaker) = basis_and_speaker(folder, basis, by)?;
+    day_up_to_today(when, today)?;
+    let sentence = sentence_of(sentence)?;
+    let note = free_note(folder, when, &taken)?;
+    let mut fields: Vec<(&str, String)> = vec![
+        ("says", MeasureWord::Reading.name().to_string()),
+        ("name", double_quoted(&name)),
+        ("value", double_quoted(value)),
+    ];
+    if let Some(sample) = sample {
+        fields.push((SAMPLE, sample.to_string()));
+    }
+    fields.push(("basis", basis.name().to_string()));
+    if let Some(speaker) = &speaker {
+        fields.push(("by", plain_or_quoted(speaker.slug)));
+    }
+    fields.extend([
+        ("when", when.to_string()),
+        ("source", plain_or_quoted(&note)),
+        ("quote", double_quoted(sentence)),
+    ]);
+    let write = claim_with_note(
+        folder,
+        read,
+        log,
+        ClaimNote {
+            path: &note,
+            when,
+            speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
+            sentence,
+        },
+        &fields,
+        today,
+    )?;
+    Ok(NewReading { note, name, write })
 }
 
 /// The frontmatter's lines: each line's byte range in the file, its ending included.
