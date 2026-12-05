@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { OrganizationReport, ReportSide } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { OrganizationReport, ReportMeasureLine, ReportSide } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { organizationReportMarkdown, type ReportWords } from './organization-report-markdown';
 
@@ -8,6 +8,7 @@ const WORDS: ReportWords = {
   title: (date) => `Organization findings · ${date}`,
   basis: (basis) => (basis.from && basis.to ? `Based on ${basis.sources} sources and ${basis.claims} claims, ${basis.from} to ${basis.to}` : null),
   sections: {
+    measures: 'Where the numbers stand',
     paperAndPractice: 'Where paper and practice differ',
     moreThanOneAnswer: 'Where there is more than one answer',
     heldByNoOne: 'Held by no one',
@@ -28,6 +29,29 @@ const WORDS: ReportWords = {
   wantedSpokenOnly: (count, alone) => (alone ? `${count} said so` : `${count} more said so`),
   due: (date) => `Due ${date}`,
   daysLate: (count) => `${count} days late`,
+  measure: (line) => ({
+    name: line.name ?? "A measure named in someone's own words",
+    values: line.latest ? `From ${line.baseline.value} on ${line.baseline.when} to ${line.latest.value} on ${line.latest.when}` : `${line.baseline.value} on ${line.baseline.when}`,
+    target: line.target ? `Target: ${line.target.value} or less` : null,
+    verdict: `Verdict ${line.verdict}.`,
+  }),
+};
+
+const MEASURE: ReportMeasureLine = {
+  goal: { slug: 'organization/goals/faster', title: 'Faster refunds' },
+  name: 'days to decide',
+  unit: 'days',
+  baseline: { value: 14, when: '2026-11-10' },
+  latest: { value: 11.2, when: '2026-12-19' },
+  target: { bound: 'at_most', value: 10, judged: '2027-01-31' },
+  verdict: 'not-yet',
+  verdictValue: { value: 11.2, when: '2026-12-19' },
+  gap: 1.2,
+  reason: null,
+  written: [{ when: '2026-11-09', source: 'sources/2026-11-09-kickoff.md', quote: 'Decide within 10 days.', quoteChecked: true }],
+  writtenMore: 0,
+  said: { count: 1, latest: '2026-11-10' },
+  seen: null,
 };
 
 const side = (answer: string | null, evidence: Partial<ReportSide> = {}): ReportSide => ({
@@ -36,12 +60,14 @@ const side = (answer: string | null, evidence: Partial<ReportSide> = {}): Report
 
 const EMPTY: OrganizationReport = {
   basis: { sources: 0, claims: 0, from: null, to: null },
+  measures: [],
   paperAndPractice: [], moreThanOneAnswer: [], heldByNoOne: [], goalsPull: [], notKnown: [], pastDue: [],
-  leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0 },
+  leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0, measuresWithoutValue: 0 },
 };
 
 const REPORT: OrganizationReport = {
   basis: { sources: 3, claims: 12, from: '2025-06-01', to: '2026-11-20' },
+  measures: [],
   paperAndPractice: [{
     slug: 'organization/decisions/threshold', title: 'Refund threshold', type: 'decision', says: 'decided_by',
     paper: [side('Claims lead', {
@@ -77,7 +103,7 @@ const REPORT: OrganizationReport = {
     { slug: 'organization/commitments/access', title: 'Ledger access', promisedBy: { slug: 'organization/roles/finance', title: 'Finance lead' }, due: '2026-11-18', daysLate: 7 },
     { slug: 'organization/commitments/codes', title: 'Rejection codes', promisedBy: null, due: '2026-11-13', daysLate: 12 },
   ],
-  leftOut: { spoken: 7, secondhand: 1, openQuestions: 2, readings: 1 },
+  leftOut: { spoken: 7, secondhand: 1, openQuestions: 2, readings: 1, measuresWithoutValue: 0 },
 };
 
 describe('the report as Markdown', () => {
@@ -145,6 +171,38 @@ Based on 3 sources and 12 claims, 2025-06-01 to 2026-11-20
 
 - Ledger access · Finance lead · Due 2026-11-18 · 7 days late
 - Rejection codes · Due 2026-11-13 · 12 days late
+`);
+  });
+
+  it('writes a measure first, as its goal and name, its values and target, the verdict, then what it rests on; a withheld name in italics', () => {
+    const withheld = { ...MEASURE, name: null, written: [], said: null, seen: { count: 2, latest: '2026-12-19' } };
+    expect(organizationReportMarkdown({ ...EMPTY, measures: [MEASURE, withheld], notKnown: REPORT.notKnown }, '2026-12-20', WORDS)).toBe(`# Organization findings · 2026-12-20
+
+## Where the numbers stand
+
+### Faster refunds · days to decide
+
+From 14 on 2026-11-10 to 11.2 on 2026-12-19 · Target: 10 or less
+
+Verdict not-yet.
+
+> Decide within 10 days.
+>
+> 2026-11-09 · 2026-11-09-kickoff.md
+
+- Said 1 times, latest 2026-11-10
+
+### Faster refunds · _A measure named in someone's own words_
+
+From 14 on 2026-11-10 to 11.2 on 2026-12-19 · Target: 10 or less
+
+Verdict not-yet.
+
+- Seen 2 times, latest 2026-12-19
+
+## Not known yet
+
+- Operations manager · In
 `);
   });
 

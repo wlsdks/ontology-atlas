@@ -6,8 +6,9 @@ import { reportStage } from './report-stage';
 
 const NOTHING: OrganizationReport = {
   basis: { sources: 2, claims: 4, from: '2026-11-01', to: '2026-11-20' },
+  measures: [],
   paperAndPractice: [], moreThanOneAnswer: [], heldByNoOne: [], goalsPull: [], notKnown: [], pastDue: [],
-  leftOut: { spoken: 3, secondhand: 0, openQuestions: 1, readings: 0 },
+  leftOut: { spoken: 3, secondhand: 0, openQuestions: 1, readings: 0, measuresWithoutValue: 0 },
 };
 
 describe('what the report view shows', () => {

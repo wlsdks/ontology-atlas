@@ -139,6 +139,7 @@
     "title": "조직 현황 · {date}",
     "basis": "자료 {sources}개, 주장 {claims}개 기준 · {from} ~ {to}",
     "sections": {
+      "measures": "지표 현황",
       "paperAndPractice": "문서와 실제가 다른 곳",
       "moreThanOneAnswer": "답이 하나로 모이지 않는 곳",
       "heldByNoOne": "주인 없음",
@@ -161,12 +162,29 @@
       "words": "말·본 것 {count}건: 건수와 날짜만",
       "secondhand": "전해 들은 말 {count}개",
       "questions": "열린 질문 {count}개",
-      "readings": "직접 쓴 메모가 있는 문서 {count}개"
+      "readings": "직접 쓴 메모가 있는 문서 {count}개",
+      "measures": "값이 아직 없는 지표 {count}개"
     },
     "copy": "보고서 복사",
     "nothingTitle": "아직 보고할 것이 없어요.",
     "nothingBody": "어긋나는 곳, 낡은 문서, 기한 지난 약속이 생기면 채워져요.",
-    "back": "보고서로 돌아가기"
+    "back": "보고서로 돌아가기",
+    "measure": {
+      "values": "{baseline}({from})에서 {latest}({to})로",
+      "value": "{date}에 {amount}",
+      "targetJudged": "{target}, 판정일 {date}",
+      "withheld": "누군가의 말 그대로인 지표 이름",
+      "verdict": {
+        "met": "달성: {date}에 {amount}.",
+        "notMet": "미달: {date}에 {amount}.",
+        "notMetBy": "미달: {date}에 {amount}, 목표까지 {gap}.",
+        "notYetOutside": "아직 판정 전이고, 최근 값은 목표까지 {gap} 남았어요.",
+        "notYetInside": "아직 판정 전이고, 최근 값은 목표 안이에요.",
+        "notReadSince": "판정일이 지났는데 그 뒤로 잰 값이 없어요.",
+        "cannotSay": "아직 판단하기 어려워요: {reason}",
+        "noTarget": "목표가 정해지지 않았어요."
+      }
+    }
   },
   "errors": {
     "fileChanged": "정하는 사이에 파일이 바뀌었어요. 다시 읽었으니 한 번 더 정해 주세요.",
@@ -348,6 +366,28 @@
         "sample": "건수는 1 이상의 정수로 쓰세요.",
         "writtenByHand": "여기서 더하는 값은 듣거나 본 것이에요. 조직이 쓴 문서는 조직 탭에서 읽혀요.",
         "claimsLayout": "이 목표 문서의 내용이 새 값을 덧붙일 수 없는 모양으로 적혀 있어요. 조직 탭에서 열어 확인하세요."
+      }
+    },
+    "valueOn": "{date}에 {amount}",
+    "setTarget": {
+      "button": "목표 정하기",
+      "title": "{name}의 목표 정하기",
+      "bound": "값이 이래야 해요",
+      "atMost": "이하",
+      "atLeast": "이상",
+      "value": "목표",
+      "valuePlaceholder": "숫자만, 예: 10",
+      "judged": "판정일",
+      "judgedHelp": "없어도 돼요: 목표를 판정하는 날",
+      "sentencePlaceholder": "이 목표를 어디서 듣거나 봤는지 한 문장으로",
+      "sentenceHelp": "날짜가 붙은 메모로 저장되고, 목표가 이 문장을 인용해요.",
+      "save": "목표 정하기",
+      "set": "목표 정함",
+      "refusal": {
+        "notAMeasure": "이 지표가 목표 문서에 더 이상 없어요. 지표가 다시 읽힌 뒤 다시 해 보세요.",
+        "hasTarget": "이 지표에는 이미 목표가 있어요. 바꾸려면 목표 문서에서 고치세요.",
+        "bound": "이하나 이상 중 하나를 고르세요.",
+        "judgedDay": "판정일은 날짜로 쓰거나 비워 두세요."
       }
     }
   },

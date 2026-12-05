@@ -139,6 +139,7 @@
     "title": "組織の現状・{date}",
     "basis": "資料{sources}件、主張{claims}件に基づく（{from}〜{to}）",
     "sections": {
+      "measures": "指標の現状",
       "paperAndPractice": "文書と実際が違うところ",
       "moreThanOneAnswer": "答えが一つにまとまらないところ",
       "heldByNoOne": "持ち主なし",
@@ -161,12 +162,29 @@
       "words": "発言・見たこと{count}件：件数と日付だけ",
       "secondhand": "又聞きの立場{count}件",
       "questions": "未解決の質問{count}件",
-      "readings": "自分のメモがある文書{count}件"
+      "readings": "自分のメモがある文書{count}件",
+      "measures": "値がまだない指標{count}件"
     },
     "copy": "報告書をコピー",
     "nothingTitle": "まだ報告することがありません。",
     "nothingBody": "説明の食い違い、古い文書、期限切れの約束が出てくると埋まっていきます。",
-    "back": "報告書に戻る"
+    "back": "報告書に戻る",
+    "measure": {
+      "values": "{from}の{baseline}から{to}の{latest}へ",
+      "value": "{date}に{amount}",
+      "targetJudged": "{target}、判定日{date}",
+      "withheld": "誰かの言葉そのままの指標名",
+      "verdict": {
+        "met": "達成：{date}に{amount}。",
+        "notMet": "未達：{date}に{amount}。",
+        "notMetBy": "未達：{date}に{amount}、目標まで{gap}。",
+        "notYetOutside": "まだ判定前で、最新の値は目標まで{gap}です。",
+        "notYetInside": "まだ判定前で、最新の値は目標の内です。",
+        "notReadSince": "判定日を過ぎましたが、その後に測った値がありません。",
+        "cannotSay": "まだ判断できません：{reason}",
+        "noTarget": "目標は決まっていません。"
+      }
+    }
   },
   "errors": {
     "fileChanged": "決めている間にファイルが変わりました。読み直したので、もう一度決めてください。",
@@ -348,6 +366,28 @@
         "sample": "件数は1以上の整数で書いてください。",
         "writtenByHand": "ここで追加する値は聞いたことか見たことです。組織が書いた文書は組織タブで読みます。",
         "claimsLayout": "この目標の文書の内容は、新しい値を書き足せない形で書かれています。組織タブで開いて確認してください。"
+      }
+    },
+    "valueOn": "{date}に{amount}",
+    "setTarget": {
+      "button": "目標を決める",
+      "title": "{name}の目標を決める",
+      "bound": "値はこうあるべき",
+      "atMost": "以下",
+      "atLeast": "以上",
+      "value": "目標",
+      "valuePlaceholder": "数字だけ、例：10",
+      "judged": "判定日",
+      "judgedHelp": "任意：目標を判定する日",
+      "sentencePlaceholder": "この目標をどこで聞いたか見たかを一文で",
+      "sentenceHelp": "日付つきのメモとして保存され、目標がこの一文を引用します。",
+      "save": "目標を決める",
+      "set": "目標を決めました",
+      "refusal": {
+        "notAMeasure": "この指標はもう目標の文書にありません。指標が読み直されてから、もう一度試してください。",
+        "hasTarget": "この指標にはもう目標があります。変えるときは目標の文書で直してください。",
+        "bound": "以下か以上かを選んでください。",
+        "judgedDay": "判定日は日付で書くか、空けておいてください。"
       }
     }
   },

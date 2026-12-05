@@ -3,6 +3,7 @@ import { FileText, NotebookPen } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { ReportLeftOut as LeftOutCounts } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { VerdictMark } from '@/widgets/organization-measure';
 
 import { BasisMark } from './basis-mark';
 import { StanceGlyph } from './chart/StanceMark';
@@ -40,7 +41,7 @@ export function ReportLeftOut({ leftOut }: { leftOut: LeftOutCounts }) {
         <h2 className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('report.leftOutTitle')}</h2>
         <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('report.leftOutLine')}</p>
       </div>
-      {leftOut.spoken + leftOut.secondhand + leftOut.openQuestions + leftOut.readings === 0 ? null : <ul className="flex flex-col gap-2.5">
+      {leftOut.spoken + leftOut.secondhand + leftOut.openQuestions + leftOut.readings + leftOut.measuresWithoutValue === 0 ? null : <ul className="flex flex-col gap-2.5">
         <LeftOutRow kind="words" count={leftOut.spoken} mark={<span className="inline-flex items-center gap-1"><BasisMark basis="said" /><BasisMark basis="seen" /></span>}>
           {t('report.leftOut.words', { count: leftOut.spoken })}
         </LeftOutRow>
@@ -53,6 +54,9 @@ export function ReportLeftOut({ leftOut }: { leftOut: LeftOutCounts }) {
           mark={<span className="inline-flex size-3.5 items-center justify-center rounded-full border border-dotted border-[color:var(--color-text-tertiary)] text-caption leading-caption text-[color:var(--color-text-tertiary)]">?</span>}
         >
           {t('report.leftOut.questions', { count: leftOut.openQuestions })}
+        </LeftOutRow>
+        <LeftOutRow kind="measures" count={leftOut.measuresWithoutValue} mark={<VerdictMark kind="no-readings" word={false} />}>
+          {t('report.leftOut.measures', { count: leftOut.measuresWithoutValue })}
         </LeftOutRow>
         <LeftOutRow kind="readings" count={leftOut.readings} mark={<NotebookPen size={14} strokeWidth={1.75} className="text-[color:var(--color-text-tertiary)]" />}>
           {t('report.leftOut.readings', { count: leftOut.readings })}
