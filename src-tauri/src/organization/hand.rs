@@ -1,6 +1,6 @@
 //! What a person makes by hand in an organization folder: on the map a new document and a relation
 //! resting on one typed sentence, on the Measures tab a measure's value resting on one the same
-//! way, and the Undo of any of them. The rules are `organization_documents::hand_write`;
+//! way, and a target for a measure that has none, and the Undo of any of them. The rules are `organization_documents::hand_write`;
 //! every file of one call is prepared from one read and checked against that read when it is
 //! written, and when a later file of the call fails the earlier ones are taken back, so a
 //! relation is never half written.
@@ -9,9 +9,9 @@ use std::collections::HashMap;
 
 use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
 use organization_documents::{
-    new_document, new_reading, new_relation, read_folder, relation_choices, undo_hand_write,
-    DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, ReadingRequest,
-    RelationRequest, READ_LOG_SLUG,
+    new_document, new_reading, new_relation, new_target, read_folder, relation_choices,
+    undo_hand_write, DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite,
+    ReadingRequest, RelationRequest, TargetRequest, READ_LOG_SLUG,
 };
 use serde::Serialize;
 
@@ -467,6 +467,96 @@ pub(crate) async fn organization_add_reading(
     };
     let (note, name, receipt, files) = run_on(Pool::Read, move || {
         Ok(prepare_add_reading(&vault, &root, &form))
+    })
+    .await??;
+    write_all(&root_path, files).await?;
+    Ok(AddedReading {
+        note,
+        name,
+        receipt,
+    })
+}
+
+/// What a person typed into the target form.
+struct TargetForm {
+    goal: String,
+    name: String,
+    bound: String,
+    value: String,
+    judged: Option<String>,
+    basis: String,
+    by: Option<String>,
+    sentence: String,
+    today: String,
+}
+
+fn prepare_set_target(
+    vault: &VaultRoot,
+    root_path: &str,
+    form: &TargetForm,
+) -> Result<(String, String, HandReceipt, Vec<PreparedFile>), String> {
+    let folder = read_folder(vault);
+    let log = read_text(vault, READ_LOG_SLUG)?;
+    let request = TargetRequest {
+        goal: &form.goal,
+        name: &form.name,
+        bound: &form.bound,
+        value: &form.value,
+        judged: form.judged.as_deref(),
+        basis: &form.basis,
+        by: form.by.as_deref(),
+        sentence: &form.sentence,
+        today: &form.today,
+    };
+    let made = new_target(
+        &folder,
+        log.as_ref().map(|log| log.text.as_str()),
+        &request,
+        |path| taken(root_path, path),
+    )
+    .map_err(hand_error)?;
+    let receipt = made.write.receipt();
+    Ok((
+        made.note,
+        made.name,
+        receipt,
+        prepare_files(vault, root_path, made.write)?,
+    ))
+}
+
+/// Sets `goal`'s measure `name`, which has no target, to be `bound` (`at_most` or `at_least`)
+/// `value`, judged on `judged` when given, as heard (`said` by the role `by`) or `seen` today, in
+/// one `sentence`: a note under `sources/notes/`, the target on the goal quoting it, and the read
+/// log naming it, written together. Answers as a value does: the note, the name, the receipt.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub(crate) async fn organization_set_target(
+    root_path: String,
+    goal: String,
+    name: String,
+    bound: String,
+    value: String,
+    judged: Option<String>,
+    basis: String,
+    by: Option<String>,
+    sentence: String,
+    today: String,
+) -> Result<AddedReading, String> {
+    let vault = open(&root_path)?;
+    let root = root_path.clone();
+    let form = TargetForm {
+        goal,
+        name,
+        bound,
+        value,
+        judged,
+        basis,
+        by,
+        sentence,
+        today,
+    };
+    let (note, name, receipt, files) = run_on(Pool::Read, move || {
+        Ok(prepare_set_target(&vault, &root, &form))
     })
     .await??;
     write_all(&root_path, files).await?;

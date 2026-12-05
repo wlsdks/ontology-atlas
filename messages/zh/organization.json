@@ -139,6 +139,7 @@
     "title": "组织现状 · {date}",
     "basis": "基于 {sources} 份资料、{claims} 条说法 · {from} 至 {to}",
     "sections": {
+      "measures": "指标现状",
       "paperAndPractice": "文档与实际不符之处",
       "moreThanOneAnswer": "答案不止一个之处",
       "heldByNoOne": "无人负责",
@@ -161,12 +162,29 @@
       "words": "说法与所见 {count} 条：只记次数和日期",
       "secondhand": "仅为转述的立场 {count} 个",
       "questions": "未解决的问题 {count} 个",
-      "readings": "有你自己笔记的文档 {count} 份"
+      "readings": "有你自己笔记的文档 {count} 份",
+      "measures": "尚无值的指标 {count} 个"
     },
     "copy": "复制报告",
     "nothingTitle": "还没有可报告的内容。",
     "nothingBody": "出现说法不一、过时的文档或逾期的承诺时，这里会填上。",
-    "back": "返回报告"
+    "back": "返回报告",
+    "measure": {
+      "values": "从 {from} 的 {baseline} 到 {to} 的 {latest}",
+      "value": "{date} 为 {amount}",
+      "targetJudged": "{target}，判定日 {date}",
+      "withheld": "沿用某人原话的指标名",
+      "verdict": {
+        "met": "达成：{date} 为 {amount}。",
+        "notMet": "未达成：{date} 为 {amount}。",
+        "notMetBy": "未达成：{date} 为 {amount}，距目标 {gap}。",
+        "notYetOutside": "尚未判定；最新值距目标 {gap}。",
+        "notYetInside": "尚未判定；最新值在目标之内。",
+        "notReadSince": "判定日已过，此后没有测得的值。",
+        "cannotSay": "暂时无法判断：{reason}",
+        "noTarget": "尚未设定目标。"
+      }
+    }
   },
   "errors": {
     "fileChanged": "你做决定时文件变了。已重新读取，请再决定一次。",
@@ -349,6 +367,28 @@
         "writtenByHand": "这里添加的值是听到或看到的。组织写下的文档请在组织中读取。",
         "claimsLayout": "这个目标文档的内容写法无法追加新的值。请在组织中打开检查。"
       }
+    },
+    "valueOn": "{date} 为 {amount}",
+    "setTarget": {
+      "button": "设定目标",
+      "title": "为 {name} 设定目标",
+      "bound": "值应当",
+      "atMost": "不高于",
+      "atLeast": "不低于",
+      "value": "目标",
+      "valuePlaceholder": "只写数字，例如 10",
+      "judged": "判定日",
+      "judgedHelp": "可选：判定目标的日子",
+      "sentencePlaceholder": "用一句话写下这个目标从哪里听到或看到",
+      "sentenceHelp": "保存为带日期的笔记，目标会引用这句话。",
+      "save": "设定目标",
+      "set": "目标已设定",
+      "refusal": {
+        "notAMeasure": "目标文档里已经没有这个指标。等指标重新读取后再试一次。",
+        "hasTarget": "这个指标已经有目标。要修改，请在目标文档里改。",
+        "bound": "请选择不高于或不低于。",
+        "judgedDay": "判定日请写成日期，或者留空。"
+      }
     }
   },
   "deliverables": {
@@ -509,6 +549,34 @@
         "opposed_by": "{to} 反对 {from}",
         "pulls_against": "{from} 与 {to} 相冲突"
       }
+    },
+    "find": {
+      "label": "查找文档",
+      "placeholder": "查找文档",
+      "pickingPlaceholder": "从 {title} 出发的路的终点…",
+      "pickingLabel": "查找从 {title} 出发的路通往的文档",
+      "none": "没有这样命名的文档",
+      "listLabel": "文档"
+    },
+    "way": {
+      "findWay": "查找路径…",
+      "pickLine": "按下从 {title} 出发要到达的文档，或在查找文档中输入它的名称",
+      "label": "从 {from} 到 {to} 的路径",
+      "ways": "{count} 条路径",
+      "hops": "{count} 步",
+      "weakest": "第一条路径上最弱的依据：<basis></basis>",
+      "weakestOne": "最弱的依据：<basis></basis>",
+      "noBasis": "无依据",
+      "differs": "{count} 步说法不一",
+      "more": "还有同样长度的路径未显示。",
+      "none": "文件夹中没有连接 {from} 和 {to} 的内容。",
+      "beyond": "{from} 和 {to} 相隔超过六步。",
+      "joinsNothing": "文件夹中还没有任何连接。",
+      "nearest": "两侧最近的文档",
+      "hop": "{relation}，{basis}",
+      "parts": "在此分开",
+      "close": "关闭路径",
+      "failed": "没有找到路径。请重试。"
     }
   }
 }

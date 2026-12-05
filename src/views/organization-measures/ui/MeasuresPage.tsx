@@ -1,10 +1,12 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
+import type { MeasuresSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import type { MeasureReading, OrganizationMeasures } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
@@ -14,9 +16,10 @@ import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
+import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
 import { findMeasuresPlace } from '../model/find-arrival';
-import { amountText, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasureFormat, type MeasuresTranslate } from '../model/measure-words';
+
 import { folderRoles } from '../model/folder-roles';
 import { listedMeasures, measureKey, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
 import { useAddValue, type AddedValue } from '../model/use-add-value';
@@ -29,7 +32,7 @@ import { MeasureList } from './MeasureList';
 import { MeasuresArtwork } from './MeasuresArtwork';
 import { ReadingPanel } from './ReadingPanel';
 import { RunChart, type RunChartWords } from './RunChart';
-import { VerdictMark } from './VerdictMark';
+import { SetTargetDialog, type SetTargetTarget } from './SetTargetDialog';
 
 type MeasuresState = 'no-folder' | 'loading' | 'reading' | 'failed' | 'no-goal' | 'no-measure' | 'rows';
 
@@ -42,10 +45,9 @@ const HEADER_TRANSFER_ID = 'measures-find-transfer';
  * files change; a re-read keeps what was read. "Find measures in the sources" sends an agent turn in
  * the folder's conversation, docked beside the page.
  */
-export function MeasuresPage() {
+export function MeasuresPage({ search }: { search: MeasuresSearch }) {
   const t = useTranslations('organization');
   const tMeasures = useTranslations('organization.measures') as unknown as MeasuresTranslate;
-  const intl = useFormatter();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
@@ -60,14 +62,25 @@ export function MeasuresPage() {
   const dockShown = find.dockReady && organizationFolder && rootPath !== null && find.agent.runtime !== null;
   const dockCoversPage = useViewportBelow(1280) && dockShown && find.agent.open;
 
-  const format: MeasureFormat = useMemo(() => ({
-    number: (value) => intl.number(value, { maximumSignificantDigits: MEASURE_SIGNIFICANT_DIGITS }),
-    date: (stamp) => intl.dateTime(new Date(`${stamp}T00:00:00Z`), { dateStyle: 'medium', timeZone: 'UTC' }),
-  }), [intl]);
+  const format = useMeasureFormat();
   const amount = useCallback((value: number, unit: string | null) => amountText(tMeasures, format, value, unit), [format, tMeasures]);
 
   const listed = useMemo(() => (read.value ? listedMeasures(read.value) : []), [read.value]);
   const [chosen, setChosen] = useState<string | null>(null);
+  // Another screen (a goal's measures in Organization) names one measure to open on arrival: read
+  // once the measures hold it, then dropped from the address, so a reload keeps the selection free.
+  const replaceSearch = useReplaceSearch<MeasuresSearch>();
+  const arrivingKey = search.goal && search.measure ? measureKey(search.goal, search.measure) : null;
+  const arrival = arrivingKey && listed.some((entry) => entry.key === arrivingKey) ? `${rootPath ?? ''}\u0000${arrivingKey}` : null;
+  const [arrived, setArrived] = useState<string | null>(null);
+  if (arrival && arrivingKey && arrived !== arrival) {
+    setArrived(arrival);
+    setChosen(arrivingKey);
+  }
+  useEffect(() => {
+    if (!arrival) return;
+    replaceSearch((previous) => ({ ...previous, goal: undefined, measure: undefined }));
+  }, [arrival, replaceSearch]);
   const shown = shownMeasure(listed, chosen);
   // The reading pressed, by what it is, for the measure it belongs to; another measure shows none,
   // and a re-read that drops it closes it.
@@ -100,6 +113,8 @@ export function MeasuresPage() {
   // Adding a value by hand: the form's target while it is open, the folder's roles it offers, and
   // once written the new value selected with its reading open.
   const [adding, setAdding] = useState<AddValueTarget | null>(null);
+  // Setting a target by hand for a measure with none: the form's measure while it is open.
+  const [targeting, setTargeting] = useState<SetTargetTarget | null>(null);
   const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? []), [vault.manifest]);
   const showAdded = (answer: OrganizationMeasures | null, added: AddedValue) => {
     const key = measureKey(added.goal, added.name);
@@ -107,6 +122,7 @@ export function MeasuresPage() {
     setChosen(key);
     setPressed(reading ? { key, reading: readingIdentity(reading), via: 'pointer' } : null);
     setAdding(null);
+    setTargeting(null);
   };
   const hand = useAddValue({ rootPath, reread: read.reread, onAdded: showAdded });
   const chartWords: RunChartWords = useMemo(() => ({ day: format.date, number: format.number, baseline: t('measures.baseline'), today: t('measures.today') }), [format, t]);
@@ -322,7 +338,25 @@ export function MeasuresPage() {
                     <div data-testid="measure-judgement" className="flex min-w-0 flex-col gap-2">
                       <p data-testid="measure-verdict" data-verdict={shown.measure.verdict.kind} className="flex min-w-0 items-start gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">
                         <span className="flex h-[var(--leading-body-lg)] flex-none items-center"><VerdictMark kind={shown.measure.verdict.kind} size={16} word={false} /></span>
-                        <span className="min-w-0">{verdictSentence(tMeasures, format, shown.measure)}</span>
+                        <span className="min-w-0">
+                          {verdictSentence(tMeasures, format, shown.measure)}
+                          {/* A target heard in a meeting need not wait for an agent: one quiet action beside "no target". */}
+                          {shown.measure.target === null ? (
+                            <>
+                              {' '}
+                              <button
+                                type="button"
+                                disabled={rootPath === null}
+                                aria-haspopup="dialog"
+                                data-testid="measure-set-target"
+                                onClick={() => setTargeting({ goal: shown.goal, measure: { name: shown.measure.name, unit: shown.measure.unit } })}
+                                className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'atlas-touch-floor align-baseline')}
+                              >
+                                {t('measures.setTarget.button')}
+                              </button>
+                            </>
+                          ) : null}
+                        </span>
                       </p>
                       {cautionLines(tMeasures, format, shown.measure).length > 0 ? (
                         <ul data-testid="measure-cautions" className="flex min-w-0 flex-col gap-1 pl-6">
@@ -350,6 +384,14 @@ export function MeasuresPage() {
             </div>
           ) : null}
         </div>
+        {targeting ? (
+          <SetTargetDialog
+            target={targeting}
+            roles={roles}
+            onSubmit={hand.setTarget}
+            onClose={() => setTargeting(null)}
+          />
+        ) : null}
         {adding ? (
           <AddValueDialog
             target={adding}

@@ -50,6 +50,7 @@ import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapLin
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
 import { forgetRemovedEmphasis, litSet, stepEmphasis, stepLineLit, stubAngles } from '../model/map-focus';
 import { nodeRadius } from '../model/node-shape';
+import { stepWayLight, wayLightOf, type MapWays, type WayLight } from '../model/way-light';
 import { differingEnds, paintOrganizationMap, type OrganizationMapFrameReport } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
@@ -89,11 +90,21 @@ export interface OrganizationMapProps {
    * on the ground, a drag let go elsewhere, or a cancelled drag, each of which leaves the state.
    */
   onPick?: (target: string | null) => void;
+  /**
+   * The answered ways. While set, their documents and lines keep full ink and the rest recede, a
+   * light travels each way once, hop by hop, the two ends wear the selected ring, and the camera
+   * makes room for every document on them. With no way, the ends and the nearest documents keep it.
+   */
+  ways?: MapWays | null;
+  /** Screen pixels at the top the way card covers (0 without it): the ways' documents are kept below it. */
+  topInsetPx?: number;
 }
 
 export interface MapPicking {
   from: string;
   joinable: ReadonlySet<string> | null;
+  /** What the pick is for: a relation to draw (the default) or a way to find, whose pending line is dotted. */
+  purpose?: 'relation' | 'way';
 }
 
 export interface OrganizationMapControls {
@@ -167,6 +178,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
     textWidths: new Map<string, number>(),
     /** Where the pending relation's line ends, in world units: the pointer, while picking. */
     pendingAt: null as MapPoint | null,
+    /** The answered ways' light, or `null`. */
+    way: null as WayLight | null,
   });
   // The frame loop and handlers read the latest props through the ref; written after each render.
   useLayoutEffect(() => {
@@ -227,11 +240,14 @@ export function OrganizationMap(props: OrganizationMapProps) {
       const degreeOf = (slug: string) => state.degree.get(slug) ?? 0;
       if (stepNodeMotion(state.motion, dt, state.reducedMotion, tokens.motion, degreeOf)) moving = true;
       const picking = state.props.picking;
-      const lit = picking ? pickLit(picking, state.motion.places) : litSet(state.props.selectedSlug, state.neighbours, state.motion.places);
+      const way = state.way;
+      if (way && stepWayLight(way, dt, state.reducedMotion)) moving = true;
+      const lit = picking ? pickLit(picking, state.motion.places) : way ? way.documents : litSet(state.props.selectedSlug, state.neighbours, state.motion.places);
       if (stepEmphasis(state.emphasis, state.props.documents, lit, tokens.recedeAlpha, dt, state.reducedMotion)) moving = true;
-      const selected = state.motion.places.has(state.props.selectedSlug ?? '') ? state.props.selectedSlug : null;
+      // While ways are lit, a selection made from their card lights no lines of its own.
+      const selected = !way && state.motion.places.has(state.props.selectedSlug ?? '') ? state.props.selectedSlug : null;
       if (stepLineLit(state.lineLit, state.props.documents, state.hovered, state.keyboardSlug, selected, dt, state.reducedMotion)) moving = true;
-      const anyLit = hasLines(state.degree, state.hovered) || hasLines(state.degree, state.keyboardSlug) || hasLines(state.degree, selected);
+      const anyLit = way !== null || hasLines(state.degree, state.hovered) || hasLines(state.degree, state.keyboardSlug) || hasLines(state.degree, selected);
       if (anyLit !== state.litSaid) {
         state.litSaid = anyLit;
         state.props.onLitChange?.(anyLit);
@@ -264,6 +280,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
         typeLabel: state.props.typeLabel,
         textWidths: state.textWidths,
         pending: pendingLine(state),
+        pendingWay: state.props.picking?.purpose === 'way',
+        wayLight: state.way,
         report,
       });
     };
@@ -347,6 +365,12 @@ export function OrganizationMap(props: OrganizationMapProps) {
     state.degree = new Map(documents.map((document) => [document.slug, document.degree]));
     state.stubAngle = stubAngles(documents, placed, state.neighbours);
     state.differs = differingEnds(links);
+    // A re-read keeps the light where it was, so new link objects do not travel it again.
+    if (state.way) {
+      const clock = state.way.clock;
+      state.way = state.props.ways ? wayLightOf(state.props.ways, links) : null;
+      if (state.way) state.way.clock = clock;
+    }
     fitOnFirstData(state);
     if (placementChanged(before, placed)) state.props.onMoved(positionsOf(state.motion));
     state.loop?.wake();
@@ -364,11 +388,20 @@ export function OrganizationMap(props: OrganizationMapProps) {
     state.loop?.wake();
   }, [pickingFrom, props.picking?.joinable]);
 
+  // A new answer starts its light from the first end; the camera makes room for every way.
+  const ways = props.ways ?? null;
   useEffect(() => {
     const state = live.current;
-    if (selectedSlug) revealClearOfInset(state, selectedSlug, props.rightInsetPx ?? 0);
+    state.way = ways ? wayLightOf(ways, state.props.links) : null;
     state.loop?.wake();
-  }, [selectedSlug, props.rightInsetPx]);
+  }, [ways]);
+
+  useEffect(() => {
+    const state = live.current;
+    if (state.way) revealClearOfInset(state, [...state.way.documents], props.rightInsetPx ?? 0, props.topInsetPx ?? 0);
+    else if (selectedSlug) revealClearOfInset(state, [selectedSlug, ...(state.neighbours.get(selectedSlug) ?? [])], props.rightInsetPx ?? 0, 0);
+    state.loop?.wake();
+  }, [selectedSlug, props.rightInsetPx, props.topInsetPx, ways]);
 
   const pointFrom = (event: { clientX: number; clientY: number }) => {
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -661,20 +694,21 @@ function zoomAbout(state: LiveState & { loop: FrameLoop | null }, anchor: { x: n
 }
 
 /**
- * A selected document, or one of its neighbours, under the panel or off the free ground glides
- * the camera so all of them sit in the ground the panel leaves (`revealTarget`). Nothing moves when
- * they are already there, nor while a hand moves the camera or a node.
+ * Documents under the panel or the way card, or off the free ground, glide the camera so all of
+ * them sit in the ground those leave (`revealTarget`): a selected document and its neighbours, or
+ * every document on the answered ways. The first is the one centred when they cannot all fit.
+ * Nothing moves when they are already there, nor while a hand moves the camera or a node.
  */
-function revealClearOfInset(state: LiveState & { neighbours: ReadonlyMap<string, ReadonlySet<string>>; gesture: PointerGesture | null }, slug: string, insetPx: number): void {
+function revealClearOfInset(state: LiveState & { gesture: PointerGesture | null }, slugs: readonly string[], insetPx: number, topInsetPx: number): void {
   const tokens = state.tokens;
-  if (!tokens || state.gesture !== null || state.viewport.width === 0 || !drawnPosition(state.motion, slug)) return;
+  if (!tokens || state.gesture !== null || state.viewport.width === 0 || slugs.length === 0 || !drawnPosition(state.motion, slugs[0])) return;
   const radiusOf = new Map(state.props.documents.map((document) => [document.slug, nodeRadius(document.degree, tokens)]));
   const points: Array<MapPoint & { radiusPx: number }> = [];
-  for (const each of [slug, ...(state.neighbours.get(slug) ?? [])]) {
+  for (const each of slugs) {
     const place = drawnPosition(state.motion, each);
     if (place) points.push({ x: place.x, y: place.y, radiusPx: (radiusOf.get(each) ?? tokens.radius) * state.target.tscale });
   }
-  const next = revealTarget(state.target, state.viewport, insetPx, tokens.fitMarginPx, points, state.scaleMin);
+  const next = revealTarget(state.target, state.viewport, insetPx, tokens.fitMarginPx, points, state.scaleMin, topInsetPx);
   if (!next) return;
   state.target = next;
   state.angularFrequency = tokens.cameraAngfreqTransition;

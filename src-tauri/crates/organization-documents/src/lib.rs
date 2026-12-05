@@ -18,6 +18,7 @@ mod ruling;
 mod shape;
 mod signals;
 mod source_text;
+mod ways;
 mod write_judgement;
 
 pub use deliverable_file::{
@@ -37,10 +38,11 @@ pub use folder_read::{
 };
 pub use folder_reading::DocumentReference;
 pub use hand_write::{
-    new_document, new_reading, new_relation, note_path, relation_choices, undo_hand_write,
-    version_of, ChangedFile, CreatedFile, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite,
-    NewDocument, NewReading, NewRelation, ReadingRequest, RelationRequest, HAND_TITLE_MAX_CHARS,
-    HAND_WRITER, NAME_NUMBER_LIMIT, NOTES_DIR,
+    new_document, new_reading, new_relation, new_target, note_path, relation_choices,
+    undo_hand_write, version_of, ChangedFile, CreatedFile, FileNow, FileWrite, HandReceipt,
+    HandRefusal, HandWrite, NewDocument, NewReading, NewRelation, NewTarget, ReadingRequest,
+    RelationRequest, TargetRequest, HAND_TITLE_MAX_CHARS, HAND_WRITER, NAME_NUMBER_LIMIT,
+    NOTES_DIR,
 };
 pub use measures::{
     organization_measures, MeasureCaution, MeasureReading, MeasureTarget, MeasureValue,
@@ -77,4 +79,5 @@ pub use signals::{
     SignalDocument, Signals,
 };
 pub use source_text::{read_sources, squash, SourceText, SOURCE_MAX_BYTES};
+pub use ways::{ways_between, NoWay, UnknownEnd, Way, WayHop, Ways, WAYS_MAX, WAY_HOPS_MAX};
 pub use write_judgement::{judge_write, CurrentFile, WriteJudgement};

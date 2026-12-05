@@ -515,6 +515,7 @@ export function DeliverablesPage() {
                       relationLabel={relationLabel}
                       answerLabel={answerLabel}
                       onOpenLine={openReportLine}
+                      rootPath={rootPath}
                     />
                   ) : selected ? (
                     <div className={cn('grid min-w-0 gap-8', pressedLine && '@[64rem]/deliverables:grid-cols-[minmax(0,1fr)_20rem]')}>

@@ -152,8 +152,10 @@ pilot is judged by it.
 In the commands' existing answers (overview, report, before a meeting, deliverables, map)
 these four words are left out of a document's relations: they are not answers to a place and
 the views that list answers would list a series as a quarrel. The goal's detail in
-Organization gains one line per measure (name, latest value, target) that opens it in
-Measures. A reading cited from a deliverable is the last slice.
+Organization gains one row per measure (name, latest value with its day, target, verdict,
+small chart) that opens it in Measures. The report gains a section of its own for them,
+first: one line per measure with a value, citing its values and target as a finding cites
+its answer.
 
 ## What Atlas says about a measure
 
@@ -263,8 +265,12 @@ screen and in every other place that names them.
    number of cases if any, and one sentence. It writes a dated note, the reading that quotes
    it and the read-log entry, with Undo.
 4. **Open the evidence.** A dot, then its quote and file.
-5. **Report it.** (Last slice.) A deliverable line cites a measure, is marked by its
-   verdict, and a number in the line that is not one of its readings is flagged.
+5. **Report it.** The report's first section, Where the numbers stand, says each measure
+   with a value from baseline to latest against its target, with the verdict; the copy is the
+   same lines. A deliverable line citing a measure, marked by its verdict, is not built.
+6. **Set a target.** A measure with no target offers Set a target beside its verdict: the
+   number, at most or at least, an optional judged day, how it is known and one sentence,
+   written as a value is and undone by the same Undo.
 
 ## States
 
@@ -294,6 +300,9 @@ named person's output, and says so in its reply.
 - Events on the chart other than a definition change (the day a feature went live): the
   folder has no place for a one-off event yet.
 - A measure on anything but a goal; units converted between readings; currencies.
+- A deliverable line that cites a measure, marked by its verdict, with a number in it that is
+  not one of the measure's values flagged: the report carries the numbers instead.
+- Changing a target that stands, by hand: a measure with a target offers no form.
 - A sealed run of the read request that "Read new sources" sends. It learned measures without
   one (the revision below), so what every read writes has changed unmeasured.
 
@@ -305,8 +314,9 @@ named person's output, and says so in its reply.
    the golden answer below.
 3. **Finding and adding**: the "Find measures" turn with its write rule (goal documents
    only, only these four words and open questions), and "Add a value" by hand with Undo.
-4. **Reporting**: Organization's goal detail lists its measures; a deliverable line cites a
-   measure.
+4. **Reporting**: Organization's goal detail lists its measures and opens one in Measures;
+   the report says each goal's numbers first, citing them as its findings are cited; a measure
+   with no target takes one by hand.
 
 Slices 1 and 2 are built side by side and merged together; 3 follows; 4 follows 3.
 
@@ -355,8 +365,9 @@ never reaches the answer.
    `readings-differ`. A second standing `measure` claim from another source produces
    `definitions-differ`.
 3. The overview, report, meeting brief, deliverable marks and map of a folder are equal,
-   answer for answer, before and after measure claims are added to one of its goals, with
-   one exception on purpose: the privacy rules read every claim's raw words, so a `said` or
+   answer for answer, before and after measure claims are added to one of its goals, but for
+   the report's own measures section, its basis and the spoken claims that section counts, and
+   with one exception on purpose: the privacy rules read every claim's raw words, so a `said` or
    `seen` measure claim citing a file hides that file's name in the report, and a deliverable
    repeating its quote is flagged, as for any claim. A seen reading citing a file only
    `written` claims cited changes the report by exactly that withheld name and nothing else.
@@ -377,8 +388,8 @@ never reaches the answer.
    write outside `organization/` (with a test), and the judge refuses a measure claim that
    breaks its shape or whose quote is not in its source.
 
-The real-agent runs of criteria 6 and 8 are still owed: the lead does them in the installed
-app after the merge.
+The real-agent runs of criteria 6 and 8 were done by the lead in the installed app after the
+merge; the last revision says what they showed.
 9. "Add a value" writes a note, a reading and a read-log entry that pass the judge; Undo
    removes all three; `about 14` typed as the number is refused in words beside the field.
 
@@ -435,3 +446,22 @@ app after the merge.
   shape or quote. The real-agent runs of criteria 6 and 8 are owed, by the lead in the
   installed app after the merge. "A turn running" says what shows: the find action's own
   state, and no working mark on a goal.
+- 2026-12-05: the real-agent runs of criteria 6 and 8 were done by the lead in the installed
+  app on the Korean hand-test folder. Add a value from the keyboard alone (a number, "saw
+  it", one sentence, Enter) wrote the dated note, the reading and the log entry, and the
+  sentence under the chart moved from 4 to 2 from the target. "Find more in the sources"
+  ran one turn of about two minutes with a real agent: it wrote one measure and its reading
+  on one goal, each quoting the transcript, left eight open questions on two goals, wrote
+  nothing outside goal documents, and the page said "1 measure on 1 goal" and how many
+  questions it left. It also said, in the conversation, that a target and a baseline already
+  in the folder do not match the sources, and did not change them since they were not its
+  own. One run on one folder; no button yet asks the agent to correct what it flagged.
+- 2026-12-05: slice 4 as built. A goal's detail in Organization lists its measures, one row
+  each as Measures lists them, and a row opens Measures on that measure (`goal` and `measure` in
+  the address, read once and dropped). The report's first section, Where the numbers stand, is
+  built in Rust beside its findings: per measure with a value, baseline to latest, target,
+  verdict and, for cannot say, its first marked caution without a role; written values and
+  targets quoted, said and seen ones counted; a measure without a value counted among what the
+  report leaves out. A deliverable line citing a measure moves to "Out of scope". Added: a
+  target set by hand (`organization_set_target`) for a measure with none, refused with
+  `has-target` for one whose target stands.

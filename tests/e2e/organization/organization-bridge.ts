@@ -42,13 +42,14 @@ type ReportSideJson = {
 type ReportFindingJson = { slug: string; title: string; type: string; says: string; paper: ReportSideJson[]; practice: ReportSideJson[] };
 export type OrganizationReportJson = {
   basis: { sources: number; claims: number; from: string | null; to: string | null };
+  measures: Array<{ goal: ChartRef; name: string | null; verdict: string; written: ReportSideJson["written"]; [key: string]: unknown }>;
   paperAndPractice: ReportFindingJson[];
   moreThanOneAnswer: ReportFindingJson[];
   heldByNoOne: Array<{ slug: string; title: string; type: string; hold: string }>;
   goalsPull: Array<{ goal: ChartRef; against: ChartRef; wantedBy: ChartRef[]; wantedBySpokenOnly: number; againstWantedBy: ChartRef[]; againstWantedBySpokenOnly: number }>;
   notKnown: Array<{ slug: string; title: string; type: string; says: string }>;
   pastDue: Array<{ slug: string; title: string; promisedBy: ChartRef | null; due: string; daysLate: number }>;
-  leftOut: { spoken: number; secondhand: number; openQuestions: number; readings: number };
+  leftOut: { spoken: number; secondhand: number; openQuestions: number; readings: number; measuresWithoutValue: number };
 };
 
 const GOLDEN = (name: string) => JSON.parse(readFileSync(
@@ -85,9 +86,17 @@ export type OrganizationMeasuresJson = {
   goalsWithout: Array<{ slug: string; title: string }>;
 };
 
+/**
+ * What `organization_report` answers for the crate's measures fixture folder on 2026-12-20: its
+ * golden file, whose measures section holds a line for every verdict but one without a value, and
+ * counts that one among what it leaves out.
+ */
+export const FIXTURE_REPORT_MEASURES = GOLDEN("organization-report-measures.json") as OrganizationReportJson;
+
 /** A report with nothing in any section: what a folder answers before anything differs or falls due. */
 export const NOTHING_TO_REPORT: OrganizationReportJson = {
   ...FIXTURE_REPORT,
+  measures: [],
   paperAndPractice: [], moreThanOneAnswer: [], heldByNoOne: [], goalsPull: [], notKnown: [], pastDue: [],
 };
 
@@ -273,6 +282,86 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         });
         return later({ documents, links: structuredClone(graph.links), extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
       }
+      if (command === "organization_map_find") {
+        // The name matcher's ladder as far as Latin titles reach it: the whole title, a prefix, a part.
+        const query = String(args.query).trim().toLowerCase();
+        const candidates = args.documents as Array<{ slug: string; title: string }>;
+        if (!query) return later([]);
+        const scored = candidates.flatMap((candidate, index) => {
+          const title = candidate.title.toLowerCase();
+          const score = title === query ? 7 : title.startsWith(query) ? 6 : title.includes(query) ? 5 : 0;
+          return score ? [{ slug: candidate.slug, score, length: candidate.title.length, index }] : [];
+        });
+        scored.sort((a, b) => b.score - a.score || a.length - b.length || a.index - b.index);
+        return later(scored.slice(0, 8).map(({ slug, score }) => ({ slug, score })));
+      }
+      if (command === "organization_map_ways") {
+        // Every shortest way over the graph's links, undirected, at most six hops and eight ways,
+        // the weakest basis best first, then slug order; parallel links are one hop on the stronger.
+        const { from, to } = args as Record<string, string>;
+        const graph = state.mapGraph;
+        const known = new Set(graph.nodes.map((node) => node.slug));
+        for (const end of [from, to]) if (!known.has(end)) return refuse(`organization-way-unknown-end: ${end}`);
+        if (from === to) return later({ ways: [], more: false, none: null });
+        const RANK: Record<string, number> = { seen: 0, written: 1, said: 2 };
+        const rankOf = (link: MapLinkJson) => Math.min(3, ...link.bases.map((basis) => RANK[basis] ?? 3));
+        const pairKey = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
+        const best = new Map<string, MapLinkJson>();
+        for (const link of graph.links) {
+          const key = pairKey(link.from, link.to);
+          const held = best.get(key);
+          if (!held || rankOf(link) < rankOf(held)) best.set(key, link);
+        }
+        const next = new Map<string, string[]>();
+        for (const link of best.values()) {
+          next.set(link.from, [...(next.get(link.from) ?? []), link.to]);
+          next.set(link.to, [...(next.get(link.to) ?? []), link.from]);
+        }
+        for (const list of next.values()) list.sort();
+        const distance = (start: string) => {
+          const hops = new Map([[start, 0]]);
+          const queue = [start];
+          while (queue.length) {
+            const at = queue.shift()!;
+            for (const neighbour of next.get(at) ?? []) if (!hops.has(neighbour)) { hops.set(neighbour, hops.get(at)! + 1); queue.push(neighbour); }
+          }
+          return hops;
+        };
+        const ahead = distance(from);
+        const behind = distance(to);
+        const length = ahead.get(to);
+        if (length === undefined || length > 6) {
+          // The document nearest each end other than itself: fewest hops, a unit, then a role, then slug.
+          const typeRank = (slug: string) => ({ unit: 0, role: 1 } as Record<string, number>)[graph.nodes.find((node) => node.slug === slug)!.type] ?? 2;
+          const nearest = (end: string) => [...distance(end)].filter(([slug]) => slug !== end)
+            .sort(([a, hopsA], [b, hopsB]) => hopsA - hopsB || typeRank(a) - typeRank(b) || (a < b ? -1 : 1))[0]?.[0] ?? end;
+          const pair = [nearest(from), nearest(to)];
+          const named = length === undefined && (pair[0] !== from || pair[1] !== to) ? pair : null;
+          return later({ ways: [], more: false, none: { beyond: length !== undefined, nearest: named } });
+        }
+        const paths: string[][] = [];
+        const walk = (path: string[]) => {
+          const at = path[path.length - 1];
+          if (at === to) { paths.push(path); return; }
+          for (const neighbour of next.get(at) ?? []) if (ahead.get(neighbour) === path.length && behind.get(neighbour) === length - path.length) walk([...path, neighbour]);
+        };
+        walk([from]);
+        const hopsOf = (path: string[]) => path.slice(1).map((slug, index) => {
+          const link = best.get(pairKey(path[index], slug))!;
+          const rank = rankOf(link);
+          return { from: path[index], to: slug, says: link.says, forward: link.from === path[index], basis: (["seen", "written", "said"][rank] ?? null), differs: link.differs, rank };
+        });
+        const ways = paths.map((path) => {
+          const hops = hopsOf(path);
+          const weakest = Math.max(...hops.map((hop) => hop.rank));
+          return { path, weakest, hops: hops.map(({ rank: _rank, ...hop }) => hop) };
+        }).sort((a, b) => a.weakest - b.weakest || (a.path.join("\u0000") < b.path.join("\u0000") ? -1 : 1));
+        return later({
+          ways: ways.slice(0, 8).map(({ hops, weakest }) => ({ hops, weakest: ["seen", "written", "said"][weakest] ?? null })),
+          more: ways.length > 8,
+          none: null,
+        });
+      }
       if (command === "organization_relation_choices") {
         return later(LINKS.filter(([subject, , objects]) => subject === args.fromType && objects.includes(String(args.toType))).map(([, says]) => says));
       }
@@ -343,6 +432,38 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         state.handWrites.push({ command, args, key: receiptKey(receipt), undone: false });
         return later({ note, name: written, receipt });
       }
+      if (command === "organization_set_target") {
+        // As the crate's `new_target` refuses and writes for the cases a journey takes: a value that
+        // is not a plain number, a basis no hand gives, a measure that already has a target; the
+        // target stands on the measure, dated today, and the verdict is judged against it.
+        const { goal, name, bound, value, judged, basis, by, sentence, today } = args as Record<string, string | null>;
+        const measured = state.measures.goals.find((entry) => entry.slug === goal);
+        const held = measured?.measures.find((measure) => measure.name === name);
+        if (!held) return refuse(`organization-hand-not-a-measure: ${name}`);
+        if (held.target) return refuse(`organization-hand-has-target: ${name}`);
+        if (!/^-?\d+(\.\d+)?$/u.test(String(value))) return refuse(`organization-hand-not-a-number: ${value}`);
+        if (basis === "written") return refuse("organization-hand-written-by-hand");
+        if ((basis === "said") !== Boolean(by)) return refuse(`organization-hand-speaker: ${by ?? ""}`);
+        const note = `sources/notes/${today}-${state.handWrites.length + 1}.md`;
+        const target = { bound, value: Number(value), judged, basis, by, byTitle: null, when: today, source: note, quote: String(sentence) };
+        const latest = held.readings.at(-1) as { value: number } | undefined;
+        const outside = latest ? (bound === "at_most" ? latest.value > Number(value) : latest.value < Number(value)) : false;
+        const gap = latest && outside ? Math.round(Math.abs(latest.value - Number(value)) * 1e6) / 1e6 : undefined;
+        const verdict = latest ? { kind: "not-yet", reading: held.readings.length - 1, ...(gap === undefined ? {} : { gap }) } : { kind: "no-readings" };
+        state.measures = {
+          ...state.measures,
+          goals: state.measures.goals.map((entry) => entry.slug !== goal ? entry : {
+            ...entry,
+            measures: entry.measures.map((measure) => measure !== held ? measure : { ...measure, target, verdict }),
+          }),
+        };
+        const receipt = {
+          created: [{ path: note, version: `v${state.handWrites.length + 1}` }],
+          changed: [{ path: `${goal}.md`, version: `v${state.handWrites.length + 1}`, at: 0, written: "", replaced: "" }],
+        };
+        state.handWrites.push({ command, args: { ...args, verdictBefore: held.verdict }, key: receiptKey(receipt), undone: false });
+        return later({ note, name: held.name, receipt });
+      }
       if (command === "organization_undo_hand_write") {
         const receipt = args.receipt as { created: Array<{ path: string }>; changed: Array<{ path: string }> };
         if (state.undoRefused) return refuse(`organization-hand-changed-since: ${receipt.changed[0]?.path ?? receiptKey(receipt)}`);
@@ -360,7 +481,16 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         const linking = made === null ? undefined : state.mapGraph.links.find((link) => link.to === made && link.from !== made);
         if (linking) return refuse(`organization-hand-undo-linked: ${linking.from}`);
         write.undone = true;
-        if (write.command === "organization_add_reading") {
+        if (write.command === "organization_set_target") {
+          const { goal, name, verdictBefore } = write.args as { goal: string; name: string; verdictBefore: { kind: string; reading?: number } };
+          state.measures = {
+            ...state.measures,
+            goals: state.measures.goals.map((entry) => entry.slug !== goal ? entry : {
+              ...entry,
+              measures: entry.measures.map((measure) => measure.name !== name ? measure : { ...measure, target: null, verdict: verdictBefore }),
+            }),
+          };
+        } else if (write.command === "organization_add_reading") {
           state.measures = {
             ...state.measures,
             goals: state.measures.goals.map((goal) => ({

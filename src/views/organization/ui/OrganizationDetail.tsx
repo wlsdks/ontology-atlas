@@ -11,10 +11,19 @@ import type {
 import { Button, controlClass } from '@/shared/ui';
 
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { useGoalMeasures } from '../model/use-goal-measures';
+import { todayStamp } from '../model/use-organization-overview';
 import { ClaimLine } from './ClaimLine';
+import { GoalMeasures } from './GoalMeasures';
 import { fileManager } from './file-manager';
 import { TypeGlyph } from './type-mark';
 
+
+/**
+ * The box every block of the detail shares, so the title, the summary, a goal's measures and each
+ * relation start their text on one line: a relation's box shows its edge only when it is marked.
+ */
+const DETAIL_BLOCK = 'border border-transparent px-3';
 
 /** The newest ruling among an answer's claims. */
 function ruledOutOn(answer: OverviewAnswer): string {
@@ -81,6 +90,9 @@ export function OrganizationDetail({
   }, [document.slug, marks.questions, marks.relation]);
 
   const titleOf = (slug: string) => documents.get(slug)?.title || slug;
+  // A goal's measures are read beside the overview, which leaves them out of its relations; each
+  // new read of the folder (a new map of its documents) reads them again.
+  const measures = useGoalMeasures(rootPath, document.type === 'goal' ? document.slug : null, documents);
 
   return (
     <section
@@ -90,7 +102,7 @@ export function OrganizationDetail({
       data-slug={document.slug}
       className="flex min-w-0 max-w-[var(--measure-prose)] flex-col gap-5 pb-6"
     >
-      <div data-detail-title className="sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1">
+      <div data-detail-title className={cn(DETAIL_BLOCK, 'sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1')}>
         {back ? (
           <button type="button" data-testid={`organization-back-to-${back.to}`} onClick={back.onBack} className={cn(linkClass, 'self-start pb-1')}>
             {back.to === 'brief' ? t('meeting.backToBrief') : t('report.back')}
@@ -104,7 +116,7 @@ export function OrganizationDetail({
           {document.title || document.slug}
         </h2>
       </div>
-      <header className="flex min-w-0 flex-col gap-1.5">
+      <header className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-1.5')}>
         {document.summary ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
           {rootPath ? (
@@ -117,6 +129,7 @@ export function OrganizationDetail({
           <p data-testid="organization-detail-reading" className="text-label text-[color:var(--color-text-tertiary)]">{t('hasReading')}</p>
         ) : null}
       </header>
+      <GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} />
       {document.relations.map((relation) => (
         <RelationBlock
           key={relation.says}
@@ -133,7 +146,7 @@ export function OrganizationDetail({
       {document.openQuestions.length > 0 ? (
         <div
           data-testid="organization-detail-questions"
-          className={cn('flex min-w-0 flex-col gap-2 rounded-card border px-3 py-2.5', marks.questions ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]' : 'border-transparent')}
+          className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-2 rounded-card py-2.5', marks.questions && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]')}
         >
           <h3 className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('openQuestions')}</h3>
           <ul className="flex min-w-0 flex-col gap-2">
@@ -193,8 +206,9 @@ function RelationBlock({
       data-marked={marked || undefined}
       data-differs={differs || undefined}
       className={cn(
-        'flex min-w-0 flex-col gap-3 rounded-card border px-3 py-2.5',
-        marked ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]' : 'border-transparent',
+        DETAIL_BLOCK,
+        'flex min-w-0 flex-col gap-3 rounded-card py-2.5',
+        marked && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]',
       )}
     >
       <h3

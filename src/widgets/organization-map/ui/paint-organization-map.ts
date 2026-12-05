@@ -18,6 +18,7 @@ import {
 } from '../model/node-shape';
 import type { MapPoint, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
 import { shortTitle, TextRoom, type RoomBox } from '../model/text-room';
+import { lightStrength, travelled, wayLinkLit, type WayLight } from '../model/way-light';
 import type { OrganizationMapTokens } from './read-organization-map-tokens';
 
 /** One frame of the organization map, painted `source-over` in screen pixels. */
@@ -52,6 +53,10 @@ export interface OrganizationMapPaint {
   textWidths?: Map<string, number>;
   /** The relation being drawn: from a document to the pointer or the target, in world units. */
   pending?: { from: MapPoint; to: MapPoint } | null;
+  /** The pending line asks for a way rather than a relation: drawn dotted and thin. */
+  pendingWay?: boolean;
+  /** The answered ways: their lines light hop by hop as the light crosses them, their ends wear the selected ring. */
+  wayLight?: WayLight | null;
   /** Filled with what this frame drew, for the testability state; absent in the frame loop. */
   report?: OrganizationMapFrameReport | null;
 }
@@ -93,6 +98,12 @@ const SCREEN_MARGIN_PX = 40;
 /** Below this, a line's lit share is not drawn: an eased value never quite reaches 0 on its own. */
 const LIT_EPSILON = 0.004;
 const NO_DASH: number[] = [];
+/** The pending way's dots: a round cap on a zero dash, three pixels apart. */
+const WAY_PENDING_DASH = [0.01, 4];
+/** The travelling light: a core and the soft halo around it, in screen pixels. */
+const LIGHT_CORE_PX = 2.75;
+const LIGHT_HALO_PX = 7;
+const LIGHT_HALO_ALPHA = 0.24;
 export const DIFFERS_SIGN = '≠';
 
 const TITLE_WEIGHT: Record<TitleStep, number> = { anchor: FONT_WEIGHT.strong, hub: FONT_WEIGHT.emphasis, quiet: 400 };
@@ -128,7 +139,8 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     return dots ? Math.max(DOT_RADIUS_MIN_PX, r) : r;
   };
   const lineLitOf = paint.lineLitOf ?? ((slug: string) => (slug === paint.selectedSlug ? 1 : 0));
-  const litOf = (link: OrganizationMapLink) => Math.max(lineLitOf(link.from), lineLitOf(link.to));
+  const way = paint.wayLight ?? null;
+  const litOf = (link: OrganizationMapLink) => Math.max(lineLitOf(link.from), lineLitOf(link.to), way ? wayLinkLit(way, link) : 0);
   const ordered = [...paint.links].sort((a, b) => litOf(a) - litOf(b));
 
   for (const link of ordered) {
@@ -138,6 +150,7 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     paintLink(paint, link, from, to, litOf(link));
   }
   if (paint.pending) paintPendingLine(paint, paint.pending);
+  if (way) paintWayLight(paint, way, screens);
 
   const byEmphasis = [...paint.documents].sort((a, b) => paint.emphasisOf(a.slug) - paint.emphasisOf(b.slug) || Number(a.slug === paint.selectedSlug) - Number(b.slug === paint.selectedSlug));
   for (const document of byEmphasis) {
@@ -150,7 +163,10 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
   }
 
   const selected = paint.selectedSlug;
-  paintWords(paint, screens, radiusPx, selected === null ? [] : paint.links.filter((link) => link.from === selected || link.to === selected), dots);
+  const named = way
+    ? way.links.filter((link) => wayLinkLit(way, link) >= 0.5)
+    : selected === null ? [] : paint.links.filter((link) => link.from === selected || link.to === selected);
+  paintWords(paint, screens, radiusPx, named, dots);
   ctx.globalAlpha = 1;
 }
 
@@ -161,13 +177,47 @@ function paintPendingLine(paint: OrganizationMapPaint, pending: { from: MapPoint
   const to = worldToScreen(view, viewport, pending.to);
   ctx.globalAlpha = 1;
   ctx.strokeStyle = tokens.ink.selectedRing;
-  ctx.lineWidth = SELECTED_RING_WIDTH_PX;
+  ctx.lineWidth = paint.pendingWay ? LINK_LIT_WIDTH_PX : SELECTED_RING_WIDTH_PX;
   ctx.lineCap = 'round';
-  ctx.setLineDash(NO_DASH);
+  ctx.setLineDash(paint.pendingWay ? WAY_PENDING_DASH : NO_DASH);
   ctx.beginPath();
   ctx.moveTo(from.x, from.y);
   ctx.lineTo(to.x, to.y);
   ctx.stroke();
+  ctx.setLineDash(NO_DASH);
+}
+
+/**
+ * The light on the ways: one point per distinct hop the ways take at this step, where the light has
+ * got to along it; after it arrives it rests at the far end and fades. Under the nodes, so it leaves
+ * one mark and enters the next. Allocates nothing.
+ */
+function paintWayLight(paint: OrganizationMapPaint, way: WayLight, screens: ReadonlyMap<string, MapPoint>): void {
+  const strength = lightStrength(way);
+  if (strength <= 0) return;
+  const { ctx, tokens } = paint;
+  const along = travelled(way);
+  const hop = Math.min(way.hops - 1, Math.floor(along));
+  const share = Math.min(1, along - hop);
+  const pairs = way.hopPairs[hop];
+  if (!pairs) return;
+  ctx.fillStyle = tokens.ink.selectedRing;
+  for (let index = 0; index < pairs.length; index += 1) {
+    const from = screens.get(pairs[index][0]);
+    const to = screens.get(pairs[index][1]);
+    if (!from || !to) continue;
+    const x = from.x + (to.x - from.x) * share;
+    const y = from.y + (to.y - from.y) * share;
+    ctx.globalAlpha = strength * LIGHT_HALO_ALPHA;
+    ctx.beginPath();
+    ctx.arc(x, y, LIGHT_HALO_PX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = strength;
+    ctx.beginPath();
+    ctx.arc(x, y, LIGHT_CORE_PX, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Whether the map draws every node as a dot: the least node's radius falls below the dot size. */
@@ -295,7 +345,8 @@ function paintNode(paint: OrganizationMapPaint, document: OrganizationMapDocumen
     paintRing(paint, outline, at, ring, tokens.ink.pastDue, SIGNAL_RING_WIDTH_PX);
     ring += RING_GAP_PX + SIGNAL_RING_WIDTH_PX;
   }
-  if (document.slug === paint.selectedSlug) paintRing(paint, outline, at, ring, tokens.ink.selectedRing, SELECTED_RING_WIDTH_PX);
+  const end = paint.wayLight?.ends;
+  if (document.slug === paint.selectedSlug || (end && (end[0] === document.slug || end[1] === document.slug))) paintRing(paint, outline, at, ring, tokens.ink.selectedRing, SELECTED_RING_WIDTH_PX);
   else if (document.slug === paint.keyboardSlug) paintRing(paint, outline, at, ring, tokens.ink.focusRing, SELECTED_RING_WIDTH_PX);
 }
 
@@ -407,7 +458,8 @@ function paintWords(
     }
     return width;
   };
-  const neighbours = new Set(litLinks.map((link) => (link.from === selected ? link.to : link.from)));
+  const way = paint.wayLight ?? null;
+  const neighbours = way ? way.documents : new Set(litLinks.map((link) => (link.from === selected ? link.to : link.from)));
   const differs = paint.differsSlugs ?? differingEnds(paint.links);
 
   const occupied: RoomBox[] = [];
@@ -486,8 +538,9 @@ function paintWords(
     return paint.pointer ? distanceToSegment(paint.pointer, from, to) : Math.hypot(to.x - from.x, to.y - from.y);
   };
 
+  const isEnd = (slug: string) => way !== null && (way.ends[0] === slug || way.ends[1] === slug);
   const rank = (document: OrganizationMapDocument) =>
-    document.slug === paint.hoveredSlug ? 3 : document.slug === selected ? 2 : neighbours.has(document.slug) ? 1 : 0;
+    document.slug === paint.hoveredSlug ? 3 : document.slug === selected || isEnd(document.slug) ? 2 : neighbours.has(document.slug) ? 1 : 0;
   const ranked = [...paint.documents].sort(
     (a, b) =>
       rank(b) - rank(a) ||
@@ -510,7 +563,7 @@ function paintWords(
     const { box } = word;
     if (word.kind === 'title') {
       const emphasis = paint.emphasisOf(word.slug);
-      const strong = word.slug === paint.hoveredSlug || word.slug === selected;
+      const strong = word.slug === paint.hoveredSlug || word.slug === selected || isEnd(word.slug);
       ctx.globalAlpha = emphasis;
       ctx.fillStyle = tokens.ink.ground;
       ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);

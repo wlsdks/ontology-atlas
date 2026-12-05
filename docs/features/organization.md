@@ -112,7 +112,7 @@ glyph and title), each selecting the document at its other end, so every line
 meeting it is in the panel once. Sources lists the distinct sentences behind
 the table once each, newest first, at most three (cut at three lines), with
 basis, day and the rows each backs; more say how many Organization holds. The
-footer holds Draw relation, the hand line and Open in Organization, which
+footer holds Draw relation, Find the way to… (below), the hand line and Open in Organization, which
 opens the document there (`document=<slug>` on the address); it is also where
 an earlier answer's history is. Selecting a document from the panel pans the
 map to it, so a person walks the map from the panel. Escape, or a press on the
@@ -126,6 +126,57 @@ stage that offers Add and sends to Organization; a folder that cannot be read sa
 again (the reason is not shown), and a re-read that fails keeps the last map
 on screen without saying so;
 a codebase folder answers the address as an unknown one.
+
+### Find and the way
+
+The map answers two questions an engineer asks of an organization
+([the plan](../specs/2026-12-05-organization-map-questions.md)).
+
+**Find** sits in the header left of Add and takes the focus on `/` (not while
+typing in another field or while a dialog is open; a query left there is
+selected). Typing lists at most eight documents, best match first, by the name
+matcher the palette uses (`organization_map_find`, which matches the titles
+the map holds and reads no file; Hangul typed in progress and initials match):
+each row the type glyph, the title and the unit the document sits in. The
+arrows move, Enter or a press on a row flies the camera to the document,
+selects it and opens its panel with the focus on its title; Enter pressed
+before the latest answer arrives waits for it. Escape closes the list and
+returns the focus to the map, leaving the camera where it is. No match says so
+in one line. The field is a combobox whose rows are options, named by
+`aria-activedescendant`; the list opens below the header and never covers Add.
+
+**The way.** Find the way to… in a document's panel, beside Draw relation,
+starts a pick like Draw relation's: any other document can be pressed, or its
+name typed in Find (the field says which way it picks for, and Enter picks
+instead of selecting); pressing the same document does nothing, Escape or the
+ground leaves. By keyboard the button hands the focus to Find.
+`organization_map_ways` (`organization-documents` `ways.rs`) answers every
+shortest way over the standing links, reach undirected, each hop with its
+link's own direction, relation, strongest basis and whether its accounts
+differ; at most six hops and eight ways (one line says when there are more),
+the way whose weakest hop is best first, then slug order. Two links between
+the same pair are one hop on the stronger basis. Asking closes the panel: the
+card is the answer. On the map the ways' documents and lines keep full ink and
+the rest recedes, the two ends wear the selected ring, and the camera keeps
+every document on a way clear of the card and the panel. A light travels each
+way once from the first end to the other, lighting each hop's basis pattern
+and relation name as it crosses, then fades and the loop sleeps; under reduced
+motion the lines are lit at once and no light is drawn.
+
+The card at the top of the map heads with how many ways, how many steps, and
+the weakest basis on the best way in words with its stroke, and how many steps
+have accounts that differ. One row per way, every row the same columns: a
+document (glyph and title, a button that selects it while the ways stay lit),
+then the relation's word over a short stroke in the basis pattern with an
+arrowhead in the link's own direction (`≠` and the tension ink where accounts
+differ). The best way is written out; every other row leaves blank what it
+shares from the start with a row above and begins with a branch drawn down
+from the shared document, so a shared beginning is read once. With no way the
+card says so in one sentence (more than six steps apart, or nothing in the
+folder joins them, or the folder joins nothing yet) and names the document
+nearest each side as two buttons; the map keeps the two ends and those two at
+full ink. The card's close button or Escape (once no panel is open) ends the
+ways.
 
 ### Making by hand
 
@@ -341,7 +392,14 @@ claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
 of the same relation. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
-Show in Finder selects the document's file. A source file's name opens the
+Show in Finder selects the document's file. A goal's detail lists its
+measures under what it says, one row each as Measures lists them: the name and
+a small run chart, then the latest value with its day, the target in Measures'
+words, and the verdict's mark and word. Rows have one height, and a row opens
+Measures on that measure (`/measures?goal=…&measure=…`, read once and dropped
+from the address). A goal with no measure shows nothing there. The measures are
+read with `organization_measures` while a goal is shown, again after each read
+of the folder. A source file's name opens the
 file where the person stands: a centred dialog titled with its name, showing
 its text with the quote marked and scrolled into view, and Show in Finder. The
 quote is found as the quote check finds it (NFC, whitespace runs as one
@@ -528,6 +586,13 @@ fails after a good one says so in one quiet line and keeps what was read.
   its row, the focus returns to that row.
 - **Add a value**, in the selected measure's heading, writes a value by hand
   ("Adding a value by hand", under Measures).
+- **Set a target**, one quiet action after the verdict sentence of a measure
+  with no target, sets one by hand ("Setting a target by hand", under
+  Measures). A measure whose target stands does not offer it.
+- **Arriving on one measure**: an address naming `goal` and `measure` (a
+  goal's row in Organization) selects that measure once the answer holds it,
+  then drops both from the address; a name the answer does not hold leaves the
+  first measure selected.
 - **States**: no goal in the folder (a stage pointing to Organization), goals
   without a measure (their titles and **Find measures in the sources**),
   reading, and a failed read with **Read again**.
@@ -740,16 +805,19 @@ older one, `since` replaces every older claim, `until` and `ruled_out` retire
 a claim. A target's two words stand together, so a newer `at_least` with
 `since` replaces an older `at_most`.
 
-The four words are left out of every other answer (the overview, the report,
-the brief before a meeting, the deliverables' marks and places, the org chart
-and the map): the judge keeps them apart from the claims those answers read
-(`measure_claims` beside `claims` in a document's judgement). The rules that
-look at every claim's words and files still read them: a deliverable for the
-customer that repeats the words a `said` or `seen` measure claim quotes is
-still flagged, and the report still hides the name of a file such a claim
-cites. Those two are the only ways a measure claim changes another answer
-(the plan's criterion 3); a seen reading citing a file only written claims
-cited changes the report by exactly that withheld name.
+The four words are left out of every other answer's relations (the overview,
+the report's findings, the brief before a meeting, the deliverables' marks and
+places, the org chart and the map): the judge keeps them apart from the claims
+those answers read (`measure_claims` beside `claims` in a document's
+judgement). The report reads them on purpose in its own section, **Where the
+numbers stand** (Deliverables, "Where things stand"), which counts the said and
+seen ones it cites among what it leaves out, and its basis counts them with
+every other claim. The rules that look at every claim's words and files still
+read them: a deliverable for the customer that repeats the words a `said` or
+`seen` measure claim quotes is still flagged, and the report still hides the
+name of a file such a claim cites; a seen reading citing a file only written
+claims cited changes the report's other sections by exactly that withheld
+name.
 
 ### Reasons
 
@@ -866,6 +934,39 @@ it is this page's last hand write; receipts live in memory only. Undo is
 `organization_undo_hand_write`, as on the Map: it takes the three files back
 only while each is the version the write left, and a refused Undo says the
 file changed since and changes nothing.
+
+### Setting a target by hand
+
+**Set a target** after the verdict sentence of a measure with no standing
+target opens Add a value's sibling: the number first, holding the focus as the
+form opens, with the measure's unit beside it and **At most** or **At least**
+on the same line (at most unless changed); the day it is judged on
+(optional, any day); how the person knows it (told by a role, or saw it); and
+one sentence. It is dated today, the day it is set down. Enter in the number or
+the sentence sets it once the basis and the sentence would pass.
+
+`organization_set_target(rootPath, goal, name, bound, value, judged, basis, by,
+sentence, today)` (`hand_write.rs` `new_target`) writes as a value does, from
+one read and through the same judge: the note `sources/notes/<today>-<n>.md`,
+one `at_most` or `at_least` claim on the goal with the measure's name as the
+goal carries it, the value as typed (trimmed), `judged` when given, the basis,
+`by` for `said`, `when` today, the note and the quote, and the read log naming
+the note. It answers as a value does (note, name, receipt), and the same Undo
+takes the three files back byte for byte. Changing a target that stands is not
+a hand write: such a measure is refused.
+
+| code (`organization-hand-…`) | when |
+|---|---|
+| `not-a-document`, `not-a-goal` | as for a value |
+| `not-a-measure` | the goal carries no measure of that name |
+| `has-target` | a target stands for the measure today |
+| `bound` | not `at_most` or `at_least` |
+| `not-a-number` | the value is not a plain number; shown beside the number |
+| `judged-day` | the judged day is not a date; shown beside it |
+| `written-by-hand`, `basis`, `speaker`, `sentence`, `judged`, `claims-layout`, `no-free-name` | as for a value |
+
+A toast says Target set with **Undo**; the verdict sentence then speaks of the
+target.
 
 ## Kept apart from code
 

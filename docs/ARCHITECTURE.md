@@ -1114,7 +1114,9 @@ app's route tree has no `/sample`, like `/download`.
 /organization-map          an organization folder's documents as a graph to touch
                            (docs/specs/2026-12-04-organization-map.md): `organization_map`
                            gives positions and lines, `src/widgets/organization-map/` paints
-                           them on the shared camera and pointer core; first on that rail
+                           them on the shared camera and pointer core; Find matches titles
+                           through `organization_map_find` and the way between two documents
+                           comes from `organization_map_ways`; first on that rail
 /organization              how a customer's organization runs, from the documents under
                            organization/ (docs/specs/2026-12-04-organization-folders.md).
                            Only an organization folder shows it, first on its rail; today it

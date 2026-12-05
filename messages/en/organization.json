@@ -139,6 +139,7 @@
     "title": "Organization findings · {date}",
     "basis": "Based on {sources, plural, one {# source} other {# sources}} and {claims, plural, one {# claim} other {# claims}}, {from} to {to}",
     "sections": {
+      "measures": "Where the numbers stand",
       "paperAndPractice": "Where paper and practice differ",
       "moreThanOneAnswer": "Where there is more than one answer",
       "heldByNoOne": "Held by no one",
@@ -161,12 +162,29 @@
       "words": "{count, plural, one {# spoken or seen claim} other {# spoken or seen claims}}, counted and dated only",
       "secondhand": "{count, plural, one {# stance known only secondhand} other {# stances known only secondhand}}",
       "questions": "{count, plural, one {# open question} other {# open questions}}",
-      "readings": "{count, plural, one {# document with your own notes} other {# documents with your own notes}}"
+      "readings": "{count, plural, one {# document with your own notes} other {# documents with your own notes}}",
+      "measures": "{count, plural, one {# measure with no value yet} other {# measures with no value yet}}"
     },
     "copy": "Copy the report",
     "nothingTitle": "Nothing to report yet.",
     "nothingBody": "It fills as accounts differ, documents fall out of date and promises pass their date.",
-    "back": "Back to the report"
+    "back": "Back to the report",
+    "measure": {
+      "values": "From {baseline} on {from} to {latest} on {to}",
+      "value": "{amount} on {date}",
+      "targetJudged": "{target}, judged {date}",
+      "withheld": "A measure named in someone's own words",
+      "verdict": {
+        "met": "Met: {amount} on {date}.",
+        "notMet": "Not met: {amount} on {date}.",
+        "notMetBy": "Not met: {amount} on {date}, {gap} from the target.",
+        "notYetOutside": "Not judged yet; the latest value is {gap} from the target.",
+        "notYetInside": "Not judged yet; the latest value is inside the target.",
+        "notReadSince": "The judged day has passed with no value read since.",
+        "cannotSay": "Cannot say yet: {reason}",
+        "noTarget": "No target is set."
+      }
+    }
   },
   "errors": {
     "fileChanged": "The file changed while you were deciding. It was read again; decide once more.",
@@ -349,6 +367,28 @@
         "writtenByHand": "A value added here is what you were told or saw. What the organization wrote is read from its documents in Organization.",
         "claimsLayout": "This goal's claims are written in a way a new value cannot be added to. Open it in Organization to check it."
       }
+    },
+    "valueOn": "{amount} on {date}",
+    "setTarget": {
+      "button": "Set a target",
+      "title": "Set a target for {name}",
+      "bound": "The value should be",
+      "atMost": "At most",
+      "atLeast": "At least",
+      "value": "Target",
+      "valuePlaceholder": "A number, such as 10",
+      "judged": "Judged on",
+      "judgedHelp": "Optional: the day it is judged",
+      "sentencePlaceholder": "Where the target comes from, in one sentence",
+      "sentenceHelp": "Saved as a dated note the target quotes.",
+      "save": "Set target",
+      "set": "Target set",
+      "refusal": {
+        "notAMeasure": "This measure is no longer in the goal's document. Wait for Measures to update and try again.",
+        "hasTarget": "This measure already has a target. Change it in the goal's document.",
+        "bound": "Choose at most or at least.",
+        "judgedDay": "Write the judged day as a date, or leave it empty."
+      }
     }
   },
   "deliverables": {
@@ -509,6 +549,34 @@
         "opposed_by": "{from} is opposed by {to}",
         "pulls_against": "{from} pulls against {to}"
       }
+    },
+    "find": {
+      "label": "Find a document",
+      "placeholder": "Find a document",
+      "pickingPlaceholder": "The way from {title} to…",
+      "pickingLabel": "Find the document the way from {title} goes to",
+      "none": "No document is named like this",
+      "listLabel": "Documents"
+    },
+    "way": {
+      "findWay": "Find the way to…",
+      "pickLine": "Press the document the way from {title} goes to, or type its name in Find",
+      "label": "The way from {from} to {to}",
+      "ways": "{count, plural, one {# way} other {# ways}}",
+      "hops": "{count, plural, one {# step} other {# steps}}",
+      "weakest": "Weakest on the first: <basis></basis>",
+      "weakestOne": "Weakest step: <basis></basis>",
+      "noBasis": "no basis",
+      "differs": "{count, plural, one {# step where accounts differ} other {# steps where accounts differ}}",
+      "more": "More ways of the same length are not shown.",
+      "none": "Nothing in the folder joins {from} and {to}.",
+      "beyond": "{from} and {to} are more than six steps apart.",
+      "joinsNothing": "The folder joins nothing yet.",
+      "nearest": "Nearest on each side",
+      "hop": "{relation}, {basis}",
+      "parts": "Parts here",
+      "close": "Close the way",
+      "failed": "The way could not be found. Try again."
     }
   }
 }

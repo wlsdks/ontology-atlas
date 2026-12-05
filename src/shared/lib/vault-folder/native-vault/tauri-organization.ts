@@ -446,6 +446,41 @@ export interface ReportLeftOut {
   openQuestions: number;
   /** Documents with the person's own reading. */
   readings: number;
+  /** Measures with no value yet: nothing to report of them. */
+  measuresWithoutValue: number;
+}
+
+/** A measure's value and its day in the report: never who read it nor its words. */
+export interface ReportValue {
+  value: number;
+  when: string;
+}
+
+/**
+ * One goal's measure as the customer reads it: from its baseline to its latest value, against the
+ * target, with the verdict and how far off it is or why it cannot say. The claims behind it are
+ * cited as a finding's: written ones quoted, spoken or seen ones counted and dated.
+ */
+export interface ReportMeasureLine {
+  goal: MeetingRef;
+  /** `null` when the name repeats a spoken or seen quote, withheld. */
+  name: string | null;
+  unit: string | null;
+  baseline: ReportValue;
+  /** `null` when the baseline is the only value. */
+  latest: ReportValue | null;
+  target: { bound: 'at_most' | 'at_least'; value: number; judged: string | null } | null;
+  verdict: MeasureVerdictKind;
+  /** The value the verdict speaks of: the judged one for met, not met and cannot say, else the latest. */
+  verdictValue: ReportValue;
+  /** How far that value is outside the target, when it is. */
+  gap: number | null;
+  /** For cannot say, the first caution that keeps it from met; a baseline caution names no role. */
+  reason: MeasureCaution | null;
+  written: ReportWritten[];
+  writtenMore: number;
+  said: ReportHeard | null;
+  seen: ReportHeard | null;
 }
 
 /**
@@ -454,6 +489,8 @@ export interface ReportLeftOut {
  */
 export interface OrganizationReport {
   basis: ReportBasis;
+  /** Each goal's measures that have a value, goals in the folder's order. */
+  measures: ReportMeasureLine[];
   paperAndPractice: ReportFinding[];
   moreThanOneAnswer: ReportFinding[];
   heldByNoOne: ReportHolding[];
@@ -617,6 +654,60 @@ export async function nativeOrganizationMap(
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   return invoke<OrganizationMap>('organization_map', { rootPath, today, held });
+}
+
+/** One hop of a way, in the way's order; `forward` when the link itself points from `from` to `to`. */
+export interface OrganizationWayHop {
+  from: string;
+  to: string;
+  says: string;
+  forward: boolean;
+  /** The link's strongest basis; `null` when none is left. */
+  basis: Basis | null;
+  differs: boolean;
+}
+
+export interface OrganizationWay {
+  hops: OrganizationWayHop[];
+  /** The weakest basis among the hops; `null` when a hop has none. */
+  weakest: Basis | null;
+}
+
+/**
+ * Every shortest way between two documents, at most eight and six hops, best first. `none` says why
+ * there is no way: `beyond` when the two are joined by more than six hops; otherwise `nearest`
+ * names the document nearest each end, when there is a pair to name.
+ */
+export interface OrganizationWays {
+  ways: OrganizationWay[];
+  more: boolean;
+  none: { beyond: boolean; nearest: [string, string] | null } | null;
+}
+
+/** Every shortest way from `from` to `to` in the folder at `rootPath` on `today`; `null` outside the installed app. */
+export async function nativeOrganizationMapWays(rootPath: string, today: string, from: string, to: string): Promise<OrganizationWays | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationWays>('organization_map_ways', { rootPath, today, from, to });
+}
+
+/** A document Find lists: `score` 7 for the whole title down to 3 for Hangul typed in progress. */
+export interface OrganizationFoundDocument {
+  slug: string;
+  score: number;
+}
+
+/**
+ * The map's documents whose title matches `query` by the app's name matcher, best first, at most
+ * eight; `null` outside the installed app.
+ */
+export async function nativeOrganizationMapFind(
+  query: string,
+  documents: ReadonlyArray<{ slug: string; title: string }>,
+): Promise<OrganizationFoundDocument[] | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationFoundDocument[]>('organization_map_find', { query, documents: documents.map(({ slug, title }) => ({ slug, title })) });
 }
 
 /** How a measure's reading or target is known: the claim's basis. */
@@ -853,6 +944,31 @@ export async function nativeOrganizationAddReading(
   return invoke<AddedOrganizationReading>('organization_add_reading', { rootPath, ...reading });
 }
 
+/**
+ * Sets `goal`'s measure `name`, which has no target, to be `bound` `value` (as typed), judged on
+ * `judged` when given, as told by the role `by` (`said`) or `seen` today, in one `sentence`: the
+ * note, the target quoting it and the read log entry are written together, and answer as a value
+ * does. `null` outside the app.
+ */
+export async function nativeOrganizationSetTarget(
+  rootPath: string,
+  target: {
+    goal: string;
+    name: string;
+    bound: 'at_most' | 'at_least';
+    value: string;
+    judged: string | null;
+    basis: HandBasis;
+    by: string | null;
+    sentence: string;
+    today: string;
+  },
+): Promise<AddedOrganizationReading | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<AddedOrganizationReading>('organization_set_target', { rootPath, ...target });
+}
+
 /** Undoes a hand write while every file it names is still the version it left. */
 export async function nativeOrganizationUndoHandWrite(rootPath: string, receipt: HandReceipt): Promise<void> {
   const invoke = getTauriInvoke();
@@ -885,6 +1001,10 @@ export type OrganizationErrorCode =
   | 'organization-hand-measure-name'
   | 'organization-hand-not-a-number'
   | 'organization-hand-sample'
+  | 'organization-hand-not-a-measure'
+  | 'organization-hand-has-target'
+  | 'organization-hand-bound'
+  | 'organization-hand-judged-day'
   | 'organization-hand-half-written';
 
 const ERROR_CODES: readonly OrganizationErrorCode[] = [
@@ -912,6 +1032,10 @@ const ERROR_CODES: readonly OrganizationErrorCode[] = [
   'organization-hand-measure-name',
   'organization-hand-not-a-number',
   'organization-hand-sample',
+  'organization-hand-not-a-measure',
+  'organization-hand-has-target',
+  'organization-hand-bound',
+  'organization-hand-judged-day',
   'organization-hand-half-written',
 ];
 

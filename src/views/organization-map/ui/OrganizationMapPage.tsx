@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
-import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
+import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { OrganizationMap, TypeGlyphSvg, type MapPosition, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
+import { OrganizationMap, TypeGlyphSvg, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
 import { connectionsOf } from '../model/document-panel';
 import type { HandRefusal } from '../model/hand-refusal';
@@ -17,8 +19,12 @@ import { ofOpenFolder, shownSelection, type MapSelection } from '../model/map-se
 import { joinableSlugs, readRelationTable, relationOptions, rememberTypeMade, typeToMake, type RelationOption, type RelationTable } from '../model/relation-options';
 import { useHandWrites } from '../model/use-hand-writes';
 import { holdPositions, todayStamp, useOrganizationMapRead } from '../model/use-organization-map-read';
+import { useMapWay } from '../model/use-map-way';
+import { wayCardOf } from '../model/way-card';
 import { AddNodePopover } from './AddNodePopover';
 import { DocumentPanel } from './DocumentPanel';
+import { MapFind } from './MapFind';
+import { WayCard } from './WayCard';
 import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
 import { MapKey } from './MapKey';
@@ -29,6 +35,8 @@ type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 const PANEL_INSET_PX = 24 * 16 + 16;
 /** The gap (1rem) between the map's edge, or the panel, and the zoom tiles. */
 const EDGE_INSET_PX = 16;
+/** The way card's offset from the map's top (0.75rem), which the camera keeps clear with the card. */
+const CARD_TOP_PX = 12;
 
 /** The node form: the folder it opened in, where (pixels in the stage, `null` from the header), the world point the node takes, and where the focus returns. */
 interface Adding {
@@ -112,6 +120,10 @@ export function OrganizationMapPage() {
   const documentOf = useCallback((slug: string) => mapDocuments.get(slug) ?? null, [mapDocuments]);
   const roles = useMemo(() => (documents ?? []).filter((document) => document.type === 'role').sort((a, b) => a.title.localeCompare(b.title)), [documents]);
 
+  const [heldJoining, setJoining] = useState<Joining | null>(null);
+  const joining = ofOpenFolder(heldJoining, rootPath);
+  if (heldJoining && !joining) setJoining(null);
+
   const [heldAdding, setAdding] = useState<Adding | null>(null);
   // A form belongs to the folder it opened in: another folder opening lets it go.
   const adding = ofOpenFolder(heldAdding, rootPath);
@@ -148,12 +160,80 @@ export function OrganizationMapPage() {
     () => (pickingDocument && table ? joinableSlugs(pickingDocument, documents ?? [], table) : null),
     [documents, pickingDocument, table],
   );
-  const mapPicking = useMemo(() => (picking ? { from: picking, joinable } : null), [joinable, picking]);
   const leavePicking = useCallback(() => {
     setPickingFrom(null);
     setCannotJoin(null);
   }, []);
+
+  // The way: picking its other end from a document, then the answer, lit on the map and in the card.
+  const toast = useToast();
+  const wayFailed = useCallback(() => {
+    toast.show(t('map.way.failed'), 'error');
+  }, [t, toast]);
+  const way = useMapWay(rootPath, wayFailed);
+  const findRef = useRef<HTMLInputElement | null>(null);
+  const wayPickingDocument = way.pickingFrom ? mapDocuments.get(way.pickingFrom) ?? null : null;
+  const mapPicking = useMemo<MapPicking | null>(
+    () => (picking ? { from: picking, joinable } : way.pickingFrom ? { from: way.pickingFrom, joinable: null, purpose: 'way' } : null),
+    [joinable, picking, way.pickingFrom],
+  );
+  const wayAnswer = way.answer && mapDocuments.has(way.answer.from) && mapDocuments.has(way.answer.to) ? way.answer : null;
+  const wayCard = useMemo(() => (wayAnswer ? wayCardOf(wayAnswer.answer) : null), [wayAnswer]);
+  const mapWays = useMemo<MapWays | null>(
+    () => (wayAnswer ? { ends: [wayAnswer.from, wayAnswer.to], ways: wayAnswer.answer.ways.map((each) => each.hops), nearest: wayAnswer.answer.none?.nearest ?? [] } : null),
+    [wayAnswer],
+  );
+  const wayHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const [cardElement, setCardElement] = useState<HTMLElement | null>(null);
+  const [cardHeight, setCardHeight] = useState(0);
+  useEffect(() => {
+    if (!cardElement) return;
+    const measure = () => setCardHeight(cardElement.getBoundingClientRect().height);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(cardElement);
+    return () => observer?.disconnect();
+  }, [cardElement]);
+  // A new answer takes the focus to its card, so Tab walks its documents and Escape ends it.
+  useEffect(() => {
+    if (wayAnswer) wayHeadingRef.current?.focus({ preventScroll: true });
+  }, [wayAnswer]);
+  const askWay = (from: string, to: string) => {
+    if (from === to) return;
+    way.ask(from, to);
+    select(null);
+  };
+  const endWay = useCallback(() => {
+    if (cardElement?.contains(window.document.activeElement)) controls.current?.focusDocument(null);
+    way.end();
+  }, [cardElement, way]);
+  const startWayPicking = (from: string, via: 'keyboard' | 'pointer') => {
+    leavePicking();
+    way.startPicking(from);
+    // Without a pointer, the other end is typed in Find.
+    if (via === 'keyboard') window.requestAnimationFrame(() => findRef.current?.focus({ preventScroll: true }));
+  };
+  const chooseFound = (slug: string) => {
+    if (way.pickingFrom) askWay(way.pickingFrom, slug);
+    else select(slug, 'keyboard');
+  };
+  const findOpen = state === 'ready' && joining === null && adding === null;
+  useTypingShortcuts([
+    {
+      combo: { key: '/' },
+      disabled: !findOpen,
+      onFire: () => {
+        if (window.document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
+        // A query left from before is selected, so the first key typed replaces it.
+        findRef.current?.focus({ preventScroll: true });
+        findRef.current?.select();
+      },
+    },
+  ]);
+
   const startPicking = useCallback((from: string, via?: 'keyboard' | 'pointer') => {
+    way.leavePicking();
+    way.end();
     setPickingFrom(from);
     setCannotJoin(null);
     if (via !== 'keyboard') return;
@@ -163,12 +243,15 @@ export function OrganizationMapPage() {
     const joinableNow = fromDocument && table ? joinableSlugs(fromDocument, documents ?? [], table) : null;
     const firstJoinable = (documents ?? []).find((document) => document.slug !== from && (!joinableNow || joinableNow.has(document.slug)));
     window.requestAnimationFrame(() => controls.current?.focusDocument(firstJoinable?.slug ?? null));
-  }, [documents, mapDocuments, table]);
+  }, [documents, mapDocuments, table, way]);
 
-  const [heldJoining, setJoining] = useState<Joining | null>(null);
-  const joining = ofOpenFolder(heldJoining, rootPath);
-  if (heldJoining && !joining) setJoining(null);
   const pick = (target: string | null) => {
+    if (way.pickingFrom) {
+      // The way's other end: the ground leaves the pick, the start itself changes nothing.
+      if (target === null) way.leavePicking();
+      else askWay(way.pickingFrom, target);
+      return;
+    }
     if (target === null || !pickingDocument) {
       leavePicking();
       return;
@@ -199,15 +282,22 @@ export function OrganizationMapPage() {
 
   const letGoOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
-    if (picking) {
+    if (picking || way.pickingFrom) {
       event.stopPropagation();
       leavePicking();
+      way.leavePicking();
       return;
     }
-    if (selectedSlug === null) return;
+    if (selectedSlug !== null) {
+      event.stopPropagation();
+      closePanel();
+      return;
+    }
+    if (!wayAnswer) return;
     event.stopPropagation();
-    closePanel();
+    endWay();
   };
+  const basisWord = (basis: Basis) => t(basis);
   const addButton = (testId: string, primary: boolean) => (
     <Button
       type="button"
@@ -240,7 +330,23 @@ export function OrganizationMapPage() {
         frame="page"
         titleAs="p"
         title={tRail('map')}
-        actions={state === 'ready' || state === 'empty' ? addButton('organization-map-add', state === 'empty') : null}
+        className="z-30"
+        actions={state === 'ready' || state === 'empty' ? (
+          <>
+            {state === 'ready' && documents ? (
+              <MapFind
+                documents={documents}
+                documentOf={documentOf}
+                typeLabel={typeLabel}
+                pickingFrom={wayPickingDocument?.title ?? null}
+                onChoose={chooseFound}
+                onEscape={() => controls.current?.focusDocument(null)}
+                inputRef={findRef}
+              />
+            ) : null}
+            {addButton('organization-map-add', state === 'empty')}
+          </>
+        ) : null}
       />
       <div data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">
       {state === 'ready' && read.value ? (
@@ -261,7 +367,45 @@ export function OrganizationMapPage() {
             picking={mapPicking}
             onPickStart={canWrite ? startPicking : undefined}
             onPick={pick}
+            ways={mapWays}
+            topInsetPx={wayCard && cardElement ? cardHeight + CARD_TOP_PX : 0}
           />
+          {wayAnswer && wayCard ? (
+            <div
+              className="pointer-events-none absolute left-4 top-3 z-20 flex justify-center"
+              style={{ right: (selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX, bottom: EDGE_INSET_PX }}
+            >
+              <div className="flex max-h-full min-w-0 max-w-full items-start">
+                <WayCard
+                  card={wayCard}
+                  from={mapDocuments.get(wayAnswer.from)!}
+                  to={mapDocuments.get(wayAnswer.to)!}
+                  joinsNothing={read.value.map.links.length === 0}
+                  documentOf={documentOf}
+                  relationLabel={relationLabel}
+                  basisWord={basisWord}
+                  onSelect={select}
+                  onClose={endWay}
+                  headingRef={wayHeadingRef}
+                  cardRef={setCardElement}
+                />
+              </div>
+            </div>
+          ) : null}
+          {wayPickingDocument ? (
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
+              <p
+                role="status"
+                data-testid="organization-map-way-pick-line"
+                className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-4 pr-1.5 text-body leading-body shadow-[var(--shadow-elevation-1)]"
+              >
+                <span className="min-w-0 truncate">{t('map.way.pickLine', { title: wayPickingDocument.title })}</span>
+                <button type="button" data-testid="organization-map-way-pick-cancel" onClick={way.leavePicking} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'border-transparent' })}>
+                  {t('map.hand.pickCancel')}
+                </button>
+              </p>
+            </div>
+          ) : null}
           {pickingDocument ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
               <p
@@ -295,6 +439,8 @@ export function OrganizationMapPage() {
               onClose={closePanel}
               onDrawRelation={canWrite ? (via) => (picking ? leavePicking() : startPicking(selectedDocument.slug, via)) : undefined}
               drawing={picking === selectedDocument.slug}
+              onFindWay={canWrite ? (via) => (way.pickingFrom ? way.leavePicking() : startWayPicking(selectedDocument.slug, via)) : undefined}
+              findingWay={way.pickingFrom === selectedDocument.slug}
               handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}

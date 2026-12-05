@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useMeasureFormat, type MeasuresTranslate } from '@/widgets/organization-measure';
+
 import type { ReportWords } from '../lib/organization-report-markdown';
+import { reportMeasureWords, type ReportTranslate } from '../lib/report-measure-words';
 import { REPORT_SECTIONS, type ReportSectionName } from '../model/report-sections';
 
 /** The words of the report in the screen's locale, shared by the page and the copied Markdown. */
@@ -10,6 +13,8 @@ export function useReportWords(
   answerLabel: (says: string, answer: string) => string,
 ): ReportWords {
   const t = useTranslations('organization');
+  const tMeasures = useTranslations('organization.measures') as unknown as MeasuresTranslate;
+  const format = useMeasureFormat();
   return useMemo(() => ({
     title: (date) => t('report.title', { date }),
     basis: (basis) => (basis.from && basis.to ? t('report.basis', { sources: basis.sources, claims: basis.claims, from: basis.from, to: basis.to }) : null),
@@ -28,5 +33,6 @@ export function useReportWords(
     wantedSpokenOnly: (count, alone) => (alone ? t('report.wantedSpokenOnlyAlone', { count }) : t('report.wantedSpokenOnly', { count })),
     due: (date) => t('due', { date }),
     daysLate: (count) => t('daysLate', { count }),
-  }), [answerLabel, relationLabel, t]);
+    measure: (line) => reportMeasureWords(line, t as unknown as ReportTranslate, tMeasures, format),
+  }), [answerLabel, format, relationLabel, t, tMeasures]);
 }
