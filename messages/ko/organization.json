@@ -28,6 +28,7 @@
   "readScope": "기다리는 {total}개 중 먼저 {count}개를 읽어요",
   "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요.",
   "turnRunning": "에이전트가 아직 작업 중이에요.",
+  "shapeFileReplaced": "Atlas가 {file} 파일을 최신 내용으로 맞췄어요.",
   "afterTurn": "주장 {claims}개 추가 · 새로 어긋난 곳 {differ}군데 · 알게 된 것 {known}개",
   "settle": "실제로는 이래요",
   "ruledOutToast": "다른 답 {count}개를 제외했어요",

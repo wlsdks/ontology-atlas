@@ -560,10 +560,12 @@ unchanged.
 before the shape grew keeps an older file, and an agent handed it would follow
 that. Before a request that hands the file is sent (Read the new sources, Have
 them corrected and the repair turn after a read, Find measures in the
-sources), the page makes it the app's text when it is absent or differs,
-through the folder's own file handle, marked as the app's own write so no
-change toast announces it. A file that is already the app's text is not
-touched. A failed write sends nothing and says Atlas could not write the file.
+sources), the page makes it the app's text through the folder's own file
+handle. The file is the app's, so one a person edited is replaced too, but
+never silently: an absent file is written and nothing is said; a file with
+another text is replaced and one quiet toast says Atlas brought
+organization/_template.md up to date; a file that is already the app's text is
+not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
 Opening or reading a folder writes nothing.
 
 ### What is judged when

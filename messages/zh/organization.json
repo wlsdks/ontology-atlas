@@ -28,6 +28,7 @@
   "readScope": "在等待的 {total} 份中先读取 {count} 份",
   "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。",
   "turnRunning": "代理仍在工作。",
+  "shapeFileReplaced": "Atlas 已将 {file} 更新为最新内容。",
   "afterTurn": "新增主张 {claims} 条 · 新的不一致 {differ} 处 · 已弄清 {known} 件",
   "settle": "实际是这样",
   "ruledOutToast": "已排除其他 {count} 个答案",

@@ -28,6 +28,7 @@
   "readScope": "Reads {count} of the {total} waiting first",
   "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic.",
   "turnRunning": "The agent is still working.",
+  "shapeFileReplaced": "Atlas brought {file} up to date.",
   "afterTurn": "{claims} claims added · {differ} new places where accounts differ · {known} things no longer unknown",
   "settle": "This is how it is",
   "ruledOutToast": "{count, plural, one {Ruled out the other answer} other {Ruled out the other # answers}}",
