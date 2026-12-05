@@ -158,6 +158,92 @@ fn folder(units: usize, members: usize) -> UnitLayoutInput {
     }
 }
 
+/// A title's room by the organization map's rule (`src-tauri/src/organization/map.rs`): 6.2 px a
+/// narrow character and 11 px a wide one at 11 px, plus 4; a hub's at its unit's size over a
+/// caption line at least 160 wide.
+fn estimated_title(chars: u64, wide: u64, hub: Option<bool>) -> TitleSize {
+    let at_label = (chars - wide) as f64 * 6.2 + wide as f64 * 11.0;
+    match hub {
+        None => TitleSize {
+            width: (at_label + 4.0).min(160.0),
+            height: 16.0,
+        },
+        Some(top) => {
+            let px = if top { 21.0 } else { 15.0 };
+            TitleSize {
+                width: (at_label * px / 11.0 + 4.0).clamp(160.0, 320.0),
+                height: px + 3.0 + 16.0,
+            }
+        }
+    }
+}
+
+/// A mark's reach by the organization map's rule: 14 px times 1.26 a doubling of its lines from
+/// two (three steps at most), a hub at least 28 (top-level) or 22, times 1.15, plus 2.
+fn estimated_mark(degree: usize, hub: Option<bool>) -> f64 {
+    let step = if degree < 2 { 0 } else { degree.ilog2().min(3) };
+    let mut radius = 14.0 * 1.26_f64.powi(step as i32);
+    if let Some(top) = hub {
+        radius = radius.max(if top { 28.0 } else { 22.0 });
+    }
+    radius * 1.15 + 2.0
+}
+
+/// A real organization folder's shape with every name taken out (`fixtures/fifty-documents.json`):
+/// 50 documents in ten units, four of them top-level, 84 links, three documents with no links.
+fn fifty() -> UnitLayoutInput {
+    let shape: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/fifty-documents.json")).unwrap();
+    let links: Vec<UnitLayoutLink> = shape["links"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| link(l["from"].as_str().unwrap(), l["to"].as_str().unwrap()))
+        .collect();
+    let degree = |id: &str| links.iter().filter(|l| l.from == id || l.to == id).count();
+    let rank = |kind: &str| match kind {
+        "role" => 0,
+        "system" => 1,
+        "work" => 2,
+        "decision" => 3,
+        "commitment" => 4,
+        _ => 5,
+    };
+    let documents = shape["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let id = d["id"].as_str().unwrap();
+            let kind = d["type"].as_str().unwrap();
+            let parent = d["parent"].as_str().map(str::to_string);
+            let hub = (kind == "unit").then_some(parent.is_none());
+            UnitLayoutDocument {
+                id: id.to_string(),
+                place: if kind == "unit" {
+                    UnitPlace::Hub { parent }
+                } else {
+                    UnitPlace::Member {
+                        home: d["home"].as_str().map(str::to_string),
+                        rank: rank(kind),
+                    }
+                },
+                mark: estimated_mark(degree(id), hub),
+                title: estimated_title(
+                    d["titleChars"].as_u64().unwrap(),
+                    d["wide"].as_u64().unwrap(),
+                    hub,
+                ),
+            }
+        })
+        .collect();
+    UnitLayoutInput {
+        documents,
+        links,
+        held: HashMap::new(),
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Rect {
     l: f64,
@@ -364,7 +450,45 @@ fn assert_sound(input: &UnitLayoutInput) -> UnitLayout {
     assert_spokes_clear(input, &layout);
     assert_members_nearest_their_hub(input, &layout);
     assert_groups_apart(&layout);
+    assert_children_with_their_parent(input, &layout);
     layout
+}
+
+/// Width over height of everything drawn.
+fn shape_of(layout: &UnitLayout) -> f64 {
+    let e = layout.extent;
+    (e.max_x - e.min_x) / (e.max_y - e.min_y)
+}
+
+fn assert_children_with_their_parent(input: &UnitLayoutInput, layout: &UnitLayout) {
+    for doc in &input.documents {
+        let UnitPlace::Hub {
+            parent: Some(parent),
+        } = &doc.place
+        else {
+            continue;
+        };
+        let (child, parent_at) = (at(layout, &doc.id).at, at(layout, parent).at);
+        assert!(
+            child.y >= parent_at.y,
+            "{} stands above its parent {parent}",
+            doc.id
+        );
+        let group = layout
+            .groups
+            .iter()
+            .find(|g| {
+                let r = rect(g.bounds);
+                (r.l..=r.r).contains(&parent_at.x) && (r.t..=r.b).contains(&parent_at.y)
+            })
+            .unwrap();
+        let r = rect(group.bounds);
+        assert!(
+            (r.l..=r.r).contains(&child.x) && (r.t..=r.b).contains(&child.y),
+            "{} stands outside its parent's group",
+            doc.id
+        );
+    }
 }
 
 fn at<'a>(layout: &'a UnitLayout, id: &str) -> &'a map_layout::PlacedDocument {
@@ -375,6 +499,22 @@ fn at<'a>(layout: &'a UnitLayout, id: &str) -> &'a map_layout::PlacedDocument {
 fn nothing_overlaps_no_spoke_crosses_a_member_and_every_member_is_nearest_its_hub() {
     assert_sound(&small());
     assert_sound(&folder(12, 6));
+}
+
+#[test]
+fn a_real_folders_shape_comes_out_compact_and_about_the_stages_shape() {
+    for input in [small(), fifty()] {
+        let layout = assert_sound(&input);
+        let shape = shape_of(&layout);
+        assert!((1.2..=2.2).contains(&shape), "width over height is {shape}");
+    }
+    let layout = layout_by_unit(&fifty());
+    let e = layout.extent;
+    let (width, height) = (e.max_x - e.min_x, e.max_y - e.min_y);
+    assert!(
+        width <= 1800.0 && height <= 1100.0,
+        "the fifty documents take {width} by {height}"
+    );
 }
 
 #[test]
@@ -533,6 +673,8 @@ fn two_hundred_units_and_two_thousand_documents_stay_sound() {
     let input = folder(200, 9);
     let layout = assert_sound(&input);
     assert_eq!(layout.documents.len(), 200 + 1800);
+    let shape = shape_of(&layout);
+    assert!((1.0..=2.6).contains(&shape), "width over height is {shape}");
 }
 
 #[test]
@@ -551,33 +693,63 @@ fn a_folder_with_no_units_falls_back_to_loose_groups() {
     }
     let layout = assert_sound(&input);
     assert!(!layout.groups.is_empty());
-    // The ten with no links line up in one row under the rest.
-    let unlinked: Vec<f64> = (30..40)
-        .map(|at| at_y(&layout, &format!("work/w{at:02}")))
+    // The ten with no links line up at one edge: in a row with nothing linked lower within its
+    // span, or in a column with nothing linked further right within its height.
+    let line: Vec<(f64, f64)> = (30..40)
+        .map(|n| {
+            let place = at(&layout, &format!("work/w{n:02}"));
+            (place.at.x, place.at.y)
+        })
         .collect();
-    assert!(unlinked.iter().all(|&y| y == unlinked[0]));
-    let linked_lowest = (0..30)
-        .map(|at| at_y(&layout, &format!("work/w{at:02}")))
-        .fold(f64::MIN, f64::max);
-    assert!(unlinked[0] > linked_lowest);
+    let (x, y) = line.first().copied().unwrap_or((0.0, 0.0));
+    let in_row = line.iter().all(|&(_, other)| other == y);
+    let in_column = line.iter().all(|&(other, _)| other == x);
+    assert!(in_row || in_column, "the unlinked are not lined up");
+    let (from, to) = line.iter().fold((f64::MAX, f64::MIN), |(l, r), &(px, py)| {
+        let along = if in_row { px } else { py };
+        (l.min(along), r.max(along))
+    });
+    for n in 0..30 {
+        let place = at(&layout, &format!("work/w{n:02}"));
+        if in_row && (from..=to).contains(&place.at.x) {
+            assert!(place.at.y < y, "work/w{n:02} stands under the unlinked row");
+        }
+        if !in_row && (from..=to).contains(&place.at.y) {
+            assert!(
+                place.at.x < x,
+                "work/w{n:02} stands right of the unlinked column"
+            );
+        }
+    }
 }
 
-fn at_y(layout: &UnitLayout, id: &str) -> f64 {
-    at(layout, id).at.y
-}
-
-/// The positions of the small folder: a change in the picture is a diff of this file.
-#[test]
-fn the_small_folders_picture_is_the_golden_file() {
-    let layout = layout_by_unit(&small());
-    let text: String = layout
+fn picture(input: &UnitLayoutInput) -> String {
+    layout_by_unit(input)
         .documents
         .iter()
         .map(|d| format!("{} {} {} {:?}\n", d.id, d.at.x, d.at.y, d.title))
-        .collect();
-    let golden = include_str!("goldens/unit-layout-small.txt");
+        .collect()
+}
+
+fn assert_golden(text: &str, golden: &str, name: &str) {
     if text != golden {
-        eprintln!("--- actual ---\n{text}--- end ---");
+        eprintln!("--- actual {name} ---\n{text}--- end ---");
     }
     assert_eq!(text, golden);
+}
+
+/// The positions of the small folder and of the fifty documents: a change in either picture is a
+/// diff of its file.
+#[test]
+fn the_pictures_are_the_golden_files() {
+    assert_golden(
+        &picture(&small()),
+        include_str!("goldens/unit-layout-small.txt"),
+        "small",
+    );
+    assert_golden(
+        &picture(&fifty()),
+        include_str!("goldens/unit-layout-fifty.txt"),
+        "fifty",
+    );
 }
