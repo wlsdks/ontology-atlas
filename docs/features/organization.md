@@ -112,7 +112,7 @@ glyph and title), each selecting the document at its other end, so every line
 meeting it is in the panel once. Sources lists the distinct sentences behind
 the table once each, newest first, at most three (cut at three lines), with
 basis, day and the rows each backs; more say how many Organization holds. The
-footer holds Draw relation, the hand line and Open in Organization, which
+footer holds Draw relation, Find the way to… (below), the hand line and Open in Organization, which
 opens the document there (`document=<slug>` on the address); it is also where
 an earlier answer's history is. Selecting a document from the panel pans the
 map to it, so a person walks the map from the panel. Escape, or a press on the
@@ -126,6 +126,57 @@ stage that offers Add and sends to Organization; a folder that cannot be read sa
 again (the reason is not shown), and a re-read that fails keeps the last map
 on screen without saying so;
 a codebase folder answers the address as an unknown one.
+
+### Find and the way
+
+The map answers two questions an engineer asks of an organization
+([the plan](../specs/2026-12-05-organization-map-questions.md)).
+
+**Find** sits in the header left of Add and takes the focus on `/` (not while
+typing in another field or while a dialog is open; a query left there is
+selected). Typing lists at most eight documents, best match first, by the name
+matcher the palette uses (`organization_map_find`, which matches the titles
+the map holds and reads no file; Hangul typed in progress and initials match):
+each row the type glyph, the title and the unit the document sits in. The
+arrows move, Enter or a press on a row flies the camera to the document,
+selects it and opens its panel with the focus on its title; Enter pressed
+before the latest answer arrives waits for it. Escape closes the list and
+returns the focus to the map, leaving the camera where it is. No match says so
+in one line. The field is a combobox whose rows are options, named by
+`aria-activedescendant`; the list opens below the header and never covers Add.
+
+**The way.** Find the way to… in a document's panel, beside Draw relation,
+starts a pick like Draw relation's: any other document can be pressed, or its
+name typed in Find (the field says which way it picks for, and Enter picks
+instead of selecting); pressing the same document does nothing, Escape or the
+ground leaves. By keyboard the button hands the focus to Find.
+`organization_map_ways` (`organization-documents` `ways.rs`) answers every
+shortest way over the standing links, reach undirected, each hop with its
+link's own direction, relation, strongest basis and whether its accounts
+differ; at most six hops and eight ways (one line says when there are more),
+the way whose weakest hop is best first, then slug order. Two links between
+the same pair are one hop on the stronger basis. Asking closes the panel: the
+card is the answer. On the map the ways' documents and lines keep full ink and
+the rest recedes, the two ends wear the selected ring, and the camera keeps
+every document on a way clear of the card and the panel. A light travels each
+way once from the first end to the other, lighting each hop's basis pattern
+and relation name as it crosses, then fades and the loop sleeps; under reduced
+motion the lines are lit at once and no light is drawn.
+
+The card at the top of the map heads with how many ways, how many steps, and
+the weakest basis on the best way in words with its stroke, and how many steps
+have accounts that differ. One row per way, every row the same columns: a
+document (glyph and title, a button that selects it while the ways stay lit),
+then the relation's word over a short stroke in the basis pattern with an
+arrowhead in the link's own direction (`≠` and the tension ink where accounts
+differ). The best way is written out; every other row leaves blank what it
+shares from the start with a row above and begins with a branch drawn down
+from the shared document, so a shared beginning is read once. With no way the
+card says so in one sentence (more than six steps apart, or nothing in the
+folder joins them, or the folder joins nothing yet) and names the document
+nearest each side as two buttons; the map keeps the two ends and those two at
+full ink. The card's close button or Escape (once no panel is open) ends the
+ways.
 
 ### Making by hand
 

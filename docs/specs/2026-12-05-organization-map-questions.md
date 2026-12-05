@@ -230,3 +230,14 @@ request that adds this plan.
 - 2026-12-05: first draft, after the owner used the Map on a real folder and found it thin
   beside the codebase map. Mockups from the real folder's layout were sent to the owner the
   same day; "What the mockups showed" records what they settled and what is still wrong.
+- 2026-12-05: slice 1 built Find and the way. Decided differently or beyond the plan: Find
+  matches titles only (a role's holder is not yet matched) and offers no "Add a document
+  named …"; the command takes the map's own titles and reads no file. Two links between the
+  same pair count as one hop on the stronger basis, so equal ways are counted by documents,
+  not multiplied by parallel links. "From me" waits for a later slice. The nearest pair
+  with no way is the document nearest each end other than itself (a unit, then a role,
+  first among equals), or the end itself when no line meets it; two ends joined beyond six
+  hops say so instead of naming a pair. Asking a way closes the panel, since the card is
+  the answer; a name in the card reopens one. The card keeps the plan's one row per way but
+  writes shared beginnings once and draws each later way as a branch from the document
+  it shares, which the mock's dense card showed was needed.
