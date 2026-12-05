@@ -99,7 +99,7 @@ test.describe("organization measures, reported", () => {
     const measures = sections.first().getByTestId("organization-report-line");
     await expect(measures).toHaveCount(FIXTURE_REPORT_MEASURES.measures.length);
     const days = measures.filter({ hasText: "days to decide a claim" });
-    await expect(days.getByTestId("organization-report-measure-values")).toContainText("From 14 days on");
+    await expect(days.getByTestId("organization-report-measure-values")).toContainText("Said: 14 days (Nov 10, 2026). Seen: 11.2 days (Dec 19, 2026).");
     await expect(days.getByTestId("organization-report-measure-verdict")).toHaveText("Not judged yet; the latest value is 1.2 days from the target.");
     // The said baseline and the seen latest value are a count and a day; nothing they said is quoted.
     await expect(days.getByTestId("organization-report-heard")).toHaveCount(2);
