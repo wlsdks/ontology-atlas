@@ -1122,7 +1122,9 @@ app's route tree has no `/sample`, like `/download`.
                            (docs/specs/2026-12-05-organization-flow.md): rows are the seats and
                            units that do its steps, each arrow wears its basis, a decision is
                            a gate on the way out of a step; read from `organization_flow`, Rust
-                           decides order, rows, columns and marks and the view only pixels.
+                           decides order, rows, layers, marks and counts; the view makes columns
+                           of the layers and sizes lanes, gaps and rows to measured words, once
+                           per process, and a resize only spreads the columns.
                            Only an organization folder shows it, after Map; in any other folder
                            the address lands where an unknown one does
 /organization              how a customer's organization runs, from the documents under

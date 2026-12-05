@@ -612,8 +612,13 @@ describes in order, for the steps as work documents `part_of` it, each `then`
 with its quote and an `if` where the source gives a condition, the manual's
 path and an observed path as separate claims with their own basis, no step a
 source does not name, and an open question where the order is unclear (see
-[Flow](#flow-the-order-of-work)); those words are English in the Korean request
-too. It hands over `organization/_template.md`. The conversation shows the request as one line,
+[Flow](#flow-the-order-of-work)). Four rules ride in that step: a `then` goes
+from one step to the next, never from or to the process; its quote gives the
+order (an arrow, a then/after/next sentence, or the numbered line of a list the
+source introduces as an order); a step a source places only in some cases
+without saying after which step gets no `then` but an open question on it,
+naming the seat to ask when the source does; and a `done_by` only where a
+source says it for that step. The Korean request says all of it in Korean. It hands over `organization/_template.md`. The conversation shows the request as one line,
 Read 2 new sources (a repair turn: Ask to correct 3 set aside), with See what
 was sent, which opens the whole request in a dialog; the agent receives it
 unchanged.
@@ -956,12 +961,13 @@ row and meaning.
 | `then-to-itself` | a `then` to its own document |
 | `part-of-itself` | a work `part_of` itself |
 | `part-of-ring` | a work `part_of` that closes a ring: every `part_of` on the ring |
-| `then-across-processes` | a `then` whose two ends are not both `part_of` one work, and neither is the work the other is `part_of` |
+| `then-with-own-process` | a `then` between a work that has steps and one of its own steps, either way |
+| `then-across-processes` | a `then` whose two ends are not both `part_of` one work |
 
-The last two read every work document of the folder: only claims no person
+The last three read every work document of the folder: only claims no person
 ruled out count, every kept `part_of` counts whatever its dates, and a ring is
 judged first, so a `part_of` on a ring makes no process. Every code is set
-aside at a write, never refused: the two that read other documents depend on
+aside at a write, never refused: the three that read other documents depend on
 writes the same turn may still bring, and the folder's next read judges them
 again. `steps` and `takes` are unchanged.
 
@@ -986,11 +992,13 @@ another are listed under `withoutSteps`. Per process:
 
 - **steps**, in order: the layer (the longest way from a first step, a step no
   `then` points to, with loops cut at the returning arrow), the doers (standing
-  `done_by` answers with their bases), the row (the first doer, or none), the
+  `done_by` answers with their bases), the row (the first doer; with none of
+  its own, the process's doer when the process has exactly one standing
+  `done_by`; else none), the
   systems it uses, each `takes` answer, the bases it rests on (its `part_of`,
   its arrows, its doers), and `onlyWritten` and `noDoer`;
 - **rows**: the doers in the order a case first reaches them, then "not known"
-  (`null`) when a step has no doer;
+  (`null`) when a step has no row;
 - **arrows**: the bases, each `if` with its basis, `onlyWritten`,
   `onlySeenOrSaid`, `returns`, and `skips`;
 - **gates**: each decision a step needs, its thresholds and who decides, each
@@ -1006,11 +1014,15 @@ The four marks: `onlyWritten` is a step resting on written claims alone that
 an arrow with a seen claim goes around, and a written-only arrow touching such
 a step; `onlySeenOrSaid` is an arrow with no written claim in a process some
 written arrow has (a process with one account marks none); `noDoer` is a step
-with no standing `done_by`; `returns` is an arrow back to a step on the way to
+with no standing `done_by` of its own, even when it is drawn in its process's
+doer's row: that row is a placement default, not a claim that the doer does the
+step; `returns` is an arrow back to a step on the way to
 its start, the walk following written arrows first. `skips` lists, for an
 arrow with no written claim, the steps on a written way from its start to its
-end. The process itself is a step of its own flow only when a `then` joins it
-to one of its steps. The rules in full are the doc comment of
+end. The process itself is never a step of its own flow: a `then` between it
+and a step is set aside, and one that survives draws nothing. **count** has
+`steps`, the process's steps; the list and a find turn's arrival read it. A
+step's `takesDiffer` says the accounts of how long it takes differ. The rules in full are the doc comment of
 `process_flow.rs`. A golden answer for a fixture folder with a manual's five
 steps, an observed path of three, a loop, a gate whose thresholds differ, a
 past-due commitment and a goal with a measure, and a second process with one
@@ -1033,27 +1045,40 @@ measures in the sources, belongs to the Flow tab.
 ### Flow: the tab
 
 `/flow` (`src/views/organization-flow/`) draws one process of the folder from
-`organization_flow`. Rust decides everything but pixels: the order of steps,
-the rows, the columns, which arrow returns or skips, the marks and the counts;
-`flowGeometry` (`model/flow-geometry.ts`) only turns them into places, with
-words measured in the page's own type.
+`organization_flow`. Rust decides the order of steps, each step's row and
+layer, which arrow returns or skips, the marks, whether accounts differ and the
+counts. `settleFlow` (`model/flow-geometry.ts`) turns them into places with
+words measured in the page's own type: it makes a layer as many columns as the
+steps it puts in one row, gives each arrow one fixed shape and its lanes, wraps
+conditions, and sizes columns, gaps and rows. It runs once per process; a
+resize only spreads the settled columns (`spreadFlow`). It stays in TypeScript
+because the sizes of words are the browser's; its work is linear in steps and
+arrows, counted by its tests.
 
 - **The drawing.** A row for each seat or unit that holds a step, in the
   answer's order, named at the left, each as tall as its own words need, then
-  "Not known yet" when a step has nobody said to do it; a row whose seat holds
-  no step is not drawn.
+  "Not known yet" for a step that names no doer in a process with no single
+  doer; a row whose seat holds no step is not drawn. A step that names no doer
+  in a process with one doer stands in that doer's row, and its panel line and
+  its name say so: "done by Claims team lead, as the whole process is; not
+  stated for this step", with the not-known mark.
   Columns are the answer's layers, and two steps of one layer in one row stand
   side by side. A step is a disc with the work glyph, its title and system
   chips under it on one line per row; a step only the written account has is
   hollow. An arrow wears the stroke of its basis, as on the Map, and is one
   smooth curve from the right of the mark it leaves to the left of the one it
   enters: straight within a row, an S between rows, an arc over the steps it
-  skips, an arc under its row for a return; two arrows between the same steps
-  part at mid-span. Every arrow ends the same gap from the mark it meets, its
-  `if` sits whole on it, wrapped and centred on the ground colour, and no
-  arrow crosses another mark, a word or another arrow's `if`; where one would,
-  the columns move apart. A decision is a diamond on the way out of its
-  step, every arrow out of the step leaves from it, and under the step it lists
+  skips, a turn under its row for a return; it bends only in a lane of a gap
+  between columns. Two arrows between the same steps share their ports and
+  part in their own lanes. Every arrow starts and ends the same gap from the
+  marks it meets, and its `if` stands whole over the arrow where it leaves,
+  wrapped, stacked upward when a step has several. Guaranteed and tested: no
+  arrow comes nearer another mark than that gap, and none within 4 px of a
+  word or another arrow's `if`; no word overlaps another. Not guaranteed:
+  arrows may cross each other. Gaps and rows reserve that room; nothing is
+  moved until it fits. Every decision a step needs is a diamond on the way out
+  of it, one after another, every arrow out of the step leaves from the last,
+  and under the step each lists
   the thresholds by each account and who decides, with the differs mark where
   accounts differ. How long a step takes is words beside it, one value per
   account in that account's ink. A commitment hangs from its system or step,

@@ -250,3 +250,28 @@ process on one drawing.
   meets a mark or a word; a row is as tall as its own words need rather than all one height;
   a condition and a goal's value are set whole; the panel takes its place beside the drawing
   instead of over it, and the key is one line beside the row names.
+- 2026-12-05: after an independent review and a real find turn. The drawing is built by
+  construction, not searched: the old layout wrapped a condition by calling itself and moved
+  columns apart until nothing met, which made one 80-character condition 57 million measures
+  and 40 steps 9.6 s, re-run on every resize. Now each arrow takes one fixed shape, gaps and
+  rows reserve the room their lanes and conditions need, a condition stands over its arrow where
+  it leaves, and a resize only spreads the settled columns. The layout stays in TypeScript,
+  where the browser gives the sizes of words, and runs once per process; if a process of real
+  size still settles slowly, it moves to `map-layout` with measured boxes passed in. A step's
+  count and whether its takes differ come from Rust. A `then` between a process and one of its
+  own steps is set aside (`then-with-own-process`) and never draws the process as a step: a
+  real turn wrote one for a step its sources placed only "for loss cases", and the process drew
+  as step 2 of 7. The read and find requests now say that a `then` joins two steps, that its
+  quote gives the order, that a step placed only in some cases gets an open question instead of
+  a `then`, and that a doer is written only where a source names one for that step. A step that
+  names no doer stands in the row of its process's one doer, still marked as not stated for
+  the step: on the real folder four of six steps named none and the rows stopped meaning
+  anything.
+  Not built: an arrowhead on a lit `then` on the Map, and the light along a pressed process
+  (the Map's own light reads no order yet); adding a step by hand from the Flow tab (the Map's
+  forms are the only hand write, and Flow links to Organization). Built differently: `takes` is
+  words beside the step, one value per account, not a mark drawn wider (a length read as a
+  duration would claim a scale no account gives); a goal that changes the process is a chip
+  beside the process name, not a bracket over the steps (a bracket fights the row names and
+  the skip lanes for the same room). Left for later: one set-aside `part_of` makes every
+  `then` at that step read as across processes until the next read; `if` is shown only in Flow.
