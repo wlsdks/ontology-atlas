@@ -35,7 +35,7 @@ async function openToday(page: Page, today: OrganizationTodayJson = FIXTURE_TODA
 const notes = async (page: Page) => ((await listDesktopFiles(page)) ?? []).filter((file) => file.startsWith("sources/notes/"));
 
 test.describe("Today", () => {
-  test("the first risk's row opens its detail beside the list, and Escape closes it and gives the focus back to that row", async ({ page }) => {
+  test("the first risk's row opens its detail beside the list, Escape gives the focus back to that row, and the person's own risk names no one to ask", async ({ page }) => {
     await openToday(page);
     const lead = page.getByTestId("today-risk-row").first();
     await expect(lead).toHaveAttribute("data-index", "0");
@@ -49,6 +49,18 @@ test.describe("Today", () => {
     await page.keyboard.press("Escape");
     await expect(detail).toHaveCount(0);
     await expect(page.getByTestId("today-risk-row").first()).toBeFocused();
+
+    // The sample report is the person's own promise: nobody is named to ask, not even their seat,
+    // and there is nothing to copy for asking.
+    // Where nothing stands (who decides an escalation), the mark column holds the not-known mark.
+    await expect(page.locator('[data-testid="today-risk-row"][data-index="2"]').getByRole("img", { name: "Not known yet" })).toBeVisible();
+    const own = page.locator('[data-testid="today-risk-row"][data-index="1"]');
+    await expect(own).toContainText("Sample report");
+    await expect(own).not.toContainText("Engineer");
+    await own.click();
+    await expect(detail).toHaveAttribute("data-index", "1");
+    await expect(detail).not.toContainText("Engineer");
+    await expect(page.getByTestId("today-risk-detail-copy")).toHaveCount(0);
   });
 
   test("a sentence is kept as a note only by an Enter after its composition has ended, and the toast's Undo takes it back", async ({ page }) => {

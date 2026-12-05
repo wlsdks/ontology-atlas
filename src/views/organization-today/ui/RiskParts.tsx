@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { StepMark } from '@/widgets/organization-claim';
+import { NotKnownMark, StepMark } from '@/widgets/organization-claim';
 
 import { partiesOf, riskMarkStep } from '../model/today-layout';
 import { RiskNumber, ROW, RowItem, RowList, TWO_LINES } from './today-parts';
@@ -91,7 +91,7 @@ export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
         <ul aria-label={words.t('today.risks.restsOn')} className="flex min-w-0 flex-wrap gap-x-5 gap-y-1.5">
           {risk.reasons.map((reason, index) => (
             <li key={`${reason.slug}\u0000${reason.says}\u0000${index}`} className="flex min-w-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
-              {reason.step ? <StepMark step={reason.step} /> : <span aria-hidden className="w-3 flex-none" />}
+              {reason.step ? <StepMark step={reason.step} /> : <NotKnownMark />}
               <span className="min-w-0 break-words">
                 {words.says(reason.says)}
                 {': '}
@@ -168,7 +168,7 @@ export function RiskRows({ risks, offset, words, onOpen }: {
             >
               <RiskNumber value={index + 1} />
               <span className={cn(TWO_LINES, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{words.kind(risk.kind)}</span>
-              {step ? <StepMark step={step} /> : <span />}
+              {step ? <StepMark step={step} /> : <NotKnownMark />}
               <span className={cn(TWO_LINES, 'text-body leading-body')}>
                 <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{risk.about[0]?.title}</span>
                 {why ? (
@@ -207,7 +207,7 @@ export function RiskCompactList({ risks, open, words, onOpen }: {
               className={cn(ROW, 'h-12 grid-cols-[1rem_0.75rem_minmax(0,1fr)]', index === open && 'bg-[color:var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-2)]')}
             >
               <RiskNumber value={index + 1} />
-              {step ? <StepMark step={step} /> : <span />}
+              {step ? <StepMark step={step} /> : <NotKnownMark />}
               <span className={cn(TWO_LINES, 'text-body leading-body')}>
                 <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{risk.about[0]?.title}</span>
                 {risk.daysLate !== null

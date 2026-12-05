@@ -39,6 +39,7 @@
           "title": "Finance lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 0,
       "daysLate": 3,
       "daysUntil": null
@@ -67,12 +68,8 @@
           "step": "stated"
         }
       ],
-      "ask": [
-        {
-          "slug": "organization/roles/engineer",
-          "title": "Engineer"
-        }
-      ],
+      "ask": [],
+      "mine": true,
       "linkedFrom": 0,
       "daysLate": null,
       "daysUntil": 1
@@ -104,6 +101,7 @@
           "title": "Claims lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 1,
       "daysLate": null,
       "daysUntil": null
@@ -146,6 +144,7 @@
           "title": "Finance lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 1,
       "daysLate": null,
       "daysUntil": null
@@ -177,6 +176,7 @@
           "title": "Finance lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 0,
       "daysLate": null,
       "daysUntil": null
@@ -212,6 +212,7 @@
           "title": "Claims lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 0,
       "daysLate": null,
       "daysUntil": null
@@ -271,6 +272,7 @@
         }
       ],
       "ask": [],
+      "mine": false,
       "linkedFrom": 8,
       "daysLate": null,
       "daysUntil": null
@@ -298,6 +300,7 @@
           "title": "Claims lead"
         }
       ],
+      "mine": false,
       "linkedFrom": 6,
       "daysLate": null,
       "daysUntil": null
@@ -459,6 +462,7 @@
           "slug": "organization/roles/claims-lead",
           "title": "Claims lead"
         },
+        "mine": false,
         "onRisk": true
       },
       {
@@ -471,6 +475,7 @@
           "slug": "organization/roles/claims-lead",
           "title": "Claims lead"
         },
+        "mine": false,
         "onRisk": true
       },
       {
@@ -483,6 +488,7 @@
           "slug": "organization/roles/finance-lead",
           "title": "Finance lead"
         },
+        "mine": false,
         "onRisk": true
       },
       {
@@ -495,6 +501,7 @@
           "slug": "organization/roles/claims-lead",
           "title": "Claims lead"
         },
+        "mine": false,
         "onRisk": true
       }
     ],
@@ -505,14 +512,16 @@
           "slug": "organization/roles/claims-lead",
           "title": "Claims lead"
         },
-        "count": 3
+        "count": 3,
+        "mine": false
       },
       {
         "seat": {
           "slug": "organization/roles/finance-lead",
           "title": "Finance lead"
         },
-        "count": 2
+        "count": 2,
+        "mine": false
       }
     ]
   },

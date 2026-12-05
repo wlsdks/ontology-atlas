@@ -63,7 +63,8 @@ export function NewSection({ today, words }: { today: OrganizationToday; words: 
 }
 
 /**
- * At most four questions to ask, each with whom to ask and the mark when it sits on something that
+ * At most four questions to ask, each whole (a question is a sentence, so its row grows with it),
+ * with whom to ask ("me" for the person's own seat) and the mark when it sits on something that
  * might break; under them one line: the total and the count per seat, each seat opening
  * Organization's "Before a meeting" with that seat. Never a headline number.
  */
@@ -89,11 +90,10 @@ export function AskSection({ today, words, questionsShown = true }: {
                 data-row
                 data-testid="today-ask-row"
                 data-on-risk={question.onRisk || undefined}
-                title={question.text}
-                className={cn(ROW, 'h-12 grid-cols-[minmax(0,1fr)_minmax(0,8rem)_0.75rem]')}
+                  className={cn(ROW, 'min-h-12 grid-cols-[minmax(0,1fr)_minmax(0,8rem)_0.75rem] py-2')}
               >
-                <span className={cn(TWO_LINES, 'text-body leading-body text-[color:var(--color-text-primary)]')}>{question.text}</span>
-                <span className={cn(TWO_LINES, 'text-label leading-label text-[color:var(--color-text-secondary)]')}>{question.ask?.title ?? ''}</span>
+                <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{question.text}</span>
+                <span className={cn(TWO_LINES, 'text-label leading-label text-[color:var(--color-text-secondary)]')}>{question.mine ? words.t('today.promises.me') : question.ask?.title ?? ''}</span>
                 {question.onRisk ? (
                   <span role="img" aria-label={words.t('today.ask.onRisk')} title={words.t('today.ask.onRisk')} className="text-[color:var(--color-text-tertiary)]">
                     <TriangleAlert size={ICON_SIZE.sm} aria-hidden />
@@ -115,7 +115,7 @@ export function AskSection({ today, words, questionsShown = true }: {
               aria-label={words.t('today.ask.beforeMeeting', { seat: entry.seat.title })}
               className={link}
             >
-              {words.t('today.ask.seat', { seat: entry.seat.title, count: entry.count })}
+              {words.t('today.ask.seat', { seat: entry.mine ? words.t('today.promises.me') : entry.seat.title, count: entry.count })}
             </Link>
           </span>
         ))}

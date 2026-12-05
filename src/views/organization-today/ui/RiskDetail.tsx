@@ -12,7 +12,7 @@ import type {
 import { Button, buttonVariants, CloseButton } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { ClaimLine, StepMark } from '@/widgets/organization-claim';
+import { ClaimLine, NotKnownMark, StepMark } from '@/widgets/organization-claim';
 
 import { LateWords, leadLine } from './RiskParts';
 import { RiskNumber } from './today-parts';
@@ -89,7 +89,7 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
         </h2>
         {line ? (
           <p className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{line}</p>
-        ) : (
+        ) : risk.mine ? null : (
           <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{words.t('today.risks.nobodyToAsk')}</p>
         )}
         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -119,7 +119,7 @@ export function RiskDetail({ risk, today, index, documents, words, onClose, onCo
             return (
               <div key={`${reason.says}\u0000${reason.to ?? reason.answer ?? ''}\u0000${at}`} data-testid="today-risk-reason" data-step={reason.step ?? undefined} className="flex min-w-0 flex-col gap-2">
                 <p className="grid min-w-0 grid-cols-[0.75rem_minmax(0,9rem)_minmax(0,1fr)] items-baseline gap-x-3 text-body leading-body">
-                  <span className="self-center">{reason.step ? <StepMark step={reason.step} /> : null}</span>
+                  <span className="self-center">{reason.step ? <StepMark step={reason.step} /> : <NotKnownMark />}</span>
                   <span className="break-words text-[color:var(--color-text-tertiary)]">{words.says(reason.says)}</span>
                   <span className={cn('break-words', reason.answer === null ? 'text-[color:var(--color-text-tertiary)]' : 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>
                     {reason.answer === null ? words.t('today.risks.nobodySaid') : words.answer(reason.says, reason.answer)}

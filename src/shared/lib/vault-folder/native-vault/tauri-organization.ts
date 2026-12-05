@@ -858,8 +858,10 @@ export interface OrganizationRisk {
   kind: RiskKind;
   about: OrganizationDocumentRef[];
   reasons: RiskReason[];
-  /** Empty when no next move is computed. */
+  /** Empty when no next move is computed. Never the person's own seat. */
   ask: OrganizationDocumentRef[];
+  /** The person's own seat was one to ask and is left out of `ask`: the next move is theirs. */
+  mine: boolean;
   /** How many other documents link to the first of `about`. */
   linkedFrom: number;
   daysLate: number | null;
@@ -899,9 +901,11 @@ export interface OrganizationToday {
   };
   /** At most four questions, those on a risk first; `total` counts every open question. */
   toAsk: {
-    questions: Array<{ document: OrganizationDocumentRef; text: string; ask: OrganizationDocumentRef | null; onRisk: boolean }>;
+    /** `mine` when `ask` is the person's own seat. */
+    questions: Array<{ document: OrganizationDocumentRef; text: string; ask: OrganizationDocumentRef | null; mine: boolean; onRisk: boolean }>;
     total: number;
-    bySeat: Array<{ seat: OrganizationDocumentRef; count: number }>;
+    /** `mine` on the person's own seat. */
+    bySeat: Array<{ seat: OrganizationDocumentRef; count: number; mine: boolean }>;
   };
   /** Deliverables with no `## Mine`, newest first. */
   draftsWaiting: Array<{ path: string; type: DeliverableKind | null; title: string | null; written: string | null }>;

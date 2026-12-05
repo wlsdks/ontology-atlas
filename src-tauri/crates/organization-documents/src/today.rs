@@ -96,6 +96,8 @@ pub struct TodayQuestion {
     pub text: String,
     /// The seat its `(ask <slug>)` names.
     pub ask: Option<DocumentReference>,
+    /// `ask` is the person's own seat.
+    pub mine: bool,
     /// It sits on a document one of the risks is about.
     pub on_risk: bool,
 }
@@ -105,6 +107,8 @@ pub struct TodayQuestion {
 pub struct SeatCount {
     pub seat: DocumentReference,
     pub count: usize,
+    /// The seat is the person's own.
+    pub mine: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -171,13 +175,16 @@ pub fn organization_today(
 ) -> OrganizationToday {
     let reading = Reading::new(folder, today);
     let certainty = certainty_of(&reading, today);
-    let risks = risks_of(&reading, &certainty, today);
     let seat = seat.filter(|seat| {
         reading
             .position(seat)
             .and_then(|at| folder.documents.get(at))
             .is_some_and(|read| read.judgement.kind == Some(DocumentType::Role))
     });
+    let risks = risks_of(&reading, &certainty, today)
+        .into_iter()
+        .map(|risk| without_own_seat(risk, seat))
+        .collect::<Vec<_>>();
     let promises = promises_of(&reading, today, seat);
     let new = new_since(&reading, &certainty, &risks, since);
     let owed = promises.iter().any(|promise| promise.days_late.is_some());
@@ -195,7 +202,7 @@ pub fn organization_today(
     OrganizationToday {
         today: today.to_string(),
         seat: seat.map(|seat| reading.reference(seat)),
-        to_ask: to_ask(&reading, &risks),
+        to_ask: to_ask(&reading, &risks, seat),
         risks,
         promises,
         new,
@@ -383,8 +390,20 @@ fn shown_new(arrived: Vec<NewAnswer>, risks: &[Risk]) -> Vec<NewAnswer> {
         .collect()
 }
 
-/// The questions to ask: see [`ToAsk`] for the order.
-fn to_ask(reading: &Reading<'_>, risks: &[Risk]) -> ToAsk {
+/// `risk` with the person's own seat out of whom to ask, and marked as theirs when it was there:
+/// nobody asks themselves.
+fn without_own_seat(mut risk: Risk, seat: Option<&str>) -> Risk {
+    if let Some(seat) = seat {
+        let before = risk.ask.len();
+        risk.ask.retain(|asked| asked.slug != seat);
+        risk.mine = risk.ask.len() < before;
+    }
+    risk
+}
+
+/// The questions to ask: see [`ToAsk`] for the order. A question or count for the person's own
+/// seat says so.
+fn to_ask(reading: &Reading<'_>, risks: &[Risk], seat: Option<&str>) -> ToAsk {
     let folder = reading.folder;
     let mut on_risk: Vec<&str> = Vec::new();
     for risk in risks {
@@ -398,7 +417,8 @@ fn to_ask(reading: &Reading<'_>, risks: &[Risk]) -> ToAsk {
     let question = |slug: &str, text: &str, ask: Option<&str>| TodayQuestion {
         document: reading.reference(slug),
         text: text.to_string(),
-        ask: ask.map(|seat| reading.reference(seat)),
+        ask: ask.map(|asked| reading.reference(asked)),
+        mine: ask.is_some() && ask == seat,
         on_risk: on_risk_set.contains(slug),
     };
     let documents = || {
@@ -441,9 +461,10 @@ fn to_ask(reading: &Reading<'_>, risks: &[Risk]) -> ToAsk {
         total,
         by_seat: by_seat
             .into_iter()
-            .map(|(seat, count)| SeatCount {
-                seat: reading.reference(seat),
+            .map(|(asked, count)| SeatCount {
+                seat: reading.reference(asked),
                 count,
+                mine: Some(asked) == seat,
             })
             .collect(),
     }
@@ -601,6 +622,7 @@ mod tests {
                 step: Some(Step::Thin),
             }],
             ask: Vec::new(),
+            mine: false,
             linked_from: 0,
             days_late: None,
             days_until: None,

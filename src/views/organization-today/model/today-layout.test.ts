@@ -5,7 +5,7 @@ import type { OrganizationRisk } from '@/shared/lib/vault-folder/native-vault/ta
 import { dayLine, daysFrom, newRows, nextDays, nextRowIndex, partiesOf, riskMarkStep, riskWhy } from './today-layout';
 
 const risk = (parts: Partial<OrganizationRisk>): OrganizationRisk => ({
-  kind: 'differingOnPath', about: [{ slug: 'organization/decisions/limit', title: 'Limit' }], reasons: [], ask: [], linkedFrom: 0, daysLate: null, daysUntil: null, ...parts,
+  kind: 'differingOnPath', about: [{ slug: 'organization/decisions/limit', title: 'Limit' }], reasons: [], ask: [], mine: false, linkedFrom: 0, daysLate: null, daysUntil: null, ...parts,
 });
 const reason = (step: OrganizationRisk['reasons'][number]['step'], answer: string | null = 'A') => ({ slug: 'organization/decisions/limit', says: 'decided_by', answer, to: null, step });
 
