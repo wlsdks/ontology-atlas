@@ -3,7 +3,7 @@ import { withAnswerLanguage } from '@/i18n/answer-language';
 import { dataBlock, oneLine } from '@/shared/lib/agent-request/data-block';
 import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { folderBlock, HOW_TO_READ, ORGANIZATION_SHAPE_PATH, WHAT_NOT_TO_DO } from './read-sources-request';
+import { folderBlock, HOW_TO_READ, ORGANIZATION_SHAPE_PATH, WHAT_NOT_TO_DO } from '@/shared/lib/agent-request/organization-request';
 
 /** One repair request names at most this many problems; the rest wait for the next one. */
 export const REPAIR_PROBLEMS_LIMIT = 60;

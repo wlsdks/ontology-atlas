@@ -14,6 +14,7 @@ import {
   workRuns,
   type TurnWorkReport,
 } from '@/features/work-run';
+import { measureNamesByGoal } from '@/shared/lib/agent-request/organization-request';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
@@ -21,6 +22,7 @@ import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import {
   nativeOrganizationLogRead,
+  nativeOrganizationMeasures,
   nativeOrganizationRestore,
   nativeOrganizationRule,
   organizationErrorCode,
@@ -327,12 +329,22 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     startAgent(next.text, next.shown);
     return true;
   }, [refreshShapeFile, startAgent]);
-  const startReading = () => {
+  const startReading = async () => {
     if (!rootPath || !overview || toSend.length === 0 || blockedReason) return;
+    // Measures are left out of the overview; a goal's names are read so the agent reuses them, and
+    // a failed read only leaves them out.
+    const measureNames = measureNamesByGoal(await nativeOrganizationMeasures(rootPath, todayStamp()).catch(() => null));
     const text = buildReadSourcesRequest({
       vaultRoot: rootPath,
       sources: toSend,
-      documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '', facts: factNames(doc.relations) })),
+      documents: overview.documents.map((doc) => ({
+        slug: doc.slug,
+        type: doc.type,
+        title: doc.title,
+        holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '',
+        facts: factNames(doc.relations),
+        measures: measureNames.get(doc.slug) ?? [],
+      })),
       locale,
     });
     void send({ rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview });
@@ -535,7 +547,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       data-testid={testId}
       disabled={blockedReason !== null || toSend.length === 0}
       aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
-      onClick={startReading}
+      onClick={() => void startReading()}
       className={cn('gap-2', size === 'lg' ? TOUCH : 'atlas-touch-floor')}
     >
       {t('readSources')}
