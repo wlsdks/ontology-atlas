@@ -1543,10 +1543,8 @@ fn flow_relation(from: &'static str, says: &'static str, to: &'static str) -> Ve
         Err(HandRefusal::Judged(problems)) => {
             problems.into_iter().map(|problem| problem.code).collect()
         }
-        other => panic!(
-            "the form took or refused it otherwise: {:?}",
-            other.map(|_| ())
-        ),
+        // Taken, or refused for another reason: a value the assertion shows beside the codes.
+        other => vec![format!("not judged: {:?}", other.map(|_| ()))],
     }
 }
 
