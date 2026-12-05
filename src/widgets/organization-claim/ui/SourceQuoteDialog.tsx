@@ -7,7 +7,7 @@ import { CloseButton, controlClass, Dialog, DialogBody } from '@/shared/ui';
 
 import type { SourceLine } from '../lib/quote-in-source';
 import { useSourceQuote } from '../model/use-source-quote';
-import { fileManager } from './file-manager';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
 /** Lines drawn at most: a long file shows the stretch around the quote. */
 const LINES_DRAWN = 800;

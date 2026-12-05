@@ -2,7 +2,6 @@ import type {
   OrganizationOverview,
   OrganizationProblem,
   OrganizationType,
-  OverviewAnswer,
   OverviewDocument,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
@@ -197,18 +196,6 @@ export function rowRelation(row: ListRow): string | null {
     default:
       return null;
   }
-}
-
-/** The answers a relation of a document stands on now; the overview puts them first. */
-export function standingAnswers(document: OverviewDocument | undefined, says: string): OverviewAnswer[] {
-  const relation = document?.relations.find((candidate) => candidate.says === says);
-  return relation ? relation.answers.filter((answer) => answer.standing) : [];
-}
-
-/** A role's holder as the role's standing `held_by` answers it; empty when nobody is named. */
-export function holderOf(documents: ReadonlyMap<string, OverviewDocument>, roleSlug: string | null): string {
-  if (!roleSlug) return '';
-  return standingAnswers(documents.get(roleSlug), 'held_by').map((answer) => answer.answer).join(', ');
 }
 
 export function documentsBySlug(overview: OrganizationOverview): Map<string, OverviewDocument> {

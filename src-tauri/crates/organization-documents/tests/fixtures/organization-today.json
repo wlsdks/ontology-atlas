@@ -1,0 +1,540 @@
+{
+  "today": "2026-12-10",
+  "seat": {
+    "slug": "organization/roles/engineer",
+    "title": "Engineer"
+  },
+  "risks": [
+    {
+      "kind": "blocked",
+      "about": [
+        {
+          "slug": "organization/commitments/ledger-access",
+          "title": "Ledger access"
+        },
+        {
+          "slug": "organization/systems/ledger",
+          "title": "Ledger"
+        }
+      ],
+      "reasons": [
+        {
+          "slug": "organization/commitments/ledger-access",
+          "says": "due",
+          "answer": "2026-12-07",
+          "to": null,
+          "step": "stated"
+        },
+        {
+          "slug": "organization/commitments/ledger-access",
+          "says": "state",
+          "answer": "promised",
+          "to": null,
+          "step": "stated"
+        }
+      ],
+      "ask": [
+        {
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead"
+        }
+      ],
+      "mine": false,
+      "linkedFrom": 0,
+      "daysLate": 3,
+      "daysUntil": null
+    },
+    {
+      "kind": "blocked",
+      "about": [
+        {
+          "slug": "organization/commitments/sample-report",
+          "title": "Sample report"
+        }
+      ],
+      "reasons": [
+        {
+          "slug": "organization/commitments/sample-report",
+          "says": "due",
+          "answer": "2026-12-11",
+          "to": null,
+          "step": "stated"
+        },
+        {
+          "slug": "organization/commitments/sample-report",
+          "says": "state",
+          "answer": "promised",
+          "to": null,
+          "step": "stated"
+        }
+      ],
+      "ask": [],
+      "mine": true,
+      "linkedFrom": 0,
+      "daysLate": null,
+      "daysUntil": 1
+    },
+    {
+      "kind": "differingOnPath",
+      "about": [
+        {
+          "slug": "organization/decisions/escalation",
+          "title": "Escalation"
+        },
+        {
+          "slug": "organization/work/intake",
+          "title": "Intake"
+        }
+      ],
+      "reasons": [
+        {
+          "slug": "organization/decisions/escalation",
+          "says": "decided_by",
+          "answer": null,
+          "to": null,
+          "step": null
+        }
+      ],
+      "ask": [
+        {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        }
+      ],
+      "mine": false,
+      "linkedFrom": 1,
+      "daysLate": null,
+      "daysUntil": null
+    },
+    {
+      "kind": "differingOnPath",
+      "about": [
+        {
+          "slug": "organization/decisions/refund-limit",
+          "title": "Refund limit"
+        },
+        {
+          "slug": "organization/work/refunds",
+          "title": "Refunds"
+        }
+      ],
+      "reasons": [
+        {
+          "slug": "organization/decisions/refund-limit",
+          "says": "decided_by",
+          "answer": "Claims lead",
+          "to": "organization/roles/claims-lead",
+          "step": "differ"
+        },
+        {
+          "slug": "organization/decisions/refund-limit",
+          "says": "decided_by",
+          "answer": "Finance lead",
+          "to": "organization/roles/finance-lead",
+          "step": "differ"
+        }
+      ],
+      "ask": [
+        {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        },
+        {
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead"
+        }
+      ],
+      "mine": false,
+      "linkedFrom": 1,
+      "daysLate": null,
+      "daysUntil": null
+    },
+    {
+      "kind": "opposed",
+      "about": [
+        {
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds"
+        }
+      ],
+      "reasons": [
+        {
+          "slug": "organization/goals/faster-refunds",
+          "says": "opposed_by",
+          "answer": "Finance lead",
+          "to": "organization/roles/finance-lead",
+          "step": "stated"
+        }
+      ],
+      "ask": [
+        {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        },
+        {
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead"
+        }
+      ],
+      "mine": false,
+      "linkedFrom": 0,
+      "daysLate": null,
+      "daysUntil": null
+    },
+    {
+      "kind": "opposed",
+      "about": [
+        {
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds"
+        },
+        {
+          "slug": "organization/goals/fewer-errors",
+          "title": "Fewer errors"
+        }
+      ],
+      "reasons": [
+        {
+          "slug": "organization/goals/faster-refunds",
+          "says": "pulls_against",
+          "answer": "Fewer errors",
+          "to": "organization/goals/fewer-errors",
+          "step": "thin"
+        }
+      ],
+      "ask": [
+        {
+          "slug": "organization/roles/auditor",
+          "title": "Auditor"
+        },
+        {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        }
+      ],
+      "mine": false,
+      "linkedFrom": 0,
+      "daysLate": null,
+      "daysUntil": null
+    },
+    {
+      "kind": "oneSeat",
+      "about": [
+        {
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead"
+        },
+        {
+          "slug": "organization/decisions/budget",
+          "title": "Budget"
+        },
+        {
+          "slug": "organization/decisions/refund-limit",
+          "title": "Refund limit"
+        },
+        {
+          "slug": "organization/decisions/vendor",
+          "title": "Vendor choice"
+        },
+        {
+          "slug": "organization/systems/ledger",
+          "title": "Ledger"
+        }
+      ],
+      "reasons": [
+        {
+          "slug": "organization/decisions/budget",
+          "says": "decided_by",
+          "answer": "Finance lead",
+          "to": "organization/roles/finance-lead",
+          "step": "thin"
+        },
+        {
+          "slug": "organization/decisions/refund-limit",
+          "says": "decided_by",
+          "answer": "Finance lead",
+          "to": "organization/roles/finance-lead",
+          "step": "differ"
+        },
+        {
+          "slug": "organization/decisions/vendor",
+          "says": "decided_by",
+          "answer": "Finance lead",
+          "to": "organization/roles/finance-lead",
+          "step": "stated"
+        },
+        {
+          "slug": "organization/systems/ledger",
+          "says": "access_granted_by",
+          "answer": "Finance lead",
+          "to": "organization/roles/finance-lead",
+          "step": "stated"
+        }
+      ],
+      "ask": [],
+      "mine": false,
+      "linkedFrom": 8,
+      "daysLate": null,
+      "daysUntil": null
+    },
+    {
+      "kind": "thinLoadBearing",
+      "about": [
+        {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        }
+      ],
+      "reasons": [
+        {
+          "slug": "organization/roles/claims-lead",
+          "says": "fact:team size",
+          "answer": "twelve",
+          "to": null,
+          "step": "thin"
+        }
+      ],
+      "ask": [
+        {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        }
+      ],
+      "mine": false,
+      "linkedFrom": 6,
+      "daysLate": null,
+      "daysUntil": null
+    }
+  ],
+  "promises": [
+    {
+      "commitment": {
+        "slug": "organization/commitments/ledger-access",
+        "title": "Ledger access"
+      },
+      "from": [
+        {
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead"
+        }
+      ],
+      "to": [
+        {
+          "slug": "organization/roles/engineer",
+          "title": "Engineer"
+        }
+      ],
+      "due": "2026-12-07",
+      "state": "promised",
+      "daysLate": 3,
+      "daysUntil": null,
+      "mine": "receive"
+    },
+    {
+      "commitment": {
+        "slug": "organization/commitments/sample-report",
+        "title": "Sample report"
+      },
+      "from": [
+        {
+          "slug": "organization/roles/engineer",
+          "title": "Engineer"
+        }
+      ],
+      "to": [
+        {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        }
+      ],
+      "due": "2026-12-11",
+      "state": "promised",
+      "daysLate": null,
+      "daysUntil": 1,
+      "mine": "give"
+    },
+    {
+      "commitment": {
+        "slug": "organization/commitments/vendor-memo",
+        "title": "Vendor memo"
+      },
+      "from": [
+        {
+          "slug": "organization/roles/ops-lead",
+          "title": "Operations lead"
+        }
+      ],
+      "to": [
+        {
+          "slug": "organization/roles/engineer",
+          "title": "Engineer"
+        }
+      ],
+      "due": "2026-12-13",
+      "state": "promised",
+      "daysLate": null,
+      "daysUntil": 3,
+      "mine": "receive"
+    }
+  ],
+  "new": {
+    "since": "2026-12-01",
+    "fromFirstRead": false,
+    "answers": [
+      {
+        "document": {
+          "slug": "organization/decisions/refund-limit",
+          "title": "Refund limit"
+        },
+        "says": "decided_by",
+        "answer": "Claims lead",
+        "to": "organization/roles/claims-lead",
+        "step": "differ",
+        "arrived": "2026-12-03"
+      },
+      {
+        "document": {
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds"
+        },
+        "says": "pulls_against",
+        "answer": "Fewer errors",
+        "to": "organization/goals/fewer-errors",
+        "step": "thin",
+        "arrived": "2026-12-08"
+      },
+      {
+        "document": {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        },
+        "says": "fact:team size",
+        "answer": "twelve",
+        "to": null,
+        "step": "thin",
+        "arrived": "2026-12-08"
+      },
+      {
+        "document": {
+          "slug": "organization/work/intake",
+          "title": "Intake"
+        },
+        "says": "needs",
+        "answer": "Escalation",
+        "to": "organization/decisions/escalation",
+        "step": "stated",
+        "arrived": "2026-12-09"
+      },
+      {
+        "document": {
+          "slug": "organization/commitments/kickoff-notes",
+          "title": "Kickoff notes"
+        },
+        "says": "state",
+        "answer": "done",
+        "to": null,
+        "step": "stated",
+        "arrived": "2026-12-08"
+      },
+      {
+        "document": {
+          "slug": "organization/commitments/vendor-memo",
+          "title": "Vendor memo"
+        },
+        "says": "promised_by",
+        "answer": "Operations lead",
+        "to": "organization/roles/ops-lead",
+        "step": "stated",
+        "arrived": "2026-12-08"
+      }
+    ],
+    "total": 31
+  },
+  "toAsk": {
+    "questions": [
+      {
+        "document": {
+          "slug": "organization/decisions/escalation",
+          "title": "Escalation"
+        },
+        "text": "Who decides an escalation?",
+        "ask": {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        },
+        "mine": false,
+        "onRisk": true
+      },
+      {
+        "document": {
+          "slug": "organization/work/intake",
+          "title": "Intake"
+        },
+        "text": "How long does intake take on Mondays?",
+        "ask": {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        },
+        "mine": false,
+        "onRisk": true
+      },
+      {
+        "document": {
+          "slug": "organization/decisions/refund-limit",
+          "title": "Refund limit"
+        },
+        "text": "Who signs refunds above the limit?",
+        "ask": {
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead"
+        },
+        "mine": false,
+        "onRisk": true
+      },
+      {
+        "document": {
+          "slug": "organization/decisions/refund-limit",
+          "title": "Refund limit"
+        },
+        "text": "Does the limit apply to partial refunds?",
+        "ask": {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        },
+        "mine": false,
+        "onRisk": true
+      }
+    ],
+    "total": 6,
+    "bySeat": [
+      {
+        "seat": {
+          "slug": "organization/roles/claims-lead",
+          "title": "Claims lead"
+        },
+        "count": 3,
+        "mine": false
+      },
+      {
+        "seat": {
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead"
+        },
+        "count": 2,
+        "mine": false
+      }
+    ]
+  },
+  "draftsWaiting": [
+    {
+      "path": "deliverables/2026-12-08-weekly.md",
+      "type": "weekly",
+      "title": "Week of December 8",
+      "written": "2026-12-08"
+    }
+  ],
+  "sourcesUnread": [
+    "sources/2026-12-09-memo.md"
+  ],
+  "calm": null
+}

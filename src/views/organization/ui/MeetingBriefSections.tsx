@@ -14,8 +14,7 @@ import type {
 import { controlClass } from '@/shared/ui';
 
 import { hasNothingOnFile } from '../model/meeting-stage';
-import { BasisMark } from './basis-mark';
-import { ClaimLine } from './ClaimLine';
+import { BasisMark, ClaimLine } from '@/widgets/organization-claim';
 import { TypeGlyph } from './type-mark';
 
 /** Where a line of the brief opens its document: the relation it is about, or its open questions. */

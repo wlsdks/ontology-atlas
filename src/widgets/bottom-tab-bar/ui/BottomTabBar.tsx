@@ -3,7 +3,7 @@ import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-addre
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
-import { Blocks, Building2, ChartLine, FolderKanban, Library, Map as MapIcon, ScrollText } from 'lucide-react';
+import { Blocks, Building2, ChartLine, FolderKanban, Library, Map as MapIcon, ScrollText, Sun } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
@@ -56,6 +56,7 @@ const WIKI_ONLY_TABS: ReadonlyArray<TabItem> = WIKI_ONLY_MOBILE_DESTINATION_IDS.
   icon: Library,
 }));
 const ORGANIZATION_TAB_ICON = {
+  today: Sun,
   organizationMap: MapIcon,
   organization: Building2,
   measures: ChartLine,

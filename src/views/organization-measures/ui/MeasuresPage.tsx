@@ -20,7 +20,7 @@ import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMar
 
 import { findMeasuresPlace } from '../model/find-arrival';
 
-import { folderRoles } from '../model/folder-roles';
+import { folderRoles } from '@/shared/lib/organization/folder-roles';
 import { listedMeasures, measureKey, readingIdentity, readingIndexOf, shownMeasure, type ReadingIdentity } from '../model/measure-selection';
 import { useAddValue, type AddedValue } from '../model/use-add-value';
 import { useFindMeasures } from '../model/use-find-measures';
