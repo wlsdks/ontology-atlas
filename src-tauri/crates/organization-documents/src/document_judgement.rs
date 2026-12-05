@@ -1205,86 +1205,105 @@ mod tests {
     fn each_measure_rule_sets_the_claim_aside_with_its_own_code_beside_a_neighbour_that_passes() {
         let name_of = |chars: usize| "n".repeat(chars);
         let value_of = |chars: usize| format!("\"{}\"", "v".repeat(chars));
-        let cases: Vec<(
-            &str,
-            Vec<(&'static str, String)>,
-            &[&str],
-            Vec<(&'static str, String)>,
-        )> = vec![
+        let cases: Vec<(ClaimCase<'_>, Vec<(&'static str, String)>)> = vec![
             (
-                "a unit on a reading",
-                measure("reading", &[("unit", "days")]),
-                &["unit-not-on-measure"],
+                (
+                    "a unit on a reading",
+                    measure("reading", &[("unit", "days")]),
+                    &["unit-not-on-measure"],
+                ),
                 measure("measure", &[("unit", "days")]),
             ),
             (
-                "a sample on a target",
-                measure("at_most", &[("sample", "40")]),
-                &["sample-not-on-reading"],
+                (
+                    "a sample on a target",
+                    measure("at_most", &[("sample", "40")]),
+                    &["sample-not-on-reading"],
+                ),
                 measure("reading", &[("sample", "40")]),
             ),
             (
-                "a judged day on a reading",
-                measure("reading", &[("judged", "2027-01-31")]),
-                &["judged-not-on-target"],
+                (
+                    "a judged day on a reading",
+                    measure("reading", &[("judged", "2027-01-31")]),
+                    &["judged-not-on-target"],
+                ),
                 measure("at_most", &[("judged", "2027-01-31")]),
             ),
             (
-                "a unit on a fact",
-                fact(&[("unit", "days")]),
-                &["unit-not-on-measure"],
+                (
+                    "a unit on a fact",
+                    fact(&[("unit", "days")]),
+                    &["unit-not-on-measure"],
+                ),
                 fact(&[]),
             ),
             (
-                "a reading with to",
-                measure("reading", &[("to", LEAD)]),
-                &["measure-value"],
+                (
+                    "a reading with to",
+                    measure("reading", &[("to", LEAD)]),
+                    &["measure-value"],
+                ),
                 measure("reading", &[]),
             ),
             (
-                "a measure without a name",
-                measure("measure", &[("name", "")]),
-                &["measure-without-name"],
+                (
+                    "a measure without a name",
+                    measure("measure", &[("name", "")]),
+                    &["measure-without-name"],
+                ),
                 measure("measure", &[("name", "nn")]),
             ),
             (
-                "a name over 40 characters",
-                measure("reading", &[("name", leak(&name_of(41)))]),
-                &["measure-too-long"],
+                (
+                    "a name over 40 characters",
+                    measure("reading", &[("name", leak(&name_of(41)))]),
+                    &["measure-too-long"],
+                ),
                 measure("reading", &[("name", leak(&name_of(40)))]),
             ),
             (
-                "a definition over 200 characters",
-                measure("measure", &[("value", leak(&value_of(201)))]),
-                &["measure-too-long"],
+                (
+                    "a definition over 200 characters",
+                    measure("measure", &[("value", leak(&value_of(201)))]),
+                    &["measure-too-long"],
+                ),
                 measure("measure", &[("value", leak(&value_of(200)))]),
             ),
             (
-                "a unit over 12 characters",
-                measure("measure", &[("unit", leak(&name_of(13)))]),
-                &["measure-too-long"],
+                (
+                    "a unit over 12 characters",
+                    measure("measure", &[("unit", leak(&name_of(13)))]),
+                    &["measure-too-long"],
+                ),
                 measure("measure", &[("unit", leak(&name_of(12)))]),
             ),
             (
-                "a sample of no cases",
-                measure("reading", &[("sample", "0")]),
-                &["bad-sample"],
+                (
+                    "a sample of no cases",
+                    measure("reading", &[("sample", "0")]),
+                    &["bad-sample"],
+                ),
                 measure("reading", &[("sample", "1")]),
             ),
             (
-                "a sample that is not whole",
-                measure("reading", &[("sample", "\"about 40\"")]),
-                &["bad-sample"],
+                (
+                    "a sample that is not whole",
+                    measure("reading", &[("sample", "\"about 40\"")]),
+                    &["bad-sample"],
+                ),
                 measure("reading", &[("sample", "\"40\"")]),
             ),
             (
-                "a judged day that is not a date",
-                measure("at_least", &[("judged", "January")]),
-                &["bad-date:judged"],
+                (
+                    "a judged day that is not a date",
+                    measure("at_least", &[("judged", "January")]),
+                    &["bad-date:judged"],
+                ),
                 measure("at_least", &[("judged", "2027-01-31")]),
             ),
         ];
-        for (case, refused, expected, neighbour) in cases {
+        for ((case, refused, expected), neighbour) in cases {
             let (codes, claims, _) = on_a_goal(&refused);
             assert_eq!(codes, expected, "{case}");
             assert_eq!(claims.len(), 1, "{case}");

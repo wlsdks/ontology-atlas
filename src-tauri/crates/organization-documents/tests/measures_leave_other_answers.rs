@@ -3,6 +3,11 @@
 //! and after its goal gains a definition, a reading and a target
 //! (`docs/specs/2026-12-05-organization-measures.md`, acceptance criterion 3).
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "this test copies the fixture folder into a temporary one and edits a goal there"
+)]
+
 use std::fs;
 use std::path::Path;
 
@@ -43,20 +48,20 @@ const MEASURE_CLAIMS: &str = r#"  - says: measure
 "#;
 
 fn copy_folder(from: &Path, to: &Path) {
-    for entry in fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
+    for entry in fs::read_dir(from).expect("the fixture folder lists") {
+        let entry = entry.expect("an entry of the fixture folder");
         let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            fs::create_dir_all(&target).unwrap();
+        if entry.path().is_dir() {
+            fs::create_dir_all(&target).expect("a folder is made");
             copy_folder(&entry.path(), &target);
         } else {
-            fs::copy(entry.path(), &target).unwrap();
+            fs::copy(entry.path(), &target).expect("a file is copied");
         }
     }
 }
 
 fn read(root: &Path) -> FolderRead {
-    read_folder(&VaultRoot::open(root).unwrap())
+    read_folder(&VaultRoot::open(root).expect("the copied folder opens"))
 }
 
 /// Every answer but the measures', each as the JSON the app receives.
@@ -65,7 +70,7 @@ fn answers(folder: &FolderRead) -> Vec<(&'static str, String)> {
         "organization/roles/claims-team-lead".to_string(),
         "organization/roles/finance-lead".to_string(),
     ];
-    let json = |value: serde_json::Result<String>| value.unwrap();
+    let json = |value: serde_json::Result<String>| value.expect("every answer is JSON");
     vec![
         (
             "overview",

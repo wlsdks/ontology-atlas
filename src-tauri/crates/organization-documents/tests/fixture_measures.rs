@@ -18,7 +18,8 @@ fn fixture_folder() -> FolderRead {
 }
 
 fn answer() -> serde_json::Value {
-    serde_json::to_value(organization_measures(&fixture_folder(), TODAY)).unwrap()
+    serde_json::to_value(organization_measures(&fixture_folder(), TODAY))
+        .expect("the answer is JSON")
 }
 
 #[test]

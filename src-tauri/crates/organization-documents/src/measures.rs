@@ -963,7 +963,7 @@ mod tests {
         let no_balance = MeasureCaution::NoBalance {
             goal: "Hold payouts".into(),
         };
-        assert_eq!(measure.cautions, [no_balance.clone()]);
+        assert_eq!(measure.cautions, std::slice::from_ref(&no_balance));
         assert_eq!(measure.verdict.kind, Met);
         let pulled = measure_with(&met(), &[payouts(&[pulls_against(GOAL)])]);
         assert_eq!(pulled.cautions, [no_balance]);
