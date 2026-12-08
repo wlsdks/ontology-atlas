@@ -15,7 +15,8 @@ folder is known and Open once one is; a quiet line under the heading links to Me
 needs no folder. New asks the kind: Code, FDE or Empty. Code picks the project and confirms
 `<project>/atlas` (below). FDE and Empty then ask where: the home folder (`~/Ontology Atlas/`,
 no picker) or a chosen empty folder. Open is one header line (Back, the title, help, Browse,
-New) over the recent folders. A row shows its kind's mark, name and kind, the path with the home
+New) over the recent folders. The folder last open leads as a Continue card (its kind, its
+counts as numbers, Open drawn as the primary button) above Other folders. A row shows its kind's mark, name and kind, the path with the home
 folder as `~`, its counts and last opening in one right column, and a remove mark in a fixed
 column; the row itself opens. A launch that finds several folders lands there, and with none
 known Open is the folder picker.

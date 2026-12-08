@@ -12,7 +12,10 @@
   "forget": "목록에서 빼기",
   "forgetFolder": "{name}을 목록에서 빼기",
   "lastOpenBadge": "마지막 사용",
-  "kind": { "code": "코드", "fde": "FDE" },
+  "kind": {
+    "code": "코드",
+    "fde": "FDE"
+  },
   "contents": "문서 {docs}개 · 개념 {concepts}개",
   "contentsUncounted": "아직 세지 않았음",
   "openedAgo": "{when} 열림",
@@ -83,5 +86,11 @@
     "codeFailed": "코드 폴더를 열지 못했어요. 다시 시도해 주세요.",
     "starterFailed": "폴더는 열었지만 시작 파일을 쓰지 못했어요. 설정 › 온톨로지 폴더에서 추가할 수 있어요.",
     "failed": "폴더를 열지 못했어요. 다시 시도해 주세요."
+  },
+  "lead": {
+    "continue": "이어서 열기",
+    "others": "다른 폴더",
+    "statDocs": "문서",
+    "statConcepts": "개념"
   }
 }

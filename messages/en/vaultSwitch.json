@@ -12,7 +12,10 @@
   "forget": "Forget",
   "forgetFolder": "Stop listing {name}",
   "lastOpenBadge": "Last open",
-  "kind": { "code": "Code", "fde": "FDE" },
+  "kind": {
+    "code": "Code",
+    "fde": "FDE"
+  },
   "contents": "{docs, plural, one {# document} other {# documents}} · {concepts, plural, one {# concept} other {# concepts}}",
   "contentsUncounted": "Not counted yet",
   "openedAgo": "opened {when}",
@@ -83,5 +86,11 @@
     "codeFailed": "Could not open the code folder. Try again.",
     "starterFailed": "The folder opened, but its starter files could not be written. Add them from Settings › Ontology folder.",
     "failed": "Could not open the folder. Try again."
+  },
+  "lead": {
+    "continue": "Continue",
+    "others": "Other folders",
+    "statDocs": "{count, plural, one {document} other {documents}}",
+    "statConcepts": "{count, plural, one {concept} other {concepts}}"
   }
 }
