@@ -6,6 +6,9 @@ import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-s
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
 import { PaneNavigationContext, type PaneNavigation } from "@/shared/lib/navigation/pane-link";
+import { FolderCrumbContext, type FolderCrumbPlace } from "@/shared/ui/layout/folder-crumb";
+import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
+import { FolderTitleBar } from "@/shared/ui/layout/page-header-bar";
 import { FolderOpen } from "lucide-react";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -43,7 +46,7 @@ import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, 
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
-import { VaultSwitchRailTile } from "@/features/vault-switch";
+import { VaultSwitchChip } from "@/features/vault-switch";
 import { PickedCodeProjectDialog } from "@/views/first-run";
 import { NewFolderDialog } from "@/widgets/new-folder";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
@@ -83,7 +86,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function ShellColumn({ children }: { children: ReactNode }) {
+  const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
+  /* The switcher's New opens the New steps here: a feature cannot import the widget that holds them. */
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const openNewFolder = useCallback(() => setNewFolderOpen(true), []);
+  const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
+  /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
+  const landOnMap = useCallback(() => void navigate(DESTINATION_ADDRESS.map), [navigate]);
+  const folderCrumb = useCallback(
+    (place: FolderCrumbPlace) => <FolderCrumb place={place} onNew={openNewFolder} />,
+    [openNewFolder],
+  );
   const mapPending = useMapNavigationPending();
   const busy = mapPending !== null;
   const paneNavigation = useMemo<PaneNavigation>(() => ({
@@ -95,6 +109,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
   }), [pathname]);
 
   return (
+    <FolderCrumbContext.Provider value={folderCrumb}>
     <ShellFrame
       rail={<AppNavRailSlot />}
       overlay={<MapNavigationOverlay />}
@@ -114,7 +129,21 @@ function ShellColumn({ children }: { children: ReactNode }) {
         </VaultRouteIdentityBoundary>
       </PaneNavigationContext.Provider>
     </ShellFrame>
+    <NewFolderDialog open={newFolderOpen} onClose={closeNewFolder} onCodeCreated={landOnMap} />
+    </FolderCrumbContext.Provider>
   );
+}
+
+/**
+ * The open folder at the start of the title bar, or on a map's chrome; before a folder is open,
+ * the way to choose one, which only a title bar offers.
+ */
+function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => void }) {
+  const vault = useLocalVault("handle", "manifest", "partialTotal", "status");
+  const hydrated = useHydrated();
+  const opening = vault.status === "opening" || vault.status === "loading";
+  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return place === "bar" ? <NoFolderCrumb /> : null;
+  return <VaultSwitchChip place={place} onNew={onNew} />;
 }
 
 function isLocaleRoot(pathname: string): boolean {
@@ -211,15 +240,21 @@ function VaultOpeningPane({ name, reserveRail, map }: { name: string | null; res
         <div
           aria-hidden
           data-testid="vault-opening-rail-reserve"
-          className="hidden w-[var(--app-nav-rail-width)] shrink-0 border-r border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] lg:block"
-        />
+          className="hidden w-[var(--app-nav-rail-width)] shrink-0 flex-col bg-[color:var(--color-canvas)] lg:flex"
+        >
+          <div className="h-[var(--app-title-bar-height)] shrink-0 border-b border-[color:var(--color-divider)]" />
+          <div className="flex-1 border-r border-[color:var(--color-border-soft)]" />
+        </div>
       ) : null}
-      <div className="relative min-w-0 flex-1">
-        {map ? (
-          <WaitStage mark="orbit" title={tMapEntry("mapComing")} detail={tMapEntry("loadingDetail")} delayed />
-        ) : (
-          <WaitStage mark="mascot" title={name ? t("openingNamed", { name }) : t("openingUnnamed")} delayed />
-        )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <FolderTitleBar />
+        <div className="relative min-h-0 flex-1">
+          {map ? (
+            <WaitStage mark="orbit" title={tMapEntry("mapComing")} detail={tMapEntry("loadingDetail")} delayed />
+          ) : (
+            <WaitStage mark="mascot" title={name ? t("openingNamed", { name }) : t("openingUnnamed")} delayed />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -293,18 +328,11 @@ function AppNavRailSlot() {
   const sourceOnly = desktopWithoutVault && sourceOnlyDestination;
   const shownDestinations = sourceOnly ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations;
   const railHidden = hidden || (!hydrated && isLocaleRoot(pathname)) || (desktopWithoutVault && !sourceOnlyDestination);
-  /* The switcher's New opens the New steps here: a feature cannot import the widget that holds them. */
-  const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const openNewFolder = useCallback(() => setNewFolderOpen(true), []);
-  const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
-  /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
-  const landOnMap = useCallback(() => void navigate(DESTINATION_ADDRESS.map), [navigate]);
 
   return (
     <>
       <WorkRunRail
         meaningRunId={meaningRunId}
-        vaultSlot={desktopWithoutVault ? <NoVaultRailEntry /> : <VaultSwitchRailTile onNew={openNewFolder} />}
         settingsSlot={utilityTier}
         hidden={railHidden}
         contextAddresses={
@@ -322,8 +350,9 @@ function AppNavRailSlot() {
         not. Screens that answer a key themselves claim it (`ShellKeyboardSurfaces`).
       */}
       <ShellKeyboardSurfaces disabled={railHidden} />
+      {/* Without the rail's top cell the window needs another grip. */}
+      {railHidden ? <TitleBarDragStrip /> : null}
       <PickedCodeProjectDialog />
-      <NewFolderDialog open={newFolderOpen} onClose={closeNewFolder} onCodeCreated={landOnMap} />
     </>
   );
 }
@@ -453,13 +482,17 @@ function focusSettingsTrigger() {
   [...triggers].find((trigger) => trigger.getClientRects().length > 0)?.focus();
 }
 
-function NoVaultRailEntry() {
+function NoFolderCrumb() {
   const t = useTranslations("vaultSwitch");
-  return <Link to="/$locale/" data-testid="vault-open-rail-tile" aria-label={t("choose.title")}
-    className={controlClass({ shape: 'card', hoverSurface: 'lift', hoverInk: 'strong', className: 'group mb-2 w-full flex-col gap-1 border-0 px-0 py-1' })}>
-    <span className="flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card border border-[color:var(--color-divider)] text-[color:var(--color-text-secondary)] group-hover:text-[color:var(--color-text-primary)]">
-      <FolderOpen size={ICON_SIZE.md} aria-hidden />
-    </span>
-    <span className="w-full truncate text-center text-[length:var(--app-nav-rail-label-size)] leading-caption text-[color:var(--color-text-secondary)]">{t("choose.openAction")}</span>
-  </Link>;
+  return (
+    <Link
+      to="/$locale/"
+      data-testid="vault-open-chip"
+      aria-label={t("choose.title")}
+      className={controlClass({ shape: "row", size: "sm", tone: "secondary", hoverSurface: "lift", hoverInk: "strong", className: "w-auto gap-1.5" })}
+    >
+      <FolderOpen size={ICON_SIZE.sm} aria-hidden className="shrink-0" />
+      {t("choose.openAction")}
+    </Link>
+  );
 }

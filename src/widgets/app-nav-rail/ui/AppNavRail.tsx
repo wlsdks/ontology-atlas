@@ -50,11 +50,6 @@ import { controlClass } from '@/shared/ui/control-class';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 
 export interface AppNavRailProps {
-  /**
-   * The open folder's identity; the rail carries it because it is the only chrome that survives
-   * route changes.
-   */
-  vaultSlot?: ReactNode;
   settingsSlot?: ReactNode;
   hidden?: boolean;
   contextAddresses?: NavRailContextAddresses | null;
@@ -118,7 +113,6 @@ function rememberRailRouteFocus(
 
 export function AppNavRail({
   contextAddresses,
-  vaultSlot,
   settingsSlot,
   hidden,
   gitDirtyCount = 0,
@@ -193,17 +187,23 @@ export function AppNavRail({
          * Not named for the view transition: in WebKit the root group paints over named groups and
          * blanked the rail; the crossfade captures only the pane.
          */
-        "hidden w-[var(--app-nav-rail-width)] shrink-0 flex-col items-center border-r border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] py-3 lg:flex",
+        "hidden w-[var(--app-nav-rail-width)] shrink-0 flex-col items-center bg-[color:var(--color-canvas)] lg:flex",
         hidden && "lg:hidden",
         className,
       )}
     >
-      {/* Only the destinations pane scrolls; the utility tier never shrinks. */}
       {/*
-       * The vault tile sits outside the scrolling pane so it never scrolls away at the 1040x720
-       * floor.
+       * The rail's share of the title bar: it holds the macOS window buttons and moves the window.
+       * Beside a page's title bar it carries that bar's hairline, so the two read as one bar.
        */}
-      {vaultSlot}
+      <div
+        aria-hidden
+        data-tauri-drag-region=""
+        data-testid="app-nav-rail-title-cell"
+        className="h-[var(--app-title-bar-height)] w-full shrink-0 border-[color:var(--color-divider)] group-has-[[data-page-header-bar]]/shell:border-b"
+      />
+      {/* Only the destinations pane scrolls; the utility tier never shrinks. */}
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center border-r border-[color:var(--color-border-soft)] pt-2 pb-3">
       <nav
         aria-label={t("ariaLabel")}
         className="flex w-full min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"
@@ -337,6 +337,7 @@ export function AppNavRail({
         {/* Only the app runs an agent inside Atlas, so only the app has usage to show. */}
         {desktopRuntime === true ? <AgentUsageTile /> : null}
         {settingsSlot}
+      </div>
       </div>
     </aside>
   );

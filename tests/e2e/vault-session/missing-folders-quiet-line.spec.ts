@@ -157,10 +157,10 @@ test('the review opens without moving its line, and forgets only what is pressed
   );
 });
 
-test('the rail switcher opens the same centred review and hands focus back to its folder tile', async ({ page }) => {
+test('the folder switcher opens the same centred review and hands focus back to its folder chip', async ({ page }) => {
   await page.goto('/en/?guides=off');
   await page.getByTestId('recent-vault-list').getByRole('button', { name: /^Open atlas-vault/ }).click();
-  const tile = page.getByTestId('vault-switch-rail-tile');
+  const tile = page.getByTestId('vault-switch-chip');
   await tile.click();
   const line = page.getByTestId('vault-switch-popover').getByTestId('recent-vault-missing-toggle');
   await expect(line).toBeVisible({ timeout: 30_000 });
