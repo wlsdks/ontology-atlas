@@ -83,7 +83,8 @@ mod tests {
 
     #[test]
     fn the_bar_height_is_the_page_token() {
-        let tokens = include_str!("../../../app/styles/tokens.css");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/styles/tokens.css");
+        let tokens = std::fs::read_to_string(path).expect("app/styles/tokens.css is readable");
         let declared = tokens
             .lines()
             .find_map(|line| line.trim().strip_prefix("--app-title-bar-height:"))
