@@ -476,6 +476,12 @@
    */
   --measure-stage-column: 640px;
   /*
+   * A `FeatureStage` artwork's zoom and the air above its title. A short window shrinks both
+   * (`base-responsive.css`), so the stage's action stays in view down to the 1040x720 window.
+   */
+  --stage-art-zoom: 1;
+  --stage-title-gap: 2.5rem;
+  /*
    * Narrow block of explanatory content in an otherwise empty destination. Distinct from
    * `--git-setup-measure` (520, one task column) and `--measure-stage-column` (640, a whole stage).
    */
