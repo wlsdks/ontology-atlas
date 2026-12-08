@@ -1,6 +1,6 @@
 {
   "name": "ontology-atlas-mcp",
-  "version": "2.10.2",
+  "version": "2.10.3",
   "description": "Gives your AI agent 24 tools (13 read + 11 write) to read and update your codebase's ontology: what the code builds, why it is structured that way, and what a change affects. It is kept as Markdown on your computer; nothing is uploaded.",
   "keywords": [
     "mcp",
