@@ -354,6 +354,13 @@
   --page-max: 1600px;
 
   /*
+   * The one title bar: every workbench page's top row (`PageHeaderBar`) and the rail's top cell. In
+   * the installed app the macOS window buttons sit inside it (`trafficLightPosition` in
+   * `src-tauri/tauri.conf.json` centres them on this height), so it does not scale with the UI.
+   */
+  --app-title-bar-height: 44px;
+
+  /*
    * Atomic values for the gateway grid. In `:root`, not the gateway scope: the gutter is needed from
    * the first frame. Unitless: `read-map-tokens.ts` parses with `parseFloat`, so adding px gives NaN;
    * CSS consumers use `calc(var(...) * 1px)`.

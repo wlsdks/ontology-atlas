@@ -15,6 +15,12 @@
         "label": "main",
         "title": "Ontology Atlas",
         "theme": "Dark",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 11,
+          "y": 14
+        },
         "width": 1512,
         "height": 900,
         "minWidth": 1040,
