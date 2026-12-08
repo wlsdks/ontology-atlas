@@ -223,6 +223,23 @@ test('does not sample outside the viewport for one-pixel edge slivers', async ({
   expect(covered.findings.occluded.map((value: { selector: string }) => value.selector).sort()).toEqual(['body > button#bottom', 'body > button#right']);
 });
 
+test('samples a one-pixel sliver at a scroll edge on its own row, not the cover just below it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setContent(`<style>body{margin:0} #scroller{position:fixed;inset:0 0 57px 0;overflow:auto} #pad{height:842px} button{display:block;width:44px;height:66px} #bar{position:fixed;inset:auto 0 0 0;height:57px;background:red}</style>
+    <div id="scroller"><div id="pad"></div><button id="sliver">S</button></div><div id="bar"></div>`);
+  expect(await page.locator('#sliver').evaluate(element => element.getBoundingClientRect().top)).toBe(842);
+  const clear = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  expect(clear.measuredElements).toBeGreaterThan(0);
+  expect(clear.findings.occluded).toEqual([]);
+  await page.evaluate(() => {
+    const cover = document.createElement('div');
+    cover.style.cssText = 'position:fixed;left:0;top:842px;width:44px;height:1px;background:red;z-index:9';
+    document.body.append(cover);
+  });
+  const covered = await auditPage(page, { width: 390, rampNames: RAMP_NAMES });
+  expect(covered.findings.occluded.map((value: { selector: string }) => value.selector)).toEqual(['body > div#scroller > button#sliver']);
+});
+
 test("the audit CLI measures prepared interactive states and keeps failures blocking", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "atlas-ui-audit-"));
   const setup = path.join(dir, "setup.mjs");
