@@ -55,6 +55,9 @@ export function ConnectionGroup({
   if (rows.length === 0) return null;
   const shown = rows.slice(0, shownReachRows(rows.length, open));
   const hidden = rows.length - shownReachRows(rows.length, false);
+  // The panel's header already counts the relations with no reason; a mark on every row only repeats
+  // it, so rows are marked only where the list mixes the two.
+  const noneHasReason = rows.every((row) => row.links == null && row.reason === null);
   return (
     <ul className={GROUP_ROW_LIST} data-reach-list={groupKey}>
       {shown.map((row) => (
@@ -85,7 +88,7 @@ export function ConnectionGroup({
                 <span aria-hidden="true">{row.links}</span>
                 <span className="sr-only">{`, ${labels.domainLinks(row.links)}`}</span>
               </span>
-            ) : row.reason === null ? (
+            ) : row.reason === null && !noneHasReason ? (
               <span data-reach-no-reason="" className="shrink-0 text-label text-[color:var(--map-panel-text-quaternary)]">
                 {labels.noReason}
               </span>
