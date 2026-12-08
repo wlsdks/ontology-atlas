@@ -56,8 +56,6 @@ export const MOBILE_DESTINATION_IDS = [
   'projects',
 ] as const satisfies ReadonlyArray<DestinationId>;
 
-export type MobileDestinationId = (typeof MOBILE_DESTINATION_IDS)[number];
-
 /**
  * Default addresses. In one place the rail may supply a different one from context
  * (`docs` goes to a project's own workspace inside a project), and there the
