@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import en from "../../../messages/en.json" with { type: 'json' };
 
 import { MEETING_TABLE } from "./meeting-brief-fixture";
 import { bridgeState, FIXTURE_OVERVIEW, FIXTURE_REPORT, NOTHING_TO_REPORT } from "./organization-bridge";
@@ -81,7 +82,7 @@ test.describe("organization report", () => {
     await openDeliverables(page);
     const nothing = page.getByTestId("organization-report-nothing");
     await expect(nothing).toContainText("Nothing to report yet.");
-    await expect(nothing).toContainText("It fills as accounts differ, documents stop matching practice and promises pass their date.");
+    await expect(nothing).toContainText(en.organization.report.nothingBody);
     await expect(page.getByTestId("organization-copy-report")).toHaveCount(0);
 
     await page.reload();
