@@ -113,13 +113,14 @@ plan, the answer's shape and the hand test that set its order live in
   Organization, as short rows.
 - **A calm day**, with nothing new and nothing past due, is one column: one
   sentence, today with the five days after it and each promise named under
-  its day, the seat line, then one line for what to check first (it opens the
+  its day, then one line for what to check first (it opens the
   first risk in place) and the to-ask line of seats. No empty section is
   drawn.
 - **A folder where nothing has been read** (only its template) shows a stage
   that points to Organization, where sources are read; it reads nothing and
   is never called a calm day.
-- **The seat.** Until a seat is chosen one quiet line under the promises asks
+- **The seat.** Until a seat is chosen one quiet line at the right of the
+  page's title asks
   which seat is the person's, with the folder's roles in a list; after, the
   same line names it and changes it. The seat is kept per folder in local
   storage with the app's other preferences
@@ -128,9 +129,10 @@ plan, the answer's shape and the hand test that set its order live in
   to ask: the crate leaves it out of a risk's seats to ask and marks the risk
   as theirs, so a risk only they can move shows no one to ask and offers
   nothing to copy, and To ask and its count per seat call that seat "me".
-- **Layout.** Two columns from 60rem of the page's own width (risks and new at
-  the left; promises, to ask, drafts and sources at the right), one column
-  below it. Rows of a section are one height except a risk's and a
+- **Layout.** Two columns from 60rem of the page's own width (risks, the key
+  to the step marks and new at the left; promises, to ask, drafts and sources
+  at the right), one column below it, where promises, to ask, drafts and
+  sources come right after the risks and new comes last. Rows of a section are one height except a risk's and a
   question's, which grow with their sentence; other text takes at most two
   lines, numbers are tabular, and the arrow keys, Home and End walk the rows
   of a section. Under the left column (and under the list while a risk is
