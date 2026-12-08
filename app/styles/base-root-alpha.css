@@ -301,8 +301,9 @@
     --topology-bottom-tab-surface: #0b0b0a;
     /* 2026-08-06 audit: value was `rgba(255,255,255,0.09)` — the third value **sandwiched between** global `--color-divider` (0.08) and `--color-overlay-3` (0.1). The job of this line is to separate the bar from content, which is the definition of a divider, so it now references the global token. Alpha difference of 0.01 means screen appearance is effectively unchanged. */
     --topology-bottom-tab-border: var(--color-divider);
+    /* The bar's 1px top border sits above its tabs, so the reserve counts it too. */
     --topology-mobile-bottom-tab-reserve: calc(
-      max(var(--topology-bottom-tab-min-height), var(--topology-bottom-tab-content)) +
+      max(var(--topology-bottom-tab-min-height), var(--topology-bottom-tab-content)) + 1px +
         env(safe-area-inset-bottom)
     );
     --topology-shortcuts-help-phone-top: 188px;
