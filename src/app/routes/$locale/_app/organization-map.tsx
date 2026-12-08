@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { OrganizationMapPage } from '@/views/organization-map';
+import { OrganizationOnly } from '../../-site/OrganizationOnly';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -17,9 +18,9 @@ export const Route = createFileRoute('/$locale/_app/organization-map')({
 
 function OrganizationMapRoute() {
   return (
-    <>
+    <OrganizationOnly website="page">
       <ScreenTitle head={head} />
       <OrganizationMapPage />
-    </>
+    </OrganizationOnly>
   );
 }

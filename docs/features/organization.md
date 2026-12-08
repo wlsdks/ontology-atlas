@@ -308,7 +308,7 @@ or to the canvas once the document is gone. A folder with no documents shows a
 stage that offers Add and sends to Organization; a folder that cannot be read says so in one sentence with Read
 again (the reason is not shown), and a re-read that fails keeps the last map
 on screen without saying so;
-a codebase folder answers the address as an unknown one.
+a codebase folder moves to its own map.
 
 ### Find and the way
 
@@ -487,9 +487,8 @@ out.
 
 - **No folder open:** the open-a-folder stage, titled with the page's lede.
 - **Any other folder open** (a codebase folder, reached by switching folders
-  while on this page): one quiet stage, This is a codebase folder. An
-  organization is kept in a folder of its own. It has no action; the page
-  reads nothing and sends nothing there.
+  while on this page): the app moves to that folder's map; the page reads
+  nothing and sends nothing there.
 - **The folder being read:** the shared wait. A read that fails says so, with
   Read again; it is never shown as an empty folder.
 - **No documents and no sources:** a stage that asks for files to be dropped

@@ -16,7 +16,7 @@
   "gap": "{count} places where {left} and {right} disagree",
   "gapSame": "{count} places where {basis, select, written {two documents} said {two people} other {two things you saw}} disagree",
   "paperOutOfDate": "Paper out of date",
-  "drawingCaption": "Places where what is on paper, what people said and what you saw differ. Press a number to list them.",
+  "drawingCaption": "Where On paper, Said and Seen differ. Press a number to list the places.",
   "secondhand": "Secondhand",
   "notKnown": "Not known yet",
   "pastDue": "Past due",

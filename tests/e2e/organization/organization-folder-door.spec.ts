@@ -184,7 +184,7 @@ test.describe("organization folder door", () => {
     await otherContext.close();
   });
 
-  test("switching to a codebase folder on Organization shows one quiet stage, and reads and sends nothing", async ({ page }) => {
+  test("switching to a codebase folder on Organization moves to its map, and reads and sends nothing", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const codebaseRoot = "/Users/probe/storefront";
     await installDesktopRailRuntime(page, {}, undefined, {
@@ -202,12 +202,8 @@ test.describe("organization folder door", () => {
     await chooseDesktopFolder(page, codebaseRoot);
     await page.getByTestId("vault-switch-rail-tile").click();
     await page.getByTestId("vault-switch-pick-other").click();
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "codebase", { timeout: 30_000 });
-    await expect(page).toHaveURL(/\/en\/organization\/$/);
-    const stage = page.getByTestId("organization-codebase-folder");
-    await expect(stage).toContainText("This is a codebase folder.");
-    await expect(stage).toContainText("An organization is kept in a folder of its own.");
-    await expect(stage.getByRole("button")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
+    await expect(page.getByTestId("organization")).toHaveCount(0);
     await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
     expect((await bridgeState(page)).overviewReads.filter((root) => root === codebaseRoot)).toEqual([]);
   });
