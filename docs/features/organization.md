@@ -36,8 +36,10 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   app `/` opens `/today` once the folder holds a document carrying
   one of the seven types, and `/organization`
   while it holds none, so a folder of only broken documents opens where its
-  problems are listed. A codebase folder and the website never show Today:
-  its address answers them with the not-found screen.
+  problems are listed. A codebase folder and the website never show Today,
+  Flow, Measures or Deliverables: in the app their address moves a codebase
+  folder to its map, so switching folders never lands on a dead end, and the
+  website answers with the not-found screen.
 - An empty folder, or no folder, shows the codebase rail.
 
 `g t` goes to Today, `g n` to the Map, `g f` to Flow, `g o` to Organization

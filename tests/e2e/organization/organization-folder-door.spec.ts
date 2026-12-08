@@ -167,10 +167,11 @@ test.describe("organization folder door", () => {
     const codebaseRail = await railOrder(page);
     expect(codebaseRail).not.toContain("organization");
     expect(codebaseRail).not.toContain("today");
-    // Today's address answers a codebase folder with the not-found screen, never a stage of its own.
+    // Today's address moves a codebase folder to its map, never a stage of its own or a dead end.
     await page.goto("/en/today/?guides=off");
+    await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
     await expect(page.getByTestId("today")).toHaveCount(0);
-    await expect(page.getByTestId("not-found-stage")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("not-found-stage")).toHaveCount(0);
 
     // A context of its own: this one already remembers the first folder and would reopen it.
     const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
