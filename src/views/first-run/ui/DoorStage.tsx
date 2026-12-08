@@ -34,7 +34,7 @@ function KindLegend({ counts }: { counts: Record<MapSummaryKind, number> | null 
  * The door's right half: the active recent folder's last map, or on a true first run the example
  * of how a file's `kind:` becomes a shape. The caption names what is drawn; the legend counts it.
  */
-export function DoorStage({ record }: { record: LocalFsHandleRecord | null }) {
+export function DoorStage({ firstRun, record }: { firstRun: boolean; record: LocalFsHandleRecord | null }) {
   const t = useTranslations('firstRun');
   const tSwitch = useTranslations('vaultSwitch');
   const tKinds = useTranslations('kinds');
@@ -45,7 +45,7 @@ export function DoorStage({ record }: { record: LocalFsHandleRecord | null }) {
     <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--door-stage-grid-dot)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(closest-side,black_55%,transparent)]" />
   );
 
-  if (!record) {
+  if (firstRun) {
     /* Example names: the project and the element are identifiers, so only the two concepts are translated. */
     const domain = t('example.domainName');
     const capability = t('example.capabilityName');
@@ -74,8 +74,18 @@ export function DoorStage({ record }: { record: LocalFsHandleRecord | null }) {
     );
   }
 
+  /* Folders are known but no row is active yet (their reachability is still asked, or all are gone): the bare plate. */
+  if (!record) {
+    return (
+      <section data-testid="door-stage" data-stage-state="waiting" aria-label={t('stage.tip')} className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--door-stage-surface)]">
+        {plate}
+      </section>
+    );
+  }
+
   const key = recentVaultRowKey(record);
-  const counted = typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
+  /* Dated only when there is a picture: a record without one has no last map to date. */
+  const counted = picture && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
   const facts = [
     record.desktopRootPath ? displayFolderPath(record.desktopRootPath) : null,
     counted ? t('stage.lastMap', { when: tSwitch(`age.${counted.key}`, { count: counted.count }) }) : null,

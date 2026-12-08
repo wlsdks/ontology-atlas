@@ -510,6 +510,51 @@ describe('FirstRunPage', () => {
       expect(screen.getByTestId('first-run-organization')).toHaveFocus();
     });
 
+    it('never shows the first-run example to a person with known folders, even before a row is active', () => {
+      mocks.vault.recentVaults = [folder('atlas')];
+
+      render(<FirstRunPage />);
+
+      expect(screen.getByTestId('door-stage')).not.toHaveAttribute('data-stage-state', 'example');
+      expect(screen.queryByTestId('kind-example-stage')).toBeNull();
+    });
+
+    it('a folder with no map picture yet dates no last map beside its note', async () => {
+      mocks.vault.recentVaults = [folder('atlas')];
+
+      render(<FirstRunPage />);
+
+      await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder'));
+      expect(screen.getByTestId('door-stage')).toHaveTextContent('stage.noPicture');
+      expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
+    });
+
+    it('removing a row hands focus to the next row, and the last one to Browse', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old'), folder('atlas-new')];
+      mocks.vault.forgetRecent = vi.fn(async (record: { name: string }) => {
+        mocks.vault.recentVaults = mocks.vault.recentVaults.filter((known) => (known as { name: string }).name !== record.name);
+      });
+      const { rerender } = render(<FirstRunPage />);
+      const forgetRow = async (index: number) => {
+        fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[index]);
+        await waitFor(() => expect(mocks.vault.forgetRecent).toHaveBeenCalled());
+        mocks.vault.forgetRecent.mockClear();
+        rerender(<FirstRunPage />);
+      };
+
+      await forgetRow(1);
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(2));
+      expect(screen.getAllByTestId('recent-vault-open')[1]).toHaveFocus();
+      expect(screen.getAllByTestId('recent-vault-name')[1]).toHaveTextContent('atlas-new');
+
+      await forgetRow(1);
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(1));
+      expect(screen.getAllByTestId('recent-vault-open')[0]).toHaveFocus();
+
+      await forgetRow(0);
+      await waitFor(() => expect(screen.getByTestId('first-run-open')).toHaveFocus());
+    });
+
     it('shows no folder list on a genuine first run', () => {
       mocks.vault.recentVaults = [];
 

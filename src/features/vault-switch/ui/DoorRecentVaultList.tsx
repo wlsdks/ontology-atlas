@@ -64,6 +64,22 @@ export function DoorRecentVaultList({
   const fallback = defaultActiveRow(listed);
   const activeListed = listed.some((row) => row.key === activeKey);
 
+  /* A removed row hands focus to the row that took its place, or the one above. */
+  const refocusRowAt = useRef<number | null>(null);
+  const listedKeys = listed.map((row) => row.key).join('\n');
+  useEffect(() => {
+    const at = refocusRowAt.current;
+    if (at === null) return;
+    refocusRowAt.current = null;
+    const buttons = listRef.current?.querySelectorAll<HTMLElement>('[data-testid="recent-vault-open"]:not([disabled])');
+    const next = buttons && buttons.length > 0 ? buttons[Math.min(at, buttons.length - 1)] : listRef.current?.querySelector<HTMLElement>('button:not([disabled])');
+    next?.focus({ preventScroll: true });
+  }, [listedKeys]);
+  const forgetListed = (record: LocalFsHandleRecord) => {
+    refocusRowAt.current = listed.findIndex((row) => row.record === record);
+    onForget(record);
+  };
+
   /* Once the list knows which folders open, the stage starts on the default row. */
   useEffect(() => {
     if (!activeListed && fallback) onActiveChange(fallback.record);
@@ -91,7 +107,7 @@ export function DoorRecentVaultList({
           busy={busy}
           onActive={onActiveChange}
           onOpen={onOpen}
-          onForget={onForget}
+          onForget={forgetListed}
           t={t}
         />
       ))}

@@ -40,7 +40,10 @@ The picture comes from the folder's recent record (decision
 It is written with the counts at each read, at most 200 concepts and 300
 relations, under 4 KB. It is dropped when the folder leaves the list. A record
 from before it shows the legend's kinds, a dimmed placeholder and a note that
-the map shows after one more opening, never an error.
+the map shows after one more opening, never an error. Such a record names no last-map date. While the
+list is still checking which folders open, or when every known folder is gone,
+the stage is a bare plate, never the first-run example. The picture follows the
+folder while it is open: a rename or move rewrites it when it changes.
 
 **On a true first run**, with no folder known, New comes above Open, with Code
 leading. The stage shows a marked example of how four Markdown files become

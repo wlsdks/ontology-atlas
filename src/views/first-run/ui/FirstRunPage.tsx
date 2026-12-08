@@ -62,6 +62,19 @@ export function FirstRunPage() {
   const activeRecord = knownFolders.find((record) => recentVaultRowKey(record) === activeKey) ?? null;
   const activate = useCallback((record: LocalFsHandleRecord) => setActiveKey(recentVaultRowKey(record)), []);
 
+  /* Removing the last folder turns the door to its first-run face; focus goes to its Browse. */
+  const firstRunBrowse = useRef<HTMLButtonElement>(null);
+  const browseAfterLastForget = useRef(false);
+  useEffect(() => {
+    if (!firstRun || !browseAfterLastForget.current) return;
+    browseAfterLastForget.current = false;
+    firstRunBrowse.current?.focus({ preventScroll: true });
+  }, [firstRun]);
+  const forgetFolder = (record: LocalFsHandleRecord) => {
+    browseAfterLastForget.current = knownFolders.length === 1;
+    void vault.forgetRecent(record);
+  };
+
   /* FDE and Empty ask where in place of the pane's commands; Back lands on the card that led there. */
   const [placing, setPlacing] = useState<NewFolderPlacedKind | null>(null);
   const cardRefs = useRef<Partial<Record<DoorStarter, HTMLButtonElement | null>>>({});
@@ -155,6 +168,7 @@ export function FirstRunPage() {
     <section aria-labelledby="door-open-heading" className="grid gap-1.5">
       <h2 id="door-open-heading" className={cn(SECTION_HEADING, "flex h-7 items-center")}>{t("openShortTitle")}</h2>
       <button
+        ref={firstRunBrowse}
         type="button"
         data-testid="first-run-open"
         onClick={() => void handleOpen()}
@@ -194,7 +208,7 @@ export function FirstRunPage() {
         busy={busy}
         onActiveChange={activate}
         onOpen={(record) => void vault.openRecent(record)}
-        onForget={(record) => void vault.forgetRecent(record)}
+        onForget={forgetFolder}
         onForgetAll={(records) => void vault.forgetRecent(records)}
         onLocate={() => void handleOpen()}
       />
@@ -244,7 +258,7 @@ export function FirstRunPage() {
       </div>
 
       <div className="flex min-w-0 flex-1 max-lg:hidden">
-        <DoorStage record={firstRun ? null : activeRecord} />
+        <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} />
       </div>
 
       <BuildFromCodeConfirmDialog build={flow.codeProject} />
