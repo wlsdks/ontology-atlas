@@ -27,7 +27,7 @@ describe('MapEntryLoadingVisual', () => {
     expect(cluster.querySelectorAll('.map-wait-point').length).toBeGreaterThan(0);
     expect(cluster.querySelectorAll('.map-wait-orbit').length).toBeGreaterThan(0);
     expect(screen.queryByRole('progressbar')).toBeNull();
-    expect(screen.queryByTestId('brand-waiting-mark')).toBeNull();
+    expect(screen.queryByTestId('ontology-reading-mark')).toBeNull();
     expect(status).toHaveTextContent('지도를 불러오는 중이에요.');
   });
 });

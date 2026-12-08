@@ -218,7 +218,7 @@ function VaultOpeningPane({ name, reserveRail, map }: { name: string | null; res
         {map ? (
           <WaitStage mark="orbit" title={tMapEntry("mapComing")} detail={tMapEntry("loadingDetail")} delayed />
         ) : (
-          <WaitStage mark="mascot" title={name ? t("openingNamed", { name }) : t("openingUnnamed")} delayed />
+          <WaitStage mark="reading" title={name ? t("openingNamed", { name }) : t("openingUnnamed")} delayed />
         )}
       </div>
     </div>

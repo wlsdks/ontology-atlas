@@ -428,7 +428,7 @@ export function ChangeBriefingPage() {
     <div ref={digestRef} hidden={view !== 'digest'} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       {view === 'digest' && periodBar}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
-        <WaitStage mark="mascot" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
+        <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}
       {view === 'digest' && digestStatus && digestStatus !== 'loading' && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>

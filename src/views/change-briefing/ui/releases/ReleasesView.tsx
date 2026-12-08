@@ -139,7 +139,7 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
   const selected = reading.selected;
   const data = reading.span;
   const range = useMemo(() => data ? spanRange(data) : null, [data]);
-  if (selected === undefined) return <div className="relative min-h-60"><WaitStage mark="mascot" delayed title={briefing('loading')} /></div>;
+  if (selected === undefined) return <div className="relative min-h-60"><WaitStage mark="reading" delayed title={briefing('loading')} /></div>;
   const heading = selected ? selected.release.names : [t('unreleased')];
   const sinceValue = reading.sinceChoice ?? spanStart(reading)?.release.names[0] ?? '';
   const sinceOptions = [
@@ -161,7 +161,7 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
       </div>
     </header>
     {selected?.placement === 'off' && <p className="text-body text-[color:var(--color-text-secondary)]">{t('offBranch', { branch })}</p>}
-    {reading.spanLoading && <div className="relative min-h-60"><WaitStage mark="mascot" delayed data-testid="release-waiting" title={briefing('loading')} /></div>}
+    {reading.spanLoading && <div className="relative min-h-60"><WaitStage mark="reading" delayed data-testid="release-waiting" title={briefing('loading')} /></div>}
     {status && <section role="status" className="space-y-3 py-6">
       <h3 className="text-title font-[var(--font-weight-strong)]">{briefing(status)}</h3>
       <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={reading.refresh}>{status === 'stale' ? briefing('refresh') : briefing('retry')}</Button>

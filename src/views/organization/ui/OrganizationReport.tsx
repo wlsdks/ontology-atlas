@@ -72,7 +72,7 @@ export function OrganizationReport({
     );
   }
   if (stage === 'reading' || !report) {
-    return <WaitStage mark="mascot" delayed data-testid="organization-report-loading" className={PAGE_WAIT_LIFT} title={t('view.report')} />;
+    return <WaitStage mark="reading" delayed data-testid="organization-report-loading" className={PAGE_WAIT_LIFT} title={t('view.report')} />;
   }
   if (stage === 'nothing') {
     return (

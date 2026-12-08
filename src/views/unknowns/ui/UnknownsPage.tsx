@@ -286,7 +286,7 @@ export function UnknownsPage() {
         <div className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
-              mark="mascot"
+              mark="reading"
               delayed
               data-testid="unknowns-loading"
               className={PAGE_WAIT_LIFT}
