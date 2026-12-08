@@ -15,7 +15,7 @@ async function openDockWithFailingStart(page: Page, startError: string, runtimeI
   await seedFirstRunSeen(page);
   await installLibraryWorkHarness(page, { startError, runtimeId });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
+  await page.getByTestId('first-run-open').click();
   /*
    * ⚠️ **Opening a folder lands on the map, and the walk has to wait for it.** Navigating
    * straight to the Library raced the vault opening: on the static export the goto won often

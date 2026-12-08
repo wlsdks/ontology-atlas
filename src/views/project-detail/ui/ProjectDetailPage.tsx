@@ -188,7 +188,7 @@ function ProjectDetailLoading() {
   return (
     <ProjectDetailShell fillsHeight>
       <div className={cn(PAGE_STAGE_FILL, "relative")}>
-        <WaitStage mark="mascot" delayed data-testid="project-detail-loading" className={PAGE_WAIT_LIFT} title={t("stateLoadingTitle")} />
+        <WaitStage mark="reading" delayed data-testid="project-detail-loading" className={PAGE_WAIT_LIFT} title={t("stateLoadingTitle")} />
       </div>
     </ProjectDetailShell>
   );

@@ -30,17 +30,6 @@ describe('MapPane', () => {
     expect(screen.getByTestId('app-settings-map-drag-speed-1')).toBeInTheDocument();
   });
 
-  it('reads the frame meter On before Off and turns it on', () => {
-    render(<MapPane />);
-    const options = screen.getByTestId('app-settings-frame-meter-switch').querySelectorAll('[role="radio"]');
-    expect([...options].map((option) => option.textContent)).toEqual([
-      'nav.settingsMenu.frameMeterOn',
-      'nav.settingsMenu.frameMeterOff',
-    ]);
-    fireEvent.click(options[0]!);
-    expect(options[0]).toHaveAttribute('aria-checked', 'true');
-  });
-
   it('passes the INDEX choice back to the screen that owns it', () => {
     const onIndexCollapsedChange = vi.fn();
     render(<MapPane screenControls={{ indexCollapsed: false, onIndexCollapsedChange }} />);

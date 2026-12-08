@@ -21,7 +21,7 @@ export function RouteLoadingFallback({embedded=false}:{embedded?:boolean}={}) {
       // Viewport height belongs to the shell; a page root only fills its slot.
       className="relative h-full min-h-full flex-1 bg-[color:var(--color-canvas)]"
     >
-      <WaitStage mark="mascot" title={t('surfaceLoading')} delayed />
+      <WaitStage mark="reading" title={t('surfaceLoading')} delayed />
     </Container>
   );
 }

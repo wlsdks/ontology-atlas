@@ -251,6 +251,7 @@ export function UnknownsPage() {
             : 'rows';
   const hasRows = state === 'rows';
 
+  const showSettle = batch.length > 0 || blockedReason !== null;
   return (
     <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
@@ -267,26 +268,29 @@ export function UnknownsPage() {
           title={t('title')}
           actions={hasRows ? (
             <>
-              <Button variant="outline" size="sm" data-testid="unknowns-copy-questions" disabled={counts.forYou === 0} onClick={() => void copyQuestions()} className="atlas-touch-floor">
+              {/* With nothing left to read, settling has no work, so the questions to ask lead instead. */}
+              <Button variant={showSettle ? 'outline' : 'primary'} size="sm" data-testid="unknowns-copy-questions" disabled={counts.forYou === 0} onClick={() => void copyQuestions()} className="atlas-touch-floor">
                 {t('copyQuestions')}
               </Button>
-              <Button
-                size="sm"
-                data-testid="unknowns-settle"
-                disabled={blockedReason !== null || batch.length === 0}
-                aria-describedby={blockedReason ? 'unknowns-settle-blocked' : undefined}
-                onClick={startSettle}
-                className="atlas-touch-floor"
-              >
-                {t('settle')}
-              </Button>
+              {showSettle ? (
+                <Button
+                  size="sm"
+                  data-testid="unknowns-settle"
+                  disabled={blockedReason !== null || batch.length === 0}
+                  aria-describedby={blockedReason ? 'unknowns-settle-blocked' : undefined}
+                  onClick={startSettle}
+                  className="atlas-touch-floor"
+                >
+                  {t('settle')}
+                </Button>
+              ) : null}
             </>
           ) : null}
         />
         <div className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
-              mark="mascot"
+              mark="reading"
               delayed
               data-testid="unknowns-loading"
               className={PAGE_WAIT_LIFT}

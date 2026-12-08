@@ -31,7 +31,7 @@ async function openFolder(page: Page, vectors: LibraryVectorsScript = {}, choice
   }
   const harness = await installLibraryWorkHarness(page, { files: FILES, vectors });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open (?:a|my) folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByRole('heading', { name: 'Map', exact: true })).toBeVisible();
   return harness;
 }

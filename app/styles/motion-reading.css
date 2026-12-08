@@ -1,0 +1,264 @@
+@layer base {
+  /*
+   * Ontology reading mark (`src/shared/ui/marks/ontology-reading/`). One entrance inside
+   * `--motion-choreography`, then a loop on six `--motion-expressive` steps: four hops of one
+   * light, one step each, then the hub's bloom and a rest. A hop's keyframes span 1/6 of the loop.
+   * Loops run only under data-reading-motion='running'; the still frame is the base style.
+   */
+  .motion-reading {
+    --reading-lead: var(--route-loading-delay, 0ms);
+    --reading-loop-start: calc(var(--reading-lead) + var(--motion-choreography));
+    --reading-period: calc(var(--motion-expressive) * 6);
+  }
+
+  .motion-reading-node,
+  .motion-reading-ring,
+  .motion-reading-halo {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .motion-reading-edge,
+  .motion-reading-trace {
+    transform-box: fill-box;
+    transform-origin: 0 50%;
+  }
+
+  .motion-reading-pulse,
+  .motion-reading-ring,
+  .motion-reading-trace {
+    opacity: 0;
+  }
+
+  .motion-reading-halo {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+
+  .motion-reading[data-reading-motion='still'] .motion-reading-halo {
+    opacity: 0.85;
+    transform: none;
+  }
+
+  .motion-reading[data-reading-motion='still'] .motion-reading-trace[data-reading-still] {
+    opacity: 0.7;
+  }
+
+  .motion-reading-star {
+    opacity: 0.45;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .motion-reading-node {
+      animation:
+        motionReadingPlace var(--motion-slow) var(--motion-ease-place) both,
+        motionReadingFade var(--motion-base) var(--motion-ease) both;
+      animation-delay: calc(var(--reading-lead) + var(--motion-fast) * var(--reading-order));
+      animation-play-state: paused;
+    }
+
+    .motion-reading-edge {
+      animation: motionReadingDraw var(--motion-slow) var(--motion-ease) both;
+      animation-delay: calc(var(--reading-lead) + var(--motion-settle) + var(--motion-fast) * var(--reading-order));
+      animation-play-state: paused;
+    }
+
+    .motion-reading-halo-in {
+      animation: motionReadingFade var(--motion-expressive) var(--motion-ease) both;
+      animation-delay: var(--reading-lead);
+      animation-play-state: paused;
+    }
+
+    .motion-reading-pulse {
+      animation: motionReadingHop var(--reading-period) ease-in-out infinite;
+      animation-delay: calc(var(--reading-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-play-state: paused;
+    }
+
+    .motion-reading-trace {
+      animation: motionReadingTrace var(--reading-period) ease-in-out infinite;
+      animation-delay: calc(var(--reading-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-play-state: paused;
+    }
+
+    .motion-reading-ring {
+      animation: motionReadingRing var(--reading-period) ease-in-out infinite;
+      animation-delay: calc(var(--reading-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-play-state: paused;
+    }
+
+    .motion-reading-halo {
+      animation: motionReadingBloom var(--reading-period) ease-in-out infinite;
+      animation-delay: var(--reading-loop-start);
+      animation-play-state: paused;
+    }
+
+    .motion-reading-star {
+      animation: motionReadingTwinkle var(--reading-period) ease-in-out infinite;
+      animation-delay: calc(var(--motion-expressive) * var(--reading-order) * -1);
+      animation-play-state: paused;
+    }
+
+    .motion-reading[data-reading-motion='running'] .motion-reading-node,
+    .motion-reading[data-reading-motion='running'] .motion-reading-edge,
+    .motion-reading[data-reading-motion='running'] .motion-reading-halo-in,
+    .motion-reading[data-reading-motion='running'] .motion-reading-pulse,
+    .motion-reading[data-reading-motion='running'] .motion-reading-trace,
+    .motion-reading[data-reading-motion='running'] .motion-reading-ring,
+    .motion-reading[data-reading-motion='running'] .motion-reading-halo,
+    .motion-reading[data-reading-motion='running'] .motion-reading-star {
+      animation-play-state: running;
+    }
+
+    .motion-reading[data-reading-motion='still'] :is(
+      .motion-reading-node,
+      .motion-reading-edge,
+      .motion-reading-halo-in,
+      .motion-reading-pulse,
+      .motion-reading-trace,
+      .motion-reading-ring,
+      .motion-reading-halo,
+      .motion-reading-star
+    ) {
+      animation-name: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .motion-reading-halo {
+      opacity: 0.85;
+      transform: none;
+    }
+
+    .motion-reading-trace[data-reading-still] {
+      opacity: 0.7;
+    }
+  }
+
+  @keyframes motionReadingPlace {
+    from {
+      transform: translate(var(--reading-from-x, 0), var(--reading-from-y, 0)) scale(0.55);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes motionReadingFade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes motionReadingDraw {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  /*
+   * The light leaves its concept, crosses the relation and fades into the next one as it slows;
+   * the next hop's light rises from the same concept, so the hand-over reads as one light.
+   */
+  @keyframes motionReadingHop {
+    0% {
+      transform: translateX(0);
+      opacity: 0;
+      animation-timing-function: ease-in-out;
+    }
+    5% {
+      opacity: 1;
+      animation-timing-function: ease-in-out;
+    }
+    11.5% {
+      opacity: 1;
+      animation-timing-function: ease-in-out;
+    }
+    16.667%,
+    100% {
+      transform: translateX(var(--reading-run));
+      opacity: 0;
+    }
+  }
+
+  /* The relation lights behind the light, on the same curve, then dims over two steps. */
+  @keyframes motionReadingTrace {
+    0% {
+      transform: scaleX(0);
+      opacity: 0.85;
+      animation-timing-function: ease-in-out;
+    }
+    16.667% {
+      transform: none;
+      opacity: 0.85;
+    }
+    45%,
+    100% {
+      transform: none;
+      opacity: 0;
+    }
+  }
+
+  /* A ring leaves the concept the light reaches, taking over its brightness as it fades. */
+  @keyframes motionReadingRing {
+    0%,
+    13% {
+      transform: scale(0.9);
+      opacity: 0;
+      animation-timing-function: ease-out;
+    }
+    20% {
+      opacity: 0.45;
+      animation-timing-function: ease-in-out;
+    }
+    45%,
+    100% {
+      transform: scale(1.5);
+      opacity: 0;
+    }
+  }
+
+  /* The hub's halo breathes and blooms when the light comes home at step four. */
+  @keyframes motionReadingBloom {
+    0% {
+      transform: scale(0.9);
+      opacity: 0.55;
+      animation-timing-function: ease-in-out;
+    }
+    33% {
+      transform: scale(0.95);
+      opacity: 0.6;
+      animation-timing-function: ease-in-out;
+    }
+    66.667% {
+      transform: scale(0.9);
+      opacity: 0.55;
+      animation-timing-function: ease-out;
+    }
+    73% {
+      transform: scale(1.14);
+      opacity: 1;
+      animation-timing-function: ease-in-out;
+    }
+    100% {
+      transform: scale(0.9);
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes motionReadingTwinkle {
+    0%,
+    100% {
+      opacity: 0.2;
+    }
+    50% {
+      opacity: 0.75;
+    }
+  }
+}

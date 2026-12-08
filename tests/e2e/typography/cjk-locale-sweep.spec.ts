@@ -16,7 +16,7 @@ const VIEWPORTS = [
 ] as const;
 
 const ROUTES = ['topology', 'library', 'docs', 'architecture', 'agents', 'git', 'projects', 'download', 'no-such-page'] as const;
-const SETTINGS_PANES = ['screen', 'map', 'expand', 'footprint', 'notify', 'agents', 'privacy', 'workspace', 'about'] as const;
+const SETTINGS_PANES = ['screen', 'map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced'] as const;
 
 const SHOTS = process.env.E2E_SWEEP_SHOTS;
 

@@ -20,5 +20,13 @@
   "guidesCaption": "샘플을 둘러볼 때 폴더 여는 방법을 한 번 자동으로 안내해요. 폴더 버튼으로는 언제든 직접 열 수 있어요.",
   "guidesAutoLabel": "폴더 시작 안내 자동 표시",
   "guidesOn": "켬",
-  "guidesOff": "끔"
+  "guidesOff": "끔",
+  "launchLabel": "앱을 열 때",
+  "launchCaption": "Atlas를 열면 어떤 온톨로지 폴더로 시작할지 정해요.",
+  "launchKeywords": "시작, 실행, 마지막 폴더, 자동으로 열기",
+  "launch": {
+    "several": "여럿이면 묻기",
+    "last": "마지막 폴더",
+    "ask": "항상 묻기"
+  }
 }

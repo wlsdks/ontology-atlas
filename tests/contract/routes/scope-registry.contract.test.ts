@@ -163,6 +163,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   // the person opens another folder on the same computer.
   { key: "ontology-atlas:compile-brain", kind: "storage", scope: "global", note: "which side to run compilation on" },
   { key: "ontology-atlas:guide-auto-start:v1", kind: "storage", scope: "global", note: "tour auto-start preference" },
+  { key: "ontology-atlas:launch-folder:v1", kind: "storage", scope: "global", note: "which folder the app opens at launch" },
   { key: "demo:audience-plain:v1", kind: "storage", scope: "global", note: "plain-language register preference" },
   { key: "demo:left-panel-collapsed:v2", kind: "storage", scope: "global", note: "left panel collapsed preference" },
   { key: "demo:index-panel-collapsed:v1", kind: "storage", scope: "global", note: "INDEX collapsed preference" },

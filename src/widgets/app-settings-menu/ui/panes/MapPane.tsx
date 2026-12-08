@@ -1,11 +1,9 @@
 import { useTranslations } from 'use-intl';
-import {
-  useFrameMeter,
-  writeFrameMeter,
-} from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { CanvasBackgroundPicker } from '../pane-settings/appearance-pickers';
+import { ExpandSettings } from '../pane-settings/ExpandSettings';
+import { FootprintSettings } from '../pane-settings/FootprintSettings';
 import { MapSpeedSettings } from '../pane-settings/MapSpeedSettings';
-import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { SegmentSwitch, SettingsGroup, SettingsGroupHeading, SettingsRow } from '../settings-primitives';
 
 export interface MapPaneScreenControls {
   indexCollapsed: boolean;
@@ -14,9 +12,9 @@ export interface MapPaneScreenControls {
 
 export function MapPane({ screenControls }: { screenControls?: MapPaneScreenControls }) {
   const t = useTranslations('nav.settingsMenu');
-  const frameMeter = useFrameMeter();
   return (
-    <SettingsGroup testId="app-settings-map-group">
+    <div className="grid min-w-0 gap-6">
+    <SettingsGroup label={t('mapGroups.canvas')} testId="app-settings-map-group">
       <CanvasBackgroundPicker settingId="canvas-background" />
       <MapSpeedSettings />
       {screenControls ? (
@@ -38,24 +36,16 @@ export function MapPane({ screenControls }: { screenControls?: MapPaneScreenCont
           }
         />
       ) : null}
-      <SettingsRow
-        settingId="frame-meter"
-        testId="app-settings-frame-meter"
-        label={t('frameMeterLabel')}
-        caption={t('frameMeterCaption')}
-        control={
-          <SegmentSwitch
-            ariaLabel={t('frameMeterLabel')}
-            testId="app-settings-frame-meter-switch"
-            value={frameMeter}
-            onChange={writeFrameMeter}
-            options={[
-              { value: true, label: t('frameMeterOn') },
-              { value: false, label: t('frameMeterOff') },
-            ]}
-          />
-        }
-      />
     </SettingsGroup>
+    <section aria-label={t('mapGroups.expand')} className="grid min-w-0 gap-2">
+      <SettingsGroupHeading label={t('mapGroups.expand')} />
+      <ExpandSettings />
+    </section>
+    <section aria-label={t('mapGroups.footprint')} className="grid min-w-0 gap-2">
+      <SettingsGroupHeading label={t('mapGroups.footprint')} />
+      <p className="text-body text-[color:var(--color-text-tertiary)]">{t('mapGroups.footprintCaption')}</p>
+      <FootprintSettings />
+    </section>
+    </div>
   );
 }

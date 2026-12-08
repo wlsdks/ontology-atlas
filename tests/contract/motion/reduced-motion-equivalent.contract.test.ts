@@ -9,6 +9,10 @@ import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 const CSS = readGlobalCss();
 
+/** Every part of the ontology reading mark shares one reduced equivalent: its composed still frame. */
+const READING_MARK_STILL =
+  "Part of the ontology reading mark in a WaitStage, declared only inside no-preference. Under reduced motion the constellation stands drawn and settled with one relation lit and the hub's halo at rest; the stage's title carries the wait. ontology-reading-mark.test.tsx checks the still frame.";
+
 /**
  * Animated classes are extracted from the CSS; any not mentioned in the reduced block must be recorded
  * here with its reason, so a new surface defaults to red.
@@ -17,6 +21,14 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
   "atlas-moru-greeting": "The finite welcome becomes the neutral seal pose; the folder title, picker and keyboard actions remain unchanged.",
   "automation-dial-hand":
     "The automations stage's cadence hand sweeping its dial. Under reduced motion the artwork never applies the class: the hand rests on the run mark beside one proposal waiting in the tray, and the stage's text carries the schedule. AutomationScheduleArtwork.test.tsx checks the class is absent.",
+  "motion-reading-node": READING_MARK_STILL,
+  "motion-reading-edge": READING_MARK_STILL,
+  "motion-reading-halo-in": READING_MARK_STILL,
+  "motion-reading-halo": READING_MARK_STILL,
+  "motion-reading-pulse": READING_MARK_STILL,
+  "motion-reading-trace": READING_MARK_STILL,
+  "motion-reading-ring": READING_MARK_STILL,
+  "motion-reading-star": READING_MARK_STILL,
   "map-wait-orbit": "The loading scene's decorative orbit travel stops under reduced motion. The stationary planes, core, live status, and return action remain; map-navigation-wait.spec.ts checks every orbit's animation and transform.",
   "atlas-waiting-mark":
     "The native character remains visible beside the parent's unchanged status and Stop action; reduced motion removes the decorative frame steps and hops.",

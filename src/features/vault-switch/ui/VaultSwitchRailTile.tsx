@@ -11,7 +11,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
-import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
+import { recentVaultRowKey, type RecentVaultRow, displayFolderPath } from '../lib/recent-vault-row';
 import { measureSwitcherPlacement, type SwitcherPlacement } from '../lib/switcher-placement';
 import { MissingFolderReviewDialog } from './MissingFolderGroup';
 import { RecentVaultList } from './RecentVaultList';
@@ -228,7 +228,9 @@ export function VaultSwitchRailTile({ onNew }: { onNew?: () => void } = {}) {
     lastAccessedAt: 0,
   });
   // The name the folder was saved under, which a map made inside a code project takes from it.
-  const name = vault.recentVaults.find((record) => recentVaultRowKey(record) === currentKey)?.name ?? handle.name;
+  const currentRecord = vault.recentVaults.find((record) => recentVaultRowKey(record) === currentKey);
+  const name = currentRecord?.name ?? handle.name;
+  const kind = currentRecord?.folderKind ?? null;
   const alternatives = vault.recentVaults.filter(
     (record) => recentVaultRowKey(record) !== currentKey,
   );
@@ -298,12 +300,17 @@ export function VaultSwitchRailTile({ onNew }: { onNew?: () => void } = {}) {
       >
         <div>
         {/* The current folder, then New and Open in the File-menu order, above the list so a long list never hides them. */}
-        <p className="truncate px-3 pt-0.5 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-          {name}
+        <p className="flex min-w-0 items-center gap-1.5 px-3 pt-0.5">
+          <span className="min-w-0 truncate text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{name}</span>
+          {kind ? (
+            <span data-testid="vault-switch-current-kind" className="shrink-0 rounded-micro border border-[color:var(--color-border-soft)] px-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
+              {t(`kind.${kind}`)}
+            </span>
+          ) : null}
         </p>
         {path ? (
-          <p className="truncate px-3 pb-1 font-mono text-caption text-[color:var(--color-text-quaternary)]">
-            {path}
+          <p title={path} className="truncate px-3 pb-1 font-mono text-caption text-[color:var(--color-text-quaternary)]">
+            {displayFolderPath(path)}
           </p>
         ) : null}
         <div className="my-1.5 h-px bg-[color:var(--color-divider)]" aria-hidden />

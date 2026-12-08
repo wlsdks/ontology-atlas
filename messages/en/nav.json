@@ -79,26 +79,24 @@
       "reset": "Reset to defaults"
     },
     "section": {
-      "screen": "Screen · language",
+      "screen": "General",
       "map": "Map",
-      "expand": "Expand",
-      "footprint": "History",
       "notify": "Notifications",
       "agents": "Agents",
       "privacy": "Privacy · data",
       "workspace": "Ontology folder",
-      "about": "About"
+      "about": "About",
+      "advanced": "Advanced"
     },
     "sectionPurpose": {
-      "screen": "Language, view mode, text size and icons for every screen. Saved on this computer; every folder uses it.",
-      "map": "What lies behind the map and how fast it moves under your hand. Saved on this computer; every folder uses it.",
-      "expand": "How collapsed groups open on the map. The map follows right away. Saved on this computer.",
-      "footprint": "Each concept you open gets a number in the order you opened it, and light runs along each line in the direction you went. Saved on this computer.",
-      "notify": "What the app shows and tells you while an agent works. Saved on this computer.",
-      "agents": "How agent pages land, and where coding agents, models and MCP servers are set up. Saved on this computer.",
-      "privacy": "Outbound transfers, the allow list and saved settings, all on this computer.",
-      "workspace": "The ontology folder you opened and what it keeps. Files in .ontology-atlas/ move with the folder; Git leaves them out by default.",
-      "about": "The current version, what changed, and troubleshooting."
+      "screen": "Language, the folder to start with, view mode, text size and icons.",
+      "map": "The map’s background, movement speed, expanding and the path you walked.",
+      "notify": "What agents show and tell you while they work.",
+      "agents": "How agents write documents, plus coding agents, models and MCP.",
+      "privacy": "What leaves this computer, and its record.",
+      "workspace": "The open ontology folder and the files inside it.",
+      "about": "Version, updates and help.",
+      "advanced": "Measuring tools and what you need to report a problem."
     },
     "frameMeterLabel": "FPS meter",
     "frameMeterCaption": "Shows frames per second and the worst stall on the map. Off by default: nothing is measured while it is off.",
@@ -176,6 +174,15 @@
       "computer": "This computer",
       "folder": "This folder",
       "app": "App"
+    },
+    "mapGroups": {
+      "canvas": "Canvas",
+      "expand": "Expanding",
+      "footprint": "The path you walked",
+      "footprintCaption": "Concepts you open are numbered in order, and light flows along the lines you travelled."
+    },
+    "advancedGroups": {
+      "display": "Display"
     }
   },
   "primaryAriaLabel": "Primary menu",
