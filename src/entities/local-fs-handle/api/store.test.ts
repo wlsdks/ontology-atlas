@@ -226,7 +226,7 @@ describe('recordLocalFsHandleContents', () => {
         lastAccessedAt: 1,
       });
 
-      await recordLocalFsHandleContents({ docCount: 232, conceptCount: 41 });
+      await recordLocalFsHandleContents({ docCount: 232, conceptCount: 41, folderKind: null });
 
       // The chooser reads the recent list while settings read the `current` record.
       const current = await getLocalFsHandle();
@@ -241,7 +241,7 @@ describe('recordLocalFsHandleContents', () => {
 
   it('does nothing when there is no such record', async () => {
       // A count for an unstored folder would invent a chooser entry nobody opened.
-      await recordLocalFsHandleContents({ docCount: 5, conceptCount: 2 });
+      await recordLocalFsHandleContents({ docCount: 5, conceptCount: 2, folderKind: null });
 
     expect(await getLocalFsHandle()).toBeUndefined();
     expect(await listRecentLocalFsHandles()).toEqual([]);
@@ -272,7 +272,7 @@ describe('the recent list survives concurrent writers', () => {
     });
     const touch = touchLocalFsHandle();
     await started;
-    const count = recordLocalFsHandleContents({ docCount: 10, conceptCount: 3 });
+    const count = recordLocalFsHandleContents({ docCount: 10, conceptCount: 3, folderKind: null });
     release();
     await Promise.all([touch, count]);
     const stored = await getLocalFsHandle();
