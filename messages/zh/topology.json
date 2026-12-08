@@ -262,6 +262,7 @@
     "emptyHint": "没有匹配的概念",
     "segmentAll": "全部",
     "segmentRecent": "近 {days} 天 · {count}",
+    "segmentRecentAll": "近 {days} 天 · 全部",
     "segmentRecentAria": "只看最近改动的概念",
     "windowChipAuto": "自动",
     "windowChipDays": "{days} 天",

@@ -118,7 +118,7 @@ export async function touchLocalFsHandle(
 
 /** Writes folder contents to both the record and its recent entry, which different screens read; no-op without a record. */
 export async function recordLocalFsHandleContents(
-  contents: { docCount: number; conceptCount: number },
+  contents: { docCount: number; conceptCount: number; folderKind: 'code' | 'fde' | null },
   id: string = CURRENT_LOCAL_FS_HANDLE_ID,
 ): Promise<void> {
   return queueHandleWrite(async () => {
@@ -128,6 +128,7 @@ export async function recordLocalFsHandleContents(
       ...existing,
       docCount: contents.docCount,
       conceptCount: contents.conceptCount,
+      folderKind: contents.folderKind ?? undefined,
       countedAt: Date.now(),
     };
     await idbSet(recordKey(id), next);

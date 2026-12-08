@@ -147,7 +147,7 @@ With reduced motion the dimming is instant and the lines appear drawn.
 | On a seat | {count} to ask · {days} days past due |
 | Folded header | {count} seats |
 | Seat action | Add to the meeting |
-| Legend entries | Accounts differ · Paper only · Ended · No holder on file · Past due |
+| Legend entries | Accounts differ · Only on paper · Ended · No holder on file · Past due |
 
 ## What the command answers
 
@@ -238,3 +238,4 @@ only the grouping.
 - 2026-12-04: after the screen was built and looked at: days past due carry their unit, the
   rest legend names the goal strip's marks, an open room's tiles fill its width, and top-level
   rooms are dealt into columns by weight so no column stands half empty.
+- 2026-12-08: the legend says "Only on paper", the words the flow uses for the same thing.

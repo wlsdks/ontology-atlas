@@ -456,6 +456,7 @@ describe('useLocalVaultInternal launch path', () => {
       expect(store.recordLocalFsHandleContents).toHaveBeenCalledWith({
         docCount: 2,
         conceptCount: 1,
+        folderKind: 'code',
       }),
     );
   });

@@ -14,9 +14,9 @@
   "said": "说法",
   "seen": "所见",
   "gap": "{left} 与 {right} 不一致的地方 {count} 处",
-  "gapSame": "{name} 之间不一致的地方 {count} 处",
-  "paperOutOfDate": "与实际不符的文档",
-  "drawingCaption": "文档、人们说的和亲眼所见不一致的地方",
+  "gapSame": "{basis, select, written {文档} said {说法} other {所见}} 之间不一致的地方 {count} 处",
+  "paperOutOfDate": "过时的文档",
+  "drawingCaption": "文档、人们说的和亲眼所见不一致的地方。按下数字可列出它们。",
   "secondhand": "转述",
   "notKnown": "尚不知道的事",
   "pastDue": "逾期的承诺",
@@ -102,7 +102,7 @@
     "addToMeeting": "加入会前准备",
     "legend": {
       "differs": "说法不一",
-      "paperOnly": "只在文件里",
+      "paperOnly": "仅文档",
       "ended": "已不存在",
       "noHolder": "没有担任者记录",
       "pastDue": "逾期的承诺",
@@ -178,7 +178,7 @@
       "values": "从 {from} 的 {baseline} 到 {to} 的 {latest}",
       "byBasis": "{baselineBasis}{baseline}（{from}），{latestBasis}{latest}（{to}）",
       "basis": {
-        "written": "文件上是",
+        "written": "文档上是",
         "said": "口头上是",
         "seen": "亲眼看到的是"
       },
@@ -489,7 +489,7 @@
       "paper": "文档",
       "said": "说法",
       "seen": "所见",
-      "unsettled": "仍有分歧",
+      "unsettled": "说法不一",
       "gone": "已消失的位置",
       "unknown": "尚不清楚",
       "unsupported": "无依据"
@@ -768,7 +768,7 @@
       "firm": "亲眼看到，或从两处以上听到",
       "stated": "来自一份文档或当事席位本身",
       "thin": "只从别处听过一次，或已过时",
-      "differ": "说法不一致",
+      "differ": "有两种以上不同的回答",
       "notKnown": "没有人说过"
     }
   },
@@ -776,7 +776,7 @@
     "firm": "牢靠",
     "stated": "一般",
     "thin": "薄弱",
-    "differ": "有出入",
+    "differ": "说法不一",
     "why": {
       "differ": "说法不一致：{answers}",
       "fresh": "{voices} 个来源，最新为 {date}",

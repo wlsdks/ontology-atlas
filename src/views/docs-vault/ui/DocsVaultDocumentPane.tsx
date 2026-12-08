@@ -103,8 +103,10 @@ export function DocsVaultDocumentPane({
   const localVault = useLocalVaultState('agentActivityStatus', 'selfEditTimestamps');
   const { saveDoc } = useLocalVaultActions();
   const backlinkSources = manifest.backlinkSources?.[selectedDoc.slug] ?? [];
+  // The header's Map action already opens a concept on the map; the strip offers it only where the
+  // header has none, so one document never shows two links to the same place.
   const mapDeeplinkForSelectedDoc =
-    topologyAddressForDoc(selectedDoc) ?? ontologyAddressForDoc(selectedDoc);
+    topologyAddressForDoc(selectedDoc) ? null : ontologyAddressForDoc(selectedDoc);
   const filePath = (
     <p data-testid="docs-editor-path" className="min-w-0 flex-auto truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
       <span>{splitVaultSlugPath(selectedDoc.slug).dir}</span>

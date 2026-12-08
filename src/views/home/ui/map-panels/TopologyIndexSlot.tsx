@@ -230,12 +230,16 @@ export function TopologyIndexSlot({
                     segmentAll: t("index.segmentAll"),
                     // Shows the adaptive window's span; while Git is dating documents it names
                     // itself and claims nothing.
+                    // When every concept changed in the window (a fresh or just-cloned folder) the count
+                    // singles nothing out, so the tab says so instead of repeating the total.
                     segmentRecent: recentChanges.reading
                       ? t("controls.spotlightLabel")
-                      : t("index.segmentRecent", {
-                          count: recentChanges.recentNodeIds.size,
-                          days: recentChanges.windowDays,
-                        }),
+                      : recentChanges.recentNodeIds.size > 0 && recentChanges.recentNodeIds.size >= topologyTotalNodes
+                        ? t("index.segmentRecentAll", { days: recentChanges.windowDays })
+                        : t("index.segmentRecent", {
+                            count: recentChanges.recentNodeIds.size,
+                            days: recentChanges.windowDays,
+                          }),
                     segmentRecentAria: t("index.segmentRecentAria"),
                     recentEmptyHint: recentChanges.reading
                       ? ""

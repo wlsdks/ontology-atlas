@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, Map as MapIcon, Search } from 'lucide-react';
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { appLocaleOf } from '@/i18n/locales';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { requestSearchOpen } from '@/shared/lib/keyboard/surface-requests';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { controlClass } from '@/shared/ui/control-class';
 import { Button, buttonVariants } from '@/shared/ui/controls/button';
@@ -52,12 +54,15 @@ function NotFoundBody() {
     };
   }, []);
 
-  const openSearchOnHome = () => {
+  const { pathname } = useCommittedAddress();
+  // Here when the shell carries the search; otherwise on the map, which opens it on arrival.
+  const openSearch = () => {
+    if (requestSearchOpen()) return;
     try {
       window.sessionStorage.setItem('demo:open-search', '1');
     } catch {
     }
-    goHome();
+    void navigate({ to: '/$locale/topology/', params });
   };
 
   const goBack = () => {
@@ -85,6 +90,40 @@ function NotFoundBody() {
     );
   }
 
+  if (desktop) {
+    return (
+      <TerminalState
+        testId="not-found-stage"
+        tone="neutral"
+        size="pane"
+        figure={<BrandPortrait expression="curious" />}
+        eyebrow={t('label')}
+        title={t('appTitle')}
+        body={t('appBody')}
+        detail={(
+          <code data-testid="not-found-address" className="inline-block max-w-full truncate rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-2 py-0.5 font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
+            {safeDecode(pathname)}
+          </code>
+        )}
+        actions={(
+          <>
+            {/* Through `cn`, or the base transparent border wins over the variant's by CSS order. */}
+            <Link to="/$locale/topology/" params={params} data-testid="not-found-map" className={cn(buttonVariants({ variant: 'primary' }))}>
+              <MapIcon size={ICON_SIZE.md} aria-hidden />
+              {t('map')}
+            </Link>
+            <Button type="button" variant="outline" onClick={openSearch} data-testid="not-found-search">
+              <Search size={ICON_SIZE.md} aria-hidden />
+              {t('search')}
+              <kbd className="ml-1 font-sans text-label leading-label text-[color:var(--color-text-tertiary)]">⌘K</kbd>
+            </Button>
+            {previous}
+          </>
+        )}
+      />
+    );
+  }
+
   return (
     <TerminalState
       testId="not-found-stage"
@@ -93,21 +132,9 @@ function NotFoundBody() {
       eyebrow={t('label')}
       title={t('title')}
       body={t('body')}
-      chrome={desktop ? null : <GatewayNav />}
+      chrome={<GatewayNav />}
       actions={
-        desktop ? (
-          <>
-            <Button type="button" variant="primary" onClick={openSearchOnHome}>
-              <Search size={ICON_SIZE.md} aria-hidden />
-              {t('findByProject')}
-            </Button>
-            {/* Through `cn`, or the base transparent border wins over the variant's by CSS order. */}
-            <Link to="/$locale/" params={params} className={cn(buttonVariants({ variant: 'outline' }))}>
-              {t('home')}
-            </Link>
-            {previous}
-          </>
-        ) : (
+        (
           <>
             <Link to="/$locale/" params={params} className={cn(buttonVariants({ variant: 'primary' }))}>
               {t('home')}
@@ -116,9 +143,18 @@ function NotFoundBody() {
           </>
         )
       }
-      footer={desktop ? null : <WebDestinations />}
+      footer={<WebDestinations />}
     />
   );
+}
+
+/** The address as the person typed or followed it; a malformed escape stays as it came. */
+function safeDecode(pathname: string): string {
+  try {
+    return decodeURI(pathname);
+  } catch {
+    return pathname;
+  }
 }
 
 /**

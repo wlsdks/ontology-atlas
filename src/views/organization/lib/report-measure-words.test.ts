@@ -39,7 +39,7 @@ describe("a measure's line in the report", () => {
 
   it('says a said baseline and a written latest value each with its basis, never as a change between them', () => {
     const accounts = { baseline: { value: 42, when: '2026-11-24', basis: 'said' as const }, latest: { value: 38, when: '2026-12-02', basis: 'written' as const }, unit: null };
-    expect(say(accounts).values).toBe('Said: 42 (2026-11-24). Written: 38 (2026-12-02).');
+    expect(say(accounts).values).toBe('Said: 42 (2026-11-24). On paper: 38 (2026-12-02).');
     const korean = words(ko as typeof en, 'ko');
     expect(reportMeasureWords({ ...LINE, ...accounts }, korean.t, korean.tMeasures, format).values).toBe('말로는 42(2026-11-24), 문서로는 38(2026-12-02)');
     // The neighbour: two written values are one account over time.

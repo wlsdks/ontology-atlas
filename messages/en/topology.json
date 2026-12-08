@@ -262,6 +262,7 @@
     "emptyHint": "No concepts match",
     "segmentAll": "All",
     "segmentRecent": "Last {days}d · {count}",
+    "segmentRecentAll": "Last {days}d · all",
     "segmentRecentAria": "Narrow the map to recently changed concepts",
     "windowChipAuto": "Auto",
     "windowChipDays": "{days}d",

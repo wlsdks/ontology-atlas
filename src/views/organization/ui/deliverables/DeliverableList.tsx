@@ -33,8 +33,11 @@ export function MarkStrip({ deliverable }: { deliverable: Deliverable }) {
   return (
     <span aria-hidden data-testid="deliverable-strip" data-lines={lines.length} className="flex min-w-0 flex-1 items-end justify-end gap-px overflow-hidden">
       {lines.map((line, index) => (
-        <span key={index} data-mark={line.mark ?? 'none'} className="relative flex h-3.5 w-0.5 flex-none flex-col justify-end">
-          {isFlagged(line) ? <span className="absolute -top-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-[color:var(--color-organization-past-due)]" /> : null}
+        <span key={index} data-mark={line.mark ?? 'none'} className="flex h-3.5 w-0.5 flex-none flex-col items-center justify-between">
+          {/* The flag keeps a row of its own above the tick, so the two colours never touch. */}
+          <span className="flex h-0.5 w-0.5 justify-center">
+            {isFlagged(line) ? <span className="size-1 flex-none -translate-y-0.5 rounded-full bg-[color:var(--color-organization-past-due)]" /> : null}
+          </span>
           <span className={cn('h-2.5 w-full rounded-full', line.mark ? MARK_TICK[line.mark] : 'bg-[color:var(--color-divider)]')} />
         </span>
       ))}

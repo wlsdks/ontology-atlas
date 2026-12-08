@@ -134,9 +134,9 @@ afterEach(() => {
 });
 
 describe("ProjectSelectorPage", () => {
-  it("with at most one project the page is a stage", () => {
+  it("with one project the cards start under the bar, not centred on a stage", () => {
     renderPage();
-    expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "stage");
+    expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "list");
   });
 
   it("while a local folder opens it shows a centred wait, not the empty tile", () => {

@@ -4673,7 +4673,7 @@ Used by:
   serde_core (Erick Tryzelaar, David Tolnay)
   serde_derive (Erick Tryzelaar, David Tolnay)
   serde_derive_internals (Erick Tryzelaar, David Tolnay)
-  serde_json (Erick Tryzelaar, David Tolnay)
+  serde_json
   serde_repr (David Tolnay)
   servo_arc (The Servo Project Developers)
   simd_cesu8 (Sean C. Roach)

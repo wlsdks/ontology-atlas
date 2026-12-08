@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import ko from "../../../../messages/ko.json";
 
+const shell = vi.hoisted(() => ({ desktop: false }));
+vi.mock("@/shared/lib/desktop-shell/desktop-shell", () => ({ isDesktopShell: () => shell.desktop }));
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
@@ -30,6 +32,7 @@ function renderRouteError(digest?: string) {
 }
 
 afterEach(() => {
+  shell.desktop = false;
   window.history.pushState({}, "", "/");
 });
 
@@ -41,12 +44,24 @@ describe("terminal state screens", () => {
     expect(document.documentElement.lang).toBe("ko");
   });
 
-  it("on the web the one primary is home, and project search is not offered", () => {
+  it("on the web the one primary is home, and the app's map and search are not offered", () => {
     window.history.pushState({}, "", "/ko/nope-xyz/");
     render(<NotFoundScreen standaloneMessages={notFoundMessages} />);
     const home = screen.getByRole("link", { name: ko.notFound.home });
     expect(home.className).toMatch(/color-indigo-brand/u);
-    expect(screen.queryByText(ko.notFound.findByProject)).toBeNull();
+    expect(screen.queryByTestId("not-found-map")).toBeNull();
+    expect(screen.queryByTestId("not-found-search")).toBeNull();
+  });
+
+  it("in the app the 404 names the address it could not show and offers the map and search", () => {
+    shell.desktop = true;
+    window.history.pushState({}, "", "/ko/nope/");
+    render(<NotFoundScreen standaloneMessages={notFoundMessages} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(ko.notFound.appTitle);
+    expect(screen.getByTestId("not-found-address")).toHaveTextContent("/nope");
+    expect(screen.getByTestId("not-found-map").getAttribute("href")).toMatch(/\/topology\/?$/u);
+    expect(screen.getByTestId("not-found-search")).toBeInTheDocument();
+    expect(screen.queryByTestId("not-found-destinations")).toBeNull();
   });
 
   it("on the web the 404 links to the download page and the guide, labelled in the URL's locale", () => {
