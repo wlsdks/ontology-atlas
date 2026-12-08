@@ -9,6 +9,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { MOTION } from '@/shared/motion';
 import { IconButton } from '@/shared/ui/controls/controls';
+import { buttonVariants } from '@/shared/ui/controls/button';
 import {
   buildRecentVaultRows,
   canOpenReachability,
@@ -34,6 +35,7 @@ export function RecentVaultList({
   onForgetAll,
   onLocate,
   emphasis = false,
+  leadCurrent = false,
   scroll = 'contained',
   onReviewMissing,
   footnote,
@@ -51,6 +53,8 @@ export function RecentVaultList({
   onLocate?: () => void;
   /** The chooser's one accent stroke; the rail switcher leaves it off. */
   emphasis?: boolean;
+  /** Wide only: the folder last open leads as a Continue card above the others. */
+  leadCurrent?: boolean;
   /** The viewport chooser fills its allocated space; popovers retain their compact cap. */
   scroll?: 'page' | 'contained' | 'viewport';
   /** Opens the review of the folders that are gone in a dialog the caller owns; without it the list owns one. */
@@ -96,24 +100,24 @@ export function RecentVaultList({
   /* Nothing is drawn until the probe answers, so the first frame is the real shape. */
   if (!reachability || rows.length === 0) return null;
   const wide = scroll !== 'contained';
+  const lead = leadCurrent && wide
+    ? listed.find((row) => row.isCurrent && canOpenReachability(row.reachability))
+    : undefined;
+  const rest = lead ? listed.filter((row) => row !== lead) : listed;
+  const restEmpty = rest.length === 0 && missing.length === 0;
 
-  return (
+  const panelClass = cn(
+    'grid border bg-[color:var(--color-panel)]',
+    wide ? 'rounded-card' : 'rounded-chip',
+    emphasis ? 'border-[color:var(--color-indigo-accent-a50)]' : 'border-[color:var(--color-border-soft)]',
+  );
+  const scrollClass = cn(
+    scroll === 'contained' && 'max-h-[var(--recent-vault-list-max-h)] overflow-y-auto overscroll-contain',
+    scroll === 'viewport' && 'min-h-0 auto-rows-max overflow-y-auto overscroll-contain',
+  );
+  const items = (
     <>
-      <div
-        ref={listRef}
-        data-testid="recent-vault-list"
-        className={cn(
-          'grid border bg-[color:var(--color-panel)]',
-          scroll !== 'contained' ? 'rounded-card' : 'rounded-chip',
-          scroll === 'contained' && 'max-h-[var(--recent-vault-list-max-h)] overflow-y-auto overscroll-contain',
-          scroll === 'viewport' && 'min-h-0 auto-rows-max overflow-y-auto overscroll-contain',
-          emphasis
-            ? 'border-[color:var(--color-indigo-accent-a50)]'
-            : 'border-[color:var(--color-border-soft)]',
-          className,
-        )}
-      >
-        {listed.map((row, index) => wide ? (
+        {rest.map((row, index) => wide ? (
           <WideRecentVaultRow
             key={row.key}
             row={row}
@@ -144,7 +148,7 @@ export function RecentVaultList({
         <MissingFolderGroup
           rows={missing}
           wide={wide}
-          divided={listed.length > 0}
+          divided={rest.length > 0}
           busy={busy}
           nowMs={nowMs}
           onReview={onReviewMissing}
@@ -153,7 +157,26 @@ export function RecentVaultList({
           onLocate={onLocate}
           t={t}
         />
-      </div>
+    </>
+  );
+
+  return (
+    <>
+      {lead ? (
+        // The lead and the others scroll as one list, so the screen around them stays fixed.
+        <div ref={listRef} data-testid="recent-vault-list" className={cn('grid gap-2', scrollClass, className)}>
+          <LeadRecentVaultCard row={lead} nowMs={nowMs} busy={busy} onOpen={onOpen} t={t} />
+          {restEmpty ? null : (
+            <p className="mt-3 px-1 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('lead.others')}</p>
+          )}
+          {/* Kept mounted when empty, so the missing-folder dialog can still exit. */}
+          <div className={cn(panelClass, restEmpty && 'hidden')}>{items}</div>
+        </div>
+      ) : (
+        <div ref={listRef} data-testid="recent-vault-list" className={cn(panelClass, scrollClass, className)}>
+          {items}
+        </div>
+      )}
       {footnote}
     </>
   );
@@ -175,6 +198,111 @@ function noticeFor(
 }
 
 const KIND_ICON = { code: Code2, fde: Building2 } as const;
+
+/**
+ * The folder last open, as the screen's lead: most launches reopen it, so it is one large press
+ * with its counts as numbers and the Open action drawn as the primary button.
+ */
+function LeadRecentVaultCard({
+  row,
+  nowMs,
+  busy,
+  onOpen,
+  t,
+}: {
+  row: RecentVaultRow;
+  nowMs: number;
+  busy: boolean;
+  onOpen: (record: LocalFsHandleRecord) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const age = computeEditAge(row.lastAccessedAt, nowMs);
+  const openedLabel = t('openedAgo', { when: t(`age.${age.key}`, { count: age.count }) });
+  const contents = row.counts
+    ? t('contents', { docs: row.counts.docCount, concepts: row.counts.conceptCount })
+    : t('contentsUncounted');
+  const notice = noticeFor(row.reachability, t);
+  const KindIcon = row.kind ? KIND_ICON[row.kind] : Folder;
+  const openAriaLabel = [
+    t('openFolder', { name: row.name }),
+    row.kind ? t(`kind.${row.kind}`) : null,
+    t('lead.continue'),
+    row.path,
+    contents,
+    openedLabel,
+    notice?.text,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const stat = (value: number, label: string) => (
+    <span className="flex items-baseline gap-1.5">
+      <span className="text-title leading-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">{value}</span>
+      <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{label}</span>
+    </span>
+  );
+
+  return (
+    <div data-testid="recent-vault-row" data-reachability={row.reachability} data-current="true" data-lead="true">
+      <button
+        type="button"
+        data-testid="recent-vault-open"
+        onClick={() => onOpen(row.record)}
+        disabled={busy}
+        aria-label={openAriaLabel}
+        className={controlClass({
+          shape: 'row',
+          stacked: true,
+          hoverSurface: 'lift',
+          className: 'group relative grid w-full grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-5 py-5 text-left',
+        })}
+      >
+        {/* One light behind the mark: the card the screen points at. */}
+        <span aria-hidden className="pointer-events-none absolute -left-16 -top-20 size-64 bg-[radial-gradient(closest-side,var(--color-indigo-a14),transparent)]" />
+        <span className="relative flex size-12 items-center justify-center rounded-card border border-[color:var(--color-indigo-line-a32)] bg-[color:var(--color-indigo-a14)] text-[color:var(--color-indigo-pale-a94)]">
+          <KindIcon size={ICON_SIZE.lg} aria-hidden />
+        </span>
+        <span className="relative grid min-w-0 gap-1">
+          <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('lead.continue')}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span data-testid="recent-vault-name" className="min-w-0 break-all text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+              {row.name}
+            </span>
+            {row.kind ? (
+              <span data-testid="recent-vault-kind" data-kind={row.kind} className="shrink-0 rounded-micro border border-[color:var(--color-border-soft)] px-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
+                {t(`kind.${row.kind}`)}
+              </span>
+            ) : null}
+          </span>
+          {row.path ? (
+            <span title={row.path} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
+              {displayFolderPath(row.path)}
+            </span>
+          ) : null}
+        </span>
+        <span aria-hidden className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'pointer-events-none relative')}>
+          {t('open')}
+        </span>
+        <span className="relative col-start-2 col-end-4 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+          {row.counts ? (
+            <>
+              {stat(row.counts.docCount, t('lead.statDocs', { count: row.counts.docCount }))}
+              {stat(row.counts.conceptCount, t('lead.statConcepts', { count: row.counts.conceptCount }))}
+            </>
+          ) : (
+            <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{contents}</span>
+          )}
+          <span className="text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]">{openedLabel}</span>
+          {notice ? (
+            <span data-testid={`recent-vault-notice-${row.reachability}`} className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-amber-source-text-a85)]">
+              <notice.Icon size={ICON_SIZE.sm} aria-hidden className="shrink-0" />
+              {notice.text}
+            </span>
+          ) : null}
+        </span>
+      </button>
+    </div>
+  );
+}
 
 /**
  * The chooser's row, read like a table: the kind's mark, name and kind, the path under it, what it

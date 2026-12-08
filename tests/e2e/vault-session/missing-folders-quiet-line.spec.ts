@@ -109,9 +109,8 @@ test('the chooser lists live folders first and the gone ones as one line, drawn 
   await expect(rows.getByTestId('recent-vault-name')).toHaveText(['atlas-vault', 'atlas-notes']);
   const group = page.getByTestId('recent-vault-missing-group');
   await expect(group).toHaveAttribute('data-count', '3');
-  expect(await list.evaluate((el) => el.lastElementChild?.getAttribute('data-testid'))).toBe(
-    'recent-vault-missing-group',
-  );
+  // The gone folders close the list, after every live row.
+  expect(await group.evaluate((el) => el.nextElementSibling === null && el.parentElement!.closest('[data-testid=recent-vault-list]') !== null)).toBe(true);
   // One control for three gone folders, and no removal offered until the review is opened.
   await expect(group.locator('button')).toHaveCount(1);
 

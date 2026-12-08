@@ -309,20 +309,21 @@ describe('RecentVaultList gathers missing folders at the end', () => {
   });
 });
 
-describe('the rail label keeps the end of the name', () => {
+describe('the rail label keeps both ends of the name', () => {
   it('leaves a short name whole', () => {
     expect(railLabel('atlas')).toBe('atlas');
   });
 
-  it('trims the head, because sibling folders differ in the tail', () => {
-    // Head truncation would render sibling names identically.
+  it('cuts the middle, keeping the head that names it and the tail where siblings differ', () => {
+    expect(railLabel('atlas-vault')).toBe('atla\u2026ault');
     const a = railLabel('ontology-atlas');
     const b = railLabel('ontology-atlas-old');
-    // The two must not render identically - that is the defect being prevented.
+    // Sibling names must not render identically - that is the defect being prevented.
     expect(a).not.toBe(b);
-    // Each keeps its own tail, so what is on screen is the distinguishing end.
-    expect('ontology-atlas'.endsWith(a.replace(/^\u2026/, ''))).toBe(true);
-    expect('ontology-atlas-old'.endsWith(b.replace(/^\u2026/, ''))).toBe(true);
+    for (const [name, label] of [['ontology-atlas', a], ['ontology-atlas-old', b]]) {
+      const [head, tail] = label.split('\u2026');
+      expect(name.startsWith(head) && name.endsWith(tail)).toBe(true);
+    }
     expect(a.length).toBeLessThanOrEqual(RAIL_LABEL_MAX_CHARS);
     expect(b.length).toBeLessThanOrEqual(RAIL_LABEL_MAX_CHARS);
     // The rendered check is in `tests/e2e/vault-session/vault-launch-chooser.spec.ts`.

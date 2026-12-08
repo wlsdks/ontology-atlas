@@ -12,7 +12,10 @@
   "forget": "削除",
   "forgetFolder": "{name}を一覧から外す",
   "lastOpenBadge": "前回",
-  "kind": { "code": "コード", "fde": "FDE" },
+  "kind": {
+    "code": "コード",
+    "fde": "FDE"
+  },
   "contents": "文書{docs}件 · 概念{concepts}件",
   "contentsUncounted": "未集計",
   "openedAgo": "最終オープン：{when}",
@@ -83,5 +86,11 @@
     "codeFailed": "コードのフォルダを開けませんでした。もう一度お試しください。",
     "starterFailed": "フォルダは開きましたが、スターターファイルを書き込めませんでした。設定 › オントロジーフォルダから追加してください。",
     "failed": "フォルダを開けませんでした。もう一度お試しください。"
+  },
+  "lead": {
+    "continue": "続きから開く",
+    "others": "ほかのフォルダ",
+    "statDocs": "文書",
+    "statConcepts": "概念"
   }
 }

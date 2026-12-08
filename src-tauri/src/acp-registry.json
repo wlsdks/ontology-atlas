@@ -1,7 +1,7 @@
 {
   "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
   "registryVersion": "1.0.0",
-  "npmDependencyCutoff": "2026-12-05T16:13:31.271Z",
+  "npmDependencyCutoff": "2026-12-08T02:48:38.607Z",
   "agents": [
     {
       "id": "claude-acp",
@@ -15,7 +15,7 @@
       "cli": "claude",
       "launch": {
         "kind": "npx",
-        "package": "@agentclientprotocol/claude-agent-acp@0.115.0",
+        "package": "@agentclientprotocol/claude-agent-acp@0.115.1",
         "args": []
       }
     },
@@ -153,7 +153,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@tencent-ai/codebuddy-code@2.189.0",
+        "package": "@tencent-ai/codebuddy-code@2.190.0",
         "args": [
           "--acp"
         ]
@@ -276,7 +276,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "dimcode@0.5.36",
+        "package": "dimcode@0.5.38",
         "args": [
           "acp"
         ]
@@ -350,7 +350,7 @@
       "cli": "gemini",
       "launch": {
         "kind": "npx",
-        "package": "@google/gemini-cli@0.72.0",
+        "package": "@google/gemini-cli@0.72.1",
         "args": [
           "--acp"
         ]
@@ -368,9 +368,27 @@
       "cli": "copilot",
       "launch": {
         "kind": "npx",
-        "package": "@github/copilot@1.0.121",
+        "package": "@github/copilot@1.0.122",
         "args": [
           "--acp"
+        ]
+      }
+    },
+    {
+      "id": "gitlab-duo",
+      "name": "GitLab Duo",
+      "description": "Use the GitLab Duo CLI as a coding agent in your editor (experimental)",
+      "website": "https://docs.gitlab.com/user/gitlab_duo_cli/use/#use-the-gitlab-duo-cli-in-an-acp-client",
+      "license": "MIT",
+      "verified": false,
+      "icon": "/acp-icons/gitlab-duo.svg",
+      "brandInk": null,
+      "cli": null,
+      "launch": {
+        "kind": "binary",
+        "command": "duo-darwin-arm64",
+        "args": [
+          "acp"
         ]
       }
     },
@@ -436,7 +454,7 @@
       "cli": "grok",
       "launch": {
         "kind": "npx",
-        "package": "@xai-official/grok@1.0.105",
+        "package": "@xai-official/grok@1.0.107",
         "args": [
           "agent",
           "stdio"
@@ -547,7 +565,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@moonshot-ai/kimi-code@2.9.0",
+        "package": "@moonshot-ai/kimi-code@2.9.1",
         "args": [
           "acp"
         ]
@@ -583,7 +601,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@minimax-ai/code-acp@0.8.3",
+        "package": "@minimax-ai/code-acp@0.8.5",
         "args": [
           "acp"
         ]
@@ -741,7 +759,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@qoder-ai/qodercli@1.1.106",
+        "package": "@qoder-ai/qodercli@1.1.107",
         "args": [
           "--acp"
         ]
@@ -759,7 +777,7 @@
       "cli": "qwen",
       "launch": {
         "kind": "npx",
-        "package": "@qwen-code/qwen-code@0.29.4",
+        "package": "@qwen-code/qwen-code@0.29.6",
         "args": [
           "--acp",
           "--experimental-skills"
