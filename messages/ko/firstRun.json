@@ -1,12 +1,9 @@
 {
-  "eyebrow": "시작하기",
-  "title": "마크다운 폴더를 열어 지도로 보세요",
-  "subtitle": "이 Mac의 마크다운 폴더를 열면 파일에 적힌 개념을 지도로 그려요. 파일은 이 Mac에 그대로 있고 Atlas는 업로드하지 않아요. 나중에 연결한 코딩 에이전트는 질문과 문맥을 자기 제공자에게 보낼 수 있어요.",
+  "title": "마크다운 폴더를 지도로 보세요",
+  "subtitle": "파일에 적힌 개념을 지도로 그려요.",
   "newTitle": "새로 만들기",
-  "newBody": "코드, FDE, 빈 온톨로지 폴더.",
   "openShortTitle": "열기",
   "openTitle": "폴더 열기",
-  "openBody": "최근 폴더에서 고르거나 찾아봐요.",
   "mergedBody": "Git 커밋과 PR. 폴더 없이 볼 수 있어요.",
   "busy": "폴더 여는 중…",
   "errorFallback": "폴더를 열지 못했어요. 다시 시도해 주세요.",
@@ -15,5 +12,21 @@
   "errorPathMissing": "그 폴더를 찾지 못했어요. 옮겼거나 지워진 것 같아요. 다른 폴더를 골라 주세요.",
   "errorGrantNeeded": "이번 업데이트 후에는 온톨로지 폴더를 한 번 다시 골라 접근을 확인해 주세요. 문서는 그대로 있어요.",
   "errorPermissionDenied": "macOS가 「{folder}」 폴더를 보호하고 있어요. 시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더에서 Ontology Atlas에 접근을 허용한 뒤 다시 열어 주세요.",
-  "errorPermissionDeniedThisFolder": "이"
+  "errorPermissionDeniedThisFolder": "이",
+  "trustSentence": "파일은 이 Mac에 그대로 있고 Atlas는 아무것도 올리지 않아요. 연결한 코딩 에이전트는 질문을 자기 제공자에게 보낼 수 있어요.",
+  "browseBody": "이미 있는 마크다운 폴더를 골라요.",
+  "recentNote": "연 폴더는 여기 쌓이고, 고르면 오른쪽에 그 지도가 보여요.",
+  "stage": {
+    "lastMap": "지난번 지도 · {when}",
+    "tip": "목록에서 고르면 그 폴더의 지도가 보여요",
+    "noPicture": "한 번 더 열면 여기에 지도가 그려져요",
+    "legend": "종류별 개념"
+  },
+  "example": {
+    "title": "파일이 지도가 되는 방식",
+    "body": "파일 맨 위 정보칸의 kind가 모양을 정해요",
+    "badge": "예시",
+    "domainName": "결제",
+    "capabilityName": "환불하기"
+  }
 }

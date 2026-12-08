@@ -21,7 +21,7 @@ async function seedChooser(page: Page, longNames = false) {
   await seedKnownDesktopFolders(page, paths.map((path, index) => ({ path, hoursAgo: index, counts: { documents: 12, concepts: 7 } })));
 }
 
-test('the chooser stays fixed while its folder list scrolls and every action remains reachable', async ({ page }) => {
+test('the door holds still while its pane scrolls, and every action remains reachable', async ({ page }) => {
   await seedChooser(page, true);
   const measurements = [];
   // The app's minimum window, a desk width and a wide display;
@@ -33,18 +33,17 @@ test('the chooser stays fixed while its folder list scrolls and every action rem
       await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
       await expect(page.getByTestId('recent-vault-notice-unknown')).toHaveCount(1);
       await page.evaluate(() => document.fonts.ready);
-      const list = page.getByTestId('recent-vault-list');
-      const geometry = await list.evaluate(el => ({
-        listHeight: el.clientHeight, scrollHeight: el.scrollHeight,
-        listWidth: el.clientWidth, scrollWidth: el.scrollWidth,
+      const pane = page.getByTestId('door-pane');
+      const geometry = await pane.evaluate(el => ({
+        paneHeight: el.clientHeight, paneScrollHeight: el.scrollHeight,
+        paneWidth: el.clientWidth, paneScrollWidth: el.scrollWidth,
         pageWidth: document.querySelector('main')!.clientWidth,
         pageScrollWidth: document.querySelector('main')!.scrollWidth,
         pageHeight: document.querySelector('main')!.clientHeight,
         pageScrollHeight: document.querySelector('main')!.scrollHeight,
       }));
-      expect(geometry.pageScrollHeight - geometry.pageHeight, 'the page must stay fixed; only the folder list may scroll').toBeLessThanOrEqual(1);
-      expect(geometry.listHeight, 'the folder list must keep a usable viewport').toBeGreaterThan(80);
-      expect(geometry.scrollWidth - geometry.listWidth).toBeLessThanOrEqual(1);
+      expect(geometry.pageScrollHeight - geometry.pageHeight, 'the door must stay fixed; only its pane may scroll').toBeLessThanOrEqual(1);
+      expect(geometry.paneScrollWidth - geometry.paneWidth).toBeLessThanOrEqual(1);
       expect(geometry.pageScrollWidth - geometry.pageWidth).toBeLessThanOrEqual(1);
       await expect(page.getByTestId('recent-vault-name')).toHaveCount(5);
       for (const name of await page.getByTestId('recent-vault-name').all()) {
@@ -59,40 +58,37 @@ test('the chooser stays fixed while its folder list scrolls and every action rem
           return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
         }), { message: `unreachable control at ${locale} ${width}: ${await control.getAttribute('aria-label')}` }).toBe(true);
       }
-      const scrollEnd = await page.locator('main').evaluate(el => {
+      const scrollEnd = await pane.evaluate(el => {
         el.scrollTop = el.scrollHeight;
-        const bottom = el.lastElementChild!.getBoundingClientRect().bottom;
-        const tab = document.querySelector('[data-tabbar=primary]');
-        const tabRect = tab?.getBoundingClientRect();
-        return (tabRect && tabRect.height > 0 ? tabRect.top : el.getBoundingClientRect().bottom) - bottom;
+        return el.getBoundingClientRect().bottom - el.lastElementChild!.getBoundingClientRect().bottom;
       });
       expect(scrollEnd).toBeGreaterThanOrEqual(0);
-      // New leads to the New steps in place and Back returns to the list, with every kind on screen.
-      await page.getByTestId('first-run-new-folder').scrollIntoViewIfNeeded();
-      await page.getByTestId('first-run-new-folder').click();
-      await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'kind');
-      for (const kind of ['first-run-code-project', 'first-run-organization', 'first-run-empty']) {
-        const box = await page.getByTestId(kind).boundingBox();
-        expect(box, `${kind} at ${locale} ${width}`).not.toBeNull();
+      // A starter asks where in place, every location on screen, and Back returns to its card.
+      await page.getByTestId('first-run-empty').scrollIntoViewIfNeeded();
+      await page.getByTestId('first-run-empty').click();
+      await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'where');
+      for (const id of ['first-run-shape-back', 'first-run-just-start', 'first-run-create']) {
+        const target = page.getByTestId(id);
+        await target.scrollIntoViewIfNeeded();
+        const box = await target.boundingBox();
+        expect(box, `${id} at ${locale} ${width}`).not.toBeNull();
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         expect(box!.y + box!.height).toBeLessThanOrEqual(height);
       }
       await page.getByTestId('first-run-shape-back').click();
-      await expect(page.getByTestId('first-run-new-folder')).toBeFocused();
+      await expect(page.getByTestId('first-run-empty')).toBeFocused();
       await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-      await list.evaluate(el => { el.scrollTop = 0; });
       measurements.push({ locale, width, height, ...geometry, scrollEnd });
     }
   }
-  expect(measurements.some(row => row.scrollHeight > row.listHeight + 1), 'the fixture must exercise actual internal scrolling').toBe(true);
+  expect(measurements.some(row => row.paneScrollHeight > row.paneHeight + 1), 'the fixture must exercise the pane scrolling').toBe(true);
 });
 
-test('the New steps are accessible and can be left without opening a folder', async ({ page }) => {
+test('the location step is accessible and can be left without opening a folder', async ({ page }) => {
   await seedChooser(page);
   await page.goto('/ko/?guides=off');
   await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-  await page.getByTestId('first-run-new-folder').click();
   await page.getByTestId('first-run-empty').click();
   await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'where');
   const main = page.locator('main');
@@ -104,7 +100,7 @@ test('the New steps are accessible and can be left without opening a folder', as
       .map((animation) => ({ playState: animation.playState, currentTime: animation.currentTime }));
     return { runningFiniteAnimations };
   });
-  expect(settledEvidence, `the New steps did not settle: ${JSON.stringify(settledEvidence)}`).toMatchObject({ runningFiniteAnimations: [] });
+  expect(settledEvidence, `the location step did not settle: ${JSON.stringify(settledEvidence)}`).toMatchObject({ runningFiniteAnimations: [] });
   await page.addScriptTag({ path: AXE_PATH });
   const result = await page.evaluate(async () => {
     return (window as unknown as { axe: { run: (context: string, options: unknown) => Promise<{ violations: unknown[]; passes: unknown[] }> } }).axe.run('main', {
@@ -117,51 +113,46 @@ test('the New steps are accessible and can be left without opening a folder', as
   await page.getByTestId('first-run-shape-wiki').click();
   await expect(page.getByTestId('first-run-shape-wiki')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('first-run-shape-back').click();
-  await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'kind');
-  await page.getByTestId('first-run-shape-back').click();
   await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-  await expect(page.getByTestId('first-run-new-folder')).toBeFocused();
+  await expect(page.getByTestId('first-run-empty')).toBeFocused();
 });
 
-
-test('keyboard reaches every New step and returns focus without writing', async ({ browser }) => {
+test('keyboard walks the list and the starters and returns focus without writing', async ({ browser }) => {
   const context = await browser.newContext({ baseURL: String(test.info().project.use.baseURL), reducedMotion: 'reduce', viewport: { width: 1512, height: 900 } });
   const page = await context.newPage();
   await seedChooser(page);
   await page.goto('/ko/?guides=off');
   await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-  await page.getByTestId('first-run-open').focus();
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('first-run-new-folder')).toBeFocused();
-  await page.keyboard.press('Enter');
-  const steps = page.getByTestId('new-folder-steps');
-  await expect(steps).toBeFocused();
-  // Back, then the three kinds in order, Code first.
-  for (const id of ['first-run-shape-back', 'first-run-code-project', 'first-run-organization', 'first-run-empty']) {
+  // The arrows move along the folders that open, and the stage follows the focused one.
+  const rows = page.getByTestId('recent-vault-open');
+  await rows.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', '/Users/probe/unavailable-project');
+  // The starters in key order, Code first.
+  await page.getByTestId('first-run-code-project').focus();
+  for (const id of ['first-run-organization', 'first-run-empty']) {
     await page.keyboard.press('Tab');
     await expect(page.getByTestId(id)).toBeFocused();
   }
   await page.keyboard.press('Enter');
+  const steps = page.getByTestId('new-folder-steps');
   await expect(steps).toHaveAttribute('data-step', 'where');
   await expect(steps).toBeFocused();
   // Back, the Holds group as one stop, then the two location rows.
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('first-run-shape-back')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('first-run-shape-map')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('first-run-just-start')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('first-run-create')).toBeFocused();
+  for (const id of ['first-run-shape-back', 'first-run-shape-map', 'first-run-just-start', 'first-run-create']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId(id)).toBeFocused();
+  }
   await page.getByTestId('first-run-shape-back').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('first-run-empty')).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
-  await expect(page.getByTestId('first-run-shape-back')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('first-run-new-folder')).toBeFocused();
+  // 2 presses FDE from anywhere on the door; Back lands on its card.
+  await page.keyboard.press('2');
+  await expect(steps).toHaveAttribute('data-step', 'where');
+  await expect(page.getByTestId('first-run-shape-map')).toHaveCount(0);
+  await page.getByTestId('first-run-shape-back').click();
+  await expect(page.getByTestId('first-run-organization')).toBeFocused();
   await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
   await context.close();
 });

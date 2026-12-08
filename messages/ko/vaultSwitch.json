@@ -92,5 +92,8 @@
     "others": "다른 폴더",
     "statDocs": "문서",
     "statConcepts": "개념"
+  },
+  "door": {
+    "contents": "개념 {concepts} · 문서 {docs}"
   }
 }

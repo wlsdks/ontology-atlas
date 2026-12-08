@@ -1,3 +1,5 @@
+import type { VaultMapSummary } from '@/shared/lib/vault-folder/map-summary/map-summary';
+
 /** A persisted directory handle with metadata; on Tauri a shim is rebuilt from `desktopRootPath`. */
 
 export interface LocalFsHandleRecord {
@@ -21,4 +23,9 @@ export interface LocalFsHandleRecord {
   /** `code` or `fde` from the same read; absent for an empty folder or an older record. */
   folderKind?: 'code' | 'fde';
   countedAt?: number;
+  /**
+   * The folder's last map as a small picture for the door's stage, written with the counts from
+   * the same read and recomputable from the files alone; absent for older records.
+   */
+  mapSummary?: VaultMapSummary;
 }

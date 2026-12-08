@@ -10,6 +10,7 @@
 @import "./styles/map-tree-tokens.css";
 @import "./styles/work-status-tokens.css";
 @import "./styles/organization-map-tokens.css";
+@import "./styles/door-stage-tokens.css";
 @import "./styles/base-responsive.css";
 @import "./styles/motion-indicator.css";
 @import "./styles/motion-stagger.css";
@@ -19,6 +20,7 @@
 @import "./styles/motion-surface.css";
 @import "./styles/motion-morph.css";
 @import "./styles/motion-reading.css";
+@import "./styles/motion-door-stage.css";
 @import "./styles/shell.css";
 @import "./styles/lang-cjk.css";
 @import "./styles/gateway.css";

@@ -646,7 +646,9 @@ two people (or an agent and a person) edit at once,
 first.
 
 Three things are deliberately **not** shared. The "last opened vault" record:
-the app keeps it in its own IndexedDB (carrying the folder's absolute path). API keys: they live in the operating
+the app keeps it in its own IndexedDB (carrying the folder's absolute path, the counts from its
+last read and a small picture of its last map for the first screen, both recomputed from the files
+on every read and dropped when the folder leaves the list). API keys: they live in the operating
 system's credential store, app only. UI preferences: localStorage, among them
 the seat a person sits in for each organization folder, which Today reads
 (`ontology-atlas:organization-seat:v1`, one map from a folder's path to a

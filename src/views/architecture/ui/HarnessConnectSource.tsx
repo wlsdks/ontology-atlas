@@ -8,14 +8,11 @@ import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { Button, buttonVariants } from '@/shared/ui';
 
+import { folderNameOf } from '../lib/source-grant';
 import { HarnessUnreadStage } from './HarnessUnreadStage';
 
 const TOUCH = 'atlas-touch-floor atlas-touch-floor-wide';
 const NO_DOCS: readonly VaultDoc[] = [];
-
-function folderName(rootPath: string): string {
-  return rootPath.split(/[\\/]+/).filter(Boolean).pop() ?? rootPath;
-}
 
 export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnected, runtime }: {
   vaultHandle: FileSystemDirectoryHandle;
@@ -53,7 +50,7 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
   const pick = () => { void source.runNextAction(); };
   return <HarnessUnreadStage
     title={t('noSource')}
-    body={proposed ? t('connectFoundBody', { name: folderName(proposed.rootPath) }) : t('noSourceBody')}
+    body={proposed ? t('connectFoundBody', { name: folderNameOf(proposed.rootPath) }) : t('noSourceBody')}
     note={source.error
       ? <span role="alert" data-testid="harness-connect-error" data-failure-code={source.error} className="text-[color:var(--color-danger-text)]">{t('connectFailed')}</span>
       : t('connectReadsNote')}
@@ -61,7 +58,7 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
       ? <div className="flex flex-wrap items-center justify-center gap-3">
           <Button variant="primary" size="lg" className={TOUCH} disabled={source.busy} data-testid="harness-connect-found"
             onClick={() => { void source.runNextAction({ rootPath: proposed.rootPath }); }}>
-            {t('connectFoundAction', { name: folderName(proposed.rootPath) })}
+            {t('connectFoundAction', { name: folderNameOf(proposed.rootPath) })}
           </Button>
           <Button variant="ghost" size="lg" className={TOUCH} disabled={source.busy} data-testid="harness-connect-pick" onClick={pick}>
             {t('connectOtherAction')}

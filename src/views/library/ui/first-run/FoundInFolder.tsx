@@ -36,7 +36,7 @@ export function FoundInFolder({
     <section
       data-testid="library-found-in-folder"
       data-found-count={found.count}
-      className="motion-stagger-fade flex w-full flex-col gap-3 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-5 py-4"
+      className="motion-stagger-fade flex w-full flex-col gap-3 text-start rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-5 py-4"
     >
       {/* The promise that no file was opened rides on the title, so the card keeps one line under it. */}
       <h2 title={t("start.found.basis")} className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">

@@ -34,7 +34,11 @@ names the Git repository that holds the opened folder and connects it in one pre
 another folder" beside it; with no such repository the one button opens the folder picker. The
 binding is written to `.ontology-atlas/project-sources.json` and Setup fills in without leaving the
 tab. A failed measurement or write says so on the stage and keeps both buttons. Only a folder that
-records no project, or a binding this stage cannot make, links to Projects. The shell-wide
+records no project, or a binding this stage cannot make, links to Projects. A recorded code
+folder the app may not read yet (`source-root-not-granted`, as after copying or moving the
+ontology folder) gets the same stage (`HarnessGrantSource`, `data-harness-unread="not-granted"`):
+it names the path and offers choosing that folder, whose picker grants the read, then reads again;
+a pick of another folder names the one this ontology folder reads, with Projects beside it. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
 **Setup** (`harness.views.overview`) opens with one sentence, `harness.explainer`, and beside it a
