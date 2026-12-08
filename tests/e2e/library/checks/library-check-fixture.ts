@@ -195,7 +195,7 @@ export async function installLibraryCheckBridge(page: Page) {
  */
 export async function openLibraryCheckFolder(page: Page) {
   await page.goto("/en/");
-  const door = page.getByRole("button", { name: /^Open (?:a|my) folder/ });
+  const door = page.getByTestId("first-run-open");
   await door.first().waitFor({ timeout: 25_000 });
   await door.first().click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });

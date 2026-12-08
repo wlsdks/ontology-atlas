@@ -67,7 +67,7 @@ function folder(): Record<string, string> {
 async function openWikiTab(page: Page, files: Record<string, string>): Promise<LibraryWorkHarness> {
   const harness = await installLibraryWorkHarness(page, { files });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /^Open (?:a|my) folder/ }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByRole('heading', { name: 'Map', exact: true })).toBeVisible();
   await page.goto('/en/library/?tab=wiki&guides=off');
   await expect(page.getByTestId('question-desk-input')).toBeVisible();

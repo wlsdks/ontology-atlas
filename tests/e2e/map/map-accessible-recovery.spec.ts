@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import ko from '../../../messages/ko.json' with { type: 'json' };
 import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { waitForMapSettled, waitForMapStill } from '../settle';
 
@@ -55,13 +56,19 @@ test('keyboard focus stays visible across the canvas and related concept replace
   for (let i = 0; i < 50 && (await page.evaluate(() => document.activeElement?.getAttribute('data-datasheet-connection'))) !== targetId; i += 1) await page.keyboard.press('Tab');
   await expect(relation).toBeFocused();
   // Focus shows the row's recorded reason outside the list, the sentence its description carries;
-  // a row with none says so in its own line and opens no card.
+  // a row with none opens no card. Its "No reason" mark tells it apart only in a list that mixes
+  // rows with and without a reason; where none has one, the panel's judgment line counts them.
   const reasonId = await relation.getAttribute('aria-describedby');
   if (reasonId) {
     await expect(page.getByTestId('map-edge-hover-why')).toHaveText((await page.locator(`[id="${reasonId}"]`).textContent())!);
   } else if ((await relation.getAttribute('data-datasheet-domain-row')) === null) {
-    await expect(relation).toContainText('이유 없음');
     await expect(page.getByTestId('map-edge-hover-card')).toHaveCount(0);
+    const list = relation.locator('xpath=ancestor::ul[@data-reach-list][1]');
+    const reasoned = await list.locator('[data-reach-row][aria-describedby], [data-reach-row][data-datasheet-domain-row]').count();
+    const folded = await list.locator('[data-datasheet-group-overflow]').count();
+    if (reasoned > 0) await expect(relation).toContainText(ko.analysisWorkbench.rationaleMissingShort);
+    // A folded row could still carry a reason, so only a list shown whole proves it has none.
+    else if (folded === 0) await expect(relation.locator('[data-reach-no-reason]')).toHaveCount(0);
   }
   await page.keyboard.press('Enter');
   await expect(panel).toHaveAttribute('data-selected-node-id', targetId);

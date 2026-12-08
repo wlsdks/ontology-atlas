@@ -544,7 +544,7 @@ function RecentVaultRowView({
               {t('lastOpenBadge')}
             </span>
           ) : null}
-          {/* The "Open" label shows only where no "Remove" chip takes the corner. */}
+          {/* The "Open" label shows only where no remove mark takes the corner. */}
           {openable && row.isCurrent ? (
             <span
               aria-hidden
@@ -574,7 +574,7 @@ function RecentVaultRowView({
           <span className="tabular-nums">{openedLabel}</span>
         </span>
         {row.path ? (
-          <span title={row.path} className="mt-1 block break-words font-mono text-label leading-body text-[color:var(--color-text-tertiary)]">
+          <span title={row.path} className="mt-1 block truncate font-mono text-label leading-body text-[color:var(--color-text-tertiary)]">
             {displayFolderPath(row.path)}
           </span>
         ) : null}
@@ -635,24 +635,17 @@ function RecentVaultRowView({
       {/* No forget on the current folder; laid over the corner so rows keep equal height, clear of the name via the row's action reserve. */}
       {row.isCurrent && openable ? null : (
       <div className="absolute right-2 top-2">
-        <button
-          type="button"
+        <IconButton
           data-testid="recent-vault-forget"
+          label={[t('forgetFolder', { name: row.name }), row.path].filter(Boolean).join(' · ')}
+          size="sm"
+          tone="muted"
           onClick={() => onForget(row.record)}
           disabled={busy}
-          aria-label={[t('forgetFolder', { name: row.name }), row.path]
-            .filter(Boolean)
-            .join(' · ')}
-          // `shape: 'chip'` carries only the height half of the touch floor; this is the width half.
-          className={controlClass({
-            shape: 'chip',
-            size: 'xs',
-            tone: 'muted',
-            className: 'atlas-touch-floor-wide justify-center rounded-micro',
-          })}
+          className="atlas-touch-floor-wide"
         >
-          {t('forget')}
-        </button>
+          <X size={ICON_SIZE.sm} aria-hidden />
+        </IconButton>
       </div>
       )}
     </div>

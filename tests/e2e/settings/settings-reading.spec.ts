@@ -37,10 +37,10 @@ for (const [width, height] of [[1040, 720], [1440, 900]] as const) {
       await mountDesktopVault(page, 'ko');
       await page.goto('/ko/automations/?guides=off');
       await page.locator('[data-testid="app-settings-trigger"]:visible').click();
+      await page.getByTestId('app-settings-nav-map').click();
       for (const section of ['expand', 'footprint']) {
-        await page.getByTestId(`app-settings-nav-${section}`).click();
         await page.getByTestId(`app-settings-${section}-detail-toggle`).click();
-        const pane = page.getByTestId(`app-settings-pane-${section}`);
+        const pane = page.getByTestId('app-settings-pane-map');
         const sliders = await pane.getByRole('slider').all();
         expect(sliders.length).toBeGreaterThan(0);
         for (const slider of sliders) {

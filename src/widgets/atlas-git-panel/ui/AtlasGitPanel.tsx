@@ -324,7 +324,7 @@ export function AtlasGitPanel({
       >
         {stage === "loading" ? (
           <WaitStage
-            mark="mascot"
+            mark="reading"
             title={t("loading")}
             detail={t("scopeNotice")}
             delayed

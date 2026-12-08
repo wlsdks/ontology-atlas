@@ -32,7 +32,7 @@ async function openEmptyVault(page: Page) {
   const harness = await installLibraryWorkHarness(page, { files: VAULT_FILES });
   await answerConnectorCommands(page);
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
+  await page.getByTestId('first-run-open').click();
   await page.getByRole('heading', { name: 'Map', exact: true, level: 1 }).waitFor();
   return harness;
 }

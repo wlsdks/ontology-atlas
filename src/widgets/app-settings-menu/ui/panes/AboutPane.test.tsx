@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,8 +8,6 @@ import { AboutPane } from './AboutPane';
 
 const push = vi.fn();
 const requestShortcutSheet = vi.fn(() => true);
-const revealAppLogFolder = vi.fn(() => Promise.resolve());
-const copyText = vi.fn((_text: string) => Promise.resolve(true));
 
 vi.mock('@/shared/lib/desktop-shell/desktop-shell', () => ({
   isDesktopShell: () => true,
@@ -22,14 +20,6 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 
 vi.mock('@/shared/lib/keyboard/surface-requests', () => ({
   requestShortcutSheet: () => requestShortcutSheet(),
-}));
-
-vi.mock('@/shared/lib/desktop-shell/tauri-app-logs', () => ({
-  revealAppLogFolder: () => revealAppLogFolder(),
-}));
-
-vi.mock('@/shared/lib/clipboard/copy-text', () => ({
-  copyText: (text: string) => copyText(text),
 }));
 
 vi.mock('@/entities/vault-session', () => {
@@ -67,7 +57,6 @@ vi.mock('@/features/app-update', () => ({
 }));
 
 const onLeave = vi.fn();
-const copy = en.settingsAbout;
 
 function renderPane() {
   return render(
@@ -87,8 +76,6 @@ beforeEach(() => {
   push.mockClear();
   onLeave.mockClear();
   requestShortcutSheet.mockClear();
-  revealAppLogFolder.mockClear();
-  copyText.mockClear();
 });
 
 describe('AboutPane', () => {
@@ -118,19 +105,6 @@ describe('AboutPane', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
-  it('previews diagnostics without a folder name or path, then copies what it showed', async () => {
-    renderPane();
-    expect(screen.queryByTestId('app-settings-about-diagnostics-text')).toBeNull();
-    fireEvent.click(screen.getByTestId('app-settings-about-diagnostics-preview'));
-    const preview = screen.getByTestId('app-settings-about-diagnostics-text');
-    expect(preview).toHaveTextContent('2 concepts');
-    expect(preview).toHaveTextContent(`${copy.diagnostic.language}: en`);
-    expect(preview.textContent).not.toContain('Private Name');
-    expect(preview.textContent).not.toMatch(/\/Users\//);
-    fireEvent.click(screen.getByTestId('app-settings-about-diagnostics-copy'));
-    await waitFor(() => expect(copyText).toHaveBeenCalledTimes(1));
-    expect(preview.querySelector('pre')?.textContent).toBe(copyText.mock.calls[0]?.[0]);
-  });
 
   it('reads the licence file only when its dialog opens', async () => {
     const fetchMock = vi.fn((_input: string) =>
@@ -145,11 +119,4 @@ describe('AboutPane', () => {
     vi.unstubAllGlobals();
   });
 
-  it('reveals the log folder in the app and says when it could not', async () => {
-    revealAppLogFolder.mockImplementationOnce(() => Promise.reject(new Error('denied')));
-    renderPane();
-    fireEvent.click(screen.getByTestId('app-settings-about-logs-open'));
-    expect(revealAppLogFolder).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(copy.logsFailed)).toBeInTheDocument();
-  });
 });

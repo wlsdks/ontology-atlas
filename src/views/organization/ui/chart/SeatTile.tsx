@@ -40,7 +40,7 @@ export function AskMark({ count }: { count: number }) {
 
 /**
  * A seat at its desk: its title and its holder's name, the open questions that name it and its
- * past-due mark at the right, and what it holds below. No holder on file is a dashed outline; an
+ * past-due mark at the right, and what it holds below. No holder on file is a dashed outline alone; an
  * ended seat is hatched and struck.
  */
 export function SeatTile({ seat }: { seat: ChartSeat }) {
@@ -94,9 +94,12 @@ export function SeatTile({ seat }: { seat: ChartSeat }) {
           {seat.pastDue ? <PastDueMark days={seat.pastDue.daysLate} /> : null}
           {seat.ask > 0 ? <AskMark count={seat.ask} /> : null}
         </span>
-        <span className={cn('min-w-0 truncate text-label leading-label', seat.holder !== null && seat.ended === null ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
-          {status}
-        </span>
+        {/* No holder is the dashed outline the legend names; its words stay in the label, so a held seat stands out. */}
+        {noHolder ? null : (
+          <span className={cn('min-w-0 truncate text-label leading-label', seat.ended === null ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+            {status}
+          </span>
+        )}
       </button>
       <HoldingMarks place={seat.slug} holds={seat.holds} placePress={seatPress} />
       {stance ? <StanceMark mark={stance} className="absolute -top-2 right-2" /> : null}

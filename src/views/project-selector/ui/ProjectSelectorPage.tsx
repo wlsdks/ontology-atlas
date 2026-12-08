@@ -127,7 +127,7 @@ function ProjectSelectorContent() {
         <div className={cn(PAGE_FRAME, "relative", placedOnStage || loading ? PAGE_STAGE_FILL : "pt-8 md:pt-10 pb-6 md:pb-10")}>
           {loading ? (
             <WaitStage
-              mark="mascot"
+              mark="reading"
               delayed
               data-testid="project-selector-loading"
               className={PAGE_WAIT_LIFT}

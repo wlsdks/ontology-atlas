@@ -175,7 +175,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
         <PageHeaderBar frame="page" title={t('measures.title')} actions={place === 'header' ? findAction : null} />
         <div className={cn(PAGE_FRAME, state === 'rows' ? 'flex flex-1 flex-col' : PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
-            <WaitStage mark="mascot" delayed data-testid="measures-reading" className={PAGE_WAIT_LIFT} title={t('measures.reading')} />
+            <WaitStage mark="reading" delayed data-testid="measures-reading" className={PAGE_WAIT_LIFT} title={t('measures.reading')} />
           ) : state === 'failed' ? (
             <WaitStage
               title={t('readFailed')}

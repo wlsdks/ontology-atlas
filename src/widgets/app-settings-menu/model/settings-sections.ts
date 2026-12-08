@@ -7,13 +7,12 @@ import {
 export const SETTINGS_SECTIONS: readonly SettingsSectionId[] = [
   'screen',
   'map',
-  'expand',
-  'footprint',
   'notify',
   'agents',
   'privacy',
   'workspace',
   'about',
+  'advanced',
 ];
 
 const SETTINGS_SCOPES: readonly SettingsScope[] = ['computer', 'folder', 'app'];
@@ -26,6 +25,8 @@ export const SETTINGS_NAV_GROUPS: readonly { scope: SettingsScope; sections: rea
 
 const RETIRED_SECTION: Readonly<Record<string, SettingsSectionId>> = {
   background: 'map',
+  expand: 'map',
+  footprint: 'map',
   update: 'about',
 };
 
