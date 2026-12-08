@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleHelp, FolderOpen, FolderPlus } from "lucide-react";
+import { ArrowLeft, CircleHelp, FolderOpen, FolderPlus } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
@@ -138,64 +138,41 @@ export function FirstRunPage() {
         tabIndex={-1}
         data-folder-chooser="fixed"
         data-door-step="open"
-        className={`flex min-h-0 flex-1 justify-center bg-[color:var(--color-canvas)] px-6 ${styles.chooser} overflow-hidden pt-6 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+1.5rem)] lg:pb-6`}
+        className={`flex min-h-0 flex-1 justify-center bg-[color:var(--color-canvas)] px-6 overflow-hidden pt-6 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+1.5rem)] lg:pb-6`}
       >
         <section
           ref={openStep}
           tabIndex={-1}
           aria-labelledby="first-run-open-heading"
-          className={`${styles.frame} architecture-result-arrive flex min-h-0 w-full max-w-3xl flex-col gap-5 focus:outline-none`}
+          className={`${styles.frame} architecture-result-arrive flex min-h-0 w-full max-w-2xl flex-col gap-4 focus:outline-none`}
         >
-          <header className="grid shrink-0 justify-items-start gap-3 text-left">
-            <div className={`${styles.identity} grid w-full gap-1`}>
-              {brand}
-              {portrait}
-            </div>
+          {/* One line of chrome, so the list is the screen: back, the title, help, then Browse and New. */}
+          <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
             <Chip tone="muted" onClick={() => go("home", () => openCard.current ?? newCard.current)} disabled={busy} data-testid="first-run-open-back">
+              <ArrowLeft size={ICON_SIZE.sm} aria-hidden />
               {tSwitch("new.back")}
             </Chip>
-            <div className="grid gap-1.5">
-              <div className={`${styles.titleRow} flex items-center justify-start gap-3`}>
-                <h1 id="first-run-open-heading" className={`${styles.title} min-w-0 break-keep text-hero font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]`}>
-                  {t("openTitle")}
-                </h1>
-                <div className={styles.help}>
-                  <IconButton label={tSwitch('choose.helpLabel')} size="lg" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => setChooserHelpOpen(true)}>
-                    <CircleHelp size={ICON_SIZE.md} aria-hidden />
-                  </IconButton>
-                </div>
-              </div>
-              <p className={`${styles.description} break-keep text-body-lg text-[color:var(--color-text-tertiary)]`}>
-                {tSwitch("choose.bodyDesktop")}
-              </p>
+            <h1 id="first-run-open-heading" className="min-w-0 break-keep text-title leading-title font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+              {t("openTitle")}
+            </h1>
+            <IconButton label={tSwitch('choose.helpLabel')} size="sm" tone="muted" className="atlas-touch-floor" onClick={() => setChooserHelpOpen(true)}>
+              <CircleHelp size={ICON_SIZE.sm} aria-hidden />
+            </IconButton>
+            <div className="ml-auto">
+              <FirstRunFolderActions newRef={newFromOpen} busy={busy} opening={opening} onOpen={() => void handleOpen()} onNew={() => startNew("open")} />
             </div>
           </header>
 
-          <section className={`${styles.listRegion} grid min-h-0 shrink grid-rows-[auto_minmax(0,1fr)_auto] gap-2`} aria-labelledby="known-folders-heading">
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-              <p
-                id="known-folders-heading"
-                className="px-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]"
-              >
-                {tSwitch("choose.listTitle")}
-              </p>
-              <FirstRunFolderActions newRef={newFromOpen} busy={busy} opening={opening} onOpen={() => void handleOpen()} onNew={() => startNew("open")} />
-            </div>
+          <section className="grid min-h-0 shrink" aria-labelledby="first-run-open-heading">
             <RecentVaultList
               records={knownFolders}
               currentKey={storedFolderKey}
               busy={busy}
-              emphasis
               scroll="viewport"
               onOpen={(record) => void vault.openRecent(record)}
               onForget={(record) => void vault.forgetRecent(record)}
               onForgetAll={(records) => void vault.forgetRecent(records)}
               onLocate={() => void handleOpen()}
-              footnote={vault.awaitingVaultChoice ? (
-                <p className={`${styles.release} px-1 text-label text-[color:var(--color-text-tertiary)]`}>
-                  {tSwitch("choose.releaseValve")}
-                </p>
-              ) : null}
             />
           </section>
           {failureLine}

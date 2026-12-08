@@ -14,8 +14,11 @@ The installed app's `/` with no folder offers two commands, New and Open. New le
 folder is known and Open once one is; a quiet line under the heading links to Merged, which
 needs no folder. New asks the kind: Code, FDE or Empty. Code picks the project and confirms
 `<project>/atlas` (below). FDE and Empty then ask where: the home folder (`~/Ontology Atlas/`,
-no picker) or a chosen empty folder. Open lists the recent folders beside Browse and New; a
-launch that finds several folders lands there, and with none known Open is the folder picker.
+no picker) or a chosen empty folder. Open is one header line (Back, the title, help, Browse,
+New) over the recent folders. A row shows its kind's mark, name and kind, the path with the home
+folder as `~`, its counts and last opening in one right column, and a remove mark in a fixed
+column; the row itself opens. A launch that finds several folders lands there, and with none
+known Open is the folder picker.
 The rail's folder switcher shows the open folder, then New and Open, then the recent folders;
 its New opens the same steps in one dialog (`src/widgets/new-folder/`), which closes before a
 picker or the code confirm opens, so two modals never stack.

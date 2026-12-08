@@ -18,6 +18,8 @@ test('/docs offers the chooser and marks the only known folder as gone', async (
   await seedKnownDesktopFolders(page, [{ path: VANISHED, hoursAgo: 3 }]);
 
   await page.goto('/en/docs/?guides=off', { waitUntil: 'domcontentloaded' });
+  // The door says the folder is gone; its Open step lists it.
+  await page.getByTestId('first-run-open-step').click();
 
   const gone = page.getByTestId('recent-vault-missing-group');
   await expect(gone).toBeVisible({ timeout: 60_000 });

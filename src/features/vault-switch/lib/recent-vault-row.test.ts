@@ -3,6 +3,8 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import {
   buildRecentVaultRows,
   canOpenReachability,
+  displayFolderPath,
+  staleCountAge,
   partitionRecentVaultRows,
   recentVaultRowKey,
 } from './recent-vault-row';
@@ -146,5 +148,42 @@ describe('partitionRecentVaultRows', () => {
     // Only a folder that is gone leaves the list.
     expect(listed.map((row) => row.name)).toEqual(['walled', 'atlas', 'unchecked']);
     expect(missing.map((row) => row.name)).toEqual(['qa-run-a', 'qa-run-b']);
+  });
+});
+
+describe('displayFolderPath', () => {
+  it.each([
+    ['/Users/dana/work/store', '~/work/store'],
+    ['/Users/dana', '~'],
+    ['/home/dana/notes', '~/notes'],
+    ['/private/tmp/store', '/private/tmp/store'],
+    ['/Users/Shared/team', '/Users/Shared/team'],
+  ])('shows %s as %s', (path, shown) => {
+    expect(displayFolderPath(path)).toBe(shown);
+  });
+});
+
+describe('staleCountAge', () => {
+  const now = Date.UTC(2026, 11, 8, 12);
+  const hour = 60 * 60 * 1000;
+  const row = (lastAccessedAt: number, countedAt: number) => ({
+    lastAccessedAt,
+    counts: { docCount: 1, conceptCount: 1, countedAt },
+  });
+
+  it('names a count older than the last opening', () => {
+    expect(staleCountAge(row(now - hour, now - 9 * 24 * hour), now)).toMatchObject({ key: 'weeksAgo' });
+  });
+
+  it('says nothing for a count taken after the opening', () => {
+    expect(staleCountAge(row(now - 3 * hour, now - 60_000), now)).toBeNull();
+  });
+
+  it('says nothing when the count and the opening read the same', () => {
+    expect(staleCountAge(row(now - 60_000, now - 62_000), now)).toBeNull();
+  });
+
+  it('says nothing without a count', () => {
+    expect(staleCountAge({ lastAccessedAt: now, counts: null }, now)).toBeNull();
   });
 });
