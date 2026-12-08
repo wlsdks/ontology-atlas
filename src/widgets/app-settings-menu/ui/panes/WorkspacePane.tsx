@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { CalendarClock, FolderKanban, HardDrive, History, Plug } from 'lucide-react';
+import { HardDrive, Plug } from 'lucide-react';
+import { DESTINATION_ICON } from '@/shared/config/destination-icon';
 import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
@@ -394,7 +395,7 @@ export function WorkspacePane({
             testId="app-settings-folder-door-schedules"
             label={t('kept.schedules')}
             caption={schedulesCaption}
-            icon={CalendarClock}
+            icon={DESTINATION_ICON.automations}
             address={DESTINATION_ADDRESS.automations}
             onLeave={onClose}
           />
@@ -403,7 +404,7 @@ export function WorkspacePane({
             testId="app-settings-folder-door-git"
             label={t('kept.git')}
             caption={gitCaption}
-            icon={History}
+            icon={DESTINATION_ICON.git}
             address={DESTINATION_ADDRESS.git}
             onLeave={onClose}
           />
@@ -412,7 +413,7 @@ export function WorkspacePane({
             testId="app-settings-folder-door-projects"
             label={t('kept.projectSources')}
             caption={projectSourcesCaption}
-            icon={FolderKanban}
+            icon={DESTINATION_ICON.projects}
             address={DESTINATION_ADDRESS.projects}
             onLeave={onClose}
           />

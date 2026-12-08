@@ -1,5 +1,6 @@
 import { useTranslations } from 'use-intl';
-import { Bot, KeyRound, Plug } from 'lucide-react';
+import { KeyRound, Plug } from 'lucide-react';
+import { DESTINATION_ICON } from '@/shared/config/destination-icon';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useAiConnection } from '../../model/use-ai-connection';
 import { AskBeforeEveryWriteSettings } from '../pane-settings/AskBeforeEveryWriteSettings';
@@ -38,7 +39,7 @@ export function AgentsPane({ onClose }: { onClose: () => void }) {
           testId="app-settings-door-coding-tools"
           label={t('codingToolsLabel')}
           caption={t('codingToolsCaption')}
-          icon={Bot}
+          icon={DESTINATION_ICON.agents}
           address={DESTINATION_ADDRESS.agents}
           onLeave={onClose}
         />

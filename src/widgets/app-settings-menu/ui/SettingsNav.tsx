@@ -1,18 +1,11 @@
 import { useMemo, type ReactNode, type Ref } from 'react';
-import {
-  Bell,
-  Bot,
-  HardDrive,
-  Info,
-  Map as MapIcon,
-  Monitor,
-  ShieldCheck,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import { Bell, HardDrive, Info, Monitor, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { controlClass } from '@/shared/ui/control-class';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
+import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
+import { DESTINATION_ICON } from '@/shared/config/destination-icon';
 
 import { SETTINGS_CATALOG } from '../model/catalog';
 import { SETTINGS_SECTION_SCOPE, type SettingsSectionId } from '../model/catalog/settings-catalog-entry';
@@ -20,11 +13,12 @@ import { SETTINGS_NAV_GROUPS } from '../model/settings-sections';
 import type { SettingsSearchItem } from '../model/settings-search';
 import { screenPathOf } from '@/shared/lib/navigation/app-address';
 
-const SECTION_ICON: Record<SettingsSectionId, LucideIcon> = {
+/** The Map and Agents sections set up those destinations, so they carry the destinations' drawings. */
+const SECTION_ICON: Record<SettingsSectionId, LucideIcon | AtlasIconName> = {
   screen: Monitor,
-  map: MapIcon,
+  map: DESTINATION_ICON.map,
   notify: Bell,
-  agents: Bot,
+  agents: DESTINATION_ICON.agents,
   privacy: ShieldCheck,
   workspace: HardDrive,
   about: Info,
@@ -114,7 +108,11 @@ export function SettingsNav({
                     }`,
                   })}
                 >
-                  <Icon size={16} aria-hidden className="shrink-0" />
+                  {typeof Icon === 'string' ? (
+                    <AtlasIcon name={Icon} size={16} className="shrink-0" />
+                  ) : (
+                    <Icon size={16} aria-hidden className="shrink-0" />
+                  )}
                   <span className="min-w-0 text-left">{t(`section.${item}`)}</span>
                 </button>
               );
