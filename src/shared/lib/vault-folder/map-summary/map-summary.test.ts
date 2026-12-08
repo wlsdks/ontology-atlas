@@ -96,6 +96,36 @@ describe("summarizeVaultMap", () => {
     expect(kinds).not.toContain("element");
   });
 
+  it("keeps the first ring's domains before parentless capabilities when the cap binds, and names them", () => {
+    const docs: MapSummaryDoc[] = [{ slug: "project", frontmatter: { kind: "project" } }];
+    for (let d = 0; d < 6; d += 1) docs.push({ slug: `domains/d${d}`, title: `Domain ${d}`, frontmatter: { kind: "domain" } });
+    for (let c = 0; c < 250; c += 1) docs.push({ slug: `capabilities/c${String(c).padStart(3, "0")}`, title: `Cap ${c}`, frontmatter: { kind: "capability" } });
+    const picture = readVaultMapSummary(summarizeVaultMap(docs))!;
+    expect(picture.nodes.filter((node) => node.kind === "domain")).toHaveLength(6);
+    expect([...picture.labels.values()].slice(0, 6)).toEqual(Array.from({ length: 6 }, (_, d) => `Domain ${d}`));
+  });
+
+  it("summarizes a hub holding hundreds of thousands of parentless concepts", () => {
+    const docs: MapSummaryDoc[] = [{ slug: "p", frontmatter: { kind: "project" } }];
+    for (let i = 0; i < 300_000; i += 1) docs.push({ slug: `e${i}`, frontmatter: { kind: "element" } });
+    const picture = readVaultMapSummary(summarizeVaultMap(docs))!;
+    expect(picture.nodes).toHaveLength(MAP_SUMMARY_MAX_NODES);
+  });
+
+  it("resolves a reference as the map does: by its slugified name or the file's own slug", () => {
+    const picture = readVaultMapSummary(summarizeVaultMap([
+      { slug: "shop", frontmatter: { kind: "project", domains: ["billing"] } },
+      { slug: "domains/bill", title: "Billing", frontmatter: { kind: "domain", slug: "billing" } },
+      { slug: "domains/payment-flow", title: "Payment flow", frontmatter: { kind: "domain" } },
+      { slug: "capabilities/refund", frontmatter: { kind: "capability", domain: "Payment Flow" } },
+    ]))!;
+    const tree = picture.edges.slice(0, picture.treeEdgeCount);
+    const kindAt = (index: number) => picture.nodes[index].kind;
+    // The capability hangs from a domain, not from the hub as an orphan would.
+    expect(tree.filter(([parent, child]) => kindAt(parent) === "domain" && kindAt(child) === "capability")).toHaveLength(1);
+    expect(tree.filter(([parent]) => parent === 0)).toHaveLength(2);
+  });
+
   it("holds no file body or path, only kinds, places, relations and first-ring names", () => {
     const summary = summarizeVaultMap([{ slug: "secret/plan", title: "Plan", frontmatter: { kind: "project", note: "private words" } }]);
     expect(JSON.stringify(summary)).not.toContain("private words");
@@ -109,6 +139,20 @@ describe("readVaultMapSummary", () => {
     expect(readVaultMapSummary({ ...summarizeVaultMap(shop), format: 2 })).toBeNull();
     expect(readVaultMapSummary({ ...summarizeVaultMap(shop), nodes: "%%%" })).toBeNull();
     expect(readVaultMapSummary({ ...summarizeVaultMap(shop), counts: { project: -1 } })).toBeNull();
+  });
+
+  it("drops a stored tree edge that loops or does not run from a parent to a later child", () => {
+    const base = summarizeVaultMap([
+      { slug: "p", frontmatter: { kind: "project" } },
+      { slug: "a", frontmatter: { kind: "domain" } },
+      { slug: "b", frontmatter: { kind: "capability", domain: "a" } },
+    ]);
+    const looped = readVaultMapSummary({ ...base, edges: btoa(String.fromCharCode(0, 1, 1, 2, 2, 1)), tree: 3 })!;
+    expect(looped.edges).toEqual([[0, 1], [1, 2]]);
+    expect(looped.treeEdgeCount).toBe(2);
+    const selfLoop = readVaultMapSummary({ ...base, edges: btoa(String.fromCharCode(0, 1, 1, 1)), tree: 2 })!;
+    expect(selfLoop.edges).toEqual([[0, 1]]);
+    expect(selfLoop.treeEdgeCount).toBe(1);
   });
 
   it("drops an edge or label that names a node it does not hold", () => {

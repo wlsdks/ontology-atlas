@@ -1,6 +1,7 @@
 import { deriveDisplayTitle } from '@/shared/lib/concept-display/derive-display-title';
 import { readDisplayLocales } from '@/shared/lib/locale-text/locale-display-name';
 import { humanizeCodePathTitle } from '@/shared/lib/concept-display/humanize-code-path-title';
+import { slugifyName } from '@/shared/lib/vault-document/slugify-name';
 import type { VaultDoc, VaultManifest } from '../model/vault-manifest';
 
 /**
@@ -57,16 +58,8 @@ export interface VaultOntologyDerivation {
   warnings: string[];
 }
 
-// Exported so bootstrap names domain files by the same rule derivation resolves.
-export function slugifyName(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w가-힣\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+// Re-exported so bootstrap names domain files by the same rule derivation resolves.
+export { slugifyName };
 
 function asStringArray(value: unknown): string[] {
   if (Array.isArray(value)) {

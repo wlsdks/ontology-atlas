@@ -41,6 +41,16 @@ describe("layoutRadialTree", () => {
     expect(points[2]).toBeNull();
   });
 
+  it("keeps every point of a chain deeper than three rings apart from its parent", () => {
+    const parents = Array.from({ length: 7 }, (_, index) => index - 1);
+    const points = layoutRadialTree(parents, 0);
+    for (let index = 1; index < parents.length; index += 1) {
+      const point = points[index]!;
+      const parent = points[parents[index]]!;
+      expect(Math.hypot(point.x - parent.x, point.y - parent.y), `node ${index}`).toBeGreaterThan(0.05);
+    }
+  });
+
   it("stays inside the unit disc for a deep chain", () => {
     const parents = Array.from({ length: 8 }, (_, index) => index - 1);
     for (const point of layoutRadialTree(parents, 0)) expect(Math.hypot(point!.x, point!.y)).toBeLessThanOrEqual(1 + 1e-9);

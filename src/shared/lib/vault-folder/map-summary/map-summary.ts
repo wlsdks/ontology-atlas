@@ -1,4 +1,5 @@
 import { containmentKeyFor, CONTAINMENT_KEYS } from "../../vault-document/containment-keys";
+import { slugifyName } from "../../vault-document/slugify-name";
 import { WIKI_DIR } from "../../library/wiki-page-schema";
 import { MAP_CONCEPT_KINDS } from "../vault-shape";
 import { layoutRadialTree } from "./radial-layout";
@@ -61,6 +62,9 @@ export interface MapSummaryDoc {
   frontmatter?: Record<string, unknown> | null;
 }
 
+/** The order parentless concepts take in the first ring: holders first, a second project last. */
+const FIRST_RING_RANK: Record<MapSummaryKind, number> = { domain: 0, capability: 1, element: 2, project: 3 };
+
 /** Relations other than containment, drawn when both ends are kept. */
 const RELATION_KEYS = ["dependencies", "relates", "describes", "contains"] as const;
 
@@ -83,18 +87,31 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim() !== "") : [];
 }
 
-/** A ref resolves to a slug that exists, else to the one concept with that file name; a shared name resolves to none. */
+/**
+ * A ref resolves as the map resolves it (`derive-ontology-from-vault.ts`): by a concept's full slug,
+ * file name or frontmatter `slug:`, else by its slugified name against file names. A name two
+ * concepts claim resolves to none.
+ */
 function resolverFor(concepts: readonly Concept[]): (ref: string) => number {
-  const bySlug = new Map<string, number>();
+  const aliases = new Map<string, number>();
   const byTail = new Map<string, number>();
+  const claim = (table: Map<string, number>, alias: string, index: number) => {
+    const claimed = table.get(alias);
+    table.set(alias, claimed === undefined || claimed === index ? index : -1);
+  };
   concepts.forEach((concept, index) => {
-    bySlug.set(concept.slug, index);
     const tail = tailOf(concept.slug);
-    byTail.set(tail, byTail.has(tail) ? -1 : index);
+    claim(aliases, concept.slug, index);
+    claim(aliases, tail, index);
+    const ownSlug = concept.frontmatter.slug;
+    if (typeof ownSlug === "string" && ownSlug.trim() !== "") claim(aliases, refSlug(ownSlug), index);
+    claim(byTail, tail, index);
   });
   return (ref) => {
     const slug = refSlug(ref);
-    return bySlug.get(slug) ?? byTail.get(tailOf(slug)) ?? -1;
+    const exact = aliases.get(slug) ?? aliases.get(tailOf(slug));
+    if (exact !== undefined) return exact;
+    return byTail.get(slugifyName(tailOf(slug))) ?? -1;
   };
 }
 
@@ -122,7 +139,7 @@ function unpackBytes(packed: string): number[] | null {
 }
 
 /**
- * The summary of a folder's map, O(docs + refs). Each concept's parent is the holder its `domain`
+ * The summary of a folder's map, O(n log n + refs) for n concepts: two sorts, the rest linear. Each concept's parent is the holder its `domain`
  * names or the first holder listing it; the hub is the project holding the most, and everything
  * without a parent hangs from it.
  */
@@ -171,16 +188,19 @@ export function summarizeVaultMap(docs: ReadonlyArray<MapSummaryDoc>): VaultMapS
     if (holder >= 0) children[holder].push(index);
     else top.push(index);
   });
+  /* Parentless concepts join the first ring holders first, so a cap keeps the domains and their names. */
+  top.sort((a, b) => FIRST_RING_RANK[concepts[a].kind] - FIRST_RING_RANK[concepts[b].kind] || a - b);
   const kept: number[] = [];
   const keptAt = new Map<number, number>();
-  const queue = hub >= 0 ? [hub] : [...top];
-  if (hub >= 0) children[hub].push(...top);
+  const queue = hub >= 0 ? [hub] : top.slice();
+  if (hub >= 0) for (const index of top) children[hub].push(index);
+  /* Pushed one by one: a spread of a huge child list overflows the call stack. */
   for (let cursor = 0; cursor < queue.length && kept.length < MAP_SUMMARY_MAX_NODES; cursor += 1) {
     const index = queue[cursor];
     if (keptAt.has(index)) continue;
     keptAt.set(index, kept.length);
     kept.push(index);
-    queue.push(...children[index]);
+    for (const child of children[index]) queue.push(child);
   }
 
   const topSet = new Set(top);
@@ -251,8 +271,11 @@ export function readVaultMapSummary(value: unknown): MapSummaryPicture | null {
   for (let offset = 0; offset < edgeBytes.length; offset += 2) {
     const from = edgeBytes[offset];
     const to = edgeBytes[offset + 1];
-    if (from >= nodes.length || to >= nodes.length) continue;
-    if (offset / 2 < storedTree) treeEdgeCount += 1;
+    if (from >= nodes.length || to >= nodes.length || from === to) continue;
+    const isTree = offset / 2 < storedTree;
+    /* The writer puts a parent before its child, so a tree edge running back is damage: a loop would never end. */
+    if (isTree && from > to) continue;
+    if (isTree) treeEdgeCount += 1;
     edges.push([from, to]);
   }
   const labels = new Map<number, string>();

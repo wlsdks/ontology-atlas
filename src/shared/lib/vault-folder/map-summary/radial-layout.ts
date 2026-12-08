@@ -4,7 +4,7 @@
  * O(n) over the nodes; positions sit in the unit disc.
  */
 
-/** Ring radius per depth, as a share of the outer ring; deeper nodes share the outer ring. */
+/** Ring radius per depth, as a share of the outer ring, for a tree at most three rings deep. */
 export const RADIAL_RING_RADII: readonly number[] = [0, 0.36, 0.7, 1];
 
 /** The first branch starts at twelve o'clock and the rest follow clockwise. */
@@ -17,8 +17,13 @@ export interface RadialPoint {
   depth: number;
 }
 
-function ringRadius(depth: number): number {
-  return RADIAL_RING_RADII[Math.min(depth, RADIAL_RING_RADII.length - 1)];
+/** A deeper tree spaces its rings evenly from the first ring out, so no two depths share a ring. */
+function ringRadius(depth: number, maxDepth: number): number {
+  const lastRing = RADIAL_RING_RADII.length - 1;
+  if (maxDepth <= lastRing) return RADIAL_RING_RADII[depth];
+  if (depth === 0) return 0;
+  const first = RADIAL_RING_RADII[1];
+  return first + ((1 - first) * (depth - 1)) / (maxDepth - 1);
 }
 
 /**
@@ -72,9 +77,10 @@ export function layoutRadialTree(parents: readonly number[], root: number): (Rad
     }
   };
   share(firstRing, START_ANGLE, FULL_TURN);
+  const maxDepth = order.reduce((deepest, index) => Math.max(deepest, depth[index]), 0);
   for (const index of order) {
     const angle = arcFrom[index] + arcSpan[index] / 2;
-    const radius = ringRadius(depth[index]);
+    const radius = ringRadius(depth[index], maxDepth);
     points[index] = { x: radius * Math.cos(angle), y: radius * Math.sin(angle), depth: depth[index] };
     share(children[index], arcFrom[index], arcSpan[index]);
   }
