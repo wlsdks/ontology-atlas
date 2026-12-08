@@ -2,13 +2,12 @@ import { useMemo, type ReactNode, type Ref } from 'react';
 import {
   Bell,
   Bot,
-  Expand,
   HardDrive,
   Info,
   Map as MapIcon,
   Monitor,
   ShieldCheck,
-  Sparkles,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -24,13 +23,12 @@ import { screenPathOf } from '@/shared/lib/navigation/app-address';
 const SECTION_ICON: Record<SettingsSectionId, LucideIcon> = {
   screen: Monitor,
   map: MapIcon,
-  expand: Expand,
-  footprint: Sparkles,
   notify: Bell,
   agents: Bot,
   privacy: ShieldCheck,
   workspace: HardDrive,
   about: Info,
+  advanced: Wrench,
 };
 
 const NAV_ROW_HOVER =

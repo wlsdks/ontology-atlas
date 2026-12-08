@@ -1,6 +1,5 @@
 import { useTranslations } from 'use-intl';
 import { LocaleSwitch } from '@/features/locale-switch';
-import { useGuideAutoStart, writeGuideAutoStart } from '@/shared/lib/preferences/guide-auto-start';
 import { useAudiencePlain } from '@/shared/lib/preferences/audience-preference';
 import { TEXT_SIZES, useTextSize, writeTextSize } from '@/shared/lib/preferences/text-size';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -22,7 +21,6 @@ export function ScreenPane({
   const [audiencePlain, setAudiencePlain] = useAudiencePlain();
   const textSize = useTextSize();
   const reducedMotion = usePrefersReducedMotion();
-  const guideAutoStart = useGuideAutoStart();
   return (
     <SettingsGroup testId="app-settings-screen-group">
       <SettingsRow
@@ -76,26 +74,6 @@ export function ScreenPane({
           <span className="text-label leading-label text-[color:var(--color-text-secondary)]">
             {reducedMotion ? t('motionReduced') : t('motionFull')}
           </span>
-        }
-      />
-      <SettingsRow
-        settingId="screen-guides"
-        testId="app-settings-guide-auto-start"
-        label={t('guidesLabel')}
-        caption={t('guidesCaption')}
-        control={
-          <>
-            <SegmentSwitch
-              ariaLabel={t('guidesAutoLabel')}
-              testId="app-settings-guide-auto-start-switch"
-              value={guideAutoStart}
-              onChange={writeGuideAutoStart}
-              options={[
-                { value: true, label: t('guidesOn') },
-                { value: false, label: t('guidesOff') },
-              ]}
-            />
-          </>
         }
       />
     </SettingsGroup>

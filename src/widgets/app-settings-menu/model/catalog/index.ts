@@ -1,7 +1,6 @@
 import { ABOUT_CATALOG } from './about';
+import { ADVANCED_CATALOG } from './advanced';
 import { AGENTS_CATALOG } from './agents';
-import { EXPAND_CATALOG } from './expand';
-import { FOOTPRINT_CATALOG } from './footprint';
 import { MAP_CATALOG } from './map';
 import { NOTIFY_CATALOG } from './notify';
 import { PRIVACY_CATALOG } from './privacy';
@@ -12,11 +11,10 @@ import { WORKSPACE_CATALOG } from './workspace';
 export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   ...SCREEN_CATALOG,
   ...MAP_CATALOG,
-  ...EXPAND_CATALOG,
-  ...FOOTPRINT_CATALOG,
   ...NOTIFY_CATALOG,
   ...AGENTS_CATALOG,
   ...PRIVACY_CATALOG,
   ...WORKSPACE_CATALOG,
   ...ABOUT_CATALOG,
+  ...ADVANCED_CATALOG,
 ];

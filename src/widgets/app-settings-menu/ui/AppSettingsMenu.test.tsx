@@ -635,7 +635,7 @@ describe('AppSettingsMenu appearance pickers', () => {
     const baseline = sizeClasses();
     expect(baseline, 'the dialog needs a fixed height so content does not size it').toMatch(/(?:^| )h-\[var\(--dialog-h-lg\)\]/);
     expect(baseline, 'the dialog needs a fixed width').toMatch(/(?:^| )w-\[var\(--dialog-w-lg\)\]/);
-    for (const item of ['map', 'expand', 'footprint', 'notify', 'agents', 'privacy', 'workspace', 'about']) {
+    for (const item of ['map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
       fireEvent.click(screen.getByTestId(`app-settings-nav-${item}`));
       expect(sizeClasses(), `the dialog size changes in the ${item} section`).toBe(baseline);
     }
@@ -646,11 +646,11 @@ describe('AppSettingsMenu appearance pickers', () => {
     const groups = ['computer', 'folder', 'app'].map((scope) =>
       screen.getByTestId(`app-settings-nav-group-${scope}`),
     );
-    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([7, 1, 1]);
+    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([5, 1, 2]);
     for (const [index, scope] of ['computer', 'folder', 'app'].entries()) {
       expect(groups[index]!.querySelector('p')).toHaveTextContent(`nav.settingsMenu.scope.${scope}`);
     }
-    for (const item of ['screen', 'map', 'expand', 'footprint', 'notify', 'agents', 'privacy', 'workspace', 'about']) {
+    for (const item of ['screen', 'map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
       const svgs = screen.getByTestId(`app-settings-nav-${item}`).querySelectorAll('svg');
       expect(svgs.length, `the ${item} item needs one icon`).toBe(1);
     }
@@ -720,7 +720,7 @@ describe('AppSettingsMenu appearance pickers', () => {
   });
 
   it('shows footprint presets first with sliders collapsed', () => {
-    openSection('footprint');
+    openSection('map');
     expect(screen.getByTestId('app-settings-footprint')).toBeInTheDocument();
     expect(screen.getByTestId('app-settings-footprint-preset-default')).toBeInTheDocument();
     expect(screen.queryByTestId('app-settings-footprint-size')).toBeNull();
@@ -732,7 +732,7 @@ describe('AppSettingsMenu appearance pickers', () => {
     ['expand', 'app-settings-expand-batch'],
     ['footprint', 'app-settings-footprint-size'],
   ] as const)('keeps %s detail controls inert during exit and supports reopening', async (section, controlId) => {
-    openSection(section);
+    openSection('map');
     const toggle = screen.getByTestId(`app-settings-${section}-detail-toggle`);
     toggle.focus();
     fireEvent.click(toggle);
@@ -752,7 +752,7 @@ describe('AppSettingsMenu appearance pickers', () => {
   });
 
   it('offers three affordances, four structures and three sliders in the Expand section', () => {
-    openSection('expand');
+    openSection('map');
     expect(screen.getByTestId('app-settings-expand')).toBeInTheDocument();
     for (const value of ['pill', 'bar', 'badge']) {
       expect(screen.getByTestId(`app-settings-expand-affordance-${value}`)).toBeInTheDocument();
@@ -779,14 +779,14 @@ describe('AppSettingsMenu appearance pickers', () => {
   });
 
   it("omits the mockup's vault size setting", () => {
-    openSection('expand');
+    openSection('map');
     for (const value of ['small', 'real', 'huge']) {
       expect(screen.queryByTestId(`app-settings-expand-scale-${value}`)).toBeNull();
     }
   });
 
   it("uses the mockup's slider ranges", () => {
-    openSection('expand');
+    openSection('map');
     fireEvent.click(screen.getByTestId('app-settings-expand-detail-toggle'));
     const range = (id: string) => {
       const inputElement = screen.getByTestId(id) as HTMLInputElement;
@@ -799,7 +799,7 @@ describe('AppSettingsMenu appearance pickers', () => {
 
   // The default value itself is pinned in tests/contract/settings/expand-settings.contract.test.ts.
   it('defaults the affordance to the overhead bar', () => {
-    openSection('expand');
+    openSection('map');
     expect(screen.getByTestId('app-settings-expand-affordance-bar')).toHaveAttribute(
       'aria-checked',
       'true',
@@ -811,7 +811,7 @@ describe('AppSettingsMenu appearance pickers', () => {
   });
 
   it('saves a chosen affordance and updates aria-checked', () => {
-    openSection('expand');
+    openSection('map');
     fireEvent.click(screen.getByTestId('app-settings-expand-affordance-badge'));
     expect(screen.getByTestId('app-settings-expand-affordance-badge')).toHaveAttribute(
       'aria-checked',
@@ -824,7 +824,7 @@ describe('AppSettingsMenu appearance pickers', () => {
 
   /** One line on what the chosen value does — the names alone do not separate the three. */
   it('updates the description for the chosen affordance and structure', () => {
-    openSection('expand');
+    openSection('map');
     const hint = () => screen.getByTestId('app-settings-expand-affordance-hint').textContent;
     const before = hint();
     fireEvent.click(screen.getByTestId('app-settings-expand-affordance-pill'));
@@ -837,7 +837,7 @@ describe('AppSettingsMenu appearance pickers', () => {
   });
 
   it('offers no footprint control for a retired mark', () => {
-    openSection('footprint');
+    openSection('map');
     fireEvent.click(screen.getByTestId('app-settings-footprint-detail-toggle'));
     for (const retired of ['fill', 'stroke', 'bloom', 'on-edges', 'density', 'placement']) {
       expect(
