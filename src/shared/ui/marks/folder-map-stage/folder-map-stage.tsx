@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
 
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc, type MapSummaryPicture } from '@/shared/lib/vault-folder/map-summary/map-summary';
@@ -115,7 +115,8 @@ export function FolderMapStage({ mapKey, summary }: { mapKey: string; summary: u
   );
 }
 
-function StageMap({ summary, width, height }: { summary: unknown; width: number; height: number }) {
+/* Memoised: a switch re-renders the layer list, and the leaving map's few hundred marks must not reconcile again. */
+const StageMap = memo(function StageMap({ summary, width, height }: { summary: unknown; width: number; height: number }) {
   const id = useId();
   const read = useMemo(() => readVaultMapSummary(summary), [summary]);
   const stage: StagePicture = useMemo(
@@ -240,4 +241,4 @@ function StageMap({ summary, width, height }: { summary: unknown; width: number;
       ) : null}
     </>
   );
-}
+});
