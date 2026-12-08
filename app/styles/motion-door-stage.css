@@ -1,0 +1,135 @@
+@layer base {
+  /*
+   * The door's map stage (`src/shared/ui/marks/folder-map-stage/`). A folder's map gathers out of
+   * its hub ring by ring inside `--motion-choreography`; the map it replaces recedes on its own
+   * `*Out` keyframe. Then one light walks the relations on the reading mark's loop (six
+   * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink. Loops run
+   * only under data-reading-motion='running'; the still frame is the base style.
+   */
+  .motion-door-stage {
+    --stage-loop-start: var(--motion-choreography);
+    --stage-period: calc(var(--motion-expressive) * 6);
+  }
+
+  .motion-door-stage-node,
+  .motion-door-stage-ring,
+  .motion-door-stage-halo {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .motion-door-stage-edge,
+  .motion-door-stage-trace {
+    transform-box: fill-box;
+    transform-origin: 0 50%;
+  }
+
+  .motion-door-stage-light {
+    will-change: transform;
+  }
+
+  .motion-door-stage-pulse,
+  .motion-door-stage-ring,
+  .motion-door-stage-trace {
+    opacity: 0;
+  }
+
+  .motion-door-stage-halo {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+
+  .motion-door-stage[data-reading-motion='still'] .motion-door-stage-halo {
+    opacity: 0.85;
+    transform: none;
+  }
+
+  .motion-door-stage[data-reading-motion='still'] .motion-door-stage-trace[data-stage-still] {
+    opacity: 0.7;
+  }
+
+  .motion-door-stage-layer-out {
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .motion-door-stage-node {
+      animation:
+        motionReadingPlace var(--motion-expressive) var(--motion-ease-place) both,
+        motionReadingFade var(--motion-slow) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--stage-ring));
+    }
+
+    .motion-door-stage-edge {
+      animation: motionReadingDraw var(--motion-slow) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-base) + var(--motion-fast) * var(--stage-ring));
+    }
+
+    .motion-door-stage-label {
+      animation: motionReadingFade var(--motion-slow) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-slow) + var(--motion-fast) * var(--stage-ring));
+    }
+
+    .motion-door-stage-layer-out {
+      animation: motionDoorStageOut var(--motion-base) var(--motion-ease-exit) both;
+    }
+
+    .motion-door-stage-pulse {
+      animation: motionReadingHop var(--stage-period) ease-in-out infinite;
+      animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-play-state: paused;
+    }
+
+    .motion-door-stage-trace {
+      animation: motionReadingTrace var(--stage-period) ease-in-out infinite;
+      animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-play-state: paused;
+    }
+
+    .motion-door-stage-ring {
+      animation: motionReadingRing var(--stage-period) ease-in-out infinite;
+      animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-play-state: paused;
+    }
+
+    .motion-door-stage-halo {
+      animation: motionReadingBloom var(--stage-period) ease-in-out infinite;
+      animation-delay: var(--stage-loop-start);
+      animation-play-state: paused;
+    }
+
+    .motion-door-stage[data-reading-motion='running'] :is(
+      .motion-door-stage-pulse,
+      .motion-door-stage-trace,
+      .motion-door-stage-ring,
+      .motion-door-stage-halo
+    ) {
+      animation-play-state: running;
+    }
+
+    .motion-door-stage[data-reading-motion='still'] :is(
+      .motion-door-stage-node,
+      .motion-door-stage-edge,
+      .motion-door-stage-label,
+      .motion-door-stage-pulse,
+      .motion-door-stage-trace,
+      .motion-door-stage-ring,
+      .motion-door-stage-halo
+    ) {
+      animation-name: none;
+    }
+  }
+
+  /* The map a new row replaces: it dims and settles back a little as the new one gathers. */
+  @keyframes motionDoorStageOut {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+}
