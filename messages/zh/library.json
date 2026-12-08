@@ -279,7 +279,7 @@
   },
   "start": {
     "title": "添加你已有的文档",
-    "body": "{agent}阅读资料并撰写Wiki，每句话都注明出自哪个资料。",
+    "body": "{agent} 阅读资料并撰写 Wiki，每句话都注明出自哪个资料。",
     "agentFallback": "你的编码智能体",
     "bodyWikiOnly": "此文件夹有 Wiki 页面，但还没有来源。添加这些页面依据的文档，每个论断就能引用一个来源。",
     "where": "Wiki 只列出“{folder}”文件夹中 sources 文件夹里的文件。你也可以在 {fileManagerName} 中把文件放进去。",
@@ -309,7 +309,7 @@
   "found": {
     "title": "此文件夹中有 {count, number} 份文档可以用作资料",
     "titleTruncated": "此文件夹中有超过 {count, number} 份文档可以用作资料",
-    "where": "它们在sources文件夹之外，复制进来才会成为资料。原文件保持不变 · {folderCounts}",
+    "where": "它们在 sources 文件夹之外，复制进来才会成为资料。原文件保持不变 · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {复制为资料} other {将全部 # 份复制为资料}}",
     "choose": "选择后复制"
