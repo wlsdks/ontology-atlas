@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 import type {
-  ComponentType,
   MouseEvent as ReactMouseEvent,
   ReactNode,
 } from "react";
@@ -9,25 +8,9 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useTranslations } from "use-intl";
-import {
-  Blocks,
-  Bot,
-  Building2,
-  ChartLine,
-  CalendarClock,
-  CircleHelp,
-  FolderKanban,
-  GitFork,
-  // Aliased: a bare `History` can resolve to the DOM History constructor under some HMR states.
-  History as HistoryIcon,
-  Library,
-  Map as MapIcon,
-  Newspaper,
-  Route as RouteIcon,
-  ScrollText,
-  Sun,
-} from "lucide-react";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
+import { DESTINATION_ICON } from "@/shared/config/destination-icon";
+import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { cn } from "@/shared/lib/cn";
 import { useSlidingIndicator } from "@/shared/motion/use-sliding-indicator";
 import { signalNavigationIntent } from "@/shared/lib/navigation/navigation-intent";
@@ -86,7 +69,6 @@ interface RailDestination {
   id: AppNavRailItemId;
   address: AppAddress;
   label: string;
-  Icon: ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
   badgeCount?: number;
 }
 
@@ -147,29 +129,27 @@ export function AppNavRail({
   // share them.
   const allDestinations: RailDestination[] = [
     // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
-    { id: "today", address: DESTINATION_ADDRESS.today, label: t("today"), Icon: Sun },
-    { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map"), Icon: MapIcon },
-    { id: "flow", address: DESTINATION_ADDRESS.flow, label: t("flow"), Icon: RouteIcon },
-    { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization"), Icon: Building2 },
-    { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures"), Icon: ChartLine },
-    { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables"), Icon: ScrollText },
-    { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map"), Icon: MapIcon },
-    { id: "architecture", address: DESTINATION_ADDRESS.architecture, label: t("architecture"), Icon: Blocks },
-    { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library"), Icon: Library },
-    { id: "unknowns", address: DESTINATION_ADDRESS.unknowns, label: t("unknowns"), Icon: CircleHelp, badgeCount: unknownsCount },
-    { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations"), Icon: CalendarClock },
-    { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects"), Icon: FolderKanban },
-    // `Bot`, not `SquareTerminal`, which collides with `FolderKanban` at 20px.
+    { id: "today", address: DESTINATION_ADDRESS.today, label: t("today") },
+    { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map") },
+    { id: "flow", address: DESTINATION_ADDRESS.flow, label: t("flow") },
+    { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization") },
+    { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures") },
+    { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
+    { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
+    { id: "architecture", address: DESTINATION_ADDRESS.architecture, label: t("architecture") },
+    { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library") },
+    { id: "unknowns", address: DESTINATION_ADDRESS.unknowns, label: t("unknowns"), badgeCount: unknownsCount },
+    { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations") },
+    { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects") },
     {
       id: "agents",
       address: contextAddresses?.agents ?? DESTINATION_ADDRESS.agents,
       label: t("agents"),
-      Icon: Bot,
       badgeCount: agentsNoticeCount,
     },
-    { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes"), Icon: Newspaper },
-    { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), Icon: HistoryIcon, badgeCount: gitDirtyCount },
-    { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus"), Icon: GitFork },
+    { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes") },
+    { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
+    { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },
   ];
   const destinations = allDestinations.filter(
     (destination) => !visibleDestinations || visibleDestinations.has(destination.id),
@@ -215,10 +195,10 @@ export function AppNavRail({
             data-selection-indicator="surface-y"
             data-placed={placed ? "true" : "false"}
             data-animated={animated ? "true" : "false"}
-            className="motion-indicator z-0 rounded-card bg-[color:var(--color-indigo-a14)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
+            className="motion-indicator z-0 rounded-card bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
             style={indicatorStyle ?? { opacity: 0 }}
           />
-          {destinations.map(({ id, address, label, Icon, badgeCount: ownBadge }) => {
+          {destinations.map(({ id, address, label, badgeCount: ownBadge }) => {
             const isActive = activeId === id;
             const run = workRuns.find((candidate) => candidate.destination === id) ?? null;
             const badgeCount = run?.state === "finished" ? run.count : ownBadge;
@@ -276,16 +256,19 @@ export function AppNavRail({
                 >
                   <span
                     ref={itemRef(id)}
+                    /*
+                     * Selection changes the ink, never the hue: primary on the sliding surface,
+                     * tertiary at rest, secondary under the pointer, each eased rather than cut.
+                     */
                     className={cn(
-                      "relative flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card transition-colors",
+                      "relative flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)]",
                       isShownActive
-                        ? "z-[1] text-[color:var(--color-indigo-accent)]"
-                        : "text-[color:var(--color-text-tertiary)] group-hover:bg-[color:var(--color-overlay-2)] group-hover:text-[color:var(--color-text-primary)]",
+                        ? "z-[1] text-[color:var(--color-text-primary)]"
+                        : "text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-secondary)]",
                     )}
                   >
-                    <Icon
-                      size={18}
-                      aria-hidden
+                    <AtlasIcon
+                      name={DESTINATION_ICON[id]}
                       className="h-[var(--app-nav-rail-icon-size)] w-[var(--app-nav-rail-icon-size)]"
                     />
                     {run?.state === "running" || run?.state === "waiting" ? (
@@ -315,10 +298,10 @@ export function AppNavRail({
                     className={cn(
                       // Leading named explicitly: an arbitrary-length size does not bring its ramp
                       // leading.
-                      "text-[length:var(--app-nav-rail-label-size)] leading-caption",
+                      "text-[length:var(--app-nav-rail-label-size)] leading-caption transition-[color,font-weight] duration-[var(--motion-base)] ease-[var(--motion-ease)]",
                       isShownActive
                         ? "font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
-                        : "text-[color:var(--color-text-tertiary)]",
+                        : "text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-secondary)]",
                     )}
                   >
                     {label}

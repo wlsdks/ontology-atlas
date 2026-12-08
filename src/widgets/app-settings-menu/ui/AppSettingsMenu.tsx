@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Settings } from 'lucide-react';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { useLocale, useTranslations } from 'use-intl';
 import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
@@ -298,15 +298,15 @@ export function AppSettingsMenu({
         className={cn(
           'relative list-none transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset [&::-webkit-details-marker]:hidden',
           triggerVariant === 'rail-tile'
-            ? 'flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card text-[color:var(--color-text-tertiary)] transition-[color,background-color,transform] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)] active:translate-y-px active:bg-[color:var(--color-overlay-3)]'
+            ? 'flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card text-[color:var(--color-text-tertiary)] transition-[color,background-color,transform] duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:text-[color:var(--color-text-secondary)] active:translate-y-px active:bg-[color:var(--color-overlay-3)]'
             : triggerVariant === 'chrome-tile'
               ? 'flex size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]'
               : 'inline-flex h-8 items-center justify-center gap-1.5 rounded-chip border border-[color:var(--color-border-soft)] px-2 text-[color:var(--color-text-tertiary)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)]',
         )}
       >
-        <Settings
-          size={triggerVariant === 'header-pill' ? 14 : undefined}
-          aria-hidden
+        <AtlasIcon
+          name="settings"
+          size={triggerVariant === 'header-pill' ? ICON_SIZE.md : undefined}
           className={
             triggerVariant === 'rail-tile'
               ? 'h-[var(--app-nav-rail-utility-icon-size)] w-[var(--app-nav-rail-utility-icon-size)]'
@@ -365,7 +365,7 @@ export function AppSettingsMenu({
                     navRef={navRef}
                     heading={
                       <div className="sticky left-0 flex min-h-8 min-w-0 items-center gap-2 px-1 sm:min-h-6 sm:pb-1">
-                        <Settings size={ICON_SIZE.md} aria-hidden className="shrink-0 text-[color:var(--color-indigo-accent)]" />
+                        <AtlasIcon name="settings" size={ICON_SIZE.md} className="shrink-0 text-[color:var(--color-indigo-accent)]" />
                         <h2
                           id={titleId}
                           className="truncate text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
