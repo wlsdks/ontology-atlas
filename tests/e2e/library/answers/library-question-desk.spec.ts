@@ -71,6 +71,8 @@ test('one saved answer makes the header door Open saved answer with the question
   await expect(page.getByTestId('question-desk-originals')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+  // The hovered door is hidden below `lg`, so its hint closes rather than sitting over the bar.
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   // Below `lg` the doors fold into More, where the entry says the same and stays inside the screen.
   await page.getByTestId('library-home-overflow').click();
   const question = page.getByTestId('library-questions-open-overflow');
