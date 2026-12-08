@@ -80,7 +80,7 @@ import { installServiceSaveFixture } from './service-save-desktop-fixture';
 async function openDesktopSetup(page: import('@playwright/test').Page) {
   await seedFirstRunSeen(page);
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/library/?tab=sources&guides=off');
   await page.getByTestId('library-import-open').click();

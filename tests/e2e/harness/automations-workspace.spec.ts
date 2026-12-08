@@ -22,7 +22,7 @@ test.describe('Automations workspace', () => {
 
 async function openFolderThen(page: Page, path: string) {
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto(path);
 }
@@ -135,7 +135,7 @@ test('a run in the Ontology history opens its tool record in a dialog', async ({
 test('new schedules start fresh after cancellation and save, including rapid reopening', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: true });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/automations/?guides=off&kind=documents');
   await page.getByTestId('automations-new').evaluate((button) => {
@@ -213,7 +213,7 @@ for (const lane of ['documents', 'ontology'] as const) {
   test(`${lane} save blocks dismissal while pending and recovers from a disk failure`, async ({ page }) => {
     await installDesktopBridge(page, { seedRounds: true });
     await page.goto('/en/');
-    await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+    await page.getByTestId('first-run-open').click();
     await expect(page.getByTestId('app-nav-rail')).toBeVisible();
     await page.goto(`/en/automations/?guides=off&kind=${lane}`);
     await page.getByTestId('automations-new').click();
@@ -258,7 +258,7 @@ for (const lane of ['documents', 'ontology'] as const) {
 test('a round and a connector a cloned folder switched on wait for this Mac, and one press allows each', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: true, allowedHere: false });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/automations/?guides=off&kind=documents');
   const row = page.getByTestId('automation-r-confluence');
@@ -296,7 +296,7 @@ test('a round and a connector a cloned folder switched on wait for this Mac, and
 test('a document round is edited in place: same id, its history kept, the new cadence on the row', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: true });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/automations/?guides=off&kind=documents&round=r-consistency');
   const row = page.getByTestId('automation-r-consistency');
@@ -322,7 +322,7 @@ test('a document round is edited in place: same id, its history kept, the new ca
 test('the documents lane keeps its run history under the schedules: held lines, change cards, sleep on request', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: true });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/automations/?guides=off&kind=documents');
 
@@ -355,7 +355,7 @@ test('the documents lane keeps its run history under the schedules: held lines, 
 test('an old Library check-history link opens the documents lane on that schedule and its runs', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: true });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/library/?tab=rounds&round=r-confluence');
 
@@ -376,7 +376,7 @@ test('an old Library check-history link opens the documents lane on that schedul
 test('a local check saved from the documents lane runs once and lands in its run history', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: false });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/automations/?guides=off&kind=documents');
   await expect(page.getByTestId('automations-run-ledger')).toHaveCount(0);
@@ -399,7 +399,7 @@ test('a local check saved from the documents lane runs once and lands in its run
 test('the Wiki has no check history tab', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: true });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/library/');
   await expect(page.getByTestId('library-workspace-panel')).toBeVisible();
