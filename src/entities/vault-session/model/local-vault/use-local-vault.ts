@@ -61,6 +61,16 @@ export function useLocalVaultInternal() {
 
   const lastFingerprintRef = useRef<string | null>(null);
 
+  /** The recent record's facts last written for the open folder, so a change rewrites them only when they differ. */
+  const writtenContentsRef = useRef<string | null>(null);
+  const writeFolderContents = useCallback((docs: VaultManifest['docs']) => {
+    const contents = readFolderContents(docs);
+    const key = JSON.stringify(contents);
+    if (key === writtenContentsRef.current) return;
+    writtenContentsRef.current = key;
+    void recordLocalFsHandleContents(contents).catch(() => {});
+  }, []);
+
   /** The last build, its entries and their handle, for incremental rebuilds and path deltas. A ref, no re-render. */
   const lastBuildRef = useRef<(LocalVaultSnapshot & { handle: FileSystemDirectoryHandle }) | null>(null);
   /** Loads not yet settled; a path delta waits for them so it patches what they commit. */
@@ -217,7 +227,8 @@ export function useLocalVaultInternal() {
          * Never awaited: `load()` resolving means "the manifest is live". Awaiting here opens a
          * window in which a rename is committed but `appTouchedSlugsRef` is still empty.
          */
-        void recordLocalFsHandleContents(readFolderContents(manifest.docs)).catch(() => {});
+        writtenContentsRef.current = null;
+        writeFolderContents(manifest.docs);
       } catch {
         /* The counts stay absent; the row says so. */
       }
@@ -253,7 +264,7 @@ export function useLocalVaultInternal() {
       });
       return null;
     }
-  }, [arrivalStore, loadProgressStore, stateRef]);
+  }, [arrivalStore, loadProgressStore, stateRef, writeFolderContents]);
 
   const load: typeof runLoad = useCallback((...args) => {
     const running = runLoad(...args);
@@ -385,14 +396,13 @@ export function useLocalVaultInternal() {
       sourceHandles: build.sourceHandles,
       lastLoadedAt: Date.now(),
     });
-    if (build.manifest.docs.length !== last.build.manifest.docs.length) {
-      try {
-        void recordLocalFsHandleContents(readFolderContents(build.manifest.docs)).catch(() => {});
-      } catch {
-        /* The chooser's counts stay as they were. */
-      }
+    /* A rename or move keeps the count but redraws the map: compared whole, written when it differs. */
+    try {
+      writeFolderContents(build.manifest.docs);
+    } catch {
+      /* The chooser's counts stay as they were. */
     }
-  }, [loadedHandle, stateRef, syncWithDisk]);
+  }, [loadedHandle, stateRef, syncWithDisk, writeFolderContents]);
 
   /**
    * Batches that arrive while one is applied merge into the next, so deltas never overlap. Only
