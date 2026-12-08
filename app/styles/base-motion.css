@@ -60,9 +60,11 @@
     }
   }
 
+  /* Marks inside read the delay to start their own entrance as the stage appears. */
   .route-loading-in {
+    --route-loading-delay: 400ms;
     animation: routeLoadingIn var(--motion-fast) var(--motion-ease) both;
-    animation-delay: 400ms;
+    animation-delay: var(--route-loading-delay);
   }
 
   /*

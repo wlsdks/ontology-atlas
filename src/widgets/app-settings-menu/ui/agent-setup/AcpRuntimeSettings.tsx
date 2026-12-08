@@ -748,7 +748,8 @@ function RuntimeRow({
       {offersInstall ? installButton : null}
       {offersSignIn ? signInButton : null}
       {showDoctor ? doctor.scanButton : null}
-      {badge(runtime.state)}
+      {/* An Install button already says the program is missing; the badge would say it twice. */}
+      {offersInstall ? null : badge(runtime.state)}
     </span>
   );
 

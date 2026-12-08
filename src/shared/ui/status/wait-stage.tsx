@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 
-import { BrandWaitingMark } from '../marks/moru/brand-waiting-mark';
 import { MapWaitCluster } from '../marks/map-wait-cluster';
+import { OntologyReadingMark } from '../marks/ontology-reading/ontology-reading-mark';
 
 export type WaitStepState = 'pending' | 'current' | 'done';
 
@@ -24,7 +24,8 @@ export interface WaitStageProgress {
 }
 
 export interface WaitStageProps {
-  mark?: 'mascot' | 'orbit';
+  /** `reading` for a wait on the ontology's files, `orbit` for the map's own first load. */
+  mark?: 'reading' | 'orbit';
   title: string;
   detail?: string;
   progress?: WaitStageProgress;
@@ -66,8 +67,8 @@ export function WaitStage({
             {announce}
           </p>
         )}
-        {mark === 'mascot' ? <BrandWaitingMark active initialVisibility="visible" scale={2} /> : null}
         {mark === 'orbit' ? <MapWaitCluster /> : null}
+        {mark === 'reading' ? <OntologyReadingMark /> : null}
         <p
           className={cn(
             'break-words text-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]',

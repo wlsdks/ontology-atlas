@@ -42,7 +42,7 @@ export function HarnessScanProgressPanel({ progress }: { progress: HarnessScanPr
     <WaitStage
       data-testid="harness-scan-progress"
       className={PAGE_WAIT_LIFT}
-      mark="mascot"
+      mark="reading"
       title={t('loadingTitle')}
       detail={t('loadingDetail')}
       announce={progress ? t('loadingAria', { stage: t(STAGE_LABEL[progress.stage]) }) : t('loadingTitle')}

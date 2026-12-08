@@ -21,11 +21,10 @@ import {
   type SettingsSearchItem,
 } from '../model/settings-search';
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
-import { ExpandSettings } from './pane-settings/ExpandSettings';
-import { FootprintSettings } from './pane-settings/FootprintSettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
 import { MapPane } from './panes/MapPane';
+import { AdvancedPane } from './panes/AdvancedPane';
 import { PrivacyLead, PrivacyPane } from './panes/PrivacyPane';
 import { ScreenPane } from './panes/ScreenPane';
 import { WorkspacePane } from './panes/WorkspacePane';
@@ -430,10 +429,6 @@ export function AppSettingsMenu({
                           />
                         ) : section === 'map' ? (
                           <MapPane screenControls={screenControls} />
-                        ) : section === 'expand' ? (
-                          <ExpandSettings />
-                        ) : section === 'footprint' ? (
-                          <FootprintSettings />
                         ) : section === 'notify' ? (
                           <AgentActivitySettings />
                         ) : section === 'agents' ? (
@@ -442,6 +437,8 @@ export function AppSettingsMenu({
                           <PrivacyPane onShowSection={showSection} onClose={leave} />
                         ) : section === 'workspace' ? (
                           <WorkspacePane mode={mode} onClose={leave} />
+                        ) : section === 'advanced' ? (
+                          <AdvancedPane />
                         ) : (
                           <AboutPane onLeave={leave} />
                         )}

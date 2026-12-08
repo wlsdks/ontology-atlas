@@ -18,13 +18,13 @@ function renderFallback() {
 }
 
 describe('RouteLoadingFallback', () => {
-  it('server-renders the waiting character inside the same delayed status before hydration', () => {
+  it('server-renders the reading mark running inside the same delayed status before hydration', () => {
     const html = renderToString(
       <IntlProvider locale="ko" timeZone="Asia/Seoul" messages={koMessages}>
         <RouteLoadingFallback />
       </IntlProvider>,
     );
-    expect(html).toContain('data-waiting-motion="running"');
+    expect(html).toContain('data-reading-motion="running"');
     expect(html).toContain('route-loading-in');
     expect(html).toContain(koMessages.nav.surfaceLoading);
   });
@@ -49,14 +49,15 @@ describe('RouteLoadingFallback', () => {
     renderFallback();
     const status = screen.getByRole('status');
     expect(status.textContent?.trim()).toBe(koMessages.nav.surfaceLoading);
-    expect(screen.getAllByTestId('brand-waiting-mark')).toHaveLength(1);
-    expect(status).toContainElement(screen.getByTestId('brand-waiting-mark'));
+    expect(screen.getAllByTestId('ontology-reading-mark')).toHaveLength(1);
+    expect(status).toContainElement(screen.getByTestId('ontology-reading-mark'));
   });
 
   it('draws no fake progress bar or percentage', () => {
     const { container } = renderFallback();
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
-    expect(container.querySelector('svg')).toBeNull();
+    const announcedDrawings = [...container.querySelectorAll('svg')].filter((svg) => !svg.closest('[aria-hidden="true"]'));
+    expect(announcedDrawings).toEqual([]);
     expect(container.textContent).not.toMatch(/%/);
   });
 

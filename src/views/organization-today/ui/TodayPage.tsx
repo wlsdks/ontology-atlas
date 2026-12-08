@@ -137,7 +137,7 @@ export function TodayPage() {
           {shown ? <p data-testid="today-purpose" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('today.purpose')}</p> : null}
           {shown ? <TodayField label={t('today.field.label')} what={t('today.field.what', { read: t('readSources') })} disabled={!rootPath} onKeep={keepNote} /> : null}
           {state === 'loading' || state === 'reading' ? (
-            <WaitStage mark="mascot" delayed data-testid="today-reading" className={PAGE_WAIT_LIFT} title={t('today.reading')} />
+            <WaitStage mark="reading" delayed data-testid="today-reading" className={PAGE_WAIT_LIFT} title={t('today.reading')} />
           ) : state === 'failed' ? (
             <WaitStage
               title={t('readFailed')}

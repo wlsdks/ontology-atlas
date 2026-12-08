@@ -27,7 +27,7 @@ test("filing a retained answer preserves unmeasured evidence and the outstanding
     "wiki/room.md": ORIGINAL_PAGE,
   } });
   await page.goto("/en/");
-  await page.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
+  await page.getByTestId("first-run-open").click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor();
   await page.getByTestId("app-nav-rail-item-library").click();
   await page.getByTestId("library-open-sources").click();

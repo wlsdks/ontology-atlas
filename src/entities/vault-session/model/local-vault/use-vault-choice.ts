@@ -28,6 +28,7 @@ import {
   tauriVaultRecordResolves,
   verifyRead,
 } from './vault-handle';
+import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
 import { NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
 
@@ -267,12 +268,14 @@ export function useVaultChoice({
       }
       if (!isCurrent()) return;
       /*
-       * Two or more existing folders means the app asks instead of guessing; the count alone decides. Returning early
+       * By default two or more existing folders means the app asks instead of guessing; the launch setting can make
+       * it always reopen or always ask. Returning early
        * leaves `status` 'idle' with the stored record untouched; `close()` would delete the `current` record.
        */
       const resolutions = await Promise.all(recent.map(tauriVaultRecordResolves));
       if (!isCurrent()) return;
-      if (resolutions.filter((resolution) => resolution !== 'missing').length >= 2) {
+      const existing = resolutions.filter((resolution) => resolution !== 'missing').length;
+      if (launchStopsAtChooser(launchFolderPreference.read(), existing)) {
         setAwaitingVaultChoice(true);
         return;
       }

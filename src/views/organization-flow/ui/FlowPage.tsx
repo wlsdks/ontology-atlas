@@ -120,7 +120,7 @@ export function FlowPage() {
         <div className="relative flex min-h-0 min-w-0 flex-1">
         {state === 'loading' ? (
           <div className="flex flex-1 items-center justify-center">
-            <WaitStage mark="mascot" delayed data-testid="flow-reading" title={t('flow.reading')} />
+            <WaitStage mark="reading" delayed data-testid="flow-reading" title={t('flow.reading')} />
           </div>
         ) : state === 'failed' ? (
           <div className="flex flex-1 items-center justify-center">

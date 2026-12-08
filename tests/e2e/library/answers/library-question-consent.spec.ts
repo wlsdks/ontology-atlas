@@ -32,7 +32,7 @@ test('Jev preview keeps the exact claim and long original passage reachable befo
     };
   });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /^Open (?:a|my) folder/ }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByRole('heading', { name: 'Map', exact: true, level: 1 })).toBeVisible();
   await page.goto('/en/library/?tab=wiki&guides=off');
   await openWikiPlace(page);

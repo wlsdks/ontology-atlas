@@ -87,10 +87,6 @@ export function AboutPane({ onLeave }: { onLeave: () => void }) {
         />
         <LicencesRow />
       </SettingsGroup>
-      <SettingsGroup label={t('groups.trouble')}>
-        <DiagnosticsRow />
-        <LogsRow />
-      </SettingsGroup>
     </div>
   );
 }
@@ -180,7 +176,7 @@ function LicencesRow() {
   );
 }
 
-function DiagnosticsRow() {
+export function DiagnosticsRow() {
   const t = useTranslations('settingsAbout');
   const [open, setOpen] = useState(false);
   const feedback = useCopyFeedback();
@@ -284,7 +280,7 @@ function useDiagnosticsText(): string {
   ].join('\n');
 }
 
-function LogsRow() {
+export function LogsRow() {
   const t = useTranslations('settingsAbout');
   const feedback = useCopyFeedback();
   return (

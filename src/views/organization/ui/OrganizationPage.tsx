@@ -697,7 +697,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         <div className={cn(PAGE_FRAME, (!hasRows || meetingShown || (chartShown && !chart)) && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
-              mark="mascot"
+              mark="reading"
               delayed
               data-testid="organization-loading"
               className={PAGE_WAIT_LIFT}
@@ -811,7 +811,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 )}
               />
             ) : (
-              <WaitStage mark="mascot" delayed data-testid="organization-chart-loading" className={PAGE_WAIT_LIFT} title={t('view.chart')} />
+              <WaitStage mark="reading" delayed data-testid="organization-chart-loading" className={PAGE_WAIT_LIFT} title={t('view.chart')} />
             )
           ) : overview && counts ? (
             <div className="@container/organization flex min-w-0 flex-col gap-6">

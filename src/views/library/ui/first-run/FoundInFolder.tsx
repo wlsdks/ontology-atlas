@@ -43,8 +43,8 @@ export function FoundInFolder({
         {found.truncated ? t("found.titleTruncated", { count: found.count }) : t("found.title", { count: found.count })}
       </h2>
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 text-body text-[color:var(--color-text-secondary)]">
+        {/* The chips are framed, so they need no separator, which would be left alone at a wrapped line's start. */}
         <span>{before.replace(/\s*·\s*$/, "")}</span>
-        <span aria-hidden className="text-[color:var(--color-text-quaternary)]">·</span>
         <span className="contents" data-testid="library-found-folders">
           {found.folders.map((folder) => (
             <span
