@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { Automation, AutomationBlock, AutomationLine, BlockId, Exit, LayoutOrder, ListedAutomation } from '@/shared/lib/automations/automation-listing';
 
-import { layoutChain, type ChainGeometry, type ChainMetrics, type Point } from './chain-layout';
+import {
+  blockWidthToFit, layoutChain, metricsAtTextScale, NARROWEST_WORDED_BLOCK_WIDTH, SHAPES_CHAIN, WORDED_CHAIN,
+  type ChainGeometry, type Point,
+} from './chain-layout';
 
 const GOLDEN = path.resolve(import.meta.dirname, '../../../../../src-tauri/crates/automation-flow/tests/fixtures/golden');
 const READY_MADE = ['after-a-meeting', 'weekly-note', 'promise-follow-up', 'scope-answer-no', 'product-team-note', 'handover'];
@@ -13,8 +16,10 @@ const READY_MADE = ['after-a-meeting', 'weekly-note', 'promise-follow-up', 'scop
 type Judged = Extract<ListedAutomation['answer'], { state: 'judged' }>;
 const golden = (name: string) => JSON.parse(readFileSync(path.join(GOLDEN, `${name}.json`), 'utf8')) as Judged;
 
-const LARGE: ChainMetrics = { blockWidth: 168, blockHeight: 88, columnGap: 48, rowGap: 24, laneSpacing: 12 };
-const SMALL: ChainMetrics = { blockWidth: 28, blockHeight: 20, columnGap: 14, rowGap: 8, laneSpacing: 4 };
+const LARGE = WORDED_CHAIN;
+const SMALL = SHAPES_CHAIN;
+/** The text sizes the app offers, as multiples of the default. */
+const TEXT_SCALES = [1, 1.125, 1.25];
 
 interface Segment {
   a: Point;
@@ -102,6 +107,29 @@ function twentyBlockChain(): { automation: Automation; layout: LayoutOrder } {
   return { automation: { title: 'Twenty', notes: '', blocks, lines }, layout: { layers: layersOf(blocks, lines, [['page', 'summary']]) } };
 }
 
+/** A chain of `length` blocks in a row, every third one also joined to the block three further on. */
+function longChain(length: number): { automation: Automation; layout: LayoutOrder } {
+  const ids = Array.from({ length }, (_, index) => `block${index}`);
+  const blocks = ids.map((id, index) => ({ id, step: { kind: index === 0 ? 'start' : 'aiStep' } }) as unknown as AutomationBlock);
+  const lines: AutomationLine[] = [];
+  for (let index = 0; index + 1 < length; index += 1) {
+    lines.push({ from: ids[index]!, exit: 'next', to: ids[index + 1]! });
+    if (index % 3 === 0 && index + 3 < length) lines.push({ from: ids[index]!, exit: 'next', to: ids[index + 3]! });
+  }
+  return { automation: { title: 'Long', notes: '', blocks, lines }, layout: { layers: ids.map((id) => [id]) } };
+}
+
+/** `value` with every property read of it, and of the arrays and objects inside it, counted. */
+function countingReads<T extends object>(value: T, counter: { count: number }): T {
+  return new Proxy(value, {
+    get(target, key, receiver) {
+      counter.count += 1;
+      const held = Reflect.get(target, key, receiver) as unknown;
+      return typeof held === 'object' && held !== null ? countingReads(held, counter) : held;
+    },
+  });
+}
+
 /** Layers by the longest path, as the crate lays them out; `waits` holds a block right of another. */
 function layersOf(blocks: AutomationBlock[], lines: AutomationLine[], waits: Array<[BlockId, BlockId]>): BlockId[][] {
   const layer = new Map(blocks.map((block) => [block.id, 0]));
@@ -118,7 +146,7 @@ function layersOf(blocks: AutomationBlock[], lines: AutomationLine[], waits: Arr
 describe('layoutChain', () => {
   it.each(READY_MADE)('lays %s out with no line through a block, at both sizes', (name) => {
     const { automation, layout } = golden(name);
-    for (const metrics of [LARGE, SMALL]) {
+    for (const metrics of [LARGE, SMALL].flatMap((size) => TEXT_SCALES.map((scale) => metricsAtTextScale(size, scale)))) {
       const geometry = layoutChain(automation, layout, metrics);
       expect(geometry.blocks).toHaveLength(automation.blocks.length);
       expect(geometry.lines).toHaveLength(automation.lines.length);
@@ -134,6 +162,37 @@ describe('layoutChain', () => {
     // The lines skip columns and cross rows, so the gutters are in use.
     expect(geometry.lines.some((line) => line.points.length > 4)).toBe(true);
     expect(brokenRules(geometry)).toEqual([]);
+  });
+
+  it('narrows the blocks of a chain wider than its frame until it fits, and keeps every rule', () => {
+    const { automation, layout } = golden('after-a-meeting');
+    const drawn = layoutChain(automation, layout, LARGE);
+    const frameWidth = drawn.width - 120;
+    const blockWidth = blockWidthToFit(drawn.width, drawn.columns, LARGE.blockWidth, frameWidth, NARROWEST_WORDED_BLOCK_WIDTH);
+    expect(blockWidth).toBeLessThan(LARGE.blockWidth);
+    const fitted = layoutChain(automation, layout, { ...LARGE, blockWidth });
+    expect(fitted.width).toBeLessThanOrEqual(frameWidth);
+    expect(fitted.width).toBeGreaterThan(frameWidth - drawn.columns);
+    expect(brokenRules(fitted)).toEqual([]);
+  });
+
+  it('stops narrowing at the narrowest worded block, and leaves a chain that fits alone', () => {
+    const { automation, layout } = golden('after-a-meeting');
+    const drawn = layoutChain(automation, layout, LARGE);
+    expect(blockWidthToFit(drawn.width, drawn.columns, LARGE.blockWidth, 200, NARROWEST_WORDED_BLOCK_WIDTH)).toBe(NARROWEST_WORDED_BLOCK_WIDTH);
+    expect(blockWidthToFit(drawn.width, drawn.columns, LARGE.blockWidth, drawn.width, NARROWEST_WORDED_BLOCK_WIDTH)).toBe(LARGE.blockWidth);
+  });
+
+  it('does work in proportion to the blocks and lines: ten times the chain reads its input ten times, not a hundred', () => {
+    const reads = (length: number) => {
+      const counter = { count: 0 };
+      const { automation, layout } = longChain(length);
+      layoutChain(countingReads(automation, counter), countingReads(layout, counter), LARGE);
+      return counter.count / (automation.blocks.length + automation.lines.length);
+    };
+    const perPartOfTwenty = reads(20);
+    expect(perPartOfTwenty).toBeGreaterThan(0);
+    expect(reads(200)).toBeLessThanOrEqual(perPartOfTwenty * 1.25);
   });
 
   it('draws a line between two blocks of one row as one straight run', () => {

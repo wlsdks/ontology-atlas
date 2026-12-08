@@ -27,6 +27,34 @@ export interface ChainMetrics {
   laneSpacing: number;
 }
 
+/** A chain drawn with every block's words, at the default text size: a block holds its kind and three lines. */
+export const WORDED_CHAIN: ChainMetrics = { blockWidth: 160, blockHeight: 104, columnGap: 36, rowGap: 20, laneSpacing: 12 };
+/** A chain drawn as its blocks' shapes alone, at the default text size. */
+export const SHAPES_CHAIN: ChainMetrics = { blockWidth: 26, blockHeight: 20, columnGap: 12, rowGap: 8, laneSpacing: 4 };
+/** The narrowest a worded block gets, at the default text size, before a chain wider than its frame scrolls. */
+export const NARROWEST_WORDED_BLOCK_WIDTH = 136;
+
+/** `metrics` at a text size `textScale` times the default: a block grows with the words inside it. */
+export function metricsAtTextScale(metrics: ChainMetrics, textScale: number): ChainMetrics {
+  return {
+    blockWidth: metrics.blockWidth * textScale,
+    blockHeight: metrics.blockHeight * textScale,
+    columnGap: metrics.columnGap * textScale,
+    rowGap: metrics.rowGap * textScale,
+    laneSpacing: metrics.laneSpacing * textScale,
+  };
+}
+
+/**
+ * The block width at which a chain laid out `chainWidth` wide in `columns` columns of `blockWidth`
+ * fits `frameWidth`, no narrower than `narrowest`. The gaps between columns keep their widths.
+ */
+export function blockWidthToFit(chainWidth: number, columns: number, blockWidth: number, frameWidth: number, narrowest: number): number {
+  if (columns === 0 || chainWidth <= frameWidth) return blockWidth;
+  const gaps = chainWidth - columns * blockWidth;
+  return Math.max(Math.min(narrowest, blockWidth), Math.floor((frameWidth - gaps) / columns));
+}
+
 export interface PlacedBlock {
   id: BlockId;
   block: AutomationBlock;
@@ -54,6 +82,7 @@ export interface RoutedLine {
 export interface ChainGeometry {
   width: number;
   height: number;
+  columns: number;
   blocks: PlacedBlock[];
   lines: RoutedLine[];
 }
@@ -202,7 +231,7 @@ export function layoutChain(automation: Automation, order: LayoutOrder, metrics:
     return { from: from.id, exit, to: to.id, points: corners(points) };
   });
 
-  return { width, height, blocks, lines };
+  return { width, height, columns, blocks, lines };
 }
 
 /** The points where the line turns, with its ends: a repeated point or one on a straight run is dropped. */

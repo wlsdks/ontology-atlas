@@ -16,7 +16,7 @@ interface ReadState {
 export interface OrganizationAutomationsRead {
   /** The folder's own automations, as last read; `null` before the first read ends. */
   listing: AutomationListing | null;
-  /** The ready-made automations an organization folder starts from, the one that fits first. */
+  /** The ready-made automations an organization folder starts from, the one that fits first; read only while the folder holds none. */
   readyMade: ListedAutomation[];
   reading: boolean;
   /** The read failed with nothing read before it. */
@@ -39,10 +39,16 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
 
   const readNow = useCallback((path: string) => {
     const serial = ++serialRef.current;
-    void Promise.all([listAutomations(path, 'organization'), readyMadeAutomations('organization')]).then(
-      ([listing, readyMade]) => {
+    const readFolder = async () => {
+      const listing = await listAutomations(path, 'organization');
+      // Only a folder that holds no automation draws the ready-made ones.
+      const readyMade = listing?.automations.length === 0 ? await readyMadeAutomations('organization') : null;
+      return { listing, readyMade: readyMade ?? [] };
+    };
+    void readFolder().then(
+      ({ listing, readyMade }) => {
         if (serial !== serialRef.current) return;
-        setRead({ rootPath: path, listing, readyMade: readyMade ?? [], failed: listing === null });
+        setRead({ rootPath: path, listing, readyMade, failed: listing === null });
       },
       () => {
         if (serial !== serialRef.current) return;

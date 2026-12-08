@@ -72,9 +72,9 @@ describe('automationSentence', () => {
   it('ends a Korean sentence on its final verb form and joins the clauses before it', () => {
     const { automation, sentence: parts } = golden('after-a-meeting');
     const sentence = automationSentence(words('ko'), 'ko', automation, parts);
-    expect(sentence.endsWith('올립니다.')).toBe(true);
+    expect(sentence.endsWith('올려요.')).toBe(true);
     expect(sentence).toContain('읽고');
-    expect(sentence).not.toContain('읽습니다,');
+    expect(sentence).not.toContain('읽어요,');
   });
 
   it('words a branch with one drawn way as that way alone, with no stop', () => {

@@ -6,7 +6,10 @@ import type { Automation, LayoutOrder, StepKind } from '@/shared/lib/automations
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { blockDetail, type ChainWords } from '../../model/organization/block-words';
-import { exitHeightRatio, layoutChain, type ChainMetrics, type PlacedBlock } from '../../model/organization/chain-layout';
+import {
+  blockWidthToFit, exitHeightRatio, layoutChain, metricsAtTextScale, NARROWEST_WORDED_BLOCK_WIDTH, SHAPES_CHAIN, WORDED_CHAIN,
+  type PlacedBlock,
+} from '../../model/organization/chain-layout';
 import styles from './organization-automations.module.css';
 
 const KIND_ICONS: Record<StepKind, LucideIcon> = {
@@ -26,8 +29,8 @@ const TWO_EXITS: Partial<Record<StepKind, readonly ['yes' | 'body', 'no' | 'afte
   forEach: ['body', 'after'],
 };
 
-const LARGE: ChainMetrics = { blockWidth: 160, blockHeight: 88, columnGap: 36, rowGap: 20, laneSpacing: 12 };
-const SMALL: ChainMetrics = { blockWidth: 26, blockHeight: 20, columnGap: 12, rowGap: 8, laneSpacing: 4 };
+/** The root font size every rem in a block is a multiple of, at the default text size. */
+const DEFAULT_ROOT_FONT_PX = 16;
 
 /**
  * An automation as its chain of blocks on a grid, left to right in the order Rust laid them out.
@@ -40,10 +43,18 @@ export function AutomationChainDrawing({ automation, layout, size, label }: {
   size: 'large' | 'small';
   label: string;
 }) {
-  const geometry = useMemo(() => layoutChain(automation, layout, size === 'large' ? LARGE : SMALL), [automation, layout, size]);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const frame = useFrameMeasure(frameRef);
+  const geometry = useMemo(() => {
+    const metrics = metricsAtTextScale(size === 'large' ? WORDED_CHAIN : SHAPES_CHAIN, frame.textScale);
+    const drawn = layoutChain(automation, layout, metrics);
+    if (size !== 'large' || frame.width === 0 || drawn.width <= frame.width) return drawn;
+    const narrowest = NARROWEST_WORDED_BLOCK_WIDTH * frame.textScale;
+    const blockWidth = blockWidthToFit(drawn.width, drawn.columns, metrics.blockWidth, frame.width, narrowest);
+    return layoutChain(automation, layout, { ...metrics, blockWidth });
+  }, [automation, layout, size, frame.width, frame.textScale]);
   const arrowId = useId();
   const stroke = size === 'large' ? 1.5 : 1;
-  const frameRef = useRef<HTMLDivElement>(null);
   const hidden = useHiddenSides(frameRef, geometry.width);
   return (
     <div ref={frameRef} className={styles.chainFrame} data-testid="automation-chain-frame" data-hidden={hidden ?? undefined}>
@@ -76,6 +87,33 @@ export function AutomationChainDrawing({ automation, layout, size, label }: {
       </div>
     </div>
   );
+}
+
+interface FrameMeasure {
+  /** The frame's inner width in px; 0 before it is measured. */
+  width: number;
+  /** The root font size over its default: the text size the person chose. */
+  textScale: number;
+}
+
+/** The width a chain has to fit and the text size its blocks hold, measured again when the frame resizes. */
+function useFrameMeasure(frameRef: RefObject<HTMLDivElement | null>): FrameMeasure {
+  const [measure, setMeasure] = useState<FrameMeasure>({ width: 0, textScale: 1 });
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return undefined;
+    const read = () => {
+      const width = frame.clientWidth;
+      const textScale = (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || DEFAULT_ROOT_FONT_PX) / DEFAULT_ROOT_FONT_PX;
+      setMeasure((last) => (last.width === width && last.textScale === textScale ? last : { width, textScale }));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(frame);
+    observer.observe(document.documentElement);
+    return () => observer.disconnect();
+  }, [frameRef]);
+  return measure;
 }
 
 type HiddenSides = 'end' | 'start' | 'both' | null;
@@ -121,7 +159,7 @@ function LargeBlock({ placed, automation }: { placed: PlacedBlock; automation: A
         <span aria-hidden className={styles.glyph}><Icon size={ICON_SIZE.sm} /></span>
         <span className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{t(`block.${kind}`)}</span>
       </span>
-      <span className="line-clamp-2 break-words text-label leading-label text-[color:var(--color-text-primary)]">
+      <span className="line-clamp-3 break-words text-label leading-label text-[color:var(--color-text-primary)]">
         {blockDetail(t as ChainWords, locale, automation, placed.block)}
       </span>
       {exits?.map((exit) => (
