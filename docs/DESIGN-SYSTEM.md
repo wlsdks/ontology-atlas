@@ -150,9 +150,20 @@ Line height is a pair of its size, on a 2px grid in `rem`, plus ratio steps (`--
 
 ### Icons, radius, shadow
 
-- **Icons.** Content icons beside text use `ICON_SIZE` (`src/shared/ui/tokens/icon-size.ts`: sm, md, lg), mirrored by `--icon-*` in `rem` because lucide's `size` prop cannot read `var()`. Pair the step with its type: sm with label and body (default), md with body-lg, lg with title.
+- **Icons.** Content icons beside text use `ICON_SIZE` (`src/shared/ui/tokens/icon-size.ts`: sm, md, lg), mirrored by `--icon-*` in `rem` because lucide's `size` prop cannot read `var()`. Pair the step with its type: sm with label and body (default), md with body-lg, lg with title. A destination's icon is an Atlas icon ("Atlas icons" below), never a lucide glyph.
 - **Radius**: micro (kbd, micro badge), chip (chips, fields, `Select` trigger, `Button` at every size), card (items nested in panels, repeated list items), panel (sections, popovers, modals), sheet. Sheet is only for large transient surfaces that float and obscure what is below (shortcut, search and agent-connection sheets); inflow content never wears it. Zones placed directly on a page, sheet or drawer are panel plus `--card-pad`; boxes nested in them are card. Hairline meter tracks keep 1-4px; other exceptions stay `eslint-disable` with a reason.
 - **Shadow**: three float tiers (`--shadow-elevation-1` toolbars, card hover, toast; `-2` popovers and palettes; `-3` dialog), two docking tiers for surfaces attached to a screen edge (`-dock-bottom`, `-dock-side`: the downward tiers would cast off-screen) and `--shadow-control-press`, and `--shadow-paper`, a `filter` of two `drop-shadow`s on the coach-mark alpha that sets a `Sheet` on its row (a filter, so the folded corner keeps its shadow). Lint checks which token a value uses, not the presence of `var(`. Never hand-write a drop shadow; a new role is a token PR first. An inset hairline is material, not a shadow.
+
+### Atlas icons
+
+Atlas's destinations wear their own icon set, `AtlasIcon` (`src/shared/ui/atlas-icon/`). It is the "Plotter" hand: one pen, the line, and the four kinds the map draws. Every glyph is drawn from scratch; none is traced, copied or adapted from another set, permissive licences included.
+
+- **Grid.** A 20-unit viewBox with a 2-unit margin: ink stays inside the live area 2–18. Glyphs render at the rail's 20px step (`--app-nav-rail-icon-size`) and at 16px (`ICON_SIZE.lg`, settings rows, the bottom tab bar), and each must read at both.
+- **Pen.** One stroke width, `--icon-stroke` (1.5px), set once on the root `<svg>` and scaled by the viewBox, so it reads 1.5px at 20px and stays in proportion at 16px. Round caps and joins; corner radii 2 or 2.5 on large shapes, 1.25 on small ones.
+- **Fill.** A filled dot means a point (a concept, today, the next run, the latest reading). Nothing else is filled.
+- **Ink.** `currentColor` only. State changes the ink, never the drawing or the hue.
+- **Metaphors.** Built from the kind primitives (hexagon project, rounded-rectangle domain, circle capability, square element) plus a line: Map a hub with three edges; Harness a project in brackets; Wiki a page with a page behind; Unknowns a dashed circle around a question; Automations a cycle with its next run on it; Overview the four kinds; Agents a square head on shoulders; Merged two lines into one; Git a commit line with its messages; Workshop one frame split into seats; Settings a project with a bore; Today a calendar page with today as its point; Flow a route from a start through a step to where it arrives; Organization one seat over two; Measures a reading climbing toward a dashed goal; Deliverables a page going out.
+- **Which destination shows which glyph** is `DESTINATION_ICON` (`src/shared/config/destination-icon.ts`). `tests/contract/brand/atlas-icon-grid.contract.test.ts` holds the grid: every destination has a glyph, ink stays in the live area, one pen draws every line, only points are filled.
 
 ### Measures and page frames
 

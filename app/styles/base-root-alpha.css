@@ -135,6 +135,8 @@
     --icon-sm: 0.75rem;
     --icon-md: 0.875rem;
     --icon-lg: 1rem;
+    /* The Atlas icon pen (`src/shared/ui/atlas-icon`): one line width, drawn on the 20-unit grid, so it reads 1.5px at 20px. */
+    --icon-stroke: 1.5px;
     --dialog-w-sm: 420px;
     --dialog-w-md: 560px;
     --dialog-w-lg: 960px;
