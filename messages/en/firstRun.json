@@ -28,5 +28,25 @@
     "badge": "Example",
     "domainName": "payments",
     "capabilityName": "refund"
+  },
+  "organizationExample": {
+    "title": "How sources become the record",
+    "body": "A sentence in a note stays with who said it and when",
+    "legend": "Document types",
+    "decision": {
+      "file": "kickoff-notes.md",
+      "quote": "“The operations head decides on late orders”",
+      "said": "CEO · December 1"
+    },
+    "commitment": {
+      "file": "operations-head-email.md",
+      "quote": "“I will send four weeks of order counts by Friday”",
+      "said": "Operations head · December 3"
+    },
+    "system": {
+      "file": "kickoff-notes.md",
+      "quote": "“Orders go into the Excel order ledger first”",
+      "said": "Order intake clerk · December 1"
+    }
   }
 }

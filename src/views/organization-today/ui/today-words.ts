@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
 import type { OrganizationRisk } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { riskLabel, riskNext, riskSentence, type Party } from '../model/today-layout';
+import { partiesWording, riskLabel, riskNext, riskSentence, type Party } from '../model/today-layout';
 
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -29,7 +29,7 @@ export function useTodayWords() {
     const either = (names: readonly string[]) => format.list(names, { type: 'disjunction' });
     const kind = (risk: OrganizationRisk) => t(`today.risks.kinds.${riskLabel(risk)}`);
     const party = (value: Party) => (value.me ? t('today.promises.me') : value.title);
-    const parties = (from: readonly Party[], to: readonly Party[]) => t('today.promises.parties', {
+    const parties = (from: readonly Party[], to: readonly Party[]) => t(`today.promises.${partiesWording(from.length, to.length)}`, {
       from: from.map(party).join(', '),
       to: to.map(party).join(', '),
     });

@@ -28,5 +28,25 @@
     "badge": "例",
     "domainName": "決済",
     "capabilityName": "返金する"
+  },
+  "organizationExample": {
+    "title": "資料が記録になるしくみ",
+    "body": "資料の一文が、誰がいつ言ったかと一緒に残ります",
+    "legend": "文書の種類",
+    "decision": {
+      "file": "kickoff-notes.md",
+      "quote": "「締め切り後の注文は運営本部長が決めます」",
+      "said": "代表・12月1日"
+    },
+    "commitment": {
+      "file": "operations-head-email.md",
+      "quote": "「4週間分の注文件数は金曜までにお送りします」",
+      "said": "運営本部長・12月3日"
+    },
+    "system": {
+      "file": "kickoff-notes.md",
+      "quote": "「注文はまずExcelの受注台帳に書きます」",
+      "said": "受注担当・12月1日"
+    }
   }
 }

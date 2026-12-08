@@ -8,7 +8,7 @@ import { holderOf, standingAnswers } from '@/widgets/organization-claim';
 import type { ListRow } from '../model/organization-lists';
 import { todayStamp } from '../model/use-organization-overview';
 import { problemReasonKey } from './problem-reason';
-import { TypeGlyph } from './type-mark';
+import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 const DAY_MS = 86_400_000;
 
@@ -24,7 +24,7 @@ const DIM = 'text-label text-[color:var(--color-text-tertiary)]';
 function DocumentLine({ document, fallback }: { document: OverviewDocument | undefined; fallback: string }) {
   return (
     <span className={`flex min-w-0 items-center gap-1.5 ${DIM}`}>
-      {document ? <TypeGlyph type={document.type} /> : null}
+      {document ? <OrganizationTypeGlyph type={document.type} /> : null}
       <span className="min-w-0 truncate">{document?.title || fallback}</span>
     </span>
   );

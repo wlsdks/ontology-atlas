@@ -96,6 +96,15 @@ export function partiesOf(refs: readonly OrganizationDocumentRef[], seat: Organi
   return refs.map((ref) => ({ slug: ref.slug, title: ref.title || ref.slug, me: seat !== null && ref.slug === seat.slug }));
 }
 
+/** Which wording a promise's parties take: both sides, or the side no source has named said in words instead of an arrow to nothing. */
+export type PartiesWording = 'parties' | 'partiesNoReceiver' | 'partiesNoGiver' | 'partiesUnknown';
+
+export function partiesWording(givers: number, receivers: number): PartiesWording {
+  if (givers > 0 && receivers > 0) return 'parties';
+  if (givers > 0) return 'partiesNoReceiver';
+  return receivers > 0 ? 'partiesNoGiver' : 'partiesUnknown';
+}
+
 type NewAnswer = OrganizationToday['new']['answers'][number];
 
 /** One document's new answers, under its title once. */

@@ -245,6 +245,19 @@ describe('FirstRunPage', () => {
     expect(screen.queryByText(/download/i)).not.toBeInTheDocument();
   });
 
+  it('shows how sources become the record once FDE is chosen, and the map example for every other starter', () => {
+    render(<FirstRunPage />);
+    expect(screen.getByTestId('kind-example-stage')).toBeInTheDocument();
+    expect(screen.queryByTestId('source-example-stage')).not.toBeInTheDocument();
+
+    chooseKind('organization');
+
+    expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-example', 'organization');
+    expect([...screen.getByTestId('source-example-stage').querySelectorAll('li')].map((row) => row.getAttribute('data-type')))
+      .toEqual(['decision', 'commitment', 'system']);
+    expect(screen.queryByTestId('kind-example-stage')).not.toBeInTheDocument();
+  });
+
   it('with no folder known, Browse is the folder picker itself', () => {
     render(<FirstRunPage />);
 
@@ -369,7 +382,7 @@ describe('FirstRunPage', () => {
 
     await waitFor(() => {
       expect(mocks.vault.openRecent).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'my-ontology' }),
+        expect.objectContaining({ name: 'customer-organization' }),
         { starter: { locale: 'ko', shape: { map: false, wiki: false, organization: true } } },
       );
     });

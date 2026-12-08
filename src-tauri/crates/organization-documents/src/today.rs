@@ -535,6 +535,11 @@ mod tests {
     /// A commitment by the engineer's seat to itself, due on `due`, every claim said on
     /// 2026-11-01.
     fn commitment(due: &str) -> String {
+        commitment_naming_its_receiver(due, 1)
+    }
+
+    /// [`commitment`] whose receiver is named by `times` claims, as when several sources say it.
+    fn commitment_naming_its_receiver(due: &str, times: usize) -> String {
         let claim = |says: &str, key: &str, answer: &str| {
             format!(
                 "  - says: {says}\n    {key}: \"{answer}\"\n    basis: said\n    by: {SEAT}\n    when: 2026-11-01\n    source: sources/notes.md\n    quote: \"a promise\"\n"
@@ -543,7 +548,7 @@ mod tests {
         format!(
             "---\ntype: commitment\ntitle: Due {due}\nsummary: S.\nclaims:\n{}{}{}{}---\n\n## Summary\n\n## Open questions\n\n## My reading\n",
             claim("promised_by", "to", SEAT),
-            claim("promised_to", "to", SEAT),
+            claim("promised_to", "to", SEAT).repeat(times),
             claim("due", "value", due),
             claim("state", "value", "promised"),
         )
@@ -551,13 +556,16 @@ mod tests {
 
     /// Today for a folder of the engineer's seat and one commitment due on each of `dues`.
     fn today_with(dues: &[&str], since: &str) -> OrganizationToday {
+        let commitments = dues.iter().map(|due| commitment(due)).collect();
+        today_of(commitments, since)
+    }
+
+    /// Today for a folder of the engineer's seat and `commitments`, each a document's text.
+    fn today_of(commitments: Vec<String>, since: &str) -> OrganizationToday {
         let role = "---\ntype: role\ntitle: Engineer\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
         let mut documents = vec![(SEAT.to_string(), role.to_string())];
-        for due in dues {
-            documents.push((
-                format!("organization/commitments/due-{due}"),
-                commitment(due),
-            ));
+        for (position, text) in commitments.into_iter().enumerate() {
+            documents.push((format!("organization/commitments/promise-{position}"), text));
         }
         let read = documents
             .into_iter()
@@ -589,6 +597,20 @@ mod tests {
                 .filter_map(|promise| promise.due.as_deref())
                 .collect()
         })
+    }
+
+    #[test]
+    fn a_seat_several_sources_name_is_a_promises_party_once() {
+        let today = today_of(
+            vec![commitment_naming_its_receiver("2026-12-15", 2)],
+            "2026-12-01",
+        );
+        let receivers: Vec<Vec<&str>> = today
+            .promises
+            .iter()
+            .map(|promise| promise.to.iter().map(|seat| seat.slug.as_str()).collect())
+            .collect();
+        assert_eq!(receivers, vec![vec![SEAT]]);
     }
 
     #[test]

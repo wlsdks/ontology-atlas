@@ -34,6 +34,7 @@ import { emptyState, type VaultSessionCore } from './vault-state';
 
 export function useVaultChoice({
   setState,
+  stateRef,
   setAwaitingVaultChoice,
   vaultReadSessionRef,
   pickerSequenceRef,
@@ -211,24 +212,6 @@ export function useVaultChoice({
     [beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef],
   );
 
-  /** Stops listing folders as known and deletes their search indexes; the folders are never touched. Every write goes through the store's queue and the list is read back once. */
-  const forgetRecent = useCallback(
-    async (target: LocalFsHandleRecord | readonly LocalFsHandleRecord[]) => {
-      const records = ([] as LocalFsHandleRecord[]).concat(target);
-      for (const record of records) {
-        await forgetRecentLocalFsHandle(record);
-        // The app's search index holds the folder's words; it goes with the folder's place in the list.
-        if (record.desktopRootPath) {
-          await forgetVaultIndex(record.desktopRootPath).catch(() => undefined);
-          // Search by meaning lives beside the index; its stored choice goes with the folder too.
-          vaultVectorSource.clear(record.desktopRootPath);
-        }
-      }
-      await refreshRecentVaults();
-    },
-    [refreshRecentVaults],
-  );
-
   const close = useCallback(async () => {
     pickerSequenceRef.current += 1;
     const session = beginVaultReadSession(null);
@@ -241,6 +224,29 @@ export function useVaultChoice({
       }
     }
   }, [beginVaultReadSession, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
+
+  /** Stops listing folders as known and deletes their search indexes; the folders are never touched. Every write goes through the store's queue and the list is read back once. */
+  const forgetRecent = useCallback(
+    async (target: LocalFsHandleRecord | readonly LocalFsHandleRecord[]) => {
+      const records = ([] as LocalFsHandleRecord[]).concat(target);
+      const unopened = stateRef.current.status === 'error' ? stateRef.current.handle : null;
+      const unopenedRoot = unopened ? getTauriVaultRootPath(unopened) : null;
+      for (const record of records) {
+        await forgetRecentLocalFsHandle(record);
+        // The app's search index holds the folder's words; it goes with the folder's place in the list.
+        if (record.desktopRootPath) {
+          await forgetVaultIndex(record.desktopRootPath).catch(() => undefined);
+          // Search by meaning lives beside the index; its stored choice goes with the folder too.
+          vaultVectorSource.clear(record.desktopRootPath);
+        }
+      }
+      // A folder that would not open and is now forgotten is no longer the one to restore: kept, every
+      // launch would report it missing with nothing left in the list to say which folder that is.
+      if (unopenedRoot && records.some((record) => record.desktopRootPath === unopenedRoot)) await close();
+      else await refreshRecentVaults();
+    },
+    [close, refreshRecentVaults, stateRef],
+  );
 
   // Once on mount: try to restore the handle from IDB (starting from 'idle' keeps SSR consistent).
   useEffect(() => {
@@ -286,6 +292,12 @@ export function useVaultChoice({
       if (permission === 'granted') {
         const resolution = await tauriVaultRecordResolves(record);
         if (!isCurrent()) return;
+        if (resolution === 'missing' && !recent.some((listed) => listed.desktopRootPath === record.desktopRootPath)) {
+          // Gone from the disk and already taken off the list: no row names it, so it is not restored.
+          await deleteLocalFsHandle();
+          if (isCurrent()) setStoredVaultRecord(null);
+          return;
+        }
         if (resolution !== 'ok') {
           if (isCurrent()) {
             setState({

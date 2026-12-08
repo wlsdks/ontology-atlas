@@ -139,12 +139,6 @@ impl<'a> Reading<'a> {
 
     /// The open commitments, past due first, then by date with no date last, then by slug.
     pub(crate) fn open_commitments(&self, today: &str) -> Vec<OpenCommitment<'a>> {
-        let targets = |claims: Vec<&'a Claim>| -> Vec<&'a str> {
-            claims
-                .into_iter()
-                .map(|claim| claim.answer.as_str())
-                .collect()
-        };
         let mut commitments: Vec<OpenCommitment<'a>> = self
             .folder
             .documents
@@ -159,8 +153,8 @@ impl<'a> Reading<'a> {
                 }
                 Some(OpenCommitment {
                     slug: read.slug.as_str(),
-                    promised_by: targets(self.standing(at, PROMISED_BY)),
-                    promised_to: targets(self.standing(at, PROMISED_TO)),
+                    promised_by: self.standing_answers(at, PROMISED_BY),
+                    promised_to: self.standing_answers(at, PROMISED_TO),
                     due: latest_due(&due),
                     state: state.first().map(|claim| claim.answer.as_str()),
                     past_due: past_due(&due, &state, today).is_some(),

@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_VAULT_BASE_NAME,
+  ORGANIZATION_VAULT_BASE_NAME,
   buildDefaultVaultDisplayPath,
+  defaultVaultBaseName,
   resolveUniqueVaultDirName,
 } from './default-vault-naming';
+
+describe('defaultVaultBaseName', () => {
+  it('names a customer organization folder for what it holds, and every other folder as the ontology', () => {
+    expect(defaultVaultBaseName({ map: false, organization: true })).toBe(ORGANIZATION_VAULT_BASE_NAME);
+    expect(defaultVaultBaseName({ map: true, organization: true })).toBe(DEFAULT_VAULT_BASE_NAME);
+    expect(defaultVaultBaseName({ map: true, organization: false })).toBe(DEFAULT_VAULT_BASE_NAME);
+    expect(defaultVaultBaseName(null)).toBe(DEFAULT_VAULT_BASE_NAME);
+  });
+});
 
 describe('resolveUniqueVaultDirName', () => {
   it('uses the base name when nothing else exists', () => {

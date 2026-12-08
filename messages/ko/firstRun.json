@@ -28,5 +28,25 @@
     "badge": "예시",
     "domainName": "결제",
     "capabilityName": "환불하기"
+  },
+  "organizationExample": {
+    "title": "자료가 기록이 되는 방식",
+    "body": "자료 속 한 문장이 누가 언제 말했는지와 함께 남아요",
+    "legend": "문서 종류",
+    "decision": {
+      "file": "첫-미팅-메모.md",
+      "quote": "“마감 뒤 주문은 운영본부장이 정해요”",
+      "said": "대표 · 12월 1일"
+    },
+    "commitment": {
+      "file": "운영본부장-메일.md",
+      "quote": "“4주치 주문 건수는 금요일까지 드릴게요”",
+      "said": "운영본부장 · 12월 3일"
+    },
+    "system": {
+      "file": "첫-미팅-메모.md",
+      "quote": "“주문은 엑셀 수주대장에 먼저 적어요”",
+      "said": "주문접수 담당 · 12월 1일"
+    }
   }
 }

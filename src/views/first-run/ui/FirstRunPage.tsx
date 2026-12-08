@@ -258,7 +258,7 @@ export function FirstRunPage() {
       </div>
 
       <div className="flex min-w-0 flex-1 max-lg:hidden">
-        <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} />
+        <DoorStage firstRun={firstRun} example={placing === 'organization' ? 'organization' : 'map'} record={firstRun ? null : activeRecord} />
       </div>
 
       <BuildFromCodeConfirmDialog build={flow.codeProject} />

@@ -29,8 +29,9 @@ export interface TickPlan {
 }
 
 export function planTick({ rounds, now, lastTickAt, running, allowedHere, ready = () => true, asleepAfterMs = ASLEEP_AFTER_MS }: TickInput): TickPlan {
+  // A folder with no automation has nothing a sleep could have held back, so no gap is recorded in it.
   const asleep =
-    lastTickAt && now.getTime() - lastTickAt.getTime() > asleepAfterMs
+    rounds.length > 0 && lastTickAt && now.getTime() - lastTickAt.getTime() > asleepAfterMs
       ? { from: lastTickAt, to: now }
       : null;
   if (running) return { asleep, due: [] };

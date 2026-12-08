@@ -93,7 +93,7 @@ import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
-import { TypeGlyph } from './type-mark';
+import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 const TOUCH = 'atlas-touch-floor atlas-touch-floor-wide';
 const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
@@ -590,7 +590,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const type = heading.kind === 'type' ? heading.type : heading.slug ? documents.get(heading.slug)?.type : undefined;
     return (
       <>
-        {type ? <TypeGlyph type={type} /> : null}
+        {type ? <OrganizationTypeGlyph type={type} /> : null}
         <span className="min-w-0 truncate">{headingLabel(heading)}</span>
       </>
     );

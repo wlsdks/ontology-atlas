@@ -13,7 +13,10 @@ const TYPE_ICON = {
   goal: Target,
 } as const;
 
-export function TypeGlyph({ type, size = 12 }: { type: OrganizationType; size?: number }) {
+/** Every document type, in the order the glyphs are listed. */
+export const ORGANIZATION_GLYPH_TYPES = Object.keys(TYPE_ICON) as OrganizationType[];
+
+export function OrganizationTypeGlyph({ type, size = 12 }: { type: OrganizationType; size?: number }) {
   const Icon = TYPE_ICON[type] ?? Building2;
   return <Icon size={size} strokeWidth={1.75} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />;
 }
