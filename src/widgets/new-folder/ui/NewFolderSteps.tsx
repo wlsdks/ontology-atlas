@@ -22,6 +22,7 @@ const HOLDS_COPY = {
  */
 export function NewFolderSteps({
   flow,
+  startKind,
   onExit,
   onCommit,
   headingLevel,
@@ -30,6 +31,8 @@ export function NewFolderSteps({
   focusOnEnter = true,
 }: {
   flow: NewFolderFlow;
+  /** Starts on this kind's location step, the host having asked the kind; Back then leaves the steps. */
+  startKind?: NewFolderPlacedKind;
   /** Back from the kind step. Omitted where the host closes the steps itself. */
   onExit?: () => void;
   /** Runs before a press that opens a picker or writes, so a dialog host can close first. */
@@ -45,7 +48,7 @@ export function NewFolderSteps({
   focusOnEnter?: boolean;
 }) {
   const t = useTranslations('vaultSwitch.new');
-  const [kind, setKind] = useState<NewFolderPlacedKind | null>(null);
+  const [kind, setKind] = useState<NewFolderPlacedKind | null>(startKind ?? null);
   const [holds, setHolds] = useState<NewFolderHolds>('map');
   const panel = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Partial<Record<NewFolderPlacedKind, HTMLButtonElement | null>>>({});
@@ -85,7 +88,7 @@ export function NewFolderSteps({
       {kind || onExit ? (
         <Chip
           tone="muted"
-          onClick={() => (kind ? setKind(null) : onExit?.())}
+          onClick={() => (kind && !startKind ? setKind(null) : onExit?.())}
           disabled={busy}
           data-testid="first-run-shape-back"
           className="justify-self-start"

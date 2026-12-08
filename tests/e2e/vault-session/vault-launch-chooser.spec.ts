@@ -171,7 +171,7 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     const listText = await list.innerText();
     expect(listText).toMatch(/3 documents/);
     expect(listText).toMatch(/2 concepts/);
-    expect(listText).toMatch(/opened /);
+    expect(listText).toMatch(/just now/);
     // Exactly one row is marked as where the last session was.
     await expect(page.locator('[data-testid="recent-vault-row"][data-current="true"]')).toHaveCount(
       1,

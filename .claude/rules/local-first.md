@@ -1,6 +1,6 @@
 # Local-first / offline-first principle
 
-> Auto-loaded. The product's largest UX promise: choose one Markdown folder and
+> Auto-loaded. The largest UX promise: choose one Markdown folder and
 > begin, with no server. This is Layer 1; `forbidden.md` owns optional Layer 2.
 
 ## Layer 1 promises
@@ -32,16 +32,16 @@
 
 ## While writing code
 
-- Ask of every capability: can this work from vault files alone? If it seems to
+- Ask of every capability: can it work from vault files alone? If it seems to
   need a backend, make it Markdown on disk.
 - `src/entities/vault-session/` and `src/features/docs-vault-local/` own
   local-folder access; new work joins them.
 - Frontmatter is the schema; no second canonical store. IndexedDB may cache the
-  vault handle and preferences, the app a derived index (`docs/ARCHITECTURE.md`)
-  of only what vault files recompute: no user state, edits, approvals or drafts;
-  beyond it only promise 3's undo store and session lines. The files on disk
-  always win.
-- Do not pre-install authentication for a possible future cloud mode.
+  vault handle, preferences and listed folders' counts and map pictures, the app
+  a derived index (`docs/ARCHITECTURE.md`) of only what vault files recompute:
+  no user state, edits, approvals or drafts; beyond it only promise 3's undo
+  store and session lines. The files on disk always win.
+- Do not pre-install authentication for a future cloud mode.
 
 ## Security
 
@@ -49,5 +49,4 @@
   `permissions.deny` in `.claude/settings.json` enforces the read side.
   `surface-exceptions.md` lists exceptions, gates and records; only Harness ›
   Improve writes, each after a Keep.
-- Skip dotfiles and system folders such as `.env.local` and `.git/` when reading
-  a vault.
+- A vault read skips dotfiles and system folders (`.env.local`, `.git/`).

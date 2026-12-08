@@ -392,7 +392,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
           key="empty-stage"
           t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport}
           conversationDoor={agent.openingRequest && !agent.open ? conversationDoor : null} sources={sources}
-          agentName={stageAgentName} agentConnected={agent.route === "agent"}
+          agentName={stageAgentName} agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"}
         />
         {agentDock}
         {importDialog}
@@ -628,7 +628,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
                 <LibraryEmptyFolderStage
                   t={t} handle={handle} nativeVaultRootPath={nativeVaultRootPath} busy={busy} openImport={openImport}
                   conversationDoor={null} sources={sources}
-                  agentName={stageAgentName} agentConnected={agent.route === "agent"} wikiOnly
+                  agentName={stageAgentName} agentConnected={agent.route === "agent"} agentChecking={agent.route === "checking"} wikiOnly
                 />
               )}
             </div>

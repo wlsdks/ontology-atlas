@@ -480,11 +480,13 @@ describe('useLocalVaultInternal launch path', () => {
     // taken by the path that already paid for the walk, which is why a chooser row can say
     // what is inside a folder it has not opened.
     await waitFor(() =>
-      expect(store.recordLocalFsHandleContents).toHaveBeenCalledWith({
+      expect(store.recordLocalFsHandleContents).toHaveBeenCalledWith(expect.objectContaining({
         docCount: 2,
         conceptCount: 1,
         folderKind: 'code',
-      }),
+        // The door's map picture is taken from the same walk, so its census agrees with the row.
+        mapSummary: expect.objectContaining({ counts: expect.objectContaining({ project: expect.any(Number) }) }),
+      })),
     );
   });
 });

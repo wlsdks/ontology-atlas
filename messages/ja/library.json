@@ -279,7 +279,7 @@
   },
   "start": {
     "title": "手元にある資料を追加してください",
-    "body": "{agent}が資料を読んでWikiページを書きます。Wikiページの文ごとに、どの資料から来たかが書かれます。",
+    "body": "{agent}が資料を読んでWikiを書き、文ごとに出典の資料を残します。",
     "agentFallback": "コーディングエージェント",
     "bodyWikiOnly": "このフォルダにはWikiページがありますが、資料はまだありません。Wikiページのもとになった文書を追加すると、文ごとにどの資料から来たかを書けます。",
     "where": "Wikiには「{folder}」フォルダ内のsourcesフォルダにあるファイルだけが表示されます。{fileManagerName}で直接入れることもできます。",
@@ -292,7 +292,7 @@
     "drop": {
       "title": "ファイルやフォルダをドロップするとsourcesフォルダにコピーします",
       "or": "または",
-      "formats": "PDF、Word、Excel、PowerPoint、テキストなど、どの形式でも変更せずにそのままコピーします。",
+      "formats": "どの形式でも変更せずにそのままコピーします。",
       "over": "ドロップするとsourcesフォルダにコピーします",
       "copying": "sourcesフォルダにコピー中 · {done, number}/{total, number}",
       "failed": "{count, number}件をコピーできませんでした：{reason}。もう一度ドロップするか、「ファイルを追加」を押してください。",
@@ -309,7 +309,7 @@
   "found": {
     "title": "このフォルダに資料として使える文書が{count, number}件あります",
     "titleTruncated": "このフォルダに資料として使える文書が{count, number}件以上あります",
-    "where": "Wikiはsourcesフォルダ内のファイルだけを読みます。これらの文書はその外にあるので、sourcesフォルダにコピーすると資料になります。元のファイルはそのままです · {folderCounts}",
+    "where": "sourcesフォルダの外にあるので、コピーすると資料になります。元のファイルはそのままです · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {資料としてコピー} other {#件すべて資料としてコピー}}",
     "choose": "選んでコピー"

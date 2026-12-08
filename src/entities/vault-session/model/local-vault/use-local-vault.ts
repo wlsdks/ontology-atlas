@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { countVaultContents } from '@/shared/lib/vault-folder/vault-shape';
+import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
 import {
   applyVaultChanges,
   buildLocalManifestWithEntries,
@@ -38,6 +39,11 @@ import { emptyState, withArrivedPart, type State, type VaultSessionCore } from '
 import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
 
+/** The recent-folder row's facts and the door's map picture, from one walk's documents. */
+function readFolderContents(docs: VaultManifest['docs']) {
+  return { ...countVaultContents(docs), mapSummary: summarizeVaultMap(docs) };
+}
+
 /** Throttle: every quick trip to an IDE and back would otherwise flash the UI. */
 const AUTO_REFRESH_DEBOUNCE_MS = 2000;
 
@@ -54,6 +60,16 @@ export function useLocalVaultInternal() {
   const [awaitingVaultChoice, setAwaitingVaultChoice] = useState(false);
 
   const lastFingerprintRef = useRef<string | null>(null);
+
+  /** The recent record's facts last written for the open folder, so a change rewrites them only when they differ. */
+  const writtenContentsRef = useRef<string | null>(null);
+  const writeFolderContents = useCallback((docs: VaultManifest['docs']) => {
+    const contents = readFolderContents(docs);
+    const key = JSON.stringify(contents);
+    if (key === writtenContentsRef.current) return;
+    writtenContentsRef.current = key;
+    void recordLocalFsHandleContents(contents).catch(() => {});
+  }, []);
 
   /** The last build, its entries and their handle, for incremental rebuilds and path deltas. A ref, no re-render. */
   const lastBuildRef = useRef<(LocalVaultSnapshot & { handle: FileSystemDirectoryHandle }) | null>(null);
@@ -211,7 +227,8 @@ export function useLocalVaultInternal() {
          * Never awaited: `load()` resolving means "the manifest is live". Awaiting here opens a
          * window in which a rename is committed but `appTouchedSlugsRef` is still empty.
          */
-        void recordLocalFsHandleContents(countVaultContents(manifest.docs)).catch(() => {});
+        writtenContentsRef.current = null;
+        writeFolderContents(manifest.docs);
       } catch {
         /* The counts stay absent; the row says so. */
       }
@@ -247,7 +264,7 @@ export function useLocalVaultInternal() {
       });
       return null;
     }
-  }, [arrivalStore, loadProgressStore, stateRef]);
+  }, [arrivalStore, loadProgressStore, stateRef, writeFolderContents]);
 
   const load: typeof runLoad = useCallback((...args) => {
     const running = runLoad(...args);
@@ -379,14 +396,13 @@ export function useLocalVaultInternal() {
       sourceHandles: build.sourceHandles,
       lastLoadedAt: Date.now(),
     });
-    if (build.manifest.docs.length !== last.build.manifest.docs.length) {
-      try {
-        void recordLocalFsHandleContents(countVaultContents(build.manifest.docs)).catch(() => {});
-      } catch {
-        /* The chooser's counts stay as they were. */
-      }
+    /* A rename or move keeps the count but redraws the map: compared whole, written when it differs. */
+    try {
+      writeFolderContents(build.manifest.docs);
+    } catch {
+      /* The chooser's counts stay as they were. */
     }
-  }, [loadedHandle, stateRef, syncWithDisk]);
+  }, [loadedHandle, stateRef, syncWithDisk, writeFolderContents]);
 
   /**
    * Batches that arrive while one is applied merge into the next, so deltas never overlap. Only

@@ -103,6 +103,32 @@ describe('applying the app watcher\'s changed paths', () => {
     expect(docsVault.rebuildLocalManifestIncremental).not.toHaveBeenCalled();
   });
 
+  it('rewrites the folder\'s map picture when a change moves a concept without changing the count, and only then', async () => {
+    const withDomain = (domain: string) => {
+      const next = snapshot('fp-x');
+      next.build.manifest.docs = [
+        { slug: 'shop', frontmatter: { kind: 'project' } },
+        { slug: 'payments', frontmatter: { kind: 'domain' } },
+        { slug: 'orders', frontmatter: { kind: 'domain' } },
+        { slug: 'refund', frontmatter: { kind: 'capability', domain } },
+      ] as never;
+      return next;
+    };
+    docsVault.buildLocalManifestWithEntries.mockResolvedValue(withDomain('payments'));
+    const hook = await openVault();
+    const written = () => store.recordLocalFsHandleContents.mock.calls.length;
+    const afterOpen = written();
+
+    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'applied', snapshot: withDomain('orders'), sidecarsTouched: false });
+    await act(() => hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!));
+    expect(written()).toBe(afterOpen + 1);
+
+    // The same map again writes nothing.
+    docsVault.applyVaultChanges.mockResolvedValue({ kind: 'applied', snapshot: withDomain('orders'), sidecarsTouched: false });
+    await act(() => hook.result.current.applyVaultChangeBatch(edited, hook.result.current.handle!));
+    expect(written()).toBe(afterOpen + 1);
+  });
+
   it('falls back to the fingerprint check for a rescan and for paths the delta cannot apply', async () => {
     const hook = await openVault();
     await act(() => hook.result.current.applyVaultChangeBatch({ root: null, rescan: true, changes: [] }, hook.result.current.handle!));

@@ -131,9 +131,8 @@ function swappingVault(unmountPage: () => void) {
   return disk;
 }
 
-/** Home → New → the kind; FDE and Empty then show where it goes. */
+/** A starter card; FDE and Empty then show where it goes. */
 function chooseKind(kind: 'code-project' | 'organization' | 'empty') {
-  fireEvent.click(screen.getByTestId('first-run-new'));
   fireEvent.click(screen.getByTestId(`first-run-${kind}`));
 }
 
@@ -227,19 +226,26 @@ describe('FirstRunPage', () => {
     });
   });
 
-  it('offers New and Open, with no trust footer, demo or download CTA', () => {
+  it('on a true first run offers the three starters above Browse, Code leading, and no demo or download CTA', () => {
     render(<FirstRunPage />);
 
-    expect(screen.getByTestId('first-run-new')).toBeInTheDocument();
-    expect(screen.getByTestId('first-run-open')).toBeInTheDocument();
-    // New leads until a folder is known.
-    expect(screen.getByTestId('first-run-new')).toHaveAttribute('data-lead', 'true');
+    const starters = screen.getByTestId('door-starters').querySelectorAll('button');
+    expect([...starters].map((starter) => starter.getAttribute('data-testid'))).toEqual([
+      'first-run-code-project',
+      'first-run-organization',
+      'first-run-empty',
+    ]);
+    expect(screen.getByTestId('first-run-code-project')).toHaveAttribute('data-lead', 'true');
+    expect(
+      screen.getByTestId('door-starters').compareDocumentPosition(screen.getByTestId('first-run-open')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'example');
     expect(screen.queryByTestId('first-run-demo')).not.toBeInTheDocument();
-    expect(screen.queryByText('trustLine')).not.toBeInTheDocument();
     expect(screen.queryByText(/download/i)).not.toBeInTheDocument();
   });
 
-  it('with no folder known, Open is the folder picker itself', () => {
+  it('with no folder known, Browse is the folder picker itself', () => {
     render(<FirstRunPage />);
 
     fireEvent.click(screen.getByTestId('first-run-open'));
@@ -248,31 +254,24 @@ describe('FirstRunPage', () => {
     expect(mocks.vault.scaffoldOntology).not.toHaveBeenCalled();
   });
 
-  it('keeps every door keyboard-operable (focusable native buttons)', () => {
+  it('keys 2 and 3 press FDE and Empty, and Command O browses', () => {
     render(<FirstRunPage />);
 
-    const open = screen.getByTestId('first-run-open');
-    const create = screen.getByTestId('first-run-new');
-    expect(open.tagName).toBe('BUTTON');
-    expect(create.tagName).toBe('BUTTON');
-    open.focus();
-    expect(open).toHaveFocus();
-  });
-
-  it('New lists the three kinds, Code first, and Back returns to the two doors', () => {
-    render(<FirstRunPage />);
-
-    fireEvent.click(screen.getByTestId('first-run-new'));
-    const kinds = screen.getByTestId('new-folder-steps').querySelectorAll('button[data-testid^="first-run-"]:not([data-testid="first-run-shape-back"])');
-    expect([...kinds].map((kind) => kind.getAttribute('data-testid'))).toEqual([
-      'first-run-code-project',
-      'first-run-organization',
-      'first-run-empty',
-    ]);
-    expect(mocks.vault.open).not.toHaveBeenCalled();
-
+    fireEvent.keyDown(window, { key: '3' });
+    expect(screen.getByTestId('first-run-shape-map')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('first-run-shape-back'));
-    expect(screen.getByTestId('first-run-new')).toHaveFocus();
+    expect(screen.getByTestId('first-run-empty')).toHaveFocus();
+
+    fireEvent.keyDown(window, { key: '2' });
+    expect(screen.getByTestId('first-run-create')).toBeInTheDocument();
+    expect(screen.queryByTestId('first-run-shape-map')).toBeNull();
+    // The location step owns the keys while it shows.
+    fireEvent.keyDown(window, { key: 'o', code: 'KeyO', metaKey: true });
+    expect(mocks.vault.open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('first-run-shape-back'));
+
+    fireEvent.keyDown(window, { key: 'o', code: 'KeyO', metaKey: true });
+    expect(mocks.vault.open).toHaveBeenCalledTimes(1);
   });
 
   it('Empty asks what it holds and writes nothing until a location is pressed', async () => {
@@ -480,34 +479,80 @@ describe('FirstRunPage', () => {
       expect(mocks.vault.openRecent.mock.calls[0][0].name).toBe('atlas-old');
     });
 
-    it('lands on Open, whose New leads to the New steps and back', async () => {
+    it('puts Open first with the list beside Browse, and the stage follows the row the pointer is on', async () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
-      mocks.vault.awaitingVaultChoice = true;
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
 
       render(<FirstRunPage />);
-      expect(await screen.findByTestId('recent-vault-list')).toBeTruthy();
-      expect(screen.queryByTestId('first-run-new')).toBeNull();
+      const list = await screen.findByTestId('recent-vault-list');
+      expect(list.compareDocumentPosition(screen.getByTestId('door-starters')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByTestId('first-run-code-project')).not.toHaveAttribute('data-lead');
+      await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', '/Users/me/vaults/atlas'));
+      // No map picture yet on these records: a quiet placeholder, never an error.
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder');
 
-      fireEvent.click(screen.getByTestId('first-run-new-folder'));
-      expect(screen.getByTestId('first-run-code-project')).toBeInTheDocument();
-      fireEvent.click(screen.getByTestId('first-run-shape-back'));
-      expect(await screen.findByTestId('recent-vault-list')).toBeTruthy();
-      expect(screen.getByTestId('first-run-new-folder')).toHaveFocus();
+      fireEvent.focus(screen.getAllByTestId('recent-vault-open')[1]);
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', '/Users/me/vaults/atlas-old');
+      expect(mocks.vault.openRecent).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId('first-run-open'));
+      expect(mocks.vault.open).toHaveBeenCalledTimes(1);
     });
 
-    it('with folders known, Open leads and shows them before the picker', async () => {
+    it('FDE asks where in place of the list, and Back brings the list and the card back', async () => {
       mocks.vault.recentVaults = [folder('atlas')];
 
       render(<FirstRunPage />);
+      fireEvent.click(await screen.findByTestId('first-run-organization'));
       expect(screen.queryByTestId('recent-vault-list')).toBeNull();
-      expect(screen.getByTestId('first-run-open-step')).toHaveAttribute('data-lead', 'true');
-      expect(screen.getByTestId('first-run-new')).not.toHaveAttribute('data-lead');
-
-      fireEvent.click(screen.getByTestId('first-run-open-step'));
+      fireEvent.click(screen.getByTestId('first-run-shape-back'));
       expect(await screen.findByTestId('recent-vault-list')).toBeTruthy();
-      expect(mocks.vault.open).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByTestId('first-run-open'));
-      expect(mocks.vault.open).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('first-run-organization')).toHaveFocus();
+    });
+
+    it('never shows the first-run example to a person with known folders, even before a row is active', () => {
+      mocks.vault.recentVaults = [folder('atlas')];
+
+      render(<FirstRunPage />);
+
+      expect(screen.getByTestId('door-stage')).not.toHaveAttribute('data-stage-state', 'example');
+      expect(screen.queryByTestId('kind-example-stage')).toBeNull();
+    });
+
+    it('a folder with no map picture yet dates no last map beside its note', async () => {
+      mocks.vault.recentVaults = [folder('atlas')];
+
+      render(<FirstRunPage />);
+
+      await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder'));
+      expect(screen.getByTestId('door-stage')).toHaveTextContent('stage.noPicture');
+      expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
+    });
+
+    it('removing a row hands focus to the next row, and the last one to Browse', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old'), folder('atlas-new')];
+      mocks.vault.forgetRecent = vi.fn(async (record: { name: string }) => {
+        mocks.vault.recentVaults = mocks.vault.recentVaults.filter((known) => (known as { name: string }).name !== record.name);
+      });
+      const { rerender } = render(<FirstRunPage />);
+      const forgetRow = async (index: number) => {
+        fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[index]);
+        await waitFor(() => expect(mocks.vault.forgetRecent).toHaveBeenCalled());
+        mocks.vault.forgetRecent.mockClear();
+        rerender(<FirstRunPage />);
+      };
+
+      await forgetRow(1);
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(2));
+      expect(screen.getAllByTestId('recent-vault-open')[1]).toHaveFocus();
+      expect(screen.getAllByTestId('recent-vault-name')[1]).toHaveTextContent('atlas-new');
+
+      await forgetRow(1);
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(1));
+      expect(screen.getAllByTestId('recent-vault-open')[0]).toHaveFocus();
+
+      await forgetRow(0);
+      await waitFor(() => expect(screen.getByTestId('first-run-open')).toHaveFocus());
     });
 
     it('shows no folder list on a genuine first run', () => {
