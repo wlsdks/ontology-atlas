@@ -139,6 +139,12 @@ describe("ProjectSelectorPage", () => {
     expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "list");
   });
 
+  it("is titled with the Overview tab's name", () => {
+    renderPage();
+    expect(enMessages.projectPages.selector.headerTitle).toBe(enMessages.navRail.projects);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(enMessages.navRail.projects);
+  });
+
   it("while a local folder opens it shows a centred wait, not the empty tile", () => {
     page.mode = "local";
     page.vault = { agentActivityStatus: undefined, status: "opening", handle: { name: "my-notes" } };
@@ -207,6 +213,13 @@ describe("ProjectSelectorPage", () => {
     expect(screen.getAllByTestId("project-selector-new-cta")).toHaveLength(1);
     expect(within(tile).getByTestId("project-selector-new-cta")).toBeInTheDocument();
     expect(document.querySelector("header [data-testid='project-selector-new-cta']")).toBeNull();
+    // One line of two actions: no explaining prose, no heading of its own.
+    expect(tile).toHaveAccessibleName(enMessages.projectPages.selector.nextSlotTitle);
+    expect(tile.querySelector("p, h2")).toBeNull();
+    expect([...tile.children].map((child) => child.getAttribute("data-testid"))).toEqual([
+      "project-selector-new-cta",
+      "project-selector-next-copy",
+    ]);
     within(tile).getByTestId("project-selector-next-copy").click();
     await vi.waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(enMessages.projectPages.selector.nextSlotPrompt),

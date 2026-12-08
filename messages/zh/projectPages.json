@@ -1,11 +1,11 @@
 {
   "selector": {
-    "documentTitle": "项目 · Ontology Atlas",
-    "headerTitle": "项目",
+    "documentTitle": "概览 · Ontology Atlas",
+    "headerTitle": "概览",
     "projectCount": "{count} 个项目",
     "ctaNewProject": "新建项目",
-    "lede": "选择一个项目后，项目标签页会直接打开它。",
-    "ledeSole": "此文件夹只有一个项目。项目标签页会直接打开它。",
+    "lede": "选择一个项目后，概览标签页会直接打开它。",
+    "ledeSole": "此文件夹只有一个项目。概览标签页会直接打开它。",
     "selectedTag": "已选择",
     "activityAgoToday": "今天",
     "activityAgoYesterday": "昨天",
@@ -16,8 +16,6 @@
     "footDetail": "查看详情",
     "footTopologyView": "在地图上查看",
     "nextSlotTitle": "添加项目",
-    "nextSlotFormSub": "写下名称和一句话定义：项目文档会写入你的文件夹，对应的卡片随即出现在这里。",
-    "nextSlotSub": "把请求粘贴给已连接的 AI 智能体：它会先给你看名称和定义，等你批准后再写入文档。",
     "nextSlotCopy": "复制给智能体的请求",
     "nextSlotCopied": "已复制：粘贴到智能体对话中",
     "nextSlotCopyError": "复制失败：请重试",
@@ -28,11 +26,10 @@
     "emptyStateDesc": "在文件夹中创建一份项目文档，它就会出现在这里。在文件顶部的信息块中写入 `kind: project`。"
   },
   "detail": {
-    "topBarProjectsLabel": "项目",
+    "topBarProjectsLabel": "概览",
     "topBarNavLabel": "项目导航",
     "topBarSwitch": "查看其他项目",
-    "topBarAdd": "添加项目",
-    "topBarList": "项目列表",
+    "addProject": "添加项目",
     "topBarTopologyView": "在地图上查看",
     "topBarDocsVault": "本体文档",
     "stateInvalidTitle": "无法确定是哪个项目",

@@ -39,7 +39,6 @@ export function ProjectActions({
   const t = useTranslations("projectPages.detail");
   const tLink = useTranslations("copyProjectLink");
   const tEdit = useTranslations("settings.quickEdit");
-  const tSelector = useTranslations("projectPages.selector");
   const locale = useLocale();
   const { show: showToast } = useToast();
   const handoffCopy = useCopyFeedback();
@@ -90,7 +89,7 @@ export function ProjectActions({
       onSelect: () => setDialog("brief"),
     },
     {
-      label: tSelector("ctaNewProject"),
+      label: t("addProject"),
       icon: <FilePlus2 size={ICON_SIZE.md} aria-hidden />,
       testId: "project-detail-new-project",
       address: { to: "/$locale/project/new/", search: { returnTo: projectReturnTo } },

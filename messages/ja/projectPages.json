@@ -1,11 +1,11 @@
 {
   "selector": {
-    "documentTitle": "プロジェクト · Ontology Atlas",
-    "headerTitle": "プロジェクト",
+    "documentTitle": "概要 · Ontology Atlas",
+    "headerTitle": "概要",
     "projectCount": "{count}件のプロジェクト",
     "ctaNewProject": "新規プロジェクト",
-    "lede": "プロジェクトを選ぶと、プロジェクトタブがそのプロジェクトで開きます。",
-    "ledeSole": "このフォルダーのプロジェクトは1つです。プロジェクトタブはこのプロジェクトで開きます。",
+    "lede": "プロジェクトを選ぶと、概要タブがそのプロジェクトで開きます。",
+    "ledeSole": "このフォルダーのプロジェクトは1つです。概要タブはこのプロジェクトで開きます。",
     "selectedTag": "選択中",
     "activityAgoToday": "今日",
     "activityAgoYesterday": "昨日",
@@ -16,8 +16,6 @@
     "footDetail": "詳細を見る",
     "footTopologyView": "マップで見る",
     "nextSlotTitle": "プロジェクトを追加",
-    "nextSlotFormSub": "名前と一文の定義を書くと、プロジェクト文書がフォルダに作られ、ここにカードが表示されます。",
-    "nextSlotSub": "接続済みのAIエージェントに依頼を貼り付けてください。まず名前と定義が提示され、承認すると文書が書き込まれます。",
     "nextSlotCopy": "エージェント向けの依頼をコピー",
     "nextSlotCopied": "コピーしました：エージェントのチャットに貼り付けてください",
     "nextSlotCopyError": "コピーに失敗しました：もう一度お試しください",
@@ -28,11 +26,10 @@
     "emptyStateDesc": "フォルダにプロジェクト文書を作成すると、ここに表示されます。ファイル先頭の情報ブロックに`kind: project`を書いてください。"
   },
   "detail": {
-    "topBarProjectsLabel": "プロジェクト",
+    "topBarProjectsLabel": "概要",
     "topBarNavLabel": "プロジェクトの移動",
     "topBarSwitch": "他のプロジェクトを見る",
-    "topBarAdd": "プロジェクトを追加",
-    "topBarList": "プロジェクト一覧",
+    "addProject": "プロジェクトを追加",
     "topBarTopologyView": "マップで見る",
     "topBarDocsVault": "オントロジー文書",
     "stateInvalidTitle": "どのプロジェクトか分かりません",

@@ -3,7 +3,7 @@ import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { motion, useReducedMotion } from "framer-motion";
-import { LayoutGrid, Plus } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -94,7 +94,7 @@ function ProjectDetailShell({
   fillsHeight = false,
 }: {
   children: ReactNode;
-  /** Unknown while loading or on a state screen, where the top bar offers the list. */
+  /** Unknown while loading or on a state screen, where the top bar holds no link. */
   projectCount?: number;
   dock?: ReactNode;
   dockOpen?: boolean;
@@ -107,7 +107,7 @@ function ProjectDetailShell({
       {/* Below `lg` the main reserves the tab bar; from `lg` the frame carries the breath, as `PAGE_FRAME` does. */}
       <main id="main" tabIndex={-1} inert={dockCoversPage} className={cn("topology-ui-scale flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)] lg:pb-0")}>
         {/* The page's one h1 is the project's name below, so the bar's title is a label. */}
-        <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={<ProjectDetailTopBar projectCount={projectCount} />} />
+        <PageHeaderBar frame="page" title={t("topBarProjectsLabel")} titleAs="p" actions={projectCount !== undefined && projectCount > 1 ? <ProjectDetailTopBar /> : undefined} />
         <motion.div
           // A stage brings its own entrance; rising here too would move it twice.
           initial={fillsHeight ? false : { opacity: 0, y: 10 }}
@@ -124,10 +124,12 @@ function ProjectDetailShell({
   );
 }
 
-function ProjectDetailTopBar({ projectCount }: { projectCount?: number }) {
+/**
+ * The list is a door only when there is another project to choose: with one project, or while the
+ * count is unknown, the bar holds no link (adding a project lives in the page's "More" menu).
+ */
+function ProjectDetailTopBar() {
   const t = useTranslations("projectPages.detail");
-  const label = projectCount === undefined ? t("topBarList") : projectCount > 1 ? t("topBarSwitch") : t("topBarAdd");
-  const Icon = projectCount === 1 ? Plus : LayoutGrid;
   return (
     <nav aria-label={t("topBarNavLabel")} className="flex min-w-0 items-center">
       <Link
@@ -135,8 +137,8 @@ function ProjectDetailTopBar({ projectCount }: { projectCount?: number }) {
         data-testid="project-detail-switch"
         className={controlClass({ shape: "chip", size: "md", tone: "secondary" })}
       >
-        <Icon size={ICON_SIZE.sm} aria-hidden />
-        {label}
+        <LayoutGrid size={ICON_SIZE.sm} aria-hidden />
+        {t("topBarSwitch")}
       </Link>
     </nav>
   );

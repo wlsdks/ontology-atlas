@@ -294,45 +294,33 @@ function ProjectCard({
 }
 
 
+/** One line under the cards: the form is the action, the agent request its quiet alternative. */
 function NextProjectSection({ t }: { t: SelectorTranslator }) {
   const copy = useCopyFeedback();
   const copyLabel = copyLabelFor(copy.state, t);
-  const sentence =
-    "min-w-0 max-w-[calc(var(--measure-doc-column)-2*var(--measure-doc-gutter))] text-pretty text-body leading-body text-[color:var(--color-text-tertiary)]";
   return (
     <section
       data-testid="project-selector-next-slot"
-      aria-labelledby="project-selector-next-slot-title"
-      className="mt-8 border-t border-[color:var(--color-divider)] pt-5"
+      aria-label={t("nextSlotTitle")}
+      className="mt-8 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 border-t border-[color:var(--color-divider)] pt-5"
     >
-      <h2 id="project-selector-next-slot-title" className="text-body leading-body text-[color:var(--color-text-secondary)]">
-        {t("nextSlotTitle")}
-      </h2>
-      <div className="mt-3 grid min-w-0 grid-cols-1 gap-x-[var(--card-gap)] gap-y-5 md:grid-cols-2">
-        <div className="flex min-w-0 flex-col items-start gap-3">
-          <p className={sentence}>{t("nextSlotFormSub")}</p>
-          <Link
-            {...NEW_PROJECT_ADDRESS}
-            data-testid="project-selector-new-cta"
-            className={controlClass({ shape: "chip", size: "md", tone: "secondary" })}
-          >
-            <Plus size={ICON_SIZE.sm} aria-hidden />
-            {t("ctaNewProject")}
-          </Link>
-        </div>
-        <div className="flex min-w-0 flex-col items-start gap-3">
-          <p className={sentence}>{t("nextSlotSub")}</p>
-          <button
-            type="button"
-            data-testid="project-selector-next-copy"
-            onClick={() => void copy.copy(t("nextSlotPrompt"))}
-            className={controlClass({ shape: "chip", size: "md", tone: "secondary", className: "max-w-full" })}
-          >
-            <Copy size={ICON_SIZE.sm} aria-hidden />
-            <span aria-live="polite" className="min-w-0 truncate">{copyLabel}</span>
-          </button>
-        </div>
-      </div>
+      <Link
+        {...NEW_PROJECT_ADDRESS}
+        data-testid="project-selector-new-cta"
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "atlas-touch-floor")}
+      >
+        <Plus size={ICON_SIZE.sm} aria-hidden />
+        {t("ctaNewProject")}
+      </Link>
+      <button
+        type="button"
+        data-testid="project-selector-next-copy"
+        onClick={() => void copy.copy(t("nextSlotPrompt"))}
+        className={controlClass({ shape: "link", size: "md", hoverInk: "strong", className: "touch-hit-expand max-w-full" })}
+      >
+        <Copy size={ICON_SIZE.sm} aria-hidden />
+        <span aria-live="polite" className="min-w-0 truncate">{copyLabel}</span>
+      </button>
     </section>
   );
 }

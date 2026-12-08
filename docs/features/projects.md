@@ -8,9 +8,13 @@ routes: [/projects, /project/new, /project/fallback]
 
 # Projects
 
+The rail calls this destination **Overview**, in each locale's own word, since 2026-12-08, decision
+"The Projects tab becomes Overview": almost every folder holds one project, so the tab is that
+project's overview. The routes keep their names (`/projects`, `/project/...`).
+
 ### `/projects` — Project list (rebuilt 2026-07-18)
 
-**The door opens the selected project** (2026-09-19, decision "With one project, the Projects door opens that project", widened 2026-11-17): the rail, its keyboard shortcut and the mobile tab bar open the selected project's page. The selected project is the one whose page was opened last in this app session for the open folder, while it still exists; otherwise the folder's only project; with several projects and none opened yet the door opens this list. The selection is kept in memory only, per open folder, so a folder switch or a reload does not carry it. The list stays one press away from every project page through the control at its top left, and it is still where a project is created. One hook answers for all three doors (`useProjectsDoorHref`), so the rail and the tab bar cannot disagree.
+**The door opens the selected project** (2026-09-19, decision "With one project, the Projects door opens that project", widened 2026-11-17; the door is the Overview tab since 2026-12-08): the rail, its keyboard shortcut and the mobile tab bar open the selected project's page. The selected project is the one whose page was opened last in this app session for the open folder, while it still exists; otherwise the folder's only project; with several projects and none opened yet the door opens this list. The selection is kept in memory only, per open folder, so a folder switch or a reload does not carry it. With several projects the list stays one press away from every project page through the control at its top right; with one project nothing on the project page leads to it, and a project is added from the page's "More" menu. One hook answers for all three doors (`useProjectsDoorHref`), so the rail and the tab bar cannot disagree.
 
 
 The project index uses the shared page frame and compact rows so several project
@@ -18,8 +22,8 @@ documents can be scanned by name and authored purpose. There is currently no
 in-page filtering.
 
 #### Header
-- The shared header bar: the title, the project count on its baseline (hidden below 640px, kept for screen readers); adding a project lives in the section under the cards, or on the stage while no project exists
-- The lede says what choosing does: with several projects that the Projects tab opens the one picked, with one that the folder has one project and the tab opens it
+- The shared header bar: the title, which is the tab's name (Overview), the project count on its baseline (hidden below 640px, kept for screen readers); adding a project lives in the section under the cards, or on the stage while no project exists
+- The lede says what choosing does: with several projects that the Overview tab opens the one picked, with one that the folder has one project and the tab opens it
 - With one project or more the lede, the cards and the add section start under the bar; only a folder with no project is a centred stage. While a folder opens, a centred wait names it
 
 #### Rows (one `<article>` per project, sorted by `updatedAt` desc, the selected project first)
@@ -29,7 +33,7 @@ in-page filtering.
 - Relative last-updated time
 - Clearly labelled "View details" and "View on map" actions, both secondary: the page has at most one indigo action, "New project", and only while no project exists (2026-10-15 — N cards gave N indigo chips beside the tile's own). "View on map" opens the project's own node (`?p=project:<slug>`), whose datasheet carries the code evidence and the control that connects the code folder (2026-09-25 — it sent the bare slug, which opens the project drawer, where neither exists)
 
-- Adding a project: a section under the grid, separated by a hairline and not drawn as a card, with the heading "Add a project" and two columns from `md` (stacked below): the "New project" form and the request to copy for an agent, each under the sentence that explains it. The grid holds project cards only; an odd last card leaves its partner cell empty
+- Adding a project: one line under the grid, separated by a hairline and not drawn as a card, named "Add a project" for assistive technology: the outline "New project" action, which opens the form, then the quiet "Copy the request for your agent" text button. No heading and no explaining sentence: the owner found two half-width columns of prose odd for one action (2026-12-08). It wraps to a second line only when the column is too narrow. The grid holds project cards only; an odd last card leaves its partner cell empty
 - A project added on its own page rises 8px and fades in over `--motion-base` when the list reopens, and the add section glides on the surface spring; a reload or a folder switch shows every card still. Reduced motion fades in place over `--motion-fast` (2026-10-16)
 
 #### Empty state
@@ -56,7 +60,7 @@ box, and nothing on the page unfolds in place: no `<details>`, no chevron row.
 - Evidence states come from the Git walk the map uses (`useMapEvidenceStates` in `src/features/vault-ontology/`): a screen that mounts shows the folder's last answer and walks again in the background, joining a walk already running for the same paths; a failed walk is never kept, and one folder never shows another's answer. Paths go to Git in batches of 512. The facts are built only under a found project in the installed app; the page computes no new fact, writes nothing and sends nothing
 
 #### Identity
-- One chip at the top left leads to the list, named for what the list offers from here: "Other projects" when the folder has several, "Add a project" when it has one, "Project list" on the not-found and loading states. There is no breadcrumb: the name is the heading below it
+- The header bar's title is the tab's name, Overview. Only when the folder holds several projects does a chip at its right, "Other projects", lead to the list; with one project, while loading, and on the not-found states the bar holds no link (the not-found states keep their own "Project list" action). Until 2026-12-08 a one-project page offered "Add a project" there, which led to the list instead of the form. There is no breadcrumb: the name is the heading below it
 - Project kind glyph and inline-editable name (`InlineEditable`, when the project can be managed; the word shown is the locale's `display_<locale>` when present, and editing it in place edits that key, otherwise the canonical name). The name stays the page's level-1 heading for the people who can edit it, and its accessible name is the project name
 - One meta line: Hub label, or "Individual project" when the folder holds several, the status when set, and the updated date
 - The authored description (inline-editable) at `text-title`, then the project document's lead paragraph at reading size and the prose measure: the paragraph above the first `##`, else the first section's, starting after the sentence the description already says, with wikilinks read as their labels. The numbered list of the document's own headings is gone. "Keep reading in the Ontology document" opens this project's own Markdown file (`/docs/?slug=<doc>`), or the vault root when the file is unknown
@@ -66,7 +70,7 @@ box, and nothing on the page unfolds in place: no `<details>`, no chevron row.
 Beside the name where the page column is at least 64rem wide (`@5xl` of `project-page`), under the lead text below that:
 - One filled action, "View topology", which opens the project's own node on the map (`?p=project:<slug>`)
 - One outline action, "Copy map-reading starter", with a quiet "Preview what gets copied" text button under it that opens the shared centred `Dialog` with the same text
-- One overflow menu ("More"), which opens under its trigger with right edges aligned on the elevated menu surface: copy link, the Ontology document, quick edit (only when the project can be managed; it opens `ProjectQuickEditPanel`), import review JSON, the overview instructions, and new project (`/project/new`). The overview instructions open a dialog with the sentence that says what the agent will do, the prompt itself, and the action: copy it, or, in the installed app with a guarded runtime, open the page's agent dock with it
+- One overflow menu ("More"), which opens under its trigger with right edges aligned on the elevated menu surface: copy link, the Ontology document, quick edit (only when the project can be managed; it opens `ProjectQuickEditPanel`), import review JSON, the overview instructions, and "Add project", which opens the form (`/project/new`) and returns to this page. The overview instructions open a dialog with the sentence that says what the agent will do, the prompt itself, and the action: copy it, or, in the installed app with a guarded runtime, open the page's agent dock with it
 
 #### Construction review
 `Import review JSON` reads one local qualification envelope into React session state only and places a full-width review between the identity and the composition. The default depth keeps purpose, current/next decision, first blocker/diagnostic, red/unknown/conflict, human approval, and exact plan counts visible. `View rationale/diagnostics` expands the same artifact's CQs, source-bound witnesses and citations, examples/counterexamples, seven quality axes, diagnostics, exact review/write plans, and digest equality, and a session-only expert draft for CQ wording, witness source references and the exact plan; edits are visibly dirty, can be restored, never mutate the receipt, vault or localStorage, and require qualification again before any write. Malformed, wrong-project, digest-mismatched, or unequal-plan envelopes fail closed. The completed read moves keyboard focus to the result or error region; errors offer another file picker in place. Nothing is uploaded, remembered, or written to the vault.
