@@ -351,6 +351,8 @@ pub fn run() {
             organization::today::organization_today,
             organization::today::organization_certainty,
             automations::list_automations,
+            automations::ready_made_automations,
+            automations::add_ready_made_automation,
             organization::organization_judge_write,
             organization::organization_rule,
             organization::organization_restore,

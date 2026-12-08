@@ -26,6 +26,7 @@ src-tauri/**/*.sql text eol=lf
 src-tauri/crates/mcp-server/surface/** text eol=lf
 src-tauri/crates/mcp-server/src/analysis_records/fixtures/** text eol=lf
 templates/organization/_template.md text eol=lf
+templates/organization/automations/*.md text eol=lf
 tests/fixtures/*.json text eol=lf
 tests/fixtures/*.jsonl text eol=lf
 cli/src/lib/vault-files/atomic-write.mjs text eol=lf

@@ -182,14 +182,41 @@ exception above: a folder cannot hand this Mac a schedule that commits. Saving,
 editing or resuming a schedule here allows it, pausing keeps the allowance, and removing
 forgets it.
 
-### The automation file (not yet reachable from a screen)
+### `/automations` in an organization folder — block automations, read only
+
+An organization folder has no code and no ontology for the schedules above to check, so its
+Automations tab is a screen of its own (`src/views/automations/ui/organization/`); every other
+folder, and one still opening, keeps the screen above unchanged. One sentence at the top says
+what an automation is for. With automation files in the folder, the left column lists them by
+title (`In this folder` with the count), a file the judge refuses by its name with a *Cannot be
+read* tag; past the listing cap the rest are counted under the list. The chosen automation is
+drawn as its chain of blocks on a grid, left to right in the layer order Rust gives, each block
+naming its kind and what it does; a Branch names its *Yes* and *No* and a For each its *Each* and
+*After* inside the block, beside where each way leaves, and lines run only through the gaps
+between columns and rows, so a line never crosses a block or a word. A chain wider than the
+column scrolls inside its frame, the cut side fading. Under it one sentence, composed from the
+sentence parts Rust gives, names the start, what is read, each AI step, each way of each branch
+and each thing made or sent, in the person's language. A refused file shows each refusal with
+the block and field it names, and its neighbours still draw. A folder with no automation yet
+shows the ready-made one that fits an organization folder (*After a meeting*) drawn large and the
+other five as small chains in cards of one height, each with its sentence and **Add to this
+folder**, which writes that file to `automations/<name>.md`: the page sends only the name, Rust
+holds the text, and a file already there is kept and the add refused with that said beside the
+button. One line says that Atlas does not run automations yet; there is no Run, switch or
+schedule on this screen.
+
+### The automation file
 
 Block automations ([the plan](../specs/2026-12-05-block-automations.md)) are files: `automations/<name>.md`
 at the root of the opened folder, in an organization folder and in a codebase folder alike. The
 codebase folder keeps them there too, not under `.ontology-atlas/`, because that folder is this
 computer's state and ignored by Git, and an automation is shared and reviewed like any other
 file. The crate `automation-flow` reads and judges them, and the app's `list_automations` lists
-them; no screen shows them yet, and the schedules above are unchanged.
+them; `ready_made_automations` answers the six ready-made files of an organization folder, built
+into the app and judged the same way (none yet for a codebase folder), and
+`add_ready_made_automation` writes one of them by name through the person's create-only writer.
+Only the organization folder's screen shows them; the codebase folder's schedules above are
+unchanged.
 
 The frontmatter holds `title`, `blocks` and `lines`. Each block has an `id` (a short lowercase
 word), a `kind` (`start`, `read`, `branch`, `for-each`, `ai-step`, `make`, `ask-me`, `connect`),
