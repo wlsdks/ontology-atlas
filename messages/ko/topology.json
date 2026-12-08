@@ -262,6 +262,7 @@
     "emptyHint": "일치하는 개념이 없어요",
     "segmentAll": "전체",
     "segmentRecent": "최근 {days}일 · {count}",
+    "segmentRecentAll": "최근 {days}일 · 전부",
     "segmentRecentAria": "최근 변경 개념으로 지도 좁히기",
     "windowChipAuto": "자동",
     "windowChipDays": "{days}일",

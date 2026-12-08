@@ -125,8 +125,16 @@ describe("countVaultContents", () => {
     expect(describeVaultShape(docs).map).toBe(true);
   });
 
-  it("reports an empty folder as zero of both", () => {
-    expect(countVaultContents([])).toEqual({ docCount: 0, conceptCount: 0 });
+  it("reports an empty folder as zero of both, with no kind", () => {
+    expect(countVaultContents([])).toEqual({ docCount: 0, conceptCount: 0, folderKind: null });
+  });
+
+  it("names a folder of organization documents FDE and any other folder with documents Code", () => {
+    const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
+    const concept = { slug: "domains/claims", frontmatter: { kind: "domain" } };
+    expect(countVaultContents([role]).folderKind).toBe("fde");
+    expect(countVaultContents([concept]).folderKind).toBe("code");
+    expect(countVaultContents([concept, role]).folderKind).toBe("code");
   });
 
   it("counts no concepts in a wiki-only folder", () => {
@@ -134,7 +142,7 @@ describe("countVaultContents", () => {
       { slug: "wiki/one", frontmatter: { kind: "wiki-page" } },
       { slug: "wiki/two", frontmatter: { kind: "wiki-page" } },
     ];
-    expect(countVaultContents(docs)).toEqual({ docCount: 2, conceptCount: 0 });
+    expect(countVaultContents(docs)).toEqual({ docCount: 2, conceptCount: 0, folderKind: "code" });
     expect(describeVaultShape(docs)).toEqual({ map: false, wiki: true, organization: false, organizationDocuments: false });
   });
 });

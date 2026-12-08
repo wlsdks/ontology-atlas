@@ -31,7 +31,11 @@ export interface VaultShapeDoc {
 export interface VaultContents {
   docCount: number;
   conceptCount: number;
+  /** What a chooser calls the folder: `fde` for an organization folder, `code` for any other with documents, null when empty. */
+  folderKind: FolderKind | null;
 }
+
+export type FolderKind = "code" | "fde";
 
 /** The kinds the map draws; every "N concepts" count, here and in `canonical-census.ts`, uses it. */
 export const MAP_CONCEPT_KINDS: ReadonlySet<string> = new Set(["project", "domain", "capability", "element"]);
@@ -48,7 +52,8 @@ export function countVaultContents(docs: ReadonlyArray<VaultShapeDoc>): VaultCon
     const kind = doc.frontmatter?.kind;
     if (typeof kind === "string" && MAP_CONCEPT_KINDS.has(kind)) conceptCount += 1;
   }
-  return { docCount: docs.length, conceptCount };
+  const folderKind: FolderKind | null = docs.length === 0 ? null : isOrganizationFolder(docs) ? "fde" : "code";
+  return { docCount: docs.length, conceptCount, folderKind };
 }
 
 /**

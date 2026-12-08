@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
@@ -482,8 +483,10 @@ export function GlobalSearch({
                     }}
                     className="flex min-h-[var(--control-h-lg)] cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
                   >
-                    <span className="inline-flex shrink-0 items-center rounded-full border border-[color:var(--color-overlay-3)] bg-[color:var(--color-overlay-1)] px-1.5 py-[1px] font-mono text-caption uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-text-tertiary)]">
-                      {kindLabel(node.kind)}
+                    {/* The map's own mark for the kind, so a list of one kind does not repeat its name on every row. */}
+                    <span data-search-result-kind={node.kind} className="inline-flex w-5 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
+                      <OntologyMapKindGlyph kind={node.kind} />
+                      <span className="sr-only">{kindLabel(node.kind)}</span>
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2">
                       <span

@@ -129,7 +129,7 @@ function Connector({ pair, count, drawn }: { pair: AccountPair; count: number; d
 }
 
 /**
- * The screen's one drawing: the three ways of knowing in a row, written (a page), said (a speech
+ * The screen's one drawing: the three ways of knowing in a row, on paper (a page), said (a speech
  * mark) and seen (an eye). Each connector carries the number of places those two disagree, and one
  * with any is drawn broken where its count sits: the two accounts do not meet. Beside the row
  * stand the three figures. Every count with rows selects the list below.
@@ -149,14 +149,14 @@ export function OrganizationDrawing({
   const drawn = useDrawnIn();
   const name = (basis: BasisName) => t(basis);
   const pairs = (['written-said', 'said-seen', 'written-seen', 'said-said', 'written-written', 'seen-seen'] as const)
-    .filter((pair) => (pair === 'written-written' || pair === 'seen-seen' ? counts.pairs[pair] > 0 : true));
+    .filter((pair) => (pair === 'said-said' || pair === 'written-written' || pair === 'seen-seen' ? counts.pairs[pair] > 0 : true));
 
   const countAt = (pair: AccountPair) => {
     const count = counts.pairs[pair];
     const [x, y] = pointAt(CONNECTOR[pair], 0.5);
     const [left, right] = PAIR_SIDES[pair];
     const label = left === right
-      ? t('gapSame', { count, name: name(left) })
+      ? t('gapSame', { count, basis: left })
       : t('gap', { count, left: name(left), right: name(right) });
     const style = { left: x, top: y };
     if (count === 0) {
@@ -184,6 +184,7 @@ export function OrganizationDrawing({
         data-count={count}
         aria-pressed={pressed}
         aria-label={label}
+        title={label}
         onClick={() => onSelect(pair)}
         style={style}
         className={controlClass({

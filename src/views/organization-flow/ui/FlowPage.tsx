@@ -101,7 +101,7 @@ export function FlowPage() {
   );
   const showList = flow !== null && (flow.processes.length > 1 || (flow.withoutSteps.length > 0 && (flow.processes.length > 0 || flow.withoutSteps.length > 1)));
   const transfer = find.dockReady ? (
-    <p id={TRANSFER_ID} data-testid="flow-find-transfer" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.transferAction', { action: t('flow.find') })} {t('transfer')}</p>
+    <p id={TRANSFER_ID} data-testid="flow-find-transfer" className="max-w-[26rem] text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.transferAction', { action: t('flow.find') })} {t('transfer')}</p>
   ) : null;
   const arrivalLine = arrival ? <FindFlowArrivalLine arrival={arrival} /> : null;
 
@@ -158,7 +158,7 @@ export function FlowPage() {
                 reduced={reduced}
                 staleAfterFailure={read.staleAfterFailure}
                 header={(
-                  <div className="flex flex-col items-end gap-1">
+                  <div className="flex flex-col items-end gap-1 text-right">
                     {findAction({ slug: process.slug, title: process.title }, 'drawing', 'flow-find')}
                     {transfer}
                   </div>
@@ -204,6 +204,9 @@ export function FlowPage() {
     </div>
   );
 }
+
+/** The glyph a row's head shows: units and seats only. */
+const rowGlyph = (type: unknown): 'unit' | 'role' | null => (type === 'unit' || type === 'role' ? type : null);
 
 /** The arrivals already played, by folder and process: the light runs once per arrival. */
 const playedArrivals = new Set<string>();
@@ -401,8 +404,9 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
             {geometry.rows.map((row) => (
               <div key={row.slug ?? 'not-known'} data-testid="flow-row" data-row={row.slug ?? ''} className="absolute left-6 right-3 flex items-center gap-2.5" style={{ top: row.markY - 12 }}>
                 {row.slug ? (
-                  <span className="flex size-6 flex-none items-center justify-center rounded-chip border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)] text-[color:var(--color-text-tertiary)]">
-                    {rowTypes.get(row.slug) === 'unit' || rowTypes.get(row.slug) === 'role' ? <TypeGlyphSvg type={rowTypes.get(row.slug) as 'unit' | 'role'} size={13} /> : null}
+                  // An empty frame reads as a checkbox: a row whose type is not known yet keeps only the space.
+                  <span className={cn('flex size-6 flex-none items-center justify-center text-[color:var(--color-text-tertiary)]', rowGlyph(rowTypes.get(row.slug)) && 'rounded-chip border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)]')}>
+                    {rowGlyph(rowTypes.get(row.slug)) ? <TypeGlyphSvg type={rowGlyph(rowTypes.get(row.slug))!} size={13} /> : null}
                   </span>
                 ) : (
                   <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" className="flex-none text-[color:var(--organization-map-stub)]">

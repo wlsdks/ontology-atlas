@@ -177,19 +177,19 @@ test.describe('the launch asks which folder when it knows more than one', () => 
       1,
     );
 
-    // ── The list is what the screen points at. See `strongestChroma` for why this is
-    // measured across every colour channel instead of read off a class name.
+    // ── The list is what the screen points at: no command beside it out-colours it. Chrome is
+    // achromatic (2026-11-14), so the list needs no hue of its own. See `strongestChroma` for why
+    // this is measured across every colour channel instead of read off a class name.
     const appList = await strongestChroma(page, '[data-testid="recent-vault-list"]');
     const appDoors = await strongestChroma(
       page,
       '[data-testid="first-run-open"], [data-testid="first-run-create"], [data-testid="first-run-just-start"]',
     );
     expect(appDoors.subjects, 'no door card was measured on the launch chooser').toBeGreaterThan(0);
-    expect(appList.score, 'the chooser list must carry a visible accent').toBeGreaterThan(0.1);
     expect(
       appDoors.score,
-      `a door card out-coloured the folder list on the app's launch screen (door ${appDoors.score} >= list ${appList.score})`,
-    ).toBeLessThan(appList.score);
+      `a door card out-coloured the folder list on the app's launch screen (door ${appDoors.score} > list ${appList.score})`,
+    ).toBeLessThanOrEqual(appList.score);
 
     // ── The map's Documents view, reached with no folder open, offers the same chooser:
     // the folder facts must not depend on how you arrived.

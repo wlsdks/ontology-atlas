@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { Armchair } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -42,6 +43,7 @@ export function OrganizationMeeting({
   onRoomChange,
   onToggleSeat,
   onOpenLine,
+  noSeatsAction,
 }: {
   rootPath: string;
   room: readonly string[];
@@ -54,6 +56,8 @@ export function OrganizationMeeting({
   onRoomChange: (room: string[]) => void;
   onToggleSeat: (slug: string) => void;
   onOpenLine: (target: BriefLineTarget) => void;
+  /** What gives the folder its seats: reading the sources waiting, or adding some. */
+  noSeatsAction: ReactNode;
 }) {
   const t = useTranslations('organization');
   const toast = useToast();
@@ -116,6 +120,7 @@ export function OrganizationMeeting({
         art={() => <SeatArtwork />}
         title={t('meeting.noSeatsTitle')}
         body={t('meeting.noSeatsBody')}
+        action={noSeatsAction}
       />
     );
   }

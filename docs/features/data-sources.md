@@ -107,17 +107,18 @@ draw as soon as the folder opens.
 In the installed app (Tauri — detected via `isDesktopShell()`,
 `src/shared/lib/desktop-shell/desktop-shell.ts`), `/` with no vault renders **FirstRunPage**
 (`src/views/first-run/`): local-only actions to open a vault folder or create
-one; the local-first sentence lives only in the chooser's help dialog. **Just start** (`first-run-just-start` in
-`FirstRunPage.tsx`, and the create menu of `FirstRunFolderActions.tsx` when
-known folders are listed) needs no picker: it creates `~/Ontology Atlas/<name>`
-on real disk, numbering `-2`/`-3` on a name clash, and seeds it like a new
-vault. It is the no-project path; a project's own map uses the project-local
-vault below. **Start from a code project** (`first-run-code-project`, the first
-door on a first run and a row of the create menu when known folders are listed)
-is that project path on the launch screen: it picks the project, shows
+one; the local-first sentence lives only in the chooser's help dialog. The door
+offers two actions: **New** (`first-run-new`) and **Open** (`first-run-open`).
+New leads to three kinds, Code, FDE and Empty, the same steps the folder
+switcher's New dialog shows (`src/widgets/new-folder/`). Empty and FDE ask where
+the folder goes; the home-folder card (`first-run-just-start`) needs no picker:
+it creates `~/Ontology Atlas/<name>` on real disk, numbering `-2`/`-3` on a name
+clash, and seeds it like a new vault. It is the no-project path; a project's own
+map uses the project-local vault below. **Code** (`first-run-code-project`,
+first among the kinds) is that project path: it picks the project, shows
 `<project>/atlas` in the confirm dialog, creates and opens it, and asks a coding
 agent for a first draft only when one is ready at the press
-(`src/views/first-run/model/use-code-project-handoff.ts`); without one the
+(`src/widgets/new-folder/model/use-code-project-handoff.ts`); without one the
 folder opens and no request waits. The app bundles no demo vault, and no demo or
 download CTA appears inside it. Creation doors hand the starter
 seed to the open itself (`open`/`openRecent` with `starter`), so it lands before

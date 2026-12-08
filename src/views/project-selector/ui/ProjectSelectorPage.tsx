@@ -72,11 +72,11 @@ function ProjectSelectorContent() {
   );
   useNavRailSettingsSlot(navRailSettingsSlot);
   const reducedMotion = usePrefersReducedMotion();
-  const staged = projects.length <= 1;
   const loading = dataSourceMode === "local" && (vault.status === "opening" || vault.status === "loading");
   const empty = projects.length === 0;
   const stage = usePanelPresence(empty && !loading);
-  const placedOnStage = staged || stage.mounted;
+  // Only the empty folder's stage is centred: one project centred under the bar left a blank band above it.
+  const placedOnStage = stage.mounted;
   const openingName = vault.handle?.name;
   const ready = loaded && dataSourceMode === "local";
   const scope = useVaultIdentityScope();

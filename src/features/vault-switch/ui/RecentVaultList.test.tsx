@@ -58,7 +58,8 @@ describe('RecentVaultList row facts', () => {
     expect(screen.getByText(/232 documents/)).toBeTruthy();
     expect(screen.getByText(/41 concepts/)).toBeTruthy();
     expect(screen.getByText(/opened 3h ago/)).toBeTruthy();
-    expect(screen.getByText('/Users/dana/atlas')).toBeTruthy();
+    // The home folder reads as `~`; the full path stays one hover away.
+    expect(screen.getByText('~/atlas').getAttribute('title')).toBe('/Users/dana/atlas');
   });
 
   it('says the contents are not counted rather than printing a zero', () => {

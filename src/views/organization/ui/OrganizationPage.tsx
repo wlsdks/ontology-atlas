@@ -767,6 +767,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               onRoomChange={writeRoom}
               onToggleSeat={toggleRoomSeat}
               onOpenLine={openBriefLine}
+              noSeatsAction={toSend.length > 0 ? readButton('organization-meeting-read-sources', 'lg') : addButton('organization-meeting-add-sources', 'lg')}
             />
           ) : chartShown && rootPath ? (
             chart ? (

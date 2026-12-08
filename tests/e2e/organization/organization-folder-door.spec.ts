@@ -57,6 +57,61 @@ async function drawnConcepts(page: Page): Promise<number> {
 }
 
 test.describe("organization folder door", () => {
+  test("New, then FDE, makes an organization folder in a chosen empty folder and lands on its stage", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const emptyRoot = "/Users/probe/claims-engagement";
+    await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: { [emptyRoot]: {} }, vaultPick: emptyRoot });
+    await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true });
+    await page.goto("/en/?guides=off");
+
+    await page.getByTestId("first-run-new").click();
+    await page.getByTestId("first-run-organization").click();
+    const steps = page.getByTestId("new-folder-steps");
+    await expect(steps).toHaveAttribute("data-step", "where");
+    await expect(steps.getByRole("heading", { level: 1 })).toHaveText("New FDE folder");
+    // An FDE folder has one shape, so only where it goes is asked.
+    await expect(page.getByTestId("first-run-shape-map")).toHaveCount(0);
+    expect(await listDesktopFiles(page, emptyRoot)).toEqual([]);
+
+    await page.getByTestId("first-run-create").click();
+    await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "empty", { timeout: 30_000 });
+    expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
+  });
+
+  test("the switcher's New opens the same steps in one dialog, which closes before the folder opens", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const emptyRoot = "/Users/probe/claims-engagement";
+    await installDesktopRailRuntime(page, {}, undefined, { folders: { [emptyRoot]: {} } });
+    await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true });
+    await mountDesktopVault(page, "en");
+    expect(await railOrder(page)).not.toContain("today");
+
+    const chip = page.getByTestId("vault-switch-rail-tile");
+    await chip.click();
+    const popover = page.getByTestId("vault-switch-popover");
+    // New and Open come before the recent folders, in the File-menu order.
+    await expect(popover.getByTestId("vault-switch-new")).toHaveText("New…");
+    await expect(popover.getByTestId("vault-switch-pick-other")).toHaveText("Open…");
+    await popover.getByTestId("vault-switch-new").click();
+    const dialog = page.getByTestId("new-folder-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(popover).toBeHidden();
+    // Escape closes it, writes nothing and gives focus back to the chip.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(chip).toBeFocused();
+
+    await chip.click();
+    await page.getByTestId("vault-switch-new").click();
+    await dialog.getByTestId("first-run-organization").click();
+    await chooseDesktopFolder(page, emptyRoot);
+    await dialog.getByTestId("first-run-create").click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => railOrder(page), { timeout: 30_000 }).toContain("today");
+    expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
+  });
+
   test("a folder of organization documents and sources shows the organization rail, Today first, and lands on Today", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, undefined, { replaceFixture: true });
@@ -167,10 +222,11 @@ test.describe("organization folder door", () => {
     const codebaseRail = await railOrder(page);
     expect(codebaseRail).not.toContain("organization");
     expect(codebaseRail).not.toContain("today");
-    // Today's address answers a codebase folder with the not-found screen, never a stage of its own.
+    // Today's address moves a codebase folder to its map, never a stage of its own or a dead end.
     await page.goto("/en/today/?guides=off");
+    await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
     await expect(page.getByTestId("today")).toHaveCount(0);
-    await expect(page.getByTestId("not-found-stage")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("not-found-stage")).toHaveCount(0);
 
     // A context of its own: this one already remembers the first folder and would reopen it.
     const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
@@ -183,7 +239,7 @@ test.describe("organization folder door", () => {
     await otherContext.close();
   });
 
-  test("switching to a codebase folder on Organization shows one quiet stage, and reads and sends nothing", async ({ page }) => {
+  test("switching to a codebase folder on Organization moves to its map, and reads and sends nothing", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const codebaseRoot = "/Users/probe/storefront";
     await installDesktopRailRuntime(page, {}, undefined, {
@@ -201,12 +257,8 @@ test.describe("organization folder door", () => {
     await chooseDesktopFolder(page, codebaseRoot);
     await page.getByTestId("vault-switch-rail-tile").click();
     await page.getByTestId("vault-switch-pick-other").click();
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "codebase", { timeout: 30_000 });
-    await expect(page).toHaveURL(/\/en\/organization\/$/);
-    const stage = page.getByTestId("organization-codebase-folder");
-    await expect(stage).toContainText("This is a codebase folder.");
-    await expect(stage).toContainText("An organization is kept in a folder of its own.");
-    await expect(stage.getByRole("button")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
+    await expect(page.getByTestId("organization")).toHaveCount(0);
     await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
     expect((await bridgeState(page)).overviewReads.filter((root) => root === codebaseRoot)).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useId, type CSSProperties } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import type { FolderRole } from '@/shared/lib/organization/folder-roles';
@@ -92,7 +92,7 @@ export function PromiseRow({ promise, seat, words }: { promise: TodayPromise; se
 }
 
 /**
- * Which seat is the person's: one quiet line under the promises, asking until a seat is chosen and
+ * Which seat is the person's: one quiet line in the page's header, asking until a seat is chosen and
  * naming it after, the folder's roles in a list that changes it from the same line.
  */
 export function SeatLine({ seat, roles, words, onChoose }: {
@@ -105,7 +105,7 @@ export function SeatLine({ seat, roles, words, onChoose }: {
   if (roles.length === 0) return null;
   const none = '';
   return (
-    <div data-testid="today-seat" data-seat={seat?.slug ?? undefined} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pt-3">
+    <div data-testid="today-seat" data-seat={seat?.slug ?? undefined} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       <span id={id} className="min-w-0 text-label leading-label text-[color:var(--color-text-tertiary)]">
         {seat ? words.t('today.seat.chosen') : words.t('today.seat.question')}
       </span>
@@ -127,12 +127,11 @@ export function SeatLine({ seat, roles, words, onChoose }: {
 }
 
 /** Promises: the line of days, then one row per open promise. */
-export function PromisesSection({ today, promises, seat, words, seatLine }: {
+export function PromisesSection({ today, promises, seat, words }: {
   today: string;
   promises: readonly TodayPromise[];
   seat: OrganizationDocumentRef | null;
   words: TodayWords;
-  seatLine: ReactNode;
 }) {
   const give = promises.filter((promise) => promise.mine === 'give').length;
   const receive = promises.filter((promise) => promise.mine === 'receive').length;
@@ -152,7 +151,6 @@ export function PromisesSection({ today, promises, seat, words, seatLine }: {
           </RowItem>
         ))}
       </RowList>
-      {seatLine}
     </section>
   );
 }

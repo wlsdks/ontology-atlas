@@ -2,7 +2,8 @@ import { waitForDocumentPaint, waitForFiniteAnimations } from '../visual-ready';
 import { expect, test, type ElementHandle, type Page } from "@playwright/test";
 
 import { judgeText } from "../../../scripts/lib/design/contrast.mjs";
-import { APP_AUDITED_ROUTES } from "../audited-routes";
+import { APP_AUDITED_ROUTES, CODE_FOLDER_ROUTES, ORGANIZATION_ROUTES } from "../audited-routes";
+import { openOrganizationAuditWindow } from "./organization-audit-window";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { waitForPageSettled } from "../settle";
 
@@ -176,30 +177,35 @@ const HOVER_ROUTES = APP_AUDITED_ROUTES;
  * `auditRoute` parks the pointer before each resting pass, so the last control hovered on one
  * route is never read as resting on the next.
  */
-test("every app route keeps AA contrast on hover, and the instrument catches a planted shortfall", async ({ page }) => {
+test("every app route keeps AA contrast on hover, and the instrument catches a planted shortfall", async ({ page, browser, baseURL }) => {
   // A hang detector: about ten seconds of hovering per route.
   test.setTimeout(HOVER_ROUTES.length * 30_000);
   await installDesktopRailRuntime(page);
   await page.setViewportSize(VIEWPORT);
   await mountDesktopVault(page, "ko");
   let homeColorChanged = 0;
-  for (const route of HOVER_ROUTES) {
+  const organization = await openOrganizationAuditWindow(browser, baseURL, VIEWPORT);
+  const visits = [
+    ...CODE_FOLDER_ROUTES.map((route) => ({ app: page, route })),
+    ...ORGANIZATION_ROUTES.map((route) => ({ app: organization, route })),
+  ];
+  for (const { app, route } of visits) {
     await test.step(route, async () => {
-      await page.goto(`${route}${route.includes("?") ? "&" : "?"}guides=off`, {
+      await app.goto(`${route}${route.includes("?") ? "&" : "?"}guides=off`, {
         waitUntil: "domcontentloaded",
       });
       if (route === "/ko/docs/") {
         await expect(
-          page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
+          app.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
         ).toBeVisible();
       }
-      await page.waitForSelector("main", { timeout: 20_000 });
+      await app.waitForSelector("main", { timeout: 20_000 });
       // `/` exports a stand-in and chooses first run or the map in the browser, after `load`.
-      if (route === "/ko/") await expect(page.getByTestId("app-nav-rail")).toBeVisible();
+      if (route === "/ko/") await expect(app.getByTestId("app-nav-rail")).toBeVisible();
       // A screen that needs the folder waits on the opening pane, marked busy, until the folder is read.
-      await waitForPageSettled(page);
-      await waitForDocumentPaint(page);
-      const { offenders, compared, colorChanged, mainCompared } = await auditRoute(page);
+      await waitForPageSettled(app);
+      await waitForDocumentPaint(app);
+      const { offenders, compared, colorChanged, mainCompared } = await auditRoute(app);
       console.info(JSON.stringify({ route, compared, colorChanged, mainCompared }));
       if (route === "/ko/") homeColorChanged = colorChanged;
       // Require actual successful hover/read pairs, not a minimum number of
@@ -209,12 +215,13 @@ test("every app route keeps AA contrast on hover, and the instrument catches a p
         // Both URLs open the compact index. Shell-only evidence is insufficient:
         // measure New project plus the row's name, detail and map links.
         expect.soft(mainCompared, `${route}: Project actions were not measured`).toBeGreaterThanOrEqual(4);
-        await expect.soft(page.getByTestId("project-selector-card").first()).toBeVisible();
-        await expect.soft(page.getByTestId("project-selector-new-cta")).toBeVisible();
+        await expect.soft(app.getByTestId("project-selector-card").first()).toBeVisible();
+        await expect.soft(app.getByTestId("project-selector-new-cta")).toBeVisible();
       }
       expect.soft(offenders, `${route}: passes at rest but breaks AA on hover`).toEqual([]);
     });
   }
+  await organization.context().close();
 
   /*
    * The detector is not running over an empty set (`/gate-probe`): the home screen has colours
