@@ -55,16 +55,16 @@ export interface WindowsRelease {
 export const MACOS_RELEASE: MacosRelease = {
   published: true,
   prerelease: false,
-  tag: "v2.10.3",
-  publishedAt: "2026-12-08T07:26:34Z",
-  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.3",
+  tag: "v2.10.5",
+  publishedAt: "2026-12-08T10:16:01Z",
+  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.5",
   assets: [
     {
       arch: "aarch64",
-      fileName: "ontology-atlas_2.10.3_aarch64.dmg",
-      sizeBytes: 30757083,
-      sha256: "91343fd1a774bdbb3d0fb176454de0c930be73819e8f01fb6ba1f9d7e242ae79",
-      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.3/ontology-atlas_2.10.3_aarch64.dmg",
+      fileName: "ontology-atlas_2.10.5_aarch64.dmg",
+      sizeBytes: 30756991,
+      sha256: "9df10766cf99763a16fafcdb89d8800878c93868378f80b23b1ec4639422bd39",
+      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.5/ontology-atlas_2.10.5_aarch64.dmg",
     },
   ],
 };
@@ -72,16 +72,16 @@ export const MACOS_RELEASE: MacosRelease = {
 export const WINDOWS_RELEASE: WindowsRelease = {
   published: true,
   prerelease: false,
-  tag: "v2.10.3",
-  publishedAt: "2026-12-08T07:26:34Z",
-  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.3",
+  tag: "v2.10.5",
+  publishedAt: "2026-12-08T10:16:01Z",
+  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.5",
   assets: [
     {
       arch: "x64",
-      fileName: "ontology-atlas_2.10.3_windows_x64-setup.exe",
-      sizeBytes: 22725182,
-      sha256: "7d4ed5717b0fdaf2ced9bb1a0f87fe220fdc015ccaead9402340979ca061249d",
-      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.3/ontology-atlas_2.10.3_windows_x64-setup.exe",
+      fileName: "ontology-atlas_2.10.5_windows_x64-setup.exe",
+      sizeBytes: 22732195,
+      sha256: "db6c10e3141529c6dc3dbe643d64e434f2d7b865b8009f083fdcf6288c7d8557",
+      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.5/ontology-atlas_2.10.5_windows_x64-setup.exe",
       signed: false,
     },
   ],
