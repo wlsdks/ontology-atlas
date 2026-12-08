@@ -12,6 +12,7 @@
   "forget": "목록에서 빼기",
   "forgetFolder": "{name}을 목록에서 빼기",
   "lastOpenBadge": "마지막 사용",
+  "kind": { "code": "코드", "fde": "FDE" },
   "contents": "문서 {docs}개 · 개념 {concepts}개",
   "contentsUncounted": "아직 세지 않았음",
   "openedAgo": "{when} 열림",

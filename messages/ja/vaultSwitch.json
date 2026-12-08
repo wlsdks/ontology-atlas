@@ -12,6 +12,7 @@
   "forget": "削除",
   "forgetFolder": "{name}を一覧から外す",
   "lastOpenBadge": "前回",
+  "kind": { "code": "コード", "fde": "FDE" },
   "contents": "文書{docs}件 · 概念{concepts}件",
   "contentsUncounted": "未集計",
   "openedAgo": "最終オープン：{when}",

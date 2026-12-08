@@ -206,6 +206,7 @@ function RecentVaultRowView({
   /* The accessible name carries the facts, or a screen reader hears only the bare name. */
   const openAriaLabel = [
     t('openFolder', { name: row.name }),
+    row.kind ? t(`kind.${row.kind}`) : null,
     row.path,
     contents,
     countedLabel,
@@ -238,25 +239,26 @@ function RecentVaultRowView({
           <span data-testid="recent-vault-name" className={cn("min-w-0 text-[color:var(--color-text-primary)]", wrapName ? "break-all text-body-lg font-[var(--font-weight-emphasis)]" : "truncate text-body font-[var(--font-weight-signature)]")}>
             {row.name}
           </span>
+          {row.kind ? (
+            <span data-testid="recent-vault-kind" data-kind={row.kind} className="shrink-0 self-center rounded-micro border border-[color:var(--color-border-soft)] px-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
+              {t(`kind.${row.kind}`)}
+            </span>
+          ) : null}
           {row.isCurrent ? (
-            <span className="shrink-0 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
+            <span className="shrink-0 text-label leading-label text-[color:var(--color-text-quaternary)]">
               {t('lastOpenBadge')}
             </span>
           ) : null}
-          {/* The compact "Open" wears the chip face; it is a label, hidden from the accessibility tree. */}
-          {openable ? (
+          {/* Compact, the whole row opens; the "Open" label shows only where no "Remove" chip takes the corner. */}
+          {openable && !wrapName && row.isCurrent ? (
             <span
-              aria-hidden={wrapName ? undefined : true}
-              className={
-                wrapName
-                  ? 'ml-auto shrink-0 text-label text-[color:var(--color-text-tertiary)]'
-                  : controlClass({
-                      shape: 'chip',
-                      size: 'xs',
-                      tone: 'muted',
-                      className: 'pointer-events-none ml-auto shrink-0 justify-center rounded-micro',
-                    })
-              }
+              aria-hidden
+              className={controlClass({
+                shape: 'chip',
+                size: 'xs',
+                tone: 'muted',
+                className: 'pointer-events-none ml-auto shrink-0 justify-center rounded-micro',
+              })}
             >
               {t('open')}
             </span>
@@ -299,6 +301,20 @@ function RecentVaultRowView({
           </span>
         ) : null}
       </span>
+      {/* Wide, "Open" is a chip centred beside "Remove from list", so the row's two actions share one line and one height. */}
+      {openable && wrapName ? (
+        <span
+          aria-hidden
+          className={controlClass({
+            shape: 'chip',
+            size: 'md',
+            tone: 'secondary',
+            className: 'pointer-events-none justify-center rounded-micro',
+          })}
+        >
+          {t('open')}
+        </span>
+      ) : null}
     </>
   );
 
@@ -306,7 +322,7 @@ function RecentVaultRowView({
   const rowClass = cn(
     'grid min-w-0 gap-3',
     wrapName
-      ? 'w-full grid-cols-[32px_minmax(0,1fr)] items-center px-4 py-4 sm:w-auto sm:flex-1'
+      ? cn('w-full items-center px-4 py-4 sm:w-auto sm:flex-1', openable ? 'grid-cols-[32px_minmax(0,1fr)_auto]' : 'grid-cols-[32px_minmax(0,1fr)]')
       : 'grid-cols-[28px_1fr] px-3 py-2.5',
     // Space kept clear for the action chip laid over the top-right corner. The token binds
     // the reserve to the chip's promoted touch width so the two cannot drift apart.

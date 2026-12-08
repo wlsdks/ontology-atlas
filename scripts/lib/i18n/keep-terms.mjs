@@ -33,6 +33,7 @@ export const KEEP_TERMS = [
   'Tauri',
   'MIT',
   'Wiki',
+  'FDE',
 ];
 
 export const KEEP_TERM_EXEMPT = { ko: ['Markdown', 'Wiki'] };

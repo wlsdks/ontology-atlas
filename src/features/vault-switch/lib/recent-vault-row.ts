@@ -17,6 +17,8 @@ export interface RecentVaultRow {
   lastAccessedAt: number;
   reachability: RecentVaultReachability;
   isCurrent: boolean;
+  /** Code or FDE, as the last read of the folder found it; null when not known. */
+  kind: 'code' | 'fde' | null;
 }
 
 export function recentVaultRowKey(record: LocalFsHandleRecord): string {
@@ -64,6 +66,7 @@ export function buildRecentVaultRows({
       lastAccessedAt: record.lastAccessedAt,
       reachability: reachability[key] ?? 'unknown',
       isCurrent: currentKey !== null && key === currentKey,
+      kind: record.folderKind ?? null,
     };
   });
 }

@@ -12,6 +12,7 @@
   "forget": "移除",
   "forgetFolder": "不再列出 {name}",
   "lastOpenBadge": "上次打开",
+  "kind": { "code": "代码", "fde": "FDE" },
   "contents": "{docs} 篇文档 · {concepts} 个概念",
   "contentsUncounted": "尚未统计",
   "openedAgo": "{when} 打开",
