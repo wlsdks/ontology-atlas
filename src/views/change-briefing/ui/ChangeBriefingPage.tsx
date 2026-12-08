@@ -414,30 +414,33 @@ export function ChangeBriefingPage() {
     <IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={t('refresh')} onClick={readAgain}><RefreshCw size={16} /></IconButton>
   </section>;
   const digestStatus = byRelease ? null : seekingLatest ? 'loading' : status === 'empty' ? null : status;
+  /* With no repository there is no period to move through, so the page is the stage that chooses one. */
+  const sourceMissing = status === 'noSource' && !seekingLatest;
   return <main ref={mainRef} id="main" data-briefing-surface className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col overflow-y-auto bg-[color:var(--color-canvas)] pb-8 text-body text-[color:var(--color-text-primary)] lg:h-full">
     <PageHeaderBar
       frame="page"
       className="static z-auto"
       title={git('title')}
-      meta={<Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? data?.sourceRoot)?.split('/').at(-1) || git('chooseRepository')}</Button>}
+      meta={sourceMissing ? undefined : <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? data?.sourceRoot)?.split('/').at(-1) || git('chooseRepository')}</Button>}
       actions={<>
-        <Button ref={originalsButtonRef} className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>
+        {sourceMissing ? null : <Button ref={originalsButtonRef} className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
         <IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}><Settings2 size={16} aria-hidden /></IconButton>
       </>}
     />
     <div ref={digestRef} hidden={view !== 'digest'} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
-      {view === 'digest' && periodBar}
+      {view === 'digest' && !sourceMissing && periodBar}
+      {view === 'digest' && sourceMissing && <div className={PAGE_STAGE_FILL}><BriefingRepositoryStage onChoose={() => void chooseRepository()} /></div>}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="mascot" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}
-      {view === 'digest' && digestStatus && digestStatus !== 'loading' && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
+      {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>
         {needsSourceChoice(digestStatus) && <div className="flex flex-wrap gap-3"><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={() => void chooseRepository()}>{digestStatus === 'sourceUnavailable' ? t('retry') : git('chooseRepository')}</Button><Link className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })} to="/$locale/projects/">{t('openProjects')}</Link></div>}
         {(digestStatus === 'readError' || digestStatus === 'stale' || digestStatus === 'noHistory') && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={readAgain}>{t('retry')}</Button>}
       </section>}
       {view === 'digest' && !byRelease && !digestStatus && status === 'empty' && range && <EmptyDigest range={range} unit={timelineUnit(period, range)} title={digestCopy('empty')}
         action={latestDay !== null && <Button size="lg" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>} />}
-      {view === 'digest' && byRelease && <ReleasesView reading={releases} digest={digest} groups={capabilityGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
+      {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={capabilityGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
         selection={digestSelection} onSelection={setDigestSelection} conceptTitle={id => conceptTitles.get(id) ?? id} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} onChooseRepository={() => void chooseRepository()} />}
       {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={digestPartialCount(data)}
