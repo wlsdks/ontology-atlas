@@ -103,7 +103,30 @@ describe("ProjectDetailPage", () => {
       "project-detail-brief-ask",
       "project-detail-new-project",
     ]);
-    expect(screen.getByTestId("project-detail-new-project").getAttribute("href")).toMatch(/^\/project\/new\//);
+    const addProject = screen.getByTestId("project-detail-new-project");
+    expect(addProject).toHaveTextContent(enMessages.projectPages.detail.addProject);
+    expect(addProject.getAttribute("href")).toMatch(/^\/project\/new\//);
+  });
+
+  it("is titled with the tab's name and, with one project, offers no door to the list", () => {
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    renderPage();
+
+    expect(enMessages.projectPages.detail.topBarProjectsLabel).toBe(enMessages.navRail.projects);
+    expect(document.querySelector("[data-page-title]")).toHaveTextContent(enMessages.navRail.projects);
+    expect(screen.queryByTestId("project-detail-switch")).toBeNull();
+    expect(document.querySelector('a[href="/projects/"]')).toBeNull();
+  });
+
+  it("with several projects the bar leads to the list to choose another", () => {
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    renderPage({ related: [{ ...baseProject(), slug: "second-project", name: "Second project" }] });
+
+    const switcher = screen.getByTestId("project-detail-switch");
+    expect(switcher).toHaveTextContent(enMessages.projectPages.detail.topBarSwitch);
+    expect(switcher).toHaveAttribute("href", "/projects/");
   });
 
   it("hands the overview to the agent from the page when a guarded runtime is ready", async () => {
