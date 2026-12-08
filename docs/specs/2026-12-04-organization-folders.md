@@ -559,3 +559,6 @@ Each line is title, year, and what this spec takes from it.
   Deliverables already said it: "Written" named the act of writing, not where a claim stands,
   and one screen said it two ways. Files keep `basis: written`; the Korean word already
   meant a document.
+- 2026-12-08: an organization folder is made from the door's New step as the FDE kind,
+  beside Code and Empty, and the folder switcher's New dialog offers the same three; the
+  separate "customer organization" door is gone. FDE may also go in the home folder.
