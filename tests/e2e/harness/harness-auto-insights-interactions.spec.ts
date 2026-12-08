@@ -31,7 +31,7 @@ test.describe('Automations remove confirm', () => {
     await page.setViewportSize({ width: 1512, height: 949 });
     await installDesktopBridge(page, { seedRounds: true });
     await page.goto('/en/');
-    await page.getByRole('button', { name: /Open.*folder/i }).first().click();
+    await page.getByTestId('first-run-open').click();
     await expect(page.getByTestId('app-nav-rail')).toBeVisible();
     await page.goto('/ko/automations/?guides=off&kind=documents');
     const row = page.locator('[data-schedule-row]').filter({ visible: true }).first();
