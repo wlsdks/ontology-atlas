@@ -1,0 +1,71 @@
+/* The organization folder's Automations screen: chains of blocks on a grid, read left to right. */
+
+/* The drawing keeps its own size; a chain wider than the column scrolls inside it. */
+.chainFrame {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+/* A side scrolled out of sight fades, so a chain cut by the frame reads as going on. */
+.chainFrame[data-hidden="end"] { mask-image: linear-gradient(to right, black calc(100% - 4rem), transparent); }
+.chainFrame[data-hidden="start"] { mask-image: linear-gradient(to left, black calc(100% - 4rem), transparent); }
+.chainFrame[data-hidden="both"] { mask-image: linear-gradient(to right, transparent, black 4rem, black calc(100% - 4rem), transparent); }
+.chain {
+  position: relative;
+  flex: none;
+}
+.wires {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* A block is a real object: a raised card whose words stay inside it, so a line never crosses one. */
+.block {
+  position: absolute;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .375rem;
+  padding: .625rem .75rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-card);
+  background: var(--color-panel);
+  box-shadow: var(--shadow-elevation-1);
+}
+.block[data-exits="two"] { padding-right: 3.25rem; }
+.blockHead {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .5rem;
+}
+.glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-chip);
+  background: var(--color-overlay-2);
+  color: var(--color-text-secondary);
+}
+.exitWord {
+  position: absolute;
+  right: .625rem;
+  translate: 0 -50%;
+  color: var(--color-text-tertiary);
+}
+
+/* A small chain is its blocks' shapes alone: the sentence beside it carries the words. */
+.blockSmall {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-micro);
+  background: var(--color-panel);
+  color: var(--color-text-tertiary);
+}

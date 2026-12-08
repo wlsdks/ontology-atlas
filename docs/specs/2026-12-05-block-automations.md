@@ -373,3 +373,8 @@ question left open.
   the judge refuses an address in any send's destination; a fetch's address may stay in
   the file when it is a public `https` host. The review read the earlier wording, an
   address in the block, as a credential carried through Git.
+- 2026-12-08: slice 1's screen is built for an organization folder only: the folder's
+  automations listed, refused files named by block and field, the chosen one drawn read-only as
+  its chain with its sentence in four languages, and the ready-made ones offered to add by name.
+  Not built: the run of model-free blocks and "what it would have found" for the ready-made one
+  drawn large, and any screen for a codebase folder's block automations.

@@ -13,6 +13,7 @@ mod file_write;
 mod folder;
 mod judge;
 mod layout_order;
+mod ready_made;
 mod refusal;
 mod sentence;
 mod structure;
@@ -33,6 +34,7 @@ pub use folder::{
 };
 pub use judge::{judge, Automation, Line, MOST_BLOCKS};
 pub use layout_order::{layout_order, LayoutOrder};
+pub use ready_made::{ready_made, ready_made_text};
 pub use refusal::{Exit, Field, Refusal, Unreadable};
 pub use sentence::{
     sentence_parts, AiStepPart, BranchPart, ReadPart, SendTo, SentenceParts, StartPart, WayPart,
