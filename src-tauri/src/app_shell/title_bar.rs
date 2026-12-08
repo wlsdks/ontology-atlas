@@ -2,14 +2,19 @@
 //! macOS the window's buttons sit on it. Tauri's `trafficLightPosition` cannot put them there: its
 //! `y` only grows the titlebar, and macOS keeps the buttons near the top, so they are placed here.
 
+#[cfg(target_os = "macos")]
 use crate::MAIN_WINDOW_LABEL;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
+#[cfg(target_os = "macos")]
+use tauri::Manager;
 
 /// `--app-title-bar-height` in `app/styles/tokens.css`; the page's bar and this one must agree.
+#[cfg(any(target_os = "macos", test))]
 pub(crate) const TITLE_BAR_HEIGHT_PT: f64 = 44.0;
 
 /// Where button `index` goes, from the bar's left and bottom edges: every centre on the bar's
 /// centre line, and the first as far from the window's left edge as its top is from the top.
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn window_button_origin(
     index: usize,
     bar_height: f64,
