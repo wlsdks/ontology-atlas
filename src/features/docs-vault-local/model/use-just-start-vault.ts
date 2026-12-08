@@ -9,7 +9,7 @@ import {
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { ensureDefaultVaultParentDir } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
-import { buildDefaultVaultDisplayPath, resolveUniqueVaultDirName } from '../lib/default-vault-naming';
+import { buildDefaultVaultDisplayPath, defaultVaultBaseName, resolveUniqueVaultDirName } from '../lib/default-vault-naming';
 import type { CreationReport } from '@/entities/vault-session';
 
 export interface JustStartReport extends CreationReport {
@@ -45,7 +45,7 @@ export function useJustStartVault(
         throw codedFailure('app-required');
       }
       const existingNames = await listTauriDirectoryNames(parentDir);
-      const dirName = resolveUniqueVaultDirName(existingNames);
+      const dirName = resolveUniqueVaultDirName(existingNames, defaultVaultBaseName(chosen));
       await ensureTauriChildDirectory(parentDir, dirName);
       const handle = createTauriVaultHandle(`${parentDir}/${dirName}`);
       const now = Date.now();
