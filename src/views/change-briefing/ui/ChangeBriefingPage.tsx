@@ -431,7 +431,7 @@ export function ChangeBriefingPage() {
       {view === 'digest' && !sourceMissing && periodBar}
       {view === 'digest' && sourceMissing && <div className={PAGE_STAGE_FILL}><BriefingRepositoryStage onChoose={() => void chooseRepository()} /></div>}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
-        <WaitStage mark="mascot" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
+        <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}
       {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>

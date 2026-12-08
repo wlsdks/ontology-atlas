@@ -153,11 +153,11 @@ describe("a folder that is opening", () => {
     );
   };
 
-  it("holds the rail column and shows the mascot on a workbench destination", () => {
+  it("holds the rail column and shows the reading mark on a workbench destination", () => {
     shellMocks.pathname = "/ko/projects";
     opening();
     expect(screen.getByTestId("vault-opening-rail-reserve")).toBeInTheDocument();
-    expect(screen.getByTestId("brand-waiting-mark")).toBeInTheDocument();
+    expect(screen.getByTestId("ontology-reading-mark")).toBeInTheDocument();
     expect(screen.queryByTestId("map-wait-cluster")).not.toBeInTheDocument();
   });
 
@@ -165,7 +165,7 @@ describe("a folder that is opening", () => {
     shellMocks.pathname = "/ko/topology";
     opening();
     expect(screen.getByTestId("map-wait-cluster")).toBeInTheDocument();
-    expect(screen.queryByTestId("brand-waiting-mark")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ontology-reading-mark")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -181,7 +181,7 @@ describe("a folder that is opening", () => {
         <div>page</div>
       </AppShell>,
     );
-    expect(screen.queryByTestId("brand-waiting-mark") !== null).toBe(named);
+    expect(screen.queryByTestId("ontology-reading-mark") !== null).toBe(named);
     expect(screen.queryByTestId("map-wait-cluster") !== null).toBe(!named);
   });
 

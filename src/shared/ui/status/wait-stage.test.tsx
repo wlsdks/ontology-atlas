@@ -49,11 +49,11 @@ describe('WaitStage', () => {
     expect(document.querySelector('.motion-work-sweep')).not.toBeNull();
   });
 
-  it('shows the mascot at two times its sprite size, or the map orbit', () => {
-    const { rerender } = render(<WaitStage title="Reading" mark="mascot" />);
-    expect(screen.getByTestId('brand-waiting-mark').parentElement?.className).toContain('atlas-waiting-mark-2x');
+  it('shows the ontology reading mark, or the map orbit', () => {
+    const { rerender } = render(<WaitStage title="Reading" mark="reading" />);
+    expect(screen.getByRole('status')).toContainElement(screen.getByTestId('ontology-reading-mark'));
     rerender(<WaitStage title="Reading" mark="orbit" />);
     expect(screen.getByTestId('map-wait-cluster')).toBeInTheDocument();
-    expect(screen.queryByTestId('brand-waiting-mark')).toBeNull();
+    expect(screen.queryByTestId('ontology-reading-mark')).toBeNull();
   });
 });

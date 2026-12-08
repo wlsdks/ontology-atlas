@@ -181,7 +181,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
           </section>
         ) : loading ? (
           <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="flex min-w-0 flex-1 flex-col">
-            <WaitStage mark="mascot" title={t("loadingTitle")} data-testid="automations-loading" aria-busy="true" delayed className={PAGE_WAIT_LIFT} />
+            <WaitStage mark="reading" title={t("loadingTitle")} data-testid="automations-loading" aria-busy="true" delayed className={PAGE_WAIT_LIFT} />
           </section>
         ) : (
           <div data-placement={staged ? "stage" : "list"} className="relative flex min-w-0 flex-1 flex-col">
