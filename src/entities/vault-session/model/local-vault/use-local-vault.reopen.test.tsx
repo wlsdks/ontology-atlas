@@ -254,8 +254,55 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(hook.result.current.errorMessage).toBe('Operation not permitted (os error 1)');
   });
 
+  it('forgetting the vanished folder the app start could not reach leaves no folder to restore and no error', async () => {
+    store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.listRecentLocalFsHandles.mockResolvedValue([desktopRecord()]);
+    store.verifyHandlePermission.mockResolvedValue('granted');
+    tauri.tauriVaultPathExists.mockResolvedValue(false);
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.errorCode).toBe('path-missing'));
+
+    await act(async () => {
+      await hook.result.current.forgetRecent(desktopRecord());
+    });
+
+    expect(store.deleteLocalFsHandle).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.status).toBe('idle');
+    expect(hook.result.current.errorCode).toBeNull();
+  });
+
+  it('never reports a vanished folder that is already off the list, and stops restoring it', async () => {
+    store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.listRecentLocalFsHandles.mockResolvedValue([]);
+    store.verifyHandlePermission.mockResolvedValue('granted');
+    tauri.tauriVaultPathExists.mockResolvedValue(false);
+
+    const hook = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(store.deleteLocalFsHandle).toHaveBeenCalledTimes(1));
+    expect(hook.result.current.status).toBe('idle');
+    expect(hook.result.current.errorCode).toBeNull();
+  });
+
+  it('forgetting another folder keeps the vanished one reported', async () => {
+    store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.listRecentLocalFsHandles.mockResolvedValue([desktopRecord()]);
+    store.verifyHandlePermission.mockResolvedValue('granted');
+    tauri.tauriVaultPathExists.mockResolvedValue(false);
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.errorCode).toBe('path-missing'));
+
+    await act(async () => {
+      await hook.result.current.forgetRecent({ ...desktopRecord(), desktopRootPath: '/Users/dana/another' });
+    });
+
+    expect(store.deleteLocalFsHandle).not.toHaveBeenCalled();
+    expect(hook.result.current.errorCode).toBe('path-missing');
+  });
+
   it('keeps a vanished folder\'s last-used time when the app start cannot reach it', async () => {
     store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.listRecentLocalFsHandles.mockResolvedValue([desktopRecord()]);
     store.verifyHandlePermission.mockResolvedValue('granted');
     tauri.tauriVaultPathExists.mockResolvedValue(false);
 

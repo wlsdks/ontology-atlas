@@ -17,7 +17,7 @@ import { ClaimLine, StepMark } from '@/widgets/organization-claim';
 import { markOf, type CertaintyIndex, type CertaintyReason } from '../model/answer-certainty';
 import { GoalMeasures } from './GoalMeasures';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
-import { TypeGlyph } from './type-mark';
+import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 
 /**
@@ -118,7 +118,7 @@ export function OrganizationDetail({
           </button>
         ) : null}
         <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
-          <TypeGlyph type={document.type} />
+          <OrganizationTypeGlyph type={document.type} />
           <span>{t(`types.${document.type}`)}</span>
         </p>
         <h2 data-testid="organization-detail-title" className="break-words text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">

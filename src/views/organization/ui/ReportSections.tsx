@@ -23,7 +23,7 @@ import { HoldGlyph } from './chart/hold-glyph';
 import { MARK } from './chart/HoldingMarks';
 import { StanceGlyph } from './chart/StanceMark';
 import type { BriefLineTarget } from './MeetingBriefSections';
-import { TypeGlyph } from './type-mark';
+import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { WindowedReportLines } from './WindowedReportLines';
 
 /** Where a line of the report opens its document, and which line Back returns focus to. */
@@ -164,7 +164,7 @@ function FindingHead({ finding, line, words, onOpen }: { finding: ReportFinding;
   return (
     <LineButton target={{ slug: finding.slug, relation: finding.says, questions: false, line }} onOpen={onOpen}>
       <span className="flex min-w-0 items-center gap-1.5">
-        <TypeGlyph type={finding.type} size={13} />
+        <OrganizationTypeGlyph type={finding.type} size={13} />
         <span className="min-w-0 break-words text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{finding.title}</span>
       </span>
       <span className="text-body leading-body text-[color:var(--color-text-tertiary)]">{words.relationLabel(finding.says)}</span>
@@ -295,7 +295,7 @@ function MeasureLine({ measure, line, rowIndex, words, onOpen, rootPath }: { mea
     <article data-testid="organization-report-line" data-report-line={line} data-row-index={rowIndex} data-verdict={measure.verdict} className="flex min-w-0 flex-col gap-2">
       <LineButton target={{ slug: measure.goal.slug, relation: '', questions: false, line }} onOpen={onOpen}>
         <span className="flex min-w-0 items-center gap-1.5">
-          <TypeGlyph type="goal" size={13} />
+          <OrganizationTypeGlyph type="goal" size={13} />
           <span className="min-w-0 break-words text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{measure.goal.title}</span>
         </span>
         <span data-testid="organization-report-measure-name" data-withheld={measure.name === null || undefined} className="text-body leading-body text-[color:var(--color-text-tertiary)]">{said.name}</span>
@@ -388,7 +388,7 @@ function sectionList(report: OrganizationReport, name: ReportSectionName, words:
             <li key={key(index)} data-testid="organization-report-line" data-report-line={key(index)} data-row-index={index} className="min-w-0">
               <LineButton target={{ slug: missing.slug, relation: missing.says, questions: false, line: key(index) }} onOpen={onOpen}>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <TypeGlyph type={missing.type} size={13} />
+                  <OrganizationTypeGlyph type={missing.type} size={13} />
                   <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{missing.title}</span>
                 </span>
                 <span className="text-body leading-body text-[color:var(--color-text-tertiary)]">{words.relationLabel(missing.says)}</span>
@@ -407,12 +407,12 @@ function sectionList(report: OrganizationReport, name: ReportSectionName, words:
             <li key={key(index)} data-testid="organization-report-line" data-report-line={key(index)} data-row-index={index} className="min-w-0">
               <LineButton target={{ slug: late.slug, relation: 'due', questions: false, line: key(index) }} onOpen={onOpen}>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <TypeGlyph type="commitment" size={13} />
+                  <OrganizationTypeGlyph type="commitment" size={13} />
                   <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{late.title}</span>
                 </span>
                 {late.promisedBy ? (
                   <span className="flex min-w-0 items-center gap-1 text-body leading-body text-[color:var(--color-text-secondary)]">
-                    <TypeGlyph type="role" />
+                    <OrganizationTypeGlyph type="role" />
                     <span className="min-w-0 break-words">{late.promisedBy.title}</span>
                   </span>
                 ) : null}

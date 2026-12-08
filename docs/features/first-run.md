@@ -47,7 +47,10 @@ folder while it is open: a rename or move rewrites it when it changes.
 
 **On a true first run**, with no folder known, New comes above Open, with Code
 leading. The stage shows a marked example of how four Markdown files become
-the four shapes through their `kind:`.
+the four shapes through their `kind:`. Once FDE is chosen, the stage shows the
+example of an organization folder instead: three sentences from a note and a
+mail, each with who said it and when, led to the type of document that records
+it, above a legend of the seven document types.
 
 The rail's folder switcher shows the open folder, then New and Open, then the recent folders;
 its New opens the same steps in one dialog (`src/widgets/new-folder/`), which closes before a
