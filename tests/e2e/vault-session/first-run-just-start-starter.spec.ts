@@ -11,8 +11,7 @@ test("just start writes the chosen starter into the new folder and says where", 
   });
   await page.goto("/en/?guides=off", { waitUntil: "domcontentloaded" });
 
-  // New → Empty → what it holds → where it goes.
-  await page.getByTestId("first-run-new").click();
+  // Empty → what it holds → where it goes.
   await page.getByTestId("first-run-empty").click();
   await page.getByTestId("first-run-shape-both").click();
   await page.getByTestId("first-run-just-start").click();
@@ -50,8 +49,7 @@ test("starting from a code project shows where the folder goes, then opens it in
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, writable: true });
   await page.goto("/en/?guides=off", { waitUntil: "domcontentloaded" });
 
-  // Code leads the New step; FDE and Empty stay beneath it.
-  await page.getByTestId("first-run-new").click();
+  // Code is the first starter; FDE and Empty follow it.
   const kinds = page.locator("main button[data-testid='first-run-code-project'], main button[data-testid='first-run-organization'], main button[data-testid='first-run-empty']");
   await expect(kinds.first()).toHaveAttribute("data-testid", "first-run-code-project");
 

@@ -8,18 +8,44 @@ routes: [/]
 
 # First run
 
-### First run — New and Open (2026-12-08)
+### First run — the door (2026-12-08)
 
-The installed app's `/` with no folder offers two commands, New and Open. New leads while no
-folder is known and Open once one is; a quiet line under the heading links to Merged, which
-needs no folder. New asks the kind: Code, FDE or Empty. Code picks the project and confirms
-`<project>/atlas` (below). FDE and Empty then ask where: the home folder (`~/Ontology Atlas/`,
-no picker) or a chosen empty folder. Open is one header line (Back, the title, help, Browse,
-New) over the recent folders. The folder last open leads as a Continue card (its kind, its
-counts as numbers, Open drawn as the primary button) above Other folders. A row shows its kind's mark, name and kind, the path with the home
-folder as `~`, its counts and last opening in one right column, and a remove mark in a fixed
-column; the row itself opens. A launch that finds several folders lands there, and with none
-known Open is the folder picker.
+The installed app's `/` with no folder open is one screen, the door, split in two.
+
+**The left pane (about 520px)** holds the commands:
+
+- the mascot and "Ontology Atlas", then the headline and a one-line sub;
+- **Open**: help, and Browse (⌘O), over up to five recent folders. Each row is
+  one button: the kind's mark, the name, and its concept and document counts,
+  last opening and kind. Arrow keys move between rows, and the active row shows
+  the ↵ hint and its remove mark. Folders that are gone gather in one quiet
+  group, as before;
+- **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
+  3. Code picks the project and confirms `<project>/atlas` (below). FDE and
+  Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
+  picker) or a chosen empty folder, with Empty's Holds choice above. Back
+  returns focus to the card that led there;
+- Merged, which needs no folder, and one trust sentence.
+
+**The right stage** draws the active row's last map: the project hexagon at
+the centre, the labelled domains around it, and the capabilities and elements
+beyond them, in the map's four kind shapes. A legend counts each kind; the
+counts add up to the folder's concepts. Pointing at another row, or focusing
+it, swaps the map: the old one recedes while the new one gathers out of the
+hub. Then one light walks the relations. A small folder sits small in the
+centre. Under reduced motion the stage is the finished still frame.
+
+The picture comes from the folder's recent record (decision
+`docs/records/decisions/2026-12-08-door-map-stage-ac0460f3-1745-4696-ae7b-4a80410ee467.md`).
+It is written with the counts at each read, at most 200 concepts and 300
+relations, under 4 KB. It is dropped when the folder leaves the list. A record
+from before it shows the legend's kinds, a dimmed placeholder and a note that
+the map shows after one more opening, never an error.
+
+**On a true first run**, with no folder known, New comes above Open, with Code
+leading. The stage shows a marked example of how four Markdown files become
+the four shapes through their `kind:`.
+
 The rail's folder switcher shows the open folder, then New and Open, then the recent folders;
 its New opens the same steps in one dialog (`src/widgets/new-folder/`), which closes before a
 picker or the code confirm opens, so two modals never stack.

@@ -104,7 +104,7 @@ export const VOCABULARY = {
         'termHints.apiKey.expansion': "a term kept as developers say it; the TermHint beside it carries the explanation",
         'termHints.cli.expansion': "a term kept as developers say it; the TermHint beside it carries the explanation",
       },
-      baseline: ['firstRun.eyebrow', 'settings.projectForm.fields.nameEnPlaceholder'],
+      baseline: ['settings.projectForm.fields.nameEnPlaceholder'],
     },
   },
   codeStyleWords: {

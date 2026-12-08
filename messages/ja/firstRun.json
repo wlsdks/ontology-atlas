@@ -1,12 +1,9 @@
 {
-  "eyebrow": "はじめに",
-  "title": "Markdownフォルダを開いてマップで見る",
-  "subtitle": "このMacのMarkdownフォルダを開くと、ファイルに書かれた概念をマップとして描きます。ファイルはこのMacに残り、Atlasはアップロードしません。あとで接続したコーディングエージェントは、プロンプトとコンテキストをそのエージェント自身のプロバイダに送ることがあります。",
+  "title": "Markdownフォルダを地図で見る",
+  "subtitle": "ファイルに書かれた概念を地図に描きます。",
   "newTitle": "新規作成",
-  "newBody": "コード、FDE、空のオントロジーフォルダ。",
   "openShortTitle": "開く",
   "openTitle": "フォルダを開く",
-  "openBody": "最近のフォルダから選ぶか、参照します。",
   "mergedBody": "GitのコミットとPR。フォルダは不要です。",
   "busy": "フォルダを開いています…",
   "errorFallback": "フォルダを開けませんでした。もう一度お試しください。",
@@ -15,5 +12,21 @@
   "errorPathMissing": "そのフォルダは見つかりません。移動または削除された可能性があります。別のフォルダを選んでください。",
   "errorGrantNeeded": "このアップデート後は、アクセスを確認するためオントロジーのフォルダをもう一度選んでください。文書はそのまま残っています。",
   "errorPermissionDenied": "macOSがフォルダ「{folder}」を保護しています。システム設定の「プライバシーとセキュリティ」にある「ファイルとフォルダ」でOntology Atlasを許可し、もう一度開いてください。",
-  "errorPermissionDeniedThisFolder": "このフォルダ"
+  "errorPermissionDeniedThisFolder": "このフォルダ",
+  "trustSentence": "ファイルはこのMacにそのまま残り、Atlasは何もアップロードしません。接続したコーディングエージェントは、質問を自分のプロバイダーに送ることがあります。",
+  "browseBody": "手元のMarkdownフォルダを選びます。",
+  "recentNote": "開いたフォルダはここに並び、選ぶと右側にその地図が表示されます。",
+  "stage": {
+    "lastMap": "前回の地図 · {when}",
+    "tip": "リストから選ぶと、そのフォルダの地図が表示されます",
+    "noPicture": "もう一度開くと、ここに地図が描かれます",
+    "legend": "種類ごとの概念"
+  },
+  "example": {
+    "title": "ファイルが地図になるしくみ",
+    "body": "ファイル先頭の情報欄にあるkindが形を決めます",
+    "badge": "例",
+    "domainName": "決済",
+    "capabilityName": "返金する"
+  }
 }

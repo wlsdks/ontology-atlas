@@ -1,12 +1,9 @@
 {
-  "eyebrow": "开始使用",
-  "title": "打开 Markdown 文件夹，以地图查看",
-  "subtitle": "打开这台 Mac 上的 Markdown 文件夹，Atlas 会把其中的概念画成地图。文件留在这台 Mac 上，Atlas 不会上传；之后连接的编码智能体可能会把提示词和上下文发给它自己的服务商。",
+  "title": "把 Markdown 文件夹看成地图",
+  "subtitle": "把文件里写的概念画成地图。",
   "newTitle": "新建",
-  "newBody": "代码、FDE 或空的本体文件夹。",
   "openShortTitle": "打开",
   "openTitle": "打开文件夹",
-  "openBody": "从最近的文件夹中选择，或浏览。",
   "mergedBody": "Git 提交和 PR。无需文件夹。",
   "busy": "正在打开文件夹…",
   "errorFallback": "无法打开文件夹，请重试。",
@@ -15,5 +12,21 @@
   "errorPathMissing": "找不到这个文件夹，可能已被移动或删除。请另选一个。",
   "errorGrantNeeded": "更新后，需要再选一次本体文件夹来确认访问权限。你的文档都还在。",
   "errorPermissionDenied": "macOS 正在保护文件夹“{folder}”。请在系统设置的“隐私与安全性”下的“文件和文件夹”中允许 Ontology Atlas，然后重新打开。",
-  "errorPermissionDeniedThisFolder": "这个"
+  "errorPermissionDeniedThisFolder": "这个",
+  "trustSentence": "文件留在这台 Mac 上，Atlas 不上传任何内容。你连接的编程代理可能会把问题发送给它自己的服务商。",
+  "browseBody": "选择已有的 Markdown 文件夹。",
+  "recentNote": "打开过的文件夹会列在这里，选中后右侧会显示它的地图。",
+  "stage": {
+    "lastMap": "上次的地图 · {when}",
+    "tip": "在列表中选择文件夹，即可看到它的地图",
+    "noPicture": "再打开一次后，这里会画出它的地图",
+    "legend": "按种类的概念"
+  },
+  "example": {
+    "title": "文件如何变成地图",
+    "body": "文件开头信息栏中的 kind 决定形状",
+    "badge": "示例",
+    "domainName": "支付",
+    "capabilityName": "退款"
+  }
 }
