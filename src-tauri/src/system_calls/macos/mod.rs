@@ -6,6 +6,7 @@
 pub(crate) mod accelerator;
 pub(crate) mod host;
 pub(crate) mod processes;
+pub(crate) mod title_bar;
 pub(crate) mod webview;
 
 /// Moves the calling thread to the utility quality-of-service class; answers the error number,

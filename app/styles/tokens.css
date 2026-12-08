@@ -355,8 +355,8 @@
 
   /*
    * The one title bar: every workbench page's top row (`PageHeaderBar`) and the rail's top cell. In
-   * the installed app the macOS window buttons sit inside it (`trafficLightPosition` in
-   * `src-tauri/tauri.conf.json` centres them on this height), so it does not scale with the UI.
+   * the installed app the macOS window buttons sit inside it (`TITLE_BAR_HEIGHT_PT` in
+   * `src-tauri/src/app_shell/title_bar.rs` centres them on this height), so it does not scale.
    */
   --app-title-bar-height: 44px;
 

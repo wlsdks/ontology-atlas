@@ -224,6 +224,10 @@ pub(crate) fn schedule_show_main_window(app: AppHandle) {
         std::thread::sleep(Duration::from_millis(500));
         show_main_window(&app);
         apply_verify_window_size(&app);
+        let main = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            crate::app_shell::title_bar::place_main_window_buttons(&main)
+        });
     });
 }
 
