@@ -16,12 +16,18 @@ import { measureSwitcherPlacement, type SwitcherPlacement } from '../lib/switche
 import { MissingFolderReviewDialog } from './MissingFolderGroup';
 import { RecentVaultList } from './RecentVaultList';
 
-/** Keeps the tail where sibling folders differ; small enough that CSS `truncate` never cuts again (`vault-launch-chooser.spec.ts` measures it). */
+/** Small enough that CSS `truncate` never cuts again (`vault-launch-chooser.spec.ts` measures it). */
 export const RAIL_LABEL_MAX_CHARS = 9;
 
+/**
+ * Cut in the middle, as Finder cuts a long file name: the head says which folder it is, the tail
+ * is where sibling folders (`atlas`, `atlas-old`) differ.
+ */
 export function railLabel(name: string): string {
   if (name.length <= RAIL_LABEL_MAX_CHARS) return name;
-  return `\u2026${name.slice(-(RAIL_LABEL_MAX_CHARS - 1))}`;
+  const kept = RAIL_LABEL_MAX_CHARS - 1;
+  const head = Math.ceil(kept / 2);
+  return `${name.slice(0, head)}\u2026${name.slice(-(kept - head))}`;
 }
 
 const TABBABLE =
@@ -266,7 +272,7 @@ export function VaultSwitchRailTile({ onNew }: { onNew?: () => void } = {}) {
           <HardDrive size={ICON_SIZE.md} aria-hidden className={busy ? 'animate-pulse' : undefined} />
         </span>
         {/* Trimmed in JS, not `direction: rtl` (bidi reorders punctuation); `leading-caption` keeps the 60px pitch. */}
-        <span className="block w-full truncate px-0.5 text-center text-[length:var(--app-nav-rail-label-size)] leading-caption text-[color:var(--color-text-tertiary)]">
+        <span title={name} className="block w-full truncate px-0.5 text-center text-[length:var(--app-nav-rail-label-size)] leading-caption text-[color:var(--color-text-tertiary)]">
           {railLabel(name)}
         </span>
       </button>
