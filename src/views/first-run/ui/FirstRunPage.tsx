@@ -138,7 +138,7 @@ export function FirstRunPage() {
         tabIndex={-1}
         data-folder-chooser="fixed"
         data-door-step="open"
-        className={`relative isolate flex min-h-0 flex-1 justify-center bg-[color:var(--color-canvas)] px-6 overflow-hidden pt-6 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+1.5rem)] lg:pb-6`}
+        className={`relative isolate flex min-h-0 flex-1 justify-center bg-[color:var(--color-canvas)] px-6 overflow-hidden pt-[var(--app-title-bar-height)] pb-[calc(var(--topology-mobile-bottom-tab-reserve)+1.5rem)] lg:pb-6`}
       >
         {/* The stage the list stands on, as feature stages draw it: a dot grid and one light, both fading before the window's edge. */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(var(--color-overlay-3)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(closest-side,black,transparent)]" />
