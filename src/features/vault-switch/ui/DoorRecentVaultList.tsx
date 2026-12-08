@@ -16,6 +16,7 @@ import {
 } from '../lib/recent-vault-row';
 import { useRecentVaultReachability } from '../model/use-recent-vault-reachability';
 import { MissingFolderGroup } from './MissingFolderGroup';
+import { useForgetMissing } from './use-forget-missing';
 
 const KIND_GLYPH = { code: 'code', fde: 'organization' } as const;
 
@@ -59,6 +60,7 @@ export function DoorRecentVaultList({
   const listRef = useRef<HTMLDivElement>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
+  const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingCount: missing.length, onForget, onForgetAll });
   const fallback = defaultActiveRow(listed);
   const activeListed = listed.some((row) => row.key === activeKey);
 
@@ -99,8 +101,8 @@ export function DoorRecentVaultList({
         divided={false}
         busy={busy}
         nowMs={nowMs}
-        onForget={onForget}
-        onForgetAll={(all) => (onForgetAll ? onForgetAll(all) : all.forEach(onForget))}
+        onForget={forgetMissing}
+        onForgetAll={forgetAllMissing}
         onLocate={onLocate}
         t={t}
       />
