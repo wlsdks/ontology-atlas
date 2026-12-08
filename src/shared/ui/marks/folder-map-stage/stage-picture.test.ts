@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
-import { composeStagePicture, lightTour, stageRadius, STAGE_LIGHT_HOPS, STAGE_MIN_RADIUS_PX } from './stage-picture';
+import { composeStagePicture, lightTour, stageLabelBox, stageRadius, STAGE_LIGHT_HOPS, STAGE_MIN_RADIUS_PX } from './stage-picture';
 
 function shop(domains: number, capabilities: number, elements: number): MapSummaryDoc[] {
   const docs: MapSummaryDoc[] = [{ slug: 'shop', title: 'Shop', frontmatter: { kind: 'project' } }];
@@ -63,5 +63,34 @@ describe('lightTour', () => {
   it('runs down one branch when the folder has no project, and is empty for one concept', () => {
     expect(lightTour(null, [[1], [2], []], [0])).toEqual([0, 1, 2]);
     expect(lightTour(0, [[]], [])).toEqual([]);
+  });
+
+  it('ends its walk on a damaged tree whose children loop back', () => {
+    expect(lightTour(null, [[1], [2], [1]], [0]).length).toBeLessThanOrEqual(STAGE_LIGHT_HOPS + 1);
+    expect(lightTour(0, [[1], [2], [1]], [1]).length).toBeLessThanOrEqual(STAGE_LIGHT_HOPS + 1);
+  });
+});
+
+describe('first-ring names', () => {
+  it('keeps no two names overlapping on a crowded first ring at the door size', () => {
+    const docs: MapSummaryDoc[] = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
+    for (let d = 0; d < 12; d += 1) {
+      docs.push({ slug: `domains/d${d}`, title: `Customer onboarding area ${d}`, frontmatter: { kind: 'domain', capabilities: [`capabilities/d${d}-a`, `capabilities/d${d}-b`] } });
+      for (const end of ['a', 'b']) {
+        docs.push({ slug: `capabilities/d${d}-${end}`, frontmatter: { kind: 'capability', elements: Array.from({ length: 3 }, (_, e) => `elements/d${d}-${end}-${e}`) } });
+        for (let e = 0; e < 3; e += 1) docs.push({ slug: `elements/d${d}-${end}-${e}`, frontmatter: { kind: 'element' } });
+      }
+    }
+    // The stage's box at a 1440 by 832 window.
+    const stage = composeStagePicture(picture(docs), 856, 656);
+    const named = stage.nodes.filter((node) => node.label !== null);
+    expect(named.length).toBeGreaterThan(0);
+    const boxes = named.map(stageLabelBox);
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const apart = boxes[i].right <= boxes[j].left || boxes[j].right <= boxes[i].left || boxes[i].bottom <= boxes[j].top || boxes[j].bottom <= boxes[i].top;
+        expect(apart, `${named[i].label} and ${named[j].label}`).toBe(true);
+      }
+    }
   });
 });

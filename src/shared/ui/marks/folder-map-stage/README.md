@@ -12,7 +12,8 @@ facts.
 
 - **A recent folder:** `<FolderMapStage mapKey={key} summary={record.mapSummary} />`.
   A changed `mapKey` swaps maps. A summary that is missing or unreadable draws a
-  dimmed placeholder constellation with no light.
+  dimmed placeholder constellation with no light. A box with no size (the stage
+  hidden below `lg`) composes nothing.
 - **A true first run:** `<KindExampleStage files={...} kindLabels={...} />`
   draws four example files, each beside the shape its `kind:` becomes.
 - **A legend mark:** `<StageKindMark kind={kind} />` is the 14px shape, drawn
@@ -22,7 +23,7 @@ facts.
 
 | File | Job |
 |---|---|
-| `stage-picture.ts` | Pure picture: pixel positions, outline-to-outline segments, the light's tour, the size cap. O(n + e) |
+| `stage-picture.ts` | Pure picture: pixel positions, outline-to-outline segments, the light's tour (bounded, so a damaged tree still ends it), the size cap, and first-ring names thinned so none overlaps. O(n + e) |
 | `folder-map-stage.tsx` | Draws the picture as SVG, keeping at most one leaving and one arriving map |
 | `stage-kind-mark.tsx` | The four kind silhouettes in stage tokens, and the legend mark |
 | `kind-example-stage.tsx` | The first-run example: file cards, leads, shapes |

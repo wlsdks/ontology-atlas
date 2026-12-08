@@ -5,13 +5,12 @@ import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc, type MapSum
 
 import { boundaryDistance } from '../ontology-reading/reading-constellation';
 import { useReadingMotion } from '../ontology-reading/use-reading-motion';
-import { composeStagePicture, type StagePicture, type StageSegment } from './stage-picture';
+import { composeStagePicture, STAGE_LABEL_DROP_PX, type StagePicture, type StageSegment } from './stage-picture';
 import { StageSilhouette } from './stage-kind-mark';
 
 /** The hop the still frame leaves lit, so a reduced-motion reader sees one relation being walked. */
 const STILL_HOP = 1;
 const RING_GAP = 3;
-const LABEL_DROP_PX = 14;
 const LEAVING_ANIMATION = 'motionDoorStageOut';
 
 /** A quiet stand-in for a folder read before the door kept pictures: a hub, five branches, no names. */
@@ -47,8 +46,10 @@ function useStageBox() {
   useEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
+    /* A hidden stage (display: none below lg) measures zero and composes nothing. */
     const measure = () => {
       const { width, height } = element.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return setBox(null);
       setBox((current) => (current && current.width === width && current.height === height ? current : { width, height }));
     };
     measure();
@@ -167,7 +168,7 @@ function StageMap({ summary, width, height }: { summary: unknown; width: number;
               className="motion-door-stage-label text-label"
               style={vars({ '--stage-ring': node.depth })}
               x={node.x.toFixed(1)}
-              y={(node.y + node.halfHeight + LABEL_DROP_PX).toFixed(1)}
+              y={(node.y + node.halfHeight + STAGE_LABEL_DROP_PX).toFixed(1)}
               textAnchor="middle"
               fill="var(--color-text-tertiary)"
               stroke="var(--door-stage-surface)"

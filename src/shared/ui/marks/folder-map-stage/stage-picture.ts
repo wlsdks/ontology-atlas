@@ -22,6 +22,15 @@ export const STAGE_MIN_RADIUS_PX = 72;
 export const STAGE_EDGE_ROOM_PX = 36;
 /** The light walks at most this many relations per loop; the loop's keyframes are timed for it. */
 export const STAGE_LIGHT_HOPS = 4;
+/** A first-ring name sits this far below its silhouette, baseline to outline. */
+export const STAGE_LABEL_DROP_PX = 14;
+/** Estimated ink of a name at the label step (11.5px): Latin and digits, then CJK and emoji. */
+const LABEL_NARROW_CHAR_PX = 6.4;
+const LABEL_WIDE_CHAR_PX = 11.5;
+const LABEL_ASCENT_PX = 11;
+const LABEL_DESCENT_PX = 4;
+/** Clear space kept around a name: the halo stroke drawn behind it, and a gap. */
+const LABEL_MARGIN_PX = 4;
 
 export type StageEdgeTier = 'main' | 'tree' | 'relation';
 
@@ -110,10 +119,11 @@ function treeDepths(picture: MapSummaryPicture, hub: number | null): { depth: nu
  * hub, and out along the deepest other branch. Without a hub it runs down one branch.
  */
 export function lightTour(hub: number | null, children: readonly (readonly number[])[], firstRing: readonly number[]): number[] {
+  /* Bounded: a damaged tree whose children loop back must still end the walk. */
   const deepest = (start: number): number[] => {
     const path = [start];
     let at = start;
-    while (children[at].length > 0) {
+    while (children[at].length > 0 && path.length <= STAGE_LIGHT_HOPS) {
       at = children[at].reduce((best, child) => (children[child].length > children[best].length ? child : best));
       path.push(at);
     }
@@ -130,6 +140,35 @@ export function lightTour(hub: number | null, children: readonly (readonly numbe
   const inward = branches.find((child) => child !== out);
   const tour = inward === undefined ? outward : [inward, ...outward];
   return tour.slice(0, STAGE_LIGHT_HOPS + 1);
+}
+
+function isWideCharacter(character: string): boolean {
+  return (character.codePointAt(0) ?? 0) >= 0x2e80;
+}
+
+/** The box a node's name covers on the stage, by an estimate of its ink. */
+export function stageLabelBox(node: Pick<StageNode, 'x' | 'y' | 'halfHeight' | 'label'>): { left: number; right: number; top: number; bottom: number } {
+  let width = 0;
+  for (const character of node.label ?? '') width += isWideCharacter(character) ? LABEL_WIDE_CHAR_PX : LABEL_NARROW_CHAR_PX;
+  const baseline = node.y + node.halfHeight + STAGE_LABEL_DROP_PX;
+  return {
+    left: node.x - width / 2 - LABEL_MARGIN_PX,
+    right: node.x + width / 2 + LABEL_MARGIN_PX,
+    top: baseline - LABEL_ASCENT_PX - LABEL_MARGIN_PX,
+    bottom: baseline + LABEL_DESCENT_PX + LABEL_MARGIN_PX,
+  };
+}
+
+/** Drops a name that would overlap one kept before it, in ring order. O(labels²), at most 12. */
+function keepClearLabels(nodes: StageNode[]): void {
+  const kept: ReturnType<typeof stageLabelBox>[] = [];
+  for (const node of nodes) {
+    if (node.label === null) continue;
+    const box = stageLabelBox(node);
+    const overlaps = kept.some((other) => box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom);
+    if (overlaps) node.label = null;
+    else kept.push(box);
+  }
 }
 
 /** Lays a summary into a stage of `width` by `height` px, the hub at (0, 0). */
@@ -149,6 +188,7 @@ export function composeStagePicture(picture: MapSummaryPicture, width: number, h
     depth: depth[index],
     label: picture.labels.get(index) ?? null,
   }));
+  keepClearLabels(nodes);
   const edges: StageEdge[] = picture.edges.map(([from, to], position) => ({
     ...segmentBetween(nodes[from], nodes[to]),
     tier: position >= picture.treeEdgeCount ? 'relation' : from === hub ? 'main' : 'tree',
