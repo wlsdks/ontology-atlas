@@ -292,6 +292,12 @@ export function useVaultChoice({
       if (permission === 'granted') {
         const resolution = await tauriVaultRecordResolves(record);
         if (!isCurrent()) return;
+        if (resolution === 'missing' && !recent.some((listed) => listed.desktopRootPath === record.desktopRootPath)) {
+          // Gone from the disk and already taken off the list: no row names it, so it is not restored.
+          await deleteLocalFsHandle();
+          if (isCurrent()) setStoredVaultRecord(null);
+          return;
+        }
         if (resolution !== 'ok') {
           if (isCurrent()) {
             setState({

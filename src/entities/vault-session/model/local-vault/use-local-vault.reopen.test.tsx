@@ -256,6 +256,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
 
   it('forgetting the vanished folder the app start could not reach leaves no folder to restore and no error', async () => {
     store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.listRecentLocalFsHandles.mockResolvedValue([desktopRecord()]);
     store.verifyHandlePermission.mockResolvedValue('granted');
     tauri.tauriVaultPathExists.mockResolvedValue(false);
     const hook = renderHook(() => useLocalVaultInternal());
@@ -270,8 +271,22 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(hook.result.current.errorCode).toBeNull();
   });
 
+  it('never reports a vanished folder that is already off the list, and stops restoring it', async () => {
+    store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.listRecentLocalFsHandles.mockResolvedValue([]);
+    store.verifyHandlePermission.mockResolvedValue('granted');
+    tauri.tauriVaultPathExists.mockResolvedValue(false);
+
+    const hook = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(store.deleteLocalFsHandle).toHaveBeenCalledTimes(1));
+    expect(hook.result.current.status).toBe('idle');
+    expect(hook.result.current.errorCode).toBeNull();
+  });
+
   it('forgetting another folder keeps the vanished one reported', async () => {
     store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.listRecentLocalFsHandles.mockResolvedValue([desktopRecord()]);
     store.verifyHandlePermission.mockResolvedValue('granted');
     tauri.tauriVaultPathExists.mockResolvedValue(false);
     const hook = renderHook(() => useLocalVaultInternal());
@@ -287,6 +302,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
 
   it('keeps a vanished folder\'s last-used time when the app start cannot reach it', async () => {
     store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.listRecentLocalFsHandles.mockResolvedValue([desktopRecord()]);
     store.verifyHandlePermission.mockResolvedValue('granted');
     tauri.tauriVaultPathExists.mockResolvedValue(false);
 
