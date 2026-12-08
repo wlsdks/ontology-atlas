@@ -155,6 +155,6 @@
     "savedNotice": "刚刚已保存。可以继续在这里完善，也可以打开详情页立即确认效果。",
     "publicCompanionEyebrow": "与详情页同步工作",
     "publicCompanionDesc": "编辑时也可以打开详情页和链接的文档，查看实际呈现的样子。保存并重新打开后，更改会立即显示在那里。",
-    "headerSubtitleCreate": "只需名称、类别、状态和一行描述即可创建。连接和运营信息可以之后再补。"
+    "headerSubtitleCreate": "有名称和一行描述就够了，其余可以之后再补。"
   }
 }

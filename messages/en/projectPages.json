@@ -155,6 +155,6 @@
     "savedNotice": "Just saved. You can keep refining here, or open the detail page to verify the result immediately.",
     "publicCompanionEyebrow": "Working alongside the detail page",
     "publicCompanionDesc": "Even while editing, you can open the detail page and linked docs to see how it actually reads. Changes appear there immediately after saving and reopening.",
-    "headerSubtitleCreate": "A name, category, status, and one-line description are enough to create it. Connections and operations info can wait until after."
+    "headerSubtitleCreate": "A name and a one-line description are enough. The rest can wait."
   }
 }
