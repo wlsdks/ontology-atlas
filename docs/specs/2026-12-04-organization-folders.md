@@ -360,7 +360,7 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
 |---|---|
 | Rail and title | Organization |
 | Lede | How this organization runs, as people said it and as it was seen. |
-| The drawing's three marks | Written · Said · Seen |
+| The drawing's three marks | On paper · Said · Seen |
 | A gap's label, for assistive technology | {count} places where {left} and {right} disagree |
 | Figure 1 | Secondhand |
 | Figure 2 | Not known yet |
@@ -369,7 +369,7 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
 | Primary action | Read the new sources |
 | Its scope | Reads {count} files nobody has read yet |
 | After a turn | {claims} claims added, {differ} new places accounts differ, {known} things now known |
-| Basis | Written · Said · Seen |
+| Basis | On paper · Said · Seen |
 | Settle action | This is how it is |
 | Ruled out | Ruled out {date} |
 | Copy action | Copy what to ask |
@@ -555,3 +555,7 @@ Each line is title, year, and what this spec takes from it.
   Organization screen and the rail has no Wiki: its Sources tab promised wiki pages this
   folder never has. While a read runs the screen says how many documents were written. A
   quote's link to its source still opens the Wiki's Sources tab, which is the gap left.
+- 2026-12-08: the written basis reads "On paper" in English, as the map, the flow and
+  Deliverables already said it: "Written" named the act of writing, not where a claim stands,
+  and one screen said it two ways. Files keep `basis: written`; the Korean word already
+  meant a document.

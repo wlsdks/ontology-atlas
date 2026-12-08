@@ -545,15 +545,17 @@ out.
 
 ### The drawing
 
-A caption above it says what it shows: where documents, what people say and
-what you saw differ. Three marks in a row: Written (a page), Said (a speech mark) and Seen (an
-eye). A connector joins Written and Said, Said and Seen, an arc beneath joins
-Written and Seen, and a loop above Said stands for two people who say
-different things (a loop above Written or Seen appears only when such places
-exist). Each carries the number of places where those two disagree, counted
+A caption above it says what it shows: where what is on paper, what people
+said and what you saw differ, and that a number lists them. Three marks in a
+row: On paper (a page), Said (a speech mark) and Seen (an eye). A connector
+joins On paper and Said, Said and Seen, an arc beneath joins On paper and
+Seen, and a loop above a mark stands for two accounts of that kind that
+differ: two documents, two people or two things seen. A loop appears only when
+such places exist. Each carries the number of places where those two disagree, counted
 from the `between` of each place accounts differ. A connector with a count is
 drawn broken where the count sits, and the count selects the list; one with
-none is a quiet unbroken line. Under Written, Paper unlike practice appears when a
+none is a quiet unbroken line. A count's label, also shown on hover, says
+which two disagree. Under On paper, Paper out of date appears when a
 written claim no longer stands. Beside the row stand three figures:
 Secondhand, Not known yet (relations nobody has answered and every open
 question) and Past due; they take the width the drawing leaves, stacked in a
@@ -564,7 +566,7 @@ measures and open questions fill the column, in two columns once it is wide
 enough for two. On arrival each connector draws from its two marks to
 the break once; with reduced motion it is simply there.
 
-The list opens on the pair with the most places, else Paper unlike practice, Past
+The list opens on the pair with the most places, else Paper out of date, Past
 due, Not known yet, Secondhand, and else every document. A person's own pick
 holds per folder. The list's heading names what it shows as the drawing names
 it (a pair's two marks with `≠` between, or a figure) and how many; Show
@@ -572,7 +574,7 @@ everything, at its right end, lists every document by type.
 
 ### List and detail
 
-The list groups a pair or Paper unlike practice by document, Secondhand by the
+The list groups a pair or Paper out of date by document, Secondhand by the
 role or unit it is about (each row the goal, then who wants or opposes it and
 who said so), Not known yet by the role to ask (nobody named
 last), Past due not at all. It holds one tab stop; Up, Down, Home and End move

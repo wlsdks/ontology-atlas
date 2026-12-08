@@ -89,7 +89,7 @@ rows, the mark in the left margin:
 | On paper | the page |
 | Said | the speech mark |
 | Seen | the eye |
-| Unsettled | `≠` in the organization's differ colour |
+| Accounts differ | `≠` in the organization's differ colour |
 | Gone | a struck ring |
 | Not known yet | a ring holding `?` |
 | Unsupported | an empty ring |
@@ -107,7 +107,7 @@ its mark, and its standing answers, each with how many written, said and seen
 claims stand behind it, the latest date and the source files behind it, and
 **Open in Organization**, which opens that document in the list with the
 relation marked. Pressing a source file opens it with the quote marked, as a
-claim's source does in Organization. An unsettled place adds that ruling it in
+claim's source does in Organization. A place where accounts differ adds that ruling it in
 Organization changes the mark. Beside the document where the page has room;
 where it does not (a docked conversation narrows it), directly under the
 pressed line, brought into view.

@@ -10,13 +10,13 @@
   "codebaseTitle": "This is a codebase folder.",
   "codebaseBody": "An organization is kept in a folder of its own.",
   "openSources": "Open sources",
-  "written": "Written",
+  "written": "On paper",
   "said": "Said",
   "seen": "Seen",
   "gap": "{count} places where {left} and {right} disagree",
-  "gapSame": "{count} places where two {name} accounts disagree",
-  "paperOutOfDate": "Paper unlike practice",
-  "drawingCaption": "Where documents, what people say and what you saw differ",
+  "gapSame": "{count} places where {basis, select, written {two documents} said {two people} other {two things you saw}} disagree",
+  "paperOutOfDate": "Paper out of date",
+  "drawingCaption": "Places where what is on paper, what people said and what you saw differ. Press a number to list them.",
   "secondhand": "Secondhand",
   "notKnown": "Not known yet",
   "pastDue": "Past due",
@@ -102,7 +102,7 @@
     "addToMeeting": "Add to the meeting",
     "legend": {
       "differs": "Accounts differ",
-      "paperOnly": "Paper only",
+      "paperOnly": "Only on paper",
       "ended": "Ended",
       "noHolder": "No holder on file",
       "pastDue": "Past due",
@@ -172,13 +172,13 @@
     },
     "copy": "Copy the report",
     "nothingTitle": "Nothing to report yet.",
-    "nothingBody": "It fills as accounts differ, documents stop matching practice and promises pass their date.",
+    "nothingBody": "It fills as accounts differ, paper stops matching practice and promises pass their date.",
     "back": "Back to the report",
     "measure": {
       "values": "From {baseline} on {from} to {latest} on {to}",
       "byBasis": "{baselineBasis}: {baseline} ({from}). {latestBasis}: {latest} ({to}).",
       "basis": {
-        "written": "Written",
+        "written": "On paper",
         "said": "Said",
         "seen": "Seen"
       },
@@ -342,7 +342,7 @@
       "definitionChanged": "The definition changed on {date}: values before and after are not the same count.",
       "oneReading": "One value so far: there is nothing to compare it with.",
       "baselineSaidSeen": "The baseline is what {role} said; the latest value was seen.",
-      "baselineSaidWritten": "The baseline is what {role} said; the latest value was written.",
+      "baselineSaidWritten": "The baseline is what {role} said; the latest value is on paper.",
       "someone": "someone",
       "readingsDiffer": "Two values for {date}.",
       "smallSample": "The latest value rests on {n, plural, one {# case} other {# cases}}.",
@@ -424,7 +424,7 @@
     "noSteps": "No steps yet",
     "stepCount": "{count, plural, one {# step} other {# steps}}",
     "basisCount": {
-      "written": "{count} in documents",
+      "written": "{count} on paper",
       "said": "{count} heard said",
       "seen": "{count} seen first-hand"
     },
@@ -489,7 +489,7 @@
       "paper": "On paper",
       "said": "Said",
       "seen": "Seen",
-      "unsettled": "Unsettled",
+      "unsettled": "Accounts differ",
       "gone": "Gone",
       "unknown": "Not known yet",
       "unsupported": "Unsupported"
@@ -768,7 +768,7 @@
       "firm": "seen, or heard from two or more",
       "stated": "from one document or the seat itself",
       "thin": "heard once about another seat, or old",
-      "differ": "accounts disagree",
+      "differ": "two or more different answers",
       "notKnown": "nobody has said"
     }
   },
