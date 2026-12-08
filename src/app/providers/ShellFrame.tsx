@@ -35,7 +35,8 @@ export function ShellFrame({
       {/* `relative` makes the frame the containing block for `absolute` descendants such as
           `sr-only`; otherwise they position against the viewport and extend the document scroll
           range (gate: document-scroll-lock.spec.ts). */}
-      <div className="relative flex h-dvh w-full flex-col overflow-hidden">
+      {/* `group/shell`: the rail's title cell draws its hairline only beside a page's title bar. */}
+      <div className="group/shell relative flex h-dvh w-full flex-col overflow-hidden">
         <div className="flex min-h-0 flex-1">
           {rail}
           {/* The body slot is a scroll container and must not shrink its child: a page root's

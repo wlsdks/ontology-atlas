@@ -1,6 +1,6 @@
 {
-  "railTileAriaLabel": "Open folder: {name}. Choose a different folder",
-  "railTileOpeningAriaLabel": "Opening a folder. Now showing: {name}",
+  "chipAriaLabel": "Open folder: {name}. Choose a different folder",
+  "chipOpeningAriaLabel": "Opening a folder. Now showing: {name}",
   "openingNamed": "Opening {name}…",
   "openingUnnamed": "Opening a folder…",
   "switcherAriaLabel": "Folder switcher",

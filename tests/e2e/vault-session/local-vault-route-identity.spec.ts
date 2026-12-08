@@ -166,7 +166,7 @@ test('switching the LNB in a chosen local vault draws the bundled sample in no f
 
   // Switch to the local-only folder through the rail, the way a person does.
   await chooseDesktopFolder(page, LOCAL_ONLY_ROOT);
-  await page.getByTestId('vault-switch-rail-tile').click();
+  await page.getByTestId('vault-switch-chip').click();
   await page.getByTestId('vault-switch-pick-other').click();
   await expect(page.getByText('로컬 전용 프로젝트').first()).toBeVisible({ timeout: 30_000 });
 

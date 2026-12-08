@@ -9,7 +9,7 @@ import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-fo
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
-import { Button, controlClass, FeatureStage, WaitStage } from '@/shared/ui';
+import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
 import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
@@ -114,9 +114,10 @@ export function FlowPage() {
         data-testid="flow"
         data-flow-state={state}
         data-flow-process={state === 'ready' ? process?.slug : undefined}
-        className="relative flex min-h-0 min-w-0 flex-1 text-[color:var(--color-text-primary)]"
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)]"
       >
-        <h1 className="sr-only">{tRail('flow')}</h1>
+        <PageHeaderBar frame="page" title={tRail('flow')} />
+        <div className="relative flex min-h-0 min-w-0 flex-1">
         {state === 'loading' ? (
           <div className="flex flex-1 items-center justify-center">
             <WaitStage mark="reading" delayed data-testid="flow-reading" title={t('flow.reading')} />
@@ -184,6 +185,7 @@ export function FlowPage() {
             )}
           </>
         ) : null}
+        </div>
       </main>
       {dockShown && find.agent.runtime && rootPath ? (
         <OrganizationAgentDock

@@ -3,7 +3,7 @@ import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../settle";
 
 /**
- * Re-reading an already open folder must not drop the session to `loading`: the rail keeps the
+ * Re-reading an already open folder must not drop the session to `loading`: the map keeps the
  * folder name, and the INDEX does not bring its reading line back while the watch re-reads.
  */
 test("the open folder keeps its name and the INDEX stays settled while the watch re-reads", async ({ page }) => {
@@ -18,16 +18,16 @@ test("the open folder keeps its name and the INDEX stays settled while the watch
   const read = () =>
     page.evaluate(() => {
       const panel = document.querySelector('[data-testid="topology-index-panel"]');
-      const rail = document.querySelector('[data-testid="vault-switch-rail-tile"]');
+      const chip = document.querySelector('[data-testid="vault-switch-chip"]');
       return {
-        named: (rail?.getAttribute("aria-label") ?? "").includes("atlas-vault"),
+        named: (chip?.getAttribute("aria-label") ?? "").includes("atlas-vault"),
         settled: panel !== null && panel.querySelector('[data-testid="topology-index-source"]') === null,
         recent: (document.querySelector('[data-testid="topology-index-segment-recent"]')?.textContent ?? "").trim(),
       };
     });
 
   const first = await read();
-  expect(first.named, "the rail does not name the open folder").toBe(true);
+  expect(first.named, "the map does not name the open folder").toBe(true);
   expect(first.settled, "the INDEX still shows its reading line after the first read").toBe(true);
 
   // Long enough to contain more than one watch cycle: the blink was ~3.5s out of ~8.6s,
@@ -43,7 +43,7 @@ test("the open folder keeps its name and the INDEX stays settled while the watch
   const blank = samples.filter((s) => !s.named || !s.settled);
   expect(
     blank.map((s) => `${Math.round(s.at / 100) / 10}s`),
-    `the folder name left the rail or the INDEX went back to reading during a re-read (${blank.length}/${samples.length} samples)`,
+    `the folder name left the map or the INDEX went back to reading during a re-read (${blank.length}/${samples.length} samples)`,
   ).toEqual([]);
 
   const drifted = samples.filter((s) => s.recent !== first.recent);

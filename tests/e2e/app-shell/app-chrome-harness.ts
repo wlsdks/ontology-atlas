@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 export async function openSwitcher(page: Page) {
-  await page.getByTestId('vault-switch-rail-tile').click();
+  await page.getByTestId('vault-switch-chip').click();
   const popover = page.getByTestId('vault-switch-popover');
   await expect(popover).toBeVisible();
   await expect

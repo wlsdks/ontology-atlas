@@ -25,7 +25,7 @@ test('unconnected desktop keeps Library reachable and repository cancellation re
   await expect(page).toHaveURL(/\/library/);
   await expect(page.locator('[data-library-state="no-folder"]')).toBeVisible();
   await expect(page.getByTestId('library-open-vault')).toBeVisible();
-  await expect(page.getByTestId('vault-open-rail-tile')).toBeVisible();
+  await expect(page.getByTestId('vault-open-chip')).toBeVisible();
   await page.locator('[data-testid="app-nav-rail"] a[href*="/changes"]').click();
   await expect(stage).toBeVisible();
   await choose.click();

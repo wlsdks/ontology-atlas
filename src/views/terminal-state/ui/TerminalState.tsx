@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
+import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
 
 export interface TerminalStateProps {
   tone: 'neutral' | 'warning';
@@ -59,6 +60,7 @@ export function TerminalState({
 }: TerminalStateProps) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-[color:var(--color-canvas)]">
+      {size === 'page' ? <TitleBarDragStrip /> : null}
       {chrome}
       <main
         id="main"

@@ -2,6 +2,7 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
   forwardRef,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -87,6 +88,17 @@ export function Tooltip({
     if (next && triggerRef.current?.getAttribute("aria-expanded") === "true") return;
     setOpen(next);
   };
+  // A hint whose trigger stops being drawn (a breakpoint hides it) points at nothing: Radix would
+  // pin it to the window's corner, over the controls there, until the pointer moved.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (!open || !trigger) return;
+    const observer = new ResizeObserver(() => {
+      if (trigger.getClientRects().length === 0) setOpen(false);
+    });
+    observer.observe(trigger);
+    return () => observer.disconnect();
+  }, [open]);
   const inner = (
     <TooltipPrimitive.Root delayDuration={delayMs} open={open} onOpenChange={openUnlessExpanded}>
       <TooltipPrimitive.Trigger

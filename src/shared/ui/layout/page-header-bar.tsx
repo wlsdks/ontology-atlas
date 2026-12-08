@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { PAGE_TITLE } from '@/shared/ui/tokens/page-frame';
+
+import { useFolderCrumb } from './folder-crumb';
 
 /** The Harness shell pays the 1600px column cap as a gutter, measured against its own `@container/harness`. */
 export const HARNESS_GUTTER_X =
@@ -18,9 +19,16 @@ export const PAGE_HEADER_FRAMES = {
 
 export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;
 
+/** The page's name at a UI step: the bar says where you are; it is not the page's headline. */
+const BAR_TITLE =
+  'text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' as const;
+
 /**
- * One 60px row for a workbench page: the title, an optional segmented view switcher right after it,
- * and the page's actions on the right. No lede lives here; it is the first line of the body.
+ * The one title bar of a workbench page, `--app-title-bar-height` tall: the open folder's switcher
+ * and the page's name read as a breadcrumb, a fact on their baseline, an optional segmented view
+ * switcher, and the page's actions on the right. In the installed app a press on anything but a
+ * control moves the window (`data-tauri-drag-region="deep"`). No lede lives here; it is the first
+ * line of the body.
  */
 export function PageHeaderBar({
   frame,
@@ -36,7 +44,7 @@ export function PageHeaderBar({
   frame: PageHeaderFrame;
   title: string;
   tabs?: ReactNode;
-  /** A fact on the title's baseline, styled by the caller. */
+  /** A live fact on the title's baseline, styled by the caller; it fades in when it arrives. */
   meta?: ReactNode;
   actions?: ReactNode;
   tabsTestId?: string;
@@ -46,20 +54,20 @@ export function PageHeaderBar({
   titleAs?: 'h1' | 'p';
   className?: string;
 }) {
-  const heading = (
-    <Title data-page-title className={cn(PAGE_TITLE, 'shrink-0 whitespace-nowrap', tabs && 'max-sm:sr-only', titleClassName)}>{title}</Title>
-  );
+  const crumb = useFolderCrumb('bar');
   return (
-    <div className={cn('sticky top-0 z-20 h-15 shrink-0 border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]', className)}>
+    <TitleBarFrame className={className}>
       <div data-page-header-row className={cn('flex h-full items-center gap-5', PAGE_HEADER_FRAMES[frame])}>
-        {meta ? (
-          <div className="flex shrink-0 items-baseline gap-3">
-            {heading}
-            {meta}
-          </div>
-        ) : (
-          heading
-        )}
+        <div data-page-header-crumbs className="flex shrink-0 items-baseline gap-2">
+          {crumb ? (
+            <>
+              <FolderCrumbSeat crumb={crumb} />
+              <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)] max-lg:hidden">/</span>
+            </>
+          ) : null}
+          <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap', tabs && 'max-sm:sr-only', titleClassName)}>{title}</Title>
+          {meta ? <div data-page-header-meta="" className="motion-swap-in ml-1 flex min-w-0 items-baseline">{meta}</div> : null}
+        </div>
         {tabs ? (
           <div data-testid={tabsTestId} className="min-w-0">
             {tabs}
@@ -71,6 +79,38 @@ export function PageHeaderBar({
         */}
         {actions ? <div className={cn('ml-auto flex items-center gap-2', tabs ? 'shrink-0' : 'min-w-0')}>{actions}</div> : null}
       </div>
+    </TitleBarFrame>
+  );
+}
+
+/**
+ * The title bar of a pane that is no page yet, such as a folder that is opening: the folder alone,
+ * busy, where the page's bar will hold it, so the chip that started a switch stays in view.
+ */
+export function FolderTitleBar() {
+  const crumb = useFolderCrumb('bar');
+  return (
+    <TitleBarFrame>
+      <div className={cn('flex h-full items-center', PAGE_HEADER_FRAMES.page)}>
+        {crumb ? <FolderCrumbSeat crumb={crumb} /> : null}
+      </div>
+    </TitleBarFrame>
+  );
+}
+
+function TitleBarFrame({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div
+      data-page-header-bar=""
+      data-tauri-drag-region="deep"
+      className={cn('sticky top-0 z-20 h-[var(--app-title-bar-height)] shrink-0 border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]', className)}
+    >
+      {children}
     </div>
   );
+}
+
+/** Below `lg` no chrome names the folder. The chip's inset hangs left so its name starts on the gutter. */
+function FolderCrumbSeat({ crumb }: { crumb: ReactNode }) {
+  return <div className="-ml-2 flex max-lg:hidden">{crumb}</div>;
 }
