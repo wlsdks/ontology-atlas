@@ -459,7 +459,13 @@
       }
     },
     "refusal": {
-      "unreadable": "{reason, select, notUtf8 {The file is not UTF-8 text.} noFrontmatter {The file has no frontmatter.} neverCloses {The frontmatter never closes.} tooLarge {The file is too large to be an automation.} other {The frontmatter is not plain YAML.}}",
+      "unreadable": {
+        "notUtf8": "The file is not UTF-8 text.",
+        "noFrontmatter": "The file has no info block at the top.",
+        "neverCloses": "The info block at the top of the file never closes.",
+        "tooLarge": "The file is too large to be an automation.",
+        "notYaml": "The info block at the top of the file is not plain YAML."
+      },
       "unknownKey": "“{key}” is not a key an automation has.",
       "missingTitle": "The automation has no title.",
       "notAList": "“{key}” is not a list.",

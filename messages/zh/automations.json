@@ -358,7 +358,7 @@
       "everyHour": "每小时",
       "everyDay": "每天 {time}",
       "everyWeekday": "每个工作日 {time}",
-      "everyWeek": "每{day} {time}",
+      "everyWeek": "每 {day} {time}",
       "sourceArrives": "收到资料文件时",
       "promiseNearsDue": "承诺到期前 {days} 天",
       "accountsDiffer": "两种说法出现新的分歧时",
@@ -404,7 +404,7 @@
     "pickItem": "这一项",
     "codingAgent": "你的编程智能体",
     "sentence": {
-      "whole": "{start}，Atlas 会{clauses}。",
+      "whole": "{start}，Atlas 会 {clauses}。",
       "between": "，",
       "pair": "，然后",
       "last": "，然后",
@@ -420,7 +420,7 @@
         "namedFile": "{end, select, other {读取 {path}}}",
         "fetched": "{end, select, other {读取获取到的内容}}"
       },
-      "aiStep": "{end, select, other {请{who}完成“{title}”}}",
+      "aiStep": "{end, select, other {请 {who} 完成“{title}”}}",
       "made": {
         "deliverableDraft": "{end, select, other {在交付物中生成草稿“{title}”}}",
         "recordProposals": "{end, select, other {留下待你审阅的记录建议}}",
@@ -435,9 +435,9 @@
       "sentConnection": "{end, select, other {发送到 {connection}}}",
       "toBranch": "{end, select, other {进入下一个判断}}",
       "stops": "{end, select, other {停止}}",
-      "asksFirst": "先问你，再{action}",
-      "forEach": "对每一项{action}",
-      "ifWay": "如果{test}，就{actions}",
+      "asksFirst": "先问你，再 {action}",
+      "forEach": "对每一项 {action}",
+      "ifWay": "如果 {test}，就 {actions}",
       "either": "{yes}；{no}",
       "test": {
         "listEmpty": "什么都没找到",
@@ -459,7 +459,13 @@
       }
     },
     "refusal": {
-      "unreadable": "{reason, select, notUtf8 {这不是 UTF-8 文本文件。} noFrontmatter {文件没有 frontmatter。} neverCloses {frontmatter 没有闭合。} tooLarge {文件太大，无法作为自动化读取。} other {frontmatter 不是普通的 YAML。}}",
+      "unreadable": {
+        "notUtf8": "这不是 UTF-8 文本文件。",
+        "noFrontmatter": "文件顶部没有信息块。",
+        "neverCloses": "文件顶部的信息块没有闭合。",
+        "tooLarge": "文件太大，无法作为自动化读取。",
+        "notYaml": "文件顶部的信息块不是普通的 YAML。"
+      },
       "unknownKey": "“{key}”不是自动化拥有的键。",
       "missingTitle": "自动化没有标题。",
       "notAList": "“{key}”不是列表。",

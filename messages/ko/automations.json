@@ -459,7 +459,13 @@
       }
     },
     "refusal": {
-      "unreadable": "{reason, select, notUtf8 {UTF-8 텍스트 파일이 아니에요.} noFrontmatter {파일에 frontmatter가 없어요.} neverCloses {frontmatter가 닫히지 않아요.} tooLarge {자동화로 읽기에는 파일이 너무 커요.} other {frontmatter가 평범한 YAML이 아니에요.}}",
+      "unreadable": {
+        "notUtf8": "UTF-8 텍스트 파일이 아니에요.",
+        "noFrontmatter": "파일 맨 위 정보칸이 없어요.",
+        "neverCloses": "파일 맨 위 정보칸이 닫히지 않아요.",
+        "tooLarge": "자동화로 읽기에는 파일이 너무 커요.",
+        "notYaml": "파일 맨 위 정보칸이 평범한 YAML이 아니에요."
+      },
       "unknownKey": "“{key}”는 자동화에 없는 항목이에요.",
       "missingTitle": "자동화에 제목이 없어요.",
       "notAList": "“{key}”가 목록이 아니에요.",

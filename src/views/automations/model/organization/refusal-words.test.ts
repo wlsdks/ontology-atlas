@@ -14,7 +14,8 @@ const catalogues = { en, ko, ja, zh } as const;
 
 /** One refusal of every kind the judge gives (`refusal.rs`), each naming what it names. */
 const EVERY_KIND: Refusal[] = [
-  { refusal: 'unreadable', reason: 'notYaml' },
+  ...(['notUtf8', 'noFrontmatter', 'neverCloses', 'notYaml', 'notAMap', 'tooLarge', 'anchorOrAlias', 'tooDeep', 'severalDocuments'] as const)
+    .map((reason): Refusal => ({ refusal: 'unreadable', reason })),
   { refusal: 'unknownKey', key: 'schedule' },
   { refusal: 'missingTitle' },
   { refusal: 'notAList', key: 'lines' },

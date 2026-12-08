@@ -198,8 +198,6 @@ export type Refusal =
   | { refusal: 'repeatedSection'; heading: string }
   | { refusal: 'unclosedFence'; heading: string };
 
-export type RefusalKind = Refusal['refusal'];
-
 export type AutomationAnswer =
   | { state: 'judged'; automation: Automation; layout: LayoutOrder; sentence: SentenceParts }
   /** The first refusals in the order the judge found them, and how many more the file has. */
