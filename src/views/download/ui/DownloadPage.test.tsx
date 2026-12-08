@@ -460,7 +460,7 @@ describe('DownloadPage', () => {
       'Harness',
       'Wiki',
       'Automations',
-      'Projects',
+      enMessages.navRail.projects,
       enMessages.navRail.changes,
       'Git',
     ]);

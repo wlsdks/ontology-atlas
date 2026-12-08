@@ -8,10 +8,10 @@ use std::path::{Path, PathBuf};
 const INSTALLABLE_CLI: &[(&str, &str)] = &[
     ("claude-acp", "@anthropic-ai/claude-code@2.1.237"),
     ("codex-acp", "@openai/codex@0.148.0"),
-    ("gemini", "@google/gemini-cli@0.72.0"),
-    ("github-copilot-cli", "@github/copilot@1.0.121"),
-    ("grok-build", "@xai-official/grok@1.0.105"),
-    ("qwen-code", "@qwen-code/qwen-code@0.29.4"),
+    ("gemini", "@google/gemini-cli@0.72.1"),
+    ("github-copilot-cli", "@github/copilot@1.0.122"),
+    ("grok-build", "@xai-official/grok@1.0.107"),
+    ("qwen-code", "@qwen-code/qwen-code@0.29.6"),
 ];
 
 pub(crate) fn installable_package(runtime_id: &str) -> Option<&'static str> {

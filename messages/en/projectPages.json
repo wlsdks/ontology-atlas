@@ -1,11 +1,11 @@
 {
   "selector": {
-    "documentTitle": "Projects · Ontology Atlas",
-    "headerTitle": "Projects",
+    "documentTitle": "Overview · Ontology Atlas",
+    "headerTitle": "Overview",
     "projectCount": "{count, plural, one {# project} other {# projects}}",
     "ctaNewProject": "New project",
-    "lede": "Pick a project and the Projects tab opens on it.",
-    "ledeSole": "This folder has one project. The Projects tab opens on it.",
+    "lede": "Pick a project and the Overview tab opens on it.",
+    "ledeSole": "This folder has one project. The Overview tab opens on it.",
     "selectedTag": "Selected",
     "activityAgoToday": "Today",
     "activityAgoYesterday": "Yesterday",
@@ -16,8 +16,6 @@
     "footDetail": "View details",
     "footTopologyView": "View on map",
     "nextSlotTitle": "Add a project",
-    "nextSlotFormSub": "Write a name and a one-sentence definition: the project document lands in your folder and its card appears here.",
-    "nextSlotSub": "Paste the request into your connected AI agent: it shows you a name and a definition first, and writes the document once you approve.",
     "nextSlotCopy": "Copy the request for your agent",
     "nextSlotCopied": "Copied: paste it into the agent chat",
     "nextSlotCopyError": "Copy failed: try again",
@@ -28,11 +26,10 @@
     "emptyStateDesc": "Create a project document in your folder and it appears here. Put `kind: project` in the info block at the top of the file."
   },
   "detail": {
-    "topBarProjectsLabel": "Projects",
+    "topBarProjectsLabel": "Overview",
     "topBarNavLabel": "Project navigation",
     "topBarSwitch": "Other projects",
-    "topBarAdd": "Add a project",
-    "topBarList": "Project list",
+    "addProject": "Add project",
     "topBarTopologyView": "View on map",
     "topBarDocsVault": "Ontology documents",
     "stateInvalidTitle": "We don't know which project this is",
@@ -155,6 +152,6 @@
     "savedNotice": "Just saved. You can keep refining here, or open the detail page to verify the result immediately.",
     "publicCompanionEyebrow": "Working alongside the detail page",
     "publicCompanionDesc": "Even while editing, you can open the detail page and linked docs to see how it actually reads. Changes appear there immediately after saving and reopening.",
-    "headerSubtitleCreate": "A name, category, status, and one-line description are enough to create it. Connections and operations info can wait until after."
+    "headerSubtitleCreate": "A name and a one-line description are enough. The rest can wait."
   }
 }

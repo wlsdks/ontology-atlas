@@ -205,12 +205,12 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     await otherRow.getByTestId('recent-vault-open').click();
     await expect(page.getByTestId('vault-switch-rail-tile')).toBeVisible({ timeout: 60_000 });
     /*
-     * The rail label keeps the **end** of the name and drops the head behind an ellipsis, so
-     * it is a suffix of the row's name rather than a substring of it - which is the whole
-     * point: two folders that share a prefix have to differ on the rail.
+     * The rail label keeps both ends of the name around an ellipsis: the head names the folder
+     * and the tail is where two folders that share a prefix differ on the rail.
      */
     const tileLabel = (await page.getByTestId('vault-switch-rail-tile').innerText()).trim();
-    expect(otherLabel.endsWith(tileLabel.replace(/^\u2026/, ''))).toBe(true);
+    const [head, tail = ''] = tileLabel.split('\u2026');
+    expect(otherLabel.startsWith(head) && otherLabel.endsWith(tail)).toBe(true);
     // And the full name is still available to anyone who cannot read the truncation.
     expect(
       await page.getByTestId('vault-switch-rail-tile').getAttribute('aria-label'),
