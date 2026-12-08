@@ -100,8 +100,9 @@ function uiAuditProbe({ rampNames, interactive, scope }) {
     const area = cache.get(element);
     const width = area.right - area.left, height = area.bottom - area.top;
     if (b.width < 44 || b.height < 44) targets.push({ selector: chain(element), intrinsicSize: `${r1(b.width)}x${r1(b.height)}`, availableSize: `${r1(width)}x${r1(height)}`, clipped: width < b.width - 0.5 || height < b.height - 0.5 });
-    const cx = Math.min((area.left + area.right) / 2, innerWidth - 1);
-    const cy = Math.min((area.top + area.bottom) / 2, innerHeight - 1);
+    // A sample at a half pixel rounds onto the next row, so a one-pixel sliver is sampled on its own row.
+    const cx = Math.min((area.left + area.right) / 2, area.right - 1);
+    const cy = Math.min((area.top + area.bottom) / 2, area.bottom - 1);
     const hit = document.elementFromPoint(cx, cy);
     const canvasReachable = element.tagName === "CANVAS" && [0.1, 0.5, 0.9].some((x) =>
       [0.1, 0.5, 0.9].some((y) => document.elementFromPoint(area.left + width * x, area.top + height * y) === element));
