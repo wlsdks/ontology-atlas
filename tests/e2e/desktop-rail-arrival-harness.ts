@@ -1398,6 +1398,10 @@ export interface KnownDesktopFolder {
   hoursAgo?: number;
   /** Document and concept counts the row shows; omit for a folder never counted. */
   counts?: { documents: number; concepts: number };
+  /** What the last read called the folder. */
+  kind?: "code" | "fde";
+  /** The door's map picture from the last read (`summarizeVaultMap`); omit for an older record. */
+  mapSummary?: unknown;
 }
 
 /**
@@ -1417,7 +1421,9 @@ export async function seedKnownDesktopFolders(page: Page, known: readonly KnownD
         name,
         createdAt: now - 90 * 24 * 3600_000,
         lastAccessedAt: now - (folder.hoursAgo ?? 0) * 3600_000,
-        ...(folder.counts ? { docCount: folder.counts.documents, conceptCount: folder.counts.concepts, countedAt: now } : {}),
+        ...(folder.counts ? { docCount: folder.counts.documents, conceptCount: folder.counts.concepts, countedAt: now - (folder.hoursAgo ?? 0) * 3600_000 } : {}),
+        ...(folder.kind ? { folderKind: folder.kind } : {}),
+        ...(folder.mapSummary ? { mapSummary: folder.mapSummary } : {}),
       };
     });
     const request = indexedDB.open("demo-kv", 1);

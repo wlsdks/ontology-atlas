@@ -33,6 +33,9 @@ import {
 } from './store';
 import type { LocalFsHandleRecord } from '../model/local-fs-handle-record';
 import { idbGet, idbSet } from '@/shared/lib/vault-folder/idb-kv';
+import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
+
+const SUMMARY = summarizeVaultMap([{ slug: 'project', frontmatter: { kind: 'project' } }]);
 
 function fakeHandle(name: string): FileSystemDirectoryHandle {
   return { kind: 'directory', name } as unknown as FileSystemDirectoryHandle;
@@ -226,7 +229,7 @@ describe('recordLocalFsHandleContents', () => {
         lastAccessedAt: 1,
       });
 
-      await recordLocalFsHandleContents({ docCount: 232, conceptCount: 41, folderKind: null });
+      await recordLocalFsHandleContents({ docCount: 232, conceptCount: 41, folderKind: null, mapSummary: SUMMARY });
 
       // The chooser reads the recent list while settings read the `current` record.
       const current = await getLocalFsHandle();
@@ -237,11 +240,27 @@ describe('recordLocalFsHandleContents', () => {
     const recent = await listRecentLocalFsHandles();
     expect(recent[0].docCount).toBe(232);
     expect(recent[0].conceptCount).toBe(41);
+    expect(recent[0].mapSummary).toEqual(SUMMARY);
+    expect(current?.mapSummary).toEqual(SUMMARY);
+  });
+
+  it('forgets the map picture with the folder, from the current record as well', async () => {
+    tauriApiMock.runtimeAvailable = true;
+    const folder = { id: CURRENT_LOCAL_FS_HANDLE_ID, handle: fakeHandle('gone'), desktopRootPath: '/Users/dana/gone', name: 'gone', createdAt: 1, lastAccessedAt: 1 };
+    await putLocalFsHandle(folder);
+    await recordLocalFsHandleContents({ docCount: 3, conceptCount: 2, folderKind: 'code', mapSummary: SUMMARY });
+
+    await forgetRecentLocalFsHandle(folder);
+
+    expect(await listRecentLocalFsHandles()).toEqual([]);
+    const current = await getLocalFsHandle();
+    expect(current?.name).toBe('gone');
+    expect(current?.mapSummary).toBeUndefined();
   });
 
   it('does nothing when there is no such record', async () => {
       // A count for an unstored folder would invent a chooser entry nobody opened.
-      await recordLocalFsHandleContents({ docCount: 5, conceptCount: 2, folderKind: null });
+      await recordLocalFsHandleContents({ docCount: 5, conceptCount: 2, folderKind: null, mapSummary: SUMMARY });
 
     expect(await getLocalFsHandle()).toBeUndefined();
     expect(await listRecentLocalFsHandles()).toEqual([]);
@@ -272,7 +291,7 @@ describe('the recent list survives concurrent writers', () => {
     });
     const touch = touchLocalFsHandle();
     await started;
-    const count = recordLocalFsHandleContents({ docCount: 10, conceptCount: 3, folderKind: null });
+    const count = recordLocalFsHandleContents({ docCount: 10, conceptCount: 3, folderKind: null, mapSummary: SUMMARY });
     release();
     await Promise.all([touch, count]);
     const stored = await getLocalFsHandle();

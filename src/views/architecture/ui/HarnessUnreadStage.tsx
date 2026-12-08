@@ -41,9 +41,13 @@ function HarnessGuardArtwork({ arriving, engaged, reduced, labels }: FeatureStag
   </div>;
 }
 
-export function HarnessUnreadStage({ title, body, action, note }: {
+/** Why nothing was read: no code folder connected, or one connected that this app may not read yet. */
+export type HarnessUnreadReason = 'no-source' | 'not-granted';
+
+export function HarnessUnreadStage({ reason = 'no-source', title, body, action, note }: {
+  reason?: HarnessUnreadReason;
   title: string;
-  body: string;
+  body: ReactNode;
   action: ReactNode;
   note?: ReactNode;
 }) {
@@ -51,7 +55,7 @@ export function HarnessUnreadStage({ title, body, action, note }: {
   const labels = [t('sections.context.title'), t('sections.guardrails.title'), t('sections.verification.title')];
   return <FeatureStage
     data-testid="harness-unread-stage"
-    data-harness-unread="no-source"
+    data-harness-unread={reason}
     art={motionState => <HarnessGuardArtwork {...motionState} labels={labels} />}
     title={title}
     body={body}

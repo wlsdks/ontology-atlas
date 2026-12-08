@@ -31,7 +31,7 @@ export function FoundSuggestion({
   const shown = candidates.slice(0, SUGGESTION_SHEETS);
   const folders = [...new Set(candidates.map((candidate) => candidate.rootLabel))].join(", ");
   return (
-    <section data-testid="library-found-suggestion" data-found-count={candidates.length} className="motion-stagger-fade flex w-full flex-col gap-3">
+    <section data-testid="library-found-suggestion" data-found-count={candidates.length} className="motion-stagger-fade flex w-full flex-col gap-3 text-start">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h2 className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">
           {t("start.found.title", { count: candidates.length, folders })}

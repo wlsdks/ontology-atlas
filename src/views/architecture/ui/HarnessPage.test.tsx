@@ -25,7 +25,10 @@ const state = {
     code?: string | null;
     message?: string;
   },
+  /** The reread counter the page last asked the report for. */
+  reloadNonce: 0,
 };
+const pickSourceDirectory = vi.fn<(title?: string) => Promise<string | null>>();
 
 vi.mock('@/entities/vault-session', () => {
   const readVault = () => ({ status: 'loaded', handle: {}, manifest: { docs: state.docs } });
@@ -40,7 +43,14 @@ vi.mock('@/entities/vault-session', () => {
 // The report sits behind its feature's public API, so this mock names the slice, not the file.
 vi.mock('@/features/harness-report', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/harness-report')>()),
-  useHarnessReport: () => state.report ?? { status: 'unsupported' },
+  useHarnessReport: (_handle: unknown, _slugs: unknown, reloadNonce = 0) => {
+    state.reloadNonce = reloadNonce;
+    return state.report ?? { status: 'unsupported' };
+  },
+}));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-project-source')>()),
+  pickTauriSourceDirectory: (title?: string) => pickSourceDirectory(title),
 }));
 vi.mock('@/features/vault-ontology', () => ({
   useOntologyInsight: () => ({ insight: null, error: null }),
@@ -121,6 +131,7 @@ beforeEach(() => {
   state.mode = 'local';
   state.docs = [];
   state.report = null;
+  pickSourceDirectory.mockReset();
   /* Only the wait-screen tests fake timers; they must not leak into the arrival's count-up. */
   vi.useRealTimers();
   window.history.replaceState(null, '', '/ko/architecture/');
@@ -324,13 +335,50 @@ describe('honest degradation', () => {
   });
 
   it('says the source could not be read, in words, instead of counting an empty harness', async () => {
-    state.report = { status: 'failed', sourceRoot: '/repo', code: 'source-root-not-granted', message: '.: source-root-not-granted' };
+    state.report = { status: 'failed', sourceRoot: '/repo', code: 'harness-source-missing', message: '.: harness-source-missing' };
     await mount();
     const reason = screen.getByTestId('harness-failed-reason');
     expect(reason).toHaveTextContent('/repo');
-    expect(reason.textContent).not.toMatch(/source-root-not-granted/);
-    expect(reason).toHaveAttribute('data-failure-code', 'source-root-not-granted');
-        expect(screen.getByTestId('harness-retry')).toBeInTheDocument();
+    expect(reason.textContent).not.toMatch(/harness-source-missing/);
+    expect(reason).toHaveAttribute('data-failure-code', 'harness-source-missing');
+    expect(screen.getByTestId('harness-retry')).toBeInTheDocument();
+  });
+
+  it('offers choosing the bound code folder, not a retry, when the app may not read it', async () => {
+    state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', code: 'source-root-not-granted', message: '.: source-root-not-granted' };
+    await mount();
+    expect(screen.getByTestId('harness-unread-stage')).toHaveAttribute('data-harness-unread', 'not-granted');
+    expect(screen.getByTestId('harness-grant-path')).toHaveTextContent('/Users/probe/storefront');
+    expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
+    expect(screen.queryByTestId('harness-retry')).toBeNull();
+    expect(screen.getByTestId('harness-grant-pick')).toHaveTextContent('storefront');
+  });
+
+  it('reads again once the code folder is chosen, and names the bound folder after a pick of another', async () => {
+    state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', code: 'source-root-not-granted', message: '.: source-root-not-granted' };
+    pickSourceDirectory.mockResolvedValue('/Users/probe/elsewhere');
+    await mount();
+    const before = state.reloadNonce;
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('harness-grant-pick'));
+    });
+    expect(pickSourceDirectory).toHaveBeenCalledTimes(1);
+    expect(state.reloadNonce).toBe(before + 1);
+    const other = await screen.findByTestId('harness-grant-other');
+    expect(other).toHaveTextContent('/Users/probe/elsewhere');
+    expect(other).toHaveTextContent('/Users/probe/storefront');
+  });
+
+  it('reads nothing again when the picker is cancelled', async () => {
+    state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', code: 'source-root-not-granted', message: '.: source-root-not-granted' };
+    pickSourceDirectory.mockResolvedValue(null);
+    await mount();
+    const before = state.reloadNonce;
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('harness-grant-pick'));
+    });
+    expect(state.reloadNonce).toBe(before);
+    expect(screen.queryByTestId('harness-grant-other')).toBeNull();
   });
 
   it('names the platform when the app cannot read a connected folder on it', async () => {

@@ -92,5 +92,8 @@
     "others": "Other folders",
     "statDocs": "{count, plural, one {document} other {documents}}",
     "statConcepts": "{count, plural, one {concept} other {concepts}}"
+  },
+  "door": {
+    "contents": "{concepts, plural, one {# concept} other {# concepts}} · {docs, plural, one {# document} other {# documents}}"
   }
 }

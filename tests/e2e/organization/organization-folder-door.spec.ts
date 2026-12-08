@@ -57,18 +57,17 @@ async function drawnConcepts(page: Page): Promise<number> {
 }
 
 test.describe("organization folder door", () => {
-  test("New, then FDE, makes an organization folder in a chosen empty folder and lands on its stage", async ({ page }) => {
+  test("the FDE starter makes an organization folder in a chosen empty folder and lands on its stage", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const emptyRoot = "/Users/probe/claims-engagement";
     await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: { [emptyRoot]: {} }, vaultPick: emptyRoot });
     await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true });
     await page.goto("/en/?guides=off");
 
-    await page.getByTestId("first-run-new").click();
     await page.getByTestId("first-run-organization").click();
     const steps = page.getByTestId("new-folder-steps");
     await expect(steps).toHaveAttribute("data-step", "where");
-    await expect(steps.getByRole("heading", { level: 1 })).toHaveText("New FDE folder");
+    await expect(steps.getByRole("heading", { level: 2 })).toHaveText("New FDE folder");
     // An FDE folder has one shape, so only where it goes is asked.
     await expect(page.getByTestId("first-run-shape-map")).toHaveCount(0);
     expect(await listDesktopFiles(page, emptyRoot)).toEqual([]);

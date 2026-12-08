@@ -1,33 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, CircleHelp, FolderOpen, FolderPlus } from "lucide-react";
-import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CircleHelp } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
+import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
 import { useLocalVault } from "@/entities/vault-session";
-import { RecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
+import { DoorRecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
 import { BuildFromCodeConfirmDialog } from "@/features/first-run-starter";
-import { DoorCard, NewFolderSteps, useNewFolder } from "@/widgets/new-folder";
+import { NewFolderSteps, useNewFolder, type NewFolderPlacedKind } from "@/widgets/new-folder";
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { deniedFolderName } from "@/entities/vault-session";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { blockingSurfaceOpen } from "@/shared/lib/keyboard/use-destination-shortcuts";
+import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
+import { cn } from "@/shared/lib/cn";
 import { controlClass } from '@/shared/ui/control-class';
-import { FirstRunFolderActions } from "./FirstRunFolderActions";
-import { Chip } from '@/shared/ui/controls/controls';
+import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
+import { BrandMark } from "@/shared/ui/marks/brand-mark";
 import { Button, Dialog, IconButton } from '@/shared/ui';
-import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
-import styles from './first-run-chooser.module.css';
+import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { DoorKey } from "./DoorKey";
+import { DOOR_STARTERS, DoorStarterCards, type DoorStarter } from "./DoorStarterCards";
+import { DoorStage } from "./DoorStage";
 
-type DoorStep = "home" | "new" | "open";
+const subscribeNever = () => () => {};
+const readApplePlatform = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+const readApplePlatformOnServer = () => true;
+
+const SECTION_HEADING = "text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]";
 
 /**
- * The installed app's `/` with no vault: New or Open. New asks the kind (Code, FDE, Empty) and,
- * for FDE and Empty, where; Open lists the recent folders beside Browse. No bundled demo here, or
- * it reads as the person's data before their project restores; the website keeps the demo.
+ * The installed app's `/` with no folder open: a pane of commands beside a stage. Open lists the
+ * recent folders beside Browse; New is three starters, Code, FDE and Empty, whose FDE and Empty
+ * then ask where. The stage draws the active recent folder's last map, or on a true first run how
+ * a file's kind becomes a shape. No bundled demo: it would read as the person's own data.
  */
 export function FirstRunPage() {
   const [chooserHelpOpen, setChooserHelpOpen] = useState(false);
-  const moru = useTranslations('moru');
   const t = useTranslations("firstRun");
   const tBriefing = useTranslations("gitBriefing");
   const tSwitch = useTranslations("vaultSwitch");
@@ -35,53 +44,64 @@ export function FirstRunPage() {
   const failureSentence = useFailureSentence();
   const flow = useNewFolder();
   const { clearFailure } = flow;
+  const applePlatform = useSyncExternalStore(subscribeNever, readApplePlatform, readApplePlatformOnServer);
 
   const opening = vault.status === "opening" || vault.status === "loading";
   const busy = opening || flow.busy;
+  const knownFolders = vault.recentVaults;
+  const firstRun = knownFolders.length === 0;
+  const storedFolderKey = vault.storedVaultRecord ? recentVaultRowKey(vault.storedVaultRecord) : null;
 
   const handleOpen = useCallback(async () => {
     clearFailure(null);
     await vault.open();
   }, [vault, clearFailure]);
 
-  /* A launch that finds several folders asks which one, so it starts on Open. */
-  const [chosenStep, setChosenStep] = useState<DoorStep | null>(null);
-  const step: DoorStep = chosenStep ?? (vault.awaitingVaultChoice ? "open" : "home");
-  const newFrom = useRef<DoorStep>("home");
-  const knownFolders = vault.recentVaults;
-  const storedFolderKey = vault.storedVaultRecord
-    ? recentVaultRowKey(vault.storedVaultRecord)
-    : null;
+  /* The row whose map the stage draws; the list names the default once it knows which rows open. */
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const activeRecord = knownFolders.find((record) => recentVaultRowKey(record) === activeKey) ?? null;
+  const activate = useCallback((record: LocalFsHandleRecord) => setActiveKey(recentVaultRowKey(record)), []);
 
-  /* Back lands on the control that left; entering Open moves focus into its step. */
-  const newCard = useRef<HTMLButtonElement>(null);
-  const openCard = useRef<HTMLButtonElement>(null);
-  const newFromOpen = useRef<HTMLButtonElement>(null);
-  const openStep = useRef<HTMLElement>(null);
-  /* A getter, because the control to focus is drawn only by the step being entered. */
-  const returnTo = useRef<(() => HTMLElement | null) | null>(null);
+  /* Removing the last folder turns the door to its first-run face; focus goes to its Browse. */
+  const firstRunBrowse = useRef<HTMLButtonElement>(null);
+  const browseAfterLastForget = useRef(false);
   useEffect(() => {
-    const target = returnTo.current?.();
+    if (!firstRun || !browseAfterLastForget.current) return;
+    browseAfterLastForget.current = false;
+    firstRunBrowse.current?.focus({ preventScroll: true });
+  }, [firstRun]);
+  const forgetFolder = (record: LocalFsHandleRecord) => {
+    browseAfterLastForget.current = knownFolders.length === 1;
+    void vault.forgetRecent(record);
+  };
+
+  /* FDE and Empty ask where in place of the pane's commands; Back lands on the card that led there. */
+  const [placing, setPlacing] = useState<NewFolderPlacedKind | null>(null);
+  const cardRefs = useRef<Partial<Record<DoorStarter, HTMLButtonElement | null>>>({});
+  const returnTo = useRef<DoorStarter | null>(null);
+  useEffect(() => {
+    if (placing !== null || returnTo.current === null) return;
+    cardRefs.current[returnTo.current]?.focus({ preventScroll: true });
     returnTo.current = null;
-    target?.focus({ preventScroll: true });
-  }, [step]);
-  const go = useCallback((next: DoorStep, focus?: () => HTMLElement | null) => {
-    returnTo.current = focus ?? null;
-    setChosenStep(next);
-  }, []);
-  const startNew = (from: DoorStep) => {
-    newFrom.current = from;
-    go("new");
+  }, [placing]);
+  const start = useCallback((starter: DoorStarter) => {
+    if (starter === "code") flow.chooseCode();
+    else setPlacing(starter);
+  }, [flow]);
+  const leavePlacing = () => {
+    returnTo.current = placing;
+    setPlacing(null);
   };
-  const leaveNew = () => {
-    const back = newFrom.current;
-    go(back, () => (back === "open" ? newFromOpen.current : newCard.current));
+
+  /* 1, 2 and 3 press the starters and ⌘O browses, on the door only, never under a dialog. */
+  const keysLive = placing === null && !busy;
+  const pressKey = (run: () => void) => () => {
+    if (!blockingSurfaceOpen()) run();
   };
-  /* With no folder known there is no list to show, so Open is the picker. */
-  const pressOpen = () => {
-    if (knownFolders.length === 0) void handleOpen();
-    else go("open", () => openStep.current);
-  };
+  useTypingShortcuts([
+    ...DOOR_STARTERS.map((starter, index) => ({ combo: { key: String(index + 1) }, onFire: pressKey(() => start(starter)), disabled: !keysLive })),
+    { combo: { key: "o", meta: true }, onFire: pressKey(() => void handleOpen()), disabled: !keysLive },
+  ]);
 
   /*
    * Hooks hand over codes, never thrown English. Only `sentence` renders; `detail` reaches only
@@ -115,161 +135,142 @@ export function FirstRunPage() {
         : null;
 
   const failureLine = failure ? (
-    <p
-      role="alert"
-      data-failure-detail={failure.detail ?? undefined}
-      className="break-keep text-center text-label text-[color:var(--color-status-danger)]"
-    >
+    <p role="alert" data-failure-detail={failure.detail ?? undefined} className="break-keep text-label text-[color:var(--color-status-danger)]">
       {failure.sentence}
     </p>
   ) : null;
 
-  const brand = (
-    <span className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
-      Ontology Atlas
-    </span>
+  const openKey = <DoorKey>{applePlatform ? "⌘O" : "Ctrl O"}</DoorKey>;
+  const browseLabel = opening && !flow.scaffolding ? t("busy") : tSwitch("choose.openAction");
+  const merged = (
+    <Link
+      to="/$locale/changes/"
+      data-testid="first-run-merged"
+      className={controlClass({ shape: "link", tone: "default", hoverInk: "strong", className: "gap-2.5 text-label" })}
+    >
+      <AtlasIcon name="merged" size={16} />
+      <span>
+        <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{tBriefing("title")}</span>
+        {" · "}
+        {t("mergedBody")}
+      </span>
+    </Link>
   );
-  const portrait = <BrandPortrait expression="welcome" busy={busy} labels={{ pause: moru('pause'), resume: moru('resume'), still: moru('still'), interact: moru('interact') }} />;
 
-  if (step === "open") {
-    return (
-      <main
-        id="main"
-        tabIndex={-1}
-        data-folder-chooser="fixed"
-        data-door-step="open"
-        className={`relative isolate flex min-h-0 flex-1 justify-center bg-[color:var(--color-canvas)] px-6 overflow-hidden pt-[var(--app-title-bar-height)] pb-[calc(var(--topology-mobile-bottom-tab-reserve)+1.5rem)] lg:pb-6`}
+  const newSection = (
+    <section aria-labelledby="door-new-heading" className="grid gap-2">
+      <h2 id="door-new-heading" className={cn(SECTION_HEADING, "flex h-7 items-center")}>{t("newTitle")}</h2>
+      <DoorStarterCards busy={busy} codeChoosing={flow.codeChoosing} lead={firstRun} cardRefs={cardRefs} onStart={start} />
+    </section>
+  );
+
+  const openSection = firstRun ? (
+    <section aria-labelledby="door-open-heading" className="grid gap-1.5">
+      <h2 id="door-open-heading" className={cn(SECTION_HEADING, "flex h-7 items-center")}>{t("openShortTitle")}</h2>
+      <button
+        ref={firstRunBrowse}
+        type="button"
+        data-testid="first-run-open"
+        onClick={() => void handleOpen()}
+        disabled={busy}
+        className={controlClass({
+          shape: "row",
+          className: "grid min-h-12 grid-cols-[20px_minmax(0,1fr)_auto] gap-x-3 rounded-chip bg-[color:var(--color-elevated)] px-3 py-1.5 hover:bg-[color:var(--color-overlay-2)]",
+        })}
       >
-        {/* The stage the list stands on, as feature stages draw it: a dot grid and one light, both fading before the window's edge. */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(var(--color-overlay-3)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(closest-side,black,transparent)]" />
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-1/2 bg-[radial-gradient(closest-side,var(--color-indigo-a08),transparent)]" />
-        <section
-          ref={openStep}
-          tabIndex={-1}
-          aria-labelledby="first-run-open-heading"
-          className={`${styles.frame} architecture-result-arrive flex min-h-0 w-full max-w-2xl flex-col gap-4 focus:outline-none`}
-        >
-          {/* One line of chrome, so the list is the screen: back, the title, help, then Browse and New. */}
-          <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <Chip tone="muted" onClick={() => go("home", () => openCard.current ?? newCard.current)} disabled={busy} data-testid="first-run-open-back">
-              <ArrowLeft size={ICON_SIZE.sm} aria-hidden />
-              {tSwitch("new.back")}
-            </Chip>
-            <h1 id="first-run-open-heading" className="min-w-0 break-keep text-title leading-title font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-              {t("openTitle")}
-            </h1>
-            <IconButton label={tSwitch('choose.helpLabel')} size="sm" tone="muted" className="atlas-touch-floor" onClick={() => setChooserHelpOpen(true)}>
-              <CircleHelp size={ICON_SIZE.sm} aria-hidden />
-            </IconButton>
-            <div className="ml-auto">
-              <FirstRunFolderActions newRef={newFromOpen} busy={busy} opening={opening} onOpen={() => void handleOpen()} onNew={() => startNew("open")} />
-            </div>
-          </header>
-
-          <section className="grid min-h-0 shrink" aria-labelledby="first-run-open-heading">
-            <RecentVaultList
-              records={knownFolders}
-              currentKey={storedFolderKey}
-              busy={busy}
-              leadCurrent
-              scroll="viewport"
-              onOpen={(record) => void vault.openRecent(record)}
-              onForget={(record) => void vault.forgetRecent(record)}
-              onForgetAll={(records) => void vault.forgetRecent(records)}
-              onLocate={() => void handleOpen()}
-            />
-          </section>
-          {failureLine}
-        </section>
-        <Dialog open={chooserHelpOpen} onClose={() => setChooserHelpOpen(false)} labelledBy="folder-chooser-help-title" size="sm">
-          <h2 id="folder-chooser-help-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{tSwitch('choose.helpLabel')}</h2>
-          <div className="mt-4 grid gap-3 text-body-lg text-[color:var(--color-text-secondary)]">
-            <p>{tSwitch('choose.bodyDesktop')}</p>
-            <p>{tSwitch('choose.releaseValve')}</p>
-            <p>{t('trustLine')}</p>
-          </div>
-          <div className="mt-6 flex justify-end"><Button variant="outline" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => setChooserHelpOpen(false)}>{tSwitch('choose.closeHelp')}</Button></div>
-        </Dialog>
-      </main>
-    );
-  }
+        <span className="text-[color:var(--color-text-secondary)]"><AtlasIcon name="folder" size={18} /></span>
+        <span className="grid min-w-0">
+          <span className="truncate text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{browseLabel}</span>
+          <span className="truncate text-label text-[color:var(--color-text-tertiary)]">{t("browseBody")}</span>
+        </span>
+        {openKey}
+      </button>
+      <div className="px-3 py-2">{merged}</div>
+      <p className="px-3 text-label text-[color:var(--color-text-quaternary)]">{t("recentNote")}</p>
+    </section>
+  ) : (
+    <section aria-labelledby="door-open-heading" className="grid gap-1.5">
+      <div className="flex h-7 items-center gap-1">
+        <h2 id="door-open-heading" className={SECTION_HEADING}>{t("openShortTitle")}</h2>
+        <IconButton label={tSwitch("choose.helpLabel")} size="sm" tone="muted" onClick={() => setChooserHelpOpen(true)}>
+          <CircleHelp size={ICON_SIZE.sm} aria-hidden />
+        </IconButton>
+        <Button size="sm" variant="outline" onClick={() => void handleOpen()} disabled={busy} data-testid="first-run-open" className="ml-auto atlas-touch-floor">
+          <AtlasIcon name="folder" size={16} />
+          {browseLabel}
+          {openKey}
+        </Button>
+      </div>
+      <DoorRecentVaultList
+        records={knownFolders}
+        currentKey={storedFolderKey}
+        activeKey={activeKey}
+        busy={busy}
+        onActiveChange={activate}
+        onOpen={(record) => void vault.openRecent(record)}
+        onForget={forgetFolder}
+        onForgetAll={(records) => void vault.forgetRecent(records)}
+        onLocate={() => void handleOpen()}
+      />
+    </section>
+  );
 
   return (
     <main
       id="main"
       tabIndex={-1}
-      data-door-step={step}
-      className={`flex min-h-0 flex-1 justify-center bg-[color:var(--color-canvas)] px-6 ${styles.start} overflow-hidden`}
+      data-door-step={placing ? "where" : "door"}
+      data-door-state={firstRun ? "first-run" : "recent"}
+      className="flex min-h-0 flex-1 overflow-hidden bg-[color:var(--door-stage-surface)]"
     >
-      <div className={styles.startScroll}>
-        {step === "new" ? (
-          <section className={styles.stepFrame}>
-            <NewFolderSteps flow={flow} headingLevel={1} onExit={leaveNew} />
-            {failureLine}
-          </section>
-        ) : (
-          <section className={styles.startFrame}>
-            <header className={`grid shrink-0 gap-3 ${styles.startIntro} justify-items-center text-center`}>
-              <div className={`${styles.identity} grid w-full justify-items-center gap-1`}>
-                {brand}
-                {portrait}
-              </div>
-              <div className="grid gap-1.5">
-                <p className="font-mono text-label uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-                  {t("eyebrow")}
-                </p>
-                <div className={`${styles.titleRow} flex items-center justify-center gap-3`}>
-                  <h1 className={`${styles.title} min-w-0 break-keep text-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]`}>
-                    {t("title")}
-                  </h1>
-                </div>
-                <p className={`${styles.description} mx-auto max-w-[440px] break-keep text-body-lg text-[color:var(--color-text-tertiary)]`}>
-                  {t("subtitle")}
-                </p>
-              </div>
-            </header>
+      <div data-testid="door-pane" className="flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10 pb-6 pt-16 max-lg:w-full max-lg:border-r-0">
+        <div className="flex h-8 items-center gap-2.5">
+          <BrandMark detail="compact" size={28} alt="" />
+          <span className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">Ontology Atlas</span>
+        </div>
+        <h1 className="mt-6 break-keep text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("title")}</h1>
+        <p className="mt-1 break-keep text-body text-[color:var(--color-text-tertiary)]">{t("subtitle")}</p>
 
-            <div className={styles.startBody}>
-              {/* Equal-height cards (Don'ts, content-decided card height). New leads until a folder is known. */}
-              <div className={`${styles.startDoors} grid auto-rows-fr gap-2`} aria-busy={busy}>
-                <DoorCard
-                  ref={newCard}
-                  Icon={FolderPlus}
-                  title={t("newTitle")}
-                  body={t("newBody")}
-                  lead={knownFolders.length === 0}
-                  testId="first-run-new"
-                  disabled={busy}
-                  onClick={() => startNew("home")}
-                />
-                <DoorCard
-                  ref={openCard}
-                  Icon={FolderOpen}
-                  title={opening && !flow.scaffolding ? t("busy") : t("openShortTitle")}
-                  body={t("openBody")}
-                  lead={knownFolders.length > 0}
-                  /* With no folder known this card is the picker itself, so it carries Browse's id. */
-                  testId={knownFolders.length === 0 ? "first-run-open" : "first-run-open-step"}
-                  disabled={busy}
-                  onClick={pressOpen}
-                />
-              </div>
-              {failureLine}
-            </div>
+        <div className="mt-6 grid gap-6" aria-busy={busy}>
+          {placing ? (
+            <NewFolderSteps key={placing} flow={flow} startKind={placing} headingLevel={2} onExit={leavePlacing} />
+          ) : firstRun ? (
+            <>
+              {newSection}
+              {openSection}
+            </>
+          ) : (
+            <>
+              {openSection}
+              {newSection}
+            </>
+          )}
+          {failureLine}
+        </div>
 
-            <Link
-              to="/$locale/changes/"
-              data-testid="first-run-merged"
-              className={controlClass({ shape: "link", tone: "default", hoverInk: "strong", className: `${styles.startAside} flex-wrap justify-center gap-x-1.5 text-body` })}
-            >
-              <span className="font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{tBriefing("title")}</span>
-              <span aria-hidden>·</span>
-              <span>{t("mergedBody")}</span>
-            </Link>
-          </section>
-        )}
+        <footer className="mt-auto grid gap-3 pt-8">
+          {firstRun || placing ? null : merged}
+          <p className="flex items-start gap-2 break-keep text-label text-[color:var(--color-text-quaternary)]">
+            <span className="mt-px shrink-0"><AtlasIcon name="lock" size={14} /></span>
+            {t("trustSentence")}
+          </p>
+        </footer>
       </div>
+
+      <div className="flex min-w-0 flex-1 max-lg:hidden">
+        <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} />
+      </div>
+
       <BuildFromCodeConfirmDialog build={flow.codeProject} />
+      <Dialog open={chooserHelpOpen} onClose={() => setChooserHelpOpen(false)} labelledBy="folder-chooser-help-title" size="sm">
+        <h2 id="folder-chooser-help-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{tSwitch('choose.helpLabel')}</h2>
+        <div className="mt-4 grid gap-3 text-body-lg text-[color:var(--color-text-secondary)]">
+          <p>{tSwitch('choose.bodyDesktop')}</p>
+          <p>{tSwitch('choose.releaseValve')}</p>
+          <p>{t('trustLine')}</p>
+        </div>
+        <div className="mt-6 flex justify-end"><Button variant="outline" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => setChooserHelpOpen(false)}>{tSwitch('choose.closeHelp')}</Button></div>
+      </Dialog>
     </main>
   );
 }

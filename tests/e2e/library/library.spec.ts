@@ -502,13 +502,15 @@ test.describe("the Library pane", () => {
     await expect(stage.getByTestId("library-found-in-folder")).toHaveCount(0);
 
     /*
-     * The column is the 640px stage, and its centre is the viewport's within half a column, which is what
-     * centred means when a nav rail takes the left edge.
+     * Centred in its pane, the space beside the rail, and wide enough there for two columns: the drop
+     * area stands beside the title rather than under it.
      */
     const box = (await stage.boundingBox())!;
-    expect(box.width).toBeLessThanOrEqual(640);
-    const viewport = page.viewportSize()!;
-    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(60);
+    const pane = (await stage.locator("xpath=..").boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - (pane.x + pane.width / 2))).toBeLessThan(2);
+    const title = (await stage.getByRole("heading", { level: 1 }).boundingBox())!;
+    const drop = (await stage.getByTestId("library-start-drop").boundingBox())!;
+    expect(drop.x, "the drop area is under the title, not beside it").toBeGreaterThan(title.x + title.width / 2);
 
     // Exactly one title. A tie between two headings is what the hierarchy gate reads as
     // two, and this stage's own name is on the rail.

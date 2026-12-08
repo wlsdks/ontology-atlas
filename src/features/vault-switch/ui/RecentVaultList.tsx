@@ -1,6 +1,6 @@
 import { AlertTriangle, Building2, Code2, Folder, HardDrive, Search, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
@@ -21,6 +21,7 @@ import {
 } from '../lib/recent-vault-row';
 import { useRecentVaultReachability } from '../model/use-recent-vault-reachability';
 import { MissingFolderGroup } from './MissingFolderGroup';
+import { useForgetMissing } from './use-forget-missing';
 
 /**
  * The known folders, each stating what it holds and whether it opens. One component for the
@@ -71,31 +72,9 @@ export function RecentVaultList({
    */
   const [nowMs] = useState(() => Date.now());
   const listRef = useRef<HTMLDivElement | null>(null);
-  /* After the last missing folder is forgotten, focus lands on the list's first control. */
-  const refocusAfterForget = useRef(false);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
-  useEffect(() => {
-    if (!refocusAfterForget.current) return;
-    refocusAfterForget.current = false;
-    if (missing.length > 0) return;
-    listRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
-  }, [missing.length]);
-  const forgetMissing = useCallback(
-    (record: LocalFsHandleRecord) => {
-      refocusAfterForget.current = true;
-      onForget(record);
-    },
-    [onForget],
-  );
-  const forgetAllMissing = useCallback(
-    (all: readonly LocalFsHandleRecord[]) => {
-      refocusAfterForget.current = true;
-      if (onForgetAll) onForgetAll(all);
-      else for (const record of all) onForget(record);
-    },
-    [onForget, onForgetAll],
-  );
+  const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingCount: missing.length, onForget, onForgetAll });
 
   /* Nothing is drawn until the probe answers, so the first frame is the real shape. */
   if (!reachability || rows.length === 0) return null;
