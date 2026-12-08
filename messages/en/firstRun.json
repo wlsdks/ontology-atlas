@@ -1,12 +1,9 @@
 {
-  "eyebrow": "Get started",
-  "title": "Open a Markdown folder and see it as a map",
-  "subtitle": "Open a folder of Markdown files on this Mac and Atlas draws its concepts as a map. The files stay on this Mac and Atlas does not upload them; a coding agent you connect later may send prompts and context to its own provider.",
+  "title": "See a Markdown folder as a map",
+  "subtitle": "Atlas draws the concepts written in your files.",
   "newTitle": "New",
-  "newBody": "Code, FDE, or an empty ontology folder.",
   "openShortTitle": "Open",
   "openTitle": "Open a folder",
-  "openBody": "A recent folder, or browse.",
   "mergedBody": "Git commits and PRs. No folder needed.",
   "busy": "Opening folder…",
   "errorFallback": "Could not open the folder. Try again.",
@@ -15,5 +12,21 @@
   "errorPathMissing": "That folder is gone. It looks like it was moved or deleted. Pick another one.",
   "errorGrantNeeded": "After this update, choose your ontology folder once to confirm access. Your documents are still there.",
   "errorPermissionDenied": "macOS is protecting the folder “{folder}”. Allow Ontology Atlas in System Settings under Privacy & Security, then Files and Folders, and open it again.",
-  "errorPermissionDeniedThisFolder": "this one"
+  "errorPermissionDeniedThisFolder": "this one",
+  "trustSentence": "Your files stay on this Mac and Atlas uploads nothing. A coding agent you connect may send questions to its own provider.",
+  "browseBody": "Pick a Markdown folder you already have.",
+  "recentNote": "Folders you open gather here; pick one to see its map on the right.",
+  "stage": {
+    "lastMap": "last map · {when}",
+    "tip": "Pick a folder in the list to see its map",
+    "noPicture": "Its map shows here after it opens once more",
+    "legend": "Concepts by kind"
+  },
+  "example": {
+    "title": "How files become a map",
+    "body": "The kind in the info block at the top of a file sets its shape",
+    "badge": "Example",
+    "domainName": "payments",
+    "capabilityName": "refund"
+  }
 }

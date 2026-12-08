@@ -3,6 +3,7 @@
 import { idbDel, idbGet, idbSet } from '@/shared/lib/vault-folder/idb-kv';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import type { VaultMapSummary } from '@/shared/lib/vault-folder/map-summary/map-summary';
 import type { LocalFsHandleRecord } from '../model/local-fs-handle-record';
 
 export const CURRENT_LOCAL_FS_HANDLE_ID = 'current';
@@ -90,6 +91,7 @@ export async function deleteLocalFsHandle(
   return queueHandleWrite(() => idbDel(recordKey(id)));
 }
 
+/** Removes a folder from the list; its map picture leaves with it, from the current record too. */
 export async function forgetRecentLocalFsHandle(
   record: LocalFsHandleRecord,
 ): Promise<void> {
@@ -101,6 +103,11 @@ export async function forgetRecentLocalFsHandle(
       RECENT_KEY,
       existing.filter((item) => recordIdentity(item) !== identity),
     );
+    const current = await idbGet<LocalFsHandleRecord>(recordKey(CURRENT_LOCAL_FS_HANDLE_ID));
+    if (current?.mapSummary && recordIdentity(current) === identity) {
+      const { mapSummary: _forgotten, ...kept } = current;
+      await idbSet(recordKey(CURRENT_LOCAL_FS_HANDLE_ID), kept);
+    }
   });
 }
 
@@ -118,7 +125,7 @@ export async function touchLocalFsHandle(
 
 /** Writes folder contents to both the record and its recent entry, which different screens read; no-op without a record. */
 export async function recordLocalFsHandleContents(
-  contents: { docCount: number; conceptCount: number; folderKind: 'code' | 'fde' | null },
+  contents: { docCount: number; conceptCount: number; folderKind: 'code' | 'fde' | null; mapSummary: VaultMapSummary },
   id: string = CURRENT_LOCAL_FS_HANDLE_ID,
 ): Promise<void> {
   return queueHandleWrite(async () => {
@@ -129,6 +136,7 @@ export async function recordLocalFsHandleContents(
       docCount: contents.docCount,
       conceptCount: contents.conceptCount,
       folderKind: contents.folderKind ?? undefined,
+      mapSummary: contents.mapSummary,
       countedAt: Date.now(),
     };
     await idbSet(recordKey(id), next);

@@ -279,7 +279,7 @@
   },
   "start": {
     "title": "添加你已有的文档",
-    "body": "{agent} 会阅读你的来源并撰写 Wiki 页面。页面中的每句话都注明出自哪个来源。",
+    "body": "{agent} 阅读资料并撰写 Wiki，每句话都注明出自哪个资料。",
     "agentFallback": "你的编码智能体",
     "bodyWikiOnly": "此文件夹有 Wiki 页面，但还没有来源。添加这些页面依据的文档，每个论断就能引用一个来源。",
     "where": "Wiki 只列出“{folder}”文件夹中 sources 文件夹里的文件。你也可以在 {fileManagerName} 中把文件放进去。",
@@ -292,7 +292,7 @@
     "drop": {
       "title": "拖放文件或文件夹即可复制到 sources 文件夹",
       "or": "或",
-      "formats": "PDF、Word、Excel、PowerPoint、文本或任何其他格式，均按原样复制。",
+      "formats": "任何格式都按原样复制。",
       "over": "松开即复制到 sources 文件夹",
       "copying": "正在复制到 sources 文件夹 · {done, number}/{total, number}",
       "failed": "{count, number} 个文件无法复制：{reason}。请重新拖入，或点按“添加文件”。",
@@ -309,7 +309,7 @@
   "found": {
     "title": "此文件夹中有 {count, number} 份文档可以用作资料",
     "titleTruncated": "此文件夹中有超过 {count, number} 份文档可以用作资料",
-    "where": "Wiki 只读取 sources 文件夹中的文件。这些文档在它之外，复制到 sources 文件夹后才会成为资料。原文件保持不变 · {folderCounts}",
+    "where": "它们在 sources 文件夹之外，复制进来才会成为资料。原文件保持不变 · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {复制为资料} other {将全部 # 份复制为资料}}",
     "choose": "选择后复制"

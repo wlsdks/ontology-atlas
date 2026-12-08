@@ -1,0 +1,24 @@
+/*
+ * The first-run door (`src/views/first-run/`) and its map stage (`src/shared/ui/marks/folder-map-stage/`).
+ * Two Plotter surfaces: the pane one step above the window, the stage recessed below it, so the
+ * map reads as a well the list looks into. The stage's marks are warm neutral ink only: state
+ * changes the ink, never the hue.
+ */
+@layer base {
+  :root {
+    --door-pane-surface: #151514;
+    --door-stage-surface: #0f0f0e;
+    --door-stage-grid-dot: rgba(255, 255, 255, 0.055);
+    --door-stage-node: var(--color-text-tertiary);
+    --door-stage-ink: var(--color-text-primary);
+    --door-stage-edge: rgba(233, 231, 224, 0.2);
+    --door-stage-edge-main: rgba(233, 231, 224, 0.36);
+    --door-stage-edge-relation: rgba(233, 231, 224, 0.1);
+    --door-stage-light-a50: rgba(243, 242, 238, 0.5);
+    --door-stage-light-a24: rgba(243, 242, 238, 0.24);
+    --door-stage-light-a10: rgba(243, 242, 238, 0.1);
+    --door-stage-light-a0: rgba(243, 242, 238, 0);
+    /* The pane holds a five-row list and three starter cards; the stage takes the rest. */
+    --door-pane-width: clamp(440px, 40vw, 520px);
+  }
+}

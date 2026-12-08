@@ -92,5 +92,8 @@
     "others": "其他文件夹",
     "statDocs": "篇文档",
     "statConcepts": "个概念"
+  },
+  "door": {
+    "contents": "概念 {concepts} · 文档 {docs}"
   }
 }

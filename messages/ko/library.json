@@ -279,7 +279,7 @@
   },
   "start": {
     "title": "가지고 있는 자료를 넣으세요",
-    "body": "{agent}가 자료를 읽고 위키 문서를 써요. 위키 문서의 문장마다 어느 자료에서 왔는지 적혀 있어요.",
+    "body": "{agent}가 자료를 읽고 위키를 써요. 문장마다 출처 자료가 남아요.",
     "agentFallback": "코딩 에이전트",
     "bodyWikiOnly": "이 폴더에는 위키 문서는 있지만 자료가 아직 없어요. 위키 문서의 바탕이 된 문서를 넣으면 문장마다 어느 자료에서 왔는지 적을 수 있어요.",
     "where": "위키에는 「{folder}」 폴더 안 sources 폴더의 파일만 나와요. {fileManagerName}에서 직접 넣어도 돼요.",
@@ -292,7 +292,7 @@
     "drop": {
       "title": "파일이나 폴더를 끌어다 놓으면 sources 폴더로 복사해요",
       "or": "또는",
-      "formats": "PDF, Word, Excel, PowerPoint, 텍스트 등 어떤 형식이든 바꾸지 않고 그대로 복사해요.",
+      "formats": "어떤 형식이든 바꾸지 않고 그대로 복사해요.",
       "over": "놓으면 sources 폴더로 복사해요",
       "copying": "sources 폴더로 복사하는 중 · {done, number}/{total, number}",
       "failed": "{count, number}개를 복사하지 못했어요: {reason}. 다시 끌어다 놓거나 「파일 넣기」를 누르세요.",
@@ -309,7 +309,7 @@
   "found": {
     "title": "이 폴더에 자료로 쓸 만한 문서가 {count, number}개 있어요",
     "titleTruncated": "이 폴더에 자료로 쓸 만한 문서가 {count, number}개 넘게 있어요",
-    "where": "위키는 sources 폴더 안의 파일만 읽어요. 이 문서들은 그 밖에 있어서, sources 폴더로 복사해야 자료가 돼요. 원본은 그대로 둬요 · {folderCounts}",
+    "where": "sources 폴더 밖에 있어서 복사해야 자료가 돼요. 원본은 그대로 둬요 · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {자료로 복사} other {#개 모두 자료로 복사}}",
     "choose": "골라서 복사"

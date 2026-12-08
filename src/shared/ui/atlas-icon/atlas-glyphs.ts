@@ -163,6 +163,27 @@ export const ATLAS_GLYPHS = {
     ],
     points: [],
   },
+  code: {
+    metaphor: "a project between code brackets",
+    strokes: [{ d: "M7.25 5 2.75 10l4.5 5M12.75 5l4.5 5-4.5 5" }, { d: hexagon(10, 10, 2.25) }],
+    points: [],
+  },
+  empty: {
+    metaphor: "a project still to be drawn, with room to add",
+    // Twelve dashes close evenly on a hexagon of side 7: 12 × (1.75 + 1.75) is its perimeter.
+    strokes: [{ d: hexagon(10, 10, 7), dash: "1.75 1.75" }, { d: "M10 7.25v5.5M7.25 10h5.5" }],
+    points: [],
+  },
+  folder: {
+    metaphor: "a folder seen from the side",
+    strokes: [{ d: "M2.75 6.25a2 2 0 0 1 2-2h3.1l1.9 2.1h5.5a2 2 0 0 1 2 2v6.4a2 2 0 0 1-2 2H4.75a2 2 0 0 1-2-2z" }],
+    points: [],
+  },
+  lock: {
+    metaphor: "a closed lock: nothing leaves",
+    strokes: [{ d: roundedRect(4.25, 9, 11.5, 8.25, 2) }, { d: "M6.75 9V6.75a3.25 3.25 0 0 1 6.5 0V9" }],
+    points: [],
+  },
 } as const satisfies Record<string, AtlasGlyph>;
 
 export type AtlasIconName = keyof typeof ATLAS_GLYPHS;

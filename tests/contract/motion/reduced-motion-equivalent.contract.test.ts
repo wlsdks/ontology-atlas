@@ -13,6 +13,10 @@ const CSS = readGlobalCss();
 const READING_MARK_STILL =
   "Part of the ontology reading mark in a WaitStage, declared only inside no-preference. Under reduced motion the constellation stands drawn and settled with one relation lit and the hub's halo at rest; the stage's title carries the wait. ontology-reading-mark.test.tsx checks the still frame.";
 
+/** Every part of the door's map stage shares one reduced equivalent: the finished still frame. */
+const DOOR_STAGE_STILL =
+  "Part of the door's map stage, declared only inside no-preference. Under reduced motion the folder's map stands drawn with one relation lit and the hub's halo at rest, and a swapped map is replaced at once; the caption and legend carry the facts. door-map-stage.spec.ts checks the still frame.";
+
 /**
  * Animated classes are extracted from the CSS; any not mentioned in the reduced block must be recorded
  * here with its reason, so a new surface defaults to red.
@@ -29,6 +33,14 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
   "motion-reading-trace": READING_MARK_STILL,
   "motion-reading-ring": READING_MARK_STILL,
   "motion-reading-star": READING_MARK_STILL,
+  "motion-door-stage-node": DOOR_STAGE_STILL,
+  "motion-door-stage-edge": DOOR_STAGE_STILL,
+  "motion-door-stage-label": DOOR_STAGE_STILL,
+  "motion-door-stage-layer-out": DOOR_STAGE_STILL,
+  "motion-door-stage-pulse": DOOR_STAGE_STILL,
+  "motion-door-stage-trace": DOOR_STAGE_STILL,
+  "motion-door-stage-ring": DOOR_STAGE_STILL,
+  "motion-door-stage-halo": DOOR_STAGE_STILL,
   "map-wait-orbit": "The loading scene's decorative orbit travel stops under reduced motion. The stationary planes, core, live status, and return action remain; map-navigation-wait.spec.ts checks every orbit's animation and transform.",
   "atlas-waiting-mark":
     "The native character remains visible beside the parent's unchanged status and Stop action; reduced motion removes the decorative frame steps and hops.",
