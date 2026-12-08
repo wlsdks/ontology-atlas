@@ -23,7 +23,7 @@
   "guidesOff": "关",
   "launchLabel": "打开 Atlas 时",
   "launchCaption": "打开 Atlas 时从哪个本体文件夹开始。",
-  "launchKeywords": "启动, 打开, 上次的文件夹, 恢复",
+  "launchKeywords": "启动 打开 上次的文件夹 恢复　startup launch last folder restore",
   "launch": {
     "several": "多个时询问",
     "last": "上次的文件夹",

@@ -21,9 +21,9 @@
   "guidesAutoLabel": "フォルダーの案内を自動表示",
   "guidesOn": "オン",
   "guidesOff": "オフ",
-  "launchLabel": "Atlas を開いたとき",
-  "launchCaption": "Atlas を開いたときにどのオントロジーフォルダーから始めるかを決めます。",
-  "launchKeywords": "起動, 開始, 前回のフォルダー, 復元",
+  "launchLabel": "Atlasを開いたとき",
+  "launchCaption": "Atlasを開いたときにどのオントロジーフォルダーから始めるかを決めます。",
+  "launchKeywords": "起動 開始 前回のフォルダー 復元　startup launch last folder restore",
   "launch": {
     "several": "複数なら選ぶ",
     "last": "前回のフォルダー",
