@@ -32,7 +32,7 @@ export function FlowKey({ contents, held, onHover, onHold, left }: {
   onHold: (basis: Basis | null) => void;
 }) {
   const t = useTranslations('organization');
-  const word = (basis: Basis) => (basis === 'written' ? t('map.onPaper') : t(basis));
+  const word = (basis: Basis) => t(basis);
   return (
     <div
       data-testid="flow-key"

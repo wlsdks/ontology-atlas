@@ -54,6 +54,15 @@ export const WEBSITE_ONLY_ROUTES: readonly string[] = ["/ko/download/", "/ko/sam
 export const APP_AUDITED_ROUTES = AUDITED_ROUTES.filter((route) => !WEBSITE_ONLY_ROUTES.includes(route));
 
 /**
+ * The FDE screens. A code folder sends these addresses to its map, so the app specs measure them in
+ * an organization folder (`design-audits/organization-audit-window.ts`).
+ */
+export const ORGANIZATION_ROUTES: readonly string[] = ["/ko/organization/", "/ko/flow/", "/ko/measures/", "/ko/today/", "/ko/deliverables/"];
+
+/** `APP_AUDITED_ROUTES` that open in a code folder. */
+export const CODE_FOLDER_ROUTES = APP_AUDITED_ROUTES.filter((route) => !ORGANIZATION_ROUTES.includes(route));
+
+/**
  * **Routes deliberately not measured, with the reason.**
  *
  * The key is the route pattern relative to `app/[locale]/` (the contract test above

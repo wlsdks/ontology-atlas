@@ -10,3 +10,4 @@ What public routes share; the `-` keeps the route generator from reading it as a
 - `build-facts.ts` is what only the build machine can answer about a page (the words it reads, Git dates,
   the sample's size, the changelog). The prerender answers and records; the browser replays the record.
 - `guide-chapter.ts`, `GuideChapterView.tsx` and `ScreenTitle.tsx` are the guide's loader and views.
+- `OrganizationOnly.tsx` wraps the screens only an organization folder has: in the app a codebase folder moves to its map, the website gets the not-found screen.

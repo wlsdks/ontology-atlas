@@ -18,5 +18,7 @@ export interface LocalFsHandleRecord {
   docCount?: number;
   /** The map's census (`MAP_CONCEPT_KINDS`). */
   conceptCount?: number;
+  /** `code` or `fde` from the same read; absent for an empty folder or an older record. */
+  folderKind?: 'code' | 'fde';
   countedAt?: number;
 }

@@ -11,8 +11,11 @@ test("just start writes the chosen starter into the new folder and says where", 
   });
   await page.goto("/en/?guides=off", { waitUntil: "domcontentloaded" });
 
-  await page.getByTestId("first-run-just-start").click();
+  // New → Empty → what it holds → where it goes.
+  await page.getByTestId("first-run-new").click();
+  await page.getByTestId("first-run-empty").click();
   await page.getByTestId("first-run-shape-both").click();
+  await page.getByTestId("first-run-just-start").click();
   await expect(page.getByTestId("app-nav-rail")).toBeVisible({ timeout: 60_000 });
 
   const files = await page.evaluate(() =>
@@ -47,9 +50,10 @@ test("starting from a code project shows where the folder goes, then opens it in
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, writable: true });
   await page.goto("/en/?guides=off", { waitUntil: "domcontentloaded" });
 
-  // The code door leads the first run; the other doors stay beneath it.
-  const doors = page.locator("main button[data-testid^='first-run-']");
-  await expect(doors.first()).toHaveAttribute("data-testid", "first-run-code-project");
+  // Code leads the New step; FDE and Empty stay beneath it.
+  await page.getByTestId("first-run-new").click();
+  const kinds = page.locator("main button[data-testid='first-run-code-project'], main button[data-testid='first-run-organization'], main button[data-testid='first-run-empty']");
+  await expect(kinds.first()).toHaveAttribute("data-testid", "first-run-code-project");
 
   await page.getByTestId("first-run-code-project").click();
   await expect(page.getByTestId("build-from-code-path")).toHaveText(`${DESKTOP_VAULT_ROOT}/atlas`);

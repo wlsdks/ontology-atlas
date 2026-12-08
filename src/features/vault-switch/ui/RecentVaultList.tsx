@@ -1,4 +1,4 @@
-import { AlertTriangle, Folder, HardDrive, Search } from 'lucide-react';
+import { AlertTriangle, Building2, Code2, Folder, HardDrive, Search, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -8,9 +8,12 @@ import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { MOTION } from '@/shared/motion';
+import { IconButton } from '@/shared/ui/controls/controls';
 import {
   buildRecentVaultRows,
   canOpenReachability,
+  displayFolderPath,
+  staleCountAge,
   partitionRecentVaultRows,
   type RecentVaultReachability,
   type RecentVaultRow,
@@ -110,17 +113,27 @@ export function RecentVaultList({
           className,
         )}
       >
-        {listed.map((row, index) => (
+        {listed.map((row, index) => wide ? (
+          <WideRecentVaultRow
+            key={row.key}
+            row={row}
+            nowMs={nowMs}
+            busy={busy}
+            divided={index > 0}
+            onOpen={onOpen}
+            onForget={onForget}
+            onLocate={onLocate}
+            t={t}
+          />
+        ) : (
           <RecentVaultRowView
             key={row.key}
             row={row}
             nowMs={nowMs}
             busy={busy}
             divided={index > 0}
-            wrapName={wide}
             onOpen={onOpen}
             onForget={onForget}
-            onLocate={onLocate}
             t={t}
           />
         ))}
@@ -161,12 +174,18 @@ function noticeFor(
   }
 }
 
-function RecentVaultRowView({
+const KIND_ICON = { code: Code2, fde: Building2 } as const;
+
+/**
+ * The chooser's row, read like a table: the kind's mark, name and kind, the path under it, what it
+ * holds and when it was open in a right column, and a remove mark in one fixed column. The whole
+ * row opens, so no Open label competes with the name.
+ */
+function WideRecentVaultRow({
   row,
   nowMs,
   busy,
   divided,
-  wrapName,
   onOpen,
   onForget,
   onLocate,
@@ -176,7 +195,6 @@ function RecentVaultRowView({
   nowMs: number;
   busy: boolean;
   divided: boolean;
-  wrapName: boolean;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
   onLocate?: () => void;
@@ -186,26 +204,20 @@ function RecentVaultRowView({
   const age = computeEditAge(row.lastAccessedAt, nowMs);
   const openedLabel = t('openedAgo', { when: t(`age.${age.key}`, { count: age.count }) });
   const contents = row.counts
-    ? t('contents', {
-        docs: row.counts.docCount,
-        concepts: row.counts.conceptCount,
-      })
+    ? t('contents', { docs: row.counts.docCount, concepts: row.counts.conceptCount })
     : t('contentsUncounted');
-  /*
-   * The count carries its own age: `openRecent` writes `lastAccessedAt` before loading, so a
-   * refused folder can show old counts beside "opened just now". Shown only when the ages differ.
-   */
-  const countedAge = row.counts ? computeEditAge(row.counts.countedAt, nowMs) : null;
-  const countedLabel =
-    countedAge && countedAge.key !== age.key
-      ? t('countedAgo', { when: t(`age.${countedAge.key}`, { count: countedAge.count }) })
-      : null;
+  const countedAge = staleCountAge(row, nowMs);
+  const countedLabel = countedAge
+    ? t('countedAgo', { when: t(`age.${countedAge.key}`, { count: countedAge.count }) })
+    : null;
   const notice = noticeFor(row.reachability, t);
   const openable = canOpenReachability(row.reachability);
-  const compactNotice = wrapName && !openable;
-  /* The accessible name carries the facts, or a screen reader hears only the bare name. */
+  const KindIcon = row.kind ? KIND_ICON[row.kind] : Folder;
+  const forgettable = !(row.isCurrent && openable);
   const openAriaLabel = [
     t('openFolder', { name: row.name }),
+    row.kind ? t(`kind.${row.kind}`) : null,
+    row.isCurrent ? t('lastOpenBadge') : null,
     row.path,
     contents,
     countedLabel,
@@ -219,44 +231,201 @@ function RecentVaultRowView({
     <>
       <span
         className={cn(
-          'flex shrink-0 items-center justify-center rounded-chip',
-          wrapName ? 'h-8 w-8' : 'h-7 w-7',
-          wrapName
-            ? openable
-              ? 'bg-[color:var(--color-indigo-a08)] text-[color:var(--color-indigo-text-soft)]'
-              : 'text-[color:var(--color-text-tertiary)]'
-            : notice?.danger
-            ? 'border-[color:var(--color-danger-a32)] text-[color:var(--color-danger-text)]'
-            : 'border-[color:var(--color-divider)] text-[color:var(--color-text-tertiary)]',
-          !wrapName && 'border',
+          'flex size-8 shrink-0 items-center justify-center rounded-chip bg-[color:var(--color-overlay-1)]',
+          openable ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
         )}
       >
-        {wrapName ? <Folder size={ICON_SIZE.md} aria-hidden /> : <HardDrive size={ICON_SIZE.sm} aria-hidden />}
+        <KindIcon size={ICON_SIZE.md} aria-hidden />
+      </span>
+      <span className="grid min-w-0 gap-0.5">
+        {/* A name is the folder's identity, so it wraps rather than losing its end. */}
+        <span className="flex min-w-0 items-center gap-2">
+          <span data-testid="recent-vault-name" className="min-w-0 break-all text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+            {row.name}
+          </span>
+          {row.kind ? (
+            <span data-testid="recent-vault-kind" data-kind={row.kind} className="shrink-0 rounded-micro border border-[color:var(--color-border-soft)] px-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
+              {t(`kind.${row.kind}`)}
+            </span>
+          ) : null}
+        </span>
+        {row.path ? (
+          <span title={row.path} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
+            {displayFolderPath(row.path)}
+          </span>
+        ) : null}
+        {notice ? (
+          <span
+            data-testid={`recent-vault-notice-${row.reachability}`}
+            className={cn(
+              'mt-0.5 flex items-start gap-1.5 text-label leading-label',
+              notice.danger ? 'text-[color:var(--color-danger-text)]' : 'text-[color:var(--color-amber-source-text-a85)]',
+            )}
+          >
+            <notice.Icon size={ICON_SIZE.sm} aria-hidden className="mt-px shrink-0" />
+            <span className="min-w-0">{openable ? notice.text : t(`state.${row.reachability}Short`)}</span>
+          </span>
+        ) : null}
+      </span>
+      {/* What is inside and when it was open: one right-aligned column, so rows compare at a glance. */}
+      <span className="hidden shrink-0 justify-items-end gap-0.5 text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)] sm:grid">
+        <span>
+          {contents}
+          {countedLabel ? <span className="text-[color:var(--color-text-quaternary)]"> ({countedLabel})</span> : null}
+        </span>
+        <span className="text-[color:var(--color-text-quaternary)]">{openedLabel}</span>
+      </span>
+    </>
+  );
+  // The right padding keeps the actions laid over the row clear of the facts column.
+  const rowClass = cn(
+    'grid w-full min-w-0 grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 py-3 pl-4',
+    !openable && onLocate ? 'pr-32' : 'pr-12',
+  );
+
+  return (
+    // Removing a row slides the rest up instead of jumping.
+    <motion.div
+      layout={reducedMotion ? false : 'position'}
+      initial={false}
+      transition={MOTION.settle}
+      data-testid="recent-vault-row"
+      data-reachability={row.reachability}
+      data-current={row.isCurrent ? 'true' : 'false'}
+      className={cn('relative min-w-0', divided && 'border-t border-[color:var(--color-border-soft)]')}
+    >
+      {openable ? (
+        <button
+          type="button"
+          data-testid="recent-vault-open"
+          onClick={() => onOpen(row.record)}
+          disabled={busy}
+          aria-label={openAriaLabel}
+          className={controlClass({ shape: 'row', stacked: true, hoverSurface: 'lift', className: cn(rowClass, 'border-0') })}
+        >
+          {body}
+        </button>
+      ) : (
+        <div className={rowClass}>{body}</div>
+      )}
+      {/* Over the row's right edge, so the row's hover reaches under them and every row lines up. */}
+      <div className="absolute inset-y-0 right-3 flex items-center gap-1">
+      {!openable && onLocate ? (
+        <button
+          type="button"
+          data-testid="recent-vault-locate"
+          onClick={onLocate}
+          disabled={busy}
+          aria-label={[t('locateFolder', { name: row.name }), row.path].filter(Boolean).join(' · ')}
+          className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', className: 'shrink-0 justify-center rounded-micro' })}
+        >
+          {t('locate')}
+        </button>
+      ) : null}
+      {/* One fixed column for removing; the folder last open keeps the space empty. */}
+      {forgettable ? (
+        <IconButton
+          data-testid="recent-vault-forget"
+          label={[t('forgetFolder', { name: row.name }), row.path].filter(Boolean).join(' · ')}
+          size="sm"
+          tone="muted"
+          onClick={() => onForget(row.record)}
+          disabled={busy}
+          className="shrink-0"
+        >
+          <X size={ICON_SIZE.sm} aria-hidden />
+        </IconButton>
+      ) : (
+        <span aria-hidden className="size-6 shrink-0" />
+      )}
+      </div>
+    </motion.div>
+  );
+}
+
+/** The switcher's compact row: the whole row opens, and Remove sits over its top-right corner. */
+function RecentVaultRowView({
+  row,
+  nowMs,
+  busy,
+  divided,
+  onOpen,
+  onForget,
+  t,
+}: {
+  row: RecentVaultRow;
+  nowMs: number;
+  busy: boolean;
+  divided: boolean;
+  onOpen: (record: LocalFsHandleRecord) => void;
+  onForget: (record: LocalFsHandleRecord) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const age = computeEditAge(row.lastAccessedAt, nowMs);
+  const openedLabel = t('openedAgo', { when: t(`age.${age.key}`, { count: age.count }) });
+  const contents = row.counts
+    ? t('contents', {
+        docs: row.counts.docCount,
+        concepts: row.counts.conceptCount,
+      })
+    : t('contentsUncounted');
+  const countedAge = staleCountAge(row, nowMs);
+  const countedLabel = countedAge
+    ? t('countedAgo', { when: t(`age.${countedAge.key}`, { count: countedAge.count }) })
+    : null;
+  const notice = noticeFor(row.reachability, t);
+  const openable = canOpenReachability(row.reachability);
+  const KindIcon = row.kind ? KIND_ICON[row.kind] : HardDrive;
+  /* The accessible name carries the facts, or a screen reader hears only the bare name. */
+  const openAriaLabel = [
+    t('openFolder', { name: row.name }),
+    row.kind ? t(`kind.${row.kind}`) : null,
+    row.path,
+    contents,
+    countedLabel,
+    openedLabel,
+    notice?.text,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const body = (
+    <>
+      <span
+        className={cn(
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-chip border',
+          notice?.danger
+            ? 'border-[color:var(--color-danger-a32)] text-[color:var(--color-danger-text)]'
+            : 'border-[color:var(--color-divider)] text-[color:var(--color-text-tertiary)]',
+        )}
+      >
+        <KindIcon size={ICON_SIZE.sm} aria-hidden />
       </span>
       <span className="min-w-0">
         <span className="flex min-w-0 items-baseline gap-1.5">
-          <span data-testid="recent-vault-name" className={cn("min-w-0 text-[color:var(--color-text-primary)]", wrapName ? "break-all text-body-lg font-[var(--font-weight-emphasis)]" : "truncate text-body font-[var(--font-weight-signature)]")}>
+          <span data-testid="recent-vault-name" className="min-w-0 truncate text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
             {row.name}
           </span>
+          {row.kind ? (
+            <span data-testid="recent-vault-kind" data-kind={row.kind} className="shrink-0 self-center rounded-micro border border-[color:var(--color-border-soft)] px-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
+              {t(`kind.${row.kind}`)}
+            </span>
+          ) : null}
           {row.isCurrent ? (
-            <span className="shrink-0 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
+            <span className="shrink-0 text-label leading-label text-[color:var(--color-text-quaternary)]">
               {t('lastOpenBadge')}
             </span>
           ) : null}
-          {/* The compact "Open" wears the chip face; it is a label, hidden from the accessibility tree. */}
-          {openable ? (
+          {/* The "Open" label shows only where no "Remove" chip takes the corner. */}
+          {openable && row.isCurrent ? (
             <span
-              aria-hidden={wrapName ? undefined : true}
-              className={
-                wrapName
-                  ? 'ml-auto shrink-0 text-label text-[color:var(--color-text-tertiary)]'
-                  : controlClass({
-                      shape: 'chip',
-                      size: 'xs',
-                      tone: 'muted',
-                      className: 'pointer-events-none ml-auto shrink-0 justify-center rounded-micro',
-                    })
-              }
+              aria-hidden
+              className={controlClass({
+                shape: 'chip',
+                size: 'xs',
+                tone: 'muted',
+                className: 'pointer-events-none ml-auto shrink-0 justify-center rounded-micro',
+              })}
             >
               {t('open')}
             </span>
@@ -277,25 +446,22 @@ function RecentVaultRowView({
           <span className="tabular-nums">{openedLabel}</span>
         </span>
         {row.path ? (
-          <span title={row.path} className={cn('mt-1 block text-label text-[color:var(--color-text-tertiary)]', wrapName ? 'truncate' : 'break-words font-mono leading-body')}>
-            {row.path}
+          <span title={row.path} className="mt-1 block break-words font-mono text-label leading-body text-[color:var(--color-text-tertiary)]">
+            {displayFolderPath(row.path)}
           </span>
         ) : null}
         {notice ? (
           <span
             data-testid={`recent-vault-notice-${row.reachability}`}
-            title={compactNotice ? notice.text : undefined}
             className={cn(
               'mt-1 flex items-start gap-1.5 text-label leading-body',
-              compactNotice
-                ? 'text-[color:var(--color-text-secondary)]'
-                : notice.danger
+              notice.danger
                 ? 'text-[color:var(--color-danger-text)]'
                 : 'text-[color:var(--color-amber-source-text-a85)]',
             )}
           >
             <notice.Icon size={ICON_SIZE.sm} aria-hidden className="mt-0.5 shrink-0" />
-            <span className="min-w-0">{compactNotice ? t(`state.${row.reachability}Short`) : notice.text}</span>
+            <span className="min-w-0">{notice.text}</span>
           </span>
         ) : null}
       </span>
@@ -304,24 +470,18 @@ function RecentVaultRowView({
 
   // The wrapper draws the divider; repeating it here doubles the hairline.
   const rowClass = cn(
-    'grid min-w-0 gap-3',
-    wrapName
-      ? 'w-full grid-cols-[32px_minmax(0,1fr)] items-center px-4 py-4 sm:w-auto sm:flex-1'
-      : 'grid-cols-[28px_1fr] px-3 py-2.5',
+    'grid min-w-0 grid-cols-[28px_1fr] gap-3 px-3 py-2.5',
     // Space kept clear for the action chip laid over the top-right corner. The token binds
     // the reserve to the chip's promoted touch width so the two cannot drift apart.
-    !wrapName && (!row.isCurrent || !openable) && 'pr-[var(--recent-vault-action-reserve)]',
+    (!row.isCurrent || !openable) && 'pr-[var(--recent-vault-action-reserve)]',
   );
 
   return (
-    <motion.div
-      layout={wrapName && !reducedMotion ? 'position' : false}
-      initial={false}
-      transition={MOTION.settle}
+    <div
       data-testid="recent-vault-row"
       data-reachability={row.reachability}
       data-current={row.isCurrent ? 'true' : 'false'}
-      className={cn('relative', wrapName && 'flex min-w-0 flex-wrap items-center gap-x-2 pr-4', divided && 'border-t border-[color:var(--color-border-soft)]')}
+      className={cn('relative', divided && 'border-t border-[color:var(--color-border-soft)]')}
     >
       {openable ? (
         <button
@@ -344,31 +504,9 @@ function RecentVaultRowView({
         /* A folder that cannot be opened is not a button; the row states why and offers forget. */
         <div className={rowClass}>{body}</div>
       )}
-      {!openable && onLocate ? (
-        <div className={wrapName ? 'mb-3 ml-15 flex shrink-0 sm:mb-0 sm:ml-0' : 'flex justify-start px-3 pb-2.5 pl-[52px]'}>
-          <button
-            type="button"
-            data-testid="recent-vault-locate"
-            onClick={onLocate}
-            disabled={busy}
-            aria-label={[t('locateFolder', { name: row.name }), row.path]
-              .filter(Boolean)
-              .join(' · ')}
-            /* `shape: 'chip'` carries only the height half of the touch floor; 44 is the floor. */
-            className={controlClass({
-              shape: 'chip',
-              size: wrapName ? 'md' : 'xs',
-              tone: 'secondary',
-              className: 'atlas-touch-floor-wide justify-center rounded-micro',
-            })}
-          >
-            {t('locate')}
-          </button>
-        </div>
-      ) : null}
       {/* No forget on the current folder; laid over the corner so rows keep equal height, clear of the name via the row's action reserve. */}
       {row.isCurrent && openable ? null : (
-      <div className={wrapName ? 'mb-3 flex shrink-0 sm:mb-0' : 'absolute right-2 top-2'}>
+      <div className="absolute right-2 top-2">
         <button
           type="button"
           data-testid="recent-vault-forget"
@@ -377,10 +515,10 @@ function RecentVaultRowView({
           aria-label={[t('forgetFolder', { name: row.name }), row.path]
             .filter(Boolean)
             .join(' · ')}
-          // The width half of the touch floor; see the note on the locate chip above.
+          // `shape: 'chip'` carries only the height half of the touch floor; this is the width half.
           className={controlClass({
             shape: 'chip',
-            size: wrapName ? 'md' : 'xs',
+            size: 'xs',
             tone: 'muted',
             className: 'atlas-touch-floor-wide justify-center rounded-micro',
           })}
@@ -389,6 +527,6 @@ function RecentVaultRowView({
         </button>
       </div>
       )}
-    </motion.div>
+    </div>
   );
 }

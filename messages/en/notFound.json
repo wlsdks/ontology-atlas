@@ -2,7 +2,10 @@
   "label": "404",
   "title": "Page not found",
   "body": "This page does not exist. The link may be outdated or a project may have been renamed. Choose where to go below.",
-  "findByProject": "Find by project search",
+  "appTitle": "No screen at this address",
+  "appBody": "The link may be old, or the folder open now has no such screen.",
+  "map": "Go to map",
+  "search": "Search",
   "home": "Home",
   "previous": "Previous screen"
 }

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, type ComponentProps, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
@@ -39,12 +39,13 @@ import {
 import { mappingShare } from "@/shared/lib/vault-document/mapping-share";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
-import { AGENTS_MODELS_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchRailTile } from "@/features/vault-switch";
 import { PickedCodeProjectDialog } from "@/views/first-run";
+import { NewFolderDialog } from "@/widgets/new-folder";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
@@ -292,12 +293,18 @@ function AppNavRailSlot() {
   const sourceOnly = desktopWithoutVault && sourceOnlyDestination;
   const shownDestinations = sourceOnly ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations;
   const railHidden = hidden || (!hydrated && isLocaleRoot(pathname)) || (desktopWithoutVault && !sourceOnlyDestination);
+  /* The switcher's New opens the New steps here: a feature cannot import the widget that holds them. */
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const openNewFolder = useCallback(() => setNewFolderOpen(true), []);
+  const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
+  /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
+  const landOnMap = useCallback(() => void navigate(DESTINATION_ADDRESS.map), [navigate]);
 
   return (
     <>
       <WorkRunRail
         meaningRunId={meaningRunId}
-        vaultSlot={desktopWithoutVault ? <NoVaultRailEntry /> : <VaultSwitchRailTile />}
+        vaultSlot={desktopWithoutVault ? <NoVaultRailEntry /> : <VaultSwitchRailTile onNew={openNewFolder} />}
         settingsSlot={utilityTier}
         hidden={railHidden}
         contextAddresses={
@@ -316,6 +323,7 @@ function AppNavRailSlot() {
       */}
       <ShellKeyboardSurfaces disabled={railHidden} />
       <PickedCodeProjectDialog />
+      <NewFolderDialog open={newFolderOpen} onClose={closeNewFolder} onCodeCreated={landOnMap} />
     </>
   );
 }

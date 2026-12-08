@@ -63,7 +63,7 @@ describe("ProjectForm save rejection focus", () => {
         </TaxonomyProvider>
       </IntlProvider>,
     );
-    fireEvent.click(screen.getAllByTestId("project-save-return")[0]);
+    fireEvent.click(screen.getByTestId("project-save"));
     const name = screen.getByLabelText(koMessages.settings.projectForm.fields.name);
     await waitFor(() => expect(name).toHaveFocus());
     expect(name).toHaveAttribute("aria-invalid", "true");

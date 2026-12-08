@@ -262,6 +262,7 @@
     "emptyHint": "一致する概念なし",
     "segmentAll": "すべて",
     "segmentRecent": "直近{days}日 · {count}",
+    "segmentRecentAll": "直近{days}日 · すべて",
     "segmentRecentAria": "マップを最近変更された概念に絞り込む",
     "windowChipAuto": "自動",
     "windowChipDays": "{days}日",

@@ -576,9 +576,11 @@ export function ProjectForm({
 
   return (
     /* `minmax(0,…)` keeps long content inside the frame; the 640px form width is a single column, not a sidebar track. */
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <div className={cn("grid grid-cols-1 gap-8", mode === "edit" ? "lg:grid-cols-[minmax(0,1fr)_260px]" : "max-w-[var(--measure-stage-column)]")}>
       {mode === "create" ? createForm : editForm}
 
+      {/* A new project's card preview and completeness score only restated the four fields beside them. */}
+      {mode === "edit" ? (
       <ProjectFormPreview
         mode={mode}
         values={values}
@@ -590,6 +592,7 @@ export function ProjectForm({
         categoryOptions={categoryOptions}
         statusOptions={statusOptions}
       />
+      ) : null}
     </div>
   );
 }
