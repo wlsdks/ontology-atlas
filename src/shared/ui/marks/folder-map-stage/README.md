@@ -16,6 +16,9 @@ facts.
   hidden below `lg`) composes nothing.
 - **A true first run:** `<KindExampleStage files={...} kindLabels={...} />`
   draws four example files, each beside the shape its `kind:` becomes.
+- **A true first run, FDE chosen:** `<SourceExampleStage lines={...} />` draws
+  sentences of a note or a mail, each with who said it and when, beside the
+  type of organization document that records it.
 - **A legend mark:** `<StageKindMark kind={kind} />` is the 14px shape, drawn
   in `currentColor`.
 
@@ -27,6 +30,7 @@ facts.
 | `folder-map-stage.tsx` | Draws the picture as SVG, keeping at most one leaving and one arriving map |
 | `stage-kind-mark.tsx` | The four kind silhouettes in stage tokens, and the legend mark |
 | `kind-example-stage.tsx` | The first-run example: file cards, leads, shapes |
+| `source-example-stage.tsx` | The first-run example of an organization folder: source sentences, leads, document types |
 | `app/styles/motion-door-stage.css` | All motion: entrance delays, the exit, the light's loop, pause and still rules |
 | `app/styles/door-stage-tokens.css` | Surfaces, inks, edge and light alphas, the pane width |
 

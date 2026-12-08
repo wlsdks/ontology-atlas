@@ -10,7 +10,7 @@ import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { findSeats } from '../model/find-seats';
-import { TypeGlyph } from './type-mark';
+import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 const SEAT_LIST_ID = 'organization-seat';
 /** A seat's height before it is measured: its title line and its unit line. */
@@ -152,7 +152,7 @@ export function MeetingSeatList({ seats, room, labelledBy, scrollerClassName, on
                   </span>
                   {seat.unit ? (
                     <span className="flex min-w-0 items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
-                      <TypeGlyph type="unit" />
+                      <OrganizationTypeGlyph type="unit" />
                       <span className="min-w-0 truncate">{seat.unit.title}</span>
                     </span>
                   ) : null}

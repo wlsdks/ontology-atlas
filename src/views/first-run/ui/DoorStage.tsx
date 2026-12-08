@@ -8,11 +8,17 @@ import { MAP_SUMMARY_KINDS, readVaultMapSummary, type MapSummaryKind } from '@/s
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { FolderMapStage } from '@/shared/ui/marks/folder-map-stage/folder-map-stage';
 import { KindExampleStage, type KindExampleFile } from '@/shared/ui/marks/folder-map-stage/kind-example-stage';
+import { SourceExampleStage, type SourceExampleLine } from '@/shared/ui/marks/folder-map-stage/source-example-stage';
 import { StageKindMark } from '@/shared/ui/marks/folder-map-stage/stage-kind-mark';
+import { ORGANIZATION_GLYPH_TYPES, OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 const EXAMPLE_PROJECT = 'shop';
 const EXAMPLE_ELEMENT = 'refund-handler';
 const EXAMPLE_ELEMENT_PATH = 'src/refund.ts';
+/** The types the organization example leads to, in the order its sentences stand. */
+const EXAMPLE_RECORD_TYPES = ['decision', 'commitment', 'system'] as const;
+/** Which example a true first run shows: how files become a map, or how sources become an organization's record. */
+export type DoorExample = 'map' | 'organization';
 
 function KindLegend({ counts }: { counts: Record<MapSummaryKind, number> | null }) {
   const tKinds = useTranslations('kinds');
@@ -34,16 +40,50 @@ function KindLegend({ counts }: { counts: Record<MapSummaryKind, number> | null 
  * The door's right half: the active recent folder's last map, or on a true first run the example
  * of how a file's `kind:` becomes a shape. The caption names what is drawn; the legend counts it.
  */
-export function DoorStage({ firstRun, record }: { firstRun: boolean; record: LocalFsHandleRecord | null }) {
+export function DoorStage({ firstRun, example = 'map', record }: { firstRun: boolean; example?: DoorExample; record: LocalFsHandleRecord | null }) {
   const t = useTranslations('firstRun');
   const tSwitch = useTranslations('vaultSwitch');
   const tKinds = useTranslations('kinds');
+  const tTypes = useTranslations('organization.types');
   const [nowMs] = useState(() => Date.now());
   const picture = useMemo(() => (record ? readVaultMapSummary(record.mapSummary) : null), [record]);
 
   const plate = (
     <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--door-stage-grid-dot)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(closest-side,black_55%,transparent)]" />
   );
+
+  if (firstRun && example === 'organization') {
+    const lines: SourceExampleLine[] = EXAMPLE_RECORD_TYPES.map((type) => ({
+      type,
+      typeLabel: tTypes(type),
+      file: t(`organizationExample.${type}.file`),
+      quote: t(`organizationExample.${type}.quote`),
+      said: t(`organizationExample.${type}.said`),
+    }));
+    return (
+      <section data-testid="door-stage" data-stage-state="example" data-stage-example="organization" aria-labelledby="door-stage-title" className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--door-stage-surface)] px-8 pb-7 pt-16">
+        {plate}
+        <header className="flex items-start justify-between gap-4">
+          <div className="grid gap-0.5">
+            <h2 id="door-stage-title" className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('organizationExample.title')}</h2>
+            <p className="text-label text-[color:var(--color-text-quaternary)]">{t('organizationExample.body')}</p>
+          </div>
+          <span className="rounded-micro border border-[color:var(--color-divider)] px-1.5 font-mono text-caption leading-caption text-[color:var(--color-text-quaternary)]">{t('example.badge')}</span>
+        </header>
+        <div className="flex min-h-0 flex-1 items-center justify-center py-6">
+          <SourceExampleStage lines={lines} />
+        </div>
+        <ul aria-label={t('organizationExample.legend')} data-testid="door-stage-legend" className="flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0">
+          {ORGANIZATION_GLYPH_TYPES.map((type) => (
+            <li key={type} data-type={type} className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
+              <OrganizationTypeGlyph type={type} size={14} />
+              {tTypes(type)}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
 
   if (firstRun) {
     /* Example names: the project and the element are identifiers, so only the two concepts are translated. */

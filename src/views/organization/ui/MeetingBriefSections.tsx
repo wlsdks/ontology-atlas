@@ -15,7 +15,7 @@ import { controlClass } from '@/shared/ui';
 
 import { hasNothingOnFile } from '../model/meeting-stage';
 import { BasisMark, ClaimLine } from '@/widgets/organization-claim';
-import { TypeGlyph } from './type-mark';
+import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 /** Where a line of the brief opens its document: the relation it is about, or its open questions. */
 export interface BriefLineTarget {
@@ -51,7 +51,7 @@ function DocumentName({ slug, title, context, after }: { slug: string; title: st
   const type = context.documents.get(slug)?.type;
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      {type ? <TypeGlyph type={type} /> : null}
+      {type ? <OrganizationTypeGlyph type={type} /> : null}
       <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">{title || context.titleOf(slug)}</span>
       {after}
     </span>
@@ -63,7 +63,7 @@ function ThroughUnit({ unit }: { unit: MeetingRef | null }) {
   if (!unit) return null;
   return (
     <span data-testid="organization-brief-through" className={cn('inline-flex items-center gap-1', DIM)}>
-      <TypeGlyph type="unit" />
+      <OrganizationTypeGlyph type="unit" />
       {t('meeting.throughUnit', { unit: unit.title })}
     </span>
   );
@@ -125,13 +125,13 @@ function PersonBrief({ person, seat, seatHeading, context }: { person: MeetingPe
     <section data-testid="organization-brief-person" data-slug={person.seat.slug} className="flex min-w-0 flex-col gap-7">
       {seatHeading ? <header className="flex min-w-0 flex-col gap-0.5 border-b border-[color:var(--color-border-soft)] px-2 pb-2">
         <h3 className="flex min-w-0 items-center gap-2 text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-          <TypeGlyph type="role" size={14} />
+          <OrganizationTypeGlyph type="role" size={14} />
           <span className="min-w-0 truncate">{person.seat.title}</span>
           {seat?.holder ? <span className="text-body font-normal text-[color:var(--color-text-tertiary)]">{seat.holder}</span> : null}
         </h3>
         {seat?.unit ? (
           <span className={cn('flex min-w-0 items-center gap-1.5', DIM)}>
-            <TypeGlyph type="unit" />
+            <OrganizationTypeGlyph type="unit" />
             <span className="min-w-0 truncate">{seat.unit.title}</span>
           </span>
         ) : null}
