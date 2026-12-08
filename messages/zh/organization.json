@@ -713,6 +713,9 @@
       "receive": "要收的",
       "me": "我",
       "parties": "{from} → {to}",
+      "partiesNoReceiver": "{from} → 未记录接收方",
+      "partiesNoGiver": "未记录承诺方 → {to}",
+      "partiesUnknown": "未记录承诺方和接收方",
       "today": "今天",
       "dayLine": "按到期日排列的约定，标出今天"
     },

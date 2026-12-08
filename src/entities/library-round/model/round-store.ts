@@ -103,7 +103,9 @@ export function createRoundStore(medium: RoundMedium): RoundStore {
       const current = await readCurrent();
       if (current.status === 'malformed') return { status: 'blocked_malformed', state: current.state };
       if (current.status === 'unavailable') return { status: 'blocked_unavailable', state: current.state };
-      return write(change(current.state));
+      const next = change(current.state);
+      // A change that keeps the state writes nothing: the folder gains no file for it.
+      return next === current.state ? { status: 'saved', state: next } : write(next);
     });
 
   return {
@@ -123,7 +125,7 @@ export function createRoundStore(medium: RoundMedium): RoundStore {
       })),
     markAway: (at) =>
       mutate((state) => {
-        if (state.awayFrom) return state;
+        if (state.awayFrom || state.rounds.length === 0) return state;
         openedHere = true;
         return { ...state, awayFrom: at };
       }),

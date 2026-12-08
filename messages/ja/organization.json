@@ -713,6 +713,9 @@
       "receive": "受け取るもの",
       "me": "自分",
       "parties": "{from} → {to}",
+      "partiesNoReceiver": "{from} → 受け取る側の記録なし",
+      "partiesNoGiver": "約束した側の記録なし → {to}",
+      "partiesUnknown": "約束した側と受け取る側の記録なし",
       "today": "今日",
       "dayLine": "期限別の約束（今日を表示）"
     },

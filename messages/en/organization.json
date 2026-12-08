@@ -713,6 +713,9 @@
       "receive": "Mine to receive",
       "me": "me",
       "parties": "{from} → {to}",
+      "partiesNoReceiver": "{from} → no receiver recorded",
+      "partiesNoGiver": "No giver recorded → {to}",
+      "partiesUnknown": "No giver or receiver recorded",
       "today": "Today",
       "dayLine": "Promises by due day, today marked"
     },

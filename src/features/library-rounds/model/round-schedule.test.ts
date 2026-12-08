@@ -70,8 +70,13 @@ describe('plan tick', () => {
     expect(late.due).toHaveLength(1);
   });
 
+  it('records no asleep gap in a folder that has no automation', () => {
+    const plan = planTick({ rounds: [], now: at('2026-09-17T08:55:00Z'), lastTickAt: at('2026-09-17T01:12:00Z'), running: false, allowedHere: allowedEverywhere });
+    expect(plan.asleep).toBeNull();
+  });
+
   it('a gap shorter than three ticks is not sleep', () => {
-    const plan = planTick({ rounds: [], now: at('2026-09-17T09:02:59Z'), lastTickAt: at('2026-09-17T09:00:00Z'), running: false, allowedHere: allowedEverywhere });
+    const plan = planTick({ rounds: [round()], now: at('2026-09-17T09:02:59Z'), lastTickAt: at('2026-09-17T09:00:00Z'), running: false, allowedHere: allowedEverywhere });
     expect(plan.asleep).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { OrganizationRisk } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { dayLine, daysFrom, newGroups, nextDays, nextRowIndex, partiesOf, riskLabel, riskMarkStep, riskNext, riskSentence, splitQuestions } from './today-layout';
+import { dayLine, daysFrom, newGroups, nextDays, nextRowIndex, partiesOf, partiesWording, riskLabel, riskMarkStep, riskNext, riskSentence, splitQuestions } from './today-layout';
 
 const risk = (parts: Partial<OrganizationRisk>): OrganizationRisk => ({
   kind: 'differingOnPath', about: [{ slug: 'organization/decisions/limit', title: 'Limit' }], reasons: [], ask: [], mine: false, linkedFrom: 0, daysLate: null, daysUntil: null, ...parts,
@@ -60,6 +60,11 @@ describe('a promise’s parties', () => {
     const seat = { slug: 'organization/roles/engineer', title: 'Engineer' };
     expect(partiesOf([seat, { slug: 'organization/roles/lead', title: 'Lead' }], seat).map((party) => party.me)).toEqual([true, false]);
     expect(partiesOf([seat], null).map((party) => party.me)).toEqual([false]);
+  });
+
+  it('say in words which side no source has named, and draw the arrow only between two named sides', () => {
+    expect([partiesWording(1, 2), partiesWording(1, 0), partiesWording(0, 1), partiesWording(0, 0)])
+      .toEqual(['parties', 'partiesNoReceiver', 'partiesNoGiver', 'partiesUnknown']);
   });
 });
 

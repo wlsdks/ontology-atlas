@@ -369,7 +369,7 @@ describe('FirstRunPage', () => {
 
     await waitFor(() => {
       expect(mocks.vault.openRecent).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'my-ontology' }),
+        expect.objectContaining({ name: 'customer-organization' }),
         { starter: { locale: 'ko', shape: { map: false, wiki: false, organization: true } } },
       );
     });

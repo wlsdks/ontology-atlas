@@ -65,6 +65,14 @@ describe('round store', () => {
     expect(state.rounds.map((r) => r.id).sort()).toEqual(['a', 'b']);
   });
 
+  it('writes nothing for an absence in a folder that has no automation', async () => {
+    const store = createMemoryRoundStore();
+    const away = await store.markAway('2026-09-16T18:30:00.000Z');
+    expect(away.state.awayFrom).toBeUndefined();
+    await store.markBack('2026-09-17T09:02:00.000Z');
+    expect(store.text()).toBeNull();
+  });
+
   it('opens an absence once, and closes it into the last completed span', async () => {
     const store = createMemoryRoundStore();
     await store.upsert(round());
