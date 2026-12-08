@@ -10,6 +10,14 @@
     }
   }
 
+  /* A short window draws a feature stage's artwork smaller rather than scroll its action away. */
+  @media (max-height: 47.99rem) {
+    :root {
+      --stage-art-zoom: 0.75;
+      --stage-title-gap: 1.5rem;
+    }
+  }
+
   html[data-topology-index="collapsed"] {
     /* The collapsed tab stands on the map's edge (`left: 0`): tab width (26) + the
        fit's side air (52) = 78, the same air the open INDEX and the rail keep. */

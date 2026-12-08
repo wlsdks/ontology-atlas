@@ -24,6 +24,7 @@ import {
 } from '@/widgets/harness-scopes';
 import { ArchitecturePage } from './ArchitecturePage';
 import { HarnessConnectSource } from './HarnessConnectSource';
+import { HarnessGrantSource } from './HarnessGrantSource';
 import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
 
 /**
@@ -34,7 +35,6 @@ import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
 const PROGRESS_REVEAL_MS = 400;
 
 function failedReasonKey(code: string | null) {
-  if (code === 'source-root-not-granted') return 'failedNotGranted';
   if (code === 'harness-source-missing') return 'failedMissing';
   if (code === 'harness-unsupported-platform') return 'failedUnsupported';
   return 'failedBody';
@@ -43,6 +43,8 @@ function failedReasonKey(code: string | null) {
 function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const t = useTranslations('harness');
   const [reloadNonce, setReloadNonce] = useState(0);
+  /* The page keeps the last pick: the read it starts unmounts the stage that made it. */
+  const [grantPick, setGrantPick] = useState<string | null>(null);
   const tabpanelRef = useRef<HTMLDivElement>(null);
   const rereadHarness = useCallback(() => {
     tabpanelRef.current?.focus({ preventScroll: true });
@@ -200,6 +202,15 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
                 projectSlug={projectSlugs[0] ?? null}
                 docs={localVault.manifest?.docs}
                 onConnected={rereadHarness}
+              />
+            ) : reportState.status === 'failed' && reportState.code === 'source-root-not-granted' ? (
+              <HarnessGrantSource
+                sourceRoot={reportState.sourceRoot}
+                lastPick={grantPick}
+                onPicked={(path) => {
+                  setGrantPick(path);
+                  rereadHarness();
+                }}
               />
             ) : reportState.status === 'failed' ? (
               <FeatureStage

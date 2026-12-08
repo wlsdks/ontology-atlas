@@ -279,7 +279,7 @@
   },
   "start": {
     "title": "Add the documents you already have",
-    "body": "{agent} reads your sources and writes wiki pages. Each sentence in a page names the source it came from.",
+    "body": "{agent} reads them and writes the wiki, naming the source of each sentence.",
     "agentFallback": "Your coding agent",
     "bodyWikiOnly": "This folder has wiki pages but no sources yet. Add the documents they came from, so every claim can cite one.",
     "where": "The Wiki lists only files in the sources folder inside {folder}. You can also put files there in {fileManagerName}.",
@@ -292,7 +292,7 @@
     "drop": {
       "title": "Drop files or folders to copy them into the sources folder",
       "or": "or",
-      "formats": "PDF, Word, Excel, PowerPoint, text or any other format, copied without changes.",
+      "formats": "Any format, copied unchanged.",
       "over": "Drop to copy into the sources folder",
       "copying": "Copying into the sources folder · {done, number} of {total, number}",
       "failed": "{count, plural, one {# file could not be copied: {reason}. Drop it again, or press Add files.} other {# files could not be copied: {reason}. Drop them again, or press Add files.}}",
@@ -309,7 +309,7 @@
   "found": {
     "title": "{count, plural, one {# document in this folder could be a source} other {# documents in this folder could be sources}}",
     "titleTruncated": "More than {count, number} documents in this folder could be sources",
-    "where": "The wiki reads only files inside the sources folder. These sit outside it, so copy them in to use them; the originals stay where they are · {folderCounts}",
+    "where": "They sit outside the sources folder; copy them in to use them. The originals stay put · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, one {Copy it in as a source} other {Copy all # in as sources}}",
     "choose": "Choose which to copy"

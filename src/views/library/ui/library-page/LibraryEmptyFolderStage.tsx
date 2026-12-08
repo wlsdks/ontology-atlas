@@ -13,15 +13,18 @@ import {
   type CopyRequest,
 } from "@/features/library";
 
+import { cn } from "@/shared/lib/cn";
+
 import { AgentDoor } from "../agent/AgentDoor";
 import { FoundInFolder } from "../first-run/FoundInFolder";
 import { FoundSuggestion } from "../first-run/FoundSuggestion";
 import { LibraryStartStage } from "../first-run/LibraryStartStage";
+import stageStyles from "../first-run/library-start-stage.module.css";
 import { SourceDropArea } from "../first-run/SourceDropArea";
 import type { useLibrarySources } from "../../model/sources/use-library-sources";
 
 export function LibraryEmptyFolderStage({
-  t, handle, nativeVaultRootPath, busy, openImport, conversationDoor, sources, agentName, agentConnected, wikiOnly = false,
+  t, handle, nativeVaultRootPath, busy, openImport, conversationDoor, sources, agentName, agentConnected, agentChecking, wikiOnly = false,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   handle: FileSystemDirectoryHandle;
@@ -33,6 +36,8 @@ export function LibraryEmptyFolderStage({
   sources: ReturnType<typeof useLibrarySources>;
   agentName: string | null;
   agentConnected: boolean;
+  /** The agent check has not answered yet: nothing on the stage may say whether one is connected. */
+  agentChecking: boolean;
   wikiOnly?: boolean;
 }) {
   const {
@@ -66,19 +71,20 @@ export function LibraryEmptyFolderStage({
   }, [busy, copying, startCopy, vaultScope]);
   const { over } = useSourceDrop({ nativeRootPath: nativeVaultRootPath, onRequest: request });
 
-  const agentNote = agentConnected ? null : (
-    <p data-testid="library-start-agent-note" className="flex flex-wrap items-center justify-center gap-x-2 text-body text-[color:var(--color-text-tertiary)]">
+  const agentNote = agentConnected || agentChecking ? null : (
+    <p data-testid="library-start-agent-note" className={cn(stageStyles.row, "motion-stagger-fade text-body text-[color:var(--color-text-tertiary)]")}>
       <span>{t("start.noAgent")}</span>
       <AgentDoor variant="link" label={t("start.noAgentLink")} testId="library-start-agent-door" />
     </p>
   );
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 justify-center overflow-auto px-5 pt-10 pb-10 max-lg:pb-[var(--topology-mobile-bottom-tab-reserve)]">
+    <div className={cn(stageStyles.pane, "relative flex min-h-0 min-w-0 flex-1 overflow-auto px-5 py-6 max-lg:pb-[var(--topology-mobile-bottom-tab-reserve)]")}>
       <LibraryStartStage
         folderName={handle.name}
         fileManager={fileManager}
         agentName={agentConnected ? agentName : null}
+        agentPending={agentChecking}
         agentNote={agentNote}
         wikiOnly={wikiOnly}
         busy={busy}

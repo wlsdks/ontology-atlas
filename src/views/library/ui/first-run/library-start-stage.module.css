@@ -1,0 +1,108 @@
+/*
+ * The empty Library is composed for its own pane, never the window: the pane's width picks one
+ * column or two (an open agent dock narrows it), and its height sizes the artwork, drops it and
+ * folds the drop area's sheets, so the actions stay in view down to the 1040x720 window.
+ * A `var()` cannot sit in an `@container` condition, so each breakpoint is written here once.
+ */
+.pane {
+  container: library-start / size;
+}
+
+.stage {
+  display: grid;
+  width: 100%;
+  height: fit-content;
+  /* Centred in the pane; auto margins fall to zero when it cannot fit, so the top is never cut. */
+  margin: auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.intro,
+.actions {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* One column: the stage column, centred; the artwork heads it only while the pane is tall. */
+@container library-start (max-width: 51.99rem) {
+  .stage {
+    max-width: var(--measure-stage-column);
+    text-align: center;
+  }
+  .stack {
+    align-items: center;
+  }
+  .row {
+    justify-content: center;
+  }
+  .art {
+    order: -1;
+    width: min(11rem, max(0rem, 100cqh - 40rem));
+    margin-inline: auto;
+  }
+}
+
+@container library-start (max-width: 51.99rem) and (max-height: 47.99rem) {
+  .art {
+    display: none;
+  }
+}
+
+@container library-start (max-width: 51.99rem) and (max-height: 41.99rem) {
+  .dropSheets {
+    display: none;
+  }
+  .drop {
+    padding-block: 1rem;
+  }
+}
+
+/* Two columns: what it is on the left, what to do on the right. */
+@container library-start (min-width: 52rem) {
+  .stage {
+    max-width: 68rem;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    column-gap: clamp(2.5rem, 6cqw, 6rem);
+    text-align: start;
+  }
+  .stack {
+    align-items: flex-start;
+  }
+  .row {
+    justify-content: flex-start;
+  }
+  .art {
+    width: min(18rem, max(0rem, 100cqh - 22rem));
+  }
+}
+
+@container library-start (min-width: 52rem) and (max-height: 29.99rem) {
+  .art {
+    display: none;
+  }
+}
+
+@container library-start (min-width: 52rem) and (max-height: 33.99rem) {
+  .dropSheets {
+    display: none;
+  }
+  .drop {
+    padding-block: 1rem;
+  }
+}
