@@ -86,18 +86,24 @@ test("at the minimum app window (1040x720), the stacked document reading pane ke
   // With a step picked the list steps down to about four rows, so the headline sits in the
   // upper part of the window rather than on its last lines (round three: y≈650 of 720).
   expect(headlineTop, "the picked step's headline does not win the window").toBeLessThan(720 * 0.65);
-  // One winner: the title is the only 23px text.
+  // One winner: the page's name is the title bar's crumb, and the picked step outranks it.
   await expect(page.locator("h1:visible")).toHaveCount(1);
-  const [pageTitle, pageTitleBottom, picked] = await page.evaluate(() => {
+  const [pageTitle, barTitleStep, pageTitleBottom, picked] = await page.evaluate(() => {
     const h1 = document.querySelector("h1")!;
     const headlineEl = document.querySelector('[data-testid="atlas-git-detail-headline"]')!;
+    const probe = document.createElement("span");
+    probe.className = "text-body-lg";
+    document.body.appendChild(probe);
+    const step = Number.parseFloat(getComputedStyle(probe).fontSize);
+    probe.remove();
     return [
       Number.parseFloat(getComputedStyle(h1).fontSize),
+      step,
       h1.getBoundingClientRect().bottom,
       Number.parseFloat(getComputedStyle(headlineEl).fontSize),
     ];
   });
-  expect(pageTitle, "the page title is not the display step").toBe(23);
+  expect(pageTitle, "the page title is not the title bar's step").toBe(barTitleStep);
   expect(picked, "the page title and the selected step tie in size").toBeGreaterThan(pageTitle);
   expect(pageTitleBottom, "the page title sits below the selection headline").toBeLessThanOrEqual(headlineTop);
   // The capped list says it continues: its bottom edge fades while rows hide below it

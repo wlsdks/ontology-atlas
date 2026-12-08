@@ -34,6 +34,8 @@ interface Props {
   realmChip?: ReactNode;
   trailChip?: ReactNode;
   constellationControl?: ReactNode;
+  /** The open folder's switcher, leading the row: the map has no title bar to carry it. */
+  folderChip?: ReactNode;
   /** Search, arrange, view and saved views have nothing to act on before the first concept. */
   mapHasNoConcepts?: boolean;
 }
@@ -57,6 +59,7 @@ export function SearchHint({
   realmChip,
   trailChip,
   constellationControl,
+  folderChip,
   mapHasNoConcepts = false,
 }: Props) {
   const t = useTranslations('searchWidgets.hint');
@@ -117,6 +120,8 @@ export function SearchHint({
       data-search-lane-shadow-token="--chrome-shadow"
     >
       <div className="flex min-w-0 items-center justify-end gap-[var(--topology-chrome-gap)] md:justify-start">
+        {/* Below `lg` no chrome names the folder, as in a page's title bar. */}
+        {folderChip ? <div className="pointer-events-auto shrink-0 max-lg:hidden" data-testid="topology-folder-chip">{folderChip}</div> : null}
         {!mapHasNoConcepts ? (
         <div className={cn("pointer-events-auto shrink-0 items-center gap-[var(--topology-chrome-gap)]", phoneFocusSuppressed && realmChip ? "hidden xl:flex" : "flex")} data-testid="topology-tool-tile-group">
         {onToggleExpandAll ? (

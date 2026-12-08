@@ -3,8 +3,9 @@ import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-addre
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
-import { Blocks, Building2, ChartLine, FolderKanban, Library, Map as MapIcon, ScrollText, Sun } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
+import { DESTINATION_ICON } from '@/shared/config/destination-icon';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
@@ -17,7 +18,6 @@ import {
   ORGANIZATION_MOBILE_DESTINATION_IDS,
   WIKI_ONLY_MOBILE_DESTINATION_IDS,
   destinationsForVaultShape,
-  type MobileDestinationId,
 } from '@/shared/config/destinations';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
@@ -31,42 +31,24 @@ interface TabItem {
   id: AppNavDestinationId;
   address: AppAddress;
   labelKey: AppNavDestinationId;
-  icon: typeof MapIcon;
 }
 
 // Mobile tab bar below lg; it shares `resolveActiveNavDestination` with the desktop rail so the two
 // cannot disagree.
-const TABS: ReadonlyArray<TabItem> = [
-  ...MOBILE_DESTINATION_IDS.map((id) => ({
-    id,
-    address: DESTINATION_ADDRESS[id],
-    labelKey: id,
-    icon: ({
-      map: MapIcon,
-      architecture: Blocks,
-      library: Library,
-      projects: FolderKanban,
-    } satisfies Record<MobileDestinationId, typeof MapIcon>)[id],
-  })),
-];
+const TABS: ReadonlyArray<TabItem> = MOBILE_DESTINATION_IDS.map((id) => ({
+  id,
+  address: DESTINATION_ADDRESS[id],
+  labelKey: id,
+}));
 const WIKI_ONLY_TABS: ReadonlyArray<TabItem> = WIKI_ONLY_MOBILE_DESTINATION_IDS.map((id) => ({
   id,
   address: DESTINATION_ADDRESS[id],
   labelKey: id,
-  icon: Library,
 }));
-const ORGANIZATION_TAB_ICON = {
-  today: Sun,
-  organizationMap: MapIcon,
-  organization: Building2,
-  measures: ChartLine,
-  deliverables: ScrollText,
-} satisfies Record<(typeof ORGANIZATION_MOBILE_DESTINATION_IDS)[number], typeof MapIcon>;
 const ORGANIZATION_TABS: ReadonlyArray<TabItem> = ORGANIZATION_MOBILE_DESTINATION_IDS.map((id) => ({
   id,
   address: DESTINATION_ADDRESS[id],
   labelKey: id === 'organizationMap' ? 'map' : id,
-  icon: ORGANIZATION_TAB_ICON[id],
 }));
 
 export function BottomTabBar() {
@@ -113,7 +95,6 @@ export function BottomTabBar() {
       className="pointer-events-auto fixed inset-x-0 bottom-0 z-40 flex items-stretch justify-start overflow-x-auto border-t border-[color:var(--topology-bottom-tab-border)] bg-[color:var(--topology-bottom-tab-surface)] pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-elevation-dock-bottom)] sm:justify-around lg:hidden"
     >
       {tabs.map((tab) => {
-        const Icon = tab.icon;
         const active = activeId === tab.id;
         return (
           <Link
@@ -123,7 +104,7 @@ export function BottomTabBar() {
             data-active={active ? 'true' : 'false'}
             className={
               active
-                ? 'relative flex min-h-[var(--topology-bottom-tab-min-height)] min-w-14 flex-1 flex-col items-center justify-center gap-0.5 text-[color:var(--color-indigo-text-soft)] transition-colors active:bg-[color:var(--color-indigo-a08)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset'
+                ? 'relative flex min-h-[var(--topology-bottom-tab-min-height)] min-w-14 flex-1 flex-col items-center justify-center gap-0.5 text-[color:var(--color-text-primary)] transition-colors active:bg-[color:var(--color-indigo-a08)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset'
                 : 'relative flex min-h-[var(--topology-bottom-tab-min-height)] min-w-14 flex-1 flex-col items-center justify-center gap-0.5 text-[color:var(--color-text-quaternary)] transition-colors active:bg-[color:var(--color-overlay-1)] active:text-[color:var(--color-text-secondary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset'
             }
           >
@@ -142,7 +123,7 @@ export function BottomTabBar() {
               }
               data-tab-icon-shell={active ? 'active' : 'idle'}
             >
-              <Icon size={ICON_SIZE.lg} aria-hidden />
+              <AtlasIcon name={DESTINATION_ICON[tab.id]} size={ICON_SIZE.lg} />
             </span>
             <span className="text-caption font-[var(--font-weight-signature)] leading-display-tight">{tRail(tab.labelKey)}</span>
           </Link>

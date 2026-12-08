@@ -78,14 +78,14 @@ test("two folders are served by path, and the test chooses which one the picker 
 
   await chooseDesktopFolder(page, ALPHA);
   await page.getByTestId("first-run-open").click();
-  await expect(page.getByTestId("vault-switch-rail-tile")).toHaveAttribute("aria-label", /alpha-folder/, { timeout: 60_000 });
+  await expect(page.getByTestId("vault-switch-chip")).toHaveAttribute("aria-label", /alpha-folder/, { timeout: 60_000 });
   await expect(page.locator("main")).toContainText("Alpha Shop", { timeout: 30_000 });
   await expect(page.locator("main")).not.toContainText("Beta Studio");
 
   await chooseDesktopFolder(page, BETA);
-  await page.getByTestId("vault-switch-rail-tile").click();
+  await page.getByTestId("vault-switch-chip").click();
   await page.getByTestId("vault-switch-pick-other").click();
-  await expect(page.getByTestId("vault-switch-rail-tile")).toHaveAttribute("aria-label", /beta-folder/, { timeout: 60_000 });
+  await expect(page.getByTestId("vault-switch-chip")).toHaveAttribute("aria-label", /beta-folder/, { timeout: 60_000 });
   await expect(page.locator("main")).toContainText("Beta Studio", { timeout: 30_000 });
 });
 

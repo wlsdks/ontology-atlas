@@ -87,7 +87,7 @@ test.describe("organization folder door", () => {
     await mountDesktopVault(page, "en");
     expect(await railOrder(page)).not.toContain("today");
 
-    const chip = page.getByTestId("vault-switch-rail-tile");
+    const chip = page.getByTestId("vault-switch-chip");
     await chip.click();
     const popover = page.getByTestId("vault-switch-popover");
     // New and Open come before the recent folders, in the File-menu order.
@@ -255,7 +255,7 @@ test.describe("organization folder door", () => {
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
 
     await chooseDesktopFolder(page, codebaseRoot);
-    await page.getByTestId("vault-switch-rail-tile").click();
+    await page.getByTestId("vault-switch-chip").click();
     await page.getByTestId("vault-switch-pick-other").click();
     await expect(page).toHaveURL(/\/en\/topology\/?/u, { timeout: 30_000 });
     await expect(page.getByTestId("organization")).toHaveCount(0);

@@ -1,6 +1,6 @@
 {
-  "railTileAriaLabel": "打开文件夹：{name}。选择其他文件夹",
-  "railTileOpeningAriaLabel": "正在打开文件夹。当前显示：{name}",
+  "chipAriaLabel": "打开文件夹：{name}。选择其他文件夹",
+  "chipOpeningAriaLabel": "正在打开文件夹。当前显示：{name}",
   "openingNamed": "正在打开 {name}…",
   "openingUnnamed": "正在打开文件夹…",
   "switcherAriaLabel": "文件夹切换器",

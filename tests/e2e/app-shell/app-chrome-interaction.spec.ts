@@ -7,11 +7,11 @@ import { waitForMapSettled, waitForMapStill } from '../settle';
 test.describe('the vault switcher', () => {
   test.use({ viewport: { width: 1512, height: 949 } });
 
-  test('switching folders keeps the rail still and says what it is opening', async ({ page }) => {
+  test('switching folders keeps the rail and the folder chip still and says what it is opening', async ({ page }) => {
     test.setTimeout(180_000);
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page);
-    await expect(page.getByTestId('vault-switch-rail-tile')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('vault-switch-chip')).toBeVisible({ timeout: 60_000 });
     const mapItem = page.getByTestId('app-nav-rail-item-map');
     const before = await mapItem.evaluate((el) => el.getBoundingClientRect().top);
 
@@ -26,7 +26,7 @@ test.describe('the vault switcher', () => {
         const pending = document.querySelector('[data-testid="vault-route-identity-pending"]');
         samples.push({
           at: Math.round(performance.now() - start),
-          tile: document.querySelector('[data-testid="vault-switch-rail-tile"]') !== null,
+          tile: document.querySelector('[data-testid="vault-switch-chip"]') !== null,
           mapTop: map ? map.getBoundingClientRect().top : null,
           pending: pending !== null,
           pendingText: (pending?.textContent ?? '').trim(),
@@ -39,7 +39,7 @@ test.describe('the vault switcher', () => {
     });
     await page.getByTestId('vault-switch-pick-other').click();
     // The switch is in progress: the chip is busy opening the folder.
-    await expect(page.getByTestId('vault-switch-rail-tile')).toHaveAttribute('data-busy', 'true');
+    await expect(page.getByTestId('vault-switch-chip')).toHaveAttribute('data-busy', 'true');
     await page.waitForFunction(() => (window as unknown as { __chromeSamplesDone?: boolean }).__chromeSamplesDone === true, undefined, {
       timeout: 30_000,
     });
@@ -48,13 +48,13 @@ test.describe('the vault switcher', () => {
     );
     expect(samples.length, 'no frames were sampled').toBeGreaterThan(10);
     const tileGone = samples.filter((s) => !s.tile).map((s) => s.at);
-    expect(tileGone, 'the folder chip left the rail while the folder switched').toEqual([]);
+    expect(tileGone, 'the folder chip left the screen while the folder switched').toEqual([]);
     const moved = samples.filter((s) => s.mapTop !== null && Math.abs(s.mapTop - before) > 0.5);
     expect(moved.map((s) => `${s.at}ms y=${s.mapTop}`), 'rail items jumped').toEqual([]);
     const silent = samples.filter((s) => s.pending && s.at > 450 && s.pendingText.length === 0);
     expect(silent.map((s) => s.at), 'the neutral pane stood with nothing on it').toEqual([]);
     // After the switch, the keyboard is back on the chip it started from.
-    await expect(page.getByTestId('vault-switch-rail-tile')).toBeFocused({ timeout: 10_000 });
+    await expect(page.getByTestId('vault-switch-chip')).toBeFocused({ timeout: 10_000 });
   });
 
   for (const viewport of [{ width: 1040, height: 720 }]) {
@@ -76,7 +76,7 @@ test.describe('the vault switcher', () => {
       );
       expect(present, 'the popover hard-cut out on Escape').toBe(true);
       await expect(page.getByTestId('vault-switch-popover')).toHaveCount(0);
-      await expect(page.getByTestId('vault-switch-rail-tile')).toBeFocused();
+      await expect(page.getByTestId('vault-switch-chip')).toBeFocused();
     });
   }
 
@@ -86,7 +86,7 @@ test.describe('the vault switcher', () => {
       test.setTimeout(120_000);
       await installDesktopRailRuntime(page);
       await mountDesktopVault(page);
-      const tile = page.getByTestId('vault-switch-rail-tile');
+      const tile = page.getByTestId('vault-switch-chip');
       await expect(tile).toBeVisible({ timeout: 60_000 });
       if (opener === 'mouse') {
         await openSwitcher(page);
@@ -103,7 +103,7 @@ test.describe('the vault switcher', () => {
         const all = Array.from(document.body.querySelectorAll<HTMLElement>(sel)).filter(
           (n) => !popover.contains(n) && n.getClientRects().length > 0 && n.getAttribute('aria-hidden') !== 'true',
         );
-        const tileEl = document.querySelector('[data-testid="vault-switch-rail-tile"]')!;
+        const tileEl = document.querySelector('[data-testid="vault-switch-chip"]')!;
         const next = all[all.indexOf(tileEl as HTMLElement) + 1];
         return next?.getAttribute('data-testid') ?? next?.outerHTML.slice(0, 80) ?? null;
       });
@@ -154,7 +154,7 @@ test.describe('the vault switcher', () => {
     await openSwitcher(page);
     await page.keyboard.press('Shift+Tab');
     await expect(page.getByTestId('vault-switch-popover')).toHaveCount(0);
-    await expect(page.getByTestId('vault-switch-rail-tile')).toBeFocused();
+    await expect(page.getByTestId('vault-switch-chip')).toBeFocused();
   });
 
   test('focus stays on the chip while the picked folder loads', async ({ page }) => {
@@ -168,7 +168,7 @@ test.describe('the vault switcher', () => {
       const start = performance.now();
       const tick = () => {
         const a = document.activeElement as HTMLElement | null;
-        const tileEl = document.querySelector('[data-testid="vault-switch-rail-tile"]');
+        const tileEl = document.querySelector('[data-testid="vault-switch-chip"]');
         samples.push({
           at: Math.round(performance.now() - start),
           active: a?.getAttribute('data-testid') ?? a?.tagName ?? 'none',
@@ -190,10 +190,10 @@ test.describe('the vault switcher', () => {
     const busyFrames = samples.filter((s) => s.busy);
     expect(busyFrames.length, 'the switch never showed a busy chip').toBeGreaterThan(5);
     // The popover's exit takes a moment; after it, the busy chip holds the keyboard.
-    const lost = busyFrames.filter((s) => s.at > 400 && s.active !== 'vault-switch-rail-tile');
+    const lost = busyFrames.filter((s) => s.at > 400 && s.active !== 'vault-switch-chip');
     expect(lost.map((s) => `${s.at}ms ${s.active}`), 'focus left the chip during the load').toEqual([]);
     // And it is still there once the new folder has landed.
-    await expect(page.getByTestId('vault-switch-rail-tile')).toBeFocused({ timeout: 10_000 });
+    await expect(page.getByTestId('vault-switch-chip')).toBeFocused({ timeout: 10_000 });
   });
 
   test('a press on the dimmed map closes the popover and does not reach the map', async ({ page }) => {
@@ -207,17 +207,21 @@ test.describe('the vault switcher', () => {
       .poll(() => page.evaluate(() => ((window as unknown as { __atlasMap?: { nodes: () => unknown[] } }).__atlasMap?.nodes().length ?? 0)))
       .toBeGreaterThan(0);
     await waitForMapSettled(page);
+    const popover = await openSwitcher(page);
+    // A node the popover, which drops from the map's folder chip, leaves uncovered.
     const target = await page.evaluate(() => {
       const canvas = document.querySelector('canvas')!.getBoundingClientRect();
+      const switcher = document.querySelector('[data-testid="vault-switch-popover"]')!.getBoundingClientRect();
       const nodes = (window as unknown as { __atlasMap: { nodes: () => Node[] } }).__atlasMap.nodes();
+      const underSwitcher = (x: number, y: number) =>
+        x > switcher.left - 24 && x < switcher.right + 24 && y > switcher.top - 24 && y < switcher.bottom + 24;
       const onScreen = nodes
         .filter((n) => !n.hidden)
         .map((n) => ({ id: n.id, x: canvas.left + n.x, y: canvas.top + n.y }))
-        .filter((n) => n.x > 520 && n.x < innerWidth - 80 && n.y > 140 && n.y < innerHeight - 80);
+        .filter((n) => n.x > 520 && n.x < innerWidth - 80 && n.y > 140 && n.y < innerHeight - 80 && !underSwitcher(n.x, n.y));
       return onScreen[0] ?? null;
     });
     expect(target, 'no node on screen to press').not.toBeNull();
-    const popover = await openSwitcher(page);
     await expect(page.getByTestId('topology-node-popover-positioner')).toHaveCount(0);
     await page.mouse.click(target!.x, target!.y);
     await expect(popover).toHaveCount(0);

@@ -7,8 +7,8 @@ import {
 } from '../desktop-rail-arrival-harness';
 
 /**
- * Relaunching with more than one folder asks which one, and the rail names the current folder.
- * The launch rule spans cold restore, source landing, welcome gate and rail slot; only a real
+ * Relaunching with more than one folder asks which one, and the folder chip names the current folder.
+ * The launch rule spans cold restore, source landing, welcome gate and folder chip; only a real
  * reload proves they agree.
  */
 
@@ -107,11 +107,11 @@ async function pickFolderFromFirstRun(page: Page) {
 }
 
 /**
- * The rail tile stays visible while the next folder opens (disabled, `data-busy`), so wait for the
+ * The folder chip stays visible while the next folder opens (disabled, `data-busy`), so wait for the
  * busy state to come and go.
  */
 async function switchSettled(page: Page) {
-  const tile = page.getByTestId('vault-switch-rail-tile');
+  const tile = page.getByTestId('vault-switch-chip');
   await expect(tile).toHaveAttribute('data-busy', 'true', { timeout: 5_000 }).catch(() => undefined);
   await expect(tile).toBeVisible({ timeout: 60_000 });
   await expect(tile).not.toHaveAttribute('data-busy', 'true', { timeout: 60_000 });
@@ -132,27 +132,27 @@ test.describe('the launch asks which folder when it knows more than one', () => 
   }) => {
     test.setTimeout(240_000);
 
-    // ── First folder. The rail tile appearing is itself the proof that the open folder's
-    // identity is now on screen, because the tile renders only while a vault is loaded.
+    // ── First folder. The folder chip appearing is itself the proof that the open folder's
+    // identity is now on screen, because the chip renders only while a vault is loaded.
     await pickFolderFromFirstRun(page);
-    const firstName = await page.getByTestId('vault-switch-rail-tile').innerText();
+    const firstName = await page.getByTestId('vault-switch-chip').innerText();
     expect(firstName.trim().length).toBeGreaterThan(0);
 
     // ── With one folder known, a reload must NOT ask. A chooser here would be a toll on
     // every launch for a screen with one button.
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('vault-switch-rail-tile')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('vault-switch-chip')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('recent-vault-list')).toHaveCount(0);
 
-    // ── Second folder, opened through the rail switcher — the way out that did not exist.
-    await page.getByTestId('vault-switch-rail-tile').click();
+    // ── Second folder, opened through the folder switcher — the way out that did not exist.
+    await page.getByTestId('vault-switch-chip').click();
     await expect(page.getByTestId('vault-switch-popover')).toBeVisible();
     await settled(page, 'vault-switch-popover');
     await chooseDesktopFolder(page, SECOND_FOLDER);
     await page.getByTestId('vault-switch-pick-other').click();
     await switchSettled(page);
     await expect
-      .poll(async () => (await page.getByTestId('vault-switch-rail-tile').innerText()).trim(), {
+      .poll(async () => (await page.getByTestId('vault-switch-chip').innerText()).trim(), {
         timeout: 60_000,
       })
       .not.toBe(firstName.trim());
@@ -163,8 +163,8 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     await expect(list).toBeVisible({ timeout: 60_000 });
     const rows = page.getByTestId('recent-vault-row');
     await expect(rows).toHaveCount(2, { timeout: 30_000 });
-    // Nothing was loaded behind the chooser: the rail has no folder to name yet.
-    await expect(page.getByTestId('vault-switch-rail-tile')).toHaveCount(0);
+    // Nothing was loaded behind the chooser: no chrome has a folder to name yet.
+    await expect(page.getByTestId('vault-switch-chip')).toHaveCount(0);
 
     // ── Rows state facts, not bare names. Two of three documents are concepts
     // (`project.md`, `domains/reading.md`); `notes.md` carries no kind.
@@ -197,40 +197,40 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     await expect(page.getByTestId('recent-vault-list')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('recent-vault-row')).toHaveCount(2, { timeout: 30_000 });
 
-    // ── Choosing the folder that was not current opens it, and the rail names it.
+    // ── Choosing the folder that was not current opens it, and the folder chip names it.
     const otherRow = page
       .locator('[data-testid="recent-vault-row"][data-current="false"]')
       .first();
     const otherLabel = (await otherRow.innerText()).split('\n')[0].trim();
     await otherRow.getByTestId('recent-vault-open').click();
-    await expect(page.getByTestId('vault-switch-rail-tile')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('vault-switch-chip')).toBeVisible({ timeout: 60_000 });
     /*
-     * The rail label keeps both ends of the name around an ellipsis: the head names the folder
-     * and the tail is where two folders that share a prefix differ on the rail.
+     * The chip label keeps both ends of the name around an ellipsis: the head names the folder
+     * and the tail is where two folders that share a prefix differ.
      */
-    const tileLabel = (await page.getByTestId('vault-switch-rail-tile').innerText()).trim();
+    const tileLabel = (await page.getByTestId('vault-switch-chip').innerText()).trim();
     const [head, tail = ''] = tileLabel.split('\u2026');
     expect(otherLabel.startsWith(head) && otherLabel.endsWith(tail)).toBe(true);
     // And the full name is still available to anyone who cannot read the truncation.
     expect(
-      await page.getByTestId('vault-switch-rail-tile').getAttribute('aria-label'),
+      await page.getByTestId('vault-switch-chip').getAttribute('aria-label'),
     ).toContain(otherLabel);
     /*
      * **CSS must not truncate on top of the JS truncation.** At an earlier budget the label
-     * overflowed its 63px box and `truncate` added a second ellipsis at the other end, so
+     * overflowed its box and `truncate` added a second ellipsis at the other end, so
      * the screen showed `…9302420…` and the preserved tail was cut off again. Measuring
      * overflow keeps the character budget honest rather than guessed.
      */
     const labelFits = await page.evaluate(() => {
-      const tile = document.querySelector('[data-testid="vault-switch-rail-tile"]');
-      const label = tile?.querySelector('span:last-child');
+      const tile = document.querySelector('[data-testid="vault-switch-chip"]');
+      const label = tile?.querySelector('[data-chip-label]');
       if (!label) return null;
       return { scrollWidth: label.scrollWidth, clientWidth: label.clientWidth };
     });
-    expect(labelFits, 'the rail tile must have a label element').not.toBeNull();
+    expect(labelFits, 'the folder chip must have a label element').not.toBeNull();
     expect(
       labelFits!.scrollWidth,
-      `rail label overflows its box (${labelFits!.scrollWidth} > ${labelFits!.clientWidth}), so CSS adds a second ellipsis`,
+      `folder chip label overflows its box (${labelFits!.scrollWidth} > ${labelFits!.clientWidth}), so CSS adds a second ellipsis`,
     ).toBeLessThanOrEqual(labelFits!.clientWidth);
   });
 

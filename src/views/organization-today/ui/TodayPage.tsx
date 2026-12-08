@@ -9,7 +9,7 @@ import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/prefere
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { describeVaultShape } from '@/shared/lib/vault-folder/vault-shape';
-import { Button, controlClass, FeatureStage, useToast, WaitStage } from '@/shared/ui';
+import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
@@ -122,20 +122,19 @@ export function TodayPage() {
         onKeyDown={closeOnEscape}
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
+        <PageHeaderBar
+          frame="page"
+          title={t('today.title')}
+          meta={today ? (
+            <p data-testid="today-date" className="whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)]">
+              {words.format.dateTime(dayDate(today.today), { month: 'long', day: 'numeric', weekday: 'long' })}
+            </p>
+          ) : null}
+          actions={shown ? seatLine : null}
+        />
         <div className={cn(PAGE_FRAME, '@container/today flex flex-col gap-6', shown ? 'pb-16' : PAGE_STAGE_FILL)}>
-          <header className="flex min-w-0 flex-col gap-1">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-2">
-              <h1 className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('today.title')}</h1>
-              {today ? (
-                <p data-testid="today-date" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
-                  {words.format.dateTime(dayDate(today.today), { month: 'long', day: 'numeric', weekday: 'long' })}
-                </p>
-              ) : null}
-              {shown ? <div className="ml-auto self-center">{seatLine}</div> : null}
-            </div>
-            {/* A sentence of its own, so it still reads whole if the page's title is one day left to the rail. */}
-            {shown ? <p data-testid="today-purpose" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('today.purpose')}</p> : null}
-          </header>
+          {/* A sentence of its own, so it still reads whole if the page's title is one day left to the rail. */}
+          {shown ? <p data-testid="today-purpose" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('today.purpose')}</p> : null}
           {shown ? <TodayField label={t('today.field.label')} what={t('today.field.what', { read: t('readSources') })} disabled={!rootPath} onKeep={keepNote} /> : null}
           {state === 'loading' || state === 'reading' ? (
             <WaitStage mark="reading" delayed data-testid="today-reading" className={PAGE_WAIT_LIFT} title={t('today.reading')} />

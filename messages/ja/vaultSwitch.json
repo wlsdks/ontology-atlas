@@ -1,6 +1,6 @@
 {
-  "railTileAriaLabel": "フォルダを開く：{name}。別のフォルダを選択",
-  "railTileOpeningAriaLabel": "フォルダを開いています。現在の表示：{name}",
+  "chipAriaLabel": "フォルダを開く：{name}。別のフォルダを選択",
+  "chipOpeningAriaLabel": "フォルダを開いています。現在の表示：{name}",
   "openingNamed": "{name}を開いています…",
   "openingUnnamed": "フォルダを開いています…",
   "switcherAriaLabel": "フォルダの切り替え",
