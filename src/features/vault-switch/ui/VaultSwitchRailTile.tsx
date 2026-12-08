@@ -1,4 +1,4 @@
-import { FolderOpen, HardDrive } from 'lucide-react';
+import { FolderOpen, FolderPlus, HardDrive } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -51,8 +51,11 @@ function SwitcherScrim({ open, left }: { open: boolean; left: number }) {
 }
 const POPOVER_MAX_HEIGHT_PX = 640;
 
-/** Renders only while a folder is open: the chooser and the sample have no folder to name. */
-export function VaultSwitchRailTile() {
+/**
+ * Renders only while a folder is open: the chooser and the sample have no folder to name. `onNew`
+ * opens the New steps, which the shell owns: a feature cannot import the widget that holds them.
+ */
+export function VaultSwitchRailTile({ onNew }: { onNew?: () => void } = {}) {
   const t = useTranslations('vaultSwitch');
   const vault = useLocalVault('handle', 'recentVaults', 'status');
   const { open: pickFolder, openRecent, forgetRecent, status: vaultStatus } = vault;
@@ -183,6 +186,13 @@ export function VaultSwitchRailTile() {
     void pickFolder();
   }, [setOpen, pickFolder]);
 
+  /* New's dialog outlives the popover the way the review does below: focus moves to the chip first. */
+  const handleNew = useCallback(() => {
+    triggerRef.current?.focus({ preventScroll: true });
+    setOpen(false);
+    onNew?.();
+  }, [setOpen, onNew]);
+
   /*
    * The review outlives the popover, which unmounts once the dialog takes focus. Focus moves to the
    * chip first, so the dialog returns it there on close.
@@ -281,10 +291,8 @@ export function VaultSwitchRailTile() {
         className="fixed z-50 overflow-y-auto rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-2 shadow-[var(--shadow-elevation-2)]"
       >
         <div>
-        <p className="px-3 pt-0.5 font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
-          {t('openFolderLabel')}
-        </p>
-        <p className="truncate px-3 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+        {/* The current folder, then New and Open in the File-menu order, above the list so a long list never hides them. */}
+        <p className="truncate px-3 pt-0.5 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
           {name}
         </p>
         {path ? (
@@ -292,9 +300,45 @@ export function VaultSwitchRailTile() {
             {path}
           </p>
         ) : null}
+        <div className="my-1.5 h-px bg-[color:var(--color-divider)]" aria-hidden />
+        {onNew ? (
+          <button
+            type="button"
+            data-testid="vault-switch-new"
+            onClick={handleNew}
+            disabled={busy}
+            className={controlClass({
+              shape: 'row',
+              hoverSurface: 'lift',
+              className: 'gap-2 px-3 py-2',
+            })}
+          >
+            <FolderPlus size={ICON_SIZE.md} aria-hidden className="shrink-0" />
+            <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">
+              {t('newFolder')}
+            </span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          data-testid="vault-switch-pick-other"
+          onClick={handlePick}
+          disabled={busy}
+          className={controlClass({
+            shape: 'row',
+            hoverSurface: 'lift',
+            className: 'gap-2 px-3 py-2',
+          })}
+        >
+          <FolderOpen size={ICON_SIZE.md} aria-hidden className="shrink-0" />
+          <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">
+            {t('pickAnotherFolder')}
+          </span>
+        </button>
         {alternatives.length > 0 ? (
           <>
-            <p className="px-3 pb-1.5 pt-1 font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
+            <div className="my-1.5 h-px bg-[color:var(--color-divider)]" aria-hidden />
+            <p className="px-3 pb-1.5 pt-1 text-label text-[color:var(--color-text-tertiary)]">
               {t('switchTo')}
             </p>
             <RecentVaultList
@@ -309,22 +353,6 @@ export function VaultSwitchRailTile() {
             />
           </>
         ) : null}
-        <button
-          type="button"
-          data-testid="vault-switch-pick-other"
-          onClick={handlePick}
-          disabled={busy}
-          className={controlClass({
-            shape: 'row',
-            hoverSurface: 'lift',
-            className: 'mt-2 gap-2 px-3 py-2',
-          })}
-        >
-          <FolderOpen size={ICON_SIZE.md} aria-hidden className="shrink-0" />
-          <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">
-            {t('pickAnotherFolder')}
-          </span>
-        </button>
         </div>
       </Surface>
       </>,

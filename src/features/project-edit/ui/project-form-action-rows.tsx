@@ -27,8 +27,7 @@ export function ActionRow({
     : mode === "create"
       ? t("actions.createAndContinue")
       : t("actions.saveAndContinue");
-  const returnSubmitLabel =
-    mode === "create" ? t("actions.createAndReturn") : t("actions.saveAndReturn");
+  const returnSubmitLabel = t("actions.saveAndReturn");
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[color:var(--color-overlay-2)] pt-6">
       <Button
@@ -40,6 +39,8 @@ export function ActionRow({
       >
         {t("actions.cancel")}
       </Button>
+      {/* Creating has one way forward, into the new project; a second "create and return" only split the choice. */}
+      {mode === "edit" ? (
       <Button
         data-testid="project-save-return"
         type="submit"
@@ -52,6 +53,7 @@ export function ActionRow({
       >
         {returnSubmitLabel}
       </Button>
+      ) : null}
       {/* One filled primary CTA per screen: edit's sticky band carries it, so this repeat is outline. */}
       <Button
         data-testid="project-save"
@@ -94,8 +96,7 @@ export function EditSaveBand({
     : mode === "create"
       ? t("actions.createAndContinue")
       : t("actions.saveAndContinue");
-  const returnSubmitLabel =
-    mode === "create" ? t("actions.createAndReturn") : t("actions.saveAndReturn");
+  const returnSubmitLabel = t("actions.saveAndReturn");
   const editorModeLabel =
     mode === "create"
       ? isDuplicate

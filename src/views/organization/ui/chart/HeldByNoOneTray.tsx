@@ -17,10 +17,11 @@ export function HeldByNoOneTray({ holdings }: { holdings: readonly ChartHolding[
   const { light, press } = useChartPress();
   if (holdings.length === 0) return null;
   return (
-    <div role="group" aria-label={t('chart.heldByNoOne')} data-chart-region="tray" data-testid="organization-chart-tray" className="flex min-w-0 gap-3">
-      <p className="flex w-18 flex-none flex-col">
-        <span className="text-title leading-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">{holdings.length}</span>
-        <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('chart.heldByNoOne')}</span>
+    <div role="group" aria-label={t('chart.heldByNoOne')} data-chart-region="tray" data-testid="organization-chart-tray" className="flex min-w-0 flex-col gap-2 rounded-panel border border-dashed border-[color:var(--color-text-quaternary)] p-3">
+      {/* Framed and titled like "Not placed" beside it, so the count reads as this group's and not a stray number. */}
+      <p className="flex items-baseline gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+        {t('chart.heldByNoOne')}
+        <span className="tabular-nums text-[color:var(--color-text-secondary)]">{holdings.length}</span>
       </p>
       <span className="flex min-w-0 flex-wrap content-start items-center gap-1.5">
         {holdings.map((holding) => {

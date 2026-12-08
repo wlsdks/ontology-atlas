@@ -94,6 +94,6 @@ test.describe("defective vault: does the screen state the check result", () => {
     console.log("[doc/orders]", JSON.stringify(domain));
     expect(domain.proofState).toBe("true");
     expect(domain.mapHref ?? "").toContain("p=");
-    expect(domain.stripMapHref ?? "", "with a node, the strip link stays alive").toContain("p=");
+    expect(domain.stripMapHref, "with a node, the header's Map action is the one link to it").toBeNull();
   });
 });

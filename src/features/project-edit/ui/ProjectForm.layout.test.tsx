@@ -86,13 +86,13 @@ describe("ProjectForm create layout", () => {
     expect(screen.getByTestId("project-input-slug")).toBeInTheDocument();
   });
 
-  it("places actions only after the form with no top save cluster", () => {
+  it("places one create action after the form with no top save cluster", () => {
     renderCreate();
     expect(screen.queryByTestId("project-save-top")).not.toBeInTheDocument();
     expect(screen.queryByTestId("project-save-return-top")).not.toBeInTheDocument();
     expect(screen.queryByTestId("project-cancel-top")).not.toBeInTheDocument();
     expect(screen.getByTestId("project-save")).toBeInTheDocument();
-    expect(screen.getByTestId("project-save-return")).toBeInTheDocument();
+    expect(screen.queryByTestId("project-save-return")).not.toBeInTheDocument();
     expect(screen.getByTestId("project-cancel")).toBeInTheDocument();
   });
 

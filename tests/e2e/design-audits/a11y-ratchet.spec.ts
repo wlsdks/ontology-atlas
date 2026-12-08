@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { APP_AUDITED_ROUTES } from "../audited-routes";
+import { CODE_FOLDER_ROUTES, ORGANIZATION_ROUTES } from "../audited-routes";
+import { openOrganizationAuditWindow } from "./organization-audit-window";
 import { atlasSampleFiles, installDesktopRailRuntime, mountDesktopVault, storefrontSampleFiles } from "../desktop-rail-arrival-harness";
 import { waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
@@ -18,7 +19,7 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 // The route list is shared with the contrast ratchet; exclusion reasons and contract-test wiring are
 // in that file's doc-block.
-const ROUTES = APP_AUDITED_ROUTES;
+const ROUTES = CODE_FOLDER_ROUTES;
 
 /** The node the focus-mode address opens; it must be a concept of the Storefront sample. */
 const FOCUS_NODE_ID = "capability:cart";
@@ -130,6 +131,16 @@ test("accessibility ratchet: zero new rule violations and no growth in existing 
       ).toBeVisible();
     }
     await measure(page, route);
+  }
+
+  const organization = await openOrganizationAuditWindow(browser, baseURL, { width: 1512, height: 900 });
+  try {
+    for (const route of ORGANIZATION_ROUTES) {
+      await organization.goto(`${route}?guides=off`, { waitUntil: "domcontentloaded" });
+      await measure(organization, route);
+    }
+  } finally {
+    await organization.context().close();
   }
 
   for (const { url, folder } of FOLDER_ROUTES) {

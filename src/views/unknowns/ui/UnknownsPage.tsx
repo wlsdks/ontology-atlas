@@ -90,7 +90,7 @@ export function UnknownsPage() {
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   // Read once the folder's own manifest stands, so a switch reads the new folder once, not twice.
-  const { answer, failed, readNow } = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
+  const { answer, failed, failedReason, readNow } = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
   const rows = useMemo(() => answer?.rows ?? [], [answer]);
   const labels = useMemo(() => conceptLabels(vault.manifest?.docs ?? [], locale), [vault.manifest, locale]);
   const counts = useMemo(() => figureCounts(rows), [rows]);
@@ -304,6 +304,7 @@ export function UnknownsPage() {
               data-testid="unknowns-failed"
               art={() => <UnknownsArtwork />}
               title={t('readFailed')}
+              body={failedReason ?? undefined}
               action={(
                 <Button size="sm" data-testid="unknowns-read-again" onClick={() => void readNow()} className="atlas-touch-floor">
                   {t('readAgain')}

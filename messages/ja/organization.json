@@ -14,9 +14,9 @@
   "said": "発言",
   "seen": "見たこと",
   "gap": "{left}と{right}が食い違う箇所{count}件",
-  "gapSame": "{name}同士が食い違う箇所{count}件",
-  "paperOutOfDate": "実際と違ってきた文書",
-  "drawingCaption": "文書、人の話、直接見たことが食い違うところ",
+  "gapSame": "{basis, select, written {文書} said {発言} other {見たこと}}同士が食い違う箇所{count}件",
+  "paperOutOfDate": "古くなった文書",
+  "drawingCaption": "文書、人の話、直接見たことが食い違うところです。数字を押すと一覧が出ます。",
   "secondhand": "又聞き",
   "notKnown": "まだ分からないこと",
   "pastDue": "期限切れの約束",
@@ -101,8 +101,8 @@
     "seats": "役職：{count}",
     "addToMeeting": "会議の準備に入れる",
     "legend": {
-      "differs": "説明が食い違うところ",
-      "paperOnly": "文書だけ",
+      "differs": "食い違い",
+      "paperOnly": "文書のみ",
       "ended": "なくなった",
       "noHolder": "担当者の記録なし",
       "pastDue": "期限切れの約束",
@@ -489,7 +489,7 @@
       "paper": "文書",
       "said": "発言",
       "seen": "見たこと",
-      "unsettled": "まだ食い違い",
+      "unsettled": "食い違い",
       "gone": "消えた箇所",
       "unknown": "まだ不明",
       "unsupported": "根拠なし"
@@ -768,7 +768,7 @@
       "firm": "自分で見た、または二か所以上から聞いた",
       "stated": "文書か当事者の一か所から聞いた",
       "thin": "他の席のことを一度聞いただけ、または古い",
-      "differ": "話が食い違う",
+      "differ": "答えが二つ以上ある",
       "notKnown": "誰も言っていない"
     }
   },

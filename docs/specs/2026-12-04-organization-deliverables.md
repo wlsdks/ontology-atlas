@@ -134,7 +134,7 @@ written answer beside one only said makes the place **said**.
 | nothing, in a section that states | **unsupported** |
 | a place that does not exist | **gone** |
 | a place the folder expects and has no answer for yet | **unknown** |
-| a place where accounts differ and nobody has ruled | **unsettled** |
+| a place where accounts differ and nobody has ruled | **accounts differ** |
 | places whose standing answer rests only on said claims | **said** |
 | places resting on something seen, and no written claim | **seen** |
 | places with a written claim that still stands | **on paper** |
@@ -167,8 +167,9 @@ Two flags, beside the mark:
    the places it cites: the standing answers with their basis, date and file, and a way into
    that place in Organization.
 4. **Fix what will not survive.** One action asks the agent to rewrite exactly the
-   unsupported, gone and flagged lines; the request lists them with the reason for each. An
-   unsettled line is the engineer's to settle, in Organization, and the row says so.
+   unsupported, gone and flagged lines; the request lists them with the reason for each. A
+   line where accounts differ is the engineer's to settle, in Organization, and the row says
+   so.
 5. **Send it.** Copy puts the Markdown on the clipboard without citations and without
    `## Mine`. For `weekly` and `scope` the copy is held while a line, a heading or the title
    carries a speaker's words, and the screen names them.
@@ -318,3 +319,5 @@ Organization for those.
   answers the list and every judged document from one read of the folder (50 deliverables:
   7 ms and 345 KB, against 89 ms for 51 reads). A file that breaks the shape has one action
   that asks the agent to fix it; that request was not run against a real agent.
+- 2026-12-08: the mark for a place nobody has ruled reads "Accounts differ", as Organization
+  names it; "Unsettled" was a second word for the same thing. The value stays `unsettled`.

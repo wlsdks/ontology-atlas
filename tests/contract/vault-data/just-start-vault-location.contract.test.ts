@@ -57,8 +57,8 @@ describe('vault location of just-start: both sides must name the same place', ()
       const catalogue = JSON.parse(readFileSync(join(REPO_ROOT, 'messages', `${locale}.json`), 'utf8')) as Record<string, unknown>;
       collect(catalogue, '', locale, catalogue);
     }
-    // The card and the launch chooser, in both languages. Zero would mean the scan saw nothing.
-    expect(doors.length, `door wordings checked: ${doors.join(', ')}`).toBeGreaterThanOrEqual(4);
+    // The New step's home-folder card, in both languages. Zero would mean the scan saw nothing.
+    expect(doors.length, `door wordings checked: ${doors.join(', ')}`).toBeGreaterThanOrEqual(2);
   });
 
   it('does not create inside a folder macOS protects', () => {

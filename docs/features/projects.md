@@ -20,7 +20,7 @@ in-page filtering.
 #### Header
 - The shared header bar: the title, the project count on its baseline (hidden below 640px, kept for screen readers); adding a project lives in the section under the cards, or on the stage while no project exists
 - The lede says what choosing does: with several projects that the Projects tab opens the one picked, with one that the folder has one project and the tab opens it
-- With at most one project the lede, the cards and the add section are one stage centred in the window; from two the grid starts under the bar. While a folder opens, a centred wait names it
+- With one project or more the lede, the cards and the add section start under the bar; only a folder with no project is a centred stage. While a folder opens, a centred wait names it
 
 #### Rows (one `<article>` per project, sorted by `updatedAt` desc, the selected project first)
 - The selected project's card carries a "Selected" tag beside its name and the strong border at rest, and its name link is `aria-current`. With one project that project is the selected one; with several, a card is marked only after its page was opened in this session

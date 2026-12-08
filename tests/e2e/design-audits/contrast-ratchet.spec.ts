@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { APP_AUDITED_ROUTES } from '../audited-routes';
+import { CODE_FOLDER_ROUTES, ORGANIZATION_ROUTES } from '../audited-routes';
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { waitForPageSettled } from '../settle';
+import { openOrganizationAuditWindow } from './organization-audit-window';
 import { collectAdjacentMarks } from '../../../scripts/lib/design/contrast-collect.mjs';
 import { judgeAdjacentMarks, judgeText } from '../../../scripts/lib/design/contrast.mjs';
 
-const ROUTES = APP_AUDITED_ROUTES;
 
 const BASELINE_FAILING_COMBINATIONS = 0;
 
@@ -76,7 +76,7 @@ const COLLECT = `(() => {
   return out;
 })()`;
 
-test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ page }) => {
+test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ page, browser, baseURL }) => {
   // Routes went 5 → 17. At 2.5s of settle time per route this exceeds the default 60s.
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1512, height: 900 });
@@ -90,18 +90,23 @@ test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ pag
   let adjacentTouching = 0;
   let adjacentSeparated = 0;
 
-  for (const route of ROUTES) {
-    await page.goto(`${route}${route.includes('?') ? '&' : '?'}guides=off`, {
+  const organization = await openOrganizationAuditWindow(browser, baseURL, { width: 1512, height: 900 });
+  const visits = [
+    ...CODE_FOLDER_ROUTES.map((route) => ({ app: page, route })),
+    ...ORGANIZATION_ROUTES.map((route) => ({ app: organization, route })),
+  ];
+  for (const { app, route } of visits) {
+    await app.goto(`${route}${route.includes('?') ? '&' : '?'}guides=off`, {
       waitUntil: 'domcontentloaded',
     });
     if (route === '/ko/docs/') {
       await expect(
-        page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
+        app.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
       ).toBeVisible();
     }
-    await waitForPageSettled(page);
+    await waitForPageSettled(app);
 
-    const marks = (await page.evaluate(collectAdjacentMarks)) as Array<{
+    const marks = (await app.evaluate(collectAdjacentMarks)) as Array<{
       separated?: boolean;
       a?: string;
       b?: string;
@@ -125,7 +130,7 @@ test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ pag
         );
       }
     }
-    const samples = (await page.evaluate(COLLECT)) as Array<{
+    const samples = (await app.evaluate(COLLECT)) as Array<{
       fg: string;
       bg: string;
       fontSizePx: number;
@@ -146,6 +151,8 @@ test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ pag
       thinRuns.push(`  ${route}: combinations measured: ${routeMeasured}`);
     }
   }
+
+  await organization.context().close();
 
   // The guard is per route: a whole-run total lets one route clear it while others are empty.
   expect(

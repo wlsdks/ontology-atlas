@@ -122,6 +122,8 @@ export function RoomBlock({ room, depth, folding }: { room: ChartRoom; depth: nu
           onClick={() => press(roomPress)}
           className={cn(
             '-mx-1 flex min-w-0 items-center gap-1.5 rounded-chip px-1 py-0.5 text-left hover:bg-[color:var(--color-overlay-2)]',
+            // An ended unit's date wraps under its name instead of cutting the name short.
+            ended && 'flex-wrap gap-y-0',
             folded && 'flex-1',
           )}
         >

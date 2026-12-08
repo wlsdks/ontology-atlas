@@ -1,66 +1,32 @@
-import { useEffect, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { FolderOpen, FolderPlus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
-import { Button, RowButton, Surface } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-/** Returning users choose a folder; the ways to create one wait in a popover under one plain button. */
-export function FirstRunFolderActions({ busy, onOpen, onCreate, onCodeProject, trigger }: {
-  trigger: RefObject<HTMLButtonElement | null>;
+/** The Open step's two commands beside its list: Browse opens the picker, New goes to the New steps. */
+export function FirstRunFolderActions({ busy, opening, onOpen, onNew, newRef }: {
   busy: boolean;
+  /** A folder is opening: Browse says so. */
+  opening: boolean;
   onOpen: () => void;
-  onCreate: (kind: 'just-start' | 'create') => void;
-  /** Starts the project picker; the path is confirmed in a dialog before anything is written. */
-  onCodeProject: () => void;
+  onNew: () => void;
+  /** Back from the New steps returns focus here. */
+  newRef: RefObject<HTMLButtonElement | null>;
 }) {
   const t = useTranslations('vaultSwitch.choose');
-  const { open, setOpen, ref } = useDismissibleMenu();
   const tFirstRun = useTranslations('firstRun');
-  useEffect(() => {
-    if (!open) return;
-    // WebKit does not focus a clicked button, so Escape still returns to the trigger from the page.
-    const restoreOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') trigger.current?.focus();
-    };
-    window.addEventListener('keydown', restoreOnEscape, true);
-    return () => window.removeEventListener('keydown', restoreOnEscape, true);
-  }, [open, trigger]);
-  const choose = (kind: 'just-start' | 'create') => {
-    setOpen(false);
-    onCreate(kind);
-  };
 
   return (
-    <div className="relative flex min-w-0 max-w-full flex-wrap items-center gap-2" aria-busy={busy} data-testid="first-run-folder-actions">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2" aria-busy={busy} data-testid="first-run-folder-actions">
       <Button size="sm" className="atlas-touch-floor" variant="outline" onClick={onOpen} disabled={busy} data-testid="first-run-open">
         <FolderOpen size={ICON_SIZE.sm} aria-hidden />
-        {busy ? tFirstRun('busy') : t('openAction')}
+        {opening ? tFirstRun('busy') : t('openAction')}
       </Button>
-      <div ref={ref}>
-        <Button ref={trigger} size="sm" className="atlas-touch-floor" variant="outline" disabled={busy} aria-expanded={open}
-          aria-controls="first-run-create-options" onClick={() => setOpen(!open)}
-          data-testid="first-run-create-menu">
-          <FolderPlus size={ICON_SIZE.sm} aria-hidden />
-          {t('createAction')}
-        </Button>
-        <Surface open={open} className="absolute left-0 top-full z-20 mt-2 w-64 max-w-full origin-top-left rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-2 shadow-[var(--shadow-elevation-2)] sm:right-0 sm:left-auto sm:origin-top-right">
-          <div id="first-run-create-options" className="grid gap-1">
-            <RowButton tone="strong" hoverInk="strong" hoverSurface="lift" className="w-full text-left"
-              disabled={busy} onClick={() => { setOpen(false); onCodeProject(); }} data-testid="first-run-code-project">
-              {tFirstRun('codeTitle')}
-            </RowButton>
-            <RowButton tone="strong" hoverInk="strong" hoverSurface="lift" className="w-full text-left"
-              disabled={busy} onClick={() => choose('just-start')} data-testid="first-run-just-start">
-              {t('defaultLocationAction')}
-            </RowButton>
-            <RowButton tone="strong" hoverInk="strong" hoverSurface="lift" className="w-full text-left"
-              disabled={busy} onClick={() => choose('create')} data-testid="first-run-create">
-              {t('chooseLocationAction')}
-            </RowButton>
-          </div>
-        </Surface>
-      </div>
+      <Button ref={newRef} size="sm" className="atlas-touch-floor" variant="outline" onClick={onNew} disabled={busy} data-testid="first-run-new-folder">
+        <FolderPlus size={ICON_SIZE.sm} aria-hidden />
+        {t('createAction')}
+      </Button>
     </div>
   );
 }

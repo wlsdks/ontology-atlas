@@ -13,6 +13,8 @@ export interface TerminalStateProps {
   actions: ReactNode;
   chrome?: ReactNode;
   footer?: ReactNode;
+  /** `pane` sits inside the app's shell beside the rail, so its title is one step smaller. */
+  size?: 'page' | 'pane';
   testId: string;
 }
 
@@ -52,6 +54,7 @@ export function TerminalState({
   actions,
   chrome,
   footer,
+  size = 'page',
   testId,
 }: TerminalStateProps) {
   return (
@@ -83,13 +86,13 @@ export function TerminalState({
               {icon}
             </span>
           )}
-          <p className={cn(!figure && 'mt-6', 'font-mono text-label leading-label uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-tertiary)]')}>
+          <p className={cn(!figure && 'mt-6', 'text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]')}>
             {eyebrow}
           </p>
-          <h1 className="mt-2 text-balance text-hero-lg leading-hero-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+          <h1 className={cn('mt-2 text-balance font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]', size === 'pane' ? 'text-display leading-display' : 'text-hero-lg leading-hero-lg')}>
             {title}
           </h1>
-          <p className="mt-4 text-balance text-body-lg leading-prose text-[color:var(--color-text-secondary)]">
+          <p className={cn('text-balance text-body-lg leading-prose text-[color:var(--color-text-secondary)]', size === 'pane' ? 'mt-3' : 'mt-4')}>
             {body}
           </p>
           {detail ? <div className="mt-3">{detail}</div> : null}

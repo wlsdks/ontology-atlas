@@ -1,9 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { NOT_FOUND_MESSAGES } from '@/i18n/not-found-messages';
 import { measuresSearch } from '@/shared/lib/navigation/screen-searches';
 import { MeasuresPage } from '@/views/organization-measures';
-import { useOrganizationFolderOpen } from '@/views/organization';
-import { NotFoundScreen } from '@/views/terminal-state';
+import { OrganizationOnly } from '../../-site/OrganizationOnly';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -20,17 +18,13 @@ export const Route = createFileRoute('/$locale/_app/measures')({
   component: MeasuresRoute,
 });
 
-/**
- * Only an organization folder has measures: a codebase folder gets the screen an unknown address
- * gets, in the screen's place inside the shell, as the Deliverables route answers one.
- */
+/** Only an organization folder has measures (`OrganizationOnly`). */
 function MeasuresRoute() {
   const search = Route.useSearch();
-  if (useOrganizationFolderOpen() === 'codebase') return <NotFoundScreen standaloneMessages={NOT_FOUND_MESSAGES} />;
   return (
-    <>
+    <OrganizationOnly>
       <ScreenTitle head={head} />
       <MeasuresPage search={search} />
-    </>
+    </OrganizationOnly>
   );
 }

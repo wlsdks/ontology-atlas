@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
@@ -33,6 +33,8 @@ const riskKey = (risk: OrganizationRisk) => `${risk.kind}\u0000${risk.about.map(
 
 /** Two columns from this width of the page's own column; one below it. */
 const COLUMNS = '@[60rem]/today:grid-cols-[minmax(0,11fr)_minmax(0,7fr)] @[60rem]/today:gap-x-16';
+/** The day's areas: stacked in one column; in two, the second column spans both rows of the first. */
+const DAY_AREAS = "[grid-template-areas:'risks'_'side'_'rest'] @[60rem]/today:[grid-template-areas:'risks_side'_'rest_side'] @[60rem]/today:grid-rows-[auto_1fr]";
 
 /**
  * `/today`: the first screen of an organization folder each morning. What might break (the first
@@ -122,13 +124,14 @@ export function TodayPage() {
       >
         <div className={cn(PAGE_FRAME, '@container/today flex flex-col gap-6', shown ? 'pb-16' : PAGE_STAGE_FILL)}>
           <header className="flex min-w-0 flex-col gap-1">
-            <div className="flex min-w-0 items-baseline gap-3">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-2">
               <h1 className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('today.title')}</h1>
               {today ? (
                 <p data-testid="today-date" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
                   {words.format.dateTime(dayDate(today.today), { month: 'long', day: 'numeric', weekday: 'long' })}
                 </p>
               ) : null}
+              {shown ? <div className="ml-auto self-center">{seatLine}</div> : null}
             </div>
             {/* A sentence of its own, so it still reads whole if the page's title is one day left to the rail. */}
             {shown ? <p data-testid="today-purpose" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('today.purpose')}</p> : null}
@@ -177,7 +180,7 @@ export function TodayPage() {
               <RiskDetail risk={openRisk} today={today} index={openIndex} documents={claims} words={words} onClose={close} onCopy={() => void copyAsk(openRisk)} />
             </div>
           ) : today ? (
-            <TodayDay today={today} words={words} seatLine={seatLine} leadOpenRef={leadOpenRef} rowsRef={rowsRef} onOpen={open} onCopy={(risk) => void copyAsk(risk)} />
+            <TodayDay today={today} words={words} leadOpenRef={leadOpenRef} rowsRef={rowsRef} onOpen={open} onCopy={(risk) => void copyAsk(risk)} />
           ) : null}
         </div>
       </main>
@@ -189,10 +192,9 @@ export function TodayPage() {
  * The day at rest: the two columns; on a day with nothing, one column of the sentence, the next five
  * days, and one line each for what might break and whom to ask.
  */
-function TodayDay({ today, words, seatLine, leadOpenRef, rowsRef, onOpen, onCopy }: {
+function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy }: {
   today: OrganizationToday;
   words: TodayWords;
-  seatLine: ReactNode;
   leadOpenRef: Ref<HTMLButtonElement>;
   rowsRef: Ref<HTMLElement>;
   onOpen: (index: number) => void;
@@ -206,7 +208,6 @@ function TodayDay({ today, words, seatLine, leadOpenRef, rowsRef, onOpen, onCopy
         <div className="flex min-w-0 flex-col gap-10">
           <div className="flex min-w-0 flex-col gap-3">
             <CalmDay today={today} words={words} />
-            {seatLine}
           </div>
           <div className="flex min-w-0 flex-col gap-6 border-t border-[color:var(--color-divider)] pt-4">
             {lead ? (
@@ -231,25 +232,28 @@ function TodayDay({ today, words, seatLine, leadOpenRef, rowsRef, onOpen, onCopy
       </div>
     );
   }
+  // One column reads risks, then the promises and whom to ask, then what is new; two columns keep
+  // the second column beside both, its extra height going to the lower row only.
   return (
-    <div className={cn('grid min-w-0 gap-y-12 pt-2', COLUMNS)}>
-      <div className="flex min-w-0 flex-col gap-12">
-        {lead ? (
-          <section ref={rowsRef} aria-labelledby="today-risks" data-testid="today-risks" className="flex min-w-0 flex-col">
-            <SectionHeading id="today-risks" title={t('today.risks.title')} count={today.risks.length} />
-            <div className="flex min-w-0 flex-col gap-4">
-              <RiskLead risk={lead} today={today} words={words} openRef={leadOpenRef} onOpen={() => onOpen(0)} onCopy={() => onCopy(lead)} />
-              {rest.length > 0 ? <RiskRows risks={rest} offset={1} words={words} onOpen={onOpen} /> : null}
-            </div>
-          </section>
-        ) : null}
-        <NewSection today={today} words={words} />
-        <StepKey words={words} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-12">
-        <PromisesSection today={today.today} promises={today.promises} seat={today.seat} words={words} seatLine={seatLine} />
+    <div className={cn('grid min-w-0 gap-y-12 pt-2', COLUMNS, DAY_AREAS)}>
+      {lead ? (
+        <section ref={rowsRef} aria-labelledby="today-risks" data-testid="today-risks" className="flex min-w-0 flex-col [grid-area:risks]">
+          <SectionHeading id="today-risks" title={t('today.risks.title')} count={today.risks.length} />
+          <div className="flex min-w-0 flex-col gap-4">
+            <RiskLead risk={lead} today={today} words={words} openRef={leadOpenRef} onOpen={() => onOpen(0)} onCopy={() => onCopy(lead)} />
+            {rest.length > 0 ? <RiskRows risks={rest} offset={1} words={words} onOpen={onOpen} /> : null}
+          </div>
+          <div className="pt-6"><StepKey words={words} /></div>
+        </section>
+      ) : null}
+      <div className="flex min-w-0 flex-col gap-12 [grid-area:side]">
+        <PromisesSection today={today.today} promises={today.promises} seat={today.seat} words={words} />
         <AskSection today={today} words={words} />
         <WaitingSections today={today} words={words} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-12 [grid-area:rest]">
+        <NewSection today={today} words={words} />
+        {lead ? null : <StepKey words={words} />}
       </div>
     </div>
   );

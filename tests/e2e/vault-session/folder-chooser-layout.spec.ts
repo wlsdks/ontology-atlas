@@ -67,17 +67,20 @@ test('the chooser stays fixed while its folder list scrolls and every action rem
         return (tabRect && tabRect.height > 0 ? tabRect.top : el.getBoundingClientRect().bottom) - bottom;
       });
       expect(scrollEnd).toBeGreaterThanOrEqual(0);
-      await page.getByTestId('first-run-create-menu').scrollIntoViewIfNeeded();
-      await page.getByTestId('first-run-create-menu').click();
-      await expect(page.getByTestId('first-run-create')).toBeVisible();
-      const menu = await page.locator('#first-run-create-options').boundingBox();
-      expect(menu).not.toBeNull();
-      expect(menu!.x, `menu left at ${width}px`).toBeGreaterThanOrEqual(0);
-      expect(menu!.x + menu!.width).toBeLessThanOrEqual(width);
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('first-run-create-menu')).toBeFocused();
-      await expect(page.getByTestId('first-run-create-menu')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.getByTestId('first-run-create')).toBeHidden();
+      // New leads to the New steps in place and Back returns to the list, with every kind on screen.
+      await page.getByTestId('first-run-new-folder').scrollIntoViewIfNeeded();
+      await page.getByTestId('first-run-new-folder').click();
+      await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'kind');
+      for (const kind of ['first-run-code-project', 'first-run-organization', 'first-run-empty']) {
+        const box = await page.getByTestId(kind).boundingBox();
+        expect(box, `${kind} at ${locale} ${width}`).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+      }
+      await page.getByTestId('first-run-shape-back').click();
+      await expect(page.getByTestId('first-run-new-folder')).toBeFocused();
+      await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
       await list.evaluate(el => { el.scrollTop = 0; });
       measurements.push({ locale, width, height, ...geometry, scrollEnd });
     }
@@ -85,39 +88,23 @@ test('the chooser stays fixed while its folder list scrolls and every action rem
   expect(measurements.some(row => row.scrollHeight > row.listHeight + 1), 'the fixture must exercise actual internal scrolling').toBe(true);
 });
 
-test('creation disclosure is accessible and can be cancelled without opening a folder', async ({ page }) => {
+test('the New steps are accessible and can be left without opening a folder', async ({ page }) => {
   await seedChooser(page);
   await page.goto('/ko/?guides=off');
   await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-  await page.getByTestId('first-run-create-menu').click();
-  await expect(page.getByTestId('first-run-create')).toBeVisible();
+  await page.getByTestId('first-run-new-folder').click();
+  await page.getByTestId('first-run-empty').click();
+  await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'where');
   const main = page.locator('main');
-  const entrance = main.locator('.architecture-result-arrive').first();
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
   await waitForAnimationsDone(main);
-  const settledEvidence = await entrance.evaluate((element) => {
-    const main = element.closest('main');
-    const quaternary = [...(main?.querySelectorAll<HTMLElement>('[class]') ?? [])]
-      .find((candidate) => candidate.getAttribute('class')?.includes('--color-text-quaternary'));
-    const ancestorOpacities = [];
-    for (let current: HTMLElement | null = quaternary ?? null; current; current = current.parentElement) {
-      ancestorOpacities.push({ tag: current.tagName, testid: current.dataset.testid ?? null, opacity: getComputedStyle(current).opacity });
-      if (current === main) break;
-    }
+  const settledEvidence = await main.evaluate((element) => {
     const runningFiniteAnimations = element.getAnimations({ subtree: true })
       .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity && animation.playState === 'running')
       .map((animation) => ({ playState: animation.playState, currentTime: animation.currentTime }));
-    return {
-      entranceOpacity: getComputedStyle(element).opacity,
-      quaternaryColor: quaternary ? getComputedStyle(quaternary).color : null,
-      ancestorOpacities,
-      runningFiniteAnimations,
-    };
+    return { runningFiniteAnimations };
   });
-  expect(settledEvidence, `creation disclosure did not reach its static contrast state: ${JSON.stringify(settledEvidence)}`).toMatchObject({
-    entranceOpacity: '1',
-    runningFiniteAnimations: [],
-  });
+  expect(settledEvidence, `the New steps did not settle: ${JSON.stringify(settledEvidence)}`).toMatchObject({ runningFiniteAnimations: [] });
   await page.addScriptTag({ path: AXE_PATH });
   const result = await page.evaluate(async () => {
     return (window as unknown as { axe: { run: (context: string, options: unknown) => Promise<{ violations: unknown[]; passes: unknown[] }> } }).axe.run('main', {
@@ -125,16 +112,19 @@ test('creation disclosure is accessible and can be cancelled without opening a f
     });
   });
   expect(result.passes.length).toBeGreaterThan(10);
-  expect(result.violations, `axe measured the settled creation disclosure: ${JSON.stringify(settledEvidence)}`).toEqual([]);
-  await page.getByTestId('first-run-create').click();
-  await expect(page.getByTestId('first-run-shape')).toBeVisible();
+  expect(result.violations, 'axe measured the settled location step').toEqual([]);
+  // Holds is a choice, not a commit: only a location row writes.
+  await page.getByTestId('first-run-shape-wiki').click();
+  await expect(page.getByTestId('first-run-shape-wiki')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('first-run-shape-back').click();
+  await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'kind');
   await page.getByTestId('first-run-shape-back').click();
   await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-  await expect(page.getByTestId('first-run-create-menu')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('first-run-new-folder')).toBeFocused();
 });
 
 
-test('keyboard creation returns focus without writing', async ({ browser }) => {
+test('keyboard reaches every New step and returns focus without writing', async ({ browser }) => {
   const context = await browser.newContext({ baseURL: String(test.info().project.use.baseURL), reducedMotion: 'reduce', viewport: { width: 1512, height: 900 } });
   const page = await context.newPage();
   await seedChooser(page);
@@ -142,32 +132,36 @@ test('keyboard creation returns focus without writing', async ({ browser }) => {
   await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
   await page.getByTestId('first-run-open').focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByTestId('first-run-create-menu')).toBeFocused();
+  await expect(page.getByTestId('first-run-new-folder')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('first-run-create')).toBeVisible();
-  // The app lists its own doors (a code project, just start) before the create option.
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('first-run-code-project')).toBeFocused();
-  for (let tabs = 0; tabs < 3; tabs++) {
-    if (await page.getByTestId('first-run-create').evaluate((element) => element === document.activeElement)) break;
+  const steps = page.getByTestId('new-folder-steps');
+  await expect(steps).toBeFocused();
+  // Back, then the three kinds in order, Code first.
+  for (const id of ['first-run-shape-back', 'first-run-code-project', 'first-run-organization', 'first-run-empty']) {
     await page.keyboard.press('Tab');
+    await expect(page.getByTestId(id)).toBeFocused();
   }
-  await expect(page.getByTestId('first-run-create')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('first-run-shape')).toBeFocused();
-  // Every choice is a Tab stop and Back is the last one, however many kinds of folder there are.
-  const shapeControls = await page.getByTestId('first-run-shape').getByRole('button').count();
-  expect(shapeControls).toBeGreaterThan(1);
-  for (let index = 0; index < shapeControls; index++) await page.keyboard.press('Tab');
+  await expect(steps).toHaveAttribute('data-step', 'where');
+  await expect(steps).toBeFocused();
+  // Back, the Holds group as one stop, then the two location rows.
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('first-run-shape-back')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('first-run-shape-map')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('first-run-just-start')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('first-run-create')).toBeFocused();
+  await page.getByTestId('first-run-shape-back').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('first-run-empty')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
   await expect(page.getByTestId('first-run-shape-back')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('first-run-create-menu')).toBeFocused();
+  await expect(page.getByTestId('first-run-new-folder')).toBeFocused();
   await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('first-run-create')).toBeVisible();
-  await page.locator('main').focus();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('first-run-create-menu')).toBeFocused();
-  await expect(page.getByTestId('first-run-create-menu')).toHaveAttribute('aria-expanded', 'false');
   await context.close();
 });
