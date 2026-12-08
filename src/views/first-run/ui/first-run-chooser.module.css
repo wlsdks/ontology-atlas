@@ -14,7 +14,9 @@
 .startScroll { display: flex; justify-content: center; width: 100%; height: 100%; overflow: auto; padding-block: 2.5rem; }
 .startFrame { display: grid; gap: 1.5rem; width: 100%; max-width: var(--dialog-w-md); height: fit-content; margin-block: auto; }
 .startBody { display: grid; gap: 1.5rem; min-width: 0; }
-.startRecents { display: grid; gap: 0.5rem; min-height: 0; }
+.startAside { justify-self: center; justify-content: center; }
+/* The New steps: one column at the door's width, wherever the window is. */
+.stepFrame { display: grid; gap: 1.5rem; width: 100%; max-width: var(--dialog-w-md); height: fit-content; margin-block: auto; }
 @container first-run (min-width: 60rem) and (min-height: 34rem) {
   .startScroll { overflow: hidden; padding-block: 1.5rem; }
   .startFrame {
@@ -31,9 +33,7 @@
   .startIntro .titleRow { justify-content: flex-start; }
   .startIntro .description { max-width: 30rem; margin-inline: 0; }
   .startIntro .title { font-size: var(--text-hero); line-height: var(--leading-hero); }
-  .startAside { grid-column: 1; grid-row: 3; max-width: 30rem; }
+  .startAside { grid-column: 1; grid-row: 3; max-width: 30rem; justify-self: start; justify-content: flex-start; }
   .startBody { display: flex; flex-direction: column; grid-column: 2; grid-row: 1 / span 4; align-self: center; gap: 1rem; min-height: 0; max-height: 100%; }
-  .startRecents { display: flex; flex: 0 1 auto; flex-direction: column; }
-  .startList { flex: 0 1 auto; min-height: 0; max-height: none; }
   .startDoors { flex: none; }
 }

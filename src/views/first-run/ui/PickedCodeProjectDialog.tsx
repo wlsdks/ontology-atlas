@@ -6,8 +6,7 @@ import { useLocalVault } from '@/entities/vault-session';
 import { BuildFromCodeConfirmDialog, useBuildFromCode, type ProjectVaultLocation } from '@/features/first-run-starter';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
-
-import { useCodeProjectHandoff } from '../model/use-code-project-handoff';
+import { useCodeProjectHandoff } from '@/widgets/new-folder';
 
 /**
  * A code folder picked from the folder picker gets its map in `<project>/atlas`: the same confirm

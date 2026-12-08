@@ -8,10 +8,23 @@ routes: [/]
 
 # First run
 
+### First run — New and Open (2026-12-08)
+
+The installed app's `/` with no folder offers two commands, New and Open. New leads while no
+folder is known and Open once one is; a quiet line under the heading links to Merged, which
+needs no folder. New asks the kind: Code, FDE or Empty. Code picks the project and confirms
+`<project>/atlas` (below). FDE and Empty then ask where: the home folder (`~/Ontology Atlas/`,
+no picker) or a chosen empty folder. Open lists the recent folders beside Browse and New; a
+launch that finds several folders lands there, and with none known Open is the folder picker.
+The rail's folder switcher shows the open folder, then New and Open, then the recent folders;
+its New opens the same steps in one dialog (`src/widgets/new-folder/`), which closes before a
+picker or the code confirm opens, so two modals never stack.
+
 ### First run — what the folder holds (2026-09-06)
 
-"Just start" and "Create" open one question before writing anything: a documents wiki, an
-ontology map of a codebase, or both. While it is asked, the question is the screen's heading. The answer is written as files — the wiki's
+Empty asks one question before writing anything, in its Holds control: Ontology (a map of a
+codebase, the default), Wiki (a documents wiki), or Both. Nothing is written until a location
+is pressed. The answer is written as files — the wiki's
 `wiki/_template.md`, the map's starter nodes and skills — and every folder of the fixed
 `atlas/` tree is made either way. Nothing is stored as a preference: `describeVaultShape`
 reads the folder, so a teammate who pulls it sees the same thing. A wiki without a map lands
