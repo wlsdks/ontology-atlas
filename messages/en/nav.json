@@ -79,7 +79,7 @@
       "reset": "Reset to defaults"
     },
     "section": {
-      "screen": "Screen · language",
+      "screen": "General",
       "map": "Map",
       "notify": "Notifications",
       "agents": "Agents",
@@ -89,7 +89,7 @@
       "advanced": "Advanced"
     },
     "sectionPurpose": {
-      "screen": "Language, view mode, text size and icons.",
+      "screen": "Language, the folder to start with, view mode, text size and icons.",
       "map": "The map’s background, movement speed, expanding and the path you walked.",
       "notify": "What agents show and tell you while they work.",
       "agents": "How agents write documents, plus coding agents, models and MCP.",

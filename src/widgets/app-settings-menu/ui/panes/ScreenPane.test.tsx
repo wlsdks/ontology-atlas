@@ -18,6 +18,10 @@ vi.mock('@/shared/lib/preferences/guide-auto-start', () => ({
   useGuideAutoStart: () => true,
   writeGuideAutoStart: vi.fn(),
 }));
+vi.mock('@/shared/lib/desktop-shell/desktop-shell', () => ({
+  isDesktopShell: () => true,
+}));
+
 vi.mock('@/features/locale-switch', () => ({
   LocaleSwitch: ({ onSwitchStart }: { onSwitchStart?: (locale: string) => void }) => (
     <button type="button" data-testid="locale-switch" onClick={() => onSwitchStart?.('ko')}>
@@ -56,6 +60,13 @@ describe('ScreenPane', () => {
     );
     expect(ids).toEqual(SCREEN_CATALOG.map((entry) => entry.id));
     expect(SCREEN_CATALOG.every((entry) => entry.section === 'screen')).toBe(true);
+  });
+
+  it('saves the launch folder choice', () => {
+    renderPane();
+    fireEvent.click(screen.getByTestId('app-settings-launch-folder-last'));
+    expect(window.localStorage.getItem('ontology-atlas:launch-folder:v1')).toBe('last');
+    expect(screen.getByTestId('app-settings-launch-folder-last')).toHaveAttribute('aria-checked', 'true');
   });
 
   it('reports a locale switch to the sheet', () => {

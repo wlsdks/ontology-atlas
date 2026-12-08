@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | Screen · language, Map, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
   | App | About, Advanced |
 
@@ -25,7 +25,8 @@ routes: []
 - Every pane keeps one start line: the head (title and sentence), group labels, card edges and
   any caption outside a card share the card's left edge; row text sits inside the card
   (`tests/e2e/settings/settings-reading.spec.ts`, at 1040 and 1440).
-- **Panes** (`ui/panes/`): Screen · language (language, view mode on every screen, text size
+- **Panes** (`ui/panes/`): General (language, when Atlas opens in the app — ask if several
+  folders exist (default), the last folder, or always ask — view mode on every screen, text size
   Default / Large / Larger, concept icons, Motion status); Map, under three headings (Canvas: background, drag and zoom
   speed, INDEX default only where the map injects it; Expanding; The path you walked);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API

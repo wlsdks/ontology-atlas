@@ -353,6 +353,33 @@ describe('useLocalVaultInternal launch path', () => {
     expect(docsVault.buildLocalManifestWithEntries).not.toHaveBeenCalled();
   });
 
+  it('reopens the last folder with two known when the launch setting says so', async () => {
+    const current = record('atlas');
+    store.getLocalFsHandle.mockResolvedValue(current);
+    store.listRecentLocalFsHandles.mockResolvedValue([current, record('atlas-old')]);
+    window.localStorage.setItem('ontology-atlas:launch-folder:v1', 'last');
+
+    const hook = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(hook.result.current.status).toBe('loaded'));
+    expect(hook.result.current.awaitingVaultChoice).toBe(false);
+    window.localStorage.removeItem('ontology-atlas:launch-folder:v1');
+  });
+
+  it('stops at the chooser with one folder known when the launch setting says always ask', async () => {
+    const only = record('atlas');
+    store.getLocalFsHandle.mockResolvedValue(only);
+    store.listRecentLocalFsHandles.mockResolvedValue([only]);
+    window.localStorage.setItem('ontology-atlas:launch-folder:v1', 'ask');
+
+    const hook = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
+    expect(hook.result.current.awaitingVaultChoice).toBe(true);
+    expect(docsVault.buildLocalManifestWithEntries).not.toHaveBeenCalled();
+    window.localStorage.removeItem('ontology-atlas:launch-folder:v1');
+  });
+
   it('resumes without asking when the other known folders no longer exist', async () => {
     const current = record('atlas');
     store.getLocalFsHandle.mockResolvedValue(current);
