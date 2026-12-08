@@ -283,7 +283,7 @@ test.describe("source progress on the Sources home", () => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await installLibraryWorkHarness(page, { files: buildVault() });
       await page.goto(`/${locale}/`);
-      await page.getByTestId("first-run-open").or(page.getByRole("button", { name: /^Open (?:a|my) folder/ })).first().click();
+      await page.getByTestId("first-run-open").click();
       await page.getByTestId("app-nav-rail").waitFor();
       await page.goto(`/${locale}/library/?tab=sources&guides=off`);
       await expect(page.getByTestId("library-source-states-checking")).toHaveCount(0, { timeout: 25_000 });
@@ -297,7 +297,7 @@ test.describe("source progress on the Sources home", () => {
     await page.setViewportSize({ width: 1512, height: 901 });
     await installLibraryWorkHarness(page, { files: buildVault() });
     await page.goto("/en/");
-    await page.getByTestId("first-run-open").or(page.getByRole("button", { name: /^Open (?:a|my) folder/ })).first().click();
+    await page.getByTestId("first-run-open").click();
     await page.getByTestId("app-nav-rail").waitFor();
     await page.goto("/en/library/?tab=sources&guides=off");
     await expect(page.getByTestId("library-source-states-checking")).toHaveCount(0, { timeout: 25_000 });

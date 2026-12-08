@@ -267,7 +267,7 @@ export async function installDesktopBridge(
 
 export async function openDocumentAutomations(page: Page) {
   await page.goto("/en/");
-  const door = page.getByRole("button", { name: /^Open (?:a|my) folder/ });
+  const door = page.getByTestId("first-run-open");
   await door.first().waitFor({ timeout: 25_000 });
   await door.first().click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });
@@ -278,7 +278,7 @@ export async function openDocumentAutomations(page: Page) {
 
 export async function openOntologyAutomations(page: Page) {
   await page.goto("/en/");
-  const door = page.getByRole("button", { name: /^Open (?:a|my) folder/ });
+  const door = page.getByTestId("first-run-open");
   await door.first().waitFor({ timeout: 25_000 });
   await door.first().click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });

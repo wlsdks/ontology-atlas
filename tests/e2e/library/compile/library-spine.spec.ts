@@ -81,7 +81,7 @@ async function openLibraryHome(page: Page, files: Record<string, string> = FILES
   await seedFirstRunSeen(page);
   await installLibraryWorkHarness(page, { files });
   await page.goto('/en/');
-  await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
+  await page.getByTestId('first-run-open').click();
   await page.getByTestId('app-nav-rail-item-library').click();
   await page.getByTestId('library-open-sources').click();
   await page.getByTestId('sources-overview').waitFor();
@@ -202,7 +202,7 @@ test.describe('the Library index with an empty wiki', () => {
       },
     });
     await page.goto('/en/');
-    await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
+    await page.getByTestId('first-run-open').click();
     await page.getByTestId('app-nav-rail-item-library').click();
     await openWikiPlace(page);
     await expect(page.getByTestId('wiki-index')).toHaveAttribute('data-state', 'empty');
@@ -219,7 +219,7 @@ test.describe('the Library spine names one lead step', () => {
     await seedFirstRunSeen(page);
     await installLibraryWorkHarness(page, { files: FILES_WITH_WAITING_SOURCE });
     await page.goto('/en/');
-    await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
+    await page.getByTestId('first-run-open').click();
     await page.getByTestId('app-nav-rail-item-library').click();
     await page.getByTestId('library-open-sources').click();
     await page.getByTestId('sources-overview').waitFor();
@@ -313,7 +313,7 @@ async function openLocalRouteLibrary(page: Page, keepLocalAddress: boolean) {
     });
   }
   await page.goto('/en/?guides=off', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByRole('heading', { name: 'Map', level: 1 })).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('app-nav-rail-item-library').click();
   await page.getByTestId('library-open-sources').click();
