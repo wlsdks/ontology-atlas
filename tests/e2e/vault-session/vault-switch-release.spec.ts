@@ -13,7 +13,7 @@ const LARGE = 900;
 const FOLDERS = ["/Users/probe/release-one", "/Users/probe/release-two", "/Users/probe/release-three"] as const;
 
 async function folderOpen(page: Page, previous: string | null): Promise<string> {
-  const tile = page.getByTestId("vault-switch-rail-tile");
+  const tile = page.getByTestId("vault-switch-chip");
   if (previous !== null) await expect(tile).not.toHaveAttribute("aria-label", previous, { timeout: 60_000 });
   await page.waitForFunction(
     (count) =>
@@ -120,7 +120,7 @@ test("two folder switches leave no earlier folder alive", async ({ page }) => {
   let arraysAfterOneSwitch = oneFolder.largeArrays;
   for (let switchCount = 1; switchCount <= 2; switchCount += 1) {
     await chooseDesktopFolder(page, FOLDERS[switchCount]);
-    await page.getByTestId("vault-switch-rail-tile").click();
+    await page.getByTestId("vault-switch-chip").click();
     await openArrivingInParts(page, () => page.getByTestId("vault-switch-pick-other").click());
     label = await folderOpen(page, label);
     await readOneDocument(page);

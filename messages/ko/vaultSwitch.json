@@ -1,6 +1,6 @@
 {
-  "railTileAriaLabel": "열린 폴더: {name}. 다른 폴더 고르기",
-  "railTileOpeningAriaLabel": "폴더 여는 중. 지금 표시: {name}",
+  "chipAriaLabel": "열린 폴더: {name}. 다른 폴더 고르기",
+  "chipOpeningAriaLabel": "폴더 여는 중. 지금 표시: {name}",
   "openingNamed": "{name} 여는 중…",
   "openingUnnamed": "폴더 여는 중…",
   "switcherAriaLabel": "폴더 바꾸기",

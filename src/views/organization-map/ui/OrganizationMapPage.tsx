@@ -29,6 +29,7 @@ import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
 import { MapKey, KEY_INSET_PX } from './MapKey';
 import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
+import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 
@@ -66,6 +67,7 @@ interface Joining {
  */
 export function OrganizationMapPage() {
   const t = useTranslations('organization');
+  const folderChip = useFolderCrumb('map');
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
@@ -396,6 +398,12 @@ export function OrganizationMapPage() {
               />
             )}
           />
+          {/* The map has no title bar, so the open folder's switcher leads the free map's top line; below `lg` no chrome names the folder. */}
+          {folderChip ? (
+            <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20 max-lg:hidden" style={{ left: LIST_COVER_PX + CARD_EDGE_PX }}>
+              {folderChip}
+            </div>
+          ) : null}
           <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
             <div className="pointer-events-auto">{addButton('organization-map-add', false)}</div>
           </div>

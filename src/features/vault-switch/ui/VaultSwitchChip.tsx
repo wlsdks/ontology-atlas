@@ -1,13 +1,16 @@
-import { FolderOpen, FolderPlus, HardDrive } from 'lucide-react';
+import { ChevronDown, FolderOpen, FolderPlus, HardDrive } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { useLocalVault } from '@/entities/vault-session';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
+import { CHROME_CHIP_COMPACT_BELOW_XL, ChromeChip } from '@/shared/ui/controls/chrome-chip';
+import type { FolderCrumbPlace } from '@/shared/ui/layout/folder-crumb';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
@@ -17,15 +20,15 @@ import { MissingFolderReviewDialog } from './MissingFolderGroup';
 import { RecentVaultList } from './RecentVaultList';
 
 /** Small enough that CSS `truncate` never cuts again (`vault-launch-chooser.spec.ts` measures it). */
-export const RAIL_LABEL_MAX_CHARS = 9;
+export const CHIP_LABEL_MAX_CHARS = 28;
 
 /**
  * Cut in the middle, as Finder cuts a long file name: the head says which folder it is, the tail
  * is where sibling folders (`atlas`, `atlas-old`) differ.
  */
-export function railLabel(name: string): string {
-  if (name.length <= RAIL_LABEL_MAX_CHARS) return name;
-  const kept = RAIL_LABEL_MAX_CHARS - 1;
+export function chipLabel(name: string): string {
+  if (name.length <= CHIP_LABEL_MAX_CHARS) return name;
+  const kept = CHIP_LABEL_MAX_CHARS - 1;
   const head = Math.ceil(kept / 2);
   return `${name.slice(0, head)}\u2026${name.slice(-(kept - head))}`;
 }
@@ -43,33 +46,56 @@ function tabbables(root: ParentNode): HTMLElement[] {
 const POPOVER_WIDTH_PX = 416;
 
 /** A press on it closes the popover and never reaches a map node; it reuses the settings scrim classes so reduced motion keeps its fade. */
-function SwitcherScrim({ open, left }: { open: boolean; left: number }) {
+function SwitcherScrim({ open, top }: { open: boolean; top: number }) {
   const { mounted, exiting } = usePanelPresence(open);
   if (!mounted) return null;
   return (
     <div
       aria-hidden
       data-testid="vault-switch-scrim"
-      style={{ left }}
-      className={`fixed inset-y-0 right-0 z-40 bg-[color:var(--color-backdrop-medium)] ${exiting ? 'app-settings-scrim-out' : 'app-settings-scrim-in'}`}
+      style={{ top }}
+      className={`fixed inset-x-0 bottom-0 z-40 bg-[color:var(--color-backdrop-medium)] ${exiting ? 'app-settings-scrim-out' : 'app-settings-scrim-in'}`}
     />
   );
 }
 const POPOVER_MAX_HEIGHT_PX = 640;
 
 /**
- * Renders only while a folder is open: the chooser and the sample have no folder to name. `onNew`
- * opens the New steps, which the shell owns: a feature cannot import the widget that holds them.
+ * A switch swaps the page for the opening pane and back, and each pane draws its own chip: a chip
+ * that held focus as it left hands it to the chip mounted in the same commit, until the next frame.
  */
-export function VaultSwitchRailTile({ onNew }: { onNew?: () => void } = {}) {
+let focusPassesToNextChip = false;
+
+/**
+ * The open folder's name as a chip that opens the folder switcher: quiet text at the start of a
+ * page's title bar (`bar`), a chrome chip leading a map's top chrome (`map`). Renders only while a
+ * folder is open: the chooser and the sample have no folder to name. `onNew` opens the New steps,
+ * which the shell owns: a feature cannot import the widget that holds them.
+ */
+export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onNew?: () => void }) {
   const t = useTranslations('vaultSwitch');
   const vault = useLocalVault('handle', 'recentVaults', 'status');
   const { open: pickFolder, openRecent, forgetRecent, status: vaultStatus } = vault;
   const { open, setOpen, ref, surfaceRef } = useDismissibleMenu();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const setTrigger = useCallback((node: HTMLButtonElement | null) => {
+    triggerRef.current = node;
+    if (!node || !focusPassesToNextChip) return;
+    focusPassesToNextChip = false;
+    const active = document.activeElement;
+    if (!active || active === document.body) node.focus({ preventScroll: true });
+  }, []);
+  /* A layout cleanup runs before React detaches the trigger, so it still sees the focus. */
+  useLayoutEffect(() => () => {
+    if (!triggerRef.current || document.activeElement !== triggerRef.current) return;
+    focusPassesToNextChip = true;
+    requestAnimationFrame(() => {
+      focusPassesToNextChip = false;
+    });
+  }, []);
   /* Portalled to `document.body` so INDEX cannot paint over it, hence coordinates; `app-chrome-interaction.spec.ts` measures the placement by elementFromPoint. */
   const [anchor, setAnchor] = useState<SwitcherPlacement | null>(null);
-  const place = useCallback(() => {
+  const measure = useCallback(() => {
     const trigger = triggerRef.current;
     if (!trigger) return;
     setAnchor(
@@ -81,14 +107,14 @@ export function VaultSwitchRailTile({ onNew }: { onNew?: () => void } = {}) {
   }, []);
 
   const toggle = useCallback(() => {
-    if (!open) place();
+    if (!open) measure();
     setOpen((wasOpen) => !wasOpen);
-  }, [open, place, setOpen]);
+  }, [open, measure, setOpen]);
   useEffect(() => {
     if (!open) return undefined;
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [open, place]);
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [open, measure]);
   const busy = vaultStatus === 'opening' || vaultStatus === 'loading';
 
   /* Focus the popover once on open; an inline ref callback re-runs every commit and steals focus. */
@@ -238,52 +264,70 @@ export function VaultSwitchRailTile({ onNew }: { onNew?: () => void } = {}) {
   const missingStillKnown = missingReview?.rows.filter((row) => knownKeys.has(row.key)) ?? [];
   if (missingReview && missingStillKnown.length === 0) setMissingReview(null);
 
+  const triggerProps = {
+    type: 'button',
+    'data-testid': 'vault-switch-chip',
+    'data-place': place,
+    'aria-expanded': open,
+    /* `dialog`, not `menu`: without `menuitem` children VoiceOver announces an empty menu. */
+    'aria-haspopup': 'dialog',
+    /* No `title`: the OS tooltip is drawn outside the design system over a label already on screen. */
+    'aria-label': busy ? t('chipOpeningAriaLabel', { name }) : t('chipAriaLabel', { name }),
+    'aria-busy': busy || undefined,
+    'data-busy': busy ? 'true' : undefined,
+    ref: setTrigger,
+    /* `aria-disabled`, not `disabled`, so the busy chip keeps focus and stays in the tab order. */
+    'aria-disabled': busy || undefined,
+    onClick: () => {
+      if (busy) return;
+      toggle();
+    },
+  } as const;
+  /* Trimmed in JS, not `direction: rtl` (bidi reorders punctuation). */
+  const label = chipLabel(name);
+  const chevron = (
+    <ChevronDown
+      size={ICON_SIZE.sm}
+      aria-hidden
+      className={cn('shrink-0 text-[color:var(--color-text-quaternary)] transition-transform', open && 'rotate-180')}
+    />
+  );
+
   return (
-    <div ref={ref} className="relative w-full shrink-0 pb-2">
-      <button
-        type="button"
-        data-testid="vault-switch-rail-tile"
-        aria-expanded={open}
-        /* `dialog`, not `menu`: without `menuitem` children VoiceOver announces an empty menu. */
-        aria-haspopup="dialog"
-        /* No `title`: the OS tooltip is drawn outside the design system over a label already on screen. */
-        aria-label={busy ? t('railTileOpeningAriaLabel', { name }) : t('railTileAriaLabel', { name })}
-        aria-busy={busy || undefined}
-        data-busy={busy ? 'true' : undefined}
-        ref={triggerRef}
-        /* `aria-disabled`, not `disabled`, so the busy chip keeps focus and stays in the tab order. */
-        aria-disabled={busy || undefined}
-        onClick={() => {
-          if (busy) return;
-          toggle();
-        }}
-        className={controlClass({
-          shape: 'card',
-          className:
-            'group relative w-full flex-col gap-1 border-0 px-0 py-1 aria-disabled:cursor-progress aria-disabled:opacity-55 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-        })}
-      >
-        <span
-          className={
-            'relative flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card border transition-colors ' +
-            (open
-              ? 'border-[color:var(--color-indigo-line-a32)] bg-[color:var(--color-indigo-a14)] text-[color:var(--color-indigo-pale-a94)]'
-              : 'border-[color:var(--color-divider)] text-[color:var(--color-text-secondary)] group-hover:bg-[color:var(--color-overlay-2)] group-hover:text-[color:var(--color-text-primary)]')
-          }
+    <div ref={ref} className="relative flex shrink-0">
+      {place === 'bar' ? (
+        <button
+          {...triggerProps}
+          className={controlClass({
+            shape: 'row',
+            size: 'sm',
+            tone: 'secondary',
+            hoverSurface: 'lift',
+            hoverInk: 'strong',
+            active: open,
+            className: 'w-auto max-w-64 gap-1 aria-disabled:cursor-progress aria-disabled:opacity-55',
+          })}
         >
-          <HardDrive size={ICON_SIZE.md} aria-hidden className={busy ? 'animate-pulse' : undefined} />
-        </span>
-        {/* Trimmed in JS, not `direction: rtl` (bidi reorders punctuation); `leading-caption` keeps the 60px pitch. */}
-        <span title={name} className="block w-full truncate px-0.5 text-center text-[length:var(--app-nav-rail-label-size)] leading-caption text-[color:var(--color-text-tertiary)]">
-          {railLabel(name)}
-        </span>
-      </button>
+          <span data-chip-label className={cn('min-w-0 truncate', busy && 'animate-pulse')}>{label}</span>
+          {chevron}
+        </button>
+      ) : (
+        <ChromeChip
+          {...triggerProps}
+          active={open}
+          icon={<HardDrive className={busy ? 'animate-pulse' : undefined} />}
+          className={cn('max-w-64 aria-disabled:cursor-progress aria-disabled:opacity-55', CHROME_CHIP_COMPACT_BELOW_XL, 'max-xl:[&_[data-chip-label]]:hidden max-xl:[&>svg:last-child]:hidden')}
+          badge={chevron}
+        >
+          {label}
+        </ChromeChip>
+      )}
 
       {/* Gated on the anchor alone so `Surface` can play its exit and fire `onExited`. */}
       {anchor && typeof document !== 'undefined'
         ? createPortal(
       <>
-      <SwitcherScrim open={open} left={anchor.scrimLeft} />
+      <SwitcherScrim open={open} top={anchor.scrimTop} />
       <Surface
         open={open}
         origin="top left"

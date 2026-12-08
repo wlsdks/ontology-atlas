@@ -37,6 +37,7 @@ import type { useTopologyRouteControls } from "../../model/route-state/use-topol
 import type { useTopologySceneControls } from "../../model/map-canvas/use-topology-scene-controls";
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 import { MapAnalysisChip } from "./MapAnalysisChip";
+import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
 import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
 import { TopologyTrailChip } from "./TopologyTrailChip";
@@ -152,6 +153,7 @@ export function TopologyCommandChrome({
   const { acpLiveWork } = topologyAgentActivity;
   const navigate = useNavigate({ from: "/$locale" });
   const mapAnalysis = useMapAnalysisChip(vault, gitVaultPath);
+  const folderChip = useFolderCrumb("map");
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
   useMapToolbarTopReserve(toolbarElement);
   const [rightChromeReceded, setRightChromeReceded] = useState(false);
@@ -272,6 +274,7 @@ export function TopologyCommandChrome({
           >
           <SearchHint
             className="self-start"
+            folderChip={folderChip}
             // No auto margin: from `xl` this lane holds the free map's left edge and the utility
             // lane's `ml-auto` the right, and it stays put while the inspector owns the right
             // rail.

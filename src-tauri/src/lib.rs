@@ -46,6 +46,7 @@ use app_shell::answer_deep_link;
 use app_shell::app_log::{install_panic_logger, QuietStderr};
 #[cfg(target_os = "macos")]
 use app_shell::open_file_limit::raise_open_file_limit;
+use app_shell::title_bar::place_main_window_buttons;
 #[cfg(target_os = "macos")]
 use app_shell::tray::install_native_tray;
 #[cfg(target_os = "macos")]
@@ -265,6 +266,7 @@ pub fn run() {
                 };
                 fit_main_window_to_display(&window, saved, source);
             }
+            place_main_window_buttons(app.handle());
 
             #[cfg(target_os = "macos")]
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
@@ -540,14 +542,25 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         RunEvent::Ready => {
             show_main_window(app_handle);
             apply_verify_window_size(app_handle);
+            place_main_window_buttons(app_handle);
             schedule_show_main_window(app_handle.clone());
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => {
             show_main_window(app_handle);
             apply_verify_window_size(app_handle);
+            place_main_window_buttons(app_handle);
             schedule_show_main_window(app_handle.clone());
         }
+        RunEvent::WindowEvent {
+            label,
+            event:
+                tauri::WindowEvent::Resized(_)
+                | tauri::WindowEvent::ScaleFactorChanged { .. }
+                | tauri::WindowEvent::Focused(_)
+                | tauri::WindowEvent::ThemeChanged(_),
+            ..
+        } if label == MAIN_WINDOW_LABEL => place_main_window_buttons(app_handle),
         RunEvent::WindowEvent {
             label,
             event: tauri::WindowEvent::Destroyed,

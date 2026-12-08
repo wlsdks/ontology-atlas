@@ -1460,6 +1460,12 @@ const ALLOWED_CAPABILITY_PERMISSIONS = [
   // Restart after update, and only that. Not `process:default` — there is no reason
   // to grant exit as well.
   "process:allow-restart",
+  // The window draws no native title bar (`titleBarStyle: "Overlay"`), so a press on the empty
+  // part of our own title bar has to move it, and a double click zoom it: Tauri's
+  // `data-tauri-drag-region` calls exactly these two. Not `core:window:default`, which would
+  // also hand the webview every window getter.
+  "core:window:allow-start-dragging",
+  "core:window:allow-internal-toggle-maximize",
 ];
 
 /**

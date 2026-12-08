@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
+import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
 import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
@@ -298,7 +300,8 @@ export function SettingsDoorRow({
   settingId: SettingId;
   label: string;
   caption?: string;
-  icon?: ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
+  /** A destination's own drawing by name, or another icon for a door that is not a destination. */
+  icon?: AtlasIconName | ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
   address: AppAddress;
   onLeave: () => void;
   testId?: string;
@@ -322,7 +325,11 @@ export function SettingsDoorRow({
         className: 'min-h-14 gap-3 px-4 py-3',
       })}
     >
-      {Icon ? <Icon size={16} aria-hidden className="shrink-0" /> : null}
+      {typeof Icon === 'string' ? (
+        <AtlasIcon name={Icon} size={16} className="shrink-0" />
+      ) : Icon ? (
+        <Icon size={16} aria-hidden className="shrink-0" />
+      ) : null}
       <span className="min-w-0 flex-1 text-left">
         <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{label}</span>
         {caption ? (
