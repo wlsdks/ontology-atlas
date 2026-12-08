@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { countVaultContents } from '@/shared/lib/vault-folder/vault-shape';
+import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
 import {
   applyVaultChanges,
   buildLocalManifestWithEntries,
@@ -37,6 +38,11 @@ import { verifyRead } from './vault-handle';
 import { emptyState, withArrivedPart, type State, type VaultSessionCore } from './vault-state';
 import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
+
+/** The recent-folder row's facts and the door's map picture, from one walk's documents. */
+function readFolderContents(docs: VaultManifest['docs']) {
+  return { ...countVaultContents(docs), mapSummary: summarizeVaultMap(docs) };
+}
 
 /** Throttle: every quick trip to an IDE and back would otherwise flash the UI. */
 const AUTO_REFRESH_DEBOUNCE_MS = 2000;
@@ -211,7 +217,7 @@ export function useLocalVaultInternal() {
          * Never awaited: `load()` resolving means "the manifest is live". Awaiting here opens a
          * window in which a rename is committed but `appTouchedSlugsRef` is still empty.
          */
-        void recordLocalFsHandleContents(countVaultContents(manifest.docs)).catch(() => {});
+        void recordLocalFsHandleContents(readFolderContents(manifest.docs)).catch(() => {});
       } catch {
         /* The counts stay absent; the row says so. */
       }
@@ -381,7 +387,7 @@ export function useLocalVaultInternal() {
     });
     if (build.manifest.docs.length !== last.build.manifest.docs.length) {
       try {
-        void recordLocalFsHandleContents(countVaultContents(build.manifest.docs)).catch(() => {});
+        void recordLocalFsHandleContents(readFolderContents(build.manifest.docs)).catch(() => {});
       } catch {
         /* The chooser's counts stay as they were. */
       }
