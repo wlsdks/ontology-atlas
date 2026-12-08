@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { waitForBoxStill } from "../settle";
 
 /**
  * Runs with an eleven-step history; two steps hide the defect because the reader gets 320px.
@@ -64,6 +65,8 @@ test("at the minimum app window (1040x720), the stacked document reading pane ke
 
   const chip = page.getByTestId("atlas-git-change-row").first();
   await chip.scrollIntoViewIfNeeded();
+  // The history rows enter with a stagger; hit-test once the chip has stopped moving.
+  await waitForBoxStill(chip);
   const hit = await chip.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
