@@ -61,17 +61,16 @@ test.describe("the Projects destination opens the selected project", () => {
     await expect(page.getByTestId("project-selector-selected-tag")).toHaveCount(1);
   });
 
-  test("with one project its page offers adding a project and leads to the list", async ({ page }) => {
+  test("with one project its overview sends nowhere else and adds a project from its menu", async ({ page }) => {
     await openFolder(page, ONE_PROJECT);
 
     await projectsDoor(page).click();
     await expect(page).toHaveURL(/\/project\/fallback\/\?slug=alpha-shop/);
-    const switcher = page.getByTestId("project-detail-switch");
-    await expect(switcher).toHaveText(detail.topBarAdd);
+    await expect(page.getByTestId("project-detail-switch")).toHaveCount(0);
 
-    await switcher.click();
-    await expect(page).toHaveURL(/\/en\/projects\/$/);
-    await expect(page.getByTestId("project-selector-selected-tag"), "the only project counts as selected").toHaveCount(1);
-    await expect(page.getByTestId("project-selector-grid").getByTestId("project-selector-next-slot")).toHaveCount(0);
+    await page.getByTestId("project-detail-more").click();
+    const add = page.getByTestId("project-detail-new-project");
+    await expect(add).toHaveText(detail.addProject);
+    await expect(add).toHaveAttribute("href", /\/project\/new\//);
   });
 });
