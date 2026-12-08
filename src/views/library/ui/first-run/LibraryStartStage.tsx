@@ -26,6 +26,7 @@ export function LibraryStartStage({
   folderName,
   fileManager,
   agentName,
+  agentPending,
   agentNote,
   wikiOnly,
   busy,
@@ -43,6 +44,8 @@ export function LibraryStartStage({
   fileManager: FileManager;
   /** The connected agent's name, or null for the generic words. */
   agentName: string | null;
+  /** While the agent check runs the line naming the agent is held, unseen, in its place, so it never swaps words. */
+  agentPending: boolean;
   /** The no-agent line, or nothing. */
   agentNote: ReactNode;
   wikiOnly: boolean;
@@ -73,7 +76,15 @@ export function LibraryStartStage({
       <div className={styles.intro}>
         <header className={styles.stack}>
           <h1 className="text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">{t("start.title")}</h1>
-          <p className="max-w-lg text-balance text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
+          <p
+            data-testid="library-start-body"
+            data-pending={(agentPending && !wikiOnly) || undefined}
+            aria-hidden={(agentPending && !wikiOnly) || undefined}
+            className={cn(
+              "max-w-lg text-balance text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)]",
+              agentPending && !wikiOnly && "opacity-0",
+            )}
+          >
             {wikiOnly
               ? t("start.bodyWikiOnly")
               : t("start.body", { agent: agentName ?? t("start.agentFallback") })}

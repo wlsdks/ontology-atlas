@@ -24,7 +24,7 @@ import { SourceDropArea } from "../first-run/SourceDropArea";
 import type { useLibrarySources } from "../../model/sources/use-library-sources";
 
 export function LibraryEmptyFolderStage({
-  t, handle, nativeVaultRootPath, busy, openImport, conversationDoor, sources, agentName, agentConnected, wikiOnly = false,
+  t, handle, nativeVaultRootPath, busy, openImport, conversationDoor, sources, agentName, agentConnected, agentChecking, wikiOnly = false,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   handle: FileSystemDirectoryHandle;
@@ -36,6 +36,8 @@ export function LibraryEmptyFolderStage({
   sources: ReturnType<typeof useLibrarySources>;
   agentName: string | null;
   agentConnected: boolean;
+  /** The agent check has not answered yet: nothing on the stage may say whether one is connected. */
+  agentChecking: boolean;
   wikiOnly?: boolean;
 }) {
   const {
@@ -69,8 +71,8 @@ export function LibraryEmptyFolderStage({
   }, [busy, copying, startCopy, vaultScope]);
   const { over } = useSourceDrop({ nativeRootPath: nativeVaultRootPath, onRequest: request });
 
-  const agentNote = agentConnected ? null : (
-    <p data-testid="library-start-agent-note" className={cn(stageStyles.row, "text-body text-[color:var(--color-text-tertiary)]")}>
+  const agentNote = agentConnected || agentChecking ? null : (
+    <p data-testid="library-start-agent-note" className={cn(stageStyles.row, "motion-stagger-fade text-body text-[color:var(--color-text-tertiary)]")}>
       <span>{t("start.noAgent")}</span>
       <AgentDoor variant="link" label={t("start.noAgentLink")} testId="library-start-agent-door" />
     </p>
@@ -82,6 +84,7 @@ export function LibraryEmptyFolderStage({
         folderName={handle.name}
         fileManager={fileManager}
         agentName={agentConnected ? agentName : null}
+        agentPending={agentChecking}
         agentNote={agentNote}
         wikiOnly={wikiOnly}
         busy={busy}
