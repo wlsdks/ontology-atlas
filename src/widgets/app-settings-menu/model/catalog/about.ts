@@ -8,6 +8,4 @@ export const ABOUT_CATALOG: readonly SettingsCatalogEntry[] = [
   { id: 'keyboard-shortcuts', section: 'about', labelKey: 'settingsAbout.rows.keyboardShortcuts', keywordsKey: 'settingsAbout.keywords.keyboardShortcuts' },
   { id: 'source', section: 'about', labelKey: 'settingsAbout.rows.source', keywordsKey: 'settingsAbout.keywords.source' },
   { id: 'licences', section: 'about', labelKey: 'settingsAbout.rows.licences', keywordsKey: 'settingsAbout.keywords.licences' },
-  { id: 'diagnostics', section: 'about', labelKey: 'settingsAbout.rows.diagnostics', keywordsKey: 'settingsAbout.keywords.diagnostics' },
-  { id: 'logs', section: 'about', labelKey: 'settingsAbout.rows.logs', keywordsKey: 'settingsAbout.keywords.logs' },
 ];

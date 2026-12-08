@@ -17,7 +17,7 @@ async function openSources(page: Page): Promise<LibraryWorkHarness> {
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, { files: FILES });
   await page.goto("/en/");
-  await page.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
+  await page.getByTestId("first-run-open").click();
   await page.getByRole("heading", { name: "Map", exact: true, level: 1 }).waitFor();
   // Sources and no wiki page: the folder opens on the Sources place.
   await page.goto("/en/library/?guides=off&e2e=1");

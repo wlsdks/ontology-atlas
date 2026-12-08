@@ -33,7 +33,7 @@ function thirteenLeads(): Record<string, string> {
 
 async function openWiki(page: Page) {
   await page.goto('/en/');
-  await page.getByRole('button', { name: /^Open (?:a|my) folder/ }).first().click();
+  await page.getByTestId('first-run-open').click();
   await expect(page.getByRole('heading', { name: 'Map', exact: true })).toBeVisible();
   await page.goto('/en/library/?tab=wiki&guides=off');
   await expect(page.getByTestId('question-desk-input')).toBeVisible();

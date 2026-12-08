@@ -5,24 +5,22 @@ export type SettingsScope = 'computer' | 'folder' | 'app';
 export type SettingsSectionId =
   | 'screen'
   | 'map'
-  | 'expand'
-  | 'footprint'
   | 'notify'
   | 'agents'
   | 'privacy'
   | 'workspace'
-  | 'about';
+  | 'about'
+  | 'advanced';
 
 export const SETTINGS_SECTION_SCOPE: Readonly<Record<SettingsSectionId, SettingsScope>> = {
   screen: 'computer',
   map: 'computer',
-  expand: 'computer',
-  footprint: 'computer',
   notify: 'computer',
   agents: 'computer',
   privacy: 'computer',
   workspace: 'folder',
   about: 'app',
+  advanced: 'app',
 };
 
 export type SettingId = string;

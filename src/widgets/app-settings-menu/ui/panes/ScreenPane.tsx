@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 import { LocaleSwitch } from '@/features/locale-switch';
-import { useGuideAutoStart, writeGuideAutoStart } from '@/shared/lib/preferences/guide-auto-start';
+import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
+import { LAUNCH_FOLDER_CHOICES, launchFolderPreference, type LaunchFolderChoice } from '@/shared/lib/preferences/launch-folder-preference';
 import { useAudiencePlain } from '@/shared/lib/preferences/audience-preference';
 import { TEXT_SIZES, useTextSize, writeTextSize } from '@/shared/lib/preferences/text-size';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -22,7 +23,8 @@ export function ScreenPane({
   const [audiencePlain, setAudiencePlain] = useAudiencePlain();
   const textSize = useTextSize();
   const reducedMotion = usePrefersReducedMotion();
-  const guideAutoStart = useGuideAutoStart();
+  const launchFolder = launchFolderPreference.use();
+  const desktop = isDesktopShell();
   return (
     <SettingsGroup testId="app-settings-screen-group">
       <SettingsRow
@@ -30,6 +32,27 @@ export function ScreenPane({
         label={t('languageLabel')}
         control={<LocaleSwitch onSwitchStart={onLocaleSwitchStart} />}
       />
+      {desktop ? (
+        <SettingsRow
+          settingId="launch-folder"
+          testId="app-settings-launch-folder"
+          label={t('launchLabel')}
+          caption={t('launchCaption')}
+          control={
+            <SegmentedControl
+              ariaLabel={t('launchLabel')}
+              testId="app-settings-launch-folder-switch"
+              value={launchFolder}
+              onChange={(value) => launchFolderPreference.write(value as LaunchFolderChoice)}
+              options={LAUNCH_FOLDER_CHOICES.map((choice) => ({
+                value: choice,
+                label: t(`launch.${choice}`),
+                testId: `app-settings-launch-folder-${choice}`,
+              }))}
+            />
+          }
+        />
+      ) : null}
       <SettingsRow
         settingId="view-mode"
         label={t('viewModeLabel')}
@@ -76,26 +99,6 @@ export function ScreenPane({
           <span className="text-label leading-label text-[color:var(--color-text-secondary)]">
             {reducedMotion ? t('motionReduced') : t('motionFull')}
           </span>
-        }
-      />
-      <SettingsRow
-        settingId="screen-guides"
-        testId="app-settings-guide-auto-start"
-        label={t('guidesLabel')}
-        caption={t('guidesCaption')}
-        control={
-          <>
-            <SegmentSwitch
-              ariaLabel={t('guidesAutoLabel')}
-              testId="app-settings-guide-auto-start-switch"
-              value={guideAutoStart}
-              onChange={writeGuideAutoStart}
-              options={[
-                { value: true, label: t('guidesOn') },
-                { value: false, label: t('guidesOff') },
-              ]}
-            />
-          </>
         }
       />
     </SettingsGroup>

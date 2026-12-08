@@ -163,13 +163,12 @@
      */
     --recent-vault-list-max-h: min(44vh, 22rem);
     /*
-     * The space a known-folder row keeps clear on its right for the action chip laid over
-     * its corner. It is a token because the two numbers have to agree: the chip is promoted
-     * to the 44px touch floor under a coarse pointer, and in Korean it measured 6.3px from
-     * the facts line — clearance that was luck, not design (responsive seat, 2026-09-13).
-     * 5rem = the 44px floor, the 8px inset, and room for the longest of the two labels.
+     * The space a known-folder row keeps clear on its right for the remove mark laid over
+     * its corner. It is a token because the two numbers have to agree: the mark is promoted
+     * to the 44px touch floor under a coarse pointer.
+     * 3.5rem = the 44px floor and the 8px inset.
      */
-    --recent-vault-action-reserve: 5rem;
+    --recent-vault-action-reserve: 3.5rem;
     /* 44 → 36 (owner's 3rd report on 2026-07-23: "visibly too large" even after removing zoom)
        — Chrome density itself is set to pro-toolbar levels (32–36). Since this is a single token, all previous chrome
        fields/tiles/status chips/floating stacks decrease together. */

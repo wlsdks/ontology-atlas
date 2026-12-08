@@ -22,7 +22,7 @@ test("a home popup returns its door on every close", async ({ page }) => {
     "sources/notes.txt": "Workshop source notes.\n",
   } });
   await page.goto("/en/");
-  await page.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
+  await page.getByTestId("first-run-open").click();
   await expect(page.getByTestId("library-page")).toBeVisible();
 
   await openWikiPlace(page);

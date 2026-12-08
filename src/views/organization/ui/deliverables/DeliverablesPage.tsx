@@ -440,7 +440,7 @@ export function DeliverablesPage() {
         <div className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
-              mark="mascot"
+              mark="reading"
               delayed
               data-testid="deliverables-loading"
               className={PAGE_WAIT_LIFT}
@@ -538,7 +538,7 @@ export function DeliverablesPage() {
                       ) : null}
                     </div>
                   ) : (
-                    <WaitStage mark="mascot" delayed data-testid="deliverable-loading" className={PAGE_WAIT_LIFT} title={t('deliverables.title')} />
+                    <WaitStage mark="reading" delayed data-testid="deliverable-loading" className={PAGE_WAIT_LIFT} title={t('deliverables.title')} />
                   )}
                 </div>
               </div>

@@ -14,21 +14,21 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | Screen · language, Map, Expansion, The path you walked, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
-  | App | About |
+  | App | About, Advanced |
 
-  Each pane head ends with where its values live ("Saved on this computer; every folder uses
-  it", or "Files in `.ontology-atlas/` move with the folder; Git leaves them out by default").
-  Search results carry the same scope word. Retired pane ids map forward (`background` → `map`,
-  `update` → `about`). Group labels in the left list use secondary ink at weight 510 above a
+  Each pane head is one short line naming what the pane holds; the group label already says where
+  its values live (2026-12-08). Search results carry the scope word. Retired pane ids map forward
+  (`background`, `expand`, `footprint` → `map`; `update` → `about`). Group labels in the left list use secondary ink at weight 510 above a
   hairline, so they read apart from the rows they head.
 - Every pane keeps one start line: the head (title and sentence), group labels, card edges and
   any caption outside a card share the card's left edge; row text sits inside the card
   (`tests/e2e/settings/settings-reading.spec.ts`, at 1040 and 1440).
-- **Panes** (`ui/panes/`): Screen · language (language, view mode on every screen, text size
-  Default / Large / Larger, concept icons, Motion status, automatic folder-opening guidance); Map (background,
-  drag and zoom speed, INDEX default only where the map injects it, frame meter On · Off);
+- **Panes** (`ui/panes/`): General (language, when Atlas opens in the app — ask if several
+  folders exist (default), the last folder, or always ask — view mode on every screen, text size
+  Default / Large / Larger, concept icons, Motion status); Map, under three headings (Canvas: background, drag and zoom
+  speed, INDEX default only where the map injects it; Expanding; The path you walked);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
@@ -38,8 +38,8 @@ routes: []
   connections (MCP), schedules, Git, project sources); About (current app or website version,
   automatic update check On · Off, and when a version waits with its notice put away the
   result line names it and carries the install, restart or show-notice action; what's new,
-  keyboard shortcuts, source, licences, copy
-  diagnostics, show log folder).
+  keyboard shortcuts, source, licences); Advanced (frame meter On · Off, automatic
+  folder-opening guidance, copy diagnostics, show log folder).
 - **Search** sits at the head of the left list. Typing replaces the pane with results grouped
   by pane; ↑ ↓ move, Enter opens, Escape clears the query before it closes the sheet. A setting
   result opens its pane, scrolls to the row and focuses its control; a door result leaves in one
