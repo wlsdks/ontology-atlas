@@ -713,6 +713,9 @@
       "receive": "받을 것",
       "me": "나",
       "parties": "{from} → {to}",
+      "partiesNoReceiver": "{from} → 받는 쪽 기록 없음",
+      "partiesNoGiver": "주는 쪽 기록 없음 → {to}",
+      "partiesUnknown": "주고받는 쪽 기록 없음",
       "today": "오늘",
       "dayLine": "기한별 약속, 오늘 표시"
     },
