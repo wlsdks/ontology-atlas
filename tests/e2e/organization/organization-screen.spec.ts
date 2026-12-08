@@ -29,13 +29,14 @@ test.describe("organization screen", () => {
     await openOrganization(page, FIXTURE_OVERVIEW, { certainty: CERTAINTY });
     await showList(page);
 
-    // Written against Said holds the most places, a relation and a fact; it is selected.
+    // On paper against Said holds the most places, a relation and a fact; it is selected.
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "written-said");
     await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("aria-pressed", "true");
-    for (const [pair, count] of [["written-said", 2], ["said-seen", 1], ["written-seen", 1], ["said-said", 0]] as const) {
+    for (const [pair, count] of [["written-said", 2], ["said-seen", 1], ["written-seen", 1]] as const) {
       await expect(page.getByTestId(`organization-gap-${pair}`)).toHaveAttribute("data-count", String(count));
     }
-    await expect(page.getByTestId("organization-gap-said-said")).not.toHaveRole("button");
+    // A self-loop with no places is not drawn, like the other two.
+    await expect(page.getByTestId("organization-gap-said-said")).toHaveCount(0);
     await expect(page.getByTestId("organization-figure-paper")).toHaveAttribute("data-count", "3");
     await expect(page.getByTestId("organization-figure-secondhand")).toHaveAttribute("data-count", "1");
     await expect(page.getByTestId("organization-figure-notKnown")).toHaveAttribute("data-count", "5");
@@ -46,7 +47,7 @@ test.describe("organization screen", () => {
     await expect(page.getByTestId("organization-read-note")).toHaveCount(0);
 
     // The list is named by its heading: the pair's two marks and how many places.
-    await expect(page.getByRole("listbox", { name: /Written\s*≠\s*Said\s*2/ })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: /On paper\s*≠\s*Said\s*2/ })).toBeVisible();
     await expect(page.getByTestId("organization-everything")).toHaveText("Show everything");
     await expect(page.getByTestId("organization-everything")).toHaveAttribute("aria-pressed", "false");
 
