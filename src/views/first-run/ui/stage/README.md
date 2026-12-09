@@ -15,17 +15,23 @@ The door's right pane. One picture fills it at every window size:
 
 `<DoorScene spec={{ key, compose }} />`, where `compose(width, height)` returns
 a `ScenePicture`. A changed `key` swaps pictures: the old one recedes while the
-new one builds, at most two at once. The same `key` with a new `compose`
-redraws in place, with no replay. `DoorStage.tsx` picks the scene, caption and
-legend.
+new one builds. A picture already receding finishes its own exit, and one cut
+off while arriving gives way to the newest, so at most two are drawn. The same
+`key` with a new `compose` redraws in place, with no replay. `DoorStage.tsx`
+picks the scene, caption and legend.
+
+Names are set as `labelBox` says, the renderer and the clearance pass sharing
+`LABEL_GAP_PX`, `LABEL_PAD_PX` and `LABEL_TYPE`. A folder's map drops a name that
+would cover another name or mark; the starters' scripted places are tested to
+keep every name clear down to the 1040 x 720 window's stage.
 
 ## Parts
 
 | File | Job |
 |---|---|
-| `door-scene.ts` | Pure pictures: every mark's place, arrival step and source, every relation, the light's tour. Tested in `door-scene.test.ts` |
+| `door-scene.ts` | Pure pictures: every mark's place, arrival step and source, every relation and lead, the light's tour, the names' boxes. Tested in `door-scene.test.ts` |
 | `light-tour.ts` | The path the light walks: in along one branch, through the hub, out along the deepest. Bounded, so a damaged tree still ends it |
-| `DoorScene.tsx` | Draws a picture as SVG, names above it on the stage's surface, and the light |
+| `DoorScene.tsx` | Draws a picture as SVG, the light, and the names above both on the stage's surface; `swappedLayers` decides which pictures are drawn |
 | `StageKindMark.tsx` | The 14px kind mark the legend uses |
 | `app/styles/motion-door-stage.css` | All motion: arrival steps, the exit, the breathing, the light's loop, pause and still rules |
 | `app/styles/door-stage-tokens.css` | Surfaces, inks, edge and light alphas, the pane width |

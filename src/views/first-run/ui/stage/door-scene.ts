@@ -56,8 +56,8 @@ export interface SceneRow {
   written: boolean;
 }
 
-/** A file handing its concept to the map: a dashed line from the row to the concept. */
-export interface SceneLead {
+/** A file handing its concept to the map: a dashed line from the row's end to the concept's outline. */
+export interface SceneLead extends SceneSegment {
   row: string;
   node: string;
   at: number;
@@ -85,7 +85,15 @@ export interface ScenePicture {
   tour: string[];
   /** The step the picture is whole on; the ambient loop starts there. */
   end: number;
+  /**
+   * `each`: every mark and relation arrives on its own step, rising out of its parent. `ring`: a
+   * large picture arrives a few steps at a time, every mark sharing its step faded in together,
+   * so a swap starts a handful of animations instead of hundreds.
+   */
+  arrival: SceneArrival;
 }
+
+export type SceneArrival = 'each' | 'ring';
 
 /** A concept in a tree to lay out: its children stand on the next ring, inside its sector. */
 export interface SceneTree {
@@ -140,14 +148,14 @@ interface Frame {
 }
 
 /** The ellipse a picture fills inside a box, room kept at its edges. */
-export function fillFrame(x: number, y: number, width: number, height: number, room: number): Frame {
+function fillFrame(x: number, y: number, width: number, height: number, room: number): Frame {
   const ry = Math.max(40, height / 2 - room);
   const rx = Math.min(Math.max(40, width / 2 - room), ry * MAX_ELLIPSE_RATIO);
   return { cx: x + width / 2, cy: y + height / 2, rx, ry: Math.min(ry, rx * MAX_ELLIPSE_RATIO) };
 }
 
 /** Distance from a mark's centre to its outline along `angle`, corners ignored. */
-export function outlineDistance(node: Pick<SceneNode, 'shape' | 'halfWidth' | 'halfHeight'>, angle: number): number {
+function outlineDistance(node: Pick<SceneNode, 'shape' | 'halfWidth' | 'halfHeight'>, angle: number): number {
   const cos = Math.abs(Math.cos(angle));
   const sin = Math.abs(Math.sin(angle));
   switch (node.shape) {
@@ -191,8 +199,16 @@ export function segmentBetween(from: SceneNode, to: SceneNode): SceneSegment {
   };
 }
 
-function weight(tree: SceneTree): number {
-  return tree.children?.length ? tree.children.reduce((sum, child) => sum + weight(child), 0) : 1;
+/** Leaves under each tree id, counted once in post-order. O(n). */
+function leafCounts(root: SceneTree): Map<string, number> {
+  const counts = new Map<string, number>();
+  const count = (tree: SceneTree): number => {
+    const leaves = tree.children?.length ? tree.children.reduce((sum, child) => sum + count(child), 0) : 1;
+    counts.set(tree.id, leaves);
+    return leaves;
+  };
+  count(root);
+  return counts;
 }
 
 interface Placed {
@@ -204,17 +220,18 @@ interface Placed {
 }
 
 /**
- * A radial tree: the root at the centre, each ring at its share of the frame, each child in a
- * sector as wide as its leaves. O(n).
+ * A scene's radial tree: the root at the centre, each ring at its share of the frame, each child
+ * in a sector as wide as its leaves. O(n): leaf counts are taken once before the walk.
  */
-export function layoutRadialTree(root: SceneTree, frame: Frame, rings: readonly number[], startAngle = -Math.PI / 2): Placed[] {
+function layoutSceneTree(root: SceneTree, frame: Frame, rings: readonly number[], startAngle = -Math.PI / 2): Placed[] {
+  const leaves = leafCounts(root);
   const placed: Placed[] = [{ tree: root, x: frame.cx, y: frame.cy, depth: 0, parent: null }];
   const visit = (tree: SceneTree, from: number, span: number, depth: number) => {
     const children = tree.children ?? [];
-    const total = children.reduce((sum, child) => sum + weight(child), 0);
+    const total = leaves.get(tree.id)!;
     let cursor = from;
     for (const child of children) {
-      const share = (span * weight(child)) / total;
+      const share = (span * leaves.get(child.id)!) / total;
       const angle = cursor + share / 2;
       const ring = rings[Math.min(depth, rings.length - 1)];
       placed.push({
@@ -233,11 +250,11 @@ export function layoutRadialTree(root: SceneTree, frame: Frame, rings: readonly 
 }
 
 /** A tree drawn at set places, each a share of the frame's half axes from its centre (-1 to 1). O(n). */
-export function layoutByTable(root: SceneTree, frame: Frame, table: Readonly<Record<string, readonly [number, number]>>): Placed[] {
+function layoutByTable(root: SceneTree, frame: Frame, table: Readonly<Record<string, readonly [number, number]>>): Placed[] {
   const placed: Placed[] = [];
   const visit = (tree: SceneTree, parent: string | null, depth: number) => {
-    const [fx, fy] = table[tree.id] ?? [0, 0];
-    placed.push({ tree, x: frame.cx + fx * frame.rx, y: frame.cy + fy * frame.ry, depth, parent });
+    const [shareX, shareY] = table[tree.id] ?? [0, 0];
+    placed.push({ tree, x: frame.cx + shareX * frame.rx, y: frame.cy + shareY * frame.ry, depth, parent });
     for (const child of tree.children ?? []) visit(child, tree.id, depth + 1);
   };
   visit(root, null, 0);
@@ -277,23 +294,7 @@ function treeEdges(placed: readonly Placed[], nodes: ReadonlyMap<string, SceneNo
     });
 }
 
-/** Characters of a typed folder name the panel's root row holds before it ends in an ellipsis. */
-const ROOT_ROW_CHARACTERS = 22;
-
-/** The panel's root row: the typed name, cut to the panel's width. */
-export function rootRowText(folderName: string): string {
-  const cut = folderName.length > ROOT_ROW_CHARACTERS ? `${folderName.slice(0, ROOT_ROW_CHARACTERS - 1)}…` : folderName;
-  return `${cut}/`;
-}
-
-/** The panel a preview reads from: the left share of the box, rows centred on its height. */
-function panelFor(width: number, height: number, rowCount: number, scale: number): ScenePanel {
-  const rowHeight = Math.round(Math.min(30, 22 * Math.min(scale, 1.3)));
-  const panelWidth = Math.round(Math.min(340, Math.max(196, width * 0.3)));
-  const panelHeight = rowHeight * rowCount + 28;
-  return { x: 0, y: Math.max(0, (height - panelHeight) / 2), width: panelWidth, height: panelHeight, rowHeight };
-}
-
+/** A row of a preview's panel before it is placed. */
 interface RowSpec {
   id: string;
   text: string;
@@ -304,18 +305,93 @@ interface RowSpec {
   written?: boolean;
 }
 
-function placeRows(panel: ScenePanel, specs: readonly RowSpec[]): SceneRow[] {
-  return specs.map((spec, index) => ({
+/** Panel geometry: a row's indent per depth, its icon and the gap after it, and the room the
+ * "written" dot and its gap keep at the right end. */
+const ROW_INSET_PX = 14;
+const ROW_INDENT_PX = 14;
+const ROW_ICON_PX = 16;
+const ROW_DOT_ROOM_PX = 24;
+/** Estimated advance of the panel's mono label step (11.5 px): JetBrains Mono, then CJK and emoji. */
+const ROW_NARROW_CHAR_PX = 6.9;
+const ROW_WIDE_CHAR_PX = 11.5;
+/** The panel never takes more than this share of the box, so the map keeps room. */
+const PANEL_MAX_SHARE = 0.45;
+const PANEL_PREFERRED_SHARE = 0.3;
+const PANEL_PREFERRED_MAX_PX = 340;
+/** Between the panel and the map's frame. */
+const PANEL_MAP_GAP_PX = 24;
+
+function isWideCharacter(character: string): boolean {
+  return (character.codePointAt(0) ?? 0) >= 0x2e80;
+}
+
+function rowTextPx(text: string): number {
+  let width = 0;
+  for (const character of text) width += isWideCharacter(character) ? ROW_WIDE_CHAR_PX : ROW_NARROW_CHAR_PX;
+  return width;
+}
+
+/** What a row spends besides its text: inset, indent, icon, and the dot's room. */
+function rowChromePx(depth: number): number {
+  return ROW_INSET_PX + depth * ROW_INDENT_PX + ROW_ICON_PX + ROW_DOT_ROOM_PX;
+}
+
+/** A row's text cut by code point to the room it has, a folder keeping its trailing slash. O(length). */
+export function fitRowText(text: string, roomPx: number): string {
+  if (rowTextPx(text) <= roomPx) return text;
+  const folder = text.endsWith('/');
+  const characters = Array.from(folder ? text.slice(0, -1) : text);
+  const suffix = folder ? '…/' : '…';
+  let room = roomPx - rowTextPx(suffix);
+  let kept = 0;
+  while (kept < characters.length && room - rowTextPx(characters[kept]) >= 0) room -= rowTextPx(characters[kept++]);
+  return `${characters.slice(0, kept).join('')}${suffix}`;
+}
+
+/**
+ * The panel a preview reads from, at the box's left, rows centred on its height: as wide as its
+ * widest row needs, within its share of the box; a row that still does not fit is cut. O(rows).
+ */
+function layoutPanel(width: number, height: number, specs: readonly RowSpec[], scale: number): { panel: ScenePanel; rows: SceneRow[] } {
+  const rowHeight = Math.round(Math.min(30, 22 * Math.min(scale, 1.3)));
+  const needed = Math.max(...specs.map((spec) => rowChromePx(spec.depth) + rowTextPx(spec.text)));
+  const preferred = Math.min(PANEL_PREFERRED_MAX_PX, width * PANEL_PREFERRED_SHARE);
+  const panelWidth = Math.round(Math.min(width * PANEL_MAX_SHARE, Math.max(needed, preferred)));
+  const panelHeight = rowHeight * specs.length + ROW_INSET_PX * 2;
+  const panel = { x: 0, y: Math.max(0, (height - panelHeight) / 2), width: panelWidth, height: panelHeight, rowHeight };
+  const rows = specs.map((spec, index) => ({
     id: spec.id,
-    text: spec.text,
+    text: fitRowText(spec.text, panelWidth - rowChromePx(spec.depth)),
     depth: spec.depth,
     icon: spec.icon,
-    x: panel.x + 14 + spec.depth * 14,
-    y: panel.y + 14 + panel.rowHeight * (index + 0.5),
+    x: panel.x + ROW_INSET_PX + spec.depth * ROW_INDENT_PX,
+    y: panel.y + ROW_INSET_PX + rowHeight * (index + 0.5),
     at: spec.at,
     litAt: spec.litAt ?? null,
     written: spec.written === true,
   }));
+  return { panel, rows };
+}
+
+/** Where a preview's map begins, right of its panel. */
+function mapLeftOf(panel: ScenePanel): number {
+  return panel.x + panel.width + PANEL_MAP_GAP_PX;
+}
+
+/** A starter's map keeps a little more room at its edges than a folder's, for its longer names. */
+function previewRoom(scale: number): number {
+  return EDGE_ROOM_PX * scale * 1.2;
+}
+
+/** A lead starts drawing this many steps before its concept lands. */
+const LEAD_HEAD_START_STEPS = 0.2;
+
+/** The lead from a row's end to a concept's outline. */
+function leadTo(panel: ScenePanel, row: SceneRow, target: SceneNode, at: number): SceneLead {
+  const start = rowAnchor(panel, row);
+  const angle = Math.atan2(target.y - start.y, target.x - start.x);
+  const length = Math.hypot(target.x - start.x, target.y - start.y) - outlineDistance(target, angle + Math.PI) - EDGE_GAP_PX;
+  return { row: row.id, node: target.id, at: at - LEAD_HEAD_START_STEPS, x: start.x, y: start.y, angleDeg: (angle * 180) / Math.PI, length: Math.max(0, length) };
 }
 
 /** Where a concept lifting out of a row starts: the row's right end. */
@@ -323,14 +399,12 @@ function rowAnchor(panel: ScenePanel, row: SceneRow): { x: number; y: number } {
   return { x: panel.x + panel.width - 12, y: row.y };
 }
 
-/* ------------------------------------------------------------------------------------------ */
-
 export interface ExampleNames {
   project: string;
   domains: readonly string[];
 }
 
-/** Capabilities per example domain, and elements per capability: a shop of 5 domains, 12 capabilities, 19 elements. */
+/** Capabilities per example domain, and elements per capability: a shop of 5 domains, 12 capabilities, 18 elements. */
 const EXAMPLE_SHAPE: readonly (readonly number[])[] = [[2, 1, 2], [1, 2], [2, 1, 1], [2, 1], [1, 2]];
 
 /**
@@ -344,19 +418,19 @@ export function exampleScene(names: ExampleNames, width: number, height: number)
     id: 'hub',
     shape: 'project',
     label: names.project,
-    children: EXAMPLE_SHAPE.map((capabilities, d) => ({
-      id: `d${d}`,
+    children: EXAMPLE_SHAPE.map((capabilities, domainIndex) => ({
+      id: `d${domainIndex}`,
       shape: 'domain',
-      label: names.domains[d] ?? null,
-      children: capabilities.map((elements, c) => ({
-        id: `d${d}c${c}`,
+      label: names.domains[domainIndex] ?? null,
+      children: capabilities.map((elements, capabilityIndex) => ({
+        id: `d${domainIndex}c${capabilityIndex}`,
         shape: 'capability',
-        children: Array.from({ length: elements }, (_, e) => ({ id: `d${d}c${c}e${e}`, shape: 'element' }) as SceneTree),
+        children: Array.from({ length: elements }, (_, elementIndex) => ({ id: `d${domainIndex}c${capabilityIndex}e${elementIndex}`, shape: 'element' }) as SceneTree),
       })),
     })),
   };
   const frame = fillFrame(0, 0, width, height, EDGE_ROOM_PX * scale);
-  const placed = layoutRadialTree(root, frame, [0.4, 0.72, 0.98], -Math.PI / 2 + 0.35);
+  const placed = layoutSceneTree(root, frame, [0.4, 0.72, 0.98], -Math.PI / 2 + 0.35);
   const byDepth = [0, 0, 0, 0];
   const counts = [1, 0, 0, 0];
   for (const place of placed) if (place.depth > 0) counts[place.depth] += 1;
@@ -381,16 +455,22 @@ export function exampleScene(names: ExampleNames, width: number, height: number)
     panel: null,
     tour: ['d1', 'hub', 'd2', 'd2c0', 'd2c0e0'],
     end: 20,
+    arrival: 'each',
   };
 }
 
+/** Above this many marks a picture arrives ring by ring (`SceneArrival`). */
+const EACH_ARRIVAL_MAX_MARKS = 80;
+
 /**
  * A recent folder's own last map, filling the box: its summary's places stretched to the frame,
- * ring by ring out of the hub, names where they keep clear of each other.
+ * ring by ring out of the hub, names where they keep clear of each other and of the marks.
+ * O(n + e + L · (L + n)) for n concepts, e relations and L names.
  */
 export function summaryScene(picture: MapSummaryPicture, width: number, height: number): ScenePicture {
   const scale = markScale(width, height);
   const count = picture.nodes.length;
+  const eachArrives = count <= EACH_ARRIVAL_MAX_MARKS;
   const hub = picture.nodes[0]?.kind === 'project' ? 0 : null;
   const children: number[][] = Array.from({ length: count }, () => []);
   const parentOf = new Array<number>(count).fill(-1);
@@ -424,7 +504,8 @@ export function summaryScene(picture: MapSummaryPicture, width: number, height: 
     const order = ringSeen.get(ring) ?? 0;
     ringSeen.set(ring, order + 1);
     const inRing = ringCount.get(ring) ?? 1;
-    const at = ring === 0 ? 0 : 1 + (ring - 1) * 4 + (inRing > 1 ? (4 * order) / (inRing - 1) : 0);
+    const stagger = eachArrives && inRing > 1 ? (4 * order) / (inRing - 1) : 0;
+    const at = ring === 0 ? 0 : 1 + (ring - 1) * 4 + stagger;
     const x = frame.cx + (mark.x / reach) * frame.rx;
     const y = frame.cy + (mark.y / reach) * frame.ry;
     return {
@@ -442,7 +523,7 @@ export function summaryScene(picture: MapSummaryPicture, width: number, height: 
       ghost: false,
     };
   });
-  for (const mark of nodes) {
+  for (const mark of eachArrives ? nodes : []) {
     const parent = parentOf[Number(mark.id)];
     const origin = parent !== -1 ? nodes[parent] : hub !== null ? nodes[hub] : null;
     if (origin && origin !== mark) {
@@ -460,27 +541,74 @@ export function summaryScene(picture: MapSummaryPicture, width: number, height: 
   const firstRing = depth.flatMap((ring, index) => (ring === 1 ? [index] : []));
   const tour = lightTour(hub, children, firstRing).map(String);
   const deepest = Math.max(...depth);
-  return { width, height, scale, nodes, edges, rows: [], leads: [], panel: null, tour, end: 1 + Math.max(0, deepest - 1) * 4 + 6 };
+  return { width, height, scale, nodes, edges, rows: [], leads: [], panel: null, tour, end: 1 + Math.max(0, deepest - 1) * 4 + 6, arrival: eachArrives ? 'each' : 'ring' };
 }
 
-/** Estimated ink of a name, Latin then CJK, so names that would overlap are dropped in ring order. */
-function labelWidth(label: string): number {
-  let width = 0;
-  for (const character of label) width += (character.codePointAt(0) ?? 0) >= 0x2e80 ? 12 : 6.8;
-  return width;
+export interface SceneBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
+/** A name's box starts this far below its mark's outline, and pads its text this much each side. */
+export const LABEL_GAP_PX = 3;
+export const LABEL_PAD_PX = 4;
+/** The hub's name, a domain's or unit's, and every other: each on its own step of the text ramp. */
+export type LabelStep = 'hub' | 'major' | 'minor';
+/** Each step's size and line height in px (`text-body-lg`, `text-body`, `text-label`). */
+export const LABEL_TYPE: Record<LabelStep, { fontPx: number; linePx: number }> = {
+  hub: { fontPx: 14.5, linePx: 22 },
+  major: { fontPx: 13, linePx: 20 },
+  minor: { fontPx: 11.5, linePx: 16 },
+};
+/** Estimated advance of Pretendard over its size: Latin and digits, then CJK and emoji. */
+const LABEL_NARROW_EM = 0.6;
+const LABEL_WIDE_EM = 1;
+
+export function labelStep(node: Pick<SceneNode, 'hub' | 'shape'>): LabelStep {
+  if (node.hub) return 'hub';
+  return node.shape === 'domain' || node.shape === 'unit' ? 'major' : 'minor';
+}
+
+/** The box a mark's name covers, as the renderer sets it: centred under the mark. */
+export function labelBox(node: SceneNode): SceneBox | null {
+  if (!node.label) return null;
+  const { fontPx, linePx } = LABEL_TYPE[labelStep(node)];
+  let textPx = 0;
+  for (const character of node.label) textPx += (isWideCharacter(character) ? LABEL_WIDE_EM : LABEL_NARROW_EM) * fontPx;
+  const half = textPx / 2 + LABEL_PAD_PX;
+  const top = node.y + node.halfHeight + LABEL_GAP_PX;
+  return { left: node.x - half, right: node.x + half, top, bottom: top + linePx };
+}
+
+export function markBox(node: SceneNode): SceneBox {
+  return { left: node.x - node.halfWidth, right: node.x + node.halfWidth, top: node.y - node.halfHeight, bottom: node.y + node.halfHeight };
+}
+
+export function boxesOverlap(one: SceneBox, other: SceneBox): boolean {
+  return one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
+}
+
+/**
+ * Drops, in arrival order, every name that would cover a kept name or another concept's mark.
+ * O(L · (L + n)) for L names among n marks.
+ */
 function keepClearLabels(nodes: SceneNode[]): void {
-  const kept: { left: number; right: number; top: number; bottom: number }[] = [];
-  for (const mark of [...nodes].sort((a, b) => a.at - b.at)) {
-    if (!mark.label) continue;
-    const width = labelWidth(mark.label) + 8;
-    const top = mark.y + mark.halfHeight + 2;
-    const box = { left: mark.x - width / 2, right: mark.x + width / 2, top, bottom: top + 18 };
-    if (kept.some((other) => box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)) mark.label = null;
+  const marks = nodes.map((node) => ({ id: node.id, box: markBox(node) }));
+  const kept: SceneBox[] = [];
+  for (const mark of [...nodes].sort((one, other) => one.at - other.at)) {
+    const box = labelBox(mark);
+    if (!box) continue;
+    const covers = kept.some((other) => boxesOverlap(box, other)) || marks.some((other) => other.id !== mark.id && boxesOverlap(box, other.box));
+    if (covers) mark.label = null;
     else kept.push(box);
   }
 }
+
+/** Dots drawn round the hub at most, and when the count is unknown. */
+const PLACEHOLDER_MAX_DOTS = 159;
+const PLACEHOLDER_UNKNOWN_DOTS = 24;
 
 /**
  * A folder read before the door kept pictures: as many unknown concepts as it last counted,
@@ -488,7 +616,8 @@ function keepClearLabels(nodes: SceneNode[]): void {
  */
 export function placeholderScene(conceptCount: number | null, width: number, height: number): ScenePicture {
   const scale = markScale(width, height);
-  const count = Math.max(12, Math.min(160, conceptCount ?? 24));
+  const dots = Math.min(PLACEHOLDER_MAX_DOTS, Math.max(0, conceptCount ?? PLACEHOLDER_UNKNOWN_DOTS));
+  const count = dots + 1;
   const frame = fillFrame(0, 0, width, height, EDGE_ROOM_PX * scale);
   const golden = Math.PI * (3 - Math.sqrt(5));
   const hub: SceneNode = {
@@ -497,6 +626,7 @@ export function placeholderScene(conceptCount: number | null, width: number, hei
   };
   const nodes: SceneNode[] = [hub];
   const spread = Math.min(10, count * 0.08);
+  const eachArrives = count <= EACH_ARRIVAL_MAX_MARKS;
   for (let index = 1; index < count; index += 1) {
     const radius = 0.18 + 0.8 * Math.sqrt(index / count);
     const angle = index * golden;
@@ -504,13 +634,14 @@ export function placeholderScene(conceptCount: number | null, width: number, hei
     const y = frame.cy + Math.sin(angle) * frame.ry * radius;
     nodes.push({
       id: `p${index}`, shape: 'dot', x, y, ...half('dot', scale, false), label: null,
-      at: 1 + (spread * index) / count, fromX: (frame.cx - x) * 0.4, fromY: (frame.cy - y) * 0.4, travel: false, hub: false, ghost: false,
+      at: 1 + (eachArrives ? (spread * index) / count : Math.round((spread * index) / count)),
+      fromX: eachArrives ? (frame.cx - x) * 0.4 : 0,
+      fromY: eachArrives ? (frame.cy - y) * 0.4 : 0,
+      travel: false, hub: false, ghost: false,
     });
   }
-  return { width, height, scale, nodes, edges: [], rows: [], leads: [], panel: null, tour: [], end: 2 + spread };
+  return { width, height, scale, nodes, edges: [], rows: [], leads: [], panel: null, tour: [], end: 2 + spread, arrival: eachArrives ? 'each' : 'ring' };
 }
-
-/* ------------------------------------------------------------------------------------------ */
 
 /** The code project a Code preview reads: its files, and the concept each becomes. */
 const CODE_FILES = [
@@ -545,11 +676,10 @@ export function codeScene(width: number, height: number): ScenePicture {
   const readEnd = read;
   specs.push({ id: 'readme', text: 'README.md', depth: 1, icon: 'file', at: (step += 0.5) });
   specs.push({ id: 'atlas', text: 'atlas/', depth: 1, icon: 'folder', at: readEnd + 9, written: true });
-  const panel = panelFor(width, height, specs.length, scale);
-  const rows = placeRows(panel, specs);
+  const { panel, rows } = layoutPanel(width, height, specs, scale);
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
-  const mapLeft = panel.width + 24;
+  const mapLeft = mapLeftOf(panel);
   const frame = fillFrame(mapLeft, 0, width - mapLeft, height, EDGE_ROOM_PX * scale);
   const root: SceneTree = {
     id: 'hub',
@@ -567,7 +697,7 @@ export function codeScene(width: number, height: number): ScenePicture {
       })),
     })),
   };
-  const placed = layoutRadialTree(root, frame, [0.36, 0.68, 0.98], Math.PI * 0.75);
+  const placed = layoutSceneTree(root, frame, [0.42, 0.78, 0.98], (Math.PI * 7) / 6);
   const nodes = new Map<string, SceneNode>();
   const leads: SceneLead[] = [];
   /* Elements first, out of their files; each parent once its last child has landed. */
@@ -589,8 +719,9 @@ export function codeScene(width: number, height: number): ScenePicture {
     const at = arrival.get(place.tree.id) ?? 0;
     if (place.tree.shape === 'element') {
       const row = rowById.get(`file-${place.tree.id.slice('element-'.length)}`)!;
-      nodes.set(place.tree.id, node(place, scale, at, rowAnchor(panel, row), true));
-      leads.push({ row: row.id, node: place.tree.id, at: at - 0.2 });
+      const lifted = node(place, scale, at, rowAnchor(panel, row), true);
+      nodes.set(place.tree.id, lifted);
+      leads.push(leadTo(panel, row, lifted, at));
     } else {
       nodes.set(place.tree.id, node(place, scale, at, null));
     }
@@ -598,7 +729,7 @@ export function codeScene(width: number, height: number): ScenePicture {
   /* Built from the leaves up, so a relation draws when its parent arrives, from the parent's end. */
   const edges = treeEdges(placed, nodes);
   const end = Math.max(arrival.get('hub') ?? 0, rowById.get('atlas')!.at) + 3;
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads, panel, tour: ['domain-checkout', 'hub', 'domain-refunds', 'capability-refund', 'element-refund.ts'], end };
+  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads, panel, tour: ['domain-checkout', 'hub', 'domain-refunds', 'capability-refund', 'element-refund.ts'], end, arrival: 'each' };
 }
 
 export interface OrganizationNames {
@@ -616,7 +747,7 @@ export interface OrganizationNames {
 /** Where each organization document stands, so who sits round the customer and what they do and decide fans out. */
 const ORGANIZATION_PLACES: Readonly<Record<string, readonly [number, number]>> = {
   customer: [0, -0.05],
-  operations: [-0.4, 0.2],
+  operations: [-0.5, 0.26],
   ship: [0.55, -0.55],
   head: [0.02, 0.66],
   clerk: [-0.82, -0.22],
@@ -650,7 +781,7 @@ const TYPE_FOLDERS: readonly { type: OrganizationType; folder: string }[] = [
 export function organizationScene(folderName: string, names: OrganizationNames, width: number, height: number): ScenePicture {
   const scale = markScale(width, height);
   const specs: RowSpec[] = [
-    { id: 'root', text: rootRowText(folderName), depth: 0, icon: 'folder', at: 0 },
+    { id: 'root', text: `${folderName}/`, depth: 0, icon: 'folder', at: 0 },
     { id: 'sources', text: 'sources/', depth: 1, icon: 'folder', at: 0.6 },
     { id: 'source-a', text: 'kickoff.md', depth: 2, icon: 'file', at: 1.2, litAt: 3 },
     { id: 'source-b', text: 'ops-email.md', depth: 2, icon: 'file', at: 1.8, litAt: 4 },
@@ -663,8 +794,7 @@ export function organizationScene(folderName: string, names: OrganizationNames, 
     folderAt.set(type, at);
     specs.push({ id: `folder-${type}`, text: `${folder}/`, depth: 2, icon: 'folder', at, litAt: at + 0.4, written: true });
   });
-  const panel = panelFor(width, height, specs.length, scale);
-  const rows = placeRows(panel, specs);
+  const { panel, rows } = layoutPanel(width, height, specs, scale);
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
   const root: SceneTree = {
@@ -684,8 +814,8 @@ export function organizationScene(folderName: string, names: OrganizationNames, 
       { id: 'ship', shape: 'goal', label: names.shipFast },
     ],
   };
-  const mapLeft = panel.width + 24;
-  const frame = fillFrame(mapLeft, 0, width - mapLeft, height, EDGE_ROOM_PX * scale * 1.2);
+  const mapLeft = mapLeftOf(panel);
+  const frame = fillFrame(mapLeft, 0, width - mapLeft, height, previewRoom(scale));
   const placed = layoutByTable(root, frame, ORGANIZATION_PLACES);
   const nodes = new Map<string, SceneNode>();
   const leads: SceneLead[] = [];
@@ -696,30 +826,31 @@ export function organizationScene(folderName: string, names: OrganizationNames, 
     perType.set(type, order + 1);
     const at = (folderAt.get(type) ?? 0) + 0.8 + order * 0.6;
     const row = rowById.get(`folder-${type}`)!;
-    nodes.set(place.tree.id, node(place, scale, at, rowAnchor(panel, row), true));
-    leads.push({ row: row.id, node: place.tree.id, at: at - 0.2 });
+    const lifted = node(place, scale, at, rowAnchor(panel, row), true);
+    nodes.set(place.tree.id, lifted);
+    leads.push(leadTo(panel, row, lifted, at));
   }
   const relations: SceneEdge[] = ORGANIZATION_RELATIONS.map(([from, to]) => ({ from, to, at: Math.max(nodes.get(from)!.at, nodes.get(to)!.at), tier: 'relation' }));
   const edges = [...treeEdges(placed, nodes).map((edge) => ({ ...edge, tier: edge.from === 'customer' ? 'main' : 'tree' }) satisfies SceneEdge), ...relations];
   const end = Math.max(...[...nodes.values()].map((mark) => mark.at)) + 4;
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads, panel, tour: ['ship', 'customer', 'operations', 'clerk', 'intake'], end };
+  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads, panel, tour: ['ship', 'customer', 'operations', 'clerk', 'intake'], end, arrival: 'each' };
 }
 
 /** What an empty folder's starter writes, in the language its files are written in (`templates/starter-vault`). */
-export const EMPTY_STARTER_TITLES = {
+const EMPTY_STARTER_TITLES = {
   project: 'My project',
   domain: 'Example domain',
   capability: 'Example capability',
   element: 'Example element',
 } as const;
 
-/** The starter's chain to the right of the project, and the vacant places round it. */
+/** The starter's chain stepping down from the project, and the vacant places round it. */
 const EMPTY_PLACES: Readonly<Record<string, readonly [number, number]>> = {
-  project: [0, 0],
-  domain: [0.42, 0.14],
-  capability: [0.68, -0.3],
-  element: [0.95, -0.66],
-  'g-c0': [0.76, 0.52],
+  project: [0, -0.1],
+  domain: [0.5, 0.3],
+  capability: [0.05, 0.62],
+  element: [0.55, 0.92],
+  'g-c0': [0.95, 0.6],
   'g-c0e0': [0.98, 0.86],
   'g-d1': [-0.46, -0.36],
   'g-d1c0': [-0.88, -0.16],
@@ -742,7 +873,7 @@ const EMPTY_PLACES: Readonly<Record<string, readonly [number, number]>> = {
 export function emptyScene(folderName: string, width: number, height: number): ScenePicture {
   const scale = markScale(width, height);
   const specs: RowSpec[] = [
-    { id: 'root', text: rootRowText(folderName), depth: 0, icon: 'folder', at: 0 },
+    { id: 'root', text: `${folderName}/`, depth: 0, icon: 'folder', at: 0 },
     { id: 'readme', text: 'README.md', depth: 1, icon: 'file', at: 0.6, written: true },
     { id: 'project', text: 'project.md', depth: 1, icon: 'file', at: 1.2, litAt: 2, written: true },
     { id: 'domains', text: 'domains/', depth: 1, icon: 'folder', at: 1.8, written: true },
@@ -754,8 +885,7 @@ export function emptyScene(folderName: string, width: number, height: number): S
     { id: 'agents', text: 'AGENTS.md', depth: 1, icon: 'file', at: 5.4, written: true },
     { id: 'sources', text: 'sources/', depth: 1, icon: 'folder', at: 6, written: true },
   ];
-  const panel = panelFor(width, height, specs.length, scale);
-  const rows = placeRows(panel, specs);
+  const { panel, rows } = layoutPanel(width, height, specs, scale);
   const rowById = new Map(rows.map((row) => [row.id, row]));
   const ghost = (id: string, shape: SceneShape, children: SceneTree[] = []): SceneTree => ({ id, shape, ghost: true, children });
   const root: SceneTree = {
@@ -777,8 +907,8 @@ export function emptyScene(folderName: string, width: number, height: number): S
       ghost('g-d3', 'domain', [ghost('g-d3c0', 'capability'), ghost('g-d3c1', 'capability')]),
     ],
   };
-  const mapLeft = panel.width + 24;
-  const frame = fillFrame(mapLeft, 0, width - mapLeft, height, EDGE_ROOM_PX * scale * 1.2);
+  const mapLeft = mapLeftOf(panel);
+  const frame = fillFrame(mapLeft, 0, width - mapLeft, height, previewRoom(scale));
   const placed = layoutByTable(root, frame, EMPTY_PLACES);
   const nodes = new Map<string, SceneNode>();
   const leads: SceneLead[] = [];
@@ -787,13 +917,14 @@ export function emptyScene(folderName: string, width: number, height: number): S
     const row = rowById.get(place.tree.id);
     if (row && row.litAt !== null) {
       const at = row.litAt + 0.6;
-      nodes.set(place.tree.id, node(place, scale, at, rowAnchor(panel, row), true));
-      leads.push({ row: row.id, node: place.tree.id, at: at - 0.2 });
+      const lifted = node(place, scale, at, rowAnchor(panel, row), true);
+      nodes.set(place.tree.id, lifted);
+      leads.push(leadTo(panel, row, lifted, at));
     } else {
       const parent = place.parent ? nodes.get(place.parent) ?? null : null;
       nodes.set(place.tree.id, node(place, scale, 15 + ghostOrder++ * 0.45, parent));
     }
   }
   const end = 15 + ghostOrder * 0.45 + 4;
-  return { width, height, scale, nodes: [...nodes.values()], edges: treeEdges(placed, nodes), rows, leads, panel, tour: ['project', 'domain', 'capability', 'element'], end };
+  return { width, height, scale, nodes: [...nodes.values()], edges: treeEdges(placed, nodes), rows, leads, panel, tour: ['project', 'domain', 'capability', 'element'], end, arrival: 'each' };
 }

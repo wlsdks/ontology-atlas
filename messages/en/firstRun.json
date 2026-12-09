@@ -21,7 +21,8 @@
     "tip": "Pick a folder in the list to see its map",
     "noPicture": "Its map shows here after it opens once more",
     "legend": "Concepts by kind",
-    "noPictureCounted": "{count, plural, one {# concept} other {# concepts}} · map after the next open"
+    "noPictureCounted": "{count, plural, one {# concept} other {# concepts}} · map after the next open",
+    "noConcepts": "No concepts yet; its map shows once its files hold some"
   },
   "example": {
     "title": "How files become a map",

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
-import { codeScene, emptyScene, exampleScene, markScale, organizationScene, placeholderScene, rootRowText, summaryScene, type ScenePicture } from './door-scene';
+import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, summaryScene, type ScenePicture } from './door-scene';
 
 const BOXES = [
+  [536, 468],
+  [536, 512],
   [552, 568],
   [928, 748],
   [1976, 1288],
@@ -53,6 +55,29 @@ describe('the door stage pictures', () => {
         for (const id of picture.tour) expect(ids.has(id), id).toBe(true);
         for (const row of picture.rows) expect(row.at).toBeLessThanOrEqual(picture.end);
       });
+
+      it(`${name} keeps every name clear of the others and of every other mark in a ${width} x ${height} box`, () => {
+        const picture = compose(width, height);
+        const named = picture.nodes.flatMap((node) => {
+          const box = labelBox(node);
+          return box ? [{ node, box }] : [];
+        });
+        for (const [index, { node, box }] of named.entries()) {
+          for (const other of named.slice(index + 1)) expect(boxesOverlap(box, other.box), `${node.label} / ${other.node.label}`).toBe(false);
+          for (const mark of picture.nodes) {
+            if (mark !== node) expect(boxesOverlap(box, markBox(mark)), `${node.label} over ${mark.id}`).toBe(false);
+          }
+        }
+      });
+
+      it(`${name} walks its light only along relations it draws in a ${width} x ${height} box`, () => {
+        const picture = compose(width, height);
+        const drawn = new Set(picture.edges.flatMap((edge) => [`${edge.from}>${edge.to}`, `${edge.to}>${edge.from}`]));
+        for (let index = 1; index < picture.tour.length; index += 1) {
+          const hop = `${picture.tour[index - 1]}>${picture.tour[index]}`;
+          expect(drawn.has(hop), hop).toBe(true);
+        }
+      });
     }
   }
 
@@ -85,9 +110,35 @@ describe('the door stage pictures', () => {
     expect(picture.leads).toHaveLength(6);
   });
 
-  it('draws as many unknown concepts as the folder last counted', () => {
-    expect(placeholderScene(85, 928, 748).nodes).toHaveLength(85);
-    expect(placeholderScene(null, 928, 748).nodes).toHaveLength(24);
+  it('draws a dot round the hub for each concept the folder last counted, within a bound', () => {
+    expect(placeholderScene(0, 928, 748).nodes).toHaveLength(1);
+    expect(placeholderScene(4, 928, 748).nodes).toHaveLength(5);
+    expect(placeholderScene(85, 928, 748).nodes).toHaveLength(86);
+    expect(placeholderScene(5000, 928, 748).nodes).toHaveLength(160);
+    expect(placeholderScene(null, 928, 748).nodes).toHaveLength(25);
+  });
+
+  it('draws a folder map with no concepts, one concept, no project, or only relations without failing', () => {
+    const summary = (docs: MapSummaryDoc[]) => readVaultMapSummary(summarizeVaultMap(docs))!;
+    const empty = summary([]);
+    expect(summaryScene(empty, 536, 512).nodes).toEqual([]);
+    expect(summaryScene(empty, 536, 512).tour).toEqual([]);
+    expect(Number.isFinite(summaryScene(empty, 536, 512).end)).toBe(true);
+
+    const single = summaryScene(summary([{ slug: 'project', frontmatter: { kind: 'project' } }]), 536, 512);
+    expect(single.nodes).toHaveLength(1);
+    expect(single.tour).toEqual([]);
+
+    const hubless = summaryScene(summary([
+      { slug: 'domains/a', frontmatter: { kind: 'domain', capabilities: ['capabilities/a1'] } },
+      { slug: 'capabilities/a1', frontmatter: { kind: 'capability' } },
+    ]), 536, 512);
+    expect(hubless.nodes.some((node) => node.hub)).toBe(false);
+    expect(hubless.tour.length).toBeGreaterThan(0);
+
+    const relationsOnly = summaryScene({ ...shopSummary(), treeEdgeCount: 0 }, 536, 512);
+    expect(relationsOnly.edges.every((edge) => edge.tier === 'relation')).toBe(true);
+    expect(relationsOnly.tour.length).toBeLessThanOrEqual(1);
   });
 
   it('shows every organization document type once its folder unfolds', () => {
@@ -95,8 +146,22 @@ describe('the door stage pictures', () => {
     expect(new Set(picture.nodes.map((node) => node.shape))).toEqual(new Set(['unit', 'role', 'system', 'work', 'decision', 'commitment', 'goal']));
   });
 
-  it('cuts a long typed folder name to the panel, keeping a short one whole', () => {
-    expect(rootRowText('claims')).toBe('claims/');
-    expect(rootRowText('a'.repeat(40))).toBe(`${'a'.repeat(21)}…/`);
+  it('cuts a row to the room it has by whole characters, a folder keeping its slash', () => {
+    expect(fitRowText('claims/', 200)).toBe('claims/');
+    const latin = fitRowText(`${'a'.repeat(60)}/`, 120);
+    expect(latin.endsWith('…/')).toBe(true);
+    expect(latin.length).toBeLessThan(25);
+    const hangulName = '고객사-클레임-온보딩-프로젝트-폴더/';
+    const hangul = fitRowText(hangulName, 120);
+    expect(hangul.endsWith('…/')).toBe(true);
+    // A Hangul syllable is about as wide as two Latin letters, so it keeps fewer characters than Latin.
+    expect(Array.from(hangul).length).toBeLessThan(Array.from(latin).length);
+    const emoji = fitRowText('🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀', 60);
+    expect(emoji).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u);
+  });
+
+  it('sizes a preview panel to its widest row, keeping the written mark clear of the text', () => {
+    const picture = emptyScene('my-ontology', 928, 748);
+    expect(picture.rows.find((row) => row.id === 'capability')!.text).toBe('example-capability.md');
   });
 });

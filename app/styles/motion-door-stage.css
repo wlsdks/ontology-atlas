@@ -51,8 +51,11 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    /* The receding picture holds still and leaves on its own composited layer, so a swap
+       repaints only the arriving one. */
     .motion-door-stage-layer-out {
       animation: motionDoorStageOut var(--motion-base) var(--motion-ease-exit) both;
+      will-change: opacity, transform;
     }
 
     .motion-door-stage-pulse {
@@ -88,6 +91,10 @@
       animation-play-state: running;
     }
 
+    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out * {
+      animation-play-state: paused;
+    }
+
     .motion-door-stage[data-reading-motion='still'] :is(
       .motion-door-stage-pulse,
       .motion-door-stage-trace,
@@ -101,7 +108,8 @@
   /*
    * The door's own pictures (`src/views/first-run/ui/stage/`): each mark arrives on its step,
    * `--at` steps of `--motion-fast` after the picture starts, rising out of its parent or lifted
-   * out of a file in the panel; relations draw from the parent's end. Once whole (`--scene-end`)
+   * out of a file in the panel; relations draw from the parent's end. A large picture arrives a
+   * step at a time instead, each step's marks fading in together (`.door-scene-ring`). Once whole (`--scene-end`)
    * the picture breathes while the light above walks it. The still frame is the base style.
    */
   .door-scene-node,
@@ -145,7 +153,8 @@
       animation-delay: calc(var(--motion-fast) * var(--at));
     }
 
-    .door-scene-label {
+    .door-scene-label,
+    .door-scene-ring {
       animation: motionReadingFade var(--motion-slow) var(--motion-ease) both;
       animation-delay: calc(var(--motion-fast) * var(--at));
     }
@@ -179,6 +188,7 @@
       .door-scene-node,
       .door-scene-edge,
       .door-scene-label,
+      .door-scene-ring,
       .door-scene-row,
       .door-scene-row-lit,
       .door-scene-breathe
@@ -195,6 +205,7 @@
     .door-scene-node,
     .door-scene-edge,
     .door-scene-label,
+    .door-scene-ring,
     .door-scene-row,
     .door-scene-row-lit,
     .door-scene-lead,

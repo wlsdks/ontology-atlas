@@ -21,7 +21,8 @@
     "tip": "在列表中选择文件夹，即可看到它的地图",
     "noPicture": "再打开一次后，这里会画出它的地图",
     "legend": "按种类的概念",
-    "noPictureCounted": "{count} 个概念 · 下次打开后显示地图"
+    "noPictureCounted": "{count} 个概念 · 下次打开后显示地图",
+    "noConcepts": "还没有概念；文件里有了概念后会显示地图"
   },
   "example": {
     "title": "文件如何变成地图",

@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
+
 import { FirstRunPage } from './FirstRunPage';
 
 interface MockVault {
@@ -588,6 +590,16 @@ describe('FirstRunPage', () => {
 
       await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder'));
       expect(screen.getByTestId('door-stage')).toHaveTextContent('stage.noPicture');
+      expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
+    });
+
+    it('a folder whose map holds no concepts says so, with no last map dated', async () => {
+      mocks.vault.recentVaults = [{ ...folder('atlas'), mapSummary: summarizeVaultMap([]) }];
+
+      render(<FirstRunPage />);
+
+      await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'empty'));
+      expect(screen.getByTestId('door-stage')).toHaveTextContent('stage.noConcepts');
       expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
     });
 

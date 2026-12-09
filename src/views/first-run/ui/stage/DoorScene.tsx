@@ -5,7 +5,7 @@ import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-conste
 import { useReadingMotion } from '@/shared/ui/marks/ontology-reading/use-reading-motion';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
-import { segmentBetween, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
+import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, segmentBetween, type LabelStep, type SceneEdge, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
 
 /** A picture to draw, named so that a new name plays it again while the same name only updates it. */
 export interface DoorSceneSpec {
@@ -21,15 +21,33 @@ interface Layer {
 const LEAVING_ANIMATION = 'motionDoorStageOut';
 /** The hop the still frame leaves lit, so a reduced-motion reader sees one relation walked. */
 const STILL_HOP = 1;
-/** A name's box starts this far below its mark's outline. */
-const LABEL_GAP_PX = 3;
+/** Each name step's type and ink; `LABEL_TYPE` in `door-scene.ts` holds the same steps' sizes. */
+const LABEL_CLASS: Record<LabelStep, string> = {
+  hub: 'text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]',
+  major: 'text-body text-[color:var(--color-text-secondary)]',
+  minor: 'text-label text-[color:var(--color-text-tertiary)]',
+};
 
-function vars(values: Record<`--${string}`, string | number>): CSSProperties {
+function cssVariables(values: Record<`--${string}`, string | number>): CSSProperties {
   return values as CSSProperties;
 }
 
-function placed(segment: SceneSegment): string {
+/** The SVG transform that lays a line from the origin along a segment. */
+function segmentTransform(segment: SceneSegment): string {
   return `translate(${segment.x.toFixed(1)} ${segment.y.toFixed(1)}) rotate(${segment.angleDeg.toFixed(2)})`;
+}
+
+/**
+ * The layers after a new picture is asked for: the current one recedes while the new one builds.
+ * A picture already receding keeps receding to its own end, and the one interrupted while it
+ * arrived gives way to the newest, so no more than two are ever drawn.
+ */
+function swappedLayers(layers: readonly Layer[], spec: DoorSceneSpec, reducedMotion: boolean): Layer[] {
+  const arriving = { spec, leaving: false };
+  if (reducedMotion) return [arriving];
+  const entering = layers[layers.length - 1];
+  const receding = layers.find((layer) => layer.leaving && layer.spec.key !== spec.key);
+  return [receding ?? { ...entering, leaving: true }, arriving];
 }
 
 /** Tracks the drawing box in real pixels; a hidden stage measures zero and composes nothing. */
@@ -68,7 +86,7 @@ export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
 
   const entering = layers[layers.length - 1];
   if (entering.spec.key !== spec.key) {
-    setLayers([...(reducedMotion ? [] : [{ ...entering, leaving: true }]), { spec, leaving: false }]);
+    setLayers(swappedLayers(layers, spec, reducedMotion));
   } else if (entering.spec.compose !== spec.compose) {
     setLayers([...layers.slice(0, -1), { spec, leaving: false }]);
   }
@@ -119,64 +137,24 @@ const SceneLayer = memo(function SceneLayer({
   const picture = useMemo(() => compose(width, height), [compose, width, height]);
   const byId = useMemo(() => new Map(picture.nodes.map((node) => [node.id, node])), [picture]);
   const viewBox = `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`;
-  const rowById = useMemo(() => new Map(picture.rows.map((row) => [row.id, row])), [picture]);
 
   return (
     <div
-      className="door-scene-breathe absolute inset-0"
+      /* A large picture holds still: moving it repaints every mark each frame (measured at 2560 px). */
+      className={picture.arrival === 'each' ? 'door-scene-breathe absolute inset-0' : 'absolute inset-0'}
       data-scene-end={picture.end}
-      style={vars({ '--scene-end': picture.end, '--stage-loop-start': `calc(var(--motion-fast) * ${picture.end})` })}
+      style={cssVariables({ '--scene-end': picture.end, '--stage-loop-start': `calc(var(--motion-fast) * ${picture.end})` })}
     >
       <svg viewBox={viewBox} width={width} height={height} className="absolute inset-0 block overflow-visible">
         {picture.panel ? <ScenePanelRows picture={picture} /> : null}
         {reducedMotion
           ? null
-          : picture.leads.map((lead) => {
-              const row = rowById.get(lead.row);
-              const target = byId.get(lead.node);
-              if (!row || !target || !picture.panel) return null;
-              const start = { x: picture.panel.x + picture.panel.width - 12, y: row.y };
-              const angle = Math.atan2(target.y - start.y, target.x - start.x);
-              const length = Math.hypot(target.x - start.x, target.y - start.y) - target.halfWidth - 4;
-              return (
-                <g key={`lead-${lead.node}`} transform={`translate(${start.x.toFixed(1)} ${start.y.toFixed(1)}) rotate(${((angle * 180) / Math.PI).toFixed(2)})`}>
-                  <line className="door-scene-lead" style={vars({ '--at': lead.at })} x2={Math.max(0, length).toFixed(1)} stroke="var(--door-stage-light-a50)" strokeWidth="1" strokeDasharray="3 4" strokeLinecap="round" />
-                </g>
-              );
-            })}
-        {picture.edges.map((edge) => {
-          const from = byId.get(edge.from);
-          const to = byId.get(edge.to);
-          if (!from || !to) return null;
-          const segment = segmentBetween(from, to);
-          return (
-            <g key={`${edge.from}-${edge.to}`} transform={placed(segment)}>
-              <line
-                className="door-scene-edge"
-                data-tier={edge.tier}
-                style={vars({ '--at': edge.at })}
-                x2={segment.length.toFixed(1)}
-                stroke={edge.tier === 'main' ? 'var(--door-stage-edge-main)' : edge.tier === 'relation' ? 'var(--door-stage-edge-relation)' : 'var(--door-stage-edge)'}
-                strokeWidth={edge.tier === 'main' ? 1.5 : 1}
-                strokeDasharray={edge.tier === 'ghost' ? '3 4' : undefined}
-                strokeLinecap="round"
-              />
-            </g>
-          );
-        })}
-        {picture.nodes.map((node) => (
-          <g key={node.id} transform={`translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`}>
-            <g
-              className="door-scene-node"
-              data-shape={node.shape}
-              data-travel={node.travel || undefined}
-              data-ghost={node.ghost || undefined}
-              style={vars({ '--at': node.at, '--from-x': `${node.fromX.toFixed(1)}px`, '--from-y': `${node.fromY.toFixed(1)}px` })}
-            >
-              <SceneMark node={node} />
-            </g>
-          </g>
-        ))}
+          : picture.leads.map((lead) => (
+              <g key={`lead-${lead.node}`} transform={segmentTransform(lead)}>
+                <line className="door-scene-lead" style={cssVariables({ '--at': lead.at })} x2={lead.length.toFixed(1)} stroke="var(--door-stage-light-a50)" strokeWidth="1" strokeDasharray="3 4" strokeLinecap="round" />
+              </g>
+            ))}
+        {picture.arrival === 'ring' ? <RingArrival picture={picture} byId={byId} /> : <EachArrival picture={picture} byId={byId} />}
       </svg>
       <SceneLight picture={picture} byId={byId} />
       {/* Above the light, each on the stage's surface, so no relation or trace runs through a name. */}
@@ -184,8 +162,8 @@ const SceneLayer = memo(function SceneLayer({
         node.label ? (
           <span
             key={`label-${node.id}`}
-            className={`door-scene-label absolute -translate-x-1/2 whitespace-nowrap rounded-chip bg-[color:var(--door-stage-surface)] px-1 ${node.hub ? 'text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]' : node.shape === 'domain' || node.shape === 'unit' ? 'text-body text-[color:var(--color-text-secondary)]' : 'text-label text-[color:var(--color-text-tertiary)]'}`}
-            style={{ ...vars({ '--at': node.at + 2 }), left: `${node.x.toFixed(1)}px`, top: `${(node.y + node.halfHeight + LABEL_GAP_PX).toFixed(1)}px` }}
+            className={`door-scene-label absolute -translate-x-1/2 whitespace-nowrap rounded-chip bg-[color:var(--door-stage-surface)] ${LABEL_CLASS[labelStep(node)]}`}
+            style={{ ...cssVariables({ '--at': node.at + 2 }), left: `${node.x.toFixed(1)}px`, top: `${(node.y + node.halfHeight + LABEL_GAP_PX).toFixed(1)}px`, paddingInline: LABEL_PAD_PX }}
           >
             {node.label}
           </span>
@@ -194,6 +172,105 @@ const SceneLayer = memo(function SceneLayer({
     </div>
   );
 });
+
+function edgePaint(edge: SceneEdge) {
+  return {
+    stroke: edge.tier === 'main' ? 'var(--door-stage-edge-main)' : edge.tier === 'relation' ? 'var(--door-stage-edge-relation)' : 'var(--door-stage-edge)',
+    strokeWidth: edge.tier === 'main' ? 1.5 : 1,
+    strokeDasharray: edge.tier === 'ghost' ? '3 4' : undefined,
+    strokeLinecap: 'round' as const,
+  };
+}
+
+/** Every relation drawing from its parent's end and every mark rising out of its parent, each on its own step. */
+function EachArrival({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMap<string, SceneNode> }) {
+  return (
+    <>
+      {picture.edges.map((edge) => {
+        const from = byId.get(edge.from);
+        const to = byId.get(edge.to);
+        if (!from || !to) return null;
+        const segment = segmentBetween(from, to);
+        return (
+          <g key={`${edge.from}-${edge.to}`} transform={segmentTransform(segment)}>
+            <line className="door-scene-edge" data-tier={edge.tier} style={cssVariables({ '--at': edge.at })} x2={segment.length.toFixed(1)} {...edgePaint(edge)} />
+          </g>
+        );
+      })}
+      {picture.nodes.map((node) => (
+        <g key={node.id} transform={`translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`}>
+          <g
+            className="door-scene-node"
+            data-scene-mark={node.shape}
+            data-shape={node.shape}
+            data-travel={node.travel || undefined}
+            data-ghost={node.ghost || undefined}
+            style={cssVariables({ '--at': node.at, '--from-x': `${node.fromX.toFixed(1)}px`, '--from-y': `${node.fromY.toFixed(1)}px` })}
+          >
+            <SceneMark node={node} />
+          </g>
+        </g>
+      ))}
+    </>
+  );
+}
+
+/**
+ * A large picture: one fading group per arrival step, relations under marks, so a swap starts a
+ * few animations rather than one per element. O(n + e).
+ */
+function RingArrival({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMap<string, SceneNode> }) {
+  const steps = useMemo(() => {
+    const byStep = new Map<number, { edges: SceneEdge[]; nodes: SceneNode[] }>();
+    const stepOf = (at: number) => {
+      const found = byStep.get(at) ?? { edges: [], nodes: [] };
+      byStep.set(at, found);
+      return found;
+    };
+    for (const edge of picture.edges) stepOf(edge.at).edges.push(edge);
+    for (const node of picture.nodes) stepOf(node.at).nodes.push(node);
+    return [...byStep.entries()].sort(([one], [other]) => one - other);
+  }, [picture]);
+  return (
+    <>
+      {steps.map(([step, { edges }]) =>
+        edges.length > 0 ? (
+          <g key={`edges-${step}`} className="door-scene-ring" style={cssVariables({ '--at': step })}>
+            {edges.map((edge) => {
+              const from = byId.get(edge.from);
+              const to = byId.get(edge.to);
+              if (!from || !to) return null;
+              const segment = segmentBetween(from, to);
+              const angle = (segment.angleDeg * Math.PI) / 180;
+              return (
+                <line
+                  key={`${edge.from}-${edge.to}`}
+                  data-tier={edge.tier}
+                  x1={segment.x.toFixed(1)}
+                  y1={segment.y.toFixed(1)}
+                  x2={(segment.x + Math.cos(angle) * segment.length).toFixed(1)}
+                  y2={(segment.y + Math.sin(angle) * segment.length).toFixed(1)}
+                  {...edgePaint(edge)}
+                />
+              );
+            })}
+          </g>
+        ) : null,
+      )}
+      {steps.map(([step, { nodes }]) =>
+        nodes.length > 0 ? (
+          <g key={`nodes-${step}`} className="door-scene-ring" style={cssVariables({ '--at': step })}>
+            {nodes.map((node) => (
+              <g key={node.id} data-scene-mark={node.shape} transform={`translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`}>
+                <SceneMark node={node} />
+              </g>
+            ))}
+          </g>
+        ) : null,
+      )}
+    </>
+  );
+}
 
 /** One concept's outline in the stage's hand, centred on (0, 0); a vacant place is dashed. */
 function SceneMark({ node }: { node: SceneNode }) {
@@ -204,7 +281,7 @@ function SceneMark({ node }: { node: SceneNode }) {
     strokeLinejoin: 'round' as const,
     strokeDasharray: node.ghost ? '3 3' : undefined,
   };
-  const { halfWidth: w, halfHeight: h } = node;
+  const { halfWidth, halfHeight } = node;
   const glyph = (size: number) => (
     <g transform={`translate(${(-size / 2).toFixed(1)} ${(-size / 2).toFixed(1)})`}>
       <OrganizationTypeGlyph type={node.shape as Parameters<typeof OrganizationTypeGlyph>[0]['type']} size={size} />
@@ -214,35 +291,35 @@ function SceneMark({ node }: { node: SceneNode }) {
     case 'project':
       return (
         <>
-          <polygon points={hexagonPoints(w)} {...paint} />
-          <circle r={Math.max(2.2, w * 0.14)} fill={node.hub ? 'var(--door-stage-ink)' : 'var(--door-stage-node)'} />
+          <polygon points={hexagonPoints(halfWidth)} {...paint} />
+          <circle r={Math.max(2.2, halfWidth * 0.14)} fill={node.hub ? 'var(--door-stage-ink)' : 'var(--door-stage-node)'} />
         </>
       );
     case 'domain':
-      return <rect x={-w} y={-h} width={w * 2} height={h * 2} rx={h * 0.5} {...paint} />;
+      return <rect x={-halfWidth} y={-halfHeight} width={halfWidth * 2} height={halfHeight * 2} rx={halfHeight * 0.5} {...paint} />;
     case 'capability':
-      return <circle r={w} {...paint} />;
+      return <circle r={halfWidth} {...paint} />;
     case 'element':
       return (
         <>
-          <rect x={-w} y={-h} width={w * 2} height={h * 2} rx={w * 0.33} {...paint} />
-          {node.ghost ? null : <circle r={Math.max(1, w * 0.22)} fill="var(--door-stage-node)" />}
+          <rect x={-halfWidth} y={-halfHeight} width={halfWidth * 2} height={halfHeight * 2} rx={halfWidth * 0.33} {...paint} />
+          {node.ghost ? null : <circle r={Math.max(1, halfWidth * 0.22)} fill="var(--door-stage-node)" />}
         </>
       );
     case 'unit':
     case 'role':
       return (
         <>
-          <rect x={-w} y={-h} width={w * 2} height={h * 2} rx={w * 0.32} {...paint} />
-          {glyph(w * 1.15)}
+          <rect x={-halfWidth} y={-halfHeight} width={halfWidth * 2} height={halfHeight * 2} rx={halfWidth * 0.32} {...paint} />
+          {glyph(halfWidth * 1.15)}
         </>
       );
     case 'system':
     case 'work':
       return (
         <>
-          <circle r={w} {...paint} />
-          {glyph(w * 1.05)}
+          <circle r={halfWidth} {...paint} />
+          {glyph(halfWidth * 1.05)}
         </>
       );
     case 'decision':
@@ -250,12 +327,12 @@ function SceneMark({ node }: { node: SceneNode }) {
     case 'goal':
       return (
         <>
-          <polygon points={`0,${-h} ${w},0 0,${h} ${-w},0`} {...paint} />
-          {glyph(w * 0.9)}
+          <polygon points={`0,${-halfHeight} ${halfWidth},0 0,${halfHeight} ${-halfWidth},0`} {...paint} />
+          {glyph(halfWidth * 0.9)}
         </>
       );
     default:
-      return <circle r={w} fill="var(--door-stage-surface)" stroke="var(--door-stage-edge-main)" strokeWidth={1.25} />;
+      return <circle r={halfWidth} fill="var(--door-stage-surface)" stroke="var(--door-stage-edge-main)" strokeWidth={1.25} />;
   }
 }
 
@@ -266,7 +343,7 @@ function ScenePanelRows({ picture }: { picture: ScenePicture }) {
     <g>
       <rect
         className="door-scene-row"
-        style={vars({ '--at': 0 })}
+        style={cssVariables({ '--at': 0 })}
         x={panel.x}
         y={panel.y}
         width={panel.width}
@@ -289,7 +366,7 @@ function SceneRowLine({ row, panelX, panelWidth, rowHeight }: { row: SceneRow; p
       {row.litAt !== null ? (
         <rect
           className="door-scene-row-lit"
-          style={vars({ '--at': row.litAt })}
+          style={cssVariables({ '--at': row.litAt })}
           x={panelX + 6}
           y={row.y - rowHeight / 2 + 2}
           width={panelWidth - 12}
@@ -298,7 +375,7 @@ function SceneRowLine({ row, panelX, panelWidth, rowHeight }: { row: SceneRow; p
           fill="var(--door-stage-light-a10)"
         />
       ) : null}
-      <g className="door-scene-row" style={vars({ '--at': row.at })}>
+      <g className="door-scene-row" style={cssVariables({ '--at': row.at })}>
         <g transform={`translate(${row.x.toFixed(1)} ${row.y.toFixed(1)})`}>
           {row.icon === 'folder' ? (
             <path d="M0 -4.5 h3.5 l1.5 1.5 h5 v7.5 h-10 z" fill="none" stroke={ink} strokeWidth="1.1" strokeLinejoin="round" />
@@ -356,11 +433,11 @@ function SceneLight({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMa
         </g>
       ) : null}
       {hops.map((hop, index) => (
-        <g key={`trace-${index}`} transform={placed(hop)}>
+        <g key={`trace-${index}`} transform={segmentTransform(hop)}>
           <line
             className="motion-door-stage-trace"
             data-stage-still={index === STILL_HOP ? '' : undefined}
-            style={vars({ '--reading-hop': index })}
+            style={cssVariables({ '--reading-hop': index })}
             x2={hop.length.toFixed(1)}
             stroke="var(--door-stage-ink)"
             strokeWidth="1.5"
@@ -370,12 +447,12 @@ function SceneLight({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMa
       ))}
       {hops.map((hop, index) => (
         <g key={`ring-${index}`} transform={`translate(${hop.to.x.toFixed(1)} ${hop.to.y.toFixed(1)})`}>
-          <circle className="motion-door-stage-ring" style={vars({ '--reading-hop': index })} r={(Math.max(hop.to.halfWidth, hop.to.halfHeight) * 1.15 + 3).toFixed(1)} stroke="var(--door-stage-ink)" strokeWidth="1" />
+          <circle className="motion-door-stage-ring" style={cssVariables({ '--reading-hop': index })} r={(Math.max(hop.to.halfWidth, hop.to.halfHeight) * 1.15 + 3).toFixed(1)} stroke="var(--door-stage-ink)" strokeWidth="1" />
         </g>
       ))}
       {hops.map((hop, index) => (
-        <g key={`pulse-${index}`} transform={placed(hop)}>
-          <g className="motion-door-stage-pulse" style={vars({ '--reading-hop': index, '--reading-run': `${hop.length.toFixed(1)}px` })}>
+        <g key={`pulse-${index}`} transform={segmentTransform(hop)}>
+          <g className="motion-door-stage-pulse" style={cssVariables({ '--reading-hop': index, '--reading-run': `${hop.length.toFixed(1)}px` })}>
             <rect x="-18" y="-1" width="18" height="2" rx="1" fill={`url(#${tailId})`} />
             <circle r={(8 * picture.scale).toFixed(1)} fill={`url(#${sparkId})`} />
             <circle r="2" fill="var(--door-stage-ink)" />

@@ -66,7 +66,7 @@ test('the stage fills its pane with the map it draws, from the smallest window t
     const scene = await page.getByTestId('door-scene').boundingBox();
     // Measured once the map has gathered out of its hub.
     const heightShare = () =>
-      page.locator('[data-testid="door-scene"] [data-scene-layer]:not(.motion-door-stage-layer-out) .door-scene-node').evaluateAll((marks, sceneHeight) => {
+      page.locator('[data-testid="door-scene"] [data-scene-layer]:not(.motion-door-stage-layer-out) [data-scene-mark]').evaluateAll((marks, sceneHeight) => {
         const boxes = marks.map((mark) => mark.getBoundingClientRect());
         return (Math.max(...boxes.map((box) => box.bottom)) - Math.min(...boxes.map((box) => box.top))) / sceneHeight;
       }, scene!.height);
@@ -80,7 +80,7 @@ test('a true first run builds an example map, captioned as one, the starters fir
   await page.goto('/en/?guides=off');
   await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'example');
   await expect(page.getByTestId('door-stage')).toContainText('Example');
-  expect(await page.locator('[data-testid="door-scene"] .door-scene-node').count()).toBeGreaterThan(30);
+  expect(await page.locator('[data-testid="door-scene"] [data-scene-mark]').count()).toBeGreaterThan(30);
   const starters = await page.getByTestId('door-starters').boundingBox();
   const browse = await page.getByTestId('first-run-open').boundingBox();
   expect(starters!.y).toBeLessThan(browse!.y);

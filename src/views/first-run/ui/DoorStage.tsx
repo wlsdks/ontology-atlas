@@ -131,11 +131,13 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
   const summary = record?.mapSummary;
   const picture = useMemo(() => (summary ? readVaultMapSummary(summary) : null), [summary]);
   const conceptCount = record?.conceptCount ?? null;
+  /* A picture of a folder with no concepts draws its hub alone, said in words below. */
+  const drawnConcepts = picture ? picture.nodes.length : null;
   const composeRecord = useMemo(
     () =>
-      picture
+      picture && picture.nodes.length > 0
         ? (width: number, height: number) => summaryScene(picture, width, height)
-        : (width: number, height: number) => placeholderScene(conceptCount, width, height),
+        : (width: number, height: number) => placeholderScene(picture ? 0 : conceptCount, width, height),
     [picture, conceptCount],
   );
 
@@ -188,15 +190,15 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
   }
 
   const key = recentVaultRowKey(record);
-  /* Dated only when there is a picture: a record without one has no last map to date. */
-  const counted = picture && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
+  /* Dated only when there is a map: a record without a picture, or with an empty one, has none to date. */
+  const counted = drawnConcepts && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
   const facts = [
     record.desktopRootPath ? displayFolderPath(record.desktopRootPath) : null,
     counted ? t('stage.lastMap', { when: tSwitch(`age.${counted.key}`, { count: counted.count }) }) : null,
   ].filter(Boolean).join(' · ');
   return (
     <StageFrame
-      state={picture ? 'map' : 'placeholder'}
+      state={drawnConcepts ? 'map' : drawnConcepts === 0 ? 'empty' : 'placeholder'}
       attributes={{ 'data-stage-folder': key }}
       labelledBy="door-stage-title"
       spec={{ key: `folder:${key}`, compose: composeRecord }}
@@ -217,9 +219,13 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
       footer={
         <>
           <div className="grid gap-1">
-            {picture ? null : (
+            {drawnConcepts ? null : (
               <p className="text-label text-[color:var(--color-text-quaternary)]">
-                {conceptCount !== null ? t('stage.noPictureCounted', { count: conceptCount }) : t('stage.noPicture')}
+                {drawnConcepts === 0
+                  ? t('stage.noConcepts')
+                  : conceptCount !== null
+                    ? t('stage.noPictureCounted', { count: conceptCount })
+                    : t('stage.noPicture')}
               </p>
             )}
             <KindLegend counts={picture?.counts ?? null} />

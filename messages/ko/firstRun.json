@@ -21,7 +21,8 @@
     "tip": "목록에서 고르면 그 폴더의 지도가 보여요",
     "noPicture": "한 번 더 열면 여기에 지도가 그려져요",
     "legend": "종류별 개념",
-    "noPictureCounted": "개념 {count}개 · 다시 열면 지도가 보여요"
+    "noPictureCounted": "개념 {count}개 · 다시 열면 지도가 보여요",
+    "noConcepts": "아직 개념이 없어요. 파일에 개념이 생기면 지도가 보여요"
   },
   "example": {
     "title": "파일이 지도가 되는 방식",

@@ -21,7 +21,8 @@
     "tip": "リストから選ぶと、そのフォルダの地図が表示されます",
     "noPicture": "もう一度開くと、ここに地図が描かれます",
     "legend": "種類ごとの概念",
-    "noPictureCounted": "概念 {count} 件 · 次に開くと地図が出ます"
+    "noPictureCounted": "概念 {count} 件 · 次に開くと地図が出ます",
+    "noConcepts": "まだ概念がありません。ファイルに概念ができると地図が出ます"
   },
   "example": {
     "title": "ファイルが地図になるしくみ",
