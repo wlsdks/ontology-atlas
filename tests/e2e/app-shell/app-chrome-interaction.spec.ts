@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openSwitcher } from './app-chrome-harness';
+import { nextPressFocusesLikeWebKit, openSwitcher, recordSwitcherToggles, switcherToggles } from './app-chrome-harness';
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { waitForMapSettled, waitForMapStill } from '../settle';
 
@@ -144,6 +144,47 @@ test.describe('the vault switcher', () => {
         }
       }
       throw new Error(`six paced Tabs never left the popover: ${trail.join(' -> ')}`);
+    });
+  }
+
+  /* The chip is its popover's toggle, on the map's chrome and in a page's title bar alike. */
+  for (const place of ['map', 'bar'] as const) {
+    test(`a second press on the ${place} chip closes the popover once and it stays closed`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await installDesktopRailRuntime(page);
+      await mountDesktopVault(page);
+      if (place === 'bar') await page.getByTestId('app-nav-rail-item-agents').click();
+      const chip = page.locator(`[data-testid="vault-switch-chip"][data-place="${place}"]`);
+      await expect(chip).toBeVisible({ timeout: 60_000 });
+      const popover = await openSwitcher(page, chip);
+      await recordSwitcherToggles(chip);
+      await nextPressFocusesLikeWebKit(page);
+      await chip.click();
+      expect(await switcherToggles(page), 'the press closed the popover and opened it again').toEqual(['false']);
+      await expect(popover).toHaveCount(0);
+      await expect(chip).toHaveAttribute('aria-expanded', 'false');
+      await expect(chip).toBeFocused();
+    });
+  }
+
+  for (const key of ['Enter', 'Space'] as const) {
+    test(`${key} on the chip while its popover is open closes it once and it stays closed`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await installDesktopRailRuntime(page);
+      await mountDesktopVault(page);
+      const chip = page.getByTestId('vault-switch-chip');
+      await expect(chip).toBeVisible({ timeout: 60_000 });
+      await chip.focus();
+      await page.keyboard.press(key);
+      const popover = page.getByTestId('vault-switch-popover');
+      await expect(popover).toBeFocused();
+      await chip.focus();
+      await expect(popover, 'focus on the chip is not focus leaving the popover').toBeVisible();
+      await recordSwitcherToggles(chip);
+      await page.keyboard.press(key);
+      expect(await switcherToggles(page), `${key} closed the popover and opened it again`).toEqual(['false']);
+      await expect(popover).toHaveCount(0);
+      await expect(chip).toBeFocused();
     });
   }
 

@@ -76,7 +76,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   const t = useTranslations('vaultSwitch');
   const vault = useLocalVault('handle', 'recentVaults', 'status');
   const { open: pickFolder, openRecent, forgetRecent, status: vaultStatus } = vault;
-  const { open, setOpen, ref, surfaceRef } = useDismissibleMenu();
+  const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const setTrigger = useCallback((node: HTMLButtonElement | null) => {
     triggerRef.current = node;
@@ -107,7 +107,12 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   }, []);
 
   const toggle = useCallback(() => {
-    if (!open) measure();
+    if (open) {
+      // WebKit does not focus a pressed button, so the press that closes the popover hands focus to the chip.
+      triggerRef.current?.focus({ preventScroll: true });
+    } else {
+      measure();
+    }
     setOpen((wasOpen) => !wasOpen);
   }, [open, measure, setOpen]);
   useEffect(() => {
@@ -184,19 +189,9 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   );
   useEffect(() => {
     if (!open) return undefined;
-    const handleFocusIn = (event: globalThis.FocusEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (surfaceRef.current?.contains(target) || ref.current?.contains(target)) return;
-      setOpen(false);
-    };
-    document.addEventListener('focusin', handleFocusIn);
     document.addEventListener('keydown', handleSurfaceKeyDown);
-    return () => {
-      document.removeEventListener('focusin', handleFocusIn);
-      document.removeEventListener('keydown', handleSurfaceKeyDown);
-    };
-  }, [open, ref, setOpen, surfaceRef, handleSurfaceKeyDown]);
+    return () => document.removeEventListener('keydown', handleSurfaceKeyDown);
+  }, [open, handleSurfaceKeyDown]);
 
   const handleOpenRecent = useCallback(
     (record: LocalFsHandleRecord) => {
