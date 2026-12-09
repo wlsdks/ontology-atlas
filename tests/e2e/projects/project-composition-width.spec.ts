@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
 const PROJECT_PAGE = "/ko/project/fallback/?slug=storefront&guides=off";
-/** A row of domain blocks may leave no blank run wider than this share of the column. */
-const MAX_GAP_SHARE = 0.12;
+/** The page column's padding is the only blank run the map may leave beside it. */
+const EDGE_TOLERANCE_PX = 1;
 
 async function openProjectPage(page: Page) {
   await installDesktopRailRuntime(page);
@@ -13,38 +13,38 @@ async function openProjectPage(page: Page) {
   await mountDesktopVault(page, "ko");
   await page.setViewportSize(requested);
   await page.goto(PROJECT_PAGE);
-  await expect(page.getByTestId("project-detail-domains")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("project-detail-treemap")).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   // The blocks rise in once; measure them where they stand.
-  await page.getByTestId("project-detail-domains").evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  await page.getByTestId("project-detail-treemap").evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
 }
 
-/** Each row of blocks: its edges against the composition's, and the heights of its blocks and tiles. */
-async function compositionGeometry(page: Page) {
+/** The map's box, each block's and each cell's, in page coordinates. */
+async function treemapGeometry(page: Page) {
   return page.evaluate(() => {
-    const section = document.querySelector('[data-testid="project-detail-composition"]')!.getBoundingClientRect();
-    const rows = [...document.querySelectorAll('[data-testid="project-detail-domain-row"]')].map((row) => {
-      const blocks = [...row.querySelectorAll('[data-testid="project-detail-domain-block"]')].map((block) => block.getBoundingClientRect());
-      return {
-        left: Math.min(...blocks.map((box) => box.left)),
-        right: Math.max(...blocks.map((box) => box.right)),
-        top: Math.min(...blocks.map((box) => box.top)),
-        count: blocks.length,
-        blockHeights: blocks.map((box) => Math.round(box.height)),
-      };
-    });
-    return { left: section.left, right: section.right, width: section.width, rows };
+    const rect = (node: Element) => {
+      const box = node.getBoundingClientRect();
+      return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+    };
+    const treemap = document.querySelector('[data-testid="project-detail-treemap"]')!;
+    return {
+      treemap: rect(treemap),
+      blocks: [...treemap.querySelectorAll('[data-testid="project-detail-domain-block"]')].map((block) => ({
+        ...rect(block),
+        cells: [...block.querySelectorAll('[data-testid="project-detail-capability-cell"]')].map(rect),
+      })),
+    };
   });
 }
 
-test.describe("the composition spans the page column", () => {
+test.describe("the composition map fills its column", () => {
   test("the largest domain and its first capability are in the first screen at 1512x982", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 982 });
     await openProjectPage(page);
     const largest = page.getByTestId("project-detail-domain-block").first();
     const totals = await page.getByTestId("project-detail-domain-total").evaluateAll((nodes) => nodes.map((node) => Number(node.textContent)));
     expect(totals[0], "the first block is the largest domain").toBe(Math.max(...totals));
-    const firstCapability = (await largest.getByTestId("project-detail-capability-link").first().boundingBox())!;
+    const firstCapability = (await largest.getByTestId("project-detail-capability-cell").first().boundingBox())!;
     expect(firstCapability.y + firstCapability.height, "the first capability falls below the first screen").toBeLessThanOrEqual(982);
   });
 
@@ -52,27 +52,33 @@ test.describe("the composition spans the page column", () => {
     [1440, 900],
     [1920, 1080],
   ] as const) {
-    test(`leaves no blank run wider than 12% of the column and keeps blocks in a row level at ${width}x${height}`, async ({ page }) => {
+    test(`blocks tile the map edge to edge and cells stay inside their block at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await openProjectPage(page);
-      const g = await compositionGeometry(page);
-      for (const [index, row] of g.rows.entries()) {
-        const gaps = { "column start to the row": row.left - g.left, "row to the column end": g.right - row.right };
-        console.log(`[composition ${width}] row ${index} of ${row.count} gaps ${JSON.stringify(gaps)}`);
-        for (const [name, gap] of Object.entries(gaps)) {
-          expect(gap / g.width, `${name} is ${Math.round(gap)}px`).toBeLessThanOrEqual(MAX_GAP_SHARE);
+      const g = await treemapGeometry(page);
+      const edges = {
+        left: Math.min(...g.blocks.map((block) => block.left)) - g.treemap.left,
+        right: g.treemap.right - Math.max(...g.blocks.map((block) => block.right)),
+        top: Math.min(...g.blocks.map((block) => block.top)) - g.treemap.top,
+        bottom: g.treemap.bottom - Math.max(...g.blocks.map((block) => block.bottom)),
+      };
+      console.log(`[treemap ${width}] ${g.blocks.length} blocks, edge runs ${JSON.stringify(edges)}`);
+      for (const [side, run] of Object.entries(edges)) expect(Math.abs(run), `the map leaves ${Math.round(run)}px blank at its ${side}`).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+      for (const block of g.blocks) {
+        for (const cell of block.cells) {
+          expect(cell.left).toBeGreaterThanOrEqual(block.left);
+          expect(cell.right).toBeLessThanOrEqual(block.right + EDGE_TOLERANCE_PX);
+          expect(cell.bottom).toBeLessThanOrEqual(block.bottom + EDGE_TOLERANCE_PX);
         }
-        expect(new Set(row.blockHeights).size, "blocks in one row differ in height").toBe(1);
       }
     });
   }
 
-  test("stacks the blocks one per row in a phone-width window, with no horizontal scroll", async ({ page }) => {
+  test("fits a phone-width window with no horizontal scroll", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openProjectPage(page);
-    const g = await compositionGeometry(page);
-    expect(g.rows.every((row) => row.count === 1), "a phone-width row holds more than one domain").toBe(true);
-    for (const row of g.rows) expect(row.right).toBeLessThanOrEqual(g.right + 1);
+    const g = await treemapGeometry(page);
+    for (const block of g.blocks) expect(block.right).toBeLessThanOrEqual(g.treemap.right + EDGE_TOLERANCE_PX);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
   });

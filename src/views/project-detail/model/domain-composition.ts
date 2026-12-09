@@ -4,14 +4,16 @@ import { compactOntologyDescription } from "@/shared/lib/concept-display/ontolog
 
 const DOMAIN_DEFINITION_MAX_CHARS = 240;
 
-interface DomainElement {
+export interface DomainElement {
   id: string;
   title: string;
 }
 
-interface DomainCapability {
+export interface DomainCapability {
   id: string;
   title: string;
+  /** The capability's own document, for "open the document"; null when it has none. */
+  docSlug: string | null;
   /** Every element under the capability, nested ones included, as the census counts them. */
   elementCount: number;
   /** The elements the capability contains directly, degree descending, ties by title. */
@@ -27,6 +29,8 @@ export interface DomainCompositionRow {
   total: number;
   /** Degree descending, ties by title; `id` makes each name a map deep link. */
   capabilities: DomainCapability[];
+  /** Elements the domain contains directly, outside any capability. */
+  looseElements: DomainElement[];
 }
 
 export interface ProjectDomainComposition {
@@ -80,9 +84,11 @@ export function buildProjectDomainComposition(
         capabilities: capabilities.map((cap) => ({
           id: cap.id,
           title: cap.display ?? cap.title,
+          docSlug: cap.hasOwnDocument === false ? null : (cap.evidenceIds[0] ?? null),
           elementCount: elementsByCapability.get(cap.id) ?? 0,
           elements: directElements.get(cap.id) ?? [],
         })),
+        looseElements: directElements.get(row.id) ?? [],
       };
     });
 

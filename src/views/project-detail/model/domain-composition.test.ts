@@ -84,6 +84,7 @@ describe("buildProjectDomainComposition", () => {
     const [capability] = views.capabilities;
     expect(capability.elements.map((element) => element.title)).toEqual(["Element X", "Element Y"]);
     expect(capability.elementCount).toBe(3);
+    expect(views.looseElements.map((element) => element.title), "an element the domain holds first sits outside every capability").toEqual(["Elsewhere"]);
   });
 
   it("orders every capability by degree (connectivity) desc, then title asc", () => {
@@ -105,7 +106,7 @@ describe("buildProjectDomainComposition", () => {
     const result = buildProjectDomainComposition(nodes, edges, SLUG);
     const [views] = result.domains;
     expect(views.capabilities.map((cap) => cap.title)).toEqual(["Bravo", "Alpha", "Charlie"]);
-    expect(views.capabilities[0]).toEqual({ id: "capability:b", title: "Bravo", elementCount: 1, elements: [{ id: "element:e1", title: "element:e1" }] });
+    expect(views.capabilities[0]).toEqual({ id: "capability:b", title: "Bravo", docSlug: null, elementCount: 1, elements: [{ id: "element:e1", title: "element:e1" }] });
     expect(views.capabilityCount).toBe(3);
   });
 

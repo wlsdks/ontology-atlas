@@ -5,7 +5,8 @@ import { useVaultAgentRuntime, type VaultAgentRuntime } from "@/widgets/acp-chat
 export type ProjectAgentRuntime = VaultAgentRuntime;
 
 export interface ProjectAgentOpeningRequest {
-  kind: "brief";
+  /** `brief` lays out the overview; `build` makes the first map of a project with no domains. */
+  kind: "brief" | "build";
   text: string;
   nonce: number;
 }
@@ -15,8 +16,8 @@ export function useProjectAgent(vaultRoot: string | null) {
   const [open, setOpen] = useState(false);
   const [openingRequest, setOpeningRequest] = useState<ProjectAgentOpeningRequest | null>(null);
 
-  const start = useCallback((text: string) => {
-    setOpeningRequest((current) => ({ kind: "brief", text, nonce: (current?.nonce ?? 0) + 1 }));
+  const start = useCallback((text: string, kind: ProjectAgentOpeningRequest["kind"] = "brief") => {
+    setOpeningRequest((current) => ({ kind, text, nonce: (current?.nonce ?? 0) + 1 }));
     setOpen(true);
   }, []);
 

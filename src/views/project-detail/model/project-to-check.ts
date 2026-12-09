@@ -5,7 +5,6 @@ import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 export const TO_CHECK_REASONS = ["raised", "changed-since-review", "stale", "unverifiable", "definition-missing"] as const;
 export type ToCheckReason = (typeof TO_CHECK_REASONS)[number];
 
-export const TO_CHECK_SLOTS = 3;
 const SLOTS_PER_REASON = 2;
 const MISSING_DEFINITION_CODE = "definition-missing";
 
@@ -21,12 +20,15 @@ export interface ToCheckRow {
   path?: string;
   pathGone?: boolean;
   pathChangedAt?: string | null;
+  documentChangedAt?: string | null;
 }
 
 export interface StaleEvidenceInput {
   path: string;
   gone: boolean;
   changedAt: string | null;
+  /** The commit time of the concept's document, the one the walk compared the code change with. */
+  documentChangedAt: string | null;
 }
 
 export interface ProjectToCheckInput {
@@ -43,8 +45,8 @@ export interface ProjectToCheck {
   /** Every row, grouped by reason in rank order; a concept appears once per reason it has. */
   rows: ToCheckRow[];
   conceptCount: number;
-  /** At most `TO_CHECK_SLOTS`, one per concept under its highest-ranked reason, in `rows` order. */
-  visible: ToCheckRow[];
+  /** One row per concept, under its highest-ranked reason, in `rows` order; `selectVisibleRows` picks from these. */
+  conceptRows: ToCheckRow[];
 }
 
 export function isProjectConcept(node: Pick<KnowledgeGraphNode, "id" | "projectIds">, projectSlug: string): boolean {
@@ -93,7 +95,13 @@ export function buildProjectToCheck(input: ProjectToCheckInput): ProjectToCheck 
   for (const node of concepts) {
     const stale = node.kind === "capability" ? input.stalePaths.get(node.id) : undefined;
     if (stale) {
-      groups.get("stale")!.push({ ...rowFor(node, "stale"), path: stale.path, pathGone: stale.gone, pathChangedAt: stale.changedAt });
+      groups.get("stale")!.push({
+        ...rowFor(node, "stale"),
+        path: stale.path,
+        pathGone: stale.gone,
+        pathChangedAt: stale.changedAt,
+        documentChangedAt: stale.documentChangedAt,
+      });
     }
     // A concept without its own document borrows the slug of the document that named it.
     const slug = node.hasOwnDocument === false ? undefined : node.evidenceIds[0];
@@ -105,8 +113,8 @@ export function buildProjectToCheck(input: ProjectToCheckInput): ProjectToCheck 
   const rows = TO_CHECK_REASONS.flatMap((reason) => groups.get(reason)!.sort(reason === "stale" ? byStaleUrgency : byName));
   const firstRowPerConcept = new Map<string, ToCheckRow>();
   for (const row of rows) if (!firstRowPerConcept.has(row.nodeId)) firstRowPerConcept.set(row.nodeId, row);
-  const highestReasonRows = [...firstRowPerConcept.values()];
-  return { rows, conceptCount: highestReasonRows.length, visible: selectVisibleRows(highestReasonRows) };
+  const conceptRows = [...firstRowPerConcept.values()];
+  return { rows, conceptCount: conceptRows.length, conceptRows };
 }
 
 export function groupRowsByReason(rows: readonly ToCheckRow[]): { reason: ToCheckReason; rows: ToCheckRow[] }[] {
@@ -119,7 +127,7 @@ export function groupRowsByReason(rows: readonly ToCheckRow[]): { reason: ToChec
  * Fills the slots in rank order, holding each reason to `SLOTS_PER_REASON` while another reason
  * waits; a slot nobody else can use goes back to the held rows.
  */
-export function selectVisibleRows(rows: readonly ToCheckRow[], slots = TO_CHECK_SLOTS): ToCheckRow[] {
+export function selectVisibleRows(rows: readonly ToCheckRow[], slots: number): ToCheckRow[] {
   const taken = new Set<ToCheckRow>();
   const perReason = new Map<ToCheckReason, number>();
   for (const row of rows) {

@@ -76,4 +76,11 @@ describe("OntologyMapKindGlyph — silhouette invariance across sets (#21 hard r
       }
     }
   });
+
+  it("strokes the same silhouette in the recent-change ink when its tone is recent", () => {
+    const { container } = render(<OntologyMapKindGlyph kind="capability" glyphSet="geometric" tone="recent" />);
+    const svg = container.querySelector("svg")!;
+    expect(svg.getAttribute("data-kind-glyph")).toBe("capability");
+    expect(svg.querySelector("circle")?.getAttribute("stroke")).toBe("var(--map-recent-change)");
+  });
 });

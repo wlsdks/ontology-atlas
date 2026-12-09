@@ -116,7 +116,7 @@ const hoistedMocks = vi.hoisted(() => ({
     availability: "app-only" as "measured" | "reading" | "app-only" | "unreadable" | "no-paths",
     states: new Map<string, "current" | "stale" | "unknown">(),
     movedPaths: new Map<string, string>(),
-    stalePaths: new Map<string, { path: string; gone: boolean; changedAt: string | null }>(),
+    stalePaths: new Map<string, { path: string; gone: boolean; changedAt: string | null; documentChangedAt: string | null }>(),
   },
   recent: { reading: false, windowDays: 7, rows: [] as { id: string; agoDays: number }[], recentNodeIds: new Set<string>() },
   conceptFacts: new Map<string, { findings: string[] }>(),

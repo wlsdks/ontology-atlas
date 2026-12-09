@@ -2,22 +2,20 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode, lazy } from 
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
-import { motion, useReducedMotion } from "framer-motion";
-import { LayoutGrid } from "lucide-react";
-import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { motion } from "framer-motion";
+import { Boxes, GitCommitHorizontal, LayoutGrid, Library } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { PAGE_STAGE_FILL, PAGE_TITLE, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
+import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
 import { useLocale, useTranslations } from "use-intl";
 import { OpenVaultCta } from "@/features/docs-vault-local";
 import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
 import { useClaimShellKey } from "@/shared/lib/keyboard/shell-key-claims";
-import { formatDate } from "@/shared/lib/locale-text/format-date";
+import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { MOTION } from "@/shared/motion";
 import {
+  Button,
   FeatureStage,
-  InlineEditable,
   OntologyMapKindGlyph,
   WaitStage,
   buttonVariants,
@@ -51,7 +49,6 @@ import { useOntologyInsight, type StaleEvidencePath } from "@/features/vault-ont
 import { useDocumentTitle } from "@/shared/lib/public-pages/use-document-title";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
-import { useTaxonomy } from "@/features/taxonomy";
 import { resolveSubscribeUpdate } from "../model/resolve-subscribe-update";
 import { resolveProjectTagline } from "../model/project-tagline";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
@@ -62,21 +59,21 @@ import { splitProjectBrief } from "../model/project-brief";
 import { resolveProjectLead } from "../model/project-lead";
 import { buildProjectToCheck, isProjectConcept } from "../model/project-to-check";
 import { buildProjectChanged } from "../model/project-changed";
-import { CompositionMosaic } from "./CompositionMosaic";
+import { formatUpdatedDate } from "../model/updated-date";
 import { ProjectNowFactsReader, type ProjectNowFacts } from "./now/ProjectNowFactsReader";
-import { ToCheckSection } from "./now/ToCheckSection";
-import { ChangedSection } from "./now/ChangedSection";
-import { SECTION_HEADING_CLASS } from "./now/now-parts";
 import { ProjectActions } from "./ProjectActions";
+import type { ProjectMenuItem } from "./ProjectMoreMenu";
+import { ProjectHeader } from "./ProjectHeader";
+import { ProjectOverviewBody } from "./ProjectOverviewBody";
+import { CompositionLegend } from "./composition/CompositionLegend";
+import { CompositionEmpty } from "./composition/CompositionEmpty";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 import { textOfAddress } from "@/shared/lib/navigation/app-address";
 
 const NO_IDS: ReadonlySet<string> = new Set();
 const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
-const TO_CHECK_ROWS_BEFORE_CHANGED = 3;
-
-/* A lead paragraph needs no picture, and a remote one would be a request the reader did not ask for. */
-const LEAD_MARKDOWN_COMPONENTS: Components = { img: ({ alt }) => <span>{alt}</span> };
+/** Connected projects the menu names; the map holds the rest. */
+const CONNECTED_IN_MENU = 3;
 
 const SearchPalette = lazy(() => import("@/widgets/search-palette").then((m) => ({ default: m.SearchPalette })));
 
@@ -113,8 +110,9 @@ function ProjectDetailShell({
           initial={fillsHeight ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={MOTION.base}
-          // A named container: with the dock open the column is narrower than the viewport.
-          className={cn("@container/project-page mx-auto w-full max-w-[var(--page-max)] px-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-6 md:pt-10 md:pr-[max(2.5rem,env(safe-area-inset-right))] md:pl-[max(2.5rem,env(safe-area-inset-left))] lg:pb-[max(3.5rem,env(safe-area-inset-bottom))]", fillsHeight && "flex flex-1 flex-col")}
+          // A named container: with the dock open the column is narrower than the viewport. The bottom
+          // breath equals the composition map's, so a map that fills the window scrolls nothing.
+          className={cn("@container/project-page mx-auto w-full max-w-[var(--page-max)] px-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-6 md:pt-10 md:pr-[max(2.5rem,env(safe-area-inset-right))] md:pl-[max(2.5rem,env(safe-area-inset-left))] lg:pb-[max(2.5rem,env(safe-area-inset-bottom))]", fillsHeight && "flex flex-1 flex-col")}
         >
           {children}
         </motion.div>
@@ -212,10 +210,9 @@ export function ProjectDetailPage({
   const [resolved, setResolved] = useState(
     !slug || Boolean(initialProject),
   );
-  const { statusLabel: rawStatusLabel } = useTaxonomy();
-  // A missing value stays undefined; 'active' is the derivation's fallback status id.
-  const statusLabel = (id: string | undefined): string =>
-    id === "active" ? t("statusActive") : rawStatusLabel(id);
+  // One clock per visit, so every "days ago" on the page counts from the same moment.
+  const [nowMs] = useState(() => Date.now());
+  const buildPromptCopy = useCopyFeedback();
 
   // Cmd+K opens this page's own palette in place; the shell's search stands aside here.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -251,7 +248,7 @@ export function ProjectDetailPage({
   useRecordSelectedProject(project?.slug ?? null);
   const projectMutations = useProjectMutations();
   // Most documents have no `detail:` field, so the body is read from the file itself.
-  const { body: vaultBody, settled: bodySettled } = useProjectBody(project?.slug ?? null);
+  const { body: vaultBody } = useProjectBody(project?.slug ?? null);
   const bodyContent = project?.detail ?? vaultBody ?? null;
   useEffect(() => {
     if (!slug) return;
@@ -283,8 +280,6 @@ export function ProjectDetailPage({
 
   const { insight } = useOntologyInsight();
   const insightPending = insight === null;
-  // Until the body read settles, "no overview yet" would be a claim about a file not yet read.
-  const bodyPending = insightPending || (project?.detail == null && bodySettled === false);
   const insightNodes = insight?.nodes ?? [];
   const insightEdges = insight?.edges ?? [];
   const localVault = useLocalVaultState("handle");
@@ -299,7 +294,6 @@ export function ProjectDetailPage({
 
   const vaultDocs = useVaultDocs();
   const vaultManifest = useVaultManifest();
-  const reducedMotion = useReducedMotion() ?? false;
 
   if (!slug) {
     return (
@@ -336,12 +330,10 @@ export function ProjectDetailPage({
     const projectDoc = findProjectDocInList(vaultDocs, project.slug);
     const metrics = buildProjectOntologyMetrics(insightNodes, insightEdges, project.slug);
     const domainComposition = buildProjectDomainComposition(insightNodes, insightEdges, project.slug);
-    const soleProject = insightNodes.filter((node) => node.kind === "project").length <= 1;
     const domainsOverlap =
       domainComposition.domains.reduce((sum, row) => sum + row.total, 0) > metrics.capabilities + metrics.elements;
     // Sources and wiki pages are the folder's; nothing ties a file to one project.
-    const librarySources = vaultManifest?.sources?.length ?? 0;
-    const libraryWikiPages = countWikiPages(vaultDocs);
+    const hasLibrary = (vaultManifest?.sources?.length ?? 0) + countWikiPages(vaultDocs) > 0;
     const projectCapabilities = insightNodes.filter((node) => node.kind === "capability" && isProjectConcept(node, project.slug));
     // Only capabilities the walk could compare count; when none of this project's can be, it has no paths.
     const comparedCapabilities = projectCapabilities.filter((node) => evidence.states.has(node.id)).length;
@@ -398,23 +390,31 @@ export function ProjectDetailPage({
       }
     };
 
-    const heroTagline = resolveProjectTagline({ description: project.description });
     const dedupedBodyContent = stripDuplicateHeading(bodyContent, project.name);
-    const leadParagraph = bodyContent ? resolveProjectLead(dedupedBodyContent ?? bodyContent, heroTagline) : "";
-    const heroMeta = [
-      project.isHub ? t("heroLabelHub") : soleProject ? null : t("heroLabel"),
-      // statusLabel(undefined) is a truthy "—" that would survive the filter.
-      project.status ? statusLabel(project.status) : null,
-      t("heroUpdatedAt", { date: formatDate(project.updatedAt) }),
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    // The project's own line; a document with no description lends its first sentence.
+    const tagline = resolveProjectTagline({ description: project.description, excerpt: bodyContent ? resolveProjectLead(dedupedBodyContent ?? bodyContent) : null });
     // The project's own address as text, the form a `returnTo` query carries back here.
     const projectReturnTo = textOfAddress(projectDetailAddress(project.slug));
     const documentAddress = docsVaultAddress({ slug: projectDoc?.slug });
     const briefIsStructured = splitProjectBrief(dedupedBodyContent).sections.length > 0;
-    const hasLibrary = librarySources + libraryWikiPages > 0;
-    const quietLinkClass = controlClass({ shape: "link", tone: "accent", className: "touch-hit-expand" });
+    const projectName = displayName ?? project.name;
+    const buildPrompt = t("emptyBuildPrompt", { slug: project.slug });
+    const destinations: ProjectMenuItem[] = [
+      ...(hasLibrary
+        ? [{ label: t("surfaceOpenLibrary"), icon: <Library size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-library-link", address: { to: "/$locale/library/" } as const }]
+        : []),
+      ...(nativeVaultRootPath !== null
+        ? [{ label: t("surfaceOpenHarness"), icon: <Boxes size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-harness-link", address: { to: "/$locale/architecture/" } as const }]
+        : []),
+      { label: t("surfaceOpenChanges"), icon: <GitCommitHorizontal size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-changes-link", address: { to: "/$locale/changes/" } as const },
+      ...connectedProjects.slice(0, CONNECTED_IN_MENU).map((connected) => ({
+        label: `${t("connectedTitle")} · ${projectDisplayName(connected, locale)}`,
+        icon: <OntologyMapKindGlyph kind="project" size={ICON_SIZE.md} />,
+        testId: "project-detail-connected",
+        address: projectDetailAddress(connected.slug),
+      })),
+    ];
+    const noDomains = !insightPending && domainComposition.domains.length === 0;
 
     return (
       <ProjectDetailShell
@@ -424,7 +424,7 @@ export function ProjectDetailPage({
           agent.route === "agent" && agent.runtime && nativeVaultRootPath ? (
             <ProjectAgentDock
               open={agent.open}
-              projectName={displayName ?? project.name}
+              projectName={projectName}
               runtime={agent.runtime}
               runtimes={agent.runtimes}
               onRuntimeChange={agent.setRuntimeId}
@@ -438,26 +438,15 @@ export function ProjectDetailPage({
           ) : null
         }
       >
-        <div
-          data-testid="project-detail-identity"
-          className="grid min-w-0 grid-cols-1 gap-x-12 gap-y-6 [grid-template-areas:'name'_'text'_'actions'_'check'_'changed'] @5xl/project-page:grid-cols-[minmax(0,var(--measure-prose))_minmax(22rem,1fr)] @5xl/project-page:grid-rows-[auto_auto_1fr] @5xl/project-page:[grid-template-areas:'name_actions'_'text_check'_'changed_check'] @[90rem]/project-page:grid-rows-none @[90rem]/project-page:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,3fr)] @[90rem]/project-page:[grid-template-areas:'name_actions_actions'_'text_check_changed']"
-        >
-          <div className="min-w-0 [grid-area:name]">
-            <div className="flex min-w-0 items-center gap-3">
-              <OntologyMapKindGlyph kind="project" size={ICON_SIZE.lg} className="shrink-0" />
-              <InlineEditable
-                as="h1"
-                value={displayName ?? project.name}
-                editable={canManageProject}
-                onSave={(next) => saveProjectField("name", next)}
-                ariaLabel={t("inlineNameAria")}
-                className={`min-w-0 text-pretty ${PAGE_TITLE}`}
-              />
-            </div>
-            <p className="mt-1 text-body text-[color:var(--color-text-tertiary)]">{heroMeta}</p>
-          </div>
-
-          <div className="min-w-0 [grid-area:actions] @5xl/project-page:justify-self-end">
+        <ProjectHeader
+          name={projectName}
+          tagline={tagline ?? project.description ?? ""}
+          updated={t("heroUpdatedAt", { date: formatUpdatedDate(project.updatedAt, locale, new Date(nowMs)) })}
+          editable={canManageProject}
+          onSaveName={(next) => saveProjectField("name", next)}
+          onSaveTagline={(next) => saveProjectField("description", next)}
+          readOnly={canManageProject ? null : <OpenVaultCta testId="project-detail-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+          actions={
             <ProjectActions
               project={project}
               displayName={displayName ?? null}
@@ -476,177 +465,62 @@ export function ProjectDetailPage({
                       : t("briefAskUnstructured"),
                 startAgent: agent.route === "agent" ? agent.start : null,
               }}
+              destinations={destinations}
             />
-          </div>
+          }
+        />
 
-          <div data-testid="project-detail-body" className="min-w-0 [grid-area:text]">
-            <InlineEditable
-              as="p"
-              multiline
-              value={heroTagline ?? project.description}
-              editable={canManageProject}
-              onSave={(next) => saveProjectField("description", next)}
-              ariaLabel={t("inlineDescriptionAria")}
-              placeholder={t("inlineDescriptionPlaceholder")}
-              dataTestId="project-detail-description"
-              className="max-w-[var(--measure-prose)] break-keep text-pretty text-title leading-title text-[color:var(--color-text-primary)]"
-            />
-            {bodyPending ? (
-              <div data-testid="project-detail-lead-pending" aria-hidden className="mt-3 min-h-[7.4rem] max-md:min-h-[12.4rem]" />
-            ) : (
-              <>
-              {leadParagraph ? (
-                <div
-                  data-testid="project-detail-lead"
-                  className="mt-3 max-w-[var(--measure-prose)] break-keep text-pretty text-reading leading-prose text-[color:var(--color-text-secondary)] [&_a]:text-[color:var(--color-indigo-accent)] [&_code]:font-mono [&_code]:text-body-lg [&_p+p]:mt-3 [&_strong]:font-[var(--font-weight-strong)] [&_strong]:text-[color:var(--color-text-primary)]"
-                >
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={LEAD_MARKDOWN_COMPONENTS}>{leadParagraph}</ReactMarkdown>
-                </div>
-              ) : null}
-              {bodyContent ? (
-                <Link
-                  {...documentAddress}
-                  data-testid="project-detail-body-continue"
-                  className={cn(quietLinkClass, "mt-3")}
-                >
-                  {t("bodyContinue")}
-                </Link>
-              ) : (
-                <p data-testid="project-detail-body-empty" className="mt-3 text-body text-[color:var(--color-text-tertiary)]">
-                  {t("bodyEmptyHint")}
-                </p>
-              )}
-              </>
-            )}
-            {canManageProject ? null : (
-              <div className="mt-5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                <span
-                  data-testid="project-detail-readonly-badge"
-                  className="min-w-0 break-keep text-label leading-body text-[color:var(--color-text-tertiary)]"
-                >
-                  {t("readOnlyBadge")}
-                </span>
-                <OpenVaultCta testId="project-detail-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />
-              </div>
-            )}
-          </div>
+        <CompositionLegend
+          counts={insightPending ? null : metrics}
+          overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
+          windowDays={recentChanges.windowDays}
+          stale={evidenceMeasured ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
+          showMarks={!noDomains}
+        />
 
-          <div
-            data-testid="project-detail-now"
-            className="relative min-w-0 border-t border-[color:var(--color-divider)] pt-5 [grid-area:check] @5xl/project-page:border-t-0 @5xl/project-page:pt-0 @5xl/project-page:before:absolute @5xl/project-page:before:inset-y-0 @5xl/project-page:before:-left-6 @5xl/project-page:before:w-px @5xl/project-page:before:bg-[color:var(--color-divider)]"
-          >
-            <ToCheckSection
-              projectName={displayName ?? project.name}
-              toCheck={toCheck}
-              availability={evidenceAvailability}
-              staleCount={staleIds.size}
-              comparedCount={comparedCapabilities}
-              reviewReading={review.reading || insightPending}
-              reducedMotion={reducedMotion}
+        {insightPending ? (
+          <div data-testid="project-detail-composition-pending" aria-busy="true" className="mt-4 min-h-[340px]" />
+        ) : noDomains ? (
+          <div className="mt-4">
+            <CompositionEmpty
+              actions={
+                <>
+                  {agent.route === "agent" ? (
+                    <Button type="button" variant="primary" size="sm" data-testid="project-detail-empty-ask-agent" onClick={() => agent.start(buildPrompt, "build")} className="atlas-touch-floor">
+                      {t("emptyAskAgent")}
+                    </Button>
+                  ) : (
+                    <Button type="button" variant="primary" size="sm" data-testid="project-detail-empty-copy-prompt" onClick={() => void buildPromptCopy.copy(buildPrompt)} className="atlas-touch-floor">
+                      {buildPromptCopy.state === "copied" ? t("emptyCopied") : t("emptyCopyPrompt")}
+                    </Button>
+                  )}
+                  <Link
+                    to="/$locale/topology/"
+                    search={{ workbench: "create" }}
+                    data-testid="project-detail-composition-empty-action"
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }), "atlas-touch-floor")}
+                  >
+                    {t("domainEmptyAction")}
+                  </Link>
+                </>
+              }
             />
           </div>
-          <div className="relative -mt-1 min-w-0 border-t border-[color:var(--color-divider)] pt-5 [grid-area:changed] @5xl/project-page:mt-0 @[90rem]/project-page:border-t-0 @[90rem]/project-page:pt-0 @[90rem]/project-page:before:absolute @[90rem]/project-page:before:inset-y-0 @[90rem]/project-page:before:-left-6 @[90rem]/project-page:before:w-px @[90rem]/project-page:before:bg-[color:var(--color-divider)]">
-            <ChangedSection
-              changed={changed}
-              windowDays={recentChanges.windowDays}
-              reading={recentChanges.reading || insightPending}
-              reducedMotion={reducedMotion}
-              arrivalOffset={TO_CHECK_ROWS_BEFORE_CHANGED}
-            />
-          </div>
-        </div>
-
-        <section
-          data-testid="project-detail-composition"
-          aria-labelledby="project-detail-composition-title"
-          className="mt-[var(--section-gap)] border-t border-[color:var(--color-divider)] pt-8"
-        >
-          <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h2
-              id="project-detail-composition-title"
-              className={SECTION_HEADING_CLASS}
-            >
-              {t("compositionHeading")}
-            </h2>
-            <p data-testid="project-detail-composition-counts" aria-busy={insightPending} className="text-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">
-              {insightPending
-                ? "\u00a0"
-                : t("compositionCounts", {
-                    domains: metrics.domains,
-                    capabilities: metrics.capabilities,
-                    elements: metrics.elements,
-                    relations: metrics.relations,
-                  })}
-            </p>
-          </div>
-          {insightPending ? (
-            <div data-testid="project-detail-composition-pending" aria-busy="true" className="min-h-[22.75rem] max-md:min-h-[48rem]" />
-          ) : domainComposition.domains.length > 0 ? (
-            <CompositionMosaic
-              domains={domainComposition.domains}
-              overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
-              marks={{
-                staleIds,
-                changedIds: changed.changedIds,
-                staleLegend: evidenceMeasured ? "shown" : evidenceAvailability === "reading" ? "reserved" : "absent",
-                windowDays: recentChanges.windowDays,
-              }}
-            />
-          ) : (
-            <p
-              data-testid="project-detail-composition-empty"
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-body-lg text-[color:var(--color-text-secondary)]"
-            >
-              {t("domainEmptyTitle")}
-              <Link to="/$locale/topology/" search={{ workbench: 'create' }} data-testid="project-detail-composition-empty-action" className={quietLinkClass}>
-                {t("domainEmptyAction")}
-              </Link>
-            </p>
-          )}
-        </section>
-
-        <footer
-          data-testid="project-detail-closing"
-          className={cn(insightPending && "invisible", "mt-[var(--section-gap)] flex flex-wrap items-baseline gap-x-6 gap-y-2 border-t border-[color:var(--color-divider)] pt-5 pb-[var(--page-bottom-breath)] text-body text-[color:var(--color-text-tertiary)]")}
-        >
-          {hasLibrary ? (
-            <span data-testid="project-detail-library-line" className="flex flex-wrap items-baseline gap-x-3">
-              <span className="tabular-nums">
-                {t("libraryCounts", { sources: librarySources, wikiPages: libraryWikiPages })}
-                {soleProject ? null : ` · ${t("surfaceFolderScope")}`}
-              </span>
-              <Link to="/$locale/library/" className={quietLinkClass}>
-                {t("surfaceOpenLibrary")}
-              </Link>
-            </span>
-          ) : null}
-          {nativeVaultRootPath !== null ? (
-            <Link to="/$locale/architecture/" data-testid="project-detail-harness-link" className={quietLinkClass}>
-              {t("surfaceOpenHarness")}
-            </Link>
-          ) : null}
-          <Link to="/$locale/changes/" data-testid="project-detail-changes-link" className={quietLinkClass}>
-            {t("surfaceOpenChanges")}
-          </Link>
-          {connectedProjects.length > 0 ? (
-            <span data-testid="project-detail-connected" className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              {t("connectedTitle")}
-              <Link {...projectDetailAddress(connectedProjects[0].slug)} className={quietLinkClass}>
-                {projectDisplayName(connectedProjects[0], locale)}
-              </Link>
-              {connectedProjects.length > 1 ? <span>{t("connectedMoreNote", { count: connectedProjects.length - 1 })}</span> : null}
-            </span>
-          ) : null}
-          <p data-testid="project-detail-footer" className="ml-auto min-w-0 break-all font-mono text-label text-[color:var(--color-text-quaternary)]">
-            {projectDoc
-              ? t.rich("footerSummaryDoc", { slug: project.slug, path: projectDoc.path, value: (chunks) => <span>{chunks}</span> })
-              : t.rich("footerSummary", {
-                  slug: project.slug,
-                  date: formatDate(project.updatedAt),
-                  value: (chunks) => <span>{chunks}</span>,
-                })}
-          </p>
-        </footer>
+        ) : (
+          <ProjectOverviewBody
+            domains={domainComposition.domains}
+            marks={{ staleIds, changedIds: changed.changedIds }}
+            toCheck={toCheck}
+            availability={evidenceAvailability}
+            toCheckBusy={review.reading || evidenceAvailability === "reading"}
+            changed={changed}
+            windowDays={recentChanges.windowDays}
+            changedReading={recentChanges.reading}
+            projectName={projectName}
+            docs={vaultDocs}
+            nowMs={nowMs}
+          />
+        )}
 
         <SilentSuspense>
           <SearchPalette

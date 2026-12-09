@@ -215,12 +215,12 @@ describe("useMapEvidenceStates", () => {
     expect(git.walk.mock.calls.map((call) => call[0])).toEqual(["/vault", "/other"]);
   });
 
-  it("names the file a stale capability stands on: gone, or moved with its date", async () => {
+  it("names the file a stale capability stands on, gone or moved with its date, and when its document last changed", async () => {
     const { result } = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
     await waitFor(() => expect(result.current.availability).toBe("measured"));
     expect(result.current.states.get("capability:list")).toBe("current");
-    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/pay.ts", gone: false, changedAt: CODE_TIME });
-    expect(result.current.stalePaths.get("capability:ship")).toEqual({ path: "src/ship.ts", gone: true, changedAt: null });
+    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/pay.ts", gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME });
+    expect(result.current.stalePaths.get("capability:ship")).toEqual({ path: "src/ship.ts", gone: true, changedAt: null, documentChangedAt: DOC_TIME });
     expect(result.current.stalePaths.has("capability:list")).toBe(false);
   });
 
@@ -256,7 +256,7 @@ describe("useMapEvidenceStates", () => {
     ]);
     const { result } = renderHook(() => useMapEvidenceStates({ nodes: [node("pay")], enabled: true }));
     await waitFor(() => expect(result.current.availability).toBe("measured"));
-    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/pay.ts", gone: false, changedAt: CODE_TIME });
+    expect(result.current.stalePaths.get("capability:pay")).toEqual({ path: "src/pay.ts", gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME });
     expect(result.current.movedPaths.get("capability:pay")).toBe("src/pay.ts");
   });
 
