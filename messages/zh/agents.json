@@ -1,14 +1,99 @@
 {
   "workspace": {
-    "aria": "智能体、模型和 MCP 视图",
+    "aria": "智能体和模型视图",
     "agents": "智能体",
-    "models": "模型",
-    "mcp": "MCP",
-    "mcpCount": "已开启的 MCP 服务器"
+    "models": "模型"
   },
   "title": "智能体",
-  "lede": "Atlas 会找出这台电脑上已有的编码智能体。",
-  "runtimesHeading": "编码智能体",
+  "lede": "智能体通过两条路径到达这个文件夹：应用内对话，以及智能体终端里的 MCP。",
+  "board": {
+    "findAgain": "重新查找智能体",
+    "finding": "正在查找…",
+    "boardLabel": "到达这个文件夹的智能体",
+    "heads": {
+      "agents": "可到达这个文件夹的智能体 {count}",
+      "chat": "应用内对话",
+      "mcp": "终端中的 MCP"
+    },
+    "chat": {
+      "ready": "就绪",
+      "loginUnconfirmed": "登录未确认",
+      "noInAppChat": "无应用内对话 · 通过 MCP 连接",
+      "noAcp": "无应用内对话",
+      "signIn": "需要登录",
+      "checking": "正在检查",
+      "cantDetect": "无法检测",
+      "install": "未安装",
+      "needsNode": "需要 Node.js",
+      "needsUv": "需要 uv"
+    },
+    "chatAction": {
+      "chat": "打开对话",
+      "signIn": "登录",
+      "signingIn": "正在登录…",
+      "signInGuide": "登录方法",
+      "install": "安装",
+      "installGuide": "安装方法",
+      "nodeGuide": "Node.js 安装方法",
+      "uvGuide": "uv 安装方法"
+    },
+    "mcp": {
+      "connected": "已连接",
+      "missing": "不存在",
+      "invalid": "无法读取",
+      "noFolder": "打开文件夹后即可连接",
+      "noServer": "未找到 MCP 服务器",
+      "checking": "正在检查",
+      "notOffered": "无 MCP 配置"
+    },
+    "mcpAction": {
+      "connect": "连接",
+      "connecting": "正在连接…",
+      "connectTitle": "把这个文件夹的 MCP 服务器写入 {path}",
+      "copyFix": "复制修正后的配置",
+      "copied": "已复制",
+      "failed": "无法连接。文件夹没有改动。",
+      "retry": "重试"
+    },
+    "line": {
+      "chatHere": "可直接在应用内对话",
+      "mcpOnly": "仅通过 MCP 连接",
+      "signInFirst": "登录后可在应用内对话",
+      "found": "已在这台电脑上找到",
+      "notFound": "这台电脑上没有找到",
+      "cantRun": "这台电脑上暂时无法运行"
+    },
+    "rowName": "{name}，应用内对话 {chat}，MCP {mcp}",
+    "folder": {
+      "caption": "当前可到达的智能体",
+      "none": "未打开文件夹",
+      "count": "{total} 个智能体中有 {count} 个现在可到达这个文件夹"
+    },
+    "server": {
+      "title": "这个文件夹的 MCP 服务器",
+      "badge": "Atlas 内置",
+      "folder": "文件夹",
+      "server": "服务器",
+      "serverReady": "随应用附带",
+      "serverMissing": "未找到",
+      "checked": "上次检查",
+      "checkedValue": "{when} · {count} 个已连接",
+      "checkAgain": "重新检查连接",
+      "copyProof": "复制检查用语句",
+      "proofCopied": "已复制",
+      "noFolder": "打开文件夹后，就能把智能体连接到它。"
+    },
+    "connectors": {
+      "title": "应用内对话共用的 MCP 服务器"
+    },
+    "shelf": {
+      "title": "安装后即可使用的智能体",
+      "search": "按名称查找",
+      "showAll": "全部显示 {count}",
+      "showFewer": "收起",
+      "none": "没有与“{query}”匹配的智能体"
+    }
+  },
   "models": {
     "lede": "连接地图旁边的对话所调用的模型。",
     "providerAnthropic": "Anthropic",

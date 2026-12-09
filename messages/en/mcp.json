@@ -1,8 +1,3 @@
 {
-  "title": "MCP",
-  "lede": "A coding agent reads and writes this folder through an MCP server. Add MCP servers for other services here too.",
-  "shareHeading": "Connect this folder to an agent",
-  "connectorsHeading": "MCP servers",
-  "connectorsHeadingCount": "MCP servers · {on} of {total} on",
-  "connectorsNeedFolder": "MCP server settings are saved inside the folder. Open one above and they appear here."
+  "shareHeading": "Connect this folder to an agent"
 }

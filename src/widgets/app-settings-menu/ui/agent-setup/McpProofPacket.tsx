@@ -10,7 +10,7 @@ import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
  * Every step is an MCP call the agent makes itself; `vaultPathForPacket` gives the absolute path
  * or a fill-in instruction, so the agent knows which folder the server should be reading.
  */
-function buildMcpFirstCallsPacket(vaultName: string, vaultPath: string | null): string {
+export function buildMcpFirstCallsPacket(vaultName: string, vaultPath: string | null): string {
   return [
     'Ontology Atlas MCP first-contact proof packet',
     '',

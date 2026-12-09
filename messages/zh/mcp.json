@@ -1,8 +1,3 @@
 {
-  "title": "MCP",
-  "lede": "编码智能体通过 MCP 服务器读写此文件夹。其他服务的 MCP 服务器也在这里添加。",
-  "shareHeading": "将此文件夹连接到智能体",
-  "connectorsHeading": "MCP 服务器",
-  "connectorsHeadingCount": "MCP 服务器 · 已开启 {on}/{total}",
-  "connectorsNeedFolder": "MCP 服务器设置保存在文件夹里。先在上方打开一个文件夹，它们就会出现在这里。"
+  "shareHeading": "将此文件夹连接到智能体"
 }

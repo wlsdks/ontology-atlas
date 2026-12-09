@@ -58,6 +58,11 @@ interface Props {
   serverAvailability: AgentServerAvailability;
   validationSummary: ValidationSummary | null;
   onOpenWorkflowGuide: () => void;
+  /**
+   * Draws only the check: its opener, with this label, and its dialog. The Agents board draws each
+   * tool's connect press in its own row, so the per-tool group would say it twice.
+   */
+  checkOnlyLabel?: string;
 }
 
 /**
@@ -71,6 +76,7 @@ export function VaultAgentSetupPanel({
   serverAvailability,
   validationSummary,
   onOpenWorkflowGuide,
+  checkOnlyLabel,
 }: Props) {
   const t = useTranslations('docsVault');
   // The one-click button and the three-step copy reuse the same source as the map
@@ -182,6 +188,23 @@ export function VaultAgentSetupPanel({
     setAdvancedOpen(false);
   };
 
+  const verifyOpener = (
+    <Chip
+      size={checkOnlyLabel ? 'sm' : 'lg'}
+      tone="secondary"
+      data-testid="agent-setup-verify-open"
+      onClick={(event) => {
+        // WebKit pointer activation need not focus a button; capture this exact opener.
+        event.currentTarget.focus({ preventScroll: true });
+        setVerifyOpen(true);
+      }}
+      className={`${DETAIL_TOGGLE_CHIP} shrink-0 whitespace-nowrap`}
+    >
+      {checkOnlyLabel ? null : <CheckCircle2 size={ICON_SIZE.md} aria-hidden />}
+      {checkOnlyLabel ?? tc('step3Title')}
+    </Chip>
+  );
+
   return (
     <section
       aria-label={t('agentSetup.ariaLabel')}
@@ -202,7 +225,9 @@ export function VaultAgentSetupPanel({
         </p>
       ) : null}
 
-      {clientRows ? (
+      {checkOnlyLabel ? (
+        serverLaunchable ? verifyOpener : null
+      ) : clientRows ? (
       <SettingsGroup
         label={tMcp('shareHeading')}
         testId="agent-setup-steps"
@@ -222,20 +247,7 @@ export function VaultAgentSetupPanel({
                     : t('agentSetup.rootSummaryMissing')}
                 </p>
               </InfoHint>
-              <Chip
-                size="lg"
-                tone="secondary"
-                data-testid="agent-setup-verify-open"
-                onClick={(event) => {
-                  // WebKit pointer activation need not focus a button; capture this exact opener.
-                  event.currentTarget.focus({ preventScroll: true });
-                  setVerifyOpen(true);
-                }}
-                className={`${DETAIL_TOGGLE_CHIP} shrink-0 whitespace-nowrap`}
-              >
-                <CheckCircle2 size={ICON_SIZE.md} aria-hidden />
-                {tc('step3Title')}
-              </Chip>
+              {verifyOpener}
             </>
           ) : null
         }

@@ -1,14 +1,99 @@
 {
   "workspace": {
-    "aria": "Agents, models and MCP views",
+    "aria": "Agents and models views",
     "agents": "Agents",
-    "models": "Models",
-    "mcp": "MCP",
-    "mcpCount": "MCP servers switched on"
+    "models": "Models"
   },
   "title": "Agents",
-  "lede": "Atlas finds the coding agents already on this computer.",
-  "runtimesHeading": "Coding agents",
+  "lede": "Agents reach this folder two ways: a chat inside the app, or MCP from the agent's own terminal.",
+  "board": {
+    "findAgain": "Find agents again",
+    "finding": "Finding…",
+    "boardLabel": "Agents that reach this folder",
+    "heads": {
+      "agents": "Agents that can reach this folder {count}",
+      "chat": "In-app chat",
+      "mcp": "MCP from a terminal"
+    },
+    "chat": {
+      "ready": "Ready",
+      "loginUnconfirmed": "Sign-in not confirmed",
+      "noInAppChat": "No in-app chat · connect over MCP",
+      "noAcp": "No in-app chat",
+      "signIn": "Sign-in needed",
+      "checking": "Checking",
+      "cantDetect": "Can't detect",
+      "install": "Not installed",
+      "needsNode": "Needs Node.js",
+      "needsUv": "Needs uv"
+    },
+    "chatAction": {
+      "chat": "Open chat",
+      "signIn": "Sign in",
+      "signingIn": "Signing in…",
+      "signInGuide": "How to sign in",
+      "install": "Install",
+      "installGuide": "How to install",
+      "nodeGuide": "How to install Node.js",
+      "uvGuide": "How to install uv"
+    },
+    "mcp": {
+      "connected": "connected",
+      "missing": "missing",
+      "invalid": "unreadable",
+      "noFolder": "Open a folder to connect",
+      "noServer": "MCP server not found",
+      "checking": "Checking",
+      "notOffered": "No MCP config"
+    },
+    "mcpAction": {
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "connectTitle": "Writes this folder's MCP server into {path}",
+      "copyFix": "Copy a corrected config",
+      "copied": "Copied",
+      "failed": "Couldn't connect. The folder is unchanged.",
+      "retry": "Try again"
+    },
+    "line": {
+      "chatHere": "Chat with it right here",
+      "mcpOnly": "Connects over MCP only",
+      "signInFirst": "Sign in to chat in the app",
+      "found": "Found on this computer",
+      "notFound": "Not found on this computer",
+      "cantRun": "Can't run on this computer yet"
+    },
+    "rowName": "{name}, in-app chat {chat}, MCP {mcp}",
+    "folder": {
+      "caption": "Reaching it now",
+      "none": "No folder open",
+      "count": "{count} of {total} agents reach this folder now"
+    },
+    "server": {
+      "title": "This folder's MCP server",
+      "badge": "Built into Atlas",
+      "folder": "Folder",
+      "server": "Server",
+      "serverReady": "Bundled with the app",
+      "serverMissing": "Not found",
+      "checked": "Last checked",
+      "checkedValue": "{when} · {count} connected",
+      "checkAgain": "Check connections again",
+      "copyProof": "Copy check prompt",
+      "proofCopied": "Copied",
+      "noFolder": "Open a folder to connect your agents to it."
+    },
+    "connectors": {
+      "title": "MCP servers in-app chats also use"
+    },
+    "shelf": {
+      "title": "Agents you can install",
+      "search": "Find by name",
+      "showAll": "Show all {count}",
+      "showFewer": "Show fewer",
+      "none": "No agent matches “{query}”"
+    }
+  },
   "models": {
     "lede": "Connect the model the conversation beside the map calls.",
     "providerAnthropic": "Anthropic",

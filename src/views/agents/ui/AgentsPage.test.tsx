@@ -1,193 +1,173 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../messages/ko.json';
+import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { renderScreenInRouter } from '@/tests/helpers/app-router';
+import type { McpFacts } from '../model/agent-paths';
 import { AgentsPage } from './AgentsPage';
 
-vi.mock("@tanstack/react-router", async (importOriginal) => {
-  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn() }) };
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const { navigateRecorder } = await import('@/tests/helpers/navigate-recorder');
+  return { ...(await importOriginal<typeof import('@tanstack/react-router')>()), useNavigate: () => navigateRecorder({ push: vi.fn() }) };
 });
 
 vi.mock('@/widgets/app-settings-menu', () => ({
-  AcpRuntimeSettings: ({ embedded }: { embedded?: boolean }) => (
-    <div data-testid="acp-runtimes" data-embedded={embedded ? 'true' : 'false'} />
-  ),
   ModelConnections: () => <div data-testid="model-connections" />,
+  AgentSetupSection: ({ checkOnlyLabel }: { checkOnlyLabel?: string }) => <button type="button">{checkOnlyLabel}</button>,
+  buildMcpFirstCallsPacket: () => 'packet',
 }));
 
-/** Renders the page at the address the window shows, its query read through the route as the app reads it. */
-function renderPage(children?: React.ReactNode, mcpCount?: number) {
+vi.mock('@/features/mcp-connectors', () => ({
+  useVaultConnectors: () => ({ status: 'ready', connectors: [] }),
+  ConnectorsPanel: () => <div data-testid="connectors-panel" />,
+}));
+
+vi.mock('@/features/acp-doctor', () => ({
+  useAgentDoctor: () => ({ result: null, scan: vi.fn(), scanning: false, signIn: vi.fn(), signingIn: false }),
+}));
+
+vi.mock('@/features/docs-vault-local', () => ({ OpenVaultCta: () => <button type="button">open</button> }));
+
+const detection = vi.hoisted(() => ({ list: [] as AcpRuntimeStatus[] }));
+vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
+  detectAcpRuntimes: () => Promise.resolve(detection.list),
+}));
+
+const folder = vi.hoisted(() => ({ file: {} as Record<string, McpFacts['file']> }));
+vi.mock('../model/use-folder-mcp', () => ({
+  useFolderMcp: () => ({
+    mcpFactsOf: (client: { id: string; files: readonly string[] }): McpFacts => ({
+      path: client.files[0]!,
+      file: folder.file[client.id] ?? null,
+      wroteHere: false,
+      folderOpen: true,
+      server: 'ready',
+    }),
+    feedback: {},
+    connect: vi.fn(),
+    copyFix: vi.fn(),
+    folderOpen: true,
+    folderName: 'atlas-vault',
+    handle: { name: 'atlas-vault' },
+    lastReadAt: null,
+    server: { pending: false, launch: {}, reason: null },
+  }),
+}));
+
+function runtime(id: string, label: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
+  return {
+    id, label, description: '', website: `https://example.test/${id}`, license: null, verified: true, icon: null, brandInk: null,
+    launchKind: 'npx', state, cliPath: null, adapterPath: null, adapterPackage: null, isolated: true, installable: false, ...extra,
+  };
+}
+
+function renderPage() {
   return renderScreenInRouter(
     (search) => (
       <IntlProvider locale="ko" messages={ko}>
-        <AgentsPage mcpCount={mcpCount} search={search}>
-          {children}
-        </AgentsPage>
+        <AgentsPage search={search} />
       </IntlProvider>
     ),
     { validateSearch: agentsSearch },
   );
 }
 
-function arriveAt(query: string) {
-  window.history.replaceState(null, '', `/ko/agents/?${query}`);
-}
-
 beforeEach(() => {
   window.history.replaceState(null, '', '/ko/agents/');
+  detection.list = [
+    runtime('claude-acp', 'Claude Agent', 'ready'),
+    runtime('codex-acp', 'Codex', 'ready', { isolated: false }),
+    runtime('cursor', 'Cursor', 'cli-missing'),
+    runtime('gemini', 'Gemini CLI', 'cli-missing'),
+    runtime('goose', 'goose', 'cli-missing'),
+  ];
+  folder.file = { codex: 'ready', 'claude-code': 'missing' };
 });
 
-describe('agents destination', () => {
-  it('renders a title and a one-line lede', async () => {
+describe('agents board', () => {
+  it('draws one row per agent that can reach the folder and shelves the rest', async () => {
     await renderPage();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(ko.agents.title);
-    expect(screen.getByText(ko.agents.lede)).toBeInTheDocument();
-  });
-
-  it('tells the runtime panel not to draw its own intro because the page already did', async () => {
-    await renderPage();
-    expect(screen.getByTestId('acp-runtimes')).toHaveAttribute('data-embedded', 'true');
-  });
-
-  it('keeps the lede out of the header bar: it is the first line of the body', async () => {
-    await renderPage();
-    const heading = screen.getByRole('heading', { level: 1 });
-    const lede = screen.getByText(ko.agents.lede);
-    const row = heading.closest('[data-page-header-row]');
-    expect(row).not.toBeNull();
-    expect(row!.contains(lede)).toBe(false);
-    expect(heading.compareDocumentPosition(lede) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('says one lede sentence with no folded paragraph or pointer sentence', async () => {
-    await renderPage();
-    expect(screen.queryByText('이 화면이 하는 일')).toBeNull();
-    const main = screen.getByRole('main');
-    const paragraphs = [...main.querySelectorAll('p')].filter((p) => p.textContent?.trim());
-    expect(paragraphs.map((p) => p.textContent)).toEqual([ko.agents.lede]);
-  });
-});
-
-describe('one name per list', () => {
-  it('starts the hidden region name and the visible group label with the same words', async () => {
-    // One noun phrase and one count grammar across both tabs.
-    const region = ko.agents.runtimesHeading;
-    expect(ko.nav.settingsMenu.runtimes.pageHeading).toBe(region);
-    expect(ko.nav.settingsMenu.runtimes.pageReadyHeading.startsWith(region)).toBe(true);
-    expect(ko.nav.settingsMenu.runtimes.pageReadyHeading).toContain('·');
-    expect(ko.mcp.connectorsHeadingCount).toContain('·');
-  });
-});
-
-describe('three tabs, one at a time', () => {
-  it('opens the agents tab by default and does not render the MCP body', async () => {
-    await renderPage(<div data-testid="mcp-body" />);
-    expect(screen.getByRole('tab', { name: ko.agents.workspace.agents })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(screen.getByTestId('acp-runtimes')).toBeInTheDocument();
-    expect(screen.queryByTestId('mcp-body')).toBeNull();
-    expect(screen.getByRole('main')).toHaveAttribute('data-agents-tab', 'agents');
-  });
-
-  it('opens the MCP tab for ?tab=mcp with that tab lede on top', async () => {
-    arriveAt('tab=mcp');
-    await renderPage(<div data-testid="mcp-body" />);
-    expect(screen.getByTestId('mcp-body')).toBeInTheDocument();
-    expect(screen.queryByTestId('acp-runtimes')).toBeNull();
-    expect(screen.getByText(ko.mcp.lede)).toBeInTheDocument();
-    expect(screen.queryByText(ko.agents.lede)).toBeNull();
-    expect(screen.getByRole('main')).toHaveAttribute('data-agents-tab', 'mcp');
-  });
-
-  it('writes the clicked tab into the URL so reload and shared links open the same tab', async () => {
-    window.history.replaceState(null, '', '/ko/agents/?guides=off');
-    await renderPage(<div data-testid="mcp-body" />);
-    fireEvent.click(screen.getByRole('tab', { name: ko.agents.workspace.mcp }));
-    expect(await screen.findByTestId('mcp-body')).toBeInTheDocument();
-    expect(window.location.search).toBe('?guides=off&tab=mcp');
-    fireEvent.click(screen.getByRole('tab', { name: ko.agents.workspace.agents }));
-    expect(await screen.findByTestId('acp-runtimes')).toBeInTheDocument();
-    expect(window.location.search).toBe('?guides=off');
-  });
-
-  it('orders the tabs agents, models, MCP', async () => {
-    await renderPage();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      ko.agents.workspace.agents,
-      ko.agents.workspace.models,
-      ko.agents.workspace.mcp,
+    const board = await screen.findByTestId('agents-board');
+    expect(within(board).getAllByRole('listitem').map((row) => row.getAttribute('data-testid'))).toEqual([
+      'agents-row-claude-code',
+      'agents-row-codex',
+      'agents-row-cursor',
+      'agents-row-antigravity',
     ]);
+    const shelf = screen.getByTestId('agents-shelf');
+    expect(within(shelf).getByTestId('agents-shelf-chip-gemini')).toBeInTheDocument();
+    expect(within(board).queryByText('Gemini CLI')).toBeNull();
   });
 
-  it('opens the models tab for ?tab=models with that tab lede on top, where the settings door lands', async () => {
-    arriveAt('tab=models');
-    await renderPage(<div data-testid="mcp-body" />);
-    expect(screen.getByTestId('model-connections')).toBeInTheDocument();
-    expect(screen.queryByTestId('acp-runtimes')).toBeNull();
-    expect(screen.queryByTestId('mcp-body')).toBeNull();
-    expect(screen.getByText(ko.agents.models.lede)).toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveAttribute('data-agents-tab', 'models');
-    expect(screen.getByRole('region', { name: ko.agents.workspace.models })).toBeInTheDocument();
-    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'agents-tab-models');
+  it('counts only solid wires as reaching the folder, so an agent that must be installed never reads as connected', async () => {
+    await renderPage();
+    const reach = await screen.findByTestId('agents-folder-reach');
+    expect(reach).toHaveAttribute('data-count', '2');
+    expect(screen.getByTestId('agents-lane-chat-cursor')).toHaveAttribute('data-path-state', 'install');
+    expect(screen.getByTestId('agents-lane-mcp-codex')).toHaveAttribute('data-path-state', 'open');
   });
 
-  it('writes ?tab=models when the models tab is clicked and drops the MCP-only keys', async () => {
+  it('has exactly one primary button, the first chat that opens now', async () => {
+    await renderPage();
+    await screen.findByTestId('agents-board');
+    const primaries = document.querySelectorAll('[data-primary-action]');
+    expect(primaries).toHaveLength(1);
+    expect(primaries[0]).toHaveAttribute('data-testid', 'app-settings-runtime-chat-claude-acp');
+  });
+
+  it('gives a ready but unguarded runtime the bar and its reason, and no chat button', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'ready', { isolated: false })];
+    await renderPage();
+    const lane = await screen.findByTestId('agents-lane-chat-claude-code');
+    expect(lane).toHaveAttribute('data-path-state', 'none');
+    expect(lane).toHaveTextContent(ko.agents.board.chat.noInAppChat);
+    expect(screen.queryByTestId('app-settings-runtime-chat-claude-acp')).toBeNull();
+  });
+
+  it('names each row with both of its states for assistive tech', async () => {
+    await renderPage();
+    const row = await screen.findByTestId('agents-row-claude-code');
+    expect(row).toHaveAccessibleName(
+      ko.agents.board.rowName
+        .replace('{name}', 'Claude Code')
+        .replace('{chat}', ko.agents.board.chat.ready)
+        .replace('{mcp}', `.mcp.json ${ko.agents.board.mcp.missing}`),
+    );
+  });
+});
+
+describe('two tabs, one at a time', () => {
+  it('orders the tabs agents, models', async () => {
+    await renderPage();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([ko.agents.workspace.agents, ko.agents.workspace.models]);
+  });
+
+  it('opens the board for an old ?tab=mcp link', async () => {
+    window.history.replaceState(null, '', '/ko/agents/?tab=mcp');
+    await renderPage();
+    expect(screen.getByRole('tab', { name: ko.agents.workspace.agents })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByTestId('agents-board')).toBeInTheDocument();
+  });
+
+  it('writes ?tab=models when the models tab is clicked and drops the landing keys', async () => {
     window.history.replaceState(null, '', '/ko/agents/?tab=mcp&mcp=connectors&install=abc');
-    arriveAt('tab=mcp');
-    await renderPage(<div data-testid="mcp-body" />);
+    await renderPage();
     fireEvent.click(screen.getByRole('tab', { name: ko.agents.workspace.models }));
     expect(await screen.findByTestId('model-connections')).toBeInTheDocument();
     expect(window.location.search).toBe('?tab=models');
+    expect(screen.getByText(ko.agents.models.lede)).toBeInTheDocument();
+    expect(screen.queryByTestId('agents-board')).toBeNull();
   });
 
-  it('places the tab strip in the page body below the title, not in the 56px chrome', async () => {
-    await renderPage();
-    const strip = screen.getByRole('tablist');
-    const main = screen.getByRole('main');
-    expect(main.contains(strip)).toBe(true);
-    const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('shows the enabled connector count beside the MCP tab and prints no 0 before it is known', async () => {
-    await renderPage(undefined, 2);
-    expect(screen.getByRole('tab', { name: `${ko.agents.workspace.mcp}, 2` })).toBeInTheDocument();
-    const { unmount } = await renderPage();
-    unmount();
-  });
-});
-
-describe('destination skeleton', () => {
-  it('owns the <main> landmark, which views own in this repo instead of the shell', async () => {
+  it('owns the <main> landmark with the lede as the body first line', async () => {
     await renderPage();
     const main = screen.getByRole('main');
     expect(main).toHaveAttribute('id', 'main');
-    // "Skip to content" must be able to focus it.
     expect(main).toHaveAttribute('tabindex', '-1');
-  });
-
-  it('renders a non-empty main, since an empty one reads as zero violations to audits', async () => {
-    await renderPage();
-    expect(screen.getByRole('main').querySelectorAll('*').length).toBeGreaterThan(3);
-  });
-});
-
-describe('one job per destination', () => {
-  it('does not render the MCP section itself; the app layer passes it as a child', async () => {
-    await renderPage();
-    expect(screen.queryByTestId('agent-setup-section')).toBeNull();
-    expect(screen.queryByTestId('connectors-panel')).toBeNull();
-  });
-
-  /* The region's name, which assistive tech announces on entry, not whichever element carries it. */
-  it('names the remaining region so it can be scanned', async () => {
-    await renderPage();
-    expect(screen.getByRole('region', { name: ko.agents.runtimesHeading })).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.closest('[data-page-header-row]')!.contains(screen.getByText(ko.agents.lede))).toBe(false);
   });
 });

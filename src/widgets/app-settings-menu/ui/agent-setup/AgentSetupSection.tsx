@@ -14,13 +14,21 @@ import { VaultAgentSetupPanel } from './VaultAgentSetupPanel';
  * attaches to the folder, and a browser only lacks the absolute path, so the config is
  * built on screen to paste.
  */
-export function AgentSetupSection({ onBeforeNavigate }: { onBeforeNavigate?: () => void } = {}) {
+export function AgentSetupSection({
+  onBeforeNavigate,
+  checkOnlyLabel,
+}: {
+  onBeforeNavigate?: () => void;
+  /** Only the connection check, its opener so labelled; the caller draws the folder ask and the proof copy. */
+  checkOnlyLabel?: string;
+} = {}) {
   const t = useTranslations('nav.settingsMenu');
   const localVault = useLocalVault('agentConfigStatus', 'handle', 'manifest', 'recentVaults', 'status');
   const serverAvailability = useAgentServer();
   const isLoaded = localVault.status === 'loaded';
 
   if (!isLoaded) {
+    if (checkOnlyLabel) return null;
     return (
       <div className="rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)]">
         <p className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
@@ -53,13 +61,14 @@ export function AgentSetupSection({ onBeforeNavigate }: { onBeforeNavigate?: () 
       validationSummary={deriveValidationSummary(localVault)}
       // No sheet to close here; the prop stays required, so a no-op is explicit.
       onOpenWorkflowGuide={onBeforeNavigate ?? (() => undefined)}
+      checkOnlyLabel={checkOnlyLabel}
     />
     </div>
     {/*
       Without a runnable server (`launch === null`) the panel draws no step 3, so the proof
       packet that otherwise lives there stands on its own.
     */}
-    {serverAvailability.launch === null ? (
+    {serverAvailability.launch === null && !checkOnlyLabel ? (
       <div className="mt-4">
         {/*
           `getTauriVaultRootPath` answers only inside the installed app; in a browser it is null

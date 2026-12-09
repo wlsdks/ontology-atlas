@@ -1,0 +1,49 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+
+/**
+ * The agents this computer can run, read by the existing detection: a disk-only pass draws at once
+ * and the sign-in probe corrects it. The last list survives a route change, so a return arrival
+ * does not flash the searching state; both passes still run on every mount.
+ */
+export function useAgentRuntimes(): {
+  runtimes: AcpRuntimeStatus[] | null;
+  loginChecked: boolean;
+  checking: boolean;
+  findAgain: () => void;
+} {
+  const [runtimes, setRuntimes] = useArrivalMemory<AcpRuntimeStatus[] | null>('acp-runtimes', null);
+  const [checking, setChecking] = useState(false);
+  /* The first pass skips the sign-in probe, so `login-unknown` then means "not asked yet". */
+  const [loginChecked, setLoginChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void detectAcpRuntimes().then((fast) => {
+      if (cancelled) return;
+      setRuntimes(fast);
+      void detectAcpRuntimes({ probeLogin: true }).then((full) => {
+        if (cancelled || !full) return;
+        setRuntimes(full);
+        setLoginChecked(true);
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [setRuntimes]);
+
+  const findAgain = useCallback(() => {
+    setChecking(true);
+    void detectAcpRuntimes({ probeLogin: true, force: true })
+      .then((full) => {
+        setRuntimes(full);
+        setLoginChecked(true);
+      })
+      .finally(() => setChecking(false));
+  }, [setRuntimes]);
+
+  return { runtimes, loginChecked, checking, findAgain };
+}
