@@ -79,8 +79,8 @@ ts-rs = "12.0.1"
 [dependencies]
 # 2.11.6 is the floor: earlier 2.x let another webview read queued channel payloads
 # (GHSA-w28w-mhc8-qvjv).
-# `macos-private-api` lets the WebView skip its own white backing (`drawsBackground`), so the
-# window's `backgroundColor` in `tauri.conf.json`, the canvas colour, shows until the first paint.
+# `macos-private-api` sets two private WebKit keys: `drawsBackground` off, so the window's canvas
+# `backgroundColor` (`tauri.conf.json`) shows until the first paint, and `fullScreenEnabled` on.
 # Downloads are Developer ID builds (`docs/DESKTOP-MACOS.md`), not App Store ones.
 tauri = { version = "2.11.6", features = ["macos-private-api", "tray-icon"] }
 rfd = "0.15"
