@@ -36,11 +36,14 @@ export function OntologyMapKindGlyph({
   size = MAP_KIND_GLYPH_SIZE,
   className,
   glyphSet,
+  tone,
 }: {
   kind: string;
   size?: number;
   className?: string;
   glyphSet?: GlyphSet;
+  /** `recent` strokes the silhouette in the map's recent-change ink, the state the map draws on the same shape. */
+  tone?: "recent";
 }) {
   const preferredSet = useGlyphSet();
   const activeSet = glyphSet ?? preferredSet;
@@ -60,7 +63,7 @@ export function OntologyMapKindGlyph({
     );
   }
   const resolved: OntologyMapRenderableKind = kind;
-  const strokeColor = `var(--map-node-stroke-${resolved})`;
+  const strokeColor = tone === "recent" ? "var(--map-recent-change)" : `var(--map-node-stroke-${resolved})`;
   const common = {
     fill: line ? "none" : `var(--map-node-fill-${resolved})`,
     stroke: strokeColor,
@@ -77,6 +80,7 @@ export function OntologyMapKindGlyph({
       aria-hidden="true"
       data-kind-glyph={resolved}
       data-glyph-set={activeSet}
+      data-tone={tone}
       className={className ?? "shrink-0"}
     >
       {resolved === "project" ? (

@@ -103,7 +103,7 @@ export function regularityFindings(siblingSets) {
   for (const set of siblingSets) {
     const groups = new Map();
     for (const item of set) {
-      if (!item.classes) continue;
+      if (!item.classes || item.unequalReason) continue;
       const key = `${item.classes}|${Math.round(item.top)}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(item);
