@@ -4,7 +4,7 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 
 /**
  * Forget handlers for the missing-folder group. Once its last folder is forgotten the group
- * unmounts, so focus would fall to the page's top: it lands on the list's first control instead.
+ * unmounts, so focus would fall to the page's top: it lands on the list's first folder instead.
  */
 export function useForgetMissing({
   listRef,
@@ -22,7 +22,8 @@ export function useForgetMissing({
     if (!refocusAfterForget.current) return;
     refocusAfterForget.current = false;
     if (missingCount > 0) return;
-    listRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
+    const list = listRef.current;
+    (list?.querySelector<HTMLElement>('[data-testid="recent-vault-open"]:not([disabled])') ?? list?.querySelector<HTMLElement>('button:not([disabled])'))?.focus({ preventScroll: true });
   }, [missingCount, listRef]);
   const forgetMissing = useCallback(
     (record: LocalFsHandleRecord) => {

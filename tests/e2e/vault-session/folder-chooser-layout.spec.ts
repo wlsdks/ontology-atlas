@@ -31,7 +31,7 @@ test('the door holds still while its pane scrolls, and every action remains reac
       await page.setViewportSize({ width, height });
       await page.goto(`/${locale}/?guides=off`);
       await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-      await expect(page.getByTestId('recent-vault-notice-unknown')).toHaveCount(1);
+      await expect(page.getByTestId('recent-vault-state-mark')).toHaveCount(1);
       await page.evaluate(() => document.fonts.ready);
       const pane = page.getByTestId('door-pane');
       const geometry = await pane.evaluate(el => ({

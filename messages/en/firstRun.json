@@ -14,7 +14,6 @@
   "errorPermissionDenied": "macOS is protecting the folder “{folder}”. Allow Ontology Atlas in System Settings under Privacy & Security, then Files and Folders, and open it again.",
   "errorPermissionDeniedThisFolder": "this one",
   "trustSentence": "Your files stay on this Mac and Atlas uploads nothing. A coding agent you connect may send questions to its own provider.",
-  "browseBody": "Pick a Markdown folder you already have.",
   "recentNote": "Folders you open gather here; pick one to see its map on the right.",
   "stage": {
     "lastMap": "last map · {when}",
@@ -22,7 +21,9 @@
     "noPicture": "Its map shows here after it opens once more",
     "legend": "Concepts by kind",
     "noPictureCounted": "{count, plural, one {# concept} other {# concepts}} · map after the next open",
-    "noConcepts": "No concepts yet; its map shows once its files hold some"
+    "noConcepts": "No concepts yet; its map shows once its files hold some",
+    "unreached": "Couldn't reach this folder · opening it checks again",
+    "drawn": "{drawn} of {total} drawn"
   },
   "example": {
     "title": "How files become a map",
@@ -35,8 +36,6 @@
     "domainShipping": "shipping"
   },
   "preview": {
-    "action": "Preview",
-    "actionLabel": "Preview {kind}",
     "typeLegend": "Organization document types",
     "code": {
       "title": "What Code makes",

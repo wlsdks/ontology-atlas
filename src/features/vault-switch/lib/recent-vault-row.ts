@@ -88,3 +88,37 @@ export function staleCountAge(row: Pick<RecentVaultRow, 'counts' | 'lastAccessed
   const opened = computeEditAge(row.lastAccessedAt, nowMs);
   return counted.key === opened.key ? null : counted;
 }
+
+/** Where a folder sits, as its row shows it: the part shared with its namesakes, then the part that tells them apart. */
+export interface RecentVaultPlace {
+  shared: string;
+  differing: string;
+}
+
+/**
+ * The folder holding `path`, home as `~`; when other rows share its name, the leading segments all
+ * of their holders share are split off, so the segment that differs can be shown brighter. A path
+ * that is the same as a namesake's differs nowhere. O(s · t) for s segments and t namesakes.
+ */
+export function recentVaultPlace(path: string | null, namesakePaths: readonly (string | null)[]): RecentVaultPlace | null {
+  if (!path) return null;
+  /* A Windows path keeps its backslashes; segments split on either separator. */
+  const separator = /[\\/]/.exec(displayFolderPath(path))?.[0] ?? '/';
+  const holderSegments = (value: string) => {
+    const segments = displayFolderPath(value).split(/[\\/]/);
+    if (segments.length > 1 && segments[segments.length - 1] === '') segments.pop();
+    return segments.length > 1 ? segments.slice(0, -1) : segments;
+  };
+  const own = holderSegments(path);
+  const others = namesakePaths.filter((other): other is string => Boolean(other) && other !== path).map(holderSegments);
+  if (others.length === 0) return { shared: own.join(separator), differing: '' };
+  let common = own.length;
+  for (const other of others) {
+    let index = 0;
+    while (index < common && index < other.length && own[index] === other[index]) index += 1;
+    common = index;
+  }
+  if (common === own.length) return { shared: own.join(separator), differing: '' };
+  const shared = own.slice(0, common);
+  return { shared: shared.length > 0 ? `${shared.join(separator)}${separator}` : '', differing: own.slice(common).join(separator) };
+}

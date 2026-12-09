@@ -1,7 +1,7 @@
 import type { MapSummaryKind, MapSummaryPicture } from '@/shared/lib/vault-folder/map-summary/map-summary';
 import type { OrganizationType } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { lightTour } from './light-tour';
+import { islandScene, ISLAND_NAME_HEIGHT_PX, type IslandBox } from './island-layout';
 
 /**
  * The door stage's pictures in pixels, pure: what is drawn, where, and when it arrives. Time is in
@@ -9,8 +9,11 @@ import { lightTour } from './light-tour';
  * out to fill the box it is given, from the 1040 px window's stage to a 2560 px one.
  */
 
-/** The map's four kind silhouettes, the organization map's three families, and an unknown concept. */
-export type SceneShape = MapSummaryKind | OrganizationType | 'dot';
+/**
+ * The map's four kind silhouettes, the organization map's three families, an unknown concept, and
+ * the filled speck an island draws a member as when its marks would be too small to read.
+ */
+export type SceneShape = MapSummaryKind | OrganizationType | 'dot' | 'speck';
 
 export interface SceneNode {
   id: string;
@@ -104,12 +107,70 @@ export interface ScenePicture {
   /**
    * `each`: every mark and relation arrives on its own step, rising out of its parent. `ring`: a
    * large picture arrives a few steps at a time, every mark sharing its step faded in together,
-   * so a swap starts a handful of animations instead of hundreds.
+   * so a swap starts a handful of animations instead of hundreds. `islands`: a folder's own map,
+   * each domain travelling out of the hub with its disc, its members blooming out of it.
    */
   arrival: SceneArrival;
+  /** A folder's own map: its islands, bridges and names (`islandScene`). */
+  islands: SceneIslands | null;
 }
 
-export type SceneArrival = 'each' | 'ring';
+export type SceneArrival = 'each' | 'ring' | 'islands';
+
+/** One domain's disc and what stands on it, which travel out of the hub together. */
+export interface SceneIsland {
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  /** The hub, relative to the disc's centre: where it travels from and contracts back to. */
+  fromX: number;
+  fromY: number;
+  /** A vacant place, drawn as a dashed circle. */
+  ghost: boolean;
+  /** The domain's node id; null for the hub's own disc. */
+  domain: string | null;
+  /** Node ids standing on the disc, in spiral order. */
+  members: string[];
+  /**
+   * Above `EACH_ARRIVAL_MAX_MARKS` members in a picture, they bloom as a few spiral bands, one
+   * animation each, instead of one each; null when every member blooms on its own.
+   */
+  bands: { at: number; members: string[] }[] | null;
+  /** The concepts not drawn, as one SVG path of specks. */
+  specks: string;
+  /** Relations whose ends both stand on this disc. */
+  relations: { from: string; to: string }[];
+}
+
+/** A line joining two islands, as an SVG path; its width says how many relations it carries. */
+export interface SceneBridge {
+  id: string;
+  path: string;
+  width: number;
+  straight: boolean;
+}
+
+export interface SceneIslandName {
+  id: string;
+  /** The name as set, perhaps shortened with an ellipsis, and the whole name for a tooltip. */
+  text: string;
+  label: string;
+  total: number;
+  box: IslandBox;
+  anchor: 'start' | 'middle' | 'end';
+}
+
+export interface SceneIslands {
+  islands: SceneIsland[];
+  bridges: SceneBridge[];
+  names: SceneIslandName[];
+  /** The step bridges, spokes, relations, specks and names fade in on, after the members bloom. */
+  lateAt: number;
+  /** A line set under the hub, and a warning dot at the hub's corner, for a folder not reached. */
+  note: { x: number; y: number; text: string } | null;
+  alert: { x: number; y: number } | null;
+}
 
 /** A concept in a tree to lay out: its children stand on the next ring, inside its sector. */
 export interface SceneTree {
@@ -134,6 +195,7 @@ const HALF: Record<SceneShape, { halfWidth: number; halfHeight: number }> = {
   commitment: { halfWidth: 11, halfHeight: 11 },
   goal: { halfWidth: 11, halfHeight: 11 },
   dot: { halfWidth: 3, halfHeight: 3 },
+  speck: { halfWidth: 1.6, halfHeight: 1.6 },
 };
 
 /** The pane a 1040 x 720 window gives the stage; marks grow with the box from there. */
@@ -179,6 +241,7 @@ function outlineDistance(node: Pick<SceneNode, 'shape' | 'halfWidth' | 'halfHeig
     case 'system':
     case 'work':
     case 'dot':
+    case 'speck':
       return node.halfWidth;
     case 'decision':
     case 'commitment':
@@ -295,6 +358,21 @@ function node(placed: Placed, scale: number, at: number, from: { x: number; y: n
   };
 }
 
+/**
+ * A concept lifted out of a file travels over `--motion-expressive` (five steps) while a relation
+ * draws over `--motion-slow` (three); a relation to it starts once it has all but landed, so the
+ * line never reaches a place the concept has not.
+ */
+const LIFTED_LANDING_STEPS = 3;
+
+/** The step a relation between two concepts may start drawing on: once both are in place. */
+function relationAt(one: SceneNode, other: SceneNode): number {
+  return Math.max(...[one, other].map((mark) => mark.at + (mark.travel ? LIFTED_LANDING_STEPS : 0)));
+}
+
+/** A relation draws over this many steps (`--motion-slow`); the light waits for the last. */
+const RELATION_DRAW_STEPS = 3;
+
 function treeEdges(placed: readonly Placed[], nodes: ReadonlyMap<string, SceneNode>): SceneEdge[] {
   return placed
     .filter((place) => place.parent !== null)
@@ -304,7 +382,7 @@ function treeEdges(placed: readonly Placed[], nodes: ReadonlyMap<string, SceneNo
       return {
         from: parent.id,
         to: child.id,
-        at: Math.max(parent.at, child.at),
+        at: relationAt(parent, child),
         tier: child.ghost ? 'ghost' : parent.hub ? 'main' : 'tree',
       } satisfies SceneEdge;
     });
@@ -445,6 +523,50 @@ function leadTo(panel: ScenePanel, row: SceneRow, target: SceneNode, at: number)
   return { row: row.id, node: target.id, at: at - LEAD_HEAD_START_STEPS, x: start.x, y: start.y, angleDeg: (angle * 180) / Math.PI, length: Math.max(0, length) };
 }
 
+/** Whether the segment from (x, y) along (dx, dy) for `length` passes through `box` (Liang-Barsky). O(1). */
+export function segmentCrossesBox(x: number, y: number, dx: number, dy: number, length: number, box: SceneBox): boolean {
+  let enter = 0;
+  let leave = length;
+  for (const [direction, low, high, from] of [[dx, box.left, box.right, x], [dy, box.top, box.bottom, y]] as const) {
+    if (Math.abs(direction) < 1e-9) {
+      if (from < low || from > high) return false;
+      continue;
+    }
+    const first = (low - from) / direction;
+    const second = (high - from) / direction;
+    enter = Math.max(enter, Math.min(first, second));
+    leave = Math.min(leave, Math.max(first, second));
+    if (enter > leave) return false;
+  }
+  return true;
+}
+
+/** The air a lead keeps from any concept or name it passes, so it never reads as touching one. */
+const LEAD_CLEARANCE_PX = 12;
+
+function grown(box: SceneBox, byPx: number): SceneBox {
+  return { left: box.left - byPx, right: box.right + byPx, top: box.top - byPx, bottom: box.bottom + byPx };
+}
+
+/**
+ * The leads whose straight path keeps clear of every concept and name but their own concept's:
+ * one that would cross another is left out, and its concept still lifts out of its row. O(l · n).
+ */
+function leadsClearOf(leads: readonly SceneLead[], nodes: Iterable<SceneNode>, scale: number): SceneLead[] {
+  const marks = [...nodes];
+  return leads.filter((lead) => {
+    const radians = (lead.angleDeg * Math.PI) / 180;
+    const dx = Math.cos(radians);
+    const dy = Math.sin(radians);
+    return marks.every((mark) => {
+      if (mark.id === lead.node) return true;
+      const label = labelBox(mark);
+      const clear = LEAD_CLEARANCE_PX * scale;
+      return !segmentCrossesBox(lead.x, lead.y, dx, dy, lead.length, grown(markBox(mark), clear)) && !(label && segmentCrossesBox(lead.x, lead.y, dx, dy, lead.length, grown(label, clear)));
+    });
+  });
+}
+
 /** Where a concept lifting out of a row starts: the row's right end. */
 function rowAnchor(panel: ScenePanel, row: SceneRow): { x: number; y: number } {
   return { x: panel.x + panel.width - PANEL_GEOMETRY.endRoomPx, y: row.y };
@@ -507,92 +629,162 @@ export function exampleScene(names: ExampleNames, width: number, height: number)
     tour: ['d1', 'hub', 'd2', 'd2c0', 'd2c0e0'],
     end: 20,
     arrival: 'each',
+    islands: null,
   };
 }
 
-/** Above this many marks a picture arrives ring by ring (`SceneArrival`). */
+/**
+ * Above this many marks a picture arrives ring by ring (`SceneArrival`), and a folder's islands
+ * bloom band by band: one running animation per mark costs frames past it.
+ */
 const EACH_ARRIVAL_MAX_MARKS = 80;
+/** Spiral bands an island's members bloom in when they bloom together. */
+const BLOOM_BANDS = 4;
 
 /**
- * A recent folder's own last map, filling the box: its summary's places stretched to the frame,
- * ring by ring out of the hub, names where they keep clear of each other and of the marks.
- * O(n + e + L · (L + n)) for n concepts, e relations and L names.
+ * An island's arrival, in steps of `--motion-fast`: domains travel out over 0.45 of `--motion-slow`
+ * (three steps), members bloom in spiral order across one `--motion-slow`, the rest fades in last.
+ */
+const ISLAND_TRAVEL_STEPS = 1.35;
+const ISLAND_BLOOM_STEPS = 3;
+const ISLAND_LATE_STEPS = ISLAND_TRAVEL_STEPS + ISLAND_BLOOM_STEPS;
+const ISLAND_END_STEPS = 6;
+
+function specksPath(points: readonly number[], radius: number): string {
+  let path = '';
+  for (let index = 0; index < points.length; index += 2) {
+    const x = points[index] - radius;
+    const y = points[index + 1];
+    path += `M${x.toFixed(1)} ${y.toFixed(1)}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 ${-radius * 2} 0`;
+  }
+  return path;
+}
+
+/** A speck's radius in px, at the island's mark scale. */
+const SPECK_RADIUS_PX = 1.1;
+
+/**
+ * A recent folder's own last map as domain islands filling the box (`island-layout.ts`): each
+ * domain's disc travels out of the hub, its members bloom out of the domain, then the bridges,
+ * spokes and names fade in. O(n + e + P·k⁴), as `islandScene`.
  */
 export function summaryScene(picture: MapSummaryPicture, width: number, height: number): ScenePicture {
-  const scale = markScale(width, height);
-  const count = picture.nodes.length;
-  const eachArrives = count <= EACH_ARRIVAL_MAX_MARKS;
-  const hub = picture.nodes[0]?.kind === 'project' ? 0 : null;
-  const children: number[][] = Array.from({ length: count }, () => []);
-  const parentOf = new Array<number>(count).fill(-1);
-  for (const [parent, child] of picture.edges.slice(0, picture.treeEdgeCount)) {
-    children[parent].push(child);
-    if (parentOf[child] === -1) parentOf[child] = parent;
-  }
-  const depth = new Array<number>(count).fill(-1);
-  const queue: number[] = [];
-  for (let index = 0; index < count; index += 1) {
-    if (parentOf[index] !== -1) continue;
-    depth[index] = index === hub ? 0 : 1;
-    queue.push(index);
-  }
-  for (let cursor = 0; cursor < queue.length; cursor += 1) {
-    for (const child of children[queue[cursor]]) {
-      if (depth[child] !== -1) continue;
-      depth[child] = depth[queue[cursor]] + 1;
-      queue.push(child);
-    }
-  }
-  for (let index = 0; index < count; index += 1) if (depth[index] === -1) depth[index] = 1;
-
-  const reach = picture.nodes.reduce((max, mark) => Math.max(max, Math.hypot(mark.x, mark.y)), 0) || 1;
-  const frame = fillFrame(0, 0, width, height, EDGE_ROOM_PX * scale);
-  const ringCount = new Map<number, number>();
-  for (const value of depth) ringCount.set(value, (ringCount.get(value) ?? 0) + 1);
-  const ringSeen = new Map<number, number>();
-  const nodes: SceneNode[] = picture.nodes.map((mark, index) => {
-    const ring = depth[index];
-    const order = ringSeen.get(ring) ?? 0;
-    ringSeen.set(ring, order + 1);
-    const inRing = ringCount.get(ring) ?? 1;
-    const stagger = eachArrives && inRing > 1 ? (4 * order) / (inRing - 1) : 0;
-    const at = ring === 0 ? 0 : 1 + (ring - 1) * 4 + stagger;
-    const x = frame.cx + (mark.x / reach) * frame.rx;
-    const y = frame.cy + (mark.y / reach) * frame.ry;
+  const layout = islandScene(picture, width, height, HALF.project.halfWidth * HUB_SCALE);
+  const { scale } = layout;
+  const hubId = layout.hubNode >= 0 ? String(layout.hubNode) : null;
+  const nodes: SceneNode[] = [];
+  const nodeAt = (index: number, at: number, from: { x: number; y: number } | null): SceneNode => {
+    const kind = picture.nodes[index].kind;
+    const isHub = index === layout.hubNode;
+    const shape: SceneShape = layout.dots && !isHub && kind !== 'domain' ? 'speck' : kind;
+    const x = layout.x[index];
+    const y = layout.y[index];
     return {
-      id: String(index),
-      shape: mark.kind,
-      x,
-      y,
-      ...half(mark.kind, scale, index === hub),
-      label: picture.labels.get(index) ?? null,
-      at,
-      fromX: 0,
-      fromY: 0,
-      travel: false,
-      hub: index === hub,
-      ghost: false,
+      id: String(index), shape, x, y, ...half(shape, scale, isHub), label: null, at,
+      fromX: from ? from.x - x : 0, fromY: from ? from.y - y : 0, travel: false, hub: isHub, ghost: false,
     };
-  });
-  for (const mark of eachArrives ? nodes : []) {
-    const parent = parentOf[Number(mark.id)];
-    const origin = parent !== -1 ? nodes[parent] : hub !== null ? nodes[hub] : null;
-    if (origin && origin !== mark) {
-      mark.fromX = origin.x - mark.x;
-      mark.fromY = origin.y - mark.y;
-    }
+  };
+  if (layout.hubNode >= 0) nodes.push(nodeAt(layout.hubNode, 0, null));
+  const memberCount = layout.islands.reduce((sum, island) => sum + island.members.length, layout.hubDisc.members.length);
+  const banded = memberCount > EACH_ARRIVAL_MAX_MARKS;
+  const toScene = (island: (typeof layout.islands)[number], id: string): SceneIsland => {
+    const domain = island === layout.hubDisc ? null : String(island.node);
+    if (domain !== null) nodes.push(nodeAt(island.node, 0, null));
+    const count = island.members.length;
+    const bandCount = Math.min(BLOOM_BANDS, count);
+    const bands: SceneIsland['bands'] = banded ? Array.from({ length: bandCount }, (_, band) => ({ at: ISLAND_TRAVEL_STEPS + ISLAND_BLOOM_STEPS * (bandCount > 1 ? band / (bandCount - 1) : 0), members: [] })) : null;
+    island.members.forEach((member, order) => {
+      if (bands) {
+        const band = bands[Math.min(bandCount - 1, Math.floor((order * bandCount) / count))];
+        band.members.push(String(member));
+        nodes.push(nodeAt(member, band.at, null));
+        return;
+      }
+      const bloom = count > 1 ? order / (count - 1) : 0;
+      nodes.push(nodeAt(member, ISLAND_TRAVEL_STEPS + ISLAND_BLOOM_STEPS * bloom, { x: island.x, y: island.y }));
+    });
+    return {
+      id, x: island.x, y: island.y, radius: island.radius, fromX: layout.hubX - island.x, fromY: layout.hubY - island.y, ghost: false,
+      domain, members: island.members.map(String), bands, specks: specksPath(island.specks, SPECK_RADIUS_PX * scale), relations: [],
+    };
+  };
+  const islands = layout.islands.map((island, index) => toScene(island, `island-${index}`));
+  const hubDisc = layout.hubDisc.members.length > 0 || layout.hubDisc.specks.length > 0 ? toScene(layout.hubDisc, 'island-hub') : null;
+  for (const [from, to] of layout.relations) {
+    const island = layout.island[from];
+    const owner = island >= 0 ? islands[island] : hubDisc;
+    owner?.relations.push({ from: String(from), to: String(to) });
   }
-  keepClearLabels(nodes);
-  const edges: SceneEdge[] = picture.edges.map(([from, to], position) => ({
-    from: String(from),
-    to: String(to),
-    at: Math.max(nodes[from].at, nodes[to].at),
-    tier: position >= picture.treeEdgeCount ? 'relation' : from === hub ? 'main' : 'tree',
+  const edges: SceneEdge[] = layout.spokes && hubId !== null
+    ? layout.islands.map((island) => ({ from: hubId, to: String(island.node), at: ISLAND_LATE_STEPS, tier: 'main' as const }))
+    : [];
+  const bridges: SceneBridge[] = layout.bridges.map((bridge) => ({
+    id: `bridge-${bridge.from}-${bridge.to}`,
+    width: bridge.width,
+    straight: bridge.straight,
+    path: bridge.straight
+      ? `M${bridge.x1.toFixed(1)} ${bridge.y1.toFixed(1)}L${bridge.x2.toFixed(1)} ${bridge.y2.toFixed(1)}`
+      : `M${bridge.x1.toFixed(1)} ${bridge.y1.toFixed(1)}Q${bridge.cx.toFixed(1)} ${bridge.cy.toFixed(1)} ${bridge.x2.toFixed(1)} ${bridge.y2.toFixed(1)}`,
   }));
-  const firstRing = depth.flatMap((ring, index) => (ring === 1 ? [index] : []));
-  const tour = lightTour(hub, children, firstRing).map(String);
-  const deepest = Math.max(...depth);
-  return { width, height, scale, nodes, edges, rows: [], leads: [], panel: null, tour, end: 1 + Math.max(0, deepest - 1) * 4 + 6, arrival: eachArrives ? 'each' : 'ring' };
+  const names: SceneIslandName[] = layout.names.map((name) => {
+    const island = layout.islands[name.island];
+    return { id: `name-${name.island}`, text: name.text, label: island.label ?? '', total: island.total, box: name.box, anchor: name.anchor };
+  });
+  const domainIds = layout.islands.map((island) => String(island.node));
+  const tour = layout.spokes && hubId !== null ? (domainIds.length > 1 ? [domainIds[0], hubId, domainIds[1]] : [hubId, domainIds[0]]) : [];
+  return {
+    width, height, scale, nodes, edges, rows: [], leads: [], panel: null, tour, end: ISLAND_END_STEPS, arrival: 'islands',
+    islands: { islands: hubDisc ? [hubDisc, ...islands] : islands, bridges, names, lateAt: ISLAND_LATE_STEPS, note: null, alert: null },
+  };
+}
+
+/** A hub standing alone, in dashed ink when the folder could not be reached. */
+function loneHub(width: number, height: number, ghost: boolean): SceneNode {
+  const scale = markScale(width, height);
+  return {
+    id: 'hub', shape: 'project', x: width / 2, y: height / 2, ...half('project', scale, true), label: null,
+    at: 0, fromX: 0, fromY: 0, travel: false, hub: true, ghost,
+  };
+}
+
+function ghostIsland(id: string, x: number, y: number, radius: number, hub: SceneNode): SceneIsland {
+  return { id, x, y, radius, fromX: hub.x - x, fromY: hub.y - y, ghost: true, domain: null, members: [], bands: null, specks: '', relations: [] };
+}
+
+/** Where a folder's first islands will stand, at three o'clock steps of a third of a turn. */
+const VACANT_ISLAND_ANGLES = [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6];
+const VACANT_REACH_SHARE = 0.27;
+const VACANT_RADIUS_SHARE = 0.12;
+
+/** A folder with no concepts yet: its hub and three dashed places its first domains will take. */
+export function vacantScene(width: number, height: number): ScenePicture {
+  const hub = loneHub(width, height, false);
+  const side = Math.min(width, height);
+  const islands = VACANT_ISLAND_ANGLES.map((angle, index) =>
+    ghostIsland(`vacant-${index}`, hub.x + Math.cos(angle) * side * VACANT_REACH_SHARE, hub.y + Math.sin(angle) * side * VACANT_REACH_SHARE, side * VACANT_RADIUS_SHARE, hub),
+  );
+  return {
+    width, height, scale: markScale(width, height), nodes: [hub], edges: [], rows: [], leads: [], panel: null, tour: [], end: ISLAND_END_STEPS, arrival: 'islands',
+    islands: { islands, bridges: [], names: [], lateAt: ISLAND_LATE_STEPS, note: null, alert: null },
+  };
+}
+
+const UNREACHED_RADIUS_SHARE = 0.32;
+const NOTE_GAP_PX = 14;
+
+/** A folder Atlas could not reach: a dashed hub in one dashed disc, and the line saying so under it. */
+export function unreachedScene(note: string, width: number, height: number): ScenePicture {
+  const hub = loneHub(width, height, true);
+  const corner = hub.halfWidth * Math.cos(Math.PI / 6);
+  return {
+    width, height, scale: markScale(width, height), nodes: [hub], edges: [], rows: [], leads: [], panel: null, tour: [], end: ISLAND_END_STEPS, arrival: 'islands',
+    islands: {
+      islands: [ghostIsland('unreached', hub.x, hub.y, Math.min(width, height) * UNREACHED_RADIUS_SHARE, hub)],
+      bridges: [], names: [], lateAt: ISLAND_LATE_STEPS,
+      note: { x: hub.x, y: hub.y + hub.halfHeight + NOTE_GAP_PX + ISLAND_NAME_HEIGHT_PX / 2, text: note },
+      alert: { x: hub.x + corner, y: hub.y + hub.halfHeight * 0.55 },
+    },
+  };
 }
 
 export interface SceneBox {
@@ -641,22 +833,6 @@ export function boxesOverlap(one: SceneBox, other: SceneBox): boolean {
   return one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
 }
 
-/**
- * Drops, in arrival order, every name that would cover a kept name or another concept's mark.
- * O(L · (L + n)) for L names among n marks.
- */
-function keepClearLabels(nodes: SceneNode[]): void {
-  const marks = nodes.map((node) => ({ id: node.id, box: markBox(node) }));
-  const kept: SceneBox[] = [];
-  for (const mark of [...nodes].sort((one, other) => one.at - other.at)) {
-    const box = labelBox(mark);
-    if (!box) continue;
-    const covers = kept.some((other) => boxesOverlap(box, other)) || marks.some((other) => other.id !== mark.id && boxesOverlap(box, other.box));
-    if (covers) mark.label = null;
-    else kept.push(box);
-  }
-}
-
 /** Dots drawn round the hub at most, and when the count is unknown. */
 const PLACEHOLDER_MAX_DOTS = 159;
 const PLACEHOLDER_UNKNOWN_DOTS = 24;
@@ -691,7 +867,7 @@ export function placeholderScene(conceptCount: number | null, width: number, hei
       travel: false, hub: false, ghost: false,
     });
   }
-  return { width, height, scale, nodes, edges: [], rows: [], leads: [], panel: null, tour: [], end: 2 + spread, arrival: eachArrives ? 'each' : 'ring' };
+  return { width, height, scale, nodes, edges: [], rows: [], leads: [], panel: null, tour: [], end: 2 + spread, arrival: eachArrives ? 'each' : 'ring', islands: null };
 }
 
 /** The code project a Code preview reads: its files, and the concept each becomes. */
@@ -779,8 +955,8 @@ export function codeScene(width: number, height: number): ScenePicture {
   }
   /* Built from the leaves up, so a relation draws when its parent arrives, from the parent's end. */
   const edges = treeEdges(placed, nodes);
-  const end = Math.max(arrival.get('hub') ?? 0, rowById.get('atlas')!.at) + 3;
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads, panel, tour: ['domain-checkout', 'hub', 'domain-refunds', 'capability-refund', 'element-refund.ts'], end, arrival: 'each' };
+  const end = Math.max(Math.max(arrival.get('hub') ?? 0, rowById.get('atlas')!.at) + 3, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
+  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: ['domain-checkout', 'hub', 'domain-refunds', 'capability-refund', 'element-refund.ts'], end, arrival: 'each', islands: null };
 }
 
 export interface OrganizationNames {
@@ -884,10 +1060,10 @@ export function organizationScene(previewRows: readonly PanelRowInput[], names: 
     nodes.set(place.tree.id, lifted);
     leads.push(leadTo(panel, row, lifted, at));
   }
-  const relations: SceneEdge[] = ORGANIZATION_RELATIONS.map(([from, to]) => ({ from, to, at: Math.max(nodes.get(from)!.at, nodes.get(to)!.at), tier: 'relation' }));
+  const relations: SceneEdge[] = ORGANIZATION_RELATIONS.map(([from, to]) => ({ from, to, at: relationAt(nodes.get(from)!, nodes.get(to)!), tier: 'relation' }));
   const edges = [...treeEdges(placed, nodes).map((edge) => ({ ...edge, tier: edge.from === 'customer' ? 'main' : 'tree' }) satisfies SceneEdge), ...relations];
-  const end = Math.max(...[...nodes.values()].map((mark) => mark.at)) + 4;
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads, panel, tour: ['ship', 'customer', 'operations', 'clerk', 'intake'], end, arrival: 'each' };
+  const end = Math.max(Math.max(...[...nodes.values()].map((mark) => mark.at)) + 4, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
+  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: ['ship', 'customer', 'operations', 'clerk', 'intake'], end, arrival: 'each', islands: null };
 }
 
 /** What an empty folder's starter writes, in the language its files are written in (`templates/starter-vault`). */
@@ -979,6 +1155,7 @@ export function emptyScene(previewRows: readonly PanelRowInput[], width: number,
       nodes.set(place.tree.id, { ...vacant, ghost: true, label: null });
     }
   }
-  const end = Math.max(EMPTY_VACANT_FIRST_STEP + ghostOrder * 0.45, ...specs.map((spec) => spec.at)) + 4;
-  return { width, height, scale, nodes: [...nodes.values()], edges: treeEdges(placed, nodes), rows, leads, panel, tour: leads.length > 0 ? ['project', 'domain', 'capability', 'element'] : [], end, arrival: 'each' };
+  const edges = treeEdges(placed, nodes);
+  const end = Math.max(Math.max(EMPTY_VACANT_FIRST_STEP + ghostOrder * 0.45, ...specs.map((spec) => spec.at)) + 4, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
+  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: leads.length > 0 ? ['project', 'domain', 'capability', 'element'] : [], end, arrival: 'each', islands: null };
 }

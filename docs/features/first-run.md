@@ -15,30 +15,45 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 **The left pane (about 520px)** holds the commands:
 
 - the mascot and "Ontology Atlas", then the headline and a one-line sub;
-- **Open**: help, and Browse (⌘O), over up to five recent folders. Each row is
-  one button: the kind's mark, the name, and its concept and document counts,
-  last opening and kind. Arrow keys move between rows, and the active row shows
-  the ↵ hint and its remove mark. Folders that are gone gather in one quiet
-  group, as before;
+- **Open**: help over up to five recent folders. Each row is one button on one
+  grid: the kind's mark, the name with its kind word, the folder that holds it
+  (the part that tells two namesakes apart in brighter ink), a concept count
+  ("—" when not counted) and the last opening, or the ↵ hint and remove mark on
+  the active row. A folder Atlas could not check carries an amber dot on its
+  mark and no warning line, so every row keeps one height. Arrow keys move
+  between rows. Under them one row holds "Open another folder…" (⌘O) and, when
+  some are gone, "{n} not found · Clean up", which opens the same review;
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
   3. Code picks the project and confirms `<project>/atlas` (below). FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
   picker) or a chosen empty folder, with Empty's Holds choice above. Back
-  returns focus to the card that led there;
+  and Escape return focus to the card that led there. The cards carry no
+  separate Preview: the creation step's stage plays what the starter makes;
 - Merged, which needs no folder, and one trust sentence.
 
-**The right stage** draws the active row's last map: the project hexagon at
-the centre, the labelled domains around it, and the capabilities and elements
-beyond them, in the map's four kind shapes. A legend counts each kind; the
-counts add up to the folder's concepts. Pointing at another row, or focusing
-it, swaps the map: the old one recedes while the new one gathers out of the
-hub. Then one light walks the relations. A small folder sits small in the
-centre. Under reduced motion the stage is the finished still frame.
+**The right stage** draws the active row's last map as domain islands: the
+project hexagon at the centre, each domain on a disc sized by how many concepts
+it holds, its capabilities and elements in a spiral round it, and the concepts
+the picture did not keep stippled on the disc. Discs pack round the hub near the
+domains they relate to; relations between domains are bridges, and when every
+disc touches the hub, spokes join them to it. A legend counts each kind, and a
+large folder says how much of it is drawn ("200 of 606 drawn"). Pointing at
+another row, or focusing it, swaps the map: the old islands draw back into the
+hub while the new ones travel out of it and their members bloom; the hub never
+moves. A folder with no concepts shows the hub and three dashed places; one
+Atlas could not reach, a dashed hub and "Couldn't reach this folder · opening it
+checks again", which clears once the folder answers. Every island keeps a name,
+shortened with an ellipsis where a whole one does not fit. The light walks the
+relations three times and the picture breathes in and out once, then rests. Under
+reduced motion the new map crossfades over the old.
 
-The picture comes from the folder's recent record (decision
-`docs/records/decisions/2026-12-08-door-map-stage-ac0460f3-1745-4696-ae7b-4a80410ee467.md`).
-It is written with the counts at each read, at most 200 concepts and 300
-relations, under 4 KB. It is dropped when the folder leaves the list. A record
+The picture comes from the folder's recent record (decisions
+`docs/records/decisions/2026-12-08-door-map-stage-ac0460f3-1745-4696-ae7b-4a80410ee467.md`
+and `docs/records/decisions/2026-12-09-door-map-picture-format-2-18530133-a0b5-4807-9348-9282bf0f2e48.md`).
+It is written with the counts at each read: at most 200 concepts shared in
+turns across the 24 largest domains first, so each island draws some, 300
+relations and each domain's total. The writer keeps it under 4 KB, shortening
+names, then dropping relations, when titles run long. It is dropped when the folder leaves the list. A record
 from before it shows the legend's kinds, a dimmed placeholder and a note that
 the map shows after one more opening, never an error. Such a record names no last-map date. While the
 list is still checking which folders open, or when every known folder is gone,
@@ -46,7 +61,8 @@ the stage is a bare plate, never the first-run example. The picture follows the
 folder while it is open: a rename or move rewrites it when it changes.
 
 **On a true first run**, with no folder known, New comes above Open, with Code
-leading. The stage shows a marked example of how four Markdown files become
+leading; Open is one line saying where folders will gather and the Browse row,
+with no empty rows standing in for folders. The stage shows a marked example of how four Markdown files become
 the four shapes through their `kind:`. Once FDE is chosen, the stage shows the
 example of an organization folder instead: three sentences from a note and a
 mail, each with who said it and when, led to the type of document that records

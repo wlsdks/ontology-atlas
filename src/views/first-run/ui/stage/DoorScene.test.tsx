@@ -2,7 +2,9 @@ import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DoorScene, type DoorSceneSpec } from './DoorScene';
-import { exampleScene, placeholderScene } from './door-scene';
+import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
+
+import { exampleScene, placeholderScene, summaryScene } from './door-scene';
 
 const SPECS: DoorSceneSpec[] = [
   { key: 'example', compose: (width, height) => exampleScene({ project: 'shop', domains: ['a', 'b', 'c', 'd', 'e'] }, width, height) },
@@ -10,7 +12,22 @@ const SPECS: DoorSceneSpec[] = [
   { key: 'many', compose: (width, height) => placeholderScene(40, width, height) },
 ];
 
+const islands = readVaultMapSummary(summarizeVaultMap([
+  { slug: 'p', frontmatter: { kind: 'project', domains: ['a'] } },
+  { slug: 'a', title: 'A', frontmatter: { kind: 'domain', capabilities: ['c'] } },
+  { slug: 'c', frontmatter: { kind: 'capability' } },
+]))!;
+const ISLANDS: DoorSceneSpec = { key: 'islands', compose: (width, height) => summaryScene(islands, width, height) };
+
 const layerKeys = (container: HTMLElement) => [...container.querySelectorAll('[data-scene-layer]')].map((layer) => layer.getAttribute('data-scene-layer'));
+const leavingOf = (container: HTMLElement, key: string) => container.querySelector(`[data-scene-layer="${key}"]`)!.getAttribute('data-leaving');
+
+/** jsdom has no AnimationEvent, so React listens for the prefixed name; the name rides by hand. */
+function endAnimation(element: Element, animationName: string) {
+  act(() => {
+    element.dispatchEvent(Object.assign(new Event('webkitAnimationEnd', { bubbles: true }), { animationName }));
+  });
+}
 
 describe('DoorScene', () => {
   beforeEach(() => {
@@ -19,21 +36,55 @@ describe('DoorScene', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('keeps the receding picture to its own end when a third arrives at once, never drawing more than two', () => {
+  it('crossfades a picture cut off before it grew, keeps the receding one to its own end, and drops each as its exit ends', () => {
     const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
     rerender(<DoorScene spec={SPECS[1]} />);
     expect(layerKeys(container)).toEqual(['example', 'few']);
+    expect(leavingOf(container, 'example')).toBe('recede');
 
     rerender(<DoorScene spec={SPECS[2]} />);
-    expect(layerKeys(container)).toEqual(['example', 'many']);
+    expect(layerKeys(container)).toEqual(['example', 'few', 'many']);
+    expect(leavingOf(container, 'few')).toBe('fade');
 
-    const receding = container.querySelector('[data-scene-layer="example"]')!;
-    // jsdom has no AnimationEvent, so React listens for the prefixed name; the name rides by hand.
-    const ended = Object.assign(new Event('webkitAnimationEnd', { bubbles: true }), { animationName: 'motionDoorStageOut' });
-    act(() => {
-      receding.dispatchEvent(ended);
-    });
+    endAnimation(container.querySelector('[data-scene-layer="example"]')!, 'motionDoorStageOut');
+    expect(layerKeys(container)).toEqual(['few', 'many']);
+    endAnimation(container.querySelector('[data-scene-layer="few"]')!, 'motionDoorStageFadeOut');
     expect(layerKeys(container)).toEqual(['many']);
+  });
+
+  it('never keeps more than two pictures leaving, however fast the rows change', () => {
+    const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
+    for (const spec of [SPECS[1], SPECS[2], SPECS[0], SPECS[1]]) rerender(<DoorScene spec={spec} />);
+    expect(container.querySelectorAll('[data-leaving]').length).toBeLessThanOrEqual(2);
+  });
+
+  it('blooms each band of a large map out of its own domain, not from where its island travelled', () => {
+    const docs: MapSummaryDoc[] = [{ slug: 'p', frontmatter: { kind: 'project' } }, { slug: 'd', title: 'D', frontmatter: { kind: 'domain' } }];
+    for (let m = 0; m < 120; m += 1) docs.push({ slug: `c${m}`, frontmatter: { kind: 'capability', domain: 'd' } });
+    const large = readVaultMapSummary(summarizeVaultMap(docs))!;
+    const { container } = render(<DoorScene spec={{ key: 'large', compose: (width, height) => summaryScene(large, width, height) }} />);
+    const bands = [...container.querySelectorAll<SVGGElement>('.door-island-member-in')];
+    expect(bands.length).toBeGreaterThan(0);
+    for (const band of bands) {
+      expect(band.style.getPropertyValue('--from-x')).toBe('0px');
+      expect(band.style.getPropertyValue('--from-y')).toBe('0px');
+    }
+  });
+
+  it('draws a grown map of islands back into its hub when the next one comes', () => {
+    vi.useFakeTimers();
+    try {
+      const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
+      rerender(<DoorScene spec={ISLANDS} />);
+      expect(container.querySelector('[data-scene-layer="islands"] .door-island-in')).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      rerender(<DoorScene spec={SPECS[1]} />);
+      expect(leavingOf(container, 'islands')).toBe('contract');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asked back for the picture that is receding, lets it go and draws it anew', () => {

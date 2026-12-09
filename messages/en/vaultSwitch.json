@@ -118,6 +118,10 @@
     "statConcepts": "{count, plural, one {concept} other {concepts}}"
   },
   "door": {
-    "contents": "{concepts, plural, one {# concept} other {# concepts}} · {docs, plural, one {# document} other {# documents}}"
+    "contents": "{concepts, plural, one {# concept} other {# concepts}} · {docs, plural, one {# document} other {# documents}}",
+    "another": "Open another folder…",
+    "missing": "{count} not found",
+    "cleanUp": "Clean up",
+    "conceptsColumn": "concepts"
   }
 }
