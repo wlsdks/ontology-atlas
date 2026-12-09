@@ -1,0 +1,119 @@
+import { flushSync } from 'react-dom';
+import { useTranslations } from 'use-intl';
+
+import { Button } from '@/shared/ui/controls/button';
+
+import { settingsEntryOf } from '../model/catalog';
+import type { SettingsCatalogEntry, SettingValueName } from '../model/catalog/settings-catalog-entry';
+import type { SettingsSearchItem } from '../model/settings-search';
+import { SettingsResetAllChanged } from './settings-search-controls';
+
+/** The default's name and the value's now, or `null` where the entry cannot name them. */
+function changedValues(entry: SettingsCatalogEntry | undefined): { from: SettingValueName | null; to: SettingValueName | null } {
+  const value = entry?.preference?.value;
+  if (!entry?.valueName || !value) return { from: null, to: null };
+  return { from: entry.valueName(value.fallback), to: entry.valueName(value.read()) };
+}
+
+/**
+ * The settings whose value differs from its default, each as "default → now" with its own reset,
+ * then the one bulk reset. A row's name opens the setting in its pane.
+ */
+export function SettingsChangedList({
+  items,
+  query,
+  listId,
+  onOpen,
+  onResetAll,
+  onRowReset,
+}: {
+  items: readonly SettingsSearchItem[];
+  query: string;
+  listId: string;
+  onOpen: (item: SettingsSearchItem) => void;
+  onResetAll: () => void;
+  /** After a row's reset, so focus can move on from the row that left. */
+  onRowReset: (id: string) => void;
+}) {
+  const sheet = useTranslations('settingsSheet');
+  const search = useTranslations('settingsSearch');
+  const t = useTranslations();
+  const trimmed = query.trim();
+  const name = (value: SettingValueName | null, otherwise: string) => (value ? t(value.key, value.values) : otherwise);
+
+  if (items.length === 0) {
+    return (
+      <p
+        id={listId}
+        role="status"
+        data-testid="app-settings-changed-empty"
+        className="text-body leading-body text-[color:var(--color-text-tertiary)]"
+      >
+        {trimmed === '' ? sheet('changedEmpty') : sheet('changedEmptyQuery', { query: trimmed })}
+      </p>
+    );
+  }
+
+  return (
+    <section aria-labelledby={`${listId}-head`} className="grid min-w-0 content-start gap-3" data-testid="app-settings-changed-list">
+      <h3 id={`${listId}-head`} className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+        {sheet('changedHeading')}{' '}
+        <span className="font-mono font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{items.length}</span>
+      </h3>
+      <ul
+        id={listId}
+        className="divide-y divide-[color:var(--color-divider)] overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-2)]"
+      >
+        {items.map((item) => {
+          const { from, to } = changedValues(settingsEntryOf(item.id));
+          const fromName = name(from, sheet('changedDefault'));
+          const toName = name(to, sheet('changed'));
+          return (
+            <li
+              key={item.id}
+              data-setting-result={item.id}
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]"
+            >
+              <button
+                type="button"
+                onClick={() => onOpen(item)}
+                data-testid={`app-settings-changed-open-${item.id}`}
+                className="min-w-0 rounded-micro text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+              >
+                <span className="block truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] hover:underline">
+                  {item.label}
+                </span>
+                <span className="block truncate text-label leading-label text-[color:var(--color-text-quaternary)]">
+                  {search('where', { section: item.sectionLabel, scope: item.scopeLabel })}
+                </span>
+              </button>
+              <p
+                data-testid={`app-settings-changed-value-${item.id}`}
+                aria-label={sheet('changedValueAria', { from: fromName, to: toName })}
+                className="col-start-1 row-start-2 flex min-w-0 items-baseline gap-2 text-body md:col-start-2 md:row-start-1"
+              >
+                <span className="truncate text-[color:var(--color-text-quaternary)] line-through decoration-[color:var(--color-text-quaternary)]">{fromName}</span>
+                <span aria-hidden className="text-[color:var(--color-text-quaternary)]">→</span>
+                <span className="truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{toName}</span>
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                data-testid={`app-settings-changed-reset-${item.id}`}
+                aria-label={sheet('resetRow', { setting: item.label })}
+                onClick={() => {
+                  flushSync(() => settingsEntryOf(item.id)?.preference?.reset());
+                  onRowReset(item.id);
+                }}
+                className="col-start-2 row-span-2 row-start-1 md:col-start-3 md:row-span-1"
+              >
+                {sheet('rowReset')}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <SettingsResetAllChanged onReset={onResetAll} />
+    </section>
+  );
+}

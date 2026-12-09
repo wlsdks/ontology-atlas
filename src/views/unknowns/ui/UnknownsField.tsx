@@ -4,35 +4,13 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { OntologyMapKindGlyph } from '@/shared/ui';
 
-import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
-
 import type { DomainEntry } from '../model/concept-domains';
-import type { FieldRow } from '../model/unknowns-field';
-import { statementKey } from '../model/settle-batch';
+import { dotState, type DotState, type FieldDots } from '../model/field-dots';
+import { namesClusters, type FieldRow } from '../model/unknowns-field';
 import type { UnknownFigure } from '../model/unknown-figures';
 import { unknownKey } from '../model/unknown-figures';
 import { StateMark } from './state-marks';
 import styles from './unknowns-pipeline.module.css';
-
-/** How one dot is drawn: the next turn's input, in flight, set aside by the last turn, or waiting. */
-type DotState = 'batch' | 'flying' | 'aside' | 'waiting';
-
-/** The sets a dot's state is read from; each is rebuilt only when what it holds changes. */
-export interface FieldDots {
-  /** The next turn's lines by `unknownKey`, or `null` while the batch is not shown. */
-  batch: ReadonlySet<string> | null;
-  /** The running turn's lines by `unknownKey`. */
-  flying: ReadonlySet<string>;
-  /** Lines the last turns left unchanged, by `statementKey`. */
-  aside: ReadonlySet<string>;
-}
-
-function dotState(line: RecordedUnknown, dots: FieldDots): DotState {
-  const key = unknownKey(line);
-  if (dots.flying.has(key)) return 'flying';
-  if (dots.batch?.has(key)) return 'batch';
-  return dots.aside.has(statementKey(line)) ? 'aside' : 'waiting';
-}
 
 /** A dashed domain glyph for the concepts no domain holds. */
 function NoDomainGlyph() {
@@ -40,6 +18,32 @@ function NoDomainGlyph() {
     <svg aria-hidden width={12} height={12} viewBox="0 0 12 12" className="flex-none text-[color:var(--color-text-quaternary)]">
       <rect x="1" y="3" width="10" height="6" rx="1.4" fill="none" stroke="currentColor" strokeDasharray="1.6 1.4" />
     </svg>
+  );
+}
+
+/** The key's entries in the order a line moves through them; a state no line is in is left out. */
+const KEY_ORDER: ReadonlyArray<{ state: DotState; label: 'keyBatch' | 'keyFlying' | 'keyAside' | 'keyWaiting' }> = [
+  { state: 'batch', label: 'keyBatch' },
+  { state: 'flying', label: 'keyFlying' },
+  { state: 'aside', label: 'keyAside' },
+  { state: 'waiting', label: 'keyWaiting' },
+];
+
+/** What each dot means, with how many lines it holds now. */
+function DotKey({ counts }: { counts: Record<DotState, number> }) {
+  const t = useTranslations('unknowns');
+  const shown = KEY_ORDER.filter(({ state }) => counts[state] > 0);
+  if (shown.length === 0) return null;
+  return (
+    <ul data-testid="unknowns-dot-key" aria-label={t('keyLabel')} className={styles.key}>
+      {shown.map(({ state, label }) => (
+        <li key={state} data-key={state} className={styles.keyEntry}>
+          <span aria-hidden data-key-dot={state} className={styles.dot} />
+          <span>{t(label)}</span>
+          <span className="font-mono tabular-nums">{counts[state]}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -64,6 +68,7 @@ function moveAcrossClusters(event: KeyboardEvent<HTMLDivElement>) {
 export const UnknownsField = memo(function UnknownsField({
   rows,
   count,
+  keyCounts,
   listed,
   onPickFigure,
   selectedSlug,
@@ -75,6 +80,8 @@ export const UnknownsField = memo(function UnknownsField({
 }: {
   rows: readonly FieldRow[];
   count: number;
+  /** Lines in each dot state, every Not read yet line counted. */
+  keyCounts: Record<DotState, number>;
   /** The list below shows this figure's lines. */
   listed: boolean;
   onPickFigure: (figure: UnknownFigure) => void;
@@ -87,8 +94,10 @@ export const UnknownsField = memo(function UnknownsField({
 }) {
   const t = useTranslations('unknowns');
   const focusSlug = selectedSlug ?? rows[0]?.clusters[0]?.slug ?? null;
+  const named = namesClusters(rows);
   return (
     <div className="min-w-0" data-testid="unknowns-field">
+      <div className={styles.fieldTop}>
       <button
         type="button"
         data-testid="unknowns-figure-unread"
@@ -102,6 +111,8 @@ export const UnknownsField = memo(function UnknownsField({
         <span className="font-mono text-display leading-display font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">{count}</span>
         {listed && count > 0 ? <span className="ml-1 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('listed')}</span> : null}
       </button>
+      <DotKey counts={keyCounts} />
+      </div>
       <div ref={domainsRef} role="group" aria-label={t('figureUnread')} className={styles.domains} onKeyDown={moveAcrossClusters}>
         {rows.map((row, order) => (
           <div
@@ -132,11 +143,16 @@ export const UnknownsField = memo(function UnknownsField({
                     onClick={() => onPickConcept(cluster.slug)}
                     className={styles.cluster}
                   >
-                    {cluster.rows.slice(0, cluster.shown).map((line) => (
-                      <span key={unknownKey(line)} data-dot={dotState(line, dots)} className={styles.dot} />
-                    ))}
-                    {cluster.rows.length > cluster.shown ? (
-                      <span className={styles.more}>+{cluster.rows.length - cluster.shown}</span>
+                    <span className={styles.clusterDots}>
+                      {cluster.rows.slice(0, cluster.shown).map((line) => (
+                        <span key={unknownKey(line)} data-dot={dotState(line, dots)} className={styles.dot} />
+                      ))}
+                      {cluster.rows.length > cluster.shown ? (
+                        <span className={styles.more}>+{cluster.rows.length - cluster.shown}</span>
+                      ) : null}
+                    </span>
+                    {named ? (
+                      <span aria-hidden data-testid="unknowns-cluster-name" className={styles.clusterName}>{conceptTitle(cluster.slug)}</span>
                     ) : null}
                   </button>
                 );

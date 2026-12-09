@@ -23,7 +23,8 @@ import {
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 
 import { settingPreference, type SettingPreference } from '../setting-preference';
-import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import type { SettingsCatalogEntry, SettingValueName } from './settings-catalog-entry';
+import { choiceName, switchName } from './value-names';
 
 /** One stored object behind several rows: each row owns some of its fields. */
 function fieldsPreference<K>(
@@ -38,6 +39,11 @@ function fieldsPreference<K>(
   };
 }
 
+/** A speed by its multiple, as its option reads. */
+function speedName(value: unknown): SettingValueName | null {
+  return typeof value === 'number' ? { key: 'nav.settingsMenu.mapSpeedOption', values: { speed: value } } : null;
+}
+
 export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'map-view',
@@ -50,6 +56,7 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: () => writeMapView(DEFAULT_MAP_VIEW),
       subscribe: subscribeToPreferenceChange,
     }),
+    valueName: choiceName('settingsGathered.mapView.viewOption'),
   },
   {
     id: 'hex-relief',
@@ -62,6 +69,7 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: () => writeHexRelief(DEFAULT_HEX_RELIEF),
       subscribe: subscribeToPreferenceChange,
     }),
+    valueName: switchName('settingsGathered.on', 'settingsGathered.off'),
   },
   {
     id: 'canvas-background',
@@ -73,6 +81,7 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: resetCanvasBackground,
       subscribe: subscribeToPreferenceChange,
     }),
+    valueName: choiceName('nav.settingsMenu.canvasBg'),
   },
   {
     id: 'pan-speed',
@@ -84,6 +93,7 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: resetMapDragSpeed,
       subscribe: subscribeToPreferenceChange,
     }),
+    valueName: speedName,
   },
   {
     id: 'zoom-speed',
@@ -95,6 +105,7 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: resetMapZoomSpeed,
       subscribe: subscribeToPreferenceChange,
     }),
+    valueName: speedName,
   },
   { id: 'index-default', section: 'map', labelKey: 'nav.settingsMenu.indexDefaultLabel' },
   {

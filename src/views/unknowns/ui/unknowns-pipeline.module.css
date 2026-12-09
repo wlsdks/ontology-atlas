@@ -15,7 +15,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 248px 300px;
   gap: 56px;
-  align-items: start;
+  /* The bins stand taller than a short field: the field and the agent meet them at their middle. */
+  align-items: center;
 }
 
 .flows {
@@ -26,6 +27,31 @@
 }
 
 /* The field */
+.fieldTop {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-tertiary);
+}
+
+.keyEntry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .fieldHead {
   display: flex;
   min-width: 0;
@@ -42,6 +68,7 @@
 
 .domains {
   --domain-column: 156px;
+  container: unknowns-field / inline-size;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -75,12 +102,38 @@
 
 .cluster {
   display: inline-flex;
-  flex-wrap: wrap;
   max-width: 100%;
-  gap: 2px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   padding: 2px;
   border-radius: var(--radius-micro);
   transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+.clusterDots {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+/* A concept's name under its dots; it never widens the cluster past a short measure. */
+.clusterName {
+  max-width: 10rem;
+  overflow: hidden;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  color: var(--color-text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Too narrow for names beside the dots: the dots stay, the names go first. */
+@container unknowns-field (max-width: 24rem) {
+  .clusterName {
+    display: none;
+  }
 }
 
 /* The ring is an outline, so it adds no shadow and takes no layout. */
@@ -104,17 +157,20 @@
   transition: background-color var(--motion-base) var(--motion-ease), border-color var(--motion-base) var(--motion-ease);
 }
 
-.dot[data-dot='batch'] {
+.dot[data-dot='batch'],
+.dot[data-key-dot='batch'] {
   border-color: var(--color-indigo-accent);
   background: var(--color-indigo-accent);
 }
 
-.dot[data-dot='aside'] {
+.dot[data-dot='aside'],
+.dot[data-key-dot='aside'] {
   border-style: dashed;
   border-color: var(--color-text-tertiary);
 }
 
-.dot[data-dot='flying'] {
+.dot[data-dot='flying'],
+.dot[data-key-dot='flying'] {
   border-color: var(--color-indigo-accent);
   background: radial-gradient(circle, var(--color-indigo-accent) 0 1.5px, transparent 2px);
 }
@@ -208,18 +264,23 @@
 .bins {
   position: relative;
   z-index: 1;
-  display: flex;
+  display: grid;
   min-width: 0;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bin {
-  min-width: 0;
-  padding: 10px 12px;
+  /* One height for the three, at least room for a head, a line and an action. */
+  grid-auto-rows: minmax(96px, 1fr);
+  overflow: hidden;
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-card);
   background: var(--color-canvas);
+}
+
+/* One list of three outcomes: rows parted by a line, not three cards. */
+.bin {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
   transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
 }
 
@@ -228,8 +289,8 @@
   background: var(--color-overlay-2);
 }
 
-.bin[data-zero='true'] {
-  border-style: dashed;
+.bin + .bin {
+  border-top: 1px solid var(--color-divider);
 }
 
 .binHead {
@@ -247,13 +308,13 @@
   outline-offset: 2px;
 }
 
-.marks {
+.binItem {
   display: flex;
-  min-height: 9px;
-  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
-  gap: 3px;
-  margin-top: 8px;
+  gap: 8px;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
 }
 
 .mark {
@@ -302,19 +363,6 @@
   min-width: 0;
 }
 
-.emptyFrame {
-  display: flex;
-  height: 260px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 28px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-card);
-  text-align: center;
-}
-
 @media (min-width: 1024px) {
   .work {
     min-height: 240px;
@@ -339,21 +387,15 @@
   }
 }
 
+/* Narrower, as beside an open dock: the field, the agent and the bins stay in one row, each slimmer. */
 @container unknowns-page (max-width: 1099.98px) {
   .pipe {
-    grid-template-columns: minmax(0, 1fr) 220px;
-    gap: 40px;
+    grid-template-columns: minmax(0, 1fr) 208px 232px;
+    gap: 32px;
   }
 
   .domains {
-    --domain-column: 128px;
-  }
-
-  .bins {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    --domain-column: 112px;
   }
 
   .work {
@@ -364,9 +406,17 @@
 
 @container unknowns-page (max-width: 719.98px) {
   .pipe,
-  .bins,
   .work {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bins {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bin + .bin {
+    border-top: 0;
+    border-left: 1px solid var(--color-divider);
   }
 
   .list {

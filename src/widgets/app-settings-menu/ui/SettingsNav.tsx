@@ -58,24 +58,28 @@ export function useSettingsSearchItems(): SettingsSearchItem[] {
 
 export function SettingsNav({
   shownSection,
+  changedSections,
   onSelect,
   searchField,
   heading,
   navRef,
 }: {
   shownSection: SettingsSectionId | null;
+  /** Sections holding a setting that differs from its default, each marked with a dot. */
+  changedSections: ReadonlySet<SettingsSectionId>;
   onSelect: (section: SettingsSectionId) => void;
   searchField: ReactNode;
   heading: ReactNode;
   navRef: Ref<HTMLElement>;
 }) {
   const t = useTranslations('nav.settingsMenu');
+  const sheet = useTranslations('settingsSheet');
   return (
     <nav
       ref={navRef}
       aria-label={t('title')}
       data-testid="app-settings-nav"
-      className="flex w-full shrink-0 flex-col gap-2 overflow-x-auto border-b border-[color:var(--color-border-soft)] p-2 sm:w-[11.25rem] sm:pt-6 sm:pb-1 sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-r"
+      className="flex w-full shrink-0 flex-col gap-2 overflow-x-auto border-b border-[color:var(--color-border-soft)] p-2 sm:w-[13.75rem] sm:pt-6 sm:pb-1 sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-r"
     >
       {heading}
       <div>{searchField}</div>
@@ -116,6 +120,12 @@ export function SettingsNav({
                     <Icon size={16} aria-hidden className="shrink-0" />
                   )}
                   <span className="min-w-0 text-left">{t(`section.${item}`)}</span>
+                  {changedSections.has(item) ? (
+                    <span data-testid={`app-settings-nav-changed-${item}`} className="ml-auto flex shrink-0 items-center pl-1">
+                      <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-text-secondary)]" />
+                      <span className="sr-only">{sheet('sectionChanged')}</span>
+                    </span>
+                  ) : null}
                 </button>
               );
             })}

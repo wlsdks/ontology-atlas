@@ -77,9 +77,9 @@ test.describe("unknowns screen", () => {
   test("lists every line in one list, For you first, and each figure brings its section's first line", async ({ page }) => {
     await openUnknowns(page, WITH_QUESTIONS);
     await expect(page.getByTestId("unknowns-section")).toHaveText([
-      /^For you to decide\s*3\s*2 concepts$/,
-      /^Needs a run\s*1\s*1 concept$/,
-      /^Not read yet\s*4\s*3 concepts$/,
+      /^For you to decide\s*2 concepts$/,
+      /^Needs a run\s*1 concept$/,
+      /^Not read yet\s*3 concepts$/,
     ]);
     await expect(page.getByRole("option")).toHaveCount(WITH_QUESTIONS.length);
 
@@ -181,6 +181,10 @@ test.describe("unknowns screen", () => {
 
     // Beside the agent the bins stand in a column, each fed by an outlet.
     await expect(page.getByTestId("unknowns-outlet")).toHaveCount(3);
+    // The key reads the dots from the real counts, and each bin shows its first line or a count of none.
+    await expect(page.getByTestId("unknowns-dot-key")).toHaveText(/^In the next read\s*3$/);
+    await expect(page.locator('[data-testid="unknowns-bin"][data-figure="settled"]')).toContainText("0");
+    await expect(page.locator('[data-testid="unknowns-bin"][data-figure="forYou"] [data-testid="unknowns-bin-note"]')).toHaveText("None yet");
 
     // Pressing a concept's cluster selects its first line and puts it first in the next read.
     await page.locator('[data-cluster="capabilities/invoice"]').click();
@@ -202,10 +206,14 @@ test.describe("unknowns screen", () => {
       "Settle what these documents say they do not know by reading the code. 3 lines are listed below.",
       { timeout: 30_000 },
     );
-    // The open dock narrows the page: the bins fold under the field and the outlets go.
-    await expect(page.getByTestId("unknowns-outlet")).toHaveCount(0);
+    // The open dock narrows the page, and the field, the agent and the bins still stand in one row.
+    await expect(page.getByTestId("unknowns-outlet")).toHaveCount(3);
+    const fieldBox = (await page.locator('[data-testid="unknowns-field"] [role="group"]').boundingBox())!;
     const nodeBox = (await page.getByTestId("unknowns-node").boundingBox())!;
-    const binBox = (await page.getByTestId("unknowns-bin").first().boundingBox())!;
-    expect(binBox.y).toBeGreaterThan(nodeBox.y + nodeBox.height);
+    const binBoxes = await Promise.all((await page.getByTestId("unknowns-bin").all()).map(async (bin) => (await bin.boundingBox())!));
+    expect(fieldBox.x + fieldBox.width).toBeLessThanOrEqual(nodeBox.x);
+    for (const box of binBoxes) expect(box.x).toBeGreaterThanOrEqual(nodeBox.x + nodeBox.width);
+    // The three bins share one height.
+    expect(new Set(binBoxes.map((box) => Math.round(box.height))).size).toBe(1);
   });
 });

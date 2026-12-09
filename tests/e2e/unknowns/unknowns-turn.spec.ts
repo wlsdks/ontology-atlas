@@ -98,7 +98,7 @@ test.describe("unknowns turns", () => {
     await expect(afterTurn).toContainText("Last read · 4 lines");
     await expect(afterTurn.getByRole("img", { name: "1 settled, 1 became questions, 1 need a run, 1 unchanged" })).toBeVisible();
     await expect(afterTurn.locator("[data-cell]")).toHaveCount(4);
-    // The lines the turn wrote are ringed in their bins; the settled bin counts the line it removed.
+    // Each bin shows the line the turn wrote there first, ringed; the settled bin counts the line it removed.
     await expect(page.locator('[data-testid="unknowns-bin"][data-figure="forYou"] [data-fresh="true"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="unknowns-bin"][data-figure="needsRun"] [data-fresh="true"]')).toHaveCount(1);
     await expect(page.locator('[data-testid="unknowns-bin"][data-figure="settled"]')).toContainText("1");

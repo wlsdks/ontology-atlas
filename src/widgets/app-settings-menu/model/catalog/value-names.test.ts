@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+
+import en from '../../../../../messages/en.json';
+import ko from '../../../../../messages/ko.json';
+import { CANVAS_BACKGROUNDS, GLYPH_SETS } from '@/shared/lib/preferences/canvas-appearance-preferences';
+import { MAP_SPEEDS } from '@/shared/lib/preferences/map-navigation-speed-preferences';
+import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
+
+import { SETTINGS_CATALOG, settingsEntryOf } from './index';
+import { choiceName, switchName, tableName } from './value-names';
+
+type Catalog = { [key: string]: string | Catalog };
+
+function hasKey(catalog: Catalog, key: string): boolean {
+  let node: string | Catalog | undefined = catalog;
+  for (const part of key.split('.')) node = typeof node === 'object' ? node[part] : undefined;
+  return typeof node === 'string';
+}
+
+/** Each value a named entry can hold, beyond its default. */
+const VALUES: Record<string, readonly unknown[]> = {
+  'launch-folder': ['several', 'last', 'ask'],
+  'view-mode': [true, false],
+  'type-size': TEXT_SIZES,
+  'concept-icons': GLYPH_SETS,
+  'map-view': ['flat', 'hex', '3d', 'neural'],
+  'hex-relief': [true, false],
+  'canvas-background': CANVAS_BACKGROUNDS,
+  'pan-speed': MAP_SPEEDS,
+  'zoom-speed': MAP_SPEEDS,
+  'workshop-arrange': ['folder', 'session'],
+  'workshop-read-sessions': [true, false],
+  'workshop-read-names': [true, false],
+  'workshop-read-pulse': [true, false],
+  'workshop-read-load': [true, false],
+  'compile-brain': ['agent', 'local'],
+  'frame-meter': [true, false],
+  'update-auto': ['on', 'off'],
+};
+
+describe('settings value names', () => {
+  it('name every value of every named entry, its default among them, with a message in en and ko', () => {
+    const named = SETTINGS_CATALOG.filter((entry) => entry.valueName);
+    expect(named.map((entry) => entry.id).sort()).toEqual(Object.keys(VALUES).sort());
+    for (const entry of named) {
+      expect(entry.preference?.value, `${entry.id} exposes its value`).toBeDefined();
+      for (const value of [entry.preference!.value!.fallback, ...VALUES[entry.id]!]) {
+        const name = entry.valueName!(value);
+        expect(name, `${entry.id} names ${String(value)}`).not.toBeNull();
+        expect(hasKey(en as unknown as Catalog, name!.key), `en ${name!.key}`).toBe(true);
+        expect(hasKey(ko as unknown as Catalog, name!.key), `ko ${name!.key}`).toBe(true);
+      }
+    }
+  });
+
+  it('names a speed by its multiple', () => {
+    expect(settingsEntryOf('zoom-speed')!.valueName!(1.5)).toEqual({ key: 'nav.settingsMenu.mapSpeedOption', values: { speed: 1.5 } });
+  });
+
+  it('gives no name to a value of the wrong shape', () => {
+    expect(choiceName('a')(1)).toBeNull();
+    expect(switchName('on', 'off')('on')).toBeNull();
+    expect(tableName({ on: 'yes' })('maybe')).toBeNull();
+  });
+});
