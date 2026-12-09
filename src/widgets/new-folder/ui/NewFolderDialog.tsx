@@ -7,6 +7,7 @@ import { Dialog } from '@/shared/ui/surfaces/dialog';
 import { useToast } from '@/shared/ui/toast/toast';
 
 import { useNewFolder } from '../model/use-new-folder';
+import { CodeExplainerDialog } from './CodeExplainerDialog';
 import { NewFolderSteps } from './NewFolderSteps';
 
 /**
@@ -45,6 +46,7 @@ export function NewFolderDialog({
           headerEnd={<CloseButton label={t('close')} onClick={onClose} className="-mt-1 -mr-1 flex-none" />}
         />
       </Dialog>
+      <CodeExplainerDialog open={flow.codeExplaining} onContinue={flow.chooseCode} onCancel={flow.cancelCode} />
       <BuildFromCodeConfirmDialog build={flow.codeProject} />
     </>
   );

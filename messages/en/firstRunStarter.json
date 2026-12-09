@@ -35,5 +35,14 @@
   "buildFromCodeSteppedUp": "That folder is an ontology folder, so Atlas used the code folder that contains it.",
   "buildFromCodeAtlasHoldsCode": "This code folder already has an atlas folder holding code, so a map cannot go there. Open the folder as it is, or rename that folder first.",
   "buildFromCodeSafety": "Your code is left alone; only this folder is new.",
-  "buildFromCodeSafetyReuse": "Nothing new is created; the existing folder is used as it is."
+  "buildFromCodeSafetyReuse": "Nothing new is created; the existing folder is used as it is.",
+  "codeExplainTitle": "Make a map from your code",
+  "codeExplainPick": "Your project",
+  "codeExplainPickNote": "Read only once picked",
+  "codeExplainFolder": "A new folder",
+  "codeExplainFolderNote": "Code stays as it is",
+  "codeExplainDraft": "Agent drafts concepts",
+  "codeExplainReview": "You review them",
+  "codeExplainTrust": "Files stay on this Mac; the agent's provider sees what it reads.",
+  "codeExplainContinue": "Continue"
 }

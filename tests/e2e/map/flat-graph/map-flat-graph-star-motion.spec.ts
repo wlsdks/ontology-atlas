@@ -52,11 +52,14 @@ const CAPTION_ROLES = new Set(["units", "status"]);
 /**
  * A crossing (name on name, name on a disc not its own, unbacked name on a grown dot) is excused in a
  * painted frame when at least one name of the pair has less ink than in the painted frame before, and
- * that pair's crossing run lasts at most this many painted frames in a row. So a name that starts to
- * fall when crossed and recovers once the two part is fine, as is a name on its way out; a name that
- * holds or gains ink while crossed is a defect in that frame; a longer run is a defect for all its
- * frames. The first frame of a run is not asked for falling ink: a name answers a mark that grew
- * into it in the frame after. Two copies of one concept's name trading sides follow the same rule.
+ * that pair's crossing run lasts at most this many painted frames in a row, or, where the map paints
+ * faster than 60 Hz, no longer than this many 60 Hz frames take. So a name that starts to fall when
+ * crossed and recovers once the two part is fine, as is a name on its way out; a name that holds or
+ * gains ink while crossed is a defect in that frame; a longer run is a defect for all its frames. The
+ * first frame of a run is not asked for falling ink: a name answers a mark that grew into it in the
+ * frame after. Two copies of one concept's name trading sides follow the same rule. A name leaves at
+ * its pace in time, not per frame: at 120 Hz one leaving from full ink is crossed for about fourteen
+ * painted frames, the seven a 60 Hz map paints in that time.
  */
 const CROSSING_RUN_FRAMES = 10;
 /** Ink below this is gone. */
@@ -206,8 +209,8 @@ function motionOf({ samples, pressAt }: { samples: Sample[]; pressAt: number }, 
     if (signature !== lastPainted) painted.push(sample);
     lastPainted = signature;
   }
-  /** Per painted frame from the press on, its crossings in each group, the standing ones left out. */
-  const judged: { at: string; crossings: Crossing[] }[] = [];
+  /** Per painted frame from the press on, its map frame time and its crossings in each group, the standing ones left out. */
+  const judged: { at: string; drawn: number; crossings: Crossing[] }[] = [];
   for (let i = 0; i < samples.length; i += 1) {
     const now = samples[i]!;
     const at = `${Math.round(now.t - pressAt)} ms, zoom ${now.zoom.toFixed(2)}`;
@@ -237,7 +240,7 @@ function motionOf({ samples, pressAt }: { samples: Sample[]; pressAt: number }, 
           else crossings.push(c);
         }
       }
-      judged.push({ at, crossings });
+      judged.push({ at, drawn: now.drawn, crossings });
       for (const pair of standing) if (!stillStanding.has(pair)) standing.delete(pair);
     }
     if (i === 0) continue;
@@ -297,7 +300,7 @@ function motionOf({ samples, pressAt }: { samples: Sample[]; pressAt: number }, 
     for (const c of judged[f]!.crossings) {
       if (!runStart.has(c.pair)) runStart.set(c.pair, f);
       const start = runStart.get(c.pair)!;
-      if (f - start + 1 > CROSSING_RUN_FRAMES) {
+      if (f - start + 1 > CROSSING_RUN_FRAMES && judged[f]!.drawn - judged[start]!.drawn > (CROSSING_RUN_FRAMES - 1) * FRAME_MS) {
         for (let g = start; g <= f; g += 1) for (const d of judged[g]!.crossings) if (d.pair === c.pair && !defects[g]!.includes(d)) defects[g]!.push(d);
       } else if (!c.falling && f > start) defects[f]!.push(c);
     }
