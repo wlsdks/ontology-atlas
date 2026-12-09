@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type RefObject } from "react";
 import { TEXT_SIZE_ROOT_PERCENT, useTextSize } from "@/shared/lib/preferences/text-size";
-import type { CellTextSize, MeasureText } from "../../model/composition-layout";
 
 /** The map fills the window below its top edge, down to this breath; never shorter than the floor. */
 const BOTTOM_BREATH_PX = 40;
@@ -75,7 +74,12 @@ export function useCompositionFrame(frameRef: RefObject<HTMLElement | null>): { 
   return frame;
 }
 
-/** The cell names' two type steps; the fallback is their value at a 16px root. */
+/** The two type steps text on the Overview is measured in. */
+type CellTextSize = "body" | "label";
+/** Width in pixels of `text` set in the page's font at `size`. */
+type MeasureText = (text: string, size: CellTextSize) => number;
+
+/** The two type steps; the fallback is their value at a 16px root. */
 const FONT_TOKEN: Record<CellTextSize, { name: string; fallbackPx: number }> = {
   body: { name: "--text-body", fallbackPx: 13 },
   label: { name: "--text-label", fallbackPx: 11.5 },
@@ -118,9 +122,9 @@ export function useRemScale(): number {
 }
 
 /**
- * Measures cell names in the page's own font with one cached canvas context, again once the web
- * font has loaded and whenever the reader's text size changes, so a fallback face or a stale size
- * never decides where a name breaks. Each (text, size) is measured once per font.
+ * Measures labels in the page's own font with one cached canvas context, again once the web font
+ * has loaded and whenever the reader's text size changes, so a fallback face or a stale size never
+ * decides where a label goes. Each (text, size) is measured once per font.
  */
 export function useNameMeasure(): MeasureText {
   const textSize = useTextSize();

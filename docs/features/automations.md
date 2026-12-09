@@ -194,15 +194,18 @@ drawn as its chain of blocks on a grid, left to right in the layer order Rust gi
 naming its kind and what it does; a Branch names its *Yes* and *No* and a For each its *Each* and
 *After* inside the block, beside where each way leaves, and lines run only through the gaps
 between columns and rows, so a line never crosses a block or a word. A chain wider than the
-column scrolls inside its frame, the cut side fading. Under it one sentence, composed from the
+column narrows its blocks until every column is in sight, and scrolls inside its frame, the cut
+side fading, only below the narrowest block; a block grows with the app's text size. Under it one sentence, composed from the
 sentence parts Rust gives, names the start, what is read, each AI step, each way of each branch
 and each thing made or sent, in the person's language. A refused file shows each refusal with
 the block and field it names, and its neighbours still draw. A folder with no automation yet
 shows the ready-made one that fits an organization folder (*After a meeting*) drawn large and the
 other five as small chains in cards of one height, each with its sentence and **Add to this
-folder**, which writes that file to `automations/<name>.md`: the page sends only the name, Rust
-holds the text, and a file already there is kept and the add refused with that said beside the
-button. One line says that Atlas does not run automations yet; there is no Run, switch or
+folder**, which writes that file to `automations/<name>.md`: the page sends only the name and
+the app's language, Rust holds the text, and a file already there is kept and the add refused
+with that said beside the button. With the app in Korean the six are the Korean files (titles,
+questions, AI step names and instructions in Korean); every other language reads the English
+ones. One line says that Atlas does not run automations yet; there is no Run, switch or
 schedule on this screen.
 
 ### The automation file
@@ -212,9 +215,10 @@ at the root of the opened folder, in an organization folder and in a codebase fo
 codebase folder keeps them there too, not under `.ontology-atlas/`, because that folder is this
 computer's state and ignored by Git, and an automation is shared and reviewed like any other
 file. The crate `automation-flow` reads and judges them, and the app's `list_automations` lists
-them; `ready_made_automations` answers the six ready-made files of an organization folder, built
-into the app and judged the same way (none yet for a codebase folder), and
-`add_ready_made_automation` writes one of them by name through the person's create-only writer.
+them; `ready_made_automations` answers the six ready-made files of an organization folder in
+the language of the app's locale, built into the app and judged the same way (none yet for a
+codebase folder), and `add_ready_made_automation` writes one of them by name through the
+person's create-only writer.
 Only the organization folder's screen shows them; the codebase folder's schedules above are
 unchanged.
 
@@ -379,4 +383,6 @@ of a block that does not run before the picking block in every run that reaches 
 break of the rules above. Each refusal
 names the block and the field. A refused file is listed with its refusals beside its valid
 neighbours. The six ready-made automations of an organization folder are in
-`templates/organization/automations/`.
+`templates/organization/automations/`, and in Korean in
+`templates/organization/ko/automations/`: the same blocks and lines with Korean words, which a
+test holds to the English ones.

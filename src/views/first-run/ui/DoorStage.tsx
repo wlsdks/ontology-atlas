@@ -7,9 +7,10 @@ import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { MAP_SUMMARY_KINDS, readVaultMapSummary, type MapSummaryKind } from '@/shared/lib/vault-folder/map-summary/map-summary';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { ORGANIZATION_GLYPH_TYPES, OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
+import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
 import type { DoorStarter } from './DoorStarterCards';
-import { codeScene, emptyScene, exampleScene, organizationScene, placeholderScene, summaryScene, type OrganizationNames } from './stage/door-scene';
+import { codeScene, emptyScene, exampleScene, organizationScene, placeholderScene, summaryScene, type OrganizationNames, type PanelRowInput } from './stage/door-scene';
 import { StageKindMark } from './stage/StageKindMark';
 import { DoorScene, type DoorSceneSpec } from './stage/DoorScene';
 
@@ -23,6 +24,8 @@ export interface DoorPreview {
   run: number;
   /** The name the creation step holds, written on the folder the picture unfolds. */
   folderName: string;
+  /** What an empty folder holds, as the creation step has it. */
+  holds: NewFolderHolds;
 }
 
 function KindLegend({ counts }: { counts: Record<MapSummaryKind, number> | null }) {
@@ -58,17 +61,37 @@ function TypeLegend() {
 
 type Compose = DoorSceneSpec['compose'];
 
-/** The picture a starter's preview draws; `organizationKey` holds the translated document names. */
-function previewComposer(starter: DoorStarter | null, folderName: string, organizationKey: string): Compose | null {
+/** The picture a starter's preview draws, from the rows its creation step would write; `organizationKey` holds the translated document names. */
+function previewComposer(starter: DoorStarter | null, rows: readonly PanelRowInput[], organizationKey: string): Compose | null {
   if (starter === 'code') return (width, height) => codeScene(width, height);
-  if (starter === 'empty') return (width, height) => emptyScene(folderName, width, height);
+  if (starter === 'empty') return (width, height) => emptyScene(rows, width, height);
   if (starter !== 'organization') return null;
   const values = organizationKey.split('\u0000');
   const names = Object.fromEntries(ORGANIZATION_NAMES.map((key, index) => [key, values[index]])) as unknown as OrganizationNames;
-  return (width, height) => organizationScene(folderName, names, width, height);
+  return (width, height) => organizationScene(rows, names, width, height);
 }
 
-const BADGE = 'shrink-0 rounded-micro border border-[color:var(--color-divider)] px-1.5 font-mono text-caption leading-caption text-[color:var(--color-text-quaternary)]';
+/** The creation step's folder as the stage's panel rows: the folder named as typed, each note in words. */
+function usePreviewRows(starter: DoorStarter | null, folderName: string, holds: NewFolderHolds): PanelRowInput[] {
+  const tNote = useTranslations('vaultSwitch.new.previewNote');
+  return useMemo(
+    () =>
+      starter === 'organization' || starter === 'empty'
+        ? folderPreviewRows(starter, holds).map((row) => ({
+            id: row.path || 'root',
+            text: row.depth === 0 ? `${folderName}/` : row.name,
+            depth: row.depth,
+            icon: row.icon,
+            written: row.written,
+            note: row.note ? tNote(row.note) : null,
+            holds: row.holds,
+          }))
+        : [],
+    [starter, folderName, holds, tNote],
+  );
+}
+
+const BADGE = 'shrink-0 rounded-micro border border-[color:var(--color-border-strong)] px-1.5 font-mono text-caption leading-caption text-[color:var(--color-text-tertiary)]';
 
 /** The stage's frame: caption over the drawing, legend and tip under it, the drawing filling the rest. */
 function StageFrame({
@@ -126,7 +149,8 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
   const organizationKey = ORGANIZATION_NAMES.map((key) => t(`preview.names.${key}`)).join('\u0000');
   const folderName = preview?.folderName ?? '';
   const starter = preview?.starter ?? null;
-  const composePreview = useMemo(() => previewComposer(starter, folderName, organizationKey), [starter, folderName, organizationKey]);
+  const previewRows = usePreviewRows(starter, folderName, preview?.holds ?? 'map');
+  const composePreview = useMemo(() => previewComposer(starter, previewRows, organizationKey), [starter, previewRows, organizationKey]);
 
   const summary = record?.mapSummary;
   const picture = useMemo(() => (summary ? readVaultMapSummary(summary) : null), [summary]);
@@ -151,12 +175,14 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
         header={
           <>
             <div className="grid gap-0.5">
-              <h2 id="door-stage-title" className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-                {t(`preview.${preview.starter}.title`)}
-              </h2>
+              <div className="flex items-center gap-2.5">
+                <h2 id="door-stage-title" className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+                  {t(`preview.${preview.starter}.title`)}
+                </h2>
+                <span className={BADGE}>{t('example.badge')}</span>
+              </div>
               <p className="break-keep text-label text-[color:var(--color-text-quaternary)]">{t(`preview.${preview.starter}.body`)}</p>
             </div>
-            <span className={BADGE}>{t('example.badge')}</span>
           </>
         }
         footer={preview.starter === 'organization' ? <TypeLegend /> : <KindLegend counts={null} />}
@@ -173,10 +199,12 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
         header={
           <>
             <div className="grid gap-0.5">
-              <h2 id="door-stage-title" className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('example.title')}</h2>
+              <div className="flex items-center gap-2.5">
+                <h2 id="door-stage-title" className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('example.title')}</h2>
+                <span className={BADGE}>{t('example.badge')}</span>
+              </div>
               <p className="break-keep text-label text-[color:var(--color-text-quaternary)]">{t('example.body')}</p>
             </div>
-            <span className={BADGE}>{t('example.badge')}</span>
           </>
         }
         footer={

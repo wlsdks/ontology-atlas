@@ -143,3 +143,22 @@ export function selectVisibleRows(rows: readonly ToCheckRow[], slots: number): T
   }
   return rows.filter((row) => taken.has(row));
 }
+
+export interface VisibleReasonGroup {
+  reason: ToCheckReason;
+  /** Concepts whose first reason this is, shown or not. */
+  total: number;
+  rows: ToCheckRow[];
+}
+
+/**
+ * The rows `selectVisibleRows` picks, under one header per reason in rank order; a reason none of
+ * whose rows fit keeps its header and count. O(rows).
+ */
+export function selectVisibleGroups(conceptRows: readonly ToCheckRow[], slots: number): VisibleReasonGroup[] {
+  const visible = new Set(selectVisibleRows(conceptRows, slots));
+  return TO_CHECK_REASONS.map((reason) => {
+    const ofReason = conceptRows.filter((row) => row.reason === reason);
+    return { reason, total: ofReason.length, rows: ofReason.filter((row) => visible.has(row)) };
+  }).filter((group) => group.total > 0);
+}

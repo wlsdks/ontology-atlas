@@ -25,7 +25,7 @@ function feed(overrides: Partial<AgentActivityFeed> = {}): AgentActivityFeed {
     lastAt: NOW - 5 * 60_000,
     agentName: null,
     work: {
-      mode: 'completed',
+      mode: 'recent-write',
       agentName: null,
       rawAgentName: null,
       phase: null,
@@ -167,12 +167,6 @@ describe("AgentActivityChip", () => {
     expect(screen.getByTestId("agent-activity-status")).not.toHaveTextContent('작업 중');
   });
 
-  it("keeps the normalized name after going quiet: 'Codex · last work N minutes ago'", () => {
-    renderChip({ writing: false, agentName: "Codex", work: { ...feed().work, agentName: 'Codex' } });
-    const status = screen.getByTestId("agent-activity-status");
-    expect(status.textContent).toMatch(/^Codex · 마지막 작업/);
-  });
-
   it("shows only the state without a name when the name is unknown, inventing nothing", () => {
     renderChip({
       writing: true,
@@ -182,11 +176,15 @@ describe("AgentActivityChip", () => {
     expect(screen.getByTestId("agent-activity-status")).toHaveTextContent(/^편집 중$/);
   });
 
-  it("says the last work time when quiet, and never writes 'connected'", () => {
-    renderChip({ writing: false });
-    const status = screen.getByTestId("agent-activity-status");
-    expect(status.textContent).toMatch(/마지막 작업/);
-    expect(status.textContent).not.toMatch(/연결/);
+  it("reads as the agent entry once the work has completed: finished work is the bell's, not a status", () => {
+    mocks.feed = feed({ agentName: "Codex", work: { ...feed().work, mode: "completed", agentName: "Codex" } });
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <AgentActivityChip conversation={(form) => <button type="button" data-testid="conversation" data-form={form} />} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByTestId("agent-activity-status-trigger")).toBeNull();
+    expect(screen.getByTestId("conversation")).toHaveAttribute("data-form", "entry");
   });
 
   it("makes no link when the target is not on the map, showing only the state without a target", () => {
@@ -296,7 +294,7 @@ describe("AgentActivityChip", () => {
     expect(screen.getByTestId("agent-activity-status")).toHaveTextContent("Claude Code · 편집 중");
   });
 
-  it("folds the status into a dot and elapsed time when the toolbar is narrow, leaving the sentence for assistive technology", () => {
+  it("folds the status into a dot and the agent's name when the toolbar is narrow, leaving the sentence for assistive technology", () => {
     mocks.feed = feed({ writing: true, agentName: "Codex", work: { ...feed().work, mode: "live", agentName: "Codex", phase: "planning", startedAt: NOW - 6_000 } });
     render(
       <IntlProvider locale="ko" messages={koMessages}>
@@ -306,7 +304,8 @@ describe("AgentActivityChip", () => {
     const status = screen.getByTestId("agent-activity-status-trigger");
     expect(status).toHaveAttribute("data-status-fold", "compact");
     expect(screen.getByTestId("agent-activity-status").className).toMatch(/\bsr-only\b/);
-    expect(screen.getByTestId("agent-activity-elapsed")).toHaveTextContent("6초");
+    expect(screen.getByTestId("agent-activity-folded-name")).toHaveTextContent("Codex");
+    expect(screen.getByTestId("agent-activity-elapsed").className).toMatch(/\bhidden\b/);
   });
 
   it("attaches the unread result count to the bell", () => {
@@ -425,16 +424,47 @@ describe("AgentActivityChip", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("keeps the leading agent segment in its group when there is nothing else to show", () => {
+  const conversation = (form: "entry" | "caret") => (
+    <button type="button" data-testid="conversation" data-form={form}>{form === "entry" ? "에이전트" : "▾"}</button>
+  );
+
+  it("keeps the agent entry in its group when there is nothing else to show", () => {
     mocks.feed = feed({ showStatus: false, notifications: [] });
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <AgentActivityChip leading={<button type="button">에이전트</button>} groupLabel="에이전트 활동" />
+        <AgentActivityChip conversation={conversation} groupLabel="에이전트 활동" />
       </IntlProvider>,
     );
     const group = screen.getByRole("group", { name: "에이전트 활동" });
     expect(group).toContainElement(screen.getByRole("button", { name: "에이전트" }));
     expect(screen.queryByTestId("agent-activity-dock")).toBeNull();
+  });
+
+  it("names a running session once: the status, then its caret into the conversation, never a second Agent button", () => {
+    mocks.feed = feed({ writing: true, agentName: "Claude Code", work: { ...feed().work, mode: "live", agentName: "Claude Code", phase: "editing" } });
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <AgentActivityChip conversation={conversation} groupLabel="에이전트 활동" />
+      </IntlProvider>,
+    );
+    const ways = screen.getAllByTestId("conversation");
+    expect(ways.map((way) => way.dataset.form)).toEqual(["caret"]);
+    const status = screen.getByTestId("agent-activity-status-trigger");
+    expect(status.nextElementSibling ?? status.parentElement?.nextElementSibling).toBe(ways[0]);
+    expect(screen.getByTestId("agent-activity-folded-name")).toHaveTextContent("Claude Code");
+  });
+
+  it("offers the entry before the bell when no status shows", () => {
+    mocks.feed = feed({ showStatus: false, notifications: [{ id: "a", kind: "task-start", at: NOW - 1000, node: null }] });
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <AgentActivityChip conversation={conversation} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByTestId("agent-activity-status-trigger")).toBeNull();
+    expect(screen.getAllByTestId("conversation").map((way) => way.dataset.form)).toEqual(["entry"]);
+    const order = [...document.querySelectorAll('[data-testid="conversation"], [data-testid="agent-activity-bell"]')].map((element) => element.getAttribute("data-testid"));
+    expect(order).toEqual(["conversation", "agent-activity-bell"]);
   });
 
   it("keeps only the bell when display is off but a notification exists", () => {

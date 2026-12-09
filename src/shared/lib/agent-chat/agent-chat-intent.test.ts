@@ -16,14 +16,14 @@ describe('agent chat intent', () => {
 
     requestAgentChat('claude-acp');
 
-    expect(listener).toHaveBeenCalledWith('claude-acp', null, null);
+    expect(listener).toHaveBeenCalledWith('claude-acp', null, null, 'send');
     unsubscribe();
   });
 
   it('carries one runtime across a destination change and consumes it once', () => {
     queueAgentChatIntent('codex');
 
-    expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: 'codex', prompt: null, vaultRoot: null });
+    expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: 'codex', prompt: null, vaultRoot: null, mode: 'send' });
     expect(consumeQueuedAgentChatIntent()).toBeUndefined();
   });
 
@@ -31,7 +31,7 @@ describe('agent chat intent', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeAgentChatIntent(listener);
     requestAgentChat('claude-acp', 'Build a first ontology for /repo.');
-    expect(listener).toHaveBeenCalledWith('claude-acp', 'Build a first ontology for /repo.', null);
+    expect(listener).toHaveBeenCalledWith('claude-acp', 'Build a first ontology for /repo.', null, 'send');
     unsubscribe();
 
     queueAgentChatIntent('codex', 'Build a first ontology for /repo.');
@@ -39,6 +39,7 @@ describe('agent chat intent', () => {
       runtimeId: 'codex',
       prompt: 'Build a first ontology for /repo.',
       vaultRoot: null,
+      mode: 'send',
     });
   });
 
@@ -46,7 +47,7 @@ describe('agent chat intent', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeAgentChatIntent(listener);
     requestAgentChat(null, 'Build a first map of /repo.', '/repo/atlas');
-    expect(listener).toHaveBeenCalledWith(null, 'Build a first map of /repo.', '/repo/atlas');
+    expect(listener).toHaveBeenCalledWith(null, 'Build a first map of /repo.', '/repo/atlas', 'send');
     unsubscribe();
 
     queueAgentChatIntent(null, 'Build a first map of /repo.', '/repo/atlas');
@@ -59,11 +60,27 @@ describe('agent chat intent', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeAgentChatIntent(listener);
     requestAgentChat('claude-acp', '   ');
-    expect(listener).toHaveBeenCalledWith('claude-acp', null, null);
+    expect(listener).toHaveBeenCalledWith('claude-acp', null, null, 'send');
     unsubscribe();
 
     queueAgentChatIntent('codex', '   ');
-    expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: 'codex', prompt: null, vaultRoot: null });
+    expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: 'codex', prompt: null, vaultRoot: null, mode: 'send' });
+  });
+
+  it('carries a draft request, live and across a destination change, and reads anything else as send', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeAgentChatIntent(listener);
+    requestAgentChat(null, 'Restore the hook script.', '/repo/atlas', 'draft');
+    expect(listener).toHaveBeenCalledWith(null, 'Restore the hook script.', '/repo/atlas', 'draft');
+    unsubscribe();
+
+    queueAgentChatIntent(null, 'Restore the hook script.', '/repo/atlas', 'draft');
+    expect(consumeQueuedAgentChatIntent()?.mode).toBe('draft');
+    window.sessionStorage.setItem(
+      'ontology-atlas:agent-chat-intent:pending',
+      JSON.stringify({ runtimeId: null, prompt: 'Restore the hook script.', mode: 'later' }),
+    );
+    expect(consumeQueuedAgentChatIntent()?.mode).toBe('send');
   });
 
   it('drops malformed queued data instead of opening an invented runtime', () => {

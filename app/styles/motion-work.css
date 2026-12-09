@@ -238,6 +238,54 @@
     animation: motionSheetScan calc(var(--motion-settle) * 6) var(--motion-ease) infinite;
   }
 
+  /* A Git transfer: one state mark travels its lane while the transfer runs. The rail spans the
+     lane's travel, so its own width is the distance. */
+  /* The mark appears at the lane's far end, crosses at an even pace and fades at the near end, so
+     the loop's restart is never seen as a jump back. */
+  @keyframes motionGitPacketIn {
+    0% {
+      opacity: 0;
+      transform: translateX(100%);
+    }
+    12% {
+      opacity: 1;
+    }
+    88% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(0);
+    }
+  }
+
+  .motion-git-packet {
+    animation: motionGitPacketIn calc(var(--motion-expressive) * 3) linear infinite;
+  }
+
+  /* Outbound runs the other way with its own keyframes: a reversed run would also reverse the
+     fades and read as a rewound entrance. */
+  @keyframes motionGitPacketOut {
+    0% {
+      opacity: 0;
+      transform: translateX(0);
+    }
+    12% {
+      opacity: 1;
+    }
+    88% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(100%);
+    }
+  }
+
+  .motion-git-packet[data-direction="outbound"] {
+    animation-name: motionGitPacketOut;
+  }
+
   /* Table rows glide by script (`useRowMotion`); one that leaves fades on the exit ease and a new
      one fades in. `transform` carries the 4px rise, `translate` the row's place. */
   @keyframes motionRowIn {
@@ -299,6 +347,13 @@
     .motion-row-out,
     .motion-row-collapse-out {
       animation-duration: var(--motion-fast) !important;
+    }
+
+    /* The mark rests mid-lane; the pressed button's words carry the state. */
+    .motion-git-packet {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: translateX(50%) !important;
     }
 
     .motion-work-spin,

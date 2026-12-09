@@ -48,7 +48,7 @@ const SIZES: Array<[number, number]> = [[1280, 800]];
 async function openGit(page: Page) {
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
-  await expect(page.getByTestId("atlas-git-location")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("atlas-git-track")).toBeVisible({ timeout: 60_000 });
   // While the route crossfade runs, the page is a snapshot and a hit test lands on the shell, not
   // on the new page's controls.
   await expect(page.locator("html.route-crossfade")).toHaveCount(0);
@@ -101,56 +101,38 @@ for (const [width, height] of SIZES) {
     expect(geometry.startLine, "the reader's text starts on the card's line").toBeLessThanOrEqual(1);
     expect(geometry.hits, "the changed line is uncovered along its width").toEqual([true, true, true]);
     expect(geometry.overflowX).toBeLessThanOrEqual(0);
-    // The restore door still closes what was just read.
-    await expect(page.getByTestId("atlas-git-document-history").getByTestId("atlas-git-restore")).toBeVisible();
+    // The restore door for what was just read stays on screen.
+    await expect(page.getByTestId("atlas-git-restore").first()).toBeVisible();
   });
 
-  test(`a saved origin offers its first send in the header and the dock (${width}x${height})`, async ({ page }) => {
+  test(`a saved origin offers its first send on the track's Push lane (${width}x${height})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installDesktopRailRuntime(page, {}, undefined, {
       gitStatus: { upstream: null, ahead: null, behind: null, hasOrigin: true },
     });
     await openGit(page);
-    const location = page.getByTestId("atlas-git-location");
-    await expect(location.getByTestId("atlas-git-remote-state")).toHaveAttribute("data-remote-state", "never-sent");
-    await expect(location).not.toContainText("No remote repository yet");
-    const firstSend = location.getByTestId("atlas-git-remote-push");
+    const plate = page.getByTestId("atlas-git-remote-state");
+    await expect(plate).toHaveAttribute("data-remote-state", "never-sent");
+    await expect(plate).not.toContainText("No remote repository yet");
+    // No door to the address form, which would rewrite the saved origin.
+    await expect(page.getByTestId("atlas-git-remote-toggle")).toHaveCount(0);
+    const firstSend = page.getByTestId("atlas-git-remote-push");
     await expect(firstSend).toBeVisible();
 
-    const header = await page.evaluate(() => {
-      const line = document.querySelector('[data-testid="atlas-git-location"]') as HTMLElement;
-      const title = document.querySelector("h1")!.getBoundingClientRect();
-      const l = line.getBoundingClientRect();
-      const controls = [...line.querySelectorAll("button")].map((button) => {
-        const r = button.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return { h: Math.round(r.height), top: Math.round(r.top), font: getComputedStyle(button).fontSize, onTop: !!hit && button.contains(hit) };
-      });
+    const control = await firstSend.evaluate((button) => {
+      const r = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return {
-        controls,
-        overTitle: !(l.right <= title.left || l.left >= title.right || l.bottom <= title.top || l.top >= title.bottom),
-        inside: l.right <= window.innerWidth,
+        h: r.height,
+        onTop: !!hit && button.contains(hit),
+        inside: r.right <= window.innerWidth,
         overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
-    // The first send is the row's one control: no door to the address form, which would rewrite
-    // the saved origin.
-    expect(header.controls).toHaveLength(1);
-    expect(header.controls.every((c) => c.h >= 24 && c.onTop)).toBe(true);
-    expect(header.overTitle).toBe(false);
-    expect(header.inside).toBe(true);
-    expect(header.overflowX).toBeLessThanOrEqual(0);
-
-    // The dock's last line names the same next step, with a pressable door.
-    const door = page.getByTestId("atlas-git-dock-send-branch");
-    await expect(door).toBeVisible();
-    const doorHit = await door.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return { h: r.height, onTop: !!hit && el.contains(hit) };
-    });
-    expect(doorHit.h).toBeGreaterThanOrEqual(24);
-    expect(doorHit.onTop).toBe(true);
+    expect(control.h).toBeGreaterThanOrEqual(24);
+    expect(control.onTop).toBe(true);
+    expect(control.inside).toBe(true);
+    expect(control.overflowX).toBeLessThanOrEqual(0);
 
     // The hint opens under the button that owns it and names the command it runs.
     await firstSend.focus();

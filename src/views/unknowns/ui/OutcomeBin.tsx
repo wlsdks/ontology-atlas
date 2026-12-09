@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
-import { StateMark, type StateShape } from './state-marks';
+import { StateMark, type StateShape } from '@/shared/ui/marks/state-mark';
 import styles from './unknowns-pipeline.module.css';
 
 /** The line a bin shows for itself: the first in its list, or the first the last turn wrote there. */

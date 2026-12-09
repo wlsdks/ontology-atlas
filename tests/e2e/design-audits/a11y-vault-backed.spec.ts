@@ -159,7 +159,7 @@ const STATES: readonly VaultState[] = [
   {
     name: "Project detail: composition map",
     url: "/ko/project/fallback/?slug=storefront",
-    evidence: '[data-testid="project-detail-treemap"]',
+    evidence: '[data-testid="project-detail-map"]',
   },
   {
     // The old ratchet measured an **empty screen without even a `<main>`** here.

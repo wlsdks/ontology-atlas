@@ -9,7 +9,7 @@ import { dotState, type DotState, type FieldDots } from '../model/field-dots';
 import { namesClusters, type FieldRow } from '../model/unknowns-field';
 import type { UnknownFigure } from '../model/unknown-figures';
 import { unknownKey } from '../model/unknown-figures';
-import { StateMark } from './state-marks';
+import { StateMark } from '@/shared/ui/marks/state-mark';
 import styles from './unknowns-pipeline.module.css';
 
 /** A dashed domain glyph for the concepts no domain holds. */

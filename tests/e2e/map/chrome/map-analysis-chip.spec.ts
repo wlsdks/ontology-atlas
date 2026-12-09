@@ -11,7 +11,7 @@ import { waitForAnimationsDone, waitForBoxStill } from "../../settle";
  * `.ontology-atlas/map-analysis.jsonl`. Each row of the spec's States table
  * (`docs/specs/2026-11-24-map-analysis-record.md`) is proven in `map-analysis-chip.test.ts`, and a
  * label that never blinks as lines arrive in `use-map-analysis-chip.test.tsx`; here a person opens
- * the panel, watches the share move, and the chip covers no control.
+ * the panel, watches the count move, and the fact in the legend covers no control.
  */
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -76,13 +76,12 @@ test.describe("the map analysis chip", () => {
     await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record(...analyses) });
 
     await expect(chip(page)).toHaveAttribute("data-pill", "full");
-    await expect(trigger(page)).toContainText("62%");
-    await expect(trigger(page)).toContainText("7");
+    await expect(trigger(page)).toContainText(/62\s*\/ 100/);
     await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
     await page.mouse.move(0, 0);
     await waitForAnimationsDone(chip(page));
-    // The fact is ink, not a box: its open look is the lifted ink and the underline.
-    const surfaceOf = () => trigger(page).evaluate((button) => `${getComputedStyle(button).color} ${getComputedStyle(button).textDecorationLine}`);
+    // The fact is a segment of the legend: its open look is the segment's active surface.
+    const surfaceOf = () => trigger(page).evaluate((button) => `${getComputedStyle(button).color} ${getComputedStyle(button).backgroundColor}`);
     const resting = await surfaceOf();
 
     await trigger(page).click();
@@ -106,11 +105,11 @@ test.describe("the map analysis chip", () => {
 
   test("moves the share from the value last drawn when the note's line changes", async ({ page }) => {
     await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) });
-    await expect(trigger(page)).toContainText("62%");
+    await expect(trigger(page)).toContainText(/62\s*\//);
     await waitForAnimationsDone(chip(page));
 
     await page.evaluate(() => {
-      const percentOf = () => Number(/(\d+)%/.exec(document.querySelector('[data-testid="map-analysis-chip-trigger"]')?.textContent ?? "")?.[1]);
+      const percentOf = () => Number(/(\d+)\s*\//.exec(document.querySelector('[data-testid="map-analysis-chip-trigger"]')?.textContent ?? "")?.[1]);
       const samples: Array<{ at: number; percent: number }> = [];
       const sample = (at: number) => {
         samples.push({ at, percent: percentOf() });
@@ -123,7 +122,7 @@ test.describe("the map analysis chip", () => {
     await writeDesktopFile(page, "storefront.md", note.replace("38 of 100 abilities", "10 of 100 abilities"));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
-    await expect(trigger(page)).toContainText("90%", { timeout: 30_000 });
+    await expect(trigger(page)).toContainText(/90\s*\//, { timeout: 30_000 });
     const samples = await page.evaluate(() => (window as unknown as { __shareSamples: Array<{ at: number; percent: number }> }).__shareSamples);
     const moving = samples.filter((entry, index) => index > 0 && entry.percent !== samples[index - 1]!.percent);
     const percents = samples.map((entry) => entry.percent);
@@ -185,7 +184,7 @@ test.describe("the map analysis chip", () => {
       await waitForBoxStill(chip(page));
       await waitForAnimationsDone(chip(page));
       // Where it has no room the fact steps out whole (into the folder popover), never clipped.
-      if ((await chip(page).getAttribute("data-fact-fit")) === "hidden") continue;
+      if ((await page.getByTestId("map-legend").getAttribute("data-coverage-shown")) !== "true") continue;
       await expect(trigger(page)).toBeVisible();
       const covered = await coverage(page);
       expect(covered.hidden, `another surface covers the chip at ${size.width}x${size.height}`).toEqual([]);
@@ -197,7 +196,7 @@ test.describe("the map analysis chip", () => {
     await expect(dock).toHaveAttribute("data-agent-panel-state", "open");
     await waitForBoxStill(dock);
     await waitForAnimationsDone(chip(page));
-    if ((await chip(page).getAttribute("data-fact-fit")) === "hidden") return;
+    if ((await page.getByTestId("map-legend").getAttribute("data-coverage-shown")) !== "true") return;
     const covered = await coverage(page);
     expect(covered.hidden, "another surface covers the chip").toEqual([]);
     expect(covered.overlapping, "the chip overlaps a control").toEqual([]);

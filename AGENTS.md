@@ -132,8 +132,8 @@ isolated style, lint, and fixtures without meaning changes skip the sync.
 Keep the owner document current: public behavior in `README.md` and
 `docs/FEATURES.md`; architecture/routes in `docs/ARCHITECTURE.md`; the MCP
 contract in its README. Authored prose is English; `display_ko`,
-`templates/starter-vault/ko/**`, `README.{ko,ja,zh}.md` and `docs-i18n/guide/**`
-are localized data.
+`templates/*/ko/**`, `README.{ko,ja,zh}.md` and `docs-i18n/guide/**` are
+localized data.
 Never edit frozen history (`docs/records/README.md`); never edit or stage
 generated `src/entities/docs-vault/data/` or `public/docs-vault/`, which
 `pnpm docs-vault:build` writes.

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
-import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, summaryScene, type ScenePicture } from './door-scene';
+import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
+
+import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, summaryScene, type PanelRowInput, type ScenePicture } from './door-scene';
 
 const BOXES = [
   [536, 468],
@@ -16,6 +18,14 @@ const NAMES = {
   customer: 'Customer', operations: 'Operations', operationsHead: 'Operations head', orderClerk: 'Order clerk', orderLedger: 'Order ledger',
   orderIntake: 'Order intake', lateOrders: 'Late orders', weeklyCounts: 'Weekly counts', shipFast: 'Ship in two days',
 };
+
+/** The creation step's rows as the stage receives them, notes in English. */
+function previewRows(kind: 'organization' | 'empty', folderName: string, holds: NewFolderHolds = 'map'): PanelRowInput[] {
+  return folderPreviewRows(kind, holds).map((row) => ({
+    id: row.path || 'root', text: row.depth === 0 ? `${folderName}/` : row.name, depth: row.depth, icon: row.icon,
+    written: row.written, note: row.note, holds: row.holds,
+  }));
+}
 
 function shopSummary() {
   const docs: MapSummaryDoc[] = [{ slug: 'project', frontmatter: { kind: 'project', domains: ['domains/a', 'domains/b'] } }];
@@ -31,8 +41,10 @@ const SCENES: Record<string, (width: number, height: number) => ScenePicture> = 
   summary: (width, height) => summaryScene(shopSummary(), width, height),
   placeholder: (width, height) => placeholderScene(85, width, height),
   code: (width, height) => codeScene(width, height),
-  organization: (width, height) => organizationScene('customer-organization', NAMES, width, height),
-  empty: (width, height) => emptyScene('my-ontology', width, height),
+  organization: (width, height) => organizationScene(previewRows('organization', 'customer-organization'), NAMES, width, height),
+  longName: (width, height) => organizationScene(previewRows('organization', 'customer-organization-claims-onboarding-2026'), NAMES, width, height),
+  empty: (width, height) => emptyScene(previewRows('empty', 'my-ontology'), width, height),
+  wiki: (width, height) => emptyScene(previewRows('empty', 'my-ontology', 'wiki'), width, height),
 };
 
 describe('the door stage pictures', () => {
@@ -142,7 +154,7 @@ describe('the door stage pictures', () => {
   });
 
   it('shows every organization document type once its folder unfolds', () => {
-    const picture = organizationScene('acme', NAMES, 928, 748);
+    const picture = organizationScene(previewRows('organization', 'acme'), NAMES, 928, 748);
     expect(new Set(picture.nodes.map((node) => node.shape))).toEqual(new Set(['unit', 'role', 'system', 'work', 'decision', 'commitment', 'goal']));
   });
 
@@ -160,8 +172,19 @@ describe('the door stage pictures', () => {
     expect(emoji).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u);
   });
 
-  it('sizes a preview panel to its widest row, keeping the written mark clear of the text', () => {
-    const picture = emptyScene('my-ontology', 928, 748);
-    expect(picture.rows.find((row) => row.id === 'capability')!.text).toBe('example-capability.md');
+  it('sizes a preview panel to its widest row, lets a long folder name widen it only a little, and shows notes only where they fit', () => {
+    const picture = emptyScene(previewRows('empty', 'my-ontology'), 928, 748);
+    expect(picture.rows.find((row) => row.id === 'capabilities/example-capability.md')!.text).toBe('example-capability.md');
+    expect(picture.rows.some((row) => row.note)).toBe(true);
+    expect(emptyScene(previewRows('empty', 'my-ontology'), 536, 512).rows.every((row) => row.note === null)).toBe(true);
+    const long = organizationScene(previewRows('organization', 'a'.repeat(60)), NAMES, 928, 748);
+    expect(long.panel!.width).toBe(organizationScene(previewRows('organization', 'b'.repeat(90)), NAMES, 928, 748).panel!.width);
+    expect(long.rows[0].text.endsWith('…/')).toBe(true);
+  });
+
+  it('leaves every place vacant for a folder that holds no starter concept', () => {
+    const picture = emptyScene(previewRows('empty', 'notes', 'wiki'), 928, 748);
+    expect(picture.nodes.every((node) => node.ghost && node.label === null)).toBe(true);
+    expect(picture.leads).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { controlClass } from "@/shared/ui";
+import { StateMark, type StateShape } from "@/shared/ui/marks/state-mark";
 import type { GitCommitInfo } from "@/shared/lib/git/tauri-git";
 import {
   DOCUMENT_HISTORY_PREVIEW,
@@ -22,6 +23,7 @@ export function DocumentHistory({
   whenOf,
   stepTitleOf,
   onJump,
+  markOf,
   action = null,
 }: {
   t: CopyTranslate;
@@ -36,9 +38,16 @@ export function DocumentHistory({
   whenOf: (isoTime: string) => string;
   stepTitleOf: (commit: GitCommitInfo) => string;
   onJump: (hash: string) => void;
+  /**
+   * Where each commit lives (half: only here, check: shared, dot: not known), drawn on the row's
+   * spine with its words for a screen reader and on hover.
+   */
+  markOf?: (hash: string) => StateShape;
   action?: React.ReactNode;
 }) {
   const { rows, older } = useDocumentHistoryRows(vaultPath, path);
+  const markText = (shape: StateShape) =>
+    shape === "half" ? t("track.unpushedState") : shape === "check" ? t("track.sharedState") : t("track.unpushedUnknown");
   const others = useMemo(() => (rows ?? []).filter((commit) => commit.hash !== currentHash), [rows, currentHash]);
   const [expanded, setExpanded] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
@@ -102,15 +111,34 @@ export function DocumentHistory({
                   tone: "secondary",
                   hoverInk: "strong",
                   hoverSurface: "lift",
-                  className: "grid w-full grid-cols-[var(--git-when-w)_minmax(0,1fr)] items-center gap-3 rounded-none px-0",
+                  className: markOf
+                    ? "grid w-full grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2 rounded-none px-0"
+                    : "grid w-full grid-cols-[var(--git-when-w)_minmax(0,1fr)] items-center gap-3 rounded-none px-0",
                 })}
               >
-                <span className="truncate text-label tabular-nums text-[color:var(--color-text-tertiary)]">
-                  {whenOf(commit.isoTime)}
-                </span>
-                <span className="min-w-0 truncate text-body" title={commit.subject}>
-                  {stepTitleOf(commit)}
-                </span>
+                {markOf ? (
+                  <>
+                    <span className="grid place-items-center" title={markText(markOf(commit.hash))}>
+                      <StateMark shape={markOf(commit.hash)} />
+                      <span className="sr-only">{markText(markOf(commit.hash))}</span>
+                    </span>
+                    <span className="min-w-0 truncate text-body" title={commit.subject}>
+                      {stepTitleOf(commit)}
+                    </span>
+                    <span className="text-label whitespace-nowrap text-[color:var(--color-text-tertiary)] tabular-nums">
+                      {whenOf(commit.isoTime)}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="truncate text-label tabular-nums text-[color:var(--color-text-tertiary)]">
+                      {whenOf(commit.isoTime)}
+                    </span>
+                    <span className="min-w-0 truncate text-body" title={commit.subject}>
+                      {stepTitleOf(commit)}
+                    </span>
+                  </>
+                )}
               </button>
             </li>
           ))}

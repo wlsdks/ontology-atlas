@@ -214,6 +214,15 @@
   @media (max-width: 767px) {
     :root {
       --topology-index-width: calc(100vw - 2 * var(--topology-index-inset));
+      /* The sheet has no legend below it: the legend surface is drawn from `md`. */
+      --topology-index-legend-reserve: 0px;
+    }
+  }
+
+  /* The Git track's lanes drop their captions below 1280, so a lane needs only the action. */
+  @media (max-width: 1279.98px) {
+    :root {
+      --git-lane-h: 64px;
     }
   }
 
