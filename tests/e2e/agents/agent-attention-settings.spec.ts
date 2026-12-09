@@ -10,7 +10,8 @@ import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 
 interface AttentionStub {
   platform: "macos" | "windows";
-  notifications: "granted" | "denied" | "prompt";
+  /** Whether the notification part loaded; the app reads no system permission. */
+  notifications: "available" | "unavailable";
   /** The notification command fails, as a missing plugin would. */
   refuseNotify?: boolean;
 }
@@ -29,7 +30,6 @@ async function openNotifications(page: Page, stub: AttentionStub) {
       if (!command.startsWith("attention_")) return harness(command, args);
       calls.push({ command, args });
       if (command === "attention_readiness") return Promise.resolve({ platform: answers.platform, notifications: answers.notifications });
-      if (command === "attention_allow_notifications") return Promise.resolve(answers.notifications === "denied" ? "denied" : "granted");
       if (command === "attention_notify") return answers.refuseNotify ? Promise.reject(new Error("plugin missing")) : Promise.resolve(null);
       if (command === "attention_window_focused") return Promise.resolve(true);
       return Promise.resolve(null);
@@ -51,36 +51,49 @@ const attentionCalls = (page: Page) =>
 const row = (page: Page, id: string) => page.getByTestId(`app-settings-${id}`);
 
 test.describe("when Atlas is in the background", () => {
-  test("draws every moment and delivery on, and asks the system nothing until a press", async ({ page }) => {
-    await openNotifications(page, { platform: "macos", notifications: "prompt" });
+  test("draws every moment and delivery on, and sends nothing until a press", async ({ page }) => {
+    await openNotifications(page, { platform: "macos", notifications: "available" });
     for (const id of ["attention-waiting", "attention-finished", "attention-failed", "attention-system-notification", "attention-dock"]) {
       await expect(row(page, id).getByRole("radio", { name: "On" })).toHaveAttribute("aria-checked", "true");
     }
     await expect(row(page, "attention-dock")).toContainText("Dock bounce");
-    await expect(row(page, "attention-system-notification")).toContainText("asks once");
-    expect((await attentionCalls(page)).map((call) => call.command)).not.toContain("attention_allow_notifications");
+    await expect(row(page, "attention-system-notification")).toContainText("follow your system's settings");
+    const commands = (await attentionCalls(page)).map((call) => call.command);
+    expect(commands).not.toContain("attention_notify");
+    expect(commands).not.toContain("attention_request");
   });
 
-  test("sends a test on the press and states the result in the row", async ({ page }) => {
-    await openNotifications(page, { platform: "macos", notifications: "prompt" });
+  test("sends a test on the press and says where to allow Atlas if no banner appeared", async ({ page }) => {
+    await openNotifications(page, { platform: "macos", notifications: "available" });
     await page.getByTestId("app-settings-attention-test-send").click();
-    await expect(page.getByTestId("app-settings-attention-test-status")).toHaveText(/^Sent\. .*System Settings › Notifications/);
+    await expect(page.getByTestId("app-settings-attention-test-status")).toHaveText(
+      "Sent. If no banner appeared, allow Atlas in System Settings › Notifications.",
+    );
     const commands = (await attentionCalls(page)).map((call) => call.command);
-    expect(commands).toEqual(expect.arrayContaining(["attention_allow_notifications", "attention_notify", "attention_request"]));
+    expect(commands).toEqual(expect.arrayContaining(["attention_notify", "attention_request"]));
     const sent = (await attentionCalls(page)).find((call) => call.command === "attention_notify");
     expect(sent?.args).toEqual({ title: "Atlas can reach you", body: "This is how Atlas tells you an agent needs you." });
   });
 
-  test("names the Windows place to allow notifications when the system blocks them", async ({ page }) => {
-    await openNotifications(page, { platform: "windows", notifications: "denied", refuseNotify: true });
-    await expect(row(page, "attention-system-notification")).toContainText("Settings › System › Notifications");
+  test("words the Windows result, and a refused send, in the row", async ({ page }) => {
+    await openNotifications(page, { platform: "windows", notifications: "available", refuseNotify: true });
     await expect(row(page, "attention-dock")).toContainText("Taskbar flash");
     await page.getByTestId("app-settings-attention-test-send").click();
-    await expect(page.getByTestId("app-settings-attention-test-status")).toHaveText(/did not accept it/);
+    await expect(page.getByTestId("app-settings-attention-test-status")).toHaveText(/^Windows did not accept it\. .*Settings › System › Notifications/);
+  });
+
+  test("says when this copy of Atlas cannot send system notifications", async ({ page }) => {
+    await openNotifications(page, { platform: "windows", notifications: "unavailable" });
+    await expect(row(page, "attention-system-notification")).toContainText("cannot send system notifications");
+    await page.getByTestId("app-settings-attention-test-send").click();
+    await expect(page.getByTestId("app-settings-attention-test-status")).not.toBeEmpty();
+    const commands = (await attentionCalls(page)).map((call) => call.command);
+    expect(commands).toContain("attention_request");
+    expect(commands).not.toContain("attention_notify");
   });
 
   test("stores a turned-off moment and resets it to on", async ({ page }) => {
-    await openNotifications(page, { platform: "macos", notifications: "granted" });
+    await openNotifications(page, { platform: "macos", notifications: "available" });
     await row(page, "attention-finished").getByRole("radio", { name: "Off" }).click();
     expect(await page.evaluate(() => window.localStorage.getItem("atlas.agentAttention.finished"))).toBe("off");
     await page.getByTestId("app-settings-agent-attention-reset").click();
@@ -89,7 +102,7 @@ test.describe("when Atlas is in the background", () => {
   });
 
   test("finds the rows from the settings search by notification words", async ({ page }) => {
-    await openNotifications(page, { platform: "macos", notifications: "granted" });
+    await openNotifications(page, { platform: "macos", notifications: "available" });
     await page.getByTestId("app-settings-search").fill("dock");
     await expect(page.getByTestId("app-settings-search-results")).toContainText("Dock bounce or taskbar flash");
   });

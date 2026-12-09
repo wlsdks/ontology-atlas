@@ -12,7 +12,6 @@ function desktop(readiness: { platform: string; notifications: string }, notify:
   tauri.isTauri.mockReturnValue(true);
   tauri.invoke.mockImplementation((command: string) => {
     if (command === 'attention_readiness') return Promise.resolve(readiness);
-    if (command === 'attention_allow_notifications') return Promise.resolve(readiness.notifications);
     if (command === 'attention_notify') return Promise.resolve().then(notify);
     return Promise.resolve(null);
   });
@@ -35,34 +34,45 @@ afterEach(() => {
 });
 
 describe('AgentActivitySettings, when Atlas is in the background', () => {
-  it('starts with every moment and delivery on and asks the system nothing at first', async () => {
-    desktop({ platform: 'macos', notifications: 'prompt' });
+  it('starts with every moment and delivery on, and says the system decides whether a banner shows', async () => {
+    desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
     for (const id of ['attention-waiting', 'attention-finished', 'attention-failed', 'attention-system-notification', 'attention-dock']) {
       expect(within(row(id)).getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
     }
-    expect(await within(row('attention-system-notification')).findByText(/asks once/)).toBeInTheDocument();
-    expect(tauri.invoke).not.toHaveBeenCalledWith('attention_allow_notifications');
+    expect(await within(row('attention-system-notification')).findByText(/whether it shows, and its sound, follow your system's settings/)).toBeInTheDocument();
     expect(screen.queryByTestId('app-settings-agent-attention-reset')).toBeNull();
   });
 
-  it('asks the system only when the person turns system notifications back on', async () => {
-    desktop({ platform: 'macos', notifications: 'granted' });
+  it('turning system notifications on stores the choice and sends nothing', async () => {
+    desktop({ platform: 'macos', notifications: 'available' });
     window.localStorage.setItem('atlas.agentAttention.systemNotification', 'off');
     renderSettings();
     fireEvent.click(within(row('attention-system-notification')).getByRole('radio', { name: 'On' }));
-    await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('attention_allow_notifications'));
+    expect(window.localStorage.getItem('atlas.agentAttention.systemNotification')).toBe('on');
+    await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('attention_readiness'));
+    expect(tauri.invoke.mock.calls.map(([command]) => command)).toEqual(['attention_readiness']);
   });
 
-  it('says where to allow notifications when the system blocks them', async () => {
-    desktop({ platform: 'windows', notifications: 'denied' });
+  it('says when this copy of Atlas cannot send system notifications, and names the taskbar on Windows', async () => {
+    desktop({ platform: 'windows', notifications: 'unavailable' });
     renderSettings();
-    expect(await within(row('attention-system-notification')).findByText(/Settings › System › Notifications/)).toBeInTheDocument();
+    expect(await within(row('attention-system-notification')).findByText(/cannot send system notifications/)).toBeInTheDocument();
     expect(within(row('attention-dock')).getByText('Taskbar flash')).toBeInTheDocument();
   });
 
+  it('words a sent test for Windows where to allow Atlas', async () => {
+    desktop({ platform: 'windows', notifications: 'available' });
+    renderSettings();
+    await within(row('attention-dock')).findByText('Taskbar flash');
+    fireEvent.click(screen.getByTestId('app-settings-attention-test-send'));
+    expect(await screen.findByTestId('app-settings-attention-test-status')).toHaveTextContent(
+      'Sent. If no banner appeared, allow Atlas in Settings › System › Notifications.',
+    );
+  });
+
   it('sends a test and states the result in the row', async () => {
-    desktop({ platform: 'macos', notifications: 'granted' });
+    desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
     fireEvent.click(screen.getByTestId('app-settings-attention-test-send'));
     expect(await screen.findByTestId('app-settings-attention-test-status')).toHaveTextContent(/^Sent\./);
@@ -70,7 +80,7 @@ describe('AgentActivitySettings, when Atlas is in the background', () => {
   });
 
   it('reports a refused test without throwing', async () => {
-    desktop({ platform: 'macos', notifications: 'granted' }, () => {
+    desktop({ platform: 'macos', notifications: 'available' }, () => {
       throw new Error('plugin missing');
     });
     renderSettings();
@@ -79,7 +89,7 @@ describe('AgentActivitySettings, when Atlas is in the background', () => {
   });
 
   it('offers a reset once a choice differs from its default', () => {
-    desktop({ platform: 'macos', notifications: 'granted' });
+    desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
     fireEvent.click(within(row('attention-finished')).getByRole('radio', { name: 'Off' }));
     fireEvent.click(screen.getByTestId('app-settings-agent-attention-reset'));

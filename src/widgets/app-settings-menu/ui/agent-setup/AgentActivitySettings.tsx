@@ -124,10 +124,7 @@ const ATTENTION_MOMENTS = [
 function systemCaptionKey(state: AttentionReadinessState) {
   if (state.kind === 'absent') return 'appOnly';
   if (state.kind === 'pending') return 'systemCaption';
-  const { notifications } = state.readiness;
-  if (notifications === 'denied') return 'systemDenied';
-  if (notifications === 'prompt') return 'systemPrompt';
-  return notifications === 'unavailable' ? 'systemUnavailable' : 'systemCaption';
+  return state.readiness.notifications === 'unavailable' ? 'systemUnavailable' : 'systemCaption';
 }
 
 /** What reaches the person outside the window while an agent works; the in-app bell stays as it is. */
@@ -207,16 +204,13 @@ function AgentAttentionSettings() {
         testId="app-settings-attention-system-notification"
         label={tAttention('systemLabel')}
         caption={tAttention(systemKey, { platform })}
-        captionTone={systemKey === 'systemDenied' || systemKey === 'systemUnavailable' ? 'warning' : 'neutral'}
+        captionTone={systemKey === 'systemUnavailable' ? 'warning' : 'neutral'}
         control={
           <SegmentSwitch
             ariaLabel={tAttention('systemLabel')}
             testId="app-settings-attention-system-notification-switch"
             value={values.systemNotification}
-            onChange={(next) => {
-              writeAgentAttention('systemNotification', next);
-              if (next) void readiness.allow();
-            }}
+            onChange={(next) => writeAgentAttention('systemNotification', next)}
             options={onOff}
           />
         }

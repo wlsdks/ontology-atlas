@@ -1,27 +1,23 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /**
- * The app's attention commands (`agent_attention` in `src-tauri/src/lib.rs`). Every call answers
- * without throwing: in a browser there is no bridge, and a missing plugin or a refused call is a
- * state the settings row explains, never an error the page shows.
+ * The app's attention commands (`src-tauri/src/agent_attention.rs`). Every call answers without
+ * throwing: in a browser there is no bridge, and a missing plugin or a refused call is a state the
+ * settings row explains, never an error the page shows. The app cannot read the system's
+ * notification permission, so none is claimed here.
  */
 
 export type AttentionPlatform = 'macos' | 'windows' | 'linux';
 
-/** `unavailable`: no installed app, or the system notification part did not load. */
-export type NotificationPermission = 'granted' | 'denied' | 'prompt' | 'unavailable';
+/** `unavailable`: the system notification part did not load. Whether a banner shows is the system's setting. */
+export type NotificationSupport = 'available' | 'unavailable';
 
 export interface AttentionReadiness {
   platform: AttentionPlatform;
-  notifications: NotificationPermission;
+  notifications: NotificationSupport;
 }
 
 const PLATFORMS: ReadonlySet<string> = new Set<AttentionPlatform>(['macos', 'windows', 'linux']);
-const PERMISSIONS: ReadonlySet<string> = new Set<NotificationPermission>(['granted', 'denied', 'prompt', 'unavailable']);
-
-function permissionOf(value: unknown): NotificationPermission {
-  return typeof value === 'string' && PERMISSIONS.has(value) ? (value as NotificationPermission) : 'unavailable';
-}
 
 export function attentionBridgeAvailable(): boolean {
   return nativeInvoke() !== null;
@@ -36,24 +32,13 @@ export async function readAttentionReadiness(): Promise<AttentionReadiness | nul
     const platform = typeof answer?.platform === 'string' && PLATFORMS.has(answer.platform)
       ? (answer.platform as AttentionPlatform)
       : 'macos';
-    return { platform, notifications: permissionOf(answer?.notifications) };
+    return { platform, notifications: answer?.notifications === 'available' ? 'available' : 'unavailable' };
   } catch {
     return null;
   }
 }
 
-/** Only from the person's own press: turning system notifications on, or Send a test. */
-export async function allowNotifications(): Promise<NotificationPermission> {
-  const invoke = nativeInvoke();
-  if (!invoke) return 'unavailable';
-  try {
-    return permissionOf(await invoke<unknown>('attention_allow_notifications'));
-  } catch {
-    return 'unavailable';
-  }
-}
-
-/** Whether the system took the notification; what it then shows is the system's choice. */
+/** Whether the system was handed the notification; whether it shows it is the system's choice. */
 export async function sendNotification(title: string, body: string): Promise<boolean> {
   const invoke = nativeInvoke();
   if (!invoke) return false;

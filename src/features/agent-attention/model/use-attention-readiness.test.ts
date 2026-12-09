@@ -14,7 +14,6 @@ function answer(readiness: unknown, overrides: Record<string, () => unknown> = {
     const override = overrides[command];
     if (override) return Promise.resolve().then(override);
     if (command === 'attention_readiness') return Promise.resolve(readiness);
-    if (command === 'attention_allow_notifications') return Promise.resolve('granted');
     return Promise.resolve(null);
   });
 }
@@ -33,29 +32,30 @@ describe('sendAttentionTest', () => {
     expect(tauri.invoke).not.toHaveBeenCalled();
   });
 
-  it('sends the notification and asks the Dock once when the system allows it', async () => {
-    answer({ platform: 'macos', notifications: 'granted' });
+  it('sends the notification and asks the Dock once, asking the system for no permission', async () => {
+    answer({ platform: 'macos', notifications: 'available' });
     expect(await sendAttentionTest(BOTH, COPY)).toBe('sent');
     expect(commands()).toEqual(['attention_readiness', 'attention_notify', 'attention_request']);
     expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', COPY);
     expect(tauri.invoke).toHaveBeenCalledWith('attention_request', { waiting: false });
   });
 
-  it('asks the system for permission on the press when it has not answered yet', async () => {
-    answer({ platform: 'macos', notifications: 'prompt' });
-    expect(await sendAttentionTest({ systemNotification: true, dock: false }, COPY)).toBe('sent');
-    expect(commands()).toEqual(['attention_readiness', 'attention_allow_notifications', 'attention_notify']);
+  it('still asks the Dock when the notification part did not load, and says so when nothing else is on', async () => {
+    answer({ platform: 'macos', notifications: 'unavailable' });
+    expect(await sendAttentionTest(BOTH, COPY)).toBe('sent');
+    expect(commands()).toEqual(['attention_readiness', 'attention_request']);
+    tauri.invoke.mockClear();
+    expect(await sendAttentionTest({ systemNotification: true, dock: false }, COPY)).toBe('blocked');
+    expect(commands()).toEqual(['attention_readiness']);
   });
 
-  it('reports a refusal instead of throwing when the system blocks or the call fails', async () => {
-    answer({ platform: 'windows', notifications: 'prompt' }, { attention_allow_notifications: () => 'denied' });
-    expect(await sendAttentionTest(BOTH, COPY)).toBe('blocked');
-    answer({ platform: 'windows', notifications: 'granted' }, { attention_notify: () => { throw new Error('plugin missing'); } });
+  it('reports a refusal instead of throwing when the call fails', async () => {
+    answer({ platform: 'windows', notifications: 'available' }, { attention_notify: () => { throw new Error('plugin missing'); } });
     expect(await sendAttentionTest(BOTH, COPY)).toBe('blocked');
   });
 
   it('sends nothing when both deliveries are off', async () => {
-    answer({ platform: 'macos', notifications: 'granted' });
+    answer({ platform: 'macos', notifications: 'available' });
     expect(await sendAttentionTest({ systemNotification: false, dock: false }, COPY)).toBe('nothing');
     expect(tauri.invoke).not.toHaveBeenCalled();
   });

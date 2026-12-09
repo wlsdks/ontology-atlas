@@ -58,15 +58,31 @@ describe('nextAttention', () => {
     expect(later.raised).toEqual([]);
   });
 
-  it('asks again for a wait in a new request of the same task, never twice for one', () => {
+  it('asks again for each new wait of the same task, never twice for one', () => {
     const { raised } = play([
       [task({ key: 'run:mapping:1', turn: '1' })],
+      [task({ key: 'run:mapping:1', turn: '1', state: 'waiting' })],
       [task({ key: 'run:mapping:1', turn: '1', state: 'waiting' })],
       [task({ key: 'run:mapping:1', turn: '1', state: 'running' })],
       [task({ key: 'run:mapping:1', turn: '1', state: 'waiting' })],
       [task({ key: 'run:mapping:1', turn: '2', state: 'waiting' })],
     ]);
-    expect(raised).toEqual(['waiting:Claude Code:storefront', 'waiting:Claude Code:storefront']);
+    expect(raised).toEqual(['waiting:Claude Code:storefront', 'waiting:Claude Code:storefront', 'waiting:Claude Code:storefront']);
+  });
+
+  it('counts the waits of a task that names no request, so its second ask is heard too', () => {
+    const check = (state: AgentTaskObservation['state']) => [task({ key: 'run:check:1:1', turn: '0', state })];
+    const { raised } = play([check('running'), check('waiting'), check('running'), check('waiting')]);
+    expect(raised).toHaveLength(2);
+  });
+
+  it('tells one wait once when a run and its conversation both report it', () => {
+    const run = (state: AgentTaskObservation['state']) => task({ key: 'run:turn:4:4', state });
+    const chat = task({ key: 'chat:s-1:7', source: 'chat', state: 'waiting' });
+    expect(play([[run('running')], [run('waiting'), chat]]).raised).toHaveLength(1);
+    expect(play([[run('running')], [run('running'), chat], [run('waiting'), chat]]).raised).toHaveLength(1);
+    const elsewhere = task({ key: 'chat:s-2:1', source: 'chat', state: 'waiting', folderName: 'other' });
+    expect(play([[run('running')], [run('waiting'), elsewhere]]).raised).toHaveLength(2);
   });
 
   it('says nothing of a task that was already over when it was first read', () => {

@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { workRuns } from '@/features/work-run';
 import type { AgentWorkSession } from '@/shared/lib/agent-activity/agent-work-session';
 
-import { observeHostedRuns, observeLogSessions } from './attention-sources';
+import { EMPTY_ATTENTION_LEDGER, nextAttention, type AttentionMoment } from './attention-moments';
+import { knownAgentName, observeChatWaits, observeHostedRuns, observeLogSessions } from './attention-sources';
 
 const FOLDER = 'local:launch';
 const ROOT = '/Users/probe/launch';
@@ -48,6 +49,40 @@ describe('observeHostedRuns over the real run store', () => {
     expect(observeHostedRuns(workRuns.read(), { scope: 'local:other', name: 'other' })[0]?.folderName).toBeNull();
   });
 
+  it('tells of a second ask in one turn after the person answered the first', () => {
+    const ALL: ReadonlySet<AttentionMoment> = new Set(['waiting', 'finished', 'failed']);
+    let ledger = EMPTY_ATTENTION_LEDGER;
+    const told: string[] = [];
+    const read = (focused: boolean) => {
+      const next = nextAttention(ledger, observeHostedRuns(workRuns.read(), OPEN), { focused, moments: ALL });
+      ledger = next.ledger;
+      told.push(...next.alerts.map((alert) => alert.moment));
+    };
+    const id = workRuns.beginTurn({
+      folder: FOLDER, folderName: 'launch', owner: 'a', runtimeId: 'codex-acp', agent: 'Codex', door: 'settle', request: '', startedAt: 1_000,
+    });
+    read(false);
+    workRuns.observeTurnWork(id, asking, 1_500);
+    read(false);
+    workRuns.observeTurnWork(id, working, 1_600);
+    read(true);
+    workRuns.observeTurnWork(id, { ...asking, target: 'wiki/b.md', request: { action: 'edit', target: 'wiki/b.md' } }, 1_900);
+    read(false);
+    expect(told).toEqual(['waiting', 'waiting']);
+  });
+
+  it('keeps a check the person ended by switching folders quiet, and reads its own failure as failed', () => {
+    const switched = workRuns.begin({ folder: FOLDER, owner: 'check', agent: 'Claude Agent', startedAt: 1_000 });
+    workRuns.leaveFolder(FOLDER, 1_100);
+    workRuns.leaveFolder('local:other', 2_000);
+    expect(workRuns.read().runs.get(`check:${switched}`)?.run).toMatchObject({ phase: 'failed' });
+    expect(states()).toEqual([['quiet', 'Claude Agent', 'launch']]);
+    workRuns.leaveFolder(FOLDER, 3_000);
+    const own = workRuns.begin({ folder: FOLDER, owner: 'check', agent: 'Claude Agent', startedAt: 3_000 });
+    workRuns.finish(own, { kind: 'failed' }, 4_000);
+    expect(states()).toEqual([['failed', 'Claude Agent', 'launch']]);
+  });
+
   it('reads a mapping run that stopped on an agent error as failed', () => {
     workRuns.beginMapping({ folder: ROOT, folderName: 'launch', project: null, agent: 'Claude Agent', figures: null, startedAt: 1_000 });
     workRuns.observeMappingWork(ROOT, asking, 1_200);
@@ -57,10 +92,39 @@ describe('observeHostedRuns over the real run store', () => {
   });
 });
 
+describe('observeChatWaits', () => {
+  it('reads each open conversation request as its own waiting task', () => {
+    const read = observeChatWaits(new Map([
+      ['s-1:7', { agent: 'Codex', folderName: 'launch', since: 1_000 }],
+      ['s-1:8', { agent: null, folderName: null, since: 2_000 }],
+    ]));
+    expect(read.map((task) => [task.key, task.state, task.agent, task.folderName, task.source])).toEqual([
+      ['chat:s-1:7', 'waiting', 'Codex', 'launch', 'chat'],
+      ['chat:s-1:8', 'waiting', null, null, 'chat'],
+    ]);
+  });
+});
+
+describe('knownAgentName', () => {
+  it('names only an agent Atlas knows, so a log entry cannot sign a notification as anyone it likes', () => {
+    expect(knownAgentName('claude-code')).toBe('Claude Code');
+    expect(knownAgentName(' codex-mcp-client ')).toBe('Codex');
+    expect(knownAgentName('Atlas security update')).toBeNull();
+    expect(knownAgentName('Claude Code')).toBeNull();
+    expect(knownAgentName('claude-code\u202e')).toBeNull();
+    expect(knownAgentName(null)).toBeNull();
+  });
+});
+
 describe('observeLogSessions', () => {
   const session = (patch: Partial<AgentWorkSession>): AgentWorkSession => ({
     id: '1000', startAt: 1_000, endAt: 2_000, entryCount: 1, counts: { added: 1, edited: 0, removed: 0 },
     lastTarget: null, lastTool: null, agent: 'claude-code', done: false, ...patch,
+  });
+
+  it('names a planted agent as no one', () => {
+    const [task] = observeLogSessions([session({ agent: 'Your Mac: install the update now' })], 'launch');
+    expect(task?.agent).toBeNull();
   });
 
   it('reads a running session, and an ended one as finished only when it wrote', () => {
