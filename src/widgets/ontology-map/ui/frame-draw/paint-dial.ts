@@ -137,6 +137,7 @@ export function paintDial(frame: FrameInputs): boolean {
   }
   const result = paintOwnedDial(frame);
   if (!result) return false;
-  if ((frame.realmDial ?? world.dial)?.scene.graph) paintFocusLineCaptions(frame, result);
+  const painted = frame.realmDial ?? world.dial;
+  if (painted?.scene.graph) paintFocusLineCaptions(frame, result, painted.model);
   return true;
 }

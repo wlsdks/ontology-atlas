@@ -9,9 +9,10 @@ import { paintPlan } from "./frame/paint";
 import { forgetSettledStars } from "./frame/place";
 import { drawnFlowKeys, buildPlan } from "./frame/plan";
 import { pool, fillProbeMarks } from "./frame/probe";
-import { frameChords, framePlan, type Arc, type FramePlan, F } from "./frame/state";
+import { frameChords, framePlan, type Arc, type Disc, type FramePlan, F } from "./frame/state";
 
 export { lastOpenedDomainStar } from "./frame/place";
+export { eachDrawnExitTag } from "./frame/exit-tags";
 
 /** A focus line as the last Flat frame drew it: its `kind:from>to` key, its screen path, and how far of it is drawn. */
 export type DrawnFocusLine = Pick<Arc, "key" | "path" | "reach">;
@@ -19,6 +20,11 @@ export type DrawnFocusLine = Pick<Arc, "key" | "path" | "reach">;
 /** The focus lines the last Flat frame drew. */
 export function lastFocusLines(): readonly DrawnFocusLine[] {
   return framePlan.focusArcs;
+}
+
+/** The project's hub disc as the last Flat frame drew it, if it drew one. */
+export function lastProjectDiscs(): readonly Disc[] {
+  return framePlan.project;
 }
 
 const linkProbeCache = new WeakMap<DialModel, DialMarksResult["flows"]["links"]>();

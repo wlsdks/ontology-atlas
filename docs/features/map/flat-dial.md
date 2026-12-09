@@ -189,11 +189,17 @@ direction. A capability's elements' relations are not rolled up into it.
 - **Broader** (`is_a`): a double hairline toward the broader concept.
 
 Direction is the taper and kind the stroke pattern, so no reading rests on hue
-alone. While the agent dock is open, each of the selection's own lines that
-stands for a recorded relation carries that relation's caption at its middle,
-its arrow the way the relation runs, off every disc, dot and name; Flat keeps
-painting the frame, so selecting with the dock open moves the star exactly as
-with it closed. A recorded reason
+alone. While the agent dock is open, each of the selection's own lines carries
+a caption at its middle for every recorded relation it stands for, stacked
+beside the line when there are several, each arrow the way its own relation
+runs, off every disc, dot, name, exit tag and the project's hub. A concept's
+line stands for its relations toward the far concept and the symmetric ones
+back, so a dependency, an `is_a` and a `related_to` on one pair all show; a
+domain's line stands for the domain's own `depends_on` relations on the far
+domain and on its concepts, and its members' relations get none there. A
+relation two lines stand for while the selection moves is captioned once.
+Flat keeps painting the frame, so selecting with the dock open moves the star
+exactly as with it closed. A recorded reason
 (`relation_notes`) does not reach the map's edges yet, so lines carry no mark
 for it.
 
