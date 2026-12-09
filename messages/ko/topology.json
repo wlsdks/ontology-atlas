@@ -212,11 +212,11 @@
     "switchToMyDataTooltip": "온톨로지 폴더 열기: 지도에 그 폴더의 개념이 표시돼요 (⌘O)",
     "changeAnnouncement": "개념 {count}개 갱신됨",
     "close": "닫기",
-    "replayGrowthTooltip": "만들어진 순서 재생",
     "shortcutsTooltip": "키보드 단축키 (?)",
     "spotlightWindowSummary": "최근 {days}일 · {count}",
     "documentsLabel": "문서로 보기",
-    "documentsTooltip": "개념 문서를 목록과 본문으로 열어요"
+    "commandBarAriaLabel": "지도 도구",
+    "activityGroupAriaLabel": "에이전트 활동"
   },
   "empty": {
     "noMatchesTitle": "필터에 맞는 개념 없음",

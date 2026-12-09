@@ -1,6 +1,9 @@
 {
   "controls": {
-    "fitViewTooltip": "适应窗口"
+    "fitViewTooltip": "适应窗口",
+    "fitLabel": "适应窗口",
+    "shortcutsLabel": "快捷键",
+    "cameraGroupAriaLabel": "视图调整"
   },
   "hubRail": {
     "label": "枢纽",

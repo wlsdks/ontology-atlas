@@ -35,5 +35,14 @@
   "buildFromCodeSteppedUp": "所选文件夹本身是本体文件夹，因此 Atlas 改用包含它的代码文件夹。",
   "buildFromCodeAtlasHoldsCode": "此代码文件夹中已有一个包含代码的 atlas 文件夹，因此无法在那里放置地图。请按原样打开此文件夹，或先重命名那个文件夹。",
   "buildFromCodeSafety": "你的代码不会被改动，只会新增这个文件夹。",
-  "buildFromCodeSafetyReuse": "不会新建任何内容，直接使用现有文件夹。"
+  "buildFromCodeSafetyReuse": "不会新建任何内容，直接使用现有文件夹。",
+  "codeExplainTitle": "从代码生成地图",
+  "codeExplainPick": "你的项目",
+  "codeExplainPickNote": "选定后才读取",
+  "codeExplainFolder": "新文件夹",
+  "codeExplainFolderNote": "代码保持不变",
+  "codeExplainDraft": "代理起草概念",
+  "codeExplainReview": "由你审阅",
+  "codeExplainTrust": "文件留在这台 Mac 上；代理读取的内容会发给它的提供方。",
+  "codeExplainContinue": "继续"
 }

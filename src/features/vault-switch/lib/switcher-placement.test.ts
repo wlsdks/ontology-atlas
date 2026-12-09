@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeSwitcher, SWITCHER_GAP } from './switcher-placement';
+import { placeSwitcher, SWITCHER_BAR_GAP, SWITCHER_GAP } from './switcher-placement';
 
 const rect = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 const chip = rect(96, 8, 196, 36);
@@ -16,6 +16,15 @@ describe('placeSwitcher', () => {
     const mapChip = rect(412, 24, 520, 60);
     const placed = placeSwitcher({ trigger: mapChip, band: mapChip, viewport: { width: 1512, height: 949 }, ...preferred });
     expect(placed.top).toBe(60 + SWITCHER_GAP);
+    expect(placed.scrimTop).toBe(60);
+  });
+
+  it('drops from the left edge of the chrome bar a segment stands in, one bar gap under it', () => {
+    const segment = rect(54, 28, 164, 56);
+    const commandBar = rect(50, 24, 820, 60);
+    const placed = placeSwitcher({ trigger: segment, band: commandBar, fromBandEdge: true, viewport: { width: 1512, height: 949 }, ...preferred });
+    expect(placed.left).toBe(50);
+    expect(placed.top).toBe(60 + SWITCHER_BAR_GAP);
     expect(placed.scrimTop).toBe(60);
   });
 

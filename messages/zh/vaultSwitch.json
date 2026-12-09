@@ -74,7 +74,6 @@
     "holdsBothBody": "本体和 Wiki 并排。",
     "whereLabel": "位置",
     "homeTitle": "主目录",
-    "justStartBody": "~/Ontology Atlas/",
     "chooseTitle": "选择文件夹…",
     "chooseBody": "选一个空文件夹。",
     "back": "返回",
@@ -85,7 +84,30 @@
     "homeToast": "已创建在 {path}，你的编码智能体也能看到这个文件夹。",
     "codeFailed": "无法打开代码文件夹。请重试。",
     "starterFailed": "文件夹已打开，但起步文件未能写入。可在设置 › 本体文件夹中补上。",
-    "failed": "无法打开文件夹，请重试。"
+    "failed": "无法打开文件夹，请重试。",
+    "whatOrganization": "由代理根据来源填写的组织文件夹。",
+    "whatEmpty": "每种类型各含一个示例的本体文件夹。",
+    "previewLabel": "将会写入",
+    "previewPickedRoot": "你选的文件夹/",
+    "previewNote": {
+      "template": "文档格式",
+      "sources": "笔记、邮件、记录",
+      "start": "起始页",
+      "examples": "每种一个",
+      "emptyFolders": "由代理填写",
+      "guides": "代理指南",
+      "wiki": "页面格式"
+    },
+    "nameLabel": "名称",
+    "nameKeptHint": "所选文件夹保留原有名称。",
+    "nameProblem": {
+      "empty": "请为文件夹命名。",
+      "dot": "名称不能以点开头。",
+      "character": "名称不能包含 / \\ 或 :。",
+      "long": "名称请少于 80 个字符。"
+    },
+    "createAction": "创建",
+    "createChooseAction": "选择并创建"
   },
   "lead": {
     "continue": "继续",

@@ -199,12 +199,14 @@ test.describe("first-open map assembly", () => {
   test("a fit pressed mid-assembly frames the assembled map", async ({ page }) => {
     test.setTimeout(90_000);
     await openFirstMapOnApp(page, "/ko/topology/?synth=300&guides=off&e2e=1");
-    await waitForAssemblyMotion(page, "topology-auto-arrange");
+    await waitForAssemblyMotion(page, "topology-fit-control");
     await waitPastAssembly(page);
     const { frames, pressedAt } = await readFrames(page);
     const d = displacement(frames);
     expect(d[frames.findLastIndex((f) => f.t < pressedAt!)]).toBeGreaterThan(0.5);
     const midAssembly = await page.evaluate(() => (window as unknown as SamplerWindow).__atlasMap?.camera()?.scale ?? 0);
+    // Auto-arrange, from the View menu, fits the same assembled layout once more.
+    await page.getByTestId("topology-view-3d").click();
     await page.getByTestId("topology-auto-arrange").click();
     await waitPastAssembly(page);
     const assembled = await page.evaluate(() => (window as unknown as SamplerWindow).__atlasMap?.camera()?.scale ?? 0);

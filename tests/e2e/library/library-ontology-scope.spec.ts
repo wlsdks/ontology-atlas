@@ -108,6 +108,8 @@ test('returning from the Documents view keeps the selected map concept and searc
   if (!(await search.isVisible())) await page.getByTestId('topology-index-tab').click();
   await search.fill('Settlement');
   await page.locator('[data-index-row="capability:settlement"]').click();
+  // The Documents door is the last row of the map's View menu.
+  await page.getByTestId('topology-view-3d').click();
   await page.getByTestId('map-open-documents').click();
   await expect(page.getByTestId('docs-editor-path')).toHaveText('capabilities/settlement.md');
   await page.getByTestId('app-nav-rail-item-map').click();
@@ -115,6 +117,7 @@ test('returning from the Documents view keeps the selected map concept and searc
   await expect(search).toHaveValue('Settlement');
   await expect(page.locator('[data-index-row="capability:settlement"]')).toHaveAttribute('aria-selected', 'true');
 
+  await page.getByTestId('topology-view-3d').click();
   await page.getByTestId('map-open-documents').click();
   await page.getByTestId('docs-editor-path').click();
   await page.keyboard.press('g');
@@ -122,6 +125,7 @@ test('returning from the Documents view keeps the selected map concept and searc
   await expect(page).toHaveURL(/p=capability%3Asettlement/);
   await expect(search).toHaveValue('Settlement');
 
+  await page.getByTestId('topology-view-3d').click();
   await page.getByTestId('map-open-documents').click();
   await expect(page.getByTestId('docs-editor-path')).toHaveText('capabilities/settlement.md');
 });

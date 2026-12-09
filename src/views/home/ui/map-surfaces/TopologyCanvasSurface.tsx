@@ -17,9 +17,8 @@ import { RecentChangesNeedsVaultDialog } from "@/features/vault-ontology";
 import { isAgentTurnRunning } from "@/entities/vault-session";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
-import { ChromeTile, Surface, Tooltip, controlClass } from "@/shared/ui";
+import { Surface, controlClass } from "@/shared/ui";
 import { FrameMeter } from "@/shared/ui/status/frame-meter";
-import { HelpCircle, Play } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { TopologyChangeAnnouncement } from "../map-readouts/TopologyChangeAnnouncement";
@@ -30,7 +29,7 @@ import { TopologyNoMatchesState } from "../map-overlays/TopologyNoMatchesState";
 import { useOrganizationOffer } from "../../model/use-organization-offer";
 const VaultStartSteps = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.VaultStartSteps })));
 const TopologyEmptyState = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.TopologyEmptyState })));
-const TopologyFitControl = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.TopologyFitControl })));
+const MapCameraGroup = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.MapCameraGroup })));
 const HubRail = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.HubRail })));
 
 type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
@@ -39,9 +38,6 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   inAppTurnRunning: boolean;
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
-  growthReplaying: boolean;
-  setGrowthReplayToken: React.Dispatch<React.SetStateAction<number>>;
   renderProjects: import("@/entities/project/model/project").Project[];
   leftPanelCollapsed: boolean;
   localGraphStack: string[];
@@ -52,7 +48,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   requestVaultOpen: () => void;
   topologyInspectorState: Pick<
     ReturnType<typeof useTopologyInspectorState>,
-    "selectedEdgeOwnsRightRail" | "selectedNodeFocusActive" | "topologyUtilityChromeCompact"
+    "selectedEdgeOwnsRightRail" | "selectedNodeFocusActive"
   >;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "localGraphProjects" | "resolvedSelectionSlug" | "isSynthetic">;
@@ -97,8 +93,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
 export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const navigate = useNavigate({ from: "/$locale" });
   const {
-    localGraphRoot, acpRuntimeLabel, inAppTurnRunning, setFitViewToken, setShortcutsOpen, analysisMode, growthReplaying,
-    setGrowthReplayToken, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
+    localGraphRoot, acpRuntimeLabel, inAppTurnRunning, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
     heldLocalGraphStack, topologyVisibleCount, readoutStepsAside,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
     acpRuntimeController, topologyVaultReadModel, topologyAgentOrchestration, topologyPreferences,
@@ -122,13 +117,20 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   } = topologyVaultReadModel;
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent } = topologyAgentOrchestration;
   const organizationOffer = useOrganizationOffer(vault.manifest?.docs ?? null);
-  const { t, neural, hexBoard } = topologyPreferences;
+  const { t, neural } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, isSynthetic, ontologyMapGraph, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;
-  const { selectedEdgeOwnsRightRail, selectedNodeFocusActive, topologyUtilityChromeCompact } = topologyInspectorState;
+  const { selectedEdgeOwnsRightRail, selectedNodeFocusActive } = topologyInspectorState;
   const railRecedes = !neural && selectedNodeFocusActive;
   const [railReceded, setRailReceded] = useState(false);
   if (railRecedes && !railReceded) setRailReceded(true);
+  // The camera group steps aside for a relation card or a composer that owns the corner.
+  const cameraGroupShown = !(
+    createNodeOpen ||
+    topologyBlockingOverlayActive ||
+    selectedEdgeOwnsRightRail ||
+    (neural && selectedNodeFocusActive && !nodePopoverDismissed)
+  );
   const railMotion = railRecedes ? "map-chrome-recede-out pointer-events-none" : `${railReceded ? "map-overlay-in " : ""}pointer-events-auto`;
 
   const scopeConceptCount = useMemo(() => {
@@ -243,110 +245,6 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   to { opacity: 1; transform: scale(1); }
                 }
               `}</style>
-        {/* Fixed square tiles whose tooltip carries the name. They step aside
-           on `selectedEdgeOwnsRightRail`, like the other right-rail tiles, or they stay
-           visible under the relation card and cannot be pressed. */}
-        <div className="contents" data-testid="topology-utility-rail">
-          {createNodeOpen ||
-            topologyBlockingOverlayActive ||
-            selectedEdgeOwnsRightRail ||
-            (neural && selectedNodeFocusActive && !nodePopoverDismissed) ? null : (
-            <SilentSuspense>
-              <TopologyFitControl
-                className={railMotion}
-                inert={railRecedes}
-                mobileObscured={renderedIndexState === "expanded"}
-                density={topologyUtilityChromeCompact ? "compact-focus" : "default"}
-                onFitView={() => {
-                  if (neural) handleClose();
-                  setFitViewToken((t) => t + 1);
-                }}
-              />
-            </SilentSuspense>
-          )}
-          {/* One slot below the fit tile; on phones only in overview and focus, clear of the
-             path/health rail. */}
-          {createNodeOpen ||
-            selectedEdgeOwnsRightRail ||
-            topologyBlockingOverlayActive ||
-            (neural && selectedNodeFocusActive) ? null : (
-            <Tooltip content={t('controls.shortcutsTooltip')} side="left">
-              <ChromeTile
-                inert={railRecedes}
-                icon={<HelpCircle />}
-                title=""
-                aria-label={t('controls.shortcutsTooltip')}
-                onClick={() => setShortcutsOpen(true)}
-                data-testid="topology-shortcuts-help-button"
-                data-agent-dock-adjacent-rail="true"
-                data-map-fit-obstacle="right"
-                data-controls-density={
-                  topologyUtilityChromeCompact ? "compact-focus" : "default"
-                }
-                data-controls-contract={
-                  topologyUtilityChromeCompact
-                    ? "focus-support-help-entry"
-                    : "map-help-entry"
-                }
-                data-phone-help-entry-contract={
-                  topologyShortcutHelpPhoneVisible
-                    ? "visible-outside-path-panel"
-                    : analysisMode === "health"
-                      ? "hidden-during-health-panel"
-                      : "hidden-during-path-panel"
-                }
-                data-phone-help-position-contract={
-                  topologyShortcutHelpPhoneVisible ? "map-card-clearance" : undefined
-                }
-                data-phone-help-top-token={
-                  topologyShortcutHelpPhoneVisible
-                    ? selectedNodeFocusActive
-                      ? "--topology-shortcuts-help-focus-phone-top"
-                      : "--topology-shortcuts-help-phone-top"
-                    : undefined
-                }
-                className={`${railMotion} topology-ui-scale absolute right-4 ${selectedNodeFocusActive
-                  ? "top-[var(--topology-shortcuts-help-focus-phone-top)]"
-                  : "top-[var(--topology-shortcuts-help-phone-top)]"
-                  } z-20 md:right-[var(--chrome-inset)] md:top-[var(--topology-shortcuts-help-desktop-top)] md:inline-flex ${
-                  // Below `md` the expanded INDEX sheet is the primary surface, so the tile
-                  // demotes.
-                  topologyShortcutHelpPhoneVisible && renderedIndexState !== "expanded"
-                    ? "inline-flex"
-                    : "hidden"
-                  }`}
-              />
-            </Tooltip>
-          )}
-          {/* Replays the ontology appearing in containment order
-             (`ontology-map/model/ambient/growth-replay.ts`); desktop only, and only on the
-             Flat map and the 3D tree, the two views that draw a concept's appear ramp. */}
-          {neural || hexBoard || createNodeOpen ||
-            selectedEdgeOwnsRightRail ||
-            topologyBlockingOverlayActive ? null : (
-            <div
-              inert={railRecedes}
-              className={`${railMotion} topology-ui-scale absolute right-4 z-20 hidden md:right-[var(--chrome-inset)] md:top-[var(--topology-growth-replay-desktop-top)] md:block`}
-              data-agent-dock-adjacent-rail="true"
-              data-map-fit-obstacle="right"
-            >
-              {/* A toggle: one token bump starts the replay and the next stops it, and the
-                 loop reports the live state back (`use-topology-loop.ts`). The indigo border
-                 is the state; the glyph stays play. */}
-              <Tooltip content={t('controls.replayGrowthTooltip')} side="left">
-                <ChromeTile
-                  icon={<Play />}
-                  title=""
-                  aria-label={t('controls.replayGrowthTooltip')}
-                  data-testid="topology-replay-growth"
-                  active={growthReplaying}
-                  aria-pressed={growthReplaying}
-                  onClick={() => setGrowthReplayToken((t) => t + 1)}
-                />
-              </Tooltip>
-            </div>
-          )}
-        </div>
         <SilentSuspense>
           <HubRail
             projects={renderProjects}
@@ -420,27 +318,51 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
           <TopologyNoMatchesState onClearFilters={clearTopologyFilters} />
         ) : null}
 
-        {/* The corner stack uses `--topology-relation-legend-inset` so its right edge lines up with
-           the utility rail. */}
-        {/* Ambient, so it steps aside while the datasheet or a right dock is open instead of
-           sharing a baseline. */}
+        {/* The camera line: the concept count as ink, then the camera group, on the corner the
+           readout and the rail share (`--topology-relation-legend-inset`). Below `md` it rises over
+           the tab bar. */}
         <div
-          ref={readoutStackRef}
-          data-testid="topology-readout-stack"
-          // A toast stands above this reading (`src/shared/ui/toast/toast-walls.ts`).
+          data-testid="map-camera-line"
+          // A toast stands above this line (`src/shared/ui/toast/toast-walls.ts`).
           data-toast-wall="bottom"
+          data-map-name-obstacle=""
           className={cn(
-            "pointer-events-none absolute bottom-[var(--topology-relation-legend-bottom-inset)] right-[var(--topology-relation-legend-inset)] z-20 flex flex-col items-end gap-3 whitespace-nowrap transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none",
-            readoutStepsAside ? "opacity-0" : "opacity-100",
+            "pointer-events-none absolute bottom-[var(--topology-floating-control-phone-bottom)] right-4 z-20 flex items-center gap-3 whitespace-nowrap md:bottom-[var(--topology-relation-legend-bottom-inset)] md:right-[var(--topology-relation-legend-inset)]",
+            renderedIndexState === "expanded" && "max-md:hidden",
           )}
-          aria-hidden={readoutStepsAside ? true : undefined}
         >
-          <TopologyScopeReadout
-            total={topologyRenderState.renderCanvas && mapMountTaskReady && vault.restoreAttempted && !vault.partialTotal ? ontologyMapGraph.nodes.length : null}
-            members={scopeConceptCount}
-            synthetic={isSynthetic}
-          />
-          <FrameMeter />
+          {/* Ambient, so it steps aside while the datasheet or a right dock is open instead of
+             sharing a baseline. */}
+          <div
+            ref={readoutStackRef}
+            data-testid="topology-readout-stack"
+            className={cn(
+              "flex flex-col items-end gap-3 [text-shadow:var(--map-ink-halo)] transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none",
+              readoutStepsAside ? "opacity-0" : "opacity-100",
+            )}
+            aria-hidden={readoutStepsAside ? true : undefined}
+          >
+            <TopologyScopeReadout
+              total={topologyRenderState.renderCanvas && mapMountTaskReady && vault.restoreAttempted && !vault.partialTotal ? ontologyMapGraph.nodes.length : null}
+              members={scopeConceptCount}
+              synthetic={isSynthetic}
+            />
+            <FrameMeter />
+          </div>
+          {cameraGroupShown ? (
+            <SilentSuspense>
+              <MapCameraGroup
+                className={railMotion}
+                inert={railRecedes}
+                shortcutsOnPhone={topologyShortcutHelpPhoneVisible}
+                onFitView={() => {
+                  if (neural) handleClose();
+                  setFitViewToken((t) => t + 1);
+                }}
+                onOpenShortcuts={() => setShortcutsOpen(true)}
+              />
+            </SilentSuspense>
+          ) : null}
         </div>
 
         <RecentChangesNeedsVaultDialog

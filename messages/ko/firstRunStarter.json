@@ -35,5 +35,14 @@
   "buildFromCodeSteppedUp": "고른 폴더는 온톨로지 폴더예요. 그 폴더가 들어 있는 코드 폴더로 한 단계 올라갔어요.",
   "buildFromCodeAtlasHoldsCode": "이 코드 폴더에는 코드가 든 atlas 폴더가 이미 있어서 지도를 둘 수 없어요. 폴더를 그대로 열거나, 그 폴더 이름을 먼저 바꿔 주세요.",
   "buildFromCodeSafety": "코드는 그대로 두고, 이 폴더만 새로 생겨요.",
-  "buildFromCodeSafetyReuse": "새로 만들지 않고, 이미 있는 폴더를 그대로 써요."
+  "buildFromCodeSafetyReuse": "새로 만들지 않고, 이미 있는 폴더를 그대로 써요.",
+  "codeExplainTitle": "코드로 지도 만들기",
+  "codeExplainPick": "내 프로젝트",
+  "codeExplainPickNote": "고른 뒤에만 읽어요",
+  "codeExplainFolder": "새 폴더",
+  "codeExplainFolderNote": "코드는 그대로",
+  "codeExplainDraft": "에이전트가 개념 초안",
+  "codeExplainReview": "검토는 직접",
+  "codeExplainTrust": "파일은 이 Mac에 남아요. 에이전트가 읽은 내용은 그 제공자에게 가요.",
+  "codeExplainContinue": "계속"
 }
