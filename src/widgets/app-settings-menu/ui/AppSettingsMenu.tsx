@@ -25,10 +25,12 @@ import {
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
+import { LibraryPane } from './panes/LibraryPane';
 import { MapPane } from './panes/MapPane';
 import { AdvancedPane } from './panes/AdvancedPane';
 import { PrivacyLead, PrivacyPane } from './panes/PrivacyPane';
 import { ScreenPane } from './panes/ScreenPane';
+import { WorkshopPane } from './panes/WorkshopPane';
 import { WorkspacePane } from './panes/WorkspacePane';
 import { SettingsNav, useSettingsSearchItems } from './SettingsNav';
 import {
@@ -468,6 +470,10 @@ export function AppSettingsMenu({
                           />
                         ) : section === 'map' ? (
                           <MapPane screenControls={screenControls} />
+                        ) : section === 'workshop' ? (
+                          <WorkshopPane />
+                        ) : section === 'library' ? (
+                          <LibraryPane />
                         ) : section === 'notify' ? (
                           <AgentActivitySettings />
                         ) : section === 'agents' ? (

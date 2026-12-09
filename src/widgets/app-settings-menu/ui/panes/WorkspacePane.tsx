@@ -30,6 +30,7 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '../settings-primitives';
+import { MeaningSearchSettings } from '../pane-settings/MeaningSearchSettings';
 import { OntologyResetSettings } from '../pane-settings/OntologyResetSettings';
 import { VaultShapeSettings } from '../pane-settings/VaultShapeSettings';
 import { screenPathOf } from '@/shared/lib/navigation/app-address';
@@ -378,6 +379,8 @@ export function WorkspacePane({
           )}
         />
       </SettingsGroup>
+
+      {vaultRootPath ? <MeaningSearchSettings rootPath={vaultRootPath} /> : null}
 
       <div className="grid min-w-0 gap-1.5">
         <SettingsGroup label={t('kept.title')} trailing={scopeTag} testId="app-settings-folder-kept">

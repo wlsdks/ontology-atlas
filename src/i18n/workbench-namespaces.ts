@@ -32,6 +32,7 @@ export const LAYOUT_NAMESPACES = [
   'settingsAbout',
   'settingsAgents',
   'settingsFolder',
+  'settingsGathered',
   'settingsPrivacy',
   'settingsScreen',
   'settingsSearch',

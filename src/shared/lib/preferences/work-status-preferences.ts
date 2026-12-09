@@ -19,42 +19,56 @@ const LOAD_READ_KEY = "atlas.workStatus.loadRead";
 /** All three reads of the 2026-11-25 round start on; each switch stops its read. */
 const DEFAULT_ROUND_READ = true;
 
-function useOnOff(key: string, fallback: boolean): boolean {
-  const getSnapshot = useCallback(() => readOnOff(key, fallback), [key, fallback]);
-  const getServerSnapshot = useCallback(() => fallback, [fallback]);
-  return useSyncExternalStore(subscribeToPreferenceChange, getSnapshot, getServerSnapshot);
+/** One read's switch as a value: its default, a read, a write and the shared change event. */
+function onOffRead(key: string, fallback: boolean) {
+  return {
+    fallback,
+    read: (): boolean => readOnOff(key, fallback),
+    write: (value: boolean): void => writeOnOff(key, value),
+    subscribe: subscribeToPreferenceChange,
+  };
+}
+
+export const sessionListRead = onOffRead(SESSION_LIST_READ_KEY, DEFAULT_SESSION_LIST_READ);
+export const sessionNamesRead = onOffRead(SESSION_NAMES_KEY, DEFAULT_ROUND_READ);
+export const filePulseRead = onOffRead(FILE_PULSE_KEY, DEFAULT_ROUND_READ);
+export const loadRead = onOffRead(LOAD_READ_KEY, DEFAULT_ROUND_READ);
+
+function useOnOff(read: ReturnType<typeof onOffRead>): boolean {
+  const getServerSnapshot = useCallback(() => read.fallback, [read]);
+  return useSyncExternalStore(subscribeToPreferenceChange, read.read, getServerSnapshot);
 }
 
 export function writeSessionListRead(value: boolean): void {
-  writeOnOff(SESSION_LIST_READ_KEY, value);
+  sessionListRead.write(value);
 }
 
 export function useSessionListReadEnabled(): boolean {
-  return useOnOff(SESSION_LIST_READ_KEY, DEFAULT_SESSION_LIST_READ);
+  return useOnOff(sessionListRead);
 }
 
 export function writeSessionNamesRead(value: boolean): void {
-  writeOnOff(SESSION_NAMES_KEY, value);
+  sessionNamesRead.write(value);
 }
 
 export function useSessionNamesEnabled(): boolean {
-  return useOnOff(SESSION_NAMES_KEY, DEFAULT_ROUND_READ);
+  return useOnOff(sessionNamesRead);
 }
 
 export function writeFilePulseRead(value: boolean): void {
-  writeOnOff(FILE_PULSE_KEY, value);
+  filePulseRead.write(value);
 }
 
 export function useFilePulseEnabled(): boolean {
-  return useOnOff(FILE_PULSE_KEY, DEFAULT_ROUND_READ);
+  return useOnOff(filePulseRead);
 }
 
 export function writeLoadRead(value: boolean): void {
-  writeOnOff(LOAD_READ_KEY, value);
+  loadRead.write(value);
 }
 
 export function useLoadReadEnabled(): boolean {
-  return useOnOff(LOAD_READ_KEY, DEFAULT_ROUND_READ);
+  return useOnOff(loadRead);
 }
 
 /** How the Workshop arranges what it reads: by folder (the building) or by session. */

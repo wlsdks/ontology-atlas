@@ -1,0 +1,74 @@
+{
+  "on": "켬",
+  "off": "끔",
+  "mapView": {
+    "group": "보기",
+    "viewLabel": "지도 보기",
+    "viewCaption": "지도의 보기 버튼과 같은 선택이에요. 지도가 바로 바뀌어요.",
+    "viewOption": {
+      "flat": "평면",
+      "hex": "육각",
+      "3d": "3D",
+      "neural": "뉴런"
+    },
+    "viewKeywords": "보기 방식 화면 평면 육각 3D 뉴런 나무 view flat hex neural",
+    "reliefLabel": "육각 입체",
+    "reliefCaption": "육각 보기에서 칸마다 그것에 의존한다고 적은 개념 수만큼 솟아올라요.",
+    "reliefKeywords": "입체 높이 기울기 칸 의존 육각 relief"
+  },
+  "workshop": {
+    "arrangeGroup": "늘어놓기",
+    "arrangeLabel": "보기 기준",
+    "arrangeCaption": "폴더마다 방 하나, 또는 세션마다 블록 하나로 보여 줘요.",
+    "arrangeFolder": "폴더별",
+    "arrangeSession": "세션별",
+    "arrangeKeywords": "보기 기준 정렬 폴더 세션 방 건물 작업실 workshop",
+    "readsGroup": "작업실이 읽는 것",
+    "readsCaption": "모두 이 Mac 안에서만 읽어요. 저장하거나 밖으로 보내지 않아요.",
+    "sessions": {
+      "label": "세션 상태",
+      "caption": "어느 세션이 내 답을 기다리는지 방에 표시해요.",
+      "keywords": "세션 상태 Claude Code 기다림 답 작업실 읽기"
+    },
+    "names": {
+      "label": "세션 이름",
+      "caption": "세션마다 붙은 이름을 함께 보여 줘요.",
+      "keywords": "세션 이름 제목 작업실 읽기"
+    },
+    "pulse": {
+      "label": "파일 변경",
+      "caption": "파일이 바뀌면 방에 불이 들어오고 횟수를 세요.",
+      "keywords": "파일 변경 활동 불빛 작업실 읽기"
+    },
+    "load": {
+      "label": "메모리·CPU·GPU",
+      "caption": "방별 사용량과 이 Mac 전체 사용량을 보여 줘요.",
+      "keywords": "메모리 CPU GPU 부하 사용량 작업실 읽기"
+    }
+  },
+  "library": {
+    "compileGroup": "위키 문서 만들기",
+    "brainLabel": "사용 모델",
+    "brainCaption": "이 컴퓨터에 둘 다 있을 때 써요. 하나만 있으면 그쪽이 문서를 만들어요.",
+    "brainAgent": "코딩 에이전트",
+    "brainLocal": "로컬 모델",
+    "brainKeywords": "컴파일 모델 코딩 에이전트 로컬 모델 Ollama 위키 문서 만들기 compile"
+  },
+  "meaning": {
+    "group": "의미 검색",
+    "sourceLabel": "모델",
+    "sourceUsed": "이 폴더는 {model}을 써요.",
+    "sourceNone": "아직 설정하지 않았어요. 지금은 단어로만 찾아요.",
+    "sourceIndexOff": "검색 색인이 필요한데, 개인정보·데이터에서 꺼져 있어요.",
+    "choose": "바꾸기",
+    "setUp": "설정",
+    "sourceKeywords": "의미 검색 모델 임베딩 bge-m3 Ollama 벡터 semantic",
+    "pauseLabel": "계속 최신으로",
+    "pauseSearchLabel": "의미 검색을 계속 최신으로",
+    "pauseOnCaption": "바뀐 파일을 뒤에서 준비해요.",
+    "pausedCaption": "멈춰 있어요. 그 뒤에 바뀐 파일은 단어로만 찾아요.",
+    "pauseNone": "이 폴더에 모델을 정하면 시작해요.",
+    "pausing": "멈춤",
+    "pauseKeywords": "멈춤 중지 이어서 준비 업데이트 의미 검색"
+  }
+}

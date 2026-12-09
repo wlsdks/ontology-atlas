@@ -635,7 +635,7 @@ describe('AppSettingsMenu appearance pickers', () => {
     const baseline = sizeClasses();
     expect(baseline, 'the dialog needs a fixed height so content does not size it').toMatch(/(?:^| )h-\[var\(--dialog-h-lg\)\]/);
     expect(baseline, 'the dialog needs a fixed width').toMatch(/(?:^| )w-\[var\(--dialog-w-lg\)\]/);
-    for (const item of ['map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
+    for (const item of ['map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
       fireEvent.click(screen.getByTestId(`app-settings-nav-${item}`));
       expect(sizeClasses(), `the dialog size changes in the ${item} section`).toBe(baseline);
     }
@@ -646,11 +646,11 @@ describe('AppSettingsMenu appearance pickers', () => {
     const groups = ['computer', 'folder', 'app'].map((scope) =>
       screen.getByTestId(`app-settings-nav-group-${scope}`),
     );
-    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([5, 1, 2]);
+    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([7, 1, 2]);
     for (const [index, scope] of ['computer', 'folder', 'app'].entries()) {
       expect(groups[index]!.querySelector('p')).toHaveTextContent(`nav.settingsMenu.scope.${scope}`);
     }
-    for (const item of ['screen', 'map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
+    for (const item of ['screen', 'map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
       const svgs = screen.getByTestId(`app-settings-nav-${item}`).querySelectorAll('svg');
       expect(svgs.length, `the ${item} item needs one icon`).toBe(1);
     }
