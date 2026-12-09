@@ -38,6 +38,33 @@ function LeavingInert({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The map's layout beside the relations band (`pairCount` null when no band is drawn): the band lists
+ * fewer pairs, one at least, before the map folds a concept or drops to chips for it. At most
+ * RELATION_PAIRS_MAX layouts.
+ */
+function layoutWithBand(
+  domains: readonly DomainCompositionRow[],
+  frame: { width: number; height: number },
+  pairCount: number | null,
+  looseTitle: string,
+  remScale: number,
+): { layout: CompositionLayout; bandRows: number } {
+  const metrics = compositionMetrics(remScale);
+  const layoutBeside = (rows: number) => {
+    const bandRoom = pairCount === null ? 0 : relationsBandHeight(rows, remScale) + BAND_GAP_PX * remScale;
+    return layoutComposition(domains, { width: frame.width, height: Math.max(metrics.rowFloor, frame.height - bandRoom) }, looseTitle, metrics);
+  };
+  const pairs = pairCount ?? 0;
+  const fewest = Math.min(1, pairs);
+  const tightest = layoutBeside(fewest);
+  for (let rows = Math.min(RELATION_PAIRS_MAX, pairs); rows > fewest; rows -= 1) {
+    const beside = layoutBeside(rows);
+    if (hiddenConcepts(beside) <= hiddenConcepts(tightest) && beside.mode === tightest.mode) return { layout: beside, bandRows: rows };
+  }
+  return { layout: tightest, bandRows: fewest };
+}
+
 /** A fold the layout draws, as the inspector lists it; null when `id` names no drawn fold. */
 function foldOf(layout: CompositionLayout, id: string, looseTitle: string): { concepts: number; domains: number; crumb: string | null; groups: FoldedGroup[] } | null {
   for (const block of layout.blocks) {
@@ -100,21 +127,11 @@ export function ProjectOverviewBody({
   const frame = useCompositionFrame(frameRef);
   const remScale = useRemScale();
   const bandShown = domains.length >= 2;
-  const { layout, bandRows } = useMemo(() => {
-    const metrics = compositionMetrics(remScale);
-    const layoutBeside = (rows: number) => {
-      const bandRoom = bandShown ? relationsBandHeight(rows, remScale) + BAND_GAP_PX * remScale : 0;
-      return layoutComposition(domains, { width: frame.width, height: Math.max(metrics.rowFloor, frame.height - bandRoom) }, noCapabilityTitle, metrics);
-    };
-    // The band lists fewer pairs before the map folds a concept for it; one pair at least.
-    const fewest = Math.min(1, relations.pairs.length);
-    const tightest = layoutBeside(fewest);
-    for (let rows = Math.min(RELATION_PAIRS_MAX, relations.pairs.length); rows > fewest; rows -= 1) {
-      const beside = layoutBeside(rows);
-      if (hiddenConcepts(beside) <= hiddenConcepts(tightest) && beside.mode === tightest.mode) return { layout: beside, bandRows: rows };
-    }
-    return { layout: tightest, bandRows: fewest };
-  }, [domains, frame, bandShown, relations.pairs.length, noCapabilityTitle, remScale]);
+  const pairCount = relations.pairs.length;
+  const { layout, bandRows } = useMemo(
+    () => layoutWithBand(domains, frame, bandShown ? pairCount : null, noCapabilityTitle, remScale),
+    [domains, frame, bandShown, pairCount, noCapabilityTitle, remScale],
+  );
   const pathByDocument = useMemo(() => {
     const paths = new Map<string, string>();
     for (const doc of docs) {
