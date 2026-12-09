@@ -168,6 +168,42 @@ describe('SavedConstellationsControl — the chip expands a named region', () =>
   });
 });
 
+describe('SavedConstellationsControl — opened by another control', () => {
+  it('draws no tile of its own and follows the open state it is given, closing on Escape', () => {
+    mocks.constellations = [saved('이전 이름', '이전 목적', [item(UID_A, '첫 번째', 0)])];
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    const onListOpenChange = vi.fn();
+    const props = {
+      handle: null,
+      candidates,
+      selectedSlug: null,
+      onFocus: vi.fn(),
+      onClear: vi.fn(),
+      onPrepare: vi.fn(),
+      anchorRef: { current: anchor },
+      onListOpenChange,
+    };
+    const { rerender } = render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <SavedConstellationsControl {...props} listOpen={false} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByTestId('saved-constellations-open')).toBeNull();
+    expect(screen.queryByRole('region', { name: koMessages.constellations.listTitle })).toBeNull();
+
+    rerender(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <SavedConstellationsControl {...props} listOpen />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('region', { name: koMessages.constellations.listTitle })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onListOpenChange).toHaveBeenCalledWith(false);
+    anchor.remove();
+  });
+});
+
 describe('SavedConstellationsControl conflict recovery', () => {
   beforeEach(() => {
     mocks.save.mockReset();

@@ -520,6 +520,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             setVaultAgentPrefill={setVaultAgentPrefill}
             setOntologySearchOpen={setOntologySearchOpen}
             setTopologyRelayoutToken={setTopologyRelayoutToken}
+            setGrowthReplayToken={setGrowthReplayToken}
+            growthReplaying={growthReplaying}
             toast={toast}
             expandAllActive={expandAllActive}
             analysisMode={analysisMode}
@@ -591,9 +593,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           ontologySearchOpen={ontologySearchOpen}
           setFitViewToken={setFitViewToken}
           setShortcutsOpen={setShortcutsOpen}
-          analysisMode={analysisMode}
-          growthReplaying={growthReplaying}
-          setGrowthReplayToken={setGrowthReplayToken}
           renderProjects={renderProjects}
           leftPanelCollapsed={leftPanelCollapsed}
           localGraphStack={localGraphStack}

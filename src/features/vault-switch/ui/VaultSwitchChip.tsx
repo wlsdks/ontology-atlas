@@ -1,6 +1,6 @@
 import { ChevronDown, FolderOpen, FolderPlus, HardDrive } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { useLocalVault } from '@/entities/vault-session';
@@ -10,6 +10,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { CHROME_CHIP_COMPACT_BELOW_XL, ChromeChip } from '@/shared/ui/controls/chrome-chip';
+import { ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import type { FolderCrumbPlace } from '@/shared/ui/layout/folder-crumb';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
@@ -61,6 +62,12 @@ function SwitcherScrim({ open, top }: { open: boolean; top: number }) {
 const POPOVER_MAX_HEIGHT_PX = 640;
 
 /**
+ * A fact about the open folder that the chrome around the chip could not show (the map's code
+ * analysis line once its bar ran out of room); the popover's header carries it under the path.
+ */
+export const SwitcherHeaderFactContext = createContext<ReactNode>(null);
+
+/**
  * A switch swaps the page for the opening pane and back, and each pane draws its own chip: a chip
  * that held focus as it left hands it to the chip mounted in the same commit, until the next frame.
  */
@@ -68,7 +75,8 @@ let focusPassesToNextChip = false;
 
 /**
  * The open folder's name as a chip that opens the folder switcher: quiet text at the start of a
- * page's title bar (`bar`), a chrome chip leading a map's top chrome (`map`). Renders only while a
+ * page's title bar (`bar`), a chrome chip leading a map's top chrome (`map`), or the first segment
+ * of a chrome bar (`segment`), which owns no border of its own. Renders only while a
  * folder is open: the chooser and the sample have no folder to name. `onNew` opens the New steps,
  * which the shell owns: a feature cannot import the widget that holds them.
  */
@@ -77,6 +85,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   const vault = useLocalVault('handle', 'recentVaults', 'status');
   const { open: pickFolder, openRecent, forgetRecent, status: vaultStatus } = vault;
   const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true });
+  const headerFact = useContext(SwitcherHeaderFactContext);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const setTrigger = useCallback((node: HTMLButtonElement | null) => {
     triggerRef.current = node;
@@ -306,6 +315,17 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
           <span data-chip-label className={cn('min-w-0 truncate', busy && 'animate-pulse')}>{label}</span>
           {chevron}
         </button>
+      ) : place === 'segment' ? (
+        <ChromeSegment
+          {...triggerProps}
+          active={open}
+          tone="secondary"
+          icon={<HardDrive className={busy ? 'animate-pulse' : undefined} />}
+          badge={chevron}
+          className="max-w-64 aria-disabled:cursor-progress aria-disabled:opacity-55 [&_[data-chip-label]]:font-[var(--font-weight-signature)] [&>svg:last-child]:size-3"
+        >
+          {label}
+        </ChromeSegment>
       ) : (
         <ChromeChip
           {...triggerProps}
@@ -350,6 +370,11 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
         {path ? (
           <p title={path} className="truncate px-3 pb-1 font-mono text-caption text-[color:var(--color-text-quaternary)]">
             {displayFolderPath(path)}
+          </p>
+        ) : null}
+        {headerFact ? (
+          <p data-testid="vault-switch-header-fact" className="px-3 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+            {headerFact}
           </p>
         ) : null}
         <div className="my-1.5 h-px bg-[color:var(--color-divider)]" aria-hidden />

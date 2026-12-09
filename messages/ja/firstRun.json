@@ -20,33 +20,46 @@
     "lastMap": "前回の地図 · {when}",
     "tip": "リストから選ぶと、そのフォルダの地図が表示されます",
     "noPicture": "もう一度開くと、ここに地図が描かれます",
-    "legend": "種類ごとの概念"
+    "legend": "種類ごとの概念",
+    "noPictureCounted": "概念{count}件 · 次に開くと地図が出ます",
+    "noConcepts": "まだ概念がありません。ファイルに概念ができると地図が出ます"
   },
   "example": {
     "title": "ファイルが地図になるしくみ",
     "body": "ファイル先頭の情報欄にあるkindが形を決めます",
     "badge": "例",
     "domainName": "決済",
-    "capabilityName": "返金する"
+    "domainOrders": "注文",
+    "domainCatalog": "商品",
+    "domainAccounts": "アカウント",
+    "domainShipping": "配送"
   },
-  "organizationExample": {
-    "title": "資料が記録になるしくみ",
-    "body": "資料の一文が、誰がいつ言ったかと一緒に残ります",
-    "legend": "文書の種類",
-    "decision": {
-      "file": "kickoff-notes.md",
-      "quote": "「締め切り後の注文は運営本部長が決めます」",
-      "said": "代表・12月1日"
+  "preview": {
+    "action": "プレビュー",
+    "actionLabel": "{kind}をプレビュー",
+    "typeLegend": "組織ドキュメントの種類",
+    "code": {
+      "title": "コードで作ると",
+      "body": "ファイルから概念が浮かびます"
     },
-    "commitment": {
-      "file": "operations-head-email.md",
-      "quote": "「4週間分の注文件数は金曜までにお送りします」",
-      "said": "運営本部長・12月3日"
+    "organization": {
+      "title": "FDEで作ると",
+      "body": "種類ごとに文書が入ります"
     },
-    "system": {
-      "file": "kickoff-notes.md",
-      "quote": "「注文はまずExcelの受注台帳に書きます」",
-      "said": "受注担当・12月1日"
+    "empty": {
+      "title": "空のフォルダで作ると",
+      "body": "種類ごとにひとつ、育つ準備"
+    },
+    "names": {
+      "customer": "顧客企業",
+      "operations": "運営チーム",
+      "operationsHead": "運営責任者",
+      "orderClerk": "受注担当",
+      "orderLedger": "受注台帳",
+      "orderIntake": "受注受付",
+      "lateOrders": "遅れた注文",
+      "weeklyCounts": "週次の受注数",
+      "shipFast": "2日以内に出荷"
     }
   }
 }

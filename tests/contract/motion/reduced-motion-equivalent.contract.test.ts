@@ -15,7 +15,7 @@ const READING_MARK_STILL =
 
 /** Every part of the door's map stage shares one reduced equivalent: the finished still frame. */
 const DOOR_STAGE_STILL =
-  "Part of the door's map stage, declared only inside no-preference. Under reduced motion the folder's map stands drawn with one relation lit and the hub's halo at rest, and a swapped map is replaced at once; the caption and legend carry the facts. door-map-stage.spec.ts checks the still frame.";
+  "Part of the door stage's light and swap, declared only inside no-preference. Under reduced motion the picture stands drawn with one relation lit and the hub's halo at rest, and a swapped picture is replaced at once; the caption and legend carry the facts. door-map-stage.spec.ts checks the still frame.";
 
 /**
  * Animated classes are extracted from the CSS; any not mentioned in the reduced block must be recorded
@@ -33,9 +33,6 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
   "motion-reading-trace": READING_MARK_STILL,
   "motion-reading-ring": READING_MARK_STILL,
   "motion-reading-star": READING_MARK_STILL,
-  "motion-door-stage-node": DOOR_STAGE_STILL,
-  "motion-door-stage-edge": DOOR_STAGE_STILL,
-  "motion-door-stage-label": DOOR_STAGE_STILL,
   "motion-door-stage-layer-out": DOOR_STAGE_STILL,
   "motion-door-stage-pulse": DOOR_STAGE_STILL,
   "motion-door-stage-trace": DOOR_STAGE_STILL,

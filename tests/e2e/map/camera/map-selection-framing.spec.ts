@@ -91,6 +91,7 @@ test("auto-arrange while everything is expanded keeps every node on screen", asy
   await page.locator('[data-testid="topology-expand-all"]').click();
   await expect.poll(async () => (await readMap(page)).visible, { timeout: 10000 }).toBeGreaterThan(100);
   await waitForMapStill(page);
+  await page.locator('[data-testid="topology-view-3d"]').click();
   await page.locator('[data-testid="topology-auto-arrange"]').click();
   await waitForMapStill(page);
   const arranged = await readMap(page);

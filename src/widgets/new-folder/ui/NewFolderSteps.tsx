@@ -1,24 +1,17 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Building2, Code2, Folder, FolderOpen, House } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Building2, Code2, Folder } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { Chip } from '@/shared/ui/controls/controls';
-import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
-import type { NewFolderFlow, NewFolderHolds, NewFolderPlace, NewFolderPlacedKind } from '../model/use-new-folder';
+import type { NewFolderFlow, NewFolderPlacedKind } from '../model/use-new-folder';
 import { DoorCard } from './DoorCard';
-
-const HOLDS: readonly NewFolderHolds[] = ['map', 'wiki', 'both'];
-const HOLDS_COPY = {
-  map: { title: 'holdsMapTitle', body: 'holdsMapBody' },
-  wiki: { title: 'holdsWikiTitle', body: 'holdsWikiBody' },
-  both: { title: 'holdsBothTitle', body: 'holdsBothBody' },
-} as const;
+import { NewFolderPlaceStep } from './NewFolderPlaceStep';
 
 /**
  * The New steps, shared by the first-run screen and the switcher's dialog: the kind (Code, FDE,
- * Empty), then for FDE and Empty where it goes. Code has no location step, because its project
- * decides it. Nothing is written until a location row or the code confirm is pressed.
+ * Empty), then for FDE and Empty the creation step. Code has no such step, because its project
+ * decides where; it explains itself first. Nothing is written until Create or the code confirm.
  */
 export function NewFolderSteps({
   flow,
@@ -29,6 +22,7 @@ export function NewFolderSteps({
   headingId,
   headerEnd,
   focusOnEnter = true,
+  onNameChange,
 }: {
   flow: NewFolderFlow;
   /** Starts on this kind's location step, the host having asked the kind; Back then leaves the steps. */
@@ -46,15 +40,15 @@ export function NewFolderSteps({
    * mount, after this child's effect, and a focus already inside would hide the opener from it.
    */
   focusOnEnter?: boolean;
+  /** The new folder's name as typed in the creation step. */
+  onNameChange?: (name: string) => void;
 }) {
   const t = useTranslations('vaultSwitch.new');
   const [kind, setKind] = useState<NewFolderPlacedKind | null>(startKind ?? null);
-  const [holds, setHolds] = useState<NewFolderHolds>('map');
   const panel = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Partial<Record<NewFolderPlacedKind, HTMLButtonElement | null>>>({});
   const previousKind = useRef<NewFolderPlacedKind | null>(null);
   const entered = useRef(false);
-  const holdsLabelId = useId();
   const busy = flow.busy;
 
   /* Each step takes focus as it enters; Back returns it to the card that led there. */
@@ -71,9 +65,6 @@ export function NewFolderSteps({
   const commit = (run: () => void) => {
     onCommit?.();
     run();
-  };
-  const place = (where: NewFolderPlace) => {
-    if (kind) commit(() => flow.create(kind, holds, where));
   };
 
   return (
@@ -118,7 +109,7 @@ export function NewFolderSteps({
             body={t('codeBody')}
             testId="first-run-code-project"
             disabled={busy}
-            onClick={() => commit(flow.chooseCode)}
+            onClick={() => commit(flow.explainCode)}
           />
           <DoorCard
             ref={(node) => { cardRefs.current.organization = node; }}
@@ -140,52 +131,7 @@ export function NewFolderSteps({
           />
         </div>
       ) : (
-        <>
-          {kind === 'empty' ? (
-            <div className="grid gap-1.5">
-              <p id={holdsLabelId} className="px-1 text-label text-[color:var(--color-text-tertiary)]">
-                {t('holdsLabel')}
-              </p>
-              <SegmentedControl
-                labelledBy={holdsLabelId}
-                value={holds}
-                onChange={setHolds}
-                busy={busy}
-                className="justify-self-start"
-                options={HOLDS.map((value) => ({
-                  value,
-                  label: t(HOLDS_COPY[value].title),
-                  testId: `first-run-shape-${value}`,
-                }))}
-              />
-              <p className="px-1 text-label text-[color:var(--color-text-tertiary)]" data-testid="first-run-shape-hint">
-                {t(HOLDS_COPY[holds].body)}
-              </p>
-            </div>
-          ) : null}
-          <div className="grid gap-1.5">
-            <p className="px-1 text-label text-[color:var(--color-text-tertiary)]">{t('whereLabel')}</p>
-            <div className="grid auto-rows-fr gap-2">
-              <DoorCard
-                Icon={House}
-                title={flow.homeBusy ? t('homeBusy') : t('homeTitle')}
-                body={t('justStartBody')}
-                bodyMono
-                testId="first-run-just-start"
-                disabled={busy}
-                onClick={() => place('home')}
-              />
-              <DoorCard
-                Icon={FolderOpen}
-                title={flow.scaffolding ? t('scaffolding') : t('chooseTitle')}
-                body={t('chooseBody')}
-                testId="first-run-create"
-                disabled={busy}
-                onClick={() => place('choose')}
-              />
-            </div>
-          </div>
-        </>
+        <NewFolderPlaceStep key={kind} kind={kind} flow={flow} onCommit={onCommit} onNameChange={onNameChange} />
       )}
     </div>
   );

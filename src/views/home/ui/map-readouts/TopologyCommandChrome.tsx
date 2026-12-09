@@ -3,7 +3,8 @@ import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
 import { AgentActivityChip } from "@/features/agent-activity";
-import { buildConstellationAgentPrompt } from "@/features/saved-constellations";
+import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
+import { SwitcherHeaderFactContext } from "@/features/vault-switch";
 import { Link } from '@/shared/ui/routing/link';
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -11,14 +12,16 @@ import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
 import { cn } from "@/shared/lib/cn";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { useToast } from "@/shared/ui";
-import { CHROME_CHIP_COMPACT_BELOW_XL, ChromeChip, Tooltip } from "@/shared/ui";
+import { ChromeChip, Tooltip } from "@/shared/ui";
+import { CHROME_SEGMENT_COUNT_CLASS, ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from "@/shared/ui/control-class";
 import { AtlasSymbol } from "@/shared/ui/marks/brand-mark";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
-import { FileText, FolderOpen, History as HistoryIcon, MessageCircle, ScanSearch } from "lucide-react";
-import { useState } from "react";
+import { FolderOpen, History as HistoryIcon, MessageCircle, ScanSearch } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
 import { useMapAnalysisChip } from "../../model/map-readouts/use-map-analysis-chip";
@@ -36,12 +39,16 @@ import type { useTopologyPreferences } from "../../model/use-topology-preference
 import type { useTopologyRouteControls } from "../../model/route-state/use-topology-route-controls";
 import type { useTopologySceneControls } from "../../model/map-canvas/use-topology-scene-controls";
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
-import { MapAnalysisChip } from "./MapAnalysisChip";
+import { MapAnalysisChip, MapAnalysisFactLine, type MapAnalysisFactFit } from "./MapAnalysisChip";
+import { recentConceptSets } from "./recent-concept-sets";
 import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
 import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
 import { TopologyTrailChip } from "./TopologyTrailChip";
 
+
+/** The View menu lists this many saved concept sets; the rest wait behind Manage. */
+const VIEW_MENU_RECENT_SETS = 2;
 
 interface TopologyCommandChromeProps {
   grayAreaAction?: {label:string;onOpen:()=>void};
@@ -52,6 +59,9 @@ interface TopologyCommandChromeProps {
   setVaultAgentPrefill: React.Dispatch<React.SetStateAction<{ text: string; nonce: number; } | null>>;
   setOntologySearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setTopologyRelayoutToken: React.Dispatch<React.SetStateAction<number>>;
+  /** The growth replay the View menu starts and stops. */
+  setGrowthReplayToken: React.Dispatch<React.SetStateAction<number>>;
+  growthReplaying: boolean;
   toast: ReturnType<typeof useToast>;
   expandAllActive: boolean;
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
@@ -120,7 +130,8 @@ interface TopologyCommandChromeProps {
 
 export function TopologyCommandChrome({
   grayAreaAction, selectedDocumentAddress,
-  routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken, toast,
+  routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken,
+  setGrowthReplayToken, growthReplaying, toast,
   expandAllActive, analysisMode, footprintTrailEntries,
   footprintTrailStepCaptions, footprintPacketCopied, copyFootprintPacket, clearFootprintTrail,
   handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, noFolderSettled, restoreKnown, requestVaultOpen,
@@ -153,7 +164,91 @@ export function TopologyCommandChrome({
   const { acpLiveWork } = topologyAgentActivity;
   const navigate = useNavigate({ from: "/$locale" });
   const mapAnalysis = useMapAnalysisChip(vault, gitVaultPath);
-  const folderChip = useFolderCrumb("map");
+  const folderSegment = useFolderCrumb("segment");
+  const tSets = useTranslations("constellations");
+  const conceptSetStore = useSavedConstellations(vault.status === 'loaded' ? vault.handle : null);
+  const [conceptSetListOpen, setConceptSetListOpen] = useState(false);
+  const viewSegmentRef = useRef<HTMLButtonElement | null>(null);
+  const recentSets = useMemo(
+    () => recentConceptSets(conceptSetStore.constellations, constellationCandidates, VIEW_MENU_RECENT_SETS),
+    [conceptSetStore.constellations, constellationCandidates],
+  );
+  const [factFit, setFactFit] = useState<MapAnalysisFactFit>("full");
+  const focusConceptSet = (id: string, memberSlugs: ReadonlySet<string>) => {
+    armMapLayoutMorph();
+    writeMapView("flat");
+    setActiveConstellation({ id, memberSlugs });
+    setSelectedEdge(null);
+    setSelectedRelationActive(false);
+    setRouteState((current) => ({
+      ...current,
+      constellationIntent: id,
+      selectedSlug: null,
+      focusedHubSlug: null,
+      analysisMode: 'overview',
+      pathSourceSlug: null,
+      pathTargetSlug: null,
+      realmSlug: null,
+    }));
+    setConstellationFitToken((current) => current + 1);
+  };
+  const spotlightTooltip =
+    vault.status !== 'loaded'
+      ? t('controls.spotlightNeedsFolderTooltip')
+      : spotlightOn || recentChanges.recentNodeIds.size > 0 || recentChanges.reading
+        ? t('controls.spotlightTooltip', { days: recentChanges.windowDays })
+        : t('controls.spotlightEmptyTooltip');
+  const spotlightSummary = recentChanges.reading
+    ? undefined
+    : t('controls.spotlightWindowSummary', {
+        days: recentChanges.windowDays,
+        count: recentChanges.recentNodeIds.size,
+      });
+  const recentSegment = (
+    <Tooltip
+      // Decided first: before a folder opens the press opens folder guidance, and the tooltip
+      // says so. Zero recent changes in a user's folder is disabled with its reason, never a
+      // popup. `{days}` is the real window.
+      content={spotlightTooltip}
+      side="bottom"
+      withProvider={false}
+    >
+      <ChromeSegment
+        onClick={handleToggleSpotlight}
+        // Disabled only when off with zero highlights in a user's folder once Git has dated
+        // documents: never a popup for an absence and never hidden, since a vanished control
+        // reads as a missing feature. With no folder loaded it stays pressable and opens
+        // folder guidance.
+        disabled={
+          !spotlightNeedsVault &&
+          !spotlightOn &&
+          !recentChanges.reading &&
+          recentChanges.recentNodeIds.size === 0
+        }
+        aria-pressed={spotlightOn}
+        aria-label={t('controls.spotlightAriaLabel')}
+        data-testid="topology-spotlight-toggle"
+        icon={<HistoryIcon aria-hidden />}
+        active={spotlightOn}
+        // The count arrives inline while the lens is on; the window rides its accessible name.
+        badge={
+          spotlightOn ? (
+            <span
+              aria-live="polite"
+              data-testid="topology-spotlight-window-summary"
+              className={cn(CHROME_SEGMENT_COUNT_CLASS, "motion-swap-in")}
+              aria-label={spotlightSummary}
+              title={spotlightSummary}
+            >
+              {recentChanges.reading ? null : recentChanges.recentNodeIds.size}
+            </span>
+          ) : null
+        }
+      >
+        {t('controls.spotlightLabel')}
+      </ChromeSegment>
+    </Tooltip>
+  );
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
   useMapToolbarTopReserve(toolbarElement);
   const [rightChromeReceded, setRightChromeReceded] = useState(false);
@@ -161,7 +256,7 @@ export function TopologyCommandChrome({
   const rightChromeMotion = (arrival: string) =>
     inspectorOwnsRightRail ? "map-chrome-recede-out pointer-events-none" : `${rightChromeReceded ? "map-overlay-in" : arrival} pointer-events-auto`;
 
-  return (<>
+  return (<SwitcherHeaderFactContext.Provider value={mapAnalysis && factFit === "hidden" ? <MapAnalysisFactLine model={mapAnalysis} /> : null}>
     <div
       data-testid="topology-phone-brand"
       className={cn(
@@ -247,15 +342,16 @@ export function TopologyCommandChrome({
           ) : null}
           <div
             className={cn(
-              "@container/map-toolbar topology-ui-scale pointer-events-none absolute right-4 top-4 flex flex-col-reverse items-end gap-4 md:right-[var(--chrome-inset)] md:top-[var(--chrome-inset)] xl:flex-row xl:flex-wrap",
+              // One line from `md`: the command bar at the free map's left, the activity group at its
+              // right; when the two no longer fit side by side, the activity group takes the next line.
+              "@container/map-toolbar topology-ui-scale pointer-events-none absolute right-4 top-4 flex flex-col-reverse items-end gap-4 md:right-[var(--chrome-inset)] md:top-[var(--chrome-inset)] md:flex-row md:flex-wrap md:items-start md:gap-y-2",
               // The free map starts one inset past INDEX, open or folded, or the first search tile
               // slides under the tab.
               renderedIndexState === "expanded"
                 ? "left-4 md:left-[calc(var(--topology-index-width)+var(--topology-index-inset)*2)]"
                 : "left-4 md:left-[calc(var(--topology-index-tab-width)+var(--topology-index-inset))]",
-              // The activity status wraps with the row; hiding it on overflow refit the lane and
-              // showed it again, endlessly. A lane popover lives in this stacking context, so
-              // while one shows the box rises above INDEX (z-20, later in the DOM).
+              // A lane popover lives in this stacking context, so while one shows the box rises
+              // above INDEX (z-20, later in the DOM).
               activityInboxOpen ? "z-30" : "z-20 has-[[data-lane-popover=open]]:z-30",
             )}
             ref={setToolbarElement}
@@ -274,38 +370,53 @@ export function TopologyCommandChrome({
           >
           <SearchHint
             className="self-start"
-            folderChip={folderChip}
-            // No auto margin: from `xl` this lane holds the free map's left edge and the utility
-            // lane's `ml-auto` the right, and it stays put while the inspector owns the right
-            // rail.
+            folderSegment={folderSegment}
+            openFolderSegment={noFolderSettled ? (
+              <ChromeSegment
+                onClick={requestVaultOpen}
+                aria-label={`${t('controls.switchToMyDataLabel')} — ${t('controls.switchToMyDataAriaLabel')}`}
+                title={t('controls.switchToMyDataTooltip')}
+                data-testid="topology-switch-to-my-data"
+                icon={<FolderOpen aria-hidden className="text-[color:var(--color-indigo-accent)]" />}
+                kbd="⌘O"
+                tone="secondary"
+              >
+                {t('controls.switchToMyDataLabel')}
+              </ChromeSegment>
+            ) : undefined}
+            recentSegment={recentSegment}
+            viewSegmentRef={viewSegmentRef}
+            viewMenu={{
+              conceptSets: recentSets.map(({ saved, memberSlugs }) => ({
+                id: saved.folder.id,
+                name: saved.folder.name,
+                countLabel: tSets('memberCount', { count: memberSlugs.size }),
+                onSelect: () => focusConceptSet(saved.folder.id, memberSlugs),
+              })),
+              onManageConceptSets: () => setConceptSetListOpen(true),
+              onReplayGrowth: () => setGrowthReplayToken((current) => current + 1),
+              growthReplaying,
+              onOpenDocuments: () => void navigate(selectedDocumentAddress ?? docsVaultAddress({
+                via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
+              })),
+            }}
+            // No auto margin: from `md` this lane holds the free map's left edge and the activity
+            // group's `ml-auto` the right, and it stays put while the inspector owns the right rail.
             density={topologyUtilityChromeCompact || searchLaneCrowded ? "compact-focus" : "default"}
             phoneFocusSuppressed={selectedNodeFocusActive}
-            constellationControl={(
+            conceptSetChip={(
               <>
               <SavedConstellationsControl
                 handle={vault.status === 'loaded' ? vault.handle : null}
+                store={conceptSetStore}
+                listOpen={conceptSetListOpen}
+                onListOpenChange={setConceptSetListOpen}
+                anchorRef={viewSegmentRef}
                 candidates={constellationCandidates}
                 selectedSlug={canvasSelectedSlug}
                 intent={routeState.constellationIntent}
                 activeId={routedConstellation?.id ?? null}
-                onFocus={(id, memberSlugs) => {
-                  armMapLayoutMorph();
-                  writeMapView("flat");
-                  setActiveConstellation({ id, memberSlugs });
-                  setSelectedEdge(null);
-                  setSelectedRelationActive(false);
-                  setRouteState((current) => ({
-                    ...current,
-                    constellationIntent: id,
-                    selectedSlug: null,
-                    focusedHubSlug: null,
-                    analysisMode: 'overview',
-                    pathSourceSlug: null,
-                    pathTargetSlug: null,
-                    realmSlug: null,
-                  }));
-                  setConstellationFitToken((current) => current + 1);
-                }}
+                onFocus={focusConceptSet}
                 onClear={() => {
                   setActiveConstellation(null);
                   setRouteState({ constellationIntent: null });
@@ -322,23 +433,11 @@ export function TopologyCommandChrome({
                   openVaultAgent();
                 }}
               />
-              <ChromeChip
-                icon={<FileText size={14} />}
-                title={t('controls.documentsTooltip')}
-                aria-label={t('controls.documentsLabel')}
-                onClick={() => void navigate(selectedDocumentAddress ?? docsVaultAddress({
-                  via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
-                }))}
-                className={`max-xl:[&_[data-chip-label]]:hidden ${CHROME_CHIP_COMPACT_BELOW_XL}`}
-                data-testid="map-open-documents"
-              >
-                {t('controls.documentsLabel')}
-              </ChromeChip>
-              {routedConstellation && grayAreaAction ? <ChromeChip onClick={grayAreaAction.onOpen} icon={<ScanSearch size={14}/>} data-testid="gray-area-set-entry">{grayAreaAction.label}</ChromeChip> : null}
+              {routedConstellation && grayAreaAction ? <ChromeChip className="pointer-events-auto" onClick={grayAreaAction.onOpen} icon={<ScanSearch size={14}/>} data-testid="gray-area-set-entry">{grayAreaAction.label}</ChromeChip> : null}
               </>
             )}
             // Below `md` expanded INDEX is a full-bleed sheet, so the top chrome column is demoted
-            // like the utility lane.
+            // like the activity group.
             phoneSheetSuppressed={renderedIndexState === "expanded"}
             mapHasNoConcepts={topologyOverlayState.kind === "structural-empty" && topologyOverlayState.emptyReason === "no-projects"}
             onOpenSearch={() => {
@@ -350,9 +449,9 @@ export function TopologyCommandChrome({
             }}
             onToggleExpandAll={resolvedRealmSlug !== null ? handleToggleExpandAll : undefined}
             allExpanded={expandAllActive}
-            analysisChip={
+            fact={
               mapAnalysis ? (
-                <MapAnalysisChip model={mapAnalysis} onMapTheRest={openVaultAgent} />
+                <MapAnalysisChip model={mapAnalysis} onMapTheRest={openVaultAgent} onFitChange={setFactFit} />
               ) : undefined
             }
             realmChip={
@@ -421,10 +520,10 @@ export function TopologyCommandChrome({
               ) : undefined
             }
           />
-          <div data-toolbar-right-column className={cn("flex shrink-0 flex-col items-end gap-4 transition-none xl:ml-auto", !restoreKnown && "invisible")}>
+          <div data-toolbar-right-column className={cn("flex shrink-0 flex-col items-end gap-4 transition-none md:ml-auto", !restoreKnown && "invisible")}>
               <div
                 inert={inspectorOwnsRightRail}
-                className={`${rightChromeMotion(restoreKnown ? "topology-chrome-in" : "")} shrink-0 flex-col items-end gap-2 xl:ml-auto ${renderedIndexState === "expanded" ? "hidden md:flex" : "flex"}`}
+                className={`${rightChromeMotion(restoreKnown ? "topology-chrome-in" : "")} shrink-0 flex-col items-end gap-2 ${renderedIndexState === "expanded" ? "hidden md:flex" : "flex"}`}
                 data-phone-sheet-utility-contract={
                   renderedIndexState === "expanded"
                     ? "hidden-below-md-while-index-sheet-owns-surface"
@@ -434,165 +533,29 @@ export function TopologyCommandChrome({
                 data-utility-lane-density={
                   topologyUtilityChromeCompact ? "compact-focus" : "default"
                 }
-                data-utility-lane-contract={
-                  topologyUtilityChromeCompact
-                    ? "icon-first-focus-utility"
-                    : "labeled-map-utility"
-                }
-                data-utility-lane-surface-token="--topology-utility-lane-surface"
-                data-utility-lane-border-token="--topology-utility-lane-border"
               >
                 <div
                   className="relative flex items-center gap-[var(--topology-utility-lane-gap)]"
                   data-testid="topology-utility-action-row"
                 >
-                  {/* The name comes only from `vaultAgentPanel.title`, shared by chip, tooltip,
-                     aria and panel header. */}
-                  <Tooltip content={tAgent('title')} side="bottom" withProvider={false}>
-                    <ChromeChip
-                      // The press closes what it opened, matching the review chip beside it.
-                      onClick={() => {
-                        agentDockTouchedRef.current = true;
-                        if (agentDockOpen) {
-                          closeVaultAgent();
-                          return;
-                        }
-                        openVaultAgent();
-                      }}
-                      aria-label={tAgent('title')}
-                      aria-expanded={agentDockOpen}
-                      aria-controls={VAULT_AGENT_PANEL_ID}
-                      data-testid="topology-vault-agent-toggle"
-                      active={agentDockOpen}
-                      compact={topologyUtilityChromeCompact}
-                      icon={<MessageCircle />}
-                    >
-                      {tAgent('title')}
-                    </ChromeChip>
-                  </Tooltip>
-                  {noFolderSettled ? (
-                    <Tooltip content={t('controls.switchToMyDataTooltip')} side="bottom" withProvider={false}>
-                      <ChromeChip
-                        onClick={requestVaultOpen}
-                        aria-label={`${t('controls.switchToMyDataLabel')} — ${t('controls.switchToMyDataAriaLabel')}`}
-                        data-testid="topology-switch-to-my-data"
-                        data-utility-action-token-contract="support-surface-family"
-                        data-utility-action-surface-token="--chrome-surface"
-                        data-utility-action-border-token="--chrome-border"
-                        data-utility-action-shadow-token="--chrome-shadow"
-                        data-utility-action-focus-ring-token="--color-indigo-accent"
-                        compact={topologyUtilityChromeCompact}
-                        icon={<FolderOpen className="text-[color:var(--color-indigo-accent)]" />}
-                        kbd="⌘O"
-                        // Below `2xl` the kbd folds and below `xl` the label, leaving an icon;
-                        // aria-label and tooltip keep the meaning.
-                        // `CHIP_COMPACT_BOX` is `ChromeChip`'s own compact box, so icon-only
-                        // controls share one size.
-                        className={`max-2xl:[&_[data-chip-kbd]]:hidden max-xl:[&_[data-chip-label]]:hidden ${CHROME_CHIP_COMPACT_BELOW_XL}`}
-                      >
-                        {t('controls.switchToMyDataLabel')}
-                      </ChromeChip>
-                    </Tooltip>
-                  ) : null}
-                  <Tooltip
-                    // Decided first: before a folder opens the press opens folder guidance, and the
-                    // tooltip says so.
-                    // Zero recent changes in a user's folder is disabled with its reason, never a
-                    // popup. `{days}` is the real window.
-                    content={
-                      vault.status !== 'loaded'
-                        ? t('controls.spotlightNeedsFolderTooltip')
-                        : spotlightOn || recentChanges.recentNodeIds.size > 0 || recentChanges.reading
-                          ? t('controls.spotlightTooltip', { days: recentChanges.windowDays })
-                          : t('controls.spotlightEmptyTooltip')
-                    }
-                    side="bottom"
-                    withProvider={false}
-                  >
-                    <ChromeChip
-                      onClick={handleToggleSpotlight}
-                      // Disabled only when off with zero highlights in a user's folder once Git
-                      // has dated documents:
-                      // never a popup for an absence and never hidden, since a vanished control
-                      // reads as a missing feature.
-                      // With no folder loaded it stays pressable and opens folder guidance.
-                      disabled={
-                        !spotlightNeedsVault &&
-                        !spotlightOn &&
-                        !recentChanges.reading &&
-                        recentChanges.recentNodeIds.size === 0
-                      }
-                      aria-pressed={spotlightOn}
-                      aria-label={t('controls.spotlightAriaLabel')}
-                      data-testid="topology-spotlight-toggle"
-                      data-utility-action-token-contract="support-surface-family"
-                      data-utility-action-surface-token="--chrome-surface"
-                      data-utility-action-border-token="--chrome-border"
-                      data-utility-action-hover-surface-token="--color-overlay-2"
-                      data-utility-action-active-surface-token="--chrome-active-surface"
-                      data-utility-action-active-border-token="--chrome-active-border"
-                      data-utility-action-shadow-token="--chrome-shadow"
-                      data-utility-action-focus-ring-token="--color-indigo-accent"
-                      compact={topologyUtilityChromeCompact}
-                      icon={<HistoryIcon />}
-                      active={spotlightOn}
-                      // Always named, as the only top-chrome place that speaks about change.
-                      // Window and count ride a badge that survives every shrink step;
-                      // aria-label and title keep the window.
-                      badge={
-                        spotlightOn ? (
-                          <span
-                            aria-live="polite"
-                            data-testid="topology-spotlight-window-summary"
-                            data-utility-count-badge="spotlight-recent"
-                            data-surface-token="--topology-utility-lane-count-surface"
-                            data-text-token="--topology-utility-lane-count-text"
-                            className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[color:var(--topology-utility-lane-count-surface)] px-1.5 font-mono text-label tabular-nums text-[color:var(--topology-utility-lane-count-text)]"
-                            aria-label={
-                              recentChanges.reading
-                                ? undefined
-                                : t('controls.spotlightWindowSummary', {
-                                    days: recentChanges.windowDays,
-                                    count: recentChanges.recentNodeIds.size,
-                                  })
-                            }
-                            title={
-                              recentChanges.reading
-                                ? undefined
-                                : t('controls.spotlightWindowSummary', {
-                                    days: recentChanges.windowDays,
-                                    count: recentChanges.recentNodeIds.size,
-                                  })
-                            }
-                          >
-                            {recentChanges.reading ? null : recentChanges.recentNodeIds.size}
-                          </span>
-                        ) : null
-                      }
-                    >
-                      {t('controls.spotlightLabel')}
-                    </ChromeChip>
-                  </Tooltip>
                   {/* Below `lg` this tile leads to the same history destination the rail owns
                      at `lg+`, for every audience. */}
-                  {(
-                    <Link
-                      to="/$locale/git/"
-                      aria-label={tAtlasGit('tileLabel')}
-                      title={tAtlasGit('tileLabel')}
-                      data-testid="topology-git-lg-tile"
-                      className={`relative lg:hidden flex size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-canvas)] ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`}
-                    >
-                      <HistoryIcon className="size-[var(--topology-chrome-icon-size)]" aria-hidden />
-                      {ontologyChangeset.touchedNodeIds.size > 0 ? (
-                        <span
-                          aria-hidden="true"
-                          data-testid="topology-git-lg-tile-dot"
-                          className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]"
-                        />
-                      ) : null}
-                    </Link>
-                  )}
+                  <Link
+                    to="/$locale/git/"
+                    aria-label={tAtlasGit('tileLabel')}
+                    title={tAtlasGit('tileLabel')}
+                    data-testid="topology-git-lg-tile"
+                    className={`relative lg:hidden flex size-[var(--chrome-tile-size)] items-center justify-center rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)] hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-canvas)] ${CONTROL_TRANSITION} ${CONTROL_PRESS_TRAVEL}`}
+                  >
+                    <HistoryIcon className="size-[var(--topology-chrome-icon-size)]" aria-hidden />
+                    {ontologyChangeset.touchedNodeIds.size > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        data-testid="topology-git-lg-tile-dot"
+                        className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]"
+                      />
+                    ) : null}
+                  </Link>
                   <div className="lg:hidden">
                     <AppSettingsMenu
                       mode={vault.status === 'loaded' ? 'local' : 'no-folder'}
@@ -603,9 +566,33 @@ export function TopologyCommandChrome({
                       }}
                     />
                   </div>
-                  {/* Work status is the bell's left segment; one component owns both feeds, outside
-                     click and Escape. */}
+                  {/* The activity group: the agent, then what it is doing and what it left. One
+                     component owns both feeds, outside click and Escape. */}
                   <AgentActivityChip
+                    className="pointer-events-auto"
+                    groupLabel={t('controls.activityGroupAriaLabel')}
+                    leading={(
+                      <ChromeSegment
+                        // The press closes what it opened.
+                        onClick={() => {
+                          agentDockTouchedRef.current = true;
+                          if (agentDockOpen) {
+                            closeVaultAgent();
+                            return;
+                          }
+                          openVaultAgent();
+                        }}
+                        aria-expanded={agentDockOpen}
+                        aria-controls={VAULT_AGENT_PANEL_ID}
+                        data-testid="topology-vault-agent-toggle"
+                        active={agentDockOpen}
+                        tone="secondary"
+                        icon={<MessageCircle aria-hidden />}
+                      >
+                        {/* The name comes only from `vaultAgentPanel.title`, shared by segment, aria and panel header. */}
+                        {tAgent('title')}
+                      </ChromeSegment>
+                    )}
                     // Recedes with its row while an inspector owns the rail, but not from under an
                     // open notification panel: pressing a row there focuses its node, which raises
                     // the inspector.
@@ -624,5 +611,5 @@ export function TopologyCommandChrome({
         </>
       ) : null}
     </div>
-  </>);
+  </SwitcherHeaderFactContext.Provider>);
 }
