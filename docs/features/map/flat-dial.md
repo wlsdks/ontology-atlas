@@ -287,7 +287,10 @@ rows), and a name is drawn only where the painted frame leaves it clear of
 every disc not its own, every grown dot and every name drawn before it:
 crossed, its ink falls at once and returns when the two part. The selection's
 own name row stays and draws on its backing in any frame a grown dot crosses
-it. A zoom
+it, and so does an open star's member name, as its side would be backed had
+the zoom step judged that dot where the frame draws it. A name keeps the
+backing it drew while a grown dot stays within its pad, and while its ink runs
+out, so a zoom step never takes a backing from a name a dot still crosses. A zoom
 that reads no better than the view the click left is never taken, and one under a
 sample step is taken only when it reads clear or betters one of the first two
 judgments, so a click on a capability or an element stays a small move,
