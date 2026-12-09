@@ -51,8 +51,8 @@
     "appOnly": "ウインドウの外へのお知らせは、インストールしたアプリでのみ使えます。"
   },
   "keywords": {
-    "moments": "通知, アラート, バックグラウンド, 待機, 許可, 完了, 失敗, エラー, notification, alert",
-    "delivery": "通知, アラート, 音, サウンド, バナー, Dock, ドック, タスクバー, 点滅, notification, alert, sound, dock",
-    "test": "通知, テスト, 音, Dock, notification, test"
+    "moments": "通知 アラート バックグラウンド 待機 許可 完了 失敗 エラー　notification alert",
+    "delivery": "通知 アラート 音 サウンド バナー ドック タスクバー 点滅　Dock notification alert sound",
+    "test": "通知 テスト 音　Dock notification test"
   }
 }

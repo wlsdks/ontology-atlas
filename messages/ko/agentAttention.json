@@ -32,7 +32,7 @@
     "waitingLabel": "나를 기다릴 때",
     "waitingCaption": "에이전트가 허락이나 답을 기다릴 때 알려요.",
     "finishedLabel": "끝났을 때",
-    "finishedCaption": "내가 시작한 에이전트 작업이 끝나거나, Atlas 밖에서 일하던 에이전트가 폴더에 쓰기를 멈추면 알려요.",
+    "finishedCaption": "내가 시작한 에이전트 작업이 끝나거나, Atlas 바깥에서 일하던 에이전트가 폴더에 쓰기를 멈추면 알려요.",
     "failedLabel": "실패했을 때",
     "failedCaption": "에이전트 작업이 오류로 멈추면 알려요.",
     "systemLabel": "시스템 알림",

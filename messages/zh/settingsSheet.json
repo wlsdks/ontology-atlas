@@ -1,6 +1,6 @@
 {
   "changed": "已更改",
-  "resetRow": "将{setting}恢复为默认值",
+  "resetRow": "将 {setting} 恢复为默认值",
   "changedOnly": "仅看已更改",
   "changedResults": "已更改的设置",
   "changedEmpty": "所有设置都是默认值。",

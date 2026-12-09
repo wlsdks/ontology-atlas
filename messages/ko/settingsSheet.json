@@ -1,6 +1,6 @@
 {
   "changed": "변경됨",
-  "resetRow": "{setting}을(를) 기본값으로 되돌리기",
+  "resetRow": "{setting} 설정을 기본값으로 되돌리기",
   "changedOnly": "변경한 것만",
   "changedResults": "변경한 설정",
   "changedEmpty": "모든 설정이 기본값이에요.",

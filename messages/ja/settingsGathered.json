@@ -11,10 +11,10 @@
       "3d": "3D",
       "neural": "神経網"
     },
-    "viewKeywords": "表示 モード レイアウト フラット ヘックス 3D 神経網 view",
+    "viewKeywords": "表示 モード レイアウト フラット ヘックス 神経網　3D view",
     "reliefLabel": "ヘックスの起伏",
     "reliefCaption": "ヘックス表示で、各タイルがそれに依存すると明記した概念の数だけ高くなります。",
-    "reliefKeywords": "起伏 高さ 傾き タイル 依存 ヘックス relief"
+    "reliefKeywords": "起伏 高さ 傾き タイル 依存 ヘックス　relief"
   },
   "workshop": {
     "arrangeGroup": "並べ方",
@@ -22,13 +22,13 @@
     "arrangeCaption": "フォルダごとに部屋1つ、またはセッションごとにブロック1つで表示します。",
     "arrangeFolder": "フォルダ別",
     "arrangeSession": "セッション別",
-    "arrangeKeywords": "並べ方 フォルダ セッション 部屋 作業室 workshop",
+    "arrangeKeywords": "並べ方 フォルダ セッション 部屋 作業室　workshop",
     "readsGroup": "作業室が読むもの",
     "readsCaption": "すべてこのMacの中だけで読みます。保存も外部への送信もしません。",
     "sessions": {
       "label": "セッションの状態",
       "caption": "どのセッションがあなたの返事を待っているかを部屋に表示します。",
-      "keywords": "セッション 状態 Claude Code 待機 返事 作業室"
+      "keywords": "セッション 状態 待機 返事 作業室　Claude Code"
     },
     "names": {
       "label": "セッション名",
@@ -43,7 +43,7 @@
     "load": {
       "label": "メモリ・CPU・GPU",
       "caption": "部屋ごとと、このMac全体の使用量を表示します。",
-      "keywords": "メモリ CPU GPU 負荷 使用量 作業室"
+      "keywords": "メモリ 負荷 使用量 作業室　CPU GPU"
     }
   },
   "library": {
@@ -52,7 +52,7 @@
     "brainCaption": "このコンピューターに両方あるときに使います。片方だけなら、そちらがページを作成します。",
     "brainAgent": "コーディングエージェント",
     "brainLocal": "ローカルモデル",
-    "brainKeywords": "コンパイル モデル コーディングエージェント ローカルモデル Ollama Wiki compile"
+    "brainKeywords": "コンパイル モデル コーディングエージェント ローカルモデル　Ollama Wiki compile"
   },
   "meaning": {
     "group": "意味検索",
@@ -62,7 +62,7 @@
     "sourceIndexOff": "検索インデックスが必要ですが、プライバシー・データでオフになっています。",
     "choose": "変更",
     "setUp": "設定",
-    "sourceKeywords": "意味検索 モデル 埋め込み bge-m3 Ollama ベクトル semantic",
+    "sourceKeywords": "意味検索 モデル 埋め込み ベクトル　bge-m3 Ollama semantic",
     "pauseLabel": "最新に保つ",
     "pauseSearchLabel": "意味検索を最新に保つ",
     "pauseOnCaption": "変更されたファイルをバックグラウンドで準備します。",
