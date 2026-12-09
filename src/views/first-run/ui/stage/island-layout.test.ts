@@ -60,6 +60,13 @@ const pictures = {
   two: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([21, 14])))!,
   nine: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([130, 96, 84, 70, 66, 58, 40, 34, 18])))!,
   bare: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([], { loose: 26 })))!,
+  /* A domain far bigger than the rest shrinks the pitch until pixel pads outweigh the gap between discs. */
+  giant: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([5000, 30, 20, 10])))!,
+  thousand: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([1000, 30, 20, 10])))!,
+  lopsided: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([5000, 4, 3, 2, 1])))!,
+  englishNames: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([40, 30, 25, 20, 18, 15, 12, 10, 8, 6, 5, 4], { names: ['Payments', 'Order management', 'Settlement and refunds', 'Members', 'Shipment tracking', 'Product catalog', 'Notifications', 'Search', 'Reviews and ratings', 'Coupons', 'Inventory', 'Customer support'] })))!,
+  koreanNames: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([130, 96, 84, 70, 66, 58, 40, 34, 18], { names: ['결제', '주문 관리', '정산과 환불', '회원', '배송 추적', '상품 카탈로그', '알림', '검색', '리뷰와 평점'] })))!,
+  capitals: () => readVaultMapSummary(summarizeVaultMap(syntheticDocs([60, 50, 40, 30, 20, 10], { names: ['MEMBERSHIP WORKFLOW', 'BILLING LEDGER', 'ACCESS CONTROL', 'DATA EXPORT', 'AUDIT TRAIL', 'WEBHOOKS'] })))!,
 };
 
 function discsOf(layout: IslandLayout) {
@@ -94,6 +101,9 @@ describe('islandScene', () => {
       it(`keeps ${name}'s discs apart, each member on its own disc, inside a ${width} x ${height} box`, () => {
         const layout = islandScene(compose(), width, height, HUB_HALF_PX);
         const discs = discsOf(layout);
+        if (layout.hubNode >= 0) {
+          for (const island of layout.islands) expect(Math.hypot(island.x - layout.hubX, island.y - layout.hubY), 'an island over the hub mark').toBeGreaterThan(island.radius + HUB_HALF_PX * layout.scale);
+        }
         for (const [index, disc] of discs.entries()) {
           expect(disc.x - disc.radius).toBeGreaterThanOrEqual(0);
           expect(disc.x + disc.radius).toBeLessThanOrEqual(width);
@@ -114,6 +124,9 @@ describe('islandScene', () => {
         const layout = islandScene(compose(), width, height, HUB_HALF_PX);
         const hubHalf = HUB_HALF_PX * layout.scale;
         const hubBox = { left: layout.hubX - hubHalf, right: layout.hubX + hubHalf, top: layout.hubY - hubHalf, bottom: layout.hubY + hubHalf };
+        // Every island keeps a name, shortened if it must be.
+        expect(layout.names.map((name) => name.island).sort((a, b) => a - b)).toEqual(layout.islands.flatMap((island, index) => (island.label ? [index] : [])));
+        for (const name of layout.names) expect(layout.islands[name.island].label!.startsWith(name.text.replace(/…$/, ''))).toBe(true);
         for (const [index, name] of layout.names.entries()) {
           const { box } = name;
           expect(box.left).toBeGreaterThanOrEqual(0);

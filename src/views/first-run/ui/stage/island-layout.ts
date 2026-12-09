@@ -6,7 +6,8 @@ import type { MapSummaryKind, MapSummaryPicture } from '@/shared/lib/vault-folde
  * capabilities inside and elements outside, and the concepts the summary did not keep are stippled
  * where they would stand. Discs pack round the hub, biggest first, near the hub and near the
  * domains they relate to, and the whole is scaled to the box. Concepts under no domain stand on
- * the hub's own disc. O(n + e + k³) for n concepts, e relations and k ≤ `ISLAND_MAX` islands.
+ * the hub's own disc. O(n + e + P·k⁴) for n concepts, e relations, k ≤ `ISLAND_MAX` islands and
+ * P ≤ `PACK_PASSES` packings.
  */
 
 /** Islands drawn at most; smaller domains beyond it fold into the hub's disc. */
@@ -19,6 +20,18 @@ const HUB_CORE_UNITS = 1.6;
 /** The hub with no members of its own. */
 const HUB_ALONE_UNITS = 1.5;
 const GAP_UNITS = 1.5;
+/** Grounds never come closer than this, however small the pitch. */
+const MIN_GROUND_GAP_PX = 6;
+/** The hub mark keeps this much air round it inside its own room. */
+const HUB_MARK_AIR_PX = 4;
+/**
+ * Packing runs in units, but a ground's pad and the hub mark are pixels, so they are packed as units
+ * at a pitch the fit may still lower by `PITCH_SLACK`; a fit lower than that packs again there.
+ */
+const PITCH_SLACK = 0.9;
+const PACK_PASSES = 6;
+/** The smallest pitch drawn: a forged or huge total cannot drive it to zero or below. */
+const MIN_PITCH_PX = 0.05;
 const ANGLE_CANDIDATES = 48;
 const MAX_ASPECT = 1.6;
 const BLOCKED_PENALTY = 3;
@@ -63,8 +76,20 @@ const NAME_OFFSET_PX = 12;
 const NAME_DISC_CLEAR_PX = 4;
 const NAME_HUB_CLEAR_PX = 30;
 const NAME_INSIDE_PX = 6;
-const NARROW_EM = 0.6;
+/** Directions round a disc a name may take, after the one straight away from the hub. */
+const NAME_ANGLES = 16;
+/** A shortened name keeps at least this many characters before its ellipsis. */
+const NAME_MIN_CHARS = 2;
+/** Each shortening keeps this share of the characters. */
+const NAME_SHORTEN_SHARE = 0.8;
+/** Estimated advances in em of the door's sans, rounded up: capitals, digits, spaces, wide scripts, the rest. */
+const CAPITAL_EM = 0.7;
+const DIGIT_EM = 0.62;
+const SPACE_EM = 0.3;
 const WIDE_EM = 1;
+const NARROW_EM = 0.58;
+const MEASURED_SLACK = 1.05;
+const NAME_FONT_FAMILY = '"Pretendard Variable", Pretendard, system-ui, sans-serif';
 
 /** Members nearest the core first: capabilities, then elements, then anything folded in. */
 const MEMBER_RANK: Record<MapSummaryKind, number> = { capability: 0, domain: 1, element: 2, project: 3 };
@@ -111,6 +136,8 @@ export interface IslandBridge {
 
 export interface IslandName {
   island: number;
+  /** The name as set: the island's label, or a shortening of it cut with an ellipsis. */
+  text: string;
   box: IslandBox;
   anchor: 'start' | 'middle' | 'end';
   /** No room outside: set inside the top of its own disc. */
@@ -161,11 +188,44 @@ function spiralPoint(k: number, core: number, phase: number): { x: number; y: nu
   return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
 }
 
-/** The estimated width of an island's name and total as set. */
+function estimatedTextPx(text: string, fontPx: number): number {
+  let em = 0;
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    em += code >= 0x1100 ? WIDE_EM : /[A-Z]/.test(character) ? CAPITAL_EM : /[0-9]/.test(character) ? DIGIT_EM : character === ' ' ? SPACE_EM : NARROW_EM;
+  }
+  return em * fontPx;
+}
+
+let measuringContext: OffscreenCanvasRenderingContext2D | null | undefined;
+
+/** A text's width in the door's sans, measured where a canvas exists and estimated where none does. */
+function textWidthPx(text: string, fontPx: number): number {
+  if (measuringContext === undefined) measuringContext = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
+  if (!measuringContext) return estimatedTextPx(text, fontPx);
+  measuringContext.font = `${fontPx}px ${NAME_FONT_FAMILY}`;
+  return measuringContext.measureText(text).width * MEASURED_SLACK;
+}
+
+/** The width of an island's name and total as set. */
 export function islandNameWidthPx(label: string, total: number): number {
-  let width = 0;
-  for (const character of label) width += ((character.codePointAt(0) ?? 0) >= 0x2e80 ? WIDE_EM : NARROW_EM) * ISLAND_NAME_FONT_PX;
-  return width + ISLAND_NAME_GAP_PX + String(total).length * NARROW_EM * ISLAND_TOTAL_FONT_PX;
+  return textWidthPx(label, ISLAND_NAME_FONT_PX) + ISLAND_NAME_GAP_PX + textWidthPx(String(total), ISLAND_TOTAL_FONT_PX);
+}
+
+/** The smaller angle between two directions, in radians. */
+function turnBetween(one: number, other: number): number {
+  const turn = Math.abs(one - other) % (Math.PI * 2);
+  return turn > Math.PI ? Math.PI * 2 - turn : turn;
+}
+
+/** A name and its shortenings, longest first, each cut with an ellipsis, down to `NAME_MIN_CHARS`. */
+function nameForms(label: string): string[] {
+  const characters = Array.from(label);
+  const forms = [label];
+  for (let length = Math.min(characters.length - 1, Math.floor(characters.length * NAME_SHORTEN_SHARE)); length >= NAME_MIN_CHARS; length = Math.min(length - 1, Math.floor(length * NAME_SHORTEN_SHARE))) {
+    forms.push(`${characters.slice(0, length).join('').trimEnd()}…`);
+  }
+  return forms;
 }
 
 export function boxesMeet(one: IslandBox, other: IslandBox): boolean {
@@ -184,9 +244,10 @@ export function boxMeetsCircle(box: IslandBox, x: number, y: number, radius: num
  * angles, or to two. A candidate scores its distance to the hub, the x axis shrunk by the box's
  * aspect, plus a penalty when a placed disc stands between it and the hub, plus the gap to each
  * placed disc weighted by how many relations join them, plus how far the area-weighted centre of
- * the islands would stand off the hub. O(k³).
+ * the islands would stand off the hub. Discs keep `gap` units apart. O(k⁴): k discs, O(k²)
+ * candidates each, every candidate checked against the O(k) placed.
  */
-function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly number[], affinity: Float64Array, aspect: number): void {
+function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly number[], affinity: Float64Array, aspect: number, gap: number): void {
   const count = discs.length;
   const placed: number[] = [];
   let affinityMax = 1;
@@ -202,8 +263,8 @@ function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly nu
     let bestY = 0;
     let bestScore = Infinity;
     const consider = (x: number, y: number) => {
-      if (Math.hypot(hub.x - x, hub.y - y) < hub.r + disc.r + GAP_UNITS - 1e-6) return;
-      for (const other of placed) if (Math.hypot(discs[other].x - x, discs[other].y - y) < discs[other].r + disc.r + GAP_UNITS - 1e-6) return;
+      if (Math.hypot(hub.x - x, hub.y - y) < hub.r + disc.r + gap - 1e-6) return;
+      for (const other of placed) if (Math.hypot(discs[other].x - x, discs[other].y - y) < discs[other].r + disc.r + gap - 1e-6) return;
       let score = Math.hypot(x / aspect, y);
       score += BALANCE_WEIGHT * Math.hypot((areaX + area * x) / (areaSum + area) / aspect, (areaY + area * y) / (areaSum + area));
       const lengthSquared = x * x + y * y;
@@ -217,7 +278,7 @@ function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly nu
       }
       for (const other of placed) {
         const weight = affinity[current * count + other] / affinityMax;
-        if (weight > 0) score += AFFINITY_WEIGHT * weight * (Math.hypot(discs[other].x - x, discs[other].y - y) - (discs[other].r + disc.r + GAP_UNITS));
+        if (weight > 0) score += AFFINITY_WEIGHT * weight * (Math.hypot(discs[other].x - x, discs[other].y - y) - (discs[other].r + disc.r + gap));
       }
       if (score < bestScore) {
         bestScore = score;
@@ -228,7 +289,7 @@ function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly nu
     const around = [-1, ...placed];
     for (const index of around) {
       const anchor = discAt(index);
-      const reach = anchor.r + disc.r + GAP_UNITS;
+      const reach = anchor.r + disc.r + gap;
       for (let step = 0; step < ANGLE_CANDIDATES; step += 1) {
         const angle = (step / ANGLE_CANDIDATES) * Math.PI * 2;
         consider(anchor.x + reach * Math.cos(angle), anchor.y + reach * Math.sin(angle));
@@ -238,8 +299,8 @@ function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly nu
       for (let two = one + 1; two < around.length; two += 1) {
         const first = discAt(around[one]);
         const second = discAt(around[two]);
-        const a = first.r + disc.r + GAP_UNITS;
-        const b = second.r + disc.r + GAP_UNITS;
+        const a = first.r + disc.r + gap;
+        const b = second.r + disc.r + gap;
         const dx = second.x - first.x;
         const dy = second.y - first.y;
         const length = Math.hypot(dx, dy);
@@ -273,57 +334,69 @@ function speckPlaces(island: Island, drawn: number, core: number, phase: number,
 }
 
 /**
- * Tries each name away from the hub, then above, below, right and left of its disc, keeping it off
- * every other disc, the hub, the names already set and the box's edge; failing all, it is set inside
- * the top of its own disc, or left out when even that would cover a neighbour. O(k² · tries).
+ * Sets every island's name, biggest island first: straight away from the hub, then round the disc
+ * in `NAME_ANGLES` directions, nearest that direction first, keeping it off every other disc, the
+ * hub, the names already set and the box's edge. A name that fits nowhere whole is shortened with an
+ * ellipsis and tried again; one that fits nowhere outside is set inside the top of its own disc,
+ * shortened to its width; the shortest form stands there even if it touches a neighbour's name, so no
+ * island goes unnamed. O(k² · forms · angles).
  */
 function placeNames(layout: IslandLayout, labels: readonly (string | null)[], hubHalfPx: number): IslandName[] {
   const names: IslandName[] = [];
   const discs = layout.hubDisc.radius > 0 ? [...layout.islands, layout.hubDisc] : layout.islands;
   const hubBox: IslandBox | null = layout.hubNode >= 0 ? { left: layout.hubX - hubHalfPx, right: layout.hubX + hubHalfPx, top: layout.hubY - hubHalfPx, bottom: layout.hubY + hubHalfPx } : null;
+  const inBox = (box: IslandBox) => box.left >= 0 && box.top >= 0 && box.right <= layout.width && box.bottom <= layout.height;
+  const offHub = (box: IslandBox) => !(hubBox && (boxesMeet(box, hubBox) || boxMeetsCircle(box, layout.hubX, layout.hubY, NAME_HUB_CLEAR_PX)));
+  const offNames = (box: IslandBox) => !names.some((name) => boxesMeet(box, name.box));
   layout.islands.forEach((island, index) => {
     const label = labels[index];
     if (!label) return;
-    const width = islandNameWidthPx(label, island.total);
     const fromHub = Math.atan2(island.y - layout.hubY, island.x - layout.hubX);
-    const away = Math.hypot(island.y - layout.hubY, island.x - layout.hubX) < 1 ? Math.PI / 2 : fromHub;
-    const clear = (box: IslandBox) =>
-      box.left >= 0 && box.top >= 0 && box.right <= layout.width && box.bottom <= layout.height &&
-      !discs.some((disc) => disc !== island && boxMeetsCircle(box, disc.x, disc.y, disc.radius, NAME_DISC_CLEAR_PX)) &&
-      !(hubBox && (boxesMeet(box, hubBox) || boxMeetsCircle(box, layout.hubX, layout.hubY, NAME_HUB_CLEAR_PX))) &&
-      !names.some((name) => boxesMeet(box, name.box));
+    const away = Math.hypot(island.y - layout.hubY, island.x - layout.hubX) < 1 ? -Math.PI / 2 : fromHub;
+    const angles = [away, ...Array.from({ length: NAME_ANGLES }, (_, step) => (step / NAME_ANGLES) * Math.PI * 2)].sort(
+      (one, other) => turnBetween(one, away) - turnBetween(other, away),
+    );
+    const offDiscs = (box: IslandBox) => !discs.some((disc) => disc !== island && boxMeetsCircle(box, disc.x, disc.y, disc.radius, NAME_DISC_CLEAR_PX));
+    const forms = nameForms(label);
+    const outside = (text: string): IslandName | null => {
+      const width = islandNameWidthPx(text, island.total);
+      for (const angle of angles) {
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const reach = island.radius + NAME_OFFSET_PX;
+        const ax = island.x + cos * reach;
+        const ay = island.y + sin * reach;
+        const anchor = cos > 0.45 ? 'start' : cos < -0.45 ? 'end' : 'middle';
+        const left = anchor === 'start' ? ax : anchor === 'end' ? ax - width : ax - width / 2;
+        const top = sin > 0.4 ? ay : sin < -0.4 ? ay - ISLAND_NAME_HEIGHT_PX : ay - ISLAND_NAME_HEIGHT_PX / 2;
+        const box = { left, top, right: left + width, bottom: top + ISLAND_NAME_HEIGHT_PX };
+        if (!boxMeetsCircle(box, island.x, island.y, island.radius) && inBox(box) && offDiscs(box) && offHub(box) && offNames(box)) return { island: index, text, box, anchor, inside: false };
+      }
+      return null;
+    };
+    const inside = (text: string): IslandName => {
+      const width = islandNameWidthPx(text, island.total);
+      const top = Math.max(0, island.y - island.radius + NAME_INSIDE_PX);
+      const left = Math.min(Math.max(0, island.x - width / 2), Math.max(0, layout.width - width));
+      return { island: index, text, box: { left, right: left + width, top, bottom: top + ISLAND_NAME_HEIGHT_PX }, anchor: 'middle', inside: true };
+    };
+    const fitsInside = (name: IslandName) => name.box.right - name.box.left <= 2 * island.radius && inBox(name.box) && offDiscs(name.box) && offHub(name.box) && offNames(name.box);
     let chosen: IslandName | null = null;
-    for (const angle of [away, -Math.PI / 2, Math.PI / 2, 0, Math.PI]) {
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const reach = island.radius + NAME_OFFSET_PX;
-      const ax = island.x + cos * reach;
-      const ay = island.y + sin * reach;
-      const anchor = cos > 0.45 ? 'start' : cos < -0.45 ? 'end' : 'middle';
-      const left = anchor === 'start' ? ax : anchor === 'end' ? ax - width : ax - width / 2;
-      const top = sin > 0.4 ? ay : sin < -0.4 ? ay - ISLAND_NAME_HEIGHT_PX : ay - ISLAND_NAME_HEIGHT_PX / 2;
-      const box = { left, top, right: left + width, bottom: top + ISLAND_NAME_HEIGHT_PX };
-      if (boxMeetsCircle(box, island.x, island.y, island.radius) || !clear(box)) continue;
-      chosen = { island: index, box, anchor, inside: false };
-      break;
-    }
-    if (!chosen) {
-      const top = island.y - island.radius + NAME_INSIDE_PX;
-      const box = { left: island.x - width / 2, right: island.x + width / 2, top, bottom: top + ISLAND_NAME_HEIGHT_PX };
-      /* A name wider than its own small disc would spill onto a neighbour: it goes unnamed rather than cover one. */
-      if (!clear(box)) return;
-      chosen = { island: index, box, anchor: 'middle', inside: true };
-    }
-    names.push(chosen);
+    for (const text of forms) if ((chosen = outside(text))) break;
+    if (!chosen) for (const text of forms) if (fitsInside((chosen = inside(text)))) break;
+    names.push(chosen ?? inside(forms[forms.length - 1]));
   });
   return names;
 }
 
 /**
  * Lays out a summary as islands in a `width` x `height` box. `hubHalfPx` is the hub mark's half
- * extent at scale 1, so names keep clear of it. O(n + e + k³).
+ * extent at scale 1, so islands and names keep clear of it. O(n + e + P·k⁴).
  */
 export function islandScene(picture: MapSummaryPicture, width: number, height: number, hubHalfPx = 0): IslandLayout {
+  /* A box not yet measured draws nothing rather than NaN. */
+  if (!Number.isFinite(width) || width < 0) width = 0;
+  if (!Number.isFinite(height) || height < 0) height = 0;
   const count = picture.nodes.length;
   const parentOf = new Int32Array(count).fill(-1);
   for (let edge = 0; edge < picture.treeEdgeCount; edge += 1) {
@@ -388,23 +461,55 @@ export function islandScene(picture: MapSummaryPicture, width: number, height: n
     }
   }
 
-  const hubPack: PackDisc = { x: 0, y: 0, r: hubDisc.total > 0 ? discRadiusUnits(hubDisc.total, HUB_CORE_UNITS) : HUB_ALONE_UNITS };
-  const packs: PackDisc[] = islands.map((island) => ({ x: 0, y: 0, r: discRadiusUnits(island.total, ISLAND_CORE_UNITS) }));
-  const order = packs.map((_, index) => index).sort((one, other) => packs[other].r - packs[one].r || one - other);
-  packDiscs(hubPack, packs, order, affinity, Math.min(MAX_ASPECT, Math.max(1, width / Math.max(1, height))));
-
-  /* The hub stands at the box's centre, as in every other picture, so a swap never shows two hubs. */
-  let reachX = hubPack.r;
-  let reachY = hubPack.r;
-  for (const pack of packs) {
-    reachX = Math.max(reachX, Math.abs(pack.x) + pack.r);
-    reachY = Math.max(reachY, Math.abs(pack.y) + pack.r);
-  }
+  /* Radii in units without the grounds' pixel pads, which each packing pass adds back. */
+  const hubCore = hubDisc.total > 0 ? discRadiusUnits(hubDisc.total, HUB_CORE_UNITS) : HUB_ALONE_UNITS;
+  const cores = islands.map((island) => discRadiusUnits(island.total, ISLAND_CORE_UNITS));
+  const order = cores.map((_, index) => index).sort((one, other) => cores[other] - cores[one] || one - other);
+  const aspect = Math.min(MAX_ASPECT, Math.max(1, width / Math.max(1, height)));
   const roomX = k > 0 ? Math.min(NAME_ROOM_MAX_PX, width * NAME_ROOM_SHARE) : BARE_ROOM_PX;
-  const pitch = Math.max(1, Math.min(MAX_PITCH_PX, (width - 2 * roomX) / (2 * reachX), (height - 2 * ROOM_Y_PX) / (2 * reachY)));
-  const scale = Math.min(MAX_MARK_SCALE, Math.max(MIN_MARK_SCALE, pitch / MARK_PITCH_PX));
+  const scaleAt = (pitch: number) => Math.min(MAX_MARK_SCALE, Math.max(MIN_MARK_SCALE, pitch / MARK_PITCH_PX));
+  const groundPadAt = (pitch: number) => (pitch / MARK_PITCH_PX < MIN_MARK_SCALE ? DOT_HALF_PX : MEMBER_HALF_PX) * scaleAt(pitch) + GROUND_AIR_PX;
+  const hubMarkAt = (pitch: number) => (hubNode >= 0 ? hubHalfPx * scaleAt(pitch) + HUB_MARK_AIR_PX : 0);
+
+  /*
+   * The first pass packs bare cores, an upper bound on the pitch. Each later pass packs pads and the
+   * hub mark as units at the pitch the last one fitted, divided by `PITCH_SLACK`; once the fit holds
+   * within the slack, every pixel pad is at most its packed share, so no ground meets another.
+   */
+  let hubPack: PackDisc = { x: 0, y: 0, r: hubCore };
+  let packs: PackDisc[] = [];
+  let pitch = MAX_PITCH_PX;
+  let assumed = 0;
+  let packedPad = 0;
+  for (let pass = 0; pass < PACK_PASSES; pass += 1) {
+    const unitPx = pass === 0 ? Infinity : PITCH_SLACK * assumed;
+    const padUnits = groundPadAt(assumed) / unitPx || 0;
+    packedPad = padUnits;
+    const gap = pass === 0 ? GAP_UNITS : Math.max(GAP_UNITS - 2 * padUnits, MIN_GROUND_GAP_PX / unitPx);
+    hubPack = { x: 0, y: 0, r: Math.max(hubCore + (hubDisc.total > 0 ? padUnits : 0), hubMarkAt(assumed) / unitPx || 0) };
+    packs = cores.map((core) => ({ x: 0, y: 0, r: core + padUnits }));
+    packDiscs(hubPack, packs, order, affinity, aspect, gap);
+    /* The hub stands at the box's centre, as in every other picture, so a swap never shows two hubs. */
+    let reachX = hubPack.r;
+    let reachY = hubPack.r;
+    for (const pack of packs) {
+      reachX = Math.max(reachX, Math.abs(pack.x) + pack.r);
+      reachY = Math.max(reachY, Math.abs(pack.y) + pack.r);
+    }
+    const fitted = Math.max(MIN_PITCH_PX, Math.min(MAX_PITCH_PX, (width - 2 * roomX) / (2 * reachX), (height - 2 * ROOM_Y_PX) / (2 * reachY)));
+    if (pass > 0 && fitted >= PITCH_SLACK * assumed) {
+      pitch = Math.min(fitted, assumed);
+      break;
+    }
+    pitch = fitted;
+    assumed = fitted;
+  }
+  /* Pads are drawn in pixels round the bare cores. */
+  for (const pack of packs) pack.r -= packedPad;
+  if (hubDisc.total > 0) hubPack.r = hubCore;
+  const scale = scaleAt(pitch);
   const dots = pitch / MARK_PITCH_PX < MIN_MARK_SCALE;
-  const groundPad = (dots ? DOT_HALF_PX : MEMBER_HALF_PX) * scale + GROUND_AIR_PX;
+  const groundPad = groundPadAt(pitch);
   const centreX = hubPack.x;
   const centreY = hubPack.y;
   const toX = (units: number) => width / 2 + (units - centreX) * pitch;

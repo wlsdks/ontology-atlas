@@ -4,7 +4,7 @@ import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/sh
 
 import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
-import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, summaryScene, unreachedScene, vacantScene, type PanelRowInput, type ScenePicture } from './door-scene';
+import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, segmentCrossesBox, summaryScene, unreachedScene, vacantScene, type PanelRowInput, type ScenePicture } from './door-scene';
 
 const BOXES = [
   [536, 468],
@@ -121,8 +121,38 @@ describe('the door stage pictures', () => {
       expect(node.at).toBeGreaterThan(row.litAt!);
       expect(node.travel).toBe(true);
     }
-    expect(picture.leads).toHaveLength(6);
+    // Every element lifts out of its file, with or without a lead drawn to it.
+    expect(picture.nodes.filter((node) => node.shape === 'element' && node.travel)).toHaveLength(6);
   });
+
+  for (const name of ['code', 'organization', 'longName', 'empty', 'wiki']) {
+    for (const [width, height] of BOXES) {
+      it(`${name}'s leads cross no concept or name but their own in a ${width} x ${height} box`, () => {
+        const picture = SCENES[name](width, height);
+        for (const lead of picture.leads) {
+          const radians = (lead.angleDeg * Math.PI) / 180;
+          for (const node of picture.nodes) {
+            if (node.id === lead.node) continue;
+            // Clear by a margin, so a lead never reads as touching a concept it passes.
+            for (const box of [markBox(node), labelBox(node)].filter((candidate) => candidate !== null).map((candidate) => ({ left: candidate.left - 8, right: candidate.right + 8, top: candidate.top - 8, bottom: candidate.bottom + 8 }))) {
+              expect(segmentCrossesBox(lead.x, lead.y, Math.cos(radians), Math.sin(radians), lead.length, box), `${lead.row} -> ${lead.node} over ${node.id}`).toBe(false);
+            }
+          }
+        }
+      });
+
+      it(`${name}'s relations to a lifted concept wait until it has all but landed in a ${width} x ${height} box`, () => {
+        const picture = SCENES[name](width, height);
+        const byId = new Map(picture.nodes.map((node) => [node.id, node]));
+        for (const edge of picture.edges) {
+          for (const end of [byId.get(edge.from)!, byId.get(edge.to)!]) {
+            if (end.travel) expect(edge.at, `${edge.from} -> ${edge.to}`).toBeGreaterThanOrEqual(end.at + 3);
+          }
+          expect(edge.at + 3).toBeLessThanOrEqual(picture.end);
+        }
+      });
+    }
+  }
 
   it('draws a dot round the hub for each concept the folder last counted, within a bound', () => {
     expect(placeholderScene(0, 928, 748).nodes).toHaveLength(1);
@@ -130,6 +160,23 @@ describe('the door stage pictures', () => {
     expect(placeholderScene(85, 928, 748).nodes).toHaveLength(86);
     expect(placeholderScene(5000, 928, 748).nodes).toHaveLength(160);
     expect(placeholderScene(null, 928, 748).nodes).toHaveLength(25);
+  });
+
+  it('blooms a large map by spiral band, a few animations per island, and a small one member by member', () => {
+    const large: MapSummaryDoc[] = [{ slug: 'project', frontmatter: { kind: 'project' } }];
+    [130, 96, 84, 70, 66, 58, 40, 34, 18].forEach((size, d) => {
+      large.push({ slug: `domains/d${d}`, title: `Domain ${d}`, frontmatter: { kind: 'domain' } });
+      for (let m = 0; m < size; m += 1) large.push({ slug: `capabilities/d${d}-${m}`, frontmatter: { kind: 'capability', domain: `domains/d${d}` } });
+    });
+    const scene = summaryScene(readVaultMapSummary(summarizeVaultMap(large))!, 928, 668);
+    const islands = scene.islands!.islands;
+    expect(islands.reduce((sum, island) => sum + island.members.length, 0)).toBeGreaterThan(80);
+    for (const island of islands) {
+      expect(island.bands!.length).toBeLessThanOrEqual(4);
+      expect(island.bands!.flatMap((band) => band.members)).toEqual(island.members);
+    }
+    expect(islands.reduce((sum, island) => sum + island.bands!.length, 0)).toBeLessThanOrEqual(80);
+    expect(summaryScene(shopSummary(), 928, 668).islands!.islands.every((island) => island.bands === null)).toBe(true);
   });
 
   it('draws a folder map with no concepts, one concept, no project, or only relations without failing', () => {

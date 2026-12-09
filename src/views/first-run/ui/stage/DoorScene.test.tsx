@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DoorScene, type DoorSceneSpec } from './DoorScene';
-import { readVaultMapSummary, summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
 import { exampleScene, placeholderScene, summaryScene } from './door-scene';
 
@@ -56,6 +56,19 @@ describe('DoorScene', () => {
     const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
     for (const spec of [SPECS[1], SPECS[2], SPECS[0], SPECS[1]]) rerender(<DoorScene spec={spec} />);
     expect(container.querySelectorAll('[data-leaving]').length).toBeLessThanOrEqual(2);
+  });
+
+  it('blooms each band of a large map out of its own domain, not from where its island travelled', () => {
+    const docs: MapSummaryDoc[] = [{ slug: 'p', frontmatter: { kind: 'project' } }, { slug: 'd', title: 'D', frontmatter: { kind: 'domain' } }];
+    for (let m = 0; m < 120; m += 1) docs.push({ slug: `c${m}`, frontmatter: { kind: 'capability', domain: 'd' } });
+    const large = readVaultMapSummary(summarizeVaultMap(docs))!;
+    const { container } = render(<DoorScene spec={{ key: 'large', compose: (width, height) => summaryScene(large, width, height) }} />);
+    const bands = [...container.querySelectorAll<SVGGElement>('.door-island-member-in')];
+    expect(bands.length).toBeGreaterThan(0);
+    for (const band of bands) {
+      expect(band.style.getPropertyValue('--from-x')).toBe('0px');
+      expect(band.style.getPropertyValue('--from-y')).toBe('0px');
+    }
   });
 
   it('draws a grown map of islands back into its hub when the next one comes', () => {

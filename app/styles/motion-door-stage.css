@@ -2,12 +2,17 @@
   /*
    * The door's stage (`src/views/first-run/ui/stage/`): the picture it replaces recedes on its own
    * `*Out` keyframe, and one light walks the relations on the reading mark's loop (six
-   * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink. Loops run
-   * only under data-reading-motion='running'; the still frame is the base style.
+   * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink, a few
+   * times, then rests. It runs only under data-reading-motion='running'; the still frame is the
+   * base style.
    */
   .motion-door-stage {
     --stage-loop-start: var(--motion-choreography);
     --stage-period: calc(var(--motion-expressive) * 6);
+    /* The light walks a picture this many times, then rests: an idle door draws no frames. */
+    --stage-walks: 3;
+    /* Breaths in and out, an even count so a picture rests where it started. */
+    --stage-breaths: 2;
   }
 
   .motion-door-stage-ring,
@@ -59,25 +64,25 @@
     }
 
     .motion-door-stage-pulse {
-      animation: motionReadingHop var(--stage-period) ease-in-out infinite;
+      animation: motionReadingHop var(--stage-period) ease-in-out var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-trace {
-      animation: motionReadingTrace var(--stage-period) ease-in-out infinite;
+      animation: motionReadingTrace var(--stage-period) ease-in-out var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-ring {
-      animation: motionReadingRing var(--stage-period) ease-in-out infinite;
+      animation: motionReadingRing var(--stage-period) ease-in-out var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-halo {
-      animation: motionReadingBloom var(--stage-period) ease-in-out infinite;
+      animation: motionReadingBloom var(--stage-period) ease-in-out var(--stage-walks);
       animation-delay: var(--stage-loop-start);
       animation-play-state: paused;
     }
@@ -198,7 +203,7 @@
     }
 
     .door-scene-breathe {
-      animation: doorSceneBreathe calc(var(--motion-expressive) * 12) ease-in-out infinite alternate;
+      animation: doorSceneBreathe calc(var(--motion-expressive) * 12) ease-in-out var(--stage-breaths) alternate;
       animation-delay: calc(var(--motion-fast) * var(--scene-end));
       animation-play-state: paused;
     }
@@ -233,6 +238,11 @@
 
     .door-island-hub {
       animation: motionReadingFade var(--motion-fast) var(--motion-ease) both;
+    }
+
+    /* A folder's name, place, legend and footnote fade in with its picture instead of leading it. */
+    .door-stage-facts {
+      animation: motionReadingFade var(--motion-slow) var(--motion-ease) both;
     }
 
     /* Leaving, each island shrinks into its domain mark as it draws into the hub, all at once. */
@@ -304,6 +314,7 @@
     }
 
     /* A folder's islands: nothing travels or blooms; the new map crossfades over the old in one `--motion-fast`. */
+    .door-stage-facts,
     .door-island-in,
     .door-island-member-in,
     .door-island-late,

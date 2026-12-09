@@ -26,7 +26,8 @@ The door's right pane. One picture fills it at every window size:
 `<DoorScene spec={{ key, compose }} />`, where `compose(width, height)` returns
 a `ScenePicture`. A changed `key` swaps pictures: the old one recedes while the
 new one builds. A picture already receding finishes its own exit, and one cut
-off while arriving gives way to the newest, so at most two are drawn. The same
+off while arriving gives way to the newest, so at most three are drawn: two
+leaving and one arriving. The same
 `key` with a new `compose` redraws in place, with no replay. A map of islands
 leaves by drawing its members into their domains and its islands into the hub;
 a picture cut off within its first `--motion-fast` crossfades out instead. At
@@ -38,15 +39,17 @@ picks the scene, caption and legend.
 Names are set as `labelBox` says, the renderer sharing `LABEL_GAP_PX`,
 `LABEL_PAD_PX` and `LABEL_TYPE`; the starters' scripted places are tested to keep
 every name clear down to the 1040 x 720 window's stage. An island's name is
-tried away from the hub, then above, below, right and left of its disc, never
-over another disc, the hub, another name or the edge (`island-layout.ts`).
+tried away from the hub, then at sixteen angles round its disc, nearest first,
+never over another disc, the hub, another name or the edge; where no whole name
+fits it is shortened with an ellipsis, the full name its tooltip, so every
+island keeps a name (`island-layout.ts`).
 
 ## Parts
 
 | File | Job |
 |---|---|
 | `door-scene.ts` | Pure pictures: every mark's place, arrival step and source, every relation and lead, the light's tour, the names' boxes. Tested in `door-scene.test.ts` |
-| `island-layout.ts` | A folder's map as islands, pure: disc packing, member spirals, specks, spokes, bridges and names. O(n + e + k³). Tested in `island-layout.test.ts` |
+| `island-layout.ts` | A folder's map as islands, pure: disc packing, member spirals, specks, spokes, bridges and names. O(n + e + P·k⁴), P packing passes (at most 6). Tested in `island-layout.test.ts` |
 | `DoorScene.tsx` | Draws a picture as SVG, the light, and the names above both on the stage's surface; `swappedLayers` decides which pictures are drawn |
 | `StageKindMark.tsx` | The 14px kind mark the legend uses |
 | `app/styles/motion-door-stage.css` | All motion: arrival steps, the exit, the breathing, the light's loop, pause and still rules |
@@ -55,9 +58,12 @@ over another disc, the hub, another name or the edge (`island-layout.ts`).
 ## Timing
 
 A folder's islands travel out of the hub over 0.45 of `--motion-slow`, their
-members bloom out of their domain in spiral order across one `--motion-slow`,
+members bloom out of their domain in spiral order across one `--motion-slow`
+(above 80 members in all, one group per spiral band, at most four per island),
 and bridges, spokes, specks and names fade in last; the hub never moves. Under
-reduced motion a new map crossfades over the old in one `--motion-fast`.
+reduced motion a new map crossfades over the old in one `--motion-fast`. The
+light walks the relations three times and the picture breathes in and out once, then the
+picture rests.
 
 In the starters' pictures each mark arrives `--at` steps of `--motion-fast` after the picture starts,
 rising out of its parent on `--motion-ease-place` or lifted out of a file in

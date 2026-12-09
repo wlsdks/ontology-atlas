@@ -57,7 +57,7 @@ function segmentTransform(segment: SceneSegment): string {
 /**
  * The layers after a new picture is asked for: the current one recedes while the new one builds.
  * A picture already receding keeps receding to its own end, and the one interrupted while it
- * arrived gives way to the newest, so no more than two are ever drawn.
+ * arrived gives way to the newest, so no more than three are ever drawn: two leaving, one arriving.
  */
 function swappedLayers(layers: readonly Layer[], spec: DoorSceneSpec, reducedMotion: boolean): Layer[] {
   const arriving: Layer = { spec, leaving: null, generation: Math.max(...layers.map((layer) => layer.generation)) + 1, grown: false, islands: false };
@@ -92,8 +92,8 @@ function useSceneBox() {
 /**
  * The door stage's drawing: a picture that builds itself (concepts arriving, relations drawing,
  * files lighting up and handing their concepts over), then breathes while one light walks its
- * relations. A new spec key plays the new picture while the previous one recedes, so at most one
- * leaves while one arrives. Motion: `app/styles/motion-door-stage.css`.
+ * relations a few times, and rests. A new spec key plays the new picture while the previous one
+ * recedes, so at most two leave while one arrives. Motion: `app/styles/motion-door-stage.css`.
  */
 export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
   const { ref: motionRef, initial } = useReadingMotion<HTMLDivElement>();
@@ -417,10 +417,24 @@ function IslandDisc({ island, byId, late }: { island: SceneIsland; byId: Readonl
             <SceneMark node={domain} />
           </g>
         ) : null}
-        {island.members.map((id) => {
-          const node = byId.get(id);
-          return node ? <IslandMember key={id} node={node} /> : null;
-        })}
+        {island.bands
+          ? island.bands.map((band) => (
+              /* A band blooms where it stands, out of its domain; the island's own travel offset is not inherited. */
+              <g key={band.at} className="door-island-member-in" style={cssVariables({ '--at': band.at, '--from-x': '0px', '--from-y': '0px' })}>
+                {band.members.map((id) => {
+                  const node = byId.get(id);
+                  return node ? (
+                    <g key={id} transform={`translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`} data-scene-mark={node.shape}>
+                      <SceneMark node={node} />
+                    </g>
+                  ) : null;
+                })}
+              </g>
+            ))
+          : island.members.map((id) => {
+              const node = byId.get(id);
+              return node ? <IslandMember key={id} node={node} /> : null;
+            })}
       </g>
     </g>
   );
@@ -436,10 +450,11 @@ function IslandNames({ picture }: { picture: ScenePicture }) {
         <span
           key={name.id}
           data-island-name=""
+          title={name.text === name.label ? undefined : name.label}
           className="door-island-late absolute whitespace-nowrap text-body leading-[18px] text-[color:var(--color-text-secondary)]"
           style={{ ...late, left: `${name.box.left.toFixed(1)}px`, top: `${name.box.top.toFixed(1)}px`, height: `${(name.box.bottom - name.box.top).toFixed(1)}px` }}
         >
-          {name.label}
+          {name.text}
           <span className="ml-1.5 text-label tabular-nums text-[color:var(--color-text-quaternary)]">{name.total}</span>
         </span>
       ))}

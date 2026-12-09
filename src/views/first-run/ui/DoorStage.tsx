@@ -249,7 +249,8 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
       labelledBy="door-stage-title"
       spec={{ key: `folder:${key}`, compose: composeRecord }}
       header={
-        <div className="grid min-w-0 gap-0.5">
+        /* Keyed by folder, so its words arrive with its picture rather than frames ahead of it. */
+        <div key={key} className="door-stage-facts grid min-w-0 gap-0.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="text-[color:var(--color-text-secondary)]">
               <AtlasIcon name={record.folderKind === 'fde' ? 'organization' : record.folderKind === 'code' ? 'code' : 'folder'} size={16} />
@@ -264,7 +265,7 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
       }
       footer={
         <>
-          <div className="grid gap-1">
+          <div key={key} className="door-stage-facts grid gap-1">
             {footnote ? <p data-testid="door-stage-footnote" className="text-label tabular-nums text-[color:var(--color-text-quaternary)]">{footnote}</p> : null}
             <KindLegend counts={unreached ? null : (picture?.counts ?? null)} />
           </div>
