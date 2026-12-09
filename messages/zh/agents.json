@@ -25,7 +25,9 @@
       "cantDetect": "无法检测",
       "install": "未安装",
       "needsNode": "需要 Node.js",
-      "needsUv": "需要 uv"
+      "needsUv": "需要 uv",
+      "detecting": "正在查找",
+      "noInAppChatYet": "暂无应用内对话"
     },
     "chatAction": {
       "chat": "打开对话",
@@ -34,8 +36,8 @@
       "signInGuide": "登录方法",
       "install": "安装",
       "installGuide": "安装方法",
-      "nodeGuide": "Node.js 安装方法",
-      "uvGuide": "uv 安装方法"
+      "check": "检查并修复",
+      "chatName": "打开对话（{agent}）"
     },
     "mcp": {
       "connected": "已连接",
@@ -44,7 +46,8 @@
       "noFolder": "打开文件夹后即可连接",
       "noServer": "未找到 MCP 服务器",
       "checking": "正在检查",
-      "notOffered": "无 MCP 配置"
+      "notOffered": "没有 Atlas 写入的配置",
+      "written": "已写入 · 请重启智能体"
     },
     "mcpAction": {
       "connect": "连接",
@@ -53,7 +56,12 @@
       "copyFix": "复制修正后的配置",
       "copied": "已复制",
       "failed": "无法连接。文件夹没有改动。",
-      "retry": "重试"
+      "retry": "重试",
+      "connectName": "连接（{agent}）：写入 {path}",
+      "connectingName": "正在连接…（{agent}）",
+      "retryName": "重试（{agent}）：写入 {path}",
+      "copyConfig": "复制配置",
+      "copyConfigName": "复制配置（{agent}）：粘贴到 {path}"
     },
     "line": {
       "chatHere": "可直接在应用内对话",
@@ -61,7 +69,9 @@
       "signInFirst": "登录后可在应用内对话",
       "found": "已在这台电脑上找到",
       "notFound": "这台电脑上没有找到",
-      "cantRun": "这台电脑上暂时无法运行"
+      "cantRun": "这台电脑上暂时无法运行",
+      "detecting": "正在这台电脑上查找",
+      "terminalOnly": "在它自己的终端里使用"
     },
     "rowName": "{name}，应用内对话 {chat}，MCP {mcp}",
     "folder": {

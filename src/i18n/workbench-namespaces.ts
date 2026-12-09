@@ -69,7 +69,7 @@ const MAP_NAMESPACES = [
 
 /** Keyed by the screen's route id. */
 export const SCREEN_NAMESPACES = {
-  '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'mcp', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
+  '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['analysisWorkbench', 'architecture', 'harness', 'metadata'],
   '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'prBriefing', 'releases'],

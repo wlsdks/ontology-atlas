@@ -3,11 +3,12 @@ import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
 /**
- * The installed app connects an agent program by a press in its row's MCP lane, so the board holds no
- * command to copy. The ceilings are what the board measures there (1512x900): 0 copy actions in rows, one
- * connect press per row whose MCP lane is one press away, all on the first screen, and a page that ends
- * within that screen. A copy action returning means the hand-copy flow came back; a page taller than the
- * window means the first screen stopped holding the board.
+ * The installed app connects Claude Code and Codex by a press in their row's MCP lane; only the two files
+ * Atlas neither writes nor reads back (Cursor's, Antigravity's) are handed over as a config to copy. The
+ * ceilings are what the board measures there (1512x900): one copy action per such lane and no other, one
+ * connect press per lane whose file is missing, all on the first screen, and a page that ends within that
+ * screen. Another copy action means the hand-copy flow came back; a page taller than the window means
+ * the first screen stopped holding the board.
  */
 test("the agents board keeps every connect press on its first screen", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1512, height: 900 });
@@ -27,20 +28,26 @@ test("the agents board keeps every connect press on its first screen", async ({ 
       return box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
     };
     const connect = buttons.filter((button) => (button.textContent ?? "").trim() === "연결");
+    const byHandLanes = [...root.querySelectorAll('[data-testid^="agents-lane-mcp-"]')].filter((lane) =>
+      lane.querySelector('[data-testid$="-copy-config"]'),
+    );
     const slot = document.querySelector<HTMLElement>('[data-testid="app-shell-body-slot"]');
     return {
       rows: rows.length,
       copyTotal: buttons.filter((button) => /복사|copy/i.test(named(button))).length,
       connectPresses: connect.length,
-      ringMcpLanes: root.querySelectorAll('[data-testid^="agents-lane-mcp-"][data-path-state="ready"]').length,
+      byHandLanes: byHandLanes.length,
+      connectLanes: root.querySelectorAll('[data-testid^="agents-lane-mcp-"][data-path-state="ready"] button[data-state]').length,
       connectVisibleFirstScreen: connect.filter(visible).length,
       pageHeight: slot ? slot.scrollHeight + slot.getBoundingClientRect().top : document.documentElement.scrollHeight,
     };
   });
   await testInfo.attach("agents-board-census.json", { body: JSON.stringify(census, null, 2), contentType: "application/json" });
   expect(census.rows, "the board must hold its rows before measuring them").toBeGreaterThan(0);
-  expect(census.copyTotal, "the app connects by a press: no command is left to copy by hand").toBe(0);
-  expect(census.connectPresses, "one connect press per MCP lane that is one press away").toBe(census.ringMcpLanes);
+  expect(census.byHandLanes, "Cursor and Antigravity are handed a config to copy").toBe(2);
+  expect(census.copyTotal, "the app connects by a press: only the files it never writes are copied by hand").toBe(census.byHandLanes);
+  expect(census.connectPresses, "one connect press per MCP lane whose file is missing").toBe(census.connectLanes);
+  expect(census.connectPresses).toBeGreaterThan(0);
   expect(census.connectVisibleFirstScreen, "every connect press is on the first screen").toBe(census.connectPresses);
   expect(census.pageHeight, "the board's page ends within one 900px screen").toBeLessThanOrEqual(900);
 });
@@ -64,9 +71,16 @@ test("an installed agent without the app's guard is drawn as not offering chat, 
   await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "0");
 });
 
-test("connecting an agent fills its MCP lane, makes its wire solid and counts it at the folder", async ({ page }) => {
+const CLAUDE_READY = {
+  id: "claude-acp", label: "Claude Agent", verified: true, isolated: true, installable: false, icon: null, brandInk: null,
+  description: "", website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null,
+  state: "ready",
+};
+
+test("connecting an agent that is on this computer fills its MCP lane, makes its wire solid and counts it", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
-  await installDesktopRailRuntime(page, {}, undefined, { writable: true });
+  const claude = { ...CLAUDE_READY, isolated: false };
+  await installDesktopRailRuntime(page, {}, { fast: [claude], probed: [claude] }, { writable: true });
   await page.goto("/ko/?guides=off");
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("app-nav-rail-item-agents").click();
@@ -120,3 +134,20 @@ for (const tool of ['Codex', 'Claude Code'] as const) {
     expect(files[absent]).toBeUndefined();
   });
 }
+
+test("a config written for an agent that is not installed reads as written, never as connected", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const missing = { ...CLAUDE_READY, state: "cli-missing" };
+  await installDesktopRailRuntime(page, {}, { fast: [missing], probed: [missing] }, { writable: true });
+  await page.goto("/ko/?guides=off");
+  await page.getByTestId("first-run-open").click();
+  await page.getByTestId("app-nav-rail-item-agents").click();
+
+  const lane = page.getByTestId("agents-lane-mcp-claude-code");
+  await lane.getByRole("button").click();
+  await expect(lane).toContainText("적어 둠");
+  await expect(lane).toHaveAttribute("data-path-state", "ready");
+  await expect(page.getByTestId("agents-wire-claude-code")).toHaveAttribute("data-wire", "dashed");
+  await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "0");
+});
+

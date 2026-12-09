@@ -20,7 +20,13 @@ const LANDING_FOCUS = {
  * `app-shell-body-slot`, not `scrollIntoView`, which also scrolls an `overflow-y: hidden`
  * ancestor nothing can scroll back; it is re-applied each frame until the delta is zero.
  */
-export function useBoardLanding(landing: 'connect' | 'connectors' | null, boardReady: boolean, connectorsReady: boolean) {
+export function useBoardLanding(
+  landing: 'connect' | 'connectors' | null,
+  boardReady: boolean,
+  connectorsReady: boolean,
+  /** False while something else owns focus (an open dialog): the landing then only scrolls. */
+  movesFocus: boolean,
+) {
   const landedRef = useRef(false);
   const ready = landing === 'connectors' ? boardReady && connectorsReady : boardReady;
   useEffect(() => {
@@ -28,8 +34,7 @@ export function useBoardLanding(landing: 'connect' | 'connectors' | null, boardR
     landedRef.current = true;
     let frame = 0;
     let framesLeft = SETTLE_FRAMES;
-    const focusTarget = document.querySelector<HTMLElement>(LANDING_FOCUS[landing]);
-    focusTarget?.focus({ preventScroll: true });
+    if (movesFocus) document.querySelector<HTMLElement>(LANDING_FOCUS[landing])?.focus({ preventScroll: true });
     const step = () => {
       const target = document.querySelector<HTMLElement>(LANDING_TARGET[landing]);
       const slot = target?.closest<HTMLElement>('[data-testid="app-shell-body-slot"]');
@@ -46,5 +51,5 @@ export function useBoardLanding(landing: 'connect' | 'connectors' | null, boardR
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [landing, ready]);
+  }, [landing, ready, movesFocus]);
 }

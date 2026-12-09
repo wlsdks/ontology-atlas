@@ -25,7 +25,9 @@
       "cantDetect": "検出できません",
       "install": "未インストール",
       "needsNode": "Node.jsが必要",
-      "needsUv": "uvが必要"
+      "needsUv": "uvが必要",
+      "detecting": "検索中",
+      "noInAppChatYet": "アプリ内チャットはまだなし"
     },
     "chatAction": {
       "chat": "チャットを開く",
@@ -34,8 +36,8 @@
       "signInGuide": "サインイン方法",
       "install": "インストール",
       "installGuide": "インストール方法",
-      "nodeGuide": "Node.jsのインストール方法",
-      "uvGuide": "uvのインストール方法"
+      "check": "確認して直す",
+      "chatName": "チャットを開く（{agent}）"
     },
     "mcp": {
       "connected": "接続済み",
@@ -44,7 +46,8 @@
       "noFolder": "フォルダを開くと接続できます",
       "noServer": "MCPサーバが見つかりません",
       "checking": "確認中",
-      "notOffered": "MCP設定なし"
+      "notOffered": "Atlasが書く設定ファイルなし",
+      "written": "書き込み済み・エージェントを再起動"
     },
     "mcpAction": {
       "connect": "接続",
@@ -53,7 +56,12 @@
       "copyFix": "修正した設定をコピー",
       "copied": "コピーしました",
       "failed": "接続できませんでした。フォルダは変更されていません。",
-      "retry": "再試行"
+      "retry": "再試行",
+      "connectName": "接続（{agent}）：{path}に書き込みます",
+      "connectingName": "接続中…（{agent}）",
+      "retryName": "再試行（{agent}）：{path}に書き込みます",
+      "copyConfig": "設定をコピー",
+      "copyConfigName": "設定をコピー（{agent}）：{path}に貼り付けます"
     },
     "line": {
       "chatHere": "アプリ内ですぐチャットできます",
@@ -61,7 +69,9 @@
       "signInFirst": "サインインするとアプリ内でチャットできます",
       "found": "このコンピュータで見つかりました",
       "notFound": "このコンピュータに見つかりません",
-      "cantRun": "このコンピュータではまだ実行できません"
+      "cantRun": "このコンピュータではまだ実行できません",
+      "detecting": "このコンピュータで検索中",
+      "terminalOnly": "自身のターミナルで使います"
     },
     "rowName": "{name}、アプリ内チャットは{chat}、MCPは{mcp}",
     "folder": {

@@ -25,7 +25,9 @@
       "cantDetect": "확인 못 함",
       "install": "설치 필요",
       "needsNode": "Node.js 필요",
-      "needsUv": "uv 필요"
+      "needsUv": "uv 필요",
+      "detecting": "찾는 중",
+      "noInAppChatYet": "앱 안 대화 아직 없음"
     },
     "chatAction": {
       "chat": "대화 열기",
@@ -34,8 +36,8 @@
       "signInGuide": "로그인 방법",
       "install": "설치",
       "installGuide": "설치 방법",
-      "nodeGuide": "Node.js 설치 방법",
-      "uvGuide": "uv 설치 방법"
+      "check": "확인하고 고치기",
+      "chatName": "대화 열기: {agent}"
     },
     "mcp": {
       "connected": "연결됨",
@@ -44,7 +46,8 @@
       "noFolder": "폴더를 열면 연결해요",
       "noServer": "MCP 서버를 못 찾음",
       "checking": "확인하는 중",
-      "notOffered": "MCP 설정 없음"
+      "notOffered": "Atlas가 쓸 설정 파일 없음",
+      "written": "적어 둠 · 에이전트를 다시 시작해요"
     },
     "mcpAction": {
       "connect": "연결",
@@ -53,7 +56,12 @@
       "copyFix": "올바른 설정 복사",
       "copied": "복사했어요",
       "failed": "연결하지 못했어요. 폴더는 그대로예요.",
-      "retry": "다시 시도"
+      "retry": "다시 시도",
+      "connectName": "{agent} 연결: {path}에 적어요",
+      "connectingName": "{agent} 연결하는 중…",
+      "retryName": "다시 시도: {agent} 연결, {path}에 적어요",
+      "copyConfig": "설정 복사",
+      "copyConfigName": "설정 복사: {agent}의 {path}에 붙여 넣어요"
     },
     "line": {
       "chatHere": "앱 안에서 바로 대화해요",
@@ -61,7 +69,9 @@
       "signInFirst": "로그인하면 앱 안에서 대화해요",
       "found": "이 컴퓨터에서 찾았어요",
       "notFound": "이 컴퓨터에서 못 찾음",
-      "cantRun": "이 컴퓨터에서 아직 실행 못 해요"
+      "cantRun": "이 컴퓨터에서 아직 실행 못 해요",
+      "detecting": "이 컴퓨터에서 찾는 중",
+      "terminalOnly": "자기 터미널에서 써요"
     },
     "rowName": "{name}, 앱 안 대화 {chat}, MCP {mcp}",
     "folder": {

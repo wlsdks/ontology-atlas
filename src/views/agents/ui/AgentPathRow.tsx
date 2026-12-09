@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
+import { isGuardedRuntime } from '@/features/acp-session';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
 import { Surface } from '@/shared/ui';
@@ -25,6 +26,7 @@ export function AgentPathRow({
   onOpenChat,
   onConnect,
   onCopyFix,
+  onCopyConfig,
   onRuntimesChanged,
 }: {
   row: AgentRow;
@@ -33,13 +35,16 @@ export function AgentPathRow({
   onOpenChat: (runtimeId: string) => void;
   onConnect: () => void;
   onCopyFix: () => void;
+  onCopyConfig: () => void;
   onRuntimesChanged: () => void;
 }) {
   const t = useTranslations('agents.board');
   const runtime = row.runtime;
-  const doctor = useAgentDoctor(runtime?.id ?? row.id, onRuntimesChanged);
+  const doctor = useAgentDoctor(runtime?.id ?? row.id, onRuntimesChanged, { iconOnly: true });
+  /* The check and reconnect belong to a runtime the app launches itself: the chat error card sends people here for them. */
+  const guarded = runtime !== null && isGuardedRuntime(runtime.id, runtime.isolated);
   const mark = markOf(row);
-  const mcpState = row.mcp.reason === 'connected' ? t('mcp.connected') : row.mcp.reason === 'unread' ? (row.mcp.path ?? '') : `${row.mcp.path ?? ''} ${t(`mcp.${row.mcp.reason}`)}`.trim();
+  const mcpState = row.mcp.reason === 'byHand' ? (row.mcp.path ?? '') : `${row.mcp.path ?? ''} ${t(`mcp.${row.mcp.reason}`)}`.trim();
   return (
     <li
       data-agent-row={row.id}
@@ -65,23 +70,32 @@ export function AgentPathRow({
         </span>
         <ChatLane
           lane={row.chat}
+          agentName={row.label}
           runtimeId={runtime?.id ?? null}
           website={runtime?.website ?? null}
           primary={primaryLane === 'chat'}
           testId={`agents-lane-chat-${row.id}`}
           onOpenChat={onOpenChat}
-          doctor={{ signIn: () => void doctor.signIn(), signingIn: doctor.signingIn, scan: () => void doctor.scan(), scanning: doctor.scanning }}
+          doctor={{
+            signIn: () => void doctor.signIn(),
+            signingIn: doctor.signingIn,
+            scan: () => void doctor.scan(),
+            scanning: doctor.scanning,
+            controls: guarded ? doctor.scanButton : null,
+          }}
         />
         <McpLane
           lane={row.mcp}
+          agentName={row.label}
           primary={primaryLane === 'mcp'}
           feedback={mcpFeedback}
           testId={`agents-lane-mcp-${row.id}`}
           onConnect={onConnect}
           onCopyFix={onCopyFix}
+          onCopyConfig={onCopyConfig}
         />
       </div>
-      {row.chat.action === 'signIn' || row.chat.action === 'install' ? (
+      {guarded || row.chat.action === 'install' ? (
         <Surface open={Boolean(doctor.result)} className="min-w-0 px-4 pb-3 pl-[60px]">
           {doctor.result}
         </Surface>

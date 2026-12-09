@@ -8,9 +8,6 @@ import { controlClass } from '@/shared/ui/control-class';
 import type { ChatLane as ChatLaneModel, McpLane as McpLaneModel, PathState } from '../model/agent-paths';
 import type { ConnectFeedback } from '../model/use-folder-mcp';
 
-const NODE_GUIDE_URL = 'https://nodejs.org/en/download';
-const UV_GUIDE_URL = 'https://docs.astral.sh/uv/getting-started/installation/';
-
 /**
  * A lane: the path's shape, one short state, and at most one action, beside the state from 2000px
  * and under it below. The grid keeps the shape in its own 10px column so states align by row.
@@ -91,6 +88,7 @@ function GuideLink({ href, children, testId }: { href: string; children: ReactNo
 
 export function ChatLane({
   lane,
+  agentName,
   runtimeId,
   website,
   primary,
@@ -99,12 +97,14 @@ export function ChatLane({
   doctor,
 }: {
   lane: ChatLaneModel;
+  agentName: string;
   runtimeId: string | null;
   website: string | null;
   primary: boolean;
   testId: string;
   onOpenChat: (runtimeId: string) => void;
-  doctor: { signIn: () => void; signingIn: boolean; scan: () => void; scanning: boolean };
+  /** `controls` is the connection check and reconnect, drawn on a row whose runtime the app guards. */
+  doctor: { signIn: () => void; signingIn: boolean; scan: () => void; scanning: boolean; controls: ReactNode };
 }) {
   const t = useTranslations('agents.board');
   let action: ReactNode = null;
@@ -114,6 +114,7 @@ export function ChatLane({
         size={ACTION_SIZE}
         tone={primary ? 'onAccent' : 'secondary'}
         hoverInk={primary ? undefined : 'strong'}
+        aria-label={t('chatAction.chatName', { agent: agentName })}
         data-testid={`app-settings-runtime-chat-${runtimeId}`}
         data-primary-action={primary || undefined}
         onClick={() => onOpenChat(runtimeId)}
@@ -127,10 +128,17 @@ export function ChatLane({
         {doctor.signingIn ? t('chatAction.signingIn') : t('chatAction.signIn')}
       </Chip>
     );
-  } else if (lane.action === 'install') {
+  } else if (lane.action === 'install' || lane.action === 'check') {
     action = (
-      <Chip size={ACTION_SIZE} tone="secondary" hoverInk="strong" disabled={doctor.scanning} onClick={doctor.scan} data-testid={runtimeId ? `app-settings-runtime-install-here-${runtimeId}` : undefined}>
-        {t('chatAction.install')}
+      <Chip
+        size={ACTION_SIZE}
+        tone="secondary"
+        hoverInk="strong"
+        disabled={doctor.scanning}
+        onClick={doctor.scan}
+        data-testid={runtimeId ? `app-settings-runtime-${lane.action === 'install' ? 'install-here' : 'check'}-${runtimeId}` : undefined}
+      >
+        {t(`chatAction.${lane.action}`)}
       </Chip>
     );
   } else if ((lane.action === 'signInGuide' || lane.action === 'installGuide') && website) {
@@ -139,68 +147,102 @@ export function ChatLane({
         {t(`chatAction.${lane.action}`)}
       </GuideLink>
     );
-  } else if (lane.action === 'nodeGuide' || lane.action === 'uvGuide') {
-    action = <GuideLink href={lane.action === 'nodeGuide' ? NODE_GUIDE_URL : UV_GUIDE_URL}>{t(`chatAction.${lane.action}`)}</GuideLink>;
   }
+  /* The check's own press stands in for the separate one, so one row never offers two checks. */
+  const controls = lane.action === 'check' ? null : doctor.controls;
   return (
     <Lane state={lane.state} testId={testId} label={t(`chat.${lane.reason}`)}>
-      {action}
+      {action || controls ? (
+        <>
+          {action}
+          {controls}
+        </>
+      ) : null}
     </Lane>
   );
 }
 
 export function McpLane({
   lane,
+  agentName,
   primary,
   feedback,
   testId,
   onConnect,
   onCopyFix,
+  onCopyConfig,
 }: {
   lane: McpLaneModel;
+  agentName: string;
   primary: boolean;
   feedback: ConnectFeedback;
   testId: string;
   onConnect: () => void;
   onCopyFix: () => void;
+  onCopyConfig: () => void;
 }) {
   const t = useTranslations('agents.board');
-  const pathLabel = lane.path && (lane.reason === 'connected' || lane.reason === 'missing' || lane.reason === 'unread' || lane.reason === 'invalid');
-  const suffix = lane.reason === 'unread' || lane.reason === 'connected' ? null : t(`mcp.${lane.reason}`);
-  const label = pathLabel ? (
+  const showsPath = lane.path !== null && PATH_REASONS.has(lane.reason);
+  const label = showsPath ? (
     <>
       <span className="font-mono">{lane.path}</span>
-      {lane.reason === 'missing' || lane.reason === 'invalid' ? <span className="font-sans"> {suffix}</span> : null}
+      {lane.reason === 'missing' || lane.reason === 'invalid' ? <span className="font-sans"> {t(`mcp.${lane.reason}`)}</span> : null}
     </>
   ) : (
-    suffix
+    t(`mcp.${lane.reason}`)
   );
   const busy = feedback === 'busy';
+  const path = lane.path ?? '';
+  let action: ReactNode = null;
+  if (lane.action === 'connect') {
+    action = (
+      <Chip
+        size={ACTION_SIZE}
+        tone={primary ? 'onAccent' : 'secondary'}
+        hoverInk={primary ? undefined : 'strong'}
+        title={t('mcpAction.connectTitle', { path })}
+        aria-label={
+          busy
+            ? t('mcpAction.connectingName', { agent: agentName })
+            : feedback === 'failed'
+              ? t('mcpAction.retryName', { agent: agentName, path })
+              : t('mcpAction.connectName', { agent: agentName, path })
+        }
+        aria-disabled={busy || undefined}
+        aria-busy={busy || undefined}
+        data-primary-action={primary || undefined}
+        data-state={feedback}
+        onClick={busy ? undefined : onConnect}
+      >
+        {busy ? t('mcpAction.connecting') : feedback === 'failed' ? t('mcpAction.retry') : t('mcpAction.connect')}
+      </Chip>
+    );
+  } else if (lane.action === 'copyFix') {
+    action = (
+      <Chip size={ACTION_SIZE} tone="secondary" hoverInk="strong" onClick={onCopyFix}>
+        {feedback === 'copied' ? t('mcpAction.copied') : t('mcpAction.copyFix')}
+      </Chip>
+    );
+  } else if (lane.action === 'copyConfig') {
+    action = (
+      <Chip
+        size={ACTION_SIZE}
+        tone="secondary"
+        hoverInk="strong"
+        aria-label={feedback === 'copied' ? undefined : t('mcpAction.copyConfigName', { agent: agentName, path })}
+        data-testid={`${testId}-copy-config`}
+        onClick={onCopyConfig}
+      >
+        {feedback === 'copied' ? t('mcpAction.copied') : t('mcpAction.copyConfig')}
+      </Chip>
+    );
+  } else if (lane.reason === 'connected' || lane.reason === 'written') {
+    action = <span className="text-label leading-label text-[color:var(--color-text-quaternary)]">{t(`mcp.${lane.reason}`)}</span>;
+  }
   return (
     <div className="grid min-w-0 gap-1">
       <Lane state={lane.state} testId={testId} label={label}>
-        {lane.action === 'connect' ? (
-          <Chip
-            size={ACTION_SIZE}
-            tone={primary ? 'onAccent' : 'secondary'}
-            hoverInk={primary ? undefined : 'strong'}
-            title={lane.path ? t('mcpAction.connectTitle', { path: lane.path }) : undefined}
-            aria-label={lane.path ? t('mcpAction.connectTitle', { path: lane.path }) : undefined}
-            aria-disabled={busy || undefined}
-            aria-busy={busy || undefined}
-            data-primary-action={primary || undefined}
-            data-state={feedback}
-            onClick={busy ? undefined : onConnect}
-          >
-            {busy ? t('mcpAction.connecting') : feedback === 'failed' ? t('mcpAction.retry') : t('mcpAction.connect')}
-          </Chip>
-        ) : lane.action === 'copyFix' ? (
-          <Chip size={ACTION_SIZE} tone="secondary" hoverInk="strong" onClick={onCopyFix}>
-            {feedback === 'copied' ? t('mcpAction.copied') : t('mcpAction.copyFix')}
-          </Chip>
-        ) : lane.reason === 'connected' ? (
-          <span className="text-label leading-label text-[color:var(--color-text-quaternary)]">{t('mcp.connected')}</span>
-        ) : null}
+        {action}
       </Lane>
       {feedback === 'failed' && lane.action === 'connect' ? (
         <p role="alert" className="pl-[18px] text-label leading-label text-[color:var(--color-danger-text)]">
@@ -210,3 +252,6 @@ export function McpLane({
     </div>
   );
 }
+
+/** The reasons a lane names by its file: the file is the fact, the word beside it its state. */
+const PATH_REASONS: ReadonlySet<McpLaneModel['reason']> = new Set(['connected', 'written', 'missing', 'byHand', 'invalid']);

@@ -4,7 +4,6 @@ import { useTranslations } from 'use-intl';
 import type { AgentClientId } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
 import { InfoHint } from '@/shared/ui';
-import { TermHint } from '@/shared/ui/hints/term-hint';
 
 import { primaryActionOf, reachCount, type AgentRow } from '../model/agent-paths';
 import type { ConnectFeedback } from '../model/use-folder-mcp';
@@ -27,6 +26,7 @@ export function AgentsBoard({
   onOpenChat,
   onConnect,
   onCopyFix,
+  onCopyConfig,
   onRuntimesChanged,
 }: {
   rows: readonly AgentRow[];
@@ -35,10 +35,13 @@ export function AgentsBoard({
   onOpenChat: (runtimeId: string) => void;
   onConnect: (client: AgentClientId) => void;
   onCopyFix: (client: AgentClientId) => void;
+  onCopyConfig: (client: AgentClientId) => void;
   onRuntimesChanged: () => void;
 }) {
   const t = useTranslations('agents.board');
   const tRuntimes = useTranslations('nav.settingsMenu.runtimes');
+  const tServer = useTranslations('docsVault.agentSetup');
+  const tConnect = useTranslations('agentConnect');
   const rowsRef = useRef<HTMLUListElement>(null);
   const tileRef = useRef<HTMLSpanElement>(null);
   const primary = primaryActionOf(rows);
@@ -63,9 +66,15 @@ export function AgentsBoard({
               </InfoHint>
             ) : null}
           </span>
-          <TermHint term="mcp" className="min-w-0">
+          <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate">{t('heads.mcp')}</span>
-          </TermHint>
+            {/* What the MCP lane starts: the server's lifetime and traffic, said where its column begins. */}
+            <InfoHint label={tServer('serverHintLabel')} align="left">
+              <p data-testid="agent-connect-server-line" className="break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
+                {tConnect('serverLine')}
+              </p>
+            </InfoHint>
+          </span>
         </div>
         <ul
           ref={rowsRef}
@@ -80,6 +89,7 @@ export function AgentsBoard({
               onOpenChat={onOpenChat}
               onConnect={() => row.client && onConnect(row.client.id)}
               onCopyFix={() => row.client && onCopyFix(row.client.id)}
+              onCopyConfig={() => row.client && onCopyConfig(row.client.id)}
               onRuntimesChanged={onRuntimesChanged}
             />
           ))}

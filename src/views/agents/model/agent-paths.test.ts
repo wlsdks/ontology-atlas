@@ -41,8 +41,9 @@ function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<Ac
 
 const facts = (over: Partial<McpFacts> = {}): McpFacts => ({
   path: '.mcp.json',
+  writable: true,
   file: 'missing',
-  wroteHere: false,
+  agentPresent: true,
   folderOpen: true,
   server: 'ready',
   ...over,
@@ -67,8 +68,8 @@ describe('chat lane', () => {
     ['cli-unknown', true, { state: 'install', reason: 'cantDetect', action: 'installGuide' }],
     ['cli-missing', true, { state: 'install', reason: 'install', action: 'installGuide' }],
     ['binary-missing', true, { state: 'install', reason: 'install', action: 'installGuide' }],
-    ['node-missing', true, { state: 'install', reason: 'needsNode', action: 'nodeGuide' }],
-    ['uvx-missing', true, { state: 'install', reason: 'needsUv', action: 'uvGuide' }],
+    ['node-missing', true, { state: 'install', reason: 'needsNode', action: 'check' }],
+    ['uvx-missing', true, { state: 'install', reason: 'needsUv', action: 'check' }],
   ] as const)('%s (login checked: %s)', (state, loginChecked, lane) => {
     expect(chatLaneOf(runtimeFacts(state), loginChecked)).toEqual(lane);
   });
@@ -76,6 +77,15 @@ describe('chat lane', () => {
   it('never offers a chat for an installed runtime without the app-owned guard', () => {
     expect(chatLaneOf(runtimeFacts('ready', { isolated: false }), true)).toEqual({ state: 'none', reason: 'noInAppChat', action: null });
     expect(chatLaneOf(runtimeFacts('login-needed', { isolated: false }), true).state).toBe('none');
+    expect(chatLaneOf(runtimeFacts('node-missing', { isolated: false }), true)).toEqual({ state: 'none', reason: 'noInAppChat', action: null });
+  });
+
+  it('points at MCP only where the row offers an MCP lane', () => {
+    expect(chatLaneOf(runtimeFacts('ready', { id: 'gemini', isolated: false }), true, false).reason).toBe('noInAppChatYet');
+    expect(pathStateOf(runtimeFacts('ready', { id: 'gemini', isolated: false }), null)).toMatchObject({
+      chat: { reason: 'noInAppChatYet' },
+      mcp: { reason: 'notOffered' },
+    });
   });
 
   it('keeps Codex guarded by its session mode even when not isolated', () => {
@@ -98,14 +108,25 @@ describe('chat lane', () => {
 });
 
 describe('mcp lane', () => {
-  it('is filled once the config holds the entry, or this screen wrote it', () => {
-    expect(mcpLaneOf(facts({ file: 'ready' })).state).toBe('open');
-    expect(mcpLaneOf(facts({ file: null, wroteHere: true }))).toMatchObject({ state: 'open', reason: 'connected', action: null });
+  it('is filled only when the file on disk holds the entry and the agent is on this computer', () => {
+    expect(mcpLaneOf(facts({ file: 'ready' }))).toMatchObject({ state: 'open', reason: 'connected', action: null });
+    expect(mcpLaneOf(facts({ file: 'ready', agentPresent: false }))).toEqual({
+      state: 'ready',
+      reason: 'written',
+      action: null,
+      path: '.mcp.json',
+    });
   });
 
-  it('is one press away while the file is absent or unread', () => {
+  it('is one press away while the file is absent, and checking until the folder is read', () => {
     expect(mcpLaneOf(facts())).toEqual({ state: 'ready', reason: 'missing', action: 'connect', path: '.mcp.json' });
-    expect(mcpLaneOf(facts({ file: null }))).toMatchObject({ state: 'ready', reason: 'unread', action: 'connect' });
+    expect(mcpLaneOf(facts({ file: null }))).toMatchObject({ state: 'install', reason: 'checking', action: null });
+  });
+
+  it('hands over a config to paste for a file Atlas neither writes nor reads back, and never fills it', () => {
+    const cursor = facts({ path: '.cursor/mcp.json', writable: false, file: null });
+    expect(mcpLaneOf(cursor)).toEqual({ state: 'ready', reason: 'byHand', action: 'copyConfig', path: '.cursor/mcp.json' });
+    expect(mcpLaneOf({ ...cursor, file: 'ready' }).state).toBe('ready');
   });
 
   it('offers a corrected copy instead of a write for a config that did not parse', () => {
@@ -137,8 +158,14 @@ describe('wire', () => {
 });
 
 describe('rows', () => {
-  const mcpFactsOf = (client: (typeof AGENT_CLIENTS)[number]) =>
-    facts({ path: client.files[0]!, file: client.id === 'codex' ? 'ready' : client.id === 'claude-code' ? 'missing' : null });
+  const mcpFactsOf = (client: (typeof AGENT_CLIENTS)[number]) => {
+    const { agentPresent: _present, ...rest } = facts({
+      path: client.files[0]!,
+      writable: client.id === 'codex' || client.id === 'claude-code',
+      file: client.id === 'codex' ? 'ready' : client.id === 'claude-code' ? 'missing' : null,
+    });
+    return rest;
+  };
 
   const runtimes = [
     runtime('claude-acp', 'ready', { label: 'Claude Agent' }),
@@ -156,14 +183,31 @@ describe('rows', () => {
     expect(rows.find((row) => row.id === 'antigravity')?.runtime).toBeNull();
   });
 
-  it('reads every chat lane as checking until detection first answers', () => {
+  it('reads every chat lane as detecting, and no written file as connected, until detection first answers', () => {
     const waiting = buildAgentRows({ runtimes: null, clients: AGENT_CLIENTS, mcpFactsOf, loginChecked: false });
-    expect(waiting.map((row) => row.chat.reason)).toEqual(['checking', 'checking', 'checking', 'checking']);
-    expect(waiting.map((row) => row.wire)).toEqual(['dashed', 'solid', 'dashed', 'dashed']);
+    expect(waiting.map((row) => row.chat.reason)).toEqual(['detecting', 'detecting', 'detecting', 'detecting']);
+    expect(waiting.map((row) => row.mcp.reason)).toEqual(['missing', 'written', 'byHand', 'byHand']);
+    expect(reachCount(waiting)).toBe(0);
+  });
+
+  it('never counts an uninstalled agent as reaching the folder, whatever its config file holds', () => {
+    const configured = (client: (typeof AGENT_CLIENTS)[number]) => ({ ...mcpFactsOf(client), file: 'ready' as const });
+    const absent = buildAgentRows({
+      runtimes: [runtime('claude-acp', 'cli-missing'), runtime('codex-acp', 'cli-missing')],
+      clients: AGENT_CLIENTS,
+      mcpFactsOf: configured,
+      loginChecked: true,
+    });
+    expect(absent.slice(0, 2).map((row) => [row.chat.reason, row.mcp.reason, row.wire])).toEqual([
+      ['install', 'written', 'dashed'],
+      ['install', 'written', 'dashed'],
+    ]);
+    expect(reachCount(absent)).toBe(0);
   });
 
   it('counts the agents that reach the folder now by their solid wires', () => {
     expect(rows.map((row) => row.wire)).toEqual(['solid', 'solid', 'dashed', 'dashed', null, 'dashed']);
+    expect(rows.find((row) => row.id === 'gemini')?.chat.reason).toBe('noInAppChatYet');
     expect(reachCount(rows)).toBe(2);
   });
 
@@ -197,5 +241,7 @@ describe('rows', () => {
     expect(rowLineOf('noAcp')).toBe('mcpOnly');
     expect(rowLineOf('install')).toBe('notFound');
     expect(rowLineOf('needsNode')).toBe('cantRun');
+    expect(rowLineOf('detecting')).toBe('detecting');
+    expect(rowLineOf('noInAppChatYet')).toBe('terminalOnly');
   });
 });

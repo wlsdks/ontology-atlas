@@ -1,6 +1,4 @@
 export { useJustStartVault } from './model/use-just-start-vault';
-export { buildCursorMcpDeeplink } from './lib/mcp-deeplinks';
-export { useAgentClientControls } from './ui/use-agent-client-controls';
 export {
   buildOntologyStarterAgentVerifyPrompt,
   ONTOLOGY_POST_CHANGE_SYNC_LINES,

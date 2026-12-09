@@ -19,15 +19,18 @@ export type ChatReason =
   | 'ready'
   | 'loginUnconfirmed'
   | 'noInAppChat'
+  | 'noInAppChatYet'
   | 'noAcp'
   | 'signIn'
+  | 'detecting'
   | 'checking'
   | 'cantDetect'
   | 'install'
   | 'needsNode'
   | 'needsUv';
 
-export type ChatAction = 'chat' | 'signIn' | 'signInGuide' | 'install' | 'installGuide' | 'nodeGuide' | 'uvGuide';
+/** `check` runs the agent's connection check, whose plan installs what the app owns (Node.js, hash-checked). */
+export type ChatAction = 'chat' | 'signIn' | 'signInGuide' | 'install' | 'installGuide' | 'check';
 
 export interface ChatLane {
   state: PathState;
@@ -35,9 +38,18 @@ export interface ChatLane {
   action: ChatAction | null;
 }
 
-export type McpReason = 'connected' | 'missing' | 'unread' | 'invalid' | 'noFolder' | 'noServer' | 'checking' | 'notOffered';
+export type McpReason =
+  | 'connected'
+  | 'written'
+  | 'missing'
+  | 'byHand'
+  | 'invalid'
+  | 'noFolder'
+  | 'noServer'
+  | 'checking'
+  | 'notOffered';
 
-export type McpAction = 'connect' | 'copyFix';
+export type McpAction = 'connect' | 'copyFix' | 'copyConfig';
 
 export interface McpLane {
   state: PathState;
@@ -59,13 +71,18 @@ export interface RuntimeFacts {
   launchKind: AcpRuntimeStatus['launchKind'];
 }
 
-/** What the folder says about one agent's MCP config. */
+/** What the folder says about one agent's MCP config, and whether that agent is on this computer. */
 export interface McpFacts {
   path: string;
-  /** `null` where Atlas never reads the file back (Cursor's, Antigravity's). */
+  /**
+   * Whether Atlas writes this file and reads it back (`.mcp.json`, `.codex/config.toml`). The other
+   * targets are handed over as a config to paste, since nothing on disk can prove they hold it.
+   */
+  writable: boolean;
+  /** The file as read back from disk; `null` until the folder's config status is read. */
   file: 'missing' | 'invalid' | 'ready' | null;
-  /** A write from this screen succeeded, so a file Atlas does not read back is known to hold the entry. */
-  wroteHere: boolean;
+  /** The agent itself was detected: a file holding the entry reaches nobody while it is absent. */
+  agentPresent: boolean;
   folderOpen: boolean;
   server: 'pending' | 'ready' | 'missing';
 }
@@ -76,25 +93,24 @@ const SIGNS_IN_FROM_THE_APP = new Set(['claude-acp']);
 /**
  * The in-app chat lane. Only a guarded runtime (`isGuardedRuntime`, the one criterion the chat
  * itself applies) opens a chat, so a runtime that is installed but unguarded is drawn as "not
- * offered", never as connected. `login-unknown` reads as checking until the sign-in probe answers;
- * after it, a guarded runtime is one press away, since the chat may still open.
+ * offered", never as connected; `mcpOffered` says whether that lane may point at MCP instead.
+ * `login-unknown` reads as checking until the sign-in probe answers; after it, a guarded runtime is
+ * one press away, since the chat may still open. A missing Node.js or uv sends a guarded runtime to
+ * its connection check, which installs Node.js into the app's own folder.
  */
-export function chatLaneOf(runtime: RuntimeFacts | null, loginChecked: boolean): ChatLane {
+export function chatLaneOf(runtime: RuntimeFacts | null, loginChecked: boolean, mcpOffered = true): ChatLane {
   if (!runtime) return { state: 'none', reason: 'noAcp', action: null };
   const guarded = isGuardedRuntime(runtime.id, runtime.isolated);
+  const notOffered: ChatLane = { state: 'none', reason: mcpOffered ? 'noInAppChat' : 'noInAppChatYet', action: null };
   const guide = runtime.website ? 'installGuide' : null;
   switch (runtime.state) {
     case 'ready':
-      return guarded
-        ? { state: 'open', reason: 'ready', action: 'chat' }
-        : { state: 'none', reason: 'noInAppChat', action: null };
+      return guarded ? { state: 'open', reason: 'ready', action: 'chat' } : notOffered;
     case 'login-unknown':
       if (!loginChecked) return { state: 'install', reason: 'checking', action: null };
-      return guarded
-        ? { state: 'ready', reason: 'loginUnconfirmed', action: 'chat' }
-        : { state: 'none', reason: 'noInAppChat', action: null };
+      return guarded ? { state: 'ready', reason: 'loginUnconfirmed', action: 'chat' } : notOffered;
     case 'login-needed':
-      if (!guarded) return { state: 'none', reason: 'noInAppChat', action: null };
+      if (!guarded) return notOffered;
       return {
         state: 'ready',
         reason: 'signIn',
@@ -111,16 +127,16 @@ export function chatLaneOf(runtime: RuntimeFacts | null, loginChecked: boolean):
         action: !guarded && runtime.installable && runtime.state === 'cli-missing' ? 'install' : guide,
       };
     case 'node-missing':
-      return { state: 'install', reason: 'needsNode', action: 'nodeGuide' };
+      return guarded ? { state: 'install', reason: 'needsNode', action: 'check' } : notOffered;
     case 'uvx-missing':
-      return { state: 'install', reason: 'needsUv', action: 'uvGuide' };
+      return guarded ? { state: 'install', reason: 'needsUv', action: 'check' } : notOffered;
   }
 }
 
 /**
- * The MCP lane: filled once the folder's config for this agent holds the entry, a ring while one
- * press writes it. Without a folder or a runnable server no config can be written, so the lane is
- * not offered rather than one press away.
+ * The MCP lane. Filled only when the file read back from disk holds the entry and the agent is on
+ * this computer; a file written for an agent that is absent is a ring, written but reaching nobody.
+ * Without a folder or a runnable server no config can be written, so the lane is not offered.
  */
 export function mcpLaneOf(facts: McpFacts | null): McpLane {
   if (!facts) return { state: 'none', reason: 'notOffered', action: null, path: null };
@@ -128,9 +144,13 @@ export function mcpLaneOf(facts: McpFacts | null): McpLane {
   if (!facts.folderOpen) return { state: 'none', reason: 'noFolder', action: null, path };
   if (facts.server === 'pending') return { state: 'install', reason: 'checking', action: null, path };
   if (facts.server === 'missing') return { state: 'none', reason: 'noServer', action: null, path };
-  if (facts.wroteHere || facts.file === 'ready') return { state: 'open', reason: 'connected', action: null, path };
+  if (!facts.writable) return { state: 'ready', reason: 'byHand', action: 'copyConfig', path };
+  if (facts.file === null) return { state: 'install', reason: 'checking', action: null, path };
   if (facts.file === 'invalid') return { state: 'ready', reason: 'invalid', action: 'copyFix', path };
-  return { state: 'ready', reason: facts.file === 'missing' ? 'missing' : 'unread', action: 'connect', path };
+  if (facts.file === 'missing') return { state: 'ready', reason: 'missing', action: 'connect', path };
+  return facts.agentPresent
+    ? { state: 'open', reason: 'connected', action: null, path }
+    : { state: 'ready', reason: 'written', action: null, path };
 }
 
 /** Solid when either path is open now, dashed when one is a press away, none when both wait on an install. */
@@ -148,7 +168,7 @@ export interface PathStates {
 
 /** The whole state table for one agent: both lanes and the wire they imply. */
 export function pathStateOf(runtime: RuntimeFacts | null, connection: McpFacts | null, loginChecked = true): PathStates {
-  const chat = chatLaneOf(runtime, loginChecked);
+  const chat = chatLaneOf(runtime, loginChecked, connection !== null);
   const mcp = mcpLaneOf(connection);
   return { chat, mcp, wire: wireOf(chat.state, mcp.state) };
 }
@@ -161,11 +181,11 @@ export const RUNTIME_OF_CLIENT: Readonly<Record<AgentClientId, string>> = {
   antigravity: 'antigravity-acp',
 };
 
-const CHECKING: ChatLane = { state: 'install', reason: 'checking', action: null };
+const DETECTING: ChatLane = { state: 'install', reason: 'detecting', action: null };
 
 /** Present on this computer: launchable, or launchable after a sign-in. */
-function isDetected(runtime: AcpRuntimeStatus): boolean {
-  return runtime.state === 'ready' || runtime.state === 'login-needed' || runtime.state === 'login-unknown';
+function isDetected(runtime: AcpRuntimeStatus | undefined): boolean {
+  return runtime?.state === 'ready' || runtime?.state === 'login-needed' || runtime?.state === 'login-unknown';
 }
 
 export interface AgentRow extends PathStates {
@@ -187,17 +207,19 @@ export function buildAgentRows({
   mcpFactsOf,
   loginChecked,
 }: {
-  /** `null` until detection first answers: every chat lane is then still being checked. */
+  /** `null` until detection first answers: every chat lane is then still being detected. */
   runtimes: readonly AcpRuntimeStatus[] | null;
   clients: readonly AgentClient[];
-  mcpFactsOf: (client: AgentClient) => McpFacts;
+  /** The folder's facts for one client; `agentPresent` is filled in here from detection. */
+  mcpFactsOf: (client: AgentClient) => Omit<McpFacts, 'agentPresent'>;
   loginChecked: boolean;
 }): AgentRow[] {
   const byId = new Map((runtimes ?? []).map((runtime) => [runtime.id, runtime]));
   const rows: AgentRow[] = clients.map((client) => {
     const runtime = byId.get(RUNTIME_OF_CLIENT[client.id]) ?? null;
-    const paths = pathStateOf(runtime, mcpFactsOf(client), loginChecked);
-    if (runtimes === null) paths.chat = CHECKING;
+    const facts: McpFacts = { ...mcpFactsOf(client), agentPresent: isDetected(runtime ?? undefined) };
+    const paths = pathStateOf(runtime, facts, loginChecked);
+    if (runtimes === null) paths.chat = DETECTING;
     return { id: client.id, label: client.name, runtime, client, ...paths, wire: wireOf(paths.chat.state, paths.mcp.state) };
   });
   const claimed = new Set(clients.map((client) => RUNTIME_OF_CLIENT[client.id]));
@@ -224,7 +246,7 @@ export function primaryActionOf(rows: readonly AgentRow[]): { rowId: string; lan
   return mcp ? { rowId: mcp.id, lane: 'mcp' } : null;
 }
 
-export type RowLine = 'chatHere' | 'mcpOnly' | 'signInFirst' | 'found' | 'notFound' | 'cantRun';
+export type RowLine = 'chatHere' | 'mcpOnly' | 'terminalOnly' | 'signInFirst' | 'detecting' | 'found' | 'notFound' | 'cantRun';
 
 /** The row's one short line: what this agent is on this computer, in words the lanes do not repeat. */
 export function rowLineOf(chat: ChatReason): RowLine {
@@ -235,8 +257,12 @@ export function rowLineOf(chat: ChatReason): RowLine {
     case 'noInAppChat':
     case 'noAcp':
       return 'mcpOnly';
+    case 'noInAppChatYet':
+      return 'terminalOnly';
     case 'signIn':
       return 'signInFirst';
+    case 'detecting':
+      return 'detecting';
     case 'checking':
       return 'found';
     case 'cantDetect':

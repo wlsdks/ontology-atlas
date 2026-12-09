@@ -6,7 +6,6 @@ import type { VaultManifest } from '@/entities/docs-vault';
 import { agentServerFromBundle, agentServerUnavailable } from '@/shared/config';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { TooltipProvider } from '@/shared/ui';
-import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { VaultAgentSetupPanel } from './VaultAgentSetupPanel';
 
 // No router mounts here; the link is an anchor whose href names the address it opens.
@@ -97,6 +96,7 @@ function renderPanel(
       serverAvailability={bundledServer}
       validationSummary={props.validationSummary ?? null}
       onOpenWorkflowGuide={vi.fn()}
+      openerLabel="Check connections"
     />,
   );
   // Opens the verification dialog and its "not working?" fold so assertions can see their content.
@@ -135,6 +135,7 @@ describe('VaultAgentSetupPanel', () => {
             serverAvailability={bundledServer}
             validationSummary={null}
             onOpenWorkflowGuide={vi.fn()}
+            openerLabel="Check connections"
           />
         </TooltipProvider>
       </IntlProvider>,
@@ -154,9 +155,6 @@ describe('VaultAgentSetupPanel', () => {
         setupCopy.statusSummary.replace('{tools}', 'Claude Code · Codex').replace('{ready}', '1').replace('{total}', '2'),
       )).toBeInTheDocument();
     expect(screen.getByTestId('agent-setup-status-next')).not.toHaveTextContent('.mcp.json');
-    expect(
-      screen.getByText(setupCopy.rootSummaryMissing),
-    ).toBeInTheDocument();
     expect(screen.getByText(setupCopy.boundaryTitle)).toBeInTheDocument();
     expect(
       screen.getByText(setupCopy.boundaryDesc),
@@ -174,8 +172,7 @@ describe('VaultAgentSetupPanel', () => {
     // two agent-side reads remain here.
     expect(screen.getByText(setupCopy.stepMcpVerify)).toBeInTheDocument();
     expect(screen.getByText(setupCopy.stepGraphProof)).toBeInTheDocument();
-    // The tool rows stand on the page; restart and check stand in the dialog (open above).
-    expect(screen.getByTestId('agent-setup-steps')).toBeInTheDocument();
+    // Restart and check stand in the dialog (open above).
     expect(screen.getByTestId('agent-setup-step-2')).toBeInTheDocument();
     expect(screen.getByTestId('agent-setup-step-3')).toBeInTheDocument();
     expect(
@@ -298,9 +295,6 @@ describe('VaultAgentSetupPanel', () => {
     expect(screen.getByText(/경고 2개: 확인해 보세요/)).toBeInTheDocument();
     expect(
       screen.getByText('이 폴더에서 다시 시작하거나, 다른 코드 폴더에서는 템플릿을 복사해 쓰세요'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('이 폴더의 연결 파일은 폴더 자신을 가리키도록 준비됐어요'),
     ).toBeInTheDocument();
     expect(
       screen.getByText('이 폴더에서 다시 시작하거나, 다른 코드 폴더에서는 템플릿을 복사해 쓰세요'),
@@ -440,6 +434,7 @@ describe('VaultAgentSetupPanel', () => {
         serverAvailability={bundledServer}
         validationSummary={null}
         onOpenWorkflowGuide={onOpenWorkflowGuide}
+        openerLabel="Check connections"
       />,
     );
 
@@ -707,35 +702,6 @@ describe('VaultAgentSetupPanel', () => {
     ).toBeInTheDocument();
   });
 
-  it("states on the row that another server's config exists", () => {
-    // A row offering a replacement must say why, or it reads as unexplained among connect rows.
-    render(
-      <VaultAgentSetupPanel
-        canEditCurrent
-        localVault={makeLocalVault({
-          agentConfigStatus: {
-            mcpJson: true,
-            mcpJsonValid: true,
-            codexConfig: true,
-            codexConfigValid: false,
-            mcpExample: false,
-            mcpExampleValid: false,
-          },
-        })}
-        serverAvailability={bundledServer}
-        validationSummary={null}
-        onOpenWorkflowGuide={vi.fn()}
-      />,
-    );
-    const codexRow = screen.getByTestId('agent-setup-row-codex');
-    expect(codexRow).toHaveTextContent(
-      '점검: .codex/config.toml는 Ontology Atlas 연결 설정이 아니에요',
-    );
-    // The row whose file is ours keeps the plain path.
-    expect(screen.getByTestId('agent-setup-row-claude-code')).toHaveTextContent('.mcp.json');
-    expect(screen.getByTestId('agent-setup-row-claude-code')).not.toHaveTextContent('점검:');
-  });
-
   it('renders no claim before the server lookup answers', () => {
     // `launch: null` alone cannot tell a browser from the app still asking, so this panel used
     // to open on the browser's degradation card inside the installed app.
@@ -746,13 +712,14 @@ describe('VaultAgentSetupPanel', () => {
         serverAvailability={{ ...agentServerUnavailable(null), pending: true }}
         validationSummary={null}
         onOpenWorkflowGuide={vi.fn()}
+        openerLabel="Check connections"
       />,
     );
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByTestId('agent-setup-steps')).toBeNull();
   });
 
-  it('shows four tool rows first, with checks and detailed validation behind a dialog', () => {
+  it('shows only the check opener, with checks and detailed validation behind a dialog', () => {
     render(
       <VaultAgentSetupPanel
         canEditCurrent
@@ -760,23 +727,12 @@ describe('VaultAgentSetupPanel', () => {
         serverAvailability={bundledServer}
         validationSummary={null}
         onOpenWorkflowGuide={vi.fn()}
+        openerLabel="Check connections"
       />,
     );
-    // One row per tool, each with its file and its own control.
-    const rows = screen.getByTestId('agent-setup-steps');
-    // Render order is derived from `AGENT_CLIENTS`: change the array order and the rows follow.
-    expect(
-      [...rows.querySelectorAll("[data-testid^='agent-setup-row-']")].map((element) =>
-        element.getAttribute('data-testid'),
-      ),
-    ).toEqual(AGENT_CLIENTS.map((client) => `agent-setup-row-${client.id}`));
-    expect(within(rows).getByTestId('agent-setup-row-claude-code')).toHaveTextContent('.mcp.json');
-    expect(within(rows).getByTestId('agent-setup-row-codex')).toHaveTextContent('.codex/config.toml');
-    expect(within(rows).getByTestId('agent-setup-row-cursor')).toBeInTheDocument();
-    expect(within(rows).getByTestId('agent-setup-row-antigravity')).toBeInTheDocument();
-    expect(screen.getByTestId('agent-client-claude-code')).toBeInTheDocument();
-    // The server-lifetime sentence is still drawn — in the hint beside the heading.
-    expect(screen.getByTestId('agent-connect-server-line')).toBeInTheDocument();
+    // The Agents board draws each tool's connect press; this panel draws only the check.
+    expect(screen.queryByTestId('agent-setup-steps')).toBeNull();
+    expect(screen.getByTestId('agent-setup-verify-open')).toHaveTextContent('Check connections');
     // Restart, check and the detailed verification wait behind one press.
     expect(screen.queryByTestId('agent-setup-step-2')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agent-setup-step-3')).not.toBeInTheDocument();
@@ -800,6 +756,7 @@ describe('VaultAgentSetupPanel', () => {
         serverAvailability={bundledServer}
         validationSummary={null}
         onOpenWorkflowGuide={vi.fn()}
+        openerLabel="Check connections"
       />,
     );
     fireEvent.click(screen.getByTestId('agent-setup-verify-open'));
@@ -858,109 +815,6 @@ describe('VaultAgentSetupPanel', () => {
     expect(vault.ensureAgentConfigs).not.toHaveBeenCalled();
   });
 
-  it('offers create for a missing config and shows ready for a valid one', () => {
-    render(
-      <VaultAgentSetupPanel
-        canEditCurrent
-        localVault={makeLocalVault()}
-        serverAvailability={bundledServer}
-        validationSummary={null}
-        onOpenWorkflowGuide={vi.fn()}
-      />,
-    );
-    expect(
-      screen.getByRole('button', { name: 'Claude Code에 연결' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('status', { name: 'Codex 설정 준비됨' }),
-    ).toBeInTheDocument();
-  });
-
-  it('copies a replacement for an invalid config instead of claiming done or creating it', async () => {
-    copyTextMock.mockResolvedValue(true);
-    const localVault = makeLocalVault({
-      handle: {
-        name: 'broken-vault',
-        rootPath: '/private/tmp/broken-vault',
-      } as unknown as FileSystemDirectoryHandle,
-      agentConfigStatus: {
-        mcpJson: true,
-        mcpJsonValid: false,
-        codexConfig: true,
-        codexConfigValid: false,
-        mcpExample: true,
-        mcpExampleValid: true,
-      },
-    });
-
-    render(
-      <VaultAgentSetupPanel
-        canEditCurrent
-        localVault={localVault}
-        serverAvailability={bundledServer}
-        validationSummary={null}
-        onOpenWorkflowGuide={vi.fn()}
-      />,
-    );
-
-    expect(
-      screen.queryByText('이 폴더에 .mcp.json을 만들었어요'),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Claude Code에 연결' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Codex에 연결' }),
-    ).not.toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: '올바른 .mcp.json 복사' }),
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: '올바른 Codex 설정 복사' }),
-    );
-
-    await waitFor(() => expect(copyTextMock).toHaveBeenCalledTimes(2));
-    expect(copyTextMock).toHaveBeenCalledWith(
-      expect.stringContaining('"OATLAS_VAULT": "."'),
-    );
-    expect(copyTextMock).toHaveBeenCalledWith(
-      expect.stringContaining('[mcp_servers.ontology-atlas]'),
-    );
-    expect(localVault.ensureAgentConfigs).not.toHaveBeenCalled();
-  });
-
-  it('shows a valid config as ready, not as a button', () => {
-    render(
-      <VaultAgentSetupPanel
-        canEditCurrent
-        localVault={makeLocalVault({
-          agentConfigStatus: {
-            mcpJson: true,
-            mcpJsonValid: true,
-            codexConfig: true,
-            codexConfigValid: true,
-            mcpExample: true,
-            mcpExampleValid: true,
-          },
-        })}
-        serverAvailability={bundledServer}
-        validationSummary={null}
-        onOpenWorkflowGuide={vi.fn()}
-      />,
-    );
-
-    // With all three ready, the rows stay where they are and say so.
-    expect(screen.getByRole('status', { name: '.mcp.json 준비됨' })).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Codex 설정 준비됨' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: '.mcp.json 준비됨' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Codex 설정 준비됨' }),
-    ).not.toBeInTheDocument();
-  });
-
   it('hides unrunnable configs and later steps without a public package', () => {
     const localVault = makeLocalVault({
       agentConfigStatus: {
@@ -980,6 +834,7 @@ describe('VaultAgentSetupPanel', () => {
         serverAvailability={noServer}
         validationSummary={null}
         onOpenWorkflowGuide={vi.fn()}
+        openerLabel="Check connections"
       />,
     );
 
@@ -1000,6 +855,7 @@ describe('VaultAgentSetupPanel', () => {
         serverAvailability={missingBinaryServer}
         validationSummary={null}
         onOpenWorkflowGuide={vi.fn()}
+        openerLabel="Check connections"
       />,
     );
 
@@ -1016,62 +872,38 @@ describe('VaultAgentSetupPanel', () => {
         serverAvailability={noServer}
         validationSummary={null}
         onOpenWorkflowGuide={vi.fn()}
+        openerLabel="Check connections"
       />,
     );
 
     expect(screen.queryByTestId('agent-setup-server-reason')).not.toBeInTheDocument();
   });
 
-  // The per-tool button awaits the handler, so a swallowed failure would show success.
-  it('names the config file that failed to write and says the folder is unchanged', async () => {
-    const localVault = makeLocalVault({
+  // The repair awaits the handler, so a swallowed failure would show success.
+  it('names the config files that failed to write and says the folder is unchanged', async () => {
+    renderPanel({
       ensureAgentConfigs: vi
         .fn()
         .mockRejectedValue(new Error('Permission denied (os error 13)')),
     });
-    render(
-      <VaultAgentSetupPanel
-        canEditCurrent
-        localVault={localVault}
-        serverAvailability={bundledServer}
-        validationSummary={null}
-        onOpenWorkflowGuide={vi.fn()}
-      />,
-    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Claude Code에 연결' }));
+    fireEvent.click(screen.getByRole('button', { name: '빠진 연결 파일 만들기' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('.mcp.json 파일을 쓰지 못했어요');
+    expect(alert).toHaveTextContent(/\.mcp\.json, .* 파일을 쓰지 못했어요/);
     expect(alert).toHaveTextContent('폴더 안은 그대로예요');
     expect(alert).toHaveTextContent('Permission denied (os error 13)');
-    // The pressed button must not claim success for a write that did not happen.
-    await waitFor(() =>
-      expect(screen.getByTestId('agent-client-claude-code')).toHaveAttribute(
-        'data-state',
-        'failed',
-      ),
-    );
   });
 
   it('draws no empty parentheses when no reason is returned', async () => {
-    const localVault = makeLocalVault({
+    renderPanel({
       ensureAgentConfigs: vi.fn().mockRejectedValue(new Error('')),
     });
-    render(
-      <VaultAgentSetupPanel
-        canEditCurrent
-        localVault={localVault}
-        serverAvailability={bundledServer}
-        validationSummary={null}
-        onOpenWorkflowGuide={vi.fn()}
-      />,
-    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Claude Code에 연결' }));
+    fireEvent.click(screen.getByRole('button', { name: '빠진 연결 파일 만들기' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('.mcp.json 파일을 쓰지 못했어요');
+    expect(alert).toHaveTextContent(/\.mcp\.json, .* 파일을 쓰지 못했어요/);
     expect(alert.textContent).not.toContain('()');
   });
 });

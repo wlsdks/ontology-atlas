@@ -7,6 +7,7 @@ import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { TermHint } from '@/shared/ui/hints/term-hint';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { controlClass } from '@/shared/ui/control-class';
@@ -52,7 +53,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
     setShownTab(tab);
     capturePanelHeight();
   }
-  const runtimes = useAgentRuntimes();
+  const runtimes = useAgentRuntimes(tab === 'agents');
 
   const selectTab = (next: string) => {
     const nextTab = AGENTS_VIEW_TABS.find((candidate) => candidate === next);
@@ -153,11 +154,12 @@ function AgentsBoardScreen({
     loginChecked: runtimes.loginChecked,
   });
   const shelf = shelfOf(runtimes.runtimes ?? [], rows);
-  useBoardLanding(agentsLandingOf(search), runtimes.runtimes !== null && !folder.server.pending, connectors.status !== 'loading');
+  /* An `install` link opens the add-server dialog, which owns focus: the landing only scrolls. */
+  useBoardLanding(agentsLandingOf(search), runtimes.runtimes !== null && !folder.server.pending, connectors.status !== 'loading', !search.install);
   return (
     <div className="grid min-w-0 gap-y-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-x-6 min-[125rem]:grid-cols-[minmax(0,1fr)_600px] min-[125rem]:gap-x-8 min-[125rem]:gap-y-5">
       <p data-testid="agents-lede" className={cn(PAGE_LEDE, 'xl:col-span-2')}>
-        {t('lede')}
+        {t('lede')} <TermHint term="mcp" />
       </p>
       <div className="contents min-w-0 xl:flex xl:flex-col xl:gap-4 min-[125rem]:gap-5">
         <div className="order-1 min-w-0">
@@ -168,6 +170,7 @@ function AgentsBoardScreen({
             onOpenChat={onOpenChat}
             onConnect={(client) => void folder.connect(client)}
             onCopyFix={(client) => void folder.copyFix(client)}
+            onCopyConfig={(client) => void folder.copyConfig(client)}
             onRuntimesChanged={runtimes.findAgain}
           />
         </div>

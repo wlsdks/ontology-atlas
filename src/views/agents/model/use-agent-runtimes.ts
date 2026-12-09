@@ -6,9 +6,10 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 /**
  * The agents this computer can run, read by the existing detection: a disk-only pass draws at once
  * and the sign-in probe corrects it. The last list survives a route change, so a return arrival
- * does not flash the searching state; both passes still run on every mount.
+ * does not flash the searching state; both passes still run on every mount. `enabled` false (the
+ * Models tab) asks nothing, since no row is drawn to use the answer.
  */
-export function useAgentRuntimes(): {
+export function useAgentRuntimes(enabled: boolean): {
   runtimes: AcpRuntimeStatus[] | null;
   loginChecked: boolean;
   checking: boolean;
@@ -20,6 +21,7 @@ export function useAgentRuntimes(): {
   const [loginChecked, setLoginChecked] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     void detectAcpRuntimes().then((fast) => {
       if (cancelled) return;
@@ -33,7 +35,7 @@ export function useAgentRuntimes(): {
     return () => {
       cancelled = true;
     };
-  }, [setRuntimes]);
+  }, [enabled, setRuntimes]);
 
   const findAgain = useCallback(() => {
     setChecking(true);

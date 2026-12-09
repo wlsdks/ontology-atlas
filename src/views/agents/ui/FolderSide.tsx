@@ -84,7 +84,7 @@ function FolderServerCard({
             </p>
           ) : null}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <AgentSetupSection checkOnlyLabel={t('checkAgain')} />
+            <AgentSetupSection openerLabel={t('checkAgain')} />
             <Chip
               size="sm"
               tone="default"

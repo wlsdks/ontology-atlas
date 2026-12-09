@@ -25,7 +25,9 @@
       "cantDetect": "Can't detect",
       "install": "Not installed",
       "needsNode": "Needs Node.js",
-      "needsUv": "Needs uv"
+      "needsUv": "Needs uv",
+      "detecting": "Looking",
+      "noInAppChatYet": "No in-app chat yet"
     },
     "chatAction": {
       "chat": "Open chat",
@@ -34,8 +36,8 @@
       "signInGuide": "How to sign in",
       "install": "Install",
       "installGuide": "How to install",
-      "nodeGuide": "How to install Node.js",
-      "uvGuide": "How to install uv"
+      "check": "Check and fix",
+      "chatName": "Open chat with {agent}"
     },
     "mcp": {
       "connected": "connected",
@@ -44,7 +46,8 @@
       "noFolder": "Open a folder to connect",
       "noServer": "MCP server not found",
       "checking": "Checking",
-      "notOffered": "No MCP config"
+      "notOffered": "No config Atlas writes",
+      "written": "written · restart the agent"
     },
     "mcpAction": {
       "connect": "Connect",
@@ -53,7 +56,12 @@
       "copyFix": "Copy a corrected config",
       "copied": "Copied",
       "failed": "Couldn't connect. The folder is unchanged.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "connectName": "Connect {agent}: writes {path}",
+      "connectingName": "Connecting {agent}…",
+      "retryName": "Try again: connect {agent}, writes {path}",
+      "copyConfig": "Copy config",
+      "copyConfigName": "Copy config: paste it into {agent}'s {path}"
     },
     "line": {
       "chatHere": "Chat with it right here",
@@ -61,7 +69,9 @@
       "signInFirst": "Sign in to chat in the app",
       "found": "Found on this computer",
       "notFound": "Not found on this computer",
-      "cantRun": "Can't run on this computer yet"
+      "cantRun": "Can't run on this computer yet",
+      "detecting": "Looking on this computer",
+      "terminalOnly": "Use it in its own terminal"
     },
     "rowName": "{name}, in-app chat {chat}, MCP {mcp}",
     "folder": {

@@ -8,28 +8,32 @@ import {
   type AgentClientId,
 } from '@/entities/vault-session';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 import type { AgentClient, McpFacts } from './agent-paths';
 
 export type ConnectFeedback = 'idle' | 'busy' | 'failed' | 'copied';
 
+/** The files Atlas writes and reads back; the others are handed over as a config to paste. */
+const WRITABLE_CLIENTS: ReadonlySet<AgentClientId> = new Set(['claude-code', 'codex']);
+
 /**
- * The open folder's MCP side: which config each agent reads and whether it holds the entry, and
- * the existing write (`ensureAgentConfigs`) one press runs. Only `.mcp.json` and
- * `.codex/config.toml` are read back; a write to the other two files is known only once made here.
+ * The open folder's MCP side: which config each agent reads and whether, read back from disk, it
+ * holds the entry, and the existing write (`ensureAgentConfigs`) one press runs. That write reloads
+ * the folder, so the lane follows the file on disk, never a note that a write was attempted.
  */
 export function useFolderMcp() {
   const vault = useLocalVault('agentConfigStatus', 'handle', 'status', 'lastLoadedAt');
   const server = useAgentServer();
-  const [wrote, setWrote] = useState<ReadonlySet<AgentClientId>>(() => new Set());
   const [feedback, setFeedback] = useState<Partial<Record<AgentClientId, ConnectFeedback>>>({});
   const folderOpen = vault.status === 'loaded' && vault.handle !== null;
   const status = vault.agentConfigStatus;
   const { ensureAgentConfigs } = vault;
 
   const mcpFactsOf = useCallback(
-    (client: AgentClient): McpFacts => ({
+    (client: AgentClient): Omit<McpFacts, 'agentPresent'> => ({
       path: client.files[0] ?? '',
+      writable: WRITABLE_CLIENTS.has(client.id),
       file: !status
         ? null
         : client.id === 'claude-code'
@@ -37,11 +41,10 @@ export function useFolderMcp() {
           : client.id === 'codex'
             ? fileState(status.codexConfig, status.codexConfigValid)
             : null,
-      wroteHere: wrote.has(client.id),
       folderOpen,
       server: server.pending ? 'pending' : server.launch ? 'ready' : 'missing',
     }),
-    [folderOpen, server.launch, server.pending, status, wrote],
+    [folderOpen, server.launch, server.pending, status],
   );
 
   const connect = useCallback(
@@ -49,7 +52,6 @@ export function useFolderMcp() {
       setFeedback((previous) => ({ ...previous, [client]: 'busy' }));
       try {
         await ensureAgentConfigs(client);
-        setWrote((previous) => new Set(previous).add(client));
         setFeedback((previous) => ({ ...previous, [client]: 'idle' }));
       } catch (error) {
         console.error('Writing the agent config failed', error);
@@ -59,14 +61,27 @@ export function useFolderMcp() {
     [ensureAgentConfigs],
   );
 
+  const copy = useCallback(async (client: AgentClientId, text: string) => {
+    const ok = await copyText(text);
+    setFeedback((previous) => ({ ...previous, [client]: ok ? 'copied' : 'failed' }));
+  }, []);
+
   /* A file that did not parse is another tool's or hand-edited: Atlas never overwrites it, it hands over a corrected copy. */
   const copyFix = useCallback(
-    async (client: AgentClientId) => {
+    (client: AgentClientId) => {
       const name = vault.handle?.name ?? 'vault';
-      const ok = await copyText(client === 'codex' ? buildCodexConfigTomlTemplate(name, '.') : buildMcpConfigJson(name, '.'));
-      setFeedback((previous) => ({ ...previous, [client]: ok ? 'copied' : 'failed' }));
+      return copy(client, client === 'codex' ? buildCodexConfigTomlTemplate(name, '.') : buildMcpConfigJson(name, '.'));
     },
-    [vault.handle],
+    [copy, vault.handle],
+  );
+
+  /* Cursor's and Antigravity's file: the folder's entry with its absolute path where the app knows it. */
+  const copyConfig = useCallback(
+    (client: AgentClientId) => {
+      const handle = vault.handle;
+      return copy(client, buildMcpConfigJson(handle?.name ?? 'vault', handle ? (getTauriVaultRootPath(handle) ?? null) : null));
+    },
+    [copy, vault.handle],
   );
 
   return {
@@ -74,12 +89,11 @@ export function useFolderMcp() {
     feedback,
     connect,
     copyFix,
-    folderOpen,
+    copyConfig,
     folderName: vault.handle?.name ?? null,
     handle: folderOpen ? vault.handle : null,
     lastReadAt: vault.lastLoadedAt,
     server,
-    syncWithDisk: vault.syncWithDisk,
   };
 }
 
