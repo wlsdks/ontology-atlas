@@ -1,7 +1,20 @@
+import { useState } from 'react';
+import { BellRing } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
+import {
+  sendAttentionTest,
+  useAttentionReadiness,
+  type AttentionReadinessState,
+  type AttentionTestResult,
+} from '@/features/agent-attention';
 
 import { AGENT_NOTIFICATION_KINDS } from '@/shared/lib/agent-activity/agent-notifications';
 import {
+  agentAttentionChanged,
+  resetAllAgentAttention,
+  useAgentAttention,
+  writeAgentAttention,
   useAgentActivityStatusEnabled,
   useAgentNotificationsEnabled,
   useMutedAgentNotificationKinds,
@@ -9,8 +22,10 @@ import {
   writeAgentNotificationsEnabled,
   writeMutedAgentNotificationKinds,
 } from '@/shared/lib/preferences/agent-activity-preferences';
-import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { DETAIL_TOGGLE_CHIP, SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
 import { controlClass } from '@/shared/ui/control-class';
+import { Chip } from '@/shared/ui/controls/controls';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 export function AgentActivitySettings() {
   const t = useTranslations('nav.settingsMenu');
@@ -25,6 +40,7 @@ export function AgentActivitySettings() {
   ];
 
   return (
+    <>
     <SettingsGroup>
       <SettingsRow
         settingId="work-in-progress"
@@ -93,6 +109,161 @@ export function AgentActivitySettings() {
           </div>
         </div>
       ) : null}
+    </SettingsGroup>
+    <AgentAttentionSettings />
+    </>
+  );
+}
+
+const ATTENTION_MOMENTS = [
+  { setting: 'waiting', settingId: 'attention-waiting', label: 'waitingLabel', caption: 'waitingCaption' },
+  { setting: 'finished', settingId: 'attention-finished', label: 'finishedLabel', caption: 'finishedCaption' },
+  { setting: 'failed', settingId: 'attention-failed', label: 'failedLabel', caption: 'failedCaption' },
+] as const;
+
+function systemCaptionKey(state: AttentionReadinessState) {
+  if (state.kind === 'absent') return 'appOnly';
+  if (state.kind === 'pending') return 'systemCaption';
+  const { notifications } = state.readiness;
+  if (notifications === 'denied') return 'systemDenied';
+  if (notifications === 'prompt') return 'systemPrompt';
+  return notifications === 'unavailable' ? 'systemUnavailable' : 'systemCaption';
+}
+
+/** What reaches the person outside the window while an agent works; the in-app bell stays as it is. */
+function AgentAttentionSettings() {
+  const t = useTranslations('nav.settingsMenu');
+  const tAttention = useTranslations('agentAttention.settings');
+  const values = useAgentAttention();
+  const readiness = useAttentionReadiness();
+  const tNotice = useTranslations('agentAttention.notice');
+  const [test, setTest] = useState<AttentionTestResult | 'sending' | null>(null);
+  const platform = readiness.state.kind === 'ready' ? readiness.state.readiness.platform : 'macos';
+  const absent = readiness.state.kind === 'absent';
+  const systemKey = systemCaptionKey(readiness.state);
+  const dockLabel = tAttention('dockLabel', { platform });
+
+  const onOff = [
+    { value: true, label: t('toggleOn') },
+    { value: false, label: t('toggleOff') },
+  ];
+
+  const sendTest = async () => {
+    setTest('sending');
+    const result = await sendAttentionTest(
+      { systemNotification: values.systemNotification, dock: values.dock },
+      { title: tNotice('test.title'), body: tNotice('test.body') },
+    );
+    setTest(result);
+    await readiness.refresh();
+  };
+
+  const testCaption =
+    test === 'sent' ? tAttention('testSent', { platform })
+      : test === 'blocked' ? tAttention('testBlocked', { platform })
+        : test === 'nothing' ? tAttention('testNothing', { dock: dockLabel })
+          : test === 'unavailable' || absent ? tAttention('appOnly')
+            : tAttention('testCaption', { platform });
+
+  return (
+    <SettingsGroup
+      label={tAttention('groupLabel')}
+      testId="app-settings-agent-attention"
+      trailing={
+        agentAttentionChanged(values) ? (
+          <Chip
+            size="sm"
+            data-testid="app-settings-agent-attention-reset"
+            onClick={resetAllAgentAttention}
+            hoverInk="strong"
+            hoverSurface="lift"
+            className="border-transparent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+          >
+            {tAttention('reset')}
+          </Chip>
+        ) : null
+      }
+    >
+      {ATTENTION_MOMENTS.map((moment) => (
+        <SettingsRow
+          key={moment.setting}
+          settingId={moment.settingId}
+          testId={`app-settings-${moment.settingId}`}
+          label={tAttention(moment.label)}
+          caption={tAttention(moment.caption)}
+          control={
+            <SegmentSwitch
+              ariaLabel={tAttention(moment.label)}
+              testId={`app-settings-${moment.settingId}-switch`}
+              value={values[moment.setting]}
+              onChange={(next) => writeAgentAttention(moment.setting, next)}
+              options={onOff}
+            />
+          }
+        />
+      ))}
+      <SettingsRow
+        settingId="attention-system-notification"
+        testId="app-settings-attention-system-notification"
+        label={tAttention('systemLabel')}
+        caption={tAttention(systemKey, { platform })}
+        captionTone={systemKey === 'systemDenied' || systemKey === 'systemUnavailable' ? 'warning' : 'neutral'}
+        control={
+          <SegmentSwitch
+            ariaLabel={tAttention('systemLabel')}
+            testId="app-settings-attention-system-notification-switch"
+            value={values.systemNotification}
+            onChange={(next) => {
+              writeAgentAttention('systemNotification', next);
+              if (next) void readiness.allow();
+            }}
+            options={onOff}
+          />
+        }
+      />
+      <SettingsRow
+        settingId="attention-dock"
+        testId="app-settings-attention-dock"
+        label={dockLabel}
+        caption={tAttention('dockCaption', { platform })}
+        control={
+          <SegmentSwitch
+            ariaLabel={dockLabel}
+            testId="app-settings-attention-dock-switch"
+            value={values.dock}
+            onChange={(next) => writeAgentAttention('dock', next)}
+            options={onOff}
+          />
+        }
+      />
+      <SettingsRow
+        settingId="attention-test"
+        testId="app-settings-attention-test"
+        label={tAttention('testLabel')}
+        caption={testCaption}
+        captionTone={test === 'blocked' ? 'warning' : 'neutral'}
+        control={
+          <>
+            <span role="status" className="sr-only" data-testid="app-settings-attention-test-status">
+              {test && test !== 'sending' ? testCaption : ''}
+            </span>
+            <Chip
+              size="lg"
+              tone="secondary"
+              data-testid="app-settings-attention-test-send"
+              aria-disabled={test === 'sending' || absent || undefined}
+              onClick={() => {
+                if (test === 'sending' || absent) return;
+                void sendTest();
+              }}
+              className={DETAIL_TOGGLE_CHIP}
+            >
+              <BellRing size={ICON_SIZE.md} aria-hidden />
+              {test === 'sending' ? tAttention('testSending') : tAttention('testAction')}
+            </Chip>
+          </>
+        }
+      />
     </SettingsGroup>
   );
 }

@@ -1,0 +1,55 @@
+{
+  "notice": {
+    "unknownAgent": "An agent",
+    "waiting": {
+      "title": "{agent} is waiting for you",
+      "body": "It needs your answer in {folder}.",
+      "bodyNoFolder": "It needs your answer."
+    },
+    "finished": {
+      "title": "{agent} finished",
+      "body": "Its task in {folder} is done.",
+      "bodyNoFolder": "Its task is done."
+    },
+    "failed": {
+      "title": "{agent} stopped with an error",
+      "body": "Its task in {folder} did not finish.",
+      "bodyNoFolder": "Its task did not finish."
+    },
+    "test": {
+      "title": "Atlas can reach you",
+      "body": "This is how Atlas tells you an agent needs you."
+    }
+  },
+  "settings": {
+    "groupLabel": "When Atlas is in the background",
+    "reset": "Reset",
+    "waitingLabel": "Waiting for you",
+    "waitingCaption": "An agent asks for your permission or for your answer.",
+    "finishedLabel": "Finished",
+    "finishedCaption": "An agent task you started is done.",
+    "failedLabel": "Failed",
+    "failedCaption": "An agent task stopped with an error.",
+    "systemLabel": "System notification",
+    "systemCaption": "A banner names the agent and the folder, never what it wrote; its sound follows your system's settings.",
+    "systemDenied": "{platform, select, windows {Windows blocks notifications from Atlas. Allow them in Settings › System › Notifications.} linux {Your desktop blocks notifications from Atlas. Allow them in its notification settings.} other {macOS blocks notifications from Atlas. Allow them in System Settings › Notifications.}}",
+    "systemPrompt": "Your system asks once, when you turn this on or send a test.",
+    "systemUnavailable": "This copy of Atlas cannot send system notifications; the icon can still ask for a look.",
+    "dockLabel": "{platform, select, windows {Taskbar flash} other {Dock bounce}}",
+    "dockSearchLabel": "Dock bounce or taskbar flash",
+    "dockCaption": "{platform, select, windows {The Atlas button in the taskbar flashes; for a waiting agent it keeps flashing until you return.} other {The Atlas icon bounces in the Dock; for a waiting agent it keeps bouncing until you return.}}",
+    "testLabel": "Send a test",
+    "testCaption": "{platform, select, windows {Sends a notification now; the taskbar flashes only while another window is in front.} other {Sends a notification now; the Dock bounces only while another app is in front.}}",
+    "testAction": "Send a test",
+    "testSending": "Sending…",
+    "testSent": "{platform, select, windows {Sent. If no banner appeared, allow Atlas in Settings › System › Notifications.} linux {Sent. If no banner appeared, check your desktop's notification settings.} other {Sent. If no banner appeared, allow Atlas in System Settings › Notifications.}}",
+    "testBlocked": "{platform, select, windows {Windows did not accept it. Allow Atlas in Settings › System › Notifications.} linux {Your desktop did not accept it. Check its notification settings.} other {macOS did not accept it. Allow Atlas in System Settings › Notifications.}}",
+    "testNothing": "System notification and {dock} are both off, so there is nothing to send.",
+    "appOnly": "Only the installed app can reach you outside its window."
+  },
+  "keywords": {
+    "moments": "notification, alert, background, waiting, permission, finished, failed, error",
+    "delivery": "notification, alert, sound, banner, dock, bounce, taskbar, flash, background",
+    "test": "notification, alert, test, try, sound, dock"
+  }
+}

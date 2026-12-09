@@ -8,6 +8,7 @@
 export const LAYOUT_NAMESPACES = [
   'acpChat',
   'agentActivity',
+  'agentAttention',
   'agentDefaults',
   'agentUndo',
   'appOnly',

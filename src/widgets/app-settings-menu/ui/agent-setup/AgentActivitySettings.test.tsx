@@ -1,0 +1,96 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../../../messages/en.json';
+import { AgentActivitySettings } from './AgentActivitySettings';
+
+const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => tauri);
+
+function desktop(readiness: { platform: string; notifications: string }, notify: () => unknown = () => null) {
+  tauri.isTauri.mockReturnValue(true);
+  tauri.invoke.mockImplementation((command: string) => {
+    if (command === 'attention_readiness') return Promise.resolve(readiness);
+    if (command === 'attention_allow_notifications') return Promise.resolve(readiness.notifications);
+    if (command === 'attention_notify') return Promise.resolve().then(notify);
+    return Promise.resolve(null);
+  });
+}
+
+function renderSettings() {
+  return render(
+    <IntlProvider locale="en" messages={en}>
+      <AgentActivitySettings />
+    </IntlProvider>,
+  );
+}
+
+const row = (id: string) => screen.getByTestId(`app-settings-${id}`);
+
+afterEach(() => {
+  tauri.invoke.mockReset();
+  tauri.isTauri.mockReset();
+  window.localStorage.clear();
+});
+
+describe('AgentActivitySettings, when Atlas is in the background', () => {
+  it('starts with every moment and delivery on and asks the system nothing at first', async () => {
+    desktop({ platform: 'macos', notifications: 'prompt' });
+    renderSettings();
+    for (const id of ['attention-waiting', 'attention-finished', 'attention-failed', 'attention-system-notification', 'attention-dock']) {
+      expect(within(row(id)).getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
+    }
+    expect(await within(row('attention-system-notification')).findByText(/asks once/)).toBeInTheDocument();
+    expect(tauri.invoke).not.toHaveBeenCalledWith('attention_allow_notifications');
+    expect(screen.queryByTestId('app-settings-agent-attention-reset')).toBeNull();
+  });
+
+  it('asks the system only when the person turns system notifications back on', async () => {
+    desktop({ platform: 'macos', notifications: 'granted' });
+    window.localStorage.setItem('atlas.agentAttention.systemNotification', 'off');
+    renderSettings();
+    fireEvent.click(within(row('attention-system-notification')).getByRole('radio', { name: 'On' }));
+    await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('attention_allow_notifications'));
+  });
+
+  it('says where to allow notifications when the system blocks them', async () => {
+    desktop({ platform: 'windows', notifications: 'denied' });
+    renderSettings();
+    expect(await within(row('attention-system-notification')).findByText(/Settings › System › Notifications/)).toBeInTheDocument();
+    expect(within(row('attention-dock')).getByText('Taskbar flash')).toBeInTheDocument();
+  });
+
+  it('sends a test and states the result in the row', async () => {
+    desktop({ platform: 'macos', notifications: 'granted' });
+    renderSettings();
+    fireEvent.click(screen.getByTestId('app-settings-attention-test-send'));
+    expect(await screen.findByTestId('app-settings-attention-test-status')).toHaveTextContent(/^Sent\./);
+    expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', expect.objectContaining({ title: 'Atlas can reach you' }));
+  });
+
+  it('reports a refused test without throwing', async () => {
+    desktop({ platform: 'macos', notifications: 'granted' }, () => {
+      throw new Error('plugin missing');
+    });
+    renderSettings();
+    fireEvent.click(screen.getByTestId('app-settings-attention-test-send'));
+    await vi.waitFor(() => expect(screen.getByTestId('app-settings-attention-test-status')).toHaveTextContent(/did not accept it/));
+  });
+
+  it('offers a reset once a choice differs from its default', () => {
+    desktop({ platform: 'macos', notifications: 'granted' });
+    renderSettings();
+    fireEvent.click(within(row('attention-finished')).getByRole('radio', { name: 'Off' }));
+    fireEvent.click(screen.getByTestId('app-settings-agent-attention-reset'));
+    expect(within(row('attention-finished')).getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByTestId('app-settings-agent-attention-reset')).toBeNull();
+  });
+
+  it('explains in a browser that only the installed app can reach the person', async () => {
+    tauri.isTauri.mockReturnValue(false);
+    renderSettings();
+    expect(await within(row('attention-test')).findByText(/Only the installed app/)).toBeInTheDocument();
+    expect(screen.getByTestId('app-settings-attention-test-send')).toHaveAttribute('aria-disabled', 'true');
+  });
+});

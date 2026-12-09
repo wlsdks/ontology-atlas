@@ -135,6 +135,8 @@ pub fn run() {
         }));
         // Right after single-instance, so a second link press routes the existing window.
         builder = builder.plugin(tauri_plugin_deep_link::init());
+        // Reached from Rust only (`agent_attention`); the window holds no `notification:` grant.
+        builder = builder.plugin(tauri_plugin_notification::init());
     }
 
     // Read-only diagnostic, independent of the verifier.
@@ -484,6 +486,11 @@ pub fn run() {
             work_status::work_status_set_file_pulse,
             work_status::work_status_load,
             work_status::work_status_set_load,
+            agent_attention::attention_readiness,
+            agent_attention::attention_allow_notifications,
+            agent_attention::attention_notify,
+            agent_attention::attention_request,
+            agent_attention::attention_window_focused,
         ])
         .build(context)
         .expect("error while building ontology-atlas desktop app")
@@ -580,6 +587,152 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             ..
         } => app_shell::answer_drag_drop(app_handle, &drop),
         _ => {}
+    }
+}
+
+/// Tells the person an agent needs them while the window is in the background. The page decides
+/// when and sends one short title and body; notifications go through the plugin's Rust side, so
+/// the webview holds no `notification:` grant.
+mod agent_attention {
+    use serde::Serialize;
+    use tauri::{AppHandle, Manager, UserAttentionType};
+
+    use super::MAIN_WINDOW_LABEL;
+
+    /// A notification line longer than this is cut: the page sends an agent and a folder name.
+    const MAX_LINE_CHARS: usize = 160;
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct AttentionReadiness {
+        platform: &'static str,
+        /// `granted`, `denied`, `prompt` or `unavailable`.
+        notifications: &'static str,
+    }
+
+    fn platform() -> &'static str {
+        if cfg!(target_os = "macos") {
+            "macos"
+        } else if cfg!(windows) {
+            "windows"
+        } else {
+            "linux"
+        }
+    }
+
+    #[cfg(desktop)]
+    fn permission_word(state: tauri::plugin::PermissionState) -> &'static str {
+        use tauri::plugin::PermissionState;
+        match state {
+            PermissionState::Granted => "granted",
+            PermissionState::Denied => "denied",
+            _ => "prompt",
+        }
+    }
+
+    /// One line, no control characters, at most `MAX_LINE_CHARS` characters.
+    fn notification_line(text: &str) -> String {
+        text.chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(MAX_LINE_CHARS)
+            .collect::<String>()
+            .trim()
+            .to_string()
+    }
+
+    #[tauri::command]
+    pub fn attention_readiness(app: AppHandle) -> AttentionReadiness {
+        #[cfg(desktop)]
+        let notifications = {
+            use tauri_plugin_notification::NotificationExt;
+            app.notification()
+                .permission_state()
+                .map_or("unavailable", permission_word)
+        };
+        #[cfg(not(desktop))]
+        let notifications = {
+            let _ = &app;
+            "unavailable"
+        };
+        AttentionReadiness {
+            platform: platform(),
+            notifications,
+        }
+    }
+
+    /// Asked only from the person's own press: turning system notifications on, or Send a test.
+    #[tauri::command]
+    pub fn attention_allow_notifications(app: AppHandle) -> &'static str {
+        #[cfg(desktop)]
+        {
+            use tauri_plugin_notification::NotificationExt;
+            app.notification()
+                .request_permission()
+                .map_or("unavailable", permission_word)
+        }
+        #[cfg(not(desktop))]
+        {
+            let _ = &app;
+            "unavailable"
+        }
+    }
+
+    #[tauri::command]
+    pub fn attention_notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+        let title = notification_line(&title);
+        let body = notification_line(&body);
+        if title.is_empty() {
+            return Err("empty-title".to_string());
+        }
+        #[cfg(desktop)]
+        {
+            use tauri_plugin_notification::NotificationExt;
+            app.notification()
+                .builder()
+                .title(title)
+                .body(body)
+                .show()
+                .map_err(|error| error.to_string())
+        }
+        #[cfg(not(desktop))]
+        {
+            let _ = (&app, body);
+            Err("unavailable".to_string())
+        }
+    }
+
+    /// A waiting agent keeps asking until the person returns; a finished or failed task asks once.
+    #[tauri::command]
+    pub fn attention_request(app: AppHandle, waiting: bool) -> Result<(), String> {
+        let window = app
+            .get_webview_window(MAIN_WINDOW_LABEL)
+            .ok_or_else(|| "no-window".to_string())?;
+        let kind = if waiting {
+            UserAttentionType::Critical
+        } else {
+            UserAttentionType::Informational
+        };
+        window
+            .request_user_attention(Some(kind))
+            .map_err(|error| error.to_string())
+    }
+
+    #[tauri::command]
+    pub fn attention_window_focused(app: AppHandle) -> bool {
+        app.get_webview_window(MAIN_WINDOW_LABEL)
+            .and_then(|window| window.is_focused().ok())
+            .unwrap_or(false)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::notification_line;
+
+        #[test]
+        fn a_notification_line_is_one_short_line() {
+            assert_eq!(notification_line("  Claude\nCode\u{7}  "), "Claude Code");
+            assert_eq!(notification_line(&"a".repeat(400)).chars().count(), 160);
+        }
     }
 }
 
