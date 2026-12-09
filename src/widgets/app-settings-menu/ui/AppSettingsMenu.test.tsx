@@ -652,12 +652,13 @@ describe('AppSettingsMenu appearance pickers', () => {
     const sizeClasses = () =>
       panel.className
         .split(/\s+/)
-        .filter((c) => /^h-\[|^w-\[|^max-h-\[|^max-w-\[/.test(c))
+        .filter((c) => /^(?:sm:)?(?:max-)?[hw]-\[/.test(c))
         .sort()
         .join(' ');
     const baseline = sizeClasses();
-    expect(baseline, 'the dialog needs a fixed height so content does not size it').toMatch(/(?:^| )h-\[var\(--dialog-h-lg\)\]/);
-    expect(baseline, 'the dialog needs a fixed width').toMatch(/(?:^| )w-\[var\(--dialog-w-lg\)\]/);
+    // It grows with the window to a ceiling: its size follows the window, never the content.
+    expect(baseline, 'the dialog needs a height set by the window').toContain('sm:h-[min(var(--dialog-h-xl),calc(100dvh-5rem))]');
+    expect(baseline, 'the dialog needs a width set by the window').toContain('sm:w-[min(var(--dialog-w-xl),calc(100vw-6rem))]');
     for (const item of ['map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
       fireEvent.click(screen.getByTestId(`app-settings-nav-${item}`));
       expect(sizeClasses(), `the dialog size changes in the ${item} section`).toBe(baseline);
@@ -1042,12 +1043,16 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     const toggle = screen.getByTestId('app-settings-changed-only');
     expect(toggle).toHaveTextContent('2');
     fireEvent.click(toggle);
-    const results = screen.getByTestId('app-settings-search-results');
+    const results = screen.getByTestId('app-settings-changed-list');
     expect(
       [...results.querySelectorAll('[data-setting-result]')].map((row) => row.getAttribute('data-setting-result')),
     ).toEqual(['type-size', 'pan-speed']);
+    // The sections holding them carry a dot in the left list.
+    expect(screen.getByTestId('app-settings-nav-changed-screen')).toBeInTheDocument();
+    expect(screen.getByTestId('app-settings-nav-changed-map')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-settings-nav-changed-notify')).toBeNull();
 
-    fireEvent.click(results.querySelector('[data-setting-result="pan-speed"]')!);
+    fireEvent.click(screen.getByTestId('app-settings-changed-open-pan-speed'));
     expect(screen.getByTestId('app-settings-pane-map')).toBeInTheDocument();
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await waitFor(() =>

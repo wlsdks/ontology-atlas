@@ -12,6 +12,7 @@ import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference
 
 import { settingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import { switchName } from './value-names';
 
 export const ADVANCED_CATALOG: readonly SettingsCatalogEntry[] = [
   {
@@ -24,6 +25,7 @@ export const ADVANCED_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: resetFrameMeter,
       subscribe: subscribeToPreferenceChange,
     }),
+    valueName: switchName('nav.settingsMenu.frameMeterOn', 'nav.settingsMenu.frameMeterOff'),
   },
   {
     id: 'screen-guides',

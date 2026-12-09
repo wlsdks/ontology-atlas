@@ -301,6 +301,16 @@
     }
   }
 
+  /* A list row that leaves fades and folds its height on the exit ease, so the rows below close up
+     once. The row is a one-track grid (`grid-template-rows: 1fr`) around a `min-height: 0` body. */
+  @keyframes motionRowCollapseOut {
+    to {
+      opacity: 0;
+      grid-template-rows: 0fr;
+      border-top-color: transparent;
+    }
+  }
+
   /* The table body's height follows its row count once per change, so what sits below moves with it. */
   .motion-table-fit {
     transition: height var(--motion-settle) var(--motion-ease);
@@ -312,6 +322,10 @@
 
   .motion-row-out {
     animation: motionRowOut var(--motion-settle) var(--motion-ease-exit) forwards;
+  }
+
+  .motion-row-collapse-out {
+    animation: motionRowCollapseOut var(--motion-settle) var(--motion-ease-exit) forwards;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -330,7 +344,8 @@
       animation-duration: var(--motion-fast) !important;
     }
 
-    .motion-row-out {
+    .motion-row-out,
+    .motion-row-collapse-out {
       animation-duration: var(--motion-fast) !important;
     }
 

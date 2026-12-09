@@ -11,6 +11,7 @@ import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference
 
 import { definedSettingPreference, settingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import { choiceName, switchName } from './value-names';
 
 export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
   { id: 'language', section: 'screen', labelKey: 'settingsScreen.languageLabel' },
@@ -20,6 +21,7 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsScreen.launchLabel',
     keywordsKey: 'settingsScreen.launchKeywords',
     preference: definedSettingPreference(launchFolderPreference),
+    valueName: choiceName('settingsScreen.launch'),
   },
   {
     id: 'view-mode',
@@ -31,6 +33,7 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: resetAudiencePlain,
       subscribe: subscribeAudiencePlain,
     }),
+    valueName: switchName('settingsScreen.viewModePlain', 'settingsScreen.viewModeDev'),
   },
   {
     id: 'type-size',
@@ -42,6 +45,7 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: resetTextSize,
       subscribe: subscribeTextSize,
     }),
+    valueName: choiceName('settingsScreen.textSize'),
   },
   {
     id: 'concept-icons',
@@ -53,6 +57,7 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: resetGlyphSet,
       subscribe: subscribeToPreferenceChange,
     }),
+    valueName: choiceName('nav.settingsMenu.glyphSet'),
   },
   { id: 'motion', section: 'screen', labelKey: 'settingsScreen.motionLabel' },
 ];

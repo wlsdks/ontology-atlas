@@ -7,10 +7,12 @@ import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tau
 
 import unknowns from '../../../../messages/en/unknowns.json';
 import { ROW_DOTS, unknownsField } from '../model/unknowns-field';
-import { UnknownsField, type FieldDots } from './UnknownsField';
+import type { FieldDots } from '../model/field-dots';
+import { UnknownsField } from './UnknownsField';
 
 const NO_DOMAINS = { order: [], domainOf: new Map() };
 const DOTS: FieldDots = { batch: null, flying: new Set(), aside: new Set() };
+const KEY_COUNTS = { batch: 0, flying: 0, aside: 0, waiting: 5000 };
 const noop = () => undefined;
 const noTitle = () => '';
 
@@ -34,6 +36,7 @@ function PageWithDraft({ conceptTitle }: { conceptTitle: (slug: string) => strin
       <UnknownsField
         rows={field}
         count={5000}
+        keyCounts={KEY_COUNTS}
         listed={false}
         onPickFigure={noop}
         selectedSlug={null}
@@ -56,6 +59,8 @@ describe('UnknownsField at 5,000 lines', () => {
       </IntlProvider>,
     );
     expect(container.querySelectorAll('[data-dot]').length).toBe(ROW_DOTS);
+    // The key counts every line, the ones past the drawing budget too.
+    expect(screen.getByTestId('unknowns-dot-key')).toHaveTextContent('Waiting5000');
     expect(screen.getByTestId('unknowns-field-more').textContent).toMatch(/^\+\d+$/);
     const rendersBefore = conceptTitle.mock.calls.length;
     const draft = screen.getByLabelText('draft');

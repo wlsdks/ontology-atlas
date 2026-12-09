@@ -1,4 +1,4 @@
-import { useCallback, useState, type KeyboardEvent, type Ref } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -45,6 +45,7 @@ export function SettingsSearchField({
   onMove,
   onOpen,
   inputRef,
+  trailing,
 }: {
   value: string;
   onValueChange: (next: string) => void;
@@ -54,8 +55,23 @@ export function SettingsSearchField({
   onMove: (delta: 1 | -1) => void;
   onOpen: () => void;
   inputRef?: Ref<HTMLInputElement>;
+  /** A control set inside the field's end, such as the changed-only toggle. */
+  trailing?: ReactNode;
 }) {
   const t = useTranslations('settingsSearch');
+  const trailingRef = useRef<HTMLDivElement>(null);
+  const hasTrailing = trailing != null;
+  // The typed text stops where the trailing control starts, whatever its width in this language and text size.
+  const [trailingWidthPx, setTrailingWidthPx] = useState(0);
+  useLayoutEffect(() => {
+    const element = trailingRef.current;
+    if (!element) return undefined;
+    const measure = () => setTrailingWidthPx(element.getBoundingClientRect().width);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasTrailing]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -75,28 +91,35 @@ export function SettingsSearchField({
     }
   };
   return (
-    <Input
-      ref={inputRef}
-      type="search"
-      size="sm"
-      aria-label={t('label')}
-      placeholder={t('placeholder')}
-      role="combobox"
-      aria-expanded={expanded}
-      aria-controls={listId}
-      aria-autocomplete="list"
-      aria-activedescendant={activeId ? settingsResultOptionId(listId, activeId) : undefined}
-      autoComplete="off"
-      spellCheck={false}
-      value={value}
-      onChange={(event) => onValueChange(event.target.value)}
-      onKeyDown={onKeyDown}
-      data-testid="app-settings-search"
-    />
+    <div className="relative min-w-0">
+      <Input
+        ref={inputRef}
+        type="search"
+        size="md"
+        aria-label={t('label')}
+        placeholder={t('placeholder')}
+        role="combobox"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={activeId ? settingsResultOptionId(listId, activeId) : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        value={value}
+        onChange={(event) => onValueChange(event.target.value)}
+        onKeyDown={onKeyDown}
+        data-testid="app-settings-search"
+        style={trailing ? { paddingInlineEnd: `calc(${trailingWidthPx}px + 0.5rem)` } : undefined}
+      />
+      {trailing ? <div ref={trailingRef} className="absolute inset-y-0 right-1 flex items-center">{trailing}</div> : null}
+    </div>
   );
 }
 
-/** Narrows the sheet to the settings whose value differs from its default, across every pane. */
+/**
+ * Narrows the sheet to the settings whose value differs from its default, across every pane. It
+ * sits inside the search field because it filters the same list the search does.
+ */
 export function SettingsChangedOnlyToggle({
   on,
   count,
@@ -109,7 +132,7 @@ export function SettingsChangedOnlyToggle({
   const t = useTranslations('settingsSheet');
   return (
     <Chip
-      size="md"
+      size="xs"
       tone={on ? 'strong' : 'default'}
       active={on}
       hoverInk="strong"
@@ -118,14 +141,14 @@ export function SettingsChangedOnlyToggle({
       onClick={onToggle}
       data-testid="app-settings-changed-only"
       className={cn(
-        'mt-1.5 w-full justify-between',
+        'whitespace-nowrap',
         on
-          ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)]'
-          : 'border-[color:var(--color-border-soft)]',
+          ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-3)]'
+          : 'border-transparent bg-[color:var(--color-overlay-2)]',
       )}
     >
-      <span className="min-w-0 truncate">{t('changedOnly')}</span>
-      <span className="shrink-0 font-mono text-label text-[color:var(--color-text-tertiary)]">{count}</span>
+      <span className="min-w-0 truncate">{t('changedHeading')}</span>
+      <span className="shrink-0 font-mono tabular-nums">{count}</span>
     </Chip>
   );
 }
@@ -155,7 +178,6 @@ export function SettingsSearchResults({
   activeId,
   onOpen,
   onPoint,
-  changedOnly = false,
 }: {
   query: string;
   groups: readonly SettingsSearchGroup[];
@@ -163,25 +185,18 @@ export function SettingsSearchResults({
   activeId: string | null;
   onOpen: (item: SettingsSearchItem) => void;
   onPoint: (id: string) => void;
-  /** The list shows only changed settings, which changes its name and its empty sentence. */
-  changedOnly?: boolean;
 }) {
   const t = useTranslations('settingsSearch');
-  const sheet = useTranslations('settingsSheet');
   const trimmed = query.trim();
   if (groups.length === 0) {
     return (
       <p
         id={listId}
         role="status"
-        data-testid={changedOnly ? 'app-settings-changed-empty' : 'app-settings-search-empty'}
+        data-testid="app-settings-search-empty"
         className="px-3 text-body leading-body text-[color:var(--color-text-tertiary)]"
       >
-        {!changedOnly
-          ? t('empty', { query: trimmed })
-          : trimmed === ''
-            ? sheet('changedEmpty')
-            : sheet('changedEmptyQuery', { query: trimmed })}
+        {t('empty', { query: trimmed })}
       </p>
     );
   }
@@ -189,7 +204,7 @@ export function SettingsSearchResults({
     <div
       id={listId}
       role="listbox"
-      aria-label={changedOnly ? sheet('changedResults') : t('results')}
+      aria-label={t('results')}
       className="grid min-w-0 gap-4"
       data-testid="app-settings-search-results"
     >
