@@ -6,8 +6,16 @@ import { rememberTool, rememberedTool } from '@/features/acp-session';
 
 import { useRememberedTool } from './use-remembered-tool';
 
-const kept = vi.hoisted(() => ({ runtimeId: null as string | null }));
-vi.mock('./kept-panels', () => ({ keptAwayRuntimeId: () => kept.runtimeId }));
+import {
+  resetAgentDefaults,
+  writeConversationRuntimeDefault,
+} from '@/shared/lib/preferences/agent-default-preferences';
+
+const kept = vi.hoisted(() => ({ runtimeId: null as string | null, open: 0 }));
+vi.mock('./kept-panels', () => ({
+  keptAwayRuntimeId: () => kept.runtimeId,
+  keptPanels: { read: () => Array.from({ length: kept.open }) },
+}));
 
 const CLAUDE = { id: 'claude-acp' };
 const CODEX = { id: 'codex-acp' };
@@ -33,7 +41,9 @@ function mount(initial: Props) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  resetAgentDefaults();
   kept.runtimeId = null;
+  kept.open = 0;
 });
 
 describe('the tool last chosen in a folder', () => {
@@ -71,5 +81,44 @@ describe('the tool last chosen in a folder', () => {
 
     kept.runtimeId = 'claude-acp';
     expect(mount({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] }).result.current.runtimeId).toBe('claude-acp');
+  });
+});
+
+describe('the app default tool', () => {
+  it('seats the default in a folder with no choice of its own', () => {
+    writeConversationRuntimeDefault('codex-acp');
+    expect(mount({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] }).result.current.runtimeId).toBe('codex-acp');
+  });
+
+  it("gives way to the folder's own last choice", () => {
+    rememberTool('/notes', 'claude-acp');
+    writeConversationRuntimeDefault('codex-acp');
+    expect(mount({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] }).result.current.runtimeId).toBe('claude-acp');
+  });
+
+  it('falls back to the first usable tool while the default is not ready, then seats it once ready', () => {
+    writeConversationRuntimeDefault('codex-acp');
+    const hook = mount({ vaultRoot: '/notes', runtimes: [CLAUDE] });
+    expect(hook.result.current.runtimeId).toBe('claude-acp');
+    hook.rerender({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] });
+    expect(hook.result.current.runtimeId).toBe('codex-acp');
+  });
+
+  it('follows a changed default while no conversation is open, and not while one is', () => {
+    const hook = mount({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] });
+    act(() => writeConversationRuntimeDefault('codex-acp'));
+    expect(hook.result.current.runtimeId).toBe('codex-acp');
+    act(() => resetAgentDefaults());
+    expect(hook.result.current.runtimeId).toBe('claude-acp');
+
+    kept.open = 1;
+    act(() => writeConversationRuntimeDefault('codex-acp'));
+    expect(hook.result.current.runtimeId).toBe('claude-acp');
+  });
+
+  it('is not remembered as the folder choice', () => {
+    writeConversationRuntimeDefault('codex-acp');
+    mount({ vaultRoot: '/notes', runtimes: [CLAUDE, CODEX] });
+    expect(rememberedTool('/notes')).toBeNull();
   });
 });

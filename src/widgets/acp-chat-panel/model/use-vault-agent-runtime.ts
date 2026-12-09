@@ -13,6 +13,7 @@ import { useRememberedTool } from "./use-remembered-tool";
 import { useAgentServer, useLocalVaultState } from "@/entities/vault-session";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/vault-shape";
 import { detectAcpRuntimes, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
+import { readAgentDefaults, usableDefault } from "@/shared/lib/preferences/agent-default-preferences";
 
 export interface VaultAgentRuntime {
   id: string;
@@ -35,6 +36,20 @@ export function selectVaultAgentRuntimes(
         runtime.state === "ready" && runtime.verified && isGuardedRuntime(runtime.id, runtime.isolated),
     )
     .map(({ id, label }) => ({ id, label }));
+}
+
+/**
+ * The tool a dock holds as each scan answers: the one it already holds (or a conversation kept out of
+ * sight holds), else the app's default tool, else the first usable one. A folder's own last choice
+ * is seated afterwards by `useRememberedTool`, which outranks both.
+ */
+export function scannedRuntimeId(
+  usable: ReadonlyArray<{ id: string }>,
+  held: string | null,
+  defaultRuntime: string,
+): string | null {
+  if (held && usable.some((runtime) => runtime.id === held)) return held;
+  return usableDefault(defaultRuntime, usable) ?? usable[0]?.id ?? null;
 }
 
 export function resolveVaultAgentRoute({
@@ -88,10 +103,9 @@ export function useVaultAgentRuntime(
       if (cancelled) return;
       const usable = selectVaultAgentRuntimes(list);
       setRuntimes(usable);
-      setRuntimeId((current) => {
-        const preferred = current ?? keptAwayRuntimeId();
-        return preferred && usable.some((runtime) => runtime.id === preferred) ? preferred : (usable[0]?.id ?? null);
-      });
+      setRuntimeId((current) =>
+        scannedRuntimeId(usable, current ?? keptAwayRuntimeId(), readAgentDefaults().conversation.runtime),
+      );
     };
     void detectAcpRuntimes()
       .then((fast) => {
