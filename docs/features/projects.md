@@ -39,37 +39,43 @@ in-page filtering.
 #### Empty state
 - No projects at all → one centred stage in place of the lede and the add section: artwork of a project card being composed (name, definition line, domain rows whose bars fill once on arrival), the primary "New project" action, the secondary request to copy for an agent, and the `kind: project` note. When the first project appears the stage fades out where it stood and the card rises; reduced motion shows the composed card still
 
-### `/project/fallback/?slug=<slug>` — Project detail (the brief beside what to check, 2026-11-17)
+### `/project/fallback/?slug=<slug>` — Project detail (the one-page picture of the ontology, reworked 2026-12-09)
 
-One page, no tabs, one level below `/projects`. It answers four questions in
-order, the first three inside the first screen: what the product is, what to
-check now and why, what changed lately in the recorded meaning, and what it is
-made of; then one quiet closing line. The 2026-11-15 decision "The project
-page reads as a brief" set the order and removed the boxes; the 2026-11-17
-decision "The project page sets what to check and what changed beside the
-brief" narrowed its one column after the owner asked why the right half was
-empty. Sections are separated by spacing and a hairline; no section sits in a
-box, and nothing on the page unfolds in place: no `<details>`, no chevron row.
+One page, no tabs, one level below `/projects`. It is the one-page picture of
+this project's ontology and answers, in order: what the project is, what to do
+first and why, what changed lately, how the ontology is organised, and where to
+go next. A person who does not read code and a developer read the same page:
+the first sees a sentence to start with and one named action per row, the
+second the file that changed and the concept it opens. The 2026-11-15 decision
+"The project page reads as a brief" set the order; the 2026-11-17 decision "The
+project page sets what to check and what changed beside the brief" filled the
+right half. The 2026-12-09 rework answered the owner's "the proportions, the
+content and the composition are lacking": rows say what to do, every mark is a
+word, and the composition is drawn as a proportional structure instead of bars
+beside a list of dots. Sections are separated by spacing and a hairline;
+nothing on the page unfolds in place: no `<details>`, no chevron row.
 
 #### The band beside the brief
-- Under 64rem of page column everything is one column: name, lead text, actions, "To check", "Changed". From 64rem the brief sits beside "To check" and "Changed" runs under both as one strip of three equal slots; from 90rem the brief, "To check" and "Changed" sit side by side. The arrangement changes by container width only; nothing animates between them
-- **To check** lists at most three concepts of this project, each once, under the highest-ranked of its typed reasons: raised for a person, changed after a person checked it, a source file changed after the document was written, could not be checked, no definition sentence. A concept with no document of its own gets no "no definition" row. No reason takes more than two slots while another has a row waiting. A row is the kind glyph, the name, its domain, and the reason as a sentence: a raised row is a fixed label followed by the agent's note in the locale's quotation marks, and a stale row names the file, the changed one before a missing one. It opens the concept on the map, or its document when the reason is about the document; its accessible name is what it shows, and where it opens is its description. The heading and "View all N" count concepts; the centred dialog lists every reason group
-- One sentence under the heading says where the stale count comes from: how many of this project's capabilities that name a source file have one that changed after their document (a change only in comments, the module an import names, or line wrapping and indentation that does not change meaning does not count, by the rule `validate_vault` uses), that Git history is being read, that only the desktop app reads it, that it could not be read, or that no capability of this project names a file. Its height is reserved for the tallest of these, so it does not move when the Git walk ends
+- Under 64rem of page column everything is one column: name, lead text, actions, "To check", "Changed". From 64rem the brief and "Changed" stack in the left column and "To check" runs beside both; from 90rem the brief, "To check" and "Changed" sit side by side (4 : 5 : 3). The arrangement changes by container width only; nothing animates between them
+- **To check** lists at most three concepts of this project, each once, under the highest-ranked of its typed reasons: raised for a person, changed after a person checked it, a source file changed after the document was written, could not be checked, no definition sentence. A concept with no document of its own gets no "no definition" row. No reason takes more than two slots while another has a row waiting
+- One sentence under the heading says what to do first, from the highest-ranked row's reason (for a stale capability: see what changed in the code, then update the document or confirm it still holds). Its height is held for the longest of these sentences
+- A row is the kind glyph, the name and its domain on the first line; on the second, the reason as a short amber mark in words ("Code changed", "File gone", "Decide", "Changed after review", "Can't check", "No definition") and its detail: the file for a stale row, cut in the middle so the file name stays (the full path is its tooltip), the agent's note in the locale's quotation marks for a raised row, the document for a row with no definition. At its right the row names its one action: "Check on the map" for a stale capability, which opens it in focus, where the map's panel shows the changed file one press from the code reader; "Decide in the document", "Review the document", "Open the document" and "Write a definition" open its document. The accessible name is the name, the domain and the whole reason as a sentence; the action is its description. The heading and "View all N" count concepts; the centred dialog lists every reason group
+- A footnote under the rows says where the stale count comes from: how many of this project's capabilities that name a source file have one that changed after their document (a change only in comments, the module an import names, or line wrapping and indentation that does not change meaning does not count, by the rule `validate_vault` uses), that Git history is being read, that only the desktop app reads it, that it could not be read, or that no capability of this project names a file. Its height is reserved for the tallest of these, so it does not move when the Git walk ends
 - **Changed** lists at most three concepts of this project changed in the adaptive recent window (seven days by default; Git dates), name and day, each opening the concept on the map; "View on the map" opens the map's recent filter
-- Three row slots are always reserved in both lists, so rows arriving after the Git walk shift nothing (band and page height step 0 px, sampled per frame). "Nothing to check" waits for both the review queue and the Git walk and fades in place; a re-read keeps the previous rows until the new ones arrive
+- Three row slots are reserved in both lists while rows may still arrive, so rows arriving after the Git walk shift nothing. "Nothing to check" waits for both the review queue and the Git walk and fades in place; once the read settles with nothing to check, "To check" gives its slots back. A re-read keeps the previous rows until the new ones arrive
 - Evidence states come from the Git walk the map uses (`useMapEvidenceStates` in `src/features/vault-ontology/`): a screen that mounts shows the folder's last answer and walks again in the background, joining a walk already running for the same paths; a failed walk is never kept, and one folder never shows another's answer. Paths go to Git in batches of 512. The facts are built only under a found project in the installed app; the page computes no new fact, writes nothing and sends nothing
 
 #### Identity
 - The header bar's title is the tab's name, Overview. Only when the folder holds several projects does a chip at its right, "Other projects", lead to the list; with one project, while loading, and on the not-found states the bar holds no link (the not-found states keep their own "Project list" action). Until 2026-12-08 a one-project page offered "Add a project" there, which led to the list instead of the form. There is no breadcrumb: the name is the heading below it
 - Project kind glyph and inline-editable name (`InlineEditable`, when the project can be managed; the word shown is the locale's `display_<locale>` when present, and editing it in place edits that key, otherwise the canonical name). The name stays the page's level-1 heading for the people who can edit it, and its accessible name is the project name
 - One meta line: Hub label, or "Individual project" when the folder holds several, the status when set, and the updated date
-- The authored description (inline-editable) at `text-title`, then the project document's lead paragraph at reading size and the prose measure: the paragraph above the first `##`, else the first section's, starting after the sentence the description already says, with wikilinks read as their labels. The numbered list of the document's own headings is gone. "Keep reading in the Ontology document" opens this project's own Markdown file (`/docs/?slug=<doc>`), or the vault root when the file is unknown
+- The authored description (inline-editable) at `text-title`, then the project document's lead paragraph at reading size and the prose measure: the paragraph above the first `##`, else the first section's, starting after the sentence the description already says, with wikilinks read as their labels. "Keep reading in the Ontology document" opens this project's own Markdown file (`/docs/?slug=<doc>`), or the vault root when the file is unknown
 - The lead paragraph sits inside the first screen at 1280x720 (`tests/e2e/projects/project-brief-page.spec.ts`)
 
 #### Actions
-Beside the name where the page column is at least 64rem wide (`@5xl` of `project-page`), under the lead text below that:
-- One filled action, "View topology", which opens the project's own node on the map (`?p=project:<slug>`)
-- One outline action, "Copy map-reading starter", with a quiet "Preview what gets copied" text button under it that opens the shared centred `Dialog` with the same text
+Beside the name where the page column is at least 64rem wide (`@5xl` of `project-page`), under the lead text below that; at 1040x720 they are inside the first screen:
+- One filled action, "Open on the map", which opens the project's own node on the map (`?p=project:<slug>`)
+- One outline action, "Copy prompt for your agent", and under the actions one line that says what it copies and for whom (an AI agent with Atlas's tools, such as Claude Code or Cursor, which starts by reading this project's map), ending in "See the prompt", which opens the shared centred `Dialog` with the same text and a copy action
 - One overflow menu ("More"), which opens under its trigger with right edges aligned on the elevated menu surface: copy link, the Ontology document, quick edit (only when the project can be managed; it opens `ProjectQuickEditPanel`), import review JSON, the overview instructions, and "Add project", which opens the form (`/project/new`) and returns to this page. The overview instructions open a dialog with the sentence that says what the agent will do, the prompt itself, and the action: copy it, or, in the installed app with a guarded runtime, open the page's agent dock with it
 
 #### Construction review
@@ -77,17 +83,17 @@ Beside the name where the page column is at least 64rem wide (`@5xl` of `project
 
 #### What it is made of
 - One heading line, "Composition", carrying this project's counts in words: domains, capabilities, elements and the relations among them
-- One legend line: the bar's two segments, what its length means, and, only when evidence was measured, the amber dot ("source changed after the document")
-- The domains as master and detail across the whole page column (list `4fr`, at least 20rem; detail `8fr`). Left: a listbox ordered by concept count; each row is the domain glyph, the name, a bar, an amber dot and the count of its capabilities whose source changed (when above zero, named in words for assistive technology) and the concept count. The bar's length is the domain's concept count against the largest domain's, and its two neutral segments, a 1px seam apart, are capabilities and elements. Past twelve rows the list scrolls inside itself. One row is always selected, the first on arrival; arrow keys, Home and End move the selection and focus
-- Right: the selected domain's name with "Open this domain in the map" and its capability and element counts on the heading line, the first sentence of its own summary when it has one, then its capabilities as a grid of one, two or three columns (kind glyph, name, an amber dot when its source changed after its document, a teal dot when it changed in the recent window, the elements under it when above zero), each opening that concept on the map; twelve, then "View N more". Both dots carry their meaning as an accessible name and a tooltip. The detail reserves its height, so selecting another domain never changes the page height. Below `@3xl` of the page column the list sits above the selected domain
-- When nested domains make the rows' sum exceed the heading's counts, one note under the list says a concept in several domains counts once per domain
+- One legend line that explains every mark: a domain's width is how many concepts it holds and the chips under a capability are its elements; "Code changed" (amber, only when evidence was measured, reserved while Git history is read) means its source file changed after its document; "Recent" (teal) means it changed in the recent window. No mark is a bare dot
+- The domains as one proportional structure across the page column (`CompositionMosaic`): each domain is a block on the panel surface, ordered by concept count, whose width in its row is its concept count against the others' (no narrower than 17rem). Rows are balanced from the measured column width, so four domains that do not fit side by side become two and two rather than three and one; blocks in one row share a height. Below 17rem of room each block takes its own row
+- A block's header is the domain glyph, its name (opens the domain in focus on the map), its concept total, its capability and element counts, "Code changed N" and "Recent N" when above zero, and the first sentence of its own summary in two reserved lines. Under it, its capabilities as tiles in one, two or three columns by the block's own width; a tile is the capability (opens it in focus on the map), its marks in words, and the chips of the elements it contains directly (the parent the census counts them under), each chip opening that element on the map, six and then "+N more", where N also counts nested elements. Ten capabilities, then "N more capabilities" shows the rest in place
+- When nested domains make the blocks' sum exceed the heading's counts, one note under the blocks says a concept in several domains counts once per domain
 - A project with no domains says so in one line with the door to connect one on the map
 
 #### Closing line
 One quiet line under a hairline: the Harness door only where the desktop app can read the folder, the Changes door, the folder's source and wiki page counts with the Library door, only when the folder has any (with "Sources and wiki pages count the whole folder" when it holds several projects); the first connected project (dependency or `relates` graph) and how many more; and the slug with the Markdown path this page is drawn from, or the updated date when no document is known.
 
 #### Mobile / narrow
-- The actions take their own row under the lead text, then "To check" and "Changed" one under the other; the domain list sits above the selected domain
+- The actions take their own row under the lead text, then "To check" and "Changed" one under the other; each domain block takes its own row
 - Search palette (`⌘K`, this page's own project palette) and shortcut sheet (`?`, the shell's) open as overlays (not a route change) so context isn't lost
 
 #### Empty / not-found

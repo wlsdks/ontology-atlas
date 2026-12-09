@@ -17,7 +17,7 @@ describe("ProjectDetailPage", () => {
   describe("beside the brief: what to check and what changed", () => {
     const withDoc = (id: string, kind: string, title: string, docSlug: string) => ({ ...ontologyNode(id, kind, [SLUG], title), evidenceIds: [docSlug] });
 
-    it("lists a stale capability with the file that moved, opens it on the map, and marks it in the composition", () => {
+    it("lists a stale capability with the file that moved and one action, and marks it in the composition in the same words", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = {
@@ -28,23 +28,23 @@ describe("ProjectDetailPage", () => {
       };
       renderPage();
 
+      const detail = enMessages.projectPages.detail;
       const row = screen.getByTestId("project-detail-to-check-row");
       expect(row).toHaveAttribute("data-reason", "stale");
-      expect(row).toHaveTextContent("mcp/src/server.mjs changed after this document was written.");
+      expect(row).toHaveTextContent("mcp/src/server.mjs");
       expect(row).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Amcp-server");
+      expect(within(row).getByTestId("project-detail-to-check-action")).toHaveTextContent(detail.toCheckActionCompare);
+      expect(screen.getByTestId("project-detail-to-check-first")).toHaveTextContent(detail.toCheckFirstStale);
       expect(screen.getByTestId("project-detail-evidence-line")).toHaveTextContent("1 of 1 capability that name a source file");
-      const staleWords = enMessages.projectPages.detail.compositionStaleLegend;
-      expect(screen.getByRole("img", { name: staleWords })).toHaveAttribute("title", staleWords);
-      expect(screen.getByTestId("project-detail-stale-legend")).toHaveTextContent(staleWords);
-      // One mark for one meaning: the legend, the capability row and the domain count draw the same dot.
-      const dotClass = screen.getByTestId("project-detail-capability-stale").className;
-      expect(screen.getByTestId("project-detail-stale-legend-mark").className).toBe(dotClass);
-      expect(screen.getByTestId("project-detail-domain-stale").querySelector("span")?.className).toBe(dotClass);
-      expect(screen.getByTestId("project-detail-domain-stale")).toHaveTextContent(/^1$/);
       expect(row).toHaveAccessibleName(expect.stringMatching(/^MCP Server .*mcp\/src\/server\.mjs changed after this document was written\.$/));
-      expect(row).toHaveAccessibleDescription("Opens it on the map.");
-      const option = screen.getAllByTestId("project-detail-domain-option").find((element) => element.getAttribute("aria-label")?.includes("with a source changed"));
-      expect(option).toHaveAccessibleName(expect.not.stringContaining("◐"));
+      expect(row).toHaveAccessibleDescription(detail.toCheckActionCompare);
+      // One mark, one word: the row, the legend, the capability tile and the domain all say it alike.
+      expect(row).toHaveTextContent(detail.markStale);
+      expect(screen.getByTestId("project-detail-stale-legend")).toHaveTextContent(`${detail.markStale}${detail.compositionStaleLegend}`);
+      expect(screen.getByTestId("project-detail-capability-stale")).toHaveTextContent(detail.markStale);
+      expect(screen.getByTestId("project-detail-domain-stale")).toHaveTextContent(`${detail.markStale} 1`);
+      const tile = screen.getAllByTestId("project-detail-capability-link").find((link) => link.getAttribute("data-stale") === "true");
+      expect(tile).toHaveAccessibleName(`MCP Server · ${detail.compositionStaleLegend}`);
     });
 
     it("draws no stale mark when evidence was not measured, names why, and says the empty sentence beside it", () => {
@@ -96,6 +96,18 @@ describe("ProjectDetailPage", () => {
       expect(within(dialog).getAllByTestId("project-detail-to-check-row")).toHaveLength(4);
     });
 
+    it("sends a document with no definition sentence to that document, to write one", () => {
+      mocks.insightNodes = [...BASE_NODES, withDoc("capability:checkout", "capability", "Checkout", "capabilities/checkout")];
+      mocks.insightEdges = BASE_EDGES;
+      mocks.conceptFacts = new Map([["capabilities/checkout", { findings: ["definition-missing"] }]]);
+      renderPage();
+
+      const row = screen.getByTestId("project-detail-to-check-row");
+      expect(row).toHaveAttribute("data-reason", "definition-missing");
+      expect(row.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
+      expect(row).toHaveAccessibleDescription(enMessages.projectPages.detail.toCheckActionDefine);
+    });
+
     it("opens a document the agent raised in /docs, with the agent's note as its reason", async () => {
       mocks.insightNodes = [...BASE_NODES, withDoc("capability:checkout", "capability", "Checkout", "capabilities/checkout")];
       mocks.insightEdges = BASE_EDGES;
@@ -137,7 +149,7 @@ describe("ProjectDetailPage", () => {
         "/topology/?mode=focus&p=element%3Acli",
       ]);
       expect(screen.getByTestId("project-detail-changed-map-link")).toHaveAttribute("href", "/topology/?recent=auto");
-      expect(screen.getByTestId("project-detail-capability-changed")).toHaveAccessibleName(enMessages.topology.index.freshTitle);
+      expect(screen.getByTestId("project-detail-capability-changed")).toHaveTextContent(enMessages.projectPages.detail.markRecent);
     });
 
     it("says it is reading change dates instead of claiming nothing changed", () => {

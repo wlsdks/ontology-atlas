@@ -6,14 +6,18 @@ import { docsVaultAddress } from "@/entities/docs-vault";
 import { topologyFocusAddress } from "@/entities/project";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
 import { Button, Dialog, DialogBody, DialogFooter, OntologyMapKindGlyph } from "@/shared/ui";
+import { truncateMiddlePath } from "@/shared/lib/concept-display/truncate-middle-path";
 import { EXIT_TRANSITION, MOTION } from "@/shared/motion";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { cn } from "@/shared/lib/cn";
 import { groupRowsByReason, type ProjectToCheck, type ToCheckReason, type ToCheckRow } from "../../model/project-to-check";
-import { CrossFadeText, SECTION_HEADING_CLASS, STALE_DOT_CLASS, SectionHeadingLine, rowMotion, useArrival } from "./now-parts";
+import { ConceptMark, CrossFadeText, SECTION_HEADING_CLASS, SectionHeadingLine, rowMotion, useArrival } from "./now-parts";
 
 const DIALOG_ROWS_PER_REASON = 100;
-const REVIEW_REASONS: ReadonlySet<ToCheckReason> = new Set(["raised", "changed-since-review", "unverifiable"]);
+/** Reasons a person resolves in the document; a stale capability is judged beside its code on the map. */
+const DOCUMENT_REASONS: ReadonlySet<ToCheckReason> = new Set(["raised", "changed-since-review", "unverifiable", "definition-missing"]);
+const PATH_CHARACTERS = 48;
 
 /** Two lines at one fixed height, so three slots are reserved before any reason is known. */
 const ROW_CLASS = controlClass({
@@ -22,7 +26,7 @@ const ROW_CLASS = controlClass({
   tone: "secondary",
   hoverSurface: "lift",
   hoverInk: "strong",
-  className: "h-11 w-full flex-col items-stretch justify-center gap-0.5 px-2 py-1",
+  className: "group/row h-14 w-full gap-3 px-2 py-1.5",
 });
 
 export function ToCheckSection({
@@ -66,6 +70,19 @@ export function ToCheckSection({
           t("toCheckEvidenceNoPaths"),
         ];
 
+  const firstStepByReason: Record<ToCheckReason, string> = {
+    raised: t("toCheckFirstRaised"),
+    "changed-since-review": t("toCheckFirstChangedSinceReview"),
+    stale: t("toCheckFirstStale"),
+    unverifiable: t("toCheckFirstUnverifiable"),
+    "definition-missing": t("toCheckFirstNoDefinition"),
+  };
+  // What to do first follows the highest-ranked row; its height is held for the longest sentence.
+  const firstStep = toCheck.visible[0] ? firstStepByReason[toCheck.visible[0].reason] : "";
+  const firstStepLines = Object.values(firstStepByReason);
+  // Slots are held while rows may still arrive; a read that settles with none gives them back.
+  const settledEmpty = !reading && toCheck.visible.length === 0;
+
   return (
     <section data-testid="project-detail-to-check" aria-labelledby="project-detail-to-check-title" className="min-w-0">
       <SectionHeadingLine
@@ -94,16 +111,16 @@ export function ToCheckSection({
       />
       <CrossFadeText
         as="p"
-        testId="project-detail-evidence-line"
+        testId="project-detail-to-check-first"
         reducedMotion={reducedMotion}
-        wrapWithin={evidenceLines}
-        className="mt-0.5 text-label leading-label text-[color:var(--color-text-tertiary)]"
-        text={evidenceLine}
+        wrapWithin={settledEmpty ? undefined : firstStepLines}
+        className={settledEmpty ? "hidden" : "mt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]"}
+        text={firstStep}
       />
       <ul
         data-testid="project-detail-to-check-rows"
         aria-busy={reading}
-        className="relative -mx-2 mt-2 flex min-h-[calc(3*2.75rem+2px)] flex-col gap-px"
+        className={cn("relative -mx-2 mt-2 flex flex-col gap-px", !settledEmpty && "min-h-[calc(3*3.5rem+2px)]")}
       >
         <AnimatePresence initial mode="popLayout">
           {toCheck.visible.map((row, index) => (
@@ -126,6 +143,14 @@ export function ToCheckSection({
           ) : null}
         </AnimatePresence>
       </ul>
+      <CrossFadeText
+        as="p"
+        testId="project-detail-evidence-line"
+        reducedMotion={reducedMotion}
+        wrapWithin={evidenceLines}
+        className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)]"
+        text={evidenceLine}
+      />
       <ToCheckDialog open={dialogOpen} onClose={() => setDialogOpen(false)} projectName={projectName} rows={toCheck.rows} />
     </section>
   );
@@ -151,12 +176,59 @@ function useReasonSentence() {
   };
 }
 
-function ToCheckRowLink({ row }: { row: ToCheckRow }) {
+function useReasonMark() {
   const t = useTranslations("projectPages.detail");
+  return (row: ToCheckRow): string => {
+    switch (row.reason) {
+      case "raised":
+        return t("toCheckMarkRaised");
+      case "changed-since-review":
+        return t("toCheckMarkChangedSinceReview");
+      case "stale":
+        return row.pathGone ? t("toCheckMarkGone") : t("markStale");
+      case "unverifiable":
+        return t("toCheckMarkUnverifiable");
+      case "definition-missing":
+        return t("toCheckMarkNoDefinition");
+    }
+  };
+}
+
+function useRowAction() {
+  const t = useTranslations("projectPages.detail");
+  return (row: ToCheckRow): string => {
+    switch (row.reason) {
+      case "raised":
+        return t("toCheckActionDecide");
+      case "changed-since-review":
+        return t("toCheckActionReview");
+      case "stale":
+        return t("toCheckActionCompare");
+      case "unverifiable":
+        return t("toCheckActionOpenDocument");
+      case "definition-missing":
+        return t("toCheckActionDefine");
+    }
+  };
+}
+
+/** The visible second line: a stale row shows its file with the middle cut so the file name stays. */
+function reasonDetail(row: ToCheckRow, sentence: string): { text: string; mono: boolean } {
+  if (row.reason === "stale" && row.path) return { text: truncateMiddlePath(row.path, PATH_CHARACTERS), mono: true };
+  if (row.reason === "raised" && row.note) return { text: `“${row.note}”`, mono: false };
+  if (row.reason === "definition-missing" && row.docSlug) return { text: row.docSlug, mono: true };
+  return { text: sentence, mono: false };
+}
+
+function ToCheckRowLink({ row }: { row: ToCheckRow }) {
   const sentenceOf = useReasonSentence();
-  const opensDocument = REVIEW_REASONS.has(row.reason) && row.docSlug !== null;
+  const markOf = useReasonMark();
+  const actionOf = useRowAction();
+  const opensDocument = DOCUMENT_REASONS.has(row.reason) && row.docSlug !== null;
   const href = opensDocument ? docsVaultAddress({ slug: row.docSlug! }) : topologyFocusAddress(row.nodeId);
   const sentence = sentenceOf(row);
+  const detail = reasonDetail(row, sentence);
+  const action = actionOf(row);
   const id = useId();
   const labelledBy = [`${id}-name`, row.domainName ? `${id}-domain` : null, `${id}-reason`].filter(Boolean).join(" ");
   return (
@@ -165,28 +237,38 @@ function ToCheckRowLink({ row }: { row: ToCheckRow }) {
       data-testid="project-detail-to-check-row"
       data-reason={row.reason}
       aria-labelledby={labelledBy}
-      aria-describedby={`${id}-opens`}
+      aria-describedby={`${id}-action`}
+      title={row.path ?? undefined}
       className={ROW_CLASS}
     >
-      <span className="flex min-w-0 items-center gap-2">
-        <OntologyMapKindGlyph kind={row.kind} size={ICON_SIZE.sm} className="shrink-0" />
-        <span id={`${id}-name`} title={row.name} className="min-w-0 flex-1 truncate text-body text-[color:var(--color-text-primary)]">
-          {row.name}
-        </span>
-        {row.domainName ? (
-          <span id={`${id}-domain`} title={row.domainName} className="max-w-[45%] shrink-0 truncate text-right text-label text-[color:var(--color-text-tertiary)]">
-            {row.domainName}
+      <OntologyMapKindGlyph kind={row.kind} size={ICON_SIZE.sm} className="shrink-0 self-start mt-1" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span id={`${id}-name`} title={row.name} className="min-w-0 truncate text-body text-[color:var(--color-text-primary)]">
+            {row.name}
           </span>
-        ) : null}
-      </span>
-      <span className="flex min-w-0 items-center gap-2 pl-[calc(var(--icon-sm)+0.5rem)]">
-        {row.reason === "stale" ? <span aria-hidden className={STALE_DOT_CLASS} /> : null}
-        <span id={`${id}-reason`} title={sentence} className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-secondary)]">
+          {row.domainName ? (
+            <span id={`${id}-domain`} title={row.domainName} className="min-w-0 shrink truncate text-label text-[color:var(--color-text-tertiary)]">
+              {row.domainName}
+            </span>
+          ) : null}
+        </span>
+        <span aria-hidden className="flex min-w-0 items-center gap-2">
+          <ConceptMark tone="warning" label={markOf(row)} />
+          <span className={detail.mono ? "min-w-0 truncate font-mono text-label leading-label text-[color:var(--color-text-secondary)]" : "min-w-0 truncate text-label leading-label text-[color:var(--color-text-secondary)]"}>
+            {detail.text}
+          </span>
+        </span>
+        <span id={`${id}-reason`} className="sr-only">
           {sentence}
         </span>
       </span>
-      <span id={`${id}-opens`} className="sr-only">
-        {opensDocument ? t("rowOpensDocument") : t("rowOpensMap")}
+      <span
+        id={`${id}-action`}
+        data-testid="project-detail-to-check-action"
+        className="shrink-0 whitespace-nowrap text-label leading-label text-[color:var(--color-indigo-accent)] group-hover/row:underline"
+      >
+        {action}
       </span>
     </Link>
   );

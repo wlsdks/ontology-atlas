@@ -24,7 +24,8 @@ test("renders only the concepts in view, and keeps the selected row rendered and
   await openUnknowns(page, MANY_CONCEPTS);
   const list = page.getByTestId("unknowns-list");
   const options = list.getByRole("option");
-  await expect(options.first()).toHaveAttribute("aria-setsize", String(QUESTION_KEYS.length));
+  // One list holds every line: the For you section first, then Not read yet.
+  await expect(options.first()).toHaveAttribute("aria-setsize", String(MANY_CONCEPTS.length));
   await expect.poll(() => options.count()).toBeLessThan(200);
 
   // From the last rendered row, Down walks past the window's edge with the active row drawn and shown.
@@ -37,22 +38,22 @@ test("renders only the concepts in view, and keeps the selected row rendered and
     await expectSelectedShown(page, QUESTION_KEYS[QUESTION_KEYS.indexOf(edgeKey) + step]!);
   }
 
-  // The page's end shows the last concept; Down stops on the last row.
+  // Not read yet brings its section's first line, far below, into view; For you returns to the line left there.
+  await page.getByTestId("unknowns-figure-unread").click();
+  await expectSelectedShown(page, `${conceptSlug(0)}:12`);
+  await page.getByTestId("unknowns-figure-forYou").click();
+  await expectSelectedShown(page, QUESTION_KEYS[QUESTION_KEYS.indexOf(edgeKey) + 30]!);
+
+  // The list's end shows the last concept; Down stops on the last row.
   await list.evaluate((element) => {
     let scroller = element.parentElement;
     while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
     scroller!.scrollTop = scroller!.scrollHeight;
   });
-  const lastTitle = page.getByRole("group", { name: "c-1499" });
-  await expect(lastTitle).toBeInViewport();
-  await page.locator(`[data-unknown-key="${conceptSlug(1497)}:10"]`).click();
-  for (let step = 0; step < 6; step += 1) await page.keyboard.press("ArrowDown");
-  await expectSelectedShown(page, QUESTION_KEYS.at(-1)!);
+  const lastKey = `${conceptSlug(1490)}:12`;
+  await expect(page.locator(`[data-unknown-key="${lastKey}"]`)).toBeInViewport();
+  await page.locator(`[data-unknown-key="${lastKey}"]`).click();
+  await page.keyboard.press("ArrowDown");
+  await expectSelectedShown(page, lastKey);
   await expect(options.count()).resolves.toBeLessThan(200);
-
-  // Another figure selects its first row and shows it; coming back shows the row picked here.
-  await page.getByTestId("unknowns-figure-unread").click();
-  await expectSelectedShown(page, `${conceptSlug(0)}:12`);
-  await page.getByTestId("unknowns-figure-forYou").click();
-  await expectSelectedShown(page, QUESTION_KEYS.at(-1)!);
 });

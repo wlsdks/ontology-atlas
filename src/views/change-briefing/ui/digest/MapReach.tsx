@@ -1,39 +1,98 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { docsVaultAddress } from '@/entities/docs-vault';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { cn } from '@/shared/lib/cn';
+import { Button, RowButton } from '@/shared/ui';
+import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
-import type { MapReach as Reach } from '../../model/change-digest';
+import { titleWithoutHead, type DigestChange, type MapReach as Reach } from '../../model/change-digest';
 
-const CONCEPTS_DRAWN = 8;
+/** Cards drawn before Show more; with the outside card they fill two rows of three. */
+const CONCEPTS_DRAWN = 5;
+const CHANGES_LISTED = 3;
+const CARD_FRAME = 'flex min-w-0 flex-col rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)]';
+const ACTION = controlClass({ shape: 'chip', size: 'sm', hoverSurface: 'lift', hoverInk: 'strong', className: 'border-[color:var(--color-border-soft)]' });
 
-/** Where the period's merged changes landed on the map: one bar per recorded concept, scaled to the busiest. */
-export function MapReach({ reach, changes, conceptTitle }: { reach: Reach; changes: number; conceptTitle: (id: string) => string }) {
+interface MapReachProps {
+  reach: Reach;
+  conceptTitle: (id: string) => string;
+  conceptDomain: (id: string) => string | null;
+  formatTime: (committedAt: string) => string;
+  onReveal: (hash: string) => void;
+  onSeeAll: () => void;
+}
+
+/**
+ * The period's changes by what they touched on the map: one card per recorded concept, busiest
+ * first, with its newest changes and the two next steps (the concept on the map, its document),
+ * then one card for the changes no concept records.
+ */
+export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onReveal, onSeeAll }: MapReachProps) {
   const t = useTranslations('changeDigest');
   const headingId = useId();
-  const drawn = reach.concepts.slice(0, CONCEPTS_DRAWN);
-  const busiest = drawn[0]?.changes ?? 1;
-  const onMap = changes - reach.offMap;
-  return <section aria-labelledby={headingId} data-testid="change-digest-map-reach" className="rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)]">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+  const [expanded, setExpanded] = useState(false);
+  const drawn = expanded ? reach.concepts : reach.concepts.slice(0, CONCEPTS_DRAWN);
+  const hidden = reach.concepts.length - drawn.length;
+  const cards = drawn.length + (reach.offMap.length ? 1 : 0);
+  return <section aria-labelledby={headingId} data-testid="change-digest-map-reach" className="space-y-3">
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
       <h3 id={headingId} className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('reach.title')}</h3>
-      <p className="text-body text-[color:var(--color-text-secondary)]">{t('reach.share', { onMap, changes })}</p>
+      {drawn.length > 0 && <p className="text-body text-[color:var(--color-text-secondary)]">{t('reach.caption')}</p>}
     </div>
-    {drawn.length === 0
-      ? <p className="mt-4 text-body text-[color:var(--color-text-tertiary)]">{t('reach.none')}</p>
-      : <ol className="mt-5 grid gap-x-10 gap-y-2.5 md:grid-cols-2">
-        {drawn.map(({ id, changes: count }) => <li key={id} data-reach-concept={id} className="min-w-0">
-          <Link {...topologyReturnAddress(id)} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-card px-2 py-1.5 transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">
-            <span className="truncate text-body text-[color:var(--color-text-secondary)] group-hover:text-[color:var(--color-text-primary)]">{conceptTitle(id)}</span>
-            <span className="font-mono text-label tabular-nums text-[color:var(--color-text-primary)]">{t('reach.count', { count })}</span>
-            <span aria-hidden className="col-span-2 h-1.5 w-full overflow-hidden rounded-micro bg-[color:var(--color-overlay-2)]">
-              <span className={cn('block h-full rounded-micro bg-[color:var(--color-text-secondary)] transition-colors group-hover:bg-[color:var(--color-indigo-accent)]')} style={{ width: `${(count / busiest) * 100}%` }} />
-            </span>
-          </Link>
-        </li>)}
-      </ol>}
-    {(reach.concepts.length > CONCEPTS_DRAWN || reach.offMap > 0) && <p className="mt-4 text-label text-[color:var(--color-text-tertiary)]">
-      {[reach.concepts.length > CONCEPTS_DRAWN ? t('reach.more', { count: reach.concepts.length - CONCEPTS_DRAWN }) : null, reach.offMap > 0 ? t('reach.offMap', { count: reach.offMap }) : null].filter(Boolean).join(' · ')}
-    </p>}
+    <ul className={cn('grid gap-4', cards >= 2 && 'md:grid-cols-2', cards >= 3 && '2xl:grid-cols-3')}>
+      {drawn.map(({ id, changes }) => {
+        const title = conceptTitle(id);
+        const domain = conceptDomain(id);
+        return <li key={id} data-reach-concept={id} className={CARD_FRAME}>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              {domain && <p className="truncate text-label text-[color:var(--color-text-tertiary)]">{domain}</p>}
+              <h4 className="truncate text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]" title={title}>{title}</h4>
+            </div>
+            <span className="shrink-0 font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{t('reach.count', { count: changes.length })}</span>
+          </div>
+          <ChangeLines changes={changes} formatTime={formatTime} onReveal={onReveal} />
+          <div className="mt-auto flex flex-wrap gap-2 pt-4">
+            <Link {...topologyReturnAddress(id)} aria-label={t('reach.showOnMapLabel', { concept: title })} className={ACTION}>{t('reach.showOnMap')}</Link>
+            <Link {...docsVaultAddress({ slug: id })} aria-label={t('reach.openDocumentLabel', { concept: title })} className={ACTION}>{t('reach.openDocument')}</Link>
+          </div>
+        </li>;
+      })}
+      {reach.offMap.length > 0 && <li data-reach-off-map className={CARD_FRAME}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h4 className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('reach.offMap')}</h4>
+            <p className="mt-1 text-body text-[color:var(--color-text-secondary)]">{t('reach.offMapBody')}</p>
+          </div>
+          <span className="shrink-0 font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{t('reach.count', { count: reach.offMap.length })}</span>
+        </div>
+        <ChangeLines changes={reach.offMap} formatTime={formatTime} onReveal={onReveal} />
+        <div className="mt-auto pt-4">
+          <button type="button" className={ACTION} onClick={onSeeAll}>{t('reach.seeAll')}</button>
+        </div>
+      </li>}
+    </ul>
+    {hidden > 0 && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" onClick={() => setExpanded(true)}>{t('reach.showMore', { count: hidden })}</Button>}
   </section>;
+}
+
+function ChangeLines({ changes, formatTime, onReveal }: { changes: readonly DigestChange[]; formatTime: (committedAt: string) => string; onReveal: (hash: string) => void }) {
+  const t = useTranslations('changeDigest');
+  const rest = changes.length - CHANGES_LISTED;
+  return <div className="mt-3">
+    <ul className="-mx-2">
+      {changes.slice(0, CHANGES_LISTED).map(change => {
+        const title = titleWithoutHead(change.commit.subject, change.commit.message);
+        return <li key={change.commit.hash}>
+          <RowButton hoverSurface="lift" hoverInk="strong" data-reach-change={change.commit.hash} aria-label={t('reach.change', { title })} title={title} onClick={() => onReveal(change.commit.hash)}
+            className="min-h-8 min-w-0 gap-3 rounded-card px-2 py-1">
+            <span className="w-14 shrink-0 whitespace-nowrap font-mono text-label tabular-nums text-[color:var(--color-text-tertiary)]">{formatTime(change.commit.committedAt)}</span>
+            <span className="min-w-0 flex-1 truncate text-body text-[color:var(--color-text-secondary)]">{title}</span>
+          </RowButton>
+        </li>;
+      })}
+    </ul>
+    {rest > 0 && <p className="mt-1 text-label text-[color:var(--color-text-tertiary)]">{t('reach.moreChanges', { count: rest })}</p>}
+  </div>;
 }

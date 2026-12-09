@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+export interface DismissibleMenuOptions {
+  /** Also close when focus moves outside both regions, as Tab past an edge or a shortcut does. */
+  closeOnFocusAway?: boolean;
+}
+
 /**
  * A dropdown or popover closes on an outside pointerdown and on Escape. One copy, so consumers
  * cannot drift on what `shared/ui/surfaces/transient-surface.ts` keeps uniform.
  */
-export function useDismissibleMenu() {
+export function useDismissibleMenu({ closeOnFocusAway = false }: DismissibleMenuOptions = {}) {
   const [open, setOpenInternal] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   /**
@@ -20,15 +25,16 @@ export function useDismissibleMenu() {
     (next) => setOpenInternal(next),
     [],
   );
+  const isInside = useCallback(
+    (target: EventTarget | null) =>
+      target instanceof Node && Boolean(ref.current?.contains(target) || surfaceRef.current?.contains(target)),
+    [],
+  );
 
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (ref.current?.contains(target) || surfaceRef.current?.contains(target)) {
-        return;
-      }
+      if (!(event.target instanceof Node) || isInside(event.target)) return;
       setOpenInternal(false);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -47,7 +53,37 @@ export function useDismissibleMenu() {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleResize);
     };
-  }, [open]);
+  }, [open, isInside]);
+
+  useEffect(() => {
+    if (!open || !closeOnFocusAway) return;
+    /*
+     * A press is judged by where it lands, above, not by where it leaves focus: macOS WebKit focuses a
+     * pressed button's nearest focusable ancestor, outside, so closing on that focus would let the
+     * trigger's own click toggle the popover open again.
+     */
+    let pressingInside = false;
+    const notePressStart = (event: PointerEvent) => {
+      pressingInside = isInside(event.target);
+    };
+    const notePressEnd = () => {
+      pressingInside = false;
+    };
+    const handleFocusIn = (event: FocusEvent) => {
+      if (pressingInside || !(event.target instanceof Node) || isInside(event.target)) return;
+      setOpenInternal(false);
+    };
+    window.addEventListener('pointerdown', notePressStart, true);
+    window.addEventListener('pointerup', notePressEnd, true);
+    window.addEventListener('pointercancel', notePressEnd, true);
+    document.addEventListener('focusin', handleFocusIn);
+    return () => {
+      window.removeEventListener('pointerdown', notePressStart, true);
+      window.removeEventListener('pointerup', notePressEnd, true);
+      window.removeEventListener('pointercancel', notePressEnd, true);
+      document.removeEventListener('focusin', handleFocusIn);
+    };
+  }, [open, closeOnFocusAway, isInside]);
 
   return { open, setOpen, ref, surfaceRef };
 }
