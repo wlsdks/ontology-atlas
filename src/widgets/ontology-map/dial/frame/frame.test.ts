@@ -121,6 +121,10 @@ describe("dialOwnsFlatPaint", () => {
             expect(dialOwnsFlatPaint({ ...owning, [key]: true }), key).toBe(false);
         }
     });
+    it("keeps a graph scene's paint while the dock captions the focus's relations, as it draws them itself", () => {
+        expect(dialOwnsFlatPaint({ ...owning, graphScene: true, focusedRelationsCaptioned: true })).toBe(true);
+        expect(dialOwnsFlatPaint({ ...owning, graphScene: true, focusedRelationsCaptioned: true, pathLensActive: true })).toBe(false);
+    });
 });
 describe("focus clock", () => {
     const model = modelOf();

@@ -10,7 +10,7 @@ import { loadInk, ownerStepBack, screenAt, discRadius, dotRadius } from "./place
 
 /** The share of its ink a domain's title keeps while a concept of its own is selected. */
 const OWNER_TITLE_INK = 0.38;
-import { DRAWN_INK, names, L, type DrawnName, MARK_STEP_MAX_MS, NAME_REST_PX, F as frameState, scratch } from "./state";
+import { DRAWN_INK, names, L, type DrawnName, MARK_STEP_MAX_MS, NAME_REST_PX, ROOM_GONE_PX, F as frameState, scratch } from "./state";
 
 // A module-local name: see `F` in ./state.
 const F = frameState;
@@ -71,7 +71,7 @@ function drawnNameOf(n: PlacedName, wasFocus: boolean): DrawnName {
     const row = rows[i]!;
     if (row.name.role === n.role && row.wasFocus === wasFocus && sideOf(row.name) === sideOf(n)) return row;
   }
-  const row: DrawnName = { name: n, wasFocus, alpha: 0, dx: n.dx, dy: n.dy, at: F.now, frame: -1, admitted: -1, offScreen: -1, stepped: -1, glided: -1, glidedAt: F.now, leaving: -1 };
+  const row: DrawnName = { name: n, wasFocus, alpha: 0, dx: n.dx, dy: n.dy, at: F.now, frame: -1, admitted: -1, offScreen: -1, stepped: -1, glided: -1, glidedAt: F.now, leaving: -1, plated: -1 };
   rows.push(row);
   return row;
 }
@@ -154,6 +154,28 @@ function noteSelectedName(x: number, y: number, box: { minX: number; minY: numbe
   b.maxY = Math.max(b.maxY, y + box.maxY);
 }
 
+/** Whether the frame before drew `row` on its plate. */
+function drewPlated(row: DrawnName): boolean {
+  return row.plated === F.frame - 1 && row.frame === F.frame - 1;
+}
+
+/** Whether `id` is a capability of the domain star this frame opens. O(1). */
+function inOpenDomainStar(id: string): boolean {
+  const focused = F.input.focusedNodeId;
+  return F.starNow && focused !== null && F.model.domainById.has(focused) && F.model.capabilityById.has(id) && F.model.domainOf.get(id) === focused;
+}
+
+/**
+ * Whether a name admission left unplated takes its plate over the dots as drawn now: admission judges a
+ * step's dots at their opened size, so a plated name keeps it until every dot stands its pad clear and
+ * an open star's member takes it wherever one crosses it. O(the marks near it).
+ */
+function platedOverDots(row: DrawnName, x: number, y: number): boolean {
+  const n = row.name;
+  if (drewPlated(row)) return onGrownDot(n, x, y, ROOM_GONE_PX + F.P.namePadPx);
+  return n.role === "capability" && inOpenDomainStar(n.id) && onGrownDot(n, x, y);
+}
+
 /** Plans a name's mark at the ink it draws this frame; `fading` names one no longer admitted, its ink running out. */
 export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, share: number, fading: boolean): void {
   const n = row.name;
@@ -178,14 +200,20 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
   if (target > DRAWN_INK && grownMarks.size > 0) {
     // A domain's census and reach rows share one slot and give way; a capability's reach row is part of its name.
     const held = n.id === F.attention.focusId && (!CAPTION_ROWS.has(n.role) || !F.model.domainById.has(n.id));
-    room = nameClear(n, at, at.x + row.dx - n.dx, at.y + row.dy - n.dy, held, row.frame !== F.frame - 1) ? 1 : 0;
+    const fromX = at.x + row.dx - n.dx;
+    const fromY = at.y + row.dy - n.dy;
+    if (!held && !backed) backed = platedOverDots(row, fromX, fromY);
+    room = nameClear(n, at, fromX, fromY, held, row.frame !== F.frame - 1, backed) ? 1 : 0;
     // The selection's name stays put while its star's dots move out past it, so it draws on its plate while one crosses it.
-    if (held && !backed) backed = onGrownDot(n, at.x + row.dx - n.dx, at.y + row.dy - n.dy);
+    if (held && !backed) backed = onGrownDot(n, fromX, fromY);
     target *= room;
   }
   if (target <= DRAWN_INK) target = 0;
+  // A name on its way out keeps the plate it drew the frame before while its ink runs out.
+  if (target === 0 && !backed) backed = drewPlated(row);
   const ink = drawnNameInk(row, target);
   if (ink <= DRAWN_INK) return;
+  if (backed) row.plated = F.frame;
   const { P, attention } = F;
   const inks = F.tokens.inks;
   const childSelected = n.role === "domain" && attention.selected && attention.focusId !== n.id && F.model.domainOf.get(attention.focusId ?? "") === n.id;

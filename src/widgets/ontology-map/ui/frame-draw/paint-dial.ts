@@ -12,6 +12,7 @@ import type { FlatGraphTokens } from "../../flat-graph/flat-graph-shapes";
 import { tierAssemblyAppear } from "../../morph/tier-assembly";
 import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { passState, effectiveAlphaByIdReused } from "./frame-state";
+import { paintFocusLineCaptions } from "./labels/line-captions";
 import type { FrameInputs } from "./frame-begin";
 
 function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, number>, contextInkAlphas?: ReadonlyMap<string, number>): DialFrameResult | null {
@@ -130,9 +131,13 @@ export function paintDial(frame: FrameInputs): boolean {
     focusedRelationsCaptioned: focusedNodeId !== null && (relationCaptions?.size ?? 0) > 0,
     brushedIsElement: focusedNodeId !== null && hoveredNodeId !== null && world.nodeById.get(hoveredNodeId)?.kind === "element",
   });
-  if (!dialOwns)
+  if (!dialOwns) {
     clearDialFrame();
-  else if (paintOwnedDial(frame))
-    return true;
-  return false;
+    return false;
+  }
+  const result = paintOwnedDial(frame);
+  if (!result) return false;
+  const painted = frame.realmDial ?? world.dial;
+  if (painted?.scene.graph) paintFocusLineCaptions(frame, result, painted.model);
+  return true;
 }
