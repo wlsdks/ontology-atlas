@@ -19,12 +19,11 @@ import { AtlasSymbol } from "@/shared/ui/marks/brand-mark";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
-import { FolderOpen, History as HistoryIcon, MessageCircle, ScanSearch } from "lucide-react";
+import { ChevronDown, FolderOpen, History as HistoryIcon, MessageCircle, ScanSearch } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
-import { useMapAnalysisChip } from "../../model/map-readouts/use-map-analysis-chip";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
@@ -39,7 +38,8 @@ import type { useTopologyPreferences } from "../../model/use-topology-preference
 import type { useTopologyRouteControls } from "../../model/route-state/use-topology-route-controls";
 import type { useTopologySceneControls } from "../../model/map-canvas/use-topology-scene-controls";
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
-import { MapAnalysisChip, MapAnalysisFactLine, type MapAnalysisFactFit } from "./MapAnalysisChip";
+import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
+import { hasCoverageFact, MapCoverageFactLine } from "./MapCoverageFact";
 import { recentConceptSets } from "./recent-concept-sets";
 import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
 import { TopologyPathChip } from "./TopologyPathChip";
@@ -51,6 +51,9 @@ import { TopologyTrailChip } from "./TopologyTrailChip";
 const VIEW_MENU_RECENT_SETS = 2;
 
 interface TopologyCommandChromeProps {
+  /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
+  mapAnalysis: MapAnalysisChipModel | null;
+  coverageHidden: boolean;
   grayAreaAction?: {label:string;onOpen:()=>void};
   /** The selected concept's own document, which the Documents chip opens; without one it opens the last read. */
   selectedDocumentAddress: AppAddress | null;
@@ -101,7 +104,6 @@ interface TopologyCommandChromeProps {
     | "handleToggleSpotlight"
     | "spotlightNeedsVault"
     | "ontologyChangeset"
-    | "gitVaultPath"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "selectedRelationActive" | "setSelectedRelationActive">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "setSelectedEdge">;
@@ -129,7 +131,7 @@ interface TopologyCommandChromeProps {
 }
 
 export function TopologyCommandChrome({
-  grayAreaAction, selectedDocumentAddress,
+  mapAnalysis, coverageHidden, grayAreaAction, selectedDocumentAddress,
   routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken,
   setGrowthReplayToken, growthReplaying, toast,
   expandAllActive, analysisMode, footprintTrailEntries,
@@ -154,7 +156,7 @@ export function TopologyCommandChrome({
   const { selectedRelationActive, setSelectedRelationActive } = topologyCanvasFocus;
   const {
     vault, tAgent, spotlightOn, recentChanges, handleToggleSpotlight,
-    spotlightNeedsVault, ontologyChangeset, gitVaultPath
+    spotlightNeedsVault, ontologyChangeset
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
   const { openVaultAgent, agentDockOpen, closeVaultAgent } = topologyAgentOrchestration;
@@ -163,7 +165,6 @@ export function TopologyCommandChrome({
   const { handleSelect } = topologyNavigationActions;
   const { acpLiveWork } = topologyAgentActivity;
   const navigate = useNavigate({ from: "/$locale" });
-  const mapAnalysis = useMapAnalysisChip(vault, gitVaultPath);
   const folderSegment = useFolderCrumb("segment");
   const tSets = useTranslations("constellations");
   const conceptSetStore = useSavedConstellations(vault.status === 'loaded' ? vault.handle : null);
@@ -173,7 +174,6 @@ export function TopologyCommandChrome({
     () => recentConceptSets(conceptSetStore.constellations, constellationCandidates, VIEW_MENU_RECENT_SETS),
     [conceptSetStore.constellations, constellationCandidates],
   );
-  const [factFit, setFactFit] = useState<MapAnalysisFactFit>("full");
   const focusConceptSet = (id: string, memberSlugs: ReadonlySet<string>) => {
     armMapLayoutMorph();
     writeMapView("flat");
@@ -204,6 +204,7 @@ export function TopologyCommandChrome({
         days: recentChanges.windowDays,
         count: recentChanges.recentNodeIds.size,
       });
+  const recentDisabled = !spotlightNeedsVault && !spotlightOn && !recentChanges.reading && recentChanges.recentNodeIds.size === 0;
   const recentSegment = (
     <Tooltip
       // Decided first: before a folder opens the press opens folder guidance, and the tooltip
@@ -219,12 +220,7 @@ export function TopologyCommandChrome({
         // documents: never a popup for an absence and never hidden, since a vanished control
         // reads as a missing feature. With no folder loaded it stays pressable and opens
         // folder guidance.
-        disabled={
-          !spotlightNeedsVault &&
-          !spotlightOn &&
-          !recentChanges.reading &&
-          recentChanges.recentNodeIds.size === 0
-        }
+        disabled={recentDisabled}
         aria-pressed={spotlightOn}
         aria-label={t('controls.spotlightAriaLabel')}
         data-testid="topology-spotlight-toggle"
@@ -256,7 +252,7 @@ export function TopologyCommandChrome({
   const rightChromeMotion = (arrival: string) =>
     inspectorOwnsRightRail ? "map-chrome-recede-out pointer-events-none" : `${rightChromeReceded ? "map-overlay-in" : arrival} pointer-events-auto`;
 
-  return (<SwitcherHeaderFactContext.Provider value={mapAnalysis && factFit === "hidden" ? <MapAnalysisFactLine model={mapAnalysis} /> : null}>
+  return (<SwitcherHeaderFactContext.Provider value={mapAnalysis && coverageHidden && hasCoverageFact(mapAnalysis) ? <MapCoverageFactLine model={mapAnalysis} /> : null}>
     <div
       data-testid="topology-phone-brand"
       className={cn(
@@ -384,7 +380,10 @@ export function TopologyCommandChrome({
                 {t('controls.switchToMyDataLabel')}
               </ChromeSegment>
             ) : undefined}
-            recentSegment={recentSegment}
+            recentSegment={
+              // Below 1200px the lens folds into the View menu, so the agent surface keeps the top row.
+              <div className="hidden min-[1200px]:contents" data-testid="topology-spotlight-segment-slot">{recentSegment}</div>
+            }
             viewSegmentRef={viewSegmentRef}
             viewMenu={{
               conceptSets: recentSets.map(({ saved, memberSlugs }) => ({
@@ -396,6 +395,13 @@ export function TopologyCommandChrome({
               onManageConceptSets: () => setConceptSetListOpen(true),
               onReplayGrowth: () => setGrowthReplayToken((current) => current + 1),
               growthReplaying,
+              recentChanges: {
+                label: t('controls.spotlightLabel'),
+                hint: spotlightOn ? spotlightSummary : spotlightTooltip,
+                pressed: spotlightOn,
+                disabled: recentDisabled,
+                onToggle: handleToggleSpotlight,
+              },
               onOpenDocuments: () => void navigate(selectedDocumentAddress ?? docsVaultAddress({
                 via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
               })),
@@ -449,11 +455,6 @@ export function TopologyCommandChrome({
             }}
             onToggleExpandAll={resolvedRealmSlug !== null ? handleToggleExpandAll : undefined}
             allExpanded={expandAllActive}
-            fact={
-              mapAnalysis ? (
-                <MapAnalysisChip model={mapAnalysis} onMapTheRest={openVaultAgent} onFitChange={setFactFit} />
-              ) : undefined
-            }
             realmChip={
               resolvedRealmSlug && realmTitle ? (
                 // "view only this" on screen, `realm` internally; `chipViewing` splits on a
@@ -571,7 +572,7 @@ export function TopologyCommandChrome({
                   <AgentActivityChip
                     className="pointer-events-auto"
                     groupLabel={t('controls.activityGroupAriaLabel')}
-                    leading={(
+                    conversation={(form) => (
                       <ChromeSegment
                         // The press closes what it opened.
                         onClick={() => {
@@ -584,13 +585,20 @@ export function TopologyCommandChrome({
                         }}
                         aria-expanded={agentDockOpen}
                         aria-controls={VAULT_AGENT_PANEL_ID}
+                        // As the caret the word moves to the accessible name and the tooltip.
+                        aria-label={form === "caret" ? tAgent('title') : undefined}
+                        title={form === "caret" ? tAgent('title') : undefined}
                         data-testid="topology-vault-agent-toggle"
+                        data-conversation-form={form}
                         active={agentDockOpen}
                         tone="secondary"
-                        icon={<MessageCircle aria-hidden />}
+                        className={form === "caret" ? "-ml-1 px-1.5" : undefined}
+                        icon={form === "caret"
+                          ? <ChevronDown aria-hidden className="text-[color:var(--color-text-quaternary)]" />
+                          : <MessageCircle aria-hidden />}
                       >
                         {/* The name comes only from `vaultAgentPanel.title`, shared by segment, aria and panel header. */}
-                        {tAgent('title')}
+                        {form === "entry" ? tAgent('title') : null}
                       </ChromeSegment>
                     )}
                     // Recedes with its row while an inspector owns the rail, but not from under an

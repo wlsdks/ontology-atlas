@@ -553,6 +553,8 @@ still recedes compared to primary. Guardian follow-up #2. */
        (responsive audit rank7). */
     --topology-index-bottom-inset: var(--topology-index-inset);
     --topology-index-tab-width: 26px;
+    /* Expanded INDEX ends one chrome row above its bottom inset: the legend surface sits below it. */
+    --topology-index-legend-reserve: calc(var(--chrome-tile-size) + 12px);
     /* 18→24px (feat/chrome-system §4) — Converging to the 24px alignment rail
        of the chrome system. Maintain single source via --chrome-inset reference. */
     --topology-index-inset: var(--chrome-inset);

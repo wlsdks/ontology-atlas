@@ -43,8 +43,6 @@ interface Props {
   trailChip?: ReactNode;
   /** The active concept set and what it offers: a mode you are in, with its own exit. */
   conceptSetChip?: ReactNode;
-  /** The map's code-analysis fact: ink after the bar and its context chips, from `md`. */
-  fact?: ReactNode;
   /** Search, View and the layout actions have nothing to act on before the first concept. */
   mapHasNoConcepts?: boolean;
 }
@@ -56,8 +54,8 @@ const ARRANGE_FEEDBACK_MS = 950;
 
 /**
  * The map's command bar, one surface for one job (identity, find, draw): the folder, Search,
- * View and Recent changes, then the context chips of a mode you are in, then the code-analysis
- * fact as ink. Every segment keeps its word at every width from `lg`.
+ * View and Recent changes, then the context chips of a mode you are in. Every segment keeps its
+ * word at every width from `lg`; below 1200px Recent changes folds into the View menu.
  */
 export function SearchHint({
   onOpenSearch,
@@ -77,7 +75,6 @@ export function SearchHint({
   realmChip,
   trailChip,
   conceptSetChip,
-  fact,
   mapHasNoConcepts = false,
 }: Props) {
   const t = useTranslations('searchWidgets.hint');
@@ -108,7 +105,7 @@ export function SearchHint({
     <div
       /*
        * An item of the toolbar box, not a self-centred overlay: sharing one box with the activity
-       * group makes this lane yield (the fact first) instead of drawing over it.
+       * group makes this lane yield instead of drawing over it.
        */
       className={cn(
         'pointer-events-none min-w-0 max-w-full md:min-w-min md:shrink md:grow md:basis-0',
@@ -180,7 +177,19 @@ export function SearchHint({
                   data-growth-replaying={viewMenu?.growthReplaying ? 'true' : 'false'}
                   active={viewMenuOpen}
                   icon={<MapIcon aria-hidden />}
-                  badge={<ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)]" />}
+                  badge={
+                    <>
+                      {viewMenu?.recentChanges?.pressed ? (
+                        // The folded Recent changes lens is on: the View segment carries its mark.
+                        <span
+                          aria-hidden
+                          data-testid="topology-view-recent-mark"
+                          className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-text-secondary)] min-[1200px]:hidden"
+                        />
+                      ) : null}
+                      <ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)]" />
+                    </>
+                  }
                   aria-label={`${t('mapViewAriaLabel')}: ${viewName}`}
                   title={t('view3dPickerHelp', { view: viewName })}
                 >
@@ -242,9 +251,6 @@ export function SearchHint({
           </div>
         ) : null}
         {conceptSetChip}
-        {/* Zero width of its own: the fact takes only the room left, so it yields (short, then
-           hidden) instead of pushing the activity group onto the next line. */}
-        {fact ? <div className="hidden w-0 min-w-0 flex-1 pl-[var(--topology-chrome-gap)] md:flex">{fact}</div> : null}
       </div>
     </div>
   );

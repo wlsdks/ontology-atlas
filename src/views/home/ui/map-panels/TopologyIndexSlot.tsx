@@ -112,10 +112,10 @@ export function TopologyIndexSlot({
               frame.state === "expanded"
                 ? "var(--topology-index-inset)"
                 : "var(--topology-index-top)",
-            // Equals the chrome inset on desktop; below `md` it clears the `BottomTabBar` reserve.
+            // Equals the chrome inset on desktop, one legend row up; below `md` it clears the `BottomTabBar` reserve.
             bottom:
               frame.state === "expanded"
-                ? "var(--topology-index-bottom-inset)"
+                ? "calc(var(--topology-index-bottom-inset) + var(--topology-index-legend-reserve))"
                 : undefined,
           }}
         >
