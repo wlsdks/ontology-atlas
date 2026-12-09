@@ -52,7 +52,7 @@ export function AgentsBoard({
     <section data-testid="agents-board" aria-label={t('boardLabel')} className={BOARD_GRID}>
       <div className="min-w-0">
         <div className={cn(ROW_GRID, 'items-end px-4 pb-2 text-label leading-label text-[color:var(--color-text-quaternary)]')}>
-          <span className="col-start-2 truncate">{t('heads.agents', { count: rows.length })}</span>
+          <span className="col-start-2 min-w-0">{t('heads.agents', { count: rows.length })}</span>
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate">{t('heads.chat')}</span>
             {chatCanStart ? (
