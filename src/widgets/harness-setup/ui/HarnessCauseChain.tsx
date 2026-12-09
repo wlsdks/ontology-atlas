@@ -54,10 +54,11 @@ export function HarnessCauseChain({ chain, t }: { chain: CauseChain; t: Translat
           data-harness-chain-node={node.role}
           data-broken={node.broken || undefined}
           className={cn(
-            'relative min-w-0 rounded-card border px-2.5 py-2',
+            'relative min-w-0 rounded-card px-2.5 py-2',
+            /* Only the broken node is drawn: the links already join the others. */
             node.broken
-              ? 'border-dashed border-[color:var(--color-amber-source-a90)] bg-[color:var(--color-amber-source-a08)]'
-              : 'border-[color:var(--color-border-strong)] bg-[color:var(--color-canvas)]',
+              ? 'border border-dashed border-[color:var(--color-amber-source-a90)] bg-[color:var(--color-amber-source-a08)]'
+              : 'bg-[color:var(--color-overlay-1)]',
           )}
         >
           <dt

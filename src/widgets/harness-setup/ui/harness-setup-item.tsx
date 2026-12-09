@@ -144,8 +144,19 @@ export function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text
   }
 }
 
-export function ItemStatus({ item, oneLine = false, t }: { item: SetupItem; oneLine?: boolean; t: TranslateFn }) {
-  const tags = statusTags(item);
+export function ItemStatus({
+  item,
+  oneLine = false,
+  warnings = true,
+  t,
+}: {
+  item: SetupItem;
+  oneLine?: boolean;
+  /** Off where a sentence beside the tags already states the warning. */
+  warnings?: boolean;
+  t: TranslateFn;
+}) {
+  const tags = statusTags(item).filter((tag) => warnings || !tag.warning);
   if (tags.length === 0) return null;
   return (
     <span className={cn('flex items-center gap-1.5', oneLine ? 'min-w-0 flex-nowrap' : 'flex-wrap')}>
@@ -289,7 +300,7 @@ export function SetupItemDetail({
         <h2 id={headingId} className="min-w-0 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
           {item.label}
         </h2>
-        <ItemStatus item={item} t={t} />
+        <ItemStatus item={item} warnings={!consequence} t={t} />
       </div>
       {consequence ? (
         <p data-harness-consequence className="-mt-1 text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">

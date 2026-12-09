@@ -54,8 +54,9 @@ with 0, so the strip never reflows, and a selection the filter hides moves to th
 below.
 
 **The loop strip** (`HarnessLoopStrip`, `data-testid="harness-loop"`) is three stage panels joined
-by two order arrows, sized by how many categories each holds. A stage has its number, its name and
-caption (`harness.sections.*`), its total as the stage's numeral, and its categories as cells in
+by two order arrows, sized by how many categories each holds; the arrows alone carry the order. A
+stage has its name and caption (`harness.sections.*`, wrapped, never cut), its total as the stage's
+numeral, and its categories as cells in
 `SECTION_GROUPS` order: Context's eight in two rows of four, Guardrails' two stacked, Verification's
 four in two columns. Every category stays drawn; an empty one is a dashed cell with a dashed slot,
 so a missing kind of file ("Workflows 0") reads as a fact. A cell carries one 8px mark per item
@@ -77,8 +78,8 @@ its border to amber once on arrival and carries a badge, `◇ n`, that selects i
 **Below the strip, the selected category and the selected item, nothing folded and nothing over the
 page.** The list pane (`harness-items`) is headed by the category, its count and one line of what it
 does (`harness.loop.groupLine.*`), and lists its items: a mark, the name (long names lose their
-middle), the warning or the size, and under it the event, the tools that read it as 14px plates and
-the other statuses. It ends at its content and scrolls inside itself. The detail pane
+beginning and keep their end), the warning or the size, and under it the event, the tools that read
+it as 14px plates and the other statuses. It ends at its content and scrolls inside itself. The detail pane
 (`harness-detail-pane`) beside it is the selected item's evidence. On arrival the first category
 holding a problem is selected, otherwise the first non-empty one; in the list the first problem
 item, otherwise the first. The strip's cells are one keyboard pane and the list another: arrow keys,
@@ -142,9 +143,11 @@ User, **Show another settings file** opens the native picker for a settings fold
 `harness.scopes.pick.inRepository`. Escape closes the dialog.
 
 **The detail answers why, for a hook as a cause chain.** Its title is the path with its status
-badges; a problem adds one amber line of consequence (`harness.loop.consequenceMissing`). A hook
+badges; a problem adds one amber line of consequence (`harness.loop.consequenceMissing`) in place of
+its warning badge, so the detail states it once. A hook
 then reads as three nodes in run order, When, Called by and File it calls (`HarnessCauseChain`,
-`harness.loop.chain.*`): a missing script makes the last link and node dashed amber, and a command
+`harness.loop.chain.*`), unboxed tints joined by links; a missing script makes the last link and
+node dashed amber, the one node drawn with a border, and a command
 that runs no script inside the repository (a plain command, an absolute path, a path through `..`),
 which the scan never reads, makes the last link dotted and neutral with one line saying Atlas cannot
 check it (`harness.loop.chainUnchecked`). Below it, the config that calls the hook

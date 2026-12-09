@@ -57,7 +57,9 @@ test.describe("harness tab", () => {
       await expect(stage(page, "guardrails").locator('[data-harness-problem-count="1"]')).toBeVisible();
       await expect(page.locator('[data-harness-group="blockingHooks"][aria-selected="true"]')).toBeVisible();
       await expect(detail).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
-      await expect(detail.locator('[data-harness-status="missing"]')).toBeVisible();
+      // Said once, as the sentence under the name; the row in the list keeps the tag.
+      await expect(detail.locator("[data-harness-consequence]")).toBeVisible();
+      await expect(detail.locator('[data-harness-status="missing"]')).toHaveCount(0);
       await expect(detail).toContainText("PreToolUse");
       const hit = detail.locator("[data-harness-config-hit]");
       await expect(hit).toContainText(".claude/hooks/block-npm-publish.sh");

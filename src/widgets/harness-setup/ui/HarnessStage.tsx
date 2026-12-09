@@ -9,7 +9,6 @@ import type { SetupArea } from './HarnessItemList';
 import { HarnessStageCell } from './HarnessStageCell';
 import type { TranslateFn } from './harness-setup-item';
 
-const STAGE_NUMBER: Readonly<Record<SetupArea['id'], number>> = Object.freeze({ context: 1, guardrails: 2, verification: 3 });
 
 /** `◇ n`: the stage holds problems; a press selects the first of them. */
 function ProblemBadge({ problem, count, onShow, t }: { problem: SetupProblem; count: number; onShow: () => void; t: TranslateFn }) {
@@ -30,7 +29,7 @@ function ProblemBadge({ problem, count, onShow, t }: { problem: SetupProblem; co
 }
 
 /**
- * One stage of the loop: its number in the order an agent meets it, its name and one line, its total,
+ * One stage of the loop: its name and one line (the arrows between stages carry their order), its total,
  * a problem badge when it holds one, and its categories as cells. A stage holding a problem settles
  * its border to amber once it is drawn.
  */
@@ -74,20 +73,11 @@ export function HarnessStage({
       )}
     >
       <header className="flex min-w-0 items-start gap-2.5">
-        {/* Narrow, the arrows alone carry the order, so the stage's name keeps its width. */}
-        {compact ? null : (
-          <span
-            aria-hidden
-            className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-[color:var(--color-border-strong)] text-caption leading-caption tabular-nums text-[color:var(--color-text-tertiary)]"
-          >
-            {STAGE_NUMBER[area.id]}
-          </span>
-        )}
         <div className="min-w-0 flex-1">
           <h2 id={headingId} className="truncate text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
             {t(`sections.${area.id}.title`)}
           </h2>
-          {compact ? null : <p className="truncate text-label text-[color:var(--color-text-tertiary)]">{t(`sections.${area.id}.caption`)}</p>}
+          {compact ? null : <p className="text-pretty text-label text-[color:var(--color-text-tertiary)]">{t(`sections.${area.id}.caption`)}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {area.firstProblem ? <ProblemBadge problem={area.firstProblem} count={area.problems} onShow={onShowProblem} t={t} /> : null}
