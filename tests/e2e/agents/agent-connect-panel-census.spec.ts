@@ -3,48 +3,93 @@ import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
 /**
- * The installed app connects an agent program by a press on its row, so the pane holds no command to copy. The
- * ceilings are what the pane measures there (1512x900): 0 copy actions, 4 connect presses (one per program) all
- * on the first screen, and a pane a third of a screen tall. A copy action returning means the hand-copy flow
- * came back; a taller or denser pane means the first screen got heavier.
+ * The installed app connects Claude Code and Codex by a press in their row's MCP lane; only the two files
+ * Atlas neither writes nor reads back (Cursor's, Antigravity's) are handed over as a config to copy. The
+ * ceilings are what the board measures there (1512x900): one copy action per such lane and no other, one
+ * connect press per lane whose file is missing, all on the first screen, and a page that ends within that
+ * screen. Another copy action means the hand-copy flow came back; a page taller than the window means
+ * the first screen stopped holding the board.
  */
-const CEILING = { copyTotal: 0, connectPresses: 4, scrollRatio: 1 };
-
-test("the connection pane keeps its first screen simple and its content within reach", async ({ page }, testInfo) => {
+test("the agents board keeps every connect press on its first screen", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1512, height: 900 });
   await installDesktopRailRuntime(page);
   await mountDesktopVault(page, "ko");
   await page.getByTestId("app-nav-rail-item-agents").click();
-  await page.getByTestId("agents-tab-mcp").click();
 
-  const pane = page.getByTestId("agent-setup-section");
-  await expect(pane).toBeVisible();
-  const census = await pane.evaluate((root) => {
-    const buttons = [...root.querySelectorAll("button")];
+  const board = page.getByTestId("agents-board");
+  await expect(board).toBeVisible();
+  await expect(board.locator('[data-testid^="agents-lane-mcp-"][data-path-state="ready"]').first()).toBeVisible();
+  const census = await board.evaluate((root) => {
+    const rows = [...root.querySelectorAll<HTMLElement>("[data-agent-row]")];
+    const buttons = rows.flatMap((row) => [...row.querySelectorAll<HTMLElement>("button")]);
     const named = (button: HTMLElement) => `${button.textContent ?? ""} ${button.getAttribute("aria-label") ?? ""}`;
     const visible = (button: HTMLElement) => {
       const box = button.getBoundingClientRect();
       return box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
     };
     const connect = buttons.filter((button) => (button.textContent ?? "").trim() === "연결");
+    const byHandLanes = [...root.querySelectorAll('[data-testid^="agents-lane-mcp-"]')].filter((lane) =>
+      lane.querySelector('[data-testid$="-copy-config"]'),
+    );
+    const slot = document.querySelector<HTMLElement>('[data-testid="app-shell-body-slot"]');
     return {
+      rows: rows.length,
       copyTotal: buttons.filter((button) => /복사|copy/i.test(named(button))).length,
       connectPresses: connect.length,
+      byHandLanes: byHandLanes.length,
+      connectLanes: root.querySelectorAll('[data-testid^="agents-lane-mcp-"][data-path-state="ready"] button[data-state]').length,
       connectVisibleFirstScreen: connect.filter(visible).length,
-      scrollHeight: root.scrollHeight,
-      visibleHeight: Math.min(root.clientHeight, window.innerHeight),
+      pageHeight: slot ? slot.scrollHeight + slot.getBoundingClientRect().top : document.documentElement.scrollHeight,
     };
   });
-  await testInfo.attach("agent-connect-census.json", {
-    body: JSON.stringify(census, null, 2),
-    contentType: "application/json",
-  });
-  expect(census.connectPresses, "the pane must hold its connect presses before measuring their density").toBeGreaterThan(0);
-  expect(census.visibleHeight, "the pane must occupy visible space").toBeGreaterThan(0);
-  expect(census.copyTotal, "the app connects by a press: no command is left to copy by hand").toBeLessThanOrEqual(CEILING.copyTotal);
-  expect(census.connectPresses).toBeLessThanOrEqual(CEILING.connectPresses);
+  await testInfo.attach("agents-board-census.json", { body: JSON.stringify(census, null, 2), contentType: "application/json" });
+  expect(census.rows, "the board must hold its rows before measuring them").toBeGreaterThan(0);
+  expect(census.byHandLanes, "Cursor and Antigravity are handed a config to copy").toBe(2);
+  expect(census.copyTotal, "the app connects by a press: only the files it never writes are copied by hand").toBe(census.byHandLanes);
+  expect(census.connectPresses, "one connect press per MCP lane whose file is missing").toBe(census.connectLanes);
+  expect(census.connectPresses).toBeGreaterThan(0);
   expect(census.connectVisibleFirstScreen, "every connect press is on the first screen").toBe(census.connectPresses);
-  expect(census.scrollHeight / census.visibleHeight, "the pane must fit within one visible screen").toBeLessThanOrEqual(CEILING.scrollRatio);
+  expect(census.pageHeight, "the board's page ends within one 900px screen").toBeLessThanOrEqual(900);
+});
+
+const CLAUDE_READY = {
+  id: "claude-acp", label: "Claude Agent", verified: true, isolated: true, installable: false, icon: null, brandInk: null,
+  description: "", website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null,
+  state: "ready",
+};
+
+test("only an agent on this computer reads as connected once its config is written", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  // Claude is installed but runs without the app's guard; Codex is not installed at all.
+  const claude = { ...CLAUDE_READY, isolated: false };
+  const codex = { ...CLAUDE_READY, id: "codex-acp", label: "Codex", state: "cli-missing" };
+  await installDesktopRailRuntime(page, {}, { fast: [claude, codex], probed: [claude, codex] }, { writable: true });
+  await page.goto("/ko/?guides=off");
+  await page.getByTestId("first-run-open").click();
+  await page.getByTestId("app-nav-rail-item-agents").click();
+
+  const claudeChat = page.getByTestId("agents-lane-chat-claude-code");
+  await expect(claudeChat).toHaveAttribute("data-path-state", "none");
+  await expect(claudeChat).toContainText("앱 안 대화 없음");
+  await expect(page.getByTestId("app-settings-runtime-chat-claude-acp")).toHaveCount(0);
+  await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "0");
+
+  const claudeMcp = page.getByTestId("agents-lane-mcp-claude-code");
+  await claudeMcp.getByRole("button").click();
+  await expect(claudeMcp).toHaveAttribute("data-path-state", "open");
+  await expect(page.getByTestId("agents-wire-claude-code")).toHaveAttribute("data-wire", "solid");
+  await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "1");
+
+  const codexMcp = page.getByTestId("agents-lane-mcp-codex");
+  await codexMcp.getByRole("button").click();
+  await expect(codexMcp).toContainText("적어 둠");
+  await expect(codexMcp).toHaveAttribute("data-path-state", "ready");
+  await expect(page.getByTestId("agents-wire-codex")).toHaveAttribute("data-wire", "dashed");
+  await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "1");
+
+  const files = await page.evaluate(() => (window as unknown as { __stubFiles: Record<string, string> }).__stubFiles);
+  expect(files[".mcp.json"]).toContain("ontology-atlas");
+  expect(files[".codex/config.toml"]).toContain("ontology-atlas");
 });
 
 for (const tool of ['Codex', 'Claude Code'] as const) {
@@ -60,7 +105,6 @@ for (const tool of ['Codex', 'Claude Code'] as const) {
     await page.goto('/ko/?guides=off');
     await page.getByTestId('first-run-open').click();
     await page.getByTestId('app-nav-rail-item-agents').click();
-    await page.getByTestId('agents-tab-mcp').click();
     const opener = page.getByTestId('agent-setup-verify-open');
     // Reproduce WebKit pointer activation: clicking need not move DOM focus onto a button.
     await opener.evaluate((button) => button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true }));

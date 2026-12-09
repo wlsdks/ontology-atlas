@@ -58,22 +58,24 @@ const AUDIT = `(() => {
      * ring as a violation. Announcing focus needs only one visible layer, so the verdict
      * uses **the most visible layer.**
      */
+    // An outline set off from the control by its offset sits on the parent's ground, not the control's.
     const candidates = [];
     if (cs.outlineStyle !== "none") {
       const o = parse(cs.outlineColor);
-      if (o && parseFloat(cs.outlineWidth) > 0) candidates.push(o);
+      const offsetGround = parseFloat(cs.outlineOffset) > 0 && el.parentElement ? behind(el.parentElement) : bg;
+      if (o && parseFloat(cs.outlineWidth) > 0) candidates.push([o, offsetGround]);
     }
     for (const layer of cs.boxShadow.split(/,(?![^(]*\\))/)) {
       const c = parse(layer);
       const geom = layer.replace(/rgba?\\([^)]*\\)/, "");
-      if (c && c[3] > 0.01 && /[1-9]/.test(geom)) candidates.push(c);
+      if (c && c[3] > 0.01 && /[1-9]/.test(geom)) candidates.push([c, bg]);
     }
     if (candidates.length === 0) continue;
     let r = 0;
-    for (const c of candidates) {
+    for (const [c, ground] of candidates) {
       const a = c[3];
-      const comp = [0, 1, 2].map((i) => Math.round(c[i] * a + bg[i] * (1 - a)));
-      r = Math.max(r, ratio(comp, bg));
+      const comp = [0, 1, 2].map((i) => Math.round(c[i] * a + ground[i] * (1 - a)));
+      r = Math.max(r, ratio(comp, ground));
     }
     out.measured += 1;
     if (out.worst === null || r < out.worst) out.worst = r;

@@ -303,7 +303,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ desktop agent setup surface derives the absolute Tauri vault path and is actually mounted by the MCP destination/,
+    /✓ desktop agent setup surface derives the absolute Tauri vault path and is actually mounted by the Agents destination/,
   );
   assert.match(
     result.stdout,

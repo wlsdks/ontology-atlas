@@ -36,9 +36,15 @@ describe("ProjectDetailPage", () => {
 
       const row = screen.getByTestId("project-detail-drift-row");
       expect(row).toHaveAttribute("data-reason", "stale");
-      expect(row).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Amcp-server");
       expect(row).toHaveAttribute("title", "mcp/src/server.mjs");
-      expect(row).toHaveAccessibleName("MCP Server: document 6d ago, code yesterday");
+      const name = within(row).getByTestId("project-detail-to-check-name");
+      expect(name).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Amcp-server");
+      expect(name).toHaveAccessibleName("MCP Server: document 6d ago, code yesterday");
+      // Its reason is a header in words, and both times are named under the axis.
+      expect(within(screen.getByTestId("project-detail-to-check-group")).getByRole("heading")).toHaveTextContent("Code changed after the document · 1");
+      expect(row).toHaveTextContent(/6d ago.*yesterday/);
+      // With no document of its own, the row's action opens it on the map.
+      expect(within(row).getByTestId("project-detail-to-check-act")).toHaveTextContent(detail.toCheckActionCompare);
       const documentTick = within(row).getByTestId("project-detail-drift-document");
       const codeTick = within(row).getByTestId("project-detail-drift-code");
       expect(Number.parseFloat(documentTick.style.left)).toBeLessThan(Number.parseFloat(codeTick.style.left));
@@ -47,10 +53,11 @@ describe("ProjectDetailPage", () => {
       expect(cell).toHaveAttribute("data-stale", "true");
       expect(within(cell).getByTestId("project-detail-capability-fold")).toBeInTheDocument();
       expect(cell).toHaveAccessibleName(expect.stringContaining(detail.markStale));
+      expect(cell).toHaveTextContent("doc 6d ago · code yesterday");
       expect(screen.getByTestId("project-detail-domain-stale")).toHaveTextContent("1");
     });
 
-    it("caps a document older than the 14-day axis at its left edge with its age instead of pinning it", () => {
+    it("pins no tick for a document older than the 14-day axis and says its age in words, with no second cap", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = {
@@ -64,7 +71,8 @@ describe("ProjectDetailPage", () => {
       renderPage();
 
       const row = screen.getByTestId("project-detail-drift-row");
-      expect(within(row).getByTestId("project-detail-drift-beyond")).toHaveTextContent("30d");
+      expect(within(row).queryByTestId("project-detail-drift-beyond")).not.toBeInTheDocument();
+      expect(document.querySelector('[data-cell-id="capability:mcp-server"]')).toHaveTextContent("30d");
       expect(within(row).queryByTestId("project-detail-drift-document")).not.toBeInTheDocument();
       expect(within(row).getByTestId("project-detail-drift-code")).toBeInTheDocument();
     });
@@ -112,7 +120,7 @@ describe("ProjectDetailPage", () => {
       expect(mocks.dialogGroupings, "a closed dialog groups nothing").toBe(0);
       fireEvent.click(screen.getByTestId("project-detail-to-check-view-all"));
       const dialog = screen.getByRole("dialog");
-      expect(within(dialog).getByText("No definition · 4")).toBeInTheDocument();
+      expect(within(dialog).getByText("No definition sentence · 4")).toBeInTheDocument();
       expect(within(dialog).getAllByTestId("project-detail-to-check-row")).toHaveLength(4);
     });
 
@@ -124,9 +132,13 @@ describe("ProjectDetailPage", () => {
 
       const row = screen.getByTestId("project-detail-drift-row");
       expect(row).toHaveAttribute("data-reason", "definition-missing");
-      expect(row.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
-      expect(row).toHaveAccessibleName(`Checkout: ${detail.toCheckMarkNoDefinition}`);
-      expect(row.querySelector('[data-mark="definition-missing"]')).not.toBeNull();
+      const action = within(row).getByTestId("project-detail-to-check-act");
+      expect(action).toHaveTextContent(detail.toCheckActionDefine);
+      expect(action.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
+      expect(within(row).getByTestId("project-detail-to-check-name")).toHaveAccessibleName(`Checkout: ${detail.toCheckMarkNoDefinition}`);
+      const group = screen.getByTestId("project-detail-to-check-group");
+      expect(group).toHaveAttribute("data-reason", "definition-missing");
+      expect(group.querySelector('[data-mark="definition-missing"]')).not.toBeNull();
     });
 
     it("opens a document the agent raised in /docs, with the agent's note on hover", async () => {
@@ -140,7 +152,9 @@ describe("ProjectDetailPage", () => {
       const row = await screen.findByTestId("project-detail-drift-row");
       expect(row).toHaveAttribute("data-reason", "raised");
       expect(row).toHaveAttribute("title", "Needs a decision: “One capability or two?”");
-      expect(row.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
+      const action = within(row).getByTestId("project-detail-to-check-act");
+      expect(action).toHaveTextContent(detail.toCheckActionDecide);
+      expect(action.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
     });
 
     it("places this project's changes on the lens's own axis, newest first, and outlines the same concepts in the map", () => {

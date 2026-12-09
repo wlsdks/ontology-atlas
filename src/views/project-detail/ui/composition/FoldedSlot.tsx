@@ -10,14 +10,14 @@ const FOLD_COUNT_LINE_PX = 22;
 const FOLD_NAME_LINE_PX = 16;
 
 /**
- * What the map could not draw at its size, as one "+N" cell or "+N domains" block whose area is the
- * concepts it holds, naming as many of them as its height has lines for. Pressing it seats the list
- * of what it holds beside the map.
+ * What the map could not draw at its size, as one "+N" tile counting the concepts a domain had no
+ * room for, or one "+N domains" column, naming as many as its height has lines for. Pressing it
+ * seats the list of what it holds beside the map.
  */
 export const FoldedSlot = forwardRef<
   HTMLButtonElement,
   {
-    variant: "cells" | "domains";
+    variant: "concepts" | "domains";
     count: number;
     /** What it holds, largest first. */
     names: readonly string[];
@@ -32,7 +32,7 @@ export const FoldedSlot = forwardRef<
   }
 >(function FoldedSlot({ variant, count, names, box, origin, selected, dimmed, tabIndex, onSelect, onKeyDown, onFocus }, ref) {
   const t = useTranslations("projectPages.detail");
-  const words = variant === "cells" ? t("foldedCapabilities", { count }) : t("foldedDomains", { count });
+  const words = variant === "concepts" ? t("foldedConcepts", { count }) : t("foldedDomains", { count });
   const remScale = useRemScale();
   const nameLines = Math.max(0, Math.floor((box.height - 2 * FOLD_PAD_Y_PX * remScale - FOLD_COUNT_LINE_PX * remScale) / (FOLD_NAME_LINE_PX * remScale)));
   return (
@@ -40,7 +40,7 @@ export const FoldedSlot = forwardRef<
       ref={ref}
       type="button"
       tabIndex={tabIndex}
-      data-testid={variant === "cells" ? "project-detail-fold-cell" : "project-detail-fold-domains"}
+      data-testid={variant === "concepts" ? "project-detail-fold-cell" : "project-detail-fold-domains"}
       data-selected={selected ? "true" : undefined}
       aria-label={words}
       aria-pressed={selected}
@@ -50,13 +50,13 @@ export const FoldedSlot = forwardRef<
       onFocus={onFocus}
       style={{ left: box.x - origin.x, top: box.y - origin.y, width: box.width, height: box.height }}
       className={cn(
-        "absolute flex flex-col items-start justify-start gap-0.5 overflow-hidden border border-dashed px-2 py-[0.4375rem] text-left",
-        variant === "cells" ? "rounded-chip" : "rounded-card bg-[color:var(--color-panel)]",
+        "absolute flex flex-col items-start justify-start gap-0.5 overflow-hidden border px-2 py-[0.4375rem] text-left",
+        variant === "concepts" ? "rounded-chip" : "rounded-card bg-[color:var(--color-panel)]",
         "transition-[opacity,background-color,border-color] duration-[var(--motion-base)]",
         "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
         selected
           ? "border-[color:var(--map-edge-selected)] bg-[color:var(--color-overlay-2)]"
-          : "border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-2)]",
+          : "border-transparent hover:bg-[color:var(--color-overlay-2)]",
         dimmed && "opacity-[.42]",
       )}
     >

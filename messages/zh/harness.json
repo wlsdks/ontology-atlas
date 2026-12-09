@@ -15,7 +15,6 @@
   "conditionSettingsContext": "仅在设置中接入时",
   "capMergedValue": "{used} / {cap}（默认上限）",
   "capOver": "超出上限",
-  "capLimit": "默认上限 {cap}",
   "driftLineMark": "相互对应的行并排显示，没有对应的行用+标出。",
   "driftSideMarked": "与 {other} 文件不对应的行 {count} 行",
   "driftSideShared": "所有行都与 {other} 文件对应",
@@ -65,8 +64,6 @@
   "toolAll": "全部",
   "problemHookMissing": "hook 脚本不存在：{path}",
   "problemCodexCap": "Codex 读取的 AGENTS.md 超过了默认 32 KiB 上限（{size}）",
-  "problemCount": "{count} 个问题",
-  "problemShow": "{count, plural, =1 {查看} other {查看第一个}}",
   "sections": {
     "context": {
       "title": "上下文",
@@ -340,5 +337,55 @@
         "body": "Codex 先读 ~/.codex/AGENTS.md，再从仓库根目录往下读每个 AGENTS.md，总共最多 32 KiB。在同一个文件夹中，AGENTS.override.md 会取代 AGENTS.md。"
       }
     }
+  },
+  "loop": {
+    "lede": "代理在这个仓库里工作时经过的三个阶段。",
+    "aria": "代理的循环",
+    "showProblem": "{count, plural, other {查看这个阶段的 # 个问题}}",
+    "stageItems": "{stage} 的项目",
+    "consequenceMissing": "配置调用了这个脚本，但文件不存在。不会报错，也不会拦截任何操作。",
+    "chainAria": "执行路径",
+    "chain": {
+      "when": "何时",
+      "calledBy": "谁调用",
+      "file": "调用的文件"
+    },
+    "chainUnchecked": "Atlas 无法检查：这是一条命令，或是这个仓库之外的路径。",
+    "configHitMissing": "第 {line} 行调用了不存在的文件",
+    "configHitNamed": "第 {line} 行调用了这个脚本",
+    "configReformatted": "单行文件已拆分显示",
+    "configLinesAbove": "上方还有 {count} 行",
+    "configLinesBelow": "下方还有 {count} 行",
+    "askAgent": "请代理修复",
+    "askAgentHookMissing": "钩子脚本 {script} 不存在。{config} 的 {event} 在这一行调用它：{line}。请恢复该脚本；如果不再需要这个钩子，请从 {config} 中删除这一项。",
+    "askAgentCodexCap": "{path} 是 Codex 在会话开始时读取的文件。读取总量（{size}）超过了 Codex 默认的 32 KiB 上限，超出部分会被截断。请精简内容，或把部分内容移到相关代码旁的下级 AGENTS.md 中。",
+    "copyConfigPath": "复制配置文件路径",
+    "copyPath": "复制文件路径",
+    "copied": "已复制",
+    "copyFailed": "无法复制",
+    "readBy": "读取的工具 · {tools}",
+    "filterMore": "其他 {count} 个",
+    "filterMoreAria": "只看另一个工具",
+    "groupLine": {
+      "instructions": "会话开始时读取",
+      "rules": "始终读取，或在匹配的路径下读取",
+      "skills": "需要时读取",
+      "subagents": "分派工作时读取",
+      "mcp": "连接代理可用的工具",
+      "configs": "决定工具如何工作",
+      "ignore": "告诉代理不要读取的文件",
+      "contextHooks": "会话或请求开始时运行",
+      "permissions": "决定哪些操作直接执行、先询问或禁止",
+      "blockingHooks": "在使用工具之前运行",
+      "hooks": "在使用工具之后或回答结束时运行",
+      "otherHooks": "不属于任何阶段的事件",
+      "unwiredHooks": "没有任何配置调用的脚本",
+      "scripts": "运行检查的 package.json 脚本",
+      "gitHooks": "提交或推送时由 Git 运行",
+      "workflows": "推送后在 CI 中运行"
+    },
+    "problemCount": "{count} 个问题",
+    "marksSplit": "{count} 个文件与副本不同",
+    "marksEmpty": "{count} 个空文件"
   }
 }

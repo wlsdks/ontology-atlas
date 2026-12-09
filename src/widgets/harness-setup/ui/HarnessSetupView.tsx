@@ -1,22 +1,25 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
-import { AlertTriangle, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 
 import { AGENT_TOOL_LABELS, hookEventStep, type AgentTool, type HarnessReport } from '@/entities/agent-files';
 import { scopeFindings, scopeHookKey } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { cn } from '@/shared/lib/cn';
-import { Chip, CloseButton, Dialog, EmptyState } from '@/shared/ui';
-import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { Chip, EmptyState } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import type { ProblemKinds } from '../lib/file-marks';
+import { loopTier, WORK_COLUMNS, type LoopTier } from '../lib/loop-layout';
 import {
   buildHarnessSetup,
   itemHolds,
+  SECTION_GROUPS,
   type HarnessSetup,
   type SetupGroup,
-  type SetupProblem,
   type SetupGroupId,
+  type SetupProblem,
+  type SetupSectionId,
   type ToolFilter,
 } from '../model/harness-setup';
 import {
@@ -27,61 +30,45 @@ import {
   scopeOptionKey,
   type ScopeHookGroup,
 } from '../model/scope-hook-groups';
+import { HarnessItemList, categorySize, moveInPane, optionsOf, type SetupArea, type SetupCategory } from './HarnessItemList';
+import { HarnessLoopStrip } from './HarnessLoopStrip';
+import { HarnessSessionLoad } from './HarnessSessionLoad';
+import { HarnessStageItems } from './HarnessStageItems';
+import { HarnessSwap } from './HarnessSwap';
+import { HarnessToolFilter } from './HarnessToolFilter';
 import { ScopeHookDetail, ScopeHookList, type ExplainScope } from './scope-hooks';
-import { SetupItemDetail, type TranslateFn } from './harness-setup-item';
-import {
-  categorySize,
-  HarnessItemList,
-  HarnessSetupSection,
-  moveInPane,
-  type ItemOption,
-  type SetupArea,
-  type SetupCategory,
-} from './HarnessSetupSection';
-import { formatBytes } from './harness-setup-format';
-
-/** Pane 1 (17.5rem) and pane 2 (22.5rem) beside a detail of at least 24rem; rem, so zoomed text drops to the dialog. */
-const THREE_PANES_FROM_REM = 64;
-
-const ALL_TOOLS = 'all';
+import { SetupItemDetail } from './harness-setup-item';
 
 const DETAIL_TITLE_ID = 'harness-item-detail-title';
 
 const ITEMS_TITLE_ID = 'harness-items-title';
 
-const PANE_SCROLL = 'lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain';
+const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
 
-function useThreePanes(slot: HTMLElement | null): boolean {
-  const [fits, setFits] = useState(true);
+/** Every category of every stage stays drawn, empty ones dashed, so the strip keeps one shape. */
+const EVERY_STAGE_GROUP: ReadonlySet<SetupGroupId> = new Set(Object.values(SECTION_GROUPS).flat());
+
+/** Before the slot is measured (and in a prerendered page) the view composes for a desktop window. */
+const UNMEASURED_TIER: LoopTier = 'regular';
+
+function useLoopTier(slot: HTMLElement | null): LoopTier {
+  const [tier, setTier] = useState<LoopTier>(UNMEASURED_TIER);
   useLayoutEffect(() => {
     if (!slot) return;
     const measure = () => {
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      setFits(slot.clientWidth >= THREE_PANES_FROM_REM * rem);
+      const remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setTier(loopTier(slot.clientWidth, remPx));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(slot);
     return () => observer.disconnect();
   }, [slot]);
-  return fits;
-}
-
-function problemText(problem: SetupProblem, t: TranslateFn): string {
-  return problem.kind === 'hook-missing'
-    ? t('problemHookMissing', { path: problem.path })
-    : t('problemCodexCap', { size: formatBytes(problem.bytes) });
+  return tier;
 }
 
 function categoryKey(section: string, group: SetupGroup['id']): string {
   return `${section}:${group}`;
-}
-
-function optionsOf(category: SetupCategory | undefined): ItemOption[] {
-  return (category?.items ?? []).flatMap((item) => [
-    { item, parent: null },
-    ...(item.files ?? []).map((file) => ({ item: file, parent: item })),
-  ]);
 }
 
 /**
@@ -104,9 +91,13 @@ function areasOf(
     }
   }
   const problemsByCategory = new Map<string, number>();
+  const firstProblemBySection = new Map<string, SetupProblem>();
   for (const problem of shown.problems) {
     const key = categoryOfItem.get(problem.itemKey);
-    if (key) problemsByCategory.set(key, (problemsByCategory.get(key) ?? 0) + 1);
+    if (!key) continue;
+    problemsByCategory.set(key, (problemsByCategory.get(key) ?? 0) + 1);
+    const section = key.slice(0, key.indexOf(':'));
+    if (!firstProblemBySection.has(section)) firstProblemBySection.set(section, problem);
   }
   return all.sections.map((section) => {
     const shownSection = shown.sections.find((candidate) => candidate.id === section.id);
@@ -129,17 +120,31 @@ function areasOf(
       id: section.id,
       total: scopeGroups ? categories.reduce((sum, entry) => sum + categorySize(entry), 0) : (shownSection?.total ?? 0),
       problems: [...categories, ...aside].reduce((sum, entry) => sum + entry.problems, 0),
+      firstProblem: firstProblemBySection.get(section.id) ?? null,
       categories,
       aside,
     };
   });
 }
 
+interface ScopeOption {
+  key: string;
+  file: ScopeFile;
+  hook: ScopeHook;
+}
+
+function scopeOptionsOf(group: ScopeHookGroup | null | undefined): ScopeOption[] {
+  return (group?.headings ?? []).flatMap(({ file, hooks }) => hooks.map((hook) => ({ key: scopeOptionKey(file, hook), file, hook })));
+}
+
 /**
- * `initialCategory` names the category to open first (`<section>:<group>`, as `categoryKey` builds
- * it). `reveal={false}` keeps the view from scrolling its host page or moving focus, and
- * `showVendorMarks={false}` leaves the agent tools' logos out (their names stay), for a copy of the
- * screen that plays inside another page.
+ * Harness › Setup as the loop an agent walks: the three stages above, the selected category's items
+ * and the selected item's evidence below; when wide, every item under its own stage and the
+ * evidence in a column of its own. Nothing opens over the page.
+ *
+ * `initialCategory` names the category to open first (`<section>:<group>`). `reveal={false}` keeps
+ * the view from scrolling its host page or moving focus, and `showVendorMarks={false}` leaves the
+ * agent tools' logos out (their names stay), for a copy of the screen that plays inside another page.
  */
 export function HarnessSetupView({
   report,
@@ -150,6 +155,7 @@ export function HarnessSetupView({
   scopes = null,
   scopesReading = false,
   onExplainScope,
+  onAskAgent = null,
 }: {
   report: HarnessReport;
   sourceRoot: string;
@@ -161,6 +167,8 @@ export function HarnessSetupView({
   /** The first read of the other settings files is still running. */
   scopesReading?: boolean;
   onExplainScope?: ExplainScope;
+  /** Drafts a fix request in the agent conversation, never sending it; null where no agent is ready. */
+  onAskAgent?: ((prompt: string) => void) | null;
 }) {
   const t = useTranslations('harness');
   const [filter, setFilter] = useState<ToolFilter>(null);
@@ -169,7 +177,7 @@ export function HarnessSetupView({
     () => (scopes ? (filter === null ? scopeGroupsAll : scopeHookGroups(scopes, filter)) : null),
     [scopes, scopeGroupsAll, filter],
   );
-  const keep = useMemo(() => new Set(scopeGroupsAll?.keys() ?? []), [scopeGroupsAll]);
+  const keep = useMemo(() => new Set<SetupGroupId>([...EVERY_STAGE_GROUP, ...(scopeGroupsAll?.keys() ?? [])]), [scopeGroupsAll]);
   const findings = useMemo(
     () => (scopes ? scopeFindings(scopes, (event) => hookEventStep(event) === 'guardrails') : null),
     [scopes],
@@ -180,37 +188,44 @@ export function HarnessSetupView({
   const categories = useMemo(() => areas.flatMap((area) => [...area.categories, ...area.aside]), [areas]);
 
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const threePanes = useThreePanes(slot);
+  const tier = useLoopTier(slot);
+  const wide = tier === 'wide';
 
-  const problemKeys = useMemo(() => new Set(setup.problems.map((problem) => problem.itemKey)), [setup.problems]);
-  const firstProblem = setup.problems[0] ?? null;
+  const problemKinds = useMemo<ProblemKinds>(
+    () => new Map(setup.problems.map((problem) => [problem.itemKey, problem.kind])),
+    [setup.problems],
+  );
+  const problemOf = (itemKey: string) => setup.problems.find((problem) => problem.itemKey === itemKey) ?? null;
+  const scopeOptionsByKey = useMemo(
+    () => new Map([...(scopeGroups?.values() ?? [])].flatMap((group) => scopeOptionsOf(group)).map((option) => [option.key, option])),
+    [scopeGroups],
+  );
 
   const [chosenCategory, setChosenCategory] = useState<string | null>(initialCategory ?? null);
   const [chosenItem, setChosenItem] = useState<string | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
 
   const category =
     categories.find((entry) => entry.key === chosenCategory && categorySize(entry) > 0) ??
     categories.find((entry) => entry.problems > 0) ??
     categories.find((entry) => categorySize(entry) > 0);
-  const scopeGroup = category && scopes && isHookGroup(category.id) ? (scopeGroups?.get(category.id) ?? null) : null;
-  const scopeOptions = scopeGroup
-    ? scopeGroup.headings.flatMap(({ file, hooks }) => hooks.map((hook) => ({ key: scopeOptionKey(file, hook), file, hook })))
-    : [];
+  const scopeGroupOf = (entry: SetupCategory | undefined) =>
+    entry && scopes && isHookGroup(entry.id) ? (scopeGroups?.get(entry.id) ?? null) : null;
+  const scopeGroup = scopeGroupOf(category);
+  const scopeOptions = scopeOptionsOf(scopeGroup);
   const reportItemOf = (file: ScopeFile, hook: ScopeHook) => (scopes ? reportItemFor(file, hook, scopes, all.items) : null);
   const selectedScope = scopeGroup
     ? (scopeOptions.find((option) => option.key === chosenItem) ??
       scopeOptions.find((option) => {
         const item = reportItemOf(option.file, option.hook);
-        return item !== null && problemKeys.has(item.key);
+        return item !== null && problemKinds.has(item.key);
       }) ??
       scopeOptions[0] ??
       null)
     : null;
-  const options = scopeGroup ? [] : optionsOf(category);
+  const options = scopeGroup ? [] : optionsOf(category?.items ?? []);
   const selectedOption =
     options.find((option) => option.item.key === chosenItem) ??
-    options.find((option) => problemKeys.has(option.item.key)) ??
+    options.find((option) => problemKinds.has(option.item.key)) ??
     options[0] ??
     null;
   const selected = selectedOption?.item ?? null;
@@ -224,61 +239,59 @@ export function HarnessSetupView({
       )
     : [];
 
-  const itemsRef = useRef<HTMLDivElement | null>(null);
+  /** Whichever container holds the item rows: the list pane, or the stages' items when wide. */
+  const rowsRef = useRef<HTMLDivElement | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
   const selectedKey = selectedScope?.key ?? selected?.key ?? null;
   useLayoutEffect(() => {
     if (detailRef.current) detailRef.current.scrollTop = 0;
     if (!revealOnSelect || !selectedKey || !window.matchMedia('(min-width: 64rem)').matches) return;
-    itemsRef.current?.querySelector<HTMLElement>(`[data-option-key="${CSS.escape(selectedKey)}"]`)?.scrollIntoView({ block: 'nearest' });
+    rowsRef.current?.querySelector<HTMLElement>(`[data-option-key="${CSS.escape(selectedKey)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [selectedKey, revealOnSelect]);
 
   const selectCategory = (key: string) => {
     setChosenCategory(key);
     setChosenItem(null);
   };
-  const openItem = (key: string) => {
-    setChosenItem(key);
-    if (!threePanes) setDialogOpen(true);
-  };
   const reveal = (key: string) => {
-    if (!threePanes || !revealOnSelect) return;
+    if (!revealOnSelect || tier === 'stack') return;
     requestAnimationFrame(() => {
-      itemsRef.current?.querySelector<HTMLElement>(`[data-option-key="${CSS.escape(key)}"]`)?.focus();
+      rowsRef.current?.querySelector<HTMLElement>(`[data-option-key="${CSS.escape(key)}"]:not([inert] *)`)?.focus();
     });
   };
+  const categoryOfOption = (key: string): string | null => {
+    const scopeOption = scopeOptionsByKey.get(key);
+    if (scopeOption) {
+      return categories.find((entry) => scopeOptionsOf(scopeGroupOf(entry)).some((option) => option.key === key))?.key ?? null;
+    }
+    return categories.find((entry) => entry.items.some((item) => itemHolds(item, key)))?.key ?? null;
+  };
+  const selectItem = (key: string) => {
+    const holder = categoryOfOption(key);
+    if (holder) setChosenCategory(holder);
+    setChosenItem(key);
+  };
   /* With every scope read, a hook category lists hooks by file, so a scanned hook's key is found through its file. */
-  const scopeKeyOfItem = (itemKey: string): { category: string; key: string } | null => {
-    if (!scopes || !scopeGroups) return null;
-    for (const entry of categories) {
-      const group = isHookGroup(entry.id) ? scopeGroups.get(entry.id) : undefined;
-      for (const { file, hooks } of group?.headings ?? []) {
-        const hook = hooks.find((candidate) => reportItemFor(file, candidate, scopes, all.items)?.key === itemKey);
-        if (hook) return { category: entry.key, key: scopeOptionKey(file, hook) };
-      }
+  const scopeKeyOfItem = (itemKey: string): string | null => {
+    if (!scopes) return null;
+    for (const option of scopeOptionsByKey.values()) {
+      if (reportItemFor(option.file, option.hook, scopes, all.items)?.key === itemKey) return option.key;
     }
     return null;
   };
-  const showFirstProblem = () => {
-    if (!firstProblem) return;
-    const inScope = scopeKeyOfItem(firstProblem.itemKey);
-    const holder = inScope?.category ?? categories.find((entry) => entry.items.some((item) => itemHolds(item, firstProblem.itemKey)))?.key;
-    if (holder) setChosenCategory(holder);
-    const key = inScope?.key ?? firstProblem.itemKey;
-    openItem(key);
+  const showProblem = (stage: SetupSectionId) => {
+    const problem = areas.find((area) => area.id === stage)?.firstProblem;
+    if (!problem) return;
+    const key = scopeKeyOfItem(problem.itemKey) ?? problem.itemKey;
+    selectItem(key);
     reveal(key);
   };
   const showFirstOutside = () => {
     if (outside?.kind !== 'outside' || !scopes || !scopeGroups) return;
-    for (const entry of categories) {
-      const group = isHookGroup(entry.id) ? scopeGroups.get(entry.id) : undefined;
-      const heading = group?.headings.find(({ file }) => file.id === outside.first.fileId);
-      const hook = heading?.hooks.find((candidate) => scopeHookKey(heading.file.id, candidate) === outside.first.hookKey);
-      if (!heading || !hook) continue;
-      const key = scopeOptionKey(heading.file, hook);
-      setChosenCategory(entry.key);
-      openItem(key);
-      reveal(key);
+    for (const option of scopeOptionsByKey.values()) {
+      if (option.file.id !== outside.first.fileId || scopeHookKey(option.file.id, option.hook) !== outside.first.hookKey) continue;
+      selectItem(option.key);
+      reveal(option.key);
       return;
     }
   };
@@ -287,59 +300,28 @@ export function HarnessSetupView({
     const found = new Set<AgentTool>([...all.tools, ...(scopes?.files ?? []).filter((file) => file.hooks.length > 0).map((file) => file.tool)]);
     return (Object.keys(AGENT_TOOL_LABELS) as AgentTool[]).filter((tool) => found.has(tool));
   }, [all.tools, scopes]);
-  const toolOptions = useMemo(
-    () => [
-      { value: ALL_TOOLS, label: t('toolAll') },
-      ...tools.map((tool) => ({ value: tool as string, label: <span className="whitespace-nowrap">{AGENT_TOOL_LABELS[tool]}</span> })),
-    ],
-    [tools, t],
-  );
 
-  if (categories.length === 0) {
+  if (categories.every((entry) => categorySize(entry) === 0) && all.items.size === 0) {
     return <EmptyState title={t('empty')} description={t('emptyBody')} />;
   }
 
+  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
   const lead = (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <p className="max-w-prose text-pretty text-body text-[color:var(--color-text-secondary)]">{t('explainer')}</p>
-      {tools.length > 1 ? (
-        <SegmentedControl<string>
-          ariaLabel={t('toolFilterAria')}
-          testId="harness-tool-filter"
-          size="md"
-          variant={threePanes ? 'well' : 'chips'}
-          value={filter ?? ALL_TOOLS}
-          options={toolOptions}
-          onChange={(next) => setFilter(next === ALL_TOOLS ? null : (next as AgentTool))}
-        />
-      ) : null}
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-pretty text-body text-[color:var(--color-text-secondary)]">
+        {t('loop.lede')}
+        <span data-testid="harness-read-from" title={t('sourceRoot', { path: sourceRoot })} className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]">
+          <span className="sr-only">{t('sourceRoot', { path: '' })}</span>
+          {sourceRoot}
+        </span>
+      </p>
+      {tools.length > 1 ? <HarnessToolFilter tools={tools} value={filter} tier={tier} onChange={setFilter} t={t} /> : null}
     </div>
   );
 
-  const problemRow = firstProblem ? (
-    <div data-testid="harness-problems" className="flex min-w-0 items-center gap-2.5">
-      <AlertTriangle size={ICON_SIZE.sm} aria-hidden className="shrink-0 text-[color:var(--color-amber-source-a90)]" />
-      <p className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]" title={problemText(firstProblem, t)}>
-        <span className="text-[color:var(--color-text-primary)]">{t('problemCount', { count: setup.problems.length })}</span>
-        {' · '}
-        {problemText(firstProblem, t)}
-      </p>
-      <Chip
-        size="sm"
-        hoverSurface="lift"
-        data-harness-problem={firstProblem.kind}
-        onClick={showFirstProblem}
-        className="shrink-0"
-      >
-        {t('problemShow', { count: setup.problems.length })}
-      </Chip>
-    </div>
-  ) : null;
-
-  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
   const outsideRow =
     outside?.kind === 'outside' && scopes ? (
-      <div data-testid="harness-scopes-outside" className="flex min-w-0 items-center gap-2.5">
+      <div data-testid="harness-scopes-outside" className="flex min-w-0 shrink-0 items-center gap-2.5">
         <Info size={ICON_SIZE.sm} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
         <p className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">
           <span className="text-[color:var(--color-text-primary)]">{say('scopes.finding.outside', { count: outside.count })}</span>
@@ -349,6 +331,10 @@ export function HarnessSetupView({
               <code className="font-mono text-label text-[color:var(--color-text-secondary)]">{displayPath(file.path, scopes)}</code> {file.hooks.length}
             </span>
           ))}
+          <span data-testid="harness-scopes-read-note" className="text-label text-[color:var(--color-text-tertiary)]">
+            {' · '}
+            {t('scopes.readNote')}
+          </span>
         </p>
         <Chip size="sm" hoverSurface="lift" data-testid="harness-scopes-outside-show" onClick={showFirstOutside} className="shrink-0">
           {say('scopes.finding.outsideShow')}
@@ -356,157 +342,181 @@ export function HarnessSetupView({
       </div>
     ) : null;
 
-  const categoryPane = (
-    <div className="flex flex-col lg:min-h-0 lg:pr-4">
-      <div
-        data-testid="harness-categories"
-        onKeyDown={(event) => moveInPane(event, selectCategory)}
-        className={cn('flex flex-col gap-6 pb-4 pt-4 lg:flex-1', PANE_SCROLL)}
-      >
-        {areas.map((area) => (
-          <HarnessSetupSection
-            key={area.id}
-            area={area}
-            selectedKey={category?.key ?? null}
-            focusKey={category?.key ?? null}
-            onSelect={selectCategory}
-            claudeSessionBytes={setup.claudeSessionBytes}
-            codexSession={setup.codexSession}
-            t={t}
-          />
-        ))}
-      </div>
-      <div data-testid="harness-read-from" className="flex shrink-0 flex-col gap-1 border-t border-[color:var(--color-border-soft)] px-2.5 pb-4 pt-3 text-label text-[color:var(--color-text-tertiary)]">
-        <p className="break-all">{t('sourceRoot', { path: sourceRoot })}</p>
-        {scopes ? <p data-testid="harness-scopes-read-note" className="text-pretty">{t('scopes.readNote')}</p> : null}
-      </div>
-    </div>
+  const onStripKeys = (event: KeyboardEvent<HTMLElement>) => moveInPane(event, selectCategory);
+  const strip = (
+    <HarnessLoopStrip
+      areas={areas}
+      tier={tier}
+      selectedKey={category?.key ?? null}
+      problemKinds={problemKinds}
+      contextLead={<HarnessSessionLoad claudeBytes={all.claudeSessionBytes} codex={all.codexSession} filter={filter} t={t} />}
+      onSelect={selectCategory}
+      onShowProblem={showProblem}
+      onKeyDown={onStripKeys}
+      t={t}
+    />
   );
 
-  const itemPane = (
-    <div
-      ref={itemsRef}
-      data-testid="harness-items"
-      onKeyDown={(event) => moveInPane(event, setChosenItem)}
-      className={cn('flex flex-col gap-2 pb-4 pt-4 max-lg:border-t lg:border-l lg:px-4 border-[color:var(--color-border-soft)]', PANE_SCROLL)}
-    >
-      {category ? (
-        <>
-          <h2 id={ITEMS_TITLE_ID} className="flex items-baseline gap-2.5 px-2.5 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-            <span className="min-w-0 flex-1">{t(`groups.${category.id}`)}</span>
-            <span className="shrink-0 text-label font-normal tabular-nums text-[color:var(--color-text-secondary)]">
-              {t('sectionTotal', { count: categorySize(category) })}
-            </span>
-          </h2>
-          {scopeGroup && scopes && findings ? (
-            <ScopeHookList
-              group={scopeGroup}
-              categoryId={category.id}
-              scopes={scopes}
-              findings={findings}
-              reportItems={all.items}
-              selectedKey={selectedScope?.key ?? null}
+  const scopeList = (entry: SetupCategory, labelledBy: string, selectedOptionKey: string | null) => {
+    const group = scopeGroupOf(entry);
+    if (!group || !scopes || !findings) return null;
+    return (
+      <ScopeHookList
+        group={group}
+        categoryId={entry.id}
+        scopes={scopes}
+        findings={findings}
+        reportItems={all.items}
+        selectedKey={selectedOptionKey}
+        labelledBy={labelledBy}
+        onSelect={selectItem}
+        onExplain={onExplainScope}
+        t={t}
+      />
+    );
+  };
+
+  const itemsList = (key: string, current: boolean) => {
+    const entry = categories.find((candidate) => candidate.key === key);
+    if (!entry) return null;
+    const headingId = current ? ITEMS_TITLE_ID : undefined;
+    return (
+      <>
+        <h2 id={headingId} className="flex items-baseline gap-2 border-b border-[color:var(--color-divider)] px-3.5 pb-2.5 pt-3">
+          <span className="shrink-0 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+            {t(`groups.${entry.id}`)}
+          </span>
+          <span className="min-w-0 truncate text-label text-[color:var(--color-text-tertiary)]">
+            <span className="tabular-nums">{categorySize(entry)}</span> · {t(`loop.groupLine.${entry.id}`)}
+          </span>
+        </h2>
+        <div className="p-1.5">
+          {scopeList(entry, ITEMS_TITLE_ID, current ? (selectedScope?.key ?? null) : null) ?? (
+            <HarnessItemList
               labelledBy={ITEMS_TITLE_ID}
-              onSelect={openItem}
-              onExplain={onExplainScope}
+              options={optionsOf(entry.items)}
+              selectedKey={current ? (selected?.key ?? null) : null}
+              problemKinds={problemKinds}
+              showTools={filter === null}
+              showMarks={showVendorMarks}
+              onSelect={setChosenItem}
               t={t}
             />
-          ) : (
-          <HarnessItemList
-            labelledBy={ITEMS_TITLE_ID}
-            options={options}
-            selectedKey={selected?.key ?? null}
-            problemKeys={problemKeys}
-            showTools={filter === null}
-            onSelect={openItem}
-            t={t}
-          />
           )}
-          {scopesReading && isHookGroup(category.id) ? (
+          {current && scopesReading && isHookGroup(entry.id) ? (
             <p data-testid="harness-scopes-reading" className="flex items-center gap-2 px-2.5 pt-3 text-label text-[color:var(--color-text-tertiary)]">
               <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-text-quaternary)] motion-reduce:animate-none" />
               {say('scopes.reading', { file: '~/.claude/settings.json · ~/.codex/hooks.json' })}
             </p>
           ) : null}
-        </>
-      ) : (
-        <p className="px-2.5 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>
-      )}
-    </div>
-  );
+        </div>
+      </>
+    );
+  };
 
-  const detail = (action?: ReactNode) =>
-    selectedScope && scopes && findings ? (
-      <div className="@container/guide-detail" key={selectedScope.key}>
-        <ScopeHookDetail
-          file={selectedScope.file}
-          hook={selectedScope.hook}
-          scopes={scopes}
-          findings={findings}
-          reportItem={reportItemOf(selectedScope.file, selectedScope.hook)}
-          headingId={DETAIL_TITLE_ID}
-          action={action}
-          onExplain={onExplainScope}
-          t={t}
-        />
-      </div>
-    ) : selected ? (
-      <div className="@container/guide-detail" key={selected.key}>
+  const detailOf = (key: string, current: boolean) => {
+    const scopeOption = scopes && findings ? scopeOptionsByKey.get(key) : undefined;
+    if (scopeOption && scopes && findings) {
+      return (
+        <div className="@container/guide-detail">
+          <ScopeHookDetail
+            file={scopeOption.file}
+            hook={scopeOption.hook}
+            scopes={scopes}
+            findings={findings}
+            reportItem={reportItemOf(scopeOption.file, scopeOption.hook)}
+            headingId={current ? DETAIL_TITLE_ID : `${DETAIL_TITLE_ID}-leaving`}
+            onExplain={onExplainScope}
+            t={t}
+          />
+        </div>
+      );
+    }
+    const item = setup.items.get(key) ?? all.items.get(key);
+    if (!item) return null;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col @container/guide-detail">
         <SetupItemDetail
-          item={selected}
+          item={item}
           report={report}
-          current
-          headingId={DETAIL_TITLE_ID}
-          action={action}
+          problem={problemOf(item.key)}
+          current={current}
+          headingId={current ? DETAIL_TITLE_ID : undefined}
           showVendorMarks={showVendorMarks}
+          wrap={wide}
+          fillHeight={tier === 'compact' || tier === 'regular'}
+          onAskAgent={current ? onAskAgent : null}
           t={t}
         />
       </div>
-    ) : null;
+    );
+  };
+
+  const detailPane = (
+    <aside
+      ref={detailRef}
+      aria-labelledby={DETAIL_TITLE_ID}
+      data-testid="harness-detail-pane"
+      className={cn(PANEL, 'flex min-w-0 flex-col overflow-y-auto overscroll-contain px-4.5 py-4', wide ? 'max-h-full' : tier !== 'stack' && 'min-h-0')}
+    >
+      <HarnessSwap token={selectedKey} render={detailOf} />
+    </aside>
+  );
 
   return (
     <section
       ref={setSlot}
       data-testid="harness-setup"
-      data-harness-layout={threePanes ? 'three' : 'dialog'}
-      className="flex min-h-0 flex-1 flex-col gap-4 max-lg:overflow-y-auto"
+      data-harness-layout={tier}
+      className={cn('flex min-h-0 flex-1 flex-col', tier === 'compact' ? 'gap-3' : 'gap-4', tier === 'stack' && 'overflow-y-auto')}
     >
       {lead}
-      {problemRow}
       {outsideRow}
-      <div
-        className={cn(
-          'grid min-h-0 flex-1 border-t border-[color:var(--color-border-soft)] lg:grid-rows-[minmax(0,1fr)]',
-          threePanes ? 'grid-cols-[17.5rem_22.5rem_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)] lg:grid-cols-[17.5rem_minmax(0,1fr)]',
-        )}
-      >
-        {categoryPane}
-        {itemPane}
-        {threePanes ? (
-          <aside
-            ref={detailRef}
-            aria-labelledby={DETAIL_TITLE_ID}
-            data-testid="harness-detail-pane"
-            className={cn('border-l border-[color:var(--color-border-soft)] pb-4 pl-6 pt-4', PANE_SCROLL)}
-          >
-            {detail()}
-          </aside>
-        ) : null}
-      </div>
-      {!threePanes ? (
-        <Dialog
-          open={dialogOpen && (selected !== null || selectedScope !== null)}
-          onClose={() => setDialogOpen(false)}
-          size="lg"
-          labelledBy={DETAIL_TITLE_ID}
-          testId="harness-detail-pane"
-          className="p-0"
-        >
-          <div ref={detailRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
-            {detail(<CloseButton label={t('close')} onClick={() => setDialogOpen(false)} data-testid="harness-detail-close" className="-mr-2 -mt-1.5 shrink-0" />)}
+      {wide ? (
+        <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: WORK_COLUMNS.wide }}>
+          <div className="flex min-h-0 min-w-0 flex-col gap-5">
+            {strip}
+            <div ref={rowsRef} className="flex min-h-0 flex-1 flex-col">
+              <HarnessStageItems
+                areas={areas}
+                selectedItemKey={selectedKey}
+                problemKinds={problemKinds}
+                showTools={filter === null}
+                showMarks={showVendorMarks}
+                onSelectItem={(_, key) => selectItem(key)}
+                renderGroup={(entry, labelledBy) => scopeList(entry, labelledBy, selectedScope?.key ?? null)}
+                onKeyDown={(event) => moveInPane(event, selectItem)}
+                t={t}
+              />
+            </div>
           </div>
-        </Dialog>
-      ) : null}
+          <div style={{ gridColumn: 3 }} className="flex min-h-0 min-w-0 flex-col">
+            {detailPane}
+          </div>
+        </div>
+      ) : (
+        <>
+          {strip}
+          <div
+            className={cn('min-h-0 gap-3', tier === 'stack' ? 'flex flex-col' : 'grid flex-1 grid-rows-[minmax(0,1fr)]', tier === 'regular' && 'gap-4')}
+            style={tier === 'stack' ? undefined : { gridTemplateColumns: WORK_COLUMNS[tier] }}
+          >
+            <div
+              ref={rowsRef}
+              data-testid="harness-items"
+              onKeyDown={(event) => moveInPane(event, setChosenItem)}
+              className={cn(PANEL, 'min-w-0 overflow-y-auto overscroll-contain', tier !== 'stack' && 'max-h-full self-start')}
+            >
+              {category ? (
+                <HarnessSwap token={category.key} render={itemsList} />
+              ) : (
+                <p className="px-3.5 py-3 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>
+              )}
+            </div>
+            {detailPane}
+          </div>
+        </>
+      )}
     </section>
   );
 }

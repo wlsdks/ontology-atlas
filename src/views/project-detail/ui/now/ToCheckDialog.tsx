@@ -68,7 +68,8 @@ export function useReasonMark() {
   };
 }
 
-function useRowAction() {
+/** What pressing a row's action does, said on the action; it goes where `toCheckRowAddress` points. */
+export function useRowAction() {
   const t = useTranslations("projectPages.detail");
   return (row: ToCheckRow): string => {
     switch (row.reason) {
@@ -77,7 +78,7 @@ function useRowAction() {
       case "changed-since-review":
         return t("toCheckActionReview");
       case "stale":
-        return t("toCheckActionCompare");
+        return row.docSlug !== null ? t("toCheckActionReview") : t("toCheckActionCompare");
       case "unverifiable":
         return t("toCheckActionOpenDocument");
       case "definition-missing":
@@ -183,16 +184,22 @@ export function ToCheckDialog({
   );
 }
 
-function ToCheckDialogGroups({ rows }: { rows: readonly ToCheckRow[] }) {
+/** A reason's group header with its count, the same words in the list and in the dialog. */
+export function useReasonHeading(): Record<ToCheckReason, (count: number) => string> {
   const t = useTranslations("projectPages.detail");
   const tReview = useTranslations("vaultWidgets.parts.sidebar.review");
-  const groupHeading: Record<ToCheckReason, (count: number) => string> = {
+  return {
     raised: (count) => tReview("raisedHeader", { count }),
     "changed-since-review": (count) => tReview("changedHeader", { count }),
     stale: (count) => t("toCheckGroupStale", { count }),
     unverifiable: (count) => tReview("unverifiableHeader", { count }),
     "definition-missing": (count) => t("toCheckGroupNoDefinition", { count }),
   };
+}
+
+function ToCheckDialogGroups({ rows }: { rows: readonly ToCheckRow[] }) {
+  const t = useTranslations("projectPages.detail");
+  const groupHeading = useReasonHeading();
   return groupRowsByReason(rows).map((group) => (
     <section key={group.reason} aria-label={groupHeading[group.reason](group.rows.length)}>
       <h3 className="text-body font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-secondary)]">

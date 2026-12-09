@@ -1,27 +1,18 @@
 import { useState } from 'react';
-import { CheckCircle2, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useTranslations } from 'use-intl';
-import {
-  AGENT_CLIENTS,
-  buildCodexConfigTomlTemplate,
-  buildCodexMcpAddCommandTemplate,
-  buildMcpConfigJson,
-} from '@/entities/vault-session';
-import { useAgentClientControls, buildCursorMcpDeeplink } from '@/features/docs-vault-local';
-import { DETAIL_TOGGLE_CHIP, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { DETAIL_TOGGLE_CHIP } from '../settings-primitives';
 import type { VaultManifest } from '@/entities/docs-vault';
-import type { AgentClientId } from '@/entities/vault-session';
 import { controlClass } from '@/shared/ui/control-class';
 import { Chip } from '@/shared/ui/controls/controls';
-import { Dialog, InfoHint } from '@/shared/ui';
+import { Dialog } from '@/shared/ui';
 import { useRowDisclosure } from '@/shared/lib/list-rows/use-row-disclosure';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import type { AgentServerAvailability } from '@/shared/config';
 import {
   AGENT_SETUP_FILES,
-  configFileState,
   configFilesFor,
   isAgentSetupReady,
   summarizeAgentSetupFiles,
@@ -47,9 +38,7 @@ interface VaultAgentSetupLocalVault {
   manifest: VaultManifest | null;
   agentConfigStatus: AgentConfigStatus | null;
   recentVaults: LocalFsHandleRecord[];
-  ensureAgentConfigs: (
-    client?: AgentClientId,
-  ) => Promise<{ created: number; skipped: number }>;
+  ensureAgentConfigs: () => Promise<{ created: number; skipped: number }>;
 }
 
 interface Props {
@@ -58,12 +47,14 @@ interface Props {
   serverAvailability: AgentServerAvailability;
   validationSummary: ValidationSummary | null;
   onOpenWorkflowGuide: () => void;
+  /** The check's opener; the Agents board draws each tool's connect press in that tool's row. */
+  openerLabel: string;
 }
 
 /**
- * The AI-agent connection panel: config file status, repair, copy packets and the validation
- * gate. Renders only for a loaded vault with `agentConfigStatus`; the copy packets fill in the
- * vault's absolute path. Strings live in the `docsVault` namespace.
+ * The connection check: its opener and the dialog holding config file status, repair, copy
+ * packets and the validation gate. Renders only for a loaded vault with `agentConfigStatus`; the
+ * copy packets fill in the vault's absolute path. Strings live in the `docsVault` namespace.
  */
 export function VaultAgentSetupPanel({
   canEditCurrent,
@@ -71,12 +62,12 @@ export function VaultAgentSetupPanel({
   serverAvailability,
   validationSummary,
   onOpenWorkflowGuide,
+  openerLabel,
 }: Props) {
   const t = useTranslations('docsVault');
   // The one-click button and the three-step copy reuse the same source as the map
   // sheet (`agentConnect`), so the two surfaces cannot diverge.
   const tc = useTranslations('agentConnect');
-  const tMcp = useTranslations('mcp');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   /**
    * The "Having trouble?" drawer collapses in flow, so it uses the list-row disclosure. It is
@@ -97,21 +88,19 @@ export function VaultAgentSetupPanel({
     : null;
   const vaultNameForConfig = localVault.handle?.name ?? 'vault';
   const copyActions = useAgentSetupCopy(vaultNameForConfig, vaultRootPath);
-  // A deep link needs an absolute path (installed app). Web is null → degrade to copy.
-  const cursorDeeplink = buildCursorMcpDeeplink(vaultRootPath, serverAvailability.launch);
 
   /**
-   * Write one tool's file, or all of them when no tool is given. On failure the message names
-   * the file and says the folder is unchanged, and the rejection is re-thrown, or the
-   * awaiting `AgentClientButtons.writeAndConfirm` would show done for a write that never happened.
+   * The repair: write every tool's file. On failure the message names the files and says the
+   * folder is unchanged, and the rejection is re-thrown, or the awaiting caller would show done
+   * for a write that never happened.
    */
-  async function handleEnsureAgentConfigs(client?: AgentClientId) {
+  async function handleEnsureAgentConfigs() {
     setAgentSetupError(null);
     setAgentSetupBusy(true);
     try {
-      await localVault.ensureAgentConfigs(client);
+      await localVault.ensureAgentConfigs();
     } catch (error) {
-      const files = configFilesFor(client);
+      const files = configFilesFor(undefined);
       const detail = error instanceof Error ? error.message.trim() : '';
       // Never print empty brackets: with no cause to quote, the sentence stands without one.
       setAgentSetupError(
@@ -126,27 +115,6 @@ export function VaultAgentSetupPanel({
   }
 
   const serverLaunchable = serverAvailability.launch !== null;
-  const mcpJsonState = configFileState(agentStatus?.mcpJson, agentStatus?.mcpJsonValid);
-  const codexConfigState = configFileState(
-    agentStatus?.codexConfig,
-    agentStatus?.codexConfigValid,
-  );
-  /*
-   * The per-client controls, shared with the map sheet (`useAgentClientControls`). Called
-   * before the early return below because it holds hooks.
-   */
-  const clientControls = useAgentClientControls({
-    serverAvailability,
-    onWriteConfigs:
-      serverLaunchable && canEditCurrent ? (client) => handleEnsureAgentConfigs(client) : null,
-    cursorDeeplink,
-    mcpJsonSnippet: buildMcpConfigJson(vaultNameForConfig, vaultRootPath),
-    replacementMcpJsonSnippet: buildMcpConfigJson(vaultNameForConfig, '.'),
-    codexCommand: buildCodexMcpAddCommandTemplate(vaultNameForConfig, vaultRootPath),
-    mcpJsonState,
-    codexConfigState,
-    codexConfigSnippet: buildCodexConfigTomlTemplate(vaultNameForConfig, '.'),
-  });
 
   if (localVault.status !== 'loaded' || !agentStatus) return null;
   /*
@@ -176,11 +144,26 @@ export function VaultAgentSetupPanel({
   ];
   const { readyCount: agentSetupReadyCount } = summarizeAgentSetupFiles(agentStatus);
 
-  const clientRows = clientControls.controls;
   const closeVerify = () => {
     setVerifyOpen(false);
     setAdvancedOpen(false);
   };
+
+  const verifyOpener = (
+    <Chip
+      size="sm"
+      tone="secondary"
+      data-testid="agent-setup-verify-open"
+      onClick={(event) => {
+        // WebKit pointer activation need not focus a button; capture this exact opener.
+        event.currentTarget.focus({ preventScroll: true });
+        setVerifyOpen(true);
+      }}
+      className={`${DETAIL_TOGGLE_CHIP} shrink-0 whitespace-nowrap`}
+    >
+      {openerLabel}
+    </Chip>
+  );
 
   return (
     <section
@@ -202,85 +185,7 @@ export function VaultAgentSetupPanel({
         </p>
       ) : null}
 
-      {clientRows ? (
-      <SettingsGroup
-        label={tMcp('shareHeading')}
-        testId="agent-setup-steps"
-        trailing={
-          serverLaunchable ? (
-            <>
-              <InfoHint label={t('agentSetup.serverHintLabel')} align="right">
-                <p
-                  data-testid="agent-connect-server-line"
-                  className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]"
-                >
-                  {tc('serverLine')}
-                </p>
-                <p className="mt-2 break-keep text-body leading-prose text-[color:var(--color-text-tertiary)]">
-                  {agentSetupReady
-                    ? t('agentSetup.rootSummaryReady')
-                    : t('agentSetup.rootSummaryMissing')}
-                </p>
-              </InfoHint>
-              <Chip
-                size="lg"
-                tone="secondary"
-                data-testid="agent-setup-verify-open"
-                onClick={(event) => {
-                  // WebKit pointer activation need not focus a button; capture this exact opener.
-                  event.currentTarget.focus({ preventScroll: true });
-                  setVerifyOpen(true);
-                }}
-                className={`${DETAIL_TOGGLE_CHIP} shrink-0 whitespace-nowrap`}
-              >
-                <CheckCircle2 size={ICON_SIZE.md} aria-hidden />
-                {tc('step3Title')}
-              </Chip>
-            </>
-          ) : null
-        }
-      >
-        {clientRows ? (
-          AGENT_CLIENTS.map((client) => {
-            /*
-             * A row that offers a replacement says on the row what it replaces. Only Claude Code
-             * and Codex reach this state: Atlas never reads back Cursor's or Antigravity's file.
-             */
-            const inspected =
-              client.id === 'claude-code'
-                ? { state: mcpJsonState, path: AGENT_SETUP_FILES[0].path }
-                : client.id === 'codex'
-                  ? { state: codexConfigState, path: AGENT_SETUP_FILES[1].path }
-                  : null;
-            const foreignConfig = inspected?.state === 'invalid';
-            return (
-            <SettingsRow
-              key={client.id}
-              testId={`agent-setup-row-${client.id}`}
-              icon={client.icon}
-              iconInk={client.brandInk}
-              label={client.name}
-              caption={foreignConfig ? t('agentSetup.nextInvalid', { path: inspected.path }) : undefined}
-              captionTone={foreignConfig ? 'warning' : 'neutral'}
-              /* The file it writes sits beside the control, as a model row's state does, so "ready" and "connect" name it. */
-              control={
-                foreignConfig ? (
-                  clientRows[client.id]
-                ) : (
-                  <>
-                    <span className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
-                      {client.files.join(' · ')}
-                    </span>
-                    {clientRows[client.id]}
-                  </>
-                )
-              }
-            />
-            );
-          })
-        ) : null}
-      </SettingsGroup>
-      ) : null}
+      {serverLaunchable ? verifyOpener : null}
 
       {/*
         The check dialog: restart and verify steps Atlas cannot observe itself, ending in the

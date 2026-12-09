@@ -53,6 +53,7 @@ import { resolveSubscribeUpdate } from "../model/resolve-subscribe-update";
 import { resolveProjectTagline } from "../model/project-tagline";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
 import { buildProjectDomainComposition } from "../model/domain-composition";
+import { buildDomainRelations } from "../model/domain-relations";
 import { buildConnectedProjects, findRelatesGraphProjectSlugs } from "../model/connected-projects";
 import { buildAgentHandoffSnippet } from "../model/agent-handoff-snippet";
 import { splitProjectBrief } from "../model/project-brief";
@@ -515,6 +516,7 @@ export function ProjectDetailPage({
         ) : (
           <ProjectOverviewBody
             domains={composition.domains}
+            relations={buildDomainRelations(insightNodes, insightEdges, composition.domains)}
             marks={{ staleIds, changedIds: changed.changedIds }}
             toCheck={toCheck}
             availability={evidenceAvailability}
