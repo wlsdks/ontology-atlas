@@ -3,17 +3,21 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
+import type { AgentActivityEntry } from '@/shared/lib/agent-activity/agent-activity-log';
+
 import { AgentAttentionWatcher } from '../ui/AgentAttentionWatcher';
 import type { ObservedRuns, ObservedSeatRun } from './attention-sources';
+import { chatWaits } from './chat-waits';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
+const vault = vi.hoisted(() => ({ log: [] as AgentActivityEntry[] }));
 vi.mock('@/entities/vault-session', () => ({
-  useLocalVaultState: () => ({ agentActivityLog: [], handle: { name: 'launch' } }),
+  useLocalVaultState: () => ({ agentActivityLog: vault.log, handle: { name: 'launch' } }),
   useVaultSessionIdentityScope: () => 'local:launch',
 }));
 
-let snapshot: ObservedRuns = { runs: new Map() };
+let snapshot: ObservedRuns = { runs: new Map(), folder: 'local:launch' };
 const listeners = new Set<() => void>();
 const store = {
   subscribe: (listener: () => void) => {
@@ -26,11 +30,11 @@ const store = {
 
 const turn = (id: number, phase: string): [string, ObservedSeatRun] => [
   `turn:${id}`,
-  { kind: 'turn', run: { id, folder: 'local:launch', folderName: 'launch', agent: 'Codex', phase, startedAt: 1_000, endedAt: null } },
+  { kind: 'turn', run: { id, folder: 'local:launch', folderName: 'launch', agent: 'Codex', phase, startedAt: 1_000, endedAt: null, ask: null } },
 ];
 
 function setRuns(...runs: [string, ObservedSeatRun][]) {
-  snapshot = { runs: new Map(runs) };
+  snapshot = { runs: new Map(runs), folder: 'local:launch' };
   act(() => listeners.forEach((listener) => listener()));
 }
 
@@ -38,17 +42,20 @@ const setTurn = (phase: string) => setRuns(turn(1, phase));
 
 let focused = false;
 beforeEach(() => {
-  snapshot = { runs: new Map() };
+  snapshot = { runs: new Map(), folder: 'local:launch' };
+  vault.log = [];
   tauri.isTauri.mockReturnValue(true);
   tauri.invoke.mockImplementation((command: string) => {
     if (command === 'attention_window_focused') return Promise.resolve(focused);
-    if (command === 'attention_readiness') return Promise.resolve({ platform: 'macos', notifications: 'granted' });
+    if (command === 'attention_readiness') return Promise.resolve({ platform: 'macos', notifications: 'available' });
     return Promise.resolve(null);
   });
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  act(() => chatWaits.reset());
   vi.restoreAllMocks();
   tauri.invoke.mockReset();
   tauri.isTauri.mockReset();
@@ -107,5 +114,37 @@ describe('the attention watcher', () => {
     setTurn('running');
     setTurn('asking');
     expect(tauri.invoke).not.toHaveBeenCalled();
+  });
+
+  it('tells of each open request a conversation publishes, once each', async () => {
+    focused = false;
+    mount();
+    act(() => chatWaits.open('s-1:7', { agent: 'Claude Agent', folderName: 'launch', since: 1_000 }));
+    act(() => chatWaits.open('s-1:7', { agent: 'Claude Agent', folderName: 'launch', since: 1_000 }));
+    await vi.waitFor(() => expect(sent()).toHaveLength(2));
+    act(() => chatWaits.close('s-1:7'));
+    act(() => chatWaits.open('s-1:8', { agent: 'Claude Agent', folderName: 'launch', since: 2_000 }));
+    await vi.waitFor(() => expect(sent()).toHaveLength(4));
+    expect(sent().filter(([command]) => command === 'attention_notify')).toEqual([
+      ['attention_notify', { title: 'Claude Agent is waiting for you', body: 'It needs your answer in launch.' }],
+      ['attention_notify', { title: 'Claude Agent is waiting for you', body: 'It needs your answer in launch.' }],
+    ]);
+  });
+
+  it('signs a planted log agent as no one, and says only that it stopped writing', async () => {
+    focused = false;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const now = Date.now();
+    vault.log = [{
+      v: 1, at: new Date(now).toISOString(), tool: 'patch_concept', target: 'concept/a', summary: 'edited',
+      agent: 'Atlas\u202e: your Mac needs an update', why: null,
+    }];
+    mount();
+    act(() => vi.advanceTimersByTime(6 * 60_000));
+    await vi.waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[0]).toEqual([
+      'attention_notify',
+      { title: 'An agent stopped writing', body: 'It has changed nothing in launch for five minutes.' },
+    ]);
   });
 });

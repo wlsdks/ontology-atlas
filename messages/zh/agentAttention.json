@@ -11,6 +11,11 @@
       "body": "它在{folder}中的任务已完成。",
       "bodyNoFolder": "它的任务已完成。"
     },
+    "quiet": {
+      "title": "{agent}已停止写入",
+      "body": "它已有五分钟没有更改{folder}。",
+      "bodyNoFolder": "它已有五分钟没有更改文件夹。"
+    },
     "failed": {
       "title": "{agent}因错误停止",
       "body": "它在{folder}中的任务没有完成。",
@@ -27,13 +32,11 @@
     "waitingLabel": "在等你时",
     "waitingCaption": "智能体请求你的许可或等你回复时提醒。",
     "finishedLabel": "完成时",
-    "finishedCaption": "你启动的智能体任务完成时提醒。",
+    "finishedCaption": "你启动的智能体任务完成时，或在 Atlas 之外工作的智能体停止写入文件夹时提醒。",
     "failedLabel": "失败时",
     "failedCaption": "智能体任务因错误停止时提醒。",
     "systemLabel": "系统通知",
-    "systemCaption": "横幅只显示智能体和文件夹的名称，不显示写入的内容；提示音遵循系统设置。",
-    "systemDenied": "{platform, select, windows {Windows 阻止了 Atlas 的通知。请在“设置 › 系统 › 通知”中允许。} linux {桌面环境阻止了 Atlas 的通知。请在通知设置中允许。} other {macOS 阻止了 Atlas 的通知。请在“系统设置 › 通知”中允许。}}",
-    "systemPrompt": "开启此项或发送测试时，系统会询问一次。",
+    "systemCaption": "横幅只显示智能体和文件夹的名称，不显示写入的内容；是否显示横幅以及提示音遵循系统设置。",
     "systemUnavailable": "此版本的 Atlas 无法发送系统通知；图标仍可提醒你。",
     "dockLabel": "{platform, select, windows {任务栏闪烁} other {程序坞弹跳}}",
     "dockSearchLabel": "程序坞弹跳或任务栏闪烁",

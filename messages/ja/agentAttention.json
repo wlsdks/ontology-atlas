@@ -11,6 +11,11 @@
       "body": "{folder}のタスクが終わりました。",
       "bodyNoFolder": "タスクが終わりました。"
     },
+    "quiet": {
+      "title": "{agent}の書き込みが止まりました",
+      "body": "5分間、{folder}に変更がありません。",
+      "bodyNoFolder": "5分間、フォルダに変更がありません。"
+    },
     "failed": {
       "title": "{agent}がエラーで止まりました",
       "body": "{folder}のタスクは完了しませんでした。",
@@ -27,13 +32,11 @@
     "waitingLabel": "あなたを待っているとき",
     "waitingCaption": "エージェントが許可や返事を求めたときに知らせます。",
     "finishedLabel": "完了したとき",
-    "finishedCaption": "あなたが始めたエージェントのタスクが終わったときに知らせます。",
+    "finishedCaption": "あなたが始めたエージェントのタスクが終わったとき、またはAtlasの外で動くエージェントがフォルダへの書き込みを止めたときに知らせます。",
     "failedLabel": "失敗したとき",
     "failedCaption": "エージェントのタスクがエラーで止まったときに知らせます。",
     "systemLabel": "システム通知",
-    "systemCaption": "バナーにはエージェントとフォルダの名前だけが表示され、書いた内容は表示されません。音はシステムの設定に従います。",
-    "systemDenied": "{platform, select, windows {WindowsがAtlasの通知をブロックしています。設定 › システム › 通知で許可してください。} linux {デスクトップがAtlasの通知をブロックしています。通知の設定で許可してください。} other {macOSがAtlasの通知をブロックしています。システム設定 › 通知で許可してください。}}",
-    "systemPrompt": "オンにしたときかテストを送ったときに、システムが一度だけ確認します。",
+    "systemCaption": "バナーにはエージェントとフォルダの名前だけが表示され、書いた内容は表示されません。表示されるかどうかと音はシステムの設定に従います。",
     "systemUnavailable": "このAtlasはシステム通知を送れません。アイコンでのお知らせは使えます。",
     "dockLabel": "{platform, select, windows {タスクバーの点滅} other {Dockで弾む}}",
     "dockSearchLabel": "Dockで弾む・タスクバーの点滅",

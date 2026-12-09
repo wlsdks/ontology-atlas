@@ -11,6 +11,11 @@
       "body": "Its task in {folder} is done.",
       "bodyNoFolder": "Its task is done."
     },
+    "quiet": {
+      "title": "{agent} stopped writing",
+      "body": "It has changed nothing in {folder} for five minutes.",
+      "bodyNoFolder": "It has changed nothing in the folder for five minutes."
+    },
     "failed": {
       "title": "{agent} stopped with an error",
       "body": "Its task in {folder} did not finish.",
@@ -27,13 +32,11 @@
     "waitingLabel": "Waiting for you",
     "waitingCaption": "An agent asks for your permission or for your answer.",
     "finishedLabel": "Finished",
-    "finishedCaption": "An agent task you started is done.",
+    "finishedCaption": "An agent task you started is done, or an agent working from outside Atlas stopped writing in the folder.",
     "failedLabel": "Failed",
     "failedCaption": "An agent task stopped with an error.",
     "systemLabel": "System notification",
-    "systemCaption": "A banner names the agent and the folder, never what it wrote; its sound follows your system's settings.",
-    "systemDenied": "{platform, select, windows {Windows blocks notifications from Atlas. Allow them in Settings › System › Notifications.} linux {Your desktop blocks notifications from Atlas. Allow them in its notification settings.} other {macOS blocks notifications from Atlas. Allow them in System Settings › Notifications.}}",
-    "systemPrompt": "Your system asks once, when you turn this on or send a test.",
+    "systemCaption": "A banner names the agent and the folder, never what it wrote; whether it shows, and its sound, follow your system's settings.",
     "systemUnavailable": "This copy of Atlas cannot send system notifications; the icon can still ask for a look.",
     "dockLabel": "{platform, select, windows {Taskbar flash} other {Dock bounce}}",
     "dockSearchLabel": "Dock bounce or taskbar flash",
