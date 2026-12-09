@@ -85,13 +85,16 @@ test('the stage fills its pane with a large map, every domain drawn, and says ho
     await expect(layer.locator('[data-island^="island-"]')).toHaveCount(9);
     for (const island of await layer.locator('[data-island^="island-"]').all()) expect(await island.locator('.door-island-member-in').count()).toBeGreaterThan(0);
     const scene = await page.getByTestId('door-scene').boundingBox();
-    // Measured once the islands have travelled out of the hub.
+    // Measured once the islands have travelled out of the hub; the hub holds the centre, so a lopsided packing gives up a little height.
     const heightShare = () =>
       layer.locator('[data-island] > g > circle').evaluateAll((discs, sceneHeight) => {
         const boxes = discs.map((disc) => disc.getBoundingClientRect());
         return (Math.max(...boxes.map((box) => box.bottom)) - Math.min(...boxes.map((box) => box.top))) / sceneHeight;
       }, scene!.height);
-    await expect.poll(heightShare, { message: `the map's height share at ${width}` }).toBeGreaterThan(0.6);
+    await expect.poll(heightShare, { message: `the map's height share at ${width}` }).toBeGreaterThan(0.55);
+    // The hub stands at the stage's centre, where every other picture puts it.
+    const hub = (await layer.locator('.door-island-hub').boundingBox())!;
+    expect(Math.abs(hub.x + hub.width / 2 - (scene!.x + scene!.width / 2))).toBeLessThan(2);
   }
 });
 

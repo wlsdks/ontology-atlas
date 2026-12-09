@@ -144,8 +144,7 @@
 
   .door-island-in,
   .door-island-out,
-  .door-island-member-in,
-  .door-island-member-out {
+  .door-island-member-in {
     transform-box: fill-box;
     transform-origin: center;
   }
@@ -236,13 +235,19 @@
       animation: motionReadingFade var(--motion-fast) var(--motion-ease) both;
     }
 
-    /* Leaving, members draw back into their domain and each island into the hub, all at once. */
+    /* Leaving, each island shrinks into its domain mark as it draws into the hub, all at once. */
     .motion-door-stage-layer-out[data-leaving='contract'] {
       animation: motionDoorIslandsOut var(--motion-base) var(--motion-ease-exit) both;
     }
 
-    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out[data-leaving='contract'] :is(.door-island-out, .door-island-member-out) {
+    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out[data-leaving='contract'] .door-island-out {
       animation: doorIslandContractOut var(--motion-base) var(--motion-ease-exit) both;
+      animation-play-state: running;
+    }
+
+    /* Names, lines, specks and the light go first, so nothing is left floating where an island was. */
+    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out[data-leaving='contract'] :is(.door-island-late, .motion-door-stage-light) {
+      animation: motionDoorStageFadeOut var(--motion-fast) var(--motion-ease-exit) both;
       animation-play-state: running;
     }
 
@@ -310,9 +315,20 @@
       animation-iteration-count: 1 !important;
     }
 
-    .door-island-out,
-    .door-island-member-out {
-      animation-name: none !important;
+    /* The still trace arrives with the islands it joins, not a frame ahead of them. */
+    .motion-door-stage-light {
+      animation-name: panelCrossfadeIn !important;
+      animation-duration: var(--motion-fast) !important;
+      animation-timing-function: linear !important;
+      animation-fill-mode: both !important;
+    }
+
+    /* An island does not contract: it fades where it stands, with the picture leaving round it. */
+    .motion-door-stage-layer-out .door-island-out {
+      animation-name: motionDoorStageFadeOut !important;
+      animation-duration: var(--motion-fast) !important;
+      animation-timing-function: linear !important;
+      animation-fill-mode: both !important;
     }
 
     .motion-door-stage-layer-out[data-leaving='fade'] {

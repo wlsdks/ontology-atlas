@@ -23,6 +23,8 @@ const ANGLE_CANDIDATES = 48;
 const MAX_ASPECT = 1.6;
 const BLOCKED_PENALTY = 3;
 const AFFINITY_WEIGHT = 0.5;
+/** Pull of the islands' area-weighted centre back onto the hub, which holds the stage's centre. */
+const BALANCE_WEIGHT = 0.6;
 /** A placed disc closer than this share of its radius to the line from a candidate to the hub blocks it. */
 const BLOCKING_SHARE = 0.85;
 
@@ -181,7 +183,8 @@ export function boxMeetsCircle(box: IslandBox, x: number, y: number, radius: num
  * Places each disc in turn, biggest first: tangent to one placed disc at `ANGLE_CANDIDATES`
  * angles, or to two. A candidate scores its distance to the hub, the x axis shrunk by the box's
  * aspect, plus a penalty when a placed disc stands between it and the hub, plus the gap to each
- * placed disc weighted by how many relations join them. O(k³).
+ * placed disc weighted by how many relations join them, plus how far the area-weighted centre of
+ * the islands would stand off the hub. O(k³).
  */
 function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly number[], affinity: Float64Array, aspect: number): void {
   const count = discs.length;
@@ -189,8 +192,12 @@ function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly nu
   let affinityMax = 1;
   for (const value of affinity) affinityMax = Math.max(affinityMax, value);
   const discAt = (index: number) => (index < 0 ? hub : discs[index]);
+  let areaSum = 0;
+  let areaX = 0;
+  let areaY = 0;
   for (const current of order) {
     const disc = discs[current];
+    const area = disc.r * disc.r;
     let bestX = 0;
     let bestY = 0;
     let bestScore = Infinity;
@@ -198,6 +205,7 @@ function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly nu
       if (Math.hypot(hub.x - x, hub.y - y) < hub.r + disc.r + GAP_UNITS - 1e-6) return;
       for (const other of placed) if (Math.hypot(discs[other].x - x, discs[other].y - y) < discs[other].r + disc.r + GAP_UNITS - 1e-6) return;
       let score = Math.hypot(x / aspect, y);
+      score += BALANCE_WEIGHT * Math.hypot((areaX + area * x) / (areaSum + area) / aspect, (areaY + area * y) / (areaSum + area));
       const lengthSquared = x * x + y * y;
       for (const other of placed) {
         const on = discs[other];
@@ -246,6 +254,9 @@ function packDiscs(hub: PackDisc, discs: readonly PackDisc[], order: readonly nu
     }
     disc.x = bestX;
     disc.y = bestY;
+    areaSum += area;
+    areaX += area * bestX;
+    areaY += area * bestY;
     placed.push(current);
   }
 }
@@ -382,23 +393,20 @@ export function islandScene(picture: MapSummaryPicture, width: number, height: n
   const order = packs.map((_, index) => index).sort((one, other) => packs[other].r - packs[one].r || one - other);
   packDiscs(hubPack, packs, order, affinity, Math.min(MAX_ASPECT, Math.max(1, width / Math.max(1, height))));
 
-  let minX = hubPack.x - hubPack.r;
-  let maxX = hubPack.x + hubPack.r;
-  let minY = hubPack.y - hubPack.r;
-  let maxY = hubPack.y + hubPack.r;
+  /* The hub stands at the box's centre, as in every other picture, so a swap never shows two hubs. */
+  let reachX = hubPack.r;
+  let reachY = hubPack.r;
   for (const pack of packs) {
-    minX = Math.min(minX, pack.x - pack.r);
-    maxX = Math.max(maxX, pack.x + pack.r);
-    minY = Math.min(minY, pack.y - pack.r);
-    maxY = Math.max(maxY, pack.y + pack.r);
+    reachX = Math.max(reachX, Math.abs(pack.x) + pack.r);
+    reachY = Math.max(reachY, Math.abs(pack.y) + pack.r);
   }
   const roomX = k > 0 ? Math.min(NAME_ROOM_MAX_PX, width * NAME_ROOM_SHARE) : BARE_ROOM_PX;
-  const pitch = Math.max(1, Math.min(MAX_PITCH_PX, (width - 2 * roomX) / (maxX - minX), (height - 2 * ROOM_Y_PX) / (maxY - minY)));
+  const pitch = Math.max(1, Math.min(MAX_PITCH_PX, (width - 2 * roomX) / (2 * reachX), (height - 2 * ROOM_Y_PX) / (2 * reachY)));
   const scale = Math.min(MAX_MARK_SCALE, Math.max(MIN_MARK_SCALE, pitch / MARK_PITCH_PX));
   const dots = pitch / MARK_PITCH_PX < MIN_MARK_SCALE;
   const groundPad = (dots ? DOT_HALF_PX : MEMBER_HALF_PX) * scale + GROUND_AIR_PX;
-  const centreX = (minX + maxX) / 2;
-  const centreY = (minY + maxY) / 2;
+  const centreX = hubPack.x;
+  const centreY = hubPack.y;
   const toX = (units: number) => width / 2 + (units - centreX) * pitch;
   const toY = (units: number) => height / 2 + (units - centreY) * pitch;
 

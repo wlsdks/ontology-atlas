@@ -1,11 +1,11 @@
-import { memo, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
 
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-constellation';
 import { useReadingMotion } from '@/shared/ui/marks/ontology-reading/use-reading-motion';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
-import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
+import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneBridge, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
 
 /** A picture to draw, named so that a new name plays it again while the same name only updates it. */
 export interface DoorSceneSpec {
@@ -119,10 +119,10 @@ export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
     }, CUT_OFF_MS);
     return () => window.clearTimeout(timer);
   }, [entering.generation, entering.grown]);
-  /* The arriving layer says once whether it drew islands, so its exit can draw them back in. */
-  const markIslands = (generation: number) => (islands: boolean) => {
+  /* The arriving layer says once whether it drew islands, so its exit can draw them back in. Stable, so the memoised layers do not redraw on a swap. */
+  const markIslands = useCallback((generation: number, islands: boolean) => {
     setLayers((current) => (current.some((layer) => layer.generation === generation && layer.islands !== islands) ? current.map((layer) => (layer.generation === generation ? { ...layer, islands } : layer)) : current));
-  };
+  }, []);
 
   return (
     <div
@@ -142,7 +142,7 @@ export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
                 onAnimationEnd={layer.leaving ? dropLeaving(layer.generation) : undefined}
                 className={layer.leaving ? 'motion-door-stage-layer-out absolute inset-0' : 'absolute inset-0'}
               >
-                <SceneLayer compose={layer.spec.compose} width={box.width} height={box.height} reducedMotion={reducedMotion} onIslands={markIslands(layer.generation)} />
+                <SceneLayer compose={layer.spec.compose} width={box.width} height={box.height} reducedMotion={reducedMotion} generation={layer.generation} onIslands={markIslands} />
               </div>
             ))
           : null}
@@ -157,19 +157,21 @@ const SceneLayer = memo(function SceneLayer({
   width,
   height,
   reducedMotion,
+  generation,
   onIslands,
 }: {
   compose: DoorSceneSpec['compose'];
   width: number;
   height: number;
   reducedMotion: boolean;
-  onIslands: (islands: boolean) => void;
+  generation: number;
+  onIslands: (generation: number, islands: boolean) => void;
 }) {
   const picture = useMemo(() => compose(width, height), [compose, width, height]);
   const byId = useMemo(() => new Map(picture.nodes.map((node) => [node.id, node])), [picture]);
   const viewBox = `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`;
   const islands = picture.islands !== null;
-  useEffect(() => onIslands(islands), [islands]); // eslint-disable-line react-hooks/exhaustive-deps -- the layer's own setter, fixed for its life
+  useEffect(() => onIslands(generation, islands), [onIslands, generation, islands]);
 
   return (
     <div
@@ -325,15 +327,13 @@ function SceneLine({ edge, byId }: { edge: Pick<SceneEdge, 'from' | 'to' | 'tier
   );
 }
 
-/** A mark set at its place, inside the two groups its arrival and its exit move. */
+/** A mark set at its place, inside the group its bloom moves; leaving, it rides its island's contraction. */
 function IslandMember({ node }: { node: SceneNode }) {
   const travel = cssVariables({ '--at': node.at, '--from-x': `${node.fromX.toFixed(1)}px`, '--from-y': `${node.fromY.toFixed(1)}px` });
   return (
     <g transform={`translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`}>
-      <g className="door-island-member-out" style={travel}>
-        <g className="door-island-member-in" data-scene-mark={node.shape} style={travel}>
-          <SceneMark node={node} />
-        </g>
+      <g className="door-island-member-in" data-scene-mark={node.shape} style={travel}>
+        <SceneMark node={node} />
       </g>
     </g>
   );
@@ -342,8 +342,8 @@ function IslandMember({ node }: { node: SceneNode }) {
 /**
  * A folder's islands: each disc with its domain and members travels out of the hub, the members
  * bloom out of their domain in spiral order, and the bridges, spokes, relations, specks and names
- * fade in last. Leaving, members draw back into their domain and islands into the hub, which never
- * moves. O(n + e) elements, each animated by CSS alone.
+ * fade in last. Leaving, each island shrinks into its domain mark as it draws into the hub, which
+ * never moves: one animation per island, not per member. O(n + e) elements, CSS alone.
  */
 function IslandArrival({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMap<string, SceneNode> }) {
   const { islands, bridges, lateAt, alert } = picture.islands!;
@@ -352,17 +352,7 @@ function IslandArrival({ picture, byId }: { picture: ScenePicture; byId: Readonl
   return (
     <>
       <g className="door-island-late" style={late}>
-        {bridges.map((bridge) => (
-          <path
-            key={bridge.id}
-            data-bridge={bridge.straight ? 'straight' : 'curve'}
-            d={bridge.path}
-            fill="none"
-            stroke={bridge.straight ? 'var(--door-stage-edge-main)' : 'var(--door-stage-edge)'}
-            strokeWidth={bridge.width.toFixed(2)}
-            strokeLinecap="round"
-          />
-        ))}
+        <IslandBridges bridges={bridges.filter((bridge) => !bridge.straight)} />
         {picture.edges.map((edge) => (
           <SceneLine key={`${edge.from}-${edge.to}`} edge={edge} byId={byId} />
         ))}
@@ -370,6 +360,10 @@ function IslandArrival({ picture, byId }: { picture: ScenePicture; byId: Readonl
       {islands.map((island) => (
         <IslandDisc key={island.id} island={island} byId={byId} late={late} />
       ))}
+      {/* Over the grounds, so a bridge visibly enters both discs instead of reading as a stray dash. */}
+      <g className="door-island-late" style={late}>
+        <IslandBridges bridges={bridges.filter((bridge) => bridge.straight)} />
+      </g>
       {hub ? (
         <g transform={`translate(${hub.x.toFixed(1)} ${hub.y.toFixed(1)})`}>
           <g className="door-island-hub" data-scene-mark={hub.shape}>
@@ -380,6 +374,20 @@ function IslandArrival({ picture, byId }: { picture: ScenePicture; byId: Readonl
       {alert ? <circle data-scene-alert="" cx={alert.x.toFixed(1)} cy={alert.y.toFixed(1)} r={4.5 * picture.scale} fill="var(--color-status-warning)" stroke="var(--door-stage-surface)" strokeWidth="2" /> : null}
     </>
   );
+}
+
+function IslandBridges({ bridges }: { bridges: readonly SceneBridge[] }) {
+  return bridges.map((bridge) => (
+    <path
+      key={bridge.id}
+      data-bridge={bridge.straight ? 'straight' : 'curve'}
+      d={bridge.path}
+      fill="none"
+      stroke={bridge.straight ? 'var(--door-stage-edge-main)' : 'var(--door-stage-edge)'}
+      strokeWidth={bridge.width.toFixed(2)}
+      strokeLinecap="round"
+    />
+  ));
 }
 
 function IslandDisc({ island, byId, late }: { island: SceneIsland; byId: ReadonlyMap<string, SceneNode>; late: CSSProperties }) {

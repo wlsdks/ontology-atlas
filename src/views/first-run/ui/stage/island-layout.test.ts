@@ -173,6 +173,16 @@ describe('islandScene', () => {
     expect(layout.hubDisc.members.length).toBeGreaterThan(0);
   });
 
+  it('stands the hub at the box centre whatever the islands, so swapping pictures never shows two hubs', () => {
+    for (const make of [pictures.dogfood, pictures.nine, pictures.bare]) {
+      for (const [width, height] of [[456, 488], [928, 668], [1816, 1208]]) {
+        const layout = islandScene(make(), width, height, HUB_HALF_PX);
+        expect(layout.hubX).toBeCloseTo(width / 2, 6);
+        expect(layout.hubY).toBeCloseTo(height / 2, 6);
+      }
+    }
+  });
+
   it('is the same layout for the same picture', () => {
     const one = islandScene(pictures.dogfood(), 928, 668, HUB_HALF_PX);
     const other = islandScene(pictures.dogfood(), 928, 668, HUB_HALF_PX);

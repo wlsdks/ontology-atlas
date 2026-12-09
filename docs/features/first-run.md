@@ -15,11 +15,14 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 **The left pane (about 520px)** holds the commands:
 
 - the mascot and "Ontology Atlas", then the headline and a one-line sub;
-- **Open**: help, and Browse (⌘O), over up to five recent folders. Each row is
-  one button: the kind's mark, the name, and its concept and document counts,
-  last opening and kind. Arrow keys move between rows, and the active row shows
-  the ↵ hint and its remove mark. Folders that are gone gather in one quiet
-  group, as before;
+- **Open**: help over up to five recent folders. Each row is one button on one
+  grid: the kind's mark, the name with its kind word, the folder that holds it
+  (the part that tells two namesakes apart in brighter ink), a concept count
+  ("—" when not counted) and the last opening, or the ↵ hint and remove mark on
+  the active row. A folder Atlas could not check carries an amber dot on its
+  mark and no warning line, so every row keeps one height. Arrow keys move
+  between rows. Under them one row holds "Open another folder…" (⌘O) and, when
+  some are gone, "{n} not found · Clean up", which opens the same review;
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
   3. Code picks the project and confirms `<project>/atlas` (below). FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
@@ -27,18 +30,24 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   returns focus to the card that led there;
 - Merged, which needs no folder, and one trust sentence.
 
-**The right stage** draws the active row's last map: the project hexagon at
-the centre, the labelled domains around it, and the capabilities and elements
-beyond them, in the map's four kind shapes. A legend counts each kind; the
-counts add up to the folder's concepts. Pointing at another row, or focusing
-it, swaps the map: the old one recedes while the new one gathers out of the
-hub. Then one light walks the relations. A small folder sits small in the
-centre. Under reduced motion the stage is the finished still frame.
+**The right stage** draws the active row's last map as domain islands: the
+project hexagon at the centre, each domain on a disc sized by how many concepts
+it holds, its capabilities and elements in a spiral round it, and the concepts
+the picture did not keep stippled on the disc. Discs pack round the hub near the
+domains they relate to; relations between domains are bridges, and when every
+disc touches the hub, spokes join them to it. A legend counts each kind, and a
+large folder says how much of it is drawn ("200 of 606 drawn"). Pointing at
+another row, or focusing it, swaps the map: the old islands draw back into the
+hub while the new ones travel out of it and their members bloom; the hub never
+moves. A folder with no concepts shows the hub and three dashed places; one
+Atlas could not reach, a dashed hub and "Couldn't reach this folder · opening it
+checks again". Under reduced motion the new map crossfades over the old.
 
 The picture comes from the folder's recent record (decision
 `docs/records/decisions/2026-12-08-door-map-stage-ac0460f3-1745-4696-ae7b-4a80410ee467.md`).
-It is written with the counts at each read, at most 200 concepts and 300
-relations, under 4 KB. It is dropped when the folder leaves the list. A record
+It is written with the counts at each read, at most 200 concepts shared round
+robin across the domains so each draws some, 300 relations and each domain's
+total, under 4 KB. It is dropped when the folder leaves the list. A record
 from before it shows the legend's kinds, a dimmed placeholder and a note that
 the map shows after one more opening, never an error. Such a record names no last-map date. While the
 list is still checking which folders open, or when every known folder is gone,
