@@ -21,7 +21,6 @@ export const MAP_SUMMARY_MAX_NODES = 200;
 export const MAP_SUMMARY_MAX_EDGES = 300;
 /** First-ring domains whose totals and names are kept, the biggest first; the door draws one island each. */
 export const MAP_SUMMARY_MAX_HOLDERS = 24;
-export const MAP_SUMMARY_MAX_LABELS = MAP_SUMMARY_MAX_HOLDERS;
 export const MAP_SUMMARY_LABEL_MAX_CHARS = 24;
 /** The whole stored value as JSON, in UTF-8 bytes. */
 export const MAP_SUMMARY_MAX_BYTES = 4096;
@@ -119,9 +118,10 @@ function resolverFor(concepts: readonly Concept[]): (ref: string) => number {
   };
 }
 
-function shortLabel(title: string): string {
-  const characters = Array.from(title.trim());
-  return characters.length <= MAP_SUMMARY_LABEL_MAX_CHARS ? characters.join("") : `${characters.slice(0, MAP_SUMMARY_LABEL_MAX_CHARS - 1).join("")}…`;
+/** A title as a name: control and format characters dropped, at most `max` characters, cut with an ellipsis. */
+function shortLabel(title: string, max: number): string {
+  const characters = Array.from(title.replace(/[\p{Cc}\p{Cf}]/gu, "").trim());
+  return characters.length <= max ? characters.join("") : `${characters.slice(0, max - 1).join("")}…`;
 }
 
 function packBytes(bytes: readonly number[]): string {
@@ -139,12 +139,13 @@ function unpackBytes(packed: string): number[] | null {
 }
 
 /**
- * The concepts drawn, at most `MAP_SUMMARY_MAX_NODES`: the hub, the whole first ring, then one
- * concept from each first-ring holder's subtree in turn, breadth-first inside it, so a cap leaves
- * every domain some members rather than letting the first ones take the budget. A parent is always
- * kept before its child. O(n) over the concepts.
+ * The concepts drawn, at most `MAP_SUMMARY_MAX_NODES`: the hub, the holders (the first-ring
+ * domains the door draws as islands), the rest of the first ring, then one concept from each
+ * holder's subtree in turn, breadth-first inside it, so a cap leaves every island some members
+ * rather than letting the first ones take the budget; what is left goes round the rest of the
+ * first ring the same way. A parent is always kept before its child. O(n) over the concepts.
  */
-function keepRoundRobin(hub: number, firstRing: readonly number[], children: readonly number[][]): number[] {
+function keepRoundRobin(hub: number, holders: readonly number[], firstRing: readonly number[], children: readonly number[][]): number[] {
   const kept: number[] = [];
   const isKept = new Uint8Array(children.length);
   const keep = (index: number) => {
@@ -154,18 +155,24 @@ function keepRoundRobin(hub: number, firstRing: readonly number[], children: rea
     return true;
   };
   if (hub >= 0) keep(hub);
+  for (const index of holders) keep(index);
   for (const index of firstRing) keep(index);
-  /* One queue per first-ring concept, read from a cursor so nothing is shifted. */
-  let active = firstRing.filter((index) => isKept[index] && children[index].length > 0).map((index) => ({ queue: children[index].slice(), cursor: 0 }));
-  while (active.length > 0 && kept.length < MAP_SUMMARY_MAX_NODES) {
-    for (const holder of active) {
-      const index = holder.queue[holder.cursor];
-      holder.cursor += 1;
-      /* Pushed one by one: a spread of a huge child list overflows the call stack. */
-      if (keep(index)) for (const child of children[index]) holder.queue.push(child);
+  const takeTurns = (roots: readonly number[]) => {
+    /* One queue per root, read from a cursor so nothing is shifted. */
+    let active = roots.filter((index) => isKept[index] && children[index].length > 0).map((index) => ({ queue: children[index].slice(), cursor: 0 }));
+    while (active.length > 0 && kept.length < MAP_SUMMARY_MAX_NODES) {
+      for (const holder of active) {
+        const index = holder.queue[holder.cursor];
+        holder.cursor += 1;
+        /* Pushed one by one: a spread of a huge child list overflows the call stack. */
+        if (keep(index)) for (const child of children[index]) holder.queue.push(child);
+      }
+      active = active.filter((holder) => holder.cursor < holder.queue.length);
     }
-    active = active.filter((holder) => holder.cursor < holder.queue.length);
-  }
+  };
+  takeTurns(holders);
+  const holderSet = new Set(holders);
+  takeTurns(firstRing.filter((index) => !holderSet.has(index)));
   return kept;
 }
 
@@ -233,7 +240,15 @@ export function summarizeVaultMap(docs: ReadonlyArray<MapSummaryDoc>): VaultMapS
   top.sort((a, b) => FIRST_RING_RANK[concepts[a].kind] - FIRST_RING_RANK[concepts[b].kind] || a - b);
   const firstRing = hub >= 0 ? children[hub].slice() : top;
   if (hub >= 0) for (const index of top) firstRing.push(index);
-  const kept = keepRoundRobin(hub, firstRing, children);
+  const sizes = subtreeSizes(firstRing, children);
+  /* The biggest first-ring domains, in first-ring order: the islands the door will draw. */
+  const ringOrder = new Map(firstRing.map((index, position) => [index, position]));
+  const holders = firstRing
+    .filter((index) => concepts[index].kind === "domain")
+    .sort((a, b) => sizes[b] - sizes[a] || ringOrder.get(a)! - ringOrder.get(b)!)
+    .slice(0, MAP_SUMMARY_MAX_HOLDERS)
+    .sort((a, b) => ringOrder.get(a)! - ringOrder.get(b)!);
+  const kept = keepRoundRobin(hub, holders, firstRing, children);
   const keptAt = new Map<number, number>();
   kept.forEach((index, position) => keptAt.set(index, position));
 
@@ -259,16 +274,36 @@ export function summarizeVaultMap(docs: ReadonlyArray<MapSummaryDoc>): VaultMapS
     }
   });
 
-  const sizes = subtreeSizes(firstRing, children);
-  const holders = firstRing
-    .filter((index) => concepts[index].kind === "domain" && keptAt.has(index))
-    .sort((a, b) => sizes[b] - sizes[a] || keptAt.get(a)! - keptAt.get(b)!)
-    .slice(0, MAP_SUMMARY_MAX_HOLDERS)
-    .sort((a, b) => keptAt.get(a)! - keptAt.get(b)!);
   const held: [number, number][] = holders.map((index) => [keptAt.get(index)!, sizes[index]]);
-  const labels: [number, string][] = holders.map((index) => [keptAt.get(index)!, shortLabel(concepts[index].title)]);
+  const labels: [number, string][] = holders.map((index) => [keptAt.get(index)!, shortLabel(concepts[index].title, MAP_SUMMARY_LABEL_MAX_CHARS)]);
 
-  return { format: MAP_SUMMARY_FORMAT, counts, nodes: packBytes(nodeBytes), edges: packBytes(edgeBytes), tree, labels, held };
+  return withinBytes({ format: MAP_SUMMARY_FORMAT, counts, nodes: packBytes(nodeBytes), edges: packBytes(edgeBytes), tree, labels, held }, holders.map((index) => concepts[index].title));
+}
+
+function summaryBytes(summary: VaultMapSummary): number {
+  return new TextEncoder().encode(JSON.stringify(summary)).length;
+}
+
+/** Each step down the names may take before relations are dropped to keep the record in its bytes. */
+const LABEL_STEPS = [16, 10, 6];
+
+/**
+ * The summary inside `MAP_SUMMARY_MAX_BYTES`: names shorten first, then relations go from the end,
+ * then names go. The tree and the totals always stay; they alone fit with room to spare.
+ */
+function withinBytes(summary: VaultMapSummary, titles: readonly string[]): VaultMapSummary {
+  let fitted = summary;
+  for (const chars of LABEL_STEPS) {
+    if (summaryBytes(fitted) <= MAP_SUMMARY_MAX_BYTES) return fitted;
+    fitted = { ...fitted, labels: fitted.labels.map(([index], at) => [index, shortLabel(titles[at], chars)]) };
+  }
+  const edgeBytes = unpackBytes(fitted.edges) ?? [];
+  let edgeCount = edgeBytes.length / 2;
+  while (summaryBytes(fitted) > MAP_SUMMARY_MAX_BYTES && edgeCount > fitted.tree) {
+    edgeCount = Math.max(fitted.tree, edgeCount - 20);
+    fitted = { ...fitted, edges: packBytes(edgeBytes.slice(0, edgeCount * 2)) };
+  }
+  return summaryBytes(fitted) <= MAP_SUMMARY_MAX_BYTES ? fitted : { ...fitted, labels: [] };
 }
 
 function isCount(value: unknown): value is number {

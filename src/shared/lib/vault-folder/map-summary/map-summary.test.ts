@@ -6,7 +6,6 @@ import {
   MAP_SUMMARY_MAX_BYTES,
   MAP_SUMMARY_MAX_EDGES,
   MAP_SUMMARY_MAX_HOLDERS,
-  MAP_SUMMARY_MAX_LABELS,
   MAP_SUMMARY_MAX_NODES,
   readVaultMapSummary,
   summarizeVaultMap,
@@ -81,7 +80,7 @@ describe("summarizeVaultMap", () => {
     const picture = readVaultMapSummary(summary)!;
     expect(picture.nodes).toHaveLength(MAP_SUMMARY_MAX_NODES);
     expect(picture.edges.length).toBeLessThanOrEqual(MAP_SUMMARY_MAX_EDGES);
-    expect(picture.labels.size).toBeLessThanOrEqual(MAP_SUMMARY_MAX_LABELS);
+    expect(picture.labels.size).toBeLessThanOrEqual(MAP_SUMMARY_MAX_HOLDERS);
     for (const label of picture.labels.values()) expect(Array.from(label).length).toBeLessThanOrEqual(MAP_SUMMARY_LABEL_MAX_CHARS);
     expect(byteLength(summary)).toBeLessThanOrEqual(MAP_SUMMARY_MAX_BYTES);
     // The census still counts every concept, not only the ones drawn.
@@ -130,6 +129,41 @@ describe("summarizeVaultMap", () => {
     expect(picture.held!.size).toBe(MAP_SUMMARY_MAX_HOLDERS);
     expect(Math.min(...picture.held!.values())).toBe(30 - MAP_SUMMARY_MAX_HOLDERS);
     expect([...picture.held!.keys()].every((index) => picture.labels.has(index))).toBe(true);
+  });
+
+  it("feeds the kept domains before the rest past 24 domains, so every island draws members", () => {
+    for (const domains of [60, 150]) {
+      const docs: MapSummaryDoc[] = [{ slug: "project", frontmatter: { kind: "project" } }];
+      for (let d = 0; d < domains; d += 1) {
+        const slug = `domains/d${String(d).padStart(3, "0")}`;
+        docs.push({ slug, title: `Domain ${d}`, frontmatter: { kind: "domain" } });
+        // The biggest domains sort last, so a ring-order fill would reach them last.
+        for (let m = 0; m < 5 + d * 4; m += 1) docs.push({ slug: `elements/d${d}-${m}`, frontmatter: { kind: "element", domain: slug } });
+      }
+      const picture = readVaultMapSummary(summarizeVaultMap(docs))!;
+      const drawnUnder = new Map<number, number>();
+      for (const [parent] of picture.edges.slice(0, picture.treeEdgeCount)) drawnUnder.set(parent, (drawnUnder.get(parent) ?? 0) + 1);
+      expect(picture.held!.size, `${domains} domains`).toBe(MAP_SUMMARY_MAX_HOLDERS);
+      for (const index of picture.held!.keys()) expect(drawnUnder.get(index) ?? 0, `${domains} domains, node ${index}`).toBeGreaterThan(0);
+      expect(Math.min(...picture.held!.values())).toBe(5 + (domains - MAP_SUMMARY_MAX_HOLDERS) * 4);
+    }
+  });
+
+  it("stays inside its bytes whatever the names hold, and keeps no control character in one", () => {
+    const vault = (title: (d: number) => string): MapSummaryDoc[] => {
+      const docs: MapSummaryDoc[] = [{ slug: "project", title: "P", frontmatter: { kind: "project" } }];
+      for (let d = 0; d < 40; d += 1) {
+        docs.push({ slug: `domains/d${d}`, title: title(d), frontmatter: { kind: "domain" } });
+        for (let c = 0; c < 12; c += 1) docs.push({ slug: `capabilities/d${d}-c${c}`, frontmatter: { kind: "capability", domain: `domains/d${d}`, relates: [`domains/d${(d + 1) % 40}`, `domains/d${(d + 2) % 40}`], dependencies: [`capabilities/d${(d + 3) % 40}-c${c}`] } });
+      }
+      return docs;
+    };
+    for (const title of [(d: number) => "📦".repeat(30) + d, (d: number) => "\u0001".repeat(30) + d, (d: number) => "\u200b\u0007결".repeat(30) + d]) {
+      const summary = summarizeVaultMap(vault(title));
+      expect(byteLength(summary)).toBeLessThanOrEqual(MAP_SUMMARY_MAX_BYTES);
+      expect(summary.labels.every(([, label]) => !/[\p{Cc}\p{Cf}]/u.test(label))).toBe(true);
+      expect(readVaultMapSummary(summary)!.held!.size).toBe(MAP_SUMMARY_MAX_HOLDERS);
+    }
   });
 
   it("keeps the first ring's domains before parentless capabilities when the cap binds, and names them", () => {
