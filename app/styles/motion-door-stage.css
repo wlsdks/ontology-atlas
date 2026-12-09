@@ -1,8 +1,7 @@
 @layer base {
   /*
-   * The door's map stage (`src/shared/ui/marks/folder-map-stage/`). A folder's map gathers out of
-   * its hub ring by ring inside `--motion-choreography`; the map it replaces recedes on its own
-   * `*Out` keyframe. Then one light walks the relations on the reading mark's loop (six
+   * The door's stage (`src/views/first-run/ui/stage/`): the picture it replaces recedes on its own
+   * `*Out` keyframe, and one light walks the relations on the reading mark's loop (six
    * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink. Loops run
    * only under data-reading-motion='running'; the still frame is the base style.
    */
@@ -11,14 +10,12 @@
     --stage-period: calc(var(--motion-expressive) * 6);
   }
 
-  .motion-door-stage-node,
   .motion-door-stage-ring,
   .motion-door-stage-halo {
     transform-box: fill-box;
     transform-origin: center;
   }
 
-  .motion-door-stage-edge,
   .motion-door-stage-trace {
     transform-box: fill-box;
     transform-origin: 0 50%;
@@ -54,23 +51,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .motion-door-stage-node {
-      animation:
-        motionReadingPlace var(--motion-expressive) var(--motion-ease-place) both,
-        motionReadingFade var(--motion-slow) var(--motion-ease) both;
-      animation-delay: calc(var(--motion-fast) * var(--stage-ring));
-    }
-
-    .motion-door-stage-edge {
-      animation: motionReadingDraw var(--motion-slow) var(--motion-ease) both;
-      animation-delay: calc(var(--motion-base) + var(--motion-fast) * var(--stage-ring));
-    }
-
-    .motion-door-stage-label {
-      animation: motionReadingFade var(--motion-slow) var(--motion-ease) both;
-      animation-delay: calc(var(--motion-slow) + var(--motion-fast) * var(--stage-ring));
-    }
-
     .motion-door-stage-layer-out {
       animation: motionDoorStageOut var(--motion-base) var(--motion-ease-exit) both;
     }
@@ -109,9 +89,6 @@
     }
 
     .motion-door-stage[data-reading-motion='still'] :is(
-      .motion-door-stage-node,
-      .motion-door-stage-edge,
-      .motion-door-stage-label,
       .motion-door-stage-pulse,
       .motion-door-stage-trace,
       .motion-door-stage-ring,

@@ -1,6 +1,6 @@
 import type { NewFolderPlacedKind } from './use-new-folder';
 
-/** Where a home folder is made; the same place `useJustStartVault` writes to (`vault::location`). */
+/** Where a home folder is made, as the user sees it: the folder `ensureDefaultVaultParentDir` returns (`vault::location`). */
 export const HOME_PARENT_LABEL = '~/Ontology Atlas';
 
 /** The names a new folder starts from, as `default-vault-naming` gives them: a customer's organization is not the person's own ontology. */

@@ -21,7 +21,8 @@ interface Layer {
 const LEAVING_ANIMATION = 'motionDoorStageOut';
 /** The hop the still frame leaves lit, so a reduced-motion reader sees one relation walked. */
 const STILL_HOP = 1;
-const LABEL_DROP_PX = 15;
+/** A name's box starts this far below its mark's outline. */
+const LABEL_GAP_PX = 3;
 
 function vars(values: Record<`--${string}`, string | number>): CSSProperties {
   return values as CSSProperties;
@@ -176,27 +177,20 @@ const SceneLayer = memo(function SceneLayer({
             </g>
           </g>
         ))}
-        {picture.nodes.map((node) =>
-          node.label ? (
-            <text
-              key={`label-${node.id}`}
-              className={`door-scene-label ${node.hub ? 'text-body-lg font-[var(--font-weight-strong)]' : node.shape === 'domain' || node.shape === 'unit' ? 'text-body' : 'text-label'}`}
-              style={vars({ '--at': node.at + 2 })}
-              x={node.x.toFixed(1)}
-              y={(node.y + node.halfHeight + LABEL_DROP_PX).toFixed(1)}
-              textAnchor="middle"
-              fill={node.hub ? 'var(--color-text-primary)' : node.shape === 'domain' || node.shape === 'unit' ? 'var(--color-text-secondary)' : 'var(--color-text-tertiary)'}
-              stroke="var(--door-stage-surface)"
-              strokeWidth="5"
-              strokeLinejoin="round"
-              paintOrder="stroke"
-            >
-              {node.label}
-            </text>
-          ) : null,
-        )}
       </svg>
       <SceneLight picture={picture} byId={byId} />
+      {/* Above the light, each on the stage's surface, so no relation or trace runs through a name. */}
+      {picture.nodes.map((node) =>
+        node.label ? (
+          <span
+            key={`label-${node.id}`}
+            className={`door-scene-label absolute -translate-x-1/2 whitespace-nowrap rounded-chip bg-[color:var(--door-stage-surface)] px-1 ${node.hub ? 'text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]' : node.shape === 'domain' || node.shape === 'unit' ? 'text-body text-[color:var(--color-text-secondary)]' : 'text-label text-[color:var(--color-text-tertiary)]'}`}
+            style={{ ...vars({ '--at': node.at + 2 }), left: `${node.x.toFixed(1)}px`, top: `${(node.y + node.halfHeight + LABEL_GAP_PX).toFixed(1)}px` }}
+          >
+            {node.label}
+          </span>
+        ) : null,
+      )}
     </div>
   );
 });

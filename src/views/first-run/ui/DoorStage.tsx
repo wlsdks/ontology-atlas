@@ -6,11 +6,11 @@ import { displayFolderPath, recentVaultRowKey } from '@/features/vault-switch';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { MAP_SUMMARY_KINDS, readVaultMapSummary, type MapSummaryKind } from '@/shared/lib/vault-folder/map-summary/map-summary';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
-import { StageKindMark } from '@/shared/ui/marks/folder-map-stage/stage-kind-mark';
 import { ORGANIZATION_GLYPH_TYPES, OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
 import type { DoorStarter } from './DoorStarterCards';
 import { codeScene, emptyScene, exampleScene, organizationScene, placeholderScene, summaryScene, type OrganizationNames } from './stage/door-scene';
+import { StageKindMark } from './stage/StageKindMark';
 import { DoorScene, type DoorSceneSpec } from './stage/DoorScene';
 
 const EXAMPLE_PROJECT = 'shop';

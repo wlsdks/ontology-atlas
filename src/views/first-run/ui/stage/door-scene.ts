@@ -1,6 +1,7 @@
 import type { MapSummaryKind, MapSummaryPicture } from '@/shared/lib/vault-folder/map-summary/map-summary';
 import type { OrganizationType } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { lightTour } from '@/shared/ui/marks/folder-map-stage/stage-picture';
+
+import { lightTour } from './light-tour';
 
 /**
  * The door stage's pictures in pixels, pure: what is drawn, where, and when it arrives. Time is in
@@ -95,7 +96,7 @@ export interface SceneTree {
   children?: SceneTree[];
 }
 
-/** Half extents at scale 1, the map's silhouettes at the door's size (`STAGE_NODE_HALF`), and the organization map's families. */
+/** Half extents at scale 1, the map's silhouettes at the door's size, and the organization map's families. */
 const HALF: Record<SceneShape, { halfWidth: number; halfHeight: number }> = {
   project: { halfWidth: 15, halfHeight: 15 },
   domain: { halfWidth: 15, halfHeight: 9 },
