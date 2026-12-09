@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/shared/lib/cn";
-import { useSwapHeight } from "@/shared/lib/render-timing/use-presence";
-import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
-import { controlClass, Disclosure } from "@/shared/ui";
+import { StateMark } from "@/shared/ui/marks/state-mark";
+import { Disclosure } from "@/shared/ui";
+import { ConceptGlyph } from "./ConceptGlyph";
 import { gitDocumentDiff, type GitChangeEntry } from "@/shared/lib/git/tauri-git";
 import { parseUnifiedDiff, type AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
 
@@ -13,146 +13,106 @@ export interface ChangedDocument {
   entry: GitChangeEntry;
   label: string;
   kind: string | null;
+  /** The concept's node id, when the document carries one the graph knows. */
+  id?: string | null;
 }
 
 /**
- * The uncommitted changes read as documents, since a person judges whether meaning changed:
- * a header naming the concept, a chip strip of changed documents, and the whole document in
- * the reading face with changed lines marked in place.
+ * One uncommitted document read whole: its name, kind and state, where it lives and how much
+ * changed, with the discard door on the header's right; the document follows in the reading
+ * face with changed lines marked in place. The timeline's rows choose which document; the caller
+ * keys this pane by path, or an armed discard confirm would re-aim at another document.
  */
 export function PendingDocumentPane({
   t,
   vaultPath,
-  documents,
-  others,
-  summary,
+  document,
+  kindLabel,
+  stale,
   hunks,
   hunksTooLarge,
-  selectedPath,
-  setSelectedPath,
   stagedOutsideCount,
   discard,
+  below = null,
 }: {
   t: Translator;
   vaultPath: string | null;
-  documents: readonly ChangedDocument[];
-  /** Files that carry no concept (`.gitignore`, config): committed too, listed after the documents. */
-  others: readonly GitChangeEntry[];
-  summary: string;
+  document: ChangedDocument | null;
+  kindLabel: (kind: string) => string;
+  stale: boolean;
   hunks: readonly AtlasGitDiffFile[];
   hunksTooLarge: boolean;
-  selectedPath: string | null;
-  setSelectedPath: (path: string | null) => void;
   stagedOutsideCount: number;
   discard: (document: ChangedDocument) => React.ReactNode;
+  /** The document's own history, under the reader. */
+  below?: React.ReactNode;
 }) {
-  const all = useMemo<ChangedDocument[]>(
-    () => [
-      ...documents,
-      ...others.map((entry) => ({ entry, label: fileName(entry.path), kind: null })),
-    ],
-    [documents, others],
-  );
-  // Opens on the first document whose lines changed; a new document has nothing to mark.
-  const fallbackPath =
-    all.find((doc) => (hunks.find((h) => h.path === doc.entry.path)?.lines.length ?? 0) > 0)?.entry.path ??
-    all[0]?.entry.path ??
-    null;
-  const shownPath = selectedPath && all.some((doc) => doc.entry.path === selectedPath) ? selectedPath : fallbackPath;
-  const shown = all.find((doc) => doc.entry.path === shownPath) ?? null;
-
-  const group = useRovingRadioGroup({
-    value: shownPath,
-    values: all.map((doc) => doc.entry.path),
-    onChange: (path) => setSelectedPath(path),
-  });
-
-  const showChips = all.length > 1;
-  const { hostRef: headerRef, capture: captureHeaderHeight } = useSwapHeight(showChips);
-  // Adjusted during render: the previous height is only measurable before the chips mount or leave.
-  const [seenChips, setSeenChips] = useState(showChips);
-  if (showChips !== seenChips) {
-    captureHeaderHeight();
-    setSeenChips(showChips);
-  }
-
+  if (!document) return null;
+  const { entry, label, kind } = document;
+  const hunk = hunks.find((h) => h.path === entry.path) ?? null;
+  const isDocument = Boolean(kind);
+  const door = discard(document);
   return (
     <div data-testid="atlas-git-pending-pane" className="flex min-h-0 flex-1 flex-col">
       <header
-        ref={headerRef}
         data-testid="atlas-git-change-groups"
-        className="flex flex-none flex-col gap-3 overflow-hidden border-b border-[color:var(--color-divider)] px-4 py-4"
+        className="git-fade-in grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-4 pt-5 pb-3.5"
       >
-        <p className="flex flex-wrap items-baseline gap-x-2 text-label text-[color:var(--color-text-secondary)]">
-          <span>{summary}</span>
+        <h2 className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 text-display leading-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+          {kind ? <ConceptGlyph kind={kind} size={20} recent stale={stale} /> : null}
+          <span className={cn("min-w-0 truncate", !kind && "font-mono")}>{label}</span>
+        </h2>
+        {door ? (
+          <div className="col-start-2 row-start-1 justify-self-end has-[[data-testid=atlas-git-discard-step]]:col-span-2 has-[[data-testid=atlas-git-discard-step]]:col-start-1 has-[[data-testid=atlas-git-discard-step]]:row-start-3 has-[[data-testid=atlas-git-discard-step]]:justify-self-stretch">
+            {door}
+          </div>
+        ) : null}
+        <p className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+          {kind ? <span className="text-[color:var(--color-text-secondary)]">{kindLabel(kind)}</span> : null}
+          <span className={cn(TAG, "border-transparent bg-[color:var(--color-overlay-2)]")}>
+            <StateMark shape="hollow" size={11} />
+            {t(statusKey(entry.status, isDocument))} · {t("track.editedState")}
+          </span>
+          <span className="min-w-0 font-mono break-all">{entry.path}</span>
+          {entry.renamedFrom ? (
+            <span className="min-w-0 break-all">{t("docReaderRenamedFrom", { path: entry.renamedFrom })}</span>
+          ) : null}
+          {hunk ? (
+            <span className="font-mono tabular-nums">
+              <span className="text-[color:var(--color-success-text-a90)]">{`+${hunk.added}`}</span>{" "}
+              <span className="text-[color:var(--color-danger-text)]">{`−${hunk.removed}`}</span>
+            </span>
+          ) : null}
+          {stale ? (
+            <span
+              data-testid="atlas-git-stale-tag"
+              className={cn(TAG, "border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a08)] text-[color:var(--color-amber-source-text-a95)]")}
+            >
+              {t("track.reader.stale")}
+            </span>
+          ) : null}
           {stagedOutsideCount > 0 ? (
             <span className="text-caption text-[color:var(--color-text-quaternary)]">
               {t("stagedOutsideNotice", { count: stagedOutsideCount })}
             </span>
           ) : null}
         </p>
-        {showChips ? (
-          <div {...group.groupProps} aria-label={t("changedDocsAria")} className="git-fade-in flex flex-wrap gap-1.5">
-            {all.map((doc, index) => (
-              <button
-                key={doc.entry.path}
-                {...group.itemProps(index)}
-                type="button"
-                data-testid="atlas-git-change-row"
-                title={doc.entry.path}
-                className={controlClass({
-                  shape: "chip",
-                  size: "md",
-                  tone: "secondary",
-                  active: shownPath === doc.entry.path,
-                  hoverInk: "strong",
-                  hoverBorder: "strong",
-                  className: cn(shownPath !== doc.entry.path && "border-[color:var(--color-border-soft)]"),
-                })}
-              >
-                <StatusGlyph status={doc.entry.status} />
-                {doc.kind ? <OntologyMapKindGlyph kind={doc.kind} size={12} /> : null}
-                <span className={cn(!doc.kind && "font-mono")}>{doc.label}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
       </header>
-
-      {shown ? (
-        <div className="flex min-h-0 flex-1 flex-col">
-          {/*
-           * The door rides in the reader's header. Keyed by document, or an armed confirm
-           * would survive a chip change and re-aim at another document.
-           */}
-          <DocumentChangeReader
-            key={shown.entry.path}
-            t={t}
-            vaultPath={vaultPath}
-            document={shown}
-            fallback={hunks.find((h) => h.path === shown.entry.path) ?? null}
-            fallbackTooLarge={hunksTooLarge}
-            action={discard(shown)}
-          />
-        </div>
-      ) : null}
+      <DocumentChangeReader
+        t={t}
+        vaultPath={vaultPath}
+        document={document}
+        fallback={hunk}
+        fallbackTooLarge={hunksTooLarge}
+        bare
+      />
+      {below}
     </div>
   );
 }
 
-/** `+` new · `~` edited · `−` deleted · `→` renamed. */
-function StatusGlyph({ status }: { status: string }) {
-  const glyph = status === "added" ? "+" : status === "deleted" ? "−" : status === "renamed" ? "→" : "~";
-  return (
-    <span aria-hidden className="font-mono text-caption text-[color:var(--color-text-quaternary)]">
-      {glyph}
-    </span>
-  );
-}
-
-function fileName(path: string): string {
-  return path.split("/").pop() ?? path;
-}
+const TAG =
+  "inline-flex h-5 items-center gap-1.5 rounded-[var(--radius-micro)] border border-[color:var(--color-border-strong)] px-1.5 whitespace-nowrap text-[color:var(--color-text-secondary)]";
 
 /**
  * One document, whole, in the reading face: each source line is one block, added lines on
@@ -169,6 +129,7 @@ export function DocumentChangeReader({
   source,
   action = null,
   heading = null,
+  bare = false,
 }: {
   t: Translator;
   vaultPath: string | null;
@@ -178,6 +139,8 @@ export function DocumentChangeReader({
   source?: string;
   action?: React.ReactNode;
   heading?: string | null;
+  /** The caller draws the header; only the document is drawn here. */
+  bare?: boolean;
 }) {
   const { entry, label, kind } = document;
   // `undefined` = not read yet, `null` = unavailable (no folder, no bridge, a refused read).
@@ -240,7 +203,7 @@ export function DocumentChangeReader({
         the door's right edge is the text's right edge.
       */}
       <div className="flex w-full max-w-[var(--measure-doc-column)] flex-col gap-4">
-      <header className="flex flex-none flex-col gap-1">
+      {bare ? null : <header className="flex flex-none flex-col gap-1">
         {heading ? (
           <h3 className="text-label text-[color:var(--color-text-tertiary)]">{heading}</h3>
         ) : (
@@ -268,7 +231,7 @@ export function DocumentChangeReader({
 
         </p>
         {action ? <div className="mt-1 flex w-full flex-none flex-col">{action}</div> : null}
-      </header>
+      </header>}
 
       {lines.length === 0 && (whole !== undefined || !vaultPath) ? (
         <p className="text-label leading-prose text-[color:var(--color-text-quaternary)]">
