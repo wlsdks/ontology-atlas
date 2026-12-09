@@ -5,7 +5,7 @@
 
 /** An agent reaches both MCP calls below once the app has connected it; no terminal is involved. */
 const MCP_CALL_HINT =
-  'An agent connected to the ontology-atlas MCP server makes this call; the Ontology Atlas app connects one under Agents > MCP.';
+  'An agent connected to the ontology-atlas MCP server makes this call; the Ontology Atlas app connects one from Agents, with Connect in the agent\'s MCP column.';
 
 /** Checks this mirror does not run (frontmatter validation, meaning assessment), named so the list never reads as complete. */
 export const UNAVAILABLE_CHECKS = [

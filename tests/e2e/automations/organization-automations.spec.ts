@@ -83,8 +83,10 @@ test("an organization folder's Automations shows its block automations and adds 
   // A folder that holds an automation draws no ready-made one, so the re-read after the add asks for none.
   expect(readyMadeReads).toBe(1);
   expect(adds).toHaveLength(1);
-  expect(Object.keys(adds[0]!).sort()).toEqual(["name", "rootPath"]);
+  // The page names the automation and the app's language; the text is Rust's.
+  expect(Object.keys(adds[0]!).sort()).toEqual(["locale", "name", "rootPath"]);
   expect(adds[0]!.name).toBe("after-a-meeting");
+  expect(adds[0]!.locale).toBe("en");
 
   const rows = page.getByTestId("organization-automation-row");
   await expect(rows).toHaveCount(2);

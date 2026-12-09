@@ -12,7 +12,7 @@ const TYPED_LOCALE_KEY = /^(?:display|summary_[a-z][a-z0-9-]*)_[a-z]{2}\s*:/;
 const QUOTED_EVIDENCE_COORDINATE = /^\s*-\s*Focused test:\s*(`[^`\n]+#[^`\n]+`)\s*$/;
 
 /** The starter vault in a reader's language; `en/` beside it is the English source. */
-const LOCALE_TEMPLATE = /^templates\/starter-vault\/(?!en\/)[a-z]{2}\//;
+const LOCALE_TEMPLATE = /^templates\/(?:starter-vault|organization)\/(?!en\/)[a-z]{2}\//;
 
 /** Guide chapters in the reader's language, beside the English vault source in `docs/guide/`. */
 const LOCALIZED_GUIDE = /^docs-i18n\/guide\/(?:ko|ja|zh)\/[a-z0-9-]+\.md$/;
