@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
 import { useMediaQuery } from "@/shared/lib/use-media-query";
-import { EXIT_TRANSITION, MOTION } from "@/shared/motion";
 import { cn } from "@/shared/lib/cn";
 import type { DomainCompositionRow } from "../model/domain-composition";
 import type { ProjectToCheck } from "../model/project-to-check";
@@ -19,6 +17,7 @@ import { ToCheckList } from "./now/ToCheckList";
 import { ChangedDots } from "./now/ChangedDots";
 import { CapabilityInspector } from "./now/CapabilityInspector";
 import { FoldInspector, type FoldedGroup } from "./now/FoldInspector";
+import { InspectorSeat } from "./now/InspectorSeat";
 import { useCompositionFrame, useRemScale } from "./composition/use-composition-frame";
 
 /** Between the map and the relations band below it, in px at a 16px root (`gap-3`). */
@@ -27,16 +26,6 @@ const BAND_GAP_PX = 12;
 /** Window heights at which the side lists show more rows. */
 const TALL_QUERY = "(min-height: 880px)";
 const TALLEST_QUERY = "(min-height: 1300px)";
-
-/** The exiting inspector stays drawn while it leaves, but takes no input. */
-function LeavingInert({ children }: { children: ReactNode }) {
-  const present = useIsPresent();
-  return (
-    <div inert={!present} className={present ? undefined : "pointer-events-none"}>
-      {children}
-    </div>
-  );
-}
 
 /**
  * The map's layout beside the relations band (`pairCount` null when no band is drawn): the band lists
@@ -83,8 +72,8 @@ function foldOf(layout: CompositionLayout, id: string, looseTitle: string): { co
 
 /**
  * The map of concept tiles over the band of relations between domains, beside what to check and
- * what changed. Selecting a tile seats its capability's inspector at the top of the right column;
- * hovering a row lifts its tile and hovering a tile lifts its row.
+ * what changed. Selecting a tile lays its capability's inspector over the top of the right column,
+ * which stays where it stands; hovering a row lifts its tile and hovering a tile lifts its row.
  */
 export function ProjectOverviewBody({
   domains,
@@ -212,59 +201,11 @@ export function ProjectOverviewBody({
         </section>
         {bandShown ? <DomainRelationsBand relations={relations} rows={bandRows} arrivalIndex={layout.blocks.length} /> : null}
       </div>
-      <div data-testid="project-detail-now" className="grid min-w-0 grid-cols-1 content-start gap-7 @max-[50rem]/project-page:grid-cols-2">
-        {/* The leaving inspector fades where it stands before the list below rises, so the two never overlap. */}
-        <AnimatePresence initial={false} mode="wait">
-          {selectedCell && selectedDomain ? (
-            <motion.div
-              key={selectedCell.id}
-              className="min-w-0 @max-[50rem]/project-page:col-span-2"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, transition: EXIT_TRANSITION }}
-              transition={MOTION.base}
-            >
-              <LeavingInert>
-                <CapabilityInspector
-                  cell={selectedCell}
-                  domainTitle={selectedDomain.title}
-                  drift={inspectorDrift(selectedCell.capabilityId)}
-                  recent={selectedCell.capabilityId !== null && marks.changedIds.has(selectedCell.capabilityId)}
-                  path={selectedCell.docSlug === null ? null : (pathByDocument.get(selectedCell.docSlug) ?? null)}
-                  recentElementIds={marks.changedIds}
-                  highlightedElementId={highlightedElementId}
-                  onHighlightElement={setHighlightedElementId}
-                  onClose={() => setSelectedId(null)}
-                />
-              </LeavingInert>
-            </motion.div>
-          ) : selectedFold && selectedId ? (
-            <motion.div
-              key={selectedId}
-              className="min-w-0 @max-[50rem]/project-page:col-span-2"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, transition: EXIT_TRANSITION }}
-              transition={MOTION.base}
-            >
-              <LeavingInert>
-                <FoldInspector
-                  title={selectedFold.domains > 0 ? t("foldedDomains", { count: selectedFold.domains }) : t("foldedConcepts", { count: selectedFold.concepts })}
-                  crumb={selectedFold.crumb}
-                  groups={selectedFold.groups}
-                  recentIds={marks.changedIds}
-                  onSelectCell={(cellId) => {
-                    setSelectedId(cellId);
-                    setHighlightedElementId(null);
-                  }}
-                  onClose={() => setSelectedId(null)}
-                />
-              </LeavingInert>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-        <div className={cn("min-w-0", selectionShown && "@max-[50rem]/project-page:col-span-2")}>{driftList}</div>
-        {selectionShown ? null : (
+      {/* The inspector is laid over the column's top, so selecting a tile never moves what to check below it. */}
+      <div data-testid="project-detail-now" className="relative grid min-w-0 grid-cols-1 content-start gap-7 @max-[50rem]/project-page:grid-cols-2">
+        {/* Under a selection the lists step back as the map's other tiles do, so the inspector leads. */}
+        <div className={cn("min-w-0 transition-opacity duration-[var(--motion-base)]", selectionShown && "opacity-[.42]")}>{driftList}</div>
+        <div className={cn("min-w-0 transition-opacity duration-[var(--motion-base)]", selectionShown && "opacity-[.42]")}>
           <ChangedDots
             changed={changed}
             windowDays={windowDays}
@@ -273,7 +214,36 @@ export function ProjectOverviewBody({
             linkedId={linkedId}
             onLink={setLinkedId}
           />
-        )}
+        </div>
+        <InspectorSeat subject={selectionShown ? selectedId : null}>
+          {selectedCell && selectedDomain ? (
+            <CapabilityInspector
+              key={selectedCell.id}
+              cell={selectedCell}
+              domainTitle={selectedDomain.title}
+              drift={inspectorDrift(selectedCell.capabilityId)}
+              recent={selectedCell.capabilityId !== null && marks.changedIds.has(selectedCell.capabilityId)}
+              path={selectedCell.docSlug === null ? null : (pathByDocument.get(selectedCell.docSlug) ?? null)}
+              recentElementIds={marks.changedIds}
+              highlightedElementId={highlightedElementId}
+              onHighlightElement={setHighlightedElementId}
+              onClose={() => setSelectedId(null)}
+            />
+          ) : selectedFold && selectedId ? (
+            <FoldInspector
+              key={selectedId}
+              title={selectedFold.domains > 0 ? t("foldedDomains", { count: selectedFold.domains }) : t("foldedConcepts", { count: selectedFold.concepts })}
+              crumb={selectedFold.crumb}
+              groups={selectedFold.groups}
+              recentIds={marks.changedIds}
+              onSelectCell={(cellId) => {
+                setSelectedId(cellId);
+                setHighlightedElementId(null);
+              }}
+              onClose={() => setSelectedId(null)}
+            />
+          ) : null}
+        </InspectorSeat>
       </div>
     </div>
   );

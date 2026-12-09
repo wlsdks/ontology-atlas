@@ -91,6 +91,7 @@
     "toCheckRaisedNote": "Needs a decision: “{note}”",
     "rowOpensMap": "Opens it on the map.",
     "domainStaleWords": "{count, plural, one {# capability} other {# capabilities}} with a source changed after the document",
+    "domainStaleCount": "{count} to check",
     "markStale": "Code changed",
     "markRecent": "Recent",
     "toCheckMarkRaised": "Decide",
