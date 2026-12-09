@@ -21,16 +21,7 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
-  useTranslations: () => (key: string) => {
-    if (key === 'openingLocalVaultPicker') return 'Opening local vault picker';
-    if (key === 'redirectEyebrow') return 'Local ontology store';
-    if (key === 'redirectTitle') return 'Preparing your local ontology workbench';
-    if (key === 'redirectBody') return 'Ontology Atlas opens the local store setup before any hosted page.';
-    if (key === 'redirectFilesProof') return 'Markdown files stay local';
-    if (key === 'redirectGraphProof') return 'Frontmatter becomes the graph';
-    if (key === 'redirectAgentProof') return 'Agent gate uses MCP and CLI fallback';
-    return key;
-  },
+  useTranslations: () => (key: string) => key,
 }));
 
 vi.mock('@/shared/lib/desktop-shell/desktop-shell', () => ({
@@ -67,7 +58,8 @@ describe('RootEntryPage', () => {
     const html = renderToString(<RootEntryPage search={{}} />);
 
     // Until the browser knows whether this is the installed app, only the neutral frame paints.
-    expect(html).toContain('Opening local vault picker');
+    expect(html).toContain('data-testid="root-entry-neutral-frame"');
+    expect(html).toContain('data-route-loading="true"');
   });
 
   it('shows the first-run surface in the desktop shell when no vault is loaded', async () => {
@@ -85,7 +77,7 @@ describe('RootEntryPage', () => {
     render(<RootEntryPage search={{}} />);
 
     expect(screen.queryByTestId('first-run')).not.toBeInTheDocument();
-    expect(screen.getByText('Opening local vault picker')).toBeInTheDocument();
+    expect(screen.getByTestId('root-entry-neutral-frame')).toBeEmptyDOMElement();
   });
 
   it('opens the topology hub when a vault is already loaded', async () => {

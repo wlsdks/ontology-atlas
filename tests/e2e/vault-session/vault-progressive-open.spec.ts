@@ -177,8 +177,7 @@ test("a large folder of wiki pages that arrives in parts reaches the Library wit
     replaceFixture: true,
     holdReadsUntilReleased: WIKI_UNREAD_UNTIL_CHECKED,
   });
-  // Armed at the press: the app's index.html paints the map's loading picture at every boot,
-  // before any folder is chosen, and that picture is not a map drawn for this folder.
+  // Armed at the press: what mounts before it belongs to the launch, not to this folder.
   await page.addInitScript(() => {
     const mapParts = '[data-testid="map-entry-fallback"], [data-testid="topology-command-chrome"], [data-testid="topology-map-surface"]';
     const seen = window as unknown as { mapMounted?: boolean; armMapWatch?: () => void };

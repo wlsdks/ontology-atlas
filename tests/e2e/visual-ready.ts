@@ -9,6 +9,7 @@ export async function waitForDocumentPaint(page: Page) {
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   });
   await expect(page.getByTestId('vault-route-identity-pending')).toHaveCount(0);
+  await expect(page.getByTestId('cold-start-cover')).toHaveCount(0);
   await waitForFiniteAnimations(page);
 }
 

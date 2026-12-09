@@ -19,8 +19,6 @@ import {
 /** The expected copy expanded from the catalogue — the fixture uses the same source as the gate. */
 const ROUTE_TEXT = resolveRouteText();
 const TITLES = resolveDownloadTitles();
-const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const loadingWords = (locale) => JSON.parse(fs.readFileSync(`messages/${locale}/mapEntry.json`, "utf8"));
 
 function write(root, relativePath, contents = "<!doctype html>") {
   const filePath = path.join(root, relativePath);
@@ -35,11 +33,7 @@ function makeCurrentFolders() {
   const siteDir = path.join(root, "site");
   const manifestPath = path.join(root, "manifest.json");
 
-  const pictures = DESKTOP_SMOKE_LOCALES.flatMap((locale) => {
-    const { mapComing, loadingDetail } = loadingWords(locale);
-    return [escapeHtml(mapComing), escapeHtml(loadingDetail)];
-  });
-  write(appDir, DESKTOP_SMOKE_ROOT_ENTRY, `<!doctype html><script type="module" src="/assets/index-a1.js"></script><p>${pictures.join("</p><p>")}</p>`);
+  write(appDir, DESKTOP_SMOKE_ROOT_ENTRY, '<!doctype html><div id="boot" aria-busy="true"></div><script type="module" src="/assets/index-a1.js"></script>');
   write(appDir, DESKTOP_SMOKE_THIRD_PARTY_LICENSES, "license texts");
   // The public file the code names by its address, so the app-folder check finds it named.
   write(appDir, "assets/folders-b2.js", '"/third-party-licenses.txt"');
@@ -178,7 +172,7 @@ test("desktop smoke names a missing build artifact as one to build, and drift as
     write(folders.appDir, DESKTOP_SMOKE_ROOT_ENTRY, '<!doctype html><script type="module" src="/assets/index-a1.js"></script>');
     write(folders.appDir, DESKTOP_SMOKE_THIRD_PARTY_LICENSES, "license texts");
     const drift = evaluate(folders);
-    assert.deepEqual(failing(drift), DESKTOP_SMOKE_LOCALES.map((locale) => `loading-picture:${locale}`));
+    assert.deepEqual(failing(drift), ["boot-frame"]);
     assert.equal(drift.blockerKind, "static-contract-drift");
     assert.doesNotMatch(drift.nextAction, /pnpm build/);
   } finally {

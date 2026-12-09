@@ -8,7 +8,7 @@ import { OldBrowserFolderCleanup } from '@/app-providers/providers/OldBrowserFol
 import type { AppLocale } from '@/i18n/locales';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 
-import { BootPictureRemover } from './BootPictureRemover';
+import { BootFrameRemover } from './BootFrameRemover';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
 
 function LocalizedToastProvider({ children }: { children: ReactNode }) {
@@ -24,7 +24,7 @@ function LocalizedToastProvider({ children }: { children: ReactNode }) {
 export function SiteLocaleLayout({ locale, messages }: { locale: AppLocale; messages: Record<string, unknown> }) {
   return (
     <IntlProvider locale={locale} messages={messages} timeZone="UTC">
-      <BootPictureRemover />
+      <BootFrameRemover />
       <LocaleDocumentChrome locale={locale} />
       <OldBrowserFolderCleanup />
       <MotionProvider>

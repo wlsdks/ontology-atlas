@@ -164,8 +164,7 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
     const door = page.getByTestId("first-run-open");
     await door.first().waitFor({ timeout: 25_000 });
     // From the press on, the map and its loader must never mount on the way, not even for the frame
-    // before the redirect. Armed at the press: the app's first paint is the map loader's picture, in
-    // `index.html` before any folder is chosen.
+    // before the redirect. Armed at the press: what mounts before it belongs to the launch.
     await page.evaluate(() => {
       const mapParts = '[data-testid="map-entry-fallback"], [data-testid="topology-command-chrome"], [data-testid="topology-map-surface"]';
       const seen = window as unknown as { mapMounted?: boolean };

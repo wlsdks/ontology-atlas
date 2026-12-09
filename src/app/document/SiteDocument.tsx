@@ -41,8 +41,8 @@ export interface SiteDocumentProps {
   head?: ReactNode;
   /** Script that must run in the page itself, after the boot script has chosen the language. */
   inlineScript?: string;
-  /** The loading picture an app address shows to the installed app in the workbench's place, as the HTML `index.html` holds. */
-  loadingPicture?: string;
+  /** The boot frame an app address shows to the installed app in the workbench's place, as `index.html` holds it. */
+  bootFrame?: string;
   children: ReactNode;
 }
 
@@ -62,7 +62,7 @@ const SITE_ICONS = [
  * script or stylesheet, so the policy covers everything that follows; the page's own head follows them. The
  * body's one `#root` holds what the router renders.
  */
-export function SiteDocument({ page, head, inlineScript, loadingPicture, children }: SiteDocumentProps) {
+export function SiteDocument({ page, head, inlineScript, bootFrame, children }: SiteDocumentProps) {
   const { locale, assets, bootScript, entry } = page;
   return (
     <html lang={LOCALE_META[locale].htmlLang} className="h-full overflow-x-hidden">
@@ -87,7 +87,7 @@ export function SiteDocument({ page, head, inlineScript, loadingPicture, childre
         <JsonLd data={siteEntityGraph(Object.values(LOCALE_META).map((meta) => meta.htmlLang))} />
         <div id="root" className="contents" {...(entry?.hydratesPath ? { 'data-prerendered': entry.hydratesPath } : {})}>
           {children}
-          {loadingPicture ? <div data-face="workbench" className={workbenchFaceClass(false)} dangerouslySetInnerHTML={{ __html: loadingPicture }} /> : null}
+          {bootFrame ? <div data-face="workbench" className={workbenchFaceClass(false)} dangerouslySetInnerHTML={{ __html: bootFrame }} /> : null}
         </div>
         {inlineScript ? <script dangerouslySetInnerHTML={{ __html: inlineScript }} /> : null}
         {entry ? <script id={EMBEDDED_PAGE_ID} type="application/json" dangerouslySetInnerHTML={{ __html: serializeJsonForHtml(page) }} /> : null}
