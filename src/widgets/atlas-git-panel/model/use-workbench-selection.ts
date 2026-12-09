@@ -1,10 +1,9 @@
 import { useCallback, useState } from "react";
-import type { AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
 import type { GitCommitInfo } from "@/shared/lib/git/tauri-git";
 import { HISTORY_PAGE } from "./git-workspace-read";
 import type { DocumentFollow } from "../lib/document-follow";
 
-export type WorkbenchSelection = { kind: "pending" } | { kind: "commit"; hash: string };
+export type WorkbenchSelection = { kind: "pending" } | { kind: "commit"; hash: string } | { kind: "remote" };
 
 export type FollowedStep = DocumentFollow & { hash: string };
 
@@ -15,8 +14,8 @@ export function useWorkbenchSelection({
   historyLimit,
   setHistoryLimit,
   setJumpHash,
-  diffFiles,
-  diffTooLarge,
+  hasChanges,
+  hasRemoteOnly,
 }: {
   history: readonly GitCommitInfo[];
   historyHasMore: boolean;
@@ -24,8 +23,9 @@ export function useWorkbenchSelection({
   historyLimit: number;
   setHistoryLimit: (next: number) => void;
   setJumpHash: (hash: string | null) => void;
-  diffFiles: readonly AtlasGitDiffFile[];
-  diffTooLarge: boolean;
+  hasChanges: boolean;
+  /** Commits wait on the upstream, so the remote stretch has a row to select. */
+  hasRemoteOnly: boolean;
 }) {
   const [focusedConceptId, setFocusedConceptId] = useState<string | null>(null);
   /*
@@ -63,12 +63,13 @@ export function useWorkbenchSelection({
   }, [setJumpHash]);
 
   /*
-   * Default: uncommitted changes when they have lines to compare, else the latest commit;
-   * new documents alone have none.
+   * Default: the first changed document while anything is edited, else the newest commit, so the
+   * reader is never empty. A choice whose row is gone (the remote stretch after a Pull) falls back.
    */
+  const choice = selectionChoice?.kind === "remote" && !hasRemoteOnly ? null : selectionChoice;
   const selection: WorkbenchSelection =
-    selectionChoice ??
-    (diffFiles.length > 0 || diffTooLarge
+    choice ??
+    (hasChanges
       ? { kind: "pending" }
       : history.length > 0
         ? { kind: "commit", hash: history[0].hash }

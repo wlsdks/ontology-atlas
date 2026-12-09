@@ -16,6 +16,7 @@ export function CommitDetailHeader({
   hash,
   isoTime,
   relativeTime,
+  aside = null,
 }: {
   t: CopyTranslate;
   subject: string;
@@ -24,6 +25,8 @@ export function CommitDetailHeader({
   hash: string;
   isoTime: string;
   relativeTime: string;
+  /** Where the commit lives, at the header's right. */
+  aside?: React.ReactNode;
 }) {
   const format = useFormatter();
   const { state: hashState, copy: copyHash } = useCopyFeedback();
@@ -40,15 +43,18 @@ export function CommitDetailHeader({
 
   return (
     <header className="flex flex-none flex-col gap-1.5 px-4 pt-5 pb-4">
+      <div className="flex items-start justify-between gap-4">
       <h2
         data-testid="atlas-git-detail-headline"
         title={subject}
         /* Bounded by the document column's measure, balanced so a two-line sentence does not
            leave one word alone on its second line. */
-        className="max-w-[var(--measure-doc-column)] text-balance text-hero font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
+        className="max-w-[var(--measure-doc-column)] text-balance text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
       >
         {title}
       </h2>
+      {aside ? <div className="flex-none pt-1">{aside}</div> : null}
+      </div>
       {byline ? (
         <p
           data-testid="atlas-git-detail-byline"
