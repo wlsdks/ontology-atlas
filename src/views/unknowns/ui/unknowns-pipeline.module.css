@@ -1,0 +1,447 @@
+/*
+ * The Unknowns page is composed for its own content width, never the window: an open agent dock
+ * narrows the page and the pipeline folds its bins under the field. A `var()` cannot sit in an
+ * `@container` condition, so each breakpoint is written here once.
+ */
+.page {
+  container: unknowns-page / inline-size;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.pipe {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px 300px;
+  gap: 56px;
+  align-items: start;
+}
+
+.flows {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The field */
+.fieldHead {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+  border-radius: var(--radius-chip);
+  text-align: left;
+}
+
+.fieldHead:focus-visible {
+  outline: 2px solid var(--color-indigo-focus-ring);
+  outline-offset: 2px;
+}
+
+.domains {
+  --domain-column: 156px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.domainRow {
+  display: grid;
+  grid-template-columns: var(--domain-column) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-height: 26px;
+  padding: 4px 0;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.domainName {
+  display: flex;
+  min-width: 0;
+  height: 18px;
+  align-items: center;
+  gap: 6px;
+}
+
+.clusters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  padding-top: 3px;
+}
+
+.cluster {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-micro);
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+/* The ring is an outline, so it adds no shadow and takes no layout. */
+.cluster:hover,
+.cluster[aria-pressed='true'] {
+  background: var(--color-overlay-3);
+  outline: 1px solid var(--color-border-strong);
+}
+
+.cluster:focus-visible {
+  outline: 2px solid var(--color-indigo-focus-ring);
+  outline-offset: 1px;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1.25px solid var(--color-text-quaternary);
+  border-radius: 50%;
+  transition: background-color var(--motion-base) var(--motion-ease), border-color var(--motion-base) var(--motion-ease);
+}
+
+.dot[data-dot='batch'] {
+  border-color: var(--color-indigo-accent);
+  background: var(--color-indigo-accent);
+}
+
+.dot[data-dot='aside'] {
+  border-style: dashed;
+  border-color: var(--color-text-tertiary);
+}
+
+.dot[data-dot='flying'] {
+  border-color: var(--color-indigo-accent);
+  background: radial-gradient(circle, var(--color-indigo-accent) 0 1.5px, transparent 2px);
+}
+
+.more {
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-quaternary);
+}
+
+/* The agent node */
+.node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+}
+
+.node[data-node='empty'] {
+  border-style: dashed;
+  border-color: var(--color-border-soft);
+}
+
+.tray {
+  display: flex;
+  gap: 2px;
+}
+
+.slot {
+  height: 8px;
+  min-width: 6px;
+  max-width: 16px;
+  flex: 1;
+  border-radius: var(--radius-micro);
+  background: var(--color-indigo-accent);
+  transform-origin: left center;
+}
+
+.slot[data-turn='true'] {
+  margin-left: 3px;
+}
+
+.waffle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.waffleCell {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-micro);
+  background: var(--color-overlay-3);
+}
+
+.waffleCell[data-cell='same'] {
+  border: 1px dashed var(--color-text-quaternary);
+  background: transparent;
+}
+
+.ringArc {
+  transition: stroke-dashoffset var(--motion-base) var(--motion-ease);
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metaLine {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The bins */
+.bins {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bin {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-card);
+  background: var(--color-canvas);
+  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
+}
+
+.bin[data-selected='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--color-overlay-2);
+}
+
+.bin[data-zero='true'] {
+  border-style: dashed;
+}
+
+.binHead {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--radius-micro);
+  text-align: left;
+}
+
+.binHead:focus-visible {
+  outline: 2px solid var(--color-indigo-focus-ring);
+  outline-offset: 2px;
+}
+
+.marks {
+  display: flex;
+  min-height: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 8px;
+}
+
+.mark {
+  display: inline-flex;
+}
+
+.mark[data-fresh='true'] {
+  border-radius: var(--radius-micro);
+  outline: 1px solid var(--color-indigo-accent);
+  outline-offset: 1px;
+}
+
+/* The flows */
+.outlet {
+  transition: stroke-width var(--motion-settle) var(--motion-ease-place);
+}
+
+.flightDot {
+  offset-rotate: 0deg;
+}
+
+/* A backtick span inside a recorded line */
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--color-text-secondary);
+}
+
+/* The work area: the list and the selected line */
+.work {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 440px minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 28px;
+}
+
+.list {
+  min-width: 0;
+  padding-right: 20px;
+  border-right: 1px solid var(--color-border-soft);
+}
+
+.detail {
+  min-width: 0;
+}
+
+.emptyFrame {
+  display: flex;
+  height: 260px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-card);
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .work {
+    min-height: 240px;
+  }
+
+  .list,
+  .detail {
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 24px;
+  }
+}
+
+@container unknowns-page (min-width: 1500px) {
+  .pipe {
+    grid-template-columns: minmax(0, 1fr) 280px 360px;
+    gap: 72px;
+  }
+
+  .work {
+    grid-template-columns: 520px minmax(0, 1fr);
+  }
+}
+
+@container unknowns-page (max-width: 1099.98px) {
+  .pipe {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 40px;
+  }
+
+  .domains {
+    --domain-column: 128px;
+  }
+
+  .bins {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .work {
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@container unknowns-page (max-width: 719.98px) {
+  .pipe,
+  .bins,
+  .work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list {
+    padding-right: 0;
+    border-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .domainRow {
+    animation: rowArrive var(--motion-settle) var(--motion-ease) both;
+    animation-delay: calc(var(--motion-stagger) * min(var(--row-order, 0), 8));
+  }
+
+  .slot {
+    animation: slotFill var(--motion-base) var(--motion-ease) both;
+    animation-delay: calc(var(--motion-stagger) * var(--slot-order, 0));
+  }
+
+  .mark[data-fresh='true'] {
+    animation: markSet var(--motion-settle) var(--motion-ease-place) both;
+  }
+
+  .flightDot {
+    animation: dotFlight var(--motion-expressive) var(--motion-ease) both;
+    animation-delay: calc(var(--motion-stagger) * var(--dot-order, 0));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .domainRow {
+    animation: rowArriveStill var(--motion-fast) linear both;
+  }
+
+  .dot,
+  .ringArc,
+  .outlet {
+    transition: none;
+  }
+
+  /* The field's dashed in-flight dots and the ring's count carry the work; nothing travels. */
+  .flightDot {
+    display: none;
+  }
+}
+
+@keyframes rowArrive {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@keyframes rowArriveStill {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slotFill {
+  from {
+    opacity: 0;
+    scale: 0 1;
+  }
+}
+
+@keyframes markSet {
+  from {
+    scale: 1.2;
+  }
+}
+
+@keyframes dotFlight {
+  from {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+}
