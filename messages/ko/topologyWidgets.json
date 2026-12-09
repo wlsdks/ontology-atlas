@@ -1,6 +1,9 @@
 {
   "controls": {
-    "fitViewTooltip": "지도 전체 맞추기"
+    "fitViewTooltip": "지도 전체 맞추기",
+    "fitLabel": "전체 맞추기",
+    "shortcutsLabel": "단축키",
+    "cameraGroupAriaLabel": "화면 맞춤"
   },
   "hubRail": {
     "label": "허브",

@@ -3,7 +3,12 @@ import { render, screen } from "@testing-library/react";
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
+import { IntlProvider } from "use-intl";
+import enMessages from "../../../../../messages/en.json";
 import { CHROME_STATUS_CHIP_CLASS } from "@/shared/ui/controls/chrome-chip";
+import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
+import { SearchHint } from "@/widgets/search-hint";
+import { MapCameraGroup } from "@/widgets/topology-controls";
 import { TopologyRealmChip } from "./TopologyRealmChip";
 import { TopologyPathChip } from "./TopologyPathChip";
 
@@ -50,5 +55,35 @@ describe("top chrome status chip geometry", () => {
     const chip = screen.getByTestId("topology-path-chip");
     expect(chip.className).toBe(CHROME_STATUS_CHIP_CLASS);
     expect(chip.className).not.toContain("topology-ui-scale");
+  });
+});
+
+/**
+ * One surface per job: segments sit inside their group's single border and each one says what it
+ * does in a word (or teaches its key), so no bare icon tile is left to guess.
+ */
+describe("map chrome groups", () => {
+  it("draws the command bar and the camera group as two bordered surfaces whose segments all carry a word", () => {
+    const { container } = render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <SearchHint
+          onOpenSearch={() => {}}
+          onRelayout={() => {}}
+          folderSegment={<ChromeSegment>vault</ChromeSegment>}
+          recentSegment={<ChromeSegment>Recent</ChromeSegment>}
+        />
+        <MapCameraGroup onFitView={() => {}} onOpenShortcuts={() => {}} />
+      </IntlProvider>,
+    );
+    const bordered = [...container.querySelectorAll<HTMLElement>("*")].filter((element) =>
+      element.className.includes?.("border-[color:var(--chrome-border)]"),
+    );
+    expect(bordered.map((element) => element.dataset.testid)).toEqual(["map-command-bar", "map-camera-group"]);
+    for (const segment of container.querySelectorAll<HTMLElement>("[data-chrome-segment]")) {
+      expect(segment.className, "a segment draws no border of its own").not.toContain("border-[color:var(--chrome-border)]");
+      const word = segment.querySelector("[data-chip-label]")?.textContent?.trim();
+      const key = segment.querySelector("[data-chip-kbd]")?.textContent?.trim();
+      expect(word || key, `${segment.dataset.testid ?? "a segment"} has no visible word or key`).toBeTruthy();
+    }
   });
 });

@@ -125,6 +125,8 @@ async function expectLocalOnlyTransition(
   await expect(railItem).toHaveAttribute('aria-current', 'page');
   if (view) {
     // The concept documents are the map's Documents view, opened from the map toolbar.
+    // The Documents door is the last row of the map's View menu.
+    await page.getByTestId('topology-view-3d').click();
     await page.getByTestId('map-open-documents').click();
     await expect(page.getByTestId('map-documents-panel')).toBeVisible();
   }

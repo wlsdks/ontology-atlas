@@ -201,10 +201,7 @@
     "scrollRegionLabel": "ショートカット一覧"
   },
   "hint": {
-    "relayoutAriaLabel": "自動配置",
-    "relayoutTitle": "概念のレイアウトを自動配置",
     "relayoutLabel": "自動配置",
-    "relayoutActiveLabel": "配置中",
     "expandAllAriaLabel": "すべての概念を展開",
     "expandAllTitle": "折りたたまれた概念をすべて展開し、画面に収める",
     "expandAllLabel": "すべて展開",
@@ -217,17 +214,20 @@
       "3d": "3D",
       "coupling": "神経網"
     },
-    "view3dChoiceHint": {
-      "flat": "ふつうの2Dマップ",
-      "hex": "ケイパビリティ1つにつきタイル1枚、ドメイン1つにつき区域1つ",
-      "3d": "プロジェクトを構成するものを木として表示",
-      "coupling": "関係の近い概念どうしをまとめて表示"
-    },
     "mapViewAriaLabel": "マップの表示",
     "view3dPickerHelp": "マップの表示を選びます。現在：{view}。",
     "searchAriaLabel": "概念の検索",
     "searchTitle": "概念の検索",
-    "searchLabel": "検索"
+    "searchLabel": "検索",
+    "viewLabel": "表示",
+    "viewMenuShape": "マップの形",
+    "viewMenuSets": "概念セット",
+    "viewMenuLayout": "配置",
+    "replayLabel": "作られた順に再生",
+    "replayStopLabel": "再生を止める",
+    "replayHint": "概念ができた順に描き直します",
+    "replayUnavailableHint": "再生はフラットと3Dでのみ使えます",
+    "manageSetsLabel": "概念セットを管理…"
   },
   "gestureHint": {
     "eyebrow": "マップの操作",

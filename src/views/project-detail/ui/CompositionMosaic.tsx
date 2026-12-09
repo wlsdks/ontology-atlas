@@ -275,7 +275,7 @@ function CapabilityTile({
           aria-label={[capability.title, stale ? t("compositionStaleLegend") : null, recent ? t("markRecent") : null].filter(Boolean).join(" · ")}
           aria-describedby="project-detail-capability-opens"
           title={capability.title}
-          className="min-w-0 flex-1 truncate text-body leading-body text-[color:var(--color-text-primary)] after:absolute after:inset-0 after:rounded-chip focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[color:var(--color-indigo-focus-ring)]"
+          className="min-w-0 flex-1 truncate text-body leading-body text-[color:var(--color-text-primary)] after:absolute after:inset-0 after:rounded-chip focus-visible:outline-hidden focus-visible:text-[color:var(--color-indigo-accent)] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[color:var(--color-indigo-focus-ring)]"
         >
           {capability.title}
         </Link>

@@ -224,6 +224,9 @@
     --map-label-max-width: 168;
     --map-canvas-bg-near: #0a0a0d;
     --map-canvas-bg-far: #050507;
+    /* A fact drawn as ink on the map (the code-analysis line, the concept count) keeps a halo of
+       the canvas round its glyphs, so an edge or a name passing under it never cuts a letter. */
+    --map-ink-halo: 0 0 6px var(--map-canvas-bg-near), 0 0 2px var(--map-canvas-bg-near);
     --map-grid-minor: #0e0e13;
     --map-grid-major: #121218;
     --map-vignette-base-alpha: 0.32;
