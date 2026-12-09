@@ -28,6 +28,7 @@ import {
   type FlatDialState,
 } from "@/widgets/ontology-map";
 import { lazy, useCallback, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useVaultLoadProgress } from "@/entities/vault-session";
 import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-label-font";
 import { useFlatRingMemory } from "../../model/map-canvas/use-flat-ring-memory";
@@ -115,6 +116,8 @@ export interface TopologyMapRendererProps {
   impactLensActive: boolean;
   /** Bumped when the code reader settles in its seat, so the selection slides clear of it. */
   selectionReframeToken: number;
+  /** Where the flat map's key draws: the legend surface at the map's bottom-left inset. */
+  flatKeySlot?: HTMLElement | null;
 }
 
 export function TopologyMapRenderer({
@@ -123,7 +126,7 @@ export function TopologyMapRenderer({
   footprintBrushNodeIdRef, ontologySearchOpen, topologyInspectorState, topologyRouteControls,
   topologyNavigationActions, mapRelationCaptions, topologyGraphProjection, topologyPreferences,
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
-  topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken,
+  topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, view3d, neural, footprint, expand, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
@@ -344,7 +347,6 @@ export function TopologyMapRenderer({
                 hiddenDependencies={hiddenDependencyCount}
               />
             }
-            flatKey={morph.surface === "map" && !morph.overlay ? <TopologyFlatKey evidence={mapEvidence} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} /> : null}
             detailPanelVisible={nodePanelMounted}
             footprint={footprint}
             expand={expand}
@@ -362,6 +364,9 @@ export function TopologyMapRenderer({
           onDone={morph.overlay.onDone}
         />
       ) : null}
+      {flatKeySlot && morph.surface === "map" && !morph.overlay && !neural
+        ? createPortal(<TopologyFlatKey evidence={mapEvidence} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} />, flatKeySlot)
+        : null}
       {hexBoard && hexFailed ? (
         <p
           role="status"
