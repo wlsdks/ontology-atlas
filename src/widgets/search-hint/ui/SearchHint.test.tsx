@@ -17,12 +17,32 @@ beforeEach(() => {
 });
 
 describe("SearchHint", () => {
-  it("offers no map tools while the map has no concept, and keeps the analysis chip", () => {
+  it("offers no map tools while the map has no concept, and keeps the fact", () => {
     render(
-      <SearchHint onOpenSearch={vi.fn()} onRelayout={vi.fn()} mapHasNoConcepts analysisChip={<span data-testid="analysis" />} />,
+      <SearchHint onOpenSearch={vi.fn()} onRelayout={vi.fn()} mapHasNoConcepts fact={<span data-testid="analysis" />} />,
     );
-    expect(screen.queryByTestId("topology-tool-tile-group")).toBeNull();
+    expect(screen.queryByTestId("topology-concept-search")).toBeNull();
+    expect(screen.queryByTestId("topology-view-3d")).toBeNull();
     expect(screen.getByTestId("analysis")).toBeInTheDocument();
+  });
+
+  it("draws identity, find and draw as one named command bar", () => {
+    render(
+      <SearchHint
+        onOpenSearch={vi.fn()}
+        onRelayout={vi.fn()}
+        folderSegment={<button type="button">vault</button>}
+        recentSegment={<button type="button" data-testid="recent">Recent</button>}
+      />,
+    );
+    const bar = screen.getByRole("group", { name: "Map tools" });
+    expect(bar).toHaveAttribute("data-testid", "map-command-bar");
+    expect(bar).toHaveAttribute("data-chrome-group", "identity-find-draw");
+    for (const id of ["topology-folder-chip", "topology-concept-search", "topology-view-3d", "recent"]) {
+      expect(bar).toContainElement(screen.getByTestId(id));
+    }
+    // Segments share the bar's one border; none draws its own.
+    expect(screen.getByTestId("topology-concept-search")).toHaveAttribute("data-chrome-segment");
   });
 
   it("names the map-view picker and describes the current map view in its tooltip", async () => {
@@ -62,62 +82,18 @@ describe("SearchHint", () => {
     expect(picker).toHaveTextContent("Flat");
   });
 
-  it("exposes utility-lane token contracts on search and auto-arrange actions", () => {
+  it("opens search from its segment and auto-arranges from the View menu", () => {
     const onOpenSearch = vi.fn();
     const onRelayout = vi.fn();
 
     render(<SearchHint onOpenSearch={onOpenSearch} onRelayout={onRelayout} />);
 
-    const lane = screen.getByTestId("topology-search-action-lane");
-    expect(lane).toHaveAttribute("data-search-lane-density", "default");
-    expect(lane).toHaveAttribute(
-      "data-search-lane-surface-token",
-      "--chrome-surface",
-    );
-
-    const arrange = screen.getByTestId("topology-auto-arrange");
-    const search = screen.getByTestId("topology-concept-search");
-    for (const action of [arrange, search]) {
-      expect(action).toHaveAttribute(
-        "data-utility-action-token-contract",
-        "support-surface-family",
-      );
-      expect(action).toHaveAttribute(
-        "data-utility-action-surface-token",
-        "--chrome-surface",
-      );
-      expect(action).toHaveAttribute(
-        "data-utility-action-border-token",
-        "--chrome-border",
-      );
-      expect(action).toHaveAttribute(
-        "data-utility-action-hover-surface-token",
-        "--color-overlay-2",
-      );
-      expect(action).toHaveAttribute(
-        "data-utility-action-shadow-token",
-        "--chrome-shadow",
-      );
-      expect(action).toHaveAttribute(
-        "data-utility-action-focus-ring-token",
-        "--color-indigo-accent",
-      );
-    }
-    expect(arrange).toHaveAttribute(
-      "data-utility-action-active-surface-token",
-      "--chrome-active-surface",
-    );
-    expect(arrange).toHaveAttribute(
-      "data-utility-action-active-border-token",
-      "--chrome-active-border",
-    );
-
-    fireEvent.click(search);
+    fireEvent.click(screen.getByTestId("topology-concept-search"));
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(arrange);
+    fireEvent.click(screen.getByTestId("topology-view-3d"));
+    fireEvent.click(screen.getByTestId("topology-auto-arrange"));
     expect(onRelayout).toHaveBeenCalledTimes(1);
-    expect(arrange).toHaveAttribute("data-arranging", "true");
   });
 
   it("offers one visible global expand/collapse action and reports the requested state", () => {
@@ -148,23 +124,6 @@ describe("SearchHint", () => {
     );
     expect(screen.getByTestId("topology-expand-all")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("topology-expand-all")).toHaveAccessibleName(/Collapse all/);
-  });
-
-  it("keeps compact focus density icon-first while preserving action token markers", () => {
-    render(<SearchHint density="compact-focus" onOpenSearch={vi.fn()} onRelayout={vi.fn()} />);
-
-    expect(screen.getByTestId("topology-search-action-lane")).toHaveAttribute(
-      "data-search-lane-contract",
-      "icon-first-focus-search",
-    );
-    expect(screen.getByTestId("topology-auto-arrange")).toHaveAttribute(
-      "data-utility-action-focus-ring-token",
-      "--color-indigo-accent",
-    );
-    expect(screen.getByTestId("topology-concept-search")).toHaveAttribute(
-      "data-utility-action-focus-ring-token",
-      "--color-indigo-accent",
-    );
   });
 
   it("can suppress the focus lane below xl while keeping wide-screen utility access", () => {

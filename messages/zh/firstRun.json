@@ -20,33 +20,46 @@
     "lastMap": "上次的地图 · {when}",
     "tip": "在列表中选择文件夹，即可看到它的地图",
     "noPicture": "再打开一次后，这里会画出它的地图",
-    "legend": "按种类的概念"
+    "legend": "按种类的概念",
+    "noPictureCounted": "{count} 个概念 · 下次打开后显示地图",
+    "noConcepts": "还没有概念；文件里有了概念后会显示地图"
   },
   "example": {
     "title": "文件如何变成地图",
     "body": "文件开头信息栏中的 kind 决定形状",
     "badge": "示例",
     "domainName": "支付",
-    "capabilityName": "退款"
+    "domainOrders": "订单",
+    "domainCatalog": "商品",
+    "domainAccounts": "账户",
+    "domainShipping": "配送"
   },
-  "organizationExample": {
-    "title": "资料如何变成记录",
-    "body": "资料里的一句话，会连同谁在何时说的一起留下",
-    "legend": "文档类型",
-    "decision": {
-      "file": "kickoff-notes.md",
-      "quote": "“截单后的订单由运营负责人决定”",
-      "said": "总经理 · 12 月 1 日"
+  "preview": {
+    "action": "预览",
+    "actionLabel": "预览 {kind}",
+    "typeLegend": "组织文档类型",
+    "code": {
+      "title": "用代码创建",
+      "body": "概念从文件中浮现"
     },
-    "commitment": {
-      "file": "operations-head-email.md",
-      "quote": "“四周的订单数量周五前发给您”",
-      "said": "运营负责人 · 12 月 3 日"
+    "organization": {
+      "title": "用 FDE 创建",
+      "body": "每种类型填入文档"
     },
-    "system": {
-      "file": "kickoff-notes.md",
-      "quote": "“订单先记在 Excel 订单台账里”",
-      "said": "订单受理专员 · 12 月 1 日"
+    "empty": {
+      "title": "用空文件夹创建",
+      "body": "每种一个，等待生长"
+    },
+    "names": {
+      "customer": "客户公司",
+      "operations": "运营团队",
+      "operationsHead": "运营负责人",
+      "orderClerk": "订单专员",
+      "orderLedger": "订单台账",
+      "orderIntake": "订单受理",
+      "lateOrders": "延迟订单",
+      "weeklyCounts": "每周订单数",
+      "shipFast": "两天内发货"
     }
   }
 }

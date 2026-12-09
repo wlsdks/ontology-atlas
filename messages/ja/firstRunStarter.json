@@ -35,5 +35,14 @@
   "buildFromCodeSteppedUp": "そのフォルダはオントロジーフォルダだったため、Atlasはそれを含むコードフォルダを使いました。",
   "buildFromCodeAtlasHoldsCode": "このコードフォルダには、コードが入ったatlasフォルダがすでにあるため、地図を置けません。フォルダをそのまま開くか、先にそのフォルダ名を変えてください。",
   "buildFromCodeSafety": "コードには触れません。新しくなるのはこのフォルダだけです。",
-  "buildFromCodeSafetyReuse": "新規作成はありません。既存のフォルダをそのまま使います。"
+  "buildFromCodeSafetyReuse": "新規作成はありません。既存のフォルダをそのまま使います。",
+  "codeExplainTitle": "コードから地図を作る",
+  "codeExplainPick": "あなたのプロジェクト",
+  "codeExplainPickNote": "選んだ後だけ読みます",
+  "codeExplainFolder": "新しいフォルダ",
+  "codeExplainFolderNote": "コードはそのまま",
+  "codeExplainDraft": "エージェントが概念を下書き",
+  "codeExplainReview": "確認はあなたが",
+  "codeExplainTrust": "ファイルはこのMacに残ります。エージェントが読んだ内容はその提供元に送られます。",
+  "codeExplainContinue": "続ける"
 }

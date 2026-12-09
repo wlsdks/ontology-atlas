@@ -11,10 +11,11 @@ test("just start writes the chosen starter into the new folder and says where", 
   });
   await page.goto("/en/?guides=off", { waitUntil: "domcontentloaded" });
 
-  // Empty → what it holds → where it goes.
+  // Empty → what it holds → where it goes → Create.
   await page.getByTestId("first-run-empty").click();
   await page.getByTestId("first-run-shape-both").click();
   await page.getByTestId("first-run-just-start").click();
+  await page.getByTestId("new-folder-create").click();
   await expect(page.getByTestId("app-nav-rail")).toBeVisible({ timeout: 60_000 });
 
   const files = await page.evaluate(() =>
@@ -53,7 +54,9 @@ test("starting from a code project shows where the folder goes, then opens it in
   const kinds = page.locator("main button[data-testid='first-run-code-project'], main button[data-testid='first-run-organization'], main button[data-testid='first-run-empty']");
   await expect(kinds.first()).toHaveAttribute("data-testid", "first-run-code-project");
 
+  // Code says what it will do before its picker opens.
   await page.getByTestId("first-run-code-project").click();
+  await page.getByTestId("code-explainer-continue").click();
   await expect(page.getByTestId("build-from-code-path")).toHaveText(`${DESKTOP_VAULT_ROOT}/atlas`);
   const foldersCreated = () =>
     page.evaluate(

@@ -201,10 +201,7 @@
     "scrollRegionLabel": "단축키 목록"
   },
   "hint": {
-    "relayoutAriaLabel": "자동 정렬",
-    "relayoutTitle": "개념 위치 자동 정렬",
     "relayoutLabel": "자동 정렬",
-    "relayoutActiveLabel": "정렬 중",
     "expandAllAriaLabel": "모든 개념 펼치기",
     "expandAllTitle": "접힌 개념을 모두 펼치고 화면에 맞추기",
     "expandAllLabel": "전체 펼치기",
@@ -217,17 +214,20 @@
       "3d": "3D",
       "coupling": "뉴런"
     },
-    "view3dChoiceHint": {
-      "flat": "보통의 2D 지도",
-      "hex": "역량 하나가 칸 하나, 도메인 하나가 구역 하나",
-      "3d": "프로젝트를 이루는 것을 나무로 보여요",
-      "coupling": "관계가 가까운 개념끼리 모아 보여요"
-    },
     "mapViewAriaLabel": "지도 보기",
     "view3dPickerHelp": "지도 보기를 고르세요. 현재: {view}.",
     "searchAriaLabel": "개념 검색",
     "searchTitle": "개념 검색",
-    "searchLabel": "검색"
+    "searchLabel": "검색",
+    "viewLabel": "보기",
+    "viewMenuShape": "지도 모양",
+    "viewMenuSets": "개념 묶음",
+    "viewMenuLayout": "배치",
+    "replayLabel": "만들어진 순서 재생",
+    "replayStopLabel": "재생 멈추기",
+    "replayHint": "개념이 생긴 순서대로 다시 그려요",
+    "replayUnavailableHint": "평면과 3D에서만 재생할 수 있어요",
+    "manageSetsLabel": "개념 묶음 관리…"
   },
   "gestureHint": {
     "eyebrow": "지도 조작",
