@@ -70,6 +70,11 @@ const GONE_INK = 0.05;
  * element dot may fade out under its capability's disc and back, so dots are not asked.
  */
 const BLINK_FRAMES = 3;
+/**
+ * How far past the view the Flat frame still draws a mark (`CULL_PX` in `flat-graph/frame/state.ts`): a disc
+ * counts as in view only this far inside, so a camera step that carries an edge disc past the cull is no blink.
+ */
+const CULL_PX = 80;
 
 interface Motion {
   radiusPxPerMs: number;
@@ -221,7 +226,7 @@ function motionOf({ samples, pressAt }: { samples: Sample[]; pressAt: number }, 
   }
   const blinks = new Set<string>();
   const plateDrops = new Set<string>();
-  const inView = (s: Sample, [, x, y, r]: SampledMark) => x - r > 0 && y - r > 0 && x + r < s.w && y + r < s.h;
+  const inView = (s: Sample, [, x, y, r]: SampledMark) => x - r > CULL_PX && y - r > CULL_PX && x + r < s.w - CULL_PX && y + r < s.h - CULL_PX;
   // From the first sample: the frame that takes the press can begin before the pointer event's own time.
   for (let f = 1; f < painted.length; f += 1) {
     const now = painted[f]!;
