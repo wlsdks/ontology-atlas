@@ -15,7 +15,6 @@
   "conditionSettingsContext": "설정에서 연결했을 때만",
   "capMergedValue": "{used} / 기본 한도 {cap}",
   "capOver": "한도 초과",
-  "capLimit": "기본 한도 {cap}",
   "driftLineMark": "짝이 맞는 줄은 같은 높이에 놓고, 짝이 없는 줄은 + 로 표시해요.",
   "driftSideMarked": "{other} 파일과 짝이 없는 줄 {count}개",
   "driftSideShared": "모든 줄이 {other} 파일과 짝이 맞아요",
@@ -65,8 +64,6 @@
   "toolAll": "전체",
   "problemHookMissing": "훅 스크립트가 없어요: {path}",
   "problemCodexCap": "Codex가 읽는 AGENTS.md가 기본 한도 32 KiB를 넘었어요 ({size})",
-  "problemCount": "문제 {count}개",
-  "problemShow": "{count, plural, =1 {보기} other {첫 문제 보기}}",
   "sections": {
     "context": {
       "title": "컨텍스트",
@@ -340,5 +337,46 @@
         "body": "Codex는 ~/.codex/AGENTS.md 다음에 저장소 루트부터 각 AGENTS.md를 읽고, 합쳐서 32 KiB까지예요. 한 폴더 안에서는 AGENTS.override.md가 AGENTS.md를 대신해요."
       }
     }
+  },
+  "loop": {
+    "lede": "에이전트가 일할 때 이 저장소에서 거치는 세 단계예요.",
+    "aria": "에이전트 루프",
+    "showProblem": "{count, plural, other {이 단계의 문제 #개 보기}}",
+    "stageItems": "{stage} 항목",
+    "consequenceMissing": "설정은 이 스크립트를 부르지만 파일이 없어요. 오류 없이, 아무것도 막지 않아요.",
+    "chainAria": "실행 경로",
+    "chain": {
+      "when": "언제",
+      "calledBy": "누가 부르나",
+      "file": "부르는 파일"
+    },
+    "configHitMissing": "{line}번째 줄이 없는 파일을 불러요",
+    "configHitNamed": "{line}번째 줄이 이 스크립트를 불러요",
+    "copyConfigPath": "설정 파일 경로 복사",
+    "copyPath": "파일 경로 복사",
+    "copied": "복사했어요",
+    "copyFailed": "복사하지 못했어요",
+    "readBy": "읽는 도구 · {tools}",
+    "filterMore": "그 밖 {count}",
+    "filterMoreAria": "다른 도구 하나만 보기",
+    "groupLine": {
+      "instructions": "세션을 시작할 때 읽어요",
+      "rules": "항상, 또는 맞는 경로에서 읽어요",
+      "skills": "필요할 때 꺼내 읽어요",
+      "subagents": "일을 나눠 맡길 때 읽어요",
+      "mcp": "에이전트가 쓸 도구를 연결해요",
+      "configs": "도구가 일하는 방식을 정해요",
+      "ignore": "에이전트가 보지 않을 파일이에요",
+      "contextHooks": "세션이나 요청이 시작될 때 실행돼요",
+      "permissions": "묻지 않고, 묻고, 하지 않을 일을 정해요",
+      "blockingHooks": "도구를 쓰기 직전에 실행돼요",
+      "hooks": "도구를 쓴 뒤나 답을 마칠 때 실행돼요",
+      "otherHooks": "어느 단계에도 들지 않는 이벤트예요",
+      "unwiredHooks": "어느 설정도 부르지 않는 스크립트예요",
+      "scripts": "검사를 돌리는 package.json 스크립트예요",
+      "gitHooks": "커밋이나 푸시 때 Git이 실행해요",
+      "workflows": "푸시한 뒤 CI에서 실행돼요"
+    },
+    "problemCount": "문제 {count}개"
   }
 }

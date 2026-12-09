@@ -15,7 +15,6 @@
   "conditionSettingsContext": "only when wired in settings",
   "capMergedValue": "{used} / default limit {cap}",
   "capOver": "Over the cap",
-  "capLimit": "default limit {cap}",
   "driftLineMark": "Matching lines share a row; a line with no match is marked +.",
   "driftSideMarked": "{count, plural, one {# line with no match in the {other} file} other {# lines with no match in the {other} file}}",
   "driftSideShared": "Every line matches the {other} file",
@@ -65,8 +64,6 @@
   "toolAll": "All",
   "problemHookMissing": "Hook script is missing: {path}",
   "problemCodexCap": "The AGENTS.md Codex reads is over its default 32 KiB limit ({size})",
-  "problemCount": "{count, plural, one {# problem} other {# problems}}",
-  "problemShow": "{count, plural, =1 {Show} other {Show the first}}",
   "sections": {
     "context": {
       "title": "Context",
@@ -340,5 +337,46 @@
         "body": "Codex reads ~/.codex/AGENTS.md, then each AGENTS.md from the repository root down, up to 32 KiB in all. In one folder, AGENTS.override.md replaces AGENTS.md."
       }
     }
+  },
+  "loop": {
+    "lede": "The three stages an agent passes through in this repository.",
+    "aria": "The agent loop",
+    "showProblem": "{count, plural, one {Show this stage's problem} other {Show the first of this stage's # problems}}",
+    "stageItems": "{stage} items",
+    "consequenceMissing": "The config calls this script, but the file is missing. Nothing errors, and nothing is blocked.",
+    "chainAria": "How it runs",
+    "chain": {
+      "when": "When",
+      "calledBy": "Called by",
+      "file": "File it calls"
+    },
+    "configHitMissing": "Line {line} calls a missing file",
+    "configHitNamed": "Line {line} calls this script",
+    "copyConfigPath": "Copy config path",
+    "copyPath": "Copy file path",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy",
+    "readBy": "Read by · {tools}",
+    "filterMore": "{count} more",
+    "filterMoreAria": "Show one other tool only",
+    "groupLine": {
+      "instructions": "read when a session starts",
+      "rules": "read always, or for matching paths",
+      "skills": "read when a task calls for one",
+      "subagents": "read when work is handed off",
+      "mcp": "connect tools the agent can use",
+      "configs": "set how the tool works",
+      "ignore": "files the agent is told not to read",
+      "contextHooks": "run as a session or a request starts",
+      "permissions": "what runs unasked, asks first, or never runs",
+      "blockingHooks": "run just before a tool is used",
+      "hooks": "run after a tool is used or an answer ends",
+      "otherHooks": "events no stage names",
+      "unwiredHooks": "scripts no config calls",
+      "scripts": "package.json scripts that run checks",
+      "gitHooks": "run by Git on commit or push",
+      "workflows": "run in CI after a push"
+    },
+    "problemCount": "{count, plural, one {# problem} other {# problems}}"
   }
 }

@@ -41,36 +41,59 @@ it names the path and offers choosing that folder, whose picker grants the read,
 a pick of another folder names the one this ontology folder reads, with Projects beside it. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
-**Setup** (`harness.views.overview`) opens with one sentence, `harness.explainer`, and beside it a
-filter of the agent tools the scan found (All · Claude Code · Codex · …), hidden when one tool or
-none is found. The filter narrows every list to the files that tool reads; scripts, Git hooks and CI
-workflows stay under every filter because they run whichever agent worked, while an ignore file no
-listed tool reads (`.codeiumignore`, `.aiexclude`, `.aiignore`) shows only under All. Every count
-follows the filter; a category the filter empties stays listed, dimmed and not selectable, with 0,
-and a selection the filter hides moves to the arrival choice below. Below three panes the filter
-wraps as chips.
+**Setup** (`harness.views.overview`) draws the harness as the loop an agent walks (2026-12-09):
+read, stopped before it acts, checked afterwards. It opens with one sentence, `harness.loop.lede`,
+the path the files were read from in quiet mono beside it, and a filter of the agent tools the scan
+found (All · Claude Code · Codex · …), hidden when one tool or none is found. Below about 72rem of
+content the tools past the first two fold under one menu (`harness.loop.filterMore`), the page's one
+transient surface. The filter narrows every list to the files that tool reads; scripts, Git hooks
+and CI workflows stay under every filter because they run whichever agent worked, while an ignore
+file no listed tool reads (`.codeiumignore`, `.aiexclude`, `.aiignore`) shows only under All. Every
+count follows the filter; a category the filter empties keeps its place, dashed and not selectable,
+with 0, so the strip never reflows, and a selection the filter hides moves to the arrival choice
+below.
 
-**One quiet line names the problems, only when there is one**: a warning icon, `harness.problemCount`
-with the first problem's words, and a chip that selects that item (`harness.problemShow`). Two
-kinds count: a hook script a config names and the disk does not have (`harness.problemHookMissing`),
-one per config file and script however many events name it; and the root plus largest nested
-`AGENTS.md` Codex reads over its default 32 KiB `project_doc_max_bytes` (`harness.problemCodexCap`).
-With none, nothing is drawn: no "all good" banner. A category holding a problem carries an amber dot
-and its problem count at the right of its row, and the area heading carries the area's total. Claude
-and Codex trees are maintained independently (`e47518a9`), so a skill or subagent that differs from
-its twin is a neutral tag on the file (`harness.differsFromCodex`, `harness.differsFromClaude`), and
-a file with no twin carries none.
+**The loop strip** (`HarnessLoopStrip`, `data-testid="harness-loop"`) is three stage panels joined
+by two order arrows, sized by how many categories each holds. A stage has its number, its name and
+caption (`harness.sections.*`), its total as the stage's numeral, and its categories as cells in
+`SECTION_GROUPS` order: Context's eight in two rows of four, Guardrails' two stacked, Verification's
+four in two columns. Every category stays drawn; an empty one is a dashed cell with a dashed slot,
+so a missing kind of file ("Workflows 0") reads as a fact. A cell carries one 8px mark per item
+(`lib/file-marks.ts`): filled for a file with content, a hollow ring for an empty file, a half-filled
+dot for a skill or subagent whose Claude and Codex copies differ (`e47518a9`: information, not a
+problem), and an amber diamond ring for a problem; past twelve marks it writes `+n`, problems first
+so the cap never hides one. Permission rules draw their allow, ask and deny counts as one bar of
+three parts with a legend. Directly under the Context heading, as the stage's figure, one meter per
+tool shows what it reads at session start on Codex's 32 KiB scale, the cap tick ending Codex's
+track; a tool the filter leaves out keeps its row, dimmed.
 
-**Three panes, one thing always selected in each, nothing folded.** Pane 1 lists the three areas in
-the order of the agent's loop, each with a title, a one-line caption and a total, and its categories
-as rows with their name, size where they have one and item count; pane 2 lists the selected
-category's items, each with its file name, the tool that reads it, its status tags and its size, on
-rows of one height whose long names lose their middle; pane 3 is the selected item's detail. On
-arrival the first category holding a problem is selected, otherwise the first; in pane 2 the first
-problem item, otherwise the first. Each pane is a listbox: arrow keys, Home and End move its
-selection, and Tab moves between panes. Counts in rows are bare numbers; only totals carry a unit. A
-skill counts once per directory, and its files are listed under it in pane 2, each selectable on its
-own. "Read from" sits as a caption at the foot of pane 1.
+**Problems are decided only by the model** (`buildHarnessSetup`). Two kinds count: a hook script a
+config names and the disk does not have (`harness.problemHookMissing`), one per config file and
+script however many events name it; and the root plus largest nested `AGENTS.md` Codex reads over
+its default 32 KiB `project_doc_max_bytes` (`harness.problemCodexCap`). A stage holding one settles
+its border to amber once on arrival and carries a badge, `◇ n`, that selects its first problem
+(`harness.loop.showProblem`). With none, nothing is drawn: no "all good" banner.
+
+**Below the strip, the selected category and the selected item, nothing folded and nothing over the
+page.** The list pane (`harness-items`) is headed by the category, its count and one line of what it
+does (`harness.loop.groupLine.*`), and lists its items: a mark, the name (long names lose their
+middle), the warning or the size, and under it the event, the tools that read it as 14px plates and
+the other statuses. It ends at its content and scrolls inside itself. The detail pane
+(`harness-detail-pane`) beside it is the selected item's evidence. On arrival the first category
+holding a problem is selected, otherwise the first non-empty one; in the list the first problem
+item, otherwise the first. The strip's cells are one keyboard pane and the list another: arrow keys,
+Home and End move the selection, and Tab moves between panes. A skill counts once per directory, and
+its files are listed under it, each selectable on its own. List and detail swap with both frames
+for one exit window, the leaving one inert and stripped of its ids; entering rows stagger; under
+reduced motion every change is an immediate swap.
+
+**The composition follows the Setup slot's width** (`lib/loop-layout.ts`, in rem so zoomed text
+drops a step). Under 45rem the stages stack with downward arrows and the list and detail follow in
+one scrolling column. From 45rem (the 1040px window) the strip stands above a 300px list and the
+detail, both inline, and the document does not scroll; stage captions and numbers give way to the
+names. From 72rem the list is 300 to 400px wide. From 115rem (a 2000px window) the Setup tab drops
+the 1600px column cap, every item stands under its own stage (Context's categories in two columns),
+no list pane is drawn, and the detail is a 740px column right of the loop that ends at its content.
 
 | Section | Groups |
 |---|---|
@@ -83,32 +106,30 @@ coverage the Analysis brief counts. An event it does not name is listed under Ve
 events, and a hook script on disk no config names as Unwired hooks with `harness.hookUnwired`; neither
 counts toward Verification's total.
 
-A hook row shows its event as the config writes it (`PreToolUse`), the tool that reads its config,
+A hook row shows its event as the config writes it (`PreToolUse`), the tools that read its config,
 and its status: `harness.hookWired` means only that the script exists on disk, never that it runs;
 `harness.hookMissing` is amber; a command that runs no script file (`pnpm lint`) is shown as written
 with no status; a `.codex` hook also carries `harness.hookApprovalGate`, because Codex runs a new or
-changed hook only after a person trusts it in `/hooks`, which no file records. Directly under the
-Context heading, as the page's one figure, is what each tool reads at session start where the scan
-knows it: Claude Code's
-`CLAUDE.md`, every rule with no `paths:`, and root `AGENTS.md` when `CLAUDE.md` imports it (that
-file is then listed under the Claude Code filter, tagged `harness.importedByClaudeMd`); and Codex's
-root plus largest nested `AGENTS.md` against its default 32 KiB limit as a bar.
+changed hook only after a person trusts it in `/hooks`, which no file records. Claude Code's
+session-start read is `CLAUDE.md`, every rule with no `paths:`, and root `AGENTS.md` when
+`CLAUDE.md` imports it (that file is then listed under the Claude Code filter, tagged
+`harness.importedByClaudeMd`); Codex's is the root plus largest nested `AGENTS.md`.
 
 **In the app, hook categories list every settings file, not only the repository's** (2026-11-22).
 The bridge (`read_harness_scopes`, `.claude/rules/surfaces.md`, "Reading agent settings from every
 scope") reads the User, Project, Local and Managed files of Claude Code and the User, Project and
-System files of Codex, plus any file picked with `harness.scopes.another.action`. Pane 2 then groups
+System files of Codex, plus any file picked with `harness.scopes.another.action`. The list then groups
 a category's hooks under one heading per file: the reach mark (a 2x2 of you and others against this
 repository and other projects), the scope name, the tool, a help mark that opens the popup on that
 scope, the reach in words and the path. The repository's files come first, then User, then
 Managed and System. A row names the script the command runs, with its event and matcher; Codex rows
 carry `harness.scopes.tag.needsReview`, and a hook two files define carries
 `harness.scopes.tag.twoFilesClaude` or `harness.scopes.tag.twoFilesCodex`. A file that is not valid
-JSON or cannot be opened keeps its heading with the reason. Under the explainer, one line counts the
+JSON or cannot be opened keeps its heading with the reason. Under the lede, one line counts the
 hooks set outside the repository (`harness.scopes.finding.outside`) with a chip that selects the
-first. Pane 3 for such a hook says where it lives, who it reaches (with the same grid as the popup),
+first. The detail for such a hook says where it lives, who it reaches (with the same grid as the popup),
 whether Git commits its file, its event, its command, and that every file's hooks run together.
-Until the first read answers, the repository's rows stay and pane 2 ends in `harness.scopes.reading`.
+Until the first read answers, the repository's rows stay and the list ends in `harness.scopes.reading`.
 
 **Where settings live** (`harness.scopes.open`) is a header action. It opens one centred dialog: a Claude Code / Codex switch; tabs for hooks,
 permission rules (Claude Code only), skills, subagents and instruction files; the tool's scopes as
@@ -120,16 +141,19 @@ User, **Show another settings file** opens the native picker for a settings fold
 `CLAUDE_CONFIG_DIR` or `CODEX_HOME`; a file inside another Git repository is refused with
 `harness.scopes.pick.inRepository`. Escape closes the dialog.
 
-**The panes fill the workbench width** separated by hairlines: pane 1 is 17.5rem, pane 2 22.5rem and
-pane 3 the rest, while the content is at least 64rem wide (a window 1168px wide or wider, with the rail). Narrower,
-pane 3 opens as the shared centred dialog when an item is pressed, and Escape or Close returns focus
-to the row; below `lg` pane 2 follows pane 1 in one column. The detail stays short: the path,
-the tools that read it (each claim cited where a tool's documentation was checked), the size, the
-event and config for a hook, the status with its explanation as text, the declaring text for a
-script or workflow, then the content. A
-skill or subagent whose Claude and Codex copies differ shows both copies side by side on shared rows
-(`HarnessDriftDiff`); a hook whose script is missing shows the config that names it, where the line
-to fix is.
+**The detail answers why, for a hook as a cause chain.** Its title is the path with its status
+badges; a problem adds one amber line of consequence (`harness.loop.consequenceMissing`). A hook
+then reads as three nodes in run order, When, Called by and File it calls (`HarnessCauseChain`,
+`harness.loop.chain.*`); a missing script makes the last link and node dashed amber. Below it, the
+config that calls the hook (`HarnessConfigPreview`): JSON re-indented to two spaces, TOML as written,
+with line numbers, the calling line marked (amber with an inset rule when the file is missing) and
+the code scrolled to centre it; the caption names the line (`harness.loop.configHitMissing`). Any
+other item reads as its facts: the path, the tools that read it (each claim cited where a tool's
+documentation was checked), the size, the status with its explanation as text and the declaring
+text for a script or workflow, then the content. A skill or subagent whose copies differ shows both
+side by side on shared rows (`HarnessDriftDiff`). One action row copies the path a fix starts from
+(`harness.loop.copyConfigPath` for a hook, `harness.loop.copyPath` otherwise) and names the tools
+that read a hook. Setup writes nothing: the harness source stays read-only.
 
 **The wait screen is held back, never the read.** The scan reports each of its four passes (root
 guides, nested `AGENTS.md`, agent directories, hook configs) and fills a bar only where the

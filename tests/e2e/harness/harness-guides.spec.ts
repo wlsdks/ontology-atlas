@@ -26,8 +26,6 @@ async function openSetup(page: Page, { source, locale = "ko", viewport }: SetupO
 const category = (page: Page, id: string) => page.getByTestId("harness-categories").locator(`[data-harness-group="${id}"]`);
 const item = (page: Page, key: string) => page.getByTestId("harness-items").locator(`[data-harness-item="${key}"]`);
 const items = (page: Page) => page.getByTestId("harness-items").locator("[role=option]");
-const problemChip = (page: Page, kind: string) =>
-  page.getByTestId("harness-problems").locator(`[data-harness-problem="${kind}"]`);
 
 test.describe("harness Setup files and statuses", () => {
   test("a crowded repository keeps the page inside the window and scrolls its lists", async ({ page }) => {
@@ -45,41 +43,39 @@ test.describe("harness Setup files and statuses", () => {
     expect(box.y + box.height, "the Setup slot grew past the window").toBeLessThanOrEqual(900);
   });
 
-  test("at phone width the items follow the categories and a file opens in a dialog that returns focus", async ({ page }) => {
+  test("at the smallest window the detail stands beside the list without a press, and the page never scrolls", async ({ page }) => {
+    await openSetup(page, { viewport: { width: 1040, height: 720 } });
+    await expect(page.getByTestId("harness-setup")).toHaveAttribute("data-harness-layout", "compact");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("harness-detail-pane")).toBeVisible();
+    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
+    const loop = (await page.getByTestId("harness-loop").boundingBox())!;
+    const list = (await page.getByTestId("harness-items").boundingBox())!;
+    expect(loop.y + loop.height, "the loop should stand above the list").toBeLessThanOrEqual(list.y + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720);
+
+    await category(page, "scripts").click();
+    await item(page, "script:test:cart").click();
+    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", "script:test:cart");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("at phone width the stages stack above the items and the detail follows them, inline", async ({ page }) => {
     await openSetup(page, { viewport: { width: 390, height: 844 } });
-    const titles = page.locator("[data-harness-section] h2");
+    const titles = page.locator("[data-harness-stage] h2");
     await expect(titles).toHaveCount(3);
     for (const title of await titles.all()) {
       const clipped = await title.evaluate((node) => node.scrollWidth - node.clientWidth);
-      expect(clipped, "an area title is clipped at 390px").toBeLessThanOrEqual(0);
+      expect(clipped, "a stage title is clipped at 390px").toBeLessThanOrEqual(0);
     }
-    const categories = (await page.getByTestId("harness-categories").boundingBox())!;
+    const loop = (await page.getByTestId("harness-loop").boundingBox())!;
     const list = (await page.getByTestId("harness-items").boundingBox())!;
-    expect(list.y, "the items should follow the categories").toBeGreaterThanOrEqual(categories.y + categories.height - 1);
-    await expect(page.getByTestId("harness-item-detail")).toHaveCount(0);
+    const detail = (await page.getByTestId("harness-detail-pane").boundingBox())!;
+    expect(list.y, "the items should follow the stages").toBeGreaterThanOrEqual(loop.y + loop.height - 1);
+    expect(detail.y, "the detail should follow the items").toBeGreaterThanOrEqual(list.y + list.height - 1);
 
-    await problemChip(page, "hook-missing").click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.locator('[data-harness-stage="guardrails"] [data-harness-problem="hook-missing"]').click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
-    await page.getByTestId("harness-detail-close").click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(problemChip(page, "hook-missing")).toBeFocused();
-  });
-
-  test("at phone width Escape closes an opened file and returns to its row where the list stood", async ({ page }) => {
-    await openSetup(page, { viewport: { width: 390, height: 844 } });
-    await category(page, "scripts").click();
-    const row = item(page, "script:test:cart");
-    await row.scrollIntoViewIfNeeded();
-    const scroll = page.getByTestId("harness-setup");
-    const before = await scroll.evaluate((node) => node.scrollTop);
-    expect(before, "the row should sit below the first screen").toBeGreaterThan(0);
-
-    await row.click();
-    await expect(page.getByTestId("harness-item-detail")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(row).toBeFocused();
-    expect(await scroll.evaluate((node) => node.scrollTop)).toBe(before);
   });
 });

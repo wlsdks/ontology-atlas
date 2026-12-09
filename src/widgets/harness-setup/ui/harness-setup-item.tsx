@@ -7,7 +7,14 @@ import { HarnessDriftDiff } from './HarnessDriftDiff';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
-import type { SetupItem } from '../model/harness-setup';
+import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
+import { Button } from '@/shared/ui';
+
+import { causeChain } from '../lib/cause-chain';
+import { prettyConfig } from '../lib/pretty-config';
+import type { SetupItem, SetupProblem } from '../model/harness-setup';
+import { HarnessCauseChain } from './HarnessCauseChain';
+import { HarnessConfigPreview } from './HarnessConfigPreview';
 import { formatBytes } from './harness-setup-format';
 
 export const WARNING_BADGE =
@@ -111,7 +118,7 @@ export function statusTags(item: SetupItem): StatusTag[] {
   return tags;
 }
 
-function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text: string; hint?: string } {
+export function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text: string; hint?: string } {
   switch (tag.key) {
     case 'missing':
       return { text: t('hookMissing'), hint: t('hookMissingHint') };
@@ -172,82 +179,140 @@ export function StatusHints({ item, t }: { item: SetupItem; t: TranslateFn }) {
   );
 }
 
+function copyTarget(path: string): string {
+  const anchor = path.indexOf('#');
+  return anchor < 0 ? path : path.slice(0, anchor);
+}
+
+/** The detail's one row of actions: copy the path the fix starts from, and which tools read it. */
+function DetailActions({ path, label, tools, t }: { path: string; label: string; tools: readonly AgentTool[]; t: TranslateFn }) {
+  const { state, copy } = useCopyFeedback();
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <Button variant="outline" size="sm" data-testid="harness-copy-path" onClick={() => void copy(path)}>
+        {state === 'copied' ? t('loop.copied') : state === 'failed' ? t('loop.copyFailed') : label}
+      </Button>
+      {tools.length > 0 ? (
+        <span className="text-label text-[color:var(--color-text-quaternary)]">
+          {t('loop.readBy', { tools: tools.map((tool) => AGENT_TOOL_LABELS[tool]).join(', ') })}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | null {
+  if (!problem) return null;
+  return problem.kind === 'hook-missing'
+    ? t('loop.consequenceMissing')
+    : t('problemCodexCap', { size: formatBytes(problem.bytes) });
+}
+
+/**
+ * The selected item's evidence. A hook reads as its cause chain (when, called by, the file it calls)
+ * above the config with the calling line marked; any other item as its facts above its content.
+ * `wrap` folds long code lines where the detail is a column of its own; `fillHeight` lets a hook's
+ * config take the height the detail pane has left.
+ */
 export function SetupItemDetail({
   item,
   report,
+  problem,
   current,
   headingId,
-  action,
   showVendorMarks = true,
+  wrap = false,
+  fillHeight = false,
   t,
 }: {
   item: SetupItem;
   report: HarnessReport;
+  problem: SetupProblem | null;
   current: boolean;
   headingId?: string;
   showVendorMarks?: boolean;
-  action?: ReactNode;
+  wrap?: boolean;
+  fillHeight?: boolean;
   t: TranslateFn;
 }) {
   const capped = item.ruleId === 'agents-md' || item.ruleId === 'nested-agents-md';
-  /* A hook with no script to show opens the config that names it, where the line to fix is. */
-  const shown = item.hasContent ? item.path : item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
+  const chain = causeChain(item);
+  const missing = item.hookStatus === 'missing';
+  const consequence = consequenceOf(problem, t);
+  const configText = chain && item.namedBy ? report.contents.get(item.namedBy) : undefined;
+  const preview = chain && item.namedBy && configText !== undefined ? prettyConfig(item.namedBy, configText, item.label) : null;
+  /* A hook's config shows above; below it, the script itself when the disk has it. */
+  const shown = item.hasContent ? item.path : !chain && item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
   const sides = item.pairPaths ?? (shown ? [shown] : null);
+  const fills = fillHeight && preview !== null && sides === null;
   return (
-    <div data-testid={current ? 'harness-item-detail' : undefined} data-harness-item={item.key}>
-      <div className="flex items-start gap-3">
-        <h2 id={headingId} className="min-w-0 flex-1 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
+    <div
+      data-testid={current ? 'harness-item-detail' : undefined}
+      data-harness-item={item.key}
+      className={cn('flex flex-col gap-4', fills && 'min-h-0 flex-1')}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id={headingId} className="min-w-0 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
           {item.label}
         </h2>
-        {action}
+        <ItemStatus item={item} t={t} />
       </div>
-      <dl className="mt-1 divide-y divide-[color:var(--color-overlay-1)]">
-        {item.label !== item.path ? (
-          <Fact label={t('detailPath')}>
-            <p className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{item.path}</p>
-          </Fact>
-        ) : null}
-        {item.tools.length > 0 ? (
-          <Fact label={t('detailReadBy')}>
-            <ReadBy tools={item.tools} ruleId={item.ruleId} t={t} />
-          </Fact>
-        ) : null}
-        {item.bytes !== null ? (
-          <Fact label={t('detailSize')}>
-            <p className="text-body tabular-nums text-[color:var(--color-text-primary)]">{formatBytes(item.bytes)}</p>
-            {capped ? <CodexShare report={report} t={t} /> : null}
-          </Fact>
-        ) : null}
-        {item.events || item.namedBy ? (
-          <Fact label={t('detailEvent')}>
-            <p className="break-all text-body text-[color:var(--color-text-secondary)]">
-              <span className="font-mono">{item.events}</span>
-              {item.namedBy ? <span className="text-label text-[color:var(--color-text-tertiary)]"> · {item.namedBy}</span> : null}
-            </p>
-          </Fact>
-        ) : null}
-        {statusTags(item).length > 0 ? (
-          <Fact label={t('detailStatus')}>
-            <ItemStatus item={item} t={t} />
-            <StatusHints item={item} t={t} />
-          </Fact>
-        ) : null}
-        {item.declaration ? (
-          <Fact label={t('detailDeclared')}>
-            <p className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{item.declaration}</p>
-          </Fact>
-        ) : null}
-      </dl>
+      {consequence ? (
+        <p data-harness-consequence className="-mt-1 text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">
+          {consequence}
+        </p>
+      ) : null}
+      {chain ? (
+        <>
+          <HarnessCauseChain chain={chain} t={t} />
+          {missing ? null : <StatusHints item={item} t={t} />}
+        </>
+      ) : (
+        <dl className="divide-y divide-[color:var(--color-overlay-1)]">
+          {item.label !== item.path ? (
+            <Fact label={t('detailPath')}>
+              <p className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{item.path}</p>
+            </Fact>
+          ) : null}
+          {item.tools.length > 0 ? (
+            <Fact label={t('detailReadBy')}>
+              <ReadBy tools={item.tools} ruleId={item.ruleId} t={t} />
+            </Fact>
+          ) : null}
+          {item.bytes !== null ? (
+            <Fact label={t('detailSize')}>
+              <p className="text-body tabular-nums text-[color:var(--color-text-primary)]">{formatBytes(item.bytes)}</p>
+              {capped ? <CodexShare report={report} t={t} /> : null}
+            </Fact>
+          ) : null}
+          {statusTags(item).length > 0 ? (
+            <Fact label={t('detailStatus')}>
+              <ItemStatus item={item} t={t} />
+              <StatusHints item={item} t={t} />
+            </Fact>
+          ) : null}
+          {item.declaration ? (
+            <Fact label={t('detailDeclared')}>
+              <p className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{item.declaration}</p>
+            </Fact>
+          ) : null}
+        </dl>
+      )}
+      <DetailActions
+        path={copyTarget(chain && item.namedBy ? item.namedBy : item.path)}
+        label={t(chain ? 'loop.copyConfigPath' : 'loop.copyPath')}
+        tools={chain ? item.tools : []}
+        t={t}
+      />
+      {preview && item.namedBy ? <HarnessConfigPreview path={item.namedBy} preview={preview} missing={missing} wrap={wrap} fill={fills} t={t} /> : null}
       {sides ? (
-        <div className="mt-3">
-          <HarnessDriftDiff
-            paths={sides}
-            texts={sides.map((path) => report.contents.get(path) ?? '')}
-            current={current}
-            showVendorMarks={showVendorMarks}
-            t={t}
-          />
-        </div>
+        <HarnessDriftDiff
+          paths={sides}
+          texts={sides.map((path) => report.contents.get(path) ?? '')}
+          current={current}
+          showVendorMarks={showVendorMarks}
+          t={t}
+        />
       ) : null}
     </div>
   );

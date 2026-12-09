@@ -44,7 +44,7 @@ beforeEach(async () => {
   report = await scanHarness(port());
   scrolled.mockClear();
   Element.prototype.scrollIntoView = scrolled;
-  /* A desktop-wide slot, so the view lays out three panes and takes its reveal branches. */
+  /* A desktop slot, so the view lays the list beside the detail and takes its reveal branches. */
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
   window.matchMedia = ((query: string) => ({ ...originalMatchMedia(query), matches: true })) as typeof window.matchMedia;
 });
@@ -75,7 +75,7 @@ describe('HarnessSetupView', () => {
 
   it('scrolls the chosen row into view and focuses the problem row it shows', async () => {
     renderView({ initialCategory: 'context:instructions' });
-    expect(screen.getByTestId('harness-setup').dataset.harnessLayout).toBe('three');
+    expect(screen.getByTestId('harness-setup').dataset.harnessLayout).toBe('regular');
     expect(scrolled).toHaveBeenCalled();
     fireEvent.click(document.querySelector('[data-harness-problem]')!);
     await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
@@ -90,5 +90,23 @@ describe('HarnessSetupView', () => {
     expect(scrolled).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(before);
     expect(itemsTitle()).toContain(koMessages.harness.groups.blockingHooks);
+  });
+
+  it('when wide, lists every item under its stage and keeps the detail beside them, with no list pane', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(2256);
+    renderView({});
+    expect(screen.getByTestId('harness-setup').dataset.harnessLayout).toBe('wide');
+    expect(screen.queryByTestId('harness-items')).toBeNull();
+    const rows = screen.getByTestId('harness-stage-items');
+    fireEvent.click(rows.querySelector('[data-harness-item="file:AGENTS.md"]')!);
+    expect(screen.getByTestId('harness-item-detail').dataset.harnessItem).toBe('file:AGENTS.md');
+    expect(document.querySelector('[data-option-key="context:instructions"]')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('marks the config line that calls a missing script', () => {
+    renderView({});
+    const hit = document.querySelector('[data-harness-config-hit="missing"]');
+    expect(hit?.textContent).toContain('.claude/hooks/gone.sh');
+    expect(document.querySelector('[data-harness-chain-link="broken"]')).not.toBeNull();
   });
 });
