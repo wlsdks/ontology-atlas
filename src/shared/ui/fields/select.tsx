@@ -12,7 +12,8 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { CONTROL_DISABLED_CLASS, CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from "@/shared/ui/control-class";
-import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
+import { EXIT_WINDOW_MS, usePanelPresence } from "@/shared/lib/render-timing/use-presence";
+import { MOTION } from "@/shared/motion/tokens";
 import {
   listboxBottomIsHidden,
   listboxGrowth,
@@ -60,6 +61,8 @@ export const SELECT_SIZE_CLASS = {
   lg: "h-[var(--control-h-lg)] text-body-lg",
 } as const;
 
+/** `.select-listbox[data-state="picked"]` fades over `--motion-fast`; the list stays mounted that long. */
+const PICK_EXIT_MS = MOTION.fast.duration * 1000;
 const ANCHOR_GAP = 4;
 const VIEWPORT_PAD = 8;
 /**
@@ -154,13 +157,9 @@ export function Select({
     top: false,
     bottom: false,
   });
-  const { mounted, exiting } = usePanelPresence(open);
-  /*
-   * A pick changes what stands behind the list at once (the trigger's value, often the row around
-   * it), so the list leaves in the same frame; a fading list would hang over that change. Only a
-   * dismissal fades.
-   */
+  /* A pick changes the rows behind the list at once, so its list leaves on an opacity-only fade. */
   const [picked, setPicked] = useState(false);
+  const { mounted, exiting } = usePanelPresence(open, picked ? PICK_EXIT_MS : EXIT_WINDOW_MS);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -407,7 +406,7 @@ export function Select({
     : undefined;
 
   const list =
-    mounted && anchor && !(exiting && picked) ? (
+    mounted && anchor ? (
       <ul
         ref={listRef}
         id={listboxId}
@@ -418,7 +417,7 @@ export function Select({
         // Exiting frames leave the accessibility tree and tab order at once.
         aria-hidden={exiting || undefined}
         inert={exiting || undefined}
-        data-state={exiting ? "closed" : "open"}
+        data-state={exiting ? (picked ? "picked" : "closed") : "open"}
         data-placement={anchor.placement}
         // Left in the DOM so the installed-app verifier can read why the list stopped here.
         data-capped-by={growth?.cappedBy}

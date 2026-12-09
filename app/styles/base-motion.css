@@ -518,6 +518,12 @@
     pointer-events: none;
   }
 
+  /* A pick changes the rows behind the list at once, so the list only fades: no travel over them. */
+  .select-listbox[data-state="picked"] {
+    animation: overlayFadeOut var(--motion-fast) var(--motion-ease) both;
+    pointer-events: none;
+  }
+
   /* The chevron is part of the **same event** as the list — since it stems from the same input, it uses the same duration.
      Having the list use a hard cut while the chevron used easing was the worst combination observed in measurement. */
   .select-chevron {

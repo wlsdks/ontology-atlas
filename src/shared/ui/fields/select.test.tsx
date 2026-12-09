@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { Select, type SelectOption } from "./select";
 import { Dialog } from "../surfaces/dialog";
 
@@ -100,12 +100,16 @@ describe("Select — selection", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
-  it("takes the list away with a pick, and lets a dismissal fade out", () => {
+  it("fades a picked list out without travel, unreachable while it leaves, and a dismissal on its own exit", async () => {
     render(<Harness />);
     const trigger = screen.getByRole("combobox");
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole("option", { name: /요소/ }));
-    expect(document.querySelector('[data-testid="kind-listbox"]'), "no fading list over what the pick changed").toBeNull();
+    const leaving = document.querySelector('[data-testid="kind-listbox"]');
+    expect(leaving, "a pick still fades its list rather than cutting it").toHaveAttribute("data-state", "picked");
+    expect(leaving).toHaveAttribute("inert");
+    expect(leaving).toHaveAttribute("aria-hidden", "true");
+    await waitFor(() => expect(document.querySelector('[data-testid="kind-listbox"]')).toBeNull());
 
     fireEvent.click(trigger);
     fireEvent.keyDown(trigger, { key: "Escape" });
