@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { agentProductName } from "@/entities/agent-usage";
 import { useCountUp } from "@/shared/lib/render-timing/use-count-up";
-import { Button, ChromeChip, Surface } from "@/shared/ui";
+import { Button, Surface } from "@/shared/ui";
+import { cn } from "@/shared/lib/cn";
+import { CONTROL_TRANSITION } from "@/shared/ui/control-class";
 import type { MapAnalysisChipModel, MapAnalysisPill, MapAnalysisRow, MapAnalysisWhen } from "../../lib/map-analysis/map-analysis-chip";
 import { resolveLanePopoverAlign, type LanePopoverAlign } from "./lane-popover-align";
 
@@ -13,7 +15,15 @@ export interface MapAnalysisChipProps {
   model: MapAnalysisChipModel;
   /** Opens the map conversation, whose row holds the estimate and Start. */
   onMapTheRest: () => void;
+  /** Reports whether the line still stands on the map; hidden, it moves into the folder popover. */
+  onFitChange?: (fit: MapAnalysisFactFit) => void;
 }
+
+/** The fact yields first: the whole line, then the share alone, then nothing. */
+export type MapAnalysisFactFit = "full" | "short" | "hidden";
+
+/** The full sentence below `xl` gives way to the share alone (`docs/DESIGN-SYSTEM.md`, Chrome). */
+const FULL_FACT_MIN_WIDTH_QUERY = "(min-width: 1280px)";
 
 type Translate = ReturnType<typeof useTranslations<"mapAnalysis">>;
 
@@ -40,6 +50,42 @@ function pillLabel(t: Translate, pill: MapAnalysisPill, percent: number): string
   }
 }
 
+/** The shorter line a full one yields to: the share alone, when there is a share to say. */
+function shortPillLabel(t: Translate, pill: MapAnalysisPill, percent: number): string {
+  if (pill.kind === "full" || pill.kind === "running") return t("pill.shareOnly", { percent });
+  return pillLabel(t, pill, percent);
+}
+
+/**
+ * The line as ink: the share in secondary ink and weight 510, separators in quaternary. The share
+ * is found as the formatted number the message printed, so every locale keeps its own order.
+ */
+function FactInk({ label, share }: { label: string; share: string | null }): ReactNode {
+  return label.split(" · ").map((part, index) => {
+    const at = share ? part.indexOf(share) : -1;
+    return (
+      <span key={index}>
+        {index > 0 ? <span className="text-[color:var(--color-text-quaternary)]"> · </span> : null}
+        {at < 0 || !share ? part : (
+          <>
+            {part.slice(0, at)}
+            <b className="font-[var(--font-weight-signature)] tabular-nums text-[color:var(--color-text-secondary)]">{share}</b>
+            {part.slice(at + share.length)}
+          </>
+        )}
+      </span>
+    );
+  });
+}
+
+/** The whole code-analysis line as ink, for a surface that carries it once the map's bar has no room. */
+export function MapAnalysisFactLine({ model }: { model: MapAnalysisChipModel }) {
+  const t = useTranslations("mapAnalysis");
+  const format = useFormatter();
+  const percent = model.share?.percent ?? 0;
+  return <FactInk label={pillLabel(t, model.pill, percent)} share={model.share ? `${format.number(percent)}%` : null} />;
+}
+
 function rowChangeLabel(t: Translate, row: MapAnalysisRow): string {
   const counts = { added: row.added, changed: row.changed };
   if (row.after === null) return t("panel.rowNoShare", counts);
@@ -48,11 +94,13 @@ function rowChangeLabel(t: Translate, row: MapAnalysisRow): string {
 }
 
 /**
- * The map's code analysis chip: share on the map, which analysis, how long ago. A press opens a
- * short panel under it (share, when it was counted, the last five analyses, the next step) and the
- * chip stays pressed; a second press, Escape or a press outside closes it.
+ * The map's code-analysis fact: share on the map, which analysis, how long ago, drawn as ink after
+ * the command bar, not a box, since it is a fact and not an action. A press opens a short panel
+ * under it (share, when it was counted, the last five analyses, the next step); a second press,
+ * Escape or a press outside closes it. It yields to the room left before the activity group:
+ * the whole line, then the share alone (also below `xl`), then nothing.
  */
-export function MapAnalysisChip({ model, onMapTheRest }: MapAnalysisChipProps) {
+export function MapAnalysisChip({ model, onMapTheRest, onFitChange }: MapAnalysisChipProps) {
   const t = useTranslations("mapAnalysis");
   const tWorkCard = useTranslations("workCard.mapping");
   const tNavRail = useTranslations("navRail.usage");
@@ -63,8 +111,39 @@ export function MapAnalysisChip({ model, onMapTheRest }: MapAnalysisChipProps) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const sharePercent = model.share?.percent ?? 0;
   const drawnPercent = useCountUp(sharePercent, undefined, { animateChanges: true, intro: false });
-  const label = pillLabel(t, model.pill, drawnPercent);
   const restingLabel = pillLabel(t, model.pill, sharePercent);
+  const restingShortLabel = shortPillLabel(t, model.pill, sharePercent);
+  const [fit, setFit] = useState<MapAnalysisFactFit>("full");
+  const fullMeasureRef = useRef<HTMLSpanElement | null>(null);
+  const shortMeasureRef = useRef<HTMLSpanElement | null>(null);
+  const label = fit === "short" ? shortPillLabel(t, model.pill, drawnPercent) : pillLabel(t, model.pill, drawnPercent);
+  const drawnShare = model.share ? `${format.number(drawnPercent)}%` : null;
+
+  /* Measured at the resting share, so the count-up never flips the line between forms. */
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof ResizeObserver === "undefined") return;
+    const wide = window.matchMedia(FULL_FACT_MIN_WIDTH_QUERY);
+    const measure = () => {
+      const room = root.clientWidth;
+      const full = fullMeasureRef.current?.offsetWidth ?? 0;
+      const short = shortMeasureRef.current?.offsetWidth ?? 0;
+      setFit(wide.matches && full <= room ? "full" : short <= room ? "short" : "hidden");
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    wide.addEventListener("change", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      wide.removeEventListener("change", measure);
+    };
+  }, [restingLabel, restingShortLabel]);
+  useEffect(() => {
+    onFitChange?.(fit);
+  }, [fit, onFitChange]);
+  useEffect(() => () => onFitChange?.("full"), [onFitChange]);
+  const hidden = fit === "hidden";
 
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false);
@@ -96,13 +175,20 @@ export function MapAnalysisChip({ model, onMapTheRest }: MapAnalysisChipProps) {
   return (
     <div
       ref={rootRef}
-      className="topology-chrome-in relative min-w-0 shrink"
+      className="topology-chrome-in pointer-events-none relative min-w-0 flex-1"
       data-testid="map-analysis-chip"
+      data-fact-fit={fit}
       data-pill={model.pill.kind}
       data-record={record}
       data-lane-popover={open ? "open" : undefined}
     >
-      <ChromeChip
+      {/* The two forms, measured off-screen: the fit picks the longest that stands whole. */}
+      <span aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex whitespace-pre text-body">
+        <span ref={fullMeasureRef}>{restingLabel}</span>
+        <span ref={shortMeasureRef}>{restingShortLabel}</span>
+      </span>
+      <button
+        type="button"
         ref={triggerRef}
         onClick={() => {
           if (open) {
@@ -112,15 +198,20 @@ export function MapAnalysisChip({ model, onMapTheRest }: MapAnalysisChipProps) {
           setAlign(resolveLanePopoverAlign(rootRef.current, PANEL_WIDTH));
           setOpen(true);
         }}
-        active={open}
+        hidden={hidden}
         aria-expanded={open}
         aria-haspopup="true"
         aria-label={t("pill.label", { summary: restingLabel })}
         data-testid="map-analysis-chip-trigger"
-        className="max-w-full tabular-nums"
+        data-fact-fit={fit}
+        className={cn(
+          "pointer-events-auto h-[var(--chrome-tile-size)] whitespace-pre text-body tracking-body text-[color:var(--color-text-tertiary)] decoration-[color:var(--color-border-strong)] underline-offset-4 [text-shadow:var(--map-ink-halo)] hover:text-[color:var(--color-text-secondary)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-canvas)] rounded-[var(--chrome-radius-inner)]",
+          CONTROL_TRANSITION,
+          open && "text-[color:var(--color-text-secondary)] underline",
+        )}
       >
-        {label}
-      </ChromeChip>
+        <FactInk label={label} share={drawnShare} />
+      </button>
       <Surface
         open={open}
         origin={align === "end" ? "top right" : "top left"}

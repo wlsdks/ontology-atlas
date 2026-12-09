@@ -1,20 +1,20 @@
 ---
-title: Overview return (TopologyFitControl)
+title: Overview return (MapCameraGroup)
 doc_type: feature
 status: current
 area: map
 routes: [/topology]
 ---
 
-# Overview return (TopologyFitControl)
+# Overview return (MapCameraGroup)
 
-#### `TopologyFitControl` (shared overview return)
-- Single **Fit Map** tile — fits the camera to the graph bounds. Fit, tour,
-  shortcuts, and growth replay are fixed 36px icon tiles in the right utility
-  stack; each name appears in the existing tooltip on pointer hover and keyboard
-  focus, so the stack never widens over the graph. When the map is exposed, Fit
-  remains visible on narrow and touch screens above the bottom-tab reserve; it
-  yields while the phone INDEX sheet covers the map. Pinch zoom is an additional
+#### `MapCameraGroup` (shared overview return)
+- The camera group in the map's bottom-right corner: **Fit** (`0`) fits the
+  camera to the graph bounds, then **Shortcuts** (`?`) opens the shortcut sheet.
+  Each segment shows its word and the key it already answers to; growth replay
+  lives in the View menu. When the map is exposed, Fit remains visible on narrow
+  and touch screens above the bottom-tab reserve; it yields while the phone
+  INDEX sheet covers the map. Pinch zoom is an additional
   path. In 3D, closing a detail panel preserves selection and exposes Fit to clear
   it and return to the overview.
 - The map draws its keyboard focus outline inside the clipped canvas. Picking a search result hands focus to the map after the palette closes; cancellation returns to the opener. Activating a related concept transfers keyboard focus to the replacement inspector's close control. INDEX, detail and realm controls use the shared 44px touch floor.
