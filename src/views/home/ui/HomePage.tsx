@@ -496,7 +496,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       }
       className="relative flex h-full w-full overflow-hidden bg-[color:var(--color-canvas)]"
     >
-      <div className="relative h-full flex-1 overflow-hidden" inert={agentDockUsesSheet && acpDockFrameOpen}>
+      {/* The map's column carries the map's own ground from the page's first frame: the map view
+         mounts a task later, and the page's warm canvas showing until then cut to the map's cool
+         ground in one frame. */}
+      <div className="relative h-full flex-1 overflow-hidden bg-[color:var(--map-canvas-bg-near)]" inert={agentDockUsesSheet && acpDockFrameOpen}>
         <h1 className="sr-only">
           {t('srHeading')}
         </h1>

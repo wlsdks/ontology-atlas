@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import { cn } from "@/shared/lib/cn";
 import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS } from "@/widgets/ontology-map";
 import type { MapEvidence } from "@/features/vault-ontology";
@@ -43,6 +45,49 @@ function KeySample({ shape }: { shape: KeyShape }) {
   );
 }
 
+/**
+ * The stale key's place in the legend. The Git walk answers after the map arrives, so while it reads
+ * the place is held, empty, at the key's width, and the legend does not widen when the answer comes:
+ * a stale answer fades the key into its place, any other answer folds the place away on the exit
+ * curve. A folder answered at once (a remembered walk, no Git) never holds it.
+ */
+function StaleKeySlot({ reading, stale, label }: { reading: boolean; stale: boolean; label: string }) {
+  const [held, setHeld] = useState(reading);
+  if (reading && !held) setHeld(true);
+  const slotRef = useRef<HTMLSpanElement | null>(null);
+  const open = reading || stale;
+  useLayoutEffect(() => {
+    const slot = slotRef.current;
+    if (!slot) return;
+    if (open) {
+      slot.style.maxWidth = "";
+      return;
+    }
+    // The fold runs from the width the place stands at now, read once as it starts.
+    slot.style.maxWidth = `${slot.scrollWidth}px`;
+    void slot.offsetWidth;
+    slot.style.maxWidth = "0px";
+  }, [open]);
+  if (!held && !stale) return null;
+  return (
+    <span
+      ref={slotRef}
+      data-legend-slot="stale"
+      data-legend-key={stale ? "" : undefined}
+      aria-hidden={stale ? undefined : true}
+      className={cn(
+        "inline-flex overflow-hidden transition-[max-width,margin-left] duration-[var(--motion-base)] ease-[var(--motion-ease-exit)] motion-reduce:transition-none",
+        // Folded, it gives back the list's gap too.
+        !open && "-ml-3",
+      )}
+    >
+      <span key={stale ? "key" : "place"} className={cn("inline-flex items-center gap-1.5 text-[color:var(--color-status-warning)]", stale ? "motion-swap-in" : "invisible")}>
+        <KeySample shape="stale" />{label}
+      </span>
+    </span>
+  );
+}
+
 /** Longer than the arcs' gap between two arrival passes (up to about 100 ms), shorter than a glance. */
 const REST_KEY_HOLD_MS = 250;
 
@@ -83,7 +128,7 @@ export function TopologyFlatKey({ evidence, selected, lineKinds }: { evidence: M
       {lines.map(([shape, labelKey]) => (
         <span key={shape} data-legend-key data-key-shape={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>
       ))}
-      {stale ? <span data-legend-key className={`${key} text-[color:var(--color-status-warning)]`}><KeySample shape="stale" />{t("keyStale")}</span> : null}
+      <StaleKeySlot reading={evidence.availability === "reading"} stale={stale} label={t("keyStale")} />
       {selected && lines.length === 0 ? <span data-legend-key>{t("keySelection")}</span> : null}
       </div>
     </div>
