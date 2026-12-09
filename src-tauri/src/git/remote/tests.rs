@@ -63,7 +63,7 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     };
     run(
         scratch.work.parent().unwrap(),
-        &["clone", "-q", &origin, "other"],
+        &["clone", "-q", "--branch", "main", &origin, "other"],
     );
     run(&other, &["config", "user.email", "test@example.invalid"]);
     run(&other, &["config", "user.name", "atlas test"]);
@@ -71,7 +71,7 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     std::fs::write(other.join("two.md"), "two").unwrap();
     run(&other, &["add", "two.md"]);
     run(&other, &["commit", "-qm", "two"]);
-    run(&other, &["push", "-q"]);
+    run(&other, &["push", "-q", "origin", "HEAD:main"]);
 
     // ... while this computer commits its own: the branch has diverged.
     scratch.commit("three.md", "three");
