@@ -7,7 +7,7 @@ export interface DayBucket {
   /** `YYYY-MM-DD` in the zone; equal keys share a label. */
   key: string;
   relation: "today" | "yesterday" | "earlier";
-  /** The date in the locale's short words (`12월 8일`, `Dec 8`), with the year only when it differs. */
+  /** The date in the locale's short month-and-day words (`Dec 8` in English), with the year only when it differs. */
   date: string;
 }
 
