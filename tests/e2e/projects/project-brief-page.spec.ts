@@ -41,7 +41,7 @@ test.describe("project page reads as a brief", () => {
     }
   });
 
-  test("every row opens where it is judged", async ({ page }) => {
+  test("every row names one action and opens where it is resolved", async ({ page }) => {
     await openProjectPage(page);
     const rows = page.getByTestId("project-detail-to-check-row");
     // The sample raises one document and changes another after review, so rows exist to check.
@@ -49,8 +49,10 @@ test.describe("project page reads as a brief", () => {
     for (const row of await rows.all()) {
       const reason = await row.getAttribute("data-reason");
       const href = (await row.getAttribute("href"))!;
-      if (reason === "stale" || reason === "definition-missing") expect(href).toMatch(/\/topology\/\?mode=focus&p=/);
+      // A stale capability is judged beside its code on the map; every other reason in its document.
+      if (reason === "stale") expect(href).toMatch(/\/topology\/\?mode=focus&p=/);
       else expect(href).toMatch(/\/docs\/\?slug=/);
+      await expect(row.getByTestId("project-detail-to-check-action"), "a row names the one action it opens").not.toBeEmpty();
     }
     await expect(page.getByTestId("project-detail-changed-map-link")).toHaveAttribute("href", /\/topology\/\?recent=auto$/);
     await expect(page.getByTestId("project-detail-changes-link")).toHaveAttribute("href", /\/changes\/$/);
@@ -73,16 +75,13 @@ test.describe("project page reads as a brief", () => {
           changed: box("project-detail-changed"),
           toCheckHeights: heights("project-detail-to-check-row"),
           changedHeights: heights("project-detail-changed-row"),
-          changedSlots: getComputedStyle(document.querySelector('[data-testid="project-detail-changed-rows"]')!).gridTemplateColumns.split(" ").length,
         };
       });
       if (width < 1920) {
-        // Two columns: what changed is one strip under the brief and what to check, in three slots.
-        const rowBottom = Math.max(band.lead.bottom, band.toCheck.bottom);
-        expect(band.changed.left, "the strip starts at the brief's left edge").toBeCloseTo(band.lead.left, 0);
-        expect(band.changed.right, "the strip ends at what to check's right edge").toBeCloseTo(band.toCheck.right, 0);
-        expect(band.changed.top - rowBottom, "the strip sits right under the taller of the two").toBeLessThanOrEqual(48);
-        expect(band.changedSlots, "what changed lays its rows in three slots").toBe(3);
+        // Two columns: what changed sits under the brief, and what to check runs beside both.
+        expect(band.changed.left, "what changed starts at the brief's left edge").toBeCloseTo(band.lead.left, 0);
+        expect(band.changed.right, "what changed stays inside the brief's column").toBeLessThanOrEqual(band.toCheck.left);
+        expect(band.changed.top - band.lead.bottom, "what changed sits right under the brief").toBeLessThanOrEqual(48);
       }
       const gaps = {
         "brief to what to check": band.toCheck.left - band.lead.right,
@@ -98,37 +97,34 @@ test.describe("project page reads as a brief", () => {
     });
   }
 
-  test("domains of different size draw bars of different lengths", async ({ page }) => {
+  test("domains of different size draw blocks of proportional width", async ({ page }) => {
     await openProjectPage(page);
-    const bars = page.getByTestId("project-detail-domain-bar");
-    await expect(bars.first()).toBeVisible();
-    const widths = await bars.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
-    const totals = await page
-      .getByTestId("project-detail-domain-option")
-      .evaluateAll((nodes) => nodes.map((node) => Number(node.lastElementChild?.textContent)));
-    expect(totals[0]).toBeGreaterThan(totals.at(-1)!);
-    expect(widths[0] - widths.at(-1)!, "the largest and smallest domains draw bars of one length").toBeGreaterThan(20);
-    // Length follows the count: the ratio of two bars is the ratio of their totals.
-    expect(widths.at(-1)! / widths[0]).toBeCloseTo(totals.at(-1)! / totals[0], 1);
+    const firstRow = page.getByTestId("project-detail-domain-row").first();
+    await expect(firstRow).toBeVisible();
+    const blocks = await firstRow.getByTestId("project-detail-domain-block").evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        width: node.getBoundingClientRect().width,
+        total: Number(node.querySelector('[data-testid="project-detail-domain-total"]')?.textContent),
+      })),
+    );
+    expect(blocks.length, "the sample's domains share one row at this width").toBeGreaterThan(1);
+    const [largest, smallest] = [blocks[0], blocks.at(-1)!];
+    expect(largest.total).toBeGreaterThan(smallest.total);
+    // Width follows the count: the ratio of two blocks is the ratio of their concept totals.
+    expect(smallest.width / largest.width).toBeCloseTo(smallest.total / largest.total, 1);
   });
 
-  test("the domain list keeps one selected row, which the arrow keys move", async ({ page }) => {
+  test("a capability tile names its elements, and the tile and each element open on the map", async ({ page }) => {
     await openProjectPage(page);
-    const list = page.getByRole("listbox");
-    await expect(list.locator("[aria-expanded]")).toHaveCount(0);
-    const selected = list.locator('[role="option"][aria-selected="true"]');
-    await expect(selected).toHaveCount(1);
-    const title = page.getByTestId("project-detail-domain-detail-title");
-    const nameOf = async () => (await selected.getAttribute("aria-label"))!.split(":")[0];
-    await expect(title).toHaveText(await nameOf());
-
-    await selected.focus();
-    await page.keyboard.press("ArrowDown");
-    await expect(selected).toHaveCount(1);
-    const second = page.getByTestId("project-detail-domain-option").nth(1);
-    await expect(second).toHaveAttribute("aria-selected", "true");
-    await expect(second).toBeFocused();
-    await expect(title).toHaveText(await nameOf());
+    const tile = page.getByTestId("project-detail-capability-tile").filter({ has: page.getByTestId("project-detail-element-link") }).first();
+    await expect(tile).toBeVisible();
+    await expect(tile.getByTestId("project-detail-capability-link")).toHaveAttribute("href", /\/topology\/\?mode=focus&p=capability/);
+    const element = tile.getByTestId("project-detail-element-link").first();
+    await expect(element).toHaveAttribute("href", /\/topology\/\?mode=focus&p=element/);
+    // The element chip sits above the tile's own link, so a press on it reaches the element.
+    const box = (await element.boundingBox())!;
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.getAttribute("data-testid"), [box.x + box.width / 2, box.y + box.height / 2]);
+    expect(hit).toBe("project-detail-element-link");
   });
 
   test("nothing unfolds in place, and the hand-off preview opens a dialog", async ({ page }) => {

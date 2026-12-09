@@ -6,8 +6,29 @@ import { cn } from "@/shared/lib/cn";
 export const SECTION_HEADING_CLASS =
   "text-title font-[var(--font-weight-strong)] tracking-title tabular-nums text-[color:var(--color-text-primary)]";
 
-export const STALE_DOT_CLASS = "h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--color-status-warning)]";
-export const RECENT_DOT_CLASS = "h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--map-recent-change)]";
+const MARK_INK = {
+  warning: "text-[color:var(--color-status-warning)]",
+  recent: "text-[color:var(--map-recent-change)]",
+} as const;
+
+/**
+ * A state named in words, not a dot: the same mark in the composition, its legend and the rows to
+ * check, so one look ties a capability to the reason it is listed.
+ */
+export function ConceptMark({ tone, label, testId }: { tone: keyof typeof MARK_INK; label: string; testId?: string }) {
+  return (
+    <span
+      data-testid={testId}
+      data-mark={tone}
+      className={cn(
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-micro border border-[color:var(--color-border-soft)] px-1.5 text-label leading-label",
+        MARK_INK[tone],
+      )}
+    >
+      {label}
+    </span>
+  );
+}
 
 export function CrossFadeText({
   text,

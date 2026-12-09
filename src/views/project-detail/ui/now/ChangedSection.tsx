@@ -7,7 +7,7 @@ import { OntologyMapKindGlyph } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { ProjectChanged } from "../../model/project-changed";
-import { CrossFadeText, RECENT_DOT_CLASS, SECTION_HEADING_CLASS, SectionHeadingLine, rowMotion, useArrival } from "./now-parts";
+import { CrossFadeText, SECTION_HEADING_CLASS, SectionHeadingLine, rowMotion, useArrival } from "./now-parts";
 
 const ROW_CLASS = controlClass({
   shape: "row",
@@ -45,17 +45,14 @@ export function ChangedSection({
       </span>
       <SectionHeadingLine
         heading={
-          <span className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className={RECENT_DOT_CLASS} />
-            <CrossFadeText
-              as="h2"
-              id="project-detail-changed-title"
-              testId="project-detail-changed-heading"
-              reducedMotion={reducedMotion}
-              className={SECTION_HEADING_CLASS}
-              text={reading ? t("changedReading") : t("changedHeading", { days: windowDays, count: changed.total })}
-            />
-          </span>
+          <CrossFadeText
+            as="h2"
+            id="project-detail-changed-title"
+            testId="project-detail-changed-heading"
+            reducedMotion={reducedMotion}
+            className={SECTION_HEADING_CLASS}
+            text={reading ? t("changedReading") : t("changedHeading", { days: windowDays, count: changed.total })}
+          />
         }
         door={
           <Link
@@ -69,7 +66,7 @@ export function ChangedSection({
       />
       <ul
         data-testid="project-detail-changed-rows"
-        className="relative -mx-2 mt-2 grid min-h-[calc(3*2rem+2px)] grid-cols-1 content-start gap-px @5xl/project-page:min-h-8 @5xl/project-page:grid-cols-3 @5xl/project-page:gap-x-8 @[90rem]/project-page:min-h-[calc(3*2rem+2px)] @[90rem]/project-page:grid-cols-1 @[90rem]/project-page:gap-x-0"
+        className="relative -mx-2 mt-2 grid min-h-[calc(3*2rem+2px)] grid-cols-1 content-start gap-px"
       >
         <AnimatePresence initial mode="popLayout">
           {changed.visible.map((row, index) => (

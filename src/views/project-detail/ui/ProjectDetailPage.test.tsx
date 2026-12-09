@@ -255,36 +255,28 @@ describe("ProjectDetailPage", () => {
     expect(document.body).not.toHaveTextContent("Individual project");
   });
 
-  it("selects the first domain on arrival and moves the selection with the arrow keys, Home and End", () => {
+  it("draws every domain as a block of its capabilities, each naming its elements, with the domain and each concept opening on the map", () => {
     mocks.insightNodes = [
       ...BASE_NODES,
       ontologyNode("domain:storage", "domain", [SLUG], "Storage"),
       ontologyNode("capability:sync", "capability", [SLUG], "Sync"),
+      ontologyNode("element:queue", "element", [SLUG], "Queue"),
     ];
-    mocks.insightEdges = [...BASE_EDGES, containsEdge("domain:storage", "capability:sync")];
+    mocks.insightEdges = [...BASE_EDGES, containsEdge("domain:storage", "capability:sync"), containsEdge("capability:sync", "element:queue")];
     renderPage();
 
-    const list = screen.getByRole("listbox");
-    expect(list.querySelector("[aria-expanded]")).toBeNull();
-    const selected = () => screen.getAllByRole("option").filter((option) => option.getAttribute("aria-selected") === "true");
-    const detailTitle = () => screen.getByTestId("project-detail-domain-detail-title").textContent;
-    expect(selected()).toHaveLength(1);
-    expect(detailTitle()).toBe("Views");
-    expect(screen.getByTestId("project-detail-domain-map-link")).toHaveAttribute("href", "/topology/?mode=focus&p=domain%3Aviews");
-
-    fireEvent.keyDown(selected()[0], { key: "ArrowDown" });
-    expect(selected()).toHaveLength(1);
-    expect(detailTitle()).toBe("Storage");
-    expect(document.activeElement).toBe(selected()[0]);
-    fireEvent.keyDown(selected()[0], { key: "Home" });
-    expect(detailTitle()).toBe("Views");
-    fireEvent.keyDown(selected()[0], { key: "End" });
-    expect(detailTitle()).toBe("Storage");
-    fireEvent.keyDown(selected()[0], { key: "ArrowUp" });
-    expect(detailTitle()).toBe("Views");
+    const blocks = screen.getAllByTestId("project-detail-domain-block");
+    expect(blocks.map((block) => block.getAttribute("data-domain-id"))).toEqual(["domain:views", "domain:storage"]);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    const storage = blocks[1];
+    expect(within(storage).getByTestId("project-detail-domain-map-link")).toHaveAttribute("href", "/topology/?mode=focus&p=domain%3Astorage");
+    expect(within(storage).getByTestId("project-detail-capability-link")).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Async");
+    const element = within(storage).getByTestId("project-detail-element-link");
+    expect(element).toHaveTextContent("Queue");
+    expect(element).toHaveAttribute("href", "/topology/?mode=focus&p=element%3Aqueue");
   });
 
-  it("shows twelve capabilities of the selected domain, then the rest behind one press", () => {
+  it("shows ten capabilities of a domain, then the rest behind one press", () => {
     const capabilities = Array.from({ length: 14 }, (_, index) =>
       ontologyNode(`capability:c${index}`, "capability", [SLUG], `Capability ${String(index).padStart(2, "0")}`),
     );
@@ -292,7 +284,7 @@ describe("ProjectDetailPage", () => {
     mocks.insightEdges = capabilities.map((capability) => containsEdge("domain:views", capability.id));
     renderPage();
 
-    expect(screen.getAllByTestId("project-detail-capability-link")).toHaveLength(12);
+    expect(screen.getAllByTestId("project-detail-capability-link")).toHaveLength(10);
     fireEvent.click(screen.getByTestId("project-detail-domain-show-more"));
     expect(screen.getAllByTestId("project-detail-capability-link")).toHaveLength(14);
   });

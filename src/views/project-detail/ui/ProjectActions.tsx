@@ -121,15 +121,22 @@ export function ProjectActions({
         </span>
         <ProjectMoreMenu label={t("moreActions")} items={items} />
       </div>
-      <button
-        type="button"
-        data-testid="project-detail-handoff-preview"
-        aria-haspopup="dialog"
-        onClick={() => setDialog("handoff")}
-        className={controlClass({ shape: "link", hoverInk: "strong", className: "touch-hit-expand" })}
+      {/* What the copy holds and who reads it, with the text one press away. */}
+      <p
+        data-testid="project-detail-handoff-caption"
+        className="max-w-[36rem] break-keep text-pretty text-label leading-label text-[color:var(--color-text-tertiary)] @5xl/project-page:text-right"
       >
-        {t("handoffHumanCaption")}
-      </button>
+        {t("handoffCaption")}{" "}
+        <button
+          type="button"
+          data-testid="project-detail-handoff-preview"
+          aria-haspopup="dialog"
+          onClick={() => setDialog("handoff")}
+          className={controlClass({ shape: "link", tone: "accent", className: "touch-hit-expand inline min-h-0" })}
+        >
+          {t("handoffHumanCaption")}
+        </button>
+      </p>
 
       {canManage ? (
         <div ref={quickEditRef} className="[&>button]:hidden">

@@ -1,13 +1,21 @@
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { computeDegreeCentrality, computeDomainCensusRows } from "@/entities/knowledge-graph";
+import { computeDegreeCentrality, computeDomainCensusRows, isContainmentRelation } from "@/entities/knowledge-graph";
 import { compactOntologyDescription } from "@/shared/lib/concept-display/ontology-description";
 
 const DOMAIN_DEFINITION_MAX_CHARS = 240;
 
+interface DomainElement {
+  id: string;
+  title: string;
+}
+
 interface DomainCapability {
   id: string;
   title: string;
+  /** Every element under the capability, nested ones included, as the census counts them. */
   elementCount: number;
+  /** The elements the capability contains directly, degree descending, ties by title. */
+  elements: DomainElement[];
 }
 
 export interface DomainCompositionRow {
@@ -46,6 +54,7 @@ export function buildProjectDomainComposition(
   if (projectDomainIds.size === 0) return { domains: [], maxTotal: 0 };
 
   const rows = computeDomainCensusRows(nodes, edges, ["domain"], { collectCapabilityIds: true });
+  const directElements = collectDirectElements(nodes, edges, nodeById, degrees);
   const elementsByCapability = new Map(
     computeDomainCensusRows(nodes, edges, ["capability"]).map((row) => [row.id, row.elementCount] as const),
   );
@@ -72,6 +81,7 @@ export function buildProjectDomainComposition(
           id: cap.id,
           title: cap.display ?? cap.title,
           elementCount: elementsByCapability.get(cap.id) ?? 0,
+          elements: directElements.get(cap.id) ?? [],
         })),
       };
     });
@@ -80,4 +90,38 @@ export function buildProjectDomainComposition(
   const maxTotal = composed.reduce((max, row) => Math.max(max, row.total), 0);
 
   return { domains: composed, maxTotal };
+}
+
+/**
+ * Elements keyed by the concept that contains them first, the parent rule `computeDomainCensusRows`
+ * uses, so a name listed under a capability is one the census counted there. O(edges + n log n).
+ */
+function collectDirectElements(
+  nodes: readonly KnowledgeGraphNode[],
+  edges: readonly KnowledgeGraphEdge[],
+  nodeById: ReadonlyMap<string, KnowledgeGraphNode>,
+  degrees: ReadonlyMap<string, number>,
+): Map<string, DomainElement[]> {
+  const ownerOf = new Map<string, string>();
+  for (const edge of edges) {
+    if (!isContainmentRelation(edge.type)) continue;
+    const [parent, child] = edge.type === "belongs_to" ? [edge.to, edge.from] : [edge.from, edge.to];
+    if (parent === child || !nodeById.has(parent) || !nodeById.has(child) || ownerOf.has(child)) continue;
+    ownerOf.set(child, parent);
+  }
+  const byOwner = new Map<string, KnowledgeGraphNode[]>();
+  for (const node of nodes) {
+    if (node.kind !== "element") continue;
+    const owner = ownerOf.get(node.id);
+    if (owner === undefined) continue;
+    const siblings = byOwner.get(owner);
+    if (siblings) siblings.push(node);
+    else byOwner.set(owner, [node]);
+  }
+  const result = new Map<string, DomainElement[]>();
+  for (const [owner, elements] of byOwner) {
+    elements.sort((a, b) => (degrees.get(b.id) ?? 0) - (degrees.get(a.id) ?? 0) || (a.display ?? a.title).localeCompare(b.display ?? b.title));
+    result.set(owner, elements.map((element) => ({ id: element.id, title: element.display ?? element.title })));
+  }
+  return result;
 }
