@@ -7,7 +7,7 @@ const ROOT = process.cwd();
 /** Where a screen or the document renders JSON-LD; the shared boundary component itself is not one of them. */
 const APP_ROOTS = [join(ROOT, 'src', 'app'), join(ROOT, 'src', 'views')];
 
-/** The document writes its boot script, loading picture and page record as raw markup, and never JSON-LD that way. */
+/** The document writes its boot script, boot frame and page record as raw markup, and never JSON-LD that way. */
 const WRITES_OTHER_RAW_MARKUP = new Set(['src/app/document/SiteDocument.tsx']);
 
 function tsxFiles(dir: string): string[] {

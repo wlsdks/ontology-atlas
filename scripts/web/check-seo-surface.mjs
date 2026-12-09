@@ -153,10 +153,10 @@ export function evaluateSeoSurface({ sitemapXml, pages, messages }) {
     fail('3-root-canonical', `/ canonicalizes to ${rootHead.canonicals[0]}, which is not a sitemap URL`);
   }
 
-  const desktopNeedles = locales.map((l) => [l, messages[l]?.rootEntry?.redirectBody]);
+  const desktopNeedles = locales.map((l) => [l, messages[l]?.firstRun?.subtitle]);
   for (const [l, needle] of desktopNeedles) {
     if (typeof needle !== 'string' || needle.length === 0) {
-      fail('4-desktop-copy', `messages/${l}.json has no rootEntry.redirectBody; the needle is unusable`);
+      fail('4-desktop-copy', `messages/${l}.json has no firstRun.subtitle; the needle is unusable`);
     }
   }
   const texts = new Map();
@@ -169,7 +169,7 @@ export function evaluateSeoSurface({ sitemapXml, pages, messages }) {
     if (!pages.has(urlPath)) continue;
     for (const [l, needle] of desktopNeedles) {
       if (needle && textOf(urlPath).includes(needle)) {
-        fail('4-desktop-copy', `${entry.loc} static HTML contains the desktop copy rootEntry.redirectBody (${l})`);
+        fail('4-desktop-copy', `${entry.loc} static HTML contains the desktop copy firstRun.subtitle (${l})`);
       }
     }
   }

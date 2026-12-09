@@ -89,10 +89,18 @@ export function LocalRunnerRow({
   // Opening starts from the row's own address, not from whatever was typed and abandoned last
   // time. Adjusted during render (React's shape for "reset state when a prop changes").
   const [seenExpanded, setSeenExpanded] = useState(expanded);
+  // A pick saves at once, but the editor it closes keeps the runner in use it was picked under:
+  // a line coming or going there would move the rows under the leaving list.
+  const [pickedIn, setPickedIn] = useState<{ model: string; activeRunner: LocalRunnerId | null } | null>(null);
   if (expanded !== seenExpanded) {
     setSeenExpanded(expanded);
-    if (expanded) setDraftUrl(address || runner.defaultBaseUrl);
+    if (expanded) {
+      setDraftUrl(address || runner.defaultBaseUrl);
+      setPickedIn(null);
+    }
   }
+  const editorActiveRunner = pickedIn ? pickedIn.activeRunner : activeRunner;
+  const editorActive = editorActiveRunner === runner.id;
 
   const headerVerify: LocalVerifyState =
     verify.kind !== 'idle' && address && sameAddress(verify.url, address) ? verify : { kind: 'idle' };
@@ -150,10 +158,10 @@ export function LocalRunnerRow({
   const pickModel = (model: string) => {
     if (!model) return;
     const next = { baseUrl: draftUrl.trim(), model };
+    setPickedIn({ model, activeRunner: editorActiveRunner });
     onSettings(next);
     writeLocalEndpoint(next);
     announce(`${label} · ${t('localSaved')}`);
-    onCollapse();
   };
 
   const disconnect = () => {
@@ -166,8 +174,8 @@ export function LocalRunnerRow({
 
   const headerTone = localHeaderTone(headerVerify, active);
 
-  const otherActive = activeRunner !== null && activeRunner !== runner.id;
-  const detailIsSaved = active && sameAddress(draftUrl, local.baseUrl);
+  const otherActive = editorActiveRunner !== null && editorActiveRunner !== runner.id;
+  const detailIsSaved = editorActive && sameAddress(draftUrl, local.baseUrl);
 
   return (
     <ModelRow
@@ -272,8 +280,9 @@ export function LocalRunnerRow({
             <div className="flex min-w-0 items-center gap-2" data-testid="ai-local-model-row">
               <Select
                 size="md"
-                value={detailIsSaved ? local.model : ''}
+                value={pickedIn?.model ?? (detailIsSaved ? local.model : '')}
                 onChange={pickModel}
+                afterPick={onCollapse}
                 options={models.map((model) => ({
                   value: model,
                   label: model,
@@ -285,7 +294,7 @@ export function LocalRunnerRow({
                 className="min-w-0 flex-1"
                 data-testid="ai-local-model"
               />
-              {active ? (
+              {editorActive ? (
                 <Chip
                   size="lg"
                   tone="secondary"
@@ -299,7 +308,7 @@ export function LocalRunnerRow({
                 </Chip>
               ) : null}
             </div>
-          ) : active ? (
+          ) : editorActive ? (
             <div className="flex min-w-0 items-center justify-end gap-2">
               <Chip
                 size="lg"
@@ -326,7 +335,7 @@ export function LocalRunnerRow({
               className="text-body leading-body text-[color:var(--color-text-tertiary)]"
             >
               {t('localOneAtATime', {
-                current: t(LOCAL_RUNNERS.find((candidate) => candidate.id === activeRunner)?.labelKey ?? 'runnerCustom'),
+                current: t(LOCAL_RUNNERS.find((candidate) => candidate.id === editorActiveRunner)?.labelKey ?? 'runnerCustom'),
               })}
             </p>
           ) : null}

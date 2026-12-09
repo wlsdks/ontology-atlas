@@ -1,9 +1,0 @@
-{
-  "openingLocalVaultPicker": "Opening the folder picker",
-  "redirectEyebrow": "Ontology folder",
-  "redirectTitle": "Opening your folder",
-  "redirectBody": "The app starts by opening a folder on this Mac.",
-  "redirectFilesProof": "Markdown files stay local",
-  "redirectGraphProof": "The info block at the top becomes the map",
-  "redirectAgentProof": "An agent asks before changing anything outside this folder"
-}

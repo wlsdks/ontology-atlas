@@ -4,8 +4,8 @@ import en from '../../../messages/en.json' with { type: 'json' };
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
 
 /**
- * Off `/`, the screen waits for the message catalog chunk, so the document stands with the loading
- * picture of `index.html` as its stand-in for as long as that chunk takes. Holding the chunk opens
+ * Off `/`, the screen waits for the message catalog chunk, so the document stands with the boot
+ * frame of `index.html` as its stand-in for as long as that chunk takes. Holding the chunk opens
  * that window on purpose instead of waiting for a slow runner to open it.
  */
 async function holdCatalogChunk(page: Page) {

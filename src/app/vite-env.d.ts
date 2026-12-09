@@ -1,8 +1,5 @@
 /// <reference types="vite/client" />
 
-/** The boot stylesheet `scripts/vite/atlas-index-html.ts` serves under this id. */
-declare module 'virtual:atlas-boot.css';
-
 /**
  * The build's own variables (`envPrefix` and `define` in `vite.config.ts`). Each is a string or, where the
  * build set none, absent: a reader states what it does then.

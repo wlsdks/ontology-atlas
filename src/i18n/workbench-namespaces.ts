@@ -80,7 +80,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/docs': ['agentFiles', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/git': ['atlasGit', 'metadata', 'nativeErrors'],
   // The root address chooses between the first run and the map, so it reads both.
-  '/$locale/_app/': [...MAP_NAMESPACES, 'firstRun', 'gitBriefing', 'rootEntry'],
+  '/$locale/_app/': [...MAP_NAMESPACES, 'firstRun', 'gitBriefing'],
   '/$locale/_app/library': ['docsVault', 'libraryImport', 'metadata', 'openVaultCta', 'vaultWidgets'],
   '/$locale/_app/deliverables': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/flow': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],

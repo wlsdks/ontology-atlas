@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { Select, type SelectOption } from "./select";
 import { Dialog } from "../surfaces/dialog";
 
@@ -98,6 +98,70 @@ describe("Select — selection", () => {
     expect(onChange).toHaveBeenCalledWith("element");
     expect(screen.getByRole("combobox")).toHaveTextContent("요소");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("fades a picked list out without travel, unreachable while it leaves, and a dismissal on its own exit", async () => {
+    render(<Harness />);
+    const trigger = screen.getByRole("combobox");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("option", { name: /요소/ }));
+    const leaving = document.querySelector('[data-testid="kind-listbox"]');
+    expect(leaving, "a pick still fades its list rather than cutting it").toHaveAttribute("data-state", "picked");
+    expect(leaving).toHaveAttribute("inert");
+    expect(leaving).toHaveAttribute("aria-hidden", "true");
+    await waitFor(() => expect(document.querySelector('[data-testid="kind-listbox"]')).toBeNull());
+
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(document.querySelector('[data-testid="kind-listbox"]')).toHaveAttribute("data-state", "closed");
+  });
+
+  it("runs afterPick only once the picked list has gone, and never for a dismissal", async () => {
+    const listOnScreenAtAfterPick: boolean[] = [];
+    const afterPick = vi.fn(() => {
+      listOnScreenAtAfterPick.push(document.querySelector('[data-testid="kind-listbox"]') !== null);
+    });
+    render(<Select value="" onChange={() => {}} afterPick={afterPick} options={OPTIONS} ariaLabel="kind" data-testid="kind" />);
+    const trigger = screen.getByRole("combobox");
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    await waitFor(() => expect(document.querySelector('[data-testid="kind-listbox"]')).toBeNull());
+    expect(afterPick).not.toHaveBeenCalled();
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("option", { name: /요소/ }));
+    expect(afterPick).not.toHaveBeenCalled();
+    await waitFor(() => expect(afterPick).toHaveBeenCalledWith("element"));
+    expect(listOnScreenAtAfterPick).toEqual([false]);
+  });
+
+  it("runs afterPick at once for a typeahead pick on the closed trigger, where no list is shown", () => {
+    const afterPick = vi.fn();
+    render(<Select value="" onChange={() => {}} afterPick={afterPick} options={OPTIONS} ariaLabel="kind" data-testid="kind" />);
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "도" });
+    expect(afterPick).toHaveBeenCalledWith("domain");
+  });
+
+  it("removes a picked list in the pick's own frame under reduced motion", async () => {
+    const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes("prefers-reduced-motion: reduce"),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    try {
+      const afterPick = vi.fn();
+      render(<Select value="" onChange={() => {}} afterPick={afterPick} options={OPTIONS} ariaLabel="kind" data-testid="kind" />);
+      fireEvent.click(screen.getByRole("combobox"));
+      fireEvent.click(screen.getByRole("option", { name: /요소/ }));
+      expect(document.querySelector('[data-testid="kind-listbox"]')).toBeNull();
+      await waitFor(() => expect(afterPick).toHaveBeenCalledWith("element"));
+    } finally {
+      matchMedia.mockRestore();
+    }
   });
 });
 

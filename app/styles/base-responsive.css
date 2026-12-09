@@ -367,6 +367,12 @@
       animation-duration: var(--motion-base) !important;
     }
 
+    /* Opacity only: the launch cover's two-step lift keeps its time. */
+    .launch-cover-out,
+    .launch-cover-out > [data-launch-wait] {
+      animation-duration: calc(var(--motion-base) / 2) !important;
+    }
+
     .map-overlay-in,
     .map-overlay-out,
     .overlay-spring-scrim[data-state='open'],

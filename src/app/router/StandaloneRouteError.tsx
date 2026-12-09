@@ -4,7 +4,7 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { ROUTE_ERROR_MESSAGES } from '@/i18n/route-error-messages';
 import { RouteErrorScreen, StandaloneMessagesProvider } from '@/views/terminal-state';
 
-import { BootPictureRemover } from './BootPictureRemover';
+import { BootFrameRemover } from './BootFrameRemover';
 
 /** A screen that threw, or a tab that asked for a file a deploy removed; reloading recovers. */
 export default function StandaloneRouteError({ error, reset }: { error: Error; reset: () => void }) {
@@ -15,7 +15,7 @@ export default function StandaloneRouteError({ error, reset }: { error: Error; r
   }, [error]);
   return (
     <StandaloneMessagesProvider messages={ROUTE_ERROR_MESSAGES}>
-      <BootPictureRemover />
+      <BootFrameRemover />
       <RouteErrorScreen onRetry={reset} />
     </StandaloneMessagesProvider>
   );

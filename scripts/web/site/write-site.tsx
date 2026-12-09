@@ -15,7 +15,7 @@ import { createAtlasRouter } from '../../../src/app/router/create-atlas-router';
 import { MetadataTags } from '../../../src/app/routes/-site/metadata-tags';
 import { messageReader, screenMetadata } from '../../../src/app/routes/-site/screen-metadata';
 import { siteMetadata } from '@/shared/lib/public-pages/site-metadata';
-import { bootScriptFor, listLocaleCodes, loadingPictureFor } from '../../vite/atlas-index-html';
+import { BOOT_FRAME, bootScriptFor, listLocaleCodes } from '../../vite/atlas-index-html';
 import { inlineScriptHash } from '../../vite/inline-script-hash';
 import { listSitePages, type SitePage } from './list-site-pages';
 import { llmsFullTxt, llmsTxt } from './llms';
@@ -42,7 +42,6 @@ interface WriterContext {
   root: string;
   assets: SiteAssetsReader;
   bootScript: string;
-  loadingPicture: string;
 }
 
 /**
@@ -99,7 +98,7 @@ async function writeRouterPage(page: Extract<SitePage, { kind: 'router' }>, cont
 
 /**
  * An address of the installed app, as a browser opens it: the page that says the app is needed, and beside it the
- * loading picture the app paints first. Neither runs a screen, so the map never runs in Node and the page needs no
+ * boot frame the app paints first. Neither runs a screen, so the map never runs in Node and the page needs no
  * script. `AppAddressFaces` shows one face by `data-shell` before the first paint.
  */
 async function writeAppAddress(page: Extract<SitePage, { kind: 'app-address' | 'locale-entry' }>, context: WriterContext): Promise<string> {
@@ -110,7 +109,7 @@ async function writeAppAddress(page: Extract<SitePage, { kind: 'app-address' | '
     <SiteDocument
       page={documentPage(page.locale, context, undefined, [], hashes)}
       head={<MetadataTags resolved={resolved} />}
-      {...(atEntry ? {} : { loadingPicture: context.loadingPicture })}
+      {...(atEntry ? {} : { bootFrame: BOOT_FRAME })}
     >
       {atEntry ? (
         <div data-face="workbench" className={workbenchFaceClass(true)}>
@@ -177,7 +176,6 @@ export async function writeSite({ root, assets }: { root: string; assets: SiteAs
     root,
     assets,
     bootScript: bootScriptFor(listLocaleCodes(root)),
-    loadingPicture: loadingPictureFor(root),
   };
   const router = createAtlasRouter({ history: createMemoryHistory({ initialEntries: ['/'] }) });
   // Together, not one after another: most of a page's wait is Git answering when its source was changed, and
