@@ -13,7 +13,7 @@ const STOPS: { go: { rail?: string; tab?: string; push?: string }; url?: RegExp;
   { go: { rail: "automations" }, url: /\/automations\//, ready: '[data-testid="automations-list"],[data-testid="automations-empty-workbench"]' },
   { go: { rail: "projects" }, url: /\/project\//, ready: '[data-testid="project-detail-body"]' },
   { go: { rail: "agents" }, url: /\/agents\//, ready: '[data-testid="agents-page"]' },
-  { go: { tab: "agents-tab-mcp" }, ready: '[data-testid="mcp-page"]' },
+  { go: { tab: "agents-tab-models" }, ready: '[data-testid="ai-connection-view"]' },
   { go: { rail: "git" }, url: /\/git\//, ready: '[data-testid="git-page"]' },
   { go: { push: "/en/guide/" }, url: /\/guide\//, ready: '[data-testid="gateway-doc-body"]' },
 ];

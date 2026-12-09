@@ -23,6 +23,11 @@ test('scans independent harness files and skips only generated docs', () => {
 
 test('allows the intentionally Korean vault template as locale content', () => {
   assert.equal(classifyMarkdownPath('templates/starter-vault/ko/README.md').kind, 'locale-template');
+  assert.equal(classifyMarkdownPath('templates/organization/ko/automations/handover.md').kind, 'locale-template');
+  // Only a two-letter locale folder is localized data: the English files beside it stay canonical.
+  assert.equal(classifyMarkdownPath('templates/organization/automations/handover.md').kind, 'canonical');
+  assert.equal(classifyMarkdownPath('templates/organization/_template.md').kind, 'canonical');
+  assert.equal(classifyMarkdownPath('templates/starter-vault/en/README.md').kind, 'canonical');
 
   const result = auditMarkdownEntries([
     { path: 'templates/starter-vault/ko/README.md', content: '# 내 온톨로지 문서함\n' },

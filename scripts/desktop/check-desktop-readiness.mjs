@@ -1625,9 +1625,9 @@ if (
 
 // Content alone stays green for a component mounted nowhere, so this checks the
 // chain: the panel derives an absolute path, AgentSetupSection renders the panel,
-// and the Agents MCP tab (McpPage) renders AgentSetupSection.
+// and the Agents board's folder card (FolderSide) renders AgentSetupSection.
 const agentSetupSection = readText("src/widgets/app-settings-menu/ui/agent-setup/AgentSetupSection.tsx");
-const mcpPage = readText("src/views/mcp/ui/McpPage.tsx");
+const mcpPage = readText("src/views/agents/ui/FolderSide.tsx");
 
 if (
   vaultAgentSetupPanel.includes("getTauriVaultRootPath") &&
@@ -1636,10 +1636,10 @@ if (
   mcpPage.includes("AgentSetupSection") &&
   mcpPage.includes("<AgentSetupSection")
 ) {
-  pass("desktop agent setup surface derives the absolute Tauri vault path and is actually mounted by the MCP destination");
+  pass("desktop agent setup surface derives the absolute Tauri vault path and is actually mounted by the Agents destination");
 } else {
   fail(
-    "the desktop agent setup surface must derive the selected absolute Tauri vault path AND be mounted through AgentSetupSection into the MCP destination — a file that no surface renders is not a shipped contract",
+    "the desktop agent setup surface must derive the selected absolute Tauri vault path AND be mounted through AgentSetupSection into the Agents destination — a file that no surface renders is not a shipped contract",
   );
 }
 

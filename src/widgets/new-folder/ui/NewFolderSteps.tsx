@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Building2, Code2, Folder } from 'lucide-react';
+import { Building2, ChevronLeft, Code2, Folder } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { Chip } from '@/shared/ui/controls/controls';
+import { IconButton } from '@/shared/ui/controls/controls';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import type { NewFolderFlow, NewFolderPlacedKind } from '../model/use-new-folder';
+import type { NewFolderFlow, NewFolderHolds, NewFolderPlacedKind } from '../model/use-new-folder';
 import { DoorCard } from './DoorCard';
 import { NewFolderPlaceStep } from './NewFolderPlaceStep';
 
@@ -23,6 +24,8 @@ export function NewFolderSteps({
   headerEnd,
   focusOnEnter = true,
   onNameChange,
+  onHoldsChange,
+  showPreview = true,
 }: {
   flow: NewFolderFlow;
   /** Starts on this kind's location step, the host having asked the kind; Back then leaves the steps. */
@@ -42,6 +45,10 @@ export function NewFolderSteps({
   focusOnEnter?: boolean;
   /** The new folder's name as typed in the creation step. */
   onNameChange?: (name: string) => void;
+  /** What an empty folder will hold, as chosen in the creation step. */
+  onHoldsChange?: (holds: NewFolderHolds) => void;
+  /** List the folder Create writes in the step; a host that draws it beside the step passes `false`. */
+  showPreview?: boolean;
 }) {
   const t = useTranslations('vaultSwitch.new');
   const [kind, setKind] = useState<NewFolderPlacedKind | null>(startKind ?? null);
@@ -76,24 +83,26 @@ export function NewFolderSteps({
       data-testid="new-folder-steps"
       data-step={kind ? 'where' : 'kind'}
     >
-      {kind || onExit ? (
-        <Chip
-          tone="muted"
-          onClick={() => (kind && !startKind ? setKind(null) : onExit?.())}
-          disabled={busy}
-          data-testid="first-run-shape-back"
-          className="justify-self-start"
-        >
-          {t('back')}
-        </Chip>
-      ) : null}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center gap-2.5">
+        {kind || onExit ? (
+          <IconButton
+            label={t('back')}
+            size="lg"
+            onClick={() => (kind && !startKind ? setKind(null) : onExit?.())}
+            disabled={busy}
+            data-testid="first-run-shape-back"
+            hoverSurface="lift"
+            className="shrink-0 border border-[color:var(--color-border-strong)] text-[color:var(--color-text-secondary)]"
+          >
+            <ChevronLeft size={ICON_SIZE.lg} aria-hidden />
+          </IconButton>
+        ) : null}
         <Heading
           id={headingId}
           className={
             headingLevel === 1
-              ? 'min-w-0 break-keep text-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]'
-              : 'min-w-0 break-keep text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]'
+              ? 'min-w-0 flex-1 break-keep text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]'
+              : 'min-w-0 flex-1 break-keep text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]'
           }
         >
           {kind ? t('whereHeading', { kind }) : t('heading')}
@@ -131,7 +140,7 @@ export function NewFolderSteps({
           />
         </div>
       ) : (
-        <NewFolderPlaceStep key={kind} kind={kind} flow={flow} onCommit={onCommit} onNameChange={onNameChange} />
+        <NewFolderPlaceStep key={kind} kind={kind} flow={flow} onCommit={onCommit} onNameChange={onNameChange} onHoldsChange={onHoldsChange} showPreview={showPreview} />
       )}
     </div>
   );

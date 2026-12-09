@@ -1,14 +1,109 @@
 {
   "workspace": {
-    "aria": "에이전트 · 모델 · MCP 보기",
+    "aria": "에이전트와 모델 보기",
     "agents": "에이전트",
-    "models": "모델",
-    "mcp": "MCP",
-    "mcpCount": "켜 둔 MCP 서버 수"
+    "models": "모델"
   },
   "title": "에이전트",
-  "lede": "Atlas가 이 컴퓨터에 이미 설치된 코딩 에이전트를 찾아요.",
-  "runtimesHeading": "코딩 에이전트",
+  "lede": "에이전트가 이 폴더에 닿는 길은 둘이에요: 앱 안 대화, 그리고 에이전트 터미널의 MCP.",
+  "board": {
+    "findAgain": "에이전트 다시 찾기",
+    "finding": "찾는 중…",
+    "boardLabel": "이 폴더에 닿는 에이전트",
+    "heads": {
+      "agents": "이 폴더에 닿을 수 있는 에이전트 {count}",
+      "chat": "앱 안 대화",
+      "mcp": "터미널에서 MCP"
+    },
+    "chat": {
+      "ready": "준비됨",
+      "loginUnconfirmed": "로그인 확인 못 함",
+      "noInAppChat": "앱 안 대화 없음 · MCP로 연결해요",
+      "noAcp": "앱 안 대화 없음",
+      "signIn": "로그인 필요",
+      "checking": "확인하는 중",
+      "cantDetect": "확인 못 함",
+      "install": "설치 필요",
+      "needsNode": "Node.js 필요",
+      "needsUv": "uv 필요",
+      "detecting": "찾는 중",
+      "noInAppChatYet": "앱 안 대화 아직 없음"
+    },
+    "chatAction": {
+      "chat": "대화 열기",
+      "signIn": "로그인",
+      "signingIn": "로그인하는 중…",
+      "signInGuide": "로그인 방법",
+      "install": "설치",
+      "installGuide": "설치 방법",
+      "check": "확인하고 고치기",
+      "chatName": "대화 열기: {agent}"
+    },
+    "mcp": {
+      "connected": "연결됨",
+      "missing": "없음",
+      "invalid": "읽을 수 없음",
+      "noFolder": "폴더를 열면 연결해요",
+      "noServer": "MCP 서버를 못 찾음",
+      "checking": "확인하는 중",
+      "notOffered": "Atlas가 쓸 설정 파일 없음",
+      "written": "적어 둠 · 에이전트를 다시 시작해요"
+    },
+    "mcpAction": {
+      "connect": "연결",
+      "connecting": "연결하는 중…",
+      "connectTitle": "이 폴더의 MCP 서버를 {path} 파일에 적어요",
+      "copyFix": "올바른 설정 복사",
+      "copied": "복사했어요",
+      "failed": "연결하지 못했어요. 폴더는 그대로예요.",
+      "retry": "다시 시도",
+      "connectName": "{agent} 연결: {path}에 적어요",
+      "connectingName": "{agent} 연결하는 중…",
+      "retryName": "다시 시도: {agent} 연결, {path}에 적어요",
+      "copyConfig": "설정 복사",
+      "copyConfigName": "설정 복사: {agent}의 {path}에 붙여 넣어요"
+    },
+    "line": {
+      "chatHere": "앱 안에서 바로 대화해요",
+      "mcpOnly": "MCP로만 연결해요",
+      "signInFirst": "로그인하면 앱 안에서 대화해요",
+      "found": "이 컴퓨터에서 찾았어요",
+      "notFound": "이 컴퓨터에서 못 찾음",
+      "cantRun": "이 컴퓨터에서 아직 실행 못 해요",
+      "detecting": "이 컴퓨터에서 찾는 중",
+      "terminalOnly": "자기 터미널에서 써요"
+    },
+    "rowName": "{name}, 앱 안 대화 {chat}, MCP {mcp}",
+    "folder": {
+      "caption": "지금 닿는 에이전트",
+      "none": "열린 폴더 없음",
+      "count": "에이전트 {total}개 중 {count}개가 지금 이 폴더에 닿아요"
+    },
+    "server": {
+      "title": "이 폴더의 MCP 서버",
+      "badge": "Atlas 내장",
+      "folder": "폴더",
+      "server": "서버",
+      "serverReady": "앱에 들어 있음",
+      "serverMissing": "못 찾음",
+      "checked": "마지막 확인",
+      "checkedValue": "{when} · {count}곳 연결됨",
+      "checkAgain": "연결 다시 확인",
+      "copyProof": "확인용 문장 복사",
+      "proofCopied": "복사했어요",
+      "noFolder": "폴더를 열면 에이전트에 이 폴더를 연결할 수 있어요."
+    },
+    "connectors": {
+      "title": "앱 안 대화가 함께 쓰는 MCP 서버"
+    },
+    "shelf": {
+      "title": "설치하면 쓸 수 있는 에이전트",
+      "search": "이름으로 찾기",
+      "showAll": "모두 보기 {count}",
+      "showFewer": "접기",
+      "none": "‘{query}’에 맞는 에이전트가 없어요"
+    }
+  },
   "models": {
     "lede": "지도 옆 대화가 부를 모델을 연결해요.",
     "providerAnthropic": "Anthropic",
