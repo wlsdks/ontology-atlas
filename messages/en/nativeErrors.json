@@ -56,6 +56,7 @@
   "gpg-sign-failed": "Signing the commit failed. Check the signing key, or turn signing off with git config commit.gpgsign false.",
   "merge-in-progress": "A merge or rebase is still going, so only part of the folder cannot be committed. Finish or stop it first, then commit.",
   "pull-conflict": "Pulling ran into a conflict. Fix the conflicting files, then commit.",
+  "pull-diverged": "This branch and the remote both have new commits, and Git's settings here refuse to merge them on Pull. Run the command below in a terminal to merge them.",
   "local-changes": "There are changes here that were never committed, so this stopped instead of overwriting them. Commit them first.",
   "no-upstream": "This branch has no remote connected yet. Connect one first.",
   "push-no-upstream": "Nothing was pushed, because this branch has no remote connected. Your commits are still on this computer.",

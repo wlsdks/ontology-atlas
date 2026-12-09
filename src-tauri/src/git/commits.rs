@@ -20,8 +20,12 @@ pub struct GitCommitInfo {
     subject: String,
     relative_time: String,
     iso_time: String,
-    /// Carries `kind`/`slug` so history reads at the concept level.
+    /// Carries `kind`/`slug` so history reads at the concept level. Empty for a merge: the list
+    /// reads each commit's own change, and a merge's change is what it brought in, which the
+    /// commit diff reads against the first parent.
     files: Vec<ChangeEntry>,
+    /// More than one parent: the screen labels it "brought in" and counts no concepts for it.
+    is_merge: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -67,7 +71,7 @@ pub fn git_history(
     // The separator leads each record; at the tail, `--name-status` lines would attach
     // to the next commit.
     const REC: char = '\x1e';
-    let format = format!("--pretty=format:{REC}%h{SEP}%H{SEP}%s{SEP}%cr{SEP}%cI");
+    let format = format!("--pretty=format:{REC}%h{SEP}%H{SEP}%s{SEP}%cr{SEP}%cI{SEP}%P");
 
     let out = run_git(
         &repo_root,
@@ -76,9 +80,6 @@ pub fn git_history(
             &format!("--max-count={max_count}"),
             &format,
             "--name-status",
-            // A merge lists nothing by default; against its first parent it lists what it
-            // brought into this branch, the same change the commit diff shows.
-            "--diff-merges=first-parent",
             "--no-renames",
             "--",
             &pathspec,
@@ -106,6 +107,7 @@ pub fn git_history(
                 fields.next().unwrap_or("").to_string(),
                 fields.next().unwrap_or("").to_string(),
             );
+            let is_merge = fields.next().unwrap_or("").split_whitespace().count() > 1;
             let files = lines
                 .filter_map(|line| history_change_entry(line, &repo_root, &vault_dir, &mut kinds))
                 .collect();
@@ -116,6 +118,7 @@ pub fn git_history(
                 relative_time: info.3,
                 iso_time: info.4,
                 files,
+                is_merge,
             })
         })
         .collect();

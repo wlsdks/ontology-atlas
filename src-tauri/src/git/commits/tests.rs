@@ -92,7 +92,7 @@ fn a_tree_diff_past_the_cap_is_dropped_whole_and_says_so() {
 /// A merge lists the files it brought in and diffs them against its first parent, so selecting
 /// one never reads "0 changed".
 #[test]
-fn a_merge_lists_and_diffs_what_it_brought_in() {
+fn a_merge_is_flagged_in_the_list_and_diffs_what_it_brought_in() {
     let scratch = Scratch::new("merge-first-parent");
     scratch.git(&["switch", "-q", "-c", "side"]);
     scratch.commit("two.md", "two");
@@ -100,11 +100,13 @@ fn a_merge_lists_and_diffs_what_it_brought_in() {
     scratch.commit("three.md", "three");
     scratch.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
 
-    let history = git_history(scratch.vault(), Some(1), None).unwrap();
+    let history = git_history(scratch.vault(), Some(2), None).unwrap();
     let merge = &history[0];
     assert_eq!(merge.subject, "Merge side");
-    let paths: Vec<&str> = merge.files.iter().map(|file| file.path.as_str()).collect();
-    assert_eq!(paths, vec!["two.md"]);
+    assert!(merge.is_merge);
+    // The list reads each commit's own change; the merge's is read by the diff below.
+    assert!(merge.files.is_empty());
+    assert!(!history[1].is_merge);
 
     let diff = git_commit_diff(scratch.vault(), merge.hash.clone()).unwrap();
     assert!(diff.diff.contains("+two"), "{}", diff.diff);

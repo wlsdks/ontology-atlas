@@ -36,3 +36,40 @@ fn validate_remote_url_rejects_non_addresses() {
         assert!(validate_remote_url(bad).is_err(), "should reject {bad:?}");
     }
 }
+
+#[test]
+fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
+    use crate::git::test_support::Scratch;
+    use std::process::Command;
+
+    let scratch = Scratch::new("pull-diverged");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    let origin = scratch.git(&["remote", "get-url", "origin"]);
+
+    // Someone else pushes a commit ...
+    let other = scratch.work.with_file_name("other");
+    let run = |dir: &std::path::Path, args: &[&str]| {
+        let out = Command::new("git").args(args).current_dir(dir).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    run(scratch.work.parent().unwrap(), &["clone", "-q", &origin, "other"]);
+    run(&other, &["config", "user.email", "test@example.invalid"]);
+    run(&other, &["config", "user.name", "atlas test"]);
+    run(&other, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(other.join("two.md"), "two").unwrap();
+    run(&other, &["add", "two.md"]);
+    run(&other, &["commit", "-qm", "two"]);
+    run(&other, &["push", "-q"]);
+
+    // ... while this computer commits its own: the branch has diverged.
+    scratch.commit("three.md", "three");
+    scratch.git(&["fetch", "-q"]);
+    assert_eq!(scratch.git(&["rev-list", "--left-right", "--count", "HEAD...@{u}"]), "1\t1");
+
+    git_pull(scratch.vault()).expect("a diverged pull merges");
+    let parents = scratch.git(&["rev-list", "--parents", "-n", "1", "HEAD"]);
+    assert_eq!(parents.split_whitespace().count(), 3, "HEAD is a merge: {parents}");
+    assert!(scratch.work.join("two.md").exists());
+    assert!(scratch.work.join("three.md").exists());
+}

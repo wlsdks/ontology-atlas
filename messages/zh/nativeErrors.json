@@ -56,6 +56,7 @@
   "gpg-sign-failed": "提交签名失败。请检查签名密钥，或用 git config commit.gpgsign false 关闭签名。",
   "merge-in-progress": "合并或变基仍在进行，所以无法只提交文件夹的一部分。请先完成或中止它，再提交。",
   "pull-conflict": "拉取时遇到冲突。请解决冲突文件，然后提交。",
+  "pull-diverged": "这个分支和远程仓库都有新的提交，而这里的 Git 设置不允许拉取时合并。请在终端运行下面的命令来合并。",
   "local-changes": "这里有尚未提交的改动，为避免覆盖已停止。请先提交。",
   "no-upstream": "此分支还没有连接远程。请先连接一个。",
   "push-no-upstream": "此分支没有连接远程，因此没有 Push。提交仍在这台电脑上。",
