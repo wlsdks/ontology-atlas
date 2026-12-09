@@ -111,7 +111,7 @@ test('the route crossfade captures a box that does not scroll', async ({ page })
   expect(captured, 'one box is named for the crossfade and it is not a scroll container').toEqual(['visible']);
 });
 
-test('leaving the map, the map is gone before the next screen draws, and reduced motion swaps at once', async ({ page }) => {
+test('leaving the map, the map is gone before the next screen draws, with or without reduced motion', async ({ page }) => {
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
   await page.goto('/en/topology/?guides=off&e2e=1');
   await waitForMapSettled(page);
@@ -124,7 +124,8 @@ test('leaving the map, the map is gone before the next screen draws, and reduced
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en/topology/?guides=off&e2e=1');
   await waitForMapSettled(page);
-  const reduced = await paneImagesWhile(page, () => rail.getByTestId('app-nav-rail-item-agents').click(), /\/en\/agents\//);
-  expect(reduced.length, 'the swap ran').toBeGreaterThan(0);
-  expect(reduced.filter((frame) => frame.animated || frame.old > 0), 'reduced motion never fades the map out').toEqual([]);
+  const reduced = (await paneImagesWhile(page, () => rail.getByTestId('app-nav-rail-item-agents').click(), /\/en\/agents\//))
+    .filter((frame) => frame.animated);
+  expect(reduced.length, 'reduced motion keeps the opacity-only halves').toBeGreaterThan(2);
+  expect(reduced.filter((frame) => frame.old > 0 && frame.new > 0), 'under reduced motion no frame draws the map and Agents together').toEqual([]);
 });

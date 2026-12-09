@@ -45,15 +45,11 @@
     pointer-events: none;
   }
 
-  /* Reduced motion swaps the screens at once: the arriving image is drawn whole over nothing. */
+  /* Reduced motion keeps the two opacity-only halves: a crossfade reclaims its duration token. */
   @media (prefers-reduced-motion: reduce) {
-    ::view-transition-old(app-pane) {
-      animation: none;
-      opacity: 0;
-    }
-
+    ::view-transition-old(app-pane),
     ::view-transition-new(app-pane) {
-      animation: none;
+      animation-duration: calc(var(--motion-base) / 2);
     }
   }
 
