@@ -63,8 +63,14 @@ fn status_names_a_merge_git_stopped_in_the_middle_of() {
         .current_dir(&scratch.work)
         .output()
         .unwrap();
-    assert!(!out.status.success(), "the merge should stop on the conflict");
-    assert_eq!(git_status(scratch.vault()).unwrap().operation, Some("merge"));
+    assert!(
+        !out.status.success(),
+        "the merge should stop on the conflict"
+    );
+    assert_eq!(
+        git_status(scratch.vault()).unwrap().operation,
+        Some("merge")
+    );
 
     scratch.git(&["merge", "--abort"]);
     assert_eq!(git_status(scratch.vault()).unwrap().operation, None);
