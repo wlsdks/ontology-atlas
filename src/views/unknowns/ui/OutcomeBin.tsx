@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
-import { StateMark, type StateShape } from './state-marks';
+import { StateMark, type StateShape } from '@/shared/ui/marks/state-mark';
 import styles from './unknowns-pipeline.module.css';
 
 /** Past this many marks a bin counts the rest, so a folder of thousands draws a bounded row. */

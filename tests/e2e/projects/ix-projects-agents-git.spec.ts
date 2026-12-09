@@ -30,7 +30,7 @@ test.describe("interaction sweep — projects, agents, git", () => {
     await page.goto("/ko/git/?guides=off");
     const discard = page.getByTestId("atlas-git-discard");
     await expect(discard).toBeVisible({ timeout: 30_000 });
-    const reader = page.getByTestId("atlas-git-diff-pre").locator("header");
+    const reader = page.getByTestId("atlas-git-change-groups");
     const doorBox = await box(discard);
 
     await discard.click();
@@ -38,7 +38,13 @@ test.describe("interaction sweep — projects, agents, git", () => {
     await expect(step).toBeVisible();
     expect(await activeTestId(page), "the discard step took no focus").toBe("atlas-git-discard-cancel");
     const stepBox = await box(step);
-    const headerBox = await box(reader);
+    // The reader header's content box: the step lines up with the document's name and path.
+    const headerBox = await reader.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const css = getComputedStyle(el);
+      const left = Number.parseFloat(css.paddingLeft);
+      return { x: Math.round(r.left + left), width: Math.round(r.width - left - Number.parseFloat(css.paddingRight)) };
+    });
     // One slot: under the metadata, left-aligned, the column's full width (the restore shape).
     expect(Math.abs(stepBox.x - headerBox.x), "the discard card is not left-aligned with its document").toBeLessThanOrEqual(1);
     expect(Math.abs(stepBox.width - headerBox.width), "the discard card does not span its document").toBeLessThanOrEqual(1);

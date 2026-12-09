@@ -1,4 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { StateMark, type StateShape } from "@/shared/ui/marks/state-mark";
 import type { GitChangeEntry, GitCommitInfo } from "@/shared/lib/git/tauri-git";
 import {
   changedDocumentLabel,
@@ -40,10 +42,13 @@ export function CommitDetail({
   follow = null,
   whenOf,
   stepTitleOf,
+  markOf,
+  stretchTag = null,
   focusedConceptId,
   setFocusedConceptId,
   egoFor,
   kindLabel,
+  contextHost = null,
 }: {
   t: CopyTranslate;
   vaultPath: string | null;
@@ -69,10 +74,19 @@ export function CommitDetail({
   follow?: DocumentFollow | null;
   whenOf: (isoTime: string) => string;
   stepTitleOf: (commit: GitCommitInfo) => string;
+  /** Where each commit lives, drawn on the document's history rows. */
+  markOf?: (hash: string) => StateShape;
+  /** Where this commit lives (only here, or on the upstream), tagged at the header's right. */
+  stretchTag?: { shape: StateShape; label: string } | null;
   focusedConceptId: string | null;
   setFocusedConceptId: (id: string) => void;
   egoFor: (nodeId: string) => ConceptEgo | null;
   kindLabel: (kind: string) => string;
+  /**
+   * From 1900 the concept's neighbours and the document's history stand in the context column
+   * beside the reader; this is that column, and they render into it.
+   */
+  contextHost?: HTMLElement | null;
 }) {
   /*
    * A jump keeps the followed document and opens on it (`arrivalLens`), or the restore door
@@ -216,6 +230,9 @@ export function CommitDetail({
       </div>
     ) : null;
 
+  // From 1900 these parts stand in the context column; below it, in the reader's flow.
+  const inContext = (node: React.ReactNode) => (contextHost ? createPortal(node, contextHost) : node);
+
   return (
     <div
       ref={detailRef}
@@ -230,6 +247,17 @@ export function CommitDetail({
         hash={hash}
         isoTime={isoTime}
         relativeTime={relativeTime}
+        aside={
+          stretchTag ? (
+            <span
+              data-testid="atlas-git-detail-stretch"
+              className="inline-flex h-5 items-center gap-1.5 rounded-[var(--radius-micro)] bg-[color:var(--color-overlay-2)] px-1.5 text-label whitespace-nowrap text-[color:var(--color-text-secondary)]"
+            >
+              <StateMark shape={stretchTag.shape} size={11} />
+              {stretchTag.label}
+            </span>
+          ) : null
+        }
       />
 
       <CommitLensTabs
@@ -244,37 +272,45 @@ export function CommitDetail({
         {lens === "concepts" ? (
           concepts.length > 0 ? (
             <>
-              <ConceptChips t={t} concepts={concepts} focused={focused} onPick={pickConcept} />
-              {focused ? (
-                <DetailSection label={t("egoHeading")} note={t("egoHint")}>
+              <ConceptChips
+                t={t}
+                concepts={concepts}
+                focused={focused}
+                onPick={pickConcept}
+                action={focusedFile ? restoreDoor(focusedFile) : null}
+              />
+              {focused ? inContext(
+                <DetailSection label={t("egoHeading")} note={contextHost ? undefined : t("egoHint")}>
                   <ConceptEgoCard
                     ego={egoFor(focused)}
                     t={t}
                     kindLabel={kindLabel}
                     onSelect={pickConcept}
                   />
-                </DetailSection>
+                </DetailSection>,
               ) : null}
               {notInStep}
               {conceptReader}
-              {focusedFile ? (
-                <div className="px-4 pb-4">
-                  {/* Keyed by document, so a new document never shows the last one's rows while reading. */}
-                  <DocumentHistory
-                    key={focusedFile.path}
-                    t={t}
-                    vaultPath={vaultPath}
-                    path={focusedFile.path}
-                    currentHash={hash}
-                    whenOf={whenOf}
-                    stepTitleOf={stepTitleOf}
-                    onJump={(target) =>
-                      onJumpToCommit(target, { path: focusedFile.path, lens: "concepts", conceptId: focused })
-                    }
-                    action={restoreDoor(focusedFile)}
-                  />
-                </div>
-              ) : null}
+              {focusedFile
+                ? inContext(
+                    <div className="px-4 pb-4">
+                      {/* Keyed by document, so a new document never shows the last one's rows while reading. */}
+                      <DocumentHistory
+                        key={focusedFile.path}
+                        t={t}
+                        vaultPath={vaultPath}
+                        path={focusedFile.path}
+                        currentHash={hash}
+                        whenOf={whenOf}
+                        stepTitleOf={stepTitleOf}
+                        markOf={markOf}
+                        onJump={(target) =>
+                          onJumpToCommit(target, { path: focusedFile.path, lens: "concepts", conceptId: focused })
+                        }
+                      />
+                    </div>,
+                  )
+                : null}
             </>
           ) : (
             <>

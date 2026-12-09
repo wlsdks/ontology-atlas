@@ -1,7 +1,8 @@
-import { AtlasGitPanel, useAtlasGitContext } from "@/widgets/atlas-git-panel";
+import { AtlasGitPanel, useAtlasGitContext, useStaleConcepts } from "@/widgets/atlas-git-panel";
 
 export function GitPage() {
   const { vaultPath, changeset, graph } = useAtlasGitContext();
+  const staleIds = useStaleConcepts(graph?.nodes);
 
   return (
     <main
@@ -15,6 +16,7 @@ export function GitPage() {
           vaultPath={vaultPath}
           sessionChangeset={changeset}
           graph={graph}
+          staleIds={staleIds}
           className="flex-1"
         />
       </div>

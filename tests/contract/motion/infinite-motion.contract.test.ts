@@ -23,6 +23,7 @@ const RUNS_ONLY_DURING_WORK: Record<string, string> = {
   "motion-run-pulse": "search-by-meaning stage step mark, mounted only on the step that runs while the folder's job runs",
   "motion-run-orbit": "rail run ring light, mounted only while the destination's run works",
   "motion-writing-dot": "Sources overview writing dot, mounted only on the table row a page is being written from",
+  "motion-git-packet": "Git track transfer mark, mounted only while a Pull or Push runs",
   "motion-sheet-scan": "Sources overview reading scan, mounted only on the sheet of a file a page is being written from",
 };
 
