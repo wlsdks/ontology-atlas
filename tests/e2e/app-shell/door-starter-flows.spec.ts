@@ -87,12 +87,13 @@ test('a Preview press plays its starter on the stage, a second press replays it,
 
   await page.getByTestId('door-preview-code').click();
   await expect(stage).not.toHaveAttribute('data-stage-run', first!);
-  expect(await layers.count()).toBeLessThanOrEqual(2);
+  // At most two pictures leave at once, one of them cut off before it grew and crossfading out.
+  expect(await layers.count()).toBeLessThanOrEqual(3);
 
   // The next input retargets at once: the leaving picture recedes while the new one builds.
   await page.getByTestId('door-preview-organization').click();
   await expect(stage).toHaveAttribute('data-stage-preview', 'organization');
-  expect(await layers.count()).toBeLessThanOrEqual(2);
+  expect(await layers.count()).toBeLessThanOrEqual(3);
   await expect(page.locator('[data-testid="door-scene"] .motion-door-stage-layer-out')).toHaveCount(0);
   await expect(page.locator('[data-testid="door-scene"] [data-scene-layer] .door-scene-node[data-shape="goal"]')).toHaveCount(1);
 });

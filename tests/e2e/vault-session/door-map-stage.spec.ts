@@ -16,6 +16,17 @@ function vault(domains: number): MapSummaryDoc[] {
   return docs;
 }
 
+/** A project of nine domains holding 600 capabilities, more than the summary draws. */
+function largeVault(): MapSummaryDoc[] {
+  const sizes = [130, 96, 84, 70, 66, 58, 40, 34, 18];
+  const docs: MapSummaryDoc[] = [{ slug: 'project', frontmatter: { kind: 'project' } }];
+  sizes.forEach((size, d) => {
+    docs.push({ slug: `domains/d${d}`, title: `Domain ${d}`, frontmatter: { kind: 'domain' } });
+    for (let m = 0; m < size; m++) docs.push({ slug: `capabilities/d${d}-${m}`, frontmatter: { kind: 'capability', domain: `domains/d${d}` } });
+  });
+  return docs;
+}
+
 const PATHS = ['/Users/probe/shop', '/Users/probe/claims', '/Users/probe/notes'];
 
 async function seedThree(page: Page) {
@@ -57,17 +68,27 @@ test('the stage draws the folder the list points at, its legend adding up to its
   await expect(stage.locator('[role="alert"]')).toHaveCount(0);
 });
 
-test('the stage fills its pane with the map it draws, from the smallest window to a wide one', async ({ page }) => {
-  await seedThree(page);
+test('the stage fills its pane with a large map, every domain drawn, and says how much of it is drawn', async ({ page }) => {
+  const docs = largeVault();
+  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: { [PATHS[0]]: {}, [PATHS[1]]: {} } });
+  await seedKnownDesktopFolders(page, [
+    { path: PATHS[0], hoursAgo: 1, kind: 'code', counts: { documents: docs.length, concepts: docs.length }, mapSummary: summarizeVaultMap(docs) },
+    { path: PATHS[1], hoursAgo: 5, kind: 'fde', counts: { documents: 30, concepts: 30 }, mapSummary: summarizeVaultMap(vault(2)) },
+  ]);
   for (const [width, height] of [[1040, 720], [2560, 1440]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/en/?guides=off');
     await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'map');
+    await expect(page.getByTestId('door-stage-footnote')).toHaveText(`200 of ${docs.length} drawn`);
+    const layer = page.locator('[data-testid="door-scene"] [data-scene-layer]:not(.motion-door-stage-layer-out)');
+    // One island per domain, each with members of its own.
+    await expect(layer.locator('[data-island^="island-"]')).toHaveCount(9);
+    for (const island of await layer.locator('[data-island^="island-"]').all()) expect(await island.locator('.door-island-member-in').count()).toBeGreaterThan(0);
     const scene = await page.getByTestId('door-scene').boundingBox();
-    // Measured once the map has gathered out of its hub.
+    // Measured once the islands have travelled out of the hub.
     const heightShare = () =>
-      page.locator('[data-testid="door-scene"] [data-scene-layer]:not(.motion-door-stage-layer-out) [data-scene-mark]').evaluateAll((marks, sceneHeight) => {
-        const boxes = marks.map((mark) => mark.getBoundingClientRect());
+      layer.locator('[data-island] > g > circle').evaluateAll((discs, sceneHeight) => {
+        const boxes = discs.map((disc) => disc.getBoundingClientRect());
         return (Math.max(...boxes.map((box) => box.bottom)) - Math.min(...boxes.map((box) => box.top))) / sceneHeight;
       }, scene!.height);
     await expect.poll(heightShare, { message: `the map's height share at ${width}` }).toBeGreaterThan(0.6);
@@ -95,9 +116,10 @@ test('under reduced motion the stage is a finished still frame', async ({ page }
   await expect(stage).toHaveAttribute('data-reading-motion', 'still');
   await page.getByTestId('recent-vault-open').nth(1).hover();
   await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', PATHS[1]);
-  // Only the one-shot fade of what arrived may run; nothing travels and nothing loops.
+  // Only the one-shot crossfade of what arrives and what leaves may run; nothing travels and nothing loops.
   const names = await stage.evaluate((element) => element.getAnimations({ subtree: true }).map((animation) => (animation as CSSAnimation).animationName));
-  expect(names.filter((name) => name !== 'panelCrossfadeIn')).toEqual([]);
+  expect(names.filter((name) => name !== 'panelCrossfadeIn' && name !== 'motionDoorStageFadeOut')).toEqual([]);
+  await expect(stage.locator('[data-scene-layer]:not(.motion-door-stage-layer-out) .door-island-in').first()).toBeAttached();
   await expect.poll(() => stage.evaluate((element) => element.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length)).toBe(0);
   await expect(stage.locator('.motion-door-stage-layer-out')).toHaveCount(0);
 });

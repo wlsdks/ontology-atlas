@@ -2,33 +2,37 @@ import { containmentKeyFor, CONTAINMENT_KEYS } from "../../vault-document/contai
 import { slugifyName } from "../../vault-document/slugify-name";
 import { WIKI_DIR } from "../../library/wiki-page-schema";
 import { MAP_CONCEPT_KINDS } from "../vault-shape";
-import { layoutRadialTree } from "./radial-layout";
 
 /**
- * A folder's last map, small enough to keep beside its recent-folder record: the concepts' kinds
- * and places, some relations, the first ring's names and the census per kind. Computed from the
+ * A folder's last map, small enough to keep beside its recent-folder record: the concepts' kinds,
+ * the containment tree and some relations, the first ring's domains with their names and totals,
+ * and the census per kind. Computed from the
  * folder's files at the moment its counts are, so deleting it changes no answer (`local-first.md`).
  */
 
-/** The version of the stored shape below; a record with another one is read as having none. */
-export const MAP_SUMMARY_FORMAT = 1;
-/** At most this many concepts are drawn: the hub, then each ring in turn until the cap. */
+/**
+ * The version of the stored shape below. 2 keeps one byte per concept (its kind, no place: the door
+ * lays its islands out itself) and `held`; a 1 record still reads, its totals the drawn counts.
+ */
+export const MAP_SUMMARY_FORMAT = 2;
+const READABLE_FORMATS: ReadonlySet<unknown> = new Set([1, MAP_SUMMARY_FORMAT]);
+/** At most this many concepts are drawn: the hub, the first ring, then each first-ring holder in turn. */
 export const MAP_SUMMARY_MAX_NODES = 200;
 export const MAP_SUMMARY_MAX_EDGES = 300;
-/** Names kept for the first ring only, cut to a short label. */
-export const MAP_SUMMARY_MAX_LABELS = 12;
+/** First-ring domains whose totals and names are kept, the biggest first; the door draws one island each. */
+export const MAP_SUMMARY_MAX_HOLDERS = 24;
+export const MAP_SUMMARY_MAX_LABELS = MAP_SUMMARY_MAX_HOLDERS;
 export const MAP_SUMMARY_LABEL_MAX_CHARS = 24;
 /** The whole stored value as JSON, in UTF-8 bytes. */
 export const MAP_SUMMARY_MAX_BYTES = 4096;
-/** Positions are quantised to one byte per axis: 0..GRID, the centre at GRID / 2. */
-export const MAP_SUMMARY_GRID = 254;
 
 export type MapSummaryKind = "project" | "domain" | "capability" | "element";
 export const MAP_SUMMARY_KINDS: readonly MapSummaryKind[] = ["project", "domain", "capability", "element"];
 
 /**
- * What the record stores. `nodes` packs kind, x, y per concept; `edges` packs two node indexes,
- * the first `tree` of them the containment tree as parent then child, relations after.
+ * What the record stores. `nodes` packs one kind byte per concept; `edges` packs two node indexes,
+ * the first `tree` of them the containment tree as parent then child, relations after. `held` pairs
+ * a first-ring domain's node index with how many concepts it holds in the folder, drawn or not.
  */
 export interface VaultMapSummary {
   format: typeof MAP_SUMMARY_FORMAT;
@@ -37,13 +41,11 @@ export interface VaultMapSummary {
   edges: string;
   tree: number;
   labels: [number, string][];
+  held: [number, number][];
 }
 
 export interface MapSummaryNode {
   kind: MapSummaryKind;
-  /** In the unit disc, the centre at 0. */
-  x: number;
-  y: number;
 }
 
 /** A summary read back for drawing. */
@@ -54,6 +56,8 @@ export interface MapSummaryPicture {
   /** How many leading `edges` are the containment tree, parent first. */
   treeEdgeCount: number;
   labels: ReadonlyMap<number, string>;
+  /** Concepts each first-ring domain holds in the folder; null for a format 1 record, which kept none. */
+  held: ReadonlyMap<number, number> | null;
 }
 
 export interface MapSummaryDoc {
@@ -120,10 +124,6 @@ function shortLabel(title: string): string {
   return characters.length <= MAP_SUMMARY_LABEL_MAX_CHARS ? characters.join("") : `${characters.slice(0, MAP_SUMMARY_LABEL_MAX_CHARS - 1).join("")}…`;
 }
 
-function quantise(value: number): number {
-  return Math.round(((Math.max(-1, Math.min(1, value)) + 1) / 2) * MAP_SUMMARY_GRID);
-}
-
 function packBytes(bytes: readonly number[]): string {
   let text = "";
   for (const byte of bytes) text += String.fromCharCode(byte);
@@ -139,9 +139,51 @@ function unpackBytes(packed: string): number[] | null {
 }
 
 /**
- * The summary of a folder's map, O(n log n + refs) for n concepts: two sorts, the rest linear. Each concept's parent is the holder its `domain`
- * names or the first holder listing it; the hub is the project holding the most, and everything
- * without a parent hangs from it.
+ * The concepts drawn, at most `MAP_SUMMARY_MAX_NODES`: the hub, the whole first ring, then one
+ * concept from each first-ring holder's subtree in turn, breadth-first inside it, so a cap leaves
+ * every domain some members rather than letting the first ones take the budget. A parent is always
+ * kept before its child. O(n) over the concepts.
+ */
+function keepRoundRobin(hub: number, firstRing: readonly number[], children: readonly number[][]): number[] {
+  const kept: number[] = [];
+  const isKept = new Uint8Array(children.length);
+  const keep = (index: number) => {
+    if (isKept[index] || kept.length >= MAP_SUMMARY_MAX_NODES) return false;
+    isKept[index] = 1;
+    kept.push(index);
+    return true;
+  };
+  if (hub >= 0) keep(hub);
+  for (const index of firstRing) keep(index);
+  /* One queue per first-ring concept, read from a cursor so nothing is shifted. */
+  let active = firstRing.filter((index) => isKept[index] && children[index].length > 0).map((index) => ({ queue: children[index].slice(), cursor: 0 }));
+  while (active.length > 0 && kept.length < MAP_SUMMARY_MAX_NODES) {
+    for (const holder of active) {
+      const index = holder.queue[holder.cursor];
+      holder.cursor += 1;
+      /* Pushed one by one: a spread of a huge child list overflows the call stack. */
+      if (keep(index)) for (const child of children[index]) holder.queue.push(child);
+    }
+    active = active.filter((holder) => holder.cursor < holder.queue.length);
+  }
+  return kept;
+}
+
+/** Concepts under each concept in the containment forest, itself excluded. O(n). */
+function subtreeSizes(roots: readonly number[], children: readonly number[][]): number[] {
+  const order: number[] = roots.slice();
+  for (let cursor = 0; cursor < order.length; cursor += 1) for (const child of children[order[cursor]]) order.push(child);
+  const sizes = new Array<number>(children.length).fill(0);
+  for (let cursor = order.length - 1; cursor >= 0; cursor -= 1) {
+    for (const child of children[order[cursor]]) sizes[order[cursor]] += sizes[child] + 1;
+  }
+  return sizes;
+}
+
+/**
+ * The summary of a folder's map, O(n log n + refs) for n concepts: two sorts, the rest linear. Each
+ * concept's parent is the holder its `domain` names or the first holder listing it; the hub is the
+ * project holding the most, and everything without a parent hangs from it.
  */
 export function summarizeVaultMap(docs: ReadonlyArray<MapSummaryDoc>): VaultMapSummary {
   const concepts: Concept[] = [];
@@ -180,7 +222,6 @@ export function summarizeVaultMap(docs: ReadonlyArray<MapSummaryDoc>): VaultMapS
     if (concept.kind === "project" && (hub === -1 || childCount[index] > childCount[hub])) hub = index;
   });
 
-  /* Kept breadth-first from the centre, so a cap drops the outer ring first. */
   const children: number[][] = concepts.map(() => []);
   const top: number[] = [];
   parent.forEach((holder, index) => {
@@ -190,33 +231,13 @@ export function summarizeVaultMap(docs: ReadonlyArray<MapSummaryDoc>): VaultMapS
   });
   /* Parentless concepts join the first ring holders first, so a cap keeps the domains and their names. */
   top.sort((a, b) => FIRST_RING_RANK[concepts[a].kind] - FIRST_RING_RANK[concepts[b].kind] || a - b);
-  const kept: number[] = [];
+  const firstRing = hub >= 0 ? children[hub].slice() : top;
+  if (hub >= 0) for (const index of top) firstRing.push(index);
+  const kept = keepRoundRobin(hub, firstRing, children);
   const keptAt = new Map<number, number>();
-  const queue = hub >= 0 ? [hub] : top.slice();
-  if (hub >= 0) for (const index of top) children[hub].push(index);
-  /* Pushed one by one: a spread of a huge child list overflows the call stack. */
-  for (let cursor = 0; cursor < queue.length && kept.length < MAP_SUMMARY_MAX_NODES; cursor += 1) {
-    const index = queue[cursor];
-    if (keptAt.has(index)) continue;
-    keptAt.set(index, kept.length);
-    kept.push(index);
-    for (const child of children[index]) queue.push(child);
-  }
+  kept.forEach((index, position) => keptAt.set(index, position));
 
-  const topSet = new Set(top);
-  const treeParent = kept.map((index) => {
-    if (index === hub) return -1;
-    const holder = topSet.has(index) ? hub : parent[index];
-    return keptAt.get(holder) ?? -1;
-  });
-  const points = layoutRadialTree(treeParent, hub >= 0 ? 0 : -1);
-
-  const nodeBytes: number[] = [];
-  kept.forEach((index, position) => {
-    const point = points[position] ?? { x: 0, y: 0 };
-    nodeBytes.push(MAP_SUMMARY_KINDS.indexOf(concepts[index].kind), quantise(point.x), quantise(point.y));
-  });
-
+  const nodeBytes = kept.map((index) => MAP_SUMMARY_KINDS.indexOf(concepts[index].kind));
   const edgeKeys = new Set<string>();
   const edgeBytes: number[] = [];
   const addEdge = (from: number, to: number) => {
@@ -226,7 +247,11 @@ export function summarizeVaultMap(docs: ReadonlyArray<MapSummaryDoc>): VaultMapS
     edgeKeys.add(key);
     edgeBytes.push(from, to);
   };
-  treeParent.forEach((holder, position) => addEdge(holder, position));
+  const topSet = new Set(top);
+  kept.forEach((index, position) => {
+    if (index === hub) return;
+    addEdge(keptAt.get(topSet.has(index) ? hub : parent[index]) ?? -1, position);
+  });
   const tree = edgeBytes.length / 2;
   kept.forEach((index, position) => {
     for (const key of RELATION_KEYS) {
@@ -234,12 +259,16 @@ export function summarizeVaultMap(docs: ReadonlyArray<MapSummaryDoc>): VaultMapS
     }
   });
 
-  const labels: [number, string][] = [];
-  for (let position = 0; position < kept.length && labels.length < MAP_SUMMARY_MAX_LABELS; position += 1) {
-    if (points[position]?.depth === 1) labels.push([position, shortLabel(concepts[kept[position]].title)]);
-  }
+  const sizes = subtreeSizes(firstRing, children);
+  const holders = firstRing
+    .filter((index) => concepts[index].kind === "domain" && keptAt.has(index))
+    .sort((a, b) => sizes[b] - sizes[a] || keptAt.get(a)! - keptAt.get(b)!)
+    .slice(0, MAP_SUMMARY_MAX_HOLDERS)
+    .sort((a, b) => keptAt.get(a)! - keptAt.get(b)!);
+  const held: [number, number][] = holders.map((index) => [keptAt.get(index)!, sizes[index]]);
+  const labels: [number, string][] = holders.map((index) => [keptAt.get(index)!, shortLabel(concepts[index].title)]);
 
-  return { format: MAP_SUMMARY_FORMAT, counts, nodes: packBytes(nodeBytes), edges: packBytes(edgeBytes), tree, labels };
+  return { format: MAP_SUMMARY_FORMAT, counts, nodes: packBytes(nodeBytes), edges: packBytes(edgeBytes), tree, labels, held };
 }
 
 function isCount(value: unknown): value is number {
@@ -252,18 +281,20 @@ function isCount(value: unknown): value is number {
  */
 export function readVaultMapSummary(value: unknown): MapSummaryPicture | null {
   if (!value || typeof value !== "object") return null;
-  const summary = value as Partial<VaultMapSummary>;
-  if (summary.format !== MAP_SUMMARY_FORMAT || typeof summary.nodes !== "string" || typeof summary.edges !== "string") return null;
+  const summary = value as Partial<Omit<VaultMapSummary, "format">> & { format?: unknown };
+  if (!READABLE_FORMATS.has(summary.format) || typeof summary.nodes !== "string" || typeof summary.edges !== "string") return null;
   const counts = summary.counts;
   if (!counts || !MAP_SUMMARY_KINDS.every((kind) => isCount(counts[kind]))) return null;
   const nodeBytes = unpackBytes(summary.nodes);
   const edgeBytes = unpackBytes(summary.edges);
-  if (!nodeBytes || !edgeBytes || nodeBytes.length % 3 !== 0 || edgeBytes.length % 2 !== 0) return null;
+  /* Format 1 kept a place beside each kind, two bytes the door no longer reads. */
+  const nodeStride = summary.format === 1 ? 3 : 1;
+  if (!nodeBytes || !edgeBytes || nodeBytes.length % nodeStride !== 0 || edgeBytes.length % 2 !== 0) return null;
   const nodes: MapSummaryNode[] = [];
-  for (let offset = 0; offset < nodeBytes.length; offset += 3) {
+  for (let offset = 0; offset < nodeBytes.length; offset += nodeStride) {
     const kind = MAP_SUMMARY_KINDS[nodeBytes[offset]];
     if (!kind) return null;
-    nodes.push({ kind, x: (nodeBytes[offset + 1] / MAP_SUMMARY_GRID) * 2 - 1, y: (nodeBytes[offset + 2] / MAP_SUMMARY_GRID) * 2 - 1 });
+    nodes.push({ kind });
   }
   const edges: [number, number][] = [];
   const storedTree = isCount(summary.tree) ? summary.tree : 0;
@@ -282,5 +313,12 @@ export function readVaultMapSummary(value: unknown): MapSummaryPicture | null {
   for (const entry of Array.isArray(summary.labels) ? summary.labels : []) {
     if (Array.isArray(entry) && isCount(entry[0]) && entry[0] < nodes.length && typeof entry[1] === "string") labels.set(entry[0], entry[1]);
   }
-  return { counts: { project: counts.project, domain: counts.domain, capability: counts.capability, element: counts.element }, nodes, edges, treeEdgeCount, labels };
+  let held: Map<number, number> | null = null;
+  if (summary.format !== 1) {
+    held = new Map();
+    for (const entry of Array.isArray(summary.held) ? summary.held : []) {
+      if (Array.isArray(entry) && isCount(entry[0]) && entry[0] < nodes.length && nodes[entry[0]].kind === "domain" && isCount(entry[1])) held.set(entry[0], entry[1]);
+    }
+  }
+  return { counts: { project: counts.project, domain: counts.domain, capability: counts.capability, element: counts.element }, nodes, edges, treeEdgeCount, labels, held };
 }

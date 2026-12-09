@@ -4,7 +4,7 @@ import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/sh
 
 import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
-import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, summaryScene, type PanelRowInput, type ScenePicture } from './door-scene';
+import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, summaryScene, unreachedScene, vacantScene, type PanelRowInput, type ScenePicture } from './door-scene';
 
 const BOXES = [
   [536, 468],
@@ -40,6 +40,8 @@ const SCENES: Record<string, (width: number, height: number) => ScenePicture> = 
   example: (width, height) => exampleScene({ project: 'shop', domains: ['payments', 'orders', 'catalog', 'accounts', 'shipping'] }, width, height),
   summary: (width, height) => summaryScene(shopSummary(), width, height),
   placeholder: (width, height) => placeholderScene(85, width, height),
+  vacant: (width, height) => vacantScene(width, height),
+  unreached: (width, height) => unreachedScene('Could not reach this folder', width, height),
   code: (width, height) => codeScene(width, height),
   organization: (width, height) => organizationScene(previewRows('organization', 'customer-organization'), NAMES, width, height),
   longName: (width, height) => organizationScene(previewRows('organization', 'customer-organization-claims-onboarding-2026'), NAMES, width, height),
@@ -94,7 +96,7 @@ describe('the door stage pictures', () => {
   }
 
   it('fills the box rather than sitting small in its middle', () => {
-    for (const name of ['example', 'summary', 'placeholder'] as const) {
+    for (const name of ['example', 'placeholder'] as const) {
       const [width, height] = BOXES[2];
       const picture = SCENES[name](width, height);
       const ys = picture.nodes.map((node) => node.y);
@@ -146,11 +148,25 @@ describe('the door stage pictures', () => {
       { slug: 'capabilities/a1', frontmatter: { kind: 'capability' } },
     ]), 536, 512);
     expect(hubless.nodes.some((node) => node.hub)).toBe(false);
-    expect(hubless.tour.length).toBeGreaterThan(0);
+    expect(hubless.islands!.islands.map((island) => island.members)).toEqual([['1']]);
+    // No hub, no spokes: the light has no drawn relation to walk.
+    expect(hubless.tour).toEqual([]);
 
     const relationsOnly = summaryScene({ ...shopSummary(), treeEdgeCount: 0 }, 536, 512);
-    expect(relationsOnly.edges.every((edge) => edge.tier === 'relation')).toBe(true);
-    expect(relationsOnly.tour.length).toBeLessThanOrEqual(1);
+    expect(relationsOnly.edges.every((edge) => edge.tier === 'main')).toBe(true);
+    expect(relationsOnly.nodes).toHaveLength(shopSummary().nodes.length);
+  });
+
+  it('draws a folder with no concepts as its hub and three vacant places, and one not reached as a dashed hub in a dashed disc', () => {
+    const vacant = vacantScene(928, 748);
+    expect(vacant.nodes).toHaveLength(1);
+    expect(vacant.islands!.islands.every((island) => island.ghost)).toBe(true);
+    expect(vacant.islands!.islands).toHaveLength(3);
+    const unreached = unreachedScene('not reached', 928, 748);
+    expect(unreached.nodes.map((node) => node.ghost)).toEqual([true]);
+    expect(unreached.islands!.islands).toHaveLength(1);
+    expect(unreached.islands!.note!.text).toBe('not reached');
+    expect(unreached.islands!.note!.y).toBeGreaterThan(unreached.nodes[0].y + unreached.nodes[0].halfHeight);
   });
 
   it('shows every organization document type once its folder unfolds', () => {

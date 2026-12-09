@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CircleHelp } from "lucide-react";
+import { CircleHelp, FolderPlus } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
 import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
@@ -61,14 +61,17 @@ export function FirstRunPage() {
 
   /* The row whose map the stage draws; the list names the default once it knows which rows open. */
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  /* The active row was listed but its folder could not be checked: the stage says so instead of a map. */
+  const [activeUnreached, setActiveUnreached] = useState(false);
   const activeRecord = knownFolders.find((record) => recentVaultRowKey(record) === activeKey) ?? null;
   /* A Preview press plays its starter on the stage; pointing at a folder takes the stage back. */
   const [previewing, setPreviewing] = useState<{ starter: DoorStarter; run: number } | null>(null);
   const preview = useCallback((starter: DoorStarter) => {
     setPreviewing((current) => ({ starter, run: (current?.run ?? 0) + 1 }));
   }, []);
-  const activate = useCallback((record: LocalFsHandleRecord) => {
+  const activate = useCallback((record: LocalFsHandleRecord, reachability: string) => {
     setActiveKey(recentVaultRowKey(record));
+    setActiveUnreached(reachability === "unknown");
     setPreviewing(null);
   }, []);
 
@@ -234,23 +237,33 @@ export function FirstRunPage() {
       />
     </section>
   ) : (
-    <section aria-labelledby="door-open-heading" className="grid gap-1.5">
-      <div className="flex h-7 items-center gap-1">
-        <h2 id="door-open-heading" className={SECTION_HEADING}>{t("openShortTitle")}</h2>
-        <IconButton label={tSwitch("choose.helpLabel")} size="sm" tone="muted" onClick={() => setChooserHelpOpen(true)}>
-          <CircleHelp size={ICON_SIZE.sm} aria-hidden />
-        </IconButton>
-        <Button size="sm" variant="outline" onClick={() => void handleOpen()} disabled={busy} data-testid="first-run-open" className="ml-auto atlas-touch-floor">
-          <AtlasIcon name="folder" size={16} />
-          {browseLabel}
-          {openKey}
-        </Button>
-      </div>
+    <section aria-labelledby="door-open-heading" className="flex shrink flex-col">
       <DoorRecentVaultList
         records={knownFolders}
         currentKey={storedFolderKey}
         activeKey={activeKey}
         busy={busy}
+        heading={
+          <>
+            <h2 id="door-open-heading" className={SECTION_HEADING}>{t("openShortTitle")}</h2>
+            <IconButton label={tSwitch("choose.helpLabel")} size="sm" tone="muted" onClick={() => setChooserHelpOpen(true)}>
+              <CircleHelp size={ICON_SIZE.sm} aria-hidden />
+            </IconButton>
+          </>
+        }
+        browse={
+          <button
+            type="button"
+            data-testid="first-run-open"
+            onClick={() => void handleOpen()}
+            disabled={busy}
+            className={controlClass({ shape: "row", className: "atlas-touch-floor w-auto min-w-0 gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
+          >
+            <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><FolderPlus size={ICON_SIZE.lg} aria-hidden /></span>
+            <span className="truncate">{opening && !flow.scaffolding ? t("busy") : tSwitch("door.another")}</span>
+            {openKey}
+          </button>
+        }
         onActiveChange={activate}
         onOpen={(record) => void vault.openRecent(record)}
         onForget={forgetFolder}
@@ -287,7 +300,7 @@ export function FirstRunPage() {
           </>
         )}
 
-        <div className={cn("mt-6 flex flex-col gap-6", firstRun && !placing && "flex-1")} aria-busy={busy}>
+        <div className={cn("mt-6 flex flex-col gap-6", firstRun && !placing ? "flex-1" : "shrink")} aria-busy={busy}>
           {placing ? (
             <NewFolderSteps
               key={placing}
@@ -325,7 +338,7 @@ export function FirstRunPage() {
       </div>
 
       <div className="flex min-w-0 flex-1 max-lg:hidden">
-        <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} preview={stagePreview} />
+        <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} unreached={activeUnreached} preview={stagePreview} />
       </div>
 
       <CodeExplainerDialog open={flow.codeExplaining} onContinue={flow.chooseCode} onCancel={cancelCode} onExited={codeExplainerGone} />

@@ -169,9 +169,11 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     // ── Rows state facts, not bare names. Two of three documents are concepts
     // (`project.md`, `domains/reading.md`); `notes.md` carries no kind.
     const listText = await list.innerText();
-    expect(listText).toMatch(/3 documents/);
-    expect(listText).toMatch(/2 concepts/);
     expect(listText).toMatch(/just now/);
+    // The concept count stands in its column; the row's name for a screen reader says both counts.
+    expect(await rows.getByTestId('recent-vault-count').allTextContents()).toContain('2');
+    const labels = await page.getByTestId('recent-vault-open').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? ''));
+    expect(labels.join('\n')).toMatch(/2 concepts · 3 documents/);
     // Exactly one row is marked as where the last session was.
     await expect(page.locator('[data-testid="recent-vault-row"][data-current="true"]')).toHaveCount(
       1,
@@ -201,7 +203,7 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     const otherRow = page
       .locator('[data-testid="recent-vault-row"][data-current="false"]')
       .first();
-    const otherLabel = (await otherRow.innerText()).split('\n')[0].trim();
+    const otherLabel = (await otherRow.getByTestId('recent-vault-name').innerText()).trim();
     await otherRow.getByTestId('recent-vault-open').click();
     await expect(page.getByTestId('vault-switch-chip')).toBeVisible({ timeout: 60_000 });
     /*
@@ -260,10 +262,17 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     // admits `unknown`, so a press can ask for the grant again), unlike a browser's `blocked` row, which was not.
     const refused = page.getByTestId('recent-vault-row').filter({ hasText: SECOND_FOLDER.split('/').pop() });
     await expect(refused).toHaveCount(1);
-    await expect(refused.getByTestId('recent-vault-notice-unknown')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('recent-vault-notice-unknown')).toHaveCount(1);
+    await expect(refused.getByTestId('recent-vault-state-mark')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('recent-vault-state-mark')).toHaveCount(1);
+    await expect(refused.getByTestId('recent-vault-count')).toHaveText('—');
     await expect(refused.getByTestId('recent-vault-open')).toHaveCount(1);
-    await expect(page.getByTestId('recent-vault-row').filter({ hasText: FIRST_FOLDER.split('/').pop() }).getByTestId('recent-vault-notice-unknown')).toHaveCount(0);
+    await expect(page.getByTestId('recent-vault-row').filter({ hasText: FIRST_FOLDER.split('/').pop() }).getByTestId('recent-vault-state-mark')).toHaveCount(0);
+    // The mark is the row's only sign: no warning line, so the row keeps a ready row's height.
+    const heights = await page.getByTestId('recent-vault-open').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+    expect(new Set(heights).size).toBe(1);
+    // Pointed at, the stage says why in place of a map.
+    await refused.getByTestId('recent-vault-open').hover();
+    await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached');
     await expect(page.getByTestId('recent-vault-missing-group')).toHaveCount(0);
     // The action that is actually available on a folder that will not open.
     await expect(refused.getByTestId('recent-vault-forget')).toBeVisible();

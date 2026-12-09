@@ -118,6 +118,10 @@
     "statConcepts": "概念"
   },
   "door": {
-    "contents": "概念{concepts} · 文書{docs}"
+    "contents": "概念{concepts} · 文書{docs}",
+    "another": "別のフォルダを開く…",
+    "missing": "見つからない{count}件",
+    "cleanUp": "整理",
+    "conceptsColumn": "概念"
   }
 }

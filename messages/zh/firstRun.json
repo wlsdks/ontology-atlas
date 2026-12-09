@@ -22,7 +22,9 @@
     "noPicture": "再打开一次后，这里会画出它的地图",
     "legend": "按种类的概念",
     "noPictureCounted": "{count} 个概念 · 下次打开后显示地图",
-    "noConcepts": "还没有概念；文件里有了概念后会显示地图"
+    "noConcepts": "还没有概念；文件里有了概念后会显示地图",
+    "unreached": "无法访问这个文件夹 · 打开时会再次检查",
+    "drawn": "已画出 {total} 个中的 {drawn} 个"
   },
   "example": {
     "title": "文件如何变成地图",

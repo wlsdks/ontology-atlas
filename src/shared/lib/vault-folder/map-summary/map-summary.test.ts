@@ -5,6 +5,7 @@ import {
   MAP_SUMMARY_LABEL_MAX_CHARS,
   MAP_SUMMARY_MAX_BYTES,
   MAP_SUMMARY_MAX_EDGES,
+  MAP_SUMMARY_MAX_HOLDERS,
   MAP_SUMMARY_MAX_LABELS,
   MAP_SUMMARY_MAX_NODES,
   readVaultMapSummary,
@@ -49,12 +50,11 @@ describe("summarizeVaultMap", () => {
     expect(total).toBe(countVaultContents(shop).conceptCount);
   });
 
-  it("puts the project at the centre, names the first ring, and keeps containment and relations", () => {
+  it("puts the project first, names the first ring, and keeps containment and relations", () => {
     const picture = readVaultMapSummary(summarizeVaultMap(shop))!;
     expect(picture.nodes.map((node) => node.kind)).toEqual(["project", "domain", "domain", "capability", "element"]);
-    expect(Math.abs(picture.nodes[0].x)).toBeLessThan(0.01);
-    expect(Math.abs(picture.nodes[0].y)).toBeLessThan(0.01);
     expect([...picture.labels.values()].sort()).toEqual(["Orders", "Payments"]);
+    expect([...picture.held!.entries()].map(([index, total]) => [picture.labels.get(index), total]).sort()).toEqual([["Orders", 0], ["Payments", 2]]);
     // Four containment edges, parent first, then the capability's relation to the other domain.
     expect(picture.edges).toHaveLength(5);
     expect(picture.treeEdgeCount).toBe(4);
@@ -65,13 +65,13 @@ describe("summarizeVaultMap", () => {
     expect(summarizeVaultMap([...shop].reverse())).toEqual(summarizeVaultMap(shop));
   });
 
-  it("draws a folder with no project around an empty centre", () => {
+  it("keeps a folder with no project as its first ring, each domain holding its own", () => {
     const picture = readVaultMapSummary(summarizeVaultMap([
       { slug: "a", frontmatter: { kind: "domain" } },
       { slug: "b", frontmatter: { kind: "capability", domain: "a" } },
     ]))!;
     expect(picture.nodes.map((node) => node.kind)).toEqual(["domain", "capability"]);
-    expect(Math.hypot(picture.nodes[0].x, picture.nodes[0].y)).toBeGreaterThan(0.2);
+    expect([...picture.held!.entries()]).toEqual([[0, 1]]);
   });
 
   it("stays inside its limits for a large folder with long names", () => {
@@ -88,12 +88,48 @@ describe("summarizeVaultMap", () => {
     expect(Object.values(summary.counts).reduce((sum, count) => sum + count, 0)).toBe(countVaultContents(docs).conceptCount);
   });
 
-  it("drops the outer ring first when the cap binds", () => {
+  it("fills the cap one member from each domain in turn, so no domain is left empty", () => {
     const picture = readVaultMapSummary(summarizeVaultMap(largeVault(20, 10, 4)))!;
     const kinds = picture.nodes.map((node) => node.kind);
     expect(kinds.filter((kind) => kind === "domain")).toHaveLength(20);
-    expect(kinds.filter((kind) => kind === "capability")).toHaveLength(MAP_SUMMARY_MAX_NODES - 21);
-    expect(kinds).not.toContain("element");
+    const membersPerDomain = new Map<number, number>();
+    for (const [parent, child] of picture.edges.slice(0, picture.treeEdgeCount)) {
+      if (picture.nodes[parent].kind === "domain") membersPerDomain.set(parent, (membersPerDomain.get(parent) ?? 0) + (child > 0 ? 1 : 0));
+    }
+    const drawn = [...membersPerDomain.values()];
+    expect(drawn).toHaveLength(20);
+    // 179 places shared by 20 domains: nine each, and one more for the first few.
+    expect(Math.max(...drawn) - Math.min(...drawn)).toBeLessThanOrEqual(1);
+  });
+
+  it("gives every one of nine domains members on a 600-concept folder, the biggest no longer taking the budget", () => {
+    const sizes = [130, 96, 84, 70, 66, 58, 40, 34, 18];
+    const docs: MapSummaryDoc[] = [{ slug: "project", frontmatter: { kind: "project" } }];
+    sizes.forEach((size, d) => {
+      docs.push({ slug: `domains/d${d}`, title: `Domain ${d}`, frontmatter: { kind: "domain" } });
+      for (let m = 0; m < size; m += 1) docs.push({ slug: `capabilities/d${d}-${String(m).padStart(3, "0")}`, frontmatter: { kind: "capability", domain: `domains/d${d}` } });
+    });
+    const picture = readVaultMapSummary(summarizeVaultMap(docs))!;
+    expect(picture.nodes).toHaveLength(MAP_SUMMARY_MAX_NODES);
+    const holderOf = new Map(picture.edges.slice(0, picture.treeEdgeCount).map(([parent, child]) => [child, parent]));
+    for (const [index, total] of picture.held!) {
+      const drawn = [...holderOf.values()].filter((parent) => parent === index).length;
+      expect(drawn, picture.labels.get(index)).toBeGreaterThanOrEqual(Math.min(total, 18));
+    }
+    // Each domain's total counts its whole share of the folder, drawn or not.
+    expect([...picture.held!.values()].sort((a, b) => b - a)).toEqual(sizes);
+  });
+
+  it("keeps a total and a name for at most the 24 biggest first-ring domains", () => {
+    const docs: MapSummaryDoc[] = [{ slug: "project", frontmatter: { kind: "project" } }];
+    for (let d = 0; d < 30; d += 1) {
+      docs.push({ slug: `domains/d${String(d).padStart(2, "0")}`, title: `Domain ${d}`, frontmatter: { kind: "domain" } });
+      for (let m = 0; m < d; m += 1) docs.push({ slug: `capabilities/d${d}-${m}`, frontmatter: { kind: "capability", domain: `domains/d${String(d).padStart(2, "0")}` } });
+    }
+    const picture = readVaultMapSummary(summarizeVaultMap(docs))!;
+    expect(picture.held!.size).toBe(MAP_SUMMARY_MAX_HOLDERS);
+    expect(Math.min(...picture.held!.values())).toBe(30 - MAP_SUMMARY_MAX_HOLDERS);
+    expect([...picture.held!.keys()].every((index) => picture.labels.has(index))).toBe(true);
   });
 
   it("keeps the first ring's domains before parentless capabilities when the cap binds, and names them", () => {
@@ -136,9 +172,33 @@ describe("summarizeVaultMap", () => {
 describe("readVaultMapSummary", () => {
   it("reads nothing from an older record, another format, or damaged data", () => {
     expect(readVaultMapSummary(undefined)).toBeNull();
-    expect(readVaultMapSummary({ ...summarizeVaultMap(shop), format: 2 })).toBeNull();
+    expect(readVaultMapSummary({ ...summarizeVaultMap(shop), format: 3 })).toBeNull();
     expect(readVaultMapSummary({ ...summarizeVaultMap(shop), nodes: "%%%" })).toBeNull();
     expect(readVaultMapSummary({ ...summarizeVaultMap(shop), counts: { project: -1 } })).toBeNull();
+  });
+
+  it("still reads a format 1 record: its kinds beside their old places, and no totals", () => {
+    const pack = (bytes: number[]) => btoa(String.fromCharCode(...bytes));
+    const v1 = {
+      format: 1,
+      counts: { project: 1, domain: 1, capability: 1, element: 0 },
+      // kind, x, y per concept: project at the centre, a domain, a capability under it.
+      nodes: pack([0, 127, 127, 1, 127, 40, 2, 127, 10]),
+      edges: pack([0, 1, 1, 2]),
+      tree: 2,
+      labels: [[1, "Payments"]],
+    };
+    const picture = readVaultMapSummary(v1)!;
+    expect(picture.nodes.map((node) => node.kind)).toEqual(["project", "domain", "capability"]);
+    expect(picture.treeEdgeCount).toBe(2);
+    expect(picture.labels.get(1)).toBe("Payments");
+    expect(picture.held).toBeNull();
+  });
+
+  it("drops a stored total that names no domain or is not a count", () => {
+    const summary = summarizeVaultMap(shop);
+    const picture = readVaultMapSummary({ ...summary, held: [[0, 5], [1, -2], [2, 1], [99, 1], "x"] })!;
+    expect([...picture.held!.entries()]).toEqual([[2, 1]]);
   });
 
   it("drops a stored tree edge that loops or does not run from a parent to a later child", () => {

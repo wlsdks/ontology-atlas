@@ -142,6 +142,14 @@
     will-change: transform;
   }
 
+  .door-island-in,
+  .door-island-out,
+  .door-island-member-in,
+  .door-island-member-out {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
   /* A row read but not written lights only while it hands over, so the lit rows left are the written ones. */
   .door-scene-row-lit[data-read-pass] {
     opacity: 0;
@@ -205,6 +213,44 @@
       animation-play-state: paused;
     }
 
+    /*
+     * A folder's islands (`IslandArrival`): each disc travels out of the hub over 0.45 of
+     * `--motion-slow`, its members bloom out of their domain in spiral order across one
+     * `--motion-slow`, and the lines, specks and names fade in last. The hub only fades in place.
+     */
+    .door-island-in {
+      animation: doorIslandTravel calc(var(--motion-slow) * 0.45) var(--motion-ease) both;
+    }
+
+    .door-island-member-in {
+      animation: doorIslandBloom var(--motion-base) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-island-late {
+      animation: motionReadingFade var(--motion-base) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-island-hub {
+      animation: motionReadingFade var(--motion-fast) var(--motion-ease) both;
+    }
+
+    /* Leaving, members draw back into their domain and each island into the hub, all at once. */
+    .motion-door-stage-layer-out[data-leaving='contract'] {
+      animation: motionDoorIslandsOut var(--motion-base) var(--motion-ease-exit) both;
+    }
+
+    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out[data-leaving='contract'] :is(.door-island-out, .door-island-member-out) {
+      animation: doorIslandContractOut var(--motion-base) var(--motion-ease-exit) both;
+      animation-play-state: running;
+    }
+
+    /* A picture cut off before it grew holds where it is and crossfades out. */
+    .motion-door-stage-layer-out[data-leaving='fade'] {
+      animation: motionDoorStageFadeOut var(--motion-fast) var(--motion-ease-exit) both;
+    }
+
     .motion-door-stage[data-reading-motion='still'] :is(
       .door-scene-node,
       .door-scene-edge,
@@ -212,7 +258,11 @@
       .door-scene-ring,
       .door-scene-row,
       .door-scene-row-lit,
-      .door-scene-breathe
+      .door-scene-breathe,
+      .door-island-in,
+      .door-island-member-in,
+      .door-island-late,
+      .door-island-hub
     ) {
       animation-name: none;
     }
@@ -246,6 +296,27 @@
       animation-duration: var(--motion-base);
       animation-timing-function: var(--motion-ease-exit);
       animation-fill-mode: both;
+    }
+
+    /* A folder's islands: nothing travels or blooms; the new map crossfades over the old in one `--motion-fast`. */
+    .door-island-in,
+    .door-island-member-in,
+    .door-island-late,
+    .door-island-hub {
+      animation-name: panelCrossfadeIn !important;
+      animation-duration: var(--motion-fast) !important;
+      animation-timing-function: linear !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+    }
+
+    .door-island-out,
+    .door-island-member-out {
+      animation-name: none !important;
+    }
+
+    .motion-door-stage-layer-out[data-leaving='fade'] {
+      animation: motionDoorStageFadeOut var(--motion-fast) linear both !important;
     }
   }
 
@@ -312,6 +383,55 @@
 
   /* The map a new row replaces: it dims and settles back a little as the new one gathers. */
   @keyframes motionDoorStagePanelOut {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes doorIslandTravel {
+    from {
+      transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.4);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes doorIslandBloom {
+    from {
+      transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.4);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes doorIslandContractOut {
+    to {
+      transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.4);
+      opacity: 0;
+    }
+  }
+
+  /* The islands' layer stays whole while they draw in, then clears: its marks carry the exit. */
+  @keyframes motionDoorIslandsOut {
+    0%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes motionDoorStageFadeOut {
     from {
       opacity: 1;
     }

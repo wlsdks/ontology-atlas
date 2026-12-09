@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
@@ -39,6 +39,7 @@ const tauriFsMocks = vi.hoisted(() => ({
   })),
   pickTauriVaultDirectory: vi.fn(async () => null as { name: string } | null),
   getTauriVaultRootPath: vi.fn(() => null as string | null),
+  tauriVaultPathExists: vi.fn(async () => true),
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauriFsMocks);
@@ -166,6 +167,7 @@ describe('FirstRunPage', () => {
     }));
     toastMocks.show.mockClear();
     tauriFsMocks.pickTauriVaultDirectory.mockResolvedValue(null);
+    tauriFsMocks.tauriVaultPathExists.mockResolvedValue(true);
     tauriFsMocks.getTauriVaultRootPath.mockReturnValue(null);
     agentMocks.detectAcpRuntimes.mockResolvedValue([]);
     agentMocks.requestAgentChat.mockClear();
@@ -593,6 +595,29 @@ describe('FirstRunPage', () => {
 
       await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder'));
       expect(screen.getByTestId('door-stage')).toHaveTextContent('stage.noPicture');
+      expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
+    });
+
+    it('a folder it could not reach carries a dot and a dash, no warning line, and its stage says why', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+      tauriFsMocks.tauriVaultPathExists.mockImplementation(async (path: string) => {
+        if (path.endsWith('atlas-old')) throw new Error('Operation not permitted');
+        return true;
+      });
+
+      render(<FirstRunPage />);
+      const rows = await screen.findAllByTestId('recent-vault-row');
+      const refused = rows.find((row) => row.getAttribute('data-reachability') === 'unknown')!;
+      expect(refused).toBeTruthy();
+      expect(within(refused).getByTestId('recent-vault-state-mark')).toBeTruthy();
+      expect(within(refused).getByTestId('recent-vault-count')).toHaveTextContent('—');
+      expect(screen.queryByTestId('recent-vault-notice-unknown')).toBeNull();
+      // Still openable: a press asks for the grant again.
+      expect(within(refused).getByTestId('recent-vault-open')).not.toBeDisabled();
+
+      fireEvent.focus(within(refused).getByTestId('recent-vault-open'));
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached');
       expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
     });
 

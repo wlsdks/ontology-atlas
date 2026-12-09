@@ -1,6 +1,6 @@
-import { AlertTriangle, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { cn } from '@/shared/lib/cn';
@@ -12,6 +12,9 @@ import {
   buildRecentVaultRows,
   displayFolderPath,
   partitionRecentVaultRows,
+  recentVaultPlace,
+  type RecentVaultPlace,
+  type RecentVaultReachability,
   type RecentVaultRow,
 } from '../lib/recent-vault-row';
 import { useRecentVaultReachability } from '../model/use-recent-vault-reachability';
@@ -20,21 +23,28 @@ import { useForgetMissing } from './use-forget-missing';
 
 const KIND_GLYPH = { code: 'code', fde: 'organization' } as const;
 
+/** The row grid, shared by the heading so its caption stands over the count column. */
+const ROW_GRID = 'grid grid-cols-[20px_minmax(0,1fr)_3rem_4.75rem] items-center gap-x-3 pl-3 pr-10';
+
 /** The row the door shows first: the folder last open when it can open, else the first listed. */
 function defaultActiveRow(listed: readonly RecentVaultRow[]): RecentVaultRow | undefined {
   return listed.find((row) => row.isCurrent) ?? listed[0];
 }
 
 /**
- * The door's recent folders: one whole-row press per folder, its kind's glyph, name and one line
- * of facts. The row under the pointer or keyboard is the active one, whose map the stage draws;
- * it shows the Enter hint. Arrow keys move between rows. Gone folders gather in one quiet line.
+ * The door's recent folders: one whole-row press per folder, its kind's glyph, name, kind word and
+ * place, its concept count, and its age (or the Enter hint on the active row, whose map the stage
+ * draws). A folder Atlas could not reach carries a warning dot; its stage says why. Arrow keys move
+ * between rows. Under them one row holds the person's Browse and, when some are gone, the line
+ * that reviews them. The store keeps five folders, so every row is always drawn.
  */
 export function DoorRecentVaultList({
   records,
   currentKey,
   activeKey,
   busy,
+  heading,
+  browse,
   onActiveChange,
   onOpen,
   onForget,
@@ -46,8 +56,12 @@ export function DoorRecentVaultList({
   /** The row whose map the stage draws. */
   activeKey: string | null;
   busy: boolean;
+  /** The section's heading, set in the list's own grid so its caption meets the count column. */
+  heading: ReactNode;
+  /** The control that opens a folder not in the list, at the start of the row under it. */
+  browse: ReactNode;
   /** Must be stable: the list calls it once its rows are known. */
-  onActiveChange: (record: LocalFsHandleRecord) => void;
+  onActiveChange: (record: LocalFsHandleRecord, reachability: RecentVaultReachability) => void;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
   onForgetAll?: (records: readonly LocalFsHandleRecord[]) => void;
@@ -82,7 +96,7 @@ export function DoorRecentVaultList({
 
   /* Once the list knows which folders open, the stage starts on the default row. */
   useEffect(() => {
-    if (!activeListed && fallback) onActiveChange(fallback.record);
+    if (!activeListed && fallback) onActiveChange(fallback.record, fallback.reachability);
   }, [activeListed, fallback, onActiveChange]);
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -95,39 +109,56 @@ export function DoorRecentVaultList({
     next?.focus();
   };
 
-  if (!reachability || rows.length === 0) return null;
+  const namesakes = new Map<string, (string | null)[]>();
+  for (const row of listed) namesakes.set(row.name, [...(namesakes.get(row.name) ?? []), row.path]);
+
   return (
-    <div ref={listRef} data-testid="recent-vault-list" onKeyDown={moveFocus} className="grid gap-0.5">
-      {listed.map((row) => (
-        <DoorRecentVaultRow
-          key={row.key}
-          row={row}
-          active={row.key === activeKey}
-          nowMs={nowMs}
+    <div ref={listRef} data-testid="recent-vault-list" onKeyDown={moveFocus} className="flex min-h-0 flex-col gap-1.5">
+      <div className={cn(ROW_GRID, 'h-7 shrink-0')}>
+        <div className="col-span-2 -ml-3 flex min-w-0 items-center gap-2">
+          {heading}
+        </div>
+        {listed.length > 0 ? <span className="text-right text-caption text-[color:var(--color-text-quaternary)]">{t('door.conceptsColumn')}</span> : null}
+      </div>
+      {listed.length > 0 ? (
+        <div className="grid gap-0.5">
+            {listed.map((row) => (
+              <DoorRecentVaultRow
+                key={row.key}
+                row={row}
+                place={recentVaultPlace(row.path, namesakes.get(row.name) ?? [])}
+                active={row.key === activeKey}
+                nowMs={nowMs}
+                busy={busy}
+                onActive={onActiveChange}
+                onOpen={onOpen}
+                onForget={forgetListed}
+                t={t}
+              />
+            ))}
+        </div>
+      ) : null}
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        {browse}
+        <MissingFolderGroup
+          rows={missing}
+          inline
+          divided={false}
           busy={busy}
-          onActive={onActiveChange}
-          onOpen={onOpen}
-          onForget={forgetListed}
+          nowMs={nowMs}
+          onForget={forgetMissing}
+          onForgetAll={forgetAllMissing}
+          onLocate={onLocate}
           t={t}
         />
-      ))}
-      <MissingFolderGroup
-        rows={missing}
-        wide
-        divided={false}
-        busy={busy}
-        nowMs={nowMs}
-        onForget={forgetMissing}
-        onForgetAll={forgetAllMissing}
-        onLocate={onLocate}
-        t={t}
-      />
+      </div>
     </div>
   );
 }
 
 function DoorRecentVaultRow({
   row,
+  place,
   active,
   nowMs,
   busy,
@@ -137,23 +168,23 @@ function DoorRecentVaultRow({
   t,
 }: {
   row: RecentVaultRow;
+  place: RecentVaultPlace | null;
   active: boolean;
   nowMs: number;
   busy: boolean;
-  onActive: (record: LocalFsHandleRecord) => void;
+  onActive: (record: LocalFsHandleRecord, reachability: RecentVaultReachability) => void;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
   t: ReturnType<typeof useTranslations>;
 }) {
   const age = computeEditAge(row.lastAccessedAt, nowMs);
   const when = t(`age.${age.key}`, { count: age.count });
-  const contents = row.counts
-    ? t('door.contents', { concepts: row.counts.conceptCount, docs: row.counts.docCount })
-    : t('contentsUncounted');
-  const facts = [contents, when, row.kind ? t(`kind.${row.kind}`) : null].filter(Boolean).join(' · ');
-  const unchecked = row.reachability === 'unknown';
+  const unreached = row.reachability === 'unknown';
+  /* A folder not reached has no count to trust, whatever it last held. */
+  const counts = unreached ? null : row.counts;
+  const contents = counts ? t('door.contents', { concepts: counts.conceptCount, docs: counts.docCount }) : t('contentsUncounted');
   const forgettable = !row.isCurrent;
-  const openAriaLabel = [t('openFolder', { name: row.name }), row.path, facts, unchecked ? t('state.unknown') : null]
+  const openAriaLabel = [t('openFolder', { name: row.name }), row.path, contents, when, row.kind ? t(`kind.${row.kind}`) : null, unreached ? t('state.unknown') : null]
     .filter(Boolean)
     .join(' · ');
 
@@ -164,61 +195,68 @@ function DoorRecentVaultRow({
       data-current={row.isCurrent ? 'true' : 'false'}
       data-active={active ? 'true' : undefined}
       className="group relative"
-      onPointerEnter={() => onActive(row.record)}
+      onPointerEnter={() => onActive(row.record, row.reachability)}
     >
       <button
         type="button"
         data-testid="recent-vault-open"
         onClick={() => onOpen(row.record)}
-        onFocus={() => onActive(row.record)}
+        onFocus={() => onActive(row.record, row.reachability)}
         disabled={busy}
         aria-label={openAriaLabel}
         aria-current={active ? 'true' : undefined}
         title={row.path ? displayFolderPath(row.path) : undefined}
         className={controlClass({
           shape: 'row',
-          className: cn(
-            'grid min-h-12 grid-cols-[20px_minmax(0,1fr)_auto] gap-x-3 rounded-chip py-1.5 pl-3 pr-12',
-            active ? 'bg-[color:var(--color-elevated)]' : 'hover:bg-[color:var(--color-overlay-1)]',
-          ),
+          className: cn(ROW_GRID, 'min-h-[3.25rem] rounded-chip py-1.5', active ? 'bg-[color:var(--color-elevated)]' : 'hover:bg-[color:var(--color-overlay-1)]'),
         })}
       >
-        <span className={active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]'}>
-          <AtlasIcon name={row.kind ? KIND_GLYPH[row.kind] : 'folder'} size={18} />
-        </span>
-        <span className="grid min-w-0">
-          <span
-            data-testid="recent-vault-name"
-            className={cn(
-              /* Wrapped, never cut: two long names often differ only at their ends. */
-              '[overflow-wrap:anywhere] text-body-lg font-[var(--font-weight-emphasis)]',
-              active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
-            )}
-          >
-            {row.name}
-          </span>
-          <span className="truncate text-label tabular-nums text-[color:var(--color-text-quaternary)]">{facts}</span>
-          {unchecked ? (
-            <span data-testid="recent-vault-notice-unknown" className="flex items-center gap-1.5 text-label text-[color:var(--color-amber-source-text-a85)]">
-              <AlertTriangle size={ICON_SIZE.sm} aria-hidden className="shrink-0" />
-              <span className="truncate">{t('state.unknown')}</span>
-            </span>
+        <span className={cn('relative', active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+          <AtlasIcon name={row.kind ? KIND_GLYPH[row.kind] : 'folder'} size={20} />
+          {unreached ? (
+            <span
+              data-testid="recent-vault-state-mark"
+              className="absolute -bottom-0.5 -right-1 size-[9px] rounded-full bg-[color:var(--color-status-warning)] ring-2 ring-[color:var(--door-pane-surface)]"
+            />
           ) : null}
         </span>
-        <span
-          aria-hidden
-          data-testid="recent-vault-enter-hint"
-          className={cn(
-            'flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)] transition-opacity',
-            active ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100',
+        <span className="grid min-w-0">
+          {/* Wrapped, never cut: two long names often differ only at their ends. */}
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            <span
+              data-testid="recent-vault-name"
+              className={cn('text-body-lg font-[var(--font-weight-emphasis)]', active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
+            >
+              {row.name}
+            </span>
+            {row.kind ? <span className="ml-2 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{t(`kind.${row.kind}`)}</span> : null}
+          </span>
+          <span data-testid="recent-vault-place" className="truncate text-label tabular-nums text-[color:var(--color-text-quaternary)]">
+            {place ? (
+              <>
+                {place.shared}
+                {place.differing ? <span data-testid="recent-vault-place-differing" className="text-[color:var(--color-text-secondary)]">{place.differing}</span> : null}
+              </>
+            ) : null}
+            {active ? `${place ? ' · ' : ''}${when}` : null}
+          </span>
+        </span>
+        <span data-testid="recent-vault-count" className={cn('text-right text-body-lg tabular-nums', counts ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
+          {counts ? counts.conceptCount : '—'}
+        </span>
+        <span className="flex items-center justify-end gap-1.5 text-label tabular-nums">
+          {active ? (
+            <span data-testid="recent-vault-enter-hint" className="flex items-center gap-1.5 text-[color:var(--color-text-tertiary)]">
+              {t('open')}
+              <kbd className="inline-grid min-w-5 place-items-center rounded-micro border border-b-2 border-[color:var(--color-border-strong)] px-1 font-mono text-caption">↵</kbd>
+            </span>
+          ) : (
+            <span className="text-[color:var(--color-text-quaternary)]">{when}</span>
           )}
-        >
-          {t('open')}
-          <kbd className="inline-grid min-w-5 place-items-center rounded-micro border border-b-2 border-[color:var(--color-border-strong)] px-1 font-mono text-caption">↵</kbd>
         </span>
       </button>
       {/* A fixed column over the row's right edge; the folder last open keeps it empty. */}
-      <div className="absolute inset-y-0 right-2 flex items-center">
+      <div className="absolute inset-y-0 right-1.5 flex items-center">
         {forgettable ? (
           <IconButton
             data-testid="recent-vault-forget"
@@ -227,7 +265,7 @@ function DoorRecentVaultRow({
             tone="muted"
             onClick={() => onForget(row.record)}
             disabled={busy}
-            className={cn('shrink-0 transition-opacity', active ? 'opacity-100' : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100')}
+            className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
           >
             <X size={ICON_SIZE.sm} aria-hidden />
           </IconButton>
