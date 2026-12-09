@@ -111,7 +111,7 @@ routes: []
   - Unregistered vendors collapse to a one-line `name · [Add key]` row that
     expands in place, one at a time — three always-open password fields would
     turn a settings sheet into a form gate.
-- **Runtime** (`AcpRuntimeSettings`, 2026-08-16, desktop app only; it lives on the Agents destination) — A section where the app finds and displays coding agents (Claude Code, Codex, etc.) already installed on this computer. The one thing this section does is **tell you what can be used right now**.
+- **Runtime** (2026-08-16, desktop app only; since 2026-12-09 the chat lanes of the Agents board, `docs/features/agents.md`) — A section where the app finds and displays coding agents (Claude Code, Codex, etc.) already installed on this computer. The one thing this section does is **tell you what can be used right now**.
   - The list splits into two branches: "Ready to use" is expanded, while "Requires installation" is collapsed. Reasons for not being usable are split into four categories: requires installation / needs Node / needs uv / manual installation. Since the user's task differs per category, they are not lumped together as just "installed/not installed." Press [Re-check] to scan again at any time.
   - **The list comes from an ACP registry snapshot committed at build time**
     (`src-tauri/src/acp-registry.json`, `scripts/registry-snapshots/build-acp-registry.mjs`,

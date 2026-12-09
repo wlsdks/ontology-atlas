@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
 
-import { Chip } from '@/shared/ui/controls/controls';
+import { Chip, IconButton } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { formatDownloadProgress } from '@/shared/lib/locale-text/progress-format';
@@ -31,6 +31,8 @@ export function useAgentDoctor(
   runtimeId: string,
   /** Without it the badge above and the diagnosis below would disagree. */
   onChanged?: () => void,
+  /** Check and Reconnect as named icon buttons, for a row whose lane has no room for their words. */
+  { iconOnly = false }: { iconOnly?: boolean } = {},
 ) {
   const t = useTranslations('acpChat.doctor');
   const [checks, setChecks] = useState<AcpCheck[] | null>(null);
@@ -155,7 +157,34 @@ export function useAgentDoctor(
     [checks],
   );
 
-  const scanButton = (
+  const scanButton = iconOnly ? (
+    <>
+      <IconButton
+        size="sm"
+        tone="secondary"
+        hoverInk="strong"
+        label={busy === 'scan' ? t('scanning') : t('scan')}
+        data-testid="agent-doctor-scan"
+        disabled={busy !== null}
+        onClick={() => void run()}
+      >
+        <Stethoscope size={ICON_SIZE.sm} aria-hidden />
+      </IconButton>
+      {checks && !prerequisiteBlocked ? (
+        <IconButton
+          size="sm"
+          tone="secondary"
+          hoverInk="strong"
+          label={busy === 'reset' ? t('resetting') : t('reset')}
+          data-testid="agent-doctor-reset"
+          disabled={busy !== null}
+          onClick={() => void reset()}
+        >
+          <RotateCcw size={ICON_SIZE.sm} aria-hidden />
+        </IconButton>
+      ) : null}
+    </>
+  ) : (
     <>
     <Chip
       size="lg"
