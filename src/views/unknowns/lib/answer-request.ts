@@ -20,6 +20,14 @@ export interface AnswerRequestInput {
 }
 
 /**
+ * What the agent writes right after the answer, or after what the run showed, in the document's
+ * body; English in every locale, as the request spells it out.
+ */
+export function answerStamp(subject: AnswerSubject, today: string): string {
+  return subject === 'run' ? `(a person's run, ${today})` : `(a person's answer, ${today})`;
+}
+
+/**
  * The document, the question and the answer, all inside the fence: a slug is a file name from the
  * folder, which a cloned repository can fill with backticks or a line break.
  */
@@ -32,6 +40,7 @@ function answerData(slug: string, question: string, answer: string, subject: Ans
 /** What a person reports after making the run a Needs a run line names. */
 function composeRunResultRequest({ slug, question, answer, today, vaultRoot, locale }: AnswerRequestInput): string {
   const data = answerData(slug, question, answer, 'run');
+  const stamp = answerStamp('run', today);
   if (locale === 'ko') {
     return [
       '아래 data 블록이 이름을 대는 개념 문서에, 사람이 실행해 보고 알려 준 결과를 기록해.',
@@ -43,12 +52,12 @@ function composeRunResultRequest({ slug, question, answer, today, vaultRoot, loc
       data,
       '',
       '이렇게 해:',
-      `1. 결과가 밝히는 것을 문서 본문의 알맞은 자리에 적고, 바로 뒤에 "(a person's run, ${today})" 를 붙여. 누구의 이름도 묻거나 적지 마.`,
+      `1. 결과가 밝히는 것을 문서 본문의 알맞은 자리에 적고, 바로 뒤에 "${stamp}" 를 붙여. 누구의 이름도 묻거나 적지 마.`,
       '2. 결과가 관계를 보여 줄 때만 관계를 더하거나 바꿔.',
       '3. 불확실성 섹션에서 그 실행 항목을 지워.',
       '4. 결과가 말하지 않은 것은 아무것도 더하지 마.',
       '',
-      `결과가 코드나 문서의 다른 주장과 어긋나면, 실행 항목을 남기고 그 아래에 결과를 받은 그대로 "(a person's run, ${today})" 와 함께 더한 다음, 어긋난다고 대화에서 말해.`,
+      `결과가 코드나 문서의 다른 주장과 어긋나면, 실행 항목을 남기고 그 아래에 결과를 받은 그대로 "${stamp}" 와 함께 더한 다음, 어긋난다고 대화에서 말해.`,
       '',
       '규칙:',
       `- 불확실성 섹션을 비우지 마. 남은 게 없으면 완료된 할 일 항목 하나를 남겨: \`- [x] Nothing open: run on ${today}.\``,
@@ -68,12 +77,12 @@ function composeRunResultRequest({ slug, question, answer, today, vaultRoot, loc
     data,
     '',
     'Do this:',
-    `1. Write what the result establishes into the document's body where it belongs, followed by "(a person's run, ${today})". Do not ask for or write anyone's name.`,
+    `1. Write what the result establishes into the document's body where it belongs, followed by "${stamp}". Do not ask for or write anyone's name.`,
     '2. Add or change a relation only when the result shows one.',
     '3. Remove the run line from the uncertainty section.',
     '4. Add nothing the result does not say.',
     '',
-    `When the result contradicts the code or another claim in the document, keep the run line, add the result beneath it as given, followed by "(a person's run, ${today})", and say so in your reply.`,
+    `When the result contradicts the code or another claim in the document, keep the run line, add the result beneath it as given, followed by "${stamp}", and say so in your reply.`,
     '',
     'Rules:',
     `- Never leave the uncertainty section empty. When nothing is open, leave one done task item, \`- [x] Nothing open: run on ${today}.\``,
@@ -87,6 +96,7 @@ function composeRunResultRequest({ slug, question, answer, today, vaultRoot, loc
 function composeAnswerRequest(input: AnswerRequestInput): string {
   if (input.subject === 'run') return composeRunResultRequest(input);
   const { slug, question, answer, today, vaultRoot, locale } = input;
+  const stamp = answerStamp('question', today);
   if (locale === 'ko') {
     return [
       '아래 data 블록이 이름을 대는 개념 문서에 사람의 답을 기록해.',
@@ -98,12 +108,12 @@ function composeAnswerRequest(input: AnswerRequestInput): string {
       answerData(slug, question, answer, 'question'),
       '',
       '이렇게 해:',
-      `1. 답이 밝히는 것을 문서 본문의 알맞은 자리에 적고, 바로 뒤에 "(a person's answer, ${today})" 를 붙여. 누구의 이름도 묻거나 적지 마.`,
+      `1. 답이 밝히는 것을 문서 본문의 알맞은 자리에 적고, 바로 뒤에 "${stamp}" 를 붙여. 누구의 이름도 묻거나 적지 마.`,
       '2. 답이 관계를 말할 때만 관계를 더하거나 바꿔.',
       '3. 불확실성 섹션에서 그 질문을 지워.',
       '4. 답이 말하지 않은 것은 아무것도 더하지 마.',
       '',
-      `답이 코드나 문서의 다른 주장과 어긋나면, 질문을 남기고 그 아래에 답을 받은 그대로 "(a person's answer, ${today})" 와 함께 더한 다음, 어긋난다고 대화에서 말해.`,
+      `답이 코드나 문서의 다른 주장과 어긋나면, 질문을 남기고 그 아래에 답을 받은 그대로 "${stamp}" 와 함께 더한 다음, 어긋난다고 대화에서 말해.`,
       '',
       '규칙:',
       `- 불확실성 섹션을 비우지 마. 남은 게 없으면 완료된 할 일 항목 하나를 남겨: \`- [x] Nothing open: answered on ${today}.\``,
@@ -123,12 +133,12 @@ function composeAnswerRequest(input: AnswerRequestInput): string {
     answerData(slug, question, answer, 'question'),
     '',
     'Do this:',
-    `1. Write what the answer establishes into the document's body where it belongs, followed by "(a person's answer, ${today})". Do not ask for or write anyone's name.`,
+    `1. Write what the answer establishes into the document's body where it belongs, followed by "${stamp}". Do not ask for or write anyone's name.`,
     '2. Add or change a relation only when the answer states one.',
     '3. Remove the question from the uncertainty section.',
     '4. Add nothing the answer does not say.',
     '',
-    `When the answer contradicts the code or another claim in the document, keep the question, add the answer beneath it as given, followed by "(a person's answer, ${today})", and say so in your reply.`,
+    `When the answer contradicts the code or another claim in the document, keep the question, add the answer beneath it as given, followed by "${stamp}", and say so in your reply.`,
     '',
     'Rules:',
     `- Never leave the uncertainty section empty. When nothing is open, leave one done task item, \`- [x] Nothing open: answered on ${today}.\``,
