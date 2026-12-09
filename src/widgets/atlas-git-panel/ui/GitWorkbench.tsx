@@ -458,6 +458,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         >
           {selection.kind === "pending" ? (
             <PendingDocumentPane
+              key={shownPath ?? ""}
               t={t}
               vaultPath={vaultPath}
               document={shownDocument}

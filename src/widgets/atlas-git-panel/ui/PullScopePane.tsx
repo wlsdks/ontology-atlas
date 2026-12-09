@@ -1,5 +1,7 @@
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { StateMark } from "@/shared/ui/marks/state-mark";
+import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { CopyTranslate } from "../lib/translator";
 import { ConceptGlyph } from "./ConceptGlyph";
 
@@ -100,7 +102,7 @@ export function PullScopePane({
                   <StateMark shape="hollow" size={11} />
                   {t("track.pull.afterCommit", { count: pendingCount })}
                 </span>
-                <span aria-hidden>→</span>
+                <ChevronRight size={ICON_SIZE.sm} aria-hidden className="flex-none" />
               </>
             ) : null}
             {toPush > 0 ? (
@@ -109,7 +111,7 @@ export function PullScopePane({
                   <StateMark shape="half" size={11} />
                   {t("track.pull.afterPush", { count: toPush })}
                 </span>
-                <span aria-hidden>→</span>
+                <ChevronRight size={ICON_SIZE.sm} aria-hidden className="flex-none" />
               </>
             ) : null}
             <span className={cn(TAG, "text-[color:var(--color-text-primary)]")}>

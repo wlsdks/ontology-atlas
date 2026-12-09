@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type MutableRefObject } from "react";
 import { cn } from "@/shared/lib/cn";
+import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { ShieldCheck } from "lucide-react";
 import type { GitSnapshotResult } from "@/shared/lib/git/tauri-git";
 import { Button, Checkbox } from "@/shared/ui";
@@ -65,7 +66,7 @@ export function CommitComposer({
         onChange={(event) => setSnapshotMessage(event.target.value)}
         // A commit title is one line: Enter adds no line break and never commits by itself.
         onKeyDown={(event) => {
-          if (event.key === "Enter") event.preventDefault();
+          if (event.key === "Enter" && !isImeComposing(event)) event.preventDefault();
         }}
         placeholder={predictedSubject}
         aria-label={t("messageLabel")}

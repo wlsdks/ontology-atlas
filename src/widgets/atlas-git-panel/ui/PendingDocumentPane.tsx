@@ -20,7 +20,8 @@ export interface ChangedDocument {
 /**
  * One uncommitted document read whole: its name, kind and state, where it lives and how much
  * changed, with the discard door on the header's right; the document follows in the reading
- * face with changed lines marked in place. The timeline's rows choose which document.
+ * face with changed lines marked in place. The timeline's rows choose which document; the caller
+ * keys this pane by path, or an armed discard confirm would re-aim at another document.
  */
 export function PendingDocumentPane({
   t,
@@ -53,12 +54,7 @@ export function PendingDocumentPane({
   const door = discard(document);
   return (
     <div data-testid="atlas-git-pending-pane" className="flex min-h-0 flex-1 flex-col">
-      {/*
-       * Keyed by document, or an armed discard confirm would survive a row change and re-aim at
-       * another document.
-       */}
       <header
-        key={entry.path}
         data-testid="atlas-git-change-groups"
         className="git-fade-in grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-4 pt-5 pb-3.5"
       >
@@ -103,7 +99,6 @@ export function PendingDocumentPane({
         </p>
       </header>
       <DocumentChangeReader
-        key={entry.path}
         t={t}
         vaultPath={vaultPath}
         document={document}

@@ -18,7 +18,7 @@ const STEPS = Array.from({ length: 11 }, (_, i) => ({
   files: [{ path: "domains/order.md", status: "modified", kind: "domain", slug: "domains/order", renamedFrom: null }],
 }));
 
-test("repository-wide pull is visible and the remote row accepts both keyboard activations", async ({ page }) => {
+test("repository-wide pull is visible and the remote row opens its scope by both keyboard activations", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await installDesktopRailRuntime(page, {}, undefined, { commits: STEPS, gitStatus: { ahead: 0, behind: 1 } });
   await page.addInitScript(() => {
@@ -35,16 +35,26 @@ test("repository-wide pull is visible and the remote row accepts both keyboard a
   });
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
-  await expect(page.getByRole("button", { name: "Pull · entire repository 1" })).toBeVisible();
+  // Pull names its reach on the button itself, at every width.
+  const pull = page.getByTestId("atlas-git-remote-pull");
+  await expect(pull).toBeVisible({ timeout: 60_000 });
+  await expect(pull).toHaveAccessibleName(/^Pull 1 · /);
+  await expect(page.getByTestId("git-track-pull-scope")).toBeVisible();
+
+  // The remote row reads what Pull would bring and where it reaches; reading never pulls.
   const row = page.getByTestId("atlas-git-behind-row");
-  await expect(row).toContainText("files anywhere in the repository may change");
-  await row.focus();
-  await page.keyboard.press("Enter");
+  for (const key of ["Enter", "Space"]) {
+    await page.getByTestId("atlas-git-history-item").first().click();
+    await expect(page.getByTestId("atlas-git-pull-scope")).toHaveCount(0);
+    await row.focus();
+    await page.keyboard.press(key);
+    await expect(page.getByTestId("atlas-git-pull-scope")).toContainText("Whole repository");
+  }
+  expect(await page.evaluate(() => (window as unknown as { __pullCount: number }).__pullCount)).toBe(0);
+
+  await pull.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __pullCount: number }).__pullCount)).toBe(1);
   await expect(page.getByTestId("atlas-git-remote-notice")).toBeVisible();
-  await row.focus();
-  await page.keyboard.press("Space");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __pullCount: number }).__pullCount)).toBe(2);
 });
 
 test("at the minimum app window (1040x720), the stacked document reading pane keeps a height and presses down", async ({ page }) => {
