@@ -22,9 +22,12 @@ import {
   WhereSettingsDialog,
   type WhereSettingsRequest,
 } from '@/widgets/harness-scopes';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { ArchitecturePage } from './ArchitecturePage';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
+import { PAGE_HEADER_FRAMES } from '@/shared/ui/layout/page-header-bar';
 import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
 
 /**
@@ -74,6 +77,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     reloadNonce,
   );
   const scopes = scopesRead.state.status === 'ready' ? scopesRead.state.scopes : null;
+  const askAgent = useHarnessFixDraft(localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null);
   const [whereRequest, setWhereRequest] = useState<WhereSettingsRequest | null>(null);
   const draftSource = useMemo(() => {
     if (reportState.status !== 'ready' || reportState.report.topLevelFolders.length === 0) return null;
@@ -119,7 +123,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', HARNESS_FRAME_CONTAINER)}>
       <PageHeaderBar
-        frame="harness"
+        frame={view === 'overview' ? 'harnessFull' : 'harness'}
         title={t('title')}
         tabsTestId="harness-views"
         tabs={switcher}
@@ -168,7 +172,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           /* Tab-bar reserve plus breath, the calc `globals.css` uses for the download band below `lg`. */
           /* The header row ends in a rule, not padding, so the body brings its own top inset. */
           className={cn('min-h-0 flex-1 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)] max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
-            HARNESS_GUTTER_X,
+            view === 'overview' ? PAGE_HEADER_FRAMES.harnessFull : HARNESS_GUTTER_X,
             overviewFills ? 'flex flex-col overflow-hidden pt-6' : 'overflow-y-auto pt-4',
             (staged || loading) && 'flex flex-col')}
         >
@@ -182,6 +186,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
                   scopes={scopes}
                   scopesReading={scopesRead.state.status === 'reading'}
                   onExplainScope={(tool, row) => setWhereRequest({ tool, kind: 'hooks', row })}
+                  onAskAgent={askAgent}
                 />
               </div>
             ) : reportState.status === 'loading' ? (

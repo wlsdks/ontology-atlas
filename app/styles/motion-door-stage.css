@@ -95,6 +95,12 @@
       animation-play-state: paused;
     }
 
+    /* A receding panel's text clears before the arriving panel's rows write in the same place. */
+    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out .door-scene-panel {
+      animation: motionDoorStagePanelOut var(--motion-fast) var(--motion-ease-exit) both;
+      animation-play-state: running;
+    }
+
     .motion-door-stage[data-reading-motion='still'] :is(
       .motion-door-stage-pulse,
       .motion-door-stage-trace,
@@ -136,6 +142,11 @@
     will-change: transform;
   }
 
+  /* A row read but not written lights only while it hands over, so the lit rows left are the written ones. */
+  .door-scene-row-lit[data-read-pass] {
+    opacity: 0;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .door-scene-node {
       animation:
@@ -169,6 +180,11 @@
       animation-delay: calc(var(--motion-fast) * var(--at));
     }
 
+    .door-scene-row-lit[data-read-pass] {
+      animation: doorSceneRowPass calc(var(--motion-expressive) * 2) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
     .door-scene-lead {
       animation: doorSceneLead calc(var(--motion-expressive) * 2) var(--motion-ease) both;
       animation-delay: calc(var(--motion-fast) * var(--at));
@@ -182,6 +198,11 @@
 
     .motion-door-stage[data-reading-motion='running'] .door-scene-breathe {
       animation-play-state: running;
+    }
+
+    /* The receding picture holds its breath where it is while it leaves. */
+    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out .door-scene-breathe {
+      animation-play-state: paused;
     }
 
     .motion-door-stage[data-reading-motion='still'] :is(
@@ -215,6 +236,17 @@
       animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
     }
+
+    .door-scene-row-lit[data-read-pass] {
+      animation-name: none !important;
+    }
+
+    .motion-door-stage-layer-out .door-scene-panel {
+      animation-name: motionDoorStagePanelOut;
+      animation-duration: var(--motion-base);
+      animation-timing-function: var(--motion-ease-exit);
+      animation-fill-mode: both;
+    }
   }
 
   @keyframes doorSceneArrive {
@@ -234,6 +266,18 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+
+  @keyframes doorSceneRowPass {
+    0% {
+      opacity: 0;
+    }
+    30% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
     }
   }
 
@@ -267,6 +311,15 @@
   }
 
   /* The map a new row replaces: it dims and settles back a little as the new one gathers. */
+  @keyframes motionDoorStagePanelOut {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
   @keyframes motionDoorStageOut {
     from {
       opacity: 1;

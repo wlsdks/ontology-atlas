@@ -1,5 +1,6 @@
 //! The ready-made automations: the six of an organization folder, kept in the organization
-//! template, and the codebase folder's after-a-merge. Each passes the judge; its judged
+//! template in English and in Korean, and the codebase folder's after-a-merge. Each passes the
+//! judge; an English one's judged
 //! automation, layout order and sentence parts are held to `fixtures/golden/<name>.json`
 //! (rewrite with `AUTOMATION_GOLDEN_WRITE=1`); writing it gives its own bytes back; read with CRLF
 //! line ends it is the same automation.
@@ -29,14 +30,23 @@ fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
+/// Every ready-made file: its name, its path and the kind of folder it is for. A Korean file is
+/// named `ko/<name>`.
 fn ready_made() -> Vec<(String, PathBuf, FolderKind)> {
-    let template = manifest().join("../../../templates/organization/automations");
-    let organization = ORGANIZATION.iter().map(|name| {
-        (
-            name.to_string(),
-            template.join(format!("{name}.md")),
-            FolderKind::Organization,
-        )
+    let template = manifest().join("../../../templates/organization");
+    let organization = ORGANIZATION.iter().flat_map(|name| {
+        [
+            (
+                name.to_string(),
+                template.join(format!("automations/{name}.md")),
+                FolderKind::Organization,
+            ),
+            (
+                format!("ko/{name}"),
+                template.join(format!("ko/automations/{name}.md")),
+                FolderKind::Organization,
+            ),
+        ]
     });
     let codebase = CODEBASE.iter().map(|name| {
         (
@@ -53,19 +63,66 @@ fn read(path: &Path) -> String {
 }
 
 #[test]
-fn the_template_holds_exactly_the_six_ready_made_automations() {
-    let template = manifest().join("../../../templates/organization/automations");
-    let mut names: Vec<String> = std::fs::read_dir(template)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    let mut expected: Vec<String> = ORGANIZATION
-        .iter()
-        .map(|name| format!("{name}.md"))
-        .collect();
-    expected.sort();
-    assert_eq!(names, expected);
+fn the_template_holds_exactly_the_six_ready_made_automations_in_each_language() {
+    for folder in ["automations", "ko/automations"] {
+        let template = manifest()
+            .join("../../../templates/organization")
+            .join(folder);
+        let mut names: Vec<String> = std::fs::read_dir(template)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        let mut expected: Vec<String> = ORGANIZATION
+            .iter()
+            .map(|name| format!("{name}.md"))
+            .collect();
+        expected.sort();
+        assert_eq!(names, expected, "{folder}");
+    }
+}
+
+/// A Korean file is its English one with other words: the same blocks of the same kinds, joined by
+/// the same lines, so both are laid out alike.
+#[test]
+fn a_korean_ready_made_automation_has_the_blocks_and_lines_of_its_english_one() {
+    let template = manifest().join("../../../templates/organization");
+    for name in ORGANIZATION {
+        let english = Answer::of(
+            read(&template.join(format!("automations/{name}.md"))).into_bytes(),
+            FolderKind::Organization,
+        );
+        let korean = Answer::of(
+            read(&template.join(format!("ko/automations/{name}.md"))).into_bytes(),
+            FolderKind::Organization,
+        );
+        assert!(matches!(english, Answer::Judged { .. }), "{name}");
+        assert!(
+            matches!(korean, Answer::Judged { .. }),
+            "{name}: {korean:#?}"
+        );
+        let english = serde_json::to_value(&english).unwrap();
+        let korean = serde_json::to_value(&korean).unwrap();
+        assert_ne!(
+            english["automation"]["title"], korean["automation"]["title"],
+            "{name}"
+        );
+        assert_eq!(
+            english["automation"]["lines"], korean["automation"]["lines"],
+            "{name}"
+        );
+        assert_eq!(english["layout"], korean["layout"], "{name}");
+        let kinds = |answer: &serde_json::Value| -> Vec<(String, String)> {
+            answer["automation"]["blocks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|block| (block["id"].to_string(), block["step"]["kind"].to_string()))
+                .collect()
+        };
+        assert!(!kinds(&english).is_empty(), "{name}");
+        assert_eq!(kinds(&english), kinds(&korean), "{name}");
+    }
 }
 
 #[test]
@@ -77,6 +134,10 @@ fn each_ready_made_automation_is_judged_laid_out_and_worded_as_its_golden_file()
             matches!(answer, Answer::Judged { .. }),
             "{name}: {answer:#?}"
         );
+        // A Korean file has no golden of its own: it is held to its English one's blocks and lines.
+        if name.starts_with("ko/") {
+            continue;
+        }
         let golden_path = manifest().join(format!("tests/fixtures/golden/{name}.json"));
         let json = serde_json::to_value(&answer).unwrap();
         if write {

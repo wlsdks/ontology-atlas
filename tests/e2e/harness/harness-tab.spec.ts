@@ -14,7 +14,7 @@ test.use({ bypassCSP: true });
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const MIN_AXE_RULES_PASSED = 15;
 
-const section = (page: Page, id: string) => page.locator(`[data-harness-section="${id}"]`);
+const stage = (page: Page, id: string) => page.getByTestId("harness-loop").locator(`[data-harness-stage="${id}"]`);
 const category = (page: Page, id: string) => page.getByTestId("harness-categories").locator(`[data-harness-group="${id}"]`);
 const items = (page: Page) => page.getByTestId("harness-items").locator("[role=option]");
 
@@ -38,30 +38,34 @@ test.describe("harness tab", () => {
     await expect(page.locator("#harness-tab-overview")).toHaveAttribute("aria-selected", "true");
     const detail = page.getByTestId("harness-item-detail");
 
-    await test.step("the three areas name their totals", async () => {
-      await expect(section(page, "context").locator("[data-harness-section-total]")).toContainText("15");
-      await expect(section(page, "guardrails").locator("[data-harness-section-total]")).toContainText("4");
-      await expect(section(page, "verification").locator("[data-harness-section-total]")).toContainText("5");
+    await test.step("the three stages name their totals", async () => {
+      await expect(stage(page, "context").locator("[data-harness-section-total]")).toContainText("15");
+      await expect(stage(page, "guardrails").locator("[data-harness-section-total]")).toContainText("4");
+      await expect(stage(page, "verification").locator("[data-harness-section-total]")).toContainText("5");
     });
 
-    await test.step("nothing folds: categories, items and the detail sit side by side", async () => {
+    await test.step("nothing folds: the loop stands above the item list and the detail", async () => {
       await expect(page.getByTestId("harness-setup").locator("[aria-expanded]")).toHaveCount(0);
-      const boxes = await Promise.all(
-        ["harness-categories", "harness-items", "harness-detail-pane"].map(async (id) => (await page.getByTestId(id).boundingBox())!),
+      const [loop, list, detailPane] = await Promise.all(
+        ["harness-loop", "harness-items", "harness-detail-pane"].map(async (id) => (await page.getByTestId(id).boundingBox())!),
       );
-      expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x + 1);
-      expect(boxes[1]!.x + boxes[1]!.width).toBeLessThanOrEqual(boxes[2]!.x + 1);
-      expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
+      expect(loop!.y + loop!.height).toBeLessThanOrEqual(list!.y + 1);
+      expect(list!.x + list!.width).toBeLessThanOrEqual(detailPane!.x + 1);
     });
 
-    await test.step("the missing hook script is where the page arrives, counted on its category", async () => {
-      await expect(category(page, "blockingHooks")).toHaveAttribute("aria-selected", "true");
-      await expect(category(page, "blockingHooks").locator("[data-harness-problem-count]")).toHaveAttribute("data-harness-problem-count", "1");
-      await expect(section(page, "guardrails").locator("header [data-harness-problem-count]")).toHaveAttribute("data-harness-problem-count", "1");
+    await test.step("the missing hook script is where the page arrives, counted on its stage", async () => {
+      await expect(stage(page, "guardrails").locator('[data-harness-problem-count="1"]')).toBeVisible();
+      await expect(page.locator('[data-harness-group="blockingHooks"][aria-selected="true"]')).toBeVisible();
       await expect(detail).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
-      await expect(detail.locator('[data-harness-status="missing"]')).toBeVisible();
+      // Said once, as the sentence under the name; the row in the list keeps the tag.
+      await expect(detail.locator("[data-harness-consequence]")).toBeVisible();
+      await expect(detail.locator('[data-harness-status="missing"]')).toHaveCount(0);
       await expect(detail).toContainText("PreToolUse");
-      await expect(page.getByTestId("harness-problems")).toContainText(".claude/hooks/block-npm-publish.sh");
+      const hit = detail.locator("[data-harness-config-hit]");
+      await expect(hit).toContainText(".claude/hooks/block-npm-publish.sh");
+      // The calling line as numbered on disk: line 23 of the indented settings file.
+      await expect(hit).toHaveAttribute("data-harness-config-line", "23");
+      await expect(detail.getByTestId("harness-config-preview").locator("figcaption")).toContainText("23");
     });
 
     await test.step("choosing a category lists its items and shows the first one", async () => {
@@ -78,16 +82,31 @@ test.describe("harness tab", () => {
       await expect(detail).toContainText("@AGENTS.md");
     });
 
-    await test.step("arrow keys move the selection in a pane, and the problem chip returns to the problem", async () => {
+    await test.step("arrow keys move the selection across the strip, and the stage's problem badge returns to the problem", async () => {
       await category(page, "instructions").focus();
-      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowRight");
       await expect(category(page, "rules")).toBeFocused();
       await expect(category(page, "rules")).toHaveAttribute("aria-selected", "true");
       await expect(items(page)).toHaveCount(3);
 
-      await page.getByTestId("harness-problems").locator('[data-harness-problem="hook-missing"]').click();
+      await stage(page, "guardrails").locator('[data-harness-problem="hook-missing"]').click();
       await expect(category(page, "blockingHooks")).toHaveAttribute("aria-selected", "true");
       await expect(detail).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
+    });
+
+    await test.step("wide, every item stands under its stage and the detail is a column right of the loop", async () => {
+      await page.setViewportSize({ width: 2400, height: 1400 });
+      await expect(page.getByTestId("harness-setup")).toHaveAttribute("data-harness-layout", "wide");
+      await expect(page.getByTestId("harness-items")).toHaveCount(0);
+      const verification = (await stage(page, "verification").boundingBox())!;
+      const detailPane = (await page.getByTestId("harness-detail-pane").boundingBox())!;
+      expect(detailPane.x).toBeGreaterThanOrEqual(verification.x + verification.width);
+      await page.getByTestId("harness-stage-items").locator('[data-harness-item="file:CLAUDE.md"]').click();
+      await expect(detail).toHaveAttribute("data-harness-item", "file:CLAUDE.md");
+      await expect(category(page, "instructions")).toHaveAttribute("aria-selected", "true");
+      await stage(page, "guardrails").locator('[data-harness-problem="hook-missing"]').click();
+      await page.setViewportSize({ width: 1512, height: 949 });
+      await expect(page.getByTestId("harness-items")).toBeVisible();
     });
 
     await test.step("the open detail adds no WCAG violation", async () => {
@@ -105,14 +124,16 @@ test.describe("harness tab", () => {
       expect(audit.violations).toEqual([]);
     });
 
-    await test.step("the tool filter changes the counts and keeps an emptied category, dimmed", async () => {
+    await test.step("the tool filter changes the counts and keeps an emptied category in its place, dashed", async () => {
       await expect(category(page, "rules").locator("[data-harness-group-count]")).toHaveText("3");
+      const before = (await category(page, "rules").boundingBox())!;
       await page.getByTestId("harness-tool-filter").getByRole("radio", { name: "Codex" }).click();
-      await expect(section(page, "context").locator("[data-harness-section-total]")).toContainText("7");
+      await expect(stage(page, "context").locator("[data-harness-section-total]")).toContainText("7");
       await expect(category(page, "rules").locator("[data-harness-group-count]")).toHaveText("0");
       await expect(category(page, "rules")).toBeDisabled();
-      await expect(page.getByTestId("harness-problems")).toHaveCount(0);
-      await expect(section(page, "verification").locator("[data-harness-section-total]")).toContainText("5");
+      expect(await category(page, "rules").boundingBox()).toEqual(before);
+      await expect(page.locator("[data-harness-problem]")).toHaveCount(0);
+      await expect(stage(page, "verification").locator("[data-harness-section-total]")).toContainText("5");
     });
   });
 

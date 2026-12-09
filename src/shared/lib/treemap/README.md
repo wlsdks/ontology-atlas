@@ -14,5 +14,6 @@ item the caller values.
   monotone, O(n² log n) at worst through its step-down) so every drawn rect meets the floor.
 - Deterministic: the same items give the same rects, whatever order they arrive in.
 - Consumer: the Overview's composition map (`src/views/project-detail/model/composition-layout.ts`)
-  lays domains, then each domain's capabilities, with it. Removing that screen leaves this module
-  unused, not broken.
+  lays each row of domain columns with `fitTreemap` on a one-pixel-tall strip (every cut falls on
+  the width), so a column narrower than the floor folds into "+N domains". Removing that screen
+  leaves this module unused, not broken.

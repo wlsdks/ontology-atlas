@@ -21,12 +21,8 @@ vi.mock('@/entities/vault-session/model/use-agent-server', async (importOriginal
   ...(await importOriginal<typeof import('@/entities/vault-session/model/use-agent-server')>()),
   useAgentServer: () => ({ launch: serverState.launch }),
 }));
-vi.mock('@/features/docs-vault-local', () => ({
-  OpenVaultCta: ({ testId }: { testId: string }) => <button data-testid={testId} />,
-}));
-
 vi.mock('./VaultAgentSetupPanel', () => ({
-  VaultAgentSetupPanel: () => <div data-testid="vault-agent-setup-panel" />,
+  VaultAgentSetupPanel: ({ openerLabel }: { openerLabel: string }) => <div data-testid="vault-agent-setup-panel">{openerLabel}</div>,
 }));
 
 function renderSection() {
@@ -37,37 +33,21 @@ function renderSection() {
       onError={() => undefined}
       getMessageFallback={({ key }) => key}
     >
-      <AgentSetupSection />
+      <AgentSetupSection openerLabel="Check connections again" />
     </IntlProvider>,
   );
 }
 
 describe('AgentSetupSection', () => {
-  it('says no folder is open instead of an empty setup panel', () => {
-    vaultStatus.current = 'idle';
-    renderSection();
-    expect(screen.getByText('agentStatusNoVault')).toBeInTheDocument();
-    expect(screen.queryByTestId('vault-agent-setup-panel')).toBeNull();
-  });
-
-  // Connecting is the app's work; the no-folder card offers no checkout-only terminal lines.
-  it('shows no source-checkout command in the no-folder notice', () => {
+  it('draws nothing while no folder is open, since its caller asks for one', () => {
     vaultStatus.current = 'idle';
     const { container } = renderSection();
-    expect(container.textContent).not.toMatch(/\$ATLAS|cli\/src\/index\.mjs/);
+    expect(container).toBeEmptyDOMElement();
   });
 
-  // The card asks for a folder, so opening one must be possible in place.
-  it('opens a folder from the no-folder notice', () => {
-    vaultStatus.current = 'idle';
-    renderSection();
-    expect(screen.getByTestId('agents-open-vault')).toBeInTheDocument();
-  });
-
-  it('shows the setup panel and the first-contact proof packet when a folder is open', () => {
+  it('draws the connection check under its caller\'s label once a folder is open', () => {
     vaultStatus.current = 'loaded';
     renderSection();
-    expect(screen.getByTestId('vault-agent-setup-panel')).toBeInTheDocument();
-    expect(screen.getByTestId('agents-mcp-proof-copy')).toBeInTheDocument();
+    expect(screen.getByTestId('vault-agent-setup-panel')).toHaveTextContent('Check connections again');
   });
 });

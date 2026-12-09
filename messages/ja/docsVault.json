@@ -205,8 +205,6 @@
   "agentSetup": {
     "ariaLabel": "MCP接続",
     "statusSummary": "{tools}向けの接続ファイル：{ready}/{total}件が準備完了",
-    "rootSummaryReady": "このフォルダの接続ファイルは、すでにこのフォルダ自身を指しています",
-    "rootSummaryMissing": "このフォルダを基準に設定済み · 別のコードフォルダから開く場合は絶対パスが必要です",
     "connectionStatusHeading": "ツールごとの接続ファイルの状態",
     "connectionClaudeCursor": "Claude Code",
     "connectionClaudeCursorCheck": "/mcpで確認",

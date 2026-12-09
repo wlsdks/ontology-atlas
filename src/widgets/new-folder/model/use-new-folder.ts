@@ -26,7 +26,7 @@ const HOLDS_SHAPE: Record<NewFolderHolds, VaultShape> = {
 };
 const ORGANIZATION_SHAPE: VaultShape = { map: false, wiki: false, organization: true };
 
-function newFolderShape(kind: NewFolderPlacedKind, holds: NewFolderHolds): VaultShape {
+export function newFolderShape(kind: NewFolderPlacedKind, holds: NewFolderHolds): VaultShape {
   return kind === 'organization' ? ORGANIZATION_SHAPE : HOLDS_SHAPE[holds];
 }
 
