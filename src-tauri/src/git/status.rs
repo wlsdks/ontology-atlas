@@ -3,7 +3,7 @@ use serde::Serialize;
 use super::changes::{find_staged_outside_vault, get_full_porcelain_status, get_porcelain_status};
 use super::repo::{
     divergence_counts, find_repo_root, get_current_branch, get_head_hash, get_head_short_hash,
-    get_remote_url, get_upstream_ref, is_head_detached, vault_pathspec,
+    get_remote_url, get_upstream_ref, is_head_detached, operation_in_progress, vault_pathspec,
 };
 use super::runner::validate_vault_dir;
 
@@ -34,6 +34,9 @@ pub struct GitStatusResult {
     head_short_hash: Option<String>,
     /// The complete commit identity used to bind a push to the status the person saw.
     head_hash: Option<String>,
+    /// `"merge"` or `"rebase"` while git is stopped in the middle of one; the screen holds
+    /// Commit, Pull and Push until it is finished in a terminal.
+    pub(super) operation: Option<&'static str>,
 }
 
 /// Reports `initialized:false` outside a repo instead of an error, since auto-init is forbidden.
@@ -54,6 +57,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             detached: false,
             head_short_hash: None,
             head_hash: None,
+            operation: None,
         });
     };
     let pathspec = vault_pathspec(&repo_root, &vault_dir);
@@ -79,5 +83,6 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
         detached: is_head_detached(&repo_root),
         head_short_hash: get_head_short_hash(&repo_root),
         head_hash: get_head_hash(&repo_root),
+        operation: operation_in_progress(&repo_root),
     })
 }

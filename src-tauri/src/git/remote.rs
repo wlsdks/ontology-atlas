@@ -29,7 +29,9 @@ pub fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
         return Err(coded("no-upstream", format!("git push -u origin {branch}")));
     };
 
-    let out = run_network_git(&repo_root, &["pull"])?;
+    // `--no-rebase`: a branch with commits on both sides merges instead of failing on git's
+    // "how to reconcile" default, and Atlas never rewrites history the user already has.
+    let out = run_network_git(&repo_root, &["pull", "--no-rebase"])?;
     if !out.success {
         let info = classify_git_error(&git_error_text(&out), "pull");
         return Err(classified_error_string(&info));

@@ -507,11 +507,17 @@
 
   /* One 520px task column: 45 to 55 characters at 12.5px. The harness draft and two captions wear it. */
   /*
-   * `clamp(min, ideal, max)`: the minimum fits three columns on laptops, the ideal is a viewport
-   * ratio, the maximum is where extra width would become whitespace. Fixed px fits one window only:
-   * 560 at 1512 shrinks the list to 29% at 1920 and takes 44% on a 1280 laptop.
+   * `clamp(min, ideal, max)`: the minimum keeps two columns at the 1040 window with one whole
+   * concept name per row, the ideal is a viewport ratio, the maximum is where extra width would
+   * become whitespace and belongs to the reader.
    */
-  --git-timeline-w: clamp(460px, 34vw, 720px);
+  --git-timeline-w: clamp(330px, 26vw, 500px);
+  /* The track's lane: a 32px action plus its caption under it; 64px below 1280 hides captions. */
+  --git-lane-h: 72px;
+  /* At 2400 the track's two plates stay within one glance instead of 2300px apart. */
+  --git-page-max: 1960px;
+  /* The third column from 1900: the concept's neighbours and the document's commits. */
+  --git-context-w: 500px;
   --git-setup-measure: 520px;
   /* The harness draft stage: wide enough for the preview's folder column and layer column side by side. */
   --architecture-draft-stage-max: 880px;

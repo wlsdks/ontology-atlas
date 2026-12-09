@@ -17,6 +17,8 @@ export const PAGE_HEADER_FRAMES = {
   /** Harness › Setup composes for the whole pane, so at 2000px and wider its stages and evidence share the width a cap would leave empty. */
   harnessFull: 'px-5 md:px-10',
   page: 'px-5 md:px-[max(2.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem))]',
+  /** Git's track draws two plates a glance apart, so its frame is `--git-page-max` wide. */
+  git: 'px-5 md:px-[max(2.5rem,calc((100%_-_var(--git-page-max))/2_+_2.5rem))]',
 } as const;
 
 export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;

@@ -44,7 +44,7 @@ import { UnknownsAgentDock } from './UnknownsAgentDock';
 import type { FieldDots } from './UnknownsField';
 import { sectionHeadingId, UnknownsList } from './UnknownsList';
 import { UnknownsPipeline } from './UnknownsPipeline';
-import { StateMark } from './state-marks';
+import { StateMark } from '@/shared/ui/marks/state-mark';
 import styles from './unknowns-pipeline.module.css';
 
 const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;

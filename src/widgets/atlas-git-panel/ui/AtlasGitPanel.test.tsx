@@ -175,7 +175,7 @@ function installDesktopGit({
     if (command === "git_set_remote") return setRemote;
     if (command === "git_probe") return probe;
     if (command === "git_fetch") return fetch;
-    if (command === "git_pull") return pull;
+    if (command === "git_pull") return typeof pull === "function" ? pull(args) : pull;
     if (command === "git_restore_file")
       return typeof restore === "function" ? restore(args ?? {}) : restore;
     if (command === "git_document_diff")
@@ -203,15 +203,19 @@ describe("AtlasGitPanel desktop", () => {
     installDesktopGit();
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
-    // One line of totals, then a chip per changed document named by its concept, with no kind label.
-    const groups = await screen.findByTestId("atlas-git-change-groups");
-    expect(groups).toHaveTextContent("추가 1");
-    expect(groups).toHaveTextContent("수정 1");
-    expect(groups).toHaveTextContent("foo");
-    expect(groups).toHaveTextContent("bar");
-    expect(groups).not.toHaveTextContent("capability");
+    // The timeline's uncommitted section: one line of totals, then a row per changed document
+    // named by its concept, with no kind label.
+    const pendingHead = (await screen.findAllByTestId("atlas-git-section")).find(
+      (section) => section.getAttribute("data-section") === "pending",
+    );
+    expect(pendingHead).toHaveTextContent("추가 1");
+    expect(pendingHead).toHaveTextContent("수정 1");
+    const rows = screen.getAllByTestId("atlas-git-change-row");
+    expect(rows.map((row) => row.textContent).join(" ")).toMatch(/foo[\s\S]*bar|bar[\s\S]*foo/);
+    expect(rows.map((row) => row.textContent).join(" ")).not.toContain("capability");
     // The document with changed lines opens by default, whole, with its path named once.
-    expect(await screen.findByTestId("atlas-git-diff-pre")).toHaveTextContent("docs/elements/bar.md");
+    expect(await screen.findByTestId("atlas-git-diff-pre")).toHaveTextContent("new line");
+    expect(screen.getByTestId("atlas-git-change-groups")).toHaveTextContent("docs/elements/bar.md");
 
     // A step row reads in human language; the hash and the raw subject stay in the detail.
     const step = screen.getByTestId("atlas-git-history-item");
@@ -343,8 +347,9 @@ describe("AtlasGitPanel desktop", () => {
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
+    // Never removed: it stays on the track, inactive, and says why instead of acting.
     const button = await screen.findByTestId("atlas-git-snapshot-button");
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).toHaveTextContent("모두 커밋했어요");
   });
 
@@ -430,9 +435,9 @@ describe("AtlasGitPanel desktop", () => {
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
-    // The fact sits in the chrome, and the input opens on demand.
-    const location = await screen.findByTestId("atlas-git-location");
-    expect(location).toHaveTextContent("원격 저장소가 아직 없어요");
+    // The fact sits in the remote plate, and the input opens on demand.
+    const plate = await screen.findByTestId("atlas-git-remote-state");
+    expect(plate).toHaveAttribute("data-remote-state", "no-remote");
     // The input is not there yet — it does not sit there permanently.
     expect(screen.queryByTestId("atlas-git-remote-setup")).not.toBeInTheDocument();
 
@@ -474,10 +479,13 @@ describe("AtlasGitPanel desktop", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
     expect(await screen.findByTestId("atlas-git-diff-pre")).toHaveTextContent("new line");
-    // The uncommitted row is at the top of the list and is the one selected.
-    const pending = screen.getByTestId("atlas-git-pending-row");
+    // The changed document the reader shows is the selected row of the uncommitted section.
+    const shown = screen
+      .getAllByTestId("atlas-git-change-row")
+      .filter((row) => row.getAttribute("aria-current") === "true");
     // The row marks what the detail shows, not a pressed button; siblings use `aria-expanded`.
-    expect(pending).toHaveAttribute("aria-current", "true");
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toHaveTextContent("bar");
     expect(screen.queryByTestId("atlas-git-diff-toggle")).toBeNull();
     expect(screen.queryByTestId("atlas-git-history-tab")).toBeNull();
   });
@@ -745,8 +753,8 @@ describe("AtlasGitPanel empty workbench", () => {
     expect(workbench).toHaveAttribute("data-shape", "decide");
     // Commit history is still in the list.
     expect(screen.getByTestId("atlas-git-history-item")).toBeInTheDocument();
-    // Only the uncommitted row is missing.
-    expect(screen.queryByTestId("atlas-git-pending-row")).toBeNull();
+    // Only the uncommitted rows are missing.
+    expect(screen.queryByTestId("atlas-git-change-row")).toBeNull();
     // The detail column is alive — the default selection is the most recent commit.
     expect(screen.getByTestId("atlas-git-evidence")).toBeInTheDocument();
   });
@@ -762,9 +770,11 @@ describe("AtlasGitPanel empty workbench", () => {
     await screen.findByTestId("atlas-git-snapshot-button");
     expect(screen.getAllByText("모두 커밋했어요")).toHaveLength(1);
     // Instead of repeating the same sentence, the list position states what the current state is.
-    expect(
-      screen.getByText("지금 이 폴더와 마지막 커밋이 같아요. 문서를 고치면 여기에 나타나요."),
-    ).toBeInTheDocument();
+    const clean = screen
+      .getAllByTestId("atlas-git-section")
+      .find((section) => section.getAttribute("data-section") === "clean");
+    expect(clean).toHaveTextContent("고친 문서 없음");
+    expect(clean).toHaveTextContent("마지막 커밋과 같아요");
   });
 
   it("renders sentences, not message keys, on the commit button and result", async () => {
@@ -800,7 +810,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     installDesktopGit();
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     expect(await screen.findByTestId("atlas-git-remote-push")).toHaveTextContent("Push 2");
-    expect(screen.getByRole("button", { name: "Pull · 전체 저장소 1" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Pull 1 · 저장소 전체/ })).toBeEnabled();
     // The numbers themselves stay for assistive technology (losing the visual chip does not lose the fact).
     expect(screen.getByTestId("atlas-git-divergence")).toHaveTextContent("2");
   });
@@ -826,19 +836,30 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     expect(await screen.findByTestId("atlas-git-remote-pull")).toBeEnabled();
     expect(screen.getByTestId("atlas-git-remote-push")).toBeEnabled();
-    expect(screen.getByTestId("atlas-git-divergence")).toHaveTextContent("마지막으로 확인한 원격 상태와 같음");
+    expect(screen.getByTestId("atlas-git-remote-pull")).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByTestId("atlas-git-remote-push")).not.toHaveAttribute("aria-disabled");
+    // Read before any Fetch this session: the fact is the last check's, without success ink.
+    const fact = screen.getByTestId("atlas-git-divergence");
+    expect(fact).toHaveTextContent("이 컴퓨터와 같아요");
+    expect(fact).toHaveTextContent("마지막 확인 기준");
+    expect(fact).toHaveAttribute("data-stale", "true");
+    expect(fact.querySelector("[class*='status-success']")).toBeNull();
   });
 
   it("names the repository-wide Pull and does not invent unknown counts", async () => {
     installDesktopGit({ status: { ...STATUS_WITH_CHANGES, ahead: null, behind: null } });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
-    expect(await screen.findByRole("button", { name: "Pull · 전체 저장소" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: /^Pull · 저장소 전체/ })).toBeEnabled();
+    expect(screen.getByTestId("atlas-git-remote-pull")).not.toHaveTextContent(/\d/);
+    // The repository-wide reach is on the button itself at every width, count or not.
+    expect(screen.getByTestId("git-track-pull-scope")).toHaveTextContent("저장소 전체");
+    // Unknown counts claim nothing: no "same as this computer", no check mark.
     expect(screen.queryByTestId("atlas-git-divergence")).toBeNull();
-    expect(screen.getByText(/Pull하면 저장소 전체 파일이 바뀔 수 있어요/)).toBeVisible();
+    expect(screen.getByTestId("atlas-git-counts-unknown")).toHaveTextContent("아직 확인하지 않았어요");
   });
 
   it.each([
-    { ahead: null, behind: null, hint: "Push할 커밋 수를 확인하지 못했어요" },
+    { ahead: null, behind: null, hint: "Push할 커밋 수를 아직 몰라요. 다시 확인을 누르면 읽어 와요" },
     { ahead: 0, behind: 1, hint: "마지막으로 확인한 원격 기준 Push할 커밋이 없어요" },
   ])("describes Push for ahead=$ahead and behind=$behind", async ({ ahead, behind, hint }) => {
     installDesktopGit({
@@ -865,9 +886,12 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     const sections = await screen.findAllByTestId("atlas-git-section");
     const text = sections.map((element) => element.textContent).join(" ");
-    expect(text).toContain("Push 안 한 커밋 1");
-    // Steps that exist only on the remote are not in local history, so they are **guidance, not a row**.
-    expect(screen.getByTestId("atlas-git-behind-row")).toHaveAccessibleName(/저장소 전체 파일이 바뀔 수 있어요/);
+    expect(text).toContain("커밋함 · Push 안 함1");
+    // Steps that exist only on the remote are not in local history: their row opens what Pull
+    // would touch, the whole repository, and pulls nothing itself.
+    fireEvent.click(screen.getByTestId("atlas-git-behind-row"));
+    expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("저장소 전체 · Pull이 바꿀 수 있는 곳");
+    expect(tauriApiMock.invoke.mock.calls.filter(([command]) => command === "git_pull")).toHaveLength(0);
   });
 
   it("calls git_fetch only when Fetch is pressed", async () => {
@@ -933,7 +957,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
       },
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
-    await screen.findByTestId("atlas-git-location");
+    await screen.findByTestId("atlas-git-remote-state");
     expect(screen.queryByTestId("atlas-git-remote-fetch")).toBeNull();
     expect(screen.queryByTestId("atlas-git-remote-pull")).toBeNull();
     expect(screen.queryByTestId("atlas-git-remote-push")).toBeNull();
@@ -1202,7 +1226,7 @@ describe("AtlasGitPanel two-column selection", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
     // The default is uncommitted (there are changes) — no detail yet.
-    await screen.findByTestId("atlas-git-pending-row");
+    await screen.findAllByTestId("atlas-git-change-row");
     expect(screen.queryByTestId("atlas-git-history-detail")).toBeNull();
 
     fireEvent.click(screen.getByTestId("atlas-git-history-item"));
@@ -1211,7 +1235,7 @@ describe("AtlasGitPanel two-column selection", () => {
     // An unselected row carries no attribute at all: `aria-current="false"` is
     // noise that tells a screen reader "not current" for no reason (WAI-ARIA: the
     // default is false).
-    expect(screen.getByTestId("atlas-git-pending-row")).not.toHaveAttribute("aria-current");
+    for (const row of screen.getAllByTestId("atlas-git-change-row")) expect(row).not.toHaveAttribute("aria-current");
   });
 
   it("shows the pending changes again when the uncommitted row is reselected", async () => {
@@ -1220,7 +1244,7 @@ describe("AtlasGitPanel two-column selection", () => {
     fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
     await screen.findByTestId("atlas-git-history-detail");
 
-    fireEvent.click(screen.getByTestId("atlas-git-pending-row"));
+    fireEvent.click(screen.getAllByTestId("atlas-git-change-row").find((row) => row.textContent?.includes("bar"))!);
     expect(await screen.findByTestId("atlas-git-diff-pre")).toHaveTextContent("new line");
     expect(screen.queryByTestId("atlas-git-history-detail")).toBeNull();
   });
@@ -1232,7 +1256,7 @@ describe("AtlasGitPanel two-column selection", () => {
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     await screen.findByTestId("atlas-git-steps");
-    expect(screen.queryByTestId("atlas-git-pending-row")).toBeNull();
+    expect(screen.queryByTestId("atlas-git-change-row")).toBeNull();
   });
 });
 
@@ -1501,13 +1525,10 @@ describe("AtlasGitPanel single-document revert", () => {
     expect(discard.className).toContain("text-body");
     expect(discard.className).not.toContain("text-caption");
     expect(discard.className).toContain("atlas-touch-floor");
-    // In the reader's header, beside the path and the +/− counts.
-    const reader = screen.getByTestId("atlas-git-diff-pre");
-    expect(reader.contains(discard), "the discard control must sit in the reader").toBe(true);
-    expect(
-      reader.querySelector("header")?.contains(discard),
-      "the discard control must sit in the reader header",
-    ).toBe(true);
+    // In the reader's header, beside the document's name, path and +/− counts.
+    const header = screen.getByTestId("atlas-git-change-groups");
+    expect(header.contains(discard), "the discard control must sit in the reader header").toBe(true);
+    expect(header).toHaveTextContent("docs/elements/bar.md");
   });
 
   it("omits discard for a never-committed document, where discard would delete it", async () => {
@@ -1544,9 +1565,11 @@ describe("AtlasGitPanel single-document revert", () => {
     // The result of what was just done is on screen: the "now" row is selected with this
     // document chosen, so the restored lines are what the right column reads.
     await waitFor(() =>
-      expect(screen.getByTestId("atlas-git-pending-row")).toHaveAttribute("aria-current", "true"),
+      expect(
+        screen.getAllByTestId("atlas-git-change-row").find((row) => row.getAttribute("aria-current") === "true"),
+      ).toHaveTextContent("foo"),
     );
-    expect(screen.getByTestId("atlas-git-diff-pre")).toHaveTextContent("docs/capabilities/foo.md");
+    expect(screen.getByTestId("atlas-git-change-groups")).toHaveTextContent("docs/capabilities/foo.md");
   });
 
   it("rejects a version with another identity and says the document is unchanged", async () => {
@@ -1791,10 +1814,8 @@ describe("AtlasGitPanel omits unusable controls", () => {
       status: { ...STATUS_WITH_CHANGES, changedCount: 1 },
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
-    // A rename has no diff lines, so the screen opens on the latest commit; open the "now" row.
-    fireEvent.click(await screen.findByTestId("atlas-git-pending-row"));
-    await screen.findByTestId("atlas-git-change-groups");
-    expect(screen.queryByTestId("atlas-git-change-row")).toBeNull();
+    // Something is edited, so the reader opens on it: the renamed document is the one row.
+    expect(await screen.findAllByTestId("atlas-git-change-row")).toHaveLength(1);
     await waitFor(() => expect(screen.getByTestId("atlas-git-pending-pane")).toHaveTextContent("baz"));
     expect(screen.queryByTestId("atlas-git-discard")).toBeNull();
   });
@@ -1837,11 +1858,11 @@ describe("AtlasGitPanel one reader at a time", () => {
     await screen.findByTestId("atlas-git-diff-pre");
     const chips = screen.getAllByTestId("atlas-git-change-row");
     fireEvent.click(chips.find((c) => c.getAttribute("title")?.includes("foo"))!);
-    await waitFor(() => expect(screen.getByTestId("atlas-git-diff-pre")).toHaveTextContent("docs/capabilities/foo.md"));
-    expect(screen.getAllByTestId("atlas-git-diff-pre")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId("atlas-git-change-groups")).toHaveTextContent("docs/capabilities/foo.md"));
+    expect(screen.getAllByTestId("atlas-git-pending-pane")).toHaveLength(1);
     fireEvent.click(chips.find((c) => c.getAttribute("title")?.includes("bar"))!);
-    await waitFor(() => expect(screen.getByTestId("atlas-git-diff-pre")).toHaveTextContent("docs/elements/bar.md"));
-    expect(screen.getAllByTestId("atlas-git-diff-pre")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId("atlas-git-change-groups")).toHaveTextContent("docs/elements/bar.md"));
+    expect(screen.getAllByTestId("atlas-git-pending-pane")).toHaveLength(1);
   });
 });
 
@@ -1925,7 +1946,6 @@ describe("AtlasGitPanel reader states what it renders", () => {
       }),
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
-    fireEvent.click(await screen.findByTestId("atlas-git-pending-row"));
     await screen.findByTestId("atlas-git-diff-pre");
     await waitFor(() => {
       const asked = tauriApiMock.invoke.mock.calls.filter(([command]) => command === "git_document_diff");
@@ -1933,8 +1953,8 @@ describe("AtlasGitPanel reader states what it renders", () => {
       expect((asked[asked.length - 1][1] as { previousPath?: string }).previousPath).toBe("docs/elements/bar.md");
     });
     expect(screen.getByTestId("atlas-git-diff-pre")).toHaveTextContent("unchanged body line");
-    // A renamed document carries the name it had.
-    expect(screen.getByTestId("atlas-git-diff-pre")).toHaveTextContent("docs/elements/bar.md");
+    // A renamed document carries the name it had, in the reader's header.
+    expect(screen.getByTestId("atlas-git-change-groups")).toHaveTextContent("docs/elements/bar.md");
   });
 });
 
@@ -1956,7 +1976,6 @@ describe("AtlasGitPanel non-concept files", () => {
       }),
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
-    fireEvent.click(await screen.findByTestId("atlas-git-pending-row"));
     const reader = await screen.findByTestId("atlas-git-diff-pre");
     await waitFor(() => expect(reader).toHaveTextContent("cache files, not a heading"));
     // The file's own characters, not Markdown: the comment stays a line, and only the
@@ -1964,8 +1983,9 @@ describe("AtlasGitPanel non-concept files", () => {
     expect(reader.querySelectorAll("h3, h4")).toHaveLength(0);
     expect(reader).toHaveTextContent("build/");
     // It is called a file, and a file at the folder's root does not read its name twice.
-    expect(reader).toHaveTextContent("고친 파일");
-    expect(reader).not.toHaveTextContent("고친 문서");
+    const header = screen.getByTestId("atlas-git-change-groups");
+    expect(header).toHaveTextContent("고친 파일");
+    expect(header).not.toHaveTextContent("고친 문서");
   });
 });
 
@@ -2377,14 +2397,12 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
-    const location = await screen.findByTestId("atlas-git-location");
-    expect(location).toHaveTextContent("feature-x");
-    expect(location).toHaveTextContent("origin에 아직 Push하지 않은 브랜치예요");
-    expect(location).not.toHaveTextContent("원격 저장소가 아직 없어요");
+    const plate = await screen.findByTestId("atlas-git-remote-state");
+    expect(screen.getByTestId("atlas-git-location-ref")).toHaveTextContent("feature-x");
+    expect(plate).toHaveTextContent("origin에 아직 Push하지 않은 브랜치예요");
+    expect(plate).not.toHaveTextContent("원격 저장소가 아직 없어요");
     // Nothing on this screen can reach the form that rewrites `origin`.
     expect(screen.queryByTestId("atlas-git-remote-toggle")).toBeNull();
-    expect(screen.queryByTestId("atlas-git-dock-connect-remote")).toBeNull();
-    expect(screen.getByTestId("atlas-git-dock-never-sent")).toHaveTextContent("아직 Push한 적이 없어요");
 
     const push = screen.getByTestId("atlas-git-remote-push");
     act(() => push.focus());
@@ -2433,7 +2451,7 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     fireEvent.click(await screen.findByTestId("atlas-git-remote-push"));
     expect(await screen.findByTestId("atlas-git-remote-error")).toHaveTextContent("보내지 않았어요");
-    await waitFor(() => expect(screen.getByTestId("atlas-git-location")).toHaveTextContent("other"));
+    await waitFor(() => expect(screen.getByTestId("atlas-git-location-ref")).toHaveTextContent("other"));
     expect(snapshotInvokeCalls()).toHaveLength(0);
   });
 
@@ -2470,18 +2488,17 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
-    const location = await screen.findByTestId("atlas-git-location");
+    const plate = await screen.findByTestId("atlas-git-remote-state");
     expect(screen.getByTestId("atlas-git-location-ref")).toHaveTextContent("f3e793f");
     expect(screen.getByTestId("atlas-git-location-ref")).not.toHaveTextContent("HEAD");
-    expect(location).toHaveTextContent("Push하려면 브랜치가 필요해요");
-    expect(location).not.toHaveTextContent("원격 저장소가 아직 없어요");
-    expect(screen.getByTestId("atlas-git-dock-detached")).toHaveTextContent("f3e793f");
-    for (const id of [
-      "atlas-git-remote-push",
-      "atlas-git-remote-toggle",
-      "atlas-git-dock-connect-remote",
-      "atlas-git-dock-send-branch",
-    ]) {
+    expect(plate).toHaveAttribute("data-remote-state", "detached");
+    expect(plate).toHaveTextContent("Push하려면 브랜치가 필요해요");
+    expect(plate).not.toHaveTextContent("원격 저장소가 아직 없어요");
+    // Said once: the plate states it, the lane names the missing branch; the full sentence with
+    // the way out is the lane fact's hint, never a second line on screen.
+    expect(screen.getByTestId("git-track-push-fact")).toHaveTextContent("Push할 브랜치 없음");
+    expect(screen.queryAllByText(/Push할 브랜치가 없어요/)).toHaveLength(0);
+    for (const id of ["atlas-git-remote-push", "atlas-git-remote-toggle"]) {
       expect(screen.queryByTestId(id)).toBeNull();
     }
     expect(setRemoteCalls()).toHaveLength(0);
@@ -2495,24 +2512,22 @@ describe("AtlasGitPanel — the remote state is told as it is", () => {
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
-    const location = await screen.findByTestId("atlas-git-location");
-    expect(location).toHaveTextContent("이 브랜치는 Push할 곳이 정해지지 않았어요");
-    expect(location).not.toHaveTextContent("원격 저장소가 아직 없어요");
+    const plate = await screen.findByTestId("atlas-git-remote-state");
+    expect(plate).toHaveTextContent("이 브랜치는 Push할 곳이 정해지지 않았어요");
+    expect(plate).not.toHaveTextContent("원격 저장소가 아직 없어요");
     expect(screen.queryByTestId("atlas-git-remote-toggle")).toBeNull();
-    expect(screen.queryByTestId("atlas-git-dock-connect-remote")).toBeNull();
     expect(screen.queryByTestId("atlas-git-remote-push")).toBeNull();
   });
 
-  it("no origin at all keeps the connect flow in the header and the dock", async () => {
+  it("no origin at all keeps the connect flow on the remote plate", async () => {
     installDesktopGit({
       status: { ...NEVER_SENT, hasOrigin: false },
       diff: CLEAN,
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
-    expect(await screen.findByTestId("atlas-git-location")).toHaveTextContent("원격 저장소가 아직 없어요");
+    expect(await screen.findByTestId("atlas-git-remote-state")).toHaveAttribute("data-remote-state", "no-remote");
     expect(screen.getByTestId("atlas-git-remote-toggle")).toBeInTheDocument();
-    expect(screen.getByTestId("atlas-git-dock-connect-remote")).toBeInTheDocument();
     expect(screen.queryByTestId("atlas-git-remote-push")).toBeNull();
 
     // Connected, the branch is "never sent": the form closes and the result speaks under the
@@ -2639,9 +2654,15 @@ describe("AtlasGitPanel — the concepts lens reads what changed", () => {
     // Card, then the change, then the document's other steps with the restore door.
     const card = screen.getByTestId("atlas-git-concept-ego");
     const history = await screen.findByTestId("atlas-git-document-history");
-    expect(card.compareDocumentPosition(reader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(reader.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(history).getByTestId("atlas-git-restore")).toBeInTheDocument();
+    const shownReader = screen.getByTestId("atlas-git-concept-diff");
+    // jsdom has no matchMedia, so the screen is wide: the card and the document's other steps
+    // stand in the context column beside the reader, in that order.
+    const context = screen.getByTestId("atlas-git-context");
+    expect(context.contains(card) && context.contains(history)).toBe(true);
+    expect(context.contains(shownReader)).toBe(false);
+    expect(card.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The restore door for the document being read sits on the concept row, above the reader.
+    expect(screen.getByTestId("atlas-git-restore")).toBeInTheDocument();
     // It asked for that document as that step left it.
     await waitFor(() =>
       expect(
@@ -2680,19 +2701,13 @@ describe("AtlasGitPanel — a saved remote is not a dead end", () => {
   it("says the branch was never sent and offers the first send, which sets the upstream", async () => {
     installDesktopGit({ status: SAVED_NOT_SENT, diff: { count: 0, files: [], diff: "" }, snapshot: PUBLISHED });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
-    const location = await screen.findByTestId("atlas-git-location");
-    expect(location).not.toHaveTextContent("원격 저장소가 아직 없어요");
-    expect(within(location).getByTestId("atlas-git-remote-state")).toHaveAttribute(
-      "data-remote-state",
-      "never-sent",
-    );
+    const plate = await screen.findByTestId("atlas-git-remote-state");
+    expect(plate).not.toHaveTextContent("원격 저장소가 아직 없어요");
+    expect(plate).toHaveAttribute("data-remote-state", "never-sent");
     // No door to the address form: with an origin saved it would rewrite that origin.
-    expect(within(location).queryByTestId("atlas-git-remote-toggle")).toBeNull();
-    // The dock's last line names the same next step instead of "connect a remote".
-    expect(screen.queryByTestId("atlas-git-dock-no-remote")).toBeNull();
-    expect(screen.getByTestId("atlas-git-dock-never-sent")).toBeInTheDocument();
+    expect(screen.queryByTestId("atlas-git-remote-toggle")).toBeNull();
 
-    const firstSend = within(location).getByTestId("atlas-git-remote-push");
+    const firstSend = screen.getByTestId("atlas-git-remote-push");
     // Once sent, git reports the upstream, and the first send gives way to Fetch, Pull and Push.
     const answer = tauriApiMock.invoke.getMockImplementation()!;
     tauriApiMock.invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) =>
@@ -2708,12 +2723,12 @@ describe("AtlasGitPanel — a saved remote is not a dead end", () => {
     const notice = await screen.findByTestId("atlas-git-remote-notice");
     expect(notice).toHaveTextContent("main 브랜치를 origin에 Push했어요");
     // Said with the screen it describes: the three remote actions are already there.
-    expect(within(screen.getByTestId("atlas-git-location")).queryByTestId("atlas-git-remote-state")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("atlas-git-remote-state")).toBeNull());
     expect(screen.getByTestId("atlas-git-remote-fetch")).toBeInTheDocument();
     expect(screen.getByTestId("atlas-git-remote-pull")).toBeInTheDocument();
-    // The pressed button left with its result, so the result holds focus rather than <body>.
-    // Not on the Pull that took its slot either: a second Enter must not pull.
-    await waitFor(() => expect(document.activeElement).toBe(notice));
+    // Push keeps its place on the track, so focus stays on it; it never jumps to Pull, where a
+    // second Enter would pull.
+    expect(document.activeElement).not.toBe(screen.getByTestId("atlas-git-remote-pull"));
   });
 
   it("with changes pending, the first send opens the save step with the send ticked and enabled", async () => {
@@ -2771,23 +2786,17 @@ describe("AtlasGitPanel — a saved remote is not a dead end", () => {
     expect(await screen.findByTestId("atlas-git-remote-notice")).toHaveTextContent("원격 저장소를 연결했어요");
     // The press is over: the form closed with git's answer instead of reading "Connecting…".
     expect(screen.queryByTestId("atlas-git-remote-submit")).toBeNull();
-    const location = screen.getByTestId("atlas-git-location");
-    expect(location).not.toHaveTextContent("원격 저장소가 아직 없어요");
-    expect(within(location).getByTestId("atlas-git-remote-state")).toHaveAttribute(
-      "data-remote-state",
-      "never-sent",
-    );
-    expect(within(location).getByTestId("atlas-git-remote-push")).toBeInTheDocument();
+    const plate = screen.getByTestId("atlas-git-remote-state");
+    expect(plate).not.toHaveTextContent("원격 저장소가 아직 없어요");
+    expect(plate).toHaveAttribute("data-remote-state", "never-sent");
+    expect(screen.getByTestId("atlas-git-remote-push")).toBeInTheDocument();
 
     await act(async () => {
       release();
       await held;
     });
     await waitFor(() =>
-      expect(within(screen.getByTestId("atlas-git-location")).getByTestId("atlas-git-remote-state")).toHaveAttribute(
-        "data-remote-state",
-        "never-sent",
-      ),
+      expect(screen.getByTestId("atlas-git-remote-state")).toHaveAttribute("data-remote-state", "never-sent"),
     );
   });
 
@@ -2832,10 +2841,119 @@ describe("AtlasGitPanel — a saved remote is not a dead end", () => {
   it("without a saved origin the line still says there is no remote, with the connect door", async () => {
     installDesktopGit({ status: NO_REMOTE });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
-    const location = await screen.findByTestId("atlas-git-location");
-    expect(location).toHaveTextContent("원격 저장소가 아직 없어요");
-    expect(within(location).queryByTestId("atlas-git-remote-push")).toBeNull();
-    expect(within(location).getByTestId("atlas-git-remote-toggle")).toHaveTextContent("원격 저장소 연결");
-    expect(screen.getByTestId("atlas-git-dock-no-remote")).toBeInTheDocument();
+    const plate = await screen.findByTestId("atlas-git-remote-state");
+    expect(plate).toHaveTextContent("원격 저장소가 아직 없어요");
+    expect(screen.queryByTestId("atlas-git-remote-push")).toBeNull();
+    expect(screen.getByTestId("atlas-git-remote-toggle")).toHaveTextContent("원격 저장소 연결");
+  });
+});
+
+describe("AtlasGitPanel — review fixes on the track", () => {
+  const deferred = <T,>() => {
+    let resolve: (value: T) => void = () => {};
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  };
+  const PULLED = { ok: true, upstream: "origin/main", summary: "1개 받아옴" };
+
+  it("a pull that stops on a conflict says so, and the unfinished merge holds every press", async () => {
+    let attempted = false;
+    installDesktopGit({
+      status: () => (attempted ? { ...STATUS_WITH_CHANGES, operation: "merge" } : STATUS_WITH_CHANGES),
+      pull: () => {
+        attempted = true;
+        throw "pull-conflict: CONFLICT (content): Merge conflict in docs/elements/bar.md\ngit status";
+      },
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-remote-pull"));
+    expect(await screen.findByTestId("atlas-git-remote-error")).toHaveTextContent("충돌");
+    const operation = await screen.findByTestId("atlas-git-operation");
+    expect(operation).toHaveTextContent("머지가 끝나지 않았어요");
+    expect(operation).toHaveTextContent("git status");
+    for (const id of ["atlas-git-snapshot-button", "atlas-git-remote-pull", "atlas-git-remote-push"]) {
+      expect(screen.getByTestId(id)).toHaveAttribute("aria-disabled", "true");
+    }
+    // A held press does nothing.
+    const pulls = () => tauriApiMock.invoke.mock.calls.filter(([command]) => command === "git_pull").length;
+    fireEvent.click(screen.getByTestId("atlas-git-remote-pull"));
+    fireEvent.click(screen.getByTestId("atlas-git-snapshot-button"));
+    expect(pulls()).toBe(1);
+    expect(screen.queryByTestId("atlas-git-confirm-step")).toBeNull();
+  });
+
+  it("the Pull scope does not promise that edited documents are kept", async () => {
+    installDesktopGit();
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-behind-row"));
+    const scope = await screen.findByTestId("atlas-git-pull-scope");
+    expect(scope).toHaveTextContent("커밋 안 함");
+    expect(scope).not.toHaveTextContent("유지");
+  });
+
+  it("a saved origin never sent to claims no commits only here and draws them neutral", async () => {
+    installDesktopGit({
+      status: { ...STATUS_WITH_CHANGES, upstream: null, ahead: null, behind: null, hasOrigin: true, detached: false },
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    const station = await screen.findByTestId("git-track-station-unpushed");
+    expect(station).not.toHaveTextContent("이 컴퓨터에만");
+    expect(station).toHaveTextContent("–");
+    const sections = screen.getAllByTestId("atlas-git-section").map((section) => section.getAttribute("data-section"));
+    expect(sections).toContain("commits");
+    expect(sections).not.toContain("unpushed");
+    expect(sections).not.toContain("shared");
+    const row = screen.getByTestId("atlas-git-history-item");
+    expect(row).toHaveAttribute("data-stretch", "commits");
+    expect(row.querySelector("[data-state-mark]")).toHaveAttribute("data-state-mark", "dot");
+  });
+
+  it("labels a merge as brought in and counts no concepts for it", async () => {
+    installDesktopGit({
+      status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 0 },
+      history: [{ ...HISTORY[0], subject: "Merge branch 'side'", files: [], isMerge: true }],
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    expect(await screen.findByTestId("atlas-git-history-item")).toHaveTextContent("머지로 들여옴");
+  });
+
+  it("holds discard while a Pull runs: one write at a time", async () => {
+    const pull = deferred<typeof PULLED>();
+    installDesktopGit({ pull: () => pull.promise });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    await screen.findByTestId("atlas-git-change-groups");
+    // Pull shows its scope; reading a document again while it runs must not reopen a write.
+    fireEvent.click(screen.getByTestId("atlas-git-remote-pull"));
+    fireEvent.click(screen.getAllByTestId("atlas-git-change-row").find((row) => row.textContent?.includes("bar"))!);
+    fireEvent.click(await screen.findByTestId("atlas-git-discard"));
+    expect(await screen.findByTestId("atlas-git-discard-confirm")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("atlas-git-discard-confirm"));
+    expect(tauriApiMock.invoke.mock.calls.some(([command]) => command === "git_restore_file")).toBe(false);
+    await act(async () => pull.resolve(PULLED));
+    await waitFor(() => expect(screen.getByTestId("atlas-git-discard-confirm")).toBeEnabled());
+  });
+
+  it("draws the inbound mark while a Pull runs and removes it when the Pull answers", async () => {
+    const pull = deferred<typeof PULLED>();
+    installDesktopGit({ pull: () => pull.promise });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-remote-pull"));
+    const packet = await screen.findByTestId("git-track-packet");
+    expect(packet).toHaveAttribute("data-direction", "inbound");
+    await act(async () => pull.resolve(PULLED));
+    await waitFor(() => expect(screen.queryByTestId("git-track-packet")).toBeNull());
+  });
+
+  it("Enter in the commit message never breaks the line, and never cuts an IME composition short", async () => {
+    installDesktopGit();
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-snapshot-button"));
+    const input = await screen.findByTestId("atlas-git-message-input");
+    // fireEvent returns false when the handler called preventDefault.
+    expect(fireEvent.keyDown(input, { key: "Enter", isComposing: false })).toBe(false);
+    expect(fireEvent.keyDown(input, { key: "Enter", isComposing: true })).toBe(true);
+    expect(snapshotInvokeCalls()).toHaveLength(0);
   });
 });
