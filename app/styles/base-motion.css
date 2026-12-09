@@ -16,10 +16,17 @@
     view-transition-name: app-pane;
   }
 
-  ::view-transition-old(app-pane),
+  /*
+   * One screen at a time, never a dissolve of two, and the whole swap within `--motion-base`: the
+   * leaving image fades out over its first half, the arriving one holds at 0 (`both`) and fades in
+   * over the second, so between them the pane is the canvas. Own `animation`s drop the UA blend.
+   */
+  ::view-transition-old(app-pane) {
+    animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) both;
+  }
+
   ::view-transition-new(app-pane) {
-    animation-duration: var(--motion-base);
-    animation-timing-function: var(--motion-ease);
+    animation: panelCrossfadeIn calc(var(--motion-base) / 2) var(--motion-ease) calc(var(--motion-base) / 2) both;
   }
 
   /*
@@ -38,10 +45,15 @@
     pointer-events: none;
   }
 
+  /* Reduced motion swaps the screens at once: the arriving image is drawn whole over nothing. */
   @media (prefers-reduced-motion: reduce) {
-    ::view-transition-old(app-pane),
+    ::view-transition-old(app-pane) {
+      animation: none;
+      opacity: 0;
+    }
+
     ::view-transition-new(app-pane) {
-      animation-duration: var(--motion-base);
+      animation: none;
     }
   }
   /* Route loading subtitle — most entries finish within 400ms, so we stay silent before that.
