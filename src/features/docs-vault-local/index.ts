@@ -1,4 +1,3 @@
-export { useJustStartVault } from './model/use-just-start-vault';
 export {
   buildOntologyStarterAgentVerifyPrompt,
   ONTOLOGY_POST_CHANGE_SYNC_LINES,
@@ -6,3 +5,4 @@ export {
   OntologyStarterCta,
 } from './ui/OntologyStarterCta';
 export { OpenVaultCta } from './ui/OpenVaultCta';
+export { DEFAULT_VAULT_PARENT_LABEL } from './lib/default-vault-naming';

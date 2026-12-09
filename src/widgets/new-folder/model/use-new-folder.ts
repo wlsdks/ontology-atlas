@@ -1,14 +1,14 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useLocalVault, useVaultCreateFlow } from '@/entities/vault-session';
-import { useJustStartVault } from '@/features/docs-vault-local';
 import { useBuildFromCode, type ProjectVaultLocation } from '@/features/first-run-starter';
 import { useFailureSentence, type FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
 import { useToast } from '@/shared/ui/toast/toast';
 
 import { useCodeProjectHandoff } from './use-code-project-handoff';
+import { useNamedHomeStart } from './use-named-home-start';
 
 /** What an empty folder starts with: the Holds control's three values. */
 export type NewFolderHolds = 'map' | 'wiki' | 'both';
@@ -16,7 +16,7 @@ export type NewFolderHolds = 'map' | 'wiki' | 'both';
 /** The two kinds that take a location; Code's location is its project. */
 export type NewFolderPlacedKind = 'organization' | 'empty';
 
-/** Where a placed kind is made: under `~/Ontology Atlas/` with no picker, or in a picked empty folder. */
+/** Where a placed kind is made: `~/Ontology Atlas/<name>` with no picker, or a picked empty folder under its own name. */
 export type NewFolderPlace = 'home' | 'choose';
 
 const HOLDS_SHAPE: Record<NewFolderHolds, VaultShape> = {
@@ -52,7 +52,7 @@ export function useNewFolder({ onCodeCreated }: { onCodeCreated?: (location: Pro
     [showToast, t],
   );
   const { handleCreate, scaffolding, actionError, setActionError } = useVaultCreateFlow(vault, locale, { starterFailed });
-  const { justStart, busy: homeBusy, actionError: homeError } = useJustStartVault(vault, locale, {
+  const { start: startInHome, busy: homeBusy, actionError: homeError } = useNamedHomeStart(vault, locale, {
     created: homeCreated,
     starterFailed,
   });
@@ -67,19 +67,24 @@ export function useNewFolder({ onCodeCreated }: { onCodeCreated?: (location: Pro
   const codeProject = useBuildFromCode({ openRecord: vault.openRecent, handoff: codeHandoff });
   const { chooseProject } = codeProject;
 
+  /* Code explains what it will do before any picker opens; Continue is the press that picks. */
+  const [codeExplaining, setCodeExplaining] = useState(false);
+  const explainCode = useCallback(() => setCodeExplaining(true), []);
+  const cancelCode = useCallback(() => setCodeExplaining(false), []);
   const chooseCode = useCallback(() => {
+    setCodeExplaining(false);
     setActionError(null);
     prepare();
     void chooseProject();
   }, [setActionError, prepare, chooseProject]);
 
   const create = useCallback(
-    (kind: NewFolderPlacedKind, holds: NewFolderHolds, place: NewFolderPlace) => {
+    (kind: NewFolderPlacedKind, holds: NewFolderHolds, place: NewFolderPlace, name: string) => {
       const shape = newFolderShape(kind, holds);
-      if (place === 'home') void justStart(shape);
+      if (place === 'home') void startInHome(shape, name);
       else void handleCreate(shape);
     },
-    [justStart, handleCreate],
+    [startInHome, handleCreate],
   );
 
   const codeChoosing = codeProject.stage === 'choosing';
@@ -99,6 +104,10 @@ export function useNewFolder({ onCodeCreated }: { onCodeCreated?: (location: Pro
           : null;
 
   return {
+    /** The explainer is up: Continue runs `chooseCode`, Cancel `cancelCode`. */
+    codeExplaining,
+    explainCode,
+    cancelCode,
     chooseCode,
     create,
     /** The confirm dialog's state; the host renders `BuildFromCodeConfirmDialog` with it. */

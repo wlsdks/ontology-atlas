@@ -74,7 +74,6 @@
     "holdsBothBody": "Ontology and Wiki side by side.",
     "whereLabel": "Location",
     "homeTitle": "Home folder",
-    "justStartBody": "~/Ontology Atlas/",
     "chooseTitle": "Choose folder…",
     "chooseBody": "Pick an empty folder.",
     "back": "Back",
@@ -85,7 +84,30 @@
     "homeToast": "Created at {path}: your coding agent can see this folder too.",
     "codeFailed": "Could not open the code folder. Try again.",
     "starterFailed": "The folder opened, but its starter files could not be written. Add them from Settings › Ontology folder.",
-    "failed": "Could not open the folder. Try again."
+    "failed": "Could not open the folder. Try again.",
+    "whatOrganization": "An organization folder your agent fills from sources.",
+    "whatEmpty": "An ontology folder with one example of each kind.",
+    "previewLabel": "Will be written",
+    "previewPickedRoot": "the folder you pick/",
+    "previewNote": {
+      "template": "document shape",
+      "sources": "notes, mails, transcripts",
+      "start": "start page",
+      "examples": "one of each kind",
+      "emptyFolders": "your agent fills",
+      "guides": "agent guides",
+      "wiki": "page shape"
+    },
+    "nameLabel": "Name",
+    "nameKeptHint": "The folder you pick keeps its own name.",
+    "nameProblem": {
+      "empty": "Give the folder a name.",
+      "dot": "A name cannot start with a dot.",
+      "character": "A name cannot hold / \\ or :.",
+      "long": "Keep the name under 80 characters."
+    },
+    "createAction": "Create",
+    "createChooseAction": "Choose and create"
   },
   "lead": {
     "continue": "Continue",

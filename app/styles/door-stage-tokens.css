@@ -1,5 +1,5 @@
 /*
- * The first-run door (`src/views/first-run/`) and its map stage (`src/shared/ui/marks/folder-map-stage/`).
+ * The first-run door (`src/views/first-run/`) and its stage (`src/views/first-run/ui/stage/`).
  * Two Plotter surfaces: the pane one step above the window, the stage recessed below it, so the
  * map reads as a well the list looks into. The stage's marks are warm neutral ink only: state
  * changes the ink, never the hue.

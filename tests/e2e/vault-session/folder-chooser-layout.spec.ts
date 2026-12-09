@@ -67,7 +67,7 @@ test('the door holds still while its pane scrolls, and every action remains reac
       await page.getByTestId('first-run-empty').scrollIntoViewIfNeeded();
       await page.getByTestId('first-run-empty').click();
       await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'where');
-      for (const id of ['first-run-shape-back', 'first-run-just-start', 'first-run-create']) {
+      for (const id of ['first-run-shape-back', 'new-folder-name', 'first-run-just-start', 'first-run-create', 'new-folder-create']) {
         const target = page.getByTestId(id);
         await target.scrollIntoViewIfNeeded();
         const box = await target.boundingBox();
@@ -109,7 +109,7 @@ test('the location step is accessible and can be left without opening a folder',
   });
   expect(result.passes.length).toBeGreaterThan(10);
   expect(result.violations, 'axe measured the settled location step').toEqual([]);
-  // Holds is a choice, not a commit: only a location row writes.
+  // Holds and the location are choices, not commits: only Create writes.
   await page.getByTestId('first-run-shape-wiki').click();
   await expect(page.getByTestId('first-run-shape-wiki')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('first-run-shape-back').click();
@@ -129,9 +129,9 @@ test('keyboard walks the list and the starters and returns focus without writing
   await page.keyboard.press('ArrowDown');
   await expect(rows.nth(1)).toBeFocused();
   await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', '/Users/probe/unavailable-project');
-  // The starters in key order, Code first.
+  // The starters in key order, Code first, each followed by its Preview.
   await page.getByTestId('first-run-code-project').focus();
-  for (const id of ['first-run-organization', 'first-run-empty']) {
+  for (const id of ['door-preview-code', 'first-run-organization', 'door-preview-organization', 'first-run-empty']) {
     await page.keyboard.press('Tab');
     await expect(page.getByTestId(id)).toBeFocused();
   }
@@ -139,8 +139,8 @@ test('keyboard walks the list and the starters and returns focus without writing
   const steps = page.getByTestId('new-folder-steps');
   await expect(steps).toHaveAttribute('data-step', 'where');
   await expect(steps).toBeFocused();
-  // Back, the Holds group as one stop, then the two location rows.
-  for (const id of ['first-run-shape-back', 'first-run-shape-map', 'first-run-just-start', 'first-run-create']) {
+  // Back, the Holds group as one stop, the name, the location group as one stop, then Create.
+  for (const id of ['first-run-shape-back', 'first-run-shape-map', 'new-folder-name', 'first-run-just-start', 'new-folder-create']) {
     await page.keyboard.press('Tab');
     await expect(page.getByTestId(id)).toBeFocused();
   }
