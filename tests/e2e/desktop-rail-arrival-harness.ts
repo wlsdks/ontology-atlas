@@ -957,7 +957,7 @@ export async function installDesktopRailRuntime(
             return slow({ candidates, truncated: false, unreadableRoots: [] });
           }
           case "mcp_bundled_server":
-            return slow({ path: `${root}/mcp`, available: true, reason: null });
+            return slow({ path: `${root}/ontology-atlas-mcp`, available: true, reason: null });
           case "secret_status":
             if (!input.models) return slow({ provider: args.provider, stored: false, last4: null });
             return slow(keyStatus(String(args.provider)));
