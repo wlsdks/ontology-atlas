@@ -121,6 +121,163 @@
     }
   }
 
+  /*
+   * The door's own pictures (`src/views/first-run/ui/stage/`): each mark arrives on its step,
+   * `--at` steps of `--motion-fast` after the picture starts, rising out of its parent or lifted
+   * out of a file in the panel; relations draw from the parent's end. Once whole (`--scene-end`)
+   * the picture breathes while the light above walks it. The still frame is the base style.
+   */
+  .door-scene-node,
+  .door-scene-edge,
+  .door-scene-lead {
+    transform-box: fill-box;
+  }
+
+  .door-scene-node {
+    transform-origin: center;
+  }
+
+  .door-scene-edge,
+  .door-scene-lead {
+    transform-origin: 0 50%;
+  }
+
+  .door-scene-lead {
+    opacity: 0;
+  }
+
+  .door-scene-breathe {
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .door-scene-node {
+      animation:
+        doorSceneArrive var(--motion-slow) var(--motion-ease-place) both,
+        motionReadingFade var(--motion-base) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-scene-node[data-travel] {
+      animation-duration: var(--motion-expressive), var(--motion-settle);
+    }
+
+    .door-scene-edge {
+      animation: motionReadingDraw var(--motion-slow) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-scene-label {
+      animation: motionReadingFade var(--motion-slow) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-scene-row {
+      animation: doorSceneRowIn var(--motion-base) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-scene-row-lit {
+      animation: motionReadingFade var(--motion-settle) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-scene-lead {
+      animation: doorSceneLead calc(var(--motion-expressive) * 2) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-scene-breathe {
+      animation: doorSceneBreathe calc(var(--motion-expressive) * 12) ease-in-out infinite alternate;
+      animation-delay: calc(var(--motion-fast) * var(--scene-end));
+      animation-play-state: paused;
+    }
+
+    .motion-door-stage[data-reading-motion='running'] .door-scene-breathe {
+      animation-play-state: running;
+    }
+
+    .motion-door-stage[data-reading-motion='still'] :is(
+      .door-scene-node,
+      .door-scene-edge,
+      .door-scene-label,
+      .door-scene-row,
+      .door-scene-row-lit,
+      .door-scene-breathe
+    ) {
+      animation-name: none;
+    }
+  }
+
+  /*
+   * Reduced motion: no travel, no draw and no breathing. Each part of the picture fades in once
+   * where it ends, over one `--motion-base`; the hand-over leads are not drawn at all.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    .door-scene-node,
+    .door-scene-edge,
+    .door-scene-label,
+    .door-scene-row,
+    .door-scene-row-lit,
+    .door-scene-lead,
+    .door-scene-breathe {
+      animation-name: panelCrossfadeIn !important;
+      animation-duration: var(--motion-base) !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+
+  @keyframes doorSceneArrive {
+    from {
+      transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.4);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes doorSceneRowIn {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* A file hands its concept over: the dashed lead draws out to it, holds, and fades. */
+  @keyframes doorSceneLead {
+    0% {
+      opacity: 0;
+      transform: scaleX(0);
+    }
+    30% {
+      opacity: 1;
+      transform: none;
+    }
+    70% {
+      opacity: 0.8;
+    }
+    100% {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  /* The whole picture drifts a little and swells, slow enough to read as breath. */
+  @keyframes doorSceneBreathe {
+    from {
+      transform: none;
+    }
+    to {
+      transform: translate(0.6%, -0.8%) scale(1.025);
+    }
+  }
+
   /* The map a new row replaces: it dims and settles back a little as the new one gathers. */
   @keyframes motionDoorStageOut {
     from {

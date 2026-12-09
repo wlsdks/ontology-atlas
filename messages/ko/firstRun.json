@@ -20,33 +20,45 @@
     "lastMap": "지난번 지도 · {when}",
     "tip": "목록에서 고르면 그 폴더의 지도가 보여요",
     "noPicture": "한 번 더 열면 여기에 지도가 그려져요",
-    "legend": "종류별 개념"
+    "legend": "종류별 개념",
+    "noPictureCounted": "개념 {count}개 · 다시 열면 지도가 보여요"
   },
   "example": {
     "title": "파일이 지도가 되는 방식",
     "body": "파일 맨 위 정보칸의 kind가 모양을 정해요",
     "badge": "예시",
     "domainName": "결제",
-    "capabilityName": "환불하기"
+    "domainOrders": "주문",
+    "domainCatalog": "상품",
+    "domainAccounts": "계정",
+    "domainShipping": "배송"
   },
-  "organizationExample": {
-    "title": "자료가 기록이 되는 방식",
-    "body": "자료 속 한 문장이 누가 언제 말했는지와 함께 남아요",
-    "legend": "문서 종류",
-    "decision": {
-      "file": "첫-미팅-메모.md",
-      "quote": "“마감 뒤 주문은 운영본부장이 정해요”",
-      "said": "대표 · 12월 1일"
+  "preview": {
+    "action": "미리 보기",
+    "actionLabel": "{kind} 미리 보기",
+    "typeLegend": "조직 문서 종류",
+    "code": {
+      "title": "코드로 만들면",
+      "body": "파일에서 개념이 떠올라요"
     },
-    "commitment": {
-      "file": "운영본부장-메일.md",
-      "quote": "“4주치 주문 건수는 금요일까지 드릴게요”",
-      "said": "운영본부장 · 12월 3일"
+    "organization": {
+      "title": "FDE로 만들면",
+      "body": "종류마다 문서가 채워져요"
     },
-    "system": {
-      "file": "첫-미팅-메모.md",
-      "quote": "“주문은 엑셀 수주대장에 먼저 적어요”",
-      "said": "주문접수 담당 · 12월 1일"
+    "empty": {
+      "title": "빈 폴더로 만들면",
+      "body": "종류마다 하나씩, 자랄 준비"
+    },
+    "names": {
+      "customer": "고객사",
+      "operations": "운영팀",
+      "operationsHead": "운영팀장",
+      "orderClerk": "주문 담당",
+      "orderLedger": "주문 장부",
+      "orderIntake": "주문 접수",
+      "lateOrders": "늦은 주문",
+      "weeklyCounts": "주간 주문 수",
+      "shipFast": "이틀 안 출고"
     }
   }
 }

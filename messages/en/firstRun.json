@@ -20,33 +20,45 @@
     "lastMap": "last map · {when}",
     "tip": "Pick a folder in the list to see its map",
     "noPicture": "Its map shows here after it opens once more",
-    "legend": "Concepts by kind"
+    "legend": "Concepts by kind",
+    "noPictureCounted": "{count, plural, one {# concept} other {# concepts}} · map after the next open"
   },
   "example": {
     "title": "How files become a map",
     "body": "The kind in the info block at the top of a file sets its shape",
     "badge": "Example",
     "domainName": "payments",
-    "capabilityName": "refund"
+    "domainOrders": "orders",
+    "domainCatalog": "catalog",
+    "domainAccounts": "accounts",
+    "domainShipping": "shipping"
   },
-  "organizationExample": {
-    "title": "How sources become the record",
-    "body": "A sentence in a note stays with who said it and when",
-    "legend": "Document types",
-    "decision": {
-      "file": "kickoff-notes.md",
-      "quote": "“The operations head decides on late orders”",
-      "said": "CEO · December 1"
+  "preview": {
+    "action": "Preview",
+    "actionLabel": "Preview {kind}",
+    "typeLegend": "Organization document types",
+    "code": {
+      "title": "What Code makes",
+      "body": "Concepts lift out of the files"
     },
-    "commitment": {
-      "file": "operations-head-email.md",
-      "quote": "“I will send four weeks of order counts by Friday”",
-      "said": "Operations head · December 3"
+    "organization": {
+      "title": "What FDE makes",
+      "body": "Documents fill each type"
     },
-    "system": {
-      "file": "kickoff-notes.md",
-      "quote": "“Orders go into the Excel order ledger first”",
-      "said": "Order intake clerk · December 1"
+    "empty": {
+      "title": "What Empty makes",
+      "body": "One of each kind, ready to grow"
+    },
+    "names": {
+      "customer": "Customer",
+      "operations": "Operations",
+      "operationsHead": "Operations head",
+      "orderClerk": "Order clerk",
+      "orderLedger": "Order ledger",
+      "orderIntake": "Order intake",
+      "lateOrders": "Late orders",
+      "weeklyCounts": "Weekly counts",
+      "shipFast": "Ship in two days"
     }
   }
 }

@@ -72,7 +72,11 @@ test.describe("organization folder door", () => {
     await expect(page.getByTestId("first-run-shape-map")).toHaveCount(0);
     expect(await listDesktopFiles(page, emptyRoot)).toEqual([]);
 
+    // The step says what it writes before anything is written.
+    await expect(page.getByTestId("new-folder-preview")).toContainText("organization/_template.md");
     await page.getByTestId("first-run-create").click();
+    expect(await listDesktopFiles(page, emptyRoot)).toEqual([]);
+    await page.getByTestId("new-folder-create").click();
     await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "empty", { timeout: 30_000 });
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
@@ -106,6 +110,7 @@ test.describe("organization folder door", () => {
     await dialog.getByTestId("first-run-organization").click();
     await chooseDesktopFolder(page, emptyRoot);
     await dialog.getByTestId("first-run-create").click();
+    await dialog.getByTestId("new-folder-create").click();
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => railOrder(page), { timeout: 30_000 }).toContain("today");
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");

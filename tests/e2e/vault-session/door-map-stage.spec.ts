@@ -48,8 +48,8 @@ test('the stage draws the folder the list points at, its legend adding up to its
   await expect(stage).toHaveAttribute('data-stage-folder', PATHS[1]);
   expect(await legendTotal(page)).toBe(vault(2).length);
   // The old map leaves while the new one arrives: never more than one of each.
-  expect(await page.locator('[data-testid="folder-map-stage"] [data-stage-map]').count()).toBeLessThanOrEqual(2);
-  await expect(page.locator('[data-testid="folder-map-stage"] .motion-door-stage-layer-out')).toHaveCount(0);
+  expect(await page.locator('[data-testid="door-scene"] [data-scene-layer]').count()).toBeLessThanOrEqual(2);
+  await expect(page.locator('[data-testid="door-scene"] .motion-door-stage-layer-out')).toHaveCount(0);
 
   // No picture yet: a quiet placeholder and its note, never an error.
   await page.getByTestId('recent-vault-open').nth(2).focus();
@@ -57,12 +57,30 @@ test('the stage draws the folder the list points at, its legend adding up to its
   await expect(stage.locator('[role="alert"]')).toHaveCount(0);
 });
 
-test('a true first run shows how a file kind becomes a shape, the starters first', async ({ page }) => {
+test('the stage fills its pane with the map it draws, from the smallest window to a wide one', async ({ page }) => {
+  await seedThree(page);
+  for (const [width, height] of [[1040, 720], [2560, 1440]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/en/?guides=off');
+    await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'map');
+    const scene = await page.getByTestId('door-scene').boundingBox();
+    // Measured once the map has gathered out of its hub.
+    const heightShare = () =>
+      page.locator('[data-testid="door-scene"] [data-scene-layer]:not(.motion-door-stage-layer-out) .door-scene-node').evaluateAll((marks, sceneHeight) => {
+        const boxes = marks.map((mark) => mark.getBoundingClientRect());
+        return (Math.max(...boxes.map((box) => box.bottom)) - Math.min(...boxes.map((box) => box.top))) / sceneHeight;
+      }, scene!.height);
+    await expect.poll(heightShare, { message: `the map's height share at ${width}` }).toBeGreaterThan(0.6);
+  }
+});
+
+test('a true first run builds an example map, captioned as one, the starters first', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 832 });
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true });
   await page.goto('/en/?guides=off');
   await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'example');
-  await expect(page.getByTestId('kind-example-stage').locator(':scope > li')).toHaveCount(4);
+  await expect(page.getByTestId('door-stage')).toContainText('Example');
+  expect(await page.locator('[data-testid="door-scene"] .door-scene-node').count()).toBeGreaterThan(30);
   const starters = await page.getByTestId('door-starters').boundingBox();
   const browse = await page.getByTestId('first-run-open').boundingBox();
   expect(starters!.y).toBeLessThan(browse!.y);
@@ -73,11 +91,14 @@ test('under reduced motion the stage is a finished still frame', async ({ page }
   await page.setViewportSize({ width: 1440, height: 832 });
   await seedThree(page);
   await page.goto('/en/?guides=off');
-  const stage = page.getByTestId('folder-map-stage');
+  const stage = page.getByTestId('door-scene');
   await expect(stage).toHaveAttribute('data-reading-motion', 'still');
   await page.getByTestId('recent-vault-open').nth(1).hover();
   await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', PATHS[1]);
-  expect(await stage.evaluate((element) => element.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length)).toBe(0);
+  // Only the one-shot fade of what arrived may run; nothing travels and nothing loops.
+  const names = await stage.evaluate((element) => element.getAnimations({ subtree: true }).map((animation) => (animation as CSSAnimation).animationName));
+  expect(names.filter((name) => name !== 'panelCrossfadeIn')).toEqual([]);
+  await expect.poll(() => stage.evaluate((element) => element.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length)).toBe(0);
   await expect(stage.locator('.motion-door-stage-layer-out')).toHaveCount(0);
 });
 

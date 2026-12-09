@@ -131,9 +131,15 @@ function swappingVault(unmountPage: () => void) {
   return disk;
 }
 
-/** A starter card; FDE and Empty then show where it goes. */
+/** A starter card; FDE and Empty then show their creation step, Code its explainer. */
 function chooseKind(kind: 'code-project' | 'organization' | 'empty') {
   fireEvent.click(screen.getByTestId(`first-run-${kind}`));
+}
+
+/** Code, past its explainer to the project picker. */
+async function chooseCode() {
+  chooseKind('code-project');
+  fireEvent.click(await screen.findByTestId('code-explainer-continue'));
 }
 
 /** Empty, with what it holds chosen, made in the home folder or a picked folder. */
@@ -141,6 +147,7 @@ function createEmpty(holds: 'map' | 'wiki' | 'both', place: 'just-start' | 'crea
   chooseKind('empty');
   fireEvent.click(screen.getByTestId(`first-run-shape-${holds}`));
   fireEvent.click(screen.getByTestId(`first-run-${place}`));
+  fireEvent.click(screen.getByTestId('new-folder-create'));
 }
 
 describe('FirstRunPage', () => {
@@ -172,9 +179,13 @@ describe('FirstRunPage', () => {
     it('writes nothing until the shown path is confirmed, then creates atlas inside the project and opens it', async () => {
       pickProject('/Users/me/dev/shop');
       mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 0, starterError: null }));
+      tauriFsMocks.pickTauriVaultDirectory.mockClear();
       render(<FirstRunPage />);
 
       chooseKind('code-project');
+      expect(await screen.findByTestId('code-explainer')).toBeInTheDocument();
+      expect(tauriFsMocks.pickTauriVaultDirectory).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('code-explainer-continue'));
 
       expect(await screen.findByTestId('build-from-code-path')).toHaveTextContent('/Users/me/dev/shop/atlas');
       expect(tauriFsMocks.ensureTauriChildDirectory).not.toHaveBeenCalled();
@@ -199,7 +210,7 @@ describe('FirstRunPage', () => {
       mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 0, starterError: null }));
       render(<FirstRunPage />);
 
-      chooseKind('code-project');
+      await chooseCode();
       fireEvent.click(await screen.findByTestId('build-from-code-go'));
 
       await waitFor(() => {
@@ -211,12 +222,26 @@ describe('FirstRunPage', () => {
       });
     });
 
+    it('explains itself first, and Escape closes it with nothing picked and focus back on Code', async () => {
+      tauriFsMocks.pickTauriVaultDirectory.mockClear();
+      render(<FirstRunPage />);
+
+      fireEvent.keyDown(window, { key: '1' });
+      expect(await screen.findByTestId('code-explainer')).toBeInTheDocument();
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-preview', 'code');
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+      await waitFor(() => expect(screen.queryByTestId('code-explainer')).toBeNull());
+      await waitFor(() => expect(screen.getByTestId('first-run-code-project')).toHaveFocus());
+      expect(tauriFsMocks.pickTauriVaultDirectory).not.toHaveBeenCalled();
+    });
+
     it('opens the folder and leaves no request waiting when no coding agent is ready', async () => {
       pickProject('/Users/me/dev/shop');
       mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 0, starterError: null }));
       render(<FirstRunPage />);
 
-      chooseKind('code-project');
+      await chooseCode();
       fireEvent.click(await screen.findByTestId('build-from-code-go'));
 
       await waitFor(() => expect(mocks.vault.openRecent).toHaveBeenCalledTimes(1));
@@ -229,7 +254,7 @@ describe('FirstRunPage', () => {
   it('on a true first run offers the three starters above Browse, Code leading, and no demo or download CTA', () => {
     render(<FirstRunPage />);
 
-    const starters = screen.getByTestId('door-starters').querySelectorAll('button');
+    const starters = screen.getByTestId('door-starters').querySelectorAll('button[data-testid^="first-run-"]');
     expect([...starters].map((starter) => starter.getAttribute('data-testid'))).toEqual([
       'first-run-code-project',
       'first-run-organization',
@@ -245,17 +270,20 @@ describe('FirstRunPage', () => {
     expect(screen.queryByText(/download/i)).not.toBeInTheDocument();
   });
 
-  it('shows how sources become the record once FDE is chosen, and the map example for every other starter', () => {
+  it('plays a starter on the stage while its creation step shows, and a Preview press replays it', () => {
     render(<FirstRunPage />);
-    expect(screen.getByTestId('kind-example-stage')).toBeInTheDocument();
-    expect(screen.queryByTestId('source-example-stage')).not.toBeInTheDocument();
+    const stage = () => screen.getByTestId('door-stage');
+    expect(stage()).toHaveAttribute('data-stage-state', 'example');
+
+    fireEvent.click(screen.getByTestId('door-preview-empty'));
+    expect(stage()).toHaveAttribute('data-stage-preview', 'empty');
+    const firstRun = stage().getAttribute('data-stage-run');
+    fireEvent.click(screen.getByTestId('door-preview-empty'));
+    expect(stage().getAttribute('data-stage-run')).not.toBe(firstRun);
+    expect(screen.getByTestId('door-preview-empty')).toHaveAttribute('aria-pressed', 'true');
 
     chooseKind('organization');
-
-    expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-example', 'organization');
-    expect([...screen.getByTestId('source-example-stage').querySelectorAll('li')].map((row) => row.getAttribute('data-type')))
-      .toEqual(['decision', 'commitment', 'system']);
-    expect(screen.queryByTestId('kind-example-stage')).not.toBeInTheDocument();
+    expect(stage()).toHaveAttribute('data-stage-preview', 'organization');
   });
 
   it('with no folder known, Browse is the folder picker itself', () => {
@@ -287,7 +315,7 @@ describe('FirstRunPage', () => {
     expect(mocks.vault.open).toHaveBeenCalledTimes(1);
   });
 
-  it('Empty asks what it holds and writes nothing until a location is pressed', async () => {
+  it('Empty asks what it holds and writes nothing until Create is pressed', async () => {
     mocks.vault.open = vi.fn(async () => ({ opened: true, starterWritten: 12, starterError: null }));
     render(<FirstRunPage />);
 
@@ -295,8 +323,10 @@ describe('FirstRunPage', () => {
     expect(screen.getByTestId('first-run-shape-map')).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByTestId('first-run-shape-map'));
     expect(mocks.vault.open).not.toHaveBeenCalled();
-    expect(mocks.vault.openRecent).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('first-run-create'));
+    expect(mocks.vault.open).not.toHaveBeenCalled();
+    expect(mocks.vault.openRecent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('new-folder-create'));
 
     await waitFor(() => {
       expect(mocks.vault.open).toHaveBeenCalledWith({
@@ -312,7 +342,9 @@ describe('FirstRunPage', () => {
 
     chooseKind('organization');
     expect(screen.queryByTestId('first-run-shape-map')).toBeNull();
+    expect(screen.getByTestId('new-folder-preview')).toHaveTextContent('organization/_template.md');
     fireEvent.click(screen.getByTestId('first-run-create'));
+    fireEvent.click(screen.getByTestId('new-folder-create'));
 
     await waitFor(() => {
       expect(mocks.vault.open).toHaveBeenCalledWith({
@@ -378,13 +410,30 @@ describe('FirstRunPage', () => {
     render(<FirstRunPage />);
 
     chooseKind('organization');
-    fireEvent.click(screen.getByTestId('first-run-just-start'));
+    fireEvent.click(screen.getByTestId('new-folder-create'));
 
     await waitFor(() => {
       expect(mocks.vault.openRecent).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'customer-organization' }),
         { starter: { locale: 'ko', shape: { map: false, wiki: false, organization: true } } },
       );
+    });
+  });
+
+  it('creates the folder under the name typed, and refuses one that cannot be a folder', async () => {
+    mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 1, starterError: null }));
+    render(<FirstRunPage />);
+
+    chooseKind('organization');
+    const name = screen.getByTestId('new-folder-name');
+    expect(name).toHaveValue('customer-organization');
+    fireEvent.change(name, { target: { value: '.hidden' } });
+    expect(screen.getByTestId('new-folder-create')).toBeDisabled();
+    fireEvent.change(name, { target: { value: 'claims engagement' } });
+    fireEvent.submit(name.closest('form')!);
+
+    await waitFor(() => {
+      expect(tauriFsMocks.ensureTauriChildDirectory).toHaveBeenCalledWith('/Users/me/Documents/Ontology Atlas', 'claims engagement');
     });
   });
 

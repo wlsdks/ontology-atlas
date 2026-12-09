@@ -6,7 +6,7 @@ import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
 import { useLocalVault } from "@/entities/vault-session";
 import { DoorRecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
 import { BuildFromCodeConfirmDialog } from "@/features/first-run-starter";
-import { NewFolderSteps, useNewFolder, type NewFolderPlacedKind } from "@/widgets/new-folder";
+import { CodeExplainerDialog, DEFAULT_FOLDER_NAME, NewFolderSteps, useNewFolder, type NewFolderPlacedKind } from "@/widgets/new-folder";
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { deniedFolderName } from "@/entities/vault-session";
@@ -21,7 +21,7 @@ import { Button, Dialog, IconButton } from '@/shared/ui';
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { DoorKey } from "./DoorKey";
 import { DOOR_STARTERS, DoorStarterCards, type DoorStarter } from "./DoorStarterCards";
-import { DoorStage } from "./DoorStage";
+import { DoorStage, type DoorPreview } from "./DoorStage";
 
 const subscribeNever = () => () => {};
 const readApplePlatform = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
@@ -31,9 +31,10 @@ const SECTION_HEADING = "text-body font-[var(--font-weight-strong)] text-[color:
 
 /**
  * The installed app's `/` with no folder open: a pane of commands beside a stage. Open lists the
- * recent folders beside Browse; New is three starters, Code, FDE and Empty, whose FDE and Empty
- * then ask where. The stage draws the active recent folder's last map, or on a true first run how
- * a file's kind becomes a shape. No bundled demo: it would read as the person's own data.
+ * recent folders beside Browse; New is three starters, Code, FDE and Empty: Code explains itself
+ * before its picker, FDE and Empty open their creation step. The stage draws the active recent
+ * folder's last map, the starter being previewed or created, or on a true first run an example
+ * map, always captioned as one: a bundled demo would read as the person's own data.
  */
 export function FirstRunPage() {
   const [chooserHelpOpen, setChooserHelpOpen] = useState(false);
@@ -60,7 +61,15 @@ export function FirstRunPage() {
   /* The row whose map the stage draws; the list names the default once it knows which rows open. */
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const activeRecord = knownFolders.find((record) => recentVaultRowKey(record) === activeKey) ?? null;
-  const activate = useCallback((record: LocalFsHandleRecord) => setActiveKey(recentVaultRowKey(record)), []);
+  /* A Preview press plays its starter on the stage; pointing at a folder takes the stage back. */
+  const [previewing, setPreviewing] = useState<{ starter: DoorStarter; run: number } | null>(null);
+  const preview = useCallback((starter: DoorStarter) => {
+    setPreviewing((current) => ({ starter, run: (current?.run ?? 0) + 1 }));
+  }, []);
+  const activate = useCallback((record: LocalFsHandleRecord) => {
+    setActiveKey(recentVaultRowKey(record));
+    setPreviewing(null);
+  }, []);
 
   /* Removing the last folder turns the door to its first-run face; focus goes to its Browse. */
   const firstRunBrowse = useRef<HTMLButtonElement>(null);
@@ -84,17 +93,40 @@ export function FirstRunPage() {
     cardRefs.current[returnTo.current]?.focus({ preventScroll: true });
     returnTo.current = null;
   }, [placing]);
+  const [folderName, setFolderName] = useState("");
   const start = useCallback((starter: DoorStarter) => {
-    if (starter === "code") flow.chooseCode();
-    else setPlacing(starter);
+    setPreviewing((current) => (current?.starter === starter ? current : { starter, run: (current?.run ?? 0) + 1 }));
+    if (starter === "code") flow.explainCode();
+    else {
+      setFolderName(DEFAULT_FOLDER_NAME[starter]);
+      setPlacing(starter);
+    }
   }, [flow]);
   const leavePlacing = () => {
     returnTo.current = placing;
     setPlacing(null);
   };
+  /* Cancel and Escape hand focus back to Code however the explainer was opened, the key 1 included. */
+  const codeCancelled = useRef(false);
+  const cancelCode = () => {
+    codeCancelled.current = true;
+    flow.cancelCode();
+  };
+  const codeExplainerGone = () => {
+    if (!codeCancelled.current) return;
+    codeCancelled.current = false;
+    cardRefs.current.code?.focus({ preventScroll: true });
+  };
+  /* The stage plays the starter being created or explained, else the one last previewed. */
+  const staged: DoorStarter | null = placing ?? (flow.codeExplaining ? "code" : null);
+  const stagePreview: DoorPreview | null = staged
+    ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, folderName }
+    : previewing
+      ? { ...previewing, folderName: previewing.starter === "code" ? "" : DEFAULT_FOLDER_NAME[previewing.starter] }
+      : null;
 
   /* 1, 2 and 3 press the starters and ⌘O browses, on the door only, never under a dialog. */
-  const keysLive = placing === null && !busy;
+  const keysLive = placing === null && !busy && !flow.codeExplaining;
   const pressKey = (run: () => void) => () => {
     if (!blockingSurfaceOpen()) run();
   };
@@ -160,7 +192,15 @@ export function FirstRunPage() {
   const newSection = (
     <section aria-labelledby="door-new-heading" className="grid gap-2">
       <h2 id="door-new-heading" className={cn(SECTION_HEADING, "flex h-7 items-center")}>{t("newTitle")}</h2>
-      <DoorStarterCards busy={busy} codeChoosing={flow.codeChoosing} lead={firstRun} cardRefs={cardRefs} onStart={start} />
+      <DoorStarterCards
+        busy={busy}
+        codeChoosing={flow.codeChoosing}
+        lead={firstRun}
+        cardRefs={cardRefs}
+        previewing={previewing?.starter ?? null}
+        onStart={start}
+        onPreview={preview}
+      />
     </section>
   );
 
@@ -233,7 +273,7 @@ export function FirstRunPage() {
 
         <div className="mt-6 grid gap-6" aria-busy={busy}>
           {placing ? (
-            <NewFolderSteps key={placing} flow={flow} startKind={placing} headingLevel={2} onExit={leavePlacing} />
+            <NewFolderSteps key={placing} flow={flow} startKind={placing} headingLevel={2} onExit={leavePlacing} onNameChange={setFolderName} />
           ) : firstRun ? (
             <>
               {newSection}
@@ -258,9 +298,10 @@ export function FirstRunPage() {
       </div>
 
       <div className="flex min-w-0 flex-1 max-lg:hidden">
-        <DoorStage firstRun={firstRun} example={placing === 'organization' ? 'organization' : 'map'} record={firstRun ? null : activeRecord} />
+        <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} preview={stagePreview} />
       </div>
 
+      <CodeExplainerDialog open={flow.codeExplaining} onContinue={flow.chooseCode} onCancel={cancelCode} onExited={codeExplainerGone} />
       <BuildFromCodeConfirmDialog build={flow.codeProject} />
       <Dialog open={chooserHelpOpen} onClose={() => setChooserHelpOpen(false)} labelledBy="folder-chooser-help-title" size="sm">
         <h2 id="folder-chooser-help-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{tSwitch('choose.helpLabel')}</h2>

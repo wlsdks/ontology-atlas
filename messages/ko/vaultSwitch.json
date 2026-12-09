@@ -74,7 +74,6 @@
     "holdsBothBody": "온톨로지와 위키를 함께.",
     "whereLabel": "위치",
     "homeTitle": "홈 폴더",
-    "justStartBody": "~/Ontology Atlas/",
     "chooseTitle": "폴더 선택…",
     "chooseBody": "빈 폴더를 골라요.",
     "back": "뒤로",
@@ -85,7 +84,30 @@
     "homeToast": "{path}에 만들었어요. 에이전트도 이 폴더를 볼 수 있어요.",
     "codeFailed": "코드 폴더를 열지 못했어요. 다시 시도해 주세요.",
     "starterFailed": "폴더는 열었지만 시작 파일을 쓰지 못했어요. 설정 › 온톨로지 폴더에서 추가할 수 있어요.",
-    "failed": "폴더를 열지 못했어요. 다시 시도해 주세요."
+    "failed": "폴더를 열지 못했어요. 다시 시도해 주세요.",
+    "whatOrganization": "출처를 넣으면 에이전트가 채우는 조직 폴더예요.",
+    "whatEmpty": "종류마다 예시가 하나씩 든 온톨로지 폴더예요.",
+    "previewLabel": "이렇게 만들어져요",
+    "previewPickedRoot": "고른 폴더/",
+    "previewNote": {
+      "template": "문서 형식",
+      "sources": "메모·메일·녹취",
+      "start": "시작 페이지",
+      "examples": "종류마다 하나",
+      "emptyFolders": "에이전트가 채움",
+      "guides": "에이전트 안내",
+      "wiki": "페이지 형식"
+    },
+    "nameLabel": "이름",
+    "nameKeptHint": "고른 폴더는 원래 이름을 그대로 써요.",
+    "nameProblem": {
+      "empty": "폴더 이름을 적어 주세요.",
+      "dot": "이름은 점으로 시작할 수 없어요.",
+      "character": "이름에 / \\ : 는 쓸 수 없어요.",
+      "long": "이름은 80자 안으로 적어 주세요."
+    },
+    "createAction": "만들기",
+    "createChooseAction": "골라서 만들기"
   },
   "lead": {
     "continue": "이어서 열기",
