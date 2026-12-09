@@ -115,11 +115,36 @@ export function AgentActivitySettings() {
   );
 }
 
-const ATTENTION_MOMENTS = [
-  { setting: 'waiting', settingId: 'attention-waiting', label: 'waitingLabel', caption: 'waitingCaption' },
-  { setting: 'finished', settingId: 'attention-finished', label: 'finishedLabel', caption: 'finishedCaption' },
-  { setting: 'failed', settingId: 'attention-failed', label: 'failedLabel', caption: 'failedCaption' },
-] as const;
+interface AttentionMomentRowProps {
+  setting: 'waiting' | 'finished' | 'failed';
+  settingId: 'attention-waiting' | 'attention-finished' | 'attention-failed';
+  label: 'waitingLabel' | 'finishedLabel' | 'failedLabel';
+  caption: 'waitingCaption' | 'finishedCaption' | 'failedCaption';
+  value: boolean;
+  options: readonly { value: boolean; label: string }[];
+}
+
+/** One moment that may call the person back; each row is written out so the settings search can find its anchor. */
+function AttentionMomentRow({ setting, settingId, label, caption, value, options }: AttentionMomentRowProps) {
+  const tAttention = useTranslations('agentAttention.settings');
+  return (
+    <SettingsRow
+      settingId={settingId}
+      testId={`app-settings-${settingId}`}
+      label={tAttention(label)}
+      caption={tAttention(caption)}
+      control={
+        <SegmentSwitch
+          ariaLabel={tAttention(label)}
+          testId={`app-settings-${settingId}-switch`}
+          value={value}
+          onChange={(next) => writeAgentAttention(setting, next)}
+          options={options}
+        />
+      }
+    />
+  );
+}
 
 function systemCaptionKey(state: AttentionReadinessState) {
   if (state.kind === 'absent') return 'appOnly';
@@ -181,24 +206,30 @@ function AgentAttentionSettings() {
         ) : null
       }
     >
-      {ATTENTION_MOMENTS.map((moment) => (
-        <SettingsRow
-          key={moment.setting}
-          settingId={moment.settingId}
-          testId={`app-settings-${moment.settingId}`}
-          label={tAttention(moment.label)}
-          caption={tAttention(moment.caption)}
-          control={
-            <SegmentSwitch
-              ariaLabel={tAttention(moment.label)}
-              testId={`app-settings-${moment.settingId}-switch`}
-              value={values[moment.setting]}
-              onChange={(next) => writeAgentAttention(moment.setting, next)}
-              options={onOff}
-            />
-          }
-        />
-      ))}
+      <AttentionMomentRow
+        setting="waiting"
+        settingId="attention-waiting"
+        label="waitingLabel"
+        caption="waitingCaption"
+        value={values.waiting}
+        options={onOff}
+      />
+      <AttentionMomentRow
+        setting="finished"
+        settingId="attention-finished"
+        label="finishedLabel"
+        caption="finishedCaption"
+        value={values.finished}
+        options={onOff}
+      />
+      <AttentionMomentRow
+        setting="failed"
+        settingId="attention-failed"
+        label="failedLabel"
+        caption="failedCaption"
+        value={values.failed}
+        options={onOff}
+      />
       <SettingsRow
         settingId="attention-system-notification"
         testId="app-settings-attention-system-notification"
