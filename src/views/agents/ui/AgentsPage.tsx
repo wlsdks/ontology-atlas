@@ -132,7 +132,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
 }
 
 /**
- * The agents view: the board (the winner) with the not-installed shelf under it, and the folder's
+ * The agents view: the board (the winner) with the search for agents to install under it, and the folder's
  * own facts beside it from 1280px, below it under that.
  */
 function AgentsBoardScreen({
@@ -176,7 +176,7 @@ function AgentsBoardScreen({
         </div>
         {shelf.agents.length > 0 ? (
           <div className="order-3 min-w-0">
-            <AgentShelf agents={shelf.agents} featured={shelf.featured} loginChecked={runtimes.loginChecked} onRuntimesChanged={runtimes.findAgain} />
+            <AgentShelf agents={shelf.agents} loginChecked={runtimes.loginChecked} onRuntimesChanged={runtimes.findAgain} />
           </div>
         ) : null}
       </div>

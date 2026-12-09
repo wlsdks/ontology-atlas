@@ -99,8 +99,6 @@
     "shelf": {
       "title": "Agents you can install",
       "search": "Find by name",
-      "showAll": "Show all {count}",
-      "showFewer": "Show fewer",
       "none": "No agent matches “{query}”"
     }
   },

@@ -69,6 +69,23 @@ export function PathMark({ state }: { state: PathState }) {
 
 const ACTION_SIZE = 'sm' as const;
 
+/**
+ * Every press on a row but its main one: no border and no fill, so a row leads with one filled
+ * action at most and the lanes' other steps read as text that answers a press.
+ */
+const QUIET = {
+  tone: 'secondary',
+  hoverInk: 'strong',
+  hoverSurface: 'lift',
+  // Pulled back by its inset, so its words start where the lane's state starts.
+  className: 'border-transparent -ml-2 min-[125rem]:ml-0',
+} as const;
+
+/** The row's main press when it is one, else a quiet one. */
+function pressStyle(primary: boolean) {
+  return primary ? ({ tone: 'onAccent' } as const) : QUIET;
+}
+
 function GuideLink({ href, children, testId }: { href: string; children: ReactNode; testId?: string }) {
   return (
     <a
@@ -76,7 +93,7 @@ function GuideLink({ href, children, testId }: { href: string; children: ReactNo
       target="_blank"
       rel="noopener noreferrer"
       data-testid={testId}
-      className={controlClass({ shape: 'chip', size: ACTION_SIZE, tone: 'secondary', hoverInk: 'strong', className: 'border-transparent' })}
+      className={controlClass({ shape: 'chip', size: ACTION_SIZE, ...QUIET })}
     >
       <span aria-hidden data-external-link-marker>
         ↗
@@ -112,8 +129,7 @@ export function ChatLane({
     action = (
       <Chip
         size={ACTION_SIZE}
-        tone={primary ? 'onAccent' : 'secondary'}
-        hoverInk={primary ? undefined : 'strong'}
+        {...pressStyle(primary)}
         aria-label={t('chatAction.chatName', { agent: agentName })}
         data-testid={`app-settings-runtime-chat-${runtimeId}`}
         data-primary-action={primary || undefined}
@@ -124,7 +140,7 @@ export function ChatLane({
     );
   } else if (lane.action === 'signIn') {
     action = (
-      <Chip size={ACTION_SIZE} tone="secondary" hoverInk="strong" disabled={doctor.signingIn} onClick={doctor.signIn} data-testid={runtimeId ? `app-settings-runtime-sign-in-${runtimeId}` : undefined}>
+      <Chip size={ACTION_SIZE} {...QUIET} disabled={doctor.signingIn} onClick={doctor.signIn} data-testid={runtimeId ? `app-settings-runtime-sign-in-${runtimeId}` : undefined}>
         {doctor.signingIn ? t('chatAction.signingIn') : t('chatAction.signIn')}
       </Chip>
     );
@@ -132,8 +148,7 @@ export function ChatLane({
     action = (
       <Chip
         size={ACTION_SIZE}
-        tone="secondary"
-        hoverInk="strong"
+        {...QUIET}
         disabled={doctor.scanning}
         onClick={doctor.scan}
         data-testid={runtimeId ? `app-settings-runtime-${lane.action === 'install' ? 'install-here' : 'check'}-${runtimeId}` : undefined}
@@ -198,8 +213,7 @@ export function McpLane({
     action = (
       <Chip
         size={ACTION_SIZE}
-        tone={primary ? 'onAccent' : 'secondary'}
-        hoverInk={primary ? undefined : 'strong'}
+        {...pressStyle(primary)}
         title={t('mcpAction.connectTitle', { path })}
         aria-label={
           busy
@@ -219,7 +233,7 @@ export function McpLane({
     );
   } else if (lane.action === 'copyFix') {
     action = (
-      <Chip size={ACTION_SIZE} tone="secondary" hoverInk="strong" onClick={onCopyFix}>
+      <Chip size={ACTION_SIZE} {...QUIET} onClick={onCopyFix}>
         {feedback === 'copied' ? t('mcpAction.copied') : t('mcpAction.copyFix')}
       </Chip>
     );
@@ -227,8 +241,7 @@ export function McpLane({
     action = (
       <Chip
         size={ACTION_SIZE}
-        tone="secondary"
-        hoverInk="strong"
+        {...QUIET}
         aria-label={feedback === 'copied' ? undefined : t('mcpAction.copyConfigName', { agent: agentName, path })}
         data-testid={`${testId}-copy-config`}
         onClick={onCopyConfig}

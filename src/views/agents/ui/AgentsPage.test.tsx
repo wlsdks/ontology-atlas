@@ -111,8 +111,12 @@ describe('agents board', () => {
       'agents-row-antigravity',
     ]);
     const shelf = screen.getByTestId('agents-shelf');
-    expect(within(shelf).getByTestId('agents-shelf-chip-gemini')).toBeInTheDocument();
     expect(within(board).queryByText('Gemini CLI')).toBeNull();
+    // The shelf is one search: its agents show only as the results of a name typed.
+    expect(within(shelf).queryByTestId('agents-shelf-chip-gemini')).toBeNull();
+    fireEvent.change(within(shelf).getByTestId('agents-shelf-search'), { target: { value: 'gem' } });
+    expect(within(shelf).getByTestId('agents-shelf-chip-gemini')).toBeInTheDocument();
+    expect(within(shelf).queryByTestId('agents-shelf-chip-goose')).toBeNull();
   });
 
   it('counts only solid wires as reaching the folder, so an agent that must be installed never reads as connected', async () => {
@@ -173,12 +177,19 @@ describe('agents board', () => {
     expect(await screen.findByTestId('agent-connect-server-line')).toHaveTextContent(ko.agentConnect.serverLine);
   });
 
-  it('has exactly one primary button, the first chat that opens now', async () => {
+  it('gives each row one primary button at most, its main action, and keeps the rest quiet', async () => {
     await renderPage();
-    await screen.findByTestId('agents-board');
-    const primaries = document.querySelectorAll('[data-primary-action]');
-    expect(primaries).toHaveLength(1);
-    expect(primaries[0]).toHaveAttribute('data-testid', 'app-settings-runtime-chat-claude-acp');
+    const board = await screen.findByTestId('agents-board');
+    for (const row of within(board).getAllByRole('listitem')) {
+      expect(row.querySelectorAll('[data-primary-action]').length).toBeLessThanOrEqual(1);
+    }
+    const claude = screen.getByTestId('agents-row-claude-code');
+    expect(claude.querySelector('[data-primary-action]')).toHaveAttribute('data-testid', 'app-settings-runtime-chat-claude-acp');
+    const connect = within(claude).getByRole('button', {
+      name: ko.agents.board.mcpAction.connectName.replace('{agent}', 'Claude Code').replace('{path}', '.mcp.json'),
+    });
+    expect(connect).not.toHaveAttribute('data-primary-action');
+    expect(connect.className).toContain('border-transparent');
   });
 
   it('gives a ready but unguarded runtime the bar and its reason, and no chat button', async () => {
