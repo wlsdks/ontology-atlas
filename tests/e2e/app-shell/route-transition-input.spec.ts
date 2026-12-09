@@ -234,7 +234,8 @@ test("none of the animations running in the transition is longer than the declar
             const pseudo =
               (animation.effect as unknown as { pseudoElement?: string | null } | null)?.pseudoElement ?? "";
             const timing = animation.effect?.getTiming();
-            const duration = typeof timing?.duration === "number" ? timing.duration : Number.NaN;
+            // An image that waits its turn holds the transition through its delay too.
+            const duration = typeof timing?.duration === "number" ? (timing.delay ?? 0) + timing.duration : Number.NaN;
             return {
               pseudo,
               name: (animation as unknown as { animationName?: string }).animationName ?? "?",
@@ -294,11 +295,11 @@ test("none of the animations running in the transition is longer than the declar
     seen.animations,
     "could not capture the transition animation list; ready was rejected or the browser has no transition",
   ).not.toBeNull();
-  /*
-   * Idling guard: the four fade and blend animations on the captured pane's `old`/`new` pair are
-   * the crossfade itself, so a run that captured fewer captured the wrong moment.
-   */
-  expect(seen.animations!.length, `captured animations: ${JSON.stringify(seen.animations)}`).toBeGreaterThanOrEqual(4);
+  // Idling guard: the captured pane's leaving and arriving images are the crossfade itself.
+  const pseudos = seen.animations!.map((animation) => animation.pseudo);
+  expect(pseudos, `captured animations: ${JSON.stringify(seen.animations)}`).toEqual(
+    expect.arrayContaining(["::view-transition-old(app-pane)", "::view-transition-new(app-pane)"]),
+  );
   const overrunning = seen.animations!.filter((animation) => !(animation.duration <= declared));
   expect(
     overrunning,
