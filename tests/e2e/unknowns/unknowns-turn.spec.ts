@@ -71,7 +71,7 @@ test.describe("unknowns turns", () => {
       unread("capabilities/invoice", 13, "The tax table was read by name only."),
     ];
     const harness = await openUnknowns(page, before);
-    await expect(page.getByTestId("unknowns-settle-scope")).toHaveText("Reads the code behind the next 4 lines");
+    await expect(page.getByTestId("unknowns-settle")).toHaveText("Check the next 4 lines against the code");
 
     await page.getByTestId("unknowns-settle").click();
     await expect.poll(() => prompted(page, harness), { message: "the settle request reaches the agent", timeout: 30_000 }).toBe(1);
@@ -90,7 +90,7 @@ test.describe("unknowns turns", () => {
     await harness.answer(page, "Done.");
 
     await expect(page.getByTestId("unknowns-after-turn")).toHaveText(
-      "Of 4: 1 settled or removed, 1 became questions, 1 need a run, 1 unchanged",
+      "Last check, of 4: 1 settled or removed, 1 became questions, 1 need a run, 1 unchanged",
     );
     await expect(page.getByTestId("unknowns-band-working")).toHaveCount(0);
     await expect(page.getByTestId("unknowns-figure-unread")).toHaveAttribute("data-count", "1");
@@ -140,6 +140,8 @@ test.describe("unknowns turns", () => {
     await setRows(page, [unread("capabilities/cart-pricing", 20, "Not traced.")]);
     await harness.answer(page, "Recorded.");
     await expect(page.getByTestId("unknowns-figure-forYou")).toHaveAttribute("data-count", "0");
+    // The For you step says where the answer went, in place of the question it held.
+    await expect(page.getByTestId("unknowns-answer-outcome")).toHaveText("Written into Invoice; the line has left the list.");
     await expect(page.getByTestId("unknowns-after-turn")).toHaveCount(0);
   });
 });

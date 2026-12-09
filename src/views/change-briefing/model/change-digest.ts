@@ -35,8 +35,8 @@ export interface DigestGroup {
 export type NotableReason = { kind: 'revert' } | { kind: 'breaking' } | { kind: 'reach'; count: number } | { kind: 'size'; count: number };
 export interface NotableChange { change: DigestChange; reason: NotableReason }
 
-/** How many changes touched each recorded concept, most first, and how many touched none. */
-export interface MapReach { concepts: { id: string; changes: number }[]; offMap: number }
+/** The changes that touched each recorded concept, busiest concept first, and those that touched none; each list newest first. */
+export interface MapReach { concepts: { id: string; changes: DigestChange[] }[]; offMap: DigestChange[] }
 
 export interface ChangeDigest {
   changes: number;
@@ -169,9 +169,18 @@ function rankedConcepts(changes: readonly DigestChange[]) {
 
 /** O(changes × concepts + concepts log concepts). */
 export function mapReach(changes: readonly DigestChange[]): MapReach {
+  const newest = newestFirst(changes);
+  const members = new Map<string, DigestChange[]>();
+  for (const change of newest) {
+    for (const concept of change.concepts) {
+      const list = members.get(concept);
+      if (list) list.push(change);
+      else members.set(concept, [change]);
+    }
+  }
   return {
-    concepts: conceptCounts(changes).map(([id, count]) => ({ id, changes: count })),
-    offMap: changes.filter(change => change.concepts.length === 0).length,
+    concepts: conceptCounts(changes).map(([id]) => ({ id, changes: members.get(id) ?? [] })),
+    offMap: newest.filter(change => change.concepts.length === 0),
   };
 }
 

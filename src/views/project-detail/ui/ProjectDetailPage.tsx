@@ -62,7 +62,7 @@ import { splitProjectBrief } from "../model/project-brief";
 import { resolveProjectLead } from "../model/project-lead";
 import { buildProjectToCheck, isProjectConcept } from "../model/project-to-check";
 import { buildProjectChanged } from "../model/project-changed";
-import { DomainMasterDetail } from "./DomainMasterDetail";
+import { CompositionMosaic } from "./CompositionMosaic";
 import { ProjectNowFactsReader, type ProjectNowFacts } from "./now/ProjectNowFactsReader";
 import { ToCheckSection } from "./now/ToCheckSection";
 import { ChangedSection } from "./now/ChangedSection";
@@ -200,8 +200,6 @@ export function ProjectDetailPage({
   initialRelated = [],
 }: Props) {
   const t = useTranslations("projectPages.detail");
-  const tMapDial = useTranslations("mapDial");
-  const tIndex = useTranslations("topology.index");
   const failureSentence = useFailureSentence();
   const navigate = useNavigate({ from: '/$locale' });
   const { show: showToast } = useToast();
@@ -442,7 +440,7 @@ export function ProjectDetailPage({
       >
         <div
           data-testid="project-detail-identity"
-          className="grid min-w-0 grid-cols-1 gap-x-12 gap-y-6 [grid-template-areas:'name'_'text'_'actions'_'check'_'changed'] @5xl/project-page:grid-cols-[minmax(0,var(--measure-prose))_minmax(22rem,1fr)] @5xl/project-page:[grid-template-areas:'name_actions'_'text_check'_'changed_changed'] @[90rem]/project-page:grid-cols-[calc((100%-3rem)*5/12)_minmax(0,1fr)_minmax(0,1fr)] @[90rem]/project-page:[grid-template-areas:'name_actions_actions'_'text_check_changed']"
+          className="grid min-w-0 grid-cols-1 gap-x-12 gap-y-6 [grid-template-areas:'name'_'text'_'actions'_'check'_'changed'] @5xl/project-page:grid-cols-[minmax(0,var(--measure-prose))_minmax(22rem,1fr)] @5xl/project-page:grid-rows-[auto_auto_1fr] @5xl/project-page:[grid-template-areas:'name_actions'_'text_check'_'changed_check'] @[90rem]/project-page:grid-rows-none @[90rem]/project-page:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,3fr)] @[90rem]/project-page:[grid-template-areas:'name_actions_actions'_'text_check_changed']"
         >
           <div className="min-w-0 [grid-area:name]">
             <div className="flex min-w-0 items-center gap-3">
@@ -563,7 +561,7 @@ export function ProjectDetailPage({
           aria-labelledby="project-detail-composition-title"
           className="mt-[var(--section-gap)] border-t border-[color:var(--color-divider)] pt-8"
         >
-          <div className="mb-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h2
               id="project-detail-composition-title"
               className={SECTION_HEADING_CLASS}
@@ -584,36 +582,14 @@ export function ProjectDetailPage({
           {insightPending ? (
             <div data-testid="project-detail-composition-pending" aria-busy="true" className="min-h-[22.75rem] max-md:min-h-[48rem]" />
           ) : domainComposition.domains.length > 0 ? (
-            <DomainMasterDetail
+            <CompositionMosaic
               domains={domainComposition.domains}
-              maxTotal={domainComposition.maxTotal}
+              overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
               marks={{
                 staleIds,
                 changedIds: changed.changedIds,
                 staleLegend: evidenceMeasured ? "shown" : evidenceAvailability === "reading" ? "reserved" : "absent",
-              }}
-              labels={{
-                listLabel: t("metricDomains"),
-                capabilityUnit: t("domainCapabilityLabel"),
-                elementUnit: t("domainElementLabel"),
-                legendCaption: t("domainRowsLegendCaption"),
-                overlapNote: domainsOverlap ? t("domainOverlapNote") : "",
-                optionAria: (row) =>
-                  t("domainOptionAria", {
-                    title: row.title,
-                    total: row.total,
-                    capabilities: row.capabilityCount,
-                    elements: row.elementCount,
-                  }),
-                counts: (row) => t("domainCounts", { capabilities: row.capabilityCount, elements: row.elementCount }),
-                capabilityLinkAria: (title) => t("domainCapabilityLinkAria", { name: title }),
-                capabilitiesEmpty: t("domainRowCapabilitiesEmpty"),
-                showMore: (count) => tMapDial("moreMembers", { count }),
-                elementCount: (count) => t("capabilityElementCount", { count }),
-                mapLinkLabel: t("domainRowMapLink"),
-                domainStale: (count) => t("domainStaleWords", { count }),
-                staleMark: t("compositionStaleLegend"),
-                recentMark: tIndex("freshTitle"),
+                windowDays: recentChanges.windowDays,
               }}
             />
           ) : (
