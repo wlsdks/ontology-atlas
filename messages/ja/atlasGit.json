@@ -92,7 +92,6 @@
   "stepSelectHint": "押すと、このコミットの正確な値が表示されます",
   "copyFailed": "コピーに失敗しました：クリップボードがブロックされました",
   "remoteFetch": "フェッチ",
-  "remotePull": "プル・リポジトリ全体",
   "remotePush": "プッシュ",
   "remoteFetchHint": "リモートの最新の状態を取得します。このフォルダのファイルは変更されません。",
   "remotePullHint": "最後に確認したリモートの状態より{behind}件遅れています。プルするとリポジトリ全体のファイルが変わることがあります。",
@@ -101,9 +100,6 @@
   "remotePushUnknownHint": "プッシュするコミット数は不明です。フェッチで再確認してください。",
   "remotePushNoneHint": "最後に確認したリモートと比べてプッシュするコミットはありません。",
   "remotePushCommitsFirstHint": "未コミットの変更が{count}件あります。押すとまずコミットの手順が開き、確認するまで何もプッシュされません。",
-  "divergeAhead": "↑ {ahead}",
-  "divergeBehind": "↓ {behind}",
-  "divergeSame": "最後に確認したリモートと同じ",
   "remoteBusy": "確認しています…",
   "remoteDoneFetch": "フェッチしました：{summary}",
   "remoteDonePull": "プルしました：{summary}",
@@ -131,15 +127,9 @@
   "dockNeverSent": "originは接続済みですが、このブランチはまだプッシュしていません。プッシュすると、別の場所で読んだりバックアップを取ったりできます。",
   "dockSendBranch": "originにプッシュ",
   "dockDetached": "コミット{commit}には、プッシュ元となるブランチがありません。プッシュするには、ターミナルでブランチに切り替えてください（git switch）。",
-  "sectionUnpushed": "未プッシュ · {count}",
-  "sectionSynced": "{upstream}にプッシュ済み",
-  "remoteOnlyWhen": "リモート",
   "remoteOnlyTitle": "最後に確認したリモートにだけあるコミット{count}件",
-  "remoteOnlyHint": "押してプル・リポジトリ全体のファイルが変わることがあります。",
   "messageLabel": "コミットの件名",
   "lensLabel": "表示",
-  "pendingNow": "今",
-  "pendingHint": "{count}ファイル · コミットすると履歴に追加されます",
   "initSessionTitle": "ここまでの変更",
   "summaryNoUpstream": "プッシュ先のリモートはまだありません",
   "summaryInSync": "リモートと同じ",
@@ -189,5 +179,78 @@
   "docReaderRenamedFrom": "旧名：{path}",
   "docReaderPartial": "文書全体は読み取れなかったため、変更部分のみ表示しています",
   "docReaderLong": "文書が長いため、変更部分のみ表示しています",
-  "docReaderInfoBoxUnchanged": "プロパティ · 変更行なし"
+  "docReaderInfoBoxUnchanged": "プロパティ · 変更行なし",
+  "track": {
+    "pullLabel": "Pull",
+    "pull": {
+      "title": "リモートだけにあるコミット {count}件",
+      "pullingFrom": "{upstream} から受け取り中…",
+      "body": "ほかのコンピュータや人が {upstream} にPushしたコミットです。内容はPullの後に一覧に現れます。",
+      "whole": "リポジトリ全体 · Pullが変えうる場所",
+      "outside": "このフォルダの外のファイル",
+      "outsideNote": "Atlasは開きません",
+      "kept": "そのまま",
+      "commits": "コミット {count}",
+      "after": "Pullの後の順番",
+      "afterCommit": "編集した文書 {count} をコミット",
+      "afterPush": "コミット {count} をPush",
+      "afterSame": "{upstream} と同じ"
+    },
+    "aria": "作業のある場所",
+    "local": "このコンピュータ",
+    "remote": "リモート · 共有のコピー",
+    "remoteBare": "リモート",
+    "scopeLocal": "コミットはこのフォルダだけを記録します",
+    "stationName": "{count} {word}、{state}",
+    "editedWord": "編集した文書",
+    "editedState": "未コミット",
+    "commitsWord": "コミット",
+    "unpushedState": "このコンピュータだけ",
+    "remoteOnlyState": "リモートだけ",
+    "pushAfterPull": "Pullしてから送る",
+    "firstSendWhy": "このブランチを初めて送る",
+    "pullWhy": "ここに取り込む · このフォルダの外も変わりえます",
+    "pullScope": "リポジトリ全体",
+    "noBranch": "Pushするブランチなし",
+    "noTarget": "Push先なし",
+    "check": "もう一度確認",
+    "checkedAgo": "{when}に確認",
+    "same": "このコンピュータと同じです",
+    "sendReceive": "送るもの {ahead} · 受け取るもの {behind}",
+    "pulling": "受け取り中…",
+    "pullingWhole": "受け取り中… リポジトリ全体",
+    "pushing": "送信中…",
+    "nothingEdited": "編集した文書はありません",
+    "busyWait": "実行中の作業が終わると押せます",
+    "orderStep": "手順 {order}",
+    "connectHint": "リモートを接続すると、ほかの機器でも見られてバックアップになります",
+    "legend": {
+      "recent": "青緑 = 24時間以内に変更",
+      "stale": "黄色の角 = コードが文書より後に変更"
+    },
+    "section": {
+      "remote": "リモートだけにあるコミット",
+      "pending": "未コミットの変更",
+      "unpushed": "コミット済み · 未Push",
+      "unpushedLocal": "コミット済み · ここだけ",
+      "shared": "{upstream} にある",
+      "clean": "編集した文書なし",
+      "cleanNote": "最後のコミットと同じ"
+    },
+    "row": {
+      "remote": "新しいコミット {count}件",
+      "remoteNote": "内容はPullの後に見えます",
+      "today": "今日",
+      "yesterday": "昨日 · {date}"
+    },
+    "reader": {
+      "stale": "コードが文書より後に変更"
+    },
+    "composer": {
+      "scope": "このフォルダの変更 {count}件だけを記録します。Pushはチェックしたときだけ。"
+    },
+    "context": {
+      "ego": "この概念の近所"
+    }
+  }
 }

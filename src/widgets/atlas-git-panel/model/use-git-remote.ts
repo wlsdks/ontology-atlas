@@ -57,6 +57,8 @@ export function useGitRemote({
   const [remoteBusy, setRemoteBusy] = useState<null | RemoteAction>(null);
   const [remoteActionNotice, setRemoteActionNotice] = useState<string | null>(null);
   const [remoteActionError, setRemoteActionError] = useState<string | null>(null);
+  /** When "Check again" last read the remote in this session; the bridge keeps no fetch time. */
+  const [checkedAtMs, setCheckedAtMs] = useState<number | null>(null);
 
   const runRemote = useCallback(
     async (kind: RemoteAction) => {
@@ -75,6 +77,7 @@ export function useGitRemote({
       try {
         if (kind === "fetch") {
           const r = await gitFetch(vaultPath);
+          if (r?.ok) setCheckedAtMs(Date.now());
           if (r) notice = t("remoteDoneFetch", { summary: remoteSummary(r.summary, r.ahead, r.behind) });
         } else if (kind === "pull") {
           const r = await gitPull(vaultPath);
@@ -155,6 +158,7 @@ export function useGitRemote({
     remoteBusy,
     remoteActionNotice,
     remoteActionError,
+    checkedAtMs,
     runRemote,
     submitRemote,
   };

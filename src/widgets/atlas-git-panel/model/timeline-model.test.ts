@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+
+import { buildTimeline, type TimelineInput, type TimelineItem } from "./timeline-model";
+
+const NOW = Date.parse("2026-12-09T04:00:00.000Z");
+const at = (iso: string) => ({ isoTime: iso });
+const commits = [
+  at("2026-12-08T11:00:00.000Z"), // only here
+  at("2026-12-08T07:20:00.000Z"), // yesterday
+  at("2026-12-08T01:05:00.000Z"), // yesterday
+  at("2026-12-06T09:41:00.000Z"),
+];
+const base: TimelineInput = {
+  behind: 1,
+  pendingCount: 3,
+  confirming: false,
+  commits,
+  unpushedCount: 1,
+  tracking: true,
+  hasMore: true,
+  referenceMs: NOW,
+  locale: "en",
+  timeZone: "Asia/Seoul",
+};
+
+const shape = (items: TimelineItem[]) =>
+  items.map((item) =>
+    item.type === "section"
+      ? `section:${item.section}`
+      : item.type === "day"
+        ? `day:${item.bucket.key}`
+        : item.type === "commit-row"
+          ? `${item.stretch}:${item.index}`
+          : item.type === "pending-row"
+            ? `pending:${item.index}`
+            : item.type,
+  );
+
+describe("buildTimeline", () => {
+  it("orders remote, not committed, only here, then shared, with shared commits under day labels", () => {
+    expect(shape(buildTimeline(base))).toEqual([
+      "section:remote",
+      "remote-row",
+      "section:pending",
+      "pending:0",
+      "pending:1",
+      "pending:2",
+      "section:unpushed",
+      "unpushed:0",
+      "section:shared",
+      "day:2026-12-08",
+      "shared:1",
+      "shared:2",
+      "day:2026-12-06",
+      "shared:3",
+    ]);
+  });
+
+  it("runs one bold local spine through changed rows and unpushed commits", () => {
+    const local = buildTimeline(base).filter(
+      (item): item is Extract<TimelineItem, { spine: "local" | "remote" | "shared"; first: boolean }> =>
+        (item.type === "pending-row" || item.type === "commit-row") && item.spine === "local",
+    );
+    expect(local.map((item) => [item.first, item.last])).toEqual([
+      [true, false],
+      [false, false],
+      [false, false],
+      [false, true],
+    ]);
+  });
+
+  it("keeps the shared spine open at the bottom while older commits can be read", () => {
+    const shared = buildTimeline(base).filter((item) => item.type === "commit-row" && item.stretch === "shared");
+    const last = shared.at(-1);
+    expect(last?.type === "commit-row" && last.last).toBe(false);
+    const closed = buildTimeline({ ...base, hasMore: false }).filter((item) => item.type === "commit-row");
+    const end = closed.at(-1);
+    expect(end?.type === "commit-row" && end.last).toBe(true);
+  });
+
+  it("puts the composer after the changed rows while the confirm is open", () => {
+    const items = shape(buildTimeline({ ...base, confirming: true }));
+    expect(items.indexOf("composer")).toBe(items.indexOf("pending:2") + 1);
+  });
+
+  it("says nothing was edited, before history, when the folder matches its last commit", () => {
+    const items = shape(buildTimeline({ ...base, pendingCount: 0, behind: 0, unpushedCount: 0 }));
+    expect(items.slice(0, 3)).toEqual(["section:clean", "section:shared", "day:2026-12-08"]);
+  });
+
+  it("without an upstream, every commit read is only here, grouped by day, with no shared stretch", () => {
+    const items = shape(
+      buildTimeline({ ...base, tracking: false, behind: null, pendingCount: 0, unpushedCount: commits.length }),
+    );
+    expect(items).not.toContain("section:remote");
+    expect(items).not.toContain("section:shared");
+    expect(items.slice(0, 4)).toEqual(["section:unpushed", "day:2026-12-08", "unpushed:0", "unpushed:1"]);
+  });
+
+  it("never claims more unpushed commits than were read", () => {
+    const items = shape(buildTimeline({ ...base, unpushedCount: 9, hasMore: false }));
+    expect(items.filter((item) => item.startsWith("unpushed:"))).toHaveLength(commits.length);
+    expect(items).not.toContain("section:shared");
+  });
+});

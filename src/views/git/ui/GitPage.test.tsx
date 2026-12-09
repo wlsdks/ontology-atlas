@@ -9,6 +9,7 @@ vi.mock("@/widgets/atlas-git-panel", () => ({
     panelProps(props);
     return <div data-testid="stub-atlas-git-panel" />;
   },
+  useStaleConcepts: () => new Set<string>(),
   useAtlasGitContext: () => ({
     vaultPath: "/Users/someone/vault",
     changeset: { total: 3 },

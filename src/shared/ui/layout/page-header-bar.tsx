@@ -15,6 +15,8 @@ export const HARNESS_GUTTER_X =
 export const PAGE_HEADER_FRAMES = {
   harness: HARNESS_GUTTER_X,
   page: 'px-5 md:px-[max(2.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem))]',
+  /** Git's track draws two plates a glance apart, so its frame is `--git-page-max` wide. */
+  git: 'px-5 md:px-[max(2.5rem,calc((100%_-_var(--git-page-max))/2_+_2.5rem))]',
 } as const;
 
 export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;

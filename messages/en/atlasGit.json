@@ -92,7 +92,6 @@
   "stepSelectHint": "Press to see this commit's exact values",
   "copyFailed": "Copy failed: the clipboard was blocked",
   "remoteFetch": "Fetch",
-  "remotePull": "Pull · entire repository",
   "remotePush": "Push",
   "remoteFetchHint": "Get the remote's latest state. Files in this folder are not touched.",
   "remotePullHint": "{behind} behind the last checked remote state. Pull may change files anywhere in this repository.",
@@ -101,9 +100,6 @@
   "remotePushUnknownHint": "The number of commits to push is unknown. Use Fetch to check again.",
   "remotePushNoneHint": "No commits to push relative to the last checked remote.",
   "remotePushCommitsFirstHint": "{count, plural, one {# change is} other {# changes are}} not committed yet. Pressing opens the commit step first; nothing is pushed until you confirm.",
-  "divergeAhead": "↑ {ahead}",
-  "divergeBehind": "↓ {behind}",
-  "divergeSame": "same as last checked remote",
   "remoteBusy": "Checking…",
   "remoteDoneFetch": "Fetched: {summary}",
   "remoteDonePull": "Pulled: {summary}",
@@ -131,15 +127,9 @@
   "dockNeverSent": "origin is connected, but this branch has never been pushed there. Push it to read it elsewhere and keep a backup.",
   "dockSendBranch": "Push to origin",
   "dockDetached": "Commit {commit} has no branch to push from. Switch to a branch in the terminal (git switch) to push.",
-  "sectionUnpushed": "Not pushed yet · {count}",
-  "sectionSynced": "Pushed to {upstream}",
-  "remoteOnlyWhen": "remote",
   "remoteOnlyTitle": "{count, plural, one {# commit} other {# commits}} only on the last checked remote",
-  "remoteOnlyHint": "Pull from the remote · files anywhere in the repository may change.",
   "messageLabel": "Commit subject",
   "lensLabel": "View",
-  "pendingNow": "now",
-  "pendingHint": "{count, plural, one {# file} other {# files}} · commit to add to the history",
   "initSessionTitle": "Changes so far",
   "summaryNoUpstream": "no remote to push to yet",
   "summaryInSync": "same as the remote",
@@ -189,5 +179,78 @@
   "docReaderRenamedFrom": "was {path}",
   "docReaderPartial": "The whole document could not be read; only the changed part is shown",
   "docReaderLong": "The document is long, so only the changed part is shown",
-  "docReaderInfoBoxUnchanged": "Properties · no lines changed"
+  "docReaderInfoBoxUnchanged": "Properties · no lines changed",
+  "track": {
+    "pullLabel": "Pull",
+    "pull": {
+      "title": "{count} {count, plural, one {commit} other {commits}} only on the remote",
+      "pullingFrom": "Pulling from {upstream}…",
+      "body": "Pushed to {upstream} from somewhere else. Its content appears in the list after Pull.",
+      "whole": "Whole repository · where Pull can change files",
+      "outside": "Files outside this folder",
+      "outsideNote": "Atlas does not open them",
+      "kept": "kept",
+      "commits": "{count} {count, plural, one {commit} other {commits}}",
+      "after": "After Pull",
+      "afterCommit": "Commit {count} edited",
+      "afterPush": "Push {count} {count, plural, one {commit} other {commits}}",
+      "afterSame": "Same as {upstream}"
+    },
+    "aria": "Where your work is",
+    "local": "This computer",
+    "remote": "Remote · the shared copy",
+    "remoteBare": "Remote",
+    "scopeLocal": "Commits record this folder only",
+    "stationName": "{count} {word}, {state}",
+    "editedWord": "edited",
+    "editedState": "not committed",
+    "commitsWord": "{count, plural, one {commit} other {commits}}",
+    "unpushedState": "only on this computer",
+    "remoteOnlyState": "only on the remote",
+    "pushAfterPull": "send after Pull",
+    "firstSendWhy": "first send of this branch",
+    "pullWhy": "bring here · files outside this folder may change",
+    "pullScope": "whole repo",
+    "noBranch": "No branch to push",
+    "noTarget": "Nowhere to push",
+    "check": "Check again",
+    "checkedAgo": "checked {when}",
+    "same": "Same as this computer",
+    "sendReceive": "{ahead} to send · {behind} to receive",
+    "pulling": "Pulling…",
+    "pullingWhole": "Pulling… whole repository",
+    "pushing": "Pushing…",
+    "nothingEdited": "Nothing is edited",
+    "busyWait": "Available when the running task ends",
+    "orderStep": "step {order}",
+    "connectHint": "Connect a remote to see this elsewhere and keep a backup",
+    "legend": {
+      "recent": "teal = changed in the last 24 h",
+      "stale": "amber corner = code changed after the doc"
+    },
+    "section": {
+      "remote": "Only on the remote",
+      "pending": "Not committed",
+      "unpushed": "Committed, not pushed",
+      "unpushedLocal": "Committed, only here",
+      "shared": "On {upstream}",
+      "clean": "Nothing edited",
+      "cleanNote": "matches the last commit"
+    },
+    "row": {
+      "remote": "{count} new {count, plural, one {commit} other {commits}}",
+      "remoteNote": "readable after Pull",
+      "today": "Today",
+      "yesterday": "Yesterday · {date}"
+    },
+    "reader": {
+      "stale": "code changed after this doc"
+    },
+    "composer": {
+      "scope": "Records only these {count} changes in this folder. Pushes only if ticked."
+    },
+    "context": {
+      "ego": "This concept on the map"
+    }
+  }
 }

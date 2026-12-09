@@ -76,6 +76,9 @@ pub fn git_history(
             &format!("--max-count={max_count}"),
             &format,
             "--name-status",
+            // A merge lists nothing by default; against its first parent it lists what it
+            // brought into this branch, the same change the commit diff shows.
+            "--diff-merges=first-parent",
             "--no-renames",
             "--",
             &pathspec,
@@ -209,6 +212,8 @@ pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitDiffResult
             "--format=",
             "--no-color",
             "--patch",
+            // A merge's default combined diff holds only its conflict resolutions, often nothing.
+            "--diff-merges=first-parent",
             rev,
             "--",
             &pathspec,

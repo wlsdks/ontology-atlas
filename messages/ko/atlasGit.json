@@ -92,7 +92,6 @@
   "stepSelectHint": "누르면 이 커밋의 자세한 값을 볼 수 있어요",
   "copyFailed": "복사 실패: 클립보드가 막혔어요",
   "remoteFetch": "Fetch",
-  "remotePull": "Pull · 전체 저장소",
   "remotePush": "Push",
   "remoteFetchHint": "원격 저장소의 최신 상태를 가져와요. 이 폴더의 파일은 안 바뀌어요.",
   "remotePullHint": "마지막으로 확인한 원격 기준 {behind}개 뒤처져 있어요. Pull하면 저장소 전체 파일이 바뀔 수 있어요.",
@@ -101,9 +100,6 @@
   "remotePushUnknownHint": "Push할 커밋 수를 확인하지 못했어요. Fetch로 다시 확인하세요.",
   "remotePushNoneHint": "마지막으로 확인한 원격 기준 Push할 커밋이 없어요.",
   "remotePushCommitsFirstHint": "커밋하지 않은 변경 {count}개가 있어요. 누르면 커밋 확인이 먼저 열리고, 확인해야 커밋하고 Push해요.",
-  "divergeAhead": "↑ {ahead}",
-  "divergeBehind": "↓ {behind}",
-  "divergeSame": "마지막으로 확인한 원격 상태와 같음",
   "remoteBusy": "확인하는 중…",
   "remoteDoneFetch": "원격 상태를 가져왔어요. {summary}",
   "remoteDonePull": "Pull했어요. {summary}",
@@ -131,15 +127,9 @@
   "dockNeverSent": "origin은 연결돼 있지만 이 브랜치는 아직 Push한 적이 없어요. Push하면 다른 기기에서도 보이고 백업돼요.",
   "dockSendBranch": "origin에 Push",
   "dockDetached": "커밋 {commit}에는 Push할 브랜치가 없어요. 터미널에서 git switch로 브랜치를 열면 Push할 수 있어요.",
-  "sectionUnpushed": "Push 안 한 커밋 {count}",
-  "sectionSynced": "{upstream}에 Push한 커밋",
-  "remoteOnlyWhen": "원격",
   "remoteOnlyTitle": "마지막으로 확인한 원격에만 있는 커밋 {count}개",
-  "remoteOnlyHint": "눌러서 Pull · 저장소 전체 파일이 바뀔 수 있어요.",
   "messageLabel": "커밋 제목",
   "lensLabel": "보기",
-  "pendingNow": "지금",
-  "pendingHint": "{count}개 · 커밋하면 기록에 남아요",
   "initSessionTitle": "지금까지의 변경",
   "summaryNoUpstream": "아직 Push할 곳이 없어요",
   "summaryInSync": "원격과 같아요",
@@ -189,5 +179,78 @@
   "docReaderRenamedFrom": "이전 이름 {path}",
   "docReaderPartial": "문서 전체를 읽지 못해 바뀐 부분만 보여요",
   "docReaderLong": "문서가 길어서 바뀐 부분만 보여요",
-  "docReaderInfoBoxUnchanged": "정보칸 · 바뀐 줄 없음"
+  "docReaderInfoBoxUnchanged": "정보칸 · 바뀐 줄 없음",
+  "track": {
+    "pullLabel": "Pull",
+    "pull": {
+      "title": "원격에만 있는 커밋 {count}개",
+      "pullingFrom": "{upstream}에서 받는 중…",
+      "body": "다른 컴퓨터나 사람이 {upstream}에 Push한 커밋이에요. 내용은 Pull한 뒤 목록에 나타나요.",
+      "whole": "저장소 전체 · Pull이 바꿀 수 있는 곳",
+      "outside": "이 폴더 밖 파일",
+      "outsideNote": "Atlas는 열어 보지 않아요",
+      "kept": "그대로",
+      "commits": "커밋 {count}",
+      "after": "Pull 뒤 순서",
+      "afterCommit": "고친 문서 {count} 커밋",
+      "afterPush": "커밋 {count} Push",
+      "afterSame": "{upstream} 상태와 같음"
+    },
+    "aria": "내 작업이 있는 곳",
+    "local": "이 컴퓨터",
+    "remote": "원격 저장소 · 함께 보는 곳",
+    "remoteBare": "원격 저장소",
+    "scopeLocal": "커밋은 이 폴더만 기록해요",
+    "stationName": "{count} {word}, {state}",
+    "editedWord": "고친 문서",
+    "editedState": "커밋 안 함",
+    "commitsWord": "커밋",
+    "unpushedState": "이 컴퓨터에만",
+    "remoteOnlyState": "원격에만",
+    "pushAfterPull": "Pull한 뒤 보내기",
+    "firstSendWhy": "이 브랜치를 처음 보내기",
+    "pullWhy": "이 컴퓨터로 받기 · 이 폴더 밖도 바뀔 수 있음",
+    "pullScope": "저장소 전체",
+    "noBranch": "Push할 브랜치 없음",
+    "noTarget": "Push할 곳 없음",
+    "check": "다시 확인",
+    "checkedAgo": "{when} 확인",
+    "same": "이 컴퓨터와 같아요",
+    "sendReceive": "보낼 것 {ahead} · 받을 것 {behind}",
+    "pulling": "받는 중…",
+    "pullingWhole": "받는 중… 저장소 전체",
+    "pushing": "보내는 중…",
+    "nothingEdited": "고친 문서가 없어요",
+    "busyWait": "진행 중인 작업이 끝나면 누를 수 있어요",
+    "orderStep": "{order}단계",
+    "connectHint": "원격 저장소를 연결하면 다른 기기에서도 보고 백업돼요",
+    "legend": {
+      "recent": "청록 = 24시간 안에 바뀜",
+      "stale": "노란 모서리 = 코드가 문서보다 나중에 바뀜"
+    },
+    "section": {
+      "remote": "원격에만 있는 커밋",
+      "pending": "커밋 안 한 변경",
+      "unpushed": "커밋함 · Push 안 함",
+      "unpushedLocal": "커밋함 · 이 컴퓨터에만",
+      "shared": "{upstream}에 있음",
+      "clean": "고친 문서 없음",
+      "cleanNote": "마지막 커밋과 같아요"
+    },
+    "row": {
+      "remote": "새 커밋 {count}개",
+      "remoteNote": "내용은 Pull한 뒤에 보여요",
+      "today": "오늘",
+      "yesterday": "어제 · {date}"
+    },
+    "reader": {
+      "stale": "코드가 문서보다 나중에 바뀜"
+    },
+    "composer": {
+      "scope": "이 폴더의 변경 {count}개만 기록해요. Push는 체크했을 때만."
+    },
+    "context": {
+      "ego": "이 개념의 이웃"
+    }
+  }
 }
