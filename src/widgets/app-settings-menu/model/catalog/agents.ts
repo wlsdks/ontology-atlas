@@ -15,6 +15,24 @@ export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
     keywordsKey: 'settingsAgents.wikiWriteModeKeywords',
   },
   {
+    id: 'agent-default-conversation',
+    section: 'agents',
+    labelKey: 'agentDefaults.conversationRuntimeLabel',
+    keywordsKey: 'agentDefaults.conversationKeywords',
+  },
+  {
+    id: 'agent-default-model',
+    section: 'agents',
+    labelKey: 'agentDefaults.conversationModelLabel',
+    keywordsKey: 'agentDefaults.modelKeywords',
+  },
+  {
+    id: 'agent-default-automations',
+    section: 'agents',
+    labelKey: 'agentDefaults.automationsRuntimeLabel',
+    keywordsKey: 'agentDefaults.automationsKeywords',
+  },
+  {
     id: 'door-coding-tools',
     section: 'agents',
     labelKey: 'settingsAgents.codingToolsLabel',
