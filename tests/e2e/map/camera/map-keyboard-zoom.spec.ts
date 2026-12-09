@@ -35,8 +35,19 @@ test("+ zooms in a step, - zooms out, 0 returns to the fit, and a modifier leave
   await waitForMapSettled(page);
   const canvas = page.locator('[data-testid="ontology-map-canvas"]');
   const box = (await canvas.boundingBox())!;
-  // Focus the canvas on empty space near the bottom-right, away from nodes.
-  await page.mouse.click(box.x + box.width - 60, box.y + box.height - 60);
+  // Focus the canvas on empty space near the right edge, away from nodes and from the chrome
+  // that sits over the canvas's corners: the first point upward whose hit is the canvas itself.
+  const focusPoint = await page.evaluate((rect) => {
+    const canvasRoot = document.querySelector('[data-testid="ontology-map-canvas"]');
+    for (let y = rect.y + rect.height - 60; y > rect.y + 60; y -= 20) {
+      const x = rect.x + rect.width - 60;
+      const hit = document.elementFromPoint(x, y);
+      if (hit instanceof HTMLCanvasElement && canvasRoot?.contains(hit)) return { x, y };
+    }
+    return null;
+  }, box);
+  expect(focusPoint, "no point on the canvas's right edge is free of chrome").not.toBeNull();
+  await page.mouse.click(focusPoint!.x, focusPoint!.y);
   await waitForMapStill(page, { what: "camera" });
   const start = await readScale(page);
   expect(Number.isFinite(start)).toBe(true);

@@ -9,6 +9,8 @@ export interface TurnDifference {
   asked: number;
   run: number;
   same: number;
+  /** The rows behind `asked` and `run`: the questions and run lines the turn wrote. */
+  fresh: RecordedUnknown[];
 }
 
 /** A multiset of `slug + statement` for the rows in one state; O(rows). */
@@ -30,25 +32,25 @@ function take(counts: Map<string, number>, key: string): boolean {
   return true;
 }
 
-/** Rows in `state` in the sent documents that the read before the turn did not hold. */
+/** Rows in `state` in the sent documents that the read before the turn did not hold, in `after`'s order. */
 function newRowsIn(
   before: readonly RecordedUnknown[],
   after: readonly RecordedUnknown[],
   documents: ReadonlySet<string>,
   state: UnknownState,
-): number {
+): RecordedUnknown[] {
   const earlier = statementsIn(before, state);
-  let added = 0;
+  const added: RecordedUnknown[] = [];
   for (const row of after) {
     if (row.state !== state || !documents.has(row.slug)) continue;
-    if (!take(earlier, statementKey(row))) added += 1;
+    if (!take(earlier, statementKey(row))) added.push(row);
   }
   return added;
 }
 
 /**
- * The after-turn sentence's figures, from the reads before and after alone, so an edit a person
- * made while the turn ran counts with the agent's: the sentence reports the folder.
+ * The after-turn figures, from the reads before and after alone, so an edit a person made while
+ * the turn ran counts with the agent's: the figures report the folder. O(s + b + a) rows.
  */
 export function turnDifference(
   sent: readonly RecordedUnknown[],
@@ -58,9 +60,11 @@ export function turnDifference(
   const same = sentRowsUnchanged(sent, after).length;
   const replaced = sent.length - same;
   const documents = new Set(sent.map((row) => row.slug));
-  const asked = Math.min(replaced, newRowsIn(before, after, documents, 'question'));
-  const run = Math.min(replaced - asked, newRowsIn(before, after, documents, 'needsRun'));
-  return { sent: sent.length, gone: replaced - asked - run, asked, run, same };
+  const questions = newRowsIn(before, after, documents, 'question');
+  const runs = newRowsIn(before, after, documents, 'needsRun');
+  const asked = Math.min(replaced, questions.length);
+  const run = Math.min(replaced - asked, runs.length);
+  return { sent: sent.length, gone: replaced - asked - run, asked, run, same, fresh: [...questions.slice(0, asked), ...runs.slice(0, run)] };
 }
 
 /** The sent rows the read after the turn still holds as Not read yet, word for word. */

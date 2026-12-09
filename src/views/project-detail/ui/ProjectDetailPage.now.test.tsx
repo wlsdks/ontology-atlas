@@ -11,74 +11,94 @@ import enMessages from "../../../../messages/en.json";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
+const detail = enMessages.projectPages.detail;
+const daysBefore = (days: number) => new Date(Date.now() - days * 86_400_000 - 3_600_000).toISOString();
+const cellOf = (name: string) => screen.getAllByTestId("project-detail-capability-cell").find((cell) => cell.getAttribute("aria-label")?.startsWith(name))!;
+
 describe("ProjectDetailPage", () => {
   beforeEach(resetProjectDetailMocks);
 
-  describe("beside the brief: what to check and what changed", () => {
+  describe("beside the map: what drifted and what changed", () => {
     const withDoc = (id: string, kind: string, title: string, docSlug: string) => ({ ...ontologyNode(id, kind, [SLUG], title), evidenceIds: [docSlug] });
 
-    it("lists a stale capability with the file that moved, opens it on the map, and marks it in the composition", () => {
+    it("draws a stale capability as a document tick and a later code tick, and folds its cell's corner", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = {
         availability: "measured",
         states: new Map([["capability:mcp-server", "stale"]]),
         movedPaths: new Map([["capability:mcp-server", "mcp/src/server.mjs"]]),
-        stalePaths: new Map([["capability:mcp-server", { path: "mcp/src/server.mjs", gone: false, changedAt: "2026-11-16T00:00:00Z" }]]),
+        stalePaths: new Map([
+          ["capability:mcp-server", { path: "mcp/src/server.mjs", gone: false, changedAt: daysBefore(1), documentChangedAt: daysBefore(6) }],
+        ]),
       };
       renderPage();
 
-      const row = screen.getByTestId("project-detail-to-check-row");
+      const row = screen.getByTestId("project-detail-drift-row");
       expect(row).toHaveAttribute("data-reason", "stale");
-      expect(row).toHaveTextContent("mcp/src/server.mjs changed after this document was written.");
       expect(row).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Amcp-server");
-      expect(screen.getByTestId("project-detail-evidence-line")).toHaveTextContent("1 of 1 capability that name a source file");
-      const staleWords = enMessages.projectPages.detail.compositionStaleLegend;
-      expect(screen.getByRole("img", { name: staleWords })).toHaveAttribute("title", staleWords);
-      expect(screen.getByTestId("project-detail-stale-legend")).toHaveTextContent(staleWords);
-      // One mark for one meaning: the legend, the capability row and the domain count draw the same dot.
-      const dotClass = screen.getByTestId("project-detail-capability-stale").className;
-      expect(screen.getByTestId("project-detail-stale-legend-mark").className).toBe(dotClass);
-      expect(screen.getByTestId("project-detail-domain-stale").querySelector("span")?.className).toBe(dotClass);
-      expect(screen.getByTestId("project-detail-domain-stale")).toHaveTextContent(/^1$/);
-      expect(row).toHaveAccessibleName(expect.stringMatching(/^MCP Server .*mcp\/src\/server\.mjs changed after this document was written\.$/));
-      expect(row).toHaveAccessibleDescription("Opens it on the map.");
-      const option = screen.getAllByTestId("project-detail-domain-option").find((element) => element.getAttribute("aria-label")?.includes("with a source changed"));
-      expect(option).toHaveAccessibleName(expect.not.stringContaining("◐"));
+      expect(row).toHaveAttribute("title", "mcp/src/server.mjs");
+      expect(row).toHaveAccessibleName("MCP Server: document 6d ago, code yesterday");
+      const documentTick = within(row).getByTestId("project-detail-drift-document");
+      const codeTick = within(row).getByTestId("project-detail-drift-code");
+      expect(Number.parseFloat(documentTick.style.left)).toBeLessThan(Number.parseFloat(codeTick.style.left));
+      expect(screen.getByTestId("project-detail-stale-legend")).toHaveTextContent(detail.legendStale);
+      const cell = cellOf("MCP Server");
+      expect(cell).toHaveAttribute("data-stale", "true");
+      expect(within(cell).getByTestId("project-detail-capability-fold")).toBeInTheDocument();
+      expect(cell).toHaveAccessibleName(expect.stringContaining(detail.markStale));
+      expect(screen.getByTestId("project-detail-domain-stale")).toHaveTextContent("1");
     });
 
-    it("draws no stale mark when evidence was not measured, names why, and says the empty sentence beside it", () => {
+    it("caps a document older than the 14-day axis at its left edge with its age instead of pinning it", () => {
+      mocks.insightNodes = BASE_NODES;
+      mocks.insightEdges = BASE_EDGES;
+      mocks.evidence = {
+        availability: "measured",
+        states: new Map([["capability:mcp-server", "stale"]]),
+        movedPaths: new Map(),
+        stalePaths: new Map([
+          ["capability:mcp-server", { path: "mcp/src/server.mjs", gone: false, changedAt: daysBefore(1), documentChangedAt: daysBefore(30) }],
+        ]),
+      };
+      renderPage();
+
+      const row = screen.getByTestId("project-detail-drift-row");
+      expect(within(row).getByTestId("project-detail-drift-beyond")).toHaveTextContent("30d");
+      expect(within(row).queryByTestId("project-detail-drift-document")).not.toBeInTheDocument();
+      expect(within(row).getByTestId("project-detail-drift-code")).toBeInTheDocument();
+    });
+
+    it("draws no stale mark when evidence was not measured, and says nothing was found in what Atlas read", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = {
         availability: "unreadable",
         states: new Map([["capability:mcp-server", "stale"]]),
         movedPaths: new Map(),
-        stalePaths: new Map([["capability:mcp-server", { path: "mcp/src/server.mjs", gone: false, changedAt: null }]]),
+        stalePaths: new Map([["capability:mcp-server", { path: "mcp/src/server.mjs", gone: false, changedAt: null, documentChangedAt: null }]]),
       };
       renderPage();
 
-      expect(screen.queryByTestId("project-detail-to-check-row")).not.toBeInTheDocument();
-      expect(screen.getByTestId("project-detail-evidence-line")).toHaveTextContent(enMessages.projectPages.detail.toCheckEvidenceUnreadable);
-      expect(screen.getByTestId("project-detail-to-check-empty")).toHaveTextContent(enMessages.projectPages.detail.toCheckEmpty);
-      expect(screen.queryByTestId("project-detail-capability-stale")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("project-detail-drift-row")).not.toBeInTheDocument();
+      const empty = screen.getByTestId("project-detail-to-check-empty");
+      expect(empty).toHaveTextContent(detail.toCheckNone);
+      expect(empty).toHaveAttribute("title", detail.toCheckEvidenceUnreadable);
+      expect(cellOf("MCP Server")).not.toHaveAttribute("data-stale");
       expect(screen.queryByTestId("project-detail-stale-legend")).not.toBeInTheDocument();
       expect(screen.queryByTestId("project-detail-domain-stale")).not.toBeInTheDocument();
     });
 
-    it("says no capability names a file when the walk compared none of this project's, even though it measured others", () => {
+    it("dims the fold key and holds three skeleton rows while the Git walk reads", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
-      mocks.evidence = {
-        availability: "measured",
-        states: new Map([["capability:another-project", "current"]]),
-        movedPaths: new Map(),
-        stalePaths: new Map(),
-      };
+      mocks.evidence = { availability: "reading", states: new Map(), movedPaths: new Map(), stalePaths: new Map() };
       renderPage();
 
-      expect(screen.getByTestId("project-detail-evidence-line")).toHaveTextContent(enMessages.projectPages.detail.toCheckEvidenceNoPaths);
-      expect(screen.queryByTestId("project-detail-stale-legend")).not.toBeInTheDocument();
+      expect(screen.getByTestId("project-detail-stale-legend")).toHaveTextContent(detail.legendStaleReading);
+      expect(screen.getByTestId("project-detail-to-check-heading").nextSibling).toHaveTextContent("…");
+      expect(screen.getByTestId("project-detail-to-check-reading")).toHaveTextContent(detail.toCheckReading);
+      expect(screen.queryByTestId("project-detail-to-check-empty")).not.toBeInTheDocument();
     });
 
     it("opens every row in a dialog grouped by reason when more rows exist than fit", () => {
@@ -88,7 +108,7 @@ describe("ProjectDetailPage", () => {
       mocks.conceptFacts = new Map(names.map((name) => [`capabilities/${name}`, { findings: ["definition-missing"] }]));
       renderPage();
 
-      expect(screen.getAllByTestId("project-detail-to-check-row")).toHaveLength(3);
+      expect(screen.getAllByTestId("project-detail-drift-row")).toHaveLength(3);
       expect(mocks.dialogGroupings, "a closed dialog groups nothing").toBe(0);
       fireEvent.click(screen.getByTestId("project-detail-to-check-view-all"));
       const dialog = screen.getByRole("dialog");
@@ -96,7 +116,20 @@ describe("ProjectDetailPage", () => {
       expect(within(dialog).getAllByTestId("project-detail-to-check-row")).toHaveLength(4);
     });
 
-    it("opens a document the agent raised in /docs, with the agent's note as its reason", async () => {
+    it("sends a document with no definition sentence to that document, marked rather than explained", () => {
+      mocks.insightNodes = [...BASE_NODES, withDoc("capability:checkout", "capability", "Checkout", "capabilities/checkout")];
+      mocks.insightEdges = BASE_EDGES;
+      mocks.conceptFacts = new Map([["capabilities/checkout", { findings: ["definition-missing"] }]]);
+      renderPage();
+
+      const row = screen.getByTestId("project-detail-drift-row");
+      expect(row).toHaveAttribute("data-reason", "definition-missing");
+      expect(row.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
+      expect(row).toHaveAccessibleName(`Checkout: ${detail.toCheckMarkNoDefinition}`);
+      expect(row.querySelector('[data-mark="definition-missing"]')).not.toBeNull();
+    });
+
+    it("opens a document the agent raised in /docs, with the agent's note on hover", async () => {
       mocks.insightNodes = [...BASE_NODES, withDoc("capability:checkout", "capability", "Checkout", "capabilities/checkout")];
       mocks.insightEdges = BASE_EDGES;
       mocks.vaultDocs = [
@@ -104,13 +137,13 @@ describe("ProjectDetailPage", () => {
       ];
       renderPage();
 
-      const row = await screen.findByTestId("project-detail-to-check-row");
+      const row = await screen.findByTestId("project-detail-drift-row");
       expect(row).toHaveAttribute("data-reason", "raised");
-      expect(row).toHaveTextContent("Needs a decision: “One capability or two?”");
+      expect(row).toHaveAttribute("title", "Needs a decision: “One capability or two?”");
       expect(row.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
     });
 
-    it("lists this project's changes newest first, with the map's recent lens as its door", () => {
+    it("places this project's changes on the lens's own axis, newest first, and outlines the same concepts in the map", () => {
       mocks.insightNodes = [...BASE_NODES, ontologyNode("capability:other", "capability", ["other"], "Other")];
       mocks.insightEdges = BASE_EDGES;
       mocks.recent = {
@@ -125,36 +158,45 @@ describe("ProjectDetailPage", () => {
       };
       renderPage();
 
-      expect(screen.getByTestId("project-detail-changed-heading")).toHaveTextContent("Changed in the last 7 days · 2");
+      const heading = screen.getByTestId("project-detail-changed-heading");
+      expect(heading).toHaveTextContent("Changed in 7 days");
+      expect(heading.nextSibling).toHaveTextContent("2");
       const rows = screen.getAllByTestId("project-detail-changed-row");
-      // The name is what the row shows, then where it opens.
       expect(rows).toEqual([
-        screen.getByRole("link", { name: "MCP Server today", description: "Opens it on the map." }),
-        screen.getByRole("link", { name: "CLI yesterday", description: "Opens it on the map." }),
+        screen.getByRole("link", { name: "MCP Server, today", description: "Opens it on the map." }),
+        screen.getByRole("link", { name: "CLI, yesterday", description: "Opens it on the map." }),
       ]);
       expect(rows.map((row) => row.getAttribute("href"))).toEqual([
         "/topology/?mode=focus&p=capability%3Amcp-server",
         "/topology/?mode=focus&p=element%3Acli",
       ]);
       expect(screen.getByTestId("project-detail-changed-map-link")).toHaveAttribute("href", "/topology/?recent=auto");
-      expect(screen.getByTestId("project-detail-capability-changed")).toHaveAccessibleName(enMessages.topology.index.freshTitle);
+      expect(cellOf("MCP Server")).toHaveAttribute("data-recent", "true");
+      // A shape, not the teal ink alone, says it changed.
+      expect(cellOf("MCP Server").querySelector('[data-recent-ring="true"]')).not.toBeNull();
     });
 
-    it("says it is reading change dates instead of claiming nothing changed", () => {
+    it("says nothing changed only once the dates are read", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.recent = { reading: true, windowDays: 7, rows: [], recentNodeIds: new Set() };
       renderPage();
 
-      expect(screen.getByTestId("project-detail-changed-heading")).toHaveTextContent(enMessages.projectPages.detail.changedReading);
+      expect(screen.getByTestId("project-detail-changed-heading").nextSibling).toHaveTextContent("…");
       expect(screen.queryByTestId("project-detail-changed-empty")).not.toBeInTheDocument();
     });
 
-    it("opens Changes from the closing line", () => {
+    it("lifts a cell while its row is pointed at", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
+      mocks.recent = { reading: false, windowDays: 7, rows: [{ id: "capability:mcp-server", agoDays: 2 }], recentNodeIds: new Set(["capability:mcp-server"]) };
       renderPage();
-      expect(screen.getByTestId("project-detail-changes-link")).toHaveAttribute("href", "/changes/");
+
+      const row = screen.getByTestId("project-detail-changed-row");
+      fireEvent.pointerEnter(row);
+      expect(cellOf("MCP Server")).toHaveAttribute("data-linked", "true");
+      fireEvent.pointerLeave(row);
+      expect(cellOf("MCP Server")).not.toHaveAttribute("data-linked");
     });
   });
 });

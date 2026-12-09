@@ -1,10 +1,58 @@
+import { launchFolderPreference } from '@/shared/lib/preferences/launch-folder-preference';
+import {
+  DEFAULT_AUDIENCE_PLAIN,
+  readAudiencePlain,
+  resetAudiencePlain,
+  subscribeAudiencePlain,
+} from '@/shared/lib/preferences/audience-preference';
+import { DEFAULT_TEXT_SIZE, readTextSize, resetTextSize, subscribeTextSize } from '@/shared/lib/preferences/text-size';
+import { DEFAULT_GLYPH_SET, readGlyphSet, resetGlyphSet } from '@/shared/lib/preferences/canvas-appearance-preferences';
+import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
+
+import { definedSettingPreference, settingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
 
 export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
   { id: 'language', section: 'screen', labelKey: 'settingsScreen.languageLabel' },
-  { id: 'launch-folder', section: 'screen', labelKey: 'settingsScreen.launchLabel', keywordsKey: 'settingsScreen.launchKeywords' },
-  { id: 'view-mode', section: 'screen', labelKey: 'settingsScreen.viewModeLabel' },
-  { id: 'type-size', section: 'screen', labelKey: 'settingsScreen.textSizeLabel' },
-  { id: 'concept-icons', section: 'screen', labelKey: 'settingsScreen.conceptIconsLabel' },
+  {
+    id: 'launch-folder',
+    section: 'screen',
+    labelKey: 'settingsScreen.launchLabel',
+    keywordsKey: 'settingsScreen.launchKeywords',
+    preference: definedSettingPreference(launchFolderPreference),
+  },
+  {
+    id: 'view-mode',
+    section: 'screen',
+    labelKey: 'settingsScreen.viewModeLabel',
+    preference: settingPreference({
+      read: readAudiencePlain,
+      fallback: DEFAULT_AUDIENCE_PLAIN,
+      reset: resetAudiencePlain,
+      subscribe: subscribeAudiencePlain,
+    }),
+  },
+  {
+    id: 'type-size',
+    section: 'screen',
+    labelKey: 'settingsScreen.textSizeLabel',
+    preference: settingPreference({
+      read: readTextSize,
+      fallback: DEFAULT_TEXT_SIZE,
+      reset: resetTextSize,
+      subscribe: subscribeTextSize,
+    }),
+  },
+  {
+    id: 'concept-icons',
+    section: 'screen',
+    labelKey: 'settingsScreen.conceptIconsLabel',
+    preference: settingPreference({
+      read: readGlyphSet,
+      fallback: DEFAULT_GLYPH_SET,
+      reset: resetGlyphSet,
+      subscribe: subscribeToPreferenceChange,
+    }),
+  },
   { id: 'motion', section: 'screen', labelKey: 'settingsScreen.motionLabel' },
 ];

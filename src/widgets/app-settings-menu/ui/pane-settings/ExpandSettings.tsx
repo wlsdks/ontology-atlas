@@ -14,7 +14,7 @@ import {
 } from '@/shared/lib/preferences/expand-preferences';
 import { Chip } from '@/shared/ui/controls/controls';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
-import { Choice, DETAIL_TOGGLE_CHIP, Slider } from '../settings-primitives';
+import { Choice, DETAIL_TOGGLE_CHIP, SettingChangeControls, Slider } from '../settings-primitives';
 
 export function ExpandSettings() {
   const t = useTranslations('nav.settingsMenu.expand');
@@ -91,6 +91,7 @@ export function ExpandSettings() {
         />
         {detailOpen ? t('detailHide') : t('detailShow')}
       </Chip>
+      <SettingChangeControls settingId="expand-counts" label={t('detailShow')} className="mr-auto" />
       <Chip
         size="lg"
         data-testid="app-settings-expand-reset"

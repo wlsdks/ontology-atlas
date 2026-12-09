@@ -1,11 +1,11 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { BookOpen, FilePlus2, Link2, NotebookPen, PencilLine } from "lucide-react";
+import { BookOpen, Eye, FilePlus2, Link2, NotebookPen, PencilLine } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { buildProjectRuntimeDetailUrl, topologyProjectNodeAddress, type Project } from "@/entities/project";
 import { ProjectQuickEditPanel } from "./ProjectQuickEditPanel";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
-import { Button, Dialog, DialogBody, DialogFooter, buttonVariants, controlClass, useToast } from "@/shared/ui";
+import { Button, Dialog, DialogBody, DialogFooter, buttonVariants, useToast } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ProjectMoreMenu, type ProjectMenuItem } from "./ProjectMoreMenu";
@@ -24,6 +24,8 @@ interface Props {
     explanation: string;
     startAgent: ((prompt: string) => void) | null;
   };
+  /** The page's doors to other screens, placed after the project's own actions. */
+  destinations: readonly ProjectMenuItem[];
 }
 
 export function ProjectActions({
@@ -35,6 +37,7 @@ export function ProjectActions({
   documentAddress,
   handoffSnippet,
   brief,
+  destinations,
 }: Props) {
   const t = useTranslations("projectPages.detail");
   const tLink = useTranslations("copyProjectLink");
@@ -71,6 +74,12 @@ export function ProjectActions({
   };
 
   const items: ProjectMenuItem[] = [
+    {
+      label: t("handoffHumanCaption"),
+      icon: <Eye size={ICON_SIZE.md} aria-hidden />,
+      testId: "project-detail-handoff-preview",
+      onSelect: () => setDialog("handoff"),
+    },
     { label: tLink("labelIdle"), icon: <Link2 size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-copy-link", onSelect: () => void copyLink() },
     { label: t("topBarDocsVault"), icon: <BookOpen size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-docs-vault-link", address: documentAddress },
     ...(canManage
@@ -94,45 +103,35 @@ export function ProjectActions({
       testId: "project-detail-new-project",
       address: { to: "/$locale/project/new/", search: { returnTo: projectReturnTo } },
     },
+    ...destinations,
   ];
 
   return (
-    <div data-testid="project-detail-actions" data-agent-route={brief.startAgent ? "agent" : "copy"} className="flex min-w-0 flex-col items-start gap-2 @5xl/project-page:items-end">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link
-          {...topologyProjectNodeAddress(project.slug)}
-          data-testid="project-detail-topology-link"
-          className={cn(buttonVariants({ variant: "primary", size: "sm" }), "atlas-touch-floor")}
-        >
-          {t("topBarTopologyView")}
-        </Link>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void handoffCopy.copy(handoffSnippet)}
-          data-testid="project-detail-handoff-copy"
-          className="atlas-touch-floor"
-        >
-          <StableLabel current={handoffLabel} options={[t("handoffCopyLabel"), t("handoffCopiedLabel"), t("handoffCopyErrorLabel")]} />
-        </Button>
-        <span className="sr-only" aria-live="polite" aria-atomic="true">
-          {handoffCopy.state === "idle" ? "" : handoffLabel}
-        </span>
-        <ProjectMoreMenu label={t("moreActions")} items={items} />
-      </div>
-      <button
-        type="button"
-        data-testid="project-detail-handoff-preview"
-        aria-haspopup="dialog"
-        onClick={() => setDialog("handoff")}
-        className={controlClass({ shape: "link", hoverInk: "strong", className: "touch-hit-expand" })}
+    <div data-testid="project-detail-actions" data-agent-route={brief.startAgent ? "agent" : "copy"} className="flex min-w-0 shrink-0 items-center gap-2">
+      <Link
+        {...topologyProjectNodeAddress(project.slug)}
+        data-testid="project-detail-topology-link"
+        className={cn(buttonVariants({ variant: "primary", size: "sm" }), "atlas-touch-floor")}
       >
-        {t("handoffHumanCaption")}
-      </button>
+        {t("topBarTopologyView")}
+      </Link>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => void handoffCopy.copy(handoffSnippet)}
+        data-testid="project-detail-handoff-copy"
+        className="atlas-touch-floor"
+      >
+        <StableLabel current={handoffLabel} options={[t("handoffCopyLabel"), t("handoffCopiedLabel"), t("handoffCopyErrorLabel")]} />
+      </Button>
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {handoffCopy.state === "idle" ? "" : handoffLabel}
+      </span>
+      <ProjectMoreMenu label={t("moreActions")} items={items} />
 
       {canManage ? (
-        <div ref={quickEditRef} className="[&>button]:hidden">
+        <div ref={quickEditRef} className="contents [&>button]:hidden">
           <ProjectQuickEditPanel
             project={project}
             settingsAddress={fullEditAddress}

@@ -15,6 +15,11 @@ const PREFERRED_RUNNER_MODEL = BUILTIN_MODEL_NAME;
 
 const baseName = (model: string) => model.split(':')[0]!.split('/').pop()!.toLowerCase();
 
+/** The model a folder's source names, as the dialog lists it. */
+export function sourceModelName(source: VectorSource): string {
+  return source.kind === 'runner' ? source.model : BUILTIN_MODEL_NAME;
+}
+
 export const runnerChoiceId = (model: string) => `runner:${model}`;
 
 export function builtinHolding(probe: VectorProbe): BuiltinHolding {

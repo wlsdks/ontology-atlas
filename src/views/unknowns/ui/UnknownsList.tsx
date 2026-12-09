@@ -7,16 +7,18 @@ import { OntologyMapKindGlyph } from '@/shared/ui';
 
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
 import { labelOf, type ConceptLabel } from '../model/concept-labels';
-import { unknownKey, type ConceptUnknowns } from '../model/unknown-figures';
+import { figureOf, unknownKey, type ListBlock, type UnknownFigure } from '../model/unknown-figures';
 import { adjacentKey, type UnknownsListIndex } from '../model/unknowns-list-index';
+import { InlineCode } from './InlineCode';
+import { FigureMark } from './state-marks';
 
 /**
  * A concept group before it is measured: its title, then the figure's average rows per concept at
  * two lines each. Too short an estimate grows the page as groups are measured, and a jump to the
  * page's end then lands above it; too tall shrinks it, and the browser holds the scroll at the end.
  */
-const TITLE_ESTIMATE_PX = 28;
-const ROW_ESTIMATE_PX = 60;
+const TITLE_ESTIMATE_PX = 36;
+const ROW_ESTIMATE_PX = 52;
 function groupEstimate(groupCount: number, rowCount: number): number {
   return Math.round(TITLE_ESTIMATE_PX + (groupCount === 0 ? 1 : rowCount / groupCount) * ROW_ESTIMATE_PX);
 }
@@ -27,10 +29,18 @@ function renderedOption(list: HTMLElement | null, key: string): HTMLElement | nu
   return option && list?.contains(option) ? option : null;
 }
 
+const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
+
+/** The DOM id of a section's heading, so a figure's step can bring its section into view. */
+export function sectionHeadingId(figure: UnknownFigure): string {
+  return `unknowns-section-${figure}`;
+}
+
 /**
- * One figure's rows under each concept's title. One tab stop: the list holds focus and Up and Down
- * move the selection, which the detail beside it follows. Only the concept groups in view are in
- * the DOM (`useWindowedRows`, one group per windowed row); a selection outside them is scrolled in.
+ * Every row, a section per figure and each concept's rows under its title. One tab stop: the list
+ * holds focus and Up and Down move the selection across sections, which the detail beside it
+ * follows. Only the concept blocks in view are in the DOM (`useWindowedRows`, one block per
+ * windowed row); a selection outside them is scrolled in.
  */
 export function UnknownsList({
   groups,
@@ -39,10 +49,13 @@ export function UnknownsList({
   label,
   selectedKey,
   onSelect,
+  domainOf,
 }: {
-  groups: readonly ConceptUnknowns[];
+  groups: readonly ListBlock[];
   index: UnknownsListIndex;
   labels: ReadonlyMap<string, ConceptLabel>;
+  /** The title of the domain holding a concept, or `null`. */
+  domainOf: (slug: string) => string | null;
   label: string;
   selectedKey: string | null;
   onSelect: (key: string) => void;
@@ -100,24 +113,39 @@ export function UnknownsList({
       }}
       style={{ paddingTop: range.before, paddingBottom: range.after }}
       className={cn(
-        'group/unknowns-list flex min-w-0 flex-col gap-4 self-start rounded-chip focus-visible:outline-hidden',
+        'group/unknowns-list flex min-w-0 flex-col self-stretch rounded-chip focus-visible:outline-hidden',
         // Focus shows on the selected option; the list shows it only while no selected option is rendered.
         !selectedRendered && 'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
       )}
     >
       {groups.slice(range.start, range.end).map((group, offset) => {
         const concept = labelOf(labels, group.slug);
+        const domain = domainOf(group.slug);
         return (
+          <div key={`${group.figure}:${group.slug}`} data-row-index={range.start + offset} className="flex min-w-0 flex-col">
+          {group.section ? (
+            <p
+              id={sectionHeadingId(group.figure)}
+              data-testid="unknowns-section"
+              data-figure={group.figure}
+              className={cn('flex min-w-0 items-center gap-2 pb-1', range.start + offset > 0 && 'mt-4.5')}
+            >
+              <FigureMark figure={group.figure} size={13} />
+              <span className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(FIGURE_LABEL[group.figure])}</span>
+              <span className="font-mono text-body-lg leading-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{group.section.rows}</span>
+              <span className="ml-auto flex-none text-label leading-label text-[color:var(--color-text-quaternary)]">{t('sectionConcepts', { count: group.section.concepts })}</span>
+            </p>
+          ) : null}
           <div
-            key={group.slug}
-            data-row-index={range.start + offset}
             role="group"
             aria-label={concept.title}
-            className="flex min-w-0 flex-col gap-1"
+            className="flex min-w-0 flex-col"
           >
-            <p className="sticky top-15 z-10 flex min-w-0 items-center gap-1.5 bg-[color:var(--color-canvas)] px-2 py-1 text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">
-              {concept.kind ? <OntologyMapKindGlyph kind={concept.kind} size={12} className="flex-none" /> : null}
-              <span className="min-w-0 truncate">{concept.title}</span>
+            <p className="sticky top-0 z-10 flex h-9 min-w-0 items-center pt-2 gap-1.5 bg-[color:var(--color-canvas)] text-label leading-label">
+              <OntologyMapKindGlyph kind={concept.kind ?? 'capability'} size={concept.kind === 'element' ? 11 : 12} className="flex-none text-[color:var(--color-text-tertiary)]" />
+              <span className="min-w-0 truncate text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{concept.title}</span>
+              {domain ? <span className="min-w-0 truncate text-[color:var(--color-text-quaternary)]">{domain}</span> : null}
+              <span data-testid="unknowns-group-count" className="ml-auto flex-none font-mono tabular-nums text-[color:var(--color-text-quaternary)]">{group.rows.length}</span>
             </p>
             {group.rows.map((row) => {
               const key = unknownKey(row);
@@ -134,16 +162,20 @@ export function UnknownsList({
                   data-unknown-key={key}
                   onClick={() => onSelect(key)}
                   className={cn(
-                    'cursor-default scroll-mt-24 scroll-mb-4 rounded-chip px-2 py-2 text-body text-[color:var(--color-text-primary)] transition-colors',
+                    'grid cursor-default scroll-mt-24 scroll-mb-4 grid-cols-[14px_minmax(0,1fr)] gap-2 rounded-chip px-2 py-1.5 transition-colors',
                     selected
                       ? 'bg-[color:var(--color-overlay-2)] group-focus-visible/unknowns-list:ring-2 group-focus-visible/unknowns-list:ring-inset group-focus-visible/unknowns-list:ring-[color:var(--color-indigo-focus-ring)]'
                       : 'hover:bg-[color:var(--color-overlay-1)]',
                   )}
                 >
-                  <span className="line-clamp-2 break-words">{row.statement.trim() || t('raised')}</span>
+                  <FigureMark figure={figureOf(row.state)} size={12} className="mt-1" />
+                  <span className={cn('line-clamp-2 break-words text-body leading-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
+                    {row.statement.trim() ? <InlineCode text={row.statement} /> : t('raised')}
+                  </span>
                 </div>
               );
             })}
+          </div>
           </div>
         );
       })}

@@ -63,7 +63,7 @@ const prompted = async (page: Page, harness: LibraryWorkHarness) =>
   (await harness.snapshot(page)).calls.filter((call) => call.method === "session/prompt").length;
 
 test.describe("unknowns turns", () => {
-  test("a settle turn runs on the band and the rail, and the difference after it adds up to the lines sent", async ({ page }) => {
+  test("a settle turn runs on the agent node and the rail, and the difference after it adds up to the lines sent", async ({ page }) => {
     const before = [
       unread("capabilities/cart-pricing", 20, "The discount order was read from the header only."),
       unread("capabilities/cart-pricing", 21, "Dated note from 2026-11-19."),
@@ -71,7 +71,7 @@ test.describe("unknowns turns", () => {
       unread("capabilities/invoice", 13, "The tax table was read by name only."),
     ];
     const harness = await openUnknowns(page, before);
-    await expect(page.getByTestId("unknowns-settle-scope")).toHaveText("Reads the code behind the next 4 lines");
+    await expect(page.getByTestId("unknowns-settle")).toHaveText("Check 4 lines against code");
 
     await page.getByTestId("unknowns-settle").click();
     await expect.poll(() => prompted(page, harness), { message: "the settle request reaches the agent", timeout: 30_000 }).toBe(1);
@@ -80,7 +80,11 @@ test.describe("unknowns turns", () => {
 
     await expect(page.getByTestId("unknowns-band-working")).toBeVisible();
     await expect(page.getByTestId("app-nav-rail-item-unknowns")).toHaveAttribute("data-work-run", "running");
-    await expect(page.getByTestId("unknowns-settle")).toBeDisabled();
+    // While it runs the node counts the lines it reached and offers Stop in place of the press.
+    await expect(page.getByTestId("unknowns-band-working")).toHaveText(/^Reading 0\/4/);
+    await expect(page.getByTestId("unknowns-stop")).toBeVisible();
+    await expect(page.getByTestId("unknowns-settle")).toHaveCount(0);
+    await expect(page.getByTestId("unknowns-field").locator('[data-dot="flying"]')).toHaveCount(4);
 
     await setRows(page, [
       { slug: "capabilities/cart-pricing", line: 20, statement: "Run the pricing suite and read which discount applies first.", state: "needsRun", paths: [] },
@@ -89,14 +93,24 @@ test.describe("unknowns turns", () => {
     ]);
     await harness.answer(page, "Done.");
 
-    await expect(page.getByTestId("unknowns-after-turn")).toHaveText(
-      "Of 4: 1 settled or removed, 1 became questions, 1 need a run, 1 unchanged",
-    );
+    // The waffle records the turn, a square per line sent, and its parts add up to the lines sent.
+    const afterTurn = page.getByTestId("unknowns-after-turn");
+    await expect(afterTurn).toContainText("Last read · 4 lines");
+    await expect(afterTurn.getByRole("img", { name: "1 settled, 1 became questions, 1 need a run, 1 unchanged" })).toBeVisible();
+    await expect(afterTurn.locator("[data-cell]")).toHaveCount(4);
+    // The lines the turn wrote are ringed in their bins; the settled bin counts the line it removed.
+    await expect(page.locator('[data-testid="unknowns-bin"][data-figure="forYou"] [data-fresh="true"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="unknowns-bin"][data-figure="needsRun"] [data-fresh="true"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="unknowns-bin"][data-figure="settled"]')).toContainText("1");
     await expect(page.getByTestId("unknowns-band-working")).toHaveCount(0);
     await expect(page.getByTestId("unknowns-figure-unread")).toHaveAttribute("data-count", "1");
     await expect(page.getByTestId("unknowns-figure-needsRun")).toHaveAttribute("data-count", "1");
     await expect(page.getByTestId("unknowns-figure-forYou")).toHaveAttribute("data-count", "1");
     await expect(page.getByTestId("app-nav-rail-item-unknowns")).not.toHaveAttribute("data-work-run", "running");
+    // The line the turn left unchanged is set aside: its dot says so, and so does its detail.
+    await expect(page.getByTestId("unknowns-field").locator('[data-dot="aside"]')).toHaveCount(1);
+    await page.locator('[data-cluster="capabilities/invoice"]').click();
+    await expect(page.getByTestId("unknowns-detail-next")).toHaveAttribute("data-place", "setAside");
   });
 
   test("a settle turn's card pressed on the Wiki opens Unknowns with its conversation, and the Wiki leaves it unread", async ({ page }) => {
@@ -140,6 +154,8 @@ test.describe("unknowns turns", () => {
     await setRows(page, [unread("capabilities/cart-pricing", 20, "Not traced.")]);
     await harness.answer(page, "Recorded.");
     await expect(page.getByTestId("unknowns-figure-forYou")).toHaveAttribute("data-count", "0");
+    // The For you step says where the answer went, in place of the question it held.
+    await expect(page.getByTestId("unknowns-answer-outcome")).toHaveText("Written into Invoice; the line has left the list.");
     await expect(page.getByTestId("unknowns-after-turn")).toHaveCount(0);
   });
 });

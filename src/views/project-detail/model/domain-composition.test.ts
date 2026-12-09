@@ -62,6 +62,43 @@ describe("buildProjectDomainComposition", () => {
     expect(result.maxTotal).toBe(5);
   });
 
+  it("lists the elements a capability contains directly, under the parent the census counts them in", () => {
+    const nodes = [
+      n("domain:views", "domain", [SLUG], "Views"),
+      n("capability:a", "capability", [SLUG], "Capability A"),
+      n("element:y", "element", [SLUG], "Element Y"),
+      n("element:x", "element", [SLUG], "Element X"),
+      n("element:nested", "element", [SLUG], "Nested"),
+      n("element:elsewhere", "element", [SLUG], "Elsewhere"),
+    ];
+    const edges = [
+      contains("domain:views", "capability:a"),
+      contains("capability:a", "element:y"),
+      contains("capability:a", "element:x"),
+      contains("element:x", "element:nested"),
+      // A second parent loses to the first, as it does in the census.
+      contains("domain:views", "element:elsewhere"),
+      contains("capability:a", "element:elsewhere"),
+    ];
+    const [views] = buildProjectDomainComposition(nodes, edges, SLUG).domains;
+    const [capability] = views.capabilities;
+    expect(capability.elements.map((element) => element.title)).toEqual(["Element X", "Element Y"]);
+    expect(capability.elementCount).toBe(3);
+    expect(views.looseElements.map((element) => element.title), "an element the domain holds first sits outside every capability").toEqual(["Elsewhere"]);
+  });
+
+  it("weighs a capability nested in another by its own elements, so the cells sum to the census", () => {
+    const elements = Array.from({ length: 5 }, (_, index) => n(`element:e${index}`, "element", [SLUG]));
+    const nodes = [n("domain:views", "domain", [SLUG]), n("capability:a", "capability", [SLUG]), n("capability:b", "capability", [SLUG]), ...elements];
+    const edges = [contains("domain:views", "capability:a"), contains("capability:a", "capability:b"), ...elements.map((element) => contains("capability:b", element.id))];
+    const [views] = buildProjectDomainComposition(nodes, edges, SLUG).domains;
+    expect(views.total).toBe(7);
+    const own = Object.fromEntries(views.capabilities.map((capability) => [capability.id, capability.ownElementCount]));
+    expect(own).toEqual({ "capability:a": 0, "capability:b": 5 });
+    const cellWeights = views.capabilities.reduce((sum, capability) => sum + 1 + capability.ownElementCount, 0) + views.looseElements.length;
+    expect(cellWeights).toBe(views.total);
+  });
+
   it("orders every capability by degree (connectivity) desc, then title asc", () => {
     const nodes = [
       n("domain:views", "domain", [SLUG], "Views"),
@@ -81,7 +118,7 @@ describe("buildProjectDomainComposition", () => {
     const result = buildProjectDomainComposition(nodes, edges, SLUG);
     const [views] = result.domains;
     expect(views.capabilities.map((cap) => cap.title)).toEqual(["Bravo", "Alpha", "Charlie"]);
-    expect(views.capabilities[0]).toEqual({ id: "capability:b", title: "Bravo", elementCount: 1 });
+    expect(views.capabilities[0]).toEqual({ id: "capability:b", title: "Bravo", docSlug: null, elementCount: 1, ownElementCount: 1, elements: [{ id: "element:e1", title: "element:e1" }] });
     expect(views.capabilityCount).toBe(3);
   });
 

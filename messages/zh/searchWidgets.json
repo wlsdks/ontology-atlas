@@ -201,10 +201,7 @@
     "scrollRegionLabel": "快捷键列表"
   },
   "hint": {
-    "relayoutAriaLabel": "自动排列",
-    "relayoutTitle": "自动排列概念布局",
     "relayoutLabel": "自动排列",
-    "relayoutActiveLabel": "排列中",
     "expandAllAriaLabel": "展开所有概念",
     "expandAllTitle": "展开所有已收起的概念，并适配到屏幕内",
     "expandAllLabel": "全部展开",
@@ -217,17 +214,20 @@
       "3d": "3D",
       "coupling": "神经"
     },
-    "view3dChoiceHint": {
-      "flat": "普通的 2D 地图",
-      "hex": "一个能力一格，一个领域一片区域",
-      "3d": "用一棵树显示项目由什么构成",
-      "coupling": "按关系远近把概念聚在一起"
-    },
     "mapViewAriaLabel": "地图视图",
     "view3dPickerHelp": "选择地图视图。当前：{view}。",
     "searchAriaLabel": "概念搜索",
     "searchTitle": "概念搜索",
-    "searchLabel": "搜索"
+    "searchLabel": "搜索",
+    "viewLabel": "视图",
+    "viewMenuShape": "地图形状",
+    "viewMenuSets": "概念集",
+    "viewMenuLayout": "布局",
+    "replayLabel": "按创建顺序回放",
+    "replayStopLabel": "停止回放",
+    "replayHint": "按概念出现的顺序重新绘制",
+    "replayUnavailableHint": "仅平面和 3D 可以回放",
+    "manageSetsLabel": "管理概念集…"
   },
   "gestureHint": {
     "eyebrow": "地图手势",

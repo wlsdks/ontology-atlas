@@ -1,97 +1,59 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { EXIT_TRANSITION, MOTION, STAGGER } from "@/shared/motion";
-import { cn } from "@/shared/lib/cn";
+import type { ReactNode } from "react";
 
 export const SECTION_HEADING_CLASS =
-  "text-title font-[var(--font-weight-strong)] tracking-title tabular-nums text-[color:var(--color-text-primary)]";
+  "text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]";
 
-export const STALE_DOT_CLASS = "h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--color-status-warning)]";
-export const RECENT_DOT_CLASS = "h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--map-recent-change)]";
+/** One row of a dot-on-axis list: the name column, then the time track. */
+export const TRACK_ROW_CLASS =
+  "grid h-7 min-w-0 grid-cols-[var(--namew)_minmax(0,1fr)] items-center rounded-chip transition-colors hover:bg-[color:var(--color-overlay-2)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]";
 
-export function CrossFadeText({
-  text,
-  className,
+/** The time axis's two ends, starting where the tracks start. */
+export const AXIS_ROW_CLASS =
+  "mt-2 mb-1 flex items-center justify-between gap-3 text-caption leading-caption text-[color:var(--color-text-quaternary)]";
+
+export function SectionHeader({
   id,
+  title,
+  count,
+  door,
   testId,
-  wrapWithin,
-  reducedMotion,
-  as = "span",
 }: {
-  text: string;
-  className?: string;
-  id?: string;
-  testId?: string;
-  /**
-   * Wraps instead of truncating, and holds the height of the tallest of these texts, so a swap
-   * among them moves nothing below. Drawn as invisible pseudo-content, out of the text and the tree.
-   */
-  wrapWithin?: readonly string[];
-  reducedMotion: boolean;
-  as?: "span" | "h2" | "p";
+  id: string;
+  title: string;
+  count: ReactNode;
+  door?: ReactNode;
+  testId: string;
 }) {
-  const Tag = as;
   return (
-    <Tag id={id} data-testid={testId} className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] [grid-template-areas:'text']", className)}>
-      {wrapWithin?.map((sizer) => (
-        <span key={sizer} aria-hidden data-sizer={sizer} className="invisible min-w-0 text-pretty [grid-area:text] before:content-[attr(data-sizer)]" />
-      ))}
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={text}
-          className={cn("min-w-0 [grid-area:text]", wrapWithin ? "text-pretty" : "truncate")}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: reducedMotion ? MOTION.fast : EXIT_TRANSITION }}
-          transition={MOTION.fast}
-        >
-          {text}
-        </motion.span>
-      </AnimatePresence>
-    </Tag>
-  );
-}
-
-export function SectionHeadingLine({ heading, door }: { heading: ReactNode; door?: ReactNode }) {
-  return (
-    <div className="flex min-h-7 min-w-0 items-baseline justify-between gap-x-4">
-      {heading}
+    <div className="flex min-h-7 min-w-0 items-baseline gap-2">
+      <h2 id={id} data-testid={testId} className={SECTION_HEADING_CLASS}>
+        {title}
+      </h2>
+      <span className="font-mono text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{count}</span>
+      <span className="flex-1" />
       {door ? <div className="shrink-0">{door}</div> : null}
     </div>
   );
 }
 
-/** Rows that mount inside this window after the first rows enter with the page, in reading order. */
-const ARRIVAL_WINDOW_MS = 600;
-
-/** True until the first rows have had their entrance; rows that mount later are a data change. */
-export function useArrival(hasRows: boolean): boolean {
-  const [arrival, setArrival] = useState(true);
-  useEffect(() => {
-    if (!hasRows || !arrival) return;
-    const timer = window.setTimeout(() => setArrival(false), ARRIVAL_WINDOW_MS);
-    return () => window.clearTimeout(timer);
-  }, [hasRows, arrival]);
-  return arrival;
+/** A track: a hairline across the row with its marks placed on it in percent. */
+export function Track({ children }: { children: ReactNode }) {
+  return (
+    <span aria-hidden className="relative mr-1.5 block h-7 before:absolute before:inset-x-0 before:top-1/2 before:h-px before:bg-[color:var(--color-border-soft)]">
+      {children}
+    </span>
+  );
 }
 
-export function rowMotion({ index, arrival, reducedMotion }: { index: number; arrival: boolean; reducedMotion: boolean }) {
-  if (reducedMotion) {
-    return {
-      initial: { opacity: 0 },
-      animate: { opacity: 1 },
-      exit: { opacity: 0, transition: MOTION.fast },
-      transition: MOTION.fast,
-    } as const;
-  }
-  return {
-    initial: { opacity: 0, y: arrival ? 6 : 8 },
-    animate: { opacity: 1, y: 0 },
-    exit: { opacity: 0, transition: EXIT_TRANSITION },
-    transition: {
-      opacity: { ...MOTION.base, delay: arrival ? index * STAGGER : 0 },
-      y: { ...MOTION.base, delay: arrival ? index * STAGGER : 0 },
-      layout: MOTION.settle,
-    },
-  } as const;
+const TICK_CLASS = "absolute top-1/2 -mt-1 -ml-1 size-2 rounded-full";
+
+/** An 8px tick at `percent` along its track. */
+export function Tick({ percent, className, testId }: { percent: number; className: string; testId?: string }) {
+  return <span data-testid={testId} className={`${TICK_CLASS} ${className}`} style={{ left: `${percent}%` }} />;
 }
+
+export const TICK_DOCUMENT = "border-[1.25px] border-[color:var(--color-text-tertiary)] bg-[color:var(--color-canvas)]";
+export const TICK_DOCUMENT_RECENT = "bg-[color:var(--map-recent-change)]";
+export const TICK_CODE = "bg-[color:var(--color-status-warning)]";
+export const TICK_GONE = "border-[1.25px] border-[color:var(--color-status-warning)] bg-[color:var(--color-canvas)]";
+export const TICK_RECENT = "bg-[color:var(--map-recent-change)]";

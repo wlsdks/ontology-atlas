@@ -3,6 +3,7 @@ import { CircleHelp } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import { deriveOntologyFromVault } from '@/entities/docs-vault';
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import {
@@ -20,24 +21,31 @@ import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
-import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
-import { buildAnswerRequest } from '../lib/answer-request';
+import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
+import { conceptDomains, type DomainEntry } from '../model/concept-domains';
 import { conceptLabels, labelOf } from '../model/concept-labels';
+import { conceptSiblings } from '../model/concept-summary';
 import { questionsChecklist } from '../model/questions-checklist';
 import { rowsSetAside, setRowsAside } from '../model/set-aside-rows';
 import { reservedDocuments, settleBatch, statementKey } from '../model/settle-batch';
+import { settleProgress } from '../model/settle-progress';
 import { sentRowsUnchanged, turnDifference, type TurnDifference } from '../model/turn-difference';
-import { arrivalFigure, figureCounts, figureGroups, unknownKey, type UnknownFigure } from '../model/unknown-figures';
+import { arrivalFigure, figureCounts, figureOf, listBlocks, unknownKey, type UnknownFigure } from '../model/unknown-figures';
+import { unknownsField } from '../model/unknowns-field';
 import { unknownsListIndex } from '../model/unknowns-list-index';
 import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
-import { UnknownDetail } from './UnknownDetail';
+import { UnknownDetail, type UnreadPlace } from './UnknownDetail';
 import { UnknownsAgentDock } from './UnknownsAgentDock';
-import { UnknownsBand } from './UnknownsBand';
-import { UnknownsList } from './UnknownsList';
+import type { FieldDots } from './UnknownsField';
+import { sectionHeadingId, UnknownsList } from './UnknownsList';
+import { UnknownsPipeline } from './UnknownsPipeline';
+import { StateMark } from './state-marks';
+import styles from './unknowns-pipeline.module.css';
 
 const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
 
@@ -71,15 +79,14 @@ interface StartingRequest {
   text: string;
   /** The settle batch; empty for an answer. */
   sent: RecordedUnknown[];
-  /** The answered row's key, whose typed answer stays in its field until the turn starts. */
-  answerKey: string | null;
+  /** The answered row, whose typed answer stays in its field until the turn starts. */
+  answered: RecordedUnknown | null;
 }
 
 /** What the folder's concept documents record as unknown, and the agent turns that settle it. */
 export function UnknownsPage() {
   const t = useTranslations('unknowns');
   const tSwitch = useTranslations('vaultSwitch');
-  const tChat = useTranslations('acpChat');
   const tConnect = useTranslations('agentConnect');
   const locale = useLocale();
   const toast = useToast();
@@ -95,14 +102,62 @@ export function UnknownsPage() {
   const labels = useMemo(() => conceptLabels(vault.manifest?.docs ?? [], locale), [vault.manifest, locale]);
   const counts = useMemo(() => figureCounts(rows), [rows]);
 
-  // The figure follows the arrival rule until the person picks one, per folder.
-  const [picked, setPicked] = useState<{ rootPath: string | null; figure: UnknownFigure } | null>(null);
-  const figure = picked && picked.rootPath === rootPath ? picked.figure : arrivalFigure(rows);
-  const groups = useMemo(() => figureGroups(rows, figure), [rows, figure]);
+  const blocks = useMemo(() => listBlocks(rows), [rows]);
+  const listIndex = useMemo(() => unknownsListIndex(blocks), [blocks]);
+  // The selection follows the arrival rule until the person picks a row: For you's first, else Not read yet's.
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const listIndex = useMemo(() => unknownsListIndex(groups), [groups]);
-  const currentKey = selectedKey !== null && listIndex.position.has(selectedKey) ? selectedKey : listIndex.keys[0] ?? null;
+  const arrival = arrivalFigure(rows);
+  const arrivalKey = useMemo(() => {
+    const first = blocks.find((block) => block.figure === arrival);
+    return first ? unknownKey(first.rows[0]!) : null;
+  }, [arrival, blocks]);
+  const currentKey = selectedKey !== null && listIndex.position.has(selectedKey) ? selectedKey : arrivalKey ?? listIndex.keys[0] ?? null;
   const selected = useMemo(() => rows.find((row) => unknownKey(row) === currentKey) ?? null, [rows, currentKey]);
+  // A step with no rows can still be picked, to read why it is empty; picking a row ends it.
+  const [emptyPick, setEmptyPick] = useState<{ rootPath: string | null; figure: UnknownFigure } | null>(null);
+  const shownEmptyPick = emptyPick && emptyPick.rootPath === rootPath && counts[emptyPick.figure] === 0 ? emptyPick.figure : null;
+  const figure: UnknownFigure = shownEmptyPick ?? (selected ? figureOf(selected.state) : arrival);
+  const domains = useMemo(
+    () => conceptDomains(vault.manifest ? deriveOntologyFromVault(vault.manifest) : { nodes: [], edges: [] }),
+    [vault.manifest],
+  );
+  const field = useMemo(() => unknownsField(rows, domains), [rows, domains]);
+  const domainTitle = useCallback(
+    (domain: DomainEntry) => (domain.slug ? labelOf(labels, domain.slug).title : domain.title),
+    [labels],
+  );
+  const domainTitleOf = useCallback((slug: string) => {
+    const domain = domains.domainOf.get(slug);
+    return domain ? domainTitle(domain) : null;
+  }, [domains, domainTitle]);
+  const conceptTitle = useCallback((slug: string) => labelOf(labels, slug).title, [labels]);
+  // Each step's last selected row, so going back to a step returns to where the person was.
+  const lastKeyRef = useRef(new Map<UnknownFigure, string>());
+  useEffect(() => {
+    if (selected && currentKey) lastKeyRef.current.set(figureOf(selected.state), currentKey);
+  }, [currentKey, selected]);
+  const selectKey = (key: string) => {
+    setEmptyPick(null);
+    setSelectedKey(key);
+  };
+  const pickFigure = useCallback((next: UnknownFigure) => {
+    const remembered = lastKeyRef.current.get(next);
+    const first = blocks.find((block) => block.figure === next);
+    const key = remembered && listIndex.position.has(remembered) ? remembered : first ? unknownKey(first.rows[0]!) : null;
+    if (key === null) {
+      setEmptyPick({ rootPath, figure: next });
+      return;
+    }
+    setEmptyPick(null);
+    setSelectedKey(key);
+    document.getElementById(sectionHeadingId(next))?.scrollIntoView({ block: 'nearest' });
+  }, [blocks, listIndex, rootPath]);
+  const pickConcept = useCallback((slug: string) => {
+    const first = rows.find((row) => row.slug === slug && row.state === 'unread');
+    if (!first) return;
+    setEmptyPick(null);
+    setSelectedKey(unknownKey(first));
+  }, [rows]);
   const reserved = useMemo(() => reservedDocuments(rows), [rows]);
   // The set is held for the app session; the page renders again when a turn adds to it.
   const [, noteRowsSetAside] = useReducer((count: number) => count + 1, 0);
@@ -118,7 +173,8 @@ export function UnknownsPage() {
   useTurnStage(owner, agent.open);
   const snapshot = useWorkRunSnapshot();
   // One writer per folder: any turn of it, whichever screen started it, blocks both actions here.
-  const folderTurnActive = useActiveTurn(folder) !== null;
+  const activeTurn = useActiveTurn(folder);
+  const folderTurnActive = activeTurn !== null;
   // The folder a turn this dock started runs in; a turn of another folder never blocks this one.
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
   const [starting, setStarting] = useState<StartingRequest | null>(null);
@@ -137,7 +193,14 @@ export function UnknownsPage() {
 
   const [difference, setDifference] = useState<{ rootPath: string | null; value: TurnDifference } | null>(null);
   const shownDifference = difference && difference.rootPath === rootPath ? difference.value : null;
+  // What the last answer or result turn left of its line, said in the For you step.
+  const [answerOutcome, setAnswerOutcome] = useState<{ rootPath: string | null; slug: string; recorded: boolean } | null>(null);
+  const shownAnswerOutcome = answerOutcome && answerOutcome.rootPath === rootPath
+    ? t(answerOutcome.recorded ? 'recorded' : 'recordedOpen', { concept: labelOf(labels, answerOutcome.slug).title })
+    : null;
   const [sentKeys, setSentKeys] = useState<readonly string[]>([]);
+  // The lines of the settle turn this page started, until it ends: the node counts them as reached.
+  const [inFlight, setInFlight] = useState<{ rootPath: string; rows: readonly RecordedUnknown[] } | null>(null);
   const [answerDraft, setAnswerDraft] = useState<{ key: string; text: string } | null>(null);
   const startingRef = useRef(starting);
   const rowsRef = useRef(rows);
@@ -160,12 +223,13 @@ export function UnknownsPage() {
   const startSettle = () => {
     if (!rootPath || batch.length === 0 || blockedReason) return;
     const text = buildSettleRequest({ rows: batch, vaultRoot: rootPath, today: todayStamp(), locale });
-    startRequest({ kind: 'settle', text, sent: batch, answerKey: null }, batch.map(unknownKey));
+    setInFlight({ rootPath, rows: batch });
+    startRequest({ kind: 'settle', text, sent: batch, answered: null }, batch.map(unknownKey));
   };
-  const startAnswer = (row: RecordedUnknown, typed: string) => {
+  const startAnswer = (row: RecordedUnknown, typed: string, subject: AnswerSubject, today: string) => {
     if (!rootPath || blockedReason) return;
-    const text = buildAnswerRequest({ slug: row.slug, question: row.statement, answer: typed, today: todayStamp(), vaultRoot: rootPath, locale });
-    startRequest({ kind: 'answer', text, sent: [], answerKey: unknownKey(row) }, [unknownKey(row)]);
+    const text = buildAnswerRequest({ slug: row.slug, question: row.statement, subject, answer: typed, today, vaultRoot: rootPath, locale });
+    startRequest({ kind: 'answer', text, sent: [], answered: row }, [unknownKey(row)]);
   };
   // A request the session did not start, or one the person closed the dock on, gives the field back.
   const { withdraw } = agent;
@@ -174,6 +238,7 @@ export function UnknownsPage() {
     if (nonce !== openingNonce || startingRef.current === null) return;
     startingRef.current = null;
     setStarting(null);
+    setInFlight(null);
     withdraw(nonce);
   }, [openingNonce, withdraw]);
   const closeDock = () => {
@@ -186,12 +251,14 @@ export function UnknownsPage() {
     if (pending) {
       startingRef.current = null;
       setStarting(null);
-      if (pending.answerKey !== null) setAnswerDraft((draft) => (draft?.key === pending.answerKey ? null : draft));
+      const answeredKey = pending.answered ? unknownKey(pending.answered) : null;
+      if (answeredKey !== null) setAnswerDraft((draft) => (draft?.key === answeredKey ? null : draft));
     }
     const before = rowsRef.current;
     const startedIn = start.vaultRoot;
     setTurnRootPath(startedIn);
     setDifference(null);
+    setAnswerOutcome(null);
     const turnId = pending && startedIn
       ? workRuns.beginTurn({
           folder,
@@ -209,10 +276,17 @@ export function UnknownsPage() {
         workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
       setTurnRootPath((current) => (current === startedIn ? null : current));
+      setInFlight((current) => (current?.rootPath === startedIn ? null : current));
       // A turn that ends after the folder was switched says nothing about the folder now open.
       if (!startedIn || openRootRef.current !== startedIn) return;
       const after = await readNow();
-      if (pending?.kind !== 'settle' || !after || openRootRef.current !== startedIn) return;
+      if (!pending || !after || openRootRef.current !== startedIn) return;
+      if (pending.answered) {
+        const asked = statementKey(pending.answered);
+        const recorded = !after.rows.some((row) => statementKey(row) === asked);
+        setAnswerOutcome({ rootPath: startedIn, slug: pending.answered.slug, recorded });
+        return;
+      }
       setDifference({ rootPath: startedIn, value: turnDifference(pending.sent, before, after.rows) });
       setRowsAside(startedIn, sentRowsUnchanged(pending.sent, after.rows).map(statementKey));
       noteRowsSetAside();
@@ -230,7 +304,7 @@ export function UnknownsPage() {
 
   const copyQuestions = async () => {
     const text = questionsChecklist(rows, (slug) => labelOf(labels, slug).title, t('raised'));
-    if (await copyText(text)) toast.show(tChat('codeCopied'), 'info');
+    if (await copyText(text)) toast.show(t('copied', { count: counts.forYou }), 'info');
   };
 
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath);
@@ -251,7 +325,44 @@ export function UnknownsPage() {
             : 'rows';
   const hasRows = state === 'rows';
 
-  const showSettle = batch.length > 0 || blockedReason !== null;
+  const batchKeys = useMemo(() => new Set(batch.map(unknownKey)), [batch]);
+  const unreadPlace: UnreadPlace | null = selected?.state !== 'unread'
+    ? null
+    : reserved.has(selected.slug)
+      ? { kind: 'reserved' }
+      : setAside.has(statementKey(selected))
+        ? { kind: 'setAside' }
+        : batchKeys.has(unknownKey(selected))
+          ? { kind: 'batch', batch }
+          : { kind: 'later', rank: batch.length + 1 };
+  const siblings = useMemo(() => (selected ? conceptSiblings(rows, selected) : []), [rows, selected]);
+  const selectRow = (row: RecordedUnknown) => selectKey(unknownKey(row));
+
+  const shownInFlight = inFlight && inFlight.rootPath === rootPath && running ? inFlight.rows : null;
+  const inFlightKeys = useMemo(() => new Set((shownInFlight ?? []).map(unknownKey)), [shownInFlight]);
+  const progress = shownInFlight
+    ? { done: settleProgress(shownInFlight, activeTurn?.written ?? []), total: shownInFlight.length, concepts: new Set(shownInFlight.map((row) => row.slug)).size }
+    : null;
+  const freshKeys = useMemo(() => new Set((shownDifference?.fresh ?? []).map(statementKey)), [shownDifference]);
+  const freshCounts = { forYou: 0, needsRun: 0 };
+  for (const row of rows) {
+    if (!freshKeys.has(statementKey(row))) continue;
+    const rowFigure = figureOf(row.state);
+    if (rowFigure !== 'unread') freshCounts[rowFigure] += 1;
+  }
+  const batchShown = !shownDifference && !shownInFlight;
+  const dots = useMemo<FieldDots>(
+    () => ({ batch: batchShown ? batchKeys : null, flying: inFlightKeys, aside: setAside }),
+    [batchShown, batchKeys, inFlightKeys, setAside],
+  );
+  const unreadable = answer && answer.documentsUnreadable > 0 ? (
+    <p data-testid="unknowns-unreadable" className="flex items-center gap-1.5 text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">
+      <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
+      {t('unreadable', { count: answer.documentsUnreadable })}
+    </p>
+  ) : null;
+  const showsPipeline = state === 'rows' || state === 'empty';
+
   return (
     <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
@@ -261,33 +372,23 @@ export function UnknownsPage() {
         data-testid="unknowns"
         data-unknowns-state={state}
         data-unknowns-figure={hasRows ? figure : undefined}
-        className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
+        className={cn(
+          'flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]',
+          // With rows the page is one window: the list and the detail scroll inside it.
+          hasRows && 'lg:h-full lg:self-stretch',
+        )}
       >
         <PageHeaderBar
           frame="page"
           title={t('title')}
-          actions={hasRows ? (
-            <>
-              {/* With nothing left to read, settling has no work, so the questions to ask lead instead. */}
-              <Button variant={showSettle ? 'outline' : 'primary'} size="sm" data-testid="unknowns-copy-questions" disabled={counts.forYou === 0} onClick={() => void copyQuestions()} className="atlas-touch-floor">
-                {t('copyQuestions')}
-              </Button>
-              {showSettle ? (
-                <Button
-                  size="sm"
-                  data-testid="unknowns-settle"
-                  disabled={blockedReason !== null || batch.length === 0}
-                  aria-describedby={blockedReason ? 'unknowns-settle-blocked' : undefined}
-                  onClick={startSettle}
-                  className="atlas-touch-floor"
-                >
-                  {t('settle')}
-                </Button>
-              ) : null}
-            </>
+          meta={hasRows ? (
+            <span data-testid="unknowns-total" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
+              {t('lineCount', { rows: rows.length, concepts: new Set(rows.map((row) => row.slug)).size })}
+            </span>
           ) : null}
+          actions={showsPipeline ? unreadable : null}
         />
-        <div className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL)}>
+        <div className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col')}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="reading"
@@ -300,7 +401,7 @@ export function UnknownsPage() {
             <FeatureStage
               data-testid="unknowns-no-folder"
               art={() => <UnknownsArtwork />}
-              title={t('lede')}
+              title={t('noFolder')}
               action={<OpenVaultCta testId="unknowns-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
             />
           ) : state === 'failed' ? (
@@ -315,63 +416,77 @@ export function UnknownsPage() {
                 </Button>
               )}
             />
-          ) : state === 'empty' ? (
-            <>
-              <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
-              <FeatureStage
-                data-testid="unknowns-empty"
-                art={() => <UnknownsArtwork />}
-                title={t('empty')}
-                body={t('emptyWhy')}
-              />
-            </>
           ) : (
-            <div className="@container/unknowns flex min-w-0 flex-col gap-6">
-              <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
-                <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
-                <div data-testid="unknowns-settle-note" className="flex max-w-[28rem] flex-col gap-1 text-label text-[color:var(--color-text-tertiary)]">
-                  {blockedReason ? (
-                    <p id="unknowns-settle-blocked">{blockedReason}</p>
-                  ) : batch.length > 0 ? (
-                    <p data-testid="unknowns-settle-scope">{t('settleScope', { count: batch.length })}</p>
-                  ) : null}
-                  <p>{t('transfer')}</p>
-                </div>
-              </div>
-              <UnknownsBand counts={counts} selected={figure} onSelect={(next) => setPicked({ rootPath, figure: next })} running={running} />
-              {shownDifference ? (
-                <p data-testid="unknowns-after-turn" role="status" className="text-body text-[color:var(--color-text-secondary)]">
-                  {t('afterTurn', { ...shownDifference })}
-                </p>
-              ) : null}
-              {answer && answer.documentsUnreadable > 0 ? (
-                <p data-testid="unknowns-unreadable" className="text-label text-[color:var(--color-text-tertiary)]">
-                  {t('unreadable', { count: answer.documentsUnreadable })}
-                </p>
-              ) : null}
-              <div className="grid min-w-0 gap-6 @[44rem]/unknowns:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
-                <UnknownsList
-                  groups={groups}
-                  index={listIndex}
-                  labels={labels}
-                  label={t(FIGURE_LABEL[figure])}
-                  selectedKey={currentKey}
-                  onSelect={setSelectedKey}
-                />
-                <div className="min-w-0 @[44rem]/unknowns:sticky @[44rem]/unknowns:top-19 @[44rem]/unknowns:max-h-[calc(100dvh-6rem)] @[44rem]/unknowns:self-start @[44rem]/unknowns:overflow-y-auto">
-                  {selected ? (
-                    <UnknownDetail
-                      row={selected}
-                      reserved={reserved.has(selected.slug)}
+            <div className={cn(styles.page, 'lg:min-h-0 lg:flex-1')}>
+              <UnknownsPipeline
+                field={{
+                  rows: field,
+                  selectedSlug: selected?.state === 'unread' ? selected.slug : null,
+                  dots,
+                  domainTitle,
+                  conceptTitle,
+                  onPickConcept: pickConcept,
+                }}
+                agentLabel={agent.runtime?.label ?? ''}
+                settle={{
+                  unread: counts.unread,
+                  batch,
+                  blockedReason: progress ? null : blockedReason,
+                  onSettle: startSettle,
+                  progress,
+                  onStop: activeTurn ? () => workRuns.stopRun(`turn:${activeTurn.id}`) : null,
+                  lastTurn: shownDifference,
+                }}
+                figure={hasRows ? figure : null}
+                onPickFigure={pickFigure}
+                counts={counts}
+                freshCounts={freshCounts}
+                copy={{ count: counts.forYou, onPress: () => void copyQuestions(), outcome: shownAnswerOutcome, label: t('copyQuestions', { count: counts.forYou }) }}
+              />
+              {hasRows ? (
+                <div data-testid="unknowns-workspace" className={styles.work}>
+                  <div className={cn(styles.list, 'atlas-scroll-quiet')}>
+                    <UnknownsList
+                      groups={blocks}
+                      index={listIndex}
                       labels={labels}
-                      answer={answerDraft?.key === currentKey ? answerDraft.text : ''}
-                      onAnswerChange={(text) => setAnswerDraft({ key: unknownKey(selected), text })}
-                      answerBlockedReason={blockedReason}
-                      onAnswer={(typed) => startAnswer(selected, typed)}
+                      domainOf={domainTitleOf}
+                      label={t('title')}
+                      selectedKey={currentKey}
+                      onSelect={selectKey}
                     />
-                  ) : null}
+                  </div>
+                  <div className={cn(styles.detail, 'atlas-scroll-quiet')}>
+                    {shownEmptyPick || !selected ? (
+                      <p data-testid="unknowns-figure-empty" className="text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
+                        {t('figureEmpty', { figure: t(FIGURE_LABEL[figure]) })}
+                      </p>
+                    ) : (
+                      <UnknownDetail
+                        row={selected}
+                        reserved={reserved.has(selected.slug)}
+                        fresh={freshKeys.has(statementKey(selected))}
+                        labels={labels}
+                        domainOf={domainTitleOf}
+                        siblings={siblings}
+                        unreadPlace={unreadPlace}
+                        today={todayStamp()}
+                        answer={answerDraft?.key === currentKey ? answerDraft.text : ''}
+                        onAnswerChange={(text) => setAnswerDraft({ key: unknownKey(selected), text })}
+                        answerBlockedReason={blockedReason}
+                        onAnswer={(typed, subject, today) => startAnswer(selected, typed, subject, today)}
+                        onSelectSibling={selectRow}
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div data-testid="unknowns-empty" className={styles.emptyFrame}>
+                  <StateMark shape="check" size={20} className="text-[color:var(--color-text-secondary)]" />
+                  <p className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('empty')}</p>
+                  <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('emptyWhy')}</p>
+                </div>
+              )}
             </div>
           )}
         </div>

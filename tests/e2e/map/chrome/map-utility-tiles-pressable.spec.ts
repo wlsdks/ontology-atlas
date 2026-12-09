@@ -46,7 +46,7 @@ test("no map utility tile is left visible under an open panel", async ({ page })
 
   const tiles = () =>
     page.evaluate(() => {
-      const rail = document.querySelector<HTMLElement>('[data-testid="topology-utility-rail"]');
+      const rail = document.querySelector<HTMLElement>('[data-testid="map-camera-group"]');
       const buttons = rail ? [...rail.querySelectorAll<HTMLElement>("button, a")] : [];
       return buttons.map((b) => {
         const r = b.getBoundingClientRect();

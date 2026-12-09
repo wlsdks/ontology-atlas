@@ -245,7 +245,7 @@ describe("AgentActivityChip", () => {
     expect(current).toHaveTextContent('validate_vault');
   });
 
-  it("makes the status a toolbar piece one with the bell, not floating below the row", () => {
+  it("draws the status and the bell as segments of one activity group, not floating below the row", () => {
     renderBell({ writing: true, agentName: "Codex", work: { ...feed().work, mode: "live", agentName: "Codex", phase: "planning" } });
     const dock = screen.getByTestId("agent-activity-dock");
     const status = screen.getByTestId("agent-activity-status-trigger");
@@ -254,8 +254,12 @@ describe("AgentActivityChip", () => {
     expect(dock).toContainElement(bell);
     expect(dock).toHaveAttribute("data-agent-activity-status-slot", "utility-row-segment");
     expect(status.className).not.toMatch(/\babsolute\b/);
-    expect(status.className).toMatch(/rounded-r-none/);
-    expect(bell.className).toMatch(/rounded-l-none/);
+    const group = screen.getByTestId("map-activity-group");
+    expect(group).toHaveAttribute("data-chrome-group", "agent-activity");
+    expect(group).toContainElement(status);
+    expect(group).toContainElement(bell);
+    expect(status).toHaveAttribute("data-chrome-segment");
+    expect(bell).toHaveAttribute("data-chrome-segment");
     // The whole sentence stays reachable when the label folds.
     expect(status).toHaveAttribute("aria-label", expect.stringContaining("Codex · 계획 중"));
   });
@@ -419,6 +423,18 @@ describe("AgentActivityChip", () => {
   it("takes no space when display is off and there is nothing to notify", () => {
     const { container } = renderChip({ showStatus: false, notifications: [] });
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("keeps the leading agent segment in its group when there is nothing else to show", () => {
+    mocks.feed = feed({ showStatus: false, notifications: [] });
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <AgentActivityChip leading={<button type="button">에이전트</button>} groupLabel="에이전트 활동" />
+      </IntlProvider>,
+    );
+    const group = screen.getByRole("group", { name: "에이전트 활동" });
+    expect(group).toContainElement(screen.getByRole("button", { name: "에이전트" }));
+    expect(screen.queryByTestId("agent-activity-dock")).toBeNull();
   });
 
   it("keeps only the bell when display is off but a notification exists", () => {

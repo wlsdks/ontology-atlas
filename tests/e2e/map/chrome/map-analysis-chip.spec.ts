@@ -81,13 +81,14 @@ test.describe("the map analysis chip", () => {
     await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
     await page.mouse.move(0, 0);
     await waitForAnimationsDone(chip(page));
-    const surfaceOf = () => trigger(page).evaluate((button) => getComputedStyle(button).backgroundColor);
+    // The fact is ink, not a box: its open look is the lifted ink and the underline.
+    const surfaceOf = () => trigger(page).evaluate((button) => `${getComputedStyle(button).color} ${getComputedStyle(button).textDecorationLine}`);
     const resting = await surfaceOf();
 
     await trigger(page).click();
     await expect(trigger(page)).toHaveAttribute("aria-expanded", "true");
     await page.mouse.move(0, 0);
-    await expect.poll(surfaceOf, { message: "the chip does not keep its pressed look while its panel is open" }).not.toBe(resting);
+    await expect.poll(surfaceOf, { message: "the fact does not keep its open look while its panel is open" }).not.toBe(resting);
     await expect(page.getByTestId("map-analysis-share")).toContainText("62");
     await expect(page.getByTestId("map-analysis-counted")).toBeVisible();
     await expect(page.getByTestId("map-analysis-row")).toHaveCount(5);
@@ -180,9 +181,12 @@ test.describe("the map analysis chip", () => {
       { width: 1040, height: 720 },
     ]) {
       await page.setViewportSize(size);
-      await expect(chip(page)).toBeVisible();
+      await expect(chip(page)).toBeAttached();
       await waitForBoxStill(chip(page));
       await waitForAnimationsDone(chip(page));
+      // Where it has no room the fact steps out whole (into the folder popover), never clipped.
+      if ((await chip(page).getAttribute("data-fact-fit")) === "hidden") continue;
+      await expect(trigger(page)).toBeVisible();
       const covered = await coverage(page);
       expect(covered.hidden, `another surface covers the chip at ${size.width}x${size.height}`).toEqual([]);
       expect(covered.overlapping, `the chip overlaps a control at ${size.width}x${size.height}`).toEqual([]);
@@ -193,6 +197,7 @@ test.describe("the map analysis chip", () => {
     await expect(dock).toHaveAttribute("data-agent-panel-state", "open");
     await waitForBoxStill(dock);
     await waitForAnimationsDone(chip(page));
+    if ((await chip(page).getAttribute("data-fact-fit")) === "hidden") return;
     const covered = await coverage(page);
     expect(covered.hidden, "another surface covers the chip").toEqual([]);
     expect(covered.overlapping, "the chip overlaps a control").toEqual([]);

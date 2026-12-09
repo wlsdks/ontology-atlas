@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveVaultAgentRoute, selectVaultAgentRuntimes } from "./use-vault-agent-runtime";
+import { resolveVaultAgentRoute, scannedRuntimeId, selectVaultAgentRuntimes } from "./use-vault-agent-runtime";
 
 const runtime = { id: "claude", label: "Claude" };
 
@@ -37,5 +37,25 @@ describe("resolveVaultAgentRoute", () => {
     expect(resolveVaultAgentRoute({ ...ready, runtime: null })).toBe("unavailable");
     expect(resolveVaultAgentRoute({ ...ready, vaultRoot: null })).toBe("unavailable");
     expect(resolveVaultAgentRoute({ ...ready, serverReady: false })).toBe("unavailable");
+  });
+});
+
+describe("scannedRuntimeId", () => {
+  const claude = { id: "claude-acp" };
+  const codex = { id: "codex-acp" };
+
+  it("keeps the tool a dock already holds while it stays usable", () => {
+    expect(scannedRuntimeId([claude, codex], "claude-acp", "codex-acp")).toBe("claude-acp");
+  });
+
+  it("takes the app default before the first usable tool", () => {
+    expect(scannedRuntimeId([claude, codex], null, "codex-acp")).toBe("codex-acp");
+    expect(scannedRuntimeId([claude, codex], "gone-acp", "codex-acp")).toBe("codex-acp");
+  });
+
+  it("takes the first usable tool when the default is automatic or not ready", () => {
+    expect(scannedRuntimeId([claude, codex], null, "automatic")).toBe("claude-acp");
+    expect(scannedRuntimeId([claude], null, "codex-acp")).toBe("claude-acp");
+    expect(scannedRuntimeId([], null, "codex-acp")).toBeNull();
   });
 });

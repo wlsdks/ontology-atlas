@@ -2,6 +2,7 @@ use std::io::Write;
 use tauri::{Manager, RunEvent};
 
 mod acp;
+mod agent_attention;
 mod agent_setup;
 mod agent_undo;
 mod analysis_archive;
@@ -135,6 +136,8 @@ pub fn run() {
         }));
         // Right after single-instance, so a second link press routes the existing window.
         builder = builder.plugin(tauri_plugin_deep_link::init());
+        // Reached from Rust only; registered without its page script (`agent_attention.rs`).
+        builder = builder.plugin(agent_attention::notification_plugin());
     }
 
     // Read-only diagnostic, independent of the verifier.
@@ -484,6 +487,10 @@ pub fn run() {
             work_status::work_status_set_file_pulse,
             work_status::work_status_load,
             work_status::work_status_set_load,
+            agent_attention::attention_readiness,
+            agent_attention::attention_notify,
+            agent_attention::attention_request,
+            agent_attention::attention_window_focused,
         ])
         .build(context)
         .expect("error while building ontology-atlas desktop app")

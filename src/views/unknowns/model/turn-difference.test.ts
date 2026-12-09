@@ -31,7 +31,10 @@ describe('turnDifference', () => {
       // A question in a document the turn was not sent does not count.
       row('capabilities/d', 4, 'question', 'Added by hand meanwhile?'),
     ];
-    expect(turnDifference(sent, before, after)).toEqual({ sent: 5, gone: 2, asked: 1, run: 1, same: 1 });
+    const difference = turnDifference(sent, before, after);
+    expect(difference).toMatchObject({ sent: 5, gone: 2, asked: 1, run: 1, same: 1 });
+    // The rows behind the figures: the question and the run line the turn wrote, never the hand-added one.
+    expect(difference.fresh.map((fresh) => `${fresh.slug}:${fresh.line}`)).toEqual(['capabilities/b:4', 'capabilities/b:5']);
   });
 
   it('never reports more questions or runs than lines that changed', () => {
@@ -41,11 +44,13 @@ describe('turnDifference', () => {
       row('capabilities/a', 2, 'question', 'Second?'),
       row('capabilities/a', 3, 'needsRun', 'Run it.'),
     ];
-    expect(turnDifference(sent, sent, after)).toEqual({ sent: 1, gone: 0, asked: 1, run: 0, same: 0 });
+    const difference = turnDifference(sent, sent, after);
+    expect(difference).toMatchObject({ sent: 1, gone: 0, asked: 1, run: 0, same: 0 });
+    expect(difference.fresh.map((fresh) => fresh.statement)).toEqual(['First?']);
   });
 
   it('reports every line unchanged after a turn that changed nothing', () => {
     const sent = [row('capabilities/a', 1, 'unread', 'One.'), row('capabilities/a', 2, 'unread', 'Two.')];
-    expect(turnDifference(sent, sent, sent)).toEqual({ sent: 2, gone: 0, asked: 0, run: 0, same: 2 });
+    expect(turnDifference(sent, sent, sent)).toEqual({ sent: 2, gone: 0, asked: 0, run: 0, same: 2, fresh: [] });
   });
 });

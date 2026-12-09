@@ -31,6 +31,8 @@ test("a rail press made while the map's Documents view opens still reaches its d
   // destination's own chunk with it, so both arrive together once released.
   const chunks = holdRequests(page, (url) => url.pathname.startsWith("/assets/") && url.pathname.endsWith(".js"));
   await chunks.registered;
+  // The Documents door is the last row of the map's View menu.
+  await page.getByTestId("topology-view-3d").click();
   await page.getByTestId("map-open-documents").click();
   await expect.poll(chunks.count, { message: "the Documents view was still loading at the rail press" }).toBeGreaterThan(0);
 
