@@ -52,48 +52,44 @@ test("the agents board keeps every connect press on its first screen", async ({ 
   expect(census.pageHeight, "the board's page ends within one 900px screen").toBeLessThanOrEqual(900);
 });
 
-test("an installed agent without the app's guard is drawn as not offering chat, never as connected", async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
-  const claude = {
-    id: "claude-acp", label: "Claude Agent", verified: true, isolated: false, installable: false, icon: null, brandInk: null,
-    description: "", website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null,
-    state: "ready",
-  };
-  await installDesktopRailRuntime(page, {}, { fast: [claude], probed: [claude] });
-  await mountDesktopVault(page, "ko");
-  await page.getByTestId("app-nav-rail-item-agents").click();
-
-  const lane = page.getByTestId("agents-lane-chat-claude-code");
-  await expect(lane).toHaveAttribute("data-path-state", "none");
-  await expect(lane).toContainText("앱 안 대화 없음");
-  await expect(page.getByTestId("app-settings-runtime-chat-claude-acp")).toHaveCount(0);
-  await expect(page.getByTestId("agents-wire-claude-code")).toHaveAttribute("data-wire", "dashed");
-  await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "0");
-});
-
 const CLAUDE_READY = {
   id: "claude-acp", label: "Claude Agent", verified: true, isolated: true, installable: false, icon: null, brandInk: null,
   description: "", website: null, license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null,
   state: "ready",
 };
 
-test("connecting an agent that is on this computer fills its MCP lane, makes its wire solid and counts it", async ({ page }) => {
+test("only an agent on this computer reads as connected once its config is written", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
+  // Claude is installed but runs without the app's guard; Codex is not installed at all.
   const claude = { ...CLAUDE_READY, isolated: false };
-  await installDesktopRailRuntime(page, {}, { fast: [claude], probed: [claude] }, { writable: true });
+  const codex = { ...CLAUDE_READY, id: "codex-acp", label: "Codex", state: "cli-missing" };
+  await installDesktopRailRuntime(page, {}, { fast: [claude, codex], probed: [claude, codex] }, { writable: true });
   await page.goto("/ko/?guides=off");
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("app-nav-rail-item-agents").click();
 
-  const lane = page.getByTestId("agents-lane-mcp-claude-code");
-  await expect(lane).toHaveAttribute("data-path-state", "ready");
+  const claudeChat = page.getByTestId("agents-lane-chat-claude-code");
+  await expect(claudeChat).toHaveAttribute("data-path-state", "none");
+  await expect(claudeChat).toContainText("앱 안 대화 없음");
+  await expect(page.getByTestId("app-settings-runtime-chat-claude-acp")).toHaveCount(0);
   await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "0");
-  await lane.getByRole("button").click();
-  await expect(lane).toHaveAttribute("data-path-state", "open");
+
+  const claudeMcp = page.getByTestId("agents-lane-mcp-claude-code");
+  await claudeMcp.getByRole("button").click();
+  await expect(claudeMcp).toHaveAttribute("data-path-state", "open");
   await expect(page.getByTestId("agents-wire-claude-code")).toHaveAttribute("data-wire", "solid");
   await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "1");
+
+  const codexMcp = page.getByTestId("agents-lane-mcp-codex");
+  await codexMcp.getByRole("button").click();
+  await expect(codexMcp).toContainText("적어 둠");
+  await expect(codexMcp).toHaveAttribute("data-path-state", "ready");
+  await expect(page.getByTestId("agents-wire-codex")).toHaveAttribute("data-wire", "dashed");
+  await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "1");
+
   const files = await page.evaluate(() => (window as unknown as { __stubFiles: Record<string, string> }).__stubFiles);
   expect(files[".mcp.json"]).toContain("ontology-atlas");
+  expect(files[".codex/config.toml"]).toContain("ontology-atlas");
 });
 
 for (const tool of ['Codex', 'Claude Code'] as const) {
@@ -134,20 +130,3 @@ for (const tool of ['Codex', 'Claude Code'] as const) {
     expect(files[absent]).toBeUndefined();
   });
 }
-
-test("a config written for an agent that is not installed reads as written, never as connected", async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 900 });
-  const missing = { ...CLAUDE_READY, state: "cli-missing" };
-  await installDesktopRailRuntime(page, {}, { fast: [missing], probed: [missing] }, { writable: true });
-  await page.goto("/ko/?guides=off");
-  await page.getByTestId("first-run-open").click();
-  await page.getByTestId("app-nav-rail-item-agents").click();
-
-  const lane = page.getByTestId("agents-lane-mcp-claude-code");
-  await lane.getByRole("button").click();
-  await expect(lane).toContainText("적어 둠");
-  await expect(lane).toHaveAttribute("data-path-state", "ready");
-  await expect(page.getByTestId("agents-wire-claude-code")).toHaveAttribute("data-wire", "dashed");
-  await expect(page.getByTestId("agents-folder-reach")).toHaveAttribute("data-count", "0");
-});
-
