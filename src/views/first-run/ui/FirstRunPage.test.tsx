@@ -39,7 +39,7 @@ const tauriFsMocks = vi.hoisted(() => ({
   })),
   pickTauriVaultDirectory: vi.fn(async () => null as { name: string } | null),
   getTauriVaultRootPath: vi.fn(() => null as string | null),
-  tauriVaultPathExists: vi.fn(async () => true),
+  tauriVaultPathExists: vi.fn(async (_path: string) => true),
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauriFsMocks);
