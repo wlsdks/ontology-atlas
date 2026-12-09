@@ -350,8 +350,15 @@
       "calledBy": "누가 부르나",
       "file": "부르는 파일"
     },
+    "chainUnchecked": "Atlas가 확인할 수 없어요. 명령이거나 이 저장소 밖의 경로예요.",
     "configHitMissing": "{line}번째 줄이 없는 파일을 불러요",
     "configHitNamed": "{line}번째 줄이 이 스크립트를 불러요",
+    "configReformatted": "한 줄로 된 파일을 나눠서 보여 줘요",
+    "configLinesAbove": "위로 {count}줄 더 있어요",
+    "configLinesBelow": "아래로 {count}줄 더 있어요",
+    "askAgent": "에이전트에게 고쳐 달라고 하기",
+    "askAgentHookMissing": "훅 스크립트 {script} 파일이 없어요. {config} 파일의 {event} 항목이 이 줄에서 부르고 있어요: {line}. 스크립트를 되살리거나, 이 훅이 더는 필요 없다면 {config} 파일에서 그 항목을 지워 주세요.",
+    "askAgentCodexCap": "{path} 파일은 Codex가 세션을 시작할 때 읽는 파일이에요. 읽는 양의 합계({size})가 Codex 기본 한도 32 KiB를 넘어서 나머지가 잘려요. 내용을 줄이거나, 일부를 해당 코드 옆의 하위 AGENTS.md 파일로 옮겨 주세요.",
     "copyConfigPath": "설정 파일 경로 복사",
     "copyPath": "파일 경로 복사",
     "copied": "복사했어요",
@@ -377,6 +384,8 @@
       "gitHooks": "커밋이나 푸시 때 Git이 실행해요",
       "workflows": "푸시한 뒤 CI에서 실행돼요"
     },
-    "problemCount": "문제 {count}개"
+    "problemCount": "문제 {count}개",
+    "marksSplit": "사본과 다른 파일 {count}개",
+    "marksEmpty": "빈 파일 {count}개"
   }
 }

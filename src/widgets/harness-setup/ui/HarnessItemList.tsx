@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { RowButton } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 
-import { fileMarkKind } from '../lib/file-marks';
+import { fileMarkKind, type ProblemKinds } from '../lib/file-marks';
 import type { SetupGroupId, SetupItem, SetupProblem, SetupSectionId } from '../model/harness-setup';
 import { HarnessFileMark } from './HarnessFileMarks';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
@@ -68,23 +68,25 @@ export function moveInPane(event: KeyboardEvent<HTMLElement>, onMove: (key: stri
   option.focus();
 }
 
-/** Long names lose their middle, so the folder's start and the file's own name both stay readable. */
+/**
+ * Long names lose their folder first, then the start of the file's own name, so the ending and the
+ * extension stay readable (`…-unsafe-git.sh`). The tail is cut at its start inside an isolated
+ * right-to-left box, which keeps the name's own order.
+ */
 function MiddleTruncated({ label, className }: { label: string; className: string }) {
-  const tail = middleTail(label);
+  const tail = fileNameOf(label);
   return (
     <span title={label} className={cn('flex min-w-0 font-mono', className)}>
-      <span className="min-w-0 truncate">{label.slice(0, label.length - tail.length)}</span>
-      <span className="shrink-0 whitespace-pre">{tail}</span>
+      <span className="min-w-0 shrink-[1000] truncate">{label.slice(0, label.length - tail.length)}</span>
+      <span dir="rtl" className="min-w-0 truncate whitespace-pre text-left">
+        <bdi dir="ltr">{tail}</bdi>
+      </span>
     </span>
   );
 }
 
-const MIDDLE_TAIL_MAX = 20;
-
-function middleTail(label: string): string {
-  const from = Math.max(0, label.length - MIDDLE_TAIL_MAX);
-  const separator = label.slice(from).search(/[/\-_.]/);
-  return separator < 0 ? label.slice(from) : label.slice(from + separator);
+function fileNameOf(label: string): string {
+  return label.slice(label.lastIndexOf('/') + 1);
 }
 
 export interface ItemOption {
@@ -107,12 +109,17 @@ function neutralStatus(item: SetupItem, t: TranslateFn): string[] {
     .map((tag) => tagText(tag, item, t).text);
 }
 
-function WarningBadge({ item, t }: { item: SetupItem; t: TranslateFn }) {
+/** The row's one warning: the problem the model found, else a warning status of the item. */
+function warningOf(item: SetupItem, problemKinds: ProblemKinds, t: TranslateFn): { key: string; text: string } | null {
+  if (problemKinds.get(item.key) === 'codex-cap') return { key: 'cap', text: t('capOver') };
   const warning = statusTags(item).find((tag) => tag.warning);
-  if (!warning) return null;
+  return warning ? { key: warning.key, text: tagText(warning, item, t).text } : null;
+}
+
+function WarningBadge({ warning }: { warning: { key: string; text: string } }) {
   return (
     <span data-harness-status={warning.key} className={badgeClass({ shape: 'tag', className: cn('shrink-0 whitespace-nowrap', WARNING_BADGE) })}>
-      {tagText(warning, item, t).text}
+      {warning.text}
     </span>
   );
 }
@@ -121,7 +128,7 @@ interface ListProps {
   labelledBy: string;
   options: readonly ItemOption[];
   selectedKey: string | null;
-  problemKeys: ReadonlySet<string>;
+  problemKinds: ProblemKinds;
   showTools: boolean;
   showMarks: boolean;
   onSelect: (key: string) => void;
@@ -132,13 +139,14 @@ interface ListProps {
  * The selected category's items: a mark, the name, the warning or the size, and under it the event,
  * the tools that read it and its other statuses. Rows of one height, staggered in as the list arrives.
  */
-export function HarnessItemList({ labelledBy, options, selectedKey, problemKeys, showTools, showMarks, onSelect, t }: ListProps) {
+export function HarnessItemList({ labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
   return (
     <ul role="listbox" aria-labelledby={labelledBy} className="flex flex-col gap-0.5">
       {options.map((option, index) => {
         const { item, parent } = option;
         const selected = item.key === selectedKey;
         const neutral = neutralStatus(item, t);
+        const warning = warningOf(item, problemKinds, t);
         return (
           <li
             role="none"
@@ -152,7 +160,7 @@ export function HarnessItemList({ labelledBy, options, selectedKey, problemKeys,
               tabIndex={selected ? 0 : -1}
               data-option-key={item.key}
               data-harness-item={item.key}
-              data-harness-problem-item={problemKeys.has(item.key) || undefined}
+              data-harness-problem-item={problemKinds.has(item.key) || undefined}
               active={selected}
               hoverSurface="lift"
               size="md"
@@ -162,14 +170,14 @@ export function HarnessItemList({ labelledBy, options, selectedKey, problemKeys,
                 parent && 'pl-7',
               )}
             >
-              <HarnessFileMark kind={fileMarkKind(item, problemKeys)} strong={selected} />
+              <HarnessFileMark kind={fileMarkKind(item, problemKinds)} strong={selected} />
               <MiddleTruncated
                 label={optionLabel(option)}
                 className={cn('text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
               />
               <span className="flex justify-end">
-                <WarningBadge item={item} t={t} />
-                {!statusTags(item).some((tag) => tag.warning) && item.bytes !== null ? (
+                {warning ? <WarningBadge warning={warning} /> : null}
+                {!warning && item.bytes !== null ? (
                   <span className={cn(COUNT, 'font-mono')}>{formatBytes(item.bytes)}</span>
                 ) : null}
               </span>
@@ -188,9 +196,9 @@ export function HarnessItemList({ labelledBy, options, selectedKey, problemKeys,
 }
 
 /** What one stage row says after its name: the warning, else its size and first neutral status. */
-function stageCaption(item: SetupItem, t: TranslateFn): string {
-  const warning = statusTags(item).find((tag) => tag.warning);
-  if (warning) return tagText(warning, item, t).text;
+function stageCaption(item: SetupItem, problemKinds: ProblemKinds, t: TranslateFn): string {
+  const warning = warningOf(item, problemKinds, t);
+  if (warning) return warning.text;
   const parts: string[] = [];
   if (item.bytes !== null) parts.push(formatBytes(item.bytes));
   else if (item.declaration && item.repositoryWide) parts.push(item.declaration);
@@ -203,13 +211,13 @@ function stageCaption(item: SetupItem, t: TranslateFn): string {
  * One category's items as they stand under their stage when the window is wide: a mark, the name and
  * one short caption per row, each selectable on its own.
  */
-export function HarnessStageItemRows({ labelledBy, options, selectedKey, problemKeys, showTools, showMarks, onSelect, t }: ListProps) {
+export function HarnessStageItemRows({ labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
   return (
     <ul role="listbox" aria-labelledby={labelledBy} className="flex flex-col gap-0.5">
       {options.map((option) => {
         const { item, parent } = option;
         const selected = item.key === selectedKey;
-        const caption = stageCaption(item, t);
+        const caption = stageCaption(item, problemKinds, t);
         return (
           <li role="none" key={item.key}>
             <RowButton
@@ -218,14 +226,14 @@ export function HarnessStageItemRows({ labelledBy, options, selectedKey, problem
               tabIndex={selected ? 0 : -1}
               data-option-key={item.key}
               data-harness-item={item.key}
-              data-harness-problem-item={problemKeys.has(item.key) || undefined}
+              data-harness-problem-item={problemKinds.has(item.key) || undefined}
               active={selected}
               hoverSurface="lift"
               size="sm"
               onClick={() => onSelect(item.key)}
               className={cn('grid w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] items-center gap-2.5', parent && 'pl-7')}
             >
-              <HarnessFileMark kind={fileMarkKind(item, problemKeys)} strong={selected} />
+              <HarnessFileMark kind={fileMarkKind(item, problemKinds)} strong={selected} />
               <MiddleTruncated
                 label={optionLabel(option)}
                 className={cn('text-label', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}

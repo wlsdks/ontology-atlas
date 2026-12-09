@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
+import type { ProblemKinds } from '../lib/file-marks';
 import { STAGE_CELL_COLUMNS } from '../lib/loop-layout';
 import type { SetupProblem } from '../model/harness-setup';
 import type { SetupArea } from './HarnessItemList';
@@ -37,7 +38,7 @@ export function HarnessStage({
   area,
   compact,
   selectedKey,
-  problemKeys,
+  problemKinds,
   lead,
   onSelect,
   onShowProblem,
@@ -46,7 +47,7 @@ export function HarnessStage({
   area: SetupArea;
   compact: boolean;
   selectedKey: string | null;
-  problemKeys: ReadonlySet<string>;
+  problemKinds: ProblemKinds;
   /** Drawn above the cells, across them: Context's session-start meters. */
   lead?: ReactNode;
   onSelect: (key: string) => void;
@@ -113,7 +114,7 @@ export function HarnessStage({
           <HarnessStageCell
             key={category.key}
             category={category}
-            problemKeys={problemKeys}
+            problemKinds={problemKinds}
             selected={category.key === selectedKey}
             focusable={category.key === selectedKey}
             compact={compact}

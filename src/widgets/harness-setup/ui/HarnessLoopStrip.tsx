@@ -2,6 +2,7 @@ import { Fragment, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
+import type { ProblemKinds } from '../lib/file-marks';
 import { LOOP_COLUMNS, type LoopTier } from '../lib/loop-layout';
 import type { SetupSectionId } from '../model/harness-setup';
 import type { SetupArea } from './HarnessItemList';
@@ -28,7 +29,7 @@ export function HarnessLoopStrip({
   areas,
   tier,
   selectedKey,
-  problemKeys,
+  problemKinds,
   contextLead,
   onSelect,
   onShowProblem,
@@ -38,7 +39,7 @@ export function HarnessLoopStrip({
   areas: readonly SetupArea[];
   tier: LoopTier;
   selectedKey: string | null;
-  problemKeys: ReadonlySet<string>;
+  problemKinds: ProblemKinds;
   contextLead: ReactNode;
   onSelect: (key: string) => void;
   onShowProblem: (stage: SetupSectionId) => void;
@@ -61,7 +62,7 @@ export function HarnessLoopStrip({
               area={area}
               compact={tier === 'compact'}
               selectedKey={selectedKey}
-              problemKeys={problemKeys}
+              problemKinds={problemKinds}
               lead={area.id === 'context' ? contextLead : null}
               onSelect={onSelect}
               onShowProblem={() => onShowProblem(area.id)}

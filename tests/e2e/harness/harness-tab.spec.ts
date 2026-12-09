@@ -59,7 +59,11 @@ test.describe("harness tab", () => {
       await expect(detail).toHaveAttribute("data-harness-item", /block-npm-publish\.sh$/);
       await expect(detail.locator('[data-harness-status="missing"]')).toBeVisible();
       await expect(detail).toContainText("PreToolUse");
-      await expect(detail.locator("[data-harness-config-hit]")).toContainText(".claude/hooks/block-npm-publish.sh");
+      const hit = detail.locator("[data-harness-config-hit]");
+      await expect(hit).toContainText(".claude/hooks/block-npm-publish.sh");
+      // The calling line as numbered on disk: line 23 of the indented settings file.
+      await expect(hit).toHaveAttribute("data-harness-config-line", "23");
+      await expect(detail.getByTestId("harness-config-preview").locator("figcaption")).toContainText("23");
     });
 
     await test.step("choosing a category lists its items and shows the first one", async () => {

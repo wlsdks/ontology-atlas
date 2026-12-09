@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS, guideCitation, type AgentTool, type HarnessReport } from '@/entities/agent-files';
@@ -11,7 +11,8 @@ import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { Button } from '@/shared/ui';
 
 import { causeChain } from '../lib/cause-chain';
-import { prettyConfig } from '../lib/pretty-config';
+import { fixRequestOf, type FixRequest } from '../lib/fix-request';
+import { configPreview } from '../lib/config-preview';
 import type { SetupItem, SetupProblem } from '../model/harness-setup';
 import { HarnessCauseChain } from './HarnessCauseChain';
 import { HarnessConfigPreview } from './HarnessConfigPreview';
@@ -184,12 +185,38 @@ function copyTarget(path: string): string {
   return anchor < 0 ? path : path.slice(0, anchor);
 }
 
-/** The detail's one row of actions: copy the path the fix starts from, and which tools read it. */
-function DetailActions({ path, label, tools, t }: { path: string; label: string; tools: readonly AgentTool[]; t: TranslateFn }) {
+function fixRequestText(request: FixRequest, t: TranslateFn): string {
+  return request.kind === 'hook-missing'
+    ? t('loop.askAgentHookMissing', { script: request.script, config: request.config, event: request.event, line: request.line })
+    : t('loop.askAgentCodexCap', { path: request.path, size: formatBytes(request.bytes) });
+}
+
+/** The fix request leads when there is one; copying the path then steps back to a quiet button. */
+function DetailActions({
+  path,
+  label,
+  tools,
+  fix,
+  onAskAgent,
+  t,
+}: {
+  path: string;
+  label: string;
+  tools: readonly AgentTool[];
+  fix: FixRequest | null;
+  onAskAgent: ((prompt: string) => void) | null;
+  t: TranslateFn;
+}) {
   const { state, copy } = useCopyFeedback();
+  const asks = fix !== null && onAskAgent !== null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Button variant="outline" size="sm" data-testid="harness-copy-path" onClick={() => void copy(path)}>
+      {asks ? (
+        <Button variant="outline" size="sm" data-testid="harness-ask-agent" onClick={() => onAskAgent(fixRequestText(fix, t))}>
+          {t('loop.askAgent')}
+        </Button>
+      ) : null}
+      <Button variant={asks ? 'ghost' : 'outline'} size="sm" data-testid="harness-copy-path" onClick={() => void copy(path)}>
         {state === 'copied' ? t('loop.copied') : state === 'failed' ? t('loop.copyFailed') : label}
       </Button>
       {tools.length > 0 ? (
@@ -223,6 +250,7 @@ export function SetupItemDetail({
   showVendorMarks = true,
   wrap = false,
   fillHeight = false,
+  onAskAgent = null,
   t,
 }: {
   item: SetupItem;
@@ -233,6 +261,8 @@ export function SetupItemDetail({
   showVendorMarks?: boolean;
   wrap?: boolean;
   fillHeight?: boolean;
+  /** Fills the agent conversation's input box with a fix request; null where no agent is ready. */
+  onAskAgent?: ((prompt: string) => void) | null;
   t: TranslateFn;
 }) {
   const capped = item.ruleId === 'agents-md' || item.ruleId === 'nested-agents-md';
@@ -240,7 +270,11 @@ export function SetupItemDetail({
   const missing = item.hookStatus === 'missing';
   const consequence = consequenceOf(problem, t);
   const configText = chain && item.namedBy ? report.contents.get(item.namedBy) : undefined;
-  const preview = chain && item.namedBy && configText !== undefined ? prettyConfig(item.namedBy, configText, item.label) : null;
+  const { namedBy, label, events, hookStatus } = item;
+  const preview = useMemo(
+    () => (chain && namedBy && configText !== undefined ? configPreview(namedBy, configText, { label, events, hookStatus }) : null),
+    [chain, namedBy, configText, label, events, hookStatus],
+  );
   /* A hook's config shows above; below it, the script itself when the disk has it. */
   const shown = item.hasContent ? item.path : !chain && item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
   const sides = item.pairPaths ?? (shown ? [shown] : null);
@@ -265,6 +299,11 @@ export function SetupItemDetail({
       {chain ? (
         <>
           <HarnessCauseChain chain={chain} t={t} />
+          {chain.links[1] === 'unchecked' ? (
+            <p data-harness-chain-unchecked className="-mt-2 text-pretty text-label text-[color:var(--color-text-tertiary)]">
+              {t('loop.chainUnchecked')}
+            </p>
+          ) : null}
           {missing ? null : <StatusHints item={item} t={t} />}
         </>
       ) : (
@@ -302,6 +341,8 @@ export function SetupItemDetail({
         path={copyTarget(chain && item.namedBy ? item.namedBy : item.path)}
         label={t(chain ? 'loop.copyConfigPath' : 'loop.copyPath')}
         tools={chain ? item.tools : []}
+        fix={fixRequestOf(item, problem, preview)}
+        onAskAgent={onAskAgent}
         t={t}
       />
       {preview && item.namedBy ? <HarnessConfigPreview path={item.namedBy} preview={preview} missing={missing} wrap={wrap} fill={fills} t={t} /> : null}

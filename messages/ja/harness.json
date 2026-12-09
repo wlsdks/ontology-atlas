@@ -350,8 +350,15 @@
       "calledBy": "呼び出す設定",
       "file": "呼び出すファイル"
     },
+    "chainUnchecked": "Atlasでは確認できません。コマンドか、このリポジトリの外のパスです。",
     "configHitMissing": "{line}行目が存在しないファイルを呼び出しています",
     "configHitNamed": "{line}行目がこのスクリプトを呼び出しています",
+    "configReformatted": "1行のファイルを分けて表示しています",
+    "configLinesAbove": "上にあと{count}行",
+    "configLinesBelow": "下にあと{count}行",
+    "askAgent": "エージェントに修正を頼む",
+    "askAgentHookMissing": "フックスクリプト{script}がありません。{config}の{event}が次の行で呼び出しています：{line}。スクリプトを戻すか、このフックが不要なら{config}からその項目を削除してください。",
+    "askAgentCodexCap": "{path}は、Codexがセッション開始時に読むファイルです。読む量の合計（{size}）がCodexの既定の上限32 KiBを超えているため、残りは切り捨てられます。内容を短くするか、一部を対象のコードのそばにある下位のAGENTS.mdに移してください。",
     "copyConfigPath": "設定ファイルのパスをコピー",
     "copyPath": "ファイルのパスをコピー",
     "copied": "コピーしました",
@@ -377,6 +384,8 @@
       "gitHooks": "コミットやプッシュのときにGitが実行します",
       "workflows": "プッシュ後にCIで実行されます"
     },
-    "problemCount": "問題{count}件"
+    "problemCount": "問題{count}件",
+    "marksSplit": "コピーと異なるファイル{count}件",
+    "marksEmpty": "空のファイル{count}件"
   }
 }

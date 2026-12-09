@@ -2,6 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
+import type { ProblemKinds } from '../lib/file-marks';
 import { LOOP_COLUMNS } from '../lib/loop-layout';
 import { categorySize, HarnessStageItemRows, optionsOf, type SetupArea, type SetupCategory } from './HarnessItemList';
 import type { TranslateFn } from './harness-setup-item';
@@ -14,7 +15,7 @@ import type { TranslateFn } from './harness-setup-item';
 export function HarnessStageItems({
   areas,
   selectedItemKey,
-  problemKeys,
+  problemKinds,
   showTools,
   showMarks,
   onSelectItem,
@@ -24,7 +25,7 @@ export function HarnessStageItems({
 }: {
   areas: readonly SetupArea[];
   selectedItemKey: string | null;
-  problemKeys: ReadonlySet<string>;
+  problemKinds: ProblemKinds;
   showTools: boolean;
   showMarks: boolean;
   onSelectItem: (category: SetupCategory, itemKey: string) => void;
@@ -65,7 +66,7 @@ export function HarnessStageItems({
                       labelledBy={headingId}
                       options={optionsOf(category.items)}
                       selectedKey={selectedItemKey}
-                      problemKeys={problemKeys}
+                      problemKinds={problemKinds}
                       showTools={showTools}
                       showMarks={showMarks}
                       onSelect={(key) => onSelectItem(category, key)}

@@ -56,7 +56,7 @@ afterEach(() => {
 
 const itemsTitle = () => document.getElementById('harness-items-title')?.textContent ?? '';
 
-function renderView(props: { initialCategory?: string; reveal?: boolean }) {
+function renderView(props: { initialCategory?: string; reveal?: boolean; onAskAgent?: (prompt: string) => void }) {
   return render(
     <IntlProvider locale="ko" messages={koMessages}>
       <HarnessSetupView report={report} sourceRoot="~/repo" {...props} />
@@ -106,7 +106,30 @@ describe('HarnessSetupView', () => {
   it('marks the config line that calls a missing script', () => {
     renderView({});
     const hit = document.querySelector('[data-harness-config-hit="missing"]');
-    expect(hit?.textContent).toContain('.claude/hooks/gone.sh');
+    expect(hit?.textContent).toBe(`${' '.repeat(12)}"command": ".claude/hooks/gone.sh"`);
+    /* The fixture's settings file is one line: split to be read, so no line number claims the disk. */
+    expect(hit?.hasAttribute('data-harness-config-line')).toBe(false);
+    expect(screen.getByTestId('harness-config-preview')).toHaveAttribute('data-harness-config-reformatted', 'true');
     expect(document.querySelector('[data-harness-chain-link="broken"]')).not.toBeNull();
+  });
+
+  it('offers the fix request only on a problem and only when an agent can take it, as a draft prompt', () => {
+    const ask = vi.fn();
+    const { unmount } = renderView({ onAskAgent: ask });
+    fireEvent.click(screen.getByTestId('harness-ask-agent'));
+    expect(ask).toHaveBeenCalledTimes(1);
+    const [prompt] = ask.mock.calls[0]! as [string];
+    expect(prompt).toContain('.claude/hooks/gone.sh');
+    expect(prompt).toContain('.claude/settings.json');
+    unmount();
+
+    renderView({ initialCategory: 'context:instructions', onAskAgent: ask });
+    expect(screen.queryByTestId('harness-ask-agent')).toBeNull();
+  });
+
+  it('draws no fix request without an agent', () => {
+    renderView({});
+    expect(screen.queryByTestId('harness-ask-agent')).toBeNull();
+    expect(screen.getByTestId('harness-copy-path')).toBeVisible();
   });
 });

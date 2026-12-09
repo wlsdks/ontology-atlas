@@ -350,8 +350,15 @@
       "calledBy": "Called by",
       "file": "File it calls"
     },
+    "chainUnchecked": "Atlas can't check this one: it is a command, or a path outside this repository.",
     "configHitMissing": "Line {line} calls a missing file",
     "configHitNamed": "Line {line} calls this script",
+    "configReformatted": "Split from one line to be read",
+    "configLinesAbove": "{count, plural, one {# line above} other {# lines above}}",
+    "configLinesBelow": "{count, plural, one {# line below} other {# lines below}}",
+    "askAgent": "Ask an agent to fix this",
+    "askAgentHookMissing": "The hook script {script} is missing. {config} calls it on {event} in this line: {line}. Restore the script, or remove that entry from {config} if the hook is no longer wanted.",
+    "askAgentCodexCap": "{path} is part of what Codex reads at session start. Together that is {size}, over Codex's default 32 KiB limit, so the rest is cut off. Shorten it, or move parts into nested AGENTS.md files beside the code they cover.",
     "copyConfigPath": "Copy config path",
     "copyPath": "Copy file path",
     "copied": "Copied",
@@ -377,6 +384,8 @@
       "gitHooks": "run by Git on commit or push",
       "workflows": "run in CI after a push"
     },
-    "problemCount": "{count, plural, one {# problem} other {# problems}}"
+    "problemCount": "{count, plural, one {# problem} other {# problems}}",
+    "marksSplit": "{count, plural, one {# differs from its copy} other {# differ from their copies}}",
+    "marksEmpty": "{count, plural, one {# empty file} other {# empty files}}"
   }
 }

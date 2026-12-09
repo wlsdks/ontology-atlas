@@ -255,7 +255,8 @@ const SOURCE_FILES: Record<string, string> = {
         },
       ],
     },
-  }),
+    // Indented as a person keeps it, so the detail's line numbers are the file's own.
+  }, null, 2),
   ".codex/hooks.json": JSON.stringify({
     hooks: {
       PreToolUse: [

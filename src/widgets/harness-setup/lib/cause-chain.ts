@@ -2,7 +2,9 @@ import type { SetupItem } from '../model/harness-setup';
 
 /**
  * How a hook reaches its script: the event that fires it, the config that names it, the script it
- * calls. Only a script the disk lacks breaks the last link; the chain draws that link dashed.
+ * calls. Only a script the disk lacks breaks the last link; the chain draws that link dashed. A
+ * command that runs no script inside the repository (a plain command, an absolute path, a path
+ * through `..`) is never read, so its last link is `unchecked`, drawn dotted and neutral.
  */
 export type CauseRole = 'when' | 'calledBy' | 'file';
 
@@ -13,10 +15,12 @@ export interface CauseNode {
   broken: boolean;
 }
 
+export type CauseLink = 'whole' | 'broken' | 'unchecked';
+
 export interface CauseChain {
   nodes: readonly [CauseNode, CauseNode, CauseNode];
-  /** Index of the broken link: 0 joins `when` to `calledBy`, 1 joins `calledBy` to `file`. */
-  brokenLink: 0 | 1 | null;
+  /** `when` to `calledBy`, then `calledBy` to `file`. */
+  links: readonly [CauseLink, CauseLink];
 }
 
 type ChainedItem = Pick<SetupItem, 'label' | 'events' | 'namedBy' | 'hookStatus'>;
@@ -31,6 +35,6 @@ export function causeChain(item: ChainedItem): CauseChain | null {
       { role: 'calledBy', value: item.namedBy, broken: false },
       { role: 'file', value: item.label, broken },
     ],
-    brokenLink: broken ? 1 : null,
+    links: ['whole', broken ? 'broken' : item.hookStatus === 'unresolved' ? 'unchecked' : 'whole'],
   };
 }

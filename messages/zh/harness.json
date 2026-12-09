@@ -350,8 +350,15 @@
       "calledBy": "谁调用",
       "file": "调用的文件"
     },
+    "chainUnchecked": "Atlas 无法检查：这是一条命令，或是这个仓库之外的路径。",
     "configHitMissing": "第 {line} 行调用了不存在的文件",
     "configHitNamed": "第 {line} 行调用了这个脚本",
+    "configReformatted": "单行文件已拆分显示",
+    "configLinesAbove": "上方还有 {count} 行",
+    "configLinesBelow": "下方还有 {count} 行",
+    "askAgent": "请代理修复",
+    "askAgentHookMissing": "钩子脚本 {script} 不存在。{config} 的 {event} 在这一行调用它：{line}。请恢复该脚本；如果不再需要这个钩子，请从 {config} 中删除这一项。",
+    "askAgentCodexCap": "{path} 是 Codex 在会话开始时读取的文件。读取总量（{size}）超过了 Codex 默认的 32 KiB 上限，超出部分会被截断。请精简内容，或把部分内容移到相关代码旁的下级 AGENTS.md 中。",
     "copyConfigPath": "复制配置文件路径",
     "copyPath": "复制文件路径",
     "copied": "已复制",
@@ -377,6 +384,8 @@
       "gitHooks": "提交或推送时由 Git 运行",
       "workflows": "推送后在 CI 中运行"
     },
-    "problemCount": "{count} 个问题"
+    "problemCount": "{count} 个问题",
+    "marksSplit": "{count} 个文件与副本不同",
+    "marksEmpty": "{count} 个空文件"
   }
 }

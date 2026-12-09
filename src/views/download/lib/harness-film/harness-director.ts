@@ -11,6 +11,7 @@ import {
   POINTER_IN,
   POINTER_OUT,
   PRESSES,
+  PRESS_LEAD,
   SCAN_MS,
   SCAN_OUT,
   SCRIM_ALPHA,
@@ -64,6 +65,8 @@ const DIP_MS = 90;
 const POINTER_FADE = 120;
 /** No element on screen moves more than this between two 60fps frames. */
 const FRAME_STEP_MAX = 22;
+/* Before the pointer sets off: the swapped-in list (CROSS_IN) has risen by then. */
+const LIST_SCROLL_LEAD = 100;
 const EASE_PEAK = 2.3;
 
 interface Track {
@@ -117,7 +120,8 @@ export function createHarnessDirector(host: DirectorHost): Director {
   const sceneElements = {
     scan: () => pick<HTMLElement>(root, '[data-film-scan]'),
     setup: () => pick<HTMLElement>(root, '[data-testid="harness-setup"]'),
-    problem: () => pick<HTMLElement>(root, '[data-testid="harness-problems"]'),
+    /* The problem badge on its stage: the filter that hides the problem takes it away. */
+    problem: () => pick<HTMLElement>(root, '[data-harness-problem]'),
     pane1: () => pick<HTMLElement>(root, '[data-testid="harness-categories"]'),
     pane2: () => pick<HTMLElement>(root, '[data-testid="harness-items"]'),
     pane3: () => pick<HTMLElement>(root, '[data-testid="harness-detail-pane"]'),
@@ -202,10 +206,30 @@ export function createHarnessDirector(host: DirectorHost): Director {
     pointer.style.transform = `translate(${p.x - 1.5}px, ${p.y - 1.5}px) scale(${scale})`;
   }
 
+  /**
+   * Scrolls the item list so a row below its fold stands inside it by the time the pointer arrives,
+   * as the category list is scrolled to its row on arrival; returns how far the row rises.
+   */
+  function revealInList(node: HTMLElement, start: number, end: number): number {
+    const pane = sceneElements.pane2();
+    if (!pane || !pane.contains(node)) return 0;
+    const from = pane.scrollTop;
+    const paneBox = local(pane);
+    const rowBox = local(node);
+    const to = Math.min(pane.scrollHeight - pane.clientHeight, Math.max(0, from + rowBox.y + rowBox.h - (paneBox.y + paneBox.h - 16)));
+    if (to <= from) return 0;
+    stepper(start, Math.max(0, end - start), (k) => {
+      pane.scrollTop = from + (to - from) * cosine(k);
+    });
+    return to - from;
+  }
+
   function aimAt(i: number, from: Point, earliest: number) {
     const node = target(PRESSES[i]!.target);
     if (!node) return;
     const to = aim(node);
+    /* The scroll starts once the press before has swapped the list in, and ends as the pointer lands. */
+    to.y -= revealInList(node, earliest - LIST_SCROLL_LEAD, PRESSES[i]!.at - PRESS_LEAD);
     const px = Math.hypot(to.x - from.x, to.y - from.y);
     const [t0, t1] = travelWindow(i, px, earliest);
     /* Cosine travel peaks at pi/2 of its mean speed; keep that under the frame step on screen. */
@@ -305,7 +329,7 @@ export function createHarnessDirector(host: DirectorHost): Director {
       pane3: pane3.querySelector('[data-harness-item]')?.getAttribute('data-harness-item') ?? '',
     };
 
-    /* The problem row leaving or returning moves the pane grid; it returns once the grid has moved. */
+    /* The problem badge leaving or returning; the grid moves only if that changed its rows. */
     const dy = before.grid.y - after.grid.y;
     if (Math.abs(dy) > 0.5) animate(gridNode, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], T, MOVE, EASE);
     if (before.problem && !after.problem) fadeOutClone(before.problem.node, before.problem.box, T);
@@ -462,7 +486,6 @@ export function createHarnessDirector(host: DirectorHost): Director {
           if (node) animate(node, [{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: 'none' }], start, dur, EASE);
         };
         fadeRise(lead(), ARRIVE.lead, ARRIVE.fade, 0);
-        fadeRise(sceneElements.problem(), ARRIVE.lead, ARRIVE.fade, 0);
         const gridNode = grid();
         /* Linear and a little longer than the panes' own rise, so the two fades together stay gentle. */
         if (gridNode) animate(gridNode, [{ opacity: 0 }, { opacity: 1 }], ARRIVE.lead, ARRIVE.rise, 'linear');

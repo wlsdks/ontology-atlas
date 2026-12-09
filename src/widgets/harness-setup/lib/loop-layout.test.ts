@@ -11,6 +11,12 @@ describe('loop layout', () => {
     expect(loopTier(1368, 32)).toBe('stack');
   });
 
+  it('changes composition exactly at 45, 72 and 115 rem', () => {
+    expect([loopTier(719, 16), loopTier(720, 16)]).toEqual(['stack', 'compact']);
+    expect([loopTier(1151, 16), loopTier(1152, 16)]).toEqual(['compact', 'regular']);
+    expect([loopTier(1839, 16), loopTier(1840, 16)]).toEqual(['regular', 'wide']);
+  });
+
   it('folds the tool filter only when narrow and only past one hidden tool', () => {
     const tools = ['claude-code', 'codex', 'cursor', 'gemini'];
     expect(splitToolFilter(tools, 'compact')).toEqual({ shown: ['claude-code', 'codex'], folded: ['cursor', 'gemini'] });

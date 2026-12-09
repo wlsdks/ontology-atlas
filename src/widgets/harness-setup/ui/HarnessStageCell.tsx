@@ -1,7 +1,7 @@
 import { cn } from '@/shared/lib/cn';
 import { CONTROL_DISABLED_CLASS } from '@/shared/ui/control-class';
 
-import { fileMarks } from '../lib/file-marks';
+import { fileMarks, markCounts, type ProblemKinds } from '../lib/file-marks';
 import type { PermissionCounts } from '../model/harness-setup';
 import { HarnessFileMarks } from './HarnessFileMarks';
 import { categorySize, type SetupCategory } from './HarnessItemList';
@@ -17,6 +17,17 @@ function permissionTotals(category: SetupCategory): PermissionCounts | null {
   return lists.reduce((sum, counts) => ({ allow: sum.allow + counts.allow, ask: sum.ask + counts.ask, deny: sum.deny + counts.deny }));
 }
 
+/** What the marks show, in words: problems, copies that differ, empty files. */
+function CellCounts({ category, problemKinds, t }: { category: SetupCategory; problemKinds: ProblemKinds; t: TranslateFn }) {
+  const { split, empty } = markCounts(category.items, problemKinds);
+  const parts = [
+    category.problems > 0 ? t('loop.problemCount', { count: category.problems }) : null,
+    split > 0 ? t('loop.marksSplit', { count: split }) : null,
+    empty > 0 ? t('loop.marksEmpty', { count: empty }) : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? <span className="sr-only">{parts.join(', ')}</span> : null;
+}
+
 /**
  * One category of a stage: its name, its count, and a mark per item (permission rules draw their
  * three lists as one bar instead). A category with nothing in it keeps its place, dashed, so the
@@ -24,7 +35,7 @@ function permissionTotals(category: SetupCategory): PermissionCounts | null {
  */
 export function HarnessStageCell({
   category,
-  problemKeys,
+  problemKinds,
   selected,
   focusable,
   compact,
@@ -32,7 +43,7 @@ export function HarnessStageCell({
   t,
 }: {
   category: SetupCategory;
-  problemKeys: ReadonlySet<string>;
+  problemKinds: ProblemKinds;
   selected: boolean;
   focusable: boolean;
   compact: boolean;
@@ -86,15 +97,15 @@ export function HarnessStageCell({
         >
           {size}
         </span>
-        {category.problems > 0 ? <span className="sr-only">{t('loop.problemCount', { count: category.problems })}</span> : null}
+        <CellCounts category={category} problemKinds={problemKinds} t={t} />
         <span className="col-span-2 flex min-w-0 flex-col gap-1.5">
           {permissions ? (
             <HarnessPermissionBar counts={permissions} hideZero={compact} t={t} />
           ) : (
             <HarnessFileMarks
-              marks={fileMarks(category.items, problemKeys, category.count ?? category.items.length)}
+              marks={fileMarks(category.items, problemKinds, category.count ?? category.items.length)}
               strong={selected}
-              missingTitle={t('hookMissing')}
+              titles={{ missing: t('hookMissing'), over: t('capOver') }}
             />
           )}
         </span>

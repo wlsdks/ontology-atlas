@@ -22,6 +22,8 @@ import {
   WhereSettingsDialog,
   type WhereSettingsRequest,
 } from '@/widgets/harness-scopes';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { ArchitecturePage } from './ArchitecturePage';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
@@ -75,6 +77,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     reloadNonce,
   );
   const scopes = scopesRead.state.status === 'ready' ? scopesRead.state.scopes : null;
+  const askAgent = useHarnessFixDraft(localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null);
   const [whereRequest, setWhereRequest] = useState<WhereSettingsRequest | null>(null);
   const draftSource = useMemo(() => {
     if (reportState.status !== 'ready' || reportState.report.topLevelFolders.length === 0) return null;
@@ -183,6 +186,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
                   scopes={scopes}
                   scopesReading={scopesRead.state.status === 'reading'}
                   onExplainScope={(tool, row) => setWhereRequest({ tool, kind: 'hooks', row })}
+                  onAskAgent={askAgent}
                 />
               </div>
             ) : reportState.status === 'loading' ? (

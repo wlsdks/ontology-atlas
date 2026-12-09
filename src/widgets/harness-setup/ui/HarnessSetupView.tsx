@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib/cn';
 import { Chip, EmptyState } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import type { ProblemKinds } from '../lib/file-marks';
 import { loopTier, WORK_COLUMNS, type LoopTier } from '../lib/loop-layout';
 import {
   buildHarnessSetup,
@@ -154,6 +155,7 @@ export function HarnessSetupView({
   scopes = null,
   scopesReading = false,
   onExplainScope,
+  onAskAgent = null,
 }: {
   report: HarnessReport;
   sourceRoot: string;
@@ -165,6 +167,8 @@ export function HarnessSetupView({
   /** The first read of the other settings files is still running. */
   scopesReading?: boolean;
   onExplainScope?: ExplainScope;
+  /** Drafts a fix request in the agent conversation, never sending it; null where no agent is ready. */
+  onAskAgent?: ((prompt: string) => void) | null;
 }) {
   const t = useTranslations('harness');
   const [filter, setFilter] = useState<ToolFilter>(null);
@@ -187,7 +191,10 @@ export function HarnessSetupView({
   const tier = useLoopTier(slot);
   const wide = tier === 'wide';
 
-  const problemKeys = useMemo(() => new Set(setup.problems.map((problem) => problem.itemKey)), [setup.problems]);
+  const problemKinds = useMemo<ProblemKinds>(
+    () => new Map(setup.problems.map((problem) => [problem.itemKey, problem.kind])),
+    [setup.problems],
+  );
   const problemOf = (itemKey: string) => setup.problems.find((problem) => problem.itemKey === itemKey) ?? null;
   const scopeOptionsByKey = useMemo(
     () => new Map([...(scopeGroups?.values() ?? [])].flatMap((group) => scopeOptionsOf(group)).map((option) => [option.key, option])),
@@ -210,7 +217,7 @@ export function HarnessSetupView({
     ? (scopeOptions.find((option) => option.key === chosenItem) ??
       scopeOptions.find((option) => {
         const item = reportItemOf(option.file, option.hook);
-        return item !== null && problemKeys.has(item.key);
+        return item !== null && problemKinds.has(item.key);
       }) ??
       scopeOptions[0] ??
       null)
@@ -218,7 +225,7 @@ export function HarnessSetupView({
   const options = scopeGroup ? [] : optionsOf(category?.items ?? []);
   const selectedOption =
     options.find((option) => option.item.key === chosenItem) ??
-    options.find((option) => problemKeys.has(option.item.key)) ??
+    options.find((option) => problemKinds.has(option.item.key)) ??
     options[0] ??
     null;
   const selected = selectedOption?.item ?? null;
@@ -341,7 +348,7 @@ export function HarnessSetupView({
       areas={areas}
       tier={tier}
       selectedKey={category?.key ?? null}
-      problemKeys={problemKeys}
+      problemKinds={problemKinds}
       contextLead={<HarnessSessionLoad claudeBytes={all.claudeSessionBytes} codex={all.codexSession} filter={filter} t={t} />}
       onSelect={selectCategory}
       onShowProblem={showProblem}
@@ -389,7 +396,7 @@ export function HarnessSetupView({
               labelledBy={ITEMS_TITLE_ID}
               options={optionsOf(entry.items)}
               selectedKey={current ? (selected?.key ?? null) : null}
-              problemKeys={problemKeys}
+              problemKinds={problemKinds}
               showTools={filter === null}
               showMarks={showVendorMarks}
               onSelect={setChosenItem}
@@ -438,6 +445,7 @@ export function HarnessSetupView({
           showVendorMarks={showVendorMarks}
           wrap={wide}
           fillHeight={tier === 'compact' || tier === 'regular'}
+          onAskAgent={current ? onAskAgent : null}
           t={t}
         />
       </div>
@@ -472,7 +480,7 @@ export function HarnessSetupView({
               <HarnessStageItems
                 areas={areas}
                 selectedItemKey={selectedKey}
-                problemKeys={problemKeys}
+                problemKinds={problemKinds}
                 showTools={filter === null}
                 showMarks={showVendorMarks}
                 onSelectItem={(_, key) => selectItem(key)}

@@ -144,16 +144,32 @@ User, **Show another settings file** opens the native picker for a settings fold
 **The detail answers why, for a hook as a cause chain.** Its title is the path with its status
 badges; a problem adds one amber line of consequence (`harness.loop.consequenceMissing`). A hook
 then reads as three nodes in run order, When, Called by and File it calls (`HarnessCauseChain`,
-`harness.loop.chain.*`); a missing script makes the last link and node dashed amber. Below it, the
-config that calls the hook (`HarnessConfigPreview`): JSON re-indented to two spaces, TOML as written,
-with line numbers, the calling line marked (amber with an inset rule when the file is missing) and
-the code scrolled to centre it; the caption names the line (`harness.loop.configHitMissing`). Any
-other item reads as its facts: the path, the tools that read it (each claim cited where a tool's
-documentation was checked), the size, the status with its explanation as text and the declaring
-text for a script or workflow, then the content. A skill or subagent whose copies differ shows both
-side by side on shared rows (`HarnessDriftDiff`). One action row copies the path a fix starts from
+`harness.loop.chain.*`): a missing script makes the last link and node dashed amber, and a command
+that runs no script inside the repository (a plain command, an absolute path, a path through `..`),
+which the scan never reads, makes the last link dotted and neutral with one line saying Atlas cannot
+check it (`harness.loop.chainUnchecked`). Below it, the config that calls the hook
+(`HarnessConfigPreview`, `lib/config-preview.ts`). A file of several lines is shown as written, so
+its line numbers and the caption's line (`harness.loop.configHitMissing`) are the file's own; a
+one-line JSON file is split at its brackets and commas with every token kept as written, carries no
+line numbers and says so (`harness.loop.configReformatted`). The marked line is the `"command"`
+entry under the hook's own event whose command runs that script as the scan resolves it, never a
+permission rule or another event naming the same file. Invisible and bidirectional control
+characters are drawn as their code points, a line is cut past 2,000 characters, and at most 400
+lines around the marked one are drawn, the rest counted above and below. The code scrolls on its
+own, centred on that line. Any other item reads as its facts: the path, the tools that read it
+(each claim cited where a tool's documentation was checked), the size, the status with its
+explanation as text and the declaring text for a script or workflow, then the content. A skill or
+subagent whose copies differ shows both side by side on shared rows (`HarnessDriftDiff`).
+
+One action row ends the evidence. For an item holding a problem, while an agent the app can run is
+found, `harness.loop.askAgent` puts a fix request naming the script, its config, its event and the
+calling line (or the file and the size Codex reads) into the map conversation's input box and opens
+the map: a `draft` chat intent (`queueAgentChatIntent(…, 'draft')`) only fills the box, and nothing
+leaves until the person presses send. The row also copies the path a fix starts from
 (`harness.loop.copyConfigPath` for a hook, `harness.loop.copyPath` otherwise) and names the tools
-that read a hook. Setup writes nothing: the harness source stays read-only.
+that read a hook. Setup writes nothing: the harness source stays read-only. In the list an
+`AGENTS.md` over Codex's cap carries `harness.capOver` as its warning, and a cell says in words what
+its marks show (problems, copies that differ, empty files).
 
 **The wait screen is held back, never the read.** The scan reports each of its four passes (root
 guides, nested `AGENTS.md`, agent directories, hook configs) and fills a bar only where the
