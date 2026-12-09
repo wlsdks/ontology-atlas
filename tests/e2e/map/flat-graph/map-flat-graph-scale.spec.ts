@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import "../../atlas-map-probe";
 import { atlasSampleFiles, installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
+import { canvasBox, openDogfoodFlat, pressAt, readDial, settleSelection, tokenOf } from "./domain-star";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapSettled, waitForMapStill } from "../../settle";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
@@ -161,3 +162,83 @@ for (const source of ["dogfood", "storefront", "synth"] as const) {
     expect(discsOnTitles(dial)).toEqual([]);
   });
 }
+
+type Named = Map<string, DialProbe["texts"][number]["box"]>;
+
+/** Each capability the frame names, by id, with its name's box. */
+function capabilityNames(dial: DialProbe): Named {
+  const out: Named = new Map();
+  for (const t of dial.texts) if (t.role === "capability" && t.id !== null) out.set(t.id, t.box);
+  return out;
+}
+
+const overlaps = (a: { minX: number; maxX: number; minY: number; maxY: number }, b: { minX: number; maxX: number; minY: number; maxY: number }) =>
+  a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
+
+test("a name stays drawn while its capability stays in the free map: zooming in beside INDEX moves it off the panel, and the empty slot below INDEX hides none", async ({ page }) => {
+  test.setTimeout(240_000);
+  // At rest, a pan carries a named capability below INDEX: no panel stands there.
+  await openDogfoodFlat(page, { width: 1512, height: 900 }, false);
+  const canvas = await canvasBox(page);
+  const panel = (await page.getByTestId("topology-index-panel").boundingBox())!;
+  const index = { minX: panel.x - canvas.x, maxX: panel.x + panel.width - canvas.x, minY: panel.y - canvas.y, maxY: panel.y + panel.height - canvas.y };
+  expect(index.maxY, "INDEX ends above the canvas's foot, leaving its slot empty below").toBeLessThan(canvas.height - 160);
+  const discOf = (dial: DialProbe, id: string) => dial.discs.find((d) => d.id === id)!;
+  const overview = await readDial(page);
+  const free = overview.freeRect;
+  const target = { x: index.maxX - 24, y: index.maxY + 72 };
+  const [id, box] = [...capabilityNames(overview)].sort(([, a], [, b]) => a.minX - b.minX)[0]!;
+  const disc = discOf(overview, id);
+  const shift = { x: target.x - box.maxX, y: target.y - box.minY };
+  let grip: { x: number; y: number } | null = null;
+  for (let i = 1; i < 8 && grip === null; i += 1) {
+    const at = { x: free.minX + ((free.maxX - free.minX) * i) / 8, y: free.maxY - 24 };
+    if ((await page.evaluate(([x, y]) => window.__atlasMap!.nodeAt?.(x!, y!) ?? null, [at.x, at.y])) === null) grip = at;
+  }
+  if (grip === null) throw new Error("no empty map along the free map's foot to grip a pan on");
+  await page.mouse.move(canvas.x + grip.x, canvas.y + grip.y);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + grip.x + shift.x, canvas.y + grip.y + shift.y, { steps: 12 });
+  // Held still past the window the release reads its speed over, the pan lands where the pointer let go.
+  const heldFrom = await page.evaluate(() => performance.now());
+  const releaseWindowMs = await tokenOf(page, "--map-camera-release-velocity-window-ms");
+  await page.waitForFunction(([from, windowMs]) => performance.now() - from! > windowMs!, [heldFrom, releaseWindowMs]);
+  await page.mouse.move(canvas.x + grip.x + shift.x, canvas.y + grip.y + shift.y);
+  await page.mouse.up();
+  await waitForMapStill(page);
+  const panned = await readDial(page);
+  const moved = discOf(panned, id);
+  const carried = { minX: box.minX + moved.x - disc.x, maxX: box.maxX + moved.x - disc.x, minY: box.minY + moved.y - disc.y, maxY: box.maxY + moved.y - disc.y };
+  expect(carried.minX, `${id}'s name lands on the canvas`).toBeGreaterThan(0);
+  expect(overlaps(carried, index), `${id}'s name lands clear of INDEX`).toBe(false);
+  expect(carried.maxX, `${id}'s name lands left of the free map, below INDEX`).toBeLessThan(panned.freeRect.minX);
+  expect(capabilityNames(panned).has(id), `${id} keeps its name below INDEX`).toBe(true);
+
+  // The owner's walk: the dock open, a domain and then its first member pressed, Escape, then the wheel.
+  await openDogfoodFlat(page, { width: 1512, height: 900 }, true);
+  const opened = await readDial(page);
+  const { domainId, capabilityIds } = opened.clusters[0]!;
+  await pressAt(page, domainId, discOf(opened, domainId));
+  await pressAt(page, capabilityIds[0]!, discOf(await readDial(page), capabilityIds[0]!));
+  await page.keyboard.press("Escape");
+  await settleSelection(page);
+
+  const inFree = (dial: DialProbe, of: string) => {
+    const d = dial.discs.find((mark) => mark.id === of);
+    const r = dial.freeRect;
+    return d !== undefined && d.x - d.r >= r.minX && d.x + d.r <= r.maxX && d.y - d.r >= r.minY && d.y + d.r <= r.maxY;
+  };
+  const docked = await canvasBox(page);
+  await page.mouse.move(docked.x + docked.width / 2, docked.y + docked.height / 2);
+  let before = capabilityNames(await readDial(page));
+  const dropped: string[] = [];
+  for (let step = 0; step < 3; step += 1) {
+    await page.mouse.wheel(0, -240);
+    await waitForMapStill(page);
+    const now = await readDial(page);
+    const named = capabilityNames(now);
+    for (const shown of before.keys()) if (!named.has(shown) && inFree(now, shown)) dropped.push(`${shown} at zoom ${now.zoomRatio.toFixed(2)}`);
+    before = named;
+  }
+  expect(dropped, "a name shown at a smaller zoom stays while its capability stays in the free map").toEqual([]);
+});

@@ -299,7 +299,8 @@ function namedNow(id: string): boolean {
 }
 
 /**
- * Names each opened star member this frame left unnamed on the first of its fallback sides that
+ * Names each opened star member this frame left unnamed, and each capability in `underChrome` (its
+ * own side ran under chrome), on the first of its fallback sides that
  * stands inside the free map, clear of the chrome and, where the frame draws it, of every disc, grown
  * dot (or on its plate) and name drawn before it. Admission holds names apart across a whole zoom
  * step; at rest the frame knows the one scale, so a rim member keeps a name its step ruled out. It
@@ -312,14 +313,15 @@ function namedNow(id: string): boolean {
  * the other fades in, rather than cross-fading over each other while the camera moves.
  * O(unnamed members × fallbacks × (discs + grown dots + names drawn)).
  */
-export function planMemberFallbacks(fallbacks: ReadonlyMap<string, readonly PlacedName[]>, alphas: ReadonlyMap<string, number>, chrome: readonly Box[]): void {
+export function planNameFallbacks(fallbacks: ReadonlyMap<string, readonly PlacedName[]>, alphas: ReadonlyMap<string, number>, chrome: readonly Box[], starId: string | null, underChrome: ReadonlySet<string>): void {
   let ids = fallbackIds.get(fallbacks);
   if (!ids) fallbackIds.set(fallbacks, (ids = [...fallbacks.keys()]));
   if (fallbackStates.length < ids.length) fallbackStates = new Uint8Array(ids.length * 2);
   for (let i = 0; i < ids.length; i += 1) {
     const id = ids[i]!;
     const at = screenAt(id);
-    if (!at || alphas.get(id) === 0 || namedNow(id)) {
+    const asks = underChrome.has(id) || (starId !== null && F.model.domainOf.get(id) === starId);
+    if (!asks || !at || alphas.get(id) === 0 || namedNow(id)) {
       fallbackStates[i] = FALLBACK_DONE;
       continue;
     }

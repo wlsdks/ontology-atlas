@@ -103,6 +103,9 @@ export function TopologyIndexSlot({
             }`}
           data-index-demoted-by-node-sheet={indexDemotedByNodeSheet || undefined}
           data-toast-wall={frame.exiting ? undefined : "left"}
+          // The slot runs the column's height while INDEX ends above: names stay off the panel
+          // and the folded tab, not off the empty slot below them.
+          data-map-name-obstacle={frame.exiting ? undefined : "controls"}
           aria-hidden={frame.exiting || undefined}
           inert={frame.exiting || indexDemotedByNodeSheet || undefined}
           style={{

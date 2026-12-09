@@ -291,4 +291,21 @@ describe("measureNameObstacles", () => {
     expect(measureNameObstacles(canvas, { left: true, right: true })).toEqual([explorerBox, { minX: 1064, maxX: 1448, minY: 32, maxY: 631 }, ...chrome]);
     expect(measureNameObstacles(canvas, { left: true, right: false }), "a folding detail panel no longer holds names off").toEqual([explorerBox, ...chrome]);
   });
+
+  it("counts a pass-through side lane as its panel alone, not the empty column below it", () => {
+    document.body.innerHTML = "";
+    const canvas = placed("canvas", { x: 64, y: 0, width: 1448, height: 949 });
+    // The INDEX slot runs the column; its panel ends at 524 and takes the pointer.
+    const slot = placed("div", { x: 88, y: 24, width: 300, height: 804 });
+    slot.dataset.mapNameObstacle = "controls";
+    slot.setAttribute("style", "pointer-events: none");
+    const index = placed("aside", { x: 88, y: 24, width: 300, height: 500 });
+    index.setAttribute("style", "pointer-events: auto");
+    slot.append(index);
+    document.body.append(canvas, slot);
+
+    const obstacles = measureNameObstacles(canvas, { left: true, right: true });
+    expect(obstacles, "the panel, out to the canvas edge").toEqual([{ minX: 0, maxX: 324, minY: 24, maxY: 524 }]);
+    expect(measureNameObstacles(canvas, { left: false, right: true }), "a folding side holds no name off").toEqual([]);
+  });
 });

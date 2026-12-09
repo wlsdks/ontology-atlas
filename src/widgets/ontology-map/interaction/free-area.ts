@@ -223,35 +223,53 @@ function laneControls(lane: Element): Element[] {
   return out;
 }
 
+/** Whether `outer` holds `inner`, to the pixel: a pass-through lane holds the panel walk's box for it. */
+function holds(outer: DOMRect, inner: Rect): boolean {
+  return outer.left <= inner.x + 1 && outer.top <= inner.y + 1 && outer.right >= inner.x + inner.width - 1 && outer.bottom >= inner.y + inner.height - 1;
+}
+
 /**
  * Canvas boxes a name must stay out of: each side panel on a `sides` side, widened to its canvas
  * edge so the gap beside the rail counts too; the edge columns; and the chrome declared
  * `data-map-name-obstacle`: the element itself (the key), or with `controls` each island of a
- * pass-through lane (the tool row). `panels` passes a `collectCanvasObstacles` walk already made
- * for this canvas. O(elements over the canvas).
+ * pass-through lane (the tool row). A pass-through lane standing as a side panel (the INDEX slot,
+ * as tall as its column, its panel ending well above) counts as its islands alone, each widened
+ * to the lane's edge: its empty rest covers nothing a reader can see. `panels` passes a
+ * `collectCanvasObstacles` walk already made for this canvas. O(elements over the canvas).
  */
 export function measureNameObstacles(canvas: Element, sides: { left: boolean; right: boolean }, panels?: readonly Rect[]): Box[] {
   const c = canvas.getBoundingClientRect();
   if (c.width <= 0 || c.height <= 0) return [];
   const canvasRect: Rect = { x: c.left, y: c.top, width: c.width, height: c.height };
+  const lanes: DOMRect[] = [];
+  for (const lane of canvas.ownerDocument.querySelectorAll('[data-map-name-obstacle="controls"]')) lanes.push(lane.getBoundingClientRect());
   const out: Box[] = [];
+  const widened = (side: "left" | "right", minX: number, maxX: number, minY: number, maxY: number): Box =>
+    side === "left" ? { minX: 0, maxX, minY, maxY } : { minX, maxX: c.width, minY, maxY };
   for (const panel of panels ?? collectCanvasObstacles(canvas, canvasRect)) {
     const side = sidePanelSide(panel, canvasRect);
     if (side === null || !sides[side]) continue;
-    const minY = panel.y - c.top;
-    const maxY = panel.y + panel.height - c.top;
-    out.push(side === "left" ? { minX: 0, maxX: panel.x + panel.width - c.left, minY, maxY } : { minX: panel.x - c.left, maxX: c.width, minY, maxY });
+    if (lanes.some((lane) => holds(lane, panel))) continue;
+    out.push(widened(side, panel.x - c.left, panel.x + panel.width - c.left, panel.y - c.top, panel.y + panel.height - c.top));
   }
   for (const side of ["left", "right"] as const) {
     const edge = measureEdgeFitObstacle(canvas, side);
     if (edge) out.push(side === "left" ? { minX: 0, maxX: edge.reach, minY: edge.top, maxY: edge.bottom } : { minX: c.width - edge.reach, maxX: c.width, minY: edge.top, maxY: edge.bottom });
   }
   for (const declared of canvas.ownerDocument.querySelectorAll("[data-map-name-obstacle]")) {
-    const parts = declared.getAttribute("data-map-name-obstacle") === "controls" ? laneControls(declared) : [declared];
+    const controls = declared.getAttribute("data-map-name-obstacle") === "controls";
+    const parts = controls ? laneControls(declared) : [declared];
+    const lane = declared.getBoundingClientRect();
+    const laneSide = controls ? sidePanelSide({ x: lane.left, y: lane.top, width: lane.width, height: lane.height }, canvasRect) : null;
     for (const domElement of parts) {
       const box = domElement.getBoundingClientRect();
       if (!isShownObstacle(domElement, box) || box.right <= c.left || box.left >= c.right || box.bottom <= c.top || box.top >= c.bottom) continue;
-      out.push({ minX: box.left - c.left, maxX: box.right - c.left, minY: box.top - c.top, maxY: box.bottom - c.top });
+      const minX = box.left - c.left;
+      const maxX = box.right - c.left;
+      const minY = box.top - c.top;
+      const maxY = box.bottom - c.top;
+      if (laneSide !== null && !sides[laneSide]) continue;
+      out.push(laneSide !== null ? widened(laneSide, minX, maxX, minY, maxY) : { minX, maxX, minY, maxY });
     }
   }
   return out;
