@@ -16,7 +16,8 @@ import { shownPendingPath } from "../lib/shown-pending-path";
 import { humanizeStepSubject, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
 import type { ConceptEgo } from "../model/build-concept-ego";
-import { buildTimeline } from "../model/timeline-model";
+import type { StateShape } from "@/shared/ui/marks/state-mark";
+import { buildTimeline, type CommitSplit } from "../model/timeline-model";
 import { buildTrackModel, type StationId } from "../model/track-model";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
@@ -163,7 +164,17 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   const tracking = remoteState === "tracking";
   const ahead = status?.ahead ?? null;
   const behind = status?.behind ?? null;
-  const unpushedCount = tracking ? Math.min(ahead ?? 0, history.length) : history.length;
+  /*
+   * Which commits read are only here: `ahead` of them with an upstream, all of them with no remote
+   * at all, and unknown otherwise (a remote but no upstream, or counts git could not read).
+   */
+  const split: CommitSplit =
+    tracking && ahead !== null ? "tracking" : remoteState === "no-remote" ? "local" : "unknown";
+  const unpushedCount =
+    split === "tracking" ? Math.min(ahead ?? 0, history.length) : split === "local" ? history.length : 0;
+  const operation = status?.operation ?? null;
+  // A write already running holds the document writes too: one write at a time.
+  const writeBusy = props.restoreBusy || remoteBusy !== null || snapshotting;
 
   const model = buildTrackModel({
     pendingCount: changeCount,
@@ -174,6 +185,8 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     remoteState,
     remoteBusy,
     committing: snapshotting,
+    operation,
+    checked: props.checkedAgo !== null,
   });
 
   /** Every changed file the reader can show: concept documents, then the other files. */
@@ -213,12 +226,12 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         confirming,
         commits: history,
         unpushedCount,
-        tracking,
+        split,
         hasMore: historyHasMore,
         referenceMs: historyNowMs,
         locale,
       }),
-    [tracking, behind, allDocuments.length, confirming, history, unpushedCount, historyHasMore, historyNowMs, locale],
+    [tracking, behind, allDocuments.length, confirming, history, unpushedCount, split, historyHasMore, historyNowMs, locale],
   );
 
   const pendingConcepts = useMemo<StationConcept[]>(
@@ -238,6 +251,8 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     const seen = new Set<string>();
     const out: StationConcept[] = [];
     for (const commit of history.slice(0, unpushedCount)) {
+      // A merge brings in commits made elsewhere; its concepts are not work done here.
+      if (commit.isMerge) continue;
       const at = Date.parse(commit.isoTime);
       for (const concept of concepts.get(commit.hash) ?? []) {
         if (seen.has(concept.id)) continue;
@@ -278,8 +293,9 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   const showRemoteSetup = props.remoteOpen && remoteState === "no-remote";
   const unpushedHashes = useMemo(() => new Set(history.slice(0, unpushedCount).map((commit) => commit.hash)), [history, unpushedCount]);
   const markOf = useCallback(
-    (hash: string) => (unpushedHashes.has(hash) ? ("half" as const) : ("check" as const)),
-    [unpushedHashes],
+    (hash: string): StateShape =>
+      unpushedHashes.has(hash) ? "half" : split === "tracking" ? "check" : split === "local" ? "half" : "dot",
+    [unpushedHashes, split],
   );
 
   /*
@@ -361,6 +377,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         remoteOpen={props.remoteOpen}
         setRemoteOpen={props.setRemoteOpen}
         checkedAgo={props.checkedAgo}
+        outsideFolder={Boolean(repoRoot && vaultPath && vaultPath !== repoRoot)}
         results={
           <>
             <RemoteResultLine notice={props.remoteActionNotice} error={props.remoteActionError} />
@@ -475,7 +492,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                     status={document.entry.status}
                     delta={deltaByPath.get(document.entry.path) ?? null}
                     others={Math.max(0, statusCounts.total - 1)}
-                    busy={props.restoreBusy}
+                    busy={writeBusy}
                     onDiscard={(path, others) => props.onRestoreDocument(path, "HEAD", others)}
                   />
                 ) : null
@@ -512,7 +529,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                   files={picked.files ?? []}
                   pendingDelta={deltaByPath}
                   onRestore={(path, others) => props.onRestoreDocument(path, picked.hash, others)}
-                  restoreBusy={props.restoreBusy}
+                  restoreBusy={writeBusy}
                   onJumpToCommit={props.onJumpToCommit}
                   follow={props.followed?.hash === picked.hash ? props.followed : null}
                   whenOf={props.whenOf}

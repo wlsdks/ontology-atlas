@@ -91,9 +91,9 @@
   "remotePush": "Push",
   "remoteFetchHint": "Get the remote's latest state. Files in this folder are not touched.",
   "remotePullHint": "{behind} behind the last checked remote state. Pull may change files anywhere in this repository.",
-  "remotePullUnknownHint": "Use Fetch to check the remote. Pull may change files anywhere in this repository.",
+  "remotePullUnknownHint": "Press Check again to read the remote. Pull may change files anywhere in this repository.",
   "remotePushHint": "Push your {ahead, plural, one {# commit} other {# commits}}.",
-  "remotePushUnknownHint": "The number of commits to push is unknown. Use Fetch to check again.",
+  "remotePushUnknownHint": "The number of commits to push is unknown. Press Check again to read it.",
   "remotePushNoneHint": "No commits to push relative to the last checked remote.",
   "remotePushCommitsFirstHint": "{count, plural, one {# change is} other {# changes are}} not committed yet. Pressing opens the commit step first; nothing is pushed until you confirm.",
   "remoteBusy": "Checking…",
@@ -179,7 +179,6 @@
       "whole": "Whole repository · where Pull can change files",
       "outside": "Files outside this folder",
       "outsideNote": "Atlas does not open them",
-      "kept": "kept",
       "commits": "{count} {count, plural, one {commit} other {commits}}",
       "after": "After Pull",
       "afterCommit": "Commit {count} edited",
@@ -225,7 +224,8 @@
       "unpushedLocal": "Committed, only here",
       "shared": "On {upstream}",
       "clean": "Nothing edited",
-      "cleanNote": "matches the last commit"
+      "cleanNote": "matches the last commit",
+      "commits": "Commits"
     },
     "row": {
       "remote": "{count} new {count, plural, one {commit} other {commits}}",
@@ -241,6 +241,15 @@
     },
     "context": {
       "ego": "This concept on the map"
-    }
+    },
+    "broughtIn": "brought in by a merge",
+    "asOfLastCheck": "as of the last check",
+    "countsUnknown": "Not checked yet",
+    "mergeInProgress": "A merge is not finished. Finish or stop it in a terminal; git status shows what is left.",
+    "rebaseInProgress": "A rebase is not finished. Finish or stop it in a terminal; git status shows what is left.",
+    "mergeWait": "Waits until the merge is finished",
+    "rebaseWait": "Waits until the rebase is finished",
+    "unpushedUnknown": "not known if pushed",
+    "sharedState": "also on the remote"
   }
 }

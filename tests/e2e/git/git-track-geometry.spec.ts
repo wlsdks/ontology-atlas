@@ -5,7 +5,8 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 /**
  * The sync track's drawing at the window floor and the desk width: two lanes of one height, the
  * three columns side by side without overlap, every press on top of the lane line it sits on,
- * Pull's repository-wide reach on the button, and the order badges when edits and both directions wait.
+ * Pull's repository-wide reach on the button, and the order badges: numbered only when Pull is a
+ * fast-forward (nothing committed to send), never when commits wait on both sides.
  */
 
 const CHANGES = [
@@ -22,7 +23,7 @@ for (const [width, height] of SIZES) {
   test(`the track's lanes, columns and presses hold their places (${width}x${height})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installDesktopRailRuntime(page, {}, undefined, {
-      gitStatus: { changedCount: 2, changes: CHANGES, ahead: 1, behind: 2, headHash: "f".repeat(40) },
+      gitStatus: { changedCount: 2, changes: CHANGES, ahead: 0, behind: 2, headHash: "f".repeat(40) },
     });
     await mountDesktopVault(page);
     await page.getByTestId("app-nav-rail-item-git").click();
@@ -64,12 +65,26 @@ for (const [width, height] of SIZES) {
     expect(geometry.columnsApart, "this computer, the lanes and the remote stand side by side").toBe(true);
     for (const [id, top] of geometry.presses) expect(top, `${id} is covered`).toBe(true);
     expect(geometry.scopeShown, "Pull names its repository-wide reach in full").toBe(true);
-    // Edited work and both directions wait: Commit, then Pull, then Push.
+    // Nothing committed waits to be sent, so Pull fast-forwards first, then commit, then Push.
     expect(Object.fromEntries(geometry.badges)).toEqual({
-      "atlas-git-snapshot-button": "1",
-      "atlas-git-remote-pull": "2",
+      "atlas-git-remote-pull": "1",
+      "atlas-git-snapshot-button": "2",
       "atlas-git-remote-push": "3",
     });
     expect(geometry.overflowX).toBeLessThanOrEqual(0);
+  });
+}
+
+for (const [width, height] of [[1512, 900]] as const) {
+  test(`commits waiting on both sides draw no order (${width}x${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await installDesktopRailRuntime(page, {}, undefined, {
+      gitStatus: { changedCount: 2, changes: CHANGES, ahead: 1, behind: 2, headHash: "f".repeat(40) },
+    });
+    await mountDesktopVault(page);
+    await page.getByTestId("app-nav-rail-item-git").click();
+    const track = page.getByTestId("atlas-git-track");
+    await expect(track).toBeVisible({ timeout: 60_000 });
+    await expect(track.locator("[data-order]")).toHaveCount(0);
   });
 }

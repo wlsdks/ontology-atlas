@@ -35,7 +35,7 @@ export const rules = [
     command: 'pnpm exec playwright test tests/e2e/git/git-workbench-stacked-floor.spec.ts tests/e2e/git/git-track-geometry.spec.ts',
     reason: 'the Git workbench at the window floor or its sync track changed',
     matches: [
-      /^src\/widgets\/atlas-git-panel\/ui\/(AtlasGitPanel|DesktopBody|GitWorkbench|StepList|remote-controls|setup-panels)\.tsx$/,
+      /^src\/widgets\/atlas-git-panel\/ui\/(AtlasGitPanel|DesktopBody|GitWorkbench|StepList|PullScopePane|PendingDocumentPane|remote-controls|setup-panels)\.tsx$/,
       /^src\/widgets\/atlas-git-panel\/ui\/sync-track\/[^/]+\.tsx$/,
       /^src\/widgets\/atlas-git-panel\/model\/track-model\.ts$/,
       /^src\/widgets\/atlas-git-panel\/ui\/CommitDetail\.tsx$/,

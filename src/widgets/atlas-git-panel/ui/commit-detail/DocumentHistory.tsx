@@ -38,11 +38,16 @@ export function DocumentHistory({
   whenOf: (isoTime: string) => string;
   stepTitleOf: (commit: GitCommitInfo) => string;
   onJump: (hash: string) => void;
-  /** Where each commit lives (half: only here, check: shared), drawn on the row's spine. */
+  /**
+   * Where each commit lives (half: only here, check: shared, dot: not known), drawn on the row's
+   * spine with its words for a screen reader and on hover.
+   */
   markOf?: (hash: string) => StateShape;
   action?: React.ReactNode;
 }) {
   const { rows, older } = useDocumentHistoryRows(vaultPath, path);
+  const markText = (shape: StateShape) =>
+    shape === "half" ? t("track.unpushedState") : shape === "check" ? t("track.sharedState") : t("track.unpushedUnknown");
   const others = useMemo(() => (rows ?? []).filter((commit) => commit.hash !== currentHash), [rows, currentHash]);
   const [expanded, setExpanded] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
@@ -113,8 +118,9 @@ export function DocumentHistory({
               >
                 {markOf ? (
                   <>
-                    <span aria-hidden className="grid place-items-center">
+                    <span className="grid place-items-center" title={markText(markOf(commit.hash))}>
                       <StateMark shape={markOf(commit.hash)} />
+                      <span className="sr-only">{markText(markOf(commit.hash))}</span>
                     </span>
                     <span className="min-w-0 truncate text-body" title={commit.subject}>
                       {stepTitleOf(commit)}

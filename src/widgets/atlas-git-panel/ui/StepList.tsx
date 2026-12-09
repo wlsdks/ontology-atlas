@@ -181,6 +181,7 @@ const SPINE_STROKE: Readonly<Record<Spine, string>> = {
   remote: "before:border-l before:border-dashed before:border-[color:var(--color-indigo-line-a54)]",
   local: "before:border-l-[1.5px] before:border-[color:var(--color-indigo-line-a90)]",
   shared: "before:border-l before:border-[color:var(--color-indigo-line-a20)]",
+  neutral: "before:border-l before:border-[color:var(--color-divider)]",
 };
 
 function spineClass(ends: SpineEnds): string {
@@ -193,6 +194,7 @@ const SECTION_SHAPE: Readonly<Record<TimelineSection, StateShape>> = {
   clean: "zero",
   unpushed: "half",
   shared: "check",
+  commits: "dot",
 };
 
 const STATION_OF: Partial<Record<TimelineSection, StationId>> = {
@@ -351,7 +353,9 @@ export function StepList({
               ? upstream
                 ? t("track.section.unpushed")
                 : t("track.section.unpushedLocal")
-              : t("track.section.shared", { upstream: upstream ?? "" });
+              : section === "commits"
+                ? t("track.section.commits")
+                : t("track.section.shared", { upstream: upstream ?? "" });
     const note =
       section === "remote"
         ? checkedAgo
@@ -541,7 +545,7 @@ export function StepList({
               onClick={() => setSelection({ kind: "commit", hash: commit.hash })}
               className={cn("group", ROW)}
             >
-              <RowMark shape={item.stretch === "shared" ? "check" : "half"} />
+              <RowMark shape={item.stretch === "shared" ? "check" : item.stretch === "commits" ? "dot" : "half"} />
               <span className="flex min-w-0 flex-col gap-px pl-1">
                 <span className="flex min-w-0 items-center gap-2.5 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
                   {stepConcepts.length > 0 ? (
@@ -562,7 +566,9 @@ export function StepList({
                 >
                   {stepConcepts.length > 0
                     ? why
-                    : names && trail
+                    : commit.isMerge
+                      ? t("track.broughtIn")
+                      : names && trail
                       ? `${names} · ${trail}`
                       : names || trail || stepFileNames(commit.files, (count) => t("moreSlugs", { count })) || " "}
                 </span>

@@ -42,7 +42,10 @@ export interface Transition {
  * Why a press waits. Pull and Push never wait on a zero count: the count is the last one read and
  * may be stale, so pressing is how to find out there is nothing to do.
  */
-export type InactiveReason = "nothing-edited" | "busy";
+export type InactiveReason = "nothing-edited" | "busy" | "merge-in-progress" | "rebase-in-progress";
+
+/** A merge or rebase git stopped in the middle of (`GitStatusResult.operation`). */
+export type GitOperation = "merge" | "rebase";
 
 /** What the remote plate says. */
 export type PlateFact =
@@ -54,7 +57,11 @@ export type PlateFact =
   | "no-remote"
   | "never-sent"
   | "detached"
-  | "unknown";
+  | "unknown"
+  /** Tracking, but ahead or behind could not be read: nothing is claimed about the remote. */
+  | "counts-unknown"
+  | "merge-in-progress"
+  | "rebase-in-progress";
 
 /**
  * Push's caption, only when it says what the button cannot: wait for Pull, or this is the first
@@ -68,12 +75,19 @@ export interface TrackInput {
   ahead: number | null;
   /** Commits on the upstream this computer lacks, as of the last fetch; `null` without one. */
   behind: number | null;
-  /** Commits read into the list; stands in for `ahead` when there is no upstream to compare with. */
+  /**
+   * Commits read into the list; stands in for `ahead` only where no remote exists, so every commit
+   * is only here. With a remote but no upstream nothing is known about what it holds.
+   */
   historyCount: number;
   historyHasMore: boolean;
   remoteState: GitRemoteState;
   remoteBusy: RemoteAction | null;
   committing: boolean;
+  /** A merge or rebase in progress holds every press. */
+  operation: GitOperation | null;
+  /** A Fetch succeeded this session, so the counts are as of now rather than an older check. */
+  checked: boolean;
 }
 
 export interface TrackModel {
@@ -85,6 +99,8 @@ export interface TrackModel {
   pull: Transition | null;
   pushCaption: PushCaption;
   plate: PlateFact;
+  /** The plate's counts come from a check before this session: worded "as of the last check". */
+  plateStale: boolean;
   /** Nothing edited, nothing to send, nothing to receive: captions step back. */
   clean: boolean;
   /** Which lane carries a moving mark while a transfer runs. */
@@ -92,15 +108,17 @@ export interface TrackModel {
 }
 
 export function buildTrackModel(input: TrackInput): TrackModel {
-  const { pendingCount, remoteState, remoteBusy, committing } = input;
+  const { pendingCount, remoteState, remoteBusy, committing, operation } = input;
   const tracking = remoteState === "tracking";
   const ahead = tracking ? input.ahead : null;
   const behind = tracking ? input.behind : null;
   const busy = remoteBusy !== null || committing;
 
-  // Without an upstream every commit read is only here; the list may hold more than it read.
-  const unpushedCount = tracking ? ahead : input.historyCount;
-  const unpushedAtLeast = !tracking && input.historyHasMore;
+  // Without any remote every commit read is only here; the list may hold more than it read. With a
+  // remote but no upstream (never sent, detached, unknown) the split is not known.
+  const noRemote = remoteState === "no-remote";
+  const unpushedCount = tracking ? ahead : noRemote ? input.historyCount : null;
+  const unpushedAtLeast = noRemote && input.historyHasMore;
 
   const stations: TrackModel["stations"] = {
     pending: station("pending", pendingCount, false, "hollow"),
@@ -108,24 +126,26 @@ export function buildTrackModel(input: TrackInput): TrackModel {
     remote: tracking ? station("remote", behind, false, "diamond") : null,
   };
 
-  const knownAhead = ahead ?? 0;
   const knownBehind = behind ?? 0;
+  const countsKnown = ahead !== null && behind !== null;
   const clean = pendingCount === 0 && tracking && ahead === 0 && behind === 0;
+  const held = operation ? (`${operation}-in-progress` as const) : null;
 
   /*
-   * git refuses a push while the upstream is ahead, so with work to send and work to receive the
-   * order is drawn: commit, then Pull, then Push. With nothing edited: Pull, then Push.
+   * Only one order is safe to number. Nothing committed waits to be sent, so Pull is a fast-forward:
+   * Pull, then commit the edits on top, then Push. With commits on both sides Pull merges, and which
+   * press comes first is the user's call, so no order is drawn.
    */
-  const ordered = !busy && tracking && knownBehind > 0 && (knownAhead > 0 || pendingCount > 0);
-  const commitOrder = ordered && pendingCount > 0 ? 1 : null;
-  const pullOrder = ordered ? (pendingCount > 0 ? 2 : 1) : null;
-  const pushOrder = ordered ? (pendingCount > 0 ? 3 : 2) : null;
+  const ordered = !busy && !held && tracking && ahead === 0 && knownBehind > 0 && pendingCount > 0;
+  const pullOrder = ordered ? 1 : null;
+  const commitOrder = ordered ? 2 : null;
+  const pushOrder = ordered ? 3 : null;
 
   const commit: Transition = {
     id: "commit",
     busy: committing,
     order: commitOrder,
-    ...inactive(busy && !committing ? "busy" : pendingCount === 0 ? "nothing-edited" : null),
+    ...inactive(held ?? (busy && !committing ? "busy" : pendingCount === 0 ? "nothing-edited" : null)),
   };
 
   const canSend = tracking || remoteState === "never-sent";
@@ -134,7 +154,7 @@ export function buildTrackModel(input: TrackInput): TrackModel {
         id: "push",
         busy: remoteBusy === "push",
         order: pushOrder,
-        ...inactive(busy && remoteBusy !== "push" ? "busy" : null),
+        ...inactive(held ?? (busy && remoteBusy !== "push" ? "busy" : null)),
       }
     : null;
 
@@ -143,7 +163,7 @@ export function buildTrackModel(input: TrackInput): TrackModel {
         id: "pull",
         busy: remoteBusy === "pull",
         order: pullOrder,
-        ...inactive(busy && remoteBusy !== "pull" ? "busy" : null),
+        ...inactive(held ?? (busy && remoteBusy !== "pull" ? "busy" : null)),
       }
     : null;
 
@@ -164,15 +184,20 @@ export function buildTrackModel(input: TrackInput): TrackModel {
         ? "pulling"
         : remoteBusy === "push"
           ? "pushing"
-          : remoteState === "tracking"
-            ? knownAhead === 0 && knownBehind === 0
-              ? "same"
-              : "send-receive"
-            : remoteState;
+          : held
+            ? held
+            : remoteState === "tracking"
+              ? !countsKnown
+                ? "counts-unknown"
+                : ahead === 0 && behind === 0
+                  ? "same"
+                  : "send-receive"
+              : remoteState;
+  const plateStale = (plate === "same" || plate === "send-receive") && !input.checked;
 
   const packet = remoteBusy === "pull" ? "inbound" : remoteBusy === "push" ? "outbound" : null;
 
-  return { stations, commit, push, pull, pushCaption, plate, clean, packet };
+  return { stations, commit, push, pull, pushCaption, plate, plateStale, clean, packet };
 }
 
 function station(id: StationId, count: number | null, atLeast: boolean, shape: StateShape): Station {

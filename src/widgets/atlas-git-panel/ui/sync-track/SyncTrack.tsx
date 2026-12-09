@@ -23,6 +23,8 @@ export const timelineSectionId = (station: StationId) => `atlas-git-timeline-${s
 const INACTIVE_KEY: Readonly<Record<InactiveReason, string>> = {
   "nothing-edited": "track.nothingEdited",
   busy: "track.busyWait",
+  "merge-in-progress": "track.mergeWait",
+  "rebase-in-progress": "track.rebaseWait",
 };
 
 /**
@@ -52,6 +54,7 @@ export function SyncTrack({
   remoteOpen,
   setRemoteOpen,
   checkedAgo,
+  outsideFolder,
   showStale,
   results,
 }: {
@@ -76,6 +79,8 @@ export function SyncTrack({
   remoteOpen: boolean;
   setRemoteOpen: (open: boolean) => void;
   checkedAgo: string | null;
+  /** The folder is not the repository's root: Pull's caption says files outside it may change. */
+  outsideFolder: boolean;
   showStale: boolean;
   /** The last action's result, at the legend row's right, where it moves nothing. */
   results: React.ReactNode;
@@ -120,7 +125,8 @@ export function SyncTrack({
             : t("remotePushUnknownHint");
 
   const unpushedWord = t("track.commitsWord", { count: stations.unpushed.count ?? 0 });
-  const unpushedState = t("track.unpushedState");
+  // With a remote but no upstream nothing says which commits it holds: the station claims none.
+  const unpushedState = stations.unpushed.count === null ? t("track.unpushedUnknown") : t("track.unpushedState");
 
   return (
     <div className="flex flex-none flex-col gap-2.5">
@@ -249,7 +255,7 @@ export function SyncTrack({
                   />
                 }
                 labelText={pull.busy ? pullText : `${pullText} · ${t("track.pullScope")}`}
-                caption={model.clean ? null : t("track.pullWhy")}
+                caption={model.clean || !outsideFolder ? null : t("track.pullWhy")}
                 captionAt="start"
                 orderText={orderText(pull)}
                 inactiveText={inactiveText(pull)}
@@ -287,6 +293,7 @@ export function SyncTrack({
           ahead={ahead ?? 0}
           behind={behind ?? 0}
           checkedAgo={checkedAgo}
+          stale={model.plateStale}
           checkBusy={model.plate === "checking"}
           checkInactive={model.plate === "pulling" || model.plate === "pushing" || commit.busy}
           remoteOpen={remoteOpen}

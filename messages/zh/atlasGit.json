@@ -91,9 +91,9 @@
   "remotePush": "推送",
   "remoteFetchHint": "获取远程的最新状态，不会改动此文件夹中的文件。",
   "remotePullHint": "比上次检查的远程状态落后 {behind} 个提交。拉取可能更改整个仓库中的文件。",
-  "remotePullUnknownHint": "使用获取检查远程状态。拉取可能更改整个仓库中的文件。",
+  "remotePullUnknownHint": "按“重新检查”读取远程状态。拉取可能更改整个仓库中的文件。",
   "remotePushHint": "推送你的 {ahead} 个提交。",
-  "remotePushUnknownHint": "无法确定要推送的提交数，请通过获取重新检查。",
+  "remotePushUnknownHint": "还不知道要推送的提交数。按“重新检查”读取。",
   "remotePushNoneHint": "相对于上次检查的远程状态，没有要推送的提交。",
   "remotePushCommitsFirstHint": "{count, plural, other {# 处更改}}尚未提交。点击会先打开提交步骤，确认前不会推送。",
   "remoteBusy": "正在检查…",
@@ -179,7 +179,6 @@
       "whole": "整个仓库 · Pull 可能改动的地方",
       "outside": "这个文件夹之外的文件",
       "outsideNote": "Atlas 不会打开它们",
-      "kept": "保留",
       "commits": "{count} 个提交",
       "after": "Pull 之后的顺序",
       "afterCommit": "提交 {count} 个已编辑文档",
@@ -225,7 +224,8 @@
       "unpushedLocal": "已提交 · 仅在此处",
       "shared": "在 {upstream} 上",
       "clean": "没有已编辑的文档",
-      "cleanNote": "与最后一次提交相同"
+      "cleanNote": "与最后一次提交相同",
+      "commits": "提交"
     },
     "row": {
       "remote": "{count} 个新提交",
@@ -241,6 +241,15 @@
     },
     "context": {
       "ego": "这个概念的邻居"
-    }
+    },
+    "broughtIn": "通过合并引入",
+    "asOfLastCheck": "以上次检查为准",
+    "countsUnknown": "尚未检查",
+    "mergeInProgress": "合并尚未完成。请在终端完成或中止它；git status 会显示剩下的内容。",
+    "rebaseInProgress": "变基尚未完成。请在终端完成或中止它；git status 会显示剩下的内容。",
+    "mergeWait": "等待合并完成",
+    "rebaseWait": "等待变基完成",
+    "unpushedUnknown": "不确定是否已推送",
+    "sharedState": "远程也有"
   }
 }

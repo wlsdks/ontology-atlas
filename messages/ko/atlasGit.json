@@ -91,9 +91,9 @@
   "remotePush": "Push",
   "remoteFetchHint": "원격 저장소의 최신 상태를 가져와요. 이 폴더의 파일은 안 바뀌어요.",
   "remotePullHint": "마지막으로 확인한 원격 기준 {behind}개 뒤처져 있어요. Pull하면 저장소 전체 파일이 바뀔 수 있어요.",
-  "remotePullUnknownHint": "Fetch로 최신 상태를 확인하세요. Pull하면 저장소 전체 파일이 바뀔 수 있어요.",
+  "remotePullUnknownHint": "다시 확인을 누르면 원격 저장소를 읽어요. Pull하면 저장소 전체 파일이 바뀔 수 있어요.",
   "remotePushHint": "로컬 커밋 {ahead}개를 Push해요.",
-  "remotePushUnknownHint": "Push할 커밋 수를 확인하지 못했어요. Fetch로 다시 확인하세요.",
+  "remotePushUnknownHint": "Push할 커밋 수를 아직 몰라요. 다시 확인을 누르면 읽어 와요.",
   "remotePushNoneHint": "마지막으로 확인한 원격 기준 Push할 커밋이 없어요.",
   "remotePushCommitsFirstHint": "커밋하지 않은 변경 {count}개가 있어요. 누르면 커밋 확인이 먼저 열리고, 확인해야 커밋하고 Push해요.",
   "remoteBusy": "확인하는 중…",
@@ -179,7 +179,6 @@
       "whole": "저장소 전체 · Pull이 바꿀 수 있는 곳",
       "outside": "이 폴더 밖 파일",
       "outsideNote": "Atlas는 열어 보지 않아요",
-      "kept": "그대로",
       "commits": "커밋 {count}",
       "after": "Pull 뒤 순서",
       "afterCommit": "고친 문서 {count} 커밋",
@@ -225,7 +224,8 @@
       "unpushedLocal": "커밋함 · 이 컴퓨터에만",
       "shared": "{upstream}에 있음",
       "clean": "고친 문서 없음",
-      "cleanNote": "마지막 커밋과 같아요"
+      "cleanNote": "마지막 커밋과 같아요",
+      "commits": "커밋"
     },
     "row": {
       "remote": "새 커밋 {count}개",
@@ -241,6 +241,15 @@
     },
     "context": {
       "ego": "이 개념의 이웃"
-    }
+    },
+    "broughtIn": "머지로 들여옴",
+    "asOfLastCheck": "마지막 확인 기준",
+    "countsUnknown": "아직 확인하지 않았어요",
+    "mergeInProgress": "머지가 끝나지 않았어요. 터미널에서 마치거나 중단하세요. git status가 남은 일을 보여 줘요.",
+    "rebaseInProgress": "리베이스가 끝나지 않았어요. 터미널에서 마치거나 중단하세요. git status가 남은 일을 보여 줘요.",
+    "mergeWait": "머지가 끝날 때까지 기다려요",
+    "rebaseWait": "리베이스가 끝날 때까지 기다려요",
+    "unpushedUnknown": "Push 여부 모름",
+    "sharedState": "원격 저장소에도 있음"
   }
 }

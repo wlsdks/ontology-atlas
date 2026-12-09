@@ -58,6 +58,7 @@ export function RemotePlate({
   ahead,
   behind,
   checkedAgo,
+  stale,
   checkBusy,
   checkInactive,
   remoteOpen,
@@ -71,6 +72,8 @@ export function RemotePlate({
   ahead: number;
   behind: number;
   checkedAgo: string | null;
+  /** The counts come from a check before this session: no success ink, worded as of then. */
+  stale: boolean;
   checkBusy: boolean;
   checkInactive: boolean;
   remoteOpen: boolean;
@@ -88,18 +91,32 @@ export function RemotePlate({
       ) : null}
       {remoteState === "tracking" ? (
         <>
-          {fact === "same" ? (
-            <span data-testid="atlas-git-divergence" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
-              <StateMark shape="check" className="text-[color:var(--color-status-success)]" />
+          {fact === "merge-in-progress" || fact === "rebase-in-progress" ? (
+            <OperationFact t={t} fact={fact} />
+          ) : fact === "counts-unknown" ? (
+            <span data-testid="atlas-git-counts-unknown" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
+              {t("track.countsUnknown")}
+            </span>
+          ) : fact === "same" ? (
+            <span
+              data-testid="atlas-git-divergence"
+              data-stale={stale ? "true" : undefined}
+              className="flex flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-secondary)]"
+            >
+              <StateMark shape="check" className={stale ? undefined : "text-[color:var(--color-status-success)]"} />
               {t("track.same")}
+              {stale ? <span className="text-[color:var(--color-text-quaternary)]">· {t("track.asOfLastCheck")}</span> : null}
             </span>
           ) : (
-            <span data-testid="atlas-git-divergence" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
+            <span data-testid="atlas-git-divergence" data-stale={stale ? "true" : undefined} className="text-label leading-label text-[color:var(--color-text-tertiary)]">
               {fact === "pulling"
                 ? t("track.pullingWhole")
                 : fact === "pushing"
                   ? t("track.pushing")
                   : t("track.sendReceive", { ahead, behind })}
+              {stale && fact === "send-receive" ? (
+                <span className="text-[color:var(--color-text-quaternary)]"> · {t("track.asOfLastCheck")}</span>
+              ) : null}
             </span>
           )}
           <span className="mt-auto flex min-w-0 items-center gap-2 pt-2">
@@ -140,6 +157,7 @@ export function RemotePlate({
         </>
       ) : (
         <>
+          {fact === "merge-in-progress" || fact === "rebase-in-progress" ? <OperationFact t={t} fact={fact} /> : null}
           <span
             data-testid="atlas-git-remote-state"
             data-remote-state={remoteState}
@@ -171,5 +189,15 @@ export function RemotePlate({
         </>
       )}
     </div>
+  );
+}
+
+/** A merge or rebase git stopped in: every press waits, and the way out is named. */
+function OperationFact({ t, fact }: { t: CopyTranslate; fact: "merge-in-progress" | "rebase-in-progress" }) {
+  return (
+    <span data-testid="atlas-git-operation" data-operation={fact} className="flex items-start gap-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
+      <StateMark shape="conflict" className="mt-[3px]" />
+      <span>{fact === "merge-in-progress" ? t("track.mergeInProgress") : t("track.rebaseInProgress")}</span>
+    </span>
   );
 }

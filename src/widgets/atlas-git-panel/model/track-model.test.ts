@@ -11,6 +11,8 @@ const base: TrackInput = {
   remoteState: "tracking",
   remoteBusy: null,
   committing: false,
+  operation: null,
+  checked: true,
 };
 
 describe("buildTrackModel", () => {
@@ -21,15 +23,23 @@ describe("buildTrackModel", () => {
     expect(model.stations.remote).toMatchObject({ count: 1, shape: "diamond" });
   });
 
-  it("orders commit, Pull, Push while the remote is ahead and there is work to send", () => {
-    const model = buildTrackModel(base);
-    expect([model.commit.order, model.pull?.order, model.push?.order]).toEqual([1, 2, 3]);
-    expect(model.pushCaption).toBe("push-after-pull");
+  it("with nothing committed to send, numbers Pull first: a fast-forward, then commit the edits and Push", () => {
+    const model = buildTrackModel({ ...base, ahead: 0 });
+    expect([model.pull?.order, model.commit.order, model.push?.order]).toEqual([1, 2, 3]);
   });
 
-  it("orders Pull then Push with nothing edited", () => {
-    const model = buildTrackModel({ ...base, pendingCount: 0 });
-    expect([model.commit.order, model.pull?.order, model.push?.order]).toEqual([null, 1, 2]);
+  it("draws no order when commits wait on both sides, since Pull then merges and the order is the user's call", () => {
+    for (const pendingCount of [0, 3]) {
+      const model = buildTrackModel({ ...base, pendingCount });
+      expect([model.commit.order, model.pull?.order, model.push?.order]).toEqual([null, null, null]);
+      // git still refuses the push until the remote's commits are here.
+      expect(model.pushCaption).toBe("push-after-pull");
+    }
+  });
+
+  it("draws no order for a lone Pull with nothing edited and nothing to send", () => {
+    const model = buildTrackModel({ ...base, ahead: 0, pendingCount: 0 });
+    expect([model.commit.order, model.pull?.order, model.push?.order]).toEqual([null, null, null]);
   });
 
   it("draws no order when the remote is not ahead", () => {
@@ -102,6 +112,39 @@ describe("buildTrackModel", () => {
       expect(model.push).toBeNull();
       expect(model.pull).toBeNull();
       expect(model.plate).toBe(remoteState);
+    }
+  });
+
+  it("claims no commits only here where a remote exists without an upstream", () => {
+    for (const remoteState of ["never-sent", "detached", "unknown"] as const) {
+      const model = buildTrackModel({ ...base, ahead: null, behind: null, remoteState });
+      expect(model.stations.unpushed).toMatchObject({ count: null, atLeast: false, zero: false });
+    }
+  });
+
+  it("says nothing about the remote when a tracked branch's counts could not be read", () => {
+    for (const counts of [{ ahead: null, behind: 0 }, { ahead: 0, behind: null }, { ahead: null, behind: null }]) {
+      const model = buildTrackModel({ ...base, ...counts });
+      expect(model.plate).toBe("counts-unknown");
+      expect(model.plateStale).toBe(false);
+      expect([model.commit.order, model.pull?.order, model.push?.order]).toEqual([null, null, null]);
+    }
+  });
+
+  it("words the counts as of the last check until a Fetch runs this session", () => {
+    expect(buildTrackModel({ ...base, ahead: 0, behind: 0, checked: false })).toMatchObject({ plate: "same", plateStale: true });
+    expect(buildTrackModel({ ...base, checked: false })).toMatchObject({ plate: "send-receive", plateStale: true });
+    expect(buildTrackModel({ ...base, ahead: 0, behind: 0 })).toMatchObject({ plate: "same", plateStale: false });
+  });
+
+  it("holds Commit, Pull and Push while a merge or rebase is unfinished, and the plate says which", () => {
+    for (const operation of ["merge", "rebase"] as const) {
+      const model = buildTrackModel({ ...base, ahead: 0, operation });
+      const reason = `${operation}-in-progress`;
+      expect(model.commit).toMatchObject({ inactive: true, inactiveWhy: reason, order: null });
+      expect(model.pull).toMatchObject({ inactive: true, inactiveWhy: reason, order: null });
+      expect(model.push).toMatchObject({ inactive: true, inactiveWhy: reason, order: null });
+      expect(model.plate).toBe(reason);
     }
   });
 });

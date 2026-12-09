@@ -16,7 +16,7 @@ const base: TimelineInput = {
   confirming: false,
   commits,
   unpushedCount: 1,
-  tracking: true,
+  split: "tracking" as const,
   hasMore: true,
   referenceMs: NOW,
   locale: "en",
@@ -58,7 +58,7 @@ describe("buildTimeline", () => {
 
   it("runs one bold local spine through changed rows and unpushed commits", () => {
     const local = buildTimeline(base).filter(
-      (item): item is Extract<TimelineItem, { spine: "local" | "remote" | "shared"; first: boolean }> =>
+      (item): item is Extract<TimelineItem, { spine: "local" | "remote" | "shared" | "neutral"; first: boolean }> =>
         (item.type === "pending-row" || item.type === "commit-row") && item.spine === "local",
     );
     expect(local.map((item) => [item.first, item.last])).toEqual([
@@ -88,9 +88,18 @@ describe("buildTimeline", () => {
     expect(items.slice(0, 3)).toEqual(["section:clean", "section:shared", "day:2026-12-08"]);
   });
 
-  it("without an upstream, every commit read is only here, grouped by day, with no shared stretch", () => {
+  it("with a remote but an unknown split, the commits are one neutral stretch, neither only here nor shared", () => {
+    const timeline = buildTimeline({ ...base, split: "unknown", behind: null, pendingCount: 0, unpushedCount: commits.length });
+    const items = shape(timeline);
+    expect(items).not.toContain("section:unpushed");
+    expect(items).not.toContain("section:shared");
+    expect(items.slice(0, 4)).toEqual(["section:clean", "section:commits", "day:2026-12-08", "commits:0"]);
+    for (const item of timeline) if (item.type === "commit-row") expect(item.spine).toBe("neutral");
+  });
+
+  it("without any remote, every commit read is only here, grouped by day, with no shared stretch", () => {
     const items = shape(
-      buildTimeline({ ...base, tracking: false, behind: null, pendingCount: 0, unpushedCount: commits.length }),
+      buildTimeline({ ...base, split: "local", behind: null, pendingCount: 0, unpushedCount: commits.length }),
     );
     expect(items).not.toContain("section:remote");
     expect(items).not.toContain("section:shared");

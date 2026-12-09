@@ -91,9 +91,9 @@
   "remotePush": "プッシュ",
   "remoteFetchHint": "リモートの最新の状態を取得します。このフォルダのファイルは変更されません。",
   "remotePullHint": "最後に確認したリモートの状態より{behind}件遅れています。プルするとリポジトリ全体のファイルが変わることがあります。",
-  "remotePullUnknownHint": "フェッチでリモートを確認できます。プルするとリポジトリ全体のファイルが変わることがあります。",
+  "remotePullUnknownHint": "「もう一度確認」を押すとリモートを読み込みます。プルするとリポジトリ全体のファイルが変わることがあります。",
   "remotePushHint": "{ahead}件のコミットをプッシュします。",
-  "remotePushUnknownHint": "プッシュするコミット数は不明です。フェッチで再確認してください。",
+  "remotePushUnknownHint": "プッシュするコミット数はまだ分かりません。「もう一度確認」を押すと読み込みます。",
   "remotePushNoneHint": "最後に確認したリモートと比べてプッシュするコミットはありません。",
   "remotePushCommitsFirstHint": "未コミットの変更が{count}件あります。押すとまずコミットの手順が開き、確認するまで何もプッシュされません。",
   "remoteBusy": "確認しています…",
@@ -179,7 +179,6 @@
       "whole": "リポジトリ全体 · Pullが変えうる場所",
       "outside": "このフォルダの外のファイル",
       "outsideNote": "Atlasは開きません",
-      "kept": "そのまま",
       "commits": "コミット{count}",
       "after": "Pullの後の順番",
       "afterCommit": "編集した文書{count}をコミット",
@@ -225,7 +224,8 @@
       "unpushedLocal": "コミット済み · ここだけ",
       "shared": "{upstream}にある",
       "clean": "編集した文書なし",
-      "cleanNote": "最後のコミットと同じ"
+      "cleanNote": "最後のコミットと同じ",
+      "commits": "コミット"
     },
     "row": {
       "remote": "新しいコミット{count}件",
@@ -241,6 +241,15 @@
     },
     "context": {
       "ego": "この概念の近所"
-    }
+    },
+    "broughtIn": "マージで取り込み",
+    "asOfLastCheck": "前回の確認時点",
+    "countsUnknown": "まだ確認していません",
+    "mergeInProgress": "マージが終わっていません。ターミナルで完了するか中止してください。git statusで残りを確認できます。",
+    "rebaseInProgress": "リベースが終わっていません。ターミナルで完了するか中止してください。git statusで残りを確認できます。",
+    "mergeWait": "マージが終わるまで待機中",
+    "rebaseWait": "リベースが終わるまで待機中",
+    "unpushedUnknown": "プッシュ済みか不明",
+    "sharedState": "リモートにもある"
   }
 }

@@ -11,7 +11,8 @@ const SHOWN_DOCUMENTS = 3;
 
 /**
  * What Pull touches, drawn: the commits waiting on the remote, the whole repository Pull lands
- * in, this folder inside it with its edits kept, and the files beside it that Atlas never opens
+ * in, this folder inside it with its uncommitted edits (Pull may refuse or conflict on them, so
+ * nothing promises they are kept), and the files beside it that Atlas never opens
  * (only paths are known; nothing outside the folder is listed). Then the order after Pull.
  */
 export function PullScopePane({
@@ -78,7 +79,7 @@ export function PullScopePane({
                   <span key={document.path} className="flex min-w-0 items-center gap-2 text-body text-[color:var(--color-text-secondary)]">
                     {document.kind ? <ConceptGlyph kind={document.kind} size={12} /> : <StateMark shape="hollow" />}
                     <span className="min-w-0 flex-1 truncate">{document.label}</span>
-                    <span className="text-caption text-[color:var(--color-text-quaternary)]">{t("track.pull.kept")}</span>
+                    <span className="text-caption text-[color:var(--color-text-quaternary)]">{t("track.editedState")}</span>
                   </span>
                 ))}
               </div>
