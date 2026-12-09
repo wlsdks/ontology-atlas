@@ -1,12 +1,14 @@
 import { useCallback, useState, type KeyboardEvent, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { controlClass } from '@/shared/ui/control-class';
+import { Chip } from '@/shared/ui/controls/controls';
 import { Input } from '@/shared/ui/fields/input';
 
 import type { SettingsSearchGroup, SettingsSearchItem } from '../model/settings-search';
-import { SETTINGS_SECTION_LABEL } from './settings-primitives';
+import { ArmedChip, SETTINGS_SECTION_LABEL } from './settings-primitives';
 
 export function orderedSettingsResults(groups: readonly SettingsSearchGroup[]): SettingsSearchItem[] {
   return groups.flatMap((group) => group.items);
@@ -94,6 +96,58 @@ export function SettingsSearchField({
   );
 }
 
+/** Narrows the sheet to the settings whose value differs from its default, across every pane. */
+export function SettingsChangedOnlyToggle({
+  on,
+  count,
+  onToggle,
+}: {
+  on: boolean;
+  count: number;
+  onToggle: () => void;
+}) {
+  const t = useTranslations('settingsSheet');
+  return (
+    <Chip
+      size="md"
+      tone={on ? 'strong' : 'default'}
+      active={on}
+      hoverInk="strong"
+      hoverBorder="strong"
+      aria-pressed={on}
+      onClick={onToggle}
+      data-testid="app-settings-changed-only"
+      className={cn(
+        'mt-1.5 w-full justify-between',
+        on
+          ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)]'
+          : 'border-[color:var(--color-border-soft)]',
+      )}
+    >
+      <span className="min-w-0 truncate">{t('changedOnly')}</span>
+      <span className="shrink-0 font-mono text-label text-[color:var(--color-text-tertiary)]">{count}</span>
+    </Chip>
+  );
+}
+
+/** The one bulk action of the changed list, with the sentence that says what it leaves alone. */
+export function SettingsResetAllChanged({ onReset }: { onReset: () => void }) {
+  const t = useTranslations('settingsSheet');
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2" data-testid="app-settings-reset-all">
+      <p className="min-w-0 flex-1 basis-64 text-body leading-body text-pretty text-[color:var(--color-text-tertiary)]">
+        {t('resetAllCaption')}
+      </p>
+      <ArmedChip
+        label={t('resetAll')}
+        armedLabel={t('resetAllArmed')}
+        onConfirm={onReset}
+        testId="app-settings-reset-all-action"
+      />
+    </div>
+  );
+}
+
 export function SettingsSearchResults({
   query,
   groups,
@@ -101,6 +155,7 @@ export function SettingsSearchResults({
   activeId,
   onOpen,
   onPoint,
+  changedOnly = false,
 }: {
   query: string;
   groups: readonly SettingsSearchGroup[];
@@ -108,17 +163,25 @@ export function SettingsSearchResults({
   activeId: string | null;
   onOpen: (item: SettingsSearchItem) => void;
   onPoint: (id: string) => void;
+  /** The list shows only changed settings, which changes its name and its empty sentence. */
+  changedOnly?: boolean;
 }) {
   const t = useTranslations('settingsSearch');
+  const sheet = useTranslations('settingsSheet');
+  const trimmed = query.trim();
   if (groups.length === 0) {
     return (
       <p
         id={listId}
         role="status"
-        data-testid="app-settings-search-empty"
+        data-testid={changedOnly ? 'app-settings-changed-empty' : 'app-settings-search-empty'}
         className="px-3 text-body leading-body text-[color:var(--color-text-tertiary)]"
       >
-        {t('empty', { query: query.trim() })}
+        {!changedOnly
+          ? t('empty', { query: trimmed })
+          : trimmed === ''
+            ? sheet('changedEmpty')
+            : sheet('changedEmptyQuery', { query: trimmed })}
       </p>
     );
   }
@@ -126,7 +189,7 @@ export function SettingsSearchResults({
     <div
       id={listId}
       role="listbox"
-      aria-label={t('results')}
+      aria-label={changedOnly ? sheet('changedResults') : t('results')}
       className="grid min-w-0 gap-4"
       data-testid="app-settings-search-results"
     >

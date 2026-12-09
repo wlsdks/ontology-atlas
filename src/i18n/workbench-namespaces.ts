@@ -8,6 +8,8 @@
 export const LAYOUT_NAMESPACES = [
   'acpChat',
   'agentActivity',
+  'agentAttention',
+  'agentDefaults',
   'agentUndo',
   'appOnly',
   'appUpdate',
@@ -31,9 +33,11 @@ export const LAYOUT_NAMESPACES = [
   'settingsAbout',
   'settingsAgents',
   'settingsFolder',
+  'settingsGathered',
   'settingsPrivacy',
   'settingsScreen',
   'settingsSearch',
+  'settingsSheet',
   'topology',
   'unknowns',
   'vaultSwitch',
@@ -69,7 +73,7 @@ const MAP_NAMESPACES = [
 
 /** Keyed by the screen's route id. */
 export const SCREEN_NAMESPACES = {
-  '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'mcp', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
+  '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['analysisWorkbench', 'architecture', 'harness', 'metadata'],
   '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'prBriefing', 'releases'],
@@ -83,7 +87,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/measures': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/organization': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/organization-map': ['download', 'gatewayNav', 'metadata', 'notFound'],
-  '/$locale/_app/project/fallback': ['copyProjectLink', 'editProvenance', 'mapDial', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
+  '/$locale/_app/project/fallback': ['copyProjectLink', 'editProvenance', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],
   '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],

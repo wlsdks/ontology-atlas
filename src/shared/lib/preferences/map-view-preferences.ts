@@ -37,17 +37,22 @@ export function useFlatMapView(): boolean {
   return useMapView() === "flat";
 }
 
+/** The view with nothing stored: the ordinary flat map. */
+export const DEFAULT_MAP_VIEW: MapLayoutView = "flat";
+
 /** The picker's view from its stored flags; 3D and Neural win over the flat-plane views. */
+export function readMapView(): MapLayoutView {
+  if (readView3d()) return readNeuralArrangement() ? "neural" : "3d";
+  return readHexBoard() ? "hex" : "flat";
+}
+
 export function useMapView(): MapLayoutView {
-  const view3d = useView3d();
-  const neural = useSyncExternalStore(subscribeToPreferenceChange, readNeuralArrangement, () => false);
-  const hexBoard = useHexBoard();
-  return view3d ? (neural ? "neural" : "3d") : hexBoard ? "hex" : "flat";
+  return useSyncExternalStore(subscribeToPreferenceChange, readMapView, () => DEFAULT_MAP_VIEW);
 }
 
 const HEX_RELIEF_KEY = "atlas.appearance.hex-relief";
 
-const DEFAULT_HEX_RELIEF = false;
+export const DEFAULT_HEX_RELIEF = false;
 
 export function readHexRelief(): boolean {
   return readOnOff(HEX_RELIEF_KEY, DEFAULT_HEX_RELIEF);

@@ -50,10 +50,10 @@ Its canonical address is `/topology/`, and it is absent from the sitemap. The
 `/ontology`. `localStorage` keys `atlas.insights.briefSeenAt:*` stay where they
 are, with no reader.
 
-### `/mcp` — redirects to the Agents page's MCP tab
+### `/mcp` — redirects to the Agents board
 
-`/mcp` redirects to `/agents/?tab=mcp`, carrying
-every other parameter; `?tab=connectors` becomes `&mcp=connectors`. The
+`/mcp` redirects to `/agents/?tab=mcp`, which opens the board focused on the
+first Connect, carrying every other parameter; `?tab=connectors` becomes `&mcp=connectors`. The
 installed app's `ontology-atlas://mcp?install=…` deep link therefore still
 opens the connectors dialog. Its canonical address is `/agents/`. See
 [`agents.md`](agents.md).

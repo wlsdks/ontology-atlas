@@ -44,7 +44,7 @@
     },
     "organization": {
       "title": "用 FDE 创建",
-      "body": "每种类型填入文档"
+      "body": "每种类型填入文档 · 亮行是现在创建的文件"
     },
     "empty": {
       "title": "用空文件夹创建",

@@ -58,6 +58,22 @@ export function writeMapZoomSpeed(value: MapSpeed): void {
   writeMapSpeed(MAP_ZOOM_SPEED_KEY, value);
 }
 
+export function readMapDragSpeed(): MapSpeed {
+  return readMapSpeed(MAP_DRAG_SPEED_KEY);
+}
+
+export function readMapZoomSpeed(): MapSpeed {
+  return readMapSpeed(MAP_ZOOM_SPEED_KEY);
+}
+
+export function resetMapDragSpeed(): void {
+  writeMapDragSpeed(DEFAULT_MAP_SPEED);
+}
+
+export function resetMapZoomSpeed(): void {
+  writeMapZoomSpeed(DEFAULT_MAP_SPEED);
+}
+
 export function useMapDragSpeed(): MapSpeed {
   const getSnapshot = useCallback(() => readMapSpeed(MAP_DRAG_SPEED_KEY), []);
   const getServerSnapshot = useCallback(() => DEFAULT_MAP_SPEED, []);

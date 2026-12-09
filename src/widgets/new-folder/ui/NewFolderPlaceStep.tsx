@@ -12,7 +12,7 @@ import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { DEFAULT_FOLDER_NAME, folderNameProblem, HOME_PARENT_LABEL } from '../model/folder-name';
-import { folderPreview } from '../model/folder-preview';
+import { folderPreviewRows, writtenPreviewPaths } from '../model/folder-preview';
 import type { NewFolderFlow, NewFolderHolds, NewFolderPlace, NewFolderPlacedKind } from '../model/use-new-folder';
 
 const HOLDS: readonly NewFolderHolds[] = ['map', 'wiki', 'both'];
@@ -32,21 +32,27 @@ function applePlatform(): boolean {
 }
 
 /**
- * FDE's and Empty's creation step: one sentence on what is made, the folder it writes, its name
- * (prefilled) and its place (the home folder, or an empty folder picked, which keeps its own
- * name), and Create, which Enter in the name or ⌘↩ anywhere presses. Nothing is written before.
+ * FDE's and Empty's creation step: one sentence on what is made, the files it writes (unless the
+ * host draws them beside the step), its name (prefilled) and its place (the home folder, or an
+ * empty folder picked, which keeps its own name), and Create, which Enter in the name or ⌘↩
+ * anywhere presses. Nothing is written before.
  */
 export function NewFolderPlaceStep({
   kind,
   flow,
   onCommit,
   onNameChange,
+  onHoldsChange,
+  showPreview,
 }: {
   kind: NewFolderPlacedKind;
   flow: NewFolderFlow;
   onCommit?: () => void;
   /** The name as typed, for a host that draws the folder elsewhere too. */
   onNameChange?: (name: string) => void;
+  /** What an empty folder will hold, for a host that draws the folder elsewhere too. */
+  onHoldsChange?: (holds: NewFolderHolds) => void;
+  showPreview: boolean;
 }) {
   const t = useTranslations('vaultSwitch.new');
   const [holds, setHolds] = useState<NewFolderHolds>('map');
@@ -62,6 +68,9 @@ export function NewFolderPlaceStep({
   useEffect(() => {
     onNameChange?.(name);
   }, [name, onNameChange]);
+  useEffect(() => {
+    onHoldsChange?.(holds);
+  }, [holds, onHoldsChange]);
 
   const create = () => {
     if (busy || problem) return;
@@ -110,24 +119,23 @@ export function NewFolderPlaceStep({
         </div>
       ) : null}
 
-      <section aria-labelledby={previewLabelId} className="grid gap-1.5" data-testid="new-folder-preview">
-        <p id={previewLabelId} className="px-1 text-label text-[color:var(--color-text-tertiary)]">
-          {t('previewLabel')}
-        </p>
-        <div className="grid gap-1 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-3 py-2.5">
-          <p className="truncate font-mono text-label text-[color:var(--color-text-primary)]" data-testid="new-folder-preview-root">
-            {rootName}
+      {showPreview ? (
+        <section aria-labelledby={previewLabelId} className="grid gap-1.5" data-testid="new-folder-preview">
+          <p id={previewLabelId} className="px-1 text-label text-[color:var(--color-text-tertiary)]">
+            {t('previewLabel')}
           </p>
-          <ul className="grid list-none gap-1 p-0">
-            {folderPreview(kind, holds).map((line) => (
-              <li key={line.note + line.paths[0]} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 pl-4">
-                <span className="truncate font-mono text-label text-[color:var(--color-text-secondary)]">{line.paths.join('  ')}</span>
-                <span className="truncate text-label text-[color:var(--color-text-quaternary)]">{t(`previewNote.${line.note}`)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+          <div className="grid gap-1 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-3 py-2.5">
+            <p className="truncate font-mono text-label text-[color:var(--color-text-primary)]" data-testid="new-folder-preview-root">
+              {rootName}
+            </p>
+            <ul className="flex list-none flex-wrap gap-x-3 gap-y-0.5 p-0 pl-4">
+              {writtenPreviewPaths(folderPreviewRows(kind, holds)).map((path) => (
+                <li key={path} className="font-mono text-label text-[color:var(--color-text-secondary)]">{path}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       <Input
         label={t('nameLabel')}

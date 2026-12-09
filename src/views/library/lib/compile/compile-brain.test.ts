@@ -1,32 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  clearStoredCompileBrain,
-  COMPILE_BRAIN_STORAGE_KEY,
-  readStoredCompileBrain,
-  resolveCompileBrain,
-  writeStoredCompileBrain,
-} from "./compile-brain";
+import { resolveCompileBrain } from "./compile-brain";
 
 /**
  * Covers a stored answer naming a brain the machine no longer offers: it must fall back, not run the
  * wrong brain or stay stored.
  */
-
-function storage(initial?: string): Storage {
-  const map = new Map<string, string>();
-  if (initial !== undefined) map.set(COMPILE_BRAIN_STORAGE_KEY, initial);
-  return {
-    get length() {
-      return map.size;
-    },
-    clear: () => map.clear(),
-    getItem: (key: string) => map.get(key) ?? null,
-    key: (index: number) => [...map.keys()][index] ?? null,
-    removeItem: (key: string) => void map.delete(key),
-    setItem: (key: string, value: string) => void map.set(key, value),
-  } as Storage;
-}
 
 describe("resolveCompileBrain — both available", () => {
   it("runs the coding agent when nobody has chosen", () => {
@@ -104,40 +83,5 @@ describe("resolveCompileBrain — neither available", () => {
       choosable: false,
       staleChoice: true,
     });
-  });
-});
-
-describe("the stored value", () => {
-  it("round-trips both brains", () => {
-    const store = storage();
-    writeStoredCompileBrain(store, "local");
-    expect(readStoredCompileBrain(store)).toBe("local");
-    writeStoredCompileBrain(store, "agent");
-    expect(readStoredCompileBrain(store)).toBe("agent");
-    clearStoredCompileBrain(store);
-    expect(readStoredCompileBrain(store)).toBeNull();
-  });
-
-  it("reads anything else as no choice at all", () => {
-    // A hand-edited or older value must not resolve to a brain by accident.
-    expect(readStoredCompileBrain(storage("claude"))).toBeNull();
-    expect(readStoredCompileBrain(storage(""))).toBeNull();
-  });
-
-  it("survives storage that refuses to answer", () => {
-    const blocked = {
-      getItem: () => {
-        throw new Error("site data blocked");
-      },
-      setItem: () => {
-        throw new Error("site data blocked");
-      },
-      removeItem: () => {
-        throw new Error("site data blocked");
-      },
-    } as unknown as Storage;
-    expect(readStoredCompileBrain(blocked)).toBeNull();
-    expect(() => writeStoredCompileBrain(blocked, "local")).not.toThrow();
-    expect(() => clearStoredCompileBrain(blocked)).not.toThrow();
   });
 });

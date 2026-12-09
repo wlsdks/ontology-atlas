@@ -10,7 +10,7 @@ import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { projectRootForVault } from "@/features/acp-session";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
-import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent } from "@/shared/lib/agent-chat/agent-chat-intent";
+import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent, type AgentChatIntentMode } from "@/shared/lib/agent-chat/agent-chat-intent";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
@@ -18,7 +18,7 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { agentChatDoor, type VaultAgentPrefill } from "./agent-chat-door";
-import { isHeldChatRequestForOpenFolder } from "./held-chat-request";
+import { heldChatDelivery, isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
@@ -305,22 +305,24 @@ export function useTopologyAgentOrchestration({
   // The settings Agents section's "open a chat with this tool" names the runtime; the same door
   // opens it.
   const pendingAgentChatVaultRootRef = useRef<string | null>(null);
+  const pendingAgentChatModeRef = useRef<AgentChatIntentMode>("send");
   useEffect(() => {
-    const accept = (runtimeId: string | null, prompt: string | null, vaultRoot: string | null) => {
+    const accept = (runtimeId: string | null, prompt: string | null, vaultRoot: string | null, mode: AgentChatIntentMode) => {
       const target = runtimeId ?? acpRuntime?.id ?? null;
       requestedAcpRuntimeRef.current = target;
       setAcpRuntimeId(target);
       // Held until the dock mounts, or the panel never receives it.
       pendingAgentChatPromptRef.current = prompt;
       pendingAgentChatVaultRootRef.current = vaultRoot;
+      pendingAgentChatModeRef.current = mode;
       setPendingAgentChatRuntimeId(target);
       return true;
     };
     const queued = consumeQueuedAgentChatIntent();
-    if (queued) window.queueMicrotask(() => accept(queued.runtimeId, queued.prompt, queued.vaultRoot));
-    return subscribeAgentChatIntent((runtimeId,prompt,vaultRoot)=>{
+    if (queued) window.queueMicrotask(() => accept(queued.runtimeId, queued.prompt, queued.vaultRoot, queued.mode));
+    return subscribeAgentChatIntent((runtimeId,prompt,vaultRoot,mode)=>{
       if(runtimeId===null&&!agentChatUsesRuntime&&vaultRoot===null)return false;
-      return accept(runtimeId,prompt,vaultRoot);
+      return accept(runtimeId,prompt,vaultRoot,mode);
     });
   }, [acpRuntime?.id, agentChatUsesRuntime, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAcpRuntimeId, setPendingAgentChatRuntimeId]);
 
@@ -339,16 +341,18 @@ export function useTopologyAgentOrchestration({
       agentDockTouchedRef.current = true;
       requestedAcpRuntimeRef.current = null;
       openVaultAgent();
-      const prompt = pendingAgentChatPromptRef.current;
+      const delivery = heldChatDelivery(pendingAgentChatPromptRef.current, pendingAgentChatModeRef.current);
       pendingAgentChatPromptRef.current = null;
       pendingAgentChatVaultRootRef.current = null;
-      if (prompt) setAgentOpeningRequest({ text: prompt, shown: firstMapShown(prompt), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      pendingAgentChatModeRef.current = "send";
+      if (delivery?.kind === "composer-draft") setVaultAgentPrefill({ text: delivery.text, nonce: Date.now() });
+      else if (delivery) setAgentOpeningRequest({ text: delivery.text, shown: firstMapShown(delivery.text), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       setPendingAgentChatRuntimeId(undefined);
     });
     return () => {
       cancelled = true;
     };
-  }, [pendingAgentChatRuntimeId, acpRuntime?.id, agentChatUsesRuntime, openVaultAgent, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
+  }, [pendingAgentChatRuntimeId, acpRuntime?.id, agentChatUsesRuntime, openVaultAgent, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setVaultAgentPrefill, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
 
   // Opens through the same door, since a branch picked here would make two chat panels.
   useEffect(() => {

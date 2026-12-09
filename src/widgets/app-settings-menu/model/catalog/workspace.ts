@@ -27,6 +27,18 @@ export const WORKSPACE_CATALOG: readonly SettingsCatalogEntry[] = [
     keywordsKey: 'settingsFolder.keywords.reset',
   },
   {
+    id: 'folder-meaning-source',
+    section: 'workspace',
+    labelKey: 'settingsGathered.meaning.group',
+    keywordsKey: 'settingsGathered.meaning.sourceKeywords',
+  },
+  {
+    id: 'folder-meaning-pause',
+    section: 'workspace',
+    labelKey: 'settingsGathered.meaning.pauseSearchLabel',
+    keywordsKey: 'settingsGathered.meaning.pauseKeywords',
+  },
+  {
     id: 'folder-documents',
     section: 'workspace',
     labelKey: 'settingsFolder.documentsTitle',

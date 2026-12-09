@@ -253,7 +253,7 @@ describe('FirstRunPage', () => {
     });
   });
 
-  it('on a true first run offers the three starters above Browse, Code leading, and no demo or download CTA', () => {
+  it('on a true first run offers the three starters above Browse and the empty recent slot, and no demo or download CTA', () => {
     render(<FirstRunPage />);
 
     const starters = screen.getByTestId('door-starters').querySelectorAll('button[data-testid^="first-run-"]');
@@ -262,7 +262,8 @@ describe('FirstRunPage', () => {
       'first-run-organization',
       'first-run-empty',
     ]);
-    expect(screen.getByTestId('first-run-code-project')).toHaveAttribute('data-lead', 'true');
+    expect(screen.getByTestId('door-recent-slot').contains(screen.getByTestId('first-run-open'))).toBe(true);
+    expect(screen.getByTestId('first-run-merged').closest('footer')).not.toBeNull();
     expect(
       screen.getByTestId('door-starters').compareDocumentPosition(screen.getByTestId('first-run-open')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -344,7 +345,9 @@ describe('FirstRunPage', () => {
 
     chooseKind('organization');
     expect(screen.queryByTestId('first-run-shape-map')).toBeNull();
-    expect(screen.getByTestId('new-folder-preview')).toHaveTextContent('organization/_template.md');
+    // The stage draws the folder Create writes; the step does not list it a second time.
+    expect(screen.queryByTestId('new-folder-preview')).toBeNull();
+    expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-preview', 'organization');
     fireEvent.click(screen.getByTestId('first-run-create'));
     fireEvent.click(screen.getByTestId('new-folder-create'));
 
@@ -550,7 +553,7 @@ describe('FirstRunPage', () => {
       render(<FirstRunPage />);
       const list = await screen.findByTestId('recent-vault-list');
       expect(list.compareDocumentPosition(screen.getByTestId('door-starters')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(screen.getByTestId('first-run-code-project')).not.toHaveAttribute('data-lead');
+      expect(screen.getByTestId('first-run-merged').closest('footer')).not.toBeNull();
       await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', '/Users/me/vaults/atlas'));
       // No map picture yet on these records: a quiet placeholder, never an error.
       expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder');

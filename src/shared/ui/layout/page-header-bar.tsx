@@ -14,6 +14,8 @@ export const HARNESS_GUTTER_X =
  */
 export const PAGE_HEADER_FRAMES = {
   harness: HARNESS_GUTTER_X,
+  /** Harness › Setup composes for the whole pane, so at 2000px and wider its stages and evidence share the width a cap would leave empty. */
+  harnessFull: 'px-5 md:px-10',
   page: 'px-5 md:px-[max(2.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem))]',
 } as const;
 

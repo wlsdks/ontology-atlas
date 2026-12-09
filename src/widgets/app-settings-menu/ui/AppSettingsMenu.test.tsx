@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
+import { Dialog } from '@/shared/ui/surfaces/dialog';
 import { AppSettingsMenu } from './AppSettingsMenu';
 
 /**
@@ -435,6 +436,28 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
+  /* A pane's dialog (Clear all concepts, the meaning-search model) portals to body above the sheet. */
+  it("a press on a pane's own dialog or its scrim keeps the sheet open; a press elsewhere closes it", async () => {
+    openSheet(
+      <>
+        <AppSettingsMenu mode="no-folder" />
+        <Dialog open onClose={() => {}} aria-label="Pane dialog" testId="pane-dialog">
+          <button type="button">Cancel</button>
+        </Dialog>
+      </>,
+    );
+    const trigger = screen.getByTestId('app-settings-trigger');
+    const dialog = await screen.findByTestId('pane-dialog');
+
+    fireEvent.mouseDown(dialog);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseDown(dialog.parentElement!);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.mouseDown(document.body);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
   // The guide's autostart guard reads this marker, or a guide would open over settings.
   it('marks the settings dialog for the guide guard', () => {
     openSheet();
@@ -635,7 +658,7 @@ describe('AppSettingsMenu appearance pickers', () => {
     const baseline = sizeClasses();
     expect(baseline, 'the dialog needs a fixed height so content does not size it').toMatch(/(?:^| )h-\[var\(--dialog-h-lg\)\]/);
     expect(baseline, 'the dialog needs a fixed width').toMatch(/(?:^| )w-\[var\(--dialog-w-lg\)\]/);
-    for (const item of ['map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
+    for (const item of ['map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
       fireEvent.click(screen.getByTestId(`app-settings-nav-${item}`));
       expect(sizeClasses(), `the dialog size changes in the ${item} section`).toBe(baseline);
     }
@@ -646,11 +669,11 @@ describe('AppSettingsMenu appearance pickers', () => {
     const groups = ['computer', 'folder', 'app'].map((scope) =>
       screen.getByTestId(`app-settings-nav-group-${scope}`),
     );
-    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([5, 1, 2]);
+    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([7, 1, 2]);
     for (const [index, scope] of ['computer', 'folder', 'app'].entries()) {
       expect(groups[index]!.querySelector('p')).toHaveTextContent(`nav.settingsMenu.scope.${scope}`);
     }
-    for (const item of ['screen', 'map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
+    for (const item of ['screen', 'map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
       const svgs = screen.getByTestId(`app-settings-nav-${item}`).querySelectorAll('svg');
       expect(svgs.length, `the ${item} item needs one icon`).toBe(1);
     }
@@ -999,5 +1022,70 @@ describe('AppSettingsMenu search and requests', () => {
     await waitFor(() => expect(screen.getByTestId('app-settings-pane-agents')).toBeInTheDocument());
     expect(window.sessionStorage.getItem('ontology-atlas:settings-locale-focus')).toBeNull();
     spy.mockRestore();
+  });
+});
+
+describe('AppSettingsMenu changed settings and deep links', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it('lists changed settings across panes, opens one on its row, and empties after reset all', async () => {
+    window.localStorage.setItem('atlas.appearance.text-size', 'larger');
+    window.localStorage.setItem('atlas.appearance.map-drag-speed', '2');
+    openSheet();
+    const toggle = screen.getByTestId('app-settings-changed-only');
+    expect(toggle).toHaveTextContent('2');
+    fireEvent.click(toggle);
+    const results = screen.getByTestId('app-settings-search-results');
+    expect(
+      [...results.querySelectorAll('[data-setting-result]')].map((row) => row.getAttribute('data-setting-result')),
+    ).toEqual(['type-size', 'pan-speed']);
+
+    fireEvent.click(results.querySelector('[data-setting-result="pan-speed"]')!);
+    expect(screen.getByTestId('app-settings-pane-map')).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() =>
+      expect(document.querySelector('[data-setting-id="pan-speed"]')).toHaveAttribute('data-setting-landed'),
+    );
+
+    fireEvent.click(toggle);
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByTestId('app-settings-reset-all-action'));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.click(screen.getByTestId('app-settings-reset-all-action'));
+    vi.useRealTimers();
+    expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('settingsSheet.changedEmpty');
+    expect(window.localStorage.getItem('atlas.appearance.text-size')).toBe('default');
+    expect(window.localStorage.getItem('atlas.appearance.map-drag-speed')).toBe('1');
+  });
+
+  it('a request naming a setting opens the sheet on its pane and lands on its row', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+    render(<AppSettingsMenu mode="no-folder" />);
+    act(() => {
+      expect(requestSettingsOpen({ settingId: 'frame-meter' })).toBe(true);
+    });
+    expect(screen.getByTestId('app-settings-pane-advanced')).toBeInTheDocument();
+    const row = document.querySelector('[data-setting-id="frame-meter"]');
+    await waitFor(() => expect(row).toHaveAttribute('data-setting-landed'));
+    expect(row?.contains(document.activeElement)).toBe(true);
+  });
+
+  it('an unknown setting id opens the sheet on the pane it was on', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+    openSheet(undefined, 'map');
+    act(() => {
+      expect(requestSettingsOpen({ settingId: 'no-such-setting' })).toBe(true);
+    });
+    expect(screen.getByTestId('app-settings-pane-map')).toBeInTheDocument();
+    expect(document.querySelector('[data-setting-landed]')).toBeNull();
   });
 });

@@ -67,13 +67,13 @@ test.describe("organization folder door", () => {
     await page.getByTestId("first-run-organization").click();
     const steps = page.getByTestId("new-folder-steps");
     await expect(steps).toHaveAttribute("data-step", "where");
-    await expect(steps.getByRole("heading", { level: 2 })).toHaveText("New FDE folder");
+    await expect(steps.getByRole("heading", { level: 1 })).toHaveText("New FDE folder");
     // An FDE folder has one shape, so only where it goes is asked.
     await expect(page.getByTestId("first-run-shape-map")).toHaveCount(0);
     expect(await listDesktopFiles(page, emptyRoot)).toEqual([]);
 
-    // The step says what it writes before anything is written.
-    await expect(page.getByTestId("new-folder-preview")).toContainText("organization/_template.md");
+    // The stage says what Create writes before anything is written.
+    await expect(page.locator('[data-testid="door-scene"] [data-scene-row="organization/_template.md"]').last()).toHaveAttribute("data-written", "true");
     await page.getByTestId("first-run-create").click();
     expect(await listDesktopFiles(page, emptyRoot)).toEqual([]);
     await page.getByTestId("new-folder-create").click();

@@ -1,6 +1,3 @@
-export { buildCursorMcpDeeplink } from './lib/mcp-deeplinks';
-export { RowStateBadge } from './ui/RowStateBadge';
-export { useAgentClientControls } from './ui/use-agent-client-controls';
 export {
   buildOntologyStarterAgentVerifyPrompt,
   ONTOLOGY_POST_CHANGE_SYNC_LINES,

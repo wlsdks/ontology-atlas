@@ -54,6 +54,22 @@ export interface SceneRow {
   litAt: number | null;
   /** Written by Atlas, not read by it. */
   written: boolean;
+  /** Not there yet: added later by the person or their agent. */
+  later: boolean;
+  /** What the row is for, at the panel's right end; null when the panel has no room for notes. */
+  note: string | null;
+}
+
+/** A row a preview's panel lists, before the picture times and places it. */
+export interface PanelRowInput {
+  id: string;
+  text: string;
+  depth: number;
+  icon: 'folder' | 'file';
+  written: boolean;
+  note: string | null;
+  /** The concept this row hands to the map: a starter concept's kind or an organization type. */
+  holds: SceneShape | null;
 }
 
 /** A file handing its concept to the map: a dashed line from the row's end to the concept's outline. */
@@ -303,21 +319,38 @@ interface RowSpec {
   at: number;
   litAt?: number;
   written?: boolean;
+  later?: boolean;
+  note?: string | null;
 }
 
-/** Panel geometry: a row's indent per depth, its icon and the gap after it, and the room the
- * "written" dot and its gap keep at the right end. */
-const ROW_INSET_PX = 14;
-const ROW_INDENT_PX = 14;
-const ROW_ICON_PX = 16;
-const ROW_DOT_ROOM_PX = 24;
+/** Panel geometry: its inset and corner, a row's indent per depth, its icon and the gap after it,
+ * the room kept at its right end, and the band a read row lights, inset from the panel. */
+export const PANEL_GEOMETRY = {
+  insetPx: 14,
+  radiusPx: 10,
+  indentPx: 14,
+  iconPx: 16,
+  endRoomPx: 14,
+  noteGapPx: 12,
+  bandInsetPx: 6,
+  bandGapPx: 2,
+  bandRadiusPx: 5,
+} as const;
+const ROW_INSET_PX = PANEL_GEOMETRY.insetPx;
 /** Estimated advance of the panel's mono label step (11.5 px): JetBrains Mono, then CJK and emoji. */
 const ROW_NARROW_CHAR_PX = 6.9;
 const ROW_WIDE_CHAR_PX = 11.5;
+/** Estimated advance of a note, in the sans label step. */
+const NOTE_NARROW_CHAR_PX = 6.2;
+/** Notes show only while the panel that holds them stays within this much of the box. */
+const PANEL_NOTE_MAX_PX = 380;
+const PANEL_NOTE_MAX_SHARE = 0.38;
 /** The panel never takes more than this share of the box, so the map keeps room. */
 const PANEL_MAX_SHARE = 0.45;
 const PANEL_PREFERRED_SHARE = 0.3;
 const PANEL_PREFERRED_MAX_PX = 340;
+/** The folder's own name widens the panel at most this far past its preferred width; a longer one is cut. */
+const ROOT_WIDENS_SHARE = 1.25;
 /** Between the panel and the map's frame. */
 const PANEL_MAP_GAP_PX = 24;
 
@@ -331,9 +364,15 @@ function rowTextPx(text: string): number {
   return width;
 }
 
-/** What a row spends besides its text: inset, indent, icon, and the dot's room. */
+function noteTextPx(note: string): number {
+  let width = 0;
+  for (const character of note) width += isWideCharacter(character) ? ROW_WIDE_CHAR_PX : NOTE_NARROW_CHAR_PX;
+  return width;
+}
+
+/** What a row spends besides its text: inset, indent, icon, and the room at its end. */
 function rowChromePx(depth: number): number {
-  return ROW_INSET_PX + depth * ROW_INDENT_PX + ROW_ICON_PX + ROW_DOT_ROOM_PX;
+  return ROW_INSET_PX + depth * PANEL_GEOMETRY.indentPx + PANEL_GEOMETRY.iconPx + PANEL_GEOMETRY.endRoomPx;
 }
 
 /** A row's text cut by code point to the room it has, a folder keeping its trailing slash. O(length). */
@@ -350,13 +389,23 @@ export function fitRowText(text: string, roomPx: number): string {
 
 /**
  * The panel a preview reads from, at the box's left, rows centred on its height: as wide as its
- * widest row needs, within its share of the box; a row that still does not fit is cut. O(rows).
+ * widest row needs, within its share of the box, and wider for the rows' notes only while that
+ * stays small; a row that still does not fit is cut. The folder's own name widens it only a little,
+ * so a long name cannot crowd the map. O(rows).
  */
 function layoutPanel(width: number, height: number, specs: readonly RowSpec[], scale: number): { panel: ScenePanel; rows: SceneRow[] } {
   const rowHeight = Math.round(Math.min(30, 22 * Math.min(scale, 1.3)));
-  const needed = Math.max(...specs.map((spec) => rowChromePx(spec.depth) + rowTextPx(spec.text)));
+  const inner = specs.filter((spec) => spec.depth > 0);
+  const needed = Math.max(0, ...inner.map((spec) => rowChromePx(spec.depth) + rowTextPx(spec.text)));
+  const neededWithNotes = Math.max(
+    0,
+    ...inner.map((spec) => rowChromePx(spec.depth) + rowTextPx(spec.text) + (spec.note ? PANEL_GEOMETRY.noteGapPx + noteTextPx(spec.note) : 0)),
+  );
   const preferred = Math.min(PANEL_PREFERRED_MAX_PX, width * PANEL_PREFERRED_SHARE);
-  const panelWidth = Math.round(Math.min(width * PANEL_MAX_SHARE, Math.max(needed, preferred)));
+  const root = specs.find((spec) => spec.depth === 0);
+  const rootNeeded = root ? Math.min(preferred * ROOT_WIDENS_SHARE, rowChromePx(0) + rowTextPx(root.text)) : 0;
+  const notesFit = inner.some((spec) => spec.note) && neededWithNotes <= Math.min(PANEL_NOTE_MAX_PX, width * PANEL_NOTE_MAX_SHARE);
+  const panelWidth = Math.round(Math.min(width * PANEL_MAX_SHARE, Math.max(notesFit ? neededWithNotes : needed, rootNeeded, preferred)));
   const panelHeight = rowHeight * specs.length + ROW_INSET_PX * 2;
   const panel = { x: 0, y: Math.max(0, (height - panelHeight) / 2), width: panelWidth, height: panelHeight, rowHeight };
   const rows = specs.map((spec, index) => ({
@@ -364,11 +413,13 @@ function layoutPanel(width: number, height: number, specs: readonly RowSpec[], s
     text: fitRowText(spec.text, panelWidth - rowChromePx(spec.depth)),
     depth: spec.depth,
     icon: spec.icon,
-    x: panel.x + ROW_INSET_PX + spec.depth * ROW_INDENT_PX,
+    x: panel.x + ROW_INSET_PX + spec.depth * PANEL_GEOMETRY.indentPx,
     y: panel.y + ROW_INSET_PX + rowHeight * (index + 0.5),
     at: spec.at,
     litAt: spec.litAt ?? null,
     written: spec.written === true,
+    later: spec.later === true,
+    note: notesFit ? spec.note ?? null : null,
   }));
   return { panel, rows };
 }
@@ -396,7 +447,7 @@ function leadTo(panel: ScenePanel, row: SceneRow, target: SceneNode, at: number)
 
 /** Where a concept lifting out of a row starts: the row's right end. */
 function rowAnchor(panel: ScenePanel, row: SceneRow): { x: number; y: number } {
-  return { x: panel.x + panel.width - 12, y: row.y };
+  return { x: panel.x + panel.width - PANEL_GEOMETRY.endRoomPx, y: row.y };
 }
 
 export interface ExampleNames {
@@ -762,37 +813,40 @@ const ORGANIZATION_RELATIONS: readonly (readonly [string, string])[] = [
   ['ship', 'operations'],
 ];
 
-/** The seven type folders in the order an organization folder lists them (`organization/_template.md`). */
-const TYPE_FOLDERS: readonly { type: OrganizationType; folder: string }[] = [
-  { type: 'unit', folder: 'units' },
-  { type: 'role', folder: 'roles' },
-  { type: 'system', folder: 'systems' },
-  { type: 'work', folder: 'work' },
-  { type: 'decision', folder: 'decisions' },
-  { type: 'commitment', folder: 'commitments' },
-  { type: 'goal', folder: 'goals' },
-];
+/** Steps between the panel's rows as they appear, and between two type folders handing over. */
+const ROW_STEP = 0.6;
+/** The first type folder follows the rows above it after this many steps, so the unfolding never stalls. */
+const TYPE_FOLDER_LEAD_STEPS = 1.2;
+const TYPE_FOLDER_STEP = 2;
+/** A source a person adds is read this many steps after it appears. */
+const SOURCE_READ_STEPS = 1.8;
+
+/** A preview row as a panel row: `later` for what is not written, every row timed by its caller. */
+function previewRowSpec(row: PanelRowInput, at: number, litAt?: number): RowSpec {
+  return { id: row.id, text: row.text, depth: row.depth, icon: row.icon, at, litAt, written: row.written && row.depth > 0, later: !row.written, note: row.note };
+}
 
 /**
  * FDE: the folder unfolds, `sources/` first, then `organization/` and its seven type folders one
  * after another, each handing its documents to the organization's map: who in rounded squares,
- * what is done and with what in discs, what was decided, promised or wanted in diamonds.
+ * what is done and with what in discs, what was decided, promised or wanted in diamonds. The
+ * rows are the creation step's preview (`folderPreviewRows`); a type folder is the row that holds its type.
  */
-export function organizationScene(folderName: string, names: OrganizationNames, width: number, height: number): ScenePicture {
+export function organizationScene(previewRows: readonly PanelRowInput[], names: OrganizationNames, width: number, height: number): ScenePicture {
   const scale = markScale(width, height);
-  const specs: RowSpec[] = [
-    { id: 'root', text: `${folderName}/`, depth: 0, icon: 'folder', at: 0 },
-    { id: 'sources', text: 'sources/', depth: 1, icon: 'folder', at: 0.6 },
-    { id: 'source-a', text: 'kickoff.md', depth: 2, icon: 'file', at: 1.2, litAt: 3 },
-    { id: 'source-b', text: 'ops-email.md', depth: 2, icon: 'file', at: 1.8, litAt: 4 },
-    { id: 'organization', text: 'organization/', depth: 1, icon: 'folder', at: 2.4, written: true },
-    { id: 'template', text: '_template.md', depth: 2, icon: 'file', at: 3, written: true },
-  ];
-  const folderAt = new Map<OrganizationType, number>();
-  TYPE_FOLDERS.forEach(({ type, folder }, index) => {
-    const at = 6 + index * 2;
-    folderAt.set(type, at);
-    specs.push({ id: `folder-${type}`, text: `${folder}/`, depth: 2, icon: 'folder', at, litAt: at + 0.4, written: true });
+  const folderAt = new Map<SceneShape, number>();
+  const rowIdOfType = new Map<SceneShape, string>();
+  let order = 0;
+  const typeFolderFirstStep = previewRows.filter((row) => !row.holds).length * ROW_STEP + TYPE_FOLDER_LEAD_STEPS;
+  const specs = previewRows.map((row) => {
+    if (row.holds) {
+      const at = typeFolderFirstStep + folderAt.size * TYPE_FOLDER_STEP;
+      folderAt.set(row.holds, at);
+      rowIdOfType.set(row.holds, row.id);
+      return previewRowSpec(row, at, at + 0.4);
+    }
+    const at = order++ * ROW_STEP;
+    return previewRowSpec(row, at, !row.written && row.icon === 'file' ? at + SOURCE_READ_STEPS : undefined);
   });
   const { panel, rows } = layoutPanel(width, height, specs, scale);
   const rowById = new Map(rows.map((row) => [row.id, row]));
@@ -822,10 +876,10 @@ export function organizationScene(folderName: string, names: OrganizationNames, 
   const perType = new Map<OrganizationType, number>();
   for (const place of placed) {
     const type = place.tree.shape as OrganizationType;
-    const order = perType.get(type) ?? 0;
-    perType.set(type, order + 1);
-    const at = (folderAt.get(type) ?? 0) + 0.8 + order * 0.6;
-    const row = rowById.get(`folder-${type}`)!;
+    const typeOrder = perType.get(type) ?? 0;
+    perType.set(type, typeOrder + 1);
+    const at = (folderAt.get(type) ?? 0) + 0.8 + typeOrder * 0.6;
+    const row = rowById.get(rowIdOfType.get(type)!)!;
     const lifted = node(place, scale, at, rowAnchor(panel, row), true);
     nodes.set(place.tree.id, lifted);
     leads.push(leadTo(panel, row, lifted, at));
@@ -865,26 +919,25 @@ const EMPTY_PLACES: Readonly<Record<string, readonly [number, number]>> = {
   'g-d3c1': [-0.06, -0.97],
 };
 
+/** The step each starter concept's file is read on, so they hand over one after another. */
+const EMPTY_CONCEPT_READ: Readonly<Partial<Record<SceneShape, number>>> = { project: 2, domain: 5, capability: 8, element: 11 };
+const EMPTY_VACANT_FIRST_STEP = 15;
+
 /**
- * Empty: the starter's four files land one after another and each becomes its concept, the
- * project first; then the vacant places the folder grows into open round it, dashed, for the
- * person's agent to fill.
+ * Empty: the starter's files land one after another and each concept file becomes its concept,
+ * the project first; then the vacant places the folder grows into open round it, dashed, for the
+ * person's agent to fill. A folder that holds no starter concept (a wiki only) leaves every place
+ * vacant. The rows are the creation step's preview (`folderPreviewRows`).
  */
-export function emptyScene(folderName: string, width: number, height: number): ScenePicture {
+export function emptyScene(previewRows: readonly PanelRowInput[], width: number, height: number): ScenePicture {
   const scale = markScale(width, height);
-  const specs: RowSpec[] = [
-    { id: 'root', text: `${folderName}/`, depth: 0, icon: 'folder', at: 0 },
-    { id: 'readme', text: 'README.md', depth: 1, icon: 'file', at: 0.6, written: true },
-    { id: 'project', text: 'project.md', depth: 1, icon: 'file', at: 1.2, litAt: 2, written: true },
-    { id: 'domains', text: 'domains/', depth: 1, icon: 'folder', at: 1.8, written: true },
-    { id: 'domain', text: 'example-domain.md', depth: 2, icon: 'file', at: 2.4, litAt: 5, written: true },
-    { id: 'capabilities', text: 'capabilities/', depth: 1, icon: 'folder', at: 3, written: true },
-    { id: 'capability', text: 'example-capability.md', depth: 2, icon: 'file', at: 3.6, litAt: 8, written: true },
-    { id: 'elements', text: 'elements/', depth: 1, icon: 'folder', at: 4.2, written: true },
-    { id: 'element', text: 'example-element.md', depth: 2, icon: 'file', at: 4.8, litAt: 11, written: true },
-    { id: 'agents', text: 'AGENTS.md', depth: 1, icon: 'file', at: 5.4, written: true },
-    { id: 'sources', text: 'sources/', depth: 1, icon: 'folder', at: 6, written: true },
-  ];
+  const conceptRowId = new Map<SceneShape, string>();
+  const specs = previewRows.map((row, index) => {
+    const at = index * ROW_STEP;
+    const read = row.holds ? EMPTY_CONCEPT_READ[row.holds] : undefined;
+    if (row.holds && read !== undefined) conceptRowId.set(row.holds, row.id);
+    return previewRowSpec(row, at, read === undefined ? undefined : Math.max(read, at + 0.8));
+  });
   const { panel, rows } = layoutPanel(width, height, specs, scale);
   const rowById = new Map(rows.map((row) => [row.id, row]));
   const ghost = (id: string, shape: SceneShape, children: SceneTree[] = []): SceneTree => ({ id, shape, ghost: true, children });
@@ -914,17 +967,18 @@ export function emptyScene(folderName: string, width: number, height: number): S
   const leads: SceneLead[] = [];
   let ghostOrder = 0;
   for (const place of placed) {
-    const row = rowById.get(place.tree.id);
-    if (row && row.litAt !== null) {
+    const row = rowById.get(conceptRowId.get(place.tree.shape) ?? '');
+    if (!place.tree.ghost && row && row.litAt !== null) {
       const at = row.litAt + 0.6;
       const lifted = node(place, scale, at, rowAnchor(panel, row), true);
       nodes.set(place.tree.id, lifted);
       leads.push(leadTo(panel, row, lifted, at));
     } else {
       const parent = place.parent ? nodes.get(place.parent) ?? null : null;
-      nodes.set(place.tree.id, node(place, scale, 15 + ghostOrder++ * 0.45, parent));
+      const vacant = node(place, scale, EMPTY_VACANT_FIRST_STEP + ghostOrder++ * 0.45, parent);
+      nodes.set(place.tree.id, { ...vacant, ghost: true, label: null });
     }
   }
-  const end = 15 + ghostOrder * 0.45 + 4;
-  return { width, height, scale, nodes: [...nodes.values()], edges: treeEdges(placed, nodes), rows, leads, panel, tour: ['project', 'domain', 'capability', 'element'], end, arrival: 'each' };
+  const end = Math.max(EMPTY_VACANT_FIRST_STEP + ghostOrder * 0.45, ...specs.map((spec) => spec.at)) + 4;
+  return { width, height, scale, nodes: [...nodes.values()], edges: treeEdges(placed, nodes), rows, leads, panel, tour: leads.length > 0 ? ['project', 'domain', 'capability', 'element'] : [], end, arrival: 'each' };
 }

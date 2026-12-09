@@ -3,6 +3,7 @@ import { KeyRound, Plug } from 'lucide-react';
 import { DESTINATION_ICON } from '@/shared/config/destination-icon';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useAiConnection } from '../../model/use-ai-connection';
+import { AgentDefaultsSettings } from '../pane-settings/AgentDefaultsSettings';
 import { AskBeforeEveryWriteSettings } from '../pane-settings/AskBeforeEveryWriteSettings';
 import { WikiWriteModeSettings } from '../pane-settings/WikiWriteModeSettings';
 import { SettingsDoorRow, SettingsGroup } from '../settings-primitives';
@@ -33,6 +34,7 @@ export function AgentsPane({ onClose }: { onClose: () => void }) {
         <AskBeforeEveryWriteSettings />
         <WikiWriteModeSettings />
       </SettingsGroup>
+      <AgentDefaultsSettings />
       <SettingsGroup label={t('doorsHeading')} testId="app-settings-agents-doors">
         <SettingsDoorRow
           settingId="door-coding-tools"

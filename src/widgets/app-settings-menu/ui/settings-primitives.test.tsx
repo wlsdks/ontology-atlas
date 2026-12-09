@@ -1,6 +1,18 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Choice, SettingsDoorRow, SettingsRow, Slider, ArmedChip } from './settings-primitives';
+import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { TEXT_SIZES, useTextSize, writeTextSize } from '@/shared/lib/preferences/text-size';
+import en from '../../../../messages/en.json';
+import {
+  Choice,
+  SettingsDoorRow,
+  SettingsRow,
+  Slider,
+  ArmedChip,
+  markLandedRow,
+  SETTING_LANDED_ATTRIBUTE,
+} from './settings-primitives';
 
 const push = vi.fn();
 vi.mock("@tanstack/react-router", async (importOriginal) => {
@@ -11,7 +23,29 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 afterEach(() => {
   push.mockReset();
   vi.useRealTimers();
+  window.localStorage.clear();
+  document.documentElement.removeAttribute('data-text-size');
 });
+
+function TextSizeRow() {
+  const value = useTextSize();
+  return (
+    <IntlProvider locale="en" messages={en}>
+      <SettingsRow
+        settingId="type-size"
+        label="Text size"
+        control={
+          <SegmentedControl
+            ariaLabel="Text size"
+            value={value}
+            onChange={writeTextSize}
+            options={TEXT_SIZES.map((size) => ({ value: size, label: size, testId: `size-${size}` }))}
+          />
+        }
+      />
+    </IntlProvider>
+  );
+}
 
 describe('settings primitives', () => {
   it('anchors every row kind by its setting id', () => {
@@ -87,5 +121,44 @@ describe('settings primitives', () => {
     fireEvent.click(chip);
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(chip).toHaveTextContent('Forget');
+  });
+
+  it('a row at its default shows no changed mark and no reset', () => {
+    const { container } = render(<TextSizeRow />);
+    expect(container.querySelector('[data-setting-changed]')).toBeNull();
+    expect(screen.queryByTestId('app-settings-reset-type-size')).toBeNull();
+  });
+
+  it('a changed row shows the mark and a labelled reset that restores the default and keeps focus in the row', () => {
+    const { container } = render(<TextSizeRow />);
+    fireEvent.click(screen.getByTestId('size-larger'));
+    expect(container.querySelector('[data-setting-changed]')).toHaveTextContent('Changed');
+    const reset = screen.getByRole('button', { name: 'Reset Text size to its default' });
+    expect(
+      reset.className.split(/\s+/).filter((name) => !name.startsWith('focus-visible:')),
+      'the reset is achromatic',
+    ).not.toContainEqual(expect.stringMatching(/indigo/));
+    fireEvent.click(reset);
+    expect(window.localStorage.getItem('atlas.appearance.text-size')).toBe('default');
+    expect(document.documentElement.hasAttribute('data-text-size')).toBe(false);
+    expect(container.querySelector('[data-setting-changed]')).toBeNull();
+    expect(screen.queryByTestId('app-settings-reset-type-size')).toBeNull();
+    expect(screen.getByTestId('size-default')).toHaveFocus();
+  });
+
+  it('a landed row carries its mark for the hold and drops it after', () => {
+    vi.useFakeTimers();
+    const row = document.createElement('div');
+    document.body.append(row);
+    markLandedRow(row, true);
+    expect(row.hasAttribute(SETTING_LANDED_ATTRIBUTE)).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    expect(row.hasAttribute(SETTING_LANDED_ATTRIBUTE)).toBe(false);
+    const clear = markLandedRow(row, false);
+    clear();
+    expect(row.hasAttribute(SETTING_LANDED_ATTRIBUTE), 'a cleanup ends the mark at once').toBe(false);
+    row.remove();
   });
 });

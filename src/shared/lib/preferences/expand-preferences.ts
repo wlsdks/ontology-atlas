@@ -74,7 +74,7 @@ export function resolveExpand(raw: unknown): ExpandPreference {
   };
 }
 
-function readExpand(): ExpandPreference {
+export function readExpand(): ExpandPreference {
   if (typeof window === "undefined") return DEFAULT_EXPAND;
   try {
     const saved = window.localStorage.getItem(EXPAND_KEY);
@@ -92,6 +92,19 @@ export function writeExpand(value: ExpandPreference): void {
     // Storage blocked; the event still updates this session.
   }
   notifyPreferenceChange();
+}
+
+/** Whether any of `fields` differs from {@link DEFAULT_EXPAND}. */
+export function expandFieldsChanged(fields: readonly (keyof ExpandPreference)[]): boolean {
+  const current = readExpand();
+  return fields.some((field) => current[field] !== DEFAULT_EXPAND[field]);
+}
+
+/** Puts `fields` back to {@link DEFAULT_EXPAND} and keeps the others as stored. */
+export function resetExpandFields(fields: readonly (keyof ExpandPreference)[]): void {
+  const next: ExpandPreference = { ...readExpand() };
+  for (const field of fields) Object.assign(next, { [field]: DEFAULT_EXPAND[field] });
+  writeExpand(next);
 }
 
 const expandSnapshot = createStoredSnapshot(EXPAND_KEY, DEFAULT_EXPAND, readExpand);

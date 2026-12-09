@@ -5,7 +5,7 @@ import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-conste
 import { useReadingMotion } from '@/shared/ui/marks/ontology-reading/use-reading-motion';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
-import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, segmentBetween, type LabelStep, type SceneEdge, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
+import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneEdge, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
 
 /** A picture to draw, named so that a new name plays it again while the same name only updates it. */
 export interface DoorSceneSpec {
@@ -16,6 +16,8 @@ export interface DoorSceneSpec {
 interface Layer {
   spec: DoorSceneSpec;
   leaving: boolean;
+  /** Counts every picture asked for, so one asked again while its earlier copy recedes mounts anew and plays. */
+  generation: number;
 }
 
 const LEAVING_ANIMATION = 'motionDoorStageOut';
@@ -43,7 +45,7 @@ function segmentTransform(segment: SceneSegment): string {
  * arrived gives way to the newest, so no more than two are ever drawn.
  */
 function swappedLayers(layers: readonly Layer[], spec: DoorSceneSpec, reducedMotion: boolean): Layer[] {
-  const arriving = { spec, leaving: false };
+  const arriving = { spec, leaving: false, generation: Math.max(...layers.map((layer) => layer.generation)) + 1 };
   if (reducedMotion) return [arriving];
   const entering = layers[layers.length - 1];
   const receding = layers.find((layer) => layer.leaving && layer.spec.key !== spec.key);
@@ -82,13 +84,13 @@ export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
   const { ref: motionRef, initial } = useReadingMotion<HTMLDivElement>();
   const { ref: boxRef, box } = useSceneBox();
   const reducedMotion = usePrefersReducedMotion();
-  const [layers, setLayers] = useState<Layer[]>(() => [{ spec, leaving: false }]);
+  const [layers, setLayers] = useState<Layer[]>(() => [{ spec, leaving: false, generation: 0 }]);
 
   const entering = layers[layers.length - 1];
   if (entering.spec.key !== spec.key) {
     setLayers(swappedLayers(layers, spec, reducedMotion));
   } else if (entering.spec.compose !== spec.compose) {
-    setLayers([...layers.slice(0, -1), { spec, leaving: false }]);
+    setLayers([...layers.slice(0, -1), { ...entering, spec }]);
   }
 
   const dropLeaving = (event: AnimationEvent<HTMLDivElement>) => {
@@ -108,7 +110,7 @@ export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
         {box
           ? layers.map((layer) => (
               <div
-                key={layer.spec.key}
+                key={layer.generation}
                 data-scene-layer={layer.spec.key}
                 onAnimationEnd={layer.leaving ? dropLeaving : undefined}
                 className={layer.leaving ? 'motion-door-stage-layer-out absolute inset-0' : 'absolute inset-0'}
@@ -340,7 +342,7 @@ function SceneMark({ node }: { node: SceneNode }) {
 function ScenePanelRows({ picture }: { picture: ScenePicture }) {
   const panel = picture.panel!;
   return (
-    <g>
+    <g className="door-scene-panel">
       <rect
         className="door-scene-row"
         style={cssVariables({ '--at': 0 })}
@@ -348,7 +350,7 @@ function ScenePanelRows({ picture }: { picture: ScenePicture }) {
         y={panel.y}
         width={panel.width}
         height={panel.height}
-        rx="10"
+        rx={PANEL_GEOMETRY.radiusPx}
         fill="var(--door-pane-surface)"
         stroke="var(--color-divider)"
       />
@@ -359,34 +361,41 @@ function ScenePanelRows({ picture }: { picture: ScenePicture }) {
   );
 }
 
+const FOLDER_ICON = 'M0 -4.5 h3.5 l1.5 1.5 h5 v7.5 h-10 z';
+const FILE_ICON = 'M1 -5.5 h5 l2.5 2.5 v8.5 h-7.5 z';
+
+/** A written row is drawn in brighter ink, a row still to come dashed and dim; a read row lights up. */
 function SceneRowLine({ row, panelX, panelWidth, rowHeight }: { row: SceneRow; panelX: number; panelWidth: number; rowHeight: number }) {
-  const ink = row.written ? 'var(--color-text-secondary)' : 'var(--color-text-tertiary)';
+  const ink = row.later ? 'var(--color-text-quaternary)' : row.written ? 'var(--color-text-secondary)' : 'var(--color-text-tertiary)';
+  const band = {
+    x: panelX + PANEL_GEOMETRY.bandInsetPx,
+    y: row.y - rowHeight / 2 + PANEL_GEOMETRY.bandGapPx,
+    width: panelWidth - PANEL_GEOMETRY.bandInsetPx * 2,
+    height: rowHeight - PANEL_GEOMETRY.bandGapPx * 2,
+    rx: PANEL_GEOMETRY.bandRadiusPx,
+  };
   return (
-    <g data-scene-row={row.id} data-written={row.written || undefined}>
-      {row.litAt !== null ? (
-        <rect
-          className="door-scene-row-lit"
-          style={cssVariables({ '--at': row.litAt })}
-          x={panelX + 6}
-          y={row.y - rowHeight / 2 + 2}
-          width={panelWidth - 12}
-          height={rowHeight - 4}
-          rx="5"
-          fill="var(--door-stage-light-a10)"
-        />
-      ) : null}
+    <g data-scene-row={row.id} data-written={row.written || undefined} data-later={row.later || undefined}>
+      {row.litAt !== null ? <rect className="door-scene-row-lit" data-read-pass={row.later || undefined} style={cssVariables({ '--at': row.litAt })} {...band} fill="var(--door-stage-light-a10)" /> : null}
       <g className="door-scene-row" style={cssVariables({ '--at': row.at })}>
         <g transform={`translate(${row.x.toFixed(1)} ${row.y.toFixed(1)})`}>
-          {row.icon === 'folder' ? (
-            <path d="M0 -4.5 h3.5 l1.5 1.5 h5 v7.5 h-10 z" fill="none" stroke={ink} strokeWidth="1.1" strokeLinejoin="round" />
-          ) : (
-            <path d="M1 -5.5 h5 l2.5 2.5 v8.5 h-7.5 z" fill="none" stroke={ink} strokeWidth="1.1" strokeLinejoin="round" />
-          )}
-          <text x="16" y="0" dominantBaseline="central" className="font-mono text-label" fill={ink}>
+          <path
+            d={row.icon === 'folder' ? FOLDER_ICON : FILE_ICON}
+            fill="none"
+            stroke={ink}
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+            strokeDasharray={row.later ? '2 1.5' : undefined}
+          />
+          <text x={PANEL_GEOMETRY.iconPx} y="0" dominantBaseline="central" className="font-mono text-label" fill={ink}>
             {row.text}
           </text>
         </g>
-        {row.written ? <circle cx={panelX + panelWidth - 14} cy={row.y} r="2" fill="var(--door-stage-light-a50)" /> : null}
+        {row.note ? (
+          <text x={panelX + panelWidth - PANEL_GEOMETRY.insetPx} y={row.y} dominantBaseline="central" textAnchor="end" className="text-label" fill="var(--color-text-quaternary)">
+            {row.note}
+          </text>
+        ) : null}
       </g>
     </g>
   );
@@ -429,7 +438,10 @@ function SceneLight({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMa
       </defs>
       {hub ? (
         <g transform={`translate(${hub.x.toFixed(1)} ${hub.y.toFixed(1)})`}>
-          <circle className="motion-door-stage-halo" r={(hub.halfWidth * 3).toFixed(1)} fill={`url(#${haloId})`} />
+          {/* The glow lights once its hub has landed, with the hub's name, never ahead of it. */}
+          <g className="door-scene-label" style={cssVariables({ '--at': hub.at + 2 })}>
+            <circle className="motion-door-stage-halo" r={(hub.halfWidth * 3).toFixed(1)} fill={`url(#${haloId})`} />
+          </g>
         </g>
       ) : null}
       {hops.map((hop, index) => (
