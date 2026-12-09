@@ -23,7 +23,7 @@ export function buildMcpFirstCallsPacket(vaultName: string, vaultPath: string | 
     '3. query_ontology({"operation":"workspace_brief"})',
     '4. query_ontology({"operation":"health"})',
     '',
-    'If direct MCP tools are missing, the agent is not connected: connect it in the Ontology Atlas app under Agents > MCP, then restart it.',
+    'If direct MCP tools are missing, the agent is not connected: connect it in the Ontology Atlas app (open Agents and press Connect in its MCP column), then restart it.',
     '',
     // The stale-cache hint compares against `connection_info`'s count, never a literal that goes stale.
     'Stale client cache hint:',

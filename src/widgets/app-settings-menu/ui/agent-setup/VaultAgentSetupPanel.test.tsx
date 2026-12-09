@@ -416,7 +416,7 @@ describe('VaultAgentSetupPanel', () => {
     expect(prompt).toContain('validate_vault');
     expect(prompt).toContain('workspace_brief');
     expect(prompt).toContain('agent_brief');
-    expect(prompt).toContain('Agents > MCP');
+    expect(prompt).toContain("open Agents and press Connect in your agent's MCP column");
     expect(prompt).toContain('After any non-trivial code change, sync docs/ontology before finishing');
     expect(prompt).not.toMatch(/\$ATLAS|cli\/src\/index\.mjs|--verify-fallbacks/);
     expect(
@@ -477,7 +477,7 @@ describe('VaultAgentSetupPanel', () => {
       'query_ontology({"operation":"match_nodes","kind":"capability","sort":"degree","limit":10})',
       'Post-change ontology sync:',
       'Read-first run order from a codebase root:',
-      'open Agents > MCP and press the connect button for your agent',
+      "open Agents and press Connect in your agent's MCP column",
       '2. Restart Claude Code / Cursor / Codex from the agent root.',
       'docs/AGENT-GRAPH-WORKFLOW.md',
       'mcp/src/index.js',
@@ -536,7 +536,7 @@ describe('VaultAgentSetupPanel', () => {
       'ontology-atlas first-contact agent proof',
       'Ontology vault: <absolute path to your team-vault folder>',
       'Setup:',
-      'open Agents > MCP and press the connect button for your agent',
+      "open Agents and press Connect in your agent's MCP column",
       '2. Restart Claude Code / Cursor / Codex from the codebase root.',
       '3. connection_info({}) -> read toolCount',
       '4. validate_vault({})',

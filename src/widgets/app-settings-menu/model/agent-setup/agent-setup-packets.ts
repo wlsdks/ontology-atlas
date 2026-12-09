@@ -16,7 +16,7 @@ import { vaultPathForPacket } from '@/shared/config/agent/vault-path-for-packet'
  * the control that does it instead of a terminal command only a source checkout can run.
  */
 const APP_CONNECT_STEP =
-  'In the Ontology Atlas app, open Agents > MCP and press the connect button for your agent (for example "Connect to Claude Code").';
+  "In the Ontology Atlas app, open Agents and press Connect in your agent's MCP column.";
 
 const AGENT_FIRST_CONTACT_PROOF_CONTRACT_LINES = [
   'First-contact proof contract:',
