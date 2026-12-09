@@ -10,7 +10,7 @@ import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
  * Every step is an MCP call the agent makes itself; `vaultPathForPacket` gives the absolute path
  * or a fill-in instruction, so the agent knows which folder the server should be reading.
  */
-function buildMcpFirstCallsPacket(vaultName: string, vaultPath: string | null): string {
+export function buildMcpFirstCallsPacket(vaultName: string, vaultPath: string | null): string {
   return [
     'Ontology Atlas MCP first-contact proof packet',
     '',
@@ -23,7 +23,7 @@ function buildMcpFirstCallsPacket(vaultName: string, vaultPath: string | null): 
     '3. query_ontology({"operation":"workspace_brief"})',
     '4. query_ontology({"operation":"health"})',
     '',
-    'If direct MCP tools are missing, the agent is not connected: connect it in the Ontology Atlas app under Agents > MCP, then restart it.',
+    'If direct MCP tools are missing, the agent is not connected: connect it in the Ontology Atlas app (open Agents and press Connect in its MCP column), then restart it.',
     '',
     // The stale-cache hint compares against `connection_info`'s count, never a literal that goes stale.
     'Stale client cache hint:',

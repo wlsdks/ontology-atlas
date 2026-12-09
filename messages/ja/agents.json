@@ -1,14 +1,109 @@
 {
   "workspace": {
-    "aria": "エージェント、モデル、MCPの表示",
+    "aria": "エージェントとモデルの表示",
     "agents": "エージェント",
-    "models": "モデル",
-    "mcp": "MCP",
-    "mcpCount": "オンのMCPサーバ"
+    "models": "モデル"
   },
   "title": "エージェント",
-  "lede": "Atlasは、このコンピュータにあるコーディングエージェントを見つけます。",
-  "runtimesHeading": "コーディングエージェント",
+  "lede": "エージェントがこのフォルダに届く道は二つ：アプリ内のチャットと、エージェントのターミナルからのMCPです。",
+  "board": {
+    "findAgain": "エージェントを再検出",
+    "finding": "検出中…",
+    "boardLabel": "このフォルダに届くエージェント",
+    "heads": {
+      "agents": "このフォルダに届くエージェント（{count}）",
+      "chat": "アプリ内チャット",
+      "mcp": "ターミナルからMCP"
+    },
+    "chat": {
+      "ready": "準備完了",
+      "loginUnconfirmed": "サインイン未確認",
+      "noInAppChat": "アプリ内チャットなし・MCPで接続",
+      "noAcp": "アプリ内チャットなし",
+      "signIn": "要サインイン",
+      "checking": "確認中",
+      "cantDetect": "検出できません",
+      "install": "未インストール",
+      "needsNode": "Node.jsが必要",
+      "needsUv": "uvが必要",
+      "detecting": "検索中",
+      "noInAppChatYet": "アプリ内チャットはまだなし"
+    },
+    "chatAction": {
+      "chat": "チャットを開く",
+      "signIn": "サインイン",
+      "signingIn": "サインイン中…",
+      "signInGuide": "サインイン方法",
+      "install": "インストール",
+      "installGuide": "インストール方法",
+      "check": "確認して直す",
+      "chatName": "チャットを開く（{agent}）"
+    },
+    "mcp": {
+      "connected": "接続済み",
+      "missing": "なし",
+      "invalid": "読み取れません",
+      "noFolder": "フォルダを開くと接続できます",
+      "noServer": "MCPサーバが見つかりません",
+      "checking": "確認中",
+      "notOffered": "Atlasが書く設定ファイルなし",
+      "written": "書き込み済み・エージェントを再起動"
+    },
+    "mcpAction": {
+      "connect": "接続",
+      "connecting": "接続中…",
+      "connectTitle": "このフォルダのMCPサーバを{path}に書き込みます",
+      "copyFix": "修正した設定をコピー",
+      "copied": "コピーしました",
+      "failed": "接続できませんでした。フォルダは変更されていません。",
+      "retry": "再試行",
+      "connectName": "接続（{agent}）：{path}に書き込みます",
+      "connectingName": "接続中…（{agent}）",
+      "retryName": "再試行（{agent}）：{path}に書き込みます",
+      "copyConfig": "設定をコピー",
+      "copyConfigName": "設定をコピー（{agent}）：{path}に貼り付けます"
+    },
+    "line": {
+      "chatHere": "アプリ内ですぐチャットできます",
+      "mcpOnly": "MCPでのみ接続",
+      "signInFirst": "サインインするとアプリ内でチャットできます",
+      "found": "このコンピュータで見つかりました",
+      "notFound": "このコンピュータに見つかりません",
+      "cantRun": "このコンピュータではまだ実行できません",
+      "detecting": "このコンピュータで検索中",
+      "terminalOnly": "自身のターミナルで使います"
+    },
+    "rowName": "{name}、アプリ内チャットは{chat}、MCPは{mcp}",
+    "folder": {
+      "caption": "いま届くエージェント",
+      "none": "開いているフォルダなし",
+      "count": "{total}件中{count}件のエージェントがいまこのフォルダに届きます"
+    },
+    "server": {
+      "title": "このフォルダのMCPサーバ",
+      "badge": "Atlas内蔵",
+      "folder": "フォルダ",
+      "server": "サーバ",
+      "serverReady": "アプリに同梱",
+      "serverMissing": "見つかりません",
+      "checked": "最終確認",
+      "checkedValue": "{when}・{count}件接続",
+      "checkAgain": "接続を再確認",
+      "copyProof": "確認用の文をコピー",
+      "proofCopied": "コピーしました",
+      "noFolder": "フォルダを開くと、エージェントをこのフォルダに接続できます。"
+    },
+    "connectors": {
+      "title": "アプリ内チャットが一緒に使うMCPサーバ"
+    },
+    "shelf": {
+      "title": "インストールすると使えるエージェント",
+      "search": "名前で検索",
+      "showAll": "すべて表示（{count}）",
+      "showFewer": "折りたたむ",
+      "none": "「{query}」に合うエージェントはありません"
+    }
+  },
   "models": {
     "lede": "マップの横にある会話が呼び出すモデルを接続します。",
     "providerAnthropic": "Anthropic",

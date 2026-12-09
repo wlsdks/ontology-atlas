@@ -78,9 +78,12 @@ export type HomeSearch = ScreenSearch<typeof homeFields>;
 
 export const homeSearch = screenSearch(homeFields);
 
-/** The order of the Agents page's tab strip; the first is the default and leaves `?tab=` off. */
+/**
+ * The `?tab=` values the Agents page reads. Its strip shows agents and models; `mcp` stays so old
+ * links still parse, and opens the board focused on its first Connect.
+ */
 export const AGENTS_TABS = ["agents", "models", "mcp"] as const;
-/** The MCP tab's section a deep link lands on; the first is the default. */
+/** Where an `?tab=mcp` link lands on the board: its first Connect, or the connectors card. */
 export const MCP_SECTIONS = ["share", "connectors"] as const;
 
 const agentsFields = {

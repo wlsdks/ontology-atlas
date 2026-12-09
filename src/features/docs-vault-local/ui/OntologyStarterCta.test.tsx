@@ -95,7 +95,7 @@ describe('OntologyStarterCta', () => {
       buildOntologyStarterAgentVerifyPrompt('/Users/dana/Team Vault/docs/ontology'),
     ]) {
       expect(prompt).not.toMatch(/\$ATLAS|cli\/src\/index\.mjs|--verify-fallbacks/);
-      expect(prompt).toContain('Agents > MCP');
+      expect(prompt).toContain("open Agents and press Connect in your agent's MCP column");
     }
     expect(
       buildOntologyStarterAgentVerifyPrompt('/Users/dana/Team Vault/docs/ontology'),
