@@ -1,68 +1,77 @@
-/** The folder's domains in their documents' order, and the domain that holds each concept. */
-export interface ConceptDomains {
-  /** Domain slugs (`domains/<name>`) in the order the folder's documents list them. */
-  order: readonly string[];
-  /** A concept's domain slug; a domain holds itself. Absent: no domain holds it. */
-  domainOf: ReadonlyMap<string, string>;
+/** A domain as the map draws it; `slug` is its own document's, `null` for a domain only named. */
+export interface DomainEntry {
+  id: string;
+  slug: string | null;
+  title: string;
 }
 
-type Doc = { slug: string; frontmatter: Record<string, unknown> };
+/** The folder's domains in the map's order, and the domain that holds each concept document. */
+export interface ConceptDomains {
+  order: readonly DomainEntry[];
+  /** By concept document slug; absent when no domain holds it. */
+  domainOf: ReadonlyMap<string, DomainEntry>;
+}
 
-function slugList(value: unknown): string[] {
-  if (typeof value === 'string') return value.trim() ? [value.trim()] : [];
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map((item) => item.trim()) : [];
+/** The parts of the folder's derived ontology this reads (`deriveOntologyFromVault`). */
+export interface OntologyGraph {
+  nodes: ReadonlyArray<{ id: string; kind: string; title: string; display?: string; sourceSlug: string; hasOwnDocument: boolean }>;
+  edges: ReadonlyArray<{ from: string; to: string; type: string }>;
 }
 
 /**
- * Containment as the documents write it, either side: a concept's `domain:`, a domain's
- * `capabilities:` and `elements:` lists, and an element held by a capability through the
- * capability's `elements:` list. `domain:` may name `domains/x` or `x`; a name no domain document
- * carries holds nothing. The concept's own `domain:` wins over a list that names it.
+ * Each concept's domain from the same `contains` edges the map is built from, so a reference
+ * resolves as it does there (slugified names, `domains/x` or `Billing`, either side declaring).
+ * The map's rules decide: a capability sits under its first domain parent by id; an element under
+ * its first capability's domain, else its first domain parent; anything deeper climbs its first
+ * parent until a domain. Two domains listing one capability: the one whose id sorts first wins.
  *
- * O(d + e) for d documents and e list entries: each document and each list entry is read once,
- * and an element's capability resolves in one map lookup (containment is two levels deep).
+ * O(n + e log e) for n nodes and e edges: parents are gathered once and sorted, and each node's
+ * domain is resolved once and memoized; a climb marks what it visits, so a cycle ends.
  */
-export function conceptDomains(docs: readonly Doc[]): ConceptDomains {
-  const order: string[] = [];
-  const domains = new Set<string>();
-  for (const doc of docs) {
-    if (doc.frontmatter.kind !== 'domain') continue;
-    order.push(doc.slug);
-    domains.add(doc.slug);
+export function conceptDomains(graph: OntologyGraph): ConceptDomains {
+  const nodeById = new Map(graph.nodes.map((node) => [node.id, node] as const));
+  const parents = new Map<string, string[]>();
+  for (const edge of graph.edges) {
+    if (edge.type !== 'contains' || !nodeById.has(edge.from) || !nodeById.has(edge.to)) continue;
+    const list = parents.get(edge.to);
+    if (list) list.push(edge.from);
+    else parents.set(edge.to, [edge.from]);
   }
-  const resolve = (name: string): string | null => {
-    if (domains.has(name)) return name;
-    const prefixed = `domains/${name}`;
-    return domains.has(prefixed) ? prefixed : null;
+  for (const list of parents.values()) list.sort();
+  const firstParentOfKind = (id: string, kind: string) => (parents.get(id) ?? []).find((parent) => nodeById.get(parent)?.kind === kind) ?? null;
+
+  const resolved = new Map<string, string | null>();
+  const resolving = new Set<string>();
+  const domainIdOf = (id: string): string | null => {
+    if (resolved.has(id)) return resolved.get(id)!;
+    if (resolving.has(id)) return null;
+    resolving.add(id);
+    const kind = nodeById.get(id)?.kind;
+    let domain: string | null;
+    if (kind === 'domain') domain = id;
+    else if (kind === 'capability') domain = firstParentOfKind(id, 'domain');
+    else {
+      const capability = kind === 'element' ? firstParentOfKind(id, 'capability') : null;
+      const climb = capability ?? (kind === 'element' ? firstParentOfKind(id, 'domain') : null) ?? parents.get(id)?.[0] ?? null;
+      domain = climb ? domainIdOf(climb) : null;
+    }
+    resolving.delete(id);
+    resolved.set(id, domain);
+    return domain;
   };
 
-  const own = new Map<string, string>();
-  const listed = new Map<string, string>();
-  const capabilityOf = new Map<string, string>();
-  for (const doc of docs) {
-    const kind = doc.frontmatter.kind;
-    if (kind === 'domain') {
-      own.set(doc.slug, doc.slug);
-      for (const child of [...slugList(doc.frontmatter.capabilities), ...slugList(doc.frontmatter.elements)]) {
-        if (!listed.has(child)) listed.set(child, doc.slug);
-      }
-      continue;
-    }
-    const named = slugList(doc.frontmatter.domain)[0];
-    const domain = named ? resolve(named) : null;
-    if (domain) own.set(doc.slug, domain);
-    if (kind === 'capability') {
-      for (const element of slugList(doc.frontmatter.elements)) if (!capabilityOf.has(element)) capabilityOf.set(element, doc.slug);
-    }
+  const entries = new Map<string, DomainEntry>();
+  for (const node of graph.nodes) {
+    if (node.kind !== 'domain') continue;
+    entries.set(node.id, { id: node.id, slug: node.hasOwnDocument ? node.sourceSlug : null, title: node.display || node.title });
   }
-
-  const domainOf = new Map<string, string>();
-  for (const doc of docs) {
-    const capability = capabilityOf.get(doc.slug);
-    const domain = own.get(doc.slug)
-      ?? listed.get(doc.slug)
-      ?? (capability ? own.get(capability) ?? listed.get(capability) : undefined);
-    if (domain) domainOf.set(doc.slug, domain);
+  const domainOf = new Map<string, DomainEntry>();
+  for (const node of graph.nodes) {
+    if (!node.hasOwnDocument) continue;
+    const domain = domainIdOf(node.id);
+    const entry = domain ? entries.get(domain) : undefined;
+    if (entry) domainOf.set(node.sourceSlug, entry);
   }
+  const order = [...entries.values()].sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
   return { order, domainOf };
 }

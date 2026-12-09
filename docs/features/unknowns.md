@@ -53,19 +53,22 @@ describes what ships.
 The lifecycle is drawn once, left to right, and the drawing is the filter.
 
 - **The field** holds every Not read yet line as a dot: one row per domain
-  (in the folder's domain order, the concepts no domain holds last under a
+  (in the map's domain order, the concepts no domain holds last under a
   dashed domain glyph), each concept's lines a cluster. A domain's length is
-  how much it does not know. A concept's domain comes from its `domain:` or
-  from a domain or capability that lists it. The next turn's lines are
-  filled; lines the last turn left unchanged are dashed. Pressing a cluster
+  how much it does not know. A concept's domain is the one the map puts it
+  under, read from the same containment. A cluster draws at most 24 dots and
+  a row 160, counting the rest as **+N**. The next turn's lines are filled,
+  lines in a running turn are rings with a centre point, and lines the last
+  turn left unchanged are dashed and empty. Pressing a cluster
   selects that concept's first line, which puts the concept first in the
   next turn; the field's head selects Not read yet.
 - **The agent** sits where the field funnels in. Its tray repeats the next
   turn's lines as up to 12 slots, a gap where the concept changes, then
   **Check N lines against code**, and two short lines: the conversation can
   undo it, and Atlas does not log provider traffic (the full sentence is the
-  line's title). When every Not read yet line is in a reserved document the
-  press gives way to a line saying so. While a settle turn this page started
+  line's title). With no Not read yet line the press reads **Nothing to
+  read**; when every one is in a reserved document it gives way to a line
+  saying so. While a settle turn this page started
   runs, a ring counts the lines whose documents the agent wrote, with
   **Stop**; the field draws the sent lines in flight.
 - **The bins** are where lines go after it: **For you to decide** (a
@@ -89,12 +92,17 @@ The lifecycle is drawn once, left to right, and the drawing is the filter.
 - **The detail** shows the selected line's state (and whether the last turn
   wrote it), the line, its concept and domain with **Show on the map** and
   **Open the document**, then what moves it on. A question or a run line
-  takes the answer, and below the field the change it makes to the document:
-  the line struck from the uncertainty section, and the answer as typed
-  followed by "(a person's answer, DATE)" or "(a person's run, DATE)",
-  exactly as the request asks the agent to write it. The files a line names
-  stand as chips; a Not read yet line shows its slot among the next turn's
-  12, or that it is read later, or that its document is reserved. Up to
+  takes the answer, and below the field what the agent is asked to write:
+  the line struck from the uncertainty section, the answer as typed followed
+  by "(a person's answer, DATE)" or "(a person's run, DATE)", and, when it is
+  the concept's last open line, the done item "- [x] Nothing open: answered
+  on DATE." (or "run on DATE."), all as the request words them and with the
+  date the request carries. A sentence under it says that an answer which
+  contradicts the code keeps the line and goes beneath it. The agent writes
+  the change. The files a line names stand as chips; a Not read yet line
+  shows its slot among the next turn's 12, that it is read later, that the
+  last turn left it unchanged so it waits behind new lines, or that its
+  document is reserved. Up to
   three of the concept's other lines follow, each selecting itself.
 - **Layout by width:** the page's own content width decides, so an open
   agent dock narrows it like a smaller window. From 1500px the columns

@@ -43,7 +43,7 @@ export function OutcomeBin({
   binRef: Ref<HTMLDivElement>;
 }) {
   const shown = Math.min(marks, MARKS_SHOWN);
-  const freshFrom = marks - freshMarks;
+  const freshFrom = shown - Math.min(freshMarks, shown);
   const head = (
     <>
       <StateMark shape={shape} size={13} />

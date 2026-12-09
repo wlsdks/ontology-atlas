@@ -75,6 +75,8 @@
 
 .cluster {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-micro);
@@ -113,8 +115,17 @@
 }
 
 .dot[data-dot='flying'] {
-  border-style: dashed;
   border-color: var(--color-indigo-accent);
+  background: radial-gradient(circle, var(--color-indigo-accent) 0 1.5px, transparent 2px);
+}
+
+.more {
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-quaternary);
 }
 
 /* The agent node */
@@ -367,7 +378,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .domainRow {
     animation: rowArrive var(--motion-settle) var(--motion-ease) both;
-    animation-delay: calc(var(--motion-stagger) * var(--row-order, 0));
+    animation-delay: calc(var(--motion-stagger) * min(var(--row-order, 0), 8));
   }
 
   .slot {

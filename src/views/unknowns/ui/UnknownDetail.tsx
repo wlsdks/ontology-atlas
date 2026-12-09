@@ -23,7 +23,10 @@ const SIBLINGS_SHOWN = 3;
 export type UnreadPlace =
   | { kind: 'batch'; batch: readonly RecordedUnknown[] }
   | { kind: 'later'; rank: number }
+  | { kind: 'setAside' }
   | { kind: 'reserved' };
+
+const PLACE_SENTENCE = { later: 'queueOutside', setAside: 'queueSetAside', reserved: 'reservedDocument' } as const;
 
 const quiet = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
 
@@ -91,7 +94,7 @@ export function UnknownDetail({
   onAnswerChange: (answer: string) => void;
   /** Why an answer cannot start now, or `null` when it can. */
   answerBlockedReason: string | null;
-  onAnswer: (answer: string, subject: AnswerSubject) => void;
+  onAnswer: (answer: string, subject: AnswerSubject, today: string) => void;
   onSelectSibling: (row: RecordedUnknown) => void;
 }) {
   const t = useTranslations('unknowns');
@@ -105,6 +108,7 @@ export function UnknownDetail({
   const subject: AnswerSubject | null = reserved ? null : row.state === 'needsRun' ? 'run' : row.state === 'question' ? 'question' : null;
   const linkClass = cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor');
   const shownSiblings = siblings.slice(0, SIBLINGS_SHOWN);
+  const lastOpen = !siblings.some((sibling) => sibling.state !== 'raised');
 
   return (
     <section aria-live="polite" data-testid="unknowns-detail" data-unknown-state={row.state} className="flex min-w-0 flex-col">
@@ -150,6 +154,7 @@ export function UnknownDetail({
           row={row}
           subject={subject}
           today={today}
+          lastOpen={lastOpen}
           answer={answer}
           onAnswerChange={onAnswerChange}
           blockedReason={answerBlockedReason}
@@ -177,7 +182,7 @@ export function UnknownDetail({
                   <QueueBar row={row} batch={unreadPlace.batch} />
                 ) : (
                   <span className="text-[color:var(--color-text-secondary)]">
-                    {unreadPlace.kind === 'later' ? t('queueOutside', { n: unreadPlace.rank }) : t('reservedDocument')}
+                    {t(PLACE_SENTENCE[unreadPlace.kind], { n: unreadPlace.kind === 'later' ? unreadPlace.rank : 0 })}
                   </span>
                 )}
               </dd>
@@ -212,23 +217,25 @@ export function UnknownDetail({
 }
 
 /**
- * The answer, and below it the change it makes: the line struck from the uncertainty section and
- * the answer with its stamp, exactly as the request asks the agent to write them.
+ * The answer, and below it the change the request asks the agent to make: the line struck from the
+ * uncertainty section, the answer with its stamp, and the done item when nothing else stays open.
+ * The agent writes it; a contradiction keeps the line instead, said under the preview.
  */
-function AnswerField({ row, subject, today, answer, onAnswerChange, blockedReason, onAnswer }: {
+function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, blockedReason, onAnswer }: {
   row: RecordedUnknown;
   subject: AnswerSubject;
   today: string;
+  lastOpen: boolean;
   answer: string;
   onAnswerChange: (answer: string) => void;
   blockedReason: string | null;
-  onAnswer: (answer: string, subject: AnswerSubject) => void;
+  onAnswer: (answer: string, subject: AnswerSubject, today: string) => void;
 }) {
   const t = useTranslations('unknowns');
-  const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject, today });
+  const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject, today, lastOpen });
   const ready = diff.answer !== '' && blockedReason === null;
   const submit = () => {
-    if (ready) onAnswer(answer, subject);
+    if (ready) onAnswer(answer, subject, today);
   };
   return (
     <form
@@ -257,9 +264,11 @@ function AnswerField({ row, subject, today, answer, onAnswerChange, blockedReaso
         {t('diffLabel')}
         <span className="min-w-0 truncate font-mono text-[color:var(--color-text-quaternary)]">{diff.path}</span>
       </p>
+      {/* Off: the section around it is live, and the preview changes with every key typed. */}
       <div
         id="unknowns-answer-diff"
         data-testid="unknowns-answer-diff"
+        aria-live="off"
         className="mt-2.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-3 py-2.5 font-mono text-label leading-body"
       >
         <p className="grid grid-cols-[14px_minmax(0,1fr)] text-[color:var(--color-text-quaternary)]">
@@ -272,7 +281,14 @@ function AnswerField({ row, subject, today, answer, onAnswerChange, blockedReaso
             {diff.answer ? diff.answer : <span className="text-[color:var(--color-text-quaternary)]">{t('answerEmpty')}</span>} {diff.stamp}
           </ins>
         </p>
+        {diff.done ? (
+          <p className="grid grid-cols-[14px_minmax(0,1fr)] text-[color:var(--color-text-primary)]">
+            <span aria-hidden className="text-[color:var(--color-indigo-accent)]">+</span>
+            <ins data-testid="unknowns-diff-done" className="break-words no-underline">{diff.done}</ins>
+          </p>
+        ) : null}
       </div>
+      <p data-testid="unknowns-diff-contradiction" className={cn(quiet, 'mt-2')}>{t('diffContradiction', { subject })}</p>
       <div className="mt-3.5 flex flex-wrap items-center gap-3">
         <Button
           type="submit"

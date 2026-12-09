@@ -98,9 +98,9 @@ function Meta() {
 }
 
 export interface SettleNodeState {
-  /** No line is recorded at all. */
-  empty: boolean;
-  /** The next turn's lines; empty when every Not read yet line is in a reserved document. */
+  /** Not read yet lines in the folder; none means there is nothing to send. */
+  unread: number;
+  /** The next turn's lines; empty with lines unread when every one is in a reserved document. */
   batch: readonly RecordedUnknown[];
   /** Why no turn can start now, or `null`. */
   blockedReason: string | null;
@@ -118,22 +118,13 @@ export interface SettleNodeState {
  */
 export function SettleNode({ agentLabel, state, nodeRef }: { agentLabel: string; state: SettleNodeState; nodeRef: Ref<HTMLDivElement> }) {
   const t = useTranslations('unknowns');
-  const { empty, batch, blockedReason, onSettle, progress, onStop, lastTurn } = state;
+  const { unread, batch, blockedReason, onSettle, progress, onStop, lastTurn } = state;
   const agent = (
     <p className="flex min-w-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
       <AgentGlyph />
       <span className="min-w-0 truncate">{agentLabel}</span>
     </p>
   );
-
-  if (empty) {
-    return (
-      <div ref={nodeRef} data-node="empty" data-testid="unknowns-node" className={styles.node}>
-        {agent}
-        <Button variant="outline" size="sm" disabled data-testid="unknowns-settle">{t('nothingToRead')}</Button>
-      </div>
-    );
-  }
 
   if (progress) {
     const fraction = progress.total === 0 ? 0 : progress.done / progress.total;
@@ -171,15 +162,25 @@ export function SettleNode({ agentLabel, state, nodeRef }: { agentLabel: string;
     );
   }
 
+  if (unread === 0) {
+    return (
+      <div ref={nodeRef} data-node="empty" data-testid="unknowns-node" className={styles.node}>
+        {agent}
+        {lastTurn ? <Waffle difference={lastTurn} /> : null}
+        <Button variant="outline" size="sm" disabled data-testid="unknowns-settle">{t('nothingToRead')}</Button>
+      </div>
+    );
+  }
+
   return (
     <div ref={nodeRef} data-node="ready" data-testid="unknowns-node" className={styles.node}>
       {agent}
       {lastTurn ? <Waffle difference={lastTurn} /> : batch.length > 0 ? <Tray batch={batch} /> : null}
-      {batch.length > 0 || blockedReason ? (
+      {batch.length > 0 ? (
         <Button
           size="sm"
           data-testid="unknowns-settle"
-          disabled={blockedReason !== null || batch.length === 0}
+          disabled={blockedReason !== null}
           aria-describedby={blockedReason ? 'unknowns-settle-blocked' : undefined}
           onClick={onSettle}
           className="atlas-touch-floor h-auto min-h-9 max-w-full py-1.5 whitespace-normal text-balance"
@@ -189,7 +190,7 @@ export function SettleNode({ agentLabel, state, nodeRef }: { agentLabel: string;
       ) : (
         <p data-testid="unknowns-settle-none" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('settleNone')}</p>
       )}
-      {blockedReason ? (
+      {blockedReason && batch.length > 0 ? (
         <p id="unknowns-settle-blocked" className="text-label leading-label text-[color:var(--color-text-secondary)]">{blockedReason}</p>
       ) : null}
       <Meta />

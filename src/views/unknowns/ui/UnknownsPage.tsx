@@ -3,6 +3,7 @@ import { CircleHelp } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import { deriveOntologyFromVault } from '@/entities/docs-vault';
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import {
@@ -25,7 +26,7 @@ import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
-import { conceptDomains } from '../model/concept-domains';
+import { conceptDomains, type DomainEntry } from '../model/concept-domains';
 import { conceptLabels, labelOf } from '../model/concept-labels';
 import { conceptSiblings } from '../model/concept-summary';
 import { questionsChecklist } from '../model/questions-checklist';
@@ -40,7 +41,7 @@ import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail, type UnreadPlace } from './UnknownDetail';
 import { UnknownsAgentDock } from './UnknownsAgentDock';
-import type { DotState } from './UnknownsField';
+import type { FieldDots } from './UnknownsField';
 import { sectionHeadingId, UnknownsList } from './UnknownsList';
 import { UnknownsPipeline } from './UnknownsPipeline';
 import { StateMark } from './state-marks';
@@ -116,12 +117,20 @@ export function UnknownsPage() {
   const [emptyPick, setEmptyPick] = useState<{ rootPath: string | null; figure: UnknownFigure } | null>(null);
   const shownEmptyPick = emptyPick && emptyPick.rootPath === rootPath && counts[emptyPick.figure] === 0 ? emptyPick.figure : null;
   const figure: UnknownFigure = shownEmptyPick ?? (selected ? figureOf(selected.state) : arrival);
-  const domains = useMemo(() => conceptDomains(vault.manifest?.docs ?? []), [vault.manifest]);
+  const domains = useMemo(
+    () => conceptDomains(vault.manifest ? deriveOntologyFromVault(vault.manifest) : { nodes: [], edges: [] }),
+    [vault.manifest],
+  );
   const field = useMemo(() => unknownsField(rows, domains), [rows, domains]);
+  const domainTitle = useCallback(
+    (domain: DomainEntry) => (domain.slug ? labelOf(labels, domain.slug).title : domain.title),
+    [labels],
+  );
   const domainTitleOf = useCallback((slug: string) => {
     const domain = domains.domainOf.get(slug);
-    return domain ? labelOf(labels, domain).title : null;
-  }, [domains, labels]);
+    return domain ? domainTitle(domain) : null;
+  }, [domains, domainTitle]);
+  const conceptTitle = useCallback((slug: string) => labelOf(labels, slug).title, [labels]);
   // Each step's last selected row, so going back to a step returns to where the person was.
   const lastKeyRef = useRef(new Map<UnknownFigure, string>());
   useEffect(() => {
@@ -131,7 +140,7 @@ export function UnknownsPage() {
     setEmptyPick(null);
     setSelectedKey(key);
   };
-  const pickFigure = (next: UnknownFigure) => {
+  const pickFigure = useCallback((next: UnknownFigure) => {
     const remembered = lastKeyRef.current.get(next);
     const first = blocks.find((block) => block.figure === next);
     const key = remembered && listIndex.position.has(remembered) ? remembered : first ? unknownKey(first.rows[0]!) : null;
@@ -139,13 +148,16 @@ export function UnknownsPage() {
       setEmptyPick({ rootPath, figure: next });
       return;
     }
-    selectKey(key);
+    setEmptyPick(null);
+    setSelectedKey(key);
     document.getElementById(sectionHeadingId(next))?.scrollIntoView({ block: 'nearest' });
-  };
-  const pickConcept = (slug: string) => {
+  }, [blocks, listIndex, rootPath]);
+  const pickConcept = useCallback((slug: string) => {
     const first = rows.find((row) => row.slug === slug && row.state === 'unread');
-    if (first) selectKey(unknownKey(first));
-  };
+    if (!first) return;
+    setEmptyPick(null);
+    setSelectedKey(unknownKey(first));
+  }, [rows]);
   const reserved = useMemo(() => reservedDocuments(rows), [rows]);
   // The set is held for the app session; the page renders again when a turn adds to it.
   const [, noteRowsSetAside] = useReducer((count: number) => count + 1, 0);
@@ -214,9 +226,9 @@ export function UnknownsPage() {
     setInFlight({ rootPath, rows: batch });
     startRequest({ kind: 'settle', text, sent: batch, answered: null }, batch.map(unknownKey));
   };
-  const startAnswer = (row: RecordedUnknown, typed: string, subject: AnswerSubject) => {
+  const startAnswer = (row: RecordedUnknown, typed: string, subject: AnswerSubject, today: string) => {
     if (!rootPath || blockedReason) return;
-    const text = buildAnswerRequest({ slug: row.slug, question: row.statement, subject, answer: typed, today: todayStamp(), vaultRoot: rootPath, locale });
+    const text = buildAnswerRequest({ slug: row.slug, question: row.statement, subject, answer: typed, today, vaultRoot: rootPath, locale });
     startRequest({ kind: 'answer', text, sent: [], answered: row }, [unknownKey(row)]);
   };
   // A request the session did not start, or one the person closed the dock on, gives the field back.
@@ -318,9 +330,11 @@ export function UnknownsPage() {
     ? null
     : reserved.has(selected.slug)
       ? { kind: 'reserved' }
-      : batchKeys.has(unknownKey(selected))
-        ? { kind: 'batch', batch }
-        : { kind: 'later', rank: batch.length + 1 };
+      : setAside.has(statementKey(selected))
+        ? { kind: 'setAside' }
+        : batchKeys.has(unknownKey(selected))
+          ? { kind: 'batch', batch }
+          : { kind: 'later', rank: batch.length + 1 };
   const siblings = useMemo(() => (selected ? conceptSiblings(rows, selected) : []), [rows, selected]);
   const selectRow = (row: RecordedUnknown) => selectKey(unknownKey(row));
 
@@ -329,18 +343,18 @@ export function UnknownsPage() {
   const progress = shownInFlight
     ? { done: settleProgress(shownInFlight, activeTurn?.written ?? []), total: shownInFlight.length, concepts: new Set(shownInFlight.map((row) => row.slug)).size }
     : null;
-  const freshKeys = useMemo(() => new Set((shownDifference?.fresh ?? []).map(unknownKey)), [shownDifference]);
+  const freshKeys = useMemo(() => new Set((shownDifference?.fresh ?? []).map(statementKey)), [shownDifference]);
   const freshCounts = { forYou: 0, needsRun: 0 };
   for (const row of rows) {
-    if (!freshKeys.has(unknownKey(row))) continue;
+    if (!freshKeys.has(statementKey(row))) continue;
     const rowFigure = figureOf(row.state);
     if (rowFigure !== 'unread') freshCounts[rowFigure] += 1;
   }
-  const dotState = (key: string, statement: string): DotState => {
-    if (inFlightKeys.has(key)) return 'flying';
-    if (!shownDifference && !progress && batchKeys.has(key)) return 'batch';
-    return setAside.has(statement) ? 'aside' : 'waiting';
-  };
+  const batchShown = !shownDifference && !shownInFlight;
+  const dots = useMemo<FieldDots>(
+    () => ({ batch: batchShown ? batchKeys : null, flying: inFlightKeys, aside: setAside }),
+    [batchShown, batchKeys, inFlightKeys, setAside],
+  );
   const unreadable = answer && answer.documentsUnreadable > 0 ? (
     <p data-testid="unknowns-unreadable" className="flex items-center gap-1.5 text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">
       <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
@@ -408,14 +422,14 @@ export function UnknownsPage() {
                 field={{
                   rows: field,
                   selectedSlug: selected?.state === 'unread' ? selected.slug : null,
-                  dotState,
-                  domainTitle: (domain) => labelOf(labels, domain).title,
-                  conceptTitle: (slug) => labelOf(labels, slug).title,
+                  dots,
+                  domainTitle,
+                  conceptTitle,
                   onPickConcept: pickConcept,
                 }}
                 agentLabel={agent.runtime?.label ?? ''}
                 settle={{
-                  empty: !hasRows,
+                  unread: counts.unread,
                   batch,
                   blockedReason: progress ? null : blockedReason,
                   onSettle: startSettle,
@@ -451,7 +465,7 @@ export function UnknownsPage() {
                       <UnknownDetail
                         row={selected}
                         reserved={reserved.has(selected.slug)}
-                        fresh={freshKeys.has(unknownKey(selected))}
+                        fresh={freshKeys.has(statementKey(selected))}
                         labels={labels}
                         domainOf={domainTitleOf}
                         siblings={siblings}
@@ -460,7 +474,7 @@ export function UnknownsPage() {
                         answer={answerDraft?.key === currentKey ? answerDraft.text : ''}
                         onAnswerChange={(text) => setAnswerDraft({ key: unknownKey(selected), text })}
                         answerBlockedReason={blockedReason}
-                        onAnswer={(typed, subject) => startAnswer(selected, typed, subject)}
+                        onAnswer={(typed, subject, today) => startAnswer(selected, typed, subject, today)}
                         onSelectSibling={selectRow}
                       />
                     )}

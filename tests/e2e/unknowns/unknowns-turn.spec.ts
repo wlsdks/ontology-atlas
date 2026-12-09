@@ -107,6 +107,10 @@ test.describe("unknowns turns", () => {
     await expect(page.getByTestId("unknowns-figure-needsRun")).toHaveAttribute("data-count", "1");
     await expect(page.getByTestId("unknowns-figure-forYou")).toHaveAttribute("data-count", "1");
     await expect(page.getByTestId("app-nav-rail-item-unknowns")).not.toHaveAttribute("data-work-run", "running");
+    // The line the turn left unchanged is set aside: its dot says so, and so does its detail.
+    await expect(page.getByTestId("unknowns-field").locator('[data-dot="aside"]')).toHaveCount(1);
+    await page.locator('[data-cluster="capabilities/invoice"]').click();
+    await expect(page.getByTestId("unknowns-detail-next")).toHaveAttribute("data-place", "setAside");
   });
 
   test("a settle turn's card pressed on the Wiki opens Unknowns with its conversation, and the Wiki leaves it unread", async ({ page }) => {

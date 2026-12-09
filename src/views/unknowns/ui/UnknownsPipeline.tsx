@@ -82,8 +82,9 @@ export function UnknownsPipeline({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(pipe);
-    if (nodeRef.current) observer.observe(nodeRef.current);
-    if (domainsRef.current) observer.observe(domainsRef.current);
+    for (const ref of [nodeRef, domainsRef, forYouRef, needsRunRef, settledRef]) {
+      if (ref.current) observer.observe(ref.current);
+    }
     return () => observer.disconnect();
   }, [batchSize, lastTurn]);
 
@@ -98,9 +99,9 @@ export function UnknownsPipeline({
             size="sm"
             data-testid="unknowns-copy-questions"
             onClick={copy.onPress}
-            className="atlas-touch-floor h-7 max-w-full px-2.5"
+            className="atlas-touch-floor h-auto min-h-7 max-w-full px-2.5 py-1 whitespace-normal text-balance"
           >
-            <span className="truncate">{copy.label}</span>
+            <span>{copy.label}</span>
           </Button>
         ) : null}
         {copy.outcome ? (
@@ -158,7 +159,7 @@ export function UnknownsPipeline({
         {...field}
         count={counts.unread}
         listed={figure === 'unread'}
-        onPickFigure={() => onPickFigure('unread')}
+        onPickFigure={onPickFigure}
         domainsRef={domainsRef}
       />
       <SettleNode agentLabel={agentLabel} state={settle} nodeRef={nodeRef} />

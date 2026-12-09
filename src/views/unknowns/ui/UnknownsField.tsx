@@ -1,17 +1,38 @@
-import type { CSSProperties, KeyboardEvent, Ref } from 'react';
+import { memo, type CSSProperties, type KeyboardEvent, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { OntologyMapKindGlyph } from '@/shared/ui';
 
+import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
+
+import type { DomainEntry } from '../model/concept-domains';
 import type { FieldRow } from '../model/unknowns-field';
 import { statementKey } from '../model/settle-batch';
+import type { UnknownFigure } from '../model/unknown-figures';
 import { unknownKey } from '../model/unknown-figures';
 import { StateMark } from './state-marks';
 import styles from './unknowns-pipeline.module.css';
 
 /** How one dot is drawn: the next turn's input, in flight, set aside by the last turn, or waiting. */
-export type DotState = 'batch' | 'flying' | 'aside' | 'waiting';
+type DotState = 'batch' | 'flying' | 'aside' | 'waiting';
+
+/** The sets a dot's state is read from; each is rebuilt only when what it holds changes. */
+export interface FieldDots {
+  /** The next turn's lines by `unknownKey`, or `null` while the batch is not shown. */
+  batch: ReadonlySet<string> | null;
+  /** The running turn's lines by `unknownKey`. */
+  flying: ReadonlySet<string>;
+  /** Lines the last turns left unchanged, by `statementKey`. */
+  aside: ReadonlySet<string>;
+}
+
+function dotState(line: RecordedUnknown, dots: FieldDots): DotState {
+  const key = unknownKey(line);
+  if (dots.flying.has(key)) return 'flying';
+  if (dots.batch?.has(key)) return 'batch';
+  return dots.aside.has(statementKey(line)) ? 'aside' : 'waiting';
+}
 
 /** A dashed domain glyph for the concepts no domain holds. */
 function NoDomainGlyph() {
@@ -37,15 +58,16 @@ function moveAcrossClusters(event: KeyboardEvent<HTMLDivElement>) {
 /**
  * Every Not read yet line as a dot, one row per domain and one cluster per concept, so how much is
  * unknown and where reads as length. The next turn's lines are filled in the accent; pressing a
- * cluster puts that concept first in the next turn.
+ * cluster puts that concept first in the next turn. Memoized: typing an answer elsewhere on the
+ * page never redraws the dots.
  */
-export function UnknownsField({
+export const UnknownsField = memo(function UnknownsField({
   rows,
   count,
   listed,
   onPickFigure,
   selectedSlug,
-  dotState,
+  dots,
   domainTitle,
   conceptTitle,
   onPickConcept,
@@ -55,10 +77,10 @@ export function UnknownsField({
   count: number;
   /** The list below shows this figure's lines. */
   listed: boolean;
-  onPickFigure: () => void;
+  onPickFigure: (figure: UnknownFigure) => void;
   selectedSlug: string | null;
-  dotState: (key: string, statement: string) => DotState;
-  domainTitle: (domain: string) => string;
+  dots: FieldDots;
+  domainTitle: (domain: DomainEntry) => string;
   conceptTitle: (slug: string) => string;
   onPickConcept: (slug: string) => void;
   domainsRef: Ref<HTMLDivElement>;
@@ -72,7 +94,7 @@ export function UnknownsField({
         data-testid="unknowns-figure-unread"
         data-count={count}
         aria-pressed={listed}
-        onClick={onPickFigure}
+        onClick={() => onPickFigure('unread')}
         className={styles.fieldHead}
       >
         <StateMark shape="hollow" size={14} className="self-center" />
@@ -83,9 +105,9 @@ export function UnknownsField({
       <div ref={domainsRef} role="group" aria-label={t('figureUnread')} className={styles.domains} onKeyDown={moveAcrossClusters}>
         {rows.map((row, order) => (
           <div
-            key={row.domain ?? ''}
+            key={row.domain?.id ?? ''}
             data-testid="unknowns-field-domain"
-            data-domain={row.domain ?? ''}
+            data-domain={row.domain?.id ?? ''}
             className={styles.domainRow}
             style={{ '--row-order': order } as CSSProperties}
           >
@@ -110,17 +132,20 @@ export function UnknownsField({
                     onClick={() => onPickConcept(cluster.slug)}
                     className={styles.cluster}
                   >
-                    {cluster.rows.map((line) => (
-                      <span key={unknownKey(line)} data-dot={dotState(unknownKey(line), statementKey(line))} className={styles.dot} />
+                    {cluster.rows.slice(0, cluster.shown).map((line) => (
+                      <span key={unknownKey(line)} data-dot={dotState(line, dots)} className={styles.dot} />
                     ))}
+                    {cluster.rows.length > cluster.shown ? (
+                      <span className={styles.more}>+{cluster.rows.length - cluster.shown}</span>
+                    ) : null}
                   </button>
                 );
               })}
+              {row.moreLines > 0 ? <span data-testid="unknowns-field-more" className={styles.more}>+{row.moreLines}</span> : null}
             </div>
           </div>
         ))}
       </div>
     </div>
   );
-}
-
+});

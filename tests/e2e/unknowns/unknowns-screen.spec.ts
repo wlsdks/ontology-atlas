@@ -14,6 +14,19 @@ const WITH_QUESTIONS: Row[] = [
 ];
 
 const UNREAD_ONLY = WITH_QUESTIONS.filter((row) => row.state === "unread" && row.slug !== "capabilities/checkout");
+const QUESTIONS_ONLY: Row[] = [
+  { slug: "capabilities/invoice", line: 14, statement: "Does a refund reissue the invoice?", state: "question", paths: [] },
+];
+
+function thousandsOfUnread(): Row[] {
+  const rows: Row[] = [];
+  for (let concept = 0; concept < 100; concept += 1) {
+    for (let line = 1; line <= 50; line += 1) {
+      rows.push({ slug: `capabilities/concept-${concept}`, line, statement: `Line ${line} of concept ${concept} was not traced.`, state: "unread", paths: [] });
+    }
+  }
+  return rows;
+}
 
 test.describe("unknowns screen", () => {
   test("draws the field, the agent and the bins, opens on For you, and shows a row's detail", async ({ page }) => {
@@ -55,6 +68,9 @@ test.describe("unknowns screen", () => {
     await detail.getByLabel("Your answer").fill("Yes, a credit note first.");
     await expect(detail.getByTestId("unknowns-diff-added")).toHaveText(/^Yes, a credit note first\. \(a person's answer, \d{4}-\d{2}-\d{2}\)$/);
     await expect(detail.getByLabel("Your answer")).toHaveAccessibleDescription(/Does a refund reissue the invoice\?.*\(a person's answer, /);
+    // The invoice keeps two other open lines, so no done item is asked for; a contradiction keeps the line.
+    await expect(detail.getByTestId("unknowns-diff-done")).toHaveCount(0);
+    await expect(detail.getByTestId("unknowns-diff-contradiction")).toHaveText("If the answer contradicts the code, the agent keeps the line and adds the answer under it.");
     await expect(detail.getByTestId("unknowns-show-on-map")).toHaveAttribute("href", /\/en\/topology\/\?p=/);
   });
 
@@ -131,6 +147,27 @@ test.describe("unknowns screen", () => {
     await expect(page.getByTestId("unknowns-record-answer")).toBeDisabled();
     await expect(page.getByTestId("unknowns-settle")).toBeDisabled();
     await expect(page.locator("#unknowns-answer-blocked")).toHaveText("The agent is still working.");
+  });
+
+  test("a folder of questions only has nothing to read, and the question's answer asks for the done item", async ({ page }) => {
+    await openUnknowns(page, QUESTIONS_ONLY);
+    await expect(page.getByTestId("unknowns-figure-unread")).toHaveAttribute("data-count", "0");
+    await expect(page.getByTestId("unknowns-settle")).toHaveText("Nothing to read");
+    await expect(page.getByTestId("unknowns-settle")).toBeDisabled();
+    await expect(page.getByTestId("unknowns-settle-none")).toHaveCount(0);
+    // The question is the concept's last open line: answering it leaves the done item.
+    await expect(page.getByTestId("unknowns-diff-done")).toHaveText(/^- \[x\] Nothing open: answered on \d{4}-\d{2}-\d{2}\.$/);
+  });
+
+  test("draws five thousand unread lines as a bounded field that stays beside the agent", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await openUnknowns(page, thousandsOfUnread());
+    await expect(page.getByTestId("unknowns-figure-unread")).toHaveAttribute("data-count", "5000");
+    await expect(page.getByTestId("unknowns-field-more")).toBeVisible();
+    expect(await page.getByTestId("unknowns-field").locator("[data-dot]").count()).toBeLessThanOrEqual(160);
+    const fieldBox = (await page.locator('[data-testid="unknowns-field"] [role="group"]').boundingBox())!;
+    const nodeBox = (await page.getByTestId("unknowns-node").boundingBox())!;
+    expect(fieldBox.x + fieldBox.width).toBeLessThanOrEqual(nodeBox.x);
   });
 
   test("opens on Not read yet without a row for a person, and the check sends the selected concept's rows first", async ({ page }) => {

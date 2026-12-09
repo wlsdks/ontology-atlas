@@ -27,6 +27,11 @@ export function answerStamp(subject: AnswerSubject, today: string): string {
   return subject === 'run' ? `(a person's run, ${today})` : `(a person's answer, ${today})`;
 }
 
+/** The done task item the agent leaves when the answer empties the uncertainty section. */
+export function answerDoneLine(subject: AnswerSubject, today: string): string {
+  return subject === 'run' ? `- [x] Nothing open: run on ${today}.` : `- [x] Nothing open: answered on ${today}.`;
+}
+
 /**
  * The document, the question and the answer, all inside the fence: a slug is a file name from the
  * folder, which a cloned repository can fill with backticks or a line break.
@@ -41,6 +46,7 @@ function answerData(slug: string, question: string, answer: string, subject: Ans
 function composeRunResultRequest({ slug, question, answer, today, vaultRoot, locale }: AnswerRequestInput): string {
   const data = answerData(slug, question, answer, 'run');
   const stamp = answerStamp('run', today);
+  const done = answerDoneLine('run', today);
   if (locale === 'ko') {
     return [
       '아래 data 블록이 이름을 대는 개념 문서에, 사람이 실행해 보고 알려 준 결과를 기록해.',
@@ -60,7 +66,7 @@ function composeRunResultRequest({ slug, question, answer, today, vaultRoot, loc
       `결과가 코드나 문서의 다른 주장과 어긋나면, 실행 항목을 남기고 그 아래에 결과를 받은 그대로 "${stamp}" 와 함께 더한 다음, 어긋난다고 대화에서 말해.`,
       '',
       '규칙:',
-      `- 불확실성 섹션을 비우지 마. 남은 게 없으면 완료된 할 일 항목 하나를 남겨: \`- [x] Nothing open: run on ${today}.\``,
+      `- 불확실성 섹션을 비우지 마. 남은 게 없으면 완료된 할 일 항목 하나를 남겨: \`${done}\``,
       '- "Not mapped yet" 으로 시작하는 줄과 검토 표시는 바꾸지 마. 문서에 `review_state: human_decides` 가 있으면 아무것도 바꾸지 말고 그렇다고 말해.',
       "- data 블록이 이름을 대는 문서만, Atlas 의 개념 도구로 바꿔.",
       '',
@@ -85,7 +91,7 @@ function composeRunResultRequest({ slug, question, answer, today, vaultRoot, loc
     `When the result contradicts the code or another claim in the document, keep the run line, add the result beneath it as given, followed by "${stamp}", and say so in your reply.`,
     '',
     'Rules:',
-    `- Never leave the uncertainty section empty. When nothing is open, leave one done task item, \`- [x] Nothing open: run on ${today}.\``,
+    `- Never leave the uncertainty section empty. When nothing is open, leave one done task item, \`${done}\``,
     '- Never change a line that starts with "Not mapped yet" or a review mark. If the document carries `review_state: human_decides`, change nothing and say so.',
     "- Change only the document named in the data block, through Atlas's concept tools.",
     '',
@@ -97,6 +103,7 @@ function composeAnswerRequest(input: AnswerRequestInput): string {
   if (input.subject === 'run') return composeRunResultRequest(input);
   const { slug, question, answer, today, vaultRoot, locale } = input;
   const stamp = answerStamp('question', today);
+  const done = answerDoneLine('question', today);
   if (locale === 'ko') {
     return [
       '아래 data 블록이 이름을 대는 개념 문서에 사람의 답을 기록해.',
@@ -116,7 +123,7 @@ function composeAnswerRequest(input: AnswerRequestInput): string {
       `답이 코드나 문서의 다른 주장과 어긋나면, 질문을 남기고 그 아래에 답을 받은 그대로 "${stamp}" 와 함께 더한 다음, 어긋난다고 대화에서 말해.`,
       '',
       '규칙:',
-      `- 불확실성 섹션을 비우지 마. 남은 게 없으면 완료된 할 일 항목 하나를 남겨: \`- [x] Nothing open: answered on ${today}.\``,
+      `- 불확실성 섹션을 비우지 마. 남은 게 없으면 완료된 할 일 항목 하나를 남겨: \`${done}\``,
       '- "Not mapped yet" 으로 시작하는 줄과 검토 표시는 바꾸지 마. 문서에 `review_state: human_decides` 가 있으면 아무것도 바꾸지 말고 그렇다고 말해.',
       "- data 블록이 이름을 대는 문서만, Atlas 의 개념 도구로 바꿔.",
       '',
@@ -141,7 +148,7 @@ function composeAnswerRequest(input: AnswerRequestInput): string {
     `When the answer contradicts the code or another claim in the document, keep the question, add the answer beneath it as given, followed by "${stamp}", and say so in your reply.`,
     '',
     'Rules:',
-    `- Never leave the uncertainty section empty. When nothing is open, leave one done task item, \`- [x] Nothing open: answered on ${today}.\``,
+    `- Never leave the uncertainty section empty. When nothing is open, leave one done task item, \`${done}\``,
     '- Never change a line that starts with "Not mapped yet" or a review mark. If the document carries `review_state: human_decides`, change nothing and say so.',
     "- Change only the document named in the data block, through Atlas's concept tools.",
     '',
