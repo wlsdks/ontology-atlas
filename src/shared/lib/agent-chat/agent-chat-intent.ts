@@ -6,6 +6,14 @@
 const AGENT_CHAT_INTENT_EVENT = 'ontology-atlas:agent-chat-intent';
 const AGENT_CHAT_INTENT_QUEUE_KEY = 'ontology-atlas:agent-chat-intent:pending';
 
+/**
+ * `send` opens with the prompt as the person's first turn; `draft` only fills the conversation's
+ * input box, so nothing leaves until the person presses send.
+ */
+export type AgentChatIntentMode = 'send' | 'draft';
+
+const modeOf = (value: unknown): AgentChatIntentMode => (value === 'draft' ? 'draft' : 'send');
+
 interface AgentChatIntentDetail {
   runtimeId: string | null;
   /**
@@ -15,13 +23,19 @@ interface AgentChatIntentDetail {
   prompt?: string | null;
   /** The folder whose map the request is for; the map holds it until that folder is the one open. */
   vaultRoot?: string | null;
+  mode?: AgentChatIntentMode;
 }
 
 /** True only when the currently mounted workbench explicitly accepts this request. */
-export function requestAgentChat(runtimeId:string|null=null,prompt:string|null=null,vaultRoot:string|null=null):boolean {
+export function requestAgentChat(
+  runtimeId: string | null = null,
+  prompt: string | null = null,
+  vaultRoot: string | null = null,
+  mode: AgentChatIntentMode = 'send',
+): boolean {
   if(typeof window==='undefined')return false;
   return !window.dispatchEvent(new CustomEvent<AgentChatIntentDetail>(AGENT_CHAT_INTENT_EVENT,{
-    cancelable:true,detail:{runtimeId,prompt,vaultRoot},
+    cancelable:true,detail:{runtimeId,prompt,vaultRoot,mode},
   }));
 }
 
@@ -37,12 +51,13 @@ export function queueAgentChatIntent(
   runtimeId: string | null,
   prompt: string | null = null,
   vaultRoot: string | null = null,
+  mode: AgentChatIntentMode = 'send',
 ): void {
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.setItem(
       AGENT_CHAT_INTENT_QUEUE_KEY,
-      JSON.stringify({ runtimeId, prompt, vaultRoot } satisfies AgentChatIntentDetail),
+      JSON.stringify({ runtimeId, prompt, vaultRoot, mode } satisfies AgentChatIntentDetail),
     );
   } catch {
     // Navigation still proceeds. The map will simply have no queued request.
@@ -53,6 +68,7 @@ export interface QueuedAgentChatIntent {
   runtimeId: string | null;
   prompt: string | null;
   vaultRoot: string | null;
+  mode: AgentChatIntentMode;
 }
 
 const textOrNull = (value: unknown): string | null =>
@@ -83,6 +99,7 @@ export function consumeQueuedAgentChatIntent(): QueuedAgentChatIntent | undefine
       // request — the door's first promise is the conversation, the sentence is the convenience.
       prompt,
       vaultRoot: textOrNull(parsed.vaultRoot),
+      mode: modeOf(parsed.mode),
     };
   } catch {
     return undefined;
@@ -90,7 +107,12 @@ export function consumeQueuedAgentChatIntent(): QueuedAgentChatIntent | undefine
 }
 
 export function subscribeAgentChatIntent(
-  handler: (runtimeId: string | null, prompt: string | null, vaultRoot: string | null) => void | boolean,
+  handler: (
+    runtimeId: string | null,
+    prompt: string | null,
+    vaultRoot: string | null,
+    mode: AgentChatIntentMode,
+  ) => void | boolean,
 ): () => void {
   if (typeof window === 'undefined') return () => {};
   const listener = (event: Event) => {
@@ -99,6 +121,7 @@ export function subscribeAgentChatIntent(
       detail?.runtimeId ?? null,
       typeof detail?.prompt === 'string' && detail.prompt.trim() ? detail.prompt : null,
       textOrNull(detail?.vaultRoot),
+      modeOf(detail?.mode),
     );
     if(accepted===true)event.preventDefault();
   };
