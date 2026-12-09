@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
-import { RecentRing } from "./RecentRing";
 import { StaleFold } from "./StaleFold";
 
 export interface LegendCounts {
@@ -34,20 +33,18 @@ function Count({ glyph, label, value, testId }: { glyph: ReactNode; label: strin
 }
 
 /**
- * The census in glyph and number, then the keys to the marks the map below draws: area, the recent
- * outline and the stale fold. An empty project shows the counts only.
+ * The census in glyph and number, then the key to the one mark the map below draws: the stale fold.
+ * What changed lately is the side column's list. An empty project shows the counts only.
  */
 export function CompositionLegend({
   counts,
   overlapNote,
-  windowDays,
   stale,
   showMarks,
 }: {
   counts: LegendCounts | null;
   /** Concepts in several domains are counted once per domain; said in the counts' tooltip. */
   overlapNote: string | null;
-  windowDays: number;
   /** Measured, still reading Git, or never available (no fold key). */
   stale: "shown" | "reading" | "absent";
   showMarks: boolean;
@@ -67,21 +64,13 @@ export function CompositionLegend({
           <Count testId="project-detail-legend-relations" glyph={<RelationGlyph />} label={t("legendRelations")} value={counts.relations} />
         </span>
       ) : null}
-      {counts && showMarks ? (
+      {counts && showMarks && stale !== "absent" ? (
         <>
           <span aria-hidden className="h-4 w-px bg-[color:var(--color-border-soft)]" />
-          <span className="inline-flex items-center gap-[7px]">
-            <RecentRing on>
-              <OntologyMapKindGlyph kind="capability" size={13} tone="recent" />
-            </RecentRing>
-            {t("legendRecent", { days: windowDays })}
+          <span data-testid="project-detail-stale-legend" className={cn("inline-flex items-center gap-[7px] transition-opacity", stale === "reading" && "opacity-40")}>
+            <StaleFold large />
+            {stale === "reading" ? t("legendStaleReading") : t("legendStale")}
           </span>
-          {stale === "absent" ? null : (
-            <span data-testid="project-detail-stale-legend" className={cn("inline-flex items-center gap-[7px] transition-opacity", stale === "reading" && "opacity-40")}>
-              <StaleFold large />
-              {stale === "reading" ? t("legendStaleReading") : t("legendStale")}
-            </span>
-          )}
         </>
       ) : null}
     </div>

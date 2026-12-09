@@ -6,8 +6,6 @@ import type { CompositionLayout, DomainLayout, GroupLayout } from "../../model/c
 import type { TileFact } from "../../model/tile-facts";
 import { ConceptTile } from "./ConceptTile";
 import { FoldedSlot } from "./FoldedSlot";
-import { RecentRing } from "./RecentRing";
-import { StaleFold } from "./StaleFold";
 import { useTileFactWords } from "./use-tile-fact-words";
 
 /** Read by `pnpm ui:audit`: groups differ in height on purpose. */
@@ -190,7 +188,6 @@ export function CompositionMap({
             />
           );
         }
-        const recentCount = block.domain.capabilities.filter((capability) => marks.changedIds.has(capability.id)).length;
         const staleCount = block.domain.capabilities.filter((capability) => marks.staleIds.has(capability.id)).length;
         return (
           <section
@@ -207,9 +204,7 @@ export function CompositionMap({
             style={{ left: block.box.x, top: block.box.y, width: block.box.width, height: block.box.height, ...arrival }}
           >
             <header className="absolute inset-x-2.5 top-2.5 flex h-6 min-w-0 items-center gap-2 text-body leading-body">
-              <RecentRing on={marks.changedIds.has(block.domain.id)}>
-                <OntologyMapKindGlyph kind="domain" size={14} tone={marks.changedIds.has(block.domain.id) ? "recent" : undefined} />
-              </RecentRing>
+              <OntologyMapKindGlyph kind="domain" size={14} />
               <h3 title={block.domain.definition ?? block.domain.title} className="min-w-0 truncate font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
                 {block.domain.title}
               </h3>
@@ -217,18 +212,14 @@ export function CompositionMap({
                 {block.value}
               </span>
               <span className="flex-1" />
-              {recentCount > 0 ? (
-                <span data-testid="project-detail-domain-recent" className="inline-flex shrink-0 items-center gap-1 font-mono text-label leading-label tabular-nums text-[color:var(--map-recent-change)]">
-                  <OntologyMapKindGlyph kind="capability" size={10} tone="recent" />
-                  <span className="sr-only">{t("markRecent")}</span>
-                  {recentCount}
-                </span>
-              ) : null}
+              {/* Its drifted capabilities in words, the one count the legend keys; what changed is the side list's. */}
               {staleCount > 0 ? (
-                <span data-testid="project-detail-domain-stale" className="motion-stagger-fade inline-flex shrink-0 items-center gap-[5px] font-mono text-label leading-label tabular-nums text-[color:var(--color-status-warning)]">
-                  <StaleFold />
+                <span
+                  data-testid="project-detail-domain-stale"
+                  className="motion-stagger-fade shrink-0 text-label leading-label tabular-nums text-[color:var(--color-amber-source-text-a95)]"
+                >
                   <span className="sr-only">{t("domainStaleWords", { count: staleCount })}</span>
-                  <span aria-hidden>{staleCount}</span>
+                  <span aria-hidden>{t("domainStaleCount", { count: staleCount })}</span>
                 </span>
               ) : null}
             </header>
