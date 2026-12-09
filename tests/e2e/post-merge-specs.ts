@@ -55,6 +55,7 @@ export const POST_MERGE_SPECS = [
   // Layout and visual geometry of single screens
   "library/answers/library-question-desk.spec.ts",
   "git/git-workbench-stacked-floor.spec.ts",
+  "git/git-track-geometry.spec.ts",
   "design-audits/document-scroll-lock.spec.ts",
   // The probe the geometry audits share
   "design-audits/ui-audit-probe.spec.ts",

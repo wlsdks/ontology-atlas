@@ -47,3 +47,31 @@ fn status_tells_no_remote_from_a_branch_never_sent_from_a_detached_head() {
     assert!(status.upstream.is_none());
     assert_eq!(status.head_short_hash.as_deref(), Some(head.as_str()));
 }
+
+#[test]
+fn status_names_a_merge_git_stopped_in_the_middle_of() {
+    let scratch = Scratch::new("status-merge");
+    assert_eq!(git_status(scratch.vault()).unwrap().operation, None);
+
+    scratch.git(&["checkout", "-q", "-b", "side"]);
+    scratch.commit("one.md", "side");
+    scratch.git(&["checkout", "-q", "main"]);
+    scratch.commit("one.md", "main");
+    // Both sides changed the same line: git stops with MERGE_HEAD written.
+    let out = std::process::Command::new("git")
+        .args(["merge", "-q", "side"])
+        .current_dir(&scratch.work)
+        .output()
+        .unwrap();
+    assert!(
+        !out.status.success(),
+        "the merge should stop on the conflict"
+    );
+    assert_eq!(
+        git_status(scratch.vault()).unwrap().operation,
+        Some("merge")
+    );
+
+    scratch.git(&["merge", "--abort"]);
+    assert_eq!(git_status(scratch.vault()).unwrap().operation, None);
+}
