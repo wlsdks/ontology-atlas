@@ -27,6 +27,12 @@ vi.mock('@/features/app-update', () => ({
   useAppUpdateContext: () => contextValue,
   useUpdateAutoCheck: () => autoCheck,
   writeUpdateAutoCheck: (value: 'on' | 'off') => writeUpdateAutoCheck(value),
+  updateAutoCheckPreference: {
+    fallback: 'on',
+    read: () => autoCheck,
+    write: (value: 'on' | 'off') => writeUpdateAutoCheck(value),
+    subscribe: () => () => undefined,
+  },
 }));
 
 let versionRead: () => Promise<string> = () => Promise.resolve('1.2.6');

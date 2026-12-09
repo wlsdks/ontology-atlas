@@ -2,7 +2,9 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  DEFAULT_MAP_VIEW,
   readHexRelief,
+  readMapView,
   useFlatMapView,
   useHexRelief,
   useMapView,
@@ -68,6 +70,13 @@ describe("map view preferences", () => {
     expect(renderHook(() => useFlatMapView()).result.current).toBe(true);
     writeMapView("hex");
     expect(window.localStorage.getItem(`atlas.appearance.${key}`)).toBeNull();
+  });
+
+  it.each(["flat", "hex", "3d", "neural"] as const)("reads the %s view back outside React, as the settings sheet does", (view) => {
+    expect(readMapView()).toBe(DEFAULT_MAP_VIEW);
+    writeMapView(view);
+    expect(readMapView()).toBe(view);
+    expect(renderHook(() => useMapView()).result.current).toBe(view);
   });
 
   it("still attempts the map writes when storage reads are unavailable", () => {

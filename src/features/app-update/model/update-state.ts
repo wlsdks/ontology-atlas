@@ -42,7 +42,8 @@ export const LAST_CHECK_KEY = 'app-update:last-check';
 
 export type UpdateAutoCheck = 'on' | 'off';
 
-const updateAutoCheckPreference = definePreference<UpdateAutoCheck>({
+/** On by default; the settings sheet reads its default for the changed mark and reset. */
+export const updateAutoCheckPreference = definePreference<UpdateAutoCheck>({
   key: 'app-update:auto-check',
   values: ['on', 'off'],
   fallback: 'on',

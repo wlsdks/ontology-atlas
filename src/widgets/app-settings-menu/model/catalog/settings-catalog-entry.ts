@@ -7,6 +7,8 @@ export type SettingsScope = 'computer' | 'folder' | 'app';
 export type SettingsSectionId =
   | 'screen'
   | 'map'
+  | 'workshop'
+  | 'library'
   | 'notify'
   | 'agents'
   | 'privacy'
@@ -17,6 +19,8 @@ export type SettingsSectionId =
 export const SETTINGS_SECTION_SCOPE: Readonly<Record<SettingsSectionId, SettingsScope>> = {
   screen: 'computer',
   map: 'computer',
+  workshop: 'computer',
+  library: 'computer',
   notify: 'computer',
   agents: 'computer',
   privacy: 'computer',

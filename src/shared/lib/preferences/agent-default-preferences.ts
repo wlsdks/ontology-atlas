@@ -108,7 +108,7 @@ export function resetAgentDefaults(): void {
   writeAgentDefaults(DEFAULT_AGENT_DEFAULTS);
 }
 
-function subscribeToAgentDefaults(onChange: () => void): () => void {
+export function subscribeToAgentDefaults(onChange: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
   const onStorage = (event: StorageEvent) => {
     if (event.key === null || event.key === AGENT_DEFAULTS_KEY) onChange();

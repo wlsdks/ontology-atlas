@@ -25,10 +25,12 @@ import {
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
+import { LibraryPane } from './panes/LibraryPane';
 import { MapPane } from './panes/MapPane';
 import { AdvancedPane } from './panes/AdvancedPane';
 import { PrivacyLead, PrivacyPane } from './panes/PrivacyPane';
 import { ScreenPane } from './panes/ScreenPane';
+import { WorkshopPane } from './panes/WorkshopPane';
 import { WorkspacePane } from './panes/WorkspacePane';
 import { SettingsNav, useSettingsSearchItems } from './SettingsNav';
 import {
@@ -43,6 +45,9 @@ import { markLandedRow, SettingsPaneHead, settingRowFocusTarget } from './settin
 import { useSettingsTriggerLabel } from './use-settings-trigger-label';
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
+
+/** The shared `Dialog`'s modal box and its scrim. */
+const PANE_DIALOG_LAYER = '[aria-modal="true"], [data-overlay-spring]';
 
 const SETTINGS_LOCALE_FOCUS_KEY = 'ontology-atlas:settings-locale-focus';
 const SETTINGS_LOCALE_FOCUS_MAX_AGE_MS = 10_000;
@@ -234,6 +239,8 @@ export function AppSettingsMenu({
       const target = event.target as Node;
       // The overlay is portalled to body, so a press inside it is not inside `details`.
       if (detailsRef.current?.contains(target) || overlayRef.current?.contains(target)) return;
+      // A pane's own dialog portals to body above the sheet; a press on it or its scrim is the sheet's.
+      if (target instanceof Element && target.closest(PANE_DIALOG_LAYER)) return;
       setOpen(false);
     };
     document.addEventListener('mousedown', handleMouseDown);
@@ -468,6 +475,10 @@ export function AppSettingsMenu({
                           />
                         ) : section === 'map' ? (
                           <MapPane screenControls={screenControls} />
+                        ) : section === 'workshop' ? (
+                          <WorkshopPane />
+                        ) : section === 'library' ? (
+                          <LibraryPane />
                         ) : section === 'notify' ? (
                           <AgentActivitySettings />
                         ) : section === 'agents' ? (

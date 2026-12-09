@@ -12,6 +12,14 @@ import {
   resetMapDragSpeed,
   resetMapZoomSpeed,
 } from '@/shared/lib/preferences/map-navigation-speed-preferences';
+import {
+  DEFAULT_HEX_RELIEF,
+  DEFAULT_MAP_VIEW,
+  readHexRelief,
+  readMapView,
+  writeHexRelief,
+  writeMapView,
+} from '@/shared/lib/preferences/map-view-preferences';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 
 import { settingPreference, type SettingPreference } from '../setting-preference';
@@ -31,6 +39,30 @@ function fieldsPreference<K>(
 }
 
 export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
+  {
+    id: 'map-view',
+    section: 'map',
+    labelKey: 'settingsGathered.mapView.viewLabel',
+    keywordsKey: 'settingsGathered.mapView.viewKeywords',
+    preference: settingPreference({
+      read: readMapView,
+      fallback: DEFAULT_MAP_VIEW,
+      reset: () => writeMapView(DEFAULT_MAP_VIEW),
+      subscribe: subscribeToPreferenceChange,
+    }),
+  },
+  {
+    id: 'hex-relief',
+    section: 'map',
+    labelKey: 'settingsGathered.mapView.reliefLabel',
+    keywordsKey: 'settingsGathered.mapView.reliefKeywords',
+    preference: settingPreference({
+      read: readHexRelief,
+      fallback: DEFAULT_HEX_RELIEF,
+      reset: () => writeHexRelief(DEFAULT_HEX_RELIEF),
+      subscribe: subscribeToPreferenceChange,
+    }),
+  },
   {
     id: 'canvas-background',
     section: 'map',
