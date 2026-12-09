@@ -17,7 +17,23 @@ export function useChangeDigest(data: ChangeBriefing | null, docs: readonly Vaul
     }
     return { byPath, titles };
   }, [capabilityGroups]);
+  const conceptDomains = useMemo(() => domainTitles(concepts.titles, docs, locale), [concepts.titles, docs, locale]);
   const readable = data && (data.status === 'measured' || data.status === 'partial');
   const digest = useMemo(() => show.digest && readable && data.commits.length ? buildChangeDigest(data.commits, concepts.byPath) : null, [show.digest, readable, data, concepts]);
-  return { capabilityGroups, conceptTitles: concepts.titles, digest };
+  return { capabilityGroups, conceptTitles: concepts.titles, conceptDomains, digest };
+}
+
+/** The display name of the domain each concept sits in, for concepts whose document names one. O(docs). */
+export function domainTitles(concepts: ReadonlyMap<string, string>, docs: readonly VaultDoc[], locale: string): Map<string, string> {
+  const result = new Map<string, string>();
+  if (!concepts.size) return result;
+  const bySlug = new Map(docs.map(doc => [doc.slug, doc]));
+  for (const id of concepts.keys()) {
+    const domain = bySlug.get(id)?.frontmatter.domain;
+    if (typeof domain !== 'string' || !domain) continue;
+    const doc = bySlug.get(domain);
+    const display = doc?.frontmatter[`display_${locale}`];
+    result.set(id, typeof display === 'string' && display ? display : doc?.title || domain);
+  }
+  return result;
 }
