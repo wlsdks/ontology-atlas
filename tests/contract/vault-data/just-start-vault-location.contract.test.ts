@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_VAULT_PARENT_LABEL } from '@/features/docs-vault-local/lib/default-vault-naming';
+import { HOME_PARENT_LABEL } from '@/widgets/new-folder/model/folder-name';
 
 /**
  * Rust creates the folder and TypeScript writes the label, so only this test keeps them describing
@@ -32,33 +33,18 @@ describe('vault location of just-start: both sides must name the same place', ()
   });
 
   /*
-   * The door's own sentence is a third place naming the location; the container name derives from
-   * the label and the protected folders from the list above.
+   * The New step's home-folder card is a third place naming the location: it must render the same
+   * label, never its own copy, and never a protected folder.
    */
-  it('the door wording names the same place too: it cites the folder it creates and never a protected folder', () => {
-    const container = DEFAULT_VAULT_PARENT_LABEL.replace(/^~[/\\]/, '');
-    const doors: string[] = [];
-    const collect = (node: unknown, trail: string, locale: string, catalogue: Record<string, unknown>) => {
-      if (!node || typeof node !== 'object') return;
-      for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
-        const at = trail ? `${trail}.${key}` : key;
-        if (key === 'justStartBody' && typeof value === 'string') {
-          doors.push(`${locale}:${at}`);
-          expect(value, `${locale}:${at} does not name the folder it creates (${container}): ${value}`).toContain(container);
-          for (const protectedDir of TCC_PROTECTED) {
-            expect(value, `${locale}:${at} promises ${protectedDir}, which it does not even create: ${value}`).not.toContain(protectedDir);
-          }
-        } else {
-          collect(value, at, locale, catalogue);
-        }
-      }
-    };
-    for (const locale of ['en', 'ko']) {
-      const catalogue = JSON.parse(readFileSync(join(REPO_ROOT, 'messages', `${locale}.json`), 'utf8')) as Record<string, unknown>;
-      collect(catalogue, '', locale, catalogue);
+  it('the door names the same place too: the home card renders the shared label', () => {
+    expect(HOME_PARENT_LABEL).toBe(DEFAULT_VAULT_PARENT_LABEL);
+    const folderName = readFileSync(join(REPO_ROOT, 'src', 'widgets', 'new-folder', 'model', 'folder-name.ts'), 'utf8');
+    expect(folderName, 'the home card keeps its own copy of the location').toMatch(/HOME_PARENT_LABEL = DEFAULT_VAULT_PARENT_LABEL;/);
+    const step = readFileSync(join(REPO_ROOT, 'src', 'widgets', 'new-folder', 'ui', 'NewFolderPlaceStep.tsx'), 'utf8');
+    expect(step, 'the home card no longer shows where the folder goes').toContain('${HOME_PARENT_LABEL}/');
+    for (const protectedDir of TCC_PROTECTED) {
+      expect(HOME_PARENT_LABEL.split(/[/\\]/)).not.toContain(protectedDir);
     }
-    // The New step's home-folder card, in both languages. Zero would mean the scan saw nothing.
-    expect(doors.length, `door wordings checked: ${doors.join(', ')}`).toBeGreaterThanOrEqual(2);
   });
 
   it('does not create inside a folder macOS protects', () => {

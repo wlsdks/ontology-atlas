@@ -36,7 +36,7 @@
   },
   "preview": {
     "action": "预览",
-    "actionLabel": "预览{kind}",
+    "actionLabel": "预览 {kind}",
     "typeLegend": "组织文档类型",
     "code": {
       "title": "用代码创建",

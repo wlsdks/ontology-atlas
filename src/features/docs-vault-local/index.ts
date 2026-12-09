@@ -8,3 +8,4 @@ export {
   OntologyStarterCta,
 } from './ui/OntologyStarterCta';
 export { OpenVaultCta } from './ui/OpenVaultCta';
+export { DEFAULT_VAULT_PARENT_LABEL } from './lib/default-vault-naming';

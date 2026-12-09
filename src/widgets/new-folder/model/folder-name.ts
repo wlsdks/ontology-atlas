@@ -1,7 +1,9 @@
+import { DEFAULT_VAULT_PARENT_LABEL } from '@/features/docs-vault-local';
+
 import type { NewFolderPlacedKind } from './use-new-folder';
 
 /** Where a home folder is made, as the user sees it: the folder `ensureDefaultVaultParentDir` returns (`vault::location`). */
-export const HOME_PARENT_LABEL = '~/Ontology Atlas';
+export const HOME_PARENT_LABEL = DEFAULT_VAULT_PARENT_LABEL;
 
 /** The names a new folder starts from, as `default-vault-naming` gives them: a customer's organization is not the person's own ontology. */
 export const DEFAULT_FOLDER_NAME: Record<NewFolderPlacedKind, string> = {
