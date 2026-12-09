@@ -34,6 +34,10 @@ const CELL = 48;
 const NAME_INSET_PX = 2;
 const LABELLED_ROLES = new Set(["project", "domain", "capability", "ledger"]);
 
+/**
+ * Whether the dial paints the whole Flat frame. A graph scene keeps it while the dock captions relations,
+ * as it captions its own lines: handing a press to the classic passes drops its marks and pops them back.
+ */
 export function dialOwnsFlatPaint(input: DialOwnershipInput): boolean {
   return input.hasDial
     && !input.realmActive
@@ -44,7 +48,7 @@ export function dialOwnsFlatPaint(input: DialOwnershipInput): boolean {
     && !input.pathLensActive
     && !input.impactLensActive
     && (input.graphScene === true || !input.focusedIsElement)
-    && !input.focusedRelationsCaptioned
+    && (input.graphScene === true || !input.focusedRelationsCaptioned)
     && (input.graphScene === true || !input.brushedIsElement);
 }
 

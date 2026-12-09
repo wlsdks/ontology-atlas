@@ -214,6 +214,8 @@
   @media (max-width: 767px) {
     :root {
       --topology-index-width: calc(100vw - 2 * var(--topology-index-inset));
+      /* The sheet has no legend below it: the legend surface is drawn from `md`. */
+      --topology-index-legend-reserve: 0px;
     }
   }
 

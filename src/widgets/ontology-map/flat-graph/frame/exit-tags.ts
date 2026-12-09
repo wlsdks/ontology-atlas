@@ -342,6 +342,32 @@ export function cutArc(arc: Arc, t0: number, t1: number, cutAtEnd: boolean, whol
   else arc.fadeStart = Math.max(arc.fadeStart, fade);
 }
 
+/** A tag at or below this ink is not drawn. */
+const TAG_DRAWN_ALPHA = 0.01;
+/** The plate `loadPlate` last measured, reused so reading a tag's plate allocates nothing. */
+const plate: Box = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+
+/** Measures `tag`'s plate into `plate`. O(1). */
+function loadPlate(tag: ExitTag): Box {
+  const P = F.P;
+  const left = tagLeft(tag);
+  plate.minX = left - P.backingPadXPx;
+  plate.maxX = left + tag.w + P.backingPadXPx;
+  plate.minY = tag.y - P.capNamePx / 2 - P.backingPadYPx;
+  plate.maxY = tag.y + P.capNamePx / 2 + P.backingPadYPx;
+  return plate;
+}
+
+/** Hands `visit` the plate of every tag the last frame drew. O(tags). */
+export function eachDrawnExitTag(visit: (minX: number, minY: number, maxX: number, maxY: number) => void): void {
+  for (let i = 0; i < count; i += 1) {
+    const tag = pool[i]!;
+    if (tag.alpha <= TAG_DRAWN_ALPHA) continue;
+    const box = loadPlate(tag);
+    visit(box.minX, box.minY, box.maxX, box.maxY);
+  }
+}
+
 /** Paints the frame's arranged tags on their plates. O(tags). */
 export function paintExitTags(ctx: CanvasRenderingContext2D, ground: string, halo: string): void {
   if (count === 0) return;
@@ -353,12 +379,13 @@ export function paintExitTags(ctx: CanvasRenderingContext2D, ground: string, hal
   ctx.textAlign = "left";
   for (let i = 0; i < count; i += 1) {
     const tag = pool[i]!;
-    if (tag.alpha <= 0.01) continue;
+    if (tag.alpha <= TAG_DRAWN_ALPHA) continue;
     const left = tagLeft(tag);
+    const box = loadPlate(tag);
     ctx.globalAlpha = tag.alpha * P.backingAlpha;
     ctx.fillStyle = ground;
     ctx.beginPath();
-    ctx.roundRect(left - P.backingPadXPx, tag.y - px / 2 - P.backingPadYPx, tag.w + P.backingPadXPx * 2, px + P.backingPadYPx * 2, P.backingRadiusPx);
+    ctx.roundRect(box.minX, box.minY, box.maxX - box.minX, box.maxY - box.minY, P.backingRadiusPx);
     ctx.fill();
     ctx.globalAlpha = tag.alpha;
     ctx.lineWidth = P.nameHaloPx;

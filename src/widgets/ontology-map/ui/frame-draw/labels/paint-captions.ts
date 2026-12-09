@@ -1,6 +1,7 @@
 import { isPathLensNode } from "../../../model/visibility/path-lens";
 import { measureLabelWidth, scaledLabelFontSize, scaledLabelFont } from "../../../render/labels";
-import { placeRelationCaptions } from "../../../render/relation-captions";
+import { placeRelationCaptions, type PlacedRelationCaption } from "../../../render/relation-captions";
+import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { isPreviewEndpoint } from "../../../render/preview-edge";
 import { passState } from "../frame-state";
 import type { ReservedBox, SafeRect } from "../../../render/label-layout";
@@ -18,18 +19,27 @@ export function paintRelationCaptions(frame: FrameInputs, edges: EdgePrep, layer
     const sunk = (id: string | undefined) => pathSinks && id !== undefined && id !== hoveredNodeId
       && id !== colorSelectedEdge?.sourceId && id !== colorSelectedEdge?.targetId
       && !isPreviewEndpoint(previewEdge, id) && !isPathLensNode(mapLensKind, id, spotlightIds);
-    passState.drawnRelationCaptions = placeRelationCaptions(captionCandidates, [...nodeDiscReservations.map((item) => ({ ...item.bbox, sunk: sunk(item.ownerId) })), ...chipReservations.map((item) => item.bbox), ...passState.drawnLabelBoxes.map((box) => ({ ...box, sunk: sunk(box.nodeId) }))], safeRect, (text) => measureLabelWidth(ctx, 'capability', text, 1), scaledLabelFontSize('capability', 1) + 8);
-    ctx.save();
-    ctx.font = scaledLabelFont('capability', 1);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.globalAlpha = 1;
-    for (const caption of passState.drawnRelationCaptions) {
-      ctx.fillStyle = tokens.canvasBgNear;
-      ctx.fillRect(caption.minX, caption.minY, caption.maxX - caption.minX, caption.maxY - caption.minY);
-      ctx.fillStyle = tokens.labelCapability;
-      ctx.fillText(caption.text, caption.x, caption.y);
-    }
-    ctx.restore();
+    passState.drawnRelationCaptions = placeRelationCaptions(captionCandidates, [...nodeDiscReservations.map((item) => ({ ...item.bbox, sunk: sunk(item.ownerId) })), ...chipReservations.map((item) => item.bbox), ...passState.drawnLabelBoxes.map((box) => ({ ...box, sunk: sunk(box.nodeId) }))], safeRect, (text) => measureLabelWidth(ctx, 'capability', text, 1), CAPTION_HEIGHT_PX);
+    drawRelationCaptions(ctx, passState.drawnRelationCaptions, tokens);
   }
+}
+
+/** A caption's box height: its line and a 4 px pad above and below. */
+export const CAPTION_HEIGHT_PX = scaledLabelFontSize('capability', 1) + 8;
+
+/** Draws each placed caption on a box of the canvas ground. */
+export function drawRelationCaptions(ctx: CanvasRenderingContext2D, captions: readonly PlacedRelationCaption[], tokens: Pick<OntologyMapTokens, 'canvasBgNear' | 'labelCapability'>): void {
+  if (captions.length === 0) return;
+  ctx.save();
+  ctx.font = scaledLabelFont('capability', 1);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.globalAlpha = 1;
+  for (const caption of captions) {
+    ctx.fillStyle = tokens.canvasBgNear;
+    ctx.fillRect(caption.minX, caption.minY, caption.maxX - caption.minX, caption.maxY - caption.minY);
+    ctx.fillStyle = tokens.labelCapability;
+    ctx.fillText(caption.text, caption.x, caption.y);
+  }
+  ctx.restore();
 }

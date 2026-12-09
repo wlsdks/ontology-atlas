@@ -64,6 +64,17 @@ const CAPTION_ROLES = new Set(["units", "status"]);
 const CROSSING_RUN_FRAMES = 10;
 /** Ink below this is gone. */
 const GONE_INK = 0.05;
+/**
+ * A disc of the star that leaves for this many painted frames or fewer while in view and comes back
+ * vanished and popped: one paint owner draws every frame, so a disc leaves only by panning out. An
+ * element dot may fade out under its capability's disc and back, so dots are not asked.
+ */
+const BLINK_FRAMES = 3;
+/**
+ * How far past the view the Flat frame still draws a mark (`CULL_PX` in `flat-graph/frame/state.ts`): a disc
+ * counts as in view only this far inside, so a camera step that carries an edge disc past the cull is no blink.
+ */
+const CULL_PX = 80;
 
 interface Motion {
   radiusPxPerMs: number;
@@ -94,6 +105,10 @@ interface Motion {
   totalMs: number;
   zoomReversals: number;
   radiusReversals: string[];
+  /** Discs of the star a painted frame left out while the frames either side drew them in view. */
+  blinks: string[];
+  /** Names a painted frame drew off their plate over a grown dot when the frame before drew them on it. */
+  plateDrops: string[];
 }
 
 /** Samples the drawn marks in `ids` on every animation frame until `stopSampling`. */
@@ -209,6 +224,29 @@ function motionOf({ samples, pressAt }: { samples: Sample[]; pressAt: number }, 
     if (signature !== lastPainted) painted.push(sample);
     lastPainted = signature;
   }
+  const blinks = new Set<string>();
+  const plateDrops = new Set<string>();
+  const inView = (s: Sample, [, x, y, r]: SampledMark) => x - r > CULL_PX && y - r > CULL_PX && x + r < s.w - CULL_PX && y + r < s.h - CULL_PX;
+  // From the first sample: the frame that takes the press can begin before the pointer event's own time.
+  for (let f = 1; f < painted.length; f += 1) {
+    const now = painted[f]!;
+    const before = painted[f - 1]!;
+    const at = `${Math.round(now.t - pressAt)} ms, zoom ${now.zoom.toFixed(2)}`;
+    // A disc drawn in view before this frame and missing from it is looked for in the next few: O(marks² × BLINK_FRAMES) per frame.
+    for (const mark of before.marks) {
+      if (!mark[5] || !inView(before, mark) || now.marks.some(([id]) => id === mark[0])) continue;
+      const back = painted.slice(f + 1, f + 1 + BLINK_FRAMES).findIndex((later) => later.marks.some((m) => m[0] === mark[0] && inView(later, m)));
+      if (back >= 0) blinks.add(`${mark[0]} gone ${back + 1} frames at ${at}`);
+    }
+    const plated = new Set(before.names.filter((n) => n[7]).map(nameKey));
+    const grownDots = now.marks.filter(([, , , , grown]) => grown);
+    for (const n of now.names) {
+      if (n[7] || n[6] < GONE_INK || !plated.has(nameKey(n))) continue;
+      const [id, , minX, maxX, minY, maxY] = n;
+      const dot = grownDots.find(([im, x, y, r]) => im !== id && Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minY - y, 0, y - maxY)) < r - OVERLAP_PX);
+      if (dot) plateDrops.add(`${nameKey(n)} over ${dot[0]} at ${at}`);
+    }
+  }
   /** Per painted frame from the press on, its map frame time and its crossings in each group, the standing ones left out. */
   const judged: { at: string; drawn: number; crossings: Crossing[] }[] = [];
   for (let i = 0; i < samples.length; i += 1) {
@@ -319,13 +357,15 @@ function motionOf({ samples, pressAt }: { samples: Sample[]; pressAt: number }, 
     restNames: rest.length, backedNames: rest.filter(([, , , , , , , backed]) => backed).length,
     radiusPxPerMs, worst, radiusStepPx, inkStep, worstInk, zoomStep, overlapFrames, overlapPairs: [...overlapPairs].slice(0, 6), nameFrames, namePairs: [...namePairs].slice(0, 6), dotFrames, dotPairs: [...dotPairs].slice(0, 6), standing: standingSeen,
     firstFrameMs: firstChange - pressAt, firstFrame: samples.filter((s) => s.t > pressAt && s.t <= firstChange).length, totalMs: lastChange - pressAt, zoomReversals, radiusReversals: [...radiusReversals].slice(0, 6),
+    blinks: [...blinks].slice(0, 6), plateDrops: [...plateDrops].slice(0, 6),
   };
 }
 
 function report(name: string, m: Motion): string {
   return `[star-motion] ${name}: radius ${m.radiusPxPerMs.toFixed(3)} px/ms (${m.worst}), radius step ${m.radiusStepPx.toFixed(2)} px, name ink step ${m.inkStep.toFixed(3)} (${m.worstInk}), zoom step ${(m.zoomStep * 100).toFixed(1)} % per frame, `
     + `${m.overlapFrames} frames with overlaps ${m.overlapPairs.join(", ")}, ${m.nameFrames} frames with names on names or discs ${m.namePairs.join(", ")}, ${m.dotFrames} frames with unbacked names on grown dots ${m.dotPairs.join(", ")}, crossings standing before the press ${m.standing.join(", ") || "none"}, first frame ${m.firstFrameMs.toFixed(0)} ms (frame ${m.firstFrame}; press frames up to ${m.pressFrameMs.toFixed(1)} ms against a median ${m.medianFrameMs.toFixed(1)} ms), total ${m.totalMs.toFixed(0)} ms, `
-    + `zoom reversals ${m.zoomReversals}, radius reversals ${m.radiusReversals.join(", ") || "none"}, names at rest ${m.restNames} (${m.backedNames} backed)`;
+    + `zoom reversals ${m.zoomReversals}, radius reversals ${m.radiusReversals.join(", ") || "none"}, names at rest ${m.restNames} (${m.backedNames} backed), `
+    + `discs gone for a frame ${m.blinks.join(", ") || "none"}, plates dropped over grown dots ${m.plateDrops.join(", ") || "none"}`;
 }
 
 function expectSmooth(name: string, m: Motion, opening: boolean): void {
@@ -339,6 +379,8 @@ function expectSmooth(name: string, m: Motion, opening: boolean): void {
   expect.soft(m.nameFrames, `${name}: no frame draws a name whose ink rises or holds over another name or over a disc not its own: ${said}`).toBe(0);
   expect.soft(m.dotFrames, `${name}: no frame draws a name whose ink rises or holds off its backing over an element dot grown past its resting radius: ${said}`).toBe(0);
   expect.soft(m.firstFrame, `${name}: the press shows at once: ${said}`).toBeLessThanOrEqual(FIRST_FRAME);
+  expect.soft(m.blinks, `${name}: no disc of the star leaves for a frame and comes back: ${said}`).toEqual([]);
+  expect.soft(m.plateDrops, `${name}: no name drops its plate while a grown dot crosses it: ${said}`).toEqual([]);
   if (opening) {
     expect.soft(m.restNames, `${name}: the opened star keeps names at rest: ${said}`).toBeGreaterThan(0);
     expect.soft(m.zoomReversals, `${name}: the zoom never turns back while the star opens: ${said}`).toBe(0);
