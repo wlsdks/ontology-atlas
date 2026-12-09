@@ -57,7 +57,7 @@ area: architecture
 │ ├─ /changes                source change briefing      │
 │ ├─ /work-status            worktrees and the agent     │
 │ │                          sessions holding them       │
-│ ├─ /agents                 agents · MCP, two tabs      │
+│ ├─ /agents                 agents board · models tabs  │
 │ ├─ /mcp                    compatibility → /agents      │
 │ ├─ /projects               project list                │
 │ ├─ /project/fallback       project detail + editor     │
@@ -735,7 +735,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |
 | `src/widgets/acp-chat-panel/` | The existing Home workbench conversation, task-bound meaning review and separate execution permission card; `AcpChatPanelKeeper` in the locale layout renders every panel through a portal, so an answer in flight outlives the screen that asked for it |
-| `src/widgets/app-settings-menu/ui/agent-setup/AcpRuntimeSettings.tsx` | The one ACP surface a user can reach today: the Agents destination's coding tools list |
+| `src/views/agents/` | The one ACP surface a user can reach today: the Agents board, each agent's chat and MCP lanes drawn from one pure state table (`model/agent-paths.ts`) |
 
 Three properties are structural rather than incidental. The registry is a
 committed snapshot, so no ACP code path touches the network at runtime. A
@@ -1095,13 +1095,11 @@ app's route tree has no `/sample`, like `/download`.
                            shares only pending lookups per provider; mutation
                            boundaries detach older reads and completed values are
                            never cached.
-                           The app launches the tools. MCP
-                           left this screen on 2026-09-05 for /mcp, came back on 2026-09-17
-                           as the second tab of one Agents destination, and on 2026-09-18
-                           became the page's last section (the owner: fold it into the
-                           page, not a strip at the top): src/app/agents-workspace/ renders
-                           src/views/agents/ with src/views/mcp/ embedded as its children;
-                           ?tab=mcp scrolls to the section and neither view imports the other
+                           The app launches the tools. Since 2026-12-09 the Agents tab is
+                           one board: a row per agent with its chat and MCP lanes, wires
+                           to the folder counting the open ones, the rest on a shelf; the
+                           MCP tab folded into it (src/views/mcp/ is gone), and an old
+                           ?tab=mcp opens the board focused on the first Connect
 /mcp                       compatibility redirect → /agents/?tab=mcp (2026-09-17). Its own
                            section rides along as ?mcp=share|connectors, and every other
                            parameter travels unchanged, which is what keeps the installed

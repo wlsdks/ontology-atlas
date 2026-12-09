@@ -165,8 +165,9 @@ current.
 With the installed app:
 
 1. Open the local vault folder in the app.
-2. Open **Agents → MCP** (`/agents/?tab=mcp`; Settings → Connections → **MCP**
-   opens it) and check the setup and connection card.
+2. Open **Agents** (`/agents/`; Settings → Connections → **MCP** opens it),
+   press **Connect** in your agent's MCP column, and check the folder's MCP
+   server card.
 3. A session opened in the vault folder can use `.` as the vault path; a
    session opened at a separate codebase root passes the vault as an absolute
    path.

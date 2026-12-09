@@ -34,7 +34,7 @@ export const DESTINATION_IDS = [
   // Agents: install and connect work with progress, kept out of the settings sheet.
   'agents',
   'changes',
-  // MCP is the second tab of Agents: `/mcp/` redirects to `DESTINATION_ADDRESS.mcp`.
+  // MCP lives on the Agents board: `/mcp/` redirects to `DESTINATION_ADDRESS.mcp`.
   'git',
   // Which agent session holds which worktree; it reads a repository, not the open folder.
   'workStatus',
@@ -129,7 +129,7 @@ export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
   ...Object.fromEntries(DESTINATION_IDS.map((id) => [DESTINATION_KEY[id], id])),
   // Preserve the published shortcut and project-specific Docs href overrides.
   d: 'docs',
-  // `g c` lands on the connectors, the MCP tab of Agents.
+  // `g c` lands on the Agents board's MCP lanes (`?tab=mcp`).
   c: 'mcp',
 };
 

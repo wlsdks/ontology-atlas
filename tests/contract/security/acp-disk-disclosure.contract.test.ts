@@ -12,7 +12,7 @@ import { readAcpRust } from '../../helpers/read-acp-rust';
  * is gone.
  */
 
-const PANEL = 'src/widgets/app-settings-menu/ui/agent-setup/AcpRuntimeSettings.tsx';
+const PANEL = 'src/views/agents/ui/AgentsBoard.tsx';
 
 function read(path: string): string {
   return readFileSync(path, 'utf8');
@@ -50,7 +50,7 @@ describe('a screen that links to credentials says so', () => {
   it('the screen really renders that wording, since having it without drawing it is not telling anyone', () => {
     if (!linksCredentials(acp)) return;
     const panel = read(PANEL);
-    expect(panel).toContain("t('diskNote')");
+    expect(panel).toMatch(/\bt\w*\('diskNote'\)/);
     expect(panel).toContain('app-settings-runtimes-disk-note');
   });
 

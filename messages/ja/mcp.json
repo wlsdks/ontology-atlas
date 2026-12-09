@@ -1,8 +1,0 @@
-{
-  "title": "MCP",
-  "lede": "コーディングエージェントはMCPサーバを通してこのフォルダを読み書きします。ほかのサービスのMCPサーバもここで追加します。",
-  "shareHeading": "このフォルダをエージェントに接続",
-  "connectorsHeading": "MCPサーバ",
-  "connectorsHeadingCount": "MCPサーバ・{total}件中{on}件オン",
-  "connectorsNeedFolder": "MCPサーバの設定はフォルダ内に保存されます。上でフォルダを開くと、ここに表示されます。"
-}

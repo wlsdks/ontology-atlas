@@ -10,7 +10,7 @@ import {
 } from "./route-arrival-memory-store";
 
 /**
- * The contract `AtlasGitPanel`, `AcpRuntimeSettings`, `HomePage` and `DocsVaultViewer` rely
+ * The contract `AtlasGitPanel`, the Agents board, `HomePage` and `DocsVaultViewer` rely
  * on. Each case is one of the ways the flicker could come back.
  */
 describe("useArrivalMemory", () => {
