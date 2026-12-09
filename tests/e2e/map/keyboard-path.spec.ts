@@ -107,7 +107,7 @@ test.describe("focus return", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openMapOnApp(page, "/ko/topology/?guides=off", { waitUntil: "domcontentloaded" });
 
-    const survivor = page.getByTestId("topology-auto-arrange");
+    const survivor = page.getByTestId("topology-concept-search");
     await expect(survivor).toBeVisible({ timeout: 30_000 });
     await survivor.focus();
     await page.keyboard.press("?");
@@ -116,6 +116,6 @@ test.describe("focus return", () => {
 
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid")))
-      .toBe("topology-auto-arrange");
+      .toBe("topology-concept-search");
   });
 });

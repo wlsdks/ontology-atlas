@@ -293,7 +293,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1512, height: 98
   });
 }
 
-/** Canvas boxes of what covers the map: each side panel out to its canvas edge, the key's words and the tool row's controls. */
+/** Canvas boxes of what covers the map: each side panel out to its canvas edge, the key's words and the command bar. */
 const chromeBoxes = (page: Page) => page.evaluate(() => {
   const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
   const local = (el: Element | null) => {
@@ -306,7 +306,7 @@ const chromeBoxes = (page: Page) => page.evaluate(() => {
     explorer: explorer && { ...explorer, minX: 0 },
     detail: detail && { ...detail, maxX: canvas.width },
     key: local(document.querySelector('[data-testid="topology-flat-key"] > div')),
-    tools: local(document.querySelector('[data-testid="topology-tool-tile-group"]')),
+    tools: local(document.querySelector('[data-testid="map-command-bar"]')),
   };
 });
 
@@ -325,7 +325,7 @@ test("no map name is drawn under the key, the explorer, the detail panel, the ga
   const { key, explorer, tools } = await chromeBoxes(page);
   expect(key, "the key shows below the map").not.toBeNull();
   expect(explorer, "the explorer is open").not.toBeNull();
-  expect(tools, "the tool row shows").not.toBeNull();
+  expect(tools, "the command bar shows").not.toBeNull();
   const centre = (b: Box) => ({ x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 });
   // Pans the domain name nearest `at` onto it by the shortest move, and checks it landed there.
   const panNameOnto = async (at: { x: number; y: number }, what: string, cover: Box) => {

@@ -212,11 +212,11 @@
     "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts (⌘O)",
     "changeAnnouncement": "{count, plural, one {# concept updated} other {# concepts updated}}",
     "close": "Close",
-    "replayGrowthTooltip": "Replay how it was built",
     "shortcutsTooltip": "Keyboard shortcuts (?)",
     "spotlightWindowSummary": "Last {days}d · {count}",
     "documentsLabel": "Documents",
-    "documentsTooltip": "Open the concept documents as a list and text"
+    "commandBarAriaLabel": "Map tools",
+    "activityGroupAriaLabel": "Agent activity"
   },
   "empty": {
     "noMatchesTitle": "No matching concepts",

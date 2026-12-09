@@ -195,6 +195,9 @@
        above. This line was the only one manually written (pre-release audit on 2026-08-17). `--color-shadow-a35` **already has the same value**, so the screen changes by zero pixels, and 18 consumers require no code changes. When the same value is written in two places, they start drifting from that moment on. */
     --chrome-shadow: 0 6px 20px var(--color-shadow-a35);
     --chrome-inset: 24px;
+    /* `ChromeGroup`: a `--control-h-sm` segment centred in the tile-high bar inside its 1px border
+       (3px at rest); never below zero where coarse pointers lift the segment. */
+    --chrome-group-inset: max(0px, calc((var(--chrome-tile-size) - 2px - var(--control-h-sm)) / 2));
     /*
      * The utility rail's label, revealed for the whole group (2026-09-05).
      *
@@ -305,17 +308,6 @@
     --topology-mobile-bottom-tab-reserve: calc(
       max(var(--topology-bottom-tab-min-height), var(--topology-bottom-tab-content)) + 1px +
         env(safe-area-inset-bottom)
-    );
-    --topology-shortcuts-help-phone-top: 188px;
-    --topology-shortcuts-help-focus-phone-top: 208px;
-    /* The map utility rail is fit, shortcuts, then growth replay. */
-    --topology-shortcuts-help-desktop-top: calc(
-      var(--topology-floating-control-desktop-top) + var(--chrome-tile-size) + 8px
-    );
-    /* Growth replay tile (2026-09-02, `topology-replay-growth`) — the third slot of the
-       same rhythm, one row below the "?" tile. */
-    --topology-growth-replay-desktop-top: calc(
-      var(--topology-floating-control-desktop-top) + (var(--chrome-tile-size) + 8px) * 2
     );
     /* Settings gear (formerly OntologyMapSettingsGear — settings integration after 2026-07-24,
        AppSettingsMenu trigger) —

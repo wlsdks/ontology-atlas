@@ -1,10 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
 /**
- * Where the open folder's switcher stands: the start of a page's title bar, or the leading chip of
- * a map's top chrome, which has no title bar.
+ * Where the open folder's switcher stands: the start of a page's title bar, the leading chip of
+ * a map's top chrome, which has no title bar, or the first segment of a chrome bar (`ChromeGroup`).
  */
-export type FolderCrumbPlace = 'bar' | 'map';
+export type FolderCrumbPlace = 'bar' | 'map' | 'segment';
 
 /**
  * The shell owns the folder switcher (a feature, and the New steps it opens are a widget), while
