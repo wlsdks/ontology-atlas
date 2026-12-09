@@ -1,6 +1,9 @@
 {
   "controls": {
-    "fitViewTooltip": "マップを全体表示"
+    "fitViewTooltip": "マップを全体表示",
+    "fitLabel": "全体表示",
+    "shortcutsLabel": "ショートカット",
+    "cameraGroupAriaLabel": "表示の調整"
   },
   "hubRail": {
     "label": "ハブ",

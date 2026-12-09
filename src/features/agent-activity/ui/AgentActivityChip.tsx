@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { Bell } from 'lucide-react';
 
 import { Link } from '@/shared/ui/routing/link';
 import { topologyFocusAddress } from '@/entities/project';
-import { ChromeChip, CHROME_STATUS_CHIP_CLASS } from '@/shared/ui/controls/chrome-chip';
+import { CHROME_SEGMENT_COUNT_CLASS, ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { controlClass } from '@/shared/ui/control-class';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { cn } from '@/shared/lib/cn';
@@ -22,6 +22,9 @@ import type { AgentLiveWorkInput } from '../model/agent-work-projection';
  * Atlas does not claim the agent is "Connected": only fresh heartbeats are present tense, otherwise "Last task N minutes ago".
  */
 export function AgentActivityChip({
+  leading,
+  groupLabel,
+  className,
   suppressed = false,
   liveWork = null,
   conversationOpen = false,
@@ -30,6 +33,11 @@ export function AgentActivityChip({
   onOpenNode,
   onOpenConversation,
 }: {
+  /** The activity group's first segment (the map's Agent toggle), which stays while the rest has nothing to say. */
+  leading?: ReactNode;
+  /** The activity group's accessible name. */
+  groupLabel?: string;
+  className?: string;
   suppressed?: boolean;
   liveWork?: AgentLiveWorkInput | null;
   /**
@@ -38,8 +46,8 @@ export function AgentActivityChip({
    */
   conversationOpen?: boolean;
   /**
-   * The lane is in its icon-first state (a docked panel beside it, or a focus). The
-   * status then folds to its dot and elapsed time, like every other chip in the row.
+   * The lane is in its crowded state (a docked panel beside it, or a focus). The status then
+   * folds to its dot and step word, as it does below `xl`.
    */
   compact?: boolean;
   /**
@@ -152,11 +160,17 @@ export function AgentActivityChip({
   const showBell =
     (feed.notificationsEnabled && feed.notifications.length > 0) || feed.workReceipts.length > 0;
   const showStatus = feed.showStatus && !(liveWork !== null && conversationOpen);
-  // While the stack has receded (during a datasheet investigation) it **unmounts** — the stack
-  // disappears by `opacity-0` alone, so leaving it makes an invisible but clickable, focusable control.
-  if (suppressed) return null;
-  // With nothing to say and nothing to open, it takes up no space.
-  if (!showStatus && !showBell) return null;
+  // While the stack has receded (during a datasheet investigation) its segments **unmount** — the
+  // stack disappears by `opacity-0` alone, so leaving them makes an invisible but pressable control.
+  // With nothing to say and nothing to open, they take up no space; the leading segment stays.
+  if ((suppressed || (!showStatus && !showBell)) && !leading) return null;
+  if (suppressed || (!showStatus && !showBell)) {
+    return (
+      <ChromeGroup aria-label={groupLabel} data-testid="map-activity-group" data-chrome-group="agent-activity" className={className}>
+        {leading}
+      </ChromeGroup>
+    );
+  }
 
   const relative = (at: number) => format.relativeTime(new Date(at), feed.nowMs);
   const phase = feed.work.phase ? t(`phase.${feed.work.phase}`) : null;
@@ -191,9 +205,8 @@ export function AgentActivityChip({
             ? t('lastWorkedAtAgent', { agent: feed.agentName, age: age ?? '' })
             : t('lastWorkedAt', { age: age ?? '' });
   const targetPrefix = feed.work.mode === 'live' ? t('currentTarget') : t('lastTarget');
-  // The short step word a folded status keeps beside its dot — only while live, and
-  // only when the elapsed time is not already standing there.
-  const foldedPhase = feed.work.mode === 'live' && !elapsed ? phase : null;
+  // The short step word a folded status keeps beside its dot, while live.
+  const foldedPhase = feed.work.mode === 'live' ? phase : null;
   const openPanel = (trigger: 'status' | 'bell') => {
     const surface = trigger === 'status' ? 'status' : 'notifications';
     if (openSurface === surface) {
@@ -205,6 +218,114 @@ export function AgentActivityChip({
     setOpenSurface(surface);
   };
 
+  const segments = (
+    <>
+      {showStatus ? (
+        <>
+          <ChromeDivider />
+          <ChromeSegment
+            ref={statusRef}
+            aria-haspopup="true"
+            aria-expanded={openSurface === 'status'}
+            aria-label={t('statusAria', { status: statusLabel })}
+            title={statusLabel}
+            data-testid="agent-activity-status-trigger"
+            data-writing={feed.writing ? 'true' : 'false'}
+            data-status-fold={compact ? 'compact' : 'labelled'}
+            onClick={() => openPanel('status')}
+            active={openSurface === 'status'}
+            className="gap-2"
+            icon={
+              <span
+                aria-hidden
+                data-testid="agent-activity-dot"
+                className={cn(
+                  'size-[7px] shrink-0 rounded-full',
+                  feed.writing
+                    ? /* The halo breathes only while the agent writes (`motion-work.css`); the dot unmounts with the work. */
+                      'motion-writing-dot size-[7px] bg-[color:var(--color-indigo-accent)] [--color-source-page:var(--color-indigo-accent)]'
+                    : 'inline-block bg-[color:var(--color-text-quaternary)]',
+                )}
+              />
+            }
+          >
+            {/* Who and which step from `xl`; below it, or beside a docked panel, the step word alone. `aria-label` and `title` keep the whole sentence. */}
+            <span
+              data-testid="agent-activity-status"
+              className={cn(
+                'inline-flex min-w-0 max-w-56 items-baseline font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
+                compact ? 'sr-only' : 'max-xl:sr-only',
+              )}
+            >
+              <AgentWorkFact text={feed.work.mode === 'live' ? liveLabel : statusLabel} />
+            </span>
+            {foldedPhase ? (
+              <span
+                data-testid="agent-activity-phase"
+                aria-hidden
+                className={cn('shrink-0 whitespace-nowrap', compact ? undefined : 'xl:hidden')}
+              >
+                {foldedPhase}
+              </span>
+            ) : null}
+            {feed.work.mode === 'live' && elapsed ? (
+              <span
+                data-testid="agent-activity-elapsed"
+                className={cn(
+                  'shrink-0 font-mono text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]',
+                  compact ? 'hidden' : 'max-xl:hidden',
+                )}
+              >
+                {elapsed}
+              </span>
+            ) : null}
+          </ChromeSegment>
+        </>
+      ) : null}
+      {showBell ? (
+        <>
+          <ChromeDivider />
+          <ChromeSegment
+            ref={bellRef}
+            active={openSurface === 'notifications'}
+            onClick={() => openPanel('bell')}
+            aria-haspopup="true"
+            aria-expanded={openSurface === 'notifications'}
+            aria-label={
+              todoCount > 0
+                ? t('bellTodoAria', { count: todoCount })
+                : inbox.unreadResults > 0
+                  ? t('bellUnreadAria', { count: inbox.unreadResults })
+                  : t('bellAria')
+            }
+            data-testid="agent-activity-bell"
+            data-agent-activity-bell-slot="utility-row-end"
+            /* The bell carries its own state: the glyph fills and the ink lifts to primary, so unread survives a squint and does not rely on the count or colour alone. */
+            className={cn(badgeCount > 0 && 'text-[color:var(--color-text-primary)]')}
+            icon={<Bell aria-hidden fill={badgeCount > 0 ? 'currentColor' : 'none'} />}
+            badge={
+              badgeCount > 0 ? (
+                <span
+                  data-testid="agent-activity-unread"
+                  data-badge-grade={todoCount > 0 ? 'waiting' : 'unread'}
+                  className={cn(
+                    CHROME_SEGMENT_COUNT_CLASS,
+                    'motion-swap-in',
+                    todoCount > 0 && 'bg-[color:var(--color-indigo-brand)] text-[color:var(--color-text-on-accent)]',
+                  )}
+                >
+                  {badgeCount > 99 ? '99+' : badgeCount}
+                </span>
+              ) : null
+            }
+          >
+            {t('notificationTitle')}
+          </ChromeSegment>
+        </>
+      ) : null}
+    </>
+  );
+
   return (
     <div
       ref={rootRef}
@@ -213,137 +334,23 @@ export function AgentActivityChip({
       data-work-mode={feed.work.mode}
     >
       {!suppressed && <AgentMascotPresence feed={feed} />}
-      {/* The status is a segment of the toolbar's activity control, not a box hanging under it, so it cannot float over the map or collide with a lane. */}
-      {showStatus || showBell ? (
-        <div
-          className="flex shrink-0 items-center"
-          data-testid="agent-activity-dock"
-          data-agent-activity-status-slot={showStatus ? 'utility-row-segment' : undefined}
-        >
-          {showStatus ? (
-            <button
-              ref={statusRef}
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={openSurface === 'status'}
-              aria-label={t('statusAria', { status: statusLabel })}
-              title={statusLabel}
-              data-testid="agent-activity-status-trigger"
-              data-writing={feed.writing ? 'true' : 'false'}
-              data-status-fold={compact ? 'compact' : 'labelled'}
-              onClick={() => openPanel('status')}
-              className={controlClass({
-                shape: 'chip',
-                size: 'md',
-                hoverInk: 'strong',
-                hoverSurface: 'lift',
-                hoverBorder: 'strong',
-                className: cn(
-                  CHROME_STATUS_CHIP_CLASS,
-                  'min-w-0',
-                  openSurface === 'status' &&
-                    'border-[color:var(--chrome-active-border)] bg-[color:var(--chrome-active-surface)] text-[color:var(--color-text-primary)]',
-                  // Joined to the bell: one outline; the bell's own left border is the seam.
-                  showBell && 'rounded-r-none border-r-0',
-                  // With nothing but the dot left to show, the segment is a tile.
-                  compact && !elapsed && !foldedPhase && 'w-[var(--chrome-tile-size)] justify-center px-0',
-                  !compact &&
-                    !elapsed &&
-                    !foldedPhase &&
-                    'max-xl:w-[var(--chrome-tile-size)] max-xl:justify-center max-xl:px-0',
-                ),
-              })}
-            >
-              <span
-                aria-hidden
-                data-testid="agent-activity-dot"
-                className={cn(
-                  'inline-block size-1.5 shrink-0 rounded-full',
-                  feed.writing
-                    ? 'bg-[color:var(--color-indigo-accent)]'
-                    : 'bg-[color:var(--color-text-quaternary)]',
-                )}
-              />
-              {/* Who and which step; folded to the screen reader where the lane is compact or narrower than `xl`, while `aria-label` and `title` keep the whole sentence. */}
-              <span
-                data-testid="agent-activity-status"
-                className={cn(
-                  'flex min-w-0 max-w-56 items-baseline text-[color:var(--color-text-primary)]',
-                  compact ? 'sr-only' : 'max-xl:sr-only',
-                )}
-              >
-                <AgentWorkFact text={feed.work.mode === 'live' ? liveLabel : statusLabel} />
-              </span>
-              {/* The step word stays beside the dot where the sentence folds away, so a bare dot still shows the
-                 step. */}
-              {foldedPhase ? (
-                <span
-                  data-testid="agent-activity-phase"
-                  aria-hidden
-                  className={cn(
-                    'shrink-0 whitespace-nowrap text-[color:var(--color-text-primary)]',
-                    compact ? undefined : 'xl:hidden',
-                  )}
-                >
-                  {foldedPhase}
-                </span>
-              ) : null}
-              {feed.work.mode === 'live' && elapsed ? (
-                <span
-                  data-testid="agent-activity-elapsed"
-                  className="shrink-0 font-mono tabular-nums text-[color:var(--color-text-tertiary)]"
-                >
-                  {elapsed}
-                </span>
-              ) : null}
-            </button>
-          ) : null}
-
-          {showBell ? (
-            <ChromeChip
-              ref={bellRef}
-              compact
-              active={openSurface === 'notifications'}
-              onClick={() => openPanel('bell')}
-              aria-haspopup="true"
-              aria-expanded={openSurface === 'notifications'}
-              aria-label={
-                todoCount > 0
-                  ? t('bellTodoAria', { count: todoCount })
-                  : inbox.unreadResults > 0
-                    ? t('bellUnreadAria', { count: inbox.unreadResults })
-                    : t('bellAria')
-              }
-              data-testid="agent-activity-bell"
-              data-agent-activity-bell-slot="utility-row-end"
-              /* The bell carries its own state: filling the glyph and lifting it to primary ink changes shape and weight, so unread survives a squint and does not rely on a small badge or colour alone. */
-              className={cn(
-                'relative shrink-0 overflow-visible',
-                showStatus && 'rounded-l-none',
-                badgeCount > 0 && 'text-[color:var(--color-text-primary)]',
-              )}
-              icon={<Bell aria-hidden fill={badgeCount > 0 ? 'currentColor' : 'none'} />}
-              badge={
-                badgeCount > 0 ? (
-                  <span
-                    data-testid="agent-activity-unread"
-                    data-badge-grade={todoCount > 0 ? 'waiting' : 'unread'}
-                    className={cn(
-                      'absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-caption tabular-nums',
-                      todoCount > 0
-                        ? 'bg-[color:var(--color-indigo-brand)] text-[color:var(--color-text-on-accent)]'
-                        : 'bg-[color:var(--color-indigo-a32)] text-[color:var(--color-indigo-text-soft)]',
-                    )}
-                  >
-                    {badgeCount > 99 ? '99+' : badgeCount}
-                  </span>
-                ) : null
-              }
-            />
-          ) : null}
-        </div>
-      ) : null}
-
+      {/* One activity group: the agent, what it is doing, and what it left. */}
+      <ChromeGroup
+        aria-label={groupLabel}
+        data-testid="map-activity-group"
+        data-chrome-group="agent-activity"
+        className={className}
+      >
+        {leading}
+        {showStatus || showBell ? (
+          <div
+            className="contents"
+            data-testid="agent-activity-dock"
+            data-agent-activity-status-slot={showStatus ? 'utility-row-segment' : undefined}
+          >
+            {segments}
+          </div>
+        ) : null}
       <Surface
         ref={attachPanel}
         open={open}
@@ -353,7 +360,6 @@ export function AgentActivityChip({
         data-testid="agent-activity-inbox"
         data-agent-activity-panel={openSurface ?? undefined}
         data-agent-activity-rendered={renderedSurface}
-        style={{ right: 'calc(var(--chrome-tile-size) + 8px)' }}
         className={cn(
           /*
            * The viewport is the hard ceiling: height is the viewport minus this box's own anchor, since
@@ -361,7 +367,7 @@ export function AgentActivityChip({
            * tab bar below `lg`.
            */
           'absolute z-30 flex max-h-[calc(100dvh-var(--chrome-inset)-var(--chrome-tile-size)-60px-var(--map-panel-bottom-reserve))] w-[var(--map-panel-width)] flex-col overflow-hidden whitespace-normal rounded-[var(--map-panel-radius)] border border-[color:var(--topology-floating-panel-border)] bg-[color:var(--topology-floating-panel-surface)] shadow-[var(--topology-floating-panel-shadow)]',
-          'top-[calc(100%+8px)]',
+          'right-0 top-[calc(100%+8px)]',
         )}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[color:var(--topology-floating-panel-divider)] px-3 py-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
@@ -469,6 +475,7 @@ export function AgentActivityChip({
           {t('inboxFooter')}
         </p>
       </Surface>
+      </ChromeGroup>
     </div>
   );
 }

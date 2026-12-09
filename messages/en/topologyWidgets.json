@@ -1,6 +1,9 @@
 {
   "controls": {
-    "fitViewTooltip": "Fit map to view"
+    "fitViewTooltip": "Fit map to view",
+    "fitLabel": "Fit",
+    "shortcutsLabel": "Shortcuts",
+    "cameraGroupAriaLabel": "Camera"
   },
   "hubRail": {
     "label": "Hubs",
