@@ -1001,3 +1001,68 @@ describe('AppSettingsMenu search and requests', () => {
     spy.mockRestore();
   });
 });
+
+describe('AppSettingsMenu changed settings and deep links', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it('lists changed settings across panes, opens one on its row, and empties after reset all', async () => {
+    window.localStorage.setItem('atlas.appearance.text-size', 'larger');
+    window.localStorage.setItem('atlas.appearance.map-drag-speed', '2');
+    openSheet();
+    const toggle = screen.getByTestId('app-settings-changed-only');
+    expect(toggle).toHaveTextContent('2');
+    fireEvent.click(toggle);
+    const results = screen.getByTestId('app-settings-search-results');
+    expect(
+      [...results.querySelectorAll('[data-setting-result]')].map((row) => row.getAttribute('data-setting-result')),
+    ).toEqual(['type-size', 'pan-speed']);
+
+    fireEvent.click(results.querySelector('[data-setting-result="pan-speed"]')!);
+    expect(screen.getByTestId('app-settings-pane-map')).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() =>
+      expect(document.querySelector('[data-setting-id="pan-speed"]')).toHaveAttribute('data-setting-landed'),
+    );
+
+    fireEvent.click(toggle);
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByTestId('app-settings-reset-all-action'));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.click(screen.getByTestId('app-settings-reset-all-action'));
+    vi.useRealTimers();
+    expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('settingsSheet.changedEmpty');
+    expect(window.localStorage.getItem('atlas.appearance.text-size')).toBe('default');
+    expect(window.localStorage.getItem('atlas.appearance.map-drag-speed')).toBe('1');
+  });
+
+  it('a request naming a setting opens the sheet on its pane and lands on its row', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+    render(<AppSettingsMenu mode="no-folder" />);
+    act(() => {
+      expect(requestSettingsOpen({ settingId: 'frame-meter' })).toBe(true);
+    });
+    expect(screen.getByTestId('app-settings-pane-advanced')).toBeInTheDocument();
+    const row = document.querySelector('[data-setting-id="frame-meter"]');
+    await waitFor(() => expect(row).toHaveAttribute('data-setting-landed'));
+    expect(row?.contains(document.activeElement)).toBe(true);
+  });
+
+  it('an unknown setting id opens the sheet on the pane it was on', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+    openSheet(undefined, 'map');
+    act(() => {
+      expect(requestSettingsOpen({ settingId: 'no-such-setting' })).toBe(true);
+    });
+    expect(screen.getByTestId('app-settings-pane-map')).toBeInTheDocument();
+    expect(document.querySelector('[data-setting-landed]')).toBeNull();
+  });
+});

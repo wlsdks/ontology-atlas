@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,8 @@ import {
   type SettingsSearchItem,
 } from '../model/settings-search';
 import {
+  SettingsChangedOnlyToggle,
+  SettingsResetAllChanged,
   SettingsSearchField,
   SettingsSearchResults,
   orderedSettingsResults,
@@ -125,5 +127,72 @@ describe('SettingsSearch', () => {
     expect(screen.getByTestId('app-settings-search-empty')).toHaveTextContent('No setting matches “zzz”.');
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(onOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('Changed only', () => {
+  function wrap(node: ReactNode) {
+    return render(<IntlProvider locale="en" messages={en}>{node}</IntlProvider>);
+  }
+
+  it('the toggle states its pressed state and the changed count', () => {
+    const onToggle = vi.fn();
+    const { rerender } = wrap(<SettingsChangedOnlyToggle on={false} count={2} onToggle={onToggle} />);
+    const toggle = screen.getByTestId('app-settings-changed-only');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle).toHaveTextContent('Changed only2');
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    rerender(
+      <IntlProvider locale="en" messages={en}>
+        <SettingsChangedOnlyToggle on count={2} onToggle={onToggle} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId('app-settings-changed-only')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says every setting is at its default when nothing is changed, and names the query otherwise', () => {
+    const props = { groups: [], listId: 'changed', activeId: null, onOpen: vi.fn(), onPoint: vi.fn(), changedOnly: true };
+    const { rerender } = wrap(<SettingsSearchResults query="" {...props} />);
+    expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('Every setting is at its default.');
+    rerender(
+      <IntlProvider locale="en" messages={en}>
+        <SettingsSearchResults query="zoom" {...props} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('No changed setting matches “zoom”.');
+  });
+
+  it('names the changed list as such', () => {
+    wrap(
+      <SettingsSearchResults
+        query=""
+        groups={groupSettingsResults([items[0]!])}
+        listId="changed"
+        activeId={null}
+        onOpen={vi.fn()}
+        onPoint={vi.fn()}
+        changedOnly
+      />,
+    );
+    expect(screen.getByRole('listbox', { name: 'Changed settings' })).toBeInTheDocument();
+  });
+
+  it('reset all says what it keeps and resets only on the second press', () => {
+    vi.useFakeTimers();
+    const onReset = vi.fn();
+    wrap(<SettingsResetAllChanged onReset={onReset} />);
+    expect(screen.getByTestId('app-settings-reset-all')).toHaveTextContent(
+      'your ontology folder, keys and approvals stay as they are',
+    );
+    const action = screen.getByTestId('app-settings-reset-all-action');
+    fireEvent.click(action);
+    expect(onReset).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.click(action);
+    expect(onReset).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });

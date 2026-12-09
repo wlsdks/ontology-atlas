@@ -35,6 +35,7 @@ export const LAYOUT_NAMESPACES = [
   'settingsPrivacy',
   'settingsScreen',
   'settingsSearch',
+  'settingsSheet',
   'topology',
   'unknowns',
   'vaultSwitch',

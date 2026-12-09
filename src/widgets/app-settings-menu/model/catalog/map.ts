@@ -1,13 +1,102 @@
+import {
+  DEFAULT_CANVAS_BACKGROUND,
+  readCanvasBackground,
+  resetCanvasBackground,
+} from '@/shared/lib/preferences/canvas-appearance-preferences';
+import { expandFieldsChanged, resetExpandFields } from '@/shared/lib/preferences/expand-preferences';
+import { footprintFieldsChanged, resetFootprintFields } from '@/shared/lib/preferences/footprint-preferences';
+import {
+  DEFAULT_MAP_SPEED,
+  readMapDragSpeed,
+  readMapZoomSpeed,
+  resetMapDragSpeed,
+  resetMapZoomSpeed,
+} from '@/shared/lib/preferences/map-navigation-speed-preferences';
+import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
+
+import { settingPreference, type SettingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
 
+/** One stored object behind several rows: each row owns some of its fields. */
+function fieldsPreference<K>(
+  fields: readonly K[],
+  changed: (fields: readonly K[]) => boolean,
+  reset: (fields: readonly K[]) => void,
+): SettingPreference {
+  return {
+    isChanged: () => changed(fields),
+    reset: () => reset(fields),
+    subscribe: subscribeToPreferenceChange,
+  };
+}
+
 export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
-  { id: 'canvas-background', section: 'map', labelKey: 'nav.settingsMenu.canvasBgLabel' },
-  { id: 'pan-speed', section: 'map', labelKey: 'nav.settingsMenu.mapDragSpeedLabel' },
-  { id: 'zoom-speed', section: 'map', labelKey: 'nav.settingsMenu.mapZoomSpeedLabel' },
+  {
+    id: 'canvas-background',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.canvasBgLabel',
+    preference: settingPreference({
+      read: readCanvasBackground,
+      fallback: DEFAULT_CANVAS_BACKGROUND,
+      reset: resetCanvasBackground,
+      subscribe: subscribeToPreferenceChange,
+    }),
+  },
+  {
+    id: 'pan-speed',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.mapDragSpeedLabel',
+    preference: settingPreference({
+      read: readMapDragSpeed,
+      fallback: DEFAULT_MAP_SPEED,
+      reset: resetMapDragSpeed,
+      subscribe: subscribeToPreferenceChange,
+    }),
+  },
+  {
+    id: 'zoom-speed',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.mapZoomSpeedLabel',
+    preference: settingPreference({
+      read: readMapZoomSpeed,
+      fallback: DEFAULT_MAP_SPEED,
+      reset: resetMapZoomSpeed,
+      subscribe: subscribeToPreferenceChange,
+    }),
+  },
   { id: 'index-default', section: 'map', labelKey: 'nav.settingsMenu.indexDefaultLabel' },
-  { id: 'expand-affordance', section: 'map', labelKey: 'nav.settingsMenu.expand.affordanceLabel' },
-  { id: 'expand-structure', section: 'map', labelKey: 'nav.settingsMenu.expand.structureLabel' },
-  { id: 'expand-counts', section: 'map', labelKey: 'nav.settingsMenu.expand.detailShow' },
-  { id: 'footprint-strength', section: 'map', labelKey: 'nav.settingsMenu.footprint.presetLabel' },
-  { id: 'footprint-detail', section: 'map', labelKey: 'nav.settingsMenu.footprint.detailShow' },
+  {
+    id: 'expand-affordance',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.expand.affordanceLabel',
+    preference: fieldsPreference(['affordance'], expandFieldsChanged, resetExpandFields),
+  },
+  {
+    id: 'expand-structure',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.expand.structureLabel',
+    preference: fieldsPreference(['structure'], expandFieldsChanged, resetExpandFields),
+  },
+  {
+    id: 'expand-counts',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.expand.detailShow',
+    preference: fieldsPreference(
+      ['batchSize', 'labelAttempts', 'maxOpenParents'],
+      expandFieldsChanged,
+      resetExpandFields,
+    ),
+  },
+  {
+    id: 'footprint-strength',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.footprint.presetLabel',
+    preference: fieldsPreference(['size', 'opacity'], footprintFieldsChanged, resetFootprintFields),
+  },
+  {
+    id: 'footprint-detail',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.footprint.detailShow',
+    preference: fieldsPreference(['tone', 'gap'], footprintFieldsChanged, resetFootprintFields),
+  },
 ];

@@ -12,20 +12,34 @@ export const TEXT_SIZE_ROOT_PERCENT: Readonly<Record<TextSize, number>> = {
 
 export const TEXT_SIZE_ATTRIBUTE = "data-text-size";
 
+export const DEFAULT_TEXT_SIZE: TextSize = "default";
+
 const textSizePreference = definePreference<TextSize>({
   key: "atlas.appearance.text-size",
   values: TEXT_SIZES,
-  fallback: "default",
+  fallback: DEFAULT_TEXT_SIZE,
 });
 
 export function writeTextSize(value: TextSize): void {
   textSizePreference.write(value);
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  if (value === "default") root.removeAttribute(TEXT_SIZE_ATTRIBUTE);
+  if (value === DEFAULT_TEXT_SIZE) root.removeAttribute(TEXT_SIZE_ATTRIBUTE);
   else root.setAttribute(TEXT_SIZE_ATTRIBUTE, value);
 }
 
 export function useTextSize(): TextSize {
   return textSizePreference.use();
+}
+
+export function readTextSize(): TextSize {
+  return textSizePreference.read();
+}
+
+export function resetTextSize(): void {
+  writeTextSize(DEFAULT_TEXT_SIZE);
+}
+
+export function subscribeTextSize(onChange: () => void): () => void {
+  return textSizePreference.subscribe(onChange);
 }
