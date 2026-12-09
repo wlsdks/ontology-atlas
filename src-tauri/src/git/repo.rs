@@ -138,6 +138,25 @@ pub(super) fn get_remote_url(repo_root: &Path, remote_name: &str) -> Option<Stri
 }
 
 /// `git symbolic-ref -q HEAD` fails exactly then; if git cannot run, report not detached.
+/// A merge or rebase git stopped in the middle of, read from the marker files git leaves in its
+/// directory. While one stands, a commit, Pull or Push would act on a half-finished state.
+pub(super) fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
+    let marker = |name: &str| {
+        run_git(repo_root, &["rev-parse", "--git-path", name])
+            .ok()
+            .filter(|out| out.success)
+            .map(|out| repo_root.join(out.stdout.trim()).exists())
+            .unwrap_or(false)
+    };
+    if marker("rebase-merge") || marker("rebase-apply") {
+        Some("rebase")
+    } else if marker("MERGE_HEAD") {
+        Some("merge")
+    } else {
+        None
+    }
+}
+
 pub(super) fn is_head_detached(repo_root: &Path) -> bool {
     run_git(repo_root, &["symbolic-ref", "-q", "HEAD"])
         .map(|out| !out.success)

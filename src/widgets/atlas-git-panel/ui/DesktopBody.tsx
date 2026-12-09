@@ -1,31 +1,13 @@
 import type { CopyFeedbackState } from "@/shared/lib/clipboard/use-copy-feedback";
-import type { GitRemoteState, RemoteAction } from "../lib/remote-state";
-import { stripConventionalPrefix, humanizeStepSubject } from "../lib/step-title";
-import type { DocumentFollow } from "../lib/document-follow";
 import { RefreshCw } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { countChangesByStatus } from "@/shared/lib/git/atlas-git-changes";
-import { describeSnapshotSubject, type AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
-import type {
-  GitChangeEntry,
-  GitCommitInfo,
-  GitSnapshotResult,
-  GitStatusResult,
-} from "@/shared/lib/git/tauri-git";
 import type { OntologyChangeset } from "@/entities/knowledge-graph";
 import { gitHostPlatformFrom, gitInstallGuide } from "@/shared/lib/git/git-install-guide";
 import { Button, controlClass } from "@/shared/ui";
 import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
-import type { ConceptEgo } from "../model/build-concept-ego";
-import { CommitDetail } from "./CommitDetail";
-import { PendingDocumentPane, type ChangedDocument } from "./PendingDocumentPane";
-import { cn } from "@/shared/lib/cn";
-import type { Translator } from "../lib/translator";
-import type { WorkbenchSelection } from "../model/use-workbench-selection";
 import { SETUP_ACTION_PLACEMENT, SetupFrame, SessionChangeSummary } from "./setup-panels";
-import { RemoteResultLine, RemoteSetup } from "./remote-controls";
-import { StepList, StepListScroller } from "./StepList";
-import { ActionDock, DiscardDock } from "./ActionDock";
+import { RemoteResultLine } from "./remote-controls";
+import { GitWorkbench, type GitWorkbenchProps } from "./GitWorkbench";
 
 /**
  * The stage: only `workbench` can record. `loading` and `error` use the setup frame too,
@@ -33,156 +15,37 @@ import { ActionDock, DiscardDock } from "./ActionDock";
  */
 export type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "not-initialized" | "workbench";
 
-export function DesktopBody({
-  t,
-  snapshotMessage,
-  setSnapshotMessage,
-  stage,
-  hostPlatformHint,
-  onRecheckGit,
-  loadErrorText,
-  status,
-  documents,
-  otherChanges,
-  statusCounts,
-  changeCount,
-  predictedSubject,
-  hasChanges,
-  confirming,
-  setConfirming,
-  pushOptIn,
-  setPushOptIn,
-  snapshotting,
-  snapshotResult,
-  snapshotPushFailure,
-  snapshotError,
-  confirmSnapshot,
-  onRetry,
-  selection,
-  setSelection,
-  diffFiles,
-  diffTooLarge,
-  history,
-  historyHasMore,
-  historyMoreBusy,
-  onMoreHistory,
-  onRestoreDocument,
-  onJumpToCommit,
-  followed,
-  whenOf,
-  restoreBusy,
-  restoreNotice,
-  restoreError,
-  selectedPath,
-  setSelectedPath,
-  initRunning,
-  initError,
-  initCopyState,
-  onInit,
-  onCopyInitCommand,
-  remoteOpen,
-  setRemoteOpen,
-  remoteUrl,
-  setRemoteUrl,
-  remoteRunning,
-  remoteError,
-  remoteNotice,
-  onSetRemote,
-  remoteState,
-  remoteBusy,
-  onRemoteAction,
-  remoteActionNotice,
-  remoteActionError,
-  sessionChangeset,
-  concepts,
-  egoFor,
-  kindLabel,
-  focusedConceptId,
-  setFocusedConceptId,
-  vaultPath,
-  locationLine,
-}: {
-  locationLine: React.ReactNode;
-  snapshotMessage: string;
-  setSnapshotMessage: (v: string) => void;
-  vaultPath: string | null;
+export interface DesktopBodyProps extends GitWorkbenchProps {
   hostPlatformHint: string;
   onRecheckGit: () => void;
-  t: Translator;
   stage: Extract<GitStage, "not-installed" | "error" | "not-initialized" | "workbench">;
   loadErrorText: string | null;
-  status: GitStatusResult | null;
-  documents: ChangedDocument[];
-  otherChanges: GitChangeEntry[];
-  statusCounts: ReturnType<typeof countChangesByStatus>;
-  changeCount: number;
-  predictedSubject: string;
-  hasChanges: boolean;
-  confirming: boolean;
-  setConfirming: (v: boolean) => void;
-  pushOptIn: boolean;
-  setPushOptIn: (v: boolean) => void;
-  snapshotting: boolean;
-  snapshotResult: GitSnapshotResult | null;
-  snapshotPushFailure: string | null;
-  snapshotError: string | null;
-  confirmSnapshot: () => void;
   onRetry: () => void;
-  selection: WorkbenchSelection;
-  setSelection: (v: WorkbenchSelection) => void;
-  diffFiles: AtlasGitDiffFile[];
-  diffTooLarge: boolean;
-  history: GitCommitInfo[];
-  historyHasMore: boolean;
-  historyMoreBusy: boolean;
-  onMoreHistory: () => void;
-  onRestoreDocument: (relativePath: string, source: string, others: number) => Promise<boolean>;
-  /**
-   * Selects a step by hash, reading deeper into the list when it is not loaded yet, and keeps
-   * following the document the jump was made from.
-   */
-  onJumpToCommit: (hash: string, follow: DocumentFollow) => void;
-  followed: (DocumentFollow & { hash: string }) | null;
-  whenOf: (isoTime: string) => string;
-  restoreBusy: boolean;
-  restoreNotice: string | null;
-  restoreError: string | null;
-  selectedPath: string | null;
-  setSelectedPath: (v: string | null) => void;
   initRunning: boolean;
   initError: string | null;
   initCopyState: CopyFeedbackState;
   onInit: () => void;
   onCopyInitCommand: () => void;
-  remoteOpen: boolean;
-  setRemoteOpen: (v: boolean) => void;
-  remoteUrl: string;
-  setRemoteUrl: (v: string) => void;
-  remoteRunning: boolean;
-  remoteError: string | null;
-  remoteNotice: string | null;
-  onSetRemote: () => void;
-  /**
-   * Where this branch's steps can go, read by the panel: the status's answer, with an `origin`
-   * that `git_set_remote` just saved counted before the status read says so.
-   */
-  remoteState: GitRemoteState;
-  remoteBusy: null | RemoteAction;
-  onRemoteAction: (kind: RemoteAction) => void;
-  remoteActionNotice: string | null;
-  remoteActionError: string | null;
   sessionChangeset: OntologyChangeset | null;
-  concepts: ReadonlyMap<string, readonly { id: string; label: string; kind: string }[]>;
-  egoFor: (nodeId: string) => ConceptEgo | null;
-  kindLabel: (kind: string) => string;
-  focusedConceptId: string | null;
-  setFocusedConceptId: (id: string) => void;
-}) {
-  /**
-   * Hash of the commit just recorded; only that row settles with `--motion-settle`. Rows are
-   * keyed by hash, so existing rows keep their DOM and do not replay.
-   */
-  const settledHash = snapshotResult?.commitHash ?? null;
+}
+
+export function DesktopBody(props: DesktopBodyProps) {
+  const {
+    t,
+    stage,
+    hostPlatformHint,
+    onRecheckGit,
+    loadErrorText,
+    onRetry,
+    initRunning,
+    initError,
+    initCopyState,
+    onInit,
+    onCopyInitCommand,
+    sessionChangeset,
+    remoteActionNotice,
+    remoteActionError,
+  } = props;
 
   if (stage === "not-installed") {
     /*
@@ -339,235 +202,5 @@ export function DesktopBody({
     );
   }
 
-  const upstream = status?.upstream ?? null;
-  const branch = status?.branch ?? null;
-  // The address form only without any `origin`; with one it would rewrite the real remote.
-  const showRemoteSetup = remoteOpen && remoteState === "no-remote";
-  const deltaByPath = new Map(
-    diffFiles.map((file) => [file.path, { added: file.added, removed: file.removed }]),
-  );
-
-  /*
-   * A step named by what it changed, for a document's history rows: its concepts, then the
-   * documents an automatic subject names, then the person's sentence without its code.
-   */
-  const stepTitleOf = (commit: GitCommitInfo): string => {
-    const stepConcepts = concepts.get(commit.hash) ?? [];
-    const more = (count: number) => t("moreSlugs", { count });
-    if (stepConcepts.length > 0) {
-      const names = stepConcepts.slice(0, 2).map((concept) => concept.label).join(", ");
-      return stepConcepts.length > 2 ? `${names} ${more(stepConcepts.length - 2)}` : names;
-    }
-    const summary = describeSnapshotSubject(commit.subject);
-    if (summary.matched) {
-      const names = summary.slugs.map((slug) => slug.split("/").pop() ?? slug).join(", ");
-      if (names) return summary.overflow > 0 ? `${names} ${more(summary.overflow)}` : names;
-      return humanizeStepSubject(t, commit.subject) ?? commit.subject;
-    }
-    return stripConventionalPrefix(commit.subject);
-  };
-
-  const dock = (
-    <ActionDock
-      t={t}
-      onConnectRemote={() => setRemoteOpen(true)}
-      remoteState={remoteState}
-      branch={branch}
-      headShortHash={status?.headShortHash ?? null}
-      remoteBusy={remoteBusy}
-      onSendBranch={() => onRemoteAction("push")}
-      hasChanges={hasChanges}
-      changeCount={changeCount}
-      predictedSubject={predictedSubject}
-      confirming={confirming}
-      setConfirming={setConfirming}
-      pushOptIn={pushOptIn}
-      setPushOptIn={setPushOptIn}
-      snapshotting={snapshotting}
-      snapshotResult={snapshotResult}
-      snapshotPushFailure={snapshotPushFailure}
-      snapshotError={snapshotError}
-      confirmSnapshot={confirmSnapshot}
-      upstream={upstream}
-      snapshotMessage={snapshotMessage}
-      setSnapshotMessage={setSnapshotMessage}
-    />
-  );
-
-  const remotePanel = showRemoteSetup ? (
-    <RemoteSetup
-      t={t}
-      remoteUrl={remoteUrl}
-      setRemoteUrl={setRemoteUrl}
-      remoteRunning={remoteRunning}
-      remoteError={remoteError}
-      remoteNotice={remoteNotice}
-      onSubmit={onSetRemote}
-    />
-  ) : null;
-
-  /*
-   * The detail column exists whenever there is anything to commit, a diff or history; new
-   * documents alone produce no diff lines but still need the change list.
-   */
-  const showEvidence = statusCounts.total > 0 || diffFiles.length > 0 || history.length > 0;
-
-  /*
-   * One workbench shape: the right column is the selection's detail, so it has content even
-   * with nothing to commit. Uncommitted work shows only as the list's top row.
-   */
-  return (
-    <div
-      data-testid="atlas-git-workbench"
-      data-shape="decide"
-      /*
-       * Below `xl` the columns stack and the page scrolls, so the workbench grows with content
-       * instead of squeezing the reader to nothing; only at `xl` is height a budget.
-       */
-      className="git-fade-in flex flex-1 flex-col xl:min-h-0"
-    >
-      {locationLine ? (
-        <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-[color:var(--color-divider)] pb-3">
-          <div className="ml-auto flex min-w-0 items-center gap-3">{locationLine}</div>
-        </div>
-      ) : null}
-      <RemoteResultLine notice={remoteActionNotice} error={remoteActionError} />
-      <RemoteResultLine kind="restore" notice={restoreNotice} error={restoreError} />
-
-      <div
-        className={cn(
-          // `content-start` below `xl`: a short list must not be stretched to the window.
-          "grid flex-1 grid-cols-1 max-xl:content-start xl:min-h-0",
-          showEvidence
-            ? "xl:grid-cols-[minmax(0,var(--git-timeline-w))_minmax(0,1fr)]"
-            : "mx-auto w-full max-w-[var(--git-single-measure)]",
-        )}
-      >
-        <div className="flex min-w-0 flex-col xl:min-h-0 xl:border-r xl:border-[color:var(--color-divider)]">
-          {remotePanel ? <div className="flex-none px-4 pt-3">{remotePanel}</div> : null}
-          {!hasChanges ? (
-            <p className="flex-none border-b border-[color:var(--color-divider)] px-4 py-3 text-label leading-prose text-[color:var(--color-text-tertiary)]">
-              {t("noChangesHint")}
-            </p>
-          ) : null}
-          {/*
-            Below `xl` the list is capped and scrolls in place, so the picked step's headline
-            starts inside the first window.
-          */}
-          <StepListScroller
-            hasMore={historyHasMore}
-            busy={historyMoreBusy}
-            onMore={onMoreHistory}
-            /*
-             * With a step picked the stacked list shrinks further and `revealSelectedRow` keeps
-             * the picked row in view.
-             */
-            /* About three two-line steps; the faded bottom edge says the rest scrolls here. */
-            className={
-              selection.kind === "commit"
-                ? "max-xl:max-h-44"
-                : "max-xl:max-h-[var(--git-evidence-stack-max)]"
-            }
-          >
-            <StepList
-              t={t}
-              history={history}
-              hasMore={historyHasMore}
-              moreBusy={historyMoreBusy}
-              onMore={onMoreHistory}
-              concepts={concepts}
-              settledHash={settledHash}
-              pendingCount={statusCounts.total}
-              selection={selection}
-              setSelection={setSelection}
-              ahead={status?.ahead ?? null}
-              behind={status?.behind ?? null}
-              upstream={upstream}
-              onRemoteAction={onRemoteAction}
-            />
-          </StepListScroller>
-          {dock ? <div className="flex-none px-4 pb-3">{dock}</div> : null}
-        </div>
-
-        {showEvidence ? (
-          <div
-            data-testid="atlas-git-evidence"
-            /*
-             * The whole column is one scroll region; two `flex-1` halves would silently clip rows.
-             */
-            /*
-             * Below `xl` the column is capped, so a long document does not push the discard door
-             * to the page bottom.
-             */
-            className="flex min-w-0 flex-col max-xl:max-h-[var(--git-evidence-stack-max)] max-xl:overflow-y-auto xl:min-h-0 xl:overflow-y-auto"
-          >
-            {selection.kind === "pending" ? (
-              <PendingDocumentPane
-                t={t}
-                vaultPath={vaultPath}
-                documents={documents}
-                others={otherChanges}
-                summary={[
-                  statusCounts.added > 0 ? t("statusAdded", { count: statusCounts.added }) : null,
-                  statusCounts.modified > 0 ? t("statusModified", { count: statusCounts.modified }) : null,
-                  statusCounts.deleted > 0 ? t("statusDeleted", { count: statusCounts.deleted }) : null,
-                  statusCounts.renamed > 0 ? t("statusRenamed", { count: statusCounts.renamed }) : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                hunks={diffFiles}
-                hunksTooLarge={diffTooLarge}
-                selectedPath={selectedPath}
-                setSelectedPath={setSelectedPath}
-                stagedOutsideCount={status?.stagedOutsideVault.length ?? 0}
-                discard={(doc) =>
-                  doc.entry.status !== "added" && doc.entry.status !== "renamed" ? (
-                    <DiscardDock
-                      t={t}
-                      path={doc.entry.path}
-                      status={doc.entry.status}
-                      delta={deltaByPath.get(doc.entry.path) ?? null}
-                      others={Math.max(0, statusCounts.total - 1)}
-                      busy={restoreBusy}
-                      onDiscard={(path, others) => onRestoreDocument(path, "HEAD", others)}
-                    />
-                  ) : null
-                }
-              />
-            ) : (
-              (() => {
-                const picked = history.find((c) => c.hash === selection.hash);
-                if (!picked) return null;
-                return (
-                  <CommitDetail
-                    key={`${vaultPath ?? ""}:${picked.hash}:${(concepts.get(picked.hash) ?? []).length}`}
-                    t={t}
-                    vaultPath={vaultPath}
-                    hash={picked.hash}
-                    isoTime={picked.isoTime}
-                    relativeTime={picked.relativeTime}
-                    subject={picked.subject}
-                    headline={humanizeStepSubject(t, picked.subject)}
-                    concepts={concepts.get(picked.hash) ?? []}
-                    files={picked.files ?? []}
-                    pendingDelta={deltaByPath}
-                    onRestore={(path, others) => onRestoreDocument(path, picked.hash, others)}
-                    restoreBusy={restoreBusy}
-                    onJumpToCommit={onJumpToCommit}
-                    follow={followed?.hash === picked.hash ? followed : null}
-                    whenOf={whenOf}
-                    stepTitleOf={stepTitleOf}
-                    focusedConceptId={focusedConceptId}
-                    setFocusedConceptId={setFocusedConceptId}
-                    egoFor={egoFor}
-                    kindLabel={kindLabel}
-                  />
-                );
-              })()
-            )}
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
+  return <GitWorkbench {...props} />;
 }

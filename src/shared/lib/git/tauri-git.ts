@@ -71,6 +71,11 @@ export interface GitStatusResult {
   headShortHash?: string | null;
   /** Full HEAD identity for a push bound to this status read. */
   headHash?: string | null;
+  /**
+   * A merge or rebase git stopped in the middle of; Commit, Pull and Push wait until it is finished
+   * in a terminal. Absent means none, or an older bridge.
+   */
+  operation?: "merge" | "rebase" | null;
 }
 
 /** Rust `PushOutcome` — a failed push is guidance, not a crash: the commit is already local. */
@@ -124,8 +129,10 @@ export interface GitCommitInfo {
   subject: string;
   relativeTime: string;
   isoTime: string;
-  /** `kind` is read from the file on disk now, so it is `null` for deleted files. */
+  /** `kind` is read from the file on disk now, so it is `null` for deleted files. Empty for a merge. */
   files: GitChangeEntry[];
+  /** More than one parent: drawn as "brought in", with no concepts counted. Absent on older bridges. */
+  isMerge?: boolean;
 }
 
 /** Rust `GitFetchResult` — fetch only; the working tree is not touched. */

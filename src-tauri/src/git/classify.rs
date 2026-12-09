@@ -41,6 +41,18 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         };
     }
 
+    // A `pull.ff=only` configuration still refuses the merge `--no-rebase` asks for.
+    if text.contains("divergent branches")
+        || text.contains("how to reconcile")
+        || text.contains("not possible to fast-forward")
+    {
+        return GitErrorInfo {
+            code: "pull-diverged",
+            note: first_line,
+            guidance: Some("git pull --no-rebase".into()),
+        };
+    }
+
     if text.contains("cannot do a partial commit") {
         return GitErrorInfo {
             code: "merge-in-progress",

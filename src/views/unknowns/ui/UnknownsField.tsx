@@ -11,7 +11,7 @@ import type { FieldRow } from '../model/unknowns-field';
 import { statementKey } from '../model/settle-batch';
 import type { UnknownFigure } from '../model/unknown-figures';
 import { unknownKey } from '../model/unknown-figures';
-import { StateMark } from './state-marks';
+import { StateMark } from '@/shared/ui/marks/state-mark';
 import styles from './unknowns-pipeline.module.css';
 
 /** How one dot is drawn: the next turn's input, in flight, set aside by the last turn, or waiting. */

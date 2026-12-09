@@ -21,10 +21,8 @@ import { useGitWorkspace } from "../model/use-git-workspace";
 import { useWorkbenchSelection } from "../model/use-workbench-selection";
 import type { ChangedDocument } from "./PendingDocumentPane";
 import { DesktopBody, type GitStage } from "./DesktopBody";
-import { LocationLine } from "./remote-controls";
 import { NoVaultSetup } from "./setup-panels";
 import { cn } from "@/shared/lib/cn";
-import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { PageHeaderBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
@@ -44,13 +42,18 @@ export interface AtlasGitPanelProps {
    * `useOntologyInsight`, so tests of this widget need no provider.
    */
   graph?: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
+  /** Concepts whose code changed after their document, from the map's evidence walk. */
+  staleIds?: ReadonlySet<string>;
   className?: string;
 }
+
+const NO_STALE: ReadonlySet<string> = new Set();
 
 export function AtlasGitPanel({
   vaultPath = null,
   sessionChangeset = null,
   graph = null,
+  staleIds = NO_STALE,
   className,
 }: AtlasGitPanelProps) {
   const t = useTranslations("atlasGit");
@@ -157,6 +160,7 @@ export function AtlasGitPanel({
         entry,
         label: node ? node.display || node.title : describeChangePath(entry.slug, { isConcept: true }).name,
         kind: entry.kind,
+        id: node ? node.id : null,
       };
     });
   }, [concepts, graph]);
@@ -185,8 +189,8 @@ export function AtlasGitPanel({
     historyLimit,
     setHistoryLimit,
     setJumpHash,
-    diffFiles,
-    diffTooLarge,
+    hasChanges,
+    hasRemoteOnly: remoteState === "tracking" && (status?.behind ?? 0) > 0,
   });
 
   // Before hydration (the server's HTML, the first client render) nothing is known yet, which is
@@ -256,6 +260,7 @@ export function AtlasGitPanel({
     remoteBusy,
     remoteActionNotice,
     remoteActionError,
+    checkedAtMs,
     runRemote,
     submitRemote,
   } = useGitRemote({
@@ -278,24 +283,27 @@ export function AtlasGitPanel({
     followBusy: snapshotting || initRunning || remoteRunning || remoteBusy !== null || restoreBusy,
   });
 
-  const narrow = useViewportBelow(1024);
-  const locationLine = (
-    <LocationLine
-      t={t}
-      branch={status?.branch ?? null}
-      upstream={status?.upstream ?? null}
-      remoteState={remoteState}
-      headShortHash={status?.headShortHash ?? null}
-      ahead={status?.ahead ?? null}
-      behind={status?.behind ?? null}
-      remoteOpen={remoteOpen}
-      setRemoteOpen={setRemoteOpen}
-      remoteBusy={remoteBusy}
-      onRemoteAction={(kind) => void runRemote(kind)}
-      pendingCount={hasChanges ? changes.length : 0}
-      className={narrow ? undefined : "flex-nowrap"}
-    />
-  );
+  const checkedAgo = useMemo(() => {
+    if (checkedAtMs === null) return null;
+    try {
+      return format.relativeTime(new Date(checkedAtMs), Math.max(historyNowMs, checkedAtMs));
+    } catch {
+      return null;
+    }
+  }, [checkedAtMs, format, historyNowMs]);
+  const branchRef =
+    stage === "workbench" && status?.branch ? (
+      <span
+        data-testid="atlas-git-location-ref"
+        title={status.upstream ? `${status.branch} → ${status.upstream}` : status.branch}
+        className="inline-flex min-w-0 items-center gap-1.5 font-mono text-label leading-label text-[color:var(--color-text-tertiary)]"
+      >
+        <span className="truncate">{remoteState === "detached" ? (status.headShortHash ?? status.branch) : status.branch}</span>
+        {status.upstream ? (
+          <span className="truncate text-[color:var(--color-text-quaternary)]">→ {status.upstream}</span>
+        ) : null}
+      </span>
+    ) : null;
 
   return (
     <section
@@ -306,19 +314,19 @@ export function AtlasGitPanel({
       className={cn("flex w-full min-h-0 flex-col", className)}
     >
       <PageHeaderBar
-        frame="page"
+        frame="git"
         title={t("title")}
         titleAs={stage === "workbench" ? "h1" : "p"}
-        actions={stage === "workbench" && !narrow ? locationLine : null}
+        meta={branchRef}
       />
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col overflow-y-auto",
-          PAGE_HEADER_FRAMES.page,
+          PAGE_HEADER_FRAMES.git,
           stage === "workbench"
             ? // Below `lg` the bottom tab bar overlays the page, so the last surface reserves
               // its height (design.md touch contract).
-              "py-5 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+12px)] xl:overflow-hidden"
+              "pt-7 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+12px)] lg:overflow-hidden"
             : PAGE_STAGE_FILL,
         )}
       >
@@ -336,7 +344,6 @@ export function AtlasGitPanel({
           stage === "not-initialized" ||
           stage === "error" ? (
           <DesktopBody
-            locationLine={narrow ? locationLine : null}
             snapshotMessage={snapshotMessage}
             setSnapshotMessage={setSnapshotMessage}
             hostPlatformHint={
@@ -413,6 +420,9 @@ export function AtlasGitPanel({
             onRemoteAction={(kind) => void runRemote(kind)}
             remoteActionNotice={remoteActionNotice}
             remoteActionError={remoteActionError}
+            checkedAgo={checkedAgo}
+            historyNowMs={historyNowMs}
+            staleIds={staleIds}
             sessionChangeset={sessionChangeset}
             concepts={conceptsByHash}
             egoFor={egoFor}

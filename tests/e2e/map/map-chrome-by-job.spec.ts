@@ -248,6 +248,12 @@ test("arrives on the map's own ground with its legend whole, then seats every le
   // The owner's laptop width, where the coverage fact stands beside the keys.
   await page.setViewportSize({ width: 1512, height: 900 });
   const vault = dogfoodEvidenceVault();
+  // The widest legend needs a stale key. A shallow CI checkout gives every file one commit time, so
+  // no concept reads stale there; code changed after every document makes the stale key certain.
+  const afterEveryDocument = new Date().toISOString();
+  for (const [changedPath, change] of Object.entries(vault.changes)) {
+    if (change.exists && !changedPath.endsWith(".md")) change.lastChangedAt = afterEveryDocument;
+  }
   await installDesktopRailRuntime(page, vault.files, undefined, { replaceFixture: true, gitPathChanges: vault.changes });
   await holdEvidenceAndSampleLegend(page);
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off");

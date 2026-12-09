@@ -60,6 +60,8 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
     "A ring leaving the chart's today dot as a page lands. Under reduced motion it is never drawn; the `+N today` count beside the chart says the same thing. library-source-progress.spec.ts checks the class is absent.",
   "motion-run-pulse":
     "The halo breathing around the search-by-meaning step that runs. Reduced motion hides the halo; the lit step mark, its label and the bar beside it carry which step works.",
+  "motion-git-packet":
+    "The commit mark crossing a Git track lane while a Pull or Push runs. Reduced motion rests it mid-lane at full strength; the busy button label and the remote plate's state carry the same fact.",
   "motion-run-orbit":
     "A light circling the rail ring of a counted run. Reduced motion stops it in place; the ring's arc and head still show how far the run is.",
   "motion-work-hop":
