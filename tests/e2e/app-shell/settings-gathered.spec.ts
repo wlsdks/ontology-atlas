@@ -97,3 +97,18 @@ test('a Workshop read switched in settings stops on the Workshop, and the Worksh
   await page.getByTestId('app-settings-nav-workshop').click();
   await expect(page.getByTestId('app-settings-workshop-load').getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
 });
+
+test('a press inside a pane\'s own dialog keeps the sheet open', async ({ page }) => {
+  await installDesktopRailRuntime(page);
+  await page.goto('/en/?guides=off');
+  await page.getByTestId('first-run-open').click();
+  await openSheetAt(page, 'workspace');
+  await page.getByTestId('app-settings-reset-open').click();
+  const dialog = page.getByTestId('app-settings-reset-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.click({ position: { x: 20, y: 20 } });
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('app-settings-reset-cancel').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('app-settings-pane-workspace')).toBeVisible();
+});
