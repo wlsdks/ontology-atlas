@@ -151,7 +151,7 @@ export function StepListScroller({
       data-edge-bottom={edge.bottom ? "true" : undefined}
       onScroll={readEdge}
       style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      className={cn("min-h-0 max-xl:overflow-y-auto xl:flex-1 xl:overflow-y-auto", className)}
+      className={cn("min-h-0 pb-3 max-xl:overflow-y-auto xl:flex-1 xl:overflow-y-auto", className)}
     >
       {children}
     </div>
@@ -421,7 +421,7 @@ export function StepList({
   const hasCommits = items.some((item) => item.type === "commit-row");
 
   return (
-    <ul data-testid="atlas-git-steps" className="flex flex-col pb-3" ref={listRef} onKeyDown={roving.onKeyDown}>
+    <ul data-testid="atlas-git-steps" className="flex flex-col" ref={listRef} onKeyDown={roving.onKeyDown}>
       {items.map((item, itemIndex) => {
         if (item.type === "section") {
           return sectionHead(item.section, item.count);
