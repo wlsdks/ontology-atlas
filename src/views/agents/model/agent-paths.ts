@@ -236,14 +236,13 @@ export function reachCount(rows: readonly Pick<AgentRow, 'wire'>[]): number {
 }
 
 /**
- * The screen's one primary press: the first chat that opens now, else the first config one press
+ * A row's one filled press, its main action: a chat that opens now, else the config one press
  * writes; null when neither exists, so nothing is promoted that does not move the person forward.
+ * Every other action on the row stays quiet.
  */
-export function primaryActionOf(rows: readonly AgentRow[]): { rowId: string; lane: 'chat' | 'mcp' } | null {
-  const chat = rows.find((row) => row.chat.state === 'open' && row.chat.action === 'chat');
-  if (chat) return { rowId: chat.id, lane: 'chat' };
-  const mcp = rows.find((row) => row.mcp.action === 'connect');
-  return mcp ? { rowId: mcp.id, lane: 'mcp' } : null;
+export function rowPrimaryOf(row: Pick<AgentRow, 'chat' | 'mcp'>): 'chat' | 'mcp' | null {
+  if (row.chat.state === 'open' && row.chat.action === 'chat') return 'chat';
+  return row.mcp.action === 'connect' ? 'mcp' : null;
 }
 
 export type RowLine = 'chatHere' | 'mcpOnly' | 'terminalOnly' | 'signInFirst' | 'detecting' | 'found' | 'notFound' | 'cantRun';
@@ -291,19 +290,16 @@ const FEATURED_RUNTIME_IDS = [
   'kimi',
 ];
 
-/**
- * Every registry agent without a row, featured first and then in registry order. `featured`
- * counts the leading entries a narrow window shows before "Show all".
- */
+/** Every registry agent without a row, featured first and then in registry order. */
 export function shelfOf(
   runtimes: readonly AcpRuntimeStatus[],
   rows: readonly Pick<AgentRow, 'runtime'>[],
-): { agents: AcpRuntimeStatus[]; featured: number } {
+): { agents: AcpRuntimeStatus[] } {
   const onBoard = new Set(rows.flatMap((row) => (row.runtime ? [row.runtime.id] : [])));
   const rest = runtimes.filter((runtime) => !onBoard.has(runtime.id));
   const featured = FEATURED_RUNTIME_IDS.flatMap((id) => rest.filter((runtime) => runtime.id === id));
   const featuredIds = new Set(featured.map((runtime) => runtime.id));
-  return { agents: [...featured, ...rest.filter((runtime) => !featuredIds.has(runtime.id))], featured: featured.length };
+  return { agents: [...featured, ...rest.filter((runtime) => !featuredIds.has(runtime.id))] };
 }
 
 /** Name, description or id, case-insensitive: people remember one or the other. */

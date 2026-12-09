@@ -386,6 +386,7 @@
     },
     "problemCount": "問題{count}件",
     "marksSplit": "コピーと異なるファイル{count}件",
-    "marksEmpty": "空のファイル{count}件"
+    "marksEmpty": "空のファイル{count}件",
+    "absent": "なし：{names}"
   }
 }

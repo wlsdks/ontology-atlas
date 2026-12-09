@@ -1,11 +1,14 @@
 {
   "changed": "Changed",
   "resetRow": "Reset {setting} to its default",
-  "changedOnly": "Changed only",
-  "changedResults": "Changed settings",
   "changedEmpty": "Every setting is at its default.",
   "changedEmptyQuery": "No changed setting matches “{query}”.",
   "resetAll": "Reset all changed",
   "resetAllArmed": "Press again to reset",
-  "resetAllCaption": "Puts the settings listed here back to their defaults; your ontology folder, keys and approvals stay as they are."
+  "resetAllCaption": "Puts the settings listed here back to their defaults; your ontology folder, keys and approvals stay as they are.",
+  "changedHeading": "Changed",
+  "changedDefault": "Default",
+  "changedValueAria": "Was {from}, now {to}",
+  "rowReset": "Reset",
+  "sectionChanged": "Has changed settings"
 }

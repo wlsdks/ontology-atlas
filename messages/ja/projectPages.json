@@ -91,6 +91,7 @@
     "toCheckRaisedNote": "判断が必要：「{note}」",
     "rowOpensMap": "マップで開きます。",
     "domainStaleWords": "文書を書いた後にコードファイルが変わったケイパビリティ{count}件",
+    "domainStaleCount": "確認{count}件",
     "markStale": "コード変更",
     "markRecent": "最近",
     "toCheckMarkRaised": "判断が必要",

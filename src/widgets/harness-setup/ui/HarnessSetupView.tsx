@@ -73,12 +73,14 @@ function categoryKey(section: string, group: SetupGroup['id']): string {
 
 /**
  * Every category the repository has, in reading order, with what the tool filter leaves in it: a
- * category the filter empties stays listed with 0. O(categories + items + problems).
+ * category the filter empties stays listed with 0; one that holds nothing under any filter is
+ * `absent`. O(categories + items + problems).
  */
 function areasOf(
   all: HarnessSetup,
   shown: HarnessSetup,
   scopeGroups: ReadonlyMap<SetupGroupId, ScopeHookGroup> | null,
+  scopeGroupsAll: ReadonlyMap<SetupGroupId, ScopeHookGroup> | null,
 ): SetupArea[] {
   const categoryOfItem = new Map<string, string>();
   for (const section of shown.sections) {
@@ -105,6 +107,7 @@ function areasOf(
       const key = categoryKey(section.id, group.id);
       const visible = [...(shownSection?.groups ?? []), ...(shownSection?.aside ?? [])].find((candidate) => candidate.id === group.id);
       const count = scopeGroups && isHookGroup(group.id) ? (scopeGroups.get(group.id)?.count ?? 0) : undefined;
+      const countAll = scopeGroupsAll && isHookGroup(group.id) ? (scopeGroupsAll.get(group.id)?.count ?? 0) : group.items.length;
       return {
         key,
         id: group.id,
@@ -112,6 +115,7 @@ function areasOf(
         bytes: visible?.bytes ?? 0,
         problems: problemsByCategory.get(key) ?? 0,
         count,
+        absent: countAll === 0,
       };
     };
     const categories = section.groups.map(category);
@@ -184,7 +188,7 @@ export function HarnessSetupView({
   );
   const all = useMemo(() => buildHarnessSetup(report, null, keep), [report, keep]);
   const setup = useMemo(() => (filter === null ? all : buildHarnessSetup(report, filter, keep)), [all, report, filter, keep]);
-  const areas = useMemo(() => areasOf(all, setup, scopeGroups), [all, setup, scopeGroups]);
+  const areas = useMemo(() => areasOf(all, setup, scopeGroups, scopeGroupsAll), [all, setup, scopeGroups, scopeGroupsAll]);
   const categories = useMemo(() => areas.flatMap((area) => [...area.categories, ...area.aside]), [areas]);
 
   const [slot, setSlot] = useState<HTMLElement | null>(null);

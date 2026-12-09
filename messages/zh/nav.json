@@ -117,10 +117,11 @@
     "toggleOff": "关",
     "agentStatusLabel": "显示进行中的工作",
     "agentStatusCaption": "智能体或你在编辑此文件夹时，地图上会显示“工作中”和最后一次写入的时间。默认开启。",
-    "agentNotificationsLabel": "通知",
-    "agentNotificationsCaption": "任务开始和结束、领域出现或消失时会提醒。单个概念和单条关系的变化不提醒，地图上已经能看到。",
-    "agentNotificationKindsLabel": "接收哪些",
-    "agentNotificationKindsCaption": "已关闭的类型不会显示在通知中。",
+    "agentNotificationsLabel": "留在收件箱",
+    "agentNotificationsCaption": "保留任务开始和结束、领域出现或消失的记录。单个概念和单条关系不保留，地图上已经能看到。",
+    "agentNotificationKindsLabel": "保留哪些",
+    "notifyGroupMap": "地图上",
+    "notifyGroupInbox": "收件箱（铃铛图标）",
     "runtimes": {
       "diskNote": "开始对话时，Atlas 会在应用内为该智能体建立自己的设置文件夹，不会动你自己的设置。你已完成的登录是链接过来的，不是复制，所以无需重新登录，原文件仍只保留一份。",
       "hintLabel": "开始对话时会创建什么"

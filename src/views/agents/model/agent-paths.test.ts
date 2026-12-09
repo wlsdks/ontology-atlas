@@ -9,7 +9,7 @@ import {
   matchesShelfQuery,
   mcpLaneOf,
   pathStateOf,
-  primaryActionOf,
+  rowPrimaryOf,
   reachCount,
   rowLineOf,
   shelfOf,
@@ -211,21 +211,18 @@ describe('rows', () => {
     expect(reachCount(rows)).toBe(2);
   });
 
-  it('promotes one press: the first open chat, else the first connect', () => {
-    expect(primaryActionOf(rows)).toEqual({ rowId: 'claude-code', lane: 'chat' });
+  it('promotes one press per row: its open chat, else its connect', () => {
+    expect(rowPrimaryOf(rows.find((row) => row.id === 'claude-code')!)).toBe('chat');
     const noChat = buildAgentRows({ runtimes: [], clients: AGENT_CLIENTS, mcpFactsOf, loginChecked: true });
-    expect(primaryActionOf(noChat)).toEqual({ rowId: 'claude-code', lane: 'mcp' });
-    const nothing = buildAgentRows({ runtimes: [], clients: [], mcpFactsOf, loginChecked: true });
-    expect(primaryActionOf(nothing)).toBeNull();
+    expect(rowPrimaryOf(noChat.find((row) => row.id === 'claude-code')!)).toBe('mcp');
+    for (const row of noChat) if (row.mcp.action !== 'connect') expect(rowPrimaryOf(row)).toBeNull();
   });
 
   it('shelves everything without a row, featured names first', () => {
     const shelf = shelfOf(runtimes, rows);
     expect(shelf.agents.map((agent) => agent.id)).toEqual(['goose']);
-    expect(shelf.featured).toBe(1);
     const wide = shelfOf([runtime('bob', 'cli-missing'), runtime('kimi', 'cli-missing'), runtime('gemini', 'cli-missing')], []);
     expect(wide.agents.map((agent) => agent.id)).toEqual(['gemini', 'kimi', 'bob']);
-    expect(wide.featured).toBe(2);
   });
 
   it('finds a shelf agent by name, description or id', () => {

@@ -5,52 +5,49 @@ import { cn } from '@/shared/lib/cn';
 import { StateMark, type StateShape } from '@/shared/ui/marks/state-mark';
 import styles from './unknowns-pipeline.module.css';
 
-/** Past this many marks a bin counts the rest, so a folder of thousands draws a bounded row. */
-const MARKS_SHOWN = 48;
+/** The line a bin shows for itself: the first in its list, or the first the last turn wrote there. */
+export interface BinItem {
+  concept: string;
+  statement: string;
+  /** The last turn wrote it; ringed. */
+  fresh: boolean;
+}
 
 /**
- * Where lines go after the agent: a shape, a name and a count, then one mark per line, the marks
- * the last turn put there ringed. Pressing its head lists its lines; a bin with no list has none.
+ * Where lines go after the agent: a shape, a name and a count, then the bin's first line, so each
+ * bin says what it holds at a glance. Pressing its head lists its lines; a bin with no list has none.
  */
 export function OutcomeBin({
   figure,
   shape,
   label,
   count,
-  marks,
-  freshMarks,
+  item,
+  note,
   selected,
   onSelect,
-  zero,
-  empty,
   children,
   binRef,
 }: {
   figure: string;
   shape: StateShape;
   label: string;
-  /** The count shown; a dash before any turn for the settled bin. */
-  count: number | string;
-  /** Marks drawn; `freshMarks` of them, the last, are ringed. */
-  marks: number;
-  freshMarks: number;
+  count: number;
+  item: BinItem | null;
+  /** Said in place of an item when the bin shows none. */
+  note: string;
   selected: boolean;
   onSelect: (() => void) | null;
-  zero: boolean;
-  /** Said in place of the marks when there are none. */
-  empty?: string;
   children?: ReactNode;
   binRef: Ref<HTMLDivElement>;
 }) {
-  const shown = Math.min(marks, MARKS_SHOWN);
-  const freshFrom = shown - Math.min(freshMarks, shown);
   const head = (
     <>
       <StateMark shape={shape} size={13} />
-      <span className={cn('min-w-0 truncate text-body leading-body', marks > 0 || typeof count === 'number' && count > 0 ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+      <span className={cn('min-w-0 truncate text-body leading-body', count > 0 ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]')}>
         {label}
       </span>
-      <span className="ml-auto flex-none font-mono text-body leading-body font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">{count}</span>
+      <span className={cn('ml-auto flex-none font-mono text-body leading-body font-[var(--font-weight-strong)] tabular-nums', count > 0 ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-quaternary)]')}>{count}</span>
     </>
   );
   return (
@@ -59,7 +56,7 @@ export function OutcomeBin({
       data-testid="unknowns-bin"
       data-figure={figure}
       data-selected={selected}
-      data-zero={zero}
+      data-zero={count === 0}
       className={styles.bin}
     >
       {onSelect ? (
@@ -76,22 +73,19 @@ export function OutcomeBin({
       ) : (
         <div className={styles.binHead}>{head}</div>
       )}
-      {marks > 0 || empty ? (
-        <div className={styles.marks}>
-          {marks > 0 ? (
-            <>
-              {Array.from({ length: shown }, (_, index) => (
-                <span key={index} data-fresh={index >= freshFrom} className={styles.mark}>
-                  <StateMark shape={shape} size={9} />
-                </span>
-              ))}
-              {marks > shown ? <span className="font-mono text-caption leading-caption tabular-nums text-[color:var(--color-text-quaternary)]">+{marks - shown}</span> : null}
-            </>
-          ) : (
-            <span className="text-caption leading-caption text-[color:var(--color-text-quaternary)]">{empty}</span>
-          )}
-        </div>
-      ) : null}
+      {item ? (
+        <p data-testid="unknowns-bin-item" className={styles.binItem} title={`${item.concept} · ${item.statement}`}>
+          <span data-fresh={item.fresh} className={styles.mark}>
+            <StateMark shape={shape} size={9} />
+          </span>
+          <span className="min-w-0 truncate">
+            <span className="text-[color:var(--color-text-secondary)]">{item.concept}</span>
+            {item.statement ? <span className="text-[color:var(--color-text-tertiary)]"> · {item.statement}</span> : null}
+          </span>
+        </p>
+      ) : (
+        <p data-testid="unknowns-bin-note" className={cn(styles.binItem, 'text-[color:var(--color-text-quaternary)]')}>{note}</p>
+      )}
       {children}
     </div>
   );

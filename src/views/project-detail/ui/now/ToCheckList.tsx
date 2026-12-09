@@ -16,7 +16,7 @@ import { StaleFold } from "../composition/StaleFold";
 import { DriftTrack } from "./DriftTrack";
 import { ToCheckDialog, useReasonHeading, useReasonMark, useRowAction } from "./ToCheckDialog";
 import { toCheckRowAddress } from "./to-check-address";
-import { SectionHeader, useAgeWords } from "./now-parts";
+import { AXIS_ROW_CLASS, SectionHeader, useAgeWords } from "./now-parts";
 
 const BUSY_ROWS = 3;
 /** Room kept between two labels under the axis. */
@@ -107,6 +107,13 @@ export function ToCheckList({
                 <ReasonMark reason={group.reason} />
                 <span className="min-w-0 truncate">{headingOf[group.reason](group.total)}</span>
               </h3>
+              {group.reason === "stale" ? (
+                // The axis's scale, said once for every row under it; the rows name only their own ticks.
+                <div aria-hidden data-testid="project-detail-drift-scale" className={cn(AXIS_ROW_CLASS, "mt-0 mr-3 ml-1.5")}>
+                  <span>{t("changedAxisStart", { days: DRIFT_WINDOW_DAYS })}</span>
+                  <span>{t("changedToday")}</span>
+                </div>
+              ) : null}
               <ul className="flex flex-col gap-0.5">
                 {group.rows.map((row) => (
                   <li key={`${row.reason}:${row.nodeId}`} className="min-w-0">
@@ -168,7 +175,7 @@ function ToCheckRowItem({ row, nowMs, linked, onLink }: { row: ToCheckRow; nowMs
   );
 }
 
-/** The 14-day axis under a drift row: the two ticks, each named, and the axis's start where it fits. */
+/** The 14-day axis under a drift row: the two ticks, each named; the scale is the group's. */
 function DriftAxis({ marks }: { marks: DriftMarks }) {
   const t = useTranslations("projectPages.detail");
   const ageOf = useAgeWords();
@@ -186,7 +193,6 @@ function DriftAxis({ marks }: { marks: DriftMarks }) {
   }, []);
   const ago = (days: number | null) => (days === null ? t("driftUnknown") : ageOf(days));
   const text = {
-    start: t("changedAxisStart", { days: DRIFT_WINDOW_DAYS }),
     document: t("inspectorDoc", { ago: ago(marks.documentAgo) }),
     code: t("inspectorCode", { ago: marks.gone ? t("driftGone") : ago(marks.codeAgo) }),
     both: t("tileDrift", { doc: ago(marks.documentAgo), code: marks.gone ? t("driftGone") : ago(marks.codeAgo) }),
@@ -194,7 +200,7 @@ function DriftAxis({ marks }: { marks: DriftMarks }) {
   const places = placeAxisLabels(
     marks,
     trackPx,
-    { start: measure(text.start, "label"), document: measure(text.document, "label"), code: measure(text.code, "label"), both: measure(text.both, "label") },
+    { document: measure(text.document, "label"), code: measure(text.code, "label"), both: measure(text.both, "label") },
     LABEL_GAP_PX,
   );
   const label = (key: keyof typeof text, tone: string) =>
@@ -210,7 +216,6 @@ function DriftAxis({ marks }: { marks: DriftMarks }) {
       </div>
       {/* The track stops 6px short of the row's end; the labels share its width. */}
       <div ref={trackRef} className="relative mr-1.5 -mt-1.5 h-4 text-label leading-label">
-        {label("start", "text-[color:var(--color-text-tertiary)]")}
         {label("document", "text-[color:var(--color-text-secondary)]")}
         {label("code", "text-[color:var(--color-amber-source-text-a95)]")}
         {label("both", "text-[color:var(--color-amber-source-text-a95)]")}

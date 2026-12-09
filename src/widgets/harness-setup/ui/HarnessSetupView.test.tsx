@@ -65,6 +65,19 @@ function renderView(props: { initialCategory?: string; reveal?: boolean; onAskAg
 }
 
 describe('HarnessSetupView', () => {
+  it('names the kinds the repository has none of in one quiet line per stage, not as empty cells', () => {
+    renderView({});
+    const context = document.querySelector<HTMLElement>('[data-harness-stage="context"]')!;
+    // This repository has no skills, subagents or MCP config: none is drawn as a cell.
+    for (const id of ['skills', 'subagents', 'mcp']) expect(context.querySelector(`[data-harness-group="${id}"]`)).toBeNull();
+    const line = context.querySelector('[data-harness-absent]')!;
+    expect(line.textContent).toContain(koMessages.harness.groups.skills);
+    expect(line.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    // Read once, outside the listbox.
+    expect(context.querySelector('p.sr-only')!.textContent).toBe(line.textContent);
+    expect(context.querySelector('[data-harness-group="instructions"]')).not.toBeNull();
+  });
+
   it('opens on the problem by default, and on the named category when one is given', () => {
     const { unmount } = renderView({});
     expect(itemsTitle()).toContain(koMessages.harness.groups.blockingHooks);

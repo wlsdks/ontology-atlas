@@ -11,12 +11,14 @@ import type { RecentVaultRow } from '../lib/recent-vault-row';
 
 /**
  * Folders that are gone, as one quiet line at the end of the list that opens a centred review.
- * Nothing leaves the list unless the person presses for it. `wide` follows the page list's columns.
+ * Nothing leaves the list unless the person presses for it. `wide` follows the page list's columns;
+ * `inline` is the door's short form, a count and "Clean up" sharing the row under the list.
  * With `onReview` the caller owns the dialog: the rail popover unmounts once the dialog takes focus.
  */
 export function MissingFolderGroup({
   rows,
-  wide,
+  wide = false,
+  inline = false,
   divided,
   busy,
   nowMs,
@@ -27,7 +29,8 @@ export function MissingFolderGroup({
   t,
 }: {
   rows: readonly RecentVaultRow[];
-  wide: boolean;
+  wide?: boolean;
+  inline?: boolean;
   divided: boolean;
   busy: boolean;
   nowMs: number;
@@ -44,7 +47,29 @@ export function MissingFolderGroup({
 
   return (
     <>
-      {count > 0 ? (
+      {count > 0 && inline ? (
+        <div data-testid="recent-vault-missing-group" data-count={count} className="shrink-0">
+          <button
+            type="button"
+            data-testid="recent-vault-missing-toggle"
+            aria-haspopup="dialog"
+            aria-label={t('missing.summary', { count })}
+            onClick={() => (onReview ? onReview(rows) : setOpen(true))}
+            className={controlClass({
+              shape: 'link',
+              tone: 'default',
+              hoverInk: 'strong',
+              className: 'atlas-touch-floor gap-1.5 text-label tabular-nums',
+            })}
+          >
+            <FolderX size={ICON_SIZE.sm} aria-hidden className="text-[color:var(--color-text-quaternary)]" />
+            <span className="text-[color:var(--color-text-tertiary)]">{t('door.missing', { count })}</span>
+            <span aria-hidden className="text-[color:var(--color-text-quaternary)]">·</span>
+            <span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{t('door.cleanUp')}</span>
+          </button>
+        </div>
+      ) : null}
+      {count > 0 && !inline ? (
         <div
           data-testid="recent-vault-missing-group"
           data-count={count}

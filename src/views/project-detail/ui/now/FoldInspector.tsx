@@ -14,7 +14,7 @@ export interface FoldedGroup {
 }
 
 /**
- * What a "+N" holds, in the right column's top seat: every capability the map had no room to draw,
+ * What a "+N" holds, laid over the right column's top: every capability the map had no room to draw,
  * each a press away from its own inspector. Never a modal.
  */
 export function FoldInspector({
@@ -38,7 +38,7 @@ export function FoldInspector({
     <section
       data-testid="project-detail-fold-inspector"
       aria-labelledby="project-detail-fold-inspector-title"
-      className="rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)] p-[var(--card-pad)]"
+      className="p-[var(--card-pad)]"
     >
       <div className="flex min-w-0 items-center gap-2">
         {crumb ? (

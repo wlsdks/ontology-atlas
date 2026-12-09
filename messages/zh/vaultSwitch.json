@@ -118,6 +118,10 @@
     "statConcepts": "个概念"
   },
   "door": {
-    "contents": "概念 {concepts} · 文档 {docs}"
+    "contents": "概念 {concepts} · 文档 {docs}",
+    "another": "打开其他文件夹…",
+    "missing": "{count} 个找不到",
+    "cleanUp": "清理",
+    "conceptsColumn": "概念"
   }
 }

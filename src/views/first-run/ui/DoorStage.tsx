@@ -10,7 +10,7 @@ import { ORGANIZATION_GLYPH_TYPES, OrganizationTypeGlyph } from '@/shared/ui/mar
 import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
 import type { DoorStarter } from './DoorStarterCards';
-import { codeScene, emptyScene, exampleScene, organizationScene, placeholderScene, summaryScene, type OrganizationNames, type PanelRowInput } from './stage/door-scene';
+import { codeScene, emptyScene, exampleScene, organizationScene, placeholderScene, summaryScene, unreachedScene, vacantScene, type OrganizationNames, type PanelRowInput } from './stage/door-scene';
 import { StageKindMark } from './stage/StageKindMark';
 import { DoorScene, type DoorSceneSpec } from './stage/DoorScene';
 
@@ -136,7 +136,7 @@ function StageFrame({
  * starter a person previews or is creating, or on a true first run an example map building
  * itself. The caption names what is drawn and says when it is an example; the legend counts it.
  */
-export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; record: LocalFsHandleRecord | null; preview: DoorPreview | null }) {
+export function DoorStage({ firstRun, record, unreached = false, preview }: { firstRun: boolean; record: LocalFsHandleRecord | null; unreached?: boolean; preview: DoorPreview | null }) {
   const t = useTranslations('firstRun');
   const tSwitch = useTranslations('vaultSwitch');
   const [nowMs] = useState(() => Date.now());
@@ -155,14 +155,21 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
   const summary = record?.mapSummary;
   const picture = useMemo(() => (summary ? readVaultMapSummary(summary) : null), [summary]);
   const conceptCount = record?.conceptCount ?? null;
-  /* A picture of a folder with no concepts draws its hub alone, said in words below. */
+  /* A folder holding no concepts, or only its project, draws its hub and the places its domains will take. */
+  const vacant = picture !== null && (picture.nodes.length === 0 || (picture.nodes.length === 1 && picture.nodes[0].kind === 'project'));
   const drawnConcepts = picture ? picture.nodes.length : null;
+  const totalConcepts = picture ? MAP_SUMMARY_KINDS.reduce((sum, kind) => sum + picture.counts[kind], 0) : null;
+  const unreachedNote = t('stage.unreached');
   const composeRecord = useMemo(
     () =>
-      picture && picture.nodes.length > 0
-        ? (width: number, height: number) => summaryScene(picture, width, height)
-        : (width: number, height: number) => placeholderScene(picture ? 0 : conceptCount, width, height),
-    [picture, conceptCount],
+      unreached
+        ? (width: number, height: number) => unreachedScene(unreachedNote, width, height)
+        : picture && !vacant
+          ? (width: number, height: number) => summaryScene(picture, width, height)
+          : vacant
+            ? (width: number, height: number) => vacantScene(width, height)
+            : (width: number, height: number) => placeholderScene(conceptCount, width, height),
+    [unreached, unreachedNote, picture, vacant, conceptCount],
   );
 
   if (preview && composePreview) {
@@ -219,19 +226,31 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
 
   const key = recentVaultRowKey(record);
   /* Dated only when there is a map: a record without a picture, or with an empty one, has none to date. */
-  const counted = drawnConcepts && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
+  const counted = !unreached && drawnConcepts && !vacant && typeof record.countedAt === 'number' ? computeEditAge(record.countedAt, nowMs) : null;
   const facts = [
     record.desktopRootPath ? displayFolderPath(record.desktopRootPath) : null,
     counted ? t('stage.lastMap', { when: tSwitch(`age.${counted.key}`, { count: counted.count }) }) : null,
   ].filter(Boolean).join(' · ');
+  const state = unreached ? 'unreached' : vacant ? 'empty' : picture ? 'map' : 'placeholder';
+  const footnote =
+    state === 'empty'
+      ? t('stage.noConcepts')
+      : state === 'placeholder'
+        ? conceptCount !== null
+          ? t('stage.noPictureCounted', { count: conceptCount })
+          : t('stage.noPicture')
+        : state === 'map' && drawnConcepts !== null && totalConcepts !== null && drawnConcepts < totalConcepts
+          ? t('stage.drawn', { drawn: drawnConcepts, total: totalConcepts })
+          : null;
   return (
     <StageFrame
-      state={drawnConcepts ? 'map' : drawnConcepts === 0 ? 'empty' : 'placeholder'}
+      state={state}
       attributes={{ 'data-stage-folder': key }}
       labelledBy="door-stage-title"
       spec={{ key: `folder:${key}`, compose: composeRecord }}
       header={
-        <div className="grid min-w-0 gap-0.5">
+        /* Keyed by folder, so its words arrive with its picture rather than frames ahead of it. */
+        <div key={key} className="door-stage-facts grid min-w-0 gap-0.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="text-[color:var(--color-text-secondary)]">
               <AtlasIcon name={record.folderKind === 'fde' ? 'organization' : record.folderKind === 'code' ? 'code' : 'folder'} size={16} />
@@ -246,17 +265,9 @@ export function DoorStage({ firstRun, record, preview }: { firstRun: boolean; re
       }
       footer={
         <>
-          <div className="grid gap-1">
-            {drawnConcepts ? null : (
-              <p className="text-label text-[color:var(--color-text-quaternary)]">
-                {drawnConcepts === 0
-                  ? t('stage.noConcepts')
-                  : conceptCount !== null
-                    ? t('stage.noPictureCounted', { count: conceptCount })
-                    : t('stage.noPicture')}
-              </p>
-            )}
-            <KindLegend counts={picture?.counts ?? null} />
+          <div key={key} className="door-stage-facts grid gap-1">
+            {footnote ? <p data-testid="door-stage-footnote" className="text-label tabular-nums text-[color:var(--color-text-quaternary)]">{footnote}</p> : null}
+            <KindLegend counts={unreached ? null : (picture?.counts ?? null)} />
           </div>
           <p className="text-label text-[color:var(--color-text-quaternary)]">{t('stage.tip')}</p>
         </>

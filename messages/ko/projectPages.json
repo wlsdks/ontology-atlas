@@ -91,6 +91,7 @@
     "toCheckRaisedNote": "결정 필요: “{note}”",
     "rowOpensMap": "지도에서 열어요.",
     "domainStaleWords": "문서를 쓴 뒤 근거 파일이 바뀐 역량 {count}개",
+    "domainStaleCount": "확인 {count}",
     "markStale": "코드 바뀜",
     "markRecent": "최근",
     "toCheckMarkRaised": "결정 필요",

@@ -132,7 +132,6 @@ export function UnknownsList({
             >
               <FigureMark figure={group.figure} size={13} />
               <span className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(FIGURE_LABEL[group.figure])}</span>
-              <span className="font-mono text-body-lg leading-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{group.section.rows}</span>
               <span className="ml-auto flex-none text-label leading-label text-[color:var(--color-text-quaternary)]">{t('sectionConcepts', { count: group.section.concepts })}</span>
             </p>
           ) : null}
