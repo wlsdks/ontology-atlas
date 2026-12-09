@@ -7,6 +7,8 @@ const DOMAIN_DEFINITION_MAX_CHARS = 240;
 export interface DomainElement {
   id: string;
   title: string;
+  /** The element's own document, where its code path is written; null when it has none. */
+  docSlug: string | null;
 }
 
 export interface DomainCapability {
@@ -91,7 +93,7 @@ export function buildProjectDomainComposition(
         capabilities: capabilities.map((cap) => ({
           id: cap.id,
           title: cap.display ?? cap.title,
-          docSlug: cap.hasOwnDocument === false ? null : (cap.evidenceIds[0] ?? null),
+          docSlug: ownDocumentOf(cap),
           elementCount: elementsByCapability.get(cap.id) ?? 0,
           ownElementCount: ownElements.get(cap.id) ?? 0,
           elements: directElements.get(cap.id) ?? [],
@@ -106,8 +108,12 @@ export function buildProjectDomainComposition(
   return { domains: composed, maxTotal };
 }
 
+function ownDocumentOf(node: KnowledgeGraphNode): string | null {
+  return node.hasOwnDocument === false ? null : (node.evidenceIds[0] ?? null);
+}
+
 /** Each concept's first container, the parent rule `computeDomainCensusRows` uses. O(edges). */
-function firstContainers(edges: readonly KnowledgeGraphEdge[], nodeById: ReadonlyMap<string, KnowledgeGraphNode>): Map<string, string> {
+export function firstContainers(edges: readonly KnowledgeGraphEdge[], nodeById: ReadonlyMap<string, KnowledgeGraphNode>): Map<string, string> {
   const ownerOf = new Map<string, string>();
   for (const edge of edges) {
     if (!isContainmentRelation(edge.type)) continue;
@@ -165,7 +171,7 @@ function collectDirectElements(
   const result = new Map<string, DomainElement[]>();
   for (const [owner, elements] of byOwner) {
     elements.sort((a, b) => (degrees.get(b.id) ?? 0) - (degrees.get(a.id) ?? 0) || (a.display ?? a.title).localeCompare(b.display ?? b.title));
-    result.set(owner, elements.map((element) => ({ id: element.id, title: element.display ?? element.title })));
+    result.set(owner, elements.map((element) => ({ id: element.id, title: element.display ?? element.title, docSlug: ownDocumentOf(element) })));
   }
   return result;
 }
