@@ -1,0 +1,74 @@
+{
+  "on": "On",
+  "off": "Off",
+  "mapView": {
+    "group": "View",
+    "viewLabel": "Map view",
+    "viewCaption": "The same choice as the view button on the map; the map changes at once.",
+    "viewOption": {
+      "flat": "Flat",
+      "hex": "Hex",
+      "3d": "3D",
+      "neural": "Neural"
+    },
+    "viewKeywords": "view mode layout flat hex 3d neural tree picker",
+    "reliefLabel": "Hex relief",
+    "reliefCaption": "In the Hex view, each tile rises by how many concepts declare a dependency on it.",
+    "reliefKeywords": "relief height tilt tiles dependents hex 3d"
+  },
+  "workshop": {
+    "arrangeGroup": "Arrangement",
+    "arrangeLabel": "Arrange by",
+    "arrangeCaption": "One room per folder, or one block per session.",
+    "arrangeFolder": "By folder",
+    "arrangeSession": "By session",
+    "arrangeKeywords": "arrange layout folder session rooms building workshop",
+    "readsGroup": "What the Workshop reads",
+    "readsCaption": "Read on this Mac only; nothing is saved or sent.",
+    "sessions": {
+      "label": "Session status",
+      "caption": "Shows which session waits for your answer.",
+      "keywords": "session status claude code waiting answer workshop read"
+    },
+    "names": {
+      "label": "Session names",
+      "caption": "Shows the name each session has.",
+      "keywords": "session names title workshop read"
+    },
+    "pulse": {
+      "label": "File changes",
+      "caption": "Lights the room and counts changes as files change.",
+      "keywords": "file changes pulse activity light workshop read"
+    },
+    "load": {
+      "label": "Memory, CPU, GPU",
+      "caption": "Shows use per room and for this whole Mac.",
+      "keywords": "memory cpu gpu load usage workshop read"
+    }
+  },
+  "library": {
+    "compileGroup": "Writing wiki pages",
+    "brainLabel": "Model",
+    "brainCaption": "Used when this computer has both; otherwise the one it has writes the pages.",
+    "brainAgent": "Coding agent",
+    "brainLocal": "Local model",
+    "brainKeywords": "compile brain model coding agent local model ollama runner wiki write pages"
+  },
+  "meaning": {
+    "group": "Search by meaning",
+    "sourceLabel": "Model",
+    "sourceUsed": "This folder uses {model}.",
+    "sourceNone": "Not set up; search finds words only.",
+    "sourceIndexOff": "Needs the search index, which is off in Privacy · data.",
+    "choose": "Change",
+    "setUp": "Set up",
+    "sourceKeywords": "search by meaning model embedding bge-m3 ollama semantic vectors",
+    "pauseLabel": "Keep up to date",
+    "pauseSearchLabel": "Keep search by meaning up to date",
+    "pauseOnCaption": "Prepares changed files in the background.",
+    "pausedCaption": "Paused; files changed since are found by words only.",
+    "pauseNone": "Starts once this folder has a model.",
+    "pausing": "Paused",
+    "pauseKeywords": "pause stop resume prepare update search by meaning"
+  }
+}

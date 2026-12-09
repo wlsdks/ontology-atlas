@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
+import { usePublishChatWait } from '@/features/agent-attention';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
@@ -433,6 +434,12 @@ export function AcpChatPanelBody({
   );
 
   const awaitingAnswer = isAwaitingAnswer(busy, pending !== null);
+  // The person may be in another app while the agent waits on this card; only the agent and folder name leave.
+  usePublishChatWait(pending ? {
+    key: `${pending.request.sessionId ?? sessionId ?? 'starting'}:${pending.request.requestId ?? pending.request.toolCallId ?? 'open'}`,
+    agent: runtimeLabel || null,
+    folderName: vaultRoot ? folderNameOf(vaultRoot) : null,
+  } : null);
   const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
   const { turnElapsedLabel, turnNowMs } = useTurnClock({ clockPhase, t });
 

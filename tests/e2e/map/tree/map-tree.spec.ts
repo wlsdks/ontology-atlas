@@ -272,12 +272,12 @@ test.describe("the 3D tree on the dogfood vault", () => {
     await shot(page, "b-evidence");
   });
 
-  test("a click opens the compact panel and leaves the rail tiles in place", async ({ page }) => {
+  test("a click opens the compact panel and leaves the camera group in place", async ({ page }) => {
     const vault = dogfoodTreeVault();
     await openTree(page, vault, { runtime: "desktop" });
     await leaveCanvas(page);
     await waitForTreeStill(page);
-    const tiles = ["topology-fit-control", "topology-shortcuts-help-button", "topology-replay-growth"];
+    const tiles = ["topology-fit-control", "topology-shortcuts-help-button"];
     const before = await Promise.all(tiles.map((id) => page.getByTestId(id).boundingBox()));
     const box = await canvasBox(page);
     const target = (await readList(page)).find((c) => c.kind === "capability" && c.mark && c.mark.x > 120 && c.mark.x < box.w - 420)!;

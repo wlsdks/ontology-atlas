@@ -1,0 +1,58 @@
+{
+  "notice": {
+    "unknownAgent": "エージェント",
+    "waiting": {
+      "title": "{agent}があなたを待っています",
+      "body": "{folder}で返事を待っています。",
+      "bodyNoFolder": "返事を待っています。"
+    },
+    "finished": {
+      "title": "{agent}が完了しました",
+      "body": "{folder}のタスクが終わりました。",
+      "bodyNoFolder": "タスクが終わりました。"
+    },
+    "quiet": {
+      "title": "{agent}の書き込みが止まりました",
+      "body": "5分間、{folder}に変更がありません。",
+      "bodyNoFolder": "5分間、フォルダに変更がありません。"
+    },
+    "failed": {
+      "title": "{agent}がエラーで止まりました",
+      "body": "{folder}のタスクは完了しませんでした。",
+      "bodyNoFolder": "タスクは完了しませんでした。"
+    },
+    "test": {
+      "title": "Atlasからの通知が届きました",
+      "body": "エージェントがあなたを必要とするとき、このように知らせます。"
+    }
+  },
+  "settings": {
+    "groupLabel": "Atlasが背面にあるとき",
+    "reset": "リセット",
+    "waitingLabel": "あなたを待っているとき",
+    "waitingCaption": "エージェントが許可や返事を求めたときに知らせます。",
+    "finishedLabel": "完了したとき",
+    "finishedCaption": "あなたが始めたエージェントのタスクが終わったとき、またはAtlasの外で動くエージェントがフォルダへの書き込みを止めたときに知らせます。",
+    "failedLabel": "失敗したとき",
+    "failedCaption": "エージェントのタスクがエラーで止まったときに知らせます。",
+    "systemLabel": "システム通知",
+    "systemCaption": "バナーにはエージェントとフォルダの名前だけが表示され、書いた内容は表示されません。表示されるかどうかと音はシステムの設定に従います。",
+    "systemUnavailable": "このAtlasはシステム通知を送れません。アイコンでのお知らせは使えます。",
+    "dockLabel": "{platform, select, windows {タスクバーの点滅} other {Dockで弾む}}",
+    "dockSearchLabel": "Dockで弾む・タスクバーの点滅",
+    "dockCaption": "{platform, select, windows {タスクバーのAtlasボタンが点滅します。エージェントが待っているときは戻るまで点滅します。} other {DockのAtlasアイコンが弾みます。エージェントが待っているときは戻るまで弾み続けます。}}",
+    "testLabel": "テストを送信",
+    "testCaption": "{platform, select, windows {今すぐ通知を送ります。タスクバーは別のウインドウが前面にあるときだけ点滅します。} other {今すぐ通知を送ります。Dockは別のアプリが前面にあるときだけ弾みます。}}",
+    "testAction": "テストを送信",
+    "testSending": "送信中…",
+    "testSent": "{platform, select, windows {送信しました。バナーが出ない場合は、設定 › システム › 通知でAtlasを許可してください。} linux {送信しました。バナーが出ない場合は、デスクトップの通知設定を確認してください。} other {送信しました。バナーが出ない場合は、システム設定 › 通知でAtlasを許可してください。}}",
+    "testBlocked": "{platform, select, windows {Windowsが受け付けませんでした。設定 › システム › 通知でAtlasを許可してください。} linux {デスクトップが受け付けませんでした。通知の設定を確認してください。} other {macOSが受け付けませんでした。システム設定 › 通知でAtlasを許可してください。}}",
+    "testNothing": "システム通知と{dock}がどちらもオフなので、送るものがありません。",
+    "appOnly": "ウインドウの外へのお知らせは、インストールしたアプリでのみ使えます。"
+  },
+  "keywords": {
+    "moments": "通知 アラート バックグラウンド 待機 許可 完了 失敗 エラー　notification alert",
+    "delivery": "通知 アラート 音 サウンド バナー ドック タスクバー 点滅　Dock notification alert sound",
+    "test": "通知 テスト 音　Dock notification test"
+  }
+}

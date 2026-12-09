@@ -37,8 +37,10 @@ import {
   useMeaningProgress,
   useWorkRunSnapshot,
   workCardHoldsSeat,
+  workRuns as workRunStore,
   WorkRunSeat,
 } from "@/features/work-run";
+import { AgentAttentionWatcher } from "@/features/agent-attention";
 import { mappingShare } from "@/shared/lib/vault-document/mapping-share";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
@@ -119,6 +121,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
         <>
           <MeaningRunSeat />
           <WorkRunSeat />
+          <AgentAttentionWatcher runs={workRunStore} />
           <AppUpdateSurface />
         </>
       }

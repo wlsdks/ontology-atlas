@@ -71,6 +71,20 @@ export function searchSettings(
   return tiers.flat().slice(0, limit);
 }
 
+/**
+ * What the sheet lists: search matches, or with `changedOnly` set the changed settings in catalog
+ * order, narrowed by the query when there is one.
+ */
+export function listSettings(
+  items: readonly SettingsSearchItem[],
+  query: string,
+  changedOnly: ReadonlySet<SettingId> | null,
+): SettingsSearchItem[] {
+  if (!changedOnly) return searchSettings(items, query);
+  const changed = items.filter((item) => changedOnly.has(item.id));
+  return query.trim() === '' ? changed : searchSettings(changed, query);
+}
+
 export function groupSettingsResults(results: readonly SettingsSearchItem[]): SettingsSearchGroup[] {
   const groups = new Map<SettingsSectionId, SettingsSearchGroup>();
   for (const item of results) {

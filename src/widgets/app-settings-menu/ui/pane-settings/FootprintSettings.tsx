@@ -7,7 +7,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { Chip } from '@/shared/ui/controls/controls';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
-import { Choice, DETAIL_TOGGLE_CHIP, RESET_LINK_INK, Slider } from '../settings-primitives';
+import { Choice, DETAIL_TOGGLE_CHIP, RESET_LINK_INK, SettingChangeControls, Slider } from '../settings-primitives';
 import {
   DEFAULT_FOOTPRINT,
   FOOTPRINT_PRESETS,
@@ -146,7 +146,7 @@ export function FootprintSettings() {
     <div className="grid min-w-0 gap-3" data-testid="app-settings-footprint">
       <FootprintPreview pref={pref} />
 
-      <div className="justify-self-start" data-setting-id="footprint-strength">
+      <div className="flex min-w-0 flex-wrap items-center gap-3" data-setting-id="footprint-strength">
       <SegmentedControl
         ariaLabel={t('presetLabel')}
         value={
@@ -166,9 +166,11 @@ export function FootprintSettings() {
           testId: `app-settings-footprint-preset-${name}`,
         }))}
       />
+      <SettingChangeControls settingId="footprint-strength" label={t('presetLabel')} />
       </div>
 
       <div className="min-w-0" data-setting-id="footprint-detail">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
       <Chip
         size="lg"
         tone="secondary"
@@ -185,6 +187,8 @@ export function FootprintSettings() {
         />
         {detailOpen ? t('detailHide') : t('detailShow')}
       </Chip>
+      <SettingChangeControls settingId="footprint-detail" label={t('detailShow')} />
+      </div>
 
       <RowDisclosure open={detailOpen} id={detailId} className="pt-3">
         <div className="grid min-w-0 gap-0.5 rounded-card border border-[color:var(--color-border-soft)] p-2">

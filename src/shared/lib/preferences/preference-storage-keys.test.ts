@@ -2,12 +2,15 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  readAgentAttention,
   useAgentActivityStatusEnabled,
   useAgentNotificationsEnabled,
   useMutedAgentNotificationKinds,
   writeAgentActivityStatus,
+  writeAgentAttention,
   writeAgentNotificationsEnabled,
   writeMutedAgentNotificationKinds,
+  type AgentAttentionSetting,
 } from "./agent-activity-preferences";
 import {
   useCanvasBackground,
@@ -18,7 +21,19 @@ import {
   writeGlyphSet,
 } from "./canvas-appearance-preferences";
 import { DEFAULT_EXPAND, useExpand, writeExpand } from "./expand-preferences";
-import { useSessionListReadEnabled, writeSessionListRead } from "./work-status-preferences";
+import {
+  useFilePulseEnabled,
+  useLoadReadEnabled,
+  useSessionListReadEnabled,
+  useSessionNamesEnabled,
+  workshopArrangement,
+  writeFilePulseRead,
+  writeLoadRead,
+  writeSessionListRead,
+  writeSessionNamesRead,
+} from "./work-status-preferences";
+import { readAgentDefaults, writeAutomationsRuntimeDefault } from "./agent-default-preferences";
+import { chooseCompileBrain, readCompileBrain } from "./compile-brain-preference";
 import { DEFAULT_FOOTPRINT, useFootprint, writeFootprint } from "./footprint-preferences";
 import {
   useLibraryGuideSeen,
@@ -67,6 +82,20 @@ const readHook =
     renderHook(use).result.current;
 
 const readMutedKinds = () => [...renderHook(() => useMutedAgentNotificationKinds()).result.current];
+
+const agentAttentionPreference = (
+  setting: AgentAttentionSetting,
+  key: string,
+): StoredPreference => ({
+  name: `agent attention ${setting}`,
+  key,
+  defaultValue: true,
+  savedRaw: "off",
+  savedValue: false,
+  read: () => readAgentAttention(setting),
+  write: () => writeAgentAttention(setting, false),
+  writtenRaw: "off",
+});
 
 const storedPreferences: StoredPreference[] = [
   {
@@ -170,6 +199,66 @@ const storedPreferences: StoredPreference[] = [
     writtenRaw: "off",
   },
   {
+    name: "session names read",
+    key: "atlas.workStatus.sessionNames",
+    defaultValue: true,
+    savedRaw: "off",
+    savedValue: false,
+    read: readHook(useSessionNamesEnabled),
+    write: () => writeSessionNamesRead(false),
+    writtenRaw: "off",
+  },
+  {
+    name: "file pulse read",
+    key: "atlas.workStatus.filePulse",
+    defaultValue: true,
+    savedRaw: "off",
+    savedValue: false,
+    read: readHook(useFilePulseEnabled),
+    write: () => writeFilePulseRead(false),
+    writtenRaw: "off",
+  },
+  {
+    name: "load read",
+    key: "atlas.workStatus.loadRead",
+    defaultValue: true,
+    savedRaw: "off",
+    savedValue: false,
+    read: readHook(useLoadReadEnabled),
+    write: () => writeLoadRead(false),
+    writtenRaw: "off",
+  },
+  {
+    name: "workshop arrangement",
+    key: "atlas.workStatus.arrangeBy",
+    defaultValue: "folder",
+    savedRaw: "session",
+    savedValue: "session",
+    read: workshopArrangement.read,
+    write: () => workshopArrangement.write("session"),
+    writtenRaw: "session",
+  },
+  {
+    name: "compile brain",
+    key: "ontology-atlas:compile-brain",
+    defaultValue: "agent",
+    savedRaw: "local",
+    savedValue: "local",
+    read: readCompileBrain,
+    write: () => chooseCompileBrain("local"),
+    writtenRaw: "local",
+  },
+  {
+    name: "agent defaults",
+    key: "ontology-atlas:agent-defaults:v1",
+    defaultValue: { conversation: { runtime: "automatic", model: "automatic" }, automations: { runtime: "automatic" } },
+    savedRaw: '{"conversation":{"runtime":"codex","model":"automatic"},"automations":{"runtime":"claude"}}',
+    savedValue: { conversation: { runtime: "codex", model: "automatic" }, automations: { runtime: "claude" } },
+    read: readAgentDefaults,
+    write: () => writeAutomationsRuntimeDefault("claude"),
+    writtenRaw: '{"conversation":{"runtime":"automatic","model":"automatic"},"automations":{"runtime":"claude"}}',
+  },
+  {
     name: "agent notifications",
     key: "atlas.agentActivity.notifications",
     defaultValue: true,
@@ -189,6 +278,11 @@ const storedPreferences: StoredPreference[] = [
     write: () => writeMutedAgentNotificationKinds(new Set(["write", "edit"])),
     writtenRaw: '["edit","write"]',
   },
+  agentAttentionPreference("waiting", "atlas.agentAttention.waiting"),
+  agentAttentionPreference("finished", "atlas.agentAttention.finished"),
+  agentAttentionPreference("failed", "atlas.agentAttention.failed"),
+  agentAttentionPreference("systemNotification", "atlas.agentAttention.systemNotification"),
+  agentAttentionPreference("dock", "atlas.agentAttention.dock"),
   {
     name: "footprint",
     key: "ontology-atlas:footprint:v1",
@@ -250,7 +344,7 @@ const storedPreferences: StoredPreference[] = [
 
 const writable = storedPreferences.filter((preference) => preference.write);
 
-describe("stored appearance, agent activity and library preferences", () => {
+describe("stored appearance, agent, workshop and library preferences", () => {
   beforeEach(() => {
     window.localStorage.clear();
   });

@@ -54,6 +54,7 @@ vi.mock('@/features/app-update', () => ({
   readUpdateMemory: () => ({ lastCheckedAt: null, dismissedVersion: null }),
   useUpdateAutoCheck: () => 'on',
   writeUpdateAutoCheck: vi.fn(),
+  updateAutoCheckPreference: { fallback: 'on', read: () => 'on', write: vi.fn(), subscribe: () => () => undefined },
 }));
 
 const onLeave = vi.fn();

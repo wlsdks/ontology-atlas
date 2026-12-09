@@ -11,8 +11,8 @@ routes: [/docs]
 ### `/docs`: concept documents and concept sets (2026-12-03)
 
 Since 2026-12-03 (`docs/records/decisions/2026-12-03-map-documents-view-47faf67d-f4ec-4a51-a9f9-e79e197e0387.md`)
-the concept documents are a view of the map, not a Wiki tab. The map toolbar's **Documents**
-chip (`map-open-documents`, beside the Concept sets chip) opens `/docs/`: the selected concept's
+the concept documents are a view of the map, not a Wiki tab. The last row of the map's View
+menu, **Documents** (`map-open-documents`), opens `/docs/`: the selected concept's
 own document when one is selected, otherwise the documents last open. The rail lights Map there.
 The header names the view, switches between Concept documents and Concept sets
 (`ontologyView=documents|sets`), and **Back to the map** returns to the map, to the concept the

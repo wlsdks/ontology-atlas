@@ -166,11 +166,13 @@ function uiAuditProbe({ rampNames, interactive, scope }) {
   for (const element of visible) {
     const kids = [...element.children].filter((k) => visibleSet.has(k));
     if (kids.length < 3) continue;
+    // A parent that sizes its children by data names why in `data-ui-audit-unequal`.
+    const unequalReason = element.getAttribute("data-ui-audit-unequal") ?? undefined;
     siblingSets.push(
       kids.map((k) => {
         const b = k.getBoundingClientRect();
         const classes = typeof k.className === "string" ? k.className.trim().split(/\s+/).filter(Boolean).sort().join(" ") : "";
-        return { selector: chain(k), classes: classes ? `${k.tagName}:${classes}` : "", top: b.top, height: b.height };
+        return { selector: chain(k), classes: classes ? `${k.tagName}:${classes}` : "", top: b.top, height: b.height, unequalReason };
       }),
     );
   }

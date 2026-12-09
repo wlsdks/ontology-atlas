@@ -1,0 +1,58 @@
+{
+  "notice": {
+    "unknownAgent": "에이전트",
+    "waiting": {
+      "title": "{agent}가 기다리고 있어요",
+      "body": "{folder}에서 답을 기다려요.",
+      "bodyNoFolder": "답을 기다려요."
+    },
+    "finished": {
+      "title": "{agent}가 끝냈어요",
+      "body": "{folder}의 작업이 끝났어요.",
+      "bodyNoFolder": "작업이 끝났어요."
+    },
+    "quiet": {
+      "title": "{agent}가 쓰기를 멈췄어요",
+      "body": "5분째 {folder}에서 바꾼 것이 없어요.",
+      "bodyNoFolder": "5분째 폴더에서 바꾼 것이 없어요."
+    },
+    "failed": {
+      "title": "{agent}가 오류로 멈췄어요",
+      "body": "{folder}의 작업을 마치지 못했어요.",
+      "bodyNoFolder": "작업을 마치지 못했어요."
+    },
+    "test": {
+      "title": "Atlas 알림이 도착했어요",
+      "body": "에이전트가 부를 때 이렇게 알려 드려요."
+    }
+  },
+  "settings": {
+    "groupLabel": "Atlas가 뒤에 있을 때",
+    "reset": "초기화",
+    "waitingLabel": "나를 기다릴 때",
+    "waitingCaption": "에이전트가 허락이나 답을 기다릴 때 알려요.",
+    "finishedLabel": "끝났을 때",
+    "finishedCaption": "내가 시작한 에이전트 작업이 끝나거나, Atlas 바깥에서 일하던 에이전트가 폴더에 쓰기를 멈추면 알려요.",
+    "failedLabel": "실패했을 때",
+    "failedCaption": "에이전트 작업이 오류로 멈추면 알려요.",
+    "systemLabel": "시스템 알림",
+    "systemCaption": "배너에는 에이전트와 폴더 이름만 나오고 쓴 내용은 나오지 않아요. 배너가 보일지와 소리는 시스템 설정을 따라요.",
+    "systemUnavailable": "이 Atlas는 시스템 알림을 보낼 수 없어요. 아이콘으로는 계속 알려요.",
+    "dockLabel": "{platform, select, windows {작업 표시줄 깜박임} other {독 아이콘 튀기기}}",
+    "dockSearchLabel": "독 아이콘 튀기기 또는 작업 표시줄 깜박임",
+    "dockCaption": "{platform, select, windows {작업 표시줄의 Atlas 버튼이 깜박여요. 에이전트가 기다리면 돌아올 때까지 깜박여요.} other {독의 Atlas 아이콘이 튀어 올라요. 에이전트가 기다리면 돌아올 때까지 계속 튀어요.}}",
+    "testLabel": "테스트 보내기",
+    "testCaption": "{platform, select, windows {지금 알림을 하나 보내요. 작업 표시줄은 다른 창이 앞에 있을 때만 깜박여요.} other {지금 알림을 하나 보내요. 독 아이콘은 다른 앱이 앞에 있을 때만 튀어요.}}",
+    "testAction": "테스트 보내기",
+    "testSending": "보내는 중…",
+    "testSent": "{platform, select, windows {보냈어요. 배너가 안 보이면 설정 › 시스템 › 알림에서 Atlas를 허용해 주세요.} linux {보냈어요. 배너가 안 보이면 데스크톱 알림 설정을 확인해 주세요.} other {보냈어요. 배너가 안 보이면 시스템 설정 › 알림에서 Atlas를 허용해 주세요.}}",
+    "testBlocked": "{platform, select, windows {Windows가 받지 않았어요. 설정 › 시스템 › 알림에서 Atlas를 허용해 주세요.} linux {데스크톱이 받지 않았어요. 알림 설정을 확인해 주세요.} other {macOS가 받지 않았어요. 시스템 설정 › 알림에서 Atlas를 허용해 주세요.}}",
+    "testNothing": "시스템 알림과 {dock}이 모두 꺼져 있어서 보낼 것이 없어요.",
+    "appOnly": "창 밖에서 알리는 기능은 설치한 앱에서만 돼요."
+  },
+  "keywords": {
+    "moments": "알림, 경고, 백그라운드, 기다림, 허락, 권한, 끝, 실패, 오류, notification, alert",
+    "delivery": "알림, 경고, 소리, 배너, 독, 튀기기, 작업 표시줄, 깜박임, notification, alert, sound, dock",
+    "test": "알림, 테스트, 시험, 소리, 독, notification, test"
+  }
+}

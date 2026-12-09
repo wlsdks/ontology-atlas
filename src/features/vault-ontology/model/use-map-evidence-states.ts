@@ -21,6 +21,8 @@ export interface StaleEvidencePath {
   path: string;
   gone: boolean;
   changedAt: string | null;
+  /** When the concept's own document last changed, the side the code change is measured against. */
+  documentChangedAt: string | null;
 }
 
 export interface MapEvidence {
@@ -256,8 +258,9 @@ export function useMapEvidenceStates({
       if (path) movedPaths.set(row.id, path);
       const gone = row.gone[0];
       const moved = row.moved[0];
-      if (moved) stalePaths.set(row.id, { path: moved.path, gone: false, changedAt: moved.changedAt });
-      else if (gone) stalePaths.set(row.id, { path: gone, gone: true, changedAt: null });
+      const documentChangedAt = row.docChangedAt;
+      if (moved) stalePaths.set(row.id, { path: moved.path, gone: false, changedAt: moved.changedAt, documentChangedAt });
+      else if (gone) stalePaths.set(row.id, { path: gone, gone: true, changedAt: null, documentChangedAt });
     }
     return { availability: 'measured', states, movedPaths, stalePaths };
   }, [nativeRootPath, enabled, noPaths, reading, walked, concepts]);

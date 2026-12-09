@@ -7,6 +7,7 @@ import {
   mocks,
   ontologyNode,
   openMoreMenu,
+  pageElement,
   projectDoc,
   renderPage,
   resetProjectDetailMocks,
@@ -17,6 +18,23 @@ import enMessages from "../../../../messages/en.json";
 import { ProjectDetailPage } from "./ProjectDetailPage";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const detail = enMessages.projectPages.detail;
+
+function readyAgent() {
+  return {
+    route: "agent",
+    runtime: { id: "claude", label: "Claude" },
+    runtimes: [{ id: "claude", label: "Claude" }],
+    runtimeId: "claude",
+    setRuntimeId: vi.fn(),
+    mcpServers: [],
+    open: false,
+    setOpen: vi.fn(),
+    openingRequest: null,
+    start: vi.fn(),
+  };
+}
 
 describe("ProjectDetailPage", () => {
   beforeEach(resetProjectDetailMocks);
@@ -31,7 +49,7 @@ describe("ProjectDetailPage", () => {
         </LocalVaultProvider>
       </IntlProvider>,
     );
-    expect(screen.queryByTestId("project-detail-identity")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("project-detail-header")).not.toBeInTheDocument();
     expect(mocks.evidenceReads).toBe(0);
   });
 
@@ -40,10 +58,9 @@ describe("ProjectDetailPage", () => {
     renderPage();
 
     expect(screen.getByTestId("project-detail-composition-pending")).toBeInTheDocument();
-    expect(screen.getByTestId("project-detail-lead-pending")).toBeInTheDocument();
-    expect(screen.queryByTestId("project-detail-body-empty")).not.toBeInTheDocument();
-    expect(screen.queryByText("No domains yet")).not.toBeInTheDocument();
-    expect(screen.getByTestId("project-detail-composition-counts")).not.toHaveTextContent("0 domains");
+    expect(screen.getByTestId("project-detail-legend")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByTestId("project-detail-legend-domains")).not.toBeInTheDocument();
+    expect(screen.queryByText(detail.domainEmptyTitle)).not.toBeInTheDocument();
   });
 
   it("clears the same slug's static initial fact once the local source settles", async () => {
@@ -60,27 +77,19 @@ describe("ProjectDetailPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("opens this project's own document from the menu and names its path when the file is known", () => {
+  it("opens this project's own document from the menu, or the folder's documents when none is known", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
     mocks.vaultDocs = [projectDoc("project", SLUG)];
-    mocks.vaultBody = "One paragraph.";
-    renderPage();
-
-    expect(screen.getByTestId("project-detail-body-continue")).toHaveAttribute("href", "/docs/?slug=project");
+    const { unmount } = renderPage();
     openMoreMenu();
     expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/?slug=project");
-    expect(screen.getByTestId("project-detail-footer")).toHaveTextContent("file docs/ontology/project.md");
-  });
+    unmount();
 
-  it("falls back to the vault root and the dated footer when no document is known", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
+    mocks.vaultDocs = [];
     renderPage();
-
     openMoreMenu();
     expect(screen.getByTestId("project-detail-docs-vault-link")).toHaveAttribute("href", "/docs/");
-    expect(screen.getByTestId("project-detail-footer")).toHaveTextContent("Updated");
   });
 
   it("leads with one filled map action, then the hand-off copy, and keeps the rest in one menu", () => {
@@ -97,15 +106,18 @@ describe("ProjectDetailPage", () => {
 
     const menu = openMoreMenu();
     expect(within(menu).getAllByRole("menuitem").map((item) => item.getAttribute("data-testid"))).toEqual([
+      "project-detail-handoff-preview",
       "project-detail-copy-link",
       "project-detail-docs-vault-link",
       "project-detail-quick-edit",
       "project-detail-brief-ask",
       "project-detail-new-project",
+      "project-detail-changes-link",
     ]);
     const addProject = screen.getByTestId("project-detail-new-project");
-    expect(addProject).toHaveTextContent(enMessages.projectPages.detail.addProject);
+    expect(addProject).toHaveTextContent(detail.addProject);
     expect(addProject.getAttribute("href")).toMatch(/^\/project\/new\//);
+    expect(screen.getByTestId("project-detail-changes-link")).toHaveAttribute("href", "/changes/");
   });
 
   it("is titled with the tab's name and, with one project, offers no door to the list", () => {
@@ -113,7 +125,7 @@ describe("ProjectDetailPage", () => {
     mocks.insightEdges = BASE_EDGES;
     renderPage();
 
-    expect(enMessages.projectPages.detail.topBarProjectsLabel).toBe(enMessages.navRail.projects);
+    expect(detail.topBarProjectsLabel).toBe(enMessages.navRail.projects);
     expect(document.querySelector("[data-page-title]")).toHaveTextContent(enMessages.navRail.projects);
     expect(screen.queryByTestId("project-detail-switch")).toBeNull();
     expect(document.querySelector('a[href="/projects/"]')).toBeNull();
@@ -125,7 +137,7 @@ describe("ProjectDetailPage", () => {
     renderPage({ related: [{ ...baseProject(), slug: "second-project", name: "Second project" }] });
 
     const switcher = screen.getByTestId("project-detail-switch");
-    expect(switcher).toHaveTextContent(enMessages.projectPages.detail.topBarSwitch);
+    expect(switcher).toHaveTextContent(detail.topBarSwitch);
     expect(switcher).toHaveAttribute("href", "/projects/");
   });
 
@@ -135,18 +147,7 @@ describe("ProjectDetailPage", () => {
     mocks.vaultBody = "One paragraph.";
     mocks.handle = { rootPath: "/vault" };
     const start = vi.fn();
-    mocks.agent = {
-      route: "agent",
-      runtime: { id: "claude", label: "Claude" },
-      runtimes: [{ id: "claude", label: "Claude" }],
-      runtimeId: "claude",
-      setRuntimeId: vi.fn(),
-      mcpServers: [],
-      open: false,
-      setOpen: vi.fn(),
-      openingRequest: null,
-      start,
-    };
+    mocks.agent = { ...readyAgent(), start };
     renderPage();
 
     openMoreMenu();
@@ -175,16 +176,14 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByTestId("project-agent-dock-frame")).not.toBeInTheDocument();
   });
 
-  it("says this project's own counts in words on the composition heading line", () => {
+  it("counts this project's own concepts in the legend, beside the keys to the map's marks", () => {
     mocks.insightNodes = [...BASE_NODES, ontologyNode("domain:elsewhere", "domain", ["other"], "Elsewhere")];
     mocks.insightEdges = BASE_EDGES;
-    mocks.canEdit = false;
     renderPage();
 
-    expect(screen.getByTestId("project-detail-composition-counts")).toHaveTextContent(
-      "1 domain · 1 capability · 2 elements · 3 relations",
-    );
-    expect(screen.queryByTestId("project-detail-surface-board")).not.toBeInTheDocument();
+    const counts = ["domains", "capabilities", "elements", "relations"].map((kind) => screen.getByTestId(`project-detail-legend-${kind}`).textContent);
+    expect(counts).toEqual(["Domains1", "Capabilities1", "Elements2", "Relations3"]);
+    expect(screen.getByTestId("project-detail-legend")).toHaveTextContent(detail.legendArea);
   });
 
   it("has one door to the project's own node on the map", () => {
@@ -208,54 +207,24 @@ describe("ProjectDetailPage", () => {
     expect(within(heading).getByRole("button", { name: "ontology-atlas" })).toBeInTheDocument();
   });
 
-  it("counts the folder's sources in one closing line and draws nothing when the folder has none", () => {
+  it("offers the Wiki only when the folder holds sources, and the Harness only when the app can read the folder", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
     const { unmount } = renderPage();
-    expect(screen.queryByTestId("project-detail-library-line")).not.toBeInTheDocument();
-    unmount();
-
-    mocks.vaultManifest = { docs: [], sources: [{ path: "sources/a.md" }, { path: "sources/b.md" }] };
-    renderPage();
-    const line = screen.getByTestId("project-detail-library-line");
-    expect(line).toHaveTextContent("2 sources · 0 wiki pages");
-    expect(within(line).getByRole("link")).toHaveAttribute("href", "/library/");
-  });
-
-  it("links the Harness only when the desktop app can read the folder", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    const { unmount } = renderPage();
+    openMoreMenu();
+    expect(screen.queryByTestId("project-detail-library-link")).not.toBeInTheDocument();
     expect(screen.queryByTestId("project-detail-harness-link")).not.toBeInTheDocument();
     unmount();
 
+    mocks.vaultManifest = { docs: [], sources: [{ path: "sources/a.md" }] };
     mocks.handle = { rootPath: "/vault" };
     renderPage();
+    openMoreMenu();
+    expect(screen.getByTestId("project-detail-library-link")).toHaveAttribute("href", "/library/");
     expect(screen.getByTestId("project-detail-harness-link")).toHaveAttribute("href", "/architecture/");
   });
 
-  it("says the library counts are the folder's when the folder holds more than one project", () => {
-    mocks.insightNodes = [...BASE_NODES, ontologyNode("project:other", "project", [], "Other")];
-    mocks.insightEdges = BASE_EDGES;
-    mocks.vaultManifest = { docs: [], sources: [{ path: "sources/a.md" }] };
-    renderPage();
-
-    expect(screen.getByTestId("project-detail-library-line")).toHaveTextContent(
-      "Sources and wiki pages count the whole folder",
-    );
-  });
-
-  it("drops the folder scope caption and project-type label when the folder holds one project", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    mocks.vaultManifest = { docs: [], sources: [{ path: "sources/a.md" }] };
-    renderPage();
-
-    expect(document.body).not.toHaveTextContent("Sources and wiki pages count the whole folder");
-    expect(document.body).not.toHaveTextContent("Individual project");
-  });
-
-  it("draws every domain as a block of its capabilities, each naming its elements, with the domain and each concept opening on the map", () => {
+  it("draws every domain as a block of capability cells, largest first, and the elements a domain holds alone in one cell", () => {
     mocks.insightNodes = [
       ...BASE_NODES,
       ontologyNode("domain:storage", "domain", [SLUG], "Storage"),
@@ -267,52 +236,110 @@ describe("ProjectDetailPage", () => {
 
     const blocks = screen.getAllByTestId("project-detail-domain-block");
     expect(blocks.map((block) => block.getAttribute("data-domain-id"))).toEqual(["domain:views", "domain:storage"]);
-    expect(screen.queryByRole("listbox")).toBeNull();
-    const storage = blocks[1];
-    expect(within(storage).getByTestId("project-detail-domain-map-link")).toHaveAttribute("href", "/topology/?mode=focus&p=domain%3Astorage");
-    expect(within(storage).getByTestId("project-detail-capability-link")).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Async");
-    const element = within(storage).getByTestId("project-detail-element-link");
-    expect(element).toHaveTextContent("Queue");
-    expect(element).toHaveAttribute("href", "/topology/?mode=focus&p=element%3Aqueue");
+    expect(blocks.map((block) => within(block).getByTestId("project-detail-domain-total").textContent)).toEqual(["3", "2"]);
+    const views = within(blocks[0]).getAllByTestId("project-detail-capability-cell");
+    expect(views.map((cell) => cell.getAttribute("aria-label"))).toEqual([
+      "MCP Server, capability, 1 element",
+      `${detail.noCapability}, 1 element`,
+    ]);
+    expect(within(blocks[1]).getByTestId("project-detail-capability-cell")).toHaveTextContent("SyncQueue");
   });
 
-  it("shows ten capabilities of a domain, then the rest behind one press", () => {
-    const capabilities = Array.from({ length: 14 }, (_, index) =>
-      ontologyNode(`capability:c${index}`, "capability", [SLUG], `Capability ${String(index).padStart(2, "0")}`),
-    );
-    mocks.insightNodes = [ontologyNode("domain:views", "domain", [SLUG], "Views"), ...capabilities];
-    mocks.insightEdges = capabilities.map((capability) => containsEdge("domain:views", capability.id));
+  it("seats a selected capability's inspector beside the map, with its doors out, and clears it by Escape or a second press", () => {
+    mocks.insightNodes = [...BASE_NODES.filter((node) => node.id !== "capability:mcp-server"), { ...ontologyNode("capability:mcp-server", "capability", [SLUG], "MCP Server"), evidenceIds: ["capabilities/mcp-server"] }];
+    mocks.insightEdges = BASE_EDGES;
+    mocks.vaultDocs = [{ slug: "capabilities/mcp-server", title: "MCP Server", frontmatter: { kind: "capability", path: "mcp/src/server.mjs" } }];
     renderPage();
 
-    expect(screen.getAllByTestId("project-detail-capability-link")).toHaveLength(10);
-    fireEvent.click(screen.getByTestId("project-detail-domain-show-more"));
-    expect(screen.getAllByTestId("project-detail-capability-link")).toHaveLength(14);
+    const cell = screen.getAllByTestId("project-detail-capability-cell")[0];
+    fireEvent.click(cell);
+    expect(cell).toHaveAttribute("aria-pressed", "true");
+    const inspector = screen.getByTestId("project-detail-inspector");
+    expect(within(inspector).getByRole("heading", { name: "MCP Server" })).toBeInTheDocument();
+    expect(inspector).toHaveTextContent("mcp/src/server.mjs");
+    expect(within(inspector).getAllByTestId("project-detail-inspector-element").map((row) => row.textContent)).toEqual(["CLI 2"]);
+    expect(within(inspector).getByTestId("project-detail-inspector-map")).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Amcp-server");
+    expect(within(inspector).getByTestId("project-detail-inspector-document").getAttribute("href")).toContain("slug=capabilities%2Fmcp-server");
+    // Other cells step back while one is selected; the lists stay beside it.
+    expect(screen.getAllByTestId("project-detail-capability-cell")[1].className).toContain("opacity-[.42]");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(cell, { key: "Escape" });
+    expect(cell).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(cell);
+    fireEvent.click(cell);
+    expect(cell).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("draws no domain bar and no radial map in the identity", () => {
+  it("folds what is too small to draw into one +N cell whose list leads to each capability", () => {
+    const giantElements = Array.from({ length: 200 }, (_, index) => ontologyNode(`element:g${index}`, "element", [SLUG], `G ${index}`));
+    const tiny = Array.from({ length: 40 }, (_, index) => ontologyNode(`capability:t${index}`, "capability", [SLUG], `Tiny ${String(index).padStart(2, "0")}`));
+    mocks.insightNodes = [
+      ontologyNode("domain:views", "domain", [SLUG], "Views"),
+      ontologyNode("capability:giant", "capability", [SLUG], "Giant"),
+      ...giantElements,
+      ...tiny,
+    ];
+    mocks.insightEdges = [
+      containsEdge("domain:views", "capability:giant"),
+      ...giantElements.map((element) => containsEdge("capability:giant", element.id)),
+      ...tiny.map((capability) => containsEdge("domain:views", capability.id)),
+    ];
+    renderPage();
+
+    const fold = screen.getByTestId("project-detail-fold-cell");
+    const drawn = screen.getAllByTestId("project-detail-capability-cell").length;
+    const hidden = Number(fold.getAttribute("aria-label")!.match(/\d+/)![0]);
+    expect(drawn + hidden, "every capability is drawn or folded").toBe(41);
+    fireEvent.click(fold);
+    const list = screen.getByTestId("project-detail-fold-inspector");
+    const rows = within(list).getAllByTestId("project-detail-fold-row");
+    expect(rows).toHaveLength(hidden);
+    fireEvent.click(rows[0]);
+    expect(screen.getByTestId("project-detail-inspector")).toHaveTextContent(rows[0].textContent!.replace(/\d+$/, ""));
+    // The fold stands for the capability it holds while that one is shown.
+    expect(screen.getByTestId("project-detail-fold-cell")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("clears a selection whose capability left the vault, and keeps one tab stop", async () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
-    mocks.canEdit = false;
-    renderPage();
-    const identity = screen.getByTestId("project-detail-identity");
+    const { rerender } = renderPage();
+    fireEvent.click(screen.getAllByTestId("project-detail-capability-cell")[0]);
+    expect(screen.getByTestId("project-detail-inspector")).toBeInTheDocument();
 
-    /* An absence check passes forever on a wrong selector, so the selector is probed first. */
-    const probe = document.createElement("div");
-    probe.innerHTML = '<svg role="img" aria-label="probe"></svg>';
-    identity.appendChild(probe);
-    expect(identity.querySelector("svg[role='img']")).not.toBeNull();
-    probe.remove();
-
-    expect(identity.querySelector("svg[role='img']")).toBeNull();
-    expect(within(identity).queryByTestId("project-detail-domain-bar")).toBeNull();
+    mocks.insightNodes = BASE_NODES.filter((node) => node.id !== "capability:mcp-server");
+    mocks.insightEdges = BASE_EDGES.filter((edge) => edge.to !== "capability:mcp-server" && edge.from !== "capability:mcp-server");
+    rerender(pageElement());
+    // The inspector leaves on its exit motion.
+    await waitFor(() => expect(screen.queryByTestId("project-detail-inspector")).not.toBeInTheDocument());
+    expect(screen.getAllByTestId("project-detail-capability-cell").filter((cell) => cell.tabIndex === 0)).toHaveLength(1);
+    // Cleared, not hidden: the capability coming back does not reopen it.
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    rerender(pageElement());
+    expect(screen.queryByTestId("project-detail-inspector")).not.toBeInTheDocument();
   });
 
-  it("explains once that nested domains count a concept twice", () => {
+  it("walks the cells with the arrow keys on one tab stop", () => {
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    renderPage();
+
+    const cells = screen.getAllByTestId("project-detail-capability-cell");
+    expect(cells.map((cell) => cell.tabIndex)).toEqual([0, -1]);
+    cells[0].focus();
+    fireEvent.keyDown(cells[0], { key: "ArrowRight" });
+    expect(document.activeElement).toBe(cells[1]);
+    expect(cells.map((cell) => cell.tabIndex)).toEqual([-1, 0]);
+  });
+
+  it("says once, in the counts' tooltip, that nested domains count a concept twice", () => {
     mocks.insightNodes = [...BASE_NODES, ontologyNode("domain:outer", "domain", [SLUG], "Outer")];
     mocks.insightEdges = [containsEdge("domain:outer", "domain:views"), ...BASE_EDGES];
     renderPage();
 
-    expect(screen.getAllByTestId("project-detail-domain-overlap-note")).toHaveLength(1);
+    expect(document.querySelectorAll(`[title="${detail.domainOverlapNote}"]`)).toHaveLength(1);
   });
 
   it("unfolds nothing in place: no tablist, no details, and the hand-off preview is a dialog", async () => {
@@ -324,6 +351,7 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(container.querySelector("details")).toBeNull();
     expect(container.querySelector("[aria-expanded='true']")).toBeNull();
+    openMoreMenu();
     fireEvent.click(screen.getByTestId("project-detail-handoff-preview"));
     const dialog = await screen.findByRole("dialog");
     expect(
@@ -331,36 +359,18 @@ describe("ProjectDetailPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("draws no connection line when nothing connects, even in a folder of several projects", () => {
+  it("names a connected project in the menu only when dependencies point at another known project", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
-    mocks.vaultDocs = [projectDoc("project", SLUG), projectDoc("second", "second")];
-    renderPage();
-
+    const { unmount } = renderPage();
+    openMoreMenu();
     expect(screen.queryByTestId("project-detail-connected")).not.toBeInTheDocument();
-  });
+    unmount();
 
-  it("omits the status segment (no stray dash) when the project has no status field", () => {
-    mocks.insightNodes = [...BASE_NODES, ontologyNode("project:other", "project", [], "Other")];
-    mocks.insightEdges = BASE_EDGES;
-    mocks.canEdit = false;
-    renderPage();
-
-    expect(screen.getByText(/^Individual project · Updated/)).toBeInTheDocument();
-    expect(screen.queryByText(/Individual project\s*·\s*—/)).not.toBeInTheDocument();
-  });
-
-  it("names a connected project in the closing line when dependencies point at another known project", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    mocks.canEdit = false;
     const related = [{ ...baseProject(), slug: "sibling", name: "Sibling Project" }];
     renderPage({ project: { dependencies: ["sibling"] }, related });
-
-    const line = screen.getByTestId("project-detail-connected");
-    expect(within(line).getByRole("link", { name: "Sibling Project" })).toBeInTheDocument();
-    // No decorative arrow on an in-app link.
-    expect(line.textContent).not.toContain("↗");
+    openMoreMenu();
+    expect(screen.getByTestId("project-detail-connected")).toHaveTextContent(`${detail.connectedTitle} · Sibling Project`);
   });
 
   it("offers quick edit in the menu only when the data source mode allows editing", async () => {
@@ -395,88 +405,36 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByTestId("project-detail-readonly-badge")).not.toBeInTheDocument();
   });
 
-  it("says in one line that the project has no domains yet", () => {
+  it("frames a project with no domains and hands building its map to the agent, or copies the instructions", () => {
     mocks.insightNodes = [];
     mocks.insightEdges = [];
-    mocks.canEdit = false;
-    renderPage();
+    const { unmount } = renderPage();
+    const empty = screen.getByTestId("project-detail-composition-empty");
+    expect(empty).toHaveTextContent(detail.domainEmptyTitle);
+    expect(within(empty).getByTestId("project-detail-composition-empty-action")).toHaveAttribute("href", "/topology/?workbench=create");
+    expect(within(empty).getByTestId("project-detail-empty-copy-prompt")).toHaveTextContent(detail.emptyCopyPrompt);
+    expect(screen.queryByTestId("project-detail-stale-legend")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("project-detail-drift")).not.toBeInTheDocument();
+    unmount();
 
-    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-    expect(screen.getByTestId("project-detail-composition-empty")).toHaveTextContent("No domains yet");
+    mocks.handle = { rootPath: "/vault" };
+    const start = vi.fn();
+    mocks.agent = { ...readyAgent(), start };
+    renderPage();
+    fireEvent.click(screen.getByTestId("project-detail-empty-ask-agent"));
+    expect(start).toHaveBeenCalledWith(expect.stringContaining("analyze_repo_structure"), "build");
   });
 
-  it("shows the empty-body hint when neither project.detail nor the vault body is available", () => {
+  it("says the project in one line: its description, or the first sentence of its document when it has none", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
-    mocks.canEdit = false;
-    mocks.vaultBody = null;
-    renderPage();
+    const { unmount } = renderPage();
+    expect(screen.getByTestId("project-detail-description")).toHaveTextContent("A local-first ontology workbench");
+    unmount();
 
-    expect(screen.getByTestId("project-detail-body-empty")).toBeInTheDocument();
-    expect(screen.queryByTestId("project-detail-lead")).not.toBeInTheDocument();
-  });
-
-  it("reads the lead paragraph from the project file when the frontmatter has no detail field", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    mocks.canEdit = false;
-    mocks.vaultBody = "## Real project.md content\n\nThis is the actual markdown body.";
-    renderPage();
-
-    expect(screen.getByTestId("project-detail-lead")).toHaveTextContent("This is the actual markdown body.");
-    expect(screen.queryByTestId("project-detail-body-empty")).not.toBeInTheDocument();
-  });
-
-  it("leads a sectioned body with its first paragraph and lists none of its headings", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    mocks.vaultBody = [
-      "## What it does",
-      "A store.",
-      "",
-      "## How work flows",
-      "1. **Browse.** The [[domains/catalog|catalog]] first.",
-      "",
-      "## Where it is uneven",
-      "- Loyalty is mostly a plan.",
-    ].join("\n");
-    renderPage();
-
-    const lead = screen.getByTestId("project-detail-lead");
-    expect(lead).toHaveTextContent(/^A store\.$/);
-    expect(document.body).not.toHaveTextContent("How work flows");
-    expect(screen.getByTestId("project-detail-body-continue")).toBeInTheDocument();
-  });
-
-  it("starts the lead after the sentence the description already says", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    mocks.vaultBody = "A local-first ontology workbench for one codebase. It keeps meaning in Markdown.";
-    renderPage({ project: { description: "A local-first ontology workbench for one codebase." } });
-
-    expect(screen.getByTestId("project-detail-lead")).toHaveTextContent(/^It keeps meaning in Markdown\.$/);
-  });
-
-  it("shows the first block of a body that starts with a list", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    mocks.vaultBody = "- A storefront that sells one thing\n- Built in the open";
-    renderPage();
-
-    expect(screen.getByTestId("project-detail-lead")).toHaveTextContent("A storefront that sells one thing");
-  });
-
-  it("renders hostile Markdown in the lead as text, without an image, script or script link", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    mocks.vaultBody =
-      "Lead <img src=x onerror=alert(1)> [x](javascript:alert(1)) ![p](https://attacker.example/p.png) end.";
-    renderPage();
-
-    const lead = screen.getByTestId("project-detail-lead");
-    expect(lead.querySelector("img, script")).toBeNull();
-    expect(lead.querySelectorAll("a[href^='javascript:' i]")).toHaveLength(0);
-    expect(lead).toHaveTextContent("<img src=x onerror=alert(1)>");
+    mocks.vaultBody = "## What it does\n\nA store that sells one thing. It ships weekly.";
+    renderPage({ project: { description: "" } });
+    expect(screen.getByTestId("project-detail-description")).toHaveTextContent(/^A store that sells one thing\.$/);
   });
 
   it("asks to lay out an unsectioned body, with the prompt shown before it is copied", async () => {
@@ -486,7 +444,6 @@ describe("ProjectDetailPage", () => {
     mocks.vaultDocs = [projectDoc("project", SLUG)];
     renderPage();
 
-    expect(screen.getByTestId("project-detail-lead")).toHaveTextContent("One paragraph.");
     openMoreMenu();
     fireEvent.click(screen.getByTestId("project-detail-brief-ask"));
     const dialog = await screen.findByRole("dialog");
@@ -496,17 +453,5 @@ describe("ProjectDetailPage", () => {
     expect(preview).toContain("docs/ontology/project.md");
     expect(preview).toContain("expected_mtime");
     expect(preview).toContain("patch_concept");
-  });
-
-  it("prefers the explicit frontmatter detail field over the vault body fallback when both exist", () => {
-    mocks.insightNodes = BASE_NODES;
-    mocks.insightEdges = BASE_EDGES;
-    mocks.canEdit = false;
-    mocks.vaultBody = "Vault body text that should be shadowed.";
-    renderPage({ project: { detail: "Explicit detail field wins." } });
-
-    const lead = screen.getByTestId("project-detail-lead");
-    expect(lead).toHaveTextContent("Explicit detail field wins.");
-    expect(lead).not.toHaveTextContent("Vault body text that should be shadowed.");
   });
 });

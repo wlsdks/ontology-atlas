@@ -79,7 +79,6 @@ export const VOCABULARY = {
     ko: {
       intentional: {
         'metadata.siteName': "the product's name",
-        'vaultSwitch.new.justStartBody': "a path",
         'projectPages.detail.documentTitleSuffix': "the product's name",
         'architecture.patternLabels.feature-sliced-design': "the architecture pattern's own name",
         'footer.license': "the licence's own name",

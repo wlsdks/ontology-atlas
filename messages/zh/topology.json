@@ -212,11 +212,11 @@
     "switchToMyDataTooltip": "打开本体文件夹：地图会显示其中的概念（⌘O）",
     "changeAnnouncement": "已更新 {count} 个概念",
     "close": "关闭",
-    "replayGrowthTooltip": "按创建顺序回放",
     "shortcutsTooltip": "键盘快捷键 (?)",
     "spotlightWindowSummary": "近 {days} 天 · {count}",
     "documentsLabel": "以文档查看",
-    "documentsTooltip": "以列表和正文打开概念文档"
+    "commandBarAriaLabel": "地图工具",
+    "activityGroupAriaLabel": "智能体活动"
   },
   "empty": {
     "noMatchesTitle": "没有匹配的概念",

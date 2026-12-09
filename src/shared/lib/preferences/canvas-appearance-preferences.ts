@@ -83,6 +83,14 @@ export function writeGlyphSet(value: GlyphSet): void {
   notifyPreferenceChange();
 }
 
+export function resetCanvasBackground(): void {
+  writeCanvasBackground(DEFAULT_CANVAS_BACKGROUND);
+}
+
+export function resetGlyphSet(): void {
+  writeGlyphSet(DEFAULT_GLYPH_SET);
+}
+
 export function useCanvasBackground(): CanvasBackground {
   const getSnapshot = useCallback(() => readCanvasBackground(), []);
   const getServerSnapshot = useCallback(() => DEFAULT_CANVAS_BACKGROUND, []);
@@ -101,9 +109,9 @@ export function useGlyphSet(): GlyphSet {
  */
 const FRAME_METER_KEY = "atlas.appearance.frameMeter";
 
-const DEFAULT_FRAME_METER = false;
+export const DEFAULT_FRAME_METER = false;
 
-function readFrameMeter(): boolean {
+export function readFrameMeter(): boolean {
   if (typeof window === "undefined") return DEFAULT_FRAME_METER;
   try {
     return window.localStorage.getItem(FRAME_METER_KEY) === "on";
@@ -120,6 +128,10 @@ export function writeFrameMeter(value: boolean): void {
     // Storage blocked; the event still updates this session.
   }
   notifyPreferenceChange();
+}
+
+export function resetFrameMeter(): void {
+  writeFrameMeter(DEFAULT_FRAME_METER);
 }
 
 export function useFrameMeter(): boolean {

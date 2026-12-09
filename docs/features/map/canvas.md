@@ -175,8 +175,28 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   instead of offering actions: "drawing the first map" on an empty folder,
   "filling in the map" on one with concepts but no relations yet.
 - **Filter active** → bottom-left "filter · N / TOTAL" badge
-- **Four map views, chosen in one picker** — the current-view chip in the top tool
-  lane opens **Flat** (the ordinary 2D map, default), **Hex board**, **3D**, and
+- **The chrome is one surface per job** (2026-12-09) → the map's floating chrome
+  was 13 equally bordered 36 px boxes for six jobs, three of them bare icons to
+  guess. It is now three groups (`ChromeGroup`), each one border holding named
+  segments, plus one fact drawn as ink:
+  - the **command bar** at the free map's top left (`map-command-bar`): the
+    folder (or **Open ontology folder ⌘O** before one is open; hidden below
+    `lg`), **Search ⌘K**, **View**, which also holds the concept sets, layout
+    (Auto-arrange, Replay) and the Documents door, and **Recent**, the
+    recent-changes lens with its count while on. Realm, path and walked-trail
+    chips follow the bar;
+  - the **code-analysis fact** after it, tertiary ink with the share in
+    secondary ink. It yields full, then short, then hidden when it no longer
+    fits beside the activity group, and then appears under the folder name in
+    the folder popover;
+  - the **activity group** at the top right (`map-activity-group`): **Agent**,
+    the live status (who, step, elapsed; dot and step below `xl`) and the
+    notifications bell with its count;
+  - the **camera group** at the bottom right (`map-camera-group`) beside the
+    concept count: **Fit 0** and **Shortcuts ?**.
+  No new keys; ⌘K, ⌘O, 0 and ? keep their jobs and their segments teach them.
+- **Four map views, chosen in one picker** — the **View** segment of the command bar
+  (`View Flat`) opens the View menu, whose first section lists **Flat** (the ordinary 2D map, default), **Hex board**, **3D**, and
   **Neural**. The **Hex board** gives every capability one hexagonal tile: a domain is a
   contiguous region of tiles around its title tile, the project sits at the centre
   with the folder's concept count (the map INDEX's rule),
@@ -267,11 +287,11 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   again. A view switch that arrives in 3D does not replay it, the first input
   settles it, and reduced motion draws the tree grown and lands every flight at
   once. At rest the tree draws no frame.
-- **Growth replay** — the play tile on the right rail shows the ontology
-  appearing in containment order: the project, then each domain followed by its
-  capabilities and their elements. It is offered on the Flat map and the 3D
-  tree, the two views that draw a concept's appear ramp; Hex and Neural do not
-  show it. On the Flat map the replay covers every mark
+- **Growth replay** — the View menu's **Replay how it was built** row shows the
+  ontology appearing in containment order: the project, then each domain followed
+  by its capabilities and their elements. It runs on the Flat map and the 3D
+  tree, the two views that draw a concept's appear ramp; in Hex and Neural the
+  row is disabled and says so. On the Flat map the replay covers every mark
   the map is drawing, so an opened star's elements take part. The map first
   leaves over 320 ms, then grows; a second press, Escape or a press on the
   canvas stops it, the tile rests at once and every mark not yet shown rises

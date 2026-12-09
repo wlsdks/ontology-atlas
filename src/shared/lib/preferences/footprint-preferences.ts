@@ -100,7 +100,7 @@ export function applyFootprintPreset(
   return resolveFootprint({ ...current, ...FOOTPRINT_PRESETS[preset] });
 }
 
-function readFootprint(): FootprintPreference {
+export function readFootprint(): FootprintPreference {
   if (typeof window === "undefined") return DEFAULT_FOOTPRINT;
   try {
     const saved = window.localStorage.getItem(FOOTPRINT_KEY);
@@ -118,6 +118,19 @@ export function writeFootprint(value: FootprintPreference): void {
     // Storage blocked; the event still updates this session.
   }
   notifyPreferenceChange();
+}
+
+/** Whether any of `fields` differs from {@link DEFAULT_FOOTPRINT}. */
+export function footprintFieldsChanged(fields: readonly (keyof FootprintPreference)[]): boolean {
+  const current = readFootprint();
+  return fields.some((field) => current[field] !== DEFAULT_FOOTPRINT[field]);
+}
+
+/** Puts `fields` back to {@link DEFAULT_FOOTPRINT} and keeps the others as stored. */
+export function resetFootprintFields(fields: readonly (keyof FootprintPreference)[]): void {
+  const next: FootprintPreference = { ...readFootprint() };
+  for (const field of fields) Object.assign(next, { [field]: DEFAULT_FOOTPRINT[field] });
+  writeFootprint(next);
 }
 
 const footprintSnapshot = createStoredSnapshot(FOOTPRINT_KEY, DEFAULT_FOOTPRINT, readFootprint);

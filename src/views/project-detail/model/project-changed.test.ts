@@ -30,7 +30,7 @@ describe("buildProjectChanged", () => {
     expect([...result.changedIds]).toEqual(["capability:pay", `project:${SLUG}`]);
   });
 
-  it("shows the three newest, ties by the display name, and counts the rest", () => {
+  it("orders the changes newest first, ties by the display name", () => {
     const nodes = ["a", "b", "c", "d"].map((s) => node(`capability:${s}`, s.toUpperCase()));
     nodes[3] = node("capability:d", "D", [SLUG], "Aardvark");
     const lens = [
@@ -40,12 +40,12 @@ describe("buildProjectChanged", () => {
       { id: "capability:d", agoDays: 1 },
     ];
     const result = buildProjectChanged(lens, nodes, SLUG);
-    expect(result.visible.map((r) => r.name)).toEqual(["B", "Aardvark", "C"]);
+    expect(result.rows.map((r) => r.name)).toEqual(["B", "Aardvark", "C", "A"]);
     expect(result.total).toBe(4);
   });
 
   it("ignores a lens row whose concept is no longer in the folder", () => {
     const result = buildProjectChanged([{ id: "capability:deleted", agoDays: 0 }], [], SLUG);
-    expect(result).toMatchObject({ visible: [], total: 0 });
+    expect(result).toMatchObject({ rows: [], total: 0 });
   });
 });

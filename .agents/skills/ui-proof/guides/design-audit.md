@@ -36,7 +36,9 @@ horizontal overflow, controls `elementFromPoint` cannot reach, overlapping
 controls, targets under 44px at 768px and below, type, leading, radius and
 shadow values off the ramps it reads from `app/styles`, WCAG 1.4.3 contrast with
 alpha composited, repeated sets of unequal height, and scroll containers with no
-end gap. Exit 1 means overflow, occlusion, contrast or scroll-end findings to
+end gap. A parent whose children differ in height by design (a treemap, where
+area is data) names the reason in `data-ui-audit-unequal="<reason>"`, and the
+regularity check skips its children. Exit 1 means overflow, occlusion, contrast or scroll-end findings to
 fix. Do not hand-write probes for these; extend the script when a check is
 missing.
 
