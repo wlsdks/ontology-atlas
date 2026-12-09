@@ -56,6 +56,20 @@
       animation: none;
     }
   }
+
+  /*
+   * The launch cover lifts the same way, within `--motion-base`: its named wait leaves over the first
+   * half, then the bare canvas over the second, so the wait never dissolves into the arrived screen.
+   */
+  .launch-cover-out {
+    animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) calc(var(--motion-base) / 2) both;
+    pointer-events: none;
+  }
+
+  .launch-cover-out > [data-launch-wait] {
+    animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) both;
+  }
+
   /* Route loading subtitle — most entries finish within 400ms, so we stay silent before that.
      Rendering immediately causes subtitles to flash on every normal entry, which is worse
      than the blank screen we aimed to fix.

@@ -8,7 +8,7 @@ import { MOTION } from "@/shared/motion/tokens";
 import { msUntilCoverLifts, msUntilWaitShows } from "./cold-start-cover";
 import { VaultOpeningStage, vaultOpeningWords } from "./VaultOpeningStage";
 
-/** The wait enters on `map-overlay-in` and the cover leaves on `map-overlay-out`, both within `--motion-base`. */
+/** The wait enters on `map-overlay-in` and the cover leaves on `launch-cover-out`, both within `--motion-base`. */
 const MOTION_BASE_MS = MOTION.base.duration * 1000;
 
 /** A stand-in for a screen that has not arrived; the static boot frame's own is not one of them. */
@@ -69,11 +69,15 @@ function LaunchCover({ pathname }: { pathname: string }) {
       data-cold-start-wait={wait ? "shown" : "none"}
       aria-busy={up}
       inert={!up}
-      className={cn("fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-canvas)]", up ? null : "map-overlay-out")}
+      className={cn("fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-canvas)]", up ? null : "launch-cover-out")}
     >
       {/* The rail's top cell, the window's grip, is under the cover. */}
       <div aria-hidden data-tauri-drag-region="" className="h-[var(--app-title-bar-height)]" />
-      {wait ? <VaultOpeningStage name={name} map={wait.map} delayed={false} /> : null}
+      {wait ? (
+        <div data-launch-wait="">
+          <VaultOpeningStage name={name} map={wait.map} delayed={false} />
+        </div>
+      ) : null}
     </div>
   );
 }

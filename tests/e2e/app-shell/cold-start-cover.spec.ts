@@ -16,6 +16,8 @@ type LaunchFrame = {
   bootWords: string;
   coverWords: string;
   wait: string | null;
+  waitOpacity: number;
+  coverOpacity: number;
   leaving: boolean;
   door: boolean;
   map: boolean;
@@ -47,7 +49,9 @@ async function recordLaunches(page: Page): Promise<void> {
         bootWords: words(document.getElementById('boot')),
         coverWords: words(cover),
         wait: cover?.getAttribute('data-cold-start-wait') ?? null,
-        leaving: cover?.classList.contains('map-overlay-out') ?? false,
+        waitOpacity: Number(cover?.querySelector('[data-launch-wait]') ? getComputedStyle(cover.querySelector('[data-launch-wait]')!).opacity : 0),
+        coverOpacity: cover ? Number(getComputedStyle(cover).opacity) : 0,
+        leaving: cover?.classList.contains('launch-cover-out') ?? false,
         door: document.querySelector('[data-testid="door-pane"]') !== null,
         map: document.querySelector('[data-testid="topology-map-surface"]') !== null,
       };
@@ -105,6 +109,7 @@ test('a launch that reopens a folder shows one wait, long enough to read, then t
   expect(shown, 'the cover never named the wait').toBeGreaterThanOrEqual(0);
   expect(frames.slice(shown, leaving).every((frame) => frame.wait === 'shown' && frame.coverWords !== ''), 'the wait went away before the cover lifted').toBe(true);
   // Observed on animation frames, so the lift can read up to one frame early against the timer.
+  expect(frames.filter((frame) => frame.waitOpacity > 0 && frame.coverOpacity < 1), 'the wait dissolved into the arrived screen').toEqual([]);
   const heldMs = frames[leaving]!.t - frames[shown]!.t;
   expect(heldMs, 'the wait left before it could be read').toBeGreaterThanOrEqual(MOTION.base.duration * 1000 + COLD_START_WAIT_HOLD_MS - 1000 / 60);
 });
