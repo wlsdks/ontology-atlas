@@ -7,7 +7,7 @@ import { OntologyMapKindGlyph } from '@/shared/ui';
 
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
 import { labelOf, type ConceptLabel } from '../model/concept-labels';
-import { unknownKey, type ConceptUnknowns } from '../model/unknown-figures';
+import { unknownKey, type ListBlock, type UnknownFigure } from '../model/unknown-figures';
 import { adjacentKey, type UnknownsListIndex } from '../model/unknowns-list-index';
 
 /**
@@ -27,10 +27,18 @@ function renderedOption(list: HTMLElement | null, key: string): HTMLElement | nu
   return option && list?.contains(option) ? option : null;
 }
 
+const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
+
+/** The DOM id of a section's heading, so a figure's step can bring its section into view. */
+export function sectionHeadingId(figure: UnknownFigure): string {
+  return `unknowns-section-${figure}`;
+}
+
 /**
- * One figure's rows under each concept's title. One tab stop: the list holds focus and Up and Down
- * move the selection, which the detail beside it follows. Only the concept groups in view are in
- * the DOM (`useWindowedRows`, one group per windowed row); a selection outside them is scrolled in.
+ * Every row, a section per figure and each concept's rows under its title. One tab stop: the list
+ * holds focus and Up and Down move the selection across sections, which the detail beside it
+ * follows. Only the concept blocks in view are in the DOM (`useWindowedRows`, one block per
+ * windowed row); a selection outside them is scrolled in.
  */
 export function UnknownsList({
   groups,
@@ -40,7 +48,7 @@ export function UnknownsList({
   selectedKey,
   onSelect,
 }: {
-  groups: readonly ConceptUnknowns[];
+  groups: readonly ListBlock[];
   index: UnknownsListIndex;
   labels: ReadonlyMap<string, ConceptLabel>;
   label: string;
@@ -108,16 +116,27 @@ export function UnknownsList({
       {groups.slice(range.start, range.end).map((group, offset) => {
         const concept = labelOf(labels, group.slug);
         return (
+          <div key={`${group.figure}:${group.slug}`} data-row-index={range.start + offset} className="flex min-w-0 flex-col gap-1">
+          {group.section ? (
+            <p
+              id={sectionHeadingId(group.figure)}
+              data-testid="unknowns-section"
+              data-figure={group.figure}
+              className={cn('flex min-w-0 items-baseline gap-2 px-2 pb-1', range.start + offset > 0 && 'mt-4 border-t border-[color:var(--color-overlay-2)] pt-4')}
+            >
+              <span className="text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(FIGURE_LABEL[group.figure])}</span>
+              <span className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('lineCount', { rows: group.section.rows, concepts: group.section.concepts })}</span>
+            </p>
+          ) : null}
           <div
-            key={group.slug}
-            data-row-index={range.start + offset}
             role="group"
             aria-label={concept.title}
             className="flex min-w-0 flex-col gap-1"
           >
-            <p className="sticky top-15 z-10 flex min-w-0 items-center gap-1.5 bg-[color:var(--color-canvas)] px-2 py-1 text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">
+            <p className="sticky top-15 z-10 flex min-w-0 items-center gap-1.5 bg-[color:var(--color-canvas)] px-2 py-1 text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)] @[44rem]/unknowns:top-0">
               {concept.kind ? <OntologyMapKindGlyph kind={concept.kind} size={12} className="flex-none" /> : null}
               <span className="min-w-0 truncate">{concept.title}</span>
+              <span data-testid="unknowns-group-count" className="ml-auto flex-none tabular-nums font-normal text-[color:var(--color-text-tertiary)]">{group.rows.length}</span>
             </p>
             {group.rows.map((row) => {
               const key = unknownKey(row);
@@ -144,6 +163,7 @@ export function UnknownsList({
                 </div>
               );
             })}
+          </div>
           </div>
         );
       })}

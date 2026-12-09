@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { installBriefingRuntime, openOriginals } from './change-briefing-fixture';
+import { mountDesktopVault } from '../desktop-rail-arrival-harness';
+import { installBriefingRuntime, openOriginals, startInBriefingMode } from './change-briefing-fixture';
 
 test('unconnected desktop keeps Library reachable and repository cancellation returns focus', async ({ page }) => {
   await installBriefingRuntime(page);
@@ -33,4 +34,31 @@ test('unconnected desktop keeps Library reachable and repository cancellation re
   await expect(page.getByTestId('change-digest')).toBeVisible();
   await openOriginals(page);
   await expect(page.getByTestId('briefing-prs')).toBeVisible();
+});
+
+test('opens on the story of the period and leads from a touched concept to its changes, the map and its document', async ({ page }) => {
+  await startInBriefingMode(page, 'digest');
+  await installBriefingRuntime(page);
+  await mountDesktopVault(page);
+  await page.goto('/en/changes/?guides=off');
+  const story = page.getByTestId('change-digest-story');
+  await expect(story).toContainText('4 changes touched code behind 결제 승인 on the map.');
+  await expect(story).toContainText('29 changes touched only code no concept records.');
+  await expect(page.getByTestId('change-digest-headline').getByTestId('change-digest-kinds').locator('[data-digest-kind="fix"]')).toHaveText(/^Fixes\s*23\s*fix$/);
+
+  const reach = page.getByTestId('change-digest-map-reach');
+  const card = reach.locator('[data-reach-concept]');
+  await expect(card).toHaveCount(1);
+  await expect(card.getByRole('link', { name: 'Open the document of 결제 승인', exact: true })).toHaveAttribute('href', /\/docs\/\?slug=/);
+  const change = card.getByRole('button', { name: 'Open this change: keep the camera steady on step 4', exact: true });
+  await change.click();
+  const row = page.locator('[data-digest-list="label:map"] [aria-pressed="true"]');
+  await expect(row).toBeFocused();
+  await expect(page.getByTestId('change-detail')).toContainText('keep the camera steady on step 4');
+
+  await reach.locator('[data-reach-off-map]').getByRole('button', { name: 'See every change', exact: true }).click();
+  await expect(page.getByTestId('change-digest-groups').getByRole('option', { name: 'map: 18 changes', exact: true })).toBeFocused();
+
+  await card.getByRole('link', { name: 'Show 결제 승인 on the map', exact: true }).click();
+  await expect(page).toHaveURL(/\/topology\/\?p=/);
 });

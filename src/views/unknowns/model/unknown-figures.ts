@@ -39,3 +39,25 @@ export function figureGroups(rows: readonly RecordedUnknown[], figure: UnknownFi
 export function arrivalFigure(rows: readonly RecordedUnknown[]): UnknownFigure {
   return rows.some((row) => figureOf(row.state) === 'forYou') ? 'forYou' : 'unread';
 }
+
+/** The list's sections in reading order: what a person decides, what needs a run, then what no one has read. */
+const LIST_FIGURE_ORDER: readonly UnknownFigure[] = ['forYou', 'needsRun', 'unread'];
+
+/** One concept's rows in one section; the section's first concept carries the section's totals. */
+export interface ListBlock extends ConceptUnknowns {
+  figure: UnknownFigure;
+  section: { rows: number; concepts: number } | null;
+}
+
+/** Every row in one list, a section per figure in `LIST_FIGURE_ORDER`, by concept within each; O(rows). */
+export function listBlocks(rows: readonly RecordedUnknown[]): ListBlock[] {
+  return LIST_FIGURE_ORDER.flatMap((figure) => {
+    const groups = figureGroups(rows, figure);
+    const total = groups.reduce((sum, group) => sum + group.rows.length, 0);
+    return groups.map((group, order): ListBlock => ({
+      ...group,
+      figure,
+      section: order === 0 ? { rows: total, concepts: groups.length } : null,
+    }));
+  });
+}

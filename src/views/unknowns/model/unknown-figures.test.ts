@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 
-import { arrivalFigure, figureCounts, figureGroups } from './unknown-figures';
+import { arrivalFigure, figureCounts, figureGroups, listBlocks } from './unknown-figures';
 
 const row = (slug: string, line: number | null, state: RecordedUnknown['state'], statement = `${slug} ${line}`): RecordedUnknown =>
   ({ slug, line, state, statement, paths: [] });
@@ -40,5 +40,17 @@ describe('arrivalFigure', () => {
     expect(arrivalFigure(ROWS)).toBe('forYou');
     expect(arrivalFigure(ROWS.filter((r) => r.state !== 'question' && r.state !== 'raised'))).toBe('unread');
     expect(arrivalFigure([])).toBe('unread');
+  });
+});
+
+describe('listBlocks', () => {
+  it('lists For you, then Needs a run, then Not read yet, a concept per block, each section opening with its totals', () => {
+    expect(listBlocks(ROWS).map((block) => [block.figure, block.slug, block.rows.length, block.section])).toEqual([
+      ['forYou', 'capabilities/a', 2, { rows: 2, concepts: 1 }],
+      ['needsRun', 'capabilities/b', 1, { rows: 1, concepts: 1 }],
+      ['unread', 'capabilities/a', 1, { rows: 3, concepts: 3 }],
+      ['unread', 'capabilities/b', 1, null],
+      ['unread', 'domains/c', 1, null],
+    ]);
   });
 });

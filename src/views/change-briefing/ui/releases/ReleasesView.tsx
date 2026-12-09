@@ -36,6 +36,7 @@ interface ReleasesViewProps {
   selection: DigestSelection;
   onSelection: (next: DigestSelection) => void;
   conceptTitle: (id: string) => string;
+  conceptDomain: (id: string) => string | null;
   formatTime: (committedAt: string) => string;
   pullUrl: (number: number) => string | null;
   onOpen: (commit: BriefingCommit) => void;
@@ -133,7 +134,7 @@ function spanRange(data: ChangeBriefing) {
   return briefingRange('custom', '', localDate(new Date(Math.min(...times))), localDate(new Date(Math.max(...times))));
 }
 
-function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts, selection, onSelection, conceptTitle, formatTime, pullUrl, onOpen }: Omit<ReleasesViewProps, 'onChooseRepository'> & { branch: string; formatDate: (epoch: number) => string }) {
+function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts, selection, onSelection, conceptTitle, conceptDomain, formatTime, pullUrl, onOpen }: Omit<ReleasesViewProps, 'onChooseRepository'> & { branch: string; formatDate: (epoch: number) => string }) {
   const t = useTranslations('releases');
   const briefing = useTranslations('changeBriefing');
   const selected = reading.selected;
@@ -172,7 +173,7 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
     {!reading.spanLoading && readable && digest && range && <div key={data.snapshot} className="motion-release-swap space-y-4">
       {truncated && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{t('partial.size', { count: data.commits.length })}</p>}
       <ChangeDigest digest={digest} range={range} unit={timelineUnit('custom', range)} selection={selection} onSelection={onSelection} partialCount={null}
-        conceptTitle={conceptTitle} formatTime={formatTime} pullUrl={pullUrl} onOpen={onOpen}
+        conceptTitle={conceptTitle} conceptDomain={conceptDomain} mapless={!showConcepts} formatTime={formatTime} pullUrl={pullUrl} onOpen={onOpen}
         afterHeadline={showConcepts ? <ReleaseConcepts groups={groups} /> : null} />
     </div>}
     <section aria-label={briefing('readBasis')} className="space-y-1 border-t border-[color:var(--color-border-soft)] pt-4 text-label text-[color:var(--color-text-tertiary)]">
