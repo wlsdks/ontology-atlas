@@ -7,6 +7,7 @@ import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference
 
 import { settingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import { tableName } from './value-names';
 
 export const LIBRARY_CATALOG: readonly SettingsCatalogEntry[] = [
   {
@@ -20,5 +21,6 @@ export const LIBRARY_CATALOG: readonly SettingsCatalogEntry[] = [
       reset: forgetCompileBrain,
       subscribe: subscribeToPreferenceChange,
     }),
+    valueName: tableName({ agent: 'settingsGathered.library.brainAgent', local: 'settingsGathered.library.brainLocal' }),
   },
 ];

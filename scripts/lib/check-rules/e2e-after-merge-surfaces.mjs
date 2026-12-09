@@ -32,10 +32,12 @@ export const rules = [
   },
   {
     order: 5212,
-    command: 'pnpm exec playwright test tests/e2e/git/git-workbench-stacked-floor.spec.ts',
-    reason: 'the stacked Git reader at the window floor changed',
+    command: 'pnpm exec playwright test tests/e2e/git/git-workbench-stacked-floor.spec.ts tests/e2e/git/git-track-geometry.spec.ts',
+    reason: 'the Git workbench at the window floor or its sync track changed',
     matches: [
-      /^src\/widgets\/atlas-git-panel\/ui\/(AtlasGitPanel|DesktopBody|StepList|ActionDock|remote-controls|setup-panels)\.tsx$/,
+      /^src\/widgets\/atlas-git-panel\/ui\/(AtlasGitPanel|DesktopBody|GitWorkbench|StepList|PullScopePane|PendingDocumentPane|remote-controls|setup-panels)\.tsx$/,
+      /^src\/widgets\/atlas-git-panel\/ui\/sync-track\/[^/]+\.tsx$/,
+      /^src\/widgets\/atlas-git-panel\/model\/track-model\.ts$/,
       /^src\/widgets\/atlas-git-panel\/ui\/CommitDetail\.tsx$/,
       /^src\/widgets\/atlas-git-panel\/ui\/commit-detail\/[^/]+\.tsx$/,
     ],

@@ -2,7 +2,6 @@ import { forwardRef, type KeyboardEvent } from "react";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import type { TileLayout, TileMode } from "../../model/composition-layout";
-import { RecentRing } from "./RecentRing";
 import { StaleFold } from "./StaleFold";
 
 export interface TileState {
@@ -18,8 +17,8 @@ export interface TileState {
 /**
  * One concept, one tile of one size, so counting tiles counts concepts: its kind glyph and name,
  * then in tile mode one line of fact (a drift, a missing definition, a path, a date or a count).
- * A dashed teal ring round the glyph marks a recent change; a corner fold marks code changed after
- * its document. Pressing it selects its capability beside the map.
+ * One mark at most: a corner fold where its code changed after its document. What changed lately
+ * is the side column's list, not a second mark here. Pressing it selects its capability beside the map.
  */
 export const ConceptTile = forwardRef<
   HTMLButtonElement,
@@ -71,12 +70,8 @@ export const ConceptTile = forwardRef<
       )}
     >
       <span className="flex min-w-0 items-center gap-1.5 text-body leading-body">
-        {/* An element's place under its capability says its kind; its glyph comes only to wear the recent ring. */}
-        {capability || state.recent ? (
-          <RecentRing on={state.recent}>
-            <OntologyMapKindGlyph kind={tile.role} size={capability ? 12 : 10} tone={state.recent ? "recent" : undefined} />
-          </RecentRing>
-        ) : null}
+        {/* An element's place under its capability says its kind, so only a capability wears a glyph. */}
+        {capability ? <OntologyMapKindGlyph kind="capability" size={12} /> : null}
         <span
           className={cn(
             "min-w-0 truncate",

@@ -5,7 +5,7 @@ import type { AgentClientId } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
 import { InfoHint } from '@/shared/ui';
 
-import { primaryActionOf, reachCount, type AgentRow } from '../model/agent-paths';
+import { reachCount, rowPrimaryOf, type AgentRow } from '../model/agent-paths';
 import type { ConnectFeedback } from '../model/use-folder-mcp';
 import { AgentPathRow, ROW_GRID } from './AgentPathRow';
 import { AgentWires } from './AgentWires';
@@ -44,7 +44,6 @@ export function AgentsBoard({
   const tConnect = useTranslations('agentConnect');
   const rowsRef = useRef<HTMLUListElement>(null);
   const tileRef = useRef<HTMLSpanElement>(null);
-  const primary = primaryActionOf(rows);
   /*
    * Starting a chat links the person's credential files into the app's data folder
    * (`link_credentials`, `src-tauri/src/acp/isolation.rs`); said where a chat can start
@@ -84,7 +83,7 @@ export function AgentsBoard({
             <AgentPathRow
               key={row.id}
               row={row}
-              primaryLane={primary?.rowId === row.id ? primary.lane : null}
+              primaryLane={rowPrimaryOf(row)}
               mcpFeedback={(row.client && feedback[row.client.id]) || 'idle'}
               onOpenChat={onOpenChat}
               onConnect={() => row.client && onConnect(row.client.id)}

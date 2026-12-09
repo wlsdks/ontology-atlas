@@ -1,11 +1,14 @@
 {
   "changed": "変更済み",
   "resetRow": "{setting}を既定値に戻す",
-  "changedOnly": "変更したものだけ",
-  "changedResults": "変更した設定",
   "changedEmpty": "すべての設定が既定値です。",
   "changedEmptyQuery": "「{query}」に一致する変更した設定はありません。",
   "resetAll": "変更した設定をすべて戻す",
   "resetAllArmed": "もう一度押すと戻します",
-  "resetAllCaption": "ここに並ぶ設定だけを既定値に戻し、オントロジーフォルダ、キー、許可はそのまま残します。"
+  "resetAllCaption": "ここに並ぶ設定だけを既定値に戻し、オントロジーフォルダ、キー、許可はそのまま残します。",
+  "changedHeading": "変更",
+  "changedDefault": "既定",
+  "changedValueAria": "元は{from}、今は{to}",
+  "rowReset": "戻す",
+  "sectionChanged": "変更した設定あり"
 }

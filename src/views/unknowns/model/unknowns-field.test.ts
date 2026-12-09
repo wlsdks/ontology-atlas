@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 
 import type { DomainEntry } from './concept-domains';
-import { CLUSTER_DOTS, ROW_DOTS, unknownsField } from './unknowns-field';
+import { CLUSTER_DOTS, NAMED_CLUSTERS_MAX, namesClusters, ROW_DOTS, unknownsField } from './unknowns-field';
 
 const row = (slug: string, line: number, state: RecordedUnknown['state'] = 'unread'): RecordedUnknown =>
   ({ slug, line, statement: `${slug}:${line}`, state, paths: [] });
@@ -59,5 +59,12 @@ describe('unknownsField', () => {
     expect(drawn).toBe(ROW_DOTS);
     const counted = loose!.clusters.reduce((sum, cluster) => sum + cluster.rows.length, 0);
     expect(counted + loose!.moreLines).toBe(5000);
+  });
+
+  it('names its concepts only while few enough share the field', () => {
+    const concepts = (count: number) => Array.from({ length: count }, (_, n) => row(`capabilities/c${n}`, 1));
+    const empty = { order: [], domainOf: new Map() };
+    expect(namesClusters(unknownsField(concepts(NAMED_CLUSTERS_MAX), empty))).toBe(true);
+    expect(namesClusters(unknownsField(concepts(NAMED_CLUSTERS_MAX + 1), empty))).toBe(false);
   });
 });

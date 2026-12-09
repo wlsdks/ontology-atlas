@@ -20,12 +20,15 @@ import { cn } from '@/shared/lib/cn';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
-import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
+import { binFirstRows, type BinFirstRow } from '../model/bin-first-rows';
 import { conceptDomains, type DomainEntry } from '../model/concept-domains';
 import { conceptLabels, labelOf } from '../model/concept-labels';
 import { conceptSiblings } from '../model/concept-summary';
@@ -41,10 +44,10 @@ import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail, type UnreadPlace } from './UnknownDetail';
 import { UnknownsAgentDock } from './UnknownsAgentDock';
-import type { FieldDots } from './UnknownsField';
+import { dotCounts, type FieldDots } from '../model/field-dots';
 import { sectionHeadingId, UnknownsList } from './UnknownsList';
+import type { BinItem } from './OutcomeBin';
 import { UnknownsPipeline } from './UnknownsPipeline';
-import { StateMark } from './state-marks';
 import styles from './unknowns-pipeline.module.css';
 
 const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
@@ -55,6 +58,18 @@ function UnknownsArtwork() {
     <div className="flex aspect-[2/1] items-center justify-center text-[color:var(--color-text-tertiary)]">
       <CircleHelp size={96} strokeWidth={1.25} aria-hidden />
     </div>
+  );
+}
+
+/** What a concept document writes for a line to arrive here: its heading and one item, as code. */
+function UncertaintySample({ line }: { line: string }) {
+  return (
+    <pre data-testid="unknowns-empty-sample" className="overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4 py-3 text-left font-mono text-label leading-label whitespace-pre-wrap text-[color:var(--color-text-secondary)]">
+      <span className="text-[color:var(--color-text-primary)]">## Uncertainty</span>
+      {'\n\n'}
+      <span className="text-[color:var(--color-text-tertiary)]">- </span>
+      <span className="font-sans">{line}</span>
+    </pre>
   );
 }
 
@@ -344,24 +359,28 @@ export function UnknownsPage() {
     ? { done: settleProgress(shownInFlight, activeTurn?.written ?? []), total: shownInFlight.length, concepts: new Set(shownInFlight.map((row) => row.slug)).size }
     : null;
   const freshKeys = useMemo(() => new Set((shownDifference?.fresh ?? []).map(statementKey)), [shownDifference]);
-  const freshCounts = { forYou: 0, needsRun: 0 };
-  for (const row of rows) {
-    if (!freshKeys.has(statementKey(row))) continue;
-    const rowFigure = figureOf(row.state);
-    if (rowFigure !== 'unread') freshCounts[rowFigure] += 1;
-  }
+  const binRows = useMemo(() => binFirstRows(blocks, freshKeys), [blocks, freshKeys]);
+  const binItem = (first: BinFirstRow | null): BinItem | null =>
+    first
+      ? {
+          concept: labelOf(labels, first.row.slug).title,
+          statement: first.row.state === 'raised' ? t('reservedDocument') : first.row.statement,
+          fresh: first.fresh,
+        }
+      : null;
   const batchShown = !shownDifference && !shownInFlight;
   const dots = useMemo<FieldDots>(
     () => ({ batch: batchShown ? batchKeys : null, flying: inFlightKeys, aside: setAside }),
     [batchShown, batchKeys, inFlightKeys, setAside],
   );
+  const keyCounts = useMemo(() => dotCounts(rows, dots), [rows, dots]);
   const unreadable = answer && answer.documentsUnreadable > 0 ? (
     <p data-testid="unknowns-unreadable" className="flex items-center gap-1.5 text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">
       <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
       {t('unreadable', { count: answer.documentsUnreadable })}
     </p>
   ) : null;
-  const showsPipeline = state === 'rows' || state === 'empty';
+  const showsPipeline = hasRows;
 
   return (
     <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
@@ -386,7 +405,7 @@ export function UnknownsPage() {
               {t('lineCount', { rows: rows.length, concepts: new Set(rows.map((row) => row.slug)).size })}
             </span>
           ) : null}
-          actions={showsPipeline ? unreadable : null}
+          actions={hasRows || state === 'empty' ? unreadable : null}
         />
         <div className={cn(PAGE_FRAME, !showsPipeline && PAGE_STAGE_FILL, hasRows && 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col')}>
           {state === 'loading' || state === 'reading' ? (
@@ -416,6 +435,19 @@ export function UnknownsPage() {
                 </Button>
               )}
             />
+          ) : state === 'empty' ? (
+            <FeatureStage
+              data-testid="unknowns-empty"
+              art={() => <UncertaintySample line={t('emptySample')} />}
+              artWidth="wide"
+              title={t('empty')}
+              body={t('emptyWhy')}
+              action={(
+                <Link {...DESTINATION_ADDRESS.map} data-testid="unknowns-open-map" className={cn(buttonVariants({ variant: 'primary' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
+                  {t('emptyOpenMap')}
+                </Link>
+              )}
+            />
           ) : (
             <div className={cn(styles.page, 'lg:min-h-0 lg:flex-1')}>
               <UnknownsPipeline
@@ -423,6 +455,7 @@ export function UnknownsPage() {
                   rows: field,
                   selectedSlug: selected?.state === 'unread' ? selected.slug : null,
                   dots,
+                  keyCounts,
                   domainTitle,
                   conceptTitle,
                   onPickConcept: pickConcept,
@@ -437,56 +470,48 @@ export function UnknownsPage() {
                   onStop: activeTurn ? () => workRuns.stopRun(`turn:${activeTurn.id}`) : null,
                   lastTurn: shownDifference,
                 }}
-                figure={hasRows ? figure : null}
+                figure={figure}
                 onPickFigure={pickFigure}
                 counts={counts}
-                freshCounts={freshCounts}
+                firstItems={{ forYou: binItem(binRows.forYou), needsRun: binItem(binRows.needsRun) }}
                 copy={{ count: counts.forYou, onPress: () => void copyQuestions(), outcome: shownAnswerOutcome, label: t('copyQuestions', { count: counts.forYou }) }}
               />
-              {hasRows ? (
-                <div data-testid="unknowns-workspace" className={styles.work}>
-                  <div className={cn(styles.list, 'atlas-scroll-quiet')}>
-                    <UnknownsList
-                      groups={blocks}
-                      index={listIndex}
+              <div data-testid="unknowns-workspace" className={styles.work}>
+                <div className={cn(styles.list, 'atlas-scroll-quiet')}>
+                  <UnknownsList
+                    groups={blocks}
+                    index={listIndex}
+                    labels={labels}
+                    domainOf={domainTitleOf}
+                    label={t('title')}
+                    selectedKey={currentKey}
+                    onSelect={selectKey}
+                  />
+                </div>
+                <div className={cn(styles.detail, 'atlas-scroll-quiet')}>
+                  {shownEmptyPick || !selected ? (
+                    <p data-testid="unknowns-figure-empty" className="text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
+                      {t('figureEmpty', { figure: t(FIGURE_LABEL[figure]) })}
+                    </p>
+                  ) : (
+                    <UnknownDetail
+                      row={selected}
+                      reserved={reserved.has(selected.slug)}
+                      fresh={freshKeys.has(statementKey(selected))}
                       labels={labels}
                       domainOf={domainTitleOf}
-                      label={t('title')}
-                      selectedKey={currentKey}
-                      onSelect={selectKey}
+                      siblings={siblings}
+                      unreadPlace={unreadPlace}
+                      today={todayStamp()}
+                      answer={answerDraft?.key === currentKey ? answerDraft.text : ''}
+                      onAnswerChange={(text) => setAnswerDraft({ key: unknownKey(selected), text })}
+                      answerBlockedReason={blockedReason}
+                      onAnswer={(typed, subject, today) => startAnswer(selected, typed, subject, today)}
+                      onSelectSibling={selectRow}
                     />
-                  </div>
-                  <div className={cn(styles.detail, 'atlas-scroll-quiet')}>
-                    {shownEmptyPick || !selected ? (
-                      <p data-testid="unknowns-figure-empty" className="text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
-                        {t('figureEmpty', { figure: t(FIGURE_LABEL[figure]) })}
-                      </p>
-                    ) : (
-                      <UnknownDetail
-                        row={selected}
-                        reserved={reserved.has(selected.slug)}
-                        fresh={freshKeys.has(statementKey(selected))}
-                        labels={labels}
-                        domainOf={domainTitleOf}
-                        siblings={siblings}
-                        unreadPlace={unreadPlace}
-                        today={todayStamp()}
-                        answer={answerDraft?.key === currentKey ? answerDraft.text : ''}
-                        onAnswerChange={(text) => setAnswerDraft({ key: unknownKey(selected), text })}
-                        answerBlockedReason={blockedReason}
-                        onAnswer={(typed, subject, today) => startAnswer(selected, typed, subject, today)}
-                        onSelectSibling={selectRow}
-                      />
-                    )}
-                  </div>
+                  )}
                 </div>
-              ) : (
-                <div data-testid="unknowns-empty" className={styles.emptyFrame}>
-                  <StateMark shape="check" size={20} className="text-[color:var(--color-text-secondary)]" />
-                  <p className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('empty')}</p>
-                  <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('emptyWhy')}</p>
-                </div>
-              )}
+              </div>
             </div>
           )}
         </div>

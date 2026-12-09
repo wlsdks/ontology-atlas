@@ -31,6 +31,12 @@ export const SETTINGS_SECTION_SCOPE: Readonly<Record<SettingsSectionId, Settings
 
 export type SettingId = string;
 
+/** A message naming one value of a setting: its full key and arguments. */
+export interface SettingValueName {
+  key: string;
+  values?: Record<string, string | number>;
+}
+
 export interface SettingsCatalogEntry {
   id: SettingId;
   section: SettingsSectionId;
@@ -40,4 +46,6 @@ export interface SettingsCatalogEntry {
   address?: AppAddress;
   /** The value's default and reset; rows with one show a changed mark and a reset. */
   preference?: SettingPreference;
+  /** Names a value of `preference`, so the changed list reads "default → now"; `null` for none. */
+  valueName?: (value: unknown) => SettingValueName | null;
 }

@@ -24,6 +24,8 @@ export interface SetupCategory {
   problems: number;
   /** Hooks from every settings file, when the app read them; the items count otherwise. */
   count?: number;
+  /** Nothing of this kind under any tool filter: named once in the stage's "None" line, not drawn as a cell. */
+  absent?: boolean;
 }
 
 export function categorySize(category: SetupCategory): number {

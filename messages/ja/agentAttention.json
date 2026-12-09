@@ -27,7 +27,7 @@
     }
   },
   "settings": {
-    "groupLabel": "Atlasが背面にあるとき",
+    "groupLabel": "Atlasが背面にあるとき・{platform, select, windows {Windowsの通知センター} other {macOSの通知センター}}",
     "reset": "リセット",
     "waitingLabel": "あなたを待っているとき",
     "waitingCaption": "エージェントが許可や返事を求めたときに知らせます。",
@@ -35,7 +35,7 @@
     "finishedCaption": "あなたが始めたエージェントのタスクが終わったとき、またはAtlasの外で動くエージェントがフォルダへの書き込みを止めたときに知らせます。",
     "failedLabel": "失敗したとき",
     "failedCaption": "エージェントのタスクがエラーで止まったときに知らせます。",
-    "systemLabel": "システム通知",
+    "systemLabel": "通知センターに表示",
     "systemCaption": "バナーにはエージェントとフォルダの名前だけが表示され、書いた内容は表示されません。表示されるかどうかと音はシステムの設定に従います。",
     "systemUnavailable": "このAtlasはシステム通知を送れません。アイコンでのお知らせは使えます。",
     "dockLabel": "{platform, select, windows {タスクバーの点滅} other {Dockで弾む}}",

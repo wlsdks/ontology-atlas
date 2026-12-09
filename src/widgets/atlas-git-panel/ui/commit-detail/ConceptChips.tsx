@@ -17,12 +17,15 @@ export function ConceptChips({
   concepts,
   focused,
   onPick,
+  action = null,
 }: {
   t: CopyTranslate;
   concepts: readonly CommitConcept[];
   /** The pressed chip; `null` while nothing is pressed, and the group then makes its first chip the tab stop (APG). */
   focused: string | null;
   onPick: (id: string) => void;
+  /** The restore door, at the chip row's right end. */
+  action?: React.ReactNode;
 }) {
   const kindLabel = useOntologyKindLabel();
   const groups = groupConceptsByKind(concepts);
@@ -38,8 +41,8 @@ export function ConceptChips({
   });
 
   return (
-    <div className="flex flex-none flex-col gap-2.5 px-4 pt-4">
-      <div {...conceptGroup.groupProps} aria-label={t("conceptChipsAria")} className="flex flex-col gap-3">
+    <div className="flex flex-none flex-wrap items-end justify-between gap-x-4 gap-y-2.5 px-4 pt-4">
+      <div {...conceptGroup.groupProps} aria-label={t("conceptChipsAria")} className="flex min-w-0 flex-col gap-3">
         {groups.map((group) => (
           <div key={group.kind || "all"} className="flex flex-col gap-1.5">
             {group.kind ? (
@@ -78,6 +81,7 @@ export function ConceptChips({
           </div>
         ))}
       </div>
+      {action ? <div className="flex min-w-0 justify-end has-[[data-testid=atlas-git-restore-step]]:basis-full">{action}</div> : null}
     </div>
   );
 }

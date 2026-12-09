@@ -1,11 +1,14 @@
 {
   "changed": "변경됨",
   "resetRow": "{setting} 설정을 기본값으로 되돌리기",
-  "changedOnly": "변경한 것만",
-  "changedResults": "변경한 설정",
   "changedEmpty": "모든 설정이 기본값이에요.",
   "changedEmptyQuery": "“{query}”에 맞는 변경한 설정이 없어요.",
   "resetAll": "변경한 설정 모두 되돌리기",
   "resetAllArmed": "한 번 더 누르면 되돌려요",
-  "resetAllCaption": "여기 보이는 설정만 기본값으로 되돌리고, 온톨로지 폴더와 키, 허용한 작업은 그대로 둬요."
+  "resetAllCaption": "여기 보이는 설정만 기본값으로 되돌리고, 온톨로지 폴더와 키, 허용한 작업은 그대로 둬요.",
+  "changedHeading": "변경한 것",
+  "changedDefault": "기본",
+  "changedValueAria": "원래 {from}, 지금 {to}",
+  "rowReset": "되돌리기",
+  "sectionChanged": "바꾼 설정 있음"
 }

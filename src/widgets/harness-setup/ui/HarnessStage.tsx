@@ -30,8 +30,9 @@ function ProblemBadge({ problem, count, onShow, t }: { problem: SetupProblem; co
 
 /**
  * One stage of the loop: its name and one line (the arrows between stages carry their order), its total,
- * a problem badge when it holds one, and its categories as cells. A stage holding a problem settles
- * its border to amber once it is drawn.
+ * a problem badge when it holds one, and its categories as cells; the kinds the repository has none
+ * of are named once, in one quiet line in the cells' free slots. A stage holding a problem settles its border to
+ * amber once it is drawn.
  */
 export function HarnessStage({
   area,
@@ -60,7 +61,13 @@ export function HarnessStage({
     return () => cancelAnimationFrame(frame);
   }, []);
   const warned = drawn && area.problems > 0;
-  const cells = [...area.categories, ...area.aside];
+  const every = [...area.categories, ...area.aside];
+  const cells = every.filter((category) => !category.absent);
+  /* Kinds of file the repository has none of, under any filter: one quiet line, not a row of empty cells. */
+  const absent = every.filter((category) => category.absent);
+  const absentLine = absent.length > 0 ? t('loop.absent', { names: absent.map((category) => t(`groups.${category.id}`)).join(' · ') }) : null;
+  const columns = STAGE_CELL_COLUMNS[area.id];
+  const absentSpan = cells.length % columns === 0 ? columns : columns - (cells.length % columns);
   return (
     <section
       aria-labelledby={headingId}
@@ -98,7 +105,7 @@ export function HarnessStage({
         role="listbox"
         aria-labelledby={headingId}
         className="grid content-start gap-1.5"
-        style={{ gridTemplateColumns: `repeat(${STAGE_CELL_COLUMNS[area.id]}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
         {cells.map((category) => (
           <HarnessStageCell
@@ -112,7 +119,21 @@ export function HarnessStage({
             t={t}
           />
         ))}
+        {absentLine ? (
+          /* Drawn in the cells' free slots, so naming the missing kinds adds no row; read once, from the line after the list. */
+          <li
+            role="none"
+            data-harness-absent
+            className="flex min-w-0 items-center px-2.5 text-label text-[color:var(--color-text-tertiary)]"
+            style={{ gridColumn: `span ${absentSpan}` }}
+          >
+            <span aria-hidden className="truncate">
+              {absentLine}
+            </span>
+          </li>
+        ) : null}
       </ul>
+      {absentLine ? <p className="sr-only">{absentLine}</p> : null}
     </section>
   );
 }

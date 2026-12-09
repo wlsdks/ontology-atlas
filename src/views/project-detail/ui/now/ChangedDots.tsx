@@ -10,8 +10,8 @@ import { axisPercent } from "../../model/drift-track";
 import { AXIS_ROW_CLASS, SectionHeader, TICK_RECENT, TRACK_ROW_CLASS, Tick, Track } from "./now-parts";
 
 /**
- * What changed in the recent lens's window, one teal dot per concept on a shared time axis; the
- * same capabilities wear the dashed teal ring round their glyph in the map beside it.
+ * What changed in the recent lens's window, one teal dot per concept on a shared time axis; the map
+ * beside it draws no second mark for them, and pointing a row lights its tile.
  */
 export function ChangedDots({
   changed,

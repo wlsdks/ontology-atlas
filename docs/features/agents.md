@@ -30,7 +30,8 @@ from each row to the folder tile: solid when either lane is open, dashed when on
 away, none otherwise; the tile counts the solid wires, so an agent that must still be installed
 never reads as connected, whatever its config file holds. The state table is a pure function
 (`src/views/agents/model/agent-paths.ts`), and so is the wire geometry (`agent-wires.ts`). The
-screen has one primary button: the first chat that opens now, otherwise the first Connect.
+row has one filled button at most, its main action: its chat when it opens now, otherwise its
+Connect; every other press on the row is quiet, borderless text.
 A runtime that is ready but runs without the app's permission guard draws the bar and says the
 app has no in-app chat for it; MCP still connects it. A detected agent with no config Atlas writes
 says it is used in its own terminal. Rows the app launches itself carry the connection check and
@@ -38,9 +39,10 @@ Reconnect as two named icon buttons in the chat lane; a missing Node.js or uv th
 lane's press into Check and fix, whose result installs Node.js into the app's own folder after a
 hash check, never a link to a download page. The chat error card's Agents door lands here.
 
-**The shelf** holds the rest of the ACP registry as small chips under one search, popular ones
-first (Gemini, GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi); below 1280px it
-folds after them behind "Show all". A chip opens a small panel with what it is, its state,
+**The shelf** is one row: its title, how many agents of the ACP registry it holds, and a search
+by name. No names show until one is typed (2026-12-09: forty chips at rest were a wall to read
+past); the matches then list as small chips, popular ones first (Gemini, GitHub Copilot, Grok,
+Muse, Qwen, opencode, goose, Amp, Kimi). A chip opens a small panel with what it is, its state,
 Install where the registry launch is its own npm package (the press shows the pinned command
 first, then installs into the app's folder) and otherwise a link to its install guide.
 

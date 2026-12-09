@@ -386,6 +386,7 @@
     },
     "problemCount": "문제 {count}개",
     "marksSplit": "사본과 다른 파일 {count}개",
-    "marksEmpty": "빈 파일 {count}개"
+    "marksEmpty": "빈 파일 {count}개",
+    "absent": "없음: {names}"
   }
 }

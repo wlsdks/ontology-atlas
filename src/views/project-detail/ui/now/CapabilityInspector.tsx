@@ -12,7 +12,7 @@ import { DRIFT_WINDOW_DAYS, type DriftMarks } from "../../model/drift-track";
 import { DriftTrack } from "./DriftTrack";
 
 /**
- * One selected capability in the right column's top seat: its domain, its drift on the same axis
+ * One selected capability, laid over the right column's top: its domain, its drift on the same axis
  * as the list below, its code path, its elements, and the two doors out. Never a modal.
  */
 export function CapabilityInspector({
@@ -44,7 +44,7 @@ export function CapabilityInspector({
     <section
       data-testid="project-detail-inspector"
       aria-labelledby="project-detail-inspector-title"
-      className="rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)] p-[var(--card-pad)]"
+      className="p-[var(--card-pad)]"
     >
       <div className="flex min-w-0 items-center gap-2">
         <span className="inline-flex min-w-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">

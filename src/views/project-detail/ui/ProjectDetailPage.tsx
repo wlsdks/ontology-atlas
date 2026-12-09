@@ -480,7 +480,6 @@ export function ProjectDetailPage({
         <CompositionLegend
           counts={insightPending ? null : metrics}
           overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
-          windowDays={recentChanges.windowDays}
           stale={evidenceMeasured ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
           showMarks={!noDomains}
         />

@@ -58,8 +58,10 @@ by two order arrows, sized by how many categories each holds; the arrows alone c
 stage has its name and caption (`harness.sections.*`, wrapped, never cut), its total as the stage's
 numeral, and its categories as cells in
 `SECTION_GROUPS` order: Context's eight in two rows of four, Guardrails' two stacked, Verification's
-four in two columns. Every category stays drawn; an empty one is a dashed cell with a dashed slot,
-so a missing kind of file ("Workflows 0") reads as a fact. A cell carries one 8px mark per item
+four in two columns. A kind of file the repository has none of under any filter is not drawn as
+a cell: the stage names those once, in one quiet line in its cells' free slots ("None: MCP config · Hooks",
+2026-12-09, a row of zero cells read as clutter), so a missing kind still reads as a fact; a
+category only the filter empties stays a dashed cell in its place. A cell carries one 8px mark per item
 (`lib/file-marks.ts`): filled for a file with content, a hollow ring for an empty file, a half-filled
 dot for a skill or subagent whose Claude and Codex copies differ (`e47518a9`: information, not a
 problem), and an amber diamond ring for a problem; past twelve marks it writes `+n`, problems first

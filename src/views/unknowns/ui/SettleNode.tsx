@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
 import type { TurnDifference } from '../model/turn-difference';
-import { StateMark, type StateShape } from './state-marks';
+import { StateMark, type StateShape } from '@/shared/ui/marks/state-mark';
 import styles from './unknowns-pipeline.module.css';
 
 const RING_RADIUS = 11;
