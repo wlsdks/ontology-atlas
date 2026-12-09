@@ -14,6 +14,7 @@ import {
 import { controlClass } from '@/shared/ui/control-class';
 import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
 import type { SettingId } from '../../model/catalog/settings-catalog-entry';
+import { SettingChangedMark, SettingResetButton } from '../settings-primitives';
 
 const PICKER_TILE_INK = (active: boolean) =>
   active
@@ -22,6 +23,18 @@ const PICKER_TILE_INK = (active: boolean) =>
 
 const PICKER_LABEL_INK = (active: boolean) =>
   active ? 'text-[color:var(--color-indigo-text-soft)]' : 'text-[color:var(--color-text-tertiary)]';
+
+function PickerHead({ label, settingId }: { label: string; settingId?: SettingId }) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-3">
+      <p className="flex flex-wrap items-center gap-x-2 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+        {label}
+        <SettingChangedMark settingId={settingId} />
+      </p>
+      <SettingResetButton settingId={settingId} label={label} />
+    </div>
+  );
+}
 
 const PICKER_TILE_FRAME =
   'w-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -103,7 +116,7 @@ export function CanvasBackgroundPicker({ settingId }: { settingId?: SettingId } 
   });
   return (
     <div className="border-x border-transparent px-4 py-3" data-testid="app-settings-canvas-background" data-setting-id={settingId}>
-      <p className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t('canvasBgLabel')}</p>
+      <PickerHead label={t('canvasBgLabel')} settingId={settingId} />
       <p className="mt-0.5 break-keep text-body text-[color:var(--color-text-tertiary)]">
         {t('canvasBgCaption')}
       </p>
@@ -142,7 +155,7 @@ export function GlyphSetPicker({ settingId }: { settingId?: SettingId } = {}) {
   const group = useRovingRadioGroup({ value, values: GLYPH_SETS, onChange: writeGlyphSet });
   return (
     <div className="px-4 py-3" data-testid="app-settings-glyph-set" data-setting-id={settingId}>
-      <p className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t('glyphSetLabel')}</p>
+      <PickerHead label={t('glyphSetLabel')} settingId={settingId} />
       <p className="mt-0.5 break-keep text-body text-[color:var(--color-text-tertiary)]">
         {t('glyphSetCaption')}
       </p>

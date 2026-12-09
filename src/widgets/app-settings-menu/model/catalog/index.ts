@@ -18,3 +18,12 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   ...ABOUT_CATALOG,
   ...ADVANCED_CATALOG,
 ];
+
+const SETTINGS_BY_ID: ReadonlyMap<string, SettingsCatalogEntry> = new Map(
+  SETTINGS_CATALOG.map((entry) => [entry.id, entry]),
+);
+
+/** The catalog entry for `id`, or `undefined` for an id no entry carries. */
+export function settingsEntryOf(id: string): SettingsCatalogEntry | undefined {
+  return SETTINGS_BY_ID.get(id);
+}

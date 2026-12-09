@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { useLocale, useTranslations } from 'use-intl';
@@ -7,17 +7,19 @@ import { cn } from '@/shared/lib/cn';
 import { OPEN_SETTINGS_EVENT, useSurfaceRequest } from '@/shared/lib/keyboard/surface-requests';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
+import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
-import { SETTINGS_CATALOG } from '../model/catalog';
-import type { SettingsSectionId } from '../model/catalog/settings-catalog-entry';
+import { SETTINGS_CATALOG, settingsEntryOf } from '../model/catalog';
+import type { SettingId, SettingsSectionId } from '../model/catalog/settings-catalog-entry';
+import { resetChangedSettings, useChangedSettingIds } from '../model/setting-preference';
 import { resolveSettingsSection } from '../model/settings-sections';
 import {
   groupSettingsResults,
-  searchSettings,
+  listSettings,
   type SettingsSearchItem,
 } from '../model/settings-search';
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
@@ -31,20 +33,19 @@ import { WorkspacePane } from './panes/WorkspacePane';
 import { SettingsNav, useSettingsSearchItems } from './SettingsNav';
 import {
   orderedSettingsResults,
+  SettingsChangedOnlyToggle,
+  SettingsResetAllChanged,
   SettingsSearchField,
   SettingsSearchResults,
   useSettingsSearchCursor,
 } from './settings-search-controls';
-import { SettingsPaneHead } from './settings-primitives';
+import { markLandedRow, SettingsPaneHead, settingRowFocusTarget } from './settings-primitives';
 import { useSettingsTriggerLabel } from './use-settings-trigger-label';
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
 
 const SETTINGS_LOCALE_FOCUS_KEY = 'ontology-atlas:settings-locale-focus';
 const SETTINGS_LOCALE_FOCUS_MAX_AGE_MS = 10_000;
-
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
 
 interface SettingsLocaleFocusIntent {
   locale: string;
@@ -132,6 +133,7 @@ export function AppSettingsMenu({
   const [internalOpen, setInternalOpen] = useState(false);
   const [animateSection, setAnimateSection] = useState(false);
   const [query, setQuery] = useState('');
+  const [changedOnly, setChangedOnly] = useState(false);
   const isControlled = openProp !== undefined;
   const open = isControlled ? openProp : internalOpen;
   const setOpen = useCallback(
@@ -139,6 +141,7 @@ export function AppSettingsMenu({
       if (!next) {
         setAnimateSection(false);
         setQuery('');
+        setChangedOnly(false);
       }
       if (isControlled) onOpenChange?.(next);
       else setInternalOpen(next);
@@ -146,7 +149,10 @@ export function AppSettingsMenu({
     [isControlled, onOpenChange],
   );
   const [section, setSection] = useState<SettingsSectionId>('screen');
-  const pendingSettingRef = useRef<string | null>(null);
+  const pendingSettingRef = useRef<SettingId | null>(null);
+  // A landing on the pane already shown changes no section, so the tick re-runs the landing.
+  const [landingTick, setLandingTick] = useState(0);
+  const reducedMotion = usePrefersReducedMotion();
   const detailsRef = useRef<HTMLDetailsElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -164,8 +170,12 @@ export function AppSettingsMenu({
   const listId = useId();
 
   const searchItems = useSettingsSearchItems();
+  const changedIds = useChangedSettingIds(SETTINGS_CATALOG);
+  const changedSet = useMemo(() => new Set(changedIds), [changedIds]);
   const searching = query.trim() !== '';
-  const groups = searching ? groupSettingsResults(searchSettings(searchItems, query)) : [];
+  const listing = searching || changedOnly;
+  const listed = listing ? listSettings(searchItems, query, changedOnly ? changedSet : null) : [];
+  const groups = groupSettingsResults(listed);
   const ordered = orderedSettingsResults(groups);
   const cursor = useSettingsSearchCursor(ordered);
 
@@ -201,8 +211,18 @@ export function AppSettingsMenu({
     return () => watch.disconnect();
   }, [locale, triggerVariant, setOpen]);
 
-  useSurfaceRequest(OPEN_SETTINGS_EVENT, () => {
+  useSurfaceRequest(OPEN_SETTINGS_EVENT, ({ settingId }) => {
     if (!triggerVisible()) return false;
+    const entry = settingId === undefined ? undefined : settingsEntryOf(settingId);
+    if (entry) {
+      pendingSettingRef.current = entry.id;
+      setQuery('');
+      setChangedOnly(false);
+      setSection(entry.section);
+      setLandingTick((tick) => tick + 1);
+      if (!open) setOpen(true);
+      return true;
+    }
     if (open) searchRef.current?.focus();
     else setOpen(true);
     return true;
@@ -222,18 +242,18 @@ export function AppSettingsMenu({
 
   useEffect(() => {
     const id = pendingSettingRef.current;
-    if (!id || searching) return;
+    if (!id || listing || !open) return undefined;
     pendingSettingRef.current = null;
     const pane = paneRef.current;
     const row = pane?.querySelector<HTMLElement>(`[data-setting-id="${id}"]`);
     if (!pane || !row) {
       pane?.scrollTo?.({ top: 0 });
-      return;
+      return undefined;
     }
     row.scrollIntoView?.({ block: 'nearest' });
-    const target = row.matches(FOCUSABLE) ? row : row.querySelector<HTMLElement>(FOCUSABLE);
-    target?.focus({ preventScroll: true });
-  }, [section, searching]);
+    settingRowFocusTarget(row)?.focus({ preventScroll: true });
+    return markLandedRow(row, reducedMotion);
+  }, [section, listing, open, landingTick, reducedMotion]);
 
   const closePanel = (returnFocus = true) => {
     setOpen(false);
@@ -243,6 +263,7 @@ export function AppSettingsMenu({
 
   const showSection = (next: SettingsSectionId) => {
     setQuery('');
+    setChangedOnly(false);
     if (next === section) return;
     setAnimateSection(true);
     setSection(next);
@@ -256,7 +277,14 @@ export function AppSettingsMenu({
       return;
     }
     pendingSettingRef.current = item.id;
+    setLandingTick((tick) => tick + 1);
     showSection(item.section);
+  };
+
+  const resetListedChanges = () => {
+    const shown = new Set(listed.map((item) => item.id));
+    resetChangedSettings(SETTINGS_CATALOG.filter((entry) => shown.has(entry.id)));
+    searchRef.current?.focus();
   };
 
   return (
@@ -374,28 +402,35 @@ export function AppSettingsMenu({
                         </h2>
                       </div>
                     }
-                    shownSection={searching ? null : section}
+                    shownSection={listing ? null : section}
                     onSelect={showSection}
                     searchField={
-                      <SettingsSearchField
-                        value={query}
-                        onValueChange={setQuery}
-                        listId={listId}
-                        activeId={cursor.active?.id ?? null}
-                        expanded={searching}
-                        onMove={cursor.move}
-                        onOpen={() => {
-                          if (cursor.active) openResult(cursor.active);
-                        }}
-                        inputRef={searchRef}
-                      />
+                      <>
+                        <SettingsSearchField
+                          value={query}
+                          onValueChange={setQuery}
+                          listId={listId}
+                          activeId={cursor.active?.id ?? null}
+                          expanded={listing}
+                          onMove={cursor.move}
+                          onOpen={() => {
+                            if (cursor.active) openResult(cursor.active);
+                          }}
+                          inputRef={searchRef}
+                        />
+                        <SettingsChangedOnlyToggle
+                          on={changedOnly}
+                          count={changedIds.length}
+                          onToggle={() => setChangedOnly((on) => !on)}
+                        />
+                      </>
                     }
                   />
 
                   <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                   <div
                     ref={paneRef}
-                    key={searching ? 'search' : section}
+                    key={listing ? 'search' : section}
                     className={cn(
                       'grid min-h-0 min-w-0 flex-1 content-start gap-6 overflow-y-auto p-4 sm:px-8 sm:pt-6 sm:pb-8',
                       animateSection && 'settings-section-in',
@@ -403,17 +438,21 @@ export function AppSettingsMenu({
                     onAnimationEnd={(event) => {
                       if (event.target === event.currentTarget) setAnimateSection(false);
                     }}
-                    data-testid={searching ? 'app-settings-pane-search' : `app-settings-pane-${section}`}
+                    data-testid={listing ? 'app-settings-pane-search' : `app-settings-pane-${section}`}
                   >
-                    {searching ? (
-                      <SettingsSearchResults
-                        query={query}
-                        groups={groups}
-                        listId={listId}
-                        activeId={cursor.active?.id ?? null}
-                        onOpen={openResult}
-                        onPoint={cursor.point}
-                      />
+                    {listing ? (
+                      <>
+                        <SettingsSearchResults
+                          query={query}
+                          groups={groups}
+                          listId={listId}
+                          activeId={cursor.active?.id ?? null}
+                          onOpen={openResult}
+                          onPoint={cursor.point}
+                          changedOnly={changedOnly}
+                        />
+                        {changedOnly && groups.length > 0 ? <SettingsResetAllChanged onReset={resetListedChanges} /> : null}
+                      </>
                     ) : (
                       <>
                         <SettingsPaneHead

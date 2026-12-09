@@ -38,7 +38,11 @@ export function writeGuideAutoStart(value: boolean): void {
   window.dispatchEvent(new CustomEvent(GUIDE_AUTO_START_EVENT));
 }
 
-function subscribe(onChange: () => void): () => void {
+export function resetGuideAutoStart(): void {
+  writeGuideAutoStart(DEFAULT_GUIDE_AUTO_START);
+}
+
+export function subscribeGuideAutoStart(onChange: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
   window.addEventListener(GUIDE_AUTO_START_EVENT, onChange);
   window.addEventListener("storage", onChange);
@@ -51,5 +55,5 @@ function subscribe(onChange: () => void): () => void {
 export function useGuideAutoStart(): boolean {
   const getSnapshot = useCallback(() => readGuideAutoStart(), []);
   const getServerSnapshot = useCallback(() => DEFAULT_GUIDE_AUTO_START, []);
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribeGuideAutoStart, getSnapshot, getServerSnapshot);
 }
