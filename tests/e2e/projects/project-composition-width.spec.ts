@@ -13,33 +13,33 @@ async function openProjectPage(page: Page) {
   await mountDesktopVault(page, "ko");
   await page.setViewportSize(requested);
   await page.goto(PROJECT_PAGE);
-  await expect(page.getByTestId("project-detail-treemap")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("project-detail-map")).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   // The blocks rise in once; measure them where they stand.
-  await page.getByTestId("project-detail-treemap").evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  await page.getByTestId("project-detail-map").evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
 }
 
-/** The map's box, each block's and each cell's, in page coordinates. */
-async function treemapGeometry(page: Page) {
+/** The map's box, each block's and each tile's, in page coordinates. */
+async function mapGeometry(page: Page) {
   return page.evaluate(() => {
     const rect = (node: Element) => {
       const box = node.getBoundingClientRect();
       return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
     };
-    const treemap = document.querySelector('[data-testid="project-detail-treemap"]')!;
+    const map = document.querySelector('[data-testid="project-detail-map"]')!;
     return {
-      treemap: rect(treemap),
-      // A "+N domains" block tiles the map like a domain; a "+N" cell sits among the cells.
-      blocks: [...treemap.querySelectorAll('[data-testid="project-detail-domain-block"], [data-testid="project-detail-fold-domains"]')].map((block) => ({
+      map: rect(map),
+      // A "+N domains" column stands in the map like a domain; a "+N" sits among the tiles.
+      blocks: [...map.querySelectorAll('[data-testid="project-detail-domain-block"], [data-testid="project-detail-fold-domains"]')].map((block) => ({
         ...rect(block),
         header: block.querySelector("header") ? rect(block.querySelector("header")!) : null,
-        cells: [...block.querySelectorAll('[data-testid="project-detail-capability-cell"], [data-testid="project-detail-fold-cell"]')].map(rect),
+        cells: [...block.querySelectorAll('[data-testid="project-detail-capability-cell"], [data-testid="project-detail-element-tile"], [data-testid="project-detail-fold-cell"]')].map(rect),
       })),
     };
   });
 }
 
-test.describe("the composition map fills its column", () => {
+test.describe("the composition map spans its column", () => {
   test("the largest domain and its first capability are in the first screen at 1512x982", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 982 });
     await openProjectPage(page);
@@ -54,17 +54,17 @@ test.describe("the composition map fills its column", () => {
     [1440, 900],
     [1920, 1080],
   ] as const) {
-    test(`blocks tile the map edge to edge and cells stay inside their block at ${width}x${height}`, async ({ page }) => {
+    test(`domain columns reach the map's edges and tiles stay inside their column at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await openProjectPage(page);
-      const g = await treemapGeometry(page);
+      const g = await mapGeometry(page);
       const edges = {
-        left: Math.min(...g.blocks.map((block) => block.left)) - g.treemap.left,
-        right: g.treemap.right - Math.max(...g.blocks.map((block) => block.right)),
-        top: Math.min(...g.blocks.map((block) => block.top)) - g.treemap.top,
-        bottom: g.treemap.bottom - Math.max(...g.blocks.map((block) => block.bottom)),
+        left: Math.min(...g.blocks.map((block) => block.left)) - g.map.left,
+        right: g.map.right - Math.max(...g.blocks.map((block) => block.right)),
+        top: Math.min(...g.blocks.map((block) => block.top)) - g.map.top,
+        bottom: g.map.bottom - Math.max(...g.blocks.map((block) => block.bottom)),
       };
-      console.log(`[treemap ${width}] ${g.blocks.length} blocks, edge runs ${JSON.stringify(edges)}`);
+      console.log(`[map ${width}] ${g.blocks.length} blocks, edge runs ${JSON.stringify(edges)}`);
       for (const [side, run] of Object.entries(edges)) expect(Math.abs(run), `the map leaves ${Math.round(run)}px blank at its ${side}`).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
       for (const block of g.blocks) {
         for (const cell of block.cells) {
@@ -76,14 +76,14 @@ test.describe("the composition map fills its column", () => {
     });
   }
 
-  test("at the larger text size every header clears its first row and every cell keeps the floor at 1440x900", async ({ page }) => {
+  test("at the larger text size every header clears its first group and every tile keeps the floor at 1440x900", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("atlas.appearance.text-size", "larger"));
     await page.setViewportSize({ width: 1440, height: 900 });
     await openProjectPage(page);
     expect(await page.evaluate(() => document.documentElement.dataset.textSize)).toBe("larger");
-    const g = await treemapGeometry(page);
-    // The cell floor is 64x40 CSS px at 16px rem; at 125% it is 80x50.
-    const floor = { width: 80, height: 50 };
+    const g = await mapGeometry(page);
+    // A tile is at least 128px wide and a 28px chip tall at a 16px root; at 125%, 160 by 35.
+    const floor = { width: 160, height: 35 };
     for (const block of g.blocks) {
       if (!block.header) continue;
       for (const cell of block.cells) {
@@ -97,8 +97,8 @@ test.describe("the composition map fills its column", () => {
   test("fits a phone-width window with no horizontal scroll", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openProjectPage(page);
-    const g = await treemapGeometry(page);
-    for (const block of g.blocks) expect(block.right).toBeLessThanOrEqual(g.treemap.right + EDGE_TOLERANCE_PX);
+    const g = await mapGeometry(page);
+    for (const block of g.blocks) expect(block.right).toBeLessThanOrEqual(g.map.right + EDGE_TOLERANCE_PX);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
   });
