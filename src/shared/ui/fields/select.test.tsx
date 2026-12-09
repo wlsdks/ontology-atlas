@@ -99,6 +99,18 @@ describe("Select — selection", () => {
     expect(screen.getByRole("combobox")).toHaveTextContent("요소");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
+
+  it("takes the list away with a pick, and lets a dismissal fade out", () => {
+    render(<Harness />);
+    const trigger = screen.getByRole("combobox");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("option", { name: /요소/ }));
+    expect(document.querySelector('[data-testid="kind-listbox"]'), "no fading list over what the pick changed").toBeNull();
+
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(document.querySelector('[data-testid="kind-listbox"]')).toHaveAttribute("data-state", "closed");
+  });
 });
 
 describe("Select — keyboard navigation", () => {

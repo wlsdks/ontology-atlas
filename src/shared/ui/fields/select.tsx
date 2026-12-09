@@ -155,6 +155,12 @@ export function Select({
     bottom: false,
   });
   const { mounted, exiting } = usePanelPresence(open);
+  /*
+   * A pick changes what stands behind the list at once (the trigger's value, often the row around
+   * it), so the list leaves in the same frame; a fading list would hang over that change. Only a
+   * dismissal fades.
+   */
+  const [picked, setPicked] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -171,6 +177,7 @@ export function Select({
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
     // Measured on open, not after mount, which would draw one frame at (0,0) and jump.
     if (triggerRef.current) setAnchor(measureAnchor(triggerRef.current));
+    setPicked(false);
     setOpen(true);
   }, [disabled, selectedIndex]);
 
@@ -186,6 +193,7 @@ export function Select({
     (index: number) => {
       const option = options[index];
       if (!option) return;
+      setPicked(true);
       onChange(option.value);
       closeList();
     },
@@ -399,7 +407,7 @@ export function Select({
     : undefined;
 
   const list =
-    mounted && anchor ? (
+    mounted && anchor && !(exiting && picked) ? (
       <ul
         ref={listRef}
         id={listboxId}
