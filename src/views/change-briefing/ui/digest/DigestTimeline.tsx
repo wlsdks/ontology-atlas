@@ -7,8 +7,8 @@ import { dayTicks, timelineColumns, type TimelineUnit } from '../../model/digest
 
 /** Horizontal room one drawn tick takes, its 1px gap included; it sets how many minutes share a slot. */
 const TICK_PITCH_PX = 4;
-const PLOT_HEIGHT_PX = 96;
-const TICK_MAX_HEIGHT_PX = 48;
+const PLOT_HEIGHT_PX = 64;
+const TICK_MAX_HEIGHT_PX = 32;
 const HOUR_MARKS = [0, 6, 12, 18];
 const MINUTES_PER_DAY = 1440;
 /** Columns past this many label every seventh, so a month's numbers never collide. */

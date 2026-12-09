@@ -215,9 +215,8 @@ describe('where on the map the changes landed', () => {
     const two = change('fix(map): two', { paths: ['src/map/a.ts', 'src/library/b.ts'] });
     const three = change('fix(cli): three', { paths: ['scripts/c.mjs'] });
     const concepts = new Map([['src/map/a.ts', ['map']], ['src/library/b.ts', ['library']]]);
-    expect(buildChangeDigest([one, two, three], concepts).reach).toEqual({
-      concepts: [{ id: 'map', changes: 2 }, { id: 'library', changes: 1 }],
-      offMap: 1,
-    });
+    const reach = buildChangeDigest([one, two, three], concepts).reach;
+    expect(reach.concepts.map(concept => [concept.id, concept.changes.map(entry => entry.commit)])).toEqual([['map', [two, one]], ['library', [two]]]);
+    expect(reach.offMap.map(entry => entry.commit)).toEqual([three]);
   });
 });

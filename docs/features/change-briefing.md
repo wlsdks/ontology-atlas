@@ -23,27 +23,39 @@ has none, it reads widening windows back from today (7, 31 and 366 days, then
 the whole history) and opens the day of the newest change it finds. The digest
 is built only from local history; it makes no agent, model or network request.
 
-The digest uses the workbench page width.
+The digest uses the workbench page width. It answers two questions in order. A
+person who does not read code asks what changed in the project and what it
+means for the concepts on the map; a developer asks which changes landed, which
+concepts and files each touched, and what to review or update. So the page
+reads from the plain story down to the raw commits.
 
-- **Headline.** One number: the changes merged in the period, with the count of
-  distinct files they touched. Under it, the kinds of work, drawn as one
-  segmented bar over a legend of counts: each title's
-  conventional-commit type exactly as its author typed it (`feat`, `fix`), the
-  five most used first and the rest, including titles without a type, summed
-  under "Other changes". The line is not drawn when under half the titles carry
-  a type.
-- **Timeline.** Beside the headline, when the period's changes were merged. A
-  day draws its 24 hours with one tick per change at its local commit minute;
-  ticks too close to draw apart stack upward. A week, a month or custom dates up
-  to 62 days draw one column per day, and a year or longer custom dates one
-  column per week starting Monday, each column's height the square root of its
-  count. Notable changes take the accent. Each tick or column is a button named
-  by its time or date and count; pointing at or focusing it names its newest
-  title, and pressing it selects that change in its group. An empty period
-  draws the empty axis.
+- **Story.** One number, the changes merged in the period, with the count of
+  distinct files they touched. Beside it a line saying what the page is for, then
+  the period in sentences built only from the read: how many changes touched
+  code behind which concepts on the map (up to three named, the rest counted),
+  how many touched only code no concept records, that the documents of those
+  concepts deserve a check, and how many changes are worth a look. When no
+  change touched a recorded concept the story says the map is unchanged; a
+  repository read without an ontology folder says no concept is matched. Under
+  the number, the kinds of work in plain words with their counts (New features,
+  Fixes, Documentation, Upkeep and so on), each title's conventional-commit type
+  kept as a small tag exactly as its author typed it. The five most used types
+  are named and the rest, including titles without a type, summed as Other. A
+  type with no plain word shows as written. The line is not drawn when under
+  half the titles carry a type.
+- **On the map.** One card per recorded concept whose implementation paths the
+  period's changes touched, the busiest first, five before Show more. A card
+  names the concept, the domain its document names, its change count and its
+  three newest changes in plain titles (the type and label removed), then two
+  next steps: Show on the map and Open document. Pressing a listed change
+  selects it in Every change with its detail open. A last card holds the
+  changes that touched only code no concept records, with See every change,
+  which moves focus to the selected group. Without an ontology folder the
+  section is not drawn.
 - **Worth a look.** Cards of equal height, each leading with its reason, then
-  the title, number and time, and up to three recorded concepts it touches,
-  linking to the map. Pressing a card selects that change. At most three changes, each listed once, filled in this
+  the kind of work and the plain title, number and time, and up to three
+  recorded concepts it touches, linking to the map. Pressing a card selects that
+  change. At most three changes, each listed once, filled in this
   order: reverts (title starting with "revert" after any `Merge #N:` prefix, or
   "This reverts commit" in the message); changes marked breaking by their author
   (`!` before the title's colon, or "BREAKING CHANGE" in the message); changes
@@ -51,6 +63,15 @@ The digest uses the workbench page width.
   30 files and three times the period's median, most first. Ties go to the newest.
   With none qualifying the strip is not drawn. Size is a file count, never an
   importance claim.
+- **Every change.** The developer layer: every change in the period, under a
+  caption saying how it is grouped. First, when they were merged. A day draws
+  its 24 hours with one tick per change at its local commit minute; ticks too
+  close to draw apart stack upward. A week, a month or custom dates up to 62
+  days draw one column per day, and a year or longer custom dates one column per
+  week starting Monday, each column's height the square root of its count.
+  Notable changes take the accent. Each tick or column is a button named by its
+  time or date and count; pointing at or focusing it names its newest title, and
+  pressing it selects that change in its group.
 - **Groups.** A change belongs to the label in brackets in its title
   (`fix(map): …` is `map`), read after any `Merge #N:` or `Merge #A #B:` prefix (a hosted
   `Merge pull request #N from …` takes its first body line) and lower-cased.
@@ -59,25 +80,24 @@ The digest uses the workbench page width.
   named, ordered by count then name; every other change joins "Other changes",
   always last, so the group counts add up to the headline. The groups are a
   list beside the selected group, nothing unfolds in place. Each group shows
-  its count, its newest title and a bar of its count against the largest group,
-  split into the headline's kinds of work; the largest named group's bar
-  carries the accent, the rest are neutral steps.
+  its count and its newest title without the type and label.
 - One group is always selected, the first on arrival; arrow keys, Home and End
-  move the selection. Beside the list the selected group names up to three
+  move the selection. Beside the list the selected group shows its kinds of
+  work, names up to three
   recorded concepts whose implementation paths its files touch, each linking to
-  the map, and lists its changes (time, title, `#number`) newest first, 40 at a
-  time. On narrow screens the list sits above the selected group.
+  the map, and lists its changes (time, title, kind of work, `#number`) newest
+  first, 40 at a time. On narrow screens the list sits above the selected group.
 - Pressing a change shows its detail (description, changed files, read commit)
   beside the whole list where the selected group's pane is at least 820px wide,
   and under a shortened list where it is narrower. Close, Escape or pressing
   the row again closes it and returns focus to the row. A
-  change's GitHub link appears only when the repository has exactly one
+  change's GitHub link (Read #N on GitHub) appears only when the repository has exactly one
   github.com remote. Reading the commit opens it in Originals; going back
   returns focus to that row with the same group and change selected.
 
 A read cut short by the change or size limit says how many of the newest
 changes were counted; any other limited read says only that it is limited. An empty
-period keeps the band with a quiet zero and the empty axis; below it, centred in
+period keeps the band with a quiet zero and the line saying what the page is for; below it, centred in
 the remaining height, the shared empty stage says nothing was merged and, when
 history holds a newer change, offers the latest changes. While history is read, the waiting mark stands in the centre of the
 content area.
@@ -112,7 +132,7 @@ this computer. Atlas never fetches, creates, moves or deletes a tag.
   release. A tag off the branch, or one past the counted depth, is counted when selected.
 - **The pane** shows the tag names and date, Since (every earlier release on the same line and the
   first commit), then the digest above for the span, with the recorded concepts whose files changed
-  under the headline (name and change count, most first, twelve then Show more, each opening the
+  under the headline in place of the On the map cards (name and change count, most first, twelve then Show more, each opening the
   map), or a plain statement that none did. A repository picked alone draws no concept strip.
   Read commit opens the span in Originals, whose patches compare the span's own ends.
 - **Limits and states.** Tags are read up to 10,000, the walk up to 100,000 changes, and a span
