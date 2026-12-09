@@ -1,0 +1,74 @@
+{
+  "on": "开",
+  "off": "关",
+  "mapView": {
+    "group": "视图",
+    "viewLabel": "地图视图",
+    "viewCaption": "与地图上的视图按钮是同一个选择，地图会立即改变。",
+    "viewOption": {
+      "flat": "平面",
+      "hex": "六边形",
+      "3d": "3D",
+      "neural": "神经"
+    },
+    "viewKeywords": "视图 模式 布局 平面 六边形 3D 神经 view",
+    "reliefLabel": "六边形立体",
+    "reliefCaption": "在六边形视图中，每个方块按声明依赖于它的概念数量升高。",
+    "reliefKeywords": "立体 高度 倾斜 方块 依赖 六边形 relief"
+  },
+  "workshop": {
+    "arrangeGroup": "排列",
+    "arrangeLabel": "排列方式",
+    "arrangeCaption": "每个文件夹一个房间，或每个会话一个区块。",
+    "arrangeFolder": "按文件夹",
+    "arrangeSession": "按会话",
+    "arrangeKeywords": "排列 文件夹 会话 房间 工作室 workshop",
+    "readsGroup": "工作室读取的内容",
+    "readsCaption": "所有内容只在这台 Mac 上读取，不保存，也不发送到任何地方。",
+    "sessions": {
+      "label": "会话状态",
+      "caption": "在房间中显示哪个会话正在等待你的回复。",
+      "keywords": "会话 状态 Claude Code 等待 回复 工作室"
+    },
+    "names": {
+      "label": "会话名称",
+      "caption": "同时显示每个会话的名称。",
+      "keywords": "会话 名称 工作室"
+    },
+    "pulse": {
+      "label": "文件变更",
+      "caption": "文件变化时房间会亮起并计数。",
+      "keywords": "文件 变更 活动 工作室"
+    },
+    "load": {
+      "label": "内存·CPU·GPU",
+      "caption": "显示每个房间和这台 Mac 的整体使用量。",
+      "keywords": "内存 CPU GPU 负载 使用量 工作室"
+    }
+  },
+  "library": {
+    "compileGroup": "生成 Wiki 页面",
+    "brainLabel": "模型",
+    "brainCaption": "这台电脑两者都有时使用；只有一个时，由它生成页面。",
+    "brainAgent": "编码智能体",
+    "brainLocal": "本地模型",
+    "brainKeywords": "编译 模型 编码智能体 本地模型 Ollama Wiki compile"
+  },
+  "meaning": {
+    "group": "语义搜索",
+    "sourceLabel": "模型",
+    "sourceUsed": "此文件夹使用 {model}。",
+    "sourceNone": "尚未设置；目前只按词语搜索。",
+    "sourceIndexOff": "需要搜索索引，而它已在 隐私 · 数据 中关闭。",
+    "choose": "更改",
+    "setUp": "设置",
+    "sourceKeywords": "语义搜索 模型 嵌入 bge-m3 Ollama 向量 semantic",
+    "pauseLabel": "保持最新",
+    "pauseSearchLabel": "保持语义搜索最新",
+    "pauseOnCaption": "在后台准备已变更的文件。",
+    "pausedCaption": "已暂停；之后变更的文件只能按词语找到。",
+    "pauseNone": "为此文件夹选好模型后开始。",
+    "pausing": "已暂停",
+    "pauseKeywords": "暂停 停止 继续 准备 更新 语义搜索"
+  }
+}

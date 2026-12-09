@@ -3,12 +3,15 @@ import { useCallback, useSyncExternalStore } from "react";
 const AUDIENCE_PLAIN_KEY = "demo:audience-plain:v1";
 const AUDIENCE_EVENT = "ontology-atlas:audience-preference-change";
 
+/** The developer view is the default; the plain view is the opt-in. */
+export const DEFAULT_AUDIENCE_PLAIN = false;
+
 export function readAudiencePlain(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") return DEFAULT_AUDIENCE_PLAIN;
   try {
     return window.localStorage.getItem(AUDIENCE_PLAIN_KEY) === "1";
   } catch {
-    return false;
+    return DEFAULT_AUDIENCE_PLAIN;
   }
 }
 
@@ -22,7 +25,12 @@ export function writeAudiencePlain(next: boolean): void {
   window.dispatchEvent(new Event(AUDIENCE_EVENT));
 }
 
-function subscribe(onChange: () => void): () => void {
+export function resetAudiencePlain(): void {
+  writeAudiencePlain(DEFAULT_AUDIENCE_PLAIN);
+}
+
+export function subscribeAudiencePlain(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
   window.addEventListener(AUDIENCE_EVENT, onChange);
   window.addEventListener("storage", onChange);
   return () => {
@@ -32,11 +40,11 @@ function subscribe(onChange: () => void): () => void {
 }
 
 function getServerSnapshot(): boolean {
-  return false;
+  return DEFAULT_AUDIENCE_PLAIN;
 }
 
 export function useAudiencePlain(): [boolean, (next: boolean) => void] {
-  const value = useSyncExternalStore(subscribe, readAudiencePlain, getServerSnapshot);
+  const value = useSyncExternalStore(subscribeAudiencePlain, readAudiencePlain, getServerSnapshot);
   const set = useCallback((next: boolean) => writeAudiencePlain(next), []);
   return [value, set];
 }

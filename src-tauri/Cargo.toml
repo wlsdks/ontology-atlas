@@ -185,6 +185,12 @@ tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
 # `src-tauri/src/app_shell/deep_link.rs` answers exactly one grammar and drops everything else; the payload is
 # read by the same strict parser the web `?install=` address already feeds.
 tauri-plugin-deep-link = "2.4.10"
+# Tells the person an agent needs them while the window is in the background (`agent_attention.rs`).
+# Official Tauri plugin, MIT OR Apache-2.0, the publisher of the plugins above. Used from Rust only,
+# registered without its page script: the webview gets no `notification:` grant. 2.4 is the last release
+# on tauri 2.11; its desktop path is notify-rust (MIT OR Apache-2.0) over mac-notification-sys and
+# tauri-winrt-notification (both MIT OR Apache-2.0); zbus is already in the graph for Linux.
+tauri-plugin-notification = "2.4.0"
 
 # objc2 is a transitive dep already pulled by tauri — zero new supply-chain surface.
 # Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the native file panels and the running
