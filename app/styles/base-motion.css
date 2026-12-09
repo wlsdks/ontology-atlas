@@ -518,7 +518,8 @@
     pointer-events: none;
   }
 
-  /* A pick changes the rows behind the list at once, so the list only fades: no travel over them. */
+  /* A picked list only fades, with no travel; what the pick moves under it waits for `afterPick`.
+     Under reduced motion `Select` removes a picked list at once, so no equivalent is needed. */
   .select-listbox[data-state="picked"] {
     animation: overlayFadeOut var(--motion-fast) var(--motion-ease) both;
     pointer-events: none;

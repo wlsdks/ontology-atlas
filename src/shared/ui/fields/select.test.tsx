@@ -115,6 +115,54 @@ describe("Select — selection", () => {
     fireEvent.keyDown(trigger, { key: "Escape" });
     expect(document.querySelector('[data-testid="kind-listbox"]')).toHaveAttribute("data-state", "closed");
   });
+
+  it("runs afterPick only once the picked list has gone, and never for a dismissal", async () => {
+    const listOnScreenAtAfterPick: boolean[] = [];
+    const afterPick = vi.fn(() => {
+      listOnScreenAtAfterPick.push(document.querySelector('[data-testid="kind-listbox"]') !== null);
+    });
+    render(<Select value="" onChange={() => {}} afterPick={afterPick} options={OPTIONS} ariaLabel="kind" data-testid="kind" />);
+    const trigger = screen.getByRole("combobox");
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    await waitFor(() => expect(document.querySelector('[data-testid="kind-listbox"]')).toBeNull());
+    expect(afterPick).not.toHaveBeenCalled();
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("option", { name: /요소/ }));
+    expect(afterPick).not.toHaveBeenCalled();
+    await waitFor(() => expect(afterPick).toHaveBeenCalledWith("element"));
+    expect(listOnScreenAtAfterPick).toEqual([false]);
+  });
+
+  it("runs afterPick at once for a typeahead pick on the closed trigger, where no list is shown", () => {
+    const afterPick = vi.fn();
+    render(<Select value="" onChange={() => {}} afterPick={afterPick} options={OPTIONS} ariaLabel="kind" data-testid="kind" />);
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "도" });
+    expect(afterPick).toHaveBeenCalledWith("domain");
+  });
+
+  it("removes a picked list in the pick's own frame under reduced motion", async () => {
+    const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes("prefers-reduced-motion: reduce"),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    try {
+      const afterPick = vi.fn();
+      render(<Select value="" onChange={() => {}} afterPick={afterPick} options={OPTIONS} ariaLabel="kind" data-testid="kind" />);
+      fireEvent.click(screen.getByRole("combobox"));
+      fireEvent.click(screen.getByRole("option", { name: /요소/ }));
+      expect(document.querySelector('[data-testid="kind-listbox"]')).toBeNull();
+      await waitFor(() => expect(afterPick).toHaveBeenCalledWith("element"));
+    } finally {
+      matchMedia.mockRestore();
+    }
+  });
 });
 
 describe("Select — keyboard navigation", () => {

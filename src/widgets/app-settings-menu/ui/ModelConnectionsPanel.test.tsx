@@ -364,6 +364,62 @@ describe('local runner rows', () => {
     expect(screen.getByTestId('ai-local-status-lmstudio')).toHaveAttribute('data-tone', 'success');
   });
 
+  it('closes the editor only once the picked list has gone, so the list never fades over moving rows', async () => {
+    mocks.secretVerify.mockResolvedValue(verifyResult({ ok: true, httpStatus: 200, body: '{"data":[{"id":"qwen3:8b"},{"id":"gemma4:12b"}]}' }));
+    renderPanel(makeConnection());
+    fireEvent.click(screen.getByTestId('ai-register-local-ollama'));
+    fireEvent.click(screen.getByTestId('ai-verify-local'));
+    await screen.findByTestId('ai-local-verified');
+    fireEvent.click(screen.getByTestId('ai-local-model'));
+    const seen: Array<{ list: boolean; editor: string | null }> = [];
+    const look = () =>
+      seen.push({
+        list: document.querySelector('[role="listbox"]') !== null,
+        editor: screen.getByTestId('ai-detail-local-ollama').getAttribute('data-state'),
+      });
+    const observer = new MutationObserver(look);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    fireEvent.click(screen.getByText('qwen3:8b'));
+    look();
+    // Saved at the pick, while the list leaves over an editor that has not started to close.
+    expect(window.localStorage.getItem('ontology-atlas:local-endpoint')).toContain('qwen3:8b');
+    expect(document.querySelector('[role="listbox"]')).toHaveAttribute('data-state', 'picked');
+    await waitFor(() => expect(screen.getByTestId('ai-detail-local-ollama')).toHaveAttribute('data-state', 'closed'));
+    look();
+    observer.disconnect();
+    expect(seen.filter((frame) => frame.list && frame.editor === 'closed')).toEqual([]);
+    expect(seen.at(-1)).toEqual({ list: false, editor: 'closed' });
+  });
+
+  it('keeps the closing editor as it was picked in, while the header already names the new runner', async () => {
+    window.localStorage.setItem('ontology-atlas:local-endpoint', JSON.stringify({ baseUrl: 'http://localhost:11434', model: 'qwen3:8b' }));
+    mocks.secretVerify.mockResolvedValue(verifyResult({ ok: true, httpStatus: 200, body: '{"data":[{"id":"llama3"}]}' }));
+    renderPanel(makeConnection());
+    fireEvent.click(screen.getByTestId('ai-register-local-lmstudio'));
+    fireEvent.click(screen.getByTestId('ai-verify-local'));
+    await screen.findByTestId('ai-local-verified');
+    fireEvent.click(screen.getByTestId('ai-local-model'));
+    const editor = screen.getByTestId('ai-detail-local-lmstudio');
+    const seen: Array<{ list: boolean; oneAtATime: boolean; disconnect: boolean; model: string }> = [];
+    const look = () =>
+      seen.push({
+        list: document.querySelector('[role="listbox"]') !== null,
+        oneAtATime: within(editor).queryByTestId('ai-local-one-at-a-time') !== null,
+        disconnect: within(editor).queryByTestId('ai-local-disconnect') !== null,
+        model: within(editor).getByTestId('ai-local-model').textContent ?? '',
+      });
+    look();
+    const observer = new MutationObserver(look);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    fireEvent.click(screen.getByText('llama3'));
+    expect(screen.getByTestId('ai-local-status-lmstudio')).toHaveTextContent(`${NS}.statusConnected`);
+    await waitFor(() => expect(editor).toHaveAttribute('data-state', 'closed'));
+    observer.disconnect();
+    const whileListed = seen.filter((frame) => frame.list);
+    expect(whileListed.every((frame) => frame.oneAtATime && !frame.disconnect)).toBe(true);
+    expect(seen.at(-1)).toMatchObject({ list: false, oneAtATime: true, disconnect: false, model: 'llama3' });
+  });
+
   it('shows the saved runner with its model, grey until a Check counts what it has', async () => {
     window.localStorage.setItem('ontology-atlas:local-endpoint', JSON.stringify({ baseUrl: 'http://localhost:11434', model: 'qwen3:8b' }));
     mocks.secretVerify.mockResolvedValue(verifyResult({ ok: true, httpStatus: 200, body: '{"data":[{"id":"qwen3:8b"},{"id":"gemma4:12b"},{"id":"phi4:14b"}]}' }));

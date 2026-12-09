@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -13,6 +14,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { CONTROL_DISABLED_CLASS, CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from "@/shared/ui/control-class";
 import { EXIT_WINDOW_MS, usePanelPresence } from "@/shared/lib/render-timing/use-presence";
+import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { MOTION } from "@/shared/motion/tokens";
 import {
   listboxBottomIsHidden,
@@ -32,6 +34,11 @@ export interface SelectOption {
 export interface SelectProps {
   value: string;
   onChange: (value: string) => void;
+  /**
+   * Runs once a picked list has gone. A pick that moves the rows under the list (an editor that
+   * closes) waits for this, so the fading list never lies over rows that are moving.
+   */
+  afterPick?: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
   ariaLabel?: string;
@@ -129,6 +136,7 @@ function readGrowth(list: HTMLUListElement, availableHeight: number): ListboxGro
 export function Select({
   value,
   onChange,
+  afterPick,
   options,
   placeholder,
   ariaLabel,
@@ -157,9 +165,19 @@ export function Select({
     top: false,
     bottom: false,
   });
-  /* A pick changes the rows behind the list at once, so its list leaves on an opacity-only fade. */
+  /* A picked list leaves on an opacity-only fade; under reduced motion it goes in the pick's frame. */
   const [picked, setPicked] = useState(false);
-  const { mounted, exiting } = usePanelPresence(open, picked ? PICK_EXIT_MS : EXIT_WINDOW_MS);
+  const reducedMotion = usePrefersReducedMotion();
+  const pickExitMs = reducedMotion ? 0 : PICK_EXIT_MS;
+  const { mounted, exiting } = usePanelPresence(open, picked ? pickExitMs : EXIT_WINDOW_MS);
+  const pickedValueRef = useRef<string | null>(null);
+  const runAfterPick = useEffectEvent((pickedValue: string) => afterPick?.(pickedValue));
+  useEffect(() => {
+    if (mounted || pickedValueRef.current === null) return;
+    const pickedValue = pickedValueRef.current;
+    pickedValueRef.current = null;
+    runAfterPick(pickedValue);
+  }, [mounted]);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -176,6 +194,7 @@ export function Select({
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
     // Measured on open, not after mount, which would draw one frame at (0,0) and jump.
     if (triggerRef.current) setAnchor(measureAnchor(triggerRef.current));
+    pickedValueRef.current = null;
     setPicked(false);
     setOpen(true);
   }, [disabled, selectedIndex]);
@@ -195,8 +214,11 @@ export function Select({
       setPicked(true);
       onChange(option.value);
       closeList();
+      // A closed trigger's typeahead picks with no list on screen, so nothing is left to wait for.
+      if (mounted) pickedValueRef.current = option.value;
+      else afterPick?.(option.value);
     },
-    [options, onChange, closeList],
+    [options, onChange, closeList, mounted, afterPick],
   );
 
   // Closes without refocusing the trigger, since the pressed target takes focus. The list is
@@ -406,7 +428,7 @@ export function Select({
     : undefined;
 
   const list =
-    mounted && anchor ? (
+    mounted && anchor && !(exiting && picked && reducedMotion) ? (
       <ul
         ref={listRef}
         id={listboxId}

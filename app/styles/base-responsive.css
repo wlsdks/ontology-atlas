@@ -453,10 +453,6 @@
       animation-duration: calc(var(--motion-fast) * 0.67) !important;
     }
 
-    .select-listbox[data-state="picked"] {
-      animation-duration: var(--motion-fast) !important;
-    }
-
     /*
      * Must sit inside `@layer base`, after the global kill rule: `!important` outside the layer loses to
      * the one inside. Reduced motion shows the screen fully visible from the start. Gate:
