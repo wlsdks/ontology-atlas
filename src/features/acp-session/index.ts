@@ -22,7 +22,7 @@ export type { AcpSlashCommand } from "./model/session-choices/slash-commands";
 export { authRepairOf } from "./model/trouble/auth-repair";
 export type { AuthRepair } from "./model/trouble/auth-repair";
 export { modeCopyKey } from "./model/session-choices/mode-copy";
-export { forgetRememberedChoices, rememberTool, rememberedTool } from "./model/session-choices/remembered-choices";
+export { forgetRememberedChoices, offeredModels, rememberTool, rememberedTool } from "./model/session-choices/remembered-choices";
 export { withoutErrorEcho } from "./model/trouble/error-echo";
 export { linkSlugs } from "./model/map-presentation/link-slugs";
 export { readToolCommandArgument, readToolFallbackTarget, readToolPathArgument, readToolTargets } from "./model/tool-calls/tool-targets";
