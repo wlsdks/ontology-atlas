@@ -189,7 +189,11 @@ direction. A capability's elements' relations are not rolled up into it.
 - **Broader** (`is_a`): a double hairline toward the broader concept.
 
 Direction is the taper and kind the stroke pattern, so no reading rests on hue
-alone. A recorded reason
+alone. While the agent dock is open, each of the selection's own lines that
+stands for a recorded relation carries that relation's caption at its middle,
+its arrow the way the relation runs, off every disc, dot and name; Flat keeps
+painting the frame, so selecting with the dock open moves the star exactly as
+with it closed. A recorded reason
 (`relation_notes`) does not reach the map's edges yet, so lines carry no mark
 for it.
 
