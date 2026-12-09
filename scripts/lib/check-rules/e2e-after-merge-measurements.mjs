@@ -101,7 +101,10 @@ export const rules = [
     ...DETAIL_PANEL,
   ]),
   spec(5342, 'map/panels/concept-panel-first-screen.spec.ts', "the concept panel's first screen changed", DETAIL_PANEL),
-  spec(5343, 'map/analysis-workbench.spec.ts', 'the analysis workbench changed', [under('src/widgets/analysis-workbench')]),
+  spec(5343, 'map/analysis-workbench.spec.ts', "the analysis workbench or the map's relation captions changed", [
+    under('src/widgets/analysis-workbench'),
+    /^src\/widgets\/ontology-map\/ui\/frame-draw\/labels\/(?:line|paint)-captions\.ts$/,
+  ]),
   spec(5344, 'code-reader-motion.spec.ts', 'the code reader motion changed', [under('src/widgets/code-reader')]),
   // The app shell
   spec(5350, 'app-shell/route-cycle-leak.spec.ts', 'what a destination leaves behind changed', [
