@@ -651,7 +651,7 @@ describe('focused check suggestions', () => {
       'tests/e2e/agents/agent-connect-panel-census.spec.ts tests/e2e/web-surface-smoke.spec.ts';
     for (const path of [
       'src/views/agents/ui/AgentsPage.tsx',
-      'src/views/mcp/ui/McpPage.tsx',
+      'src/views/agents/ui/FolderSide.tsx',
       'src/app/agents-workspace/index.tsx',
       'src/features/mcp-connectors/ui/ConnectorsPanel.tsx',
       'src/widgets/app-settings-menu/ui/agent-setup/AgentSetupSection.tsx',
@@ -661,16 +661,6 @@ describe('focused check suggestions', () => {
         `${path} suggested no e2e for the Agents destination`,
       );
     }
-  });
-
-  it('points the runtime list only at the spec that measures it', () => {
-    // Naming the connectors specs here would be a mapping that does not measure this file:
-    // only the web smoke registers the card a browser draws instead of the runtime list.
-    const commands = domainCommands(
-      suggestFocusedChecks(['src/widgets/app-settings-menu/ui/agent-setup/AcpRuntimeSettings.tsx']),
-    );
-    assert.ok(commands.includes('pnpm exec playwright test tests/e2e/web-surface-smoke.spec.ts'));
-    assert.ok(!commands.some((command) => command.includes('mcp-connector-add')));
   });
 
   it('points every download page section and its release controls at the scroll-budget and stillness specs', () => {

@@ -57,7 +57,7 @@ area: architecture
 │ ├─ /changes                source change briefing      │
 │ ├─ /work-status            worktrees and the agent     │
 │ │                          sessions holding them       │
-│ ├─ /agents                 agents · MCP, two tabs      │
+│ ├─ /agents                 agents board · models tabs  │
 │ ├─ /mcp                    compatibility → /agents      │
 │ ├─ /projects               project list                │
 │ ├─ /project/fallback       project detail + editor     │
@@ -161,7 +161,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `app-unsafe-confined.contract.test.ts` fails on `unsafe` anywhere else. |
-| `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations, built in from `templates/organization/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
+| `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
 These modules preserve the existing React lifecycle, frame order, query result
@@ -736,7 +736,7 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 | `src/shared/lib/agent-chat/tauri-acp.ts` | The capability bridge. It never re-implements the permission policy |
 | `src/features/acp-session/` | `acp-client.ts` (JSON-RPC framing over the bridge; `permissions/permission-answer.ts` decides which requests the app answers without a card and what is written back) and `use-acp-session.ts` (one session's lifetime; a permission request blocks until the screen answers, and an unanswered one is refused; `connection/open-session.ts` resumes or creates the conversation and raises the permission gate) |
 | `src/widgets/acp-chat-panel/` | The existing Home workbench conversation, task-bound meaning review and separate execution permission card; `AcpChatPanelKeeper` in the locale layout renders every panel through a portal, so an answer in flight outlives the screen that asked for it |
-| `src/widgets/app-settings-menu/ui/agent-setup/AcpRuntimeSettings.tsx` | The one ACP surface a user can reach today: the Agents destination's coding tools list |
+| `src/views/agents/` | The one ACP surface a user can reach today: the Agents board, each agent's chat and MCP lanes drawn from one pure state table (`model/agent-paths.ts`) |
 
 Three properties are structural rather than incidental. The registry is a
 committed snapshot, so no ACP code path touches the network at runtime. A
@@ -1096,13 +1096,11 @@ app's route tree has no `/sample`, like `/download`.
                            shares only pending lookups per provider; mutation
                            boundaries detach older reads and completed values are
                            never cached.
-                           The app launches the tools. MCP
-                           left this screen on 2026-09-05 for /mcp, came back on 2026-09-17
-                           as the second tab of one Agents destination, and on 2026-09-18
-                           became the page's last section (the owner: fold it into the
-                           page, not a strip at the top): src/app/agents-workspace/ renders
-                           src/views/agents/ with src/views/mcp/ embedded as its children;
-                           ?tab=mcp scrolls to the section and neither view imports the other
+                           The app launches the tools. Since 2026-12-09 the Agents tab is
+                           one board: a row per agent with its chat and MCP lanes, wires
+                           to the folder counting the open ones, the rest on a shelf; the
+                           MCP tab folded into it (src/views/mcp/ is gone), and an old
+                           ?tab=mcp opens the board focused on the first Connect
 /mcp                       compatibility redirect → /agents/?tab=mcp (2026-09-17). Its own
                            section rides along as ?mcp=share|connectors, and every other
                            parameter travels unchanged, which is what keeps the installed

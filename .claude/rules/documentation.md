@@ -15,7 +15,8 @@ landing, and instruction integrity".
 ## Language
 
 Contributor prose is English. Han, kana and Hangul appear only as
-`display_<locale>` data, inside `templates/starter-vault/<locale>/**`, in the
+`display_<locale>` data, inside `templates/starter-vault/<locale>/**` and
+`templates/organization/<locale>/**`, in the
 localized READMEs (`README.{ko,ja,zh}.md`), in the guide's translations
 (`docs-i18n/guide/{ko,ja,zh}/`), and in the labels of `README.md`'s language
 switcher links. The localized READMEs follow `README.md` section for section,

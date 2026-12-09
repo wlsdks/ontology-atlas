@@ -29,6 +29,7 @@ export function ReadyMadeAutomations({ readyMade, rootPath, onAdded }: {
 }) {
   const t = useTranslations('automations.organization');
   const toast = useToast();
+  const locale = useLocale();
   const [adding, setAdding] = useState<string | null>(null);
   const [failure, setFailure] = useState<AddFailure | null>(null);
   const [fits, ...others] = readyMade.filter(isJudged);
@@ -38,7 +39,7 @@ export function ReadyMadeAutomations({ readyMade, rootPath, onAdded }: {
     setAdding(automation.name);
     setFailure(null);
     try {
-      await addReadyMadeAutomation(rootPath, automation.name);
+      await addReadyMadeAutomation(rootPath, automation.name, locale);
       toast.show(t('added', { path: automation.path }), 'info');
       onAdded(automation.path);
     } catch (error) {
