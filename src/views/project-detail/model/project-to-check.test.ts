@@ -45,24 +45,24 @@ describe("buildProjectToCheck", () => {
       input({
         nodes,
         reviewRows,
-        stalePaths: new Map([["capability:c", { path: "src/c.ts", gone: false, changedAt: "2026-11-10T00:00:00Z" }]]),
+        stalePaths: new Map([["capability:c", { path: "src/c.ts", gone: false, changedAt: "2026-11-10T00:00:00Z", documentChangedAt: null }]]),
         findingsBySlug: new Map([["docs/e", { findings: ["definition-missing"] }]]),
       }),
     );
     expect(reasonsOf(result.rows)).toEqual(["raised", "changed-since-review", "stale", "unverifiable", "definition-missing"]);
     expect(result.rows[0]).toMatchObject({ note: "One capability or two?", docSlug: "docs/a" });
     expect(result.rows[1]).toMatchObject({ reviewedBy: "kim" });
-    expect(result.rows[2]).toMatchObject({ path: "src/c.ts", pathGone: false });
+    expect(result.rows[2]).toMatchObject({ path: "src/c.ts", pathGone: false, documentChangedAt: null });
   });
 
   it("orders stale rows gone first, then by the newest code change, then by name", () => {
     const nodes = ["old", "new", "gone", "same-a", "same-b"].map((s) => concept(s, "capability", s));
     const stalePaths = new Map([
-      ["capability:old", { path: "src/old.ts", gone: false, changedAt: "2026-11-01T00:00:00Z" }],
-      ["capability:new", { path: "src/new.ts", gone: false, changedAt: "2026-11-15T00:00:00Z" }],
-      ["capability:gone", { path: "src/gone.ts", gone: true, changedAt: null }],
-      ["capability:same-b", { path: "src/b.ts", gone: false, changedAt: "2026-11-05T00:00:00Z" }],
-      ["capability:same-a", { path: "src/a.ts", gone: false, changedAt: "2026-11-05T00:00:00Z" }],
+      ["capability:old", { path: "src/old.ts", gone: false, changedAt: "2026-11-01T00:00:00Z", documentChangedAt: null }],
+      ["capability:new", { path: "src/new.ts", gone: false, changedAt: "2026-11-15T00:00:00Z", documentChangedAt: null }],
+      ["capability:gone", { path: "src/gone.ts", gone: true, changedAt: null, documentChangedAt: null }],
+      ["capability:same-b", { path: "src/b.ts", gone: false, changedAt: "2026-11-05T00:00:00Z", documentChangedAt: null }],
+      ["capability:same-a", { path: "src/a.ts", gone: false, changedAt: "2026-11-05T00:00:00Z", documentChangedAt: null }],
     ]);
     const { rows } = buildProjectToCheck(input({ nodes, stalePaths }));
     expect(rows.map((r) => r.name)).toEqual(["gone", "new", "same-a", "same-b", "old"]);
@@ -85,9 +85,9 @@ describe("buildProjectToCheck", () => {
       concept("part", "element", "Part"),
     ];
     const stalePaths = new Map([
-      ["capability:mine", { path: "src/mine.ts", gone: false, changedAt: null }],
-      ["capability:theirs", { path: "src/theirs.ts", gone: false, changedAt: null }],
-      ["element:part", { path: "src/part.ts", gone: false, changedAt: null }],
+      ["capability:mine", { path: "src/mine.ts", gone: false, changedAt: null, documentChangedAt: null }],
+      ["capability:theirs", { path: "src/theirs.ts", gone: false, changedAt: null, documentChangedAt: null }],
+      ["element:part", { path: "src/part.ts", gone: false, changedAt: null, documentChangedAt: null }],
     ]);
     const reviewRows: ReviewQueueRow[] = [{ slug: "docs/theirs", title: "Theirs", reason: "raised" }];
     const { rows } = buildProjectToCheck(input({ nodes, stalePaths, reviewRows }));
@@ -108,14 +108,14 @@ describe("buildProjectToCheck", () => {
       input({
         nodes,
         reviewRows: [{ slug: "docs/pay", title: "Pay", reason: "raised", note: "One or two?" }],
-        stalePaths: new Map([["capability:pay", { path: "src/pay.ts", gone: false, changedAt: "2026-11-10T00:00:00Z" }]]),
+        stalePaths: new Map([["capability:pay", { path: "src/pay.ts", gone: false, changedAt: "2026-11-10T00:00:00Z", documentChangedAt: null }]]),
         findingsBySlug: new Map([
           ["docs/pay", { findings: ["definition-missing"] }],
           ["docs/ship", { findings: ["definition-missing"] }],
         ]),
       }),
     );
-    expect(result.visible.map((r) => [r.reason, r.nodeId])).toEqual([
+    expect(selectVisibleRows(result.conceptRows, 3).map((r) => [r.reason, r.nodeId])).toEqual([
       ["raised", "capability:pay"],
       ["definition-missing", "capability:ship"],
     ]);
@@ -134,21 +134,27 @@ describe("buildProjectToCheck", () => {
 describe("selectVisibleRows", () => {
   it("holds one reason to two of three slots while another reason has a row waiting", () => {
     const rows = [row("stale", "s1"), row("stale", "s2"), row("stale", "s3"), row("definition-missing", "d1")];
-    expect(selectVisibleRows(rows).map((r) => r.name)).toEqual(["s1", "s2", "d1"]);
+    expect(selectVisibleRows(rows, 3).map((r) => r.name)).toEqual(["s1", "s2", "d1"]);
   });
 
   it("gives the third slot back to a held reason when nothing else waits", () => {
     const rows = [row("stale", "s1"), row("stale", "s2"), row("stale", "s3")];
-    expect(selectVisibleRows(rows).map((r) => r.name)).toEqual(["s1", "s2", "s3"]);
+    expect(selectVisibleRows(rows, 3).map((r) => r.name)).toEqual(["s1", "s2", "s3"]);
   });
 
   it("keeps rank order across three reasons", () => {
     const rows = [row("raised", "r1"), row("raised", "r2"), row("raised", "r3"), row("stale", "s1"), row("definition-missing", "d1")];
-    expect(selectVisibleRows(rows).map((r) => r.name)).toEqual(["r1", "r2", "s1"]);
+    expect(selectVisibleRows(rows, 3).map((r) => r.name)).toEqual(["r1", "r2", "s1"]);
+  });
+
+  it("holds each reason to two while another waits, whatever the slot count", () => {
+    const rows = [row("stale", "s1"), row("stale", "s2"), row("stale", "s3"), row("stale", "s4"), row("definition-missing", "d1"), row("definition-missing", "d2")];
+    expect(selectVisibleRows(rows, 6).map((r) => r.name)).toEqual(["s1", "s2", "s3", "s4", "d1", "d2"]);
+    expect(selectVisibleRows(rows, 4).map((r) => r.name)).toEqual(["s1", "s2", "d1", "d2"]);
   });
 
   it("shows fewer rows than slots when fewer exist", () => {
-    expect(selectVisibleRows([row("stale", "s1")])).toHaveLength(1);
-    expect(selectVisibleRows([])).toEqual([]);
+    expect(selectVisibleRows([row("stale", "s1")], 3)).toHaveLength(1);
+    expect(selectVisibleRows([], 3)).toEqual([]);
   });
 });

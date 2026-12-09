@@ -1,8 +1,6 @@
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { isProjectConcept } from "./project-to-check";
 
-export const CHANGED_SLOTS = 3;
-
 export interface ProjectChangedRow {
   id: string;
   name: string;
@@ -12,7 +10,8 @@ export interface ProjectChangedRow {
 }
 
 export interface ProjectChanged {
-  visible: ProjectChangedRow[];
+  /** Newest first, ties by name. */
+  rows: ProjectChangedRow[];
   total: number;
   changedIds: ReadonlySet<string>;
 }
@@ -34,5 +33,5 @@ export function buildProjectChanged(
     rows.push({ id: node.id, name: node.display ?? node.title, kind: node.kind, agoDays: lensRow.agoDays });
   }
   rows.sort((a, b) => a.agoDays - b.agoDays || a.name.localeCompare(b.name));
-  return { visible: rows.slice(0, CHANGED_SLOTS), total: rows.length, changedIds: new Set(rows.map((row) => row.id)) };
+  return { rows, total: rows.length, changedIds: new Set(rows.map((row) => row.id)) };
 }
