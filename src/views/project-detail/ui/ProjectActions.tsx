@@ -124,7 +124,7 @@ export function ProjectActions({
       {/* What the copy holds and who reads it, with the text one press away. */}
       <p
         data-testid="project-detail-handoff-caption"
-        className="max-w-[36rem] break-keep text-pretty text-label leading-label text-[color:var(--color-text-tertiary)] @5xl/project-page:text-right"
+        className="max-w-[44rem] break-keep text-pretty text-label leading-label text-[color:var(--color-text-tertiary)] @5xl/project-page:text-right"
       >
         {t("handoffCaption")}{" "}
         <button
