@@ -76,16 +76,13 @@ describe('the gate: what is said and what is applied must match', () => {
   });
 
   it('the screen decides **with that function**, never rebuilding its own criterion', () => {
-    const src = readFileSync(
-      join(ROOT, 'src/widgets/app-settings-menu/ui/agent-setup/AcpRuntimeSettings.tsx'),
-      'utf8',
-    );
-    expect(src).toContain('isGuardedRuntime');
-    // The shared predicate remains the only screen-side eligibility boundary.
-    expect(
-      /\.filter\(\(r\) => r\.isolated\)/.test(src),
-      'counting by `isolated` alone drops a runner that applies the session mode',
-    ).toBe(false);
+    const src = readFileSync(join(ROOT, 'src/views/agents/model/agent-paths.ts'), 'utf8');
+    expect(screenGateFindings(src)).toEqual([]);
+  });
+
+  it('the screen check fails a criterion rebuilt from `isolated`, even with the name left in a comment', () => {
+    const planted = '// isGuardedRuntime(runtime.id, runtime.isolated)\nconst guarded = runtime.isolated;';
+    expect(screenGateFindings(planted)).toEqual(['no call', 'rebuilt']);
   });
 
   it('the applied mode is **also reflected on screen**, so the current state is never told wrongly', () => {
@@ -120,3 +117,15 @@ describe('the gate: what is said and what is applied must match', () => {
     );
   });
 });
+
+/**
+ * What keeps the Agents board from deciding chat eligibility on its own: comments are stripped, so
+ * only a real call to the shared predicate counts, and `isolated` alone may not stand in for it.
+ */
+function screenGateFindings(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const findings: string[] = [];
+  if (!/isGuardedRuntime\(runtime\.id, runtime\.isolated\)/.test(code)) findings.push('no call');
+  if (/=\s*runtime\.isolated\s*;|\.filter\(\(\w+\) => \w+\.isolated\)/.test(code)) findings.push('rebuilt');
+  return findings;
+}

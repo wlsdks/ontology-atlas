@@ -205,8 +205,6 @@
   "agentSetup": {
     "ariaLabel": "MCP 连接",
     "statusSummary": "{tools} 的连接文件已就绪 {ready}/{total}",
-    "rootSummaryReady": "此文件夹的连接文件已指向它自己",
-    "rootSummaryMissing": "以此文件夹为基准设置 · 从其他代码文件夹打开需要绝对路径",
     "connectionStatusHeading": "各工具的连接文件状态",
     "connectionClaudeCursor": "Claude Code",
     "connectionClaudeCursorCheck": "用 /mcp 检查",

@@ -44,7 +44,7 @@ How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? See
 
 1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/).
 2. **Open a folder.** Atlas reads its Markdown in place, or starts an `atlas/` folder in your repository, and shows the path before it writes anything.
-3. **Connect your agent.** In **Agents › MCP**, press **Connect** for your tool, restart the agent, and ask about your next task.
+3. **Connect your agent.** In **Agents**, press **Connect** in your tool's MCP column, restart the agent, and ask about your next task.
 
 macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Windows x64 is an unsigned beta. There is no app for Linux or an Intel Mac: look at the [sample map](https://ontologyatlas.com/en/sample/), or run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent; it is a Rust program that the Git hooks build after each pull. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: installed apps update only to stable releases, so a beta reaches only someone who installs it by hand.
 

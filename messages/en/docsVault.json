@@ -205,8 +205,6 @@
   "agentSetup": {
     "ariaLabel": "MCP connection",
     "statusSummary": "{ready}/{total, plural, one {# connection file} other {# connection files}} ready for {tools}",
-    "rootSummaryReady": "This folder's connection files already point at the folder itself",
-    "rootSummaryMissing": "Set up relative to this folder · opening from another code folder needs an absolute path",
     "connectionStatusHeading": "Connection file status per tool",
     "connectionClaudeCursor": "Claude Code",
     "connectionClaudeCursorCheck": "check with /mcp",

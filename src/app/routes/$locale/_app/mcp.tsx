@@ -4,7 +4,7 @@ import type { ScreenHead } from '../../-site/screen-metadata';
 
 const head: ScreenHead = {
   kind: 'title-only',
-  title: { namespace: 'mcp', key: 'title' },
+  title: { namespace: 'agents', key: 'title' },
   follow: true,
 };
 
