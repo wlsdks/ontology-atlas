@@ -74,7 +74,6 @@
     "holdsBothBody": "オントロジーとWikiを並べて。",
     "whereLabel": "場所",
     "homeTitle": "ホームフォルダ",
-    "justStartBody": "~/Ontology Atlas/",
     "chooseTitle": "フォルダを選択…",
     "chooseBody": "空のフォルダを選びます。",
     "back": "戻る",
@@ -85,7 +84,30 @@
     "homeToast": "{path}に作成しました。コーディングエージェントもこのフォルダを参照できます。",
     "codeFailed": "コードのフォルダを開けませんでした。もう一度お試しください。",
     "starterFailed": "フォルダは開きましたが、スターターファイルを書き込めませんでした。設定 › オントロジーフォルダから追加してください。",
-    "failed": "フォルダを開けませんでした。もう一度お試しください。"
+    "failed": "フォルダを開けませんでした。もう一度お試しください。",
+    "whatOrganization": "ソースからエージェントが埋める組織フォルダです。",
+    "whatEmpty": "種類ごとに例がひとつ入ったオントロジーフォルダです。",
+    "previewLabel": "作られるもの",
+    "previewPickedRoot": "選んだフォルダ/",
+    "previewNote": {
+      "template": "文書の形",
+      "sources": "メモ・メール・記録",
+      "start": "開始ページ",
+      "examples": "種類ごとにひとつ",
+      "emptyFolders": "エージェントが記入",
+      "guides": "エージェント向けガイド",
+      "wiki": "ページの形"
+    },
+    "nameLabel": "名前",
+    "nameKeptHint": "選んだフォルダは元の名前のままです。",
+    "nameProblem": {
+      "empty": "フォルダ名を入力してください。",
+      "dot": "名前はドットで始められません。",
+      "character": "名前に / \\ : は使えません。",
+      "long": "名前は80文字以内にしてください。"
+    },
+    "createAction": "作成",
+    "createChooseAction": "選んで作成"
   },
   "lead": {
     "continue": "続きから開く",
