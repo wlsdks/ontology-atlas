@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useId } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useId, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { Bookmark, BookmarkPlus, CircleAlert, MessageCircle, Pencil, Trash2, X } from 'lucide-react';
 import {
@@ -29,6 +29,16 @@ interface Props {
   onFocus: (id: string, memberSlugs: ReadonlySet<string>) => void;
   onClear: () => void;
   onPrepare: (saved: SavedConstellation) => void;
+  /**
+   * The list's open state when another control opens it (the map's View menu); without it the
+   * control keeps its own state and draws its bookmark tile.
+   */
+  listOpen?: boolean;
+  onListOpenChange?: (open: boolean) => void;
+  /** What the list hangs from when the control draws no tile of its own. */
+  anchorRef?: RefObject<HTMLElement | null>;
+  /** The saved sets, read once by the screen that also lists them elsewhere. */
+  store?: ReturnType<typeof useSavedConstellations>;
 }
 
 const TITLE_ID = 'saved-constellation-editor-title';
@@ -141,13 +151,25 @@ function resolvedMembers(saved: SavedConstellation, candidates: readonly Constel
   });
 }
 
-export function SavedConstellationsControl({ handle, candidates, selectedSlug, intent = null, activeId = null, onFocus, onClear, onPrepare }: Props) {
+export function SavedConstellationsControl({
+  handle, candidates, selectedSlug, intent = null, activeId = null, onFocus, onClear, onPrepare,
+  listOpen: listOpenProp, onListOpenChange, anchorRef, store: storeProp,
+}: Props) {
   const t = useTranslations('constellations');
   const tNode = useTranslations('topology.createNode');
-  const store = useSavedConstellations(handle);
+  // A handed-in store reads the folder once; the own one then stays idle.
+  const ownStore = useSavedConstellations(storeProp ? null : handle);
+  const store = storeProp ?? ownStore;
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const [listOpen, setListOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [listOpenOwn, setListOpenOwn] = useState(false);
+  const controlled = listOpenProp !== undefined;
+  const listOpen = controlled ? listOpenProp : listOpenOwn;
+  const setListOpen = (next: boolean) => {
+    if (controlled) onListOpenChange?.(next);
+    else setListOpenOwn(next);
+  };
+  const ownTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const triggerRef = anchorRef ?? ownTriggerRef;
   const [listPlacement, setListPlacement] = useState<ListPlacement | null>(null);
   /*
    * A disclosure, not a dialog: no scrim or focus trap, focus stays on the chip, and a hand-built
@@ -169,13 +191,16 @@ export function SavedConstellationsControl({ handle, candidates, selectedSlug, i
   const [conflictReview, setConflictReview] = useState<ConflictReview | null>(null);
   const consumedIntentRef = useRef<string | null>(null);
 
+  const closeList = useEffectEvent(() => setListOpen(false));
   useEffect(() => {
     if (!listOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setListOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || anchorRef?.current?.contains(target)) return;
+      closeList();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setListOpen(false);
+      if (event.key === 'Escape') closeList();
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -183,7 +208,7 @@ export function SavedConstellationsControl({ handle, candidates, selectedSlug, i
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [listOpen]);
+  }, [listOpen, anchorRef]);
 
   useLayoutEffect(() => {
     if (!listOpen) return;
@@ -201,7 +226,7 @@ export function SavedConstellationsControl({ handle, candidates, selectedSlug, i
       observer?.disconnect();
       window.removeEventListener('resize', place);
     };
-  }, [listOpen]);
+  }, [listOpen, triggerRef]);
 
   const selectedMembers = useMemo(
     () => resolvedDraftCandidates(memberDrafts, candidates),
@@ -382,7 +407,7 @@ export function SavedConstellationsControl({ handle, candidates, selectedSlug, i
   };
 
   return (
-    <div ref={rootRef} className="relative flex items-center gap-2" data-testid="saved-constellations-control">
+    <div ref={rootRef} className="pointer-events-auto relative flex items-center gap-2 empty:hidden" data-testid="saved-constellations-control">
       {activeConstellation ? (
         <Tooltip content={t('clearFocus')}>
           <ChromeChip
@@ -397,9 +422,9 @@ export function SavedConstellationsControl({ handle, candidates, selectedSlug, i
           </ChromeChip>
         </Tooltip>
       ) : null}
-      <Tooltip content={t('openTooltip')}>
+      {anchorRef ? null : <Tooltip content={t('openTooltip')}>
         <ChromeChip
-          ref={triggerRef}
+          ref={ownTriggerRef}
           type="button"
           compact
           icon={<Bookmark size={ICON_SIZE.lg} />}
@@ -407,12 +432,12 @@ export function SavedConstellationsControl({ handle, candidates, selectedSlug, i
           aria-expanded={listOpen}
           aria-controls={listId}
           active={listOpen}
-          onClick={() => setListOpen((open) => !open)}
+          onClick={() => setListOpen(!listOpen)}
           data-testid="saved-constellations-open"
         >
           {t('openLabel')}
         </ChromeChip>
-      </Tooltip>
+      </Tooltip>}
       <Surface
         open={listOpen}
         as="section"

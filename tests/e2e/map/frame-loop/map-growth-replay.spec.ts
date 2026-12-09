@@ -59,16 +59,24 @@ async function openFlat(page: import("@playwright/test").Page): Promise<void> {
   await waitForMapStill(page);
 }
 
-/** Records, every painted frame, which concepts the Flat map names and whether the tile is pressed. */
+const VIEW_SEGMENT = '[data-testid="topology-view-3d"]';
+
+/** Presses the View menu's replay row, which starts a replay or stops the running one. */
+async function pressReplay(page: import("@playwright/test").Page): Promise<void> {
+  await page.locator(VIEW_SEGMENT).click();
+  await page.locator('[data-testid="topology-replay-growth"]').click();
+}
+
+/** Records, every painted frame, which concepts the Flat map names and whether a replay runs. */
 async function recordNamedConcepts(page: import("@playwright/test").Page): Promise<void> {
   await page.evaluate(() => {
     const w = window as unknown as ReplayWindow;
-    const tile = document.querySelector('[data-testid="topology-replay-growth"]');
+    const segment = document.querySelector('[data-testid="topology-view-3d"]');
     w.__replayFrames = [];
     w.__replayRecording = true;
     const frame = () => {
       const named = w.__atlasMap.dial().texts.filter((t) => t.role === "domain" || t.role === "capability").map((t) => t.id);
-      w.__replayFrames.push({ pressed: tile?.getAttribute("aria-pressed") === "true", named });
+      w.__replayFrames.push({ pressed: segment?.getAttribute("data-growth-replaying") === "true", named });
       if (w.__replayRecording) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -88,12 +96,12 @@ test("on the Flat map the replay clears every name and brings each domain back b
   expect(domains.length, "the sample has more than one domain to order").toBeGreaterThan(1);
   await expect.poll(() => namedDomains(page), { message: "every domain is named at rest" }).toEqual(domains);
 
-  const tile = page.locator('[data-testid="topology-replay-growth"]');
+  const replaying = page.locator(VIEW_SEGMENT);
   await recordNamedConcepts(page);
-  await tile.click();
-  await expect(tile).toHaveAttribute("aria-pressed", "true");
+  await pressReplay(page);
+  await expect(replaying).toHaveAttribute("data-growth-replaying", "true");
   await page.waitForFunction(
-    () => document.querySelector('[data-testid="topology-replay-growth"]')?.getAttribute("aria-pressed") === "false",
+    () => document.querySelector('[data-testid="topology-view-3d"]')?.getAttribute("data-growth-replaying") === "false",
     undefined,
     { polling: "raf", timeout: 60_000 },
   );
@@ -123,46 +131,47 @@ test("stopping the Flat replay midway brings every domain's name back", async ({
   test.setTimeout(120_000);
   await openFlat(page);
   const domains = await namedDomains(page);
-  const tile = page.locator('[data-testid="topology-replay-growth"]');
-  await tile.click();
+  const replaying = page.locator(VIEW_SEGMENT);
+  await pressReplay(page);
   await expect.poll(() => namedDomains(page), { message: "the replay clears the domains' names" }).toEqual([]);
-  await tile.click();
-  await expect(tile, "the tile rests at once").toHaveAttribute("aria-pressed", "false");
+  await pressReplay(page);
+  await expect(replaying, "the replay rests at once").toHaveAttribute("data-growth-replaying", "false");
   await expect.poll(() => namedDomains(page), { message: "every domain is named again after the stop" }).toEqual(domains);
   await expectReplayOver(page, "the loop rests once the map has risen back");
 });
 
-test("the replay tile is offered only on the views that replay", async ({ page }) => {
+test("the View menu offers the replay only on the views that replay, and says why elsewhere", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1400, height: 860 });
   await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
-  const tile = page.locator('[data-testid="topology-replay-growth"]');
+  const row = page.locator('[data-testid="topology-replay-growth"]');
   await mountDesktopVault(page);
   for (const view of ["hex", "neural"]) {
     await page.goto(`/en/topology/?e2e=1&guides=off&view=${view}`, { waitUntil: "domcontentloaded" });
-    await expect(page.locator('[data-testid="topology-fit-control"]'), `${view} shows the map utilities`).toBeVisible();
-    await expect(tile, `${view} draws no appear ramp, so it offers no replay`).toHaveCount(0);
+    await page.locator(VIEW_SEGMENT).click();
+    await expect(row, `${view} draws no appear ramp, so its replay is disabled`).toBeDisabled();
+    await expect(row, `${view} names the views that replay`).toContainText("Flat and 3D");
   }
   await page.goto("/en/topology/?e2e=1&guides=off&view=3d", { waitUntil: "domcontentloaded" });
-  await expect(tile, "the 3D tree replays its growth").toBeVisible();
+  await page.locator(VIEW_SEGMENT).click();
+  await expect(row, "the 3D tree replays its growth").toBeEnabled();
 });
 
-test("the play tile toggles the replay, survives pointer input, and stops on a second press", async ({ page }) => {
+test("the replay row toggles the replay, survives pointer input, and stops on a second press", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1400, height: 860 });
   await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
   await waitForMapStill(page);
 
-  const tile = page.locator('[data-testid="topology-replay-growth"]');
-  await expect(tile).toBeVisible();
-  await expect(tile, "쉬는 동안에는 눌린 상태가 아니다").toHaveAttribute("aria-pressed", "false");
+  const tile = page.locator(VIEW_SEGMENT);
+  await expect(tile, "no replay runs at rest").toHaveAttribute("data-growth-replaying", "false");
 
-  await tile.click();
+  await pressReplay(page);
   await expect
     .poll(() => lastActiveCauses(page), { message: "재생 중에는 유휴 게이트가 재생을 이름으로 부른다" })
     .toContain("growthReplaying");
-  await expect(tile, "재생 중에는 컨트롤이 눌린 상태다").toHaveAttribute("aria-pressed", "true");
+  await expect(tile, "the View segment says a replay runs").toHaveAttribute("data-growth-replaying", "true");
 
   const canvas = page.locator('[data-testid="ontology-map-canvas"]');
   const box = (await canvas.boundingBox())!;
@@ -173,10 +182,10 @@ test("the play tile toggles the replay, survives pointer input, and stops on a s
   expect(await causesAfter(page, beforeInput), "마우스를 움직이고 휠을 굴려도 재생은 계속된다").toContain(
     "growthReplaying",
   );
-  await expect(tile, "움직였다고 눌린 상태가 풀리지 않는다").toHaveAttribute("aria-pressed", "true");
+  await expect(tile, "pointer input does not end the replay").toHaveAttribute("data-growth-replaying", "true");
 
-  await tile.click();
-  await expect(tile, "멈추면 컨트롤도 쉰다").toHaveAttribute("aria-pressed", "false");
+  await pressReplay(page);
+  await expect(tile, "the second press rests the View segment too").toHaveAttribute("data-growth-replaying", "false");
   await expectReplayOver(page, "the second press ends the replay once the map has risen back");
 });
 
@@ -187,18 +196,18 @@ test("Escape and a press on the canvas each end a running replay", async ({ page
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
   await waitForMapStill(page);
 
-  const tile = page.locator('[data-testid="topology-replay-growth"]');
-  await tile.click();
+  const tile = page.locator(VIEW_SEGMENT);
+  await pressReplay(page);
   await expect.poll(() => lastActiveCauses(page)).toContain("growthReplaying");
   await page.keyboard.press("Escape");
-  await expect(tile).toHaveAttribute("aria-pressed", "false");
+  await expect(tile).toHaveAttribute("data-growth-replaying", "false");
   await expectReplayOver(page, "Escape ends the replay once the map has risen back");
 
-  await tile.click();
+  await pressReplay(page);
   await expect.poll(() => lastActiveCauses(page)).toContain("growthReplaying");
   const canvas = page.locator('[data-testid="ontology-map-canvas"]');
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width - 60, box.y + box.height - 60);
-  await expect(tile).toHaveAttribute("aria-pressed", "false");
+  await expect(tile).toHaveAttribute("data-growth-replaying", "false");
   await expectReplayOver(page, "a press on the canvas ends the replay once the map has risen back");
 });

@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
-import { ListTree, Map as MapIcon, RefreshCcw, Search } from 'lucide-react';
+import { ChevronDown, ListTree, Map as MapIcon, Search } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
-import { CHROME_CHIP_COMPACT_BELOW_XL, ChromeChip } from '@/shared/ui/controls/chrome-chip';
+import { ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { useMapView } from '@/shared/lib/preferences/map-view-preferences';
-import { View3dMenu, viewMessageKey } from './View3dMenu';
+import { View3dMenu, viewMessageKey, type ViewMenuActions } from './View3dMenu';
 
 interface Props {
   onOpenSearch: () => void;
@@ -24,19 +24,28 @@ interface Props {
    */
   phoneSheetSuppressed?: boolean;
   /**
-   * Grid placement inside the map's top toolbar. `TopologyCommandChrome` owns
-   * position, insets and the INDEX and inspector reserves; this lane only shrinks.
+   * Placement inside the map's top toolbar. `TopologyCommandChrome` owns position, insets and
+   * the INDEX and inspector reserves; this lane only shrinks.
    */
   className?: string;
+  /** The bar's first segment: the open folder's switcher; below `lg` no chrome names the folder. */
+  folderSegment?: ReactNode;
+  /** Before a folder is open, the way to open one takes the folder's place at every width. */
+  openFolderSegment?: ReactNode;
+  /** The recent-changes lens, the second "draw" segment after View. */
+  recentSegment?: ReactNode;
+  /** Everything the View menu offers beyond the map shape. */
+  viewMenu?: Omit<ViewMenuActions, 'onRelayout' | 'arranging'>;
+  /** The View segment, which the saved concept sets list hangs from when the menu hands over. */
+  viewSegmentRef?: RefObject<HTMLButtonElement | null>;
   pathChip?: ReactNode;
-  /** The map's code analysis chip; from `md` only, like the map's corner readout. */
-  analysisChip?: ReactNode;
   realmChip?: ReactNode;
   trailChip?: ReactNode;
-  constellationControl?: ReactNode;
-  /** The open folder's switcher, leading the row: the map has no title bar to carry it. */
-  folderChip?: ReactNode;
-  /** Search, arrange, view and saved views have nothing to act on before the first concept. */
+  /** The active concept set and what it offers: a mode you are in, with its own exit. */
+  conceptSetChip?: ReactNode;
+  /** The map's code-analysis fact: ink after the bar and its context chips, from `md`. */
+  fact?: ReactNode;
+  /** Search, View and the layout actions have nothing to act on before the first concept. */
   mapHasNoConcepts?: boolean;
 }
 
@@ -45,6 +54,11 @@ const getIsMac = () => /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const getIsMacServer = () => false;
 const ARRANGE_FEEDBACK_MS = 950;
 
+/**
+ * The map's command bar, one surface for one job (identity, find, draw): the folder, Search,
+ * View and Recent changes, then the context chips of a mode you are in, then the code-analysis
+ * fact as ink. Every segment keeps its word at every width from `lg`.
+ */
 export function SearchHint({
   onOpenSearch,
   onRelayout,
@@ -54,24 +68,30 @@ export function SearchHint({
   phoneFocusSuppressed = false,
   phoneSheetSuppressed = false,
   className,
+  folderSegment,
+  openFolderSegment,
+  recentSegment,
+  viewMenu,
+  viewSegmentRef,
   pathChip,
-  analysisChip,
   realmChip,
   trailChip,
-  constellationControl,
-  folderChip,
+  conceptSetChip,
+  fact,
   mapHasNoConcepts = false,
 }: Props) {
   const t = useTranslations('searchWidgets.hint');
+  const tControls = useTranslations('topology.controls');
   const isMac = useSyncExternalStore(subscribe, getIsMac, getIsMacServer);
   const currentView = useMapView();
   const view3d = currentView === '3d' || currentView === 'neural';
-  const [view3dMenuOpen, setView3dMenuOpen] = useState(false);
-  const view3dAnchorRef = useRef<HTMLDivElement | null>(null);
-  const view3dChipRef = useRef<HTMLButtonElement | null>(null);
-  const view3dMenuId = useId();
+  const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  const viewAnchorRef = useRef<HTMLDivElement | null>(null);
+  const viewSegmentOwnRef = useRef<HTMLButtonElement | null>(null);
+  const viewMenuId = useId();
   const [arranging, setArranging] = useState(false);
   const compact = density === 'compact-focus';
+  const viewName = t(`view3dChoice.${viewMessageKey(currentView)}`);
 
   useEffect(() => {
     if (!arranging) return;
@@ -79,205 +99,152 @@ export function SearchHint({
     return () => window.clearTimeout(timer);
   }, [arranging]);
 
+  const viewSegment = viewSegmentRef ?? viewSegmentOwnRef;
+
+  const tools = !mapHasNoConcepts;
+  const contextChips = realmChip || pathChip || trailChip;
+
   return (
     <div
       /*
-       * An item of the toolbar box, not a self-centred overlay: sharing one box with
-       * the utility lane makes this lane truncate instead of drawing over it.
+       * An item of the toolbar box, not a self-centred overlay: sharing one box with the activity
+       * group makes this lane yield (the fact first) instead of drawing over it.
        */
       className={cn(
-        /*
-         * One row at every width, tools then chips; wrapping chips would stack the
-         * toolbar over nodes the top reserve keeps clear. From `xl` it shares the utility
-         * lane's line when it fits (`basis-0`, grow), else takes the next line whole.
-         * Below `xl` it starts at the left and keeps out of the right rail's column,
-         * or its search tile reads as part of that rail.
-         */
-        "pointer-events-none min-w-0 max-w-full md:self-stretch md:max-xl:pr-[calc(var(--chrome-tile-size)+var(--topology-chrome-gap))] xl:min-w-min xl:basis-0 xl:grow",
+        'pointer-events-none min-w-0 max-w-full md:min-w-min md:shrink md:grow md:basis-0',
         phoneFocusSuppressed && !realmChip
-          ? "hidden xl:block"
+          ? 'hidden xl:block'
           : phoneSheetSuppressed
-            ? "hidden md:block"
+            ? 'hidden md:block'
             : undefined,
         className,
       )}
       data-testid="topology-search-action-lane"
       data-search-lane-density={density}
-      data-search-lane-contract={
-        compact ? 'icon-first-focus-search' : 'labeled-search-utility'
-      }
       data-phone-focus-utility-contract={
-        phoneFocusSuppressed ? (realmChip ? "scope-return-remains-visible" : "hidden-below-xl-while-node-popover-owns-focus") : undefined
+        phoneFocusSuppressed ? (realmChip ? 'scope-return-remains-visible' : 'hidden-below-xl-while-node-popover-owns-focus') : undefined
       }
       data-phone-sheet-utility-contract={
-        phoneSheetSuppressed ? "hidden-below-md-while-index-sheet-owns-surface" : undefined
+        phoneSheetSuppressed ? 'hidden-below-md-while-index-sheet-owns-surface' : undefined
       }
-      data-search-lane-compact-width-token={
-        compact ? '--topology-search-lane-compact-width' : undefined
-      }
-      data-search-lane-surface-token="--chrome-surface"
-      data-search-lane-border-token="--chrome-border"
-      data-search-lane-shadow-token="--chrome-shadow"
     >
       <div className="flex min-w-0 items-center justify-end gap-[var(--topology-chrome-gap)] md:justify-start">
-        {/* Below `lg` no chrome names the folder, as in a page's title bar. */}
-        {folderChip ? <div className="pointer-events-auto shrink-0 max-lg:hidden" data-testid="topology-folder-chip">{folderChip}</div> : null}
-        {!mapHasNoConcepts ? (
-        <div className={cn("pointer-events-auto shrink-0 items-center gap-[var(--topology-chrome-gap)]", phoneFocusSuppressed && realmChip ? "hidden xl:flex" : "flex")} data-testid="topology-tool-tile-group">
-        {onToggleExpandAll ? (
-          <div className="hidden md:block">
-            <ChromeChip
-              type="button"
+        <ChromeGroup
+          aria-label={tControls('commandBarAriaLabel')}
+          data-testid="map-command-bar"
+          data-chrome-group="identity-find-draw"
+          className={cn('pointer-events-auto', phoneFocusSuppressed && realmChip && 'hidden xl:inline-flex')}
+        >
+          {folderSegment ? (
+            // Below `lg` no chrome names the folder, as in a page's title bar.
+            <div className="flex items-center max-lg:hidden" data-testid="topology-folder-chip">
+              {folderSegment}
+              <ChromeDivider />
+            </div>
+          ) : openFolderSegment ? (
+            <>
+              {openFolderSegment}
+              <ChromeDivider />
+            </>
+          ) : null}
+          {tools ? (
+            <>
+              <ChromeSegment
+                field
+                onClick={onOpenSearch}
+                data-testid="topology-concept-search"
+                icon={<Search aria-hidden />}
+                kbd={isMac ? '⌘K' : 'CtrlK'}
+                // The cap stands at the field's end; the field widens with the window from `xl` unless a panel crowds the bar.
+                className={cn('[&>[data-chip-kbd]]:ml-auto', !compact && 'xl:min-w-[168px] 2xl:min-w-[216px]')}
+                aria-label={t('searchAriaLabel')}
+                title={t('searchTitle')}
+              >
+                {t('searchLabel')}
+              </ChromeSegment>
+              <ChromeDivider />
+              {/* `viewAnchorRef` hands the shared wrapper to the menu so a segment press is not
+                  "outside", or the segment closes and reopens the menu in one batch. */}
+              <div ref={viewAnchorRef} className="relative flex items-center" data-lane-popover={viewMenuOpen ? 'open' : undefined}>
+                <ChromeSegment
+                  ref={viewSegment}
+                  onClick={() => setViewMenuOpen((open) => !open)}
+                  // A disclosure of a labelled radiogroup and its rows, not a menu: `aria-haspopup="menu"`
+                  // would promise menu items and arrow keys the rows do not have.
+                  aria-expanded={viewMenuOpen}
+                  aria-controls={viewMenuId}
+                  data-testid="topology-view-3d"
+                  data-view-3d={view3d ? 'true' : 'false'}
+                  data-map-view={currentView}
+                  // The replay row closes the menu as it starts, so the segment says it is running.
+                  data-growth-replaying={viewMenu?.growthReplaying ? 'true' : 'false'}
+                  active={viewMenuOpen}
+                  icon={<MapIcon aria-hidden />}
+                  badge={<ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)]" />}
+                  aria-label={`${t('mapViewAriaLabel')}: ${viewName}`}
+                  title={t('view3dPickerHelp', { view: viewName })}
+                >
+                  {t('viewLabel')}{' '}
+                  <span
+                    className={cn(
+                      'font-[var(--font-weight-signature)]',
+                      viewMenuOpen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
+                    )}
+                  >
+                    {viewName}
+                  </span>
+                </ChromeSegment>
+                <View3dMenu
+                  open={viewMenuOpen}
+                  onClose={(returnFocus) => {
+                    setViewMenuOpen(false);
+                    if (returnFocus) focusWithoutTooltip(viewSegment.current);
+                  }}
+                  anchorRef={viewAnchorRef}
+                  groupId={viewMenuId}
+                  actions={{
+                    ...viewMenu,
+                    arranging,
+                    onRelayout: () => {
+                      setArranging(true);
+                      onRelayout();
+                    },
+                  }}
+                />
+              </div>
+            </>
+          ) : null}
+          {recentSegment}
+          {onToggleExpandAll ? (
+            <ChromeSegment
               onClick={onToggleExpandAll}
               aria-pressed={allExpanded}
               aria-label={`${t(allExpanded ? 'collapseAllLabel' : 'expandAllLabel')} — ${t(allExpanded ? 'collapseAllAriaLabel' : 'expandAllAriaLabel')}`}
               title={t(allExpanded ? 'collapseAllTitle' : 'expandAllTitle')}
               data-testid="topology-expand-all"
-              data-utility-action-token-contract="support-surface-family"
-              data-utility-action-surface-token="--chrome-surface"
-              data-utility-action-border-token="--chrome-border"
-              data-utility-action-hover-surface-token="--color-overlay-2"
-              data-utility-action-active-surface-token="--chrome-active-surface"
-              data-utility-action-active-border-token="--chrome-active-border"
-              data-utility-action-shadow-token="--chrome-shadow"
-              data-utility-action-focus-ring-token="--color-indigo-accent"
-              icon={<ListTree />}
+              icon={<ListTree aria-hidden />}
               active={allExpanded}
-              compact={compact}
+              className="max-md:hidden"
             >
               {t(allExpanded ? 'collapseAllLabel' : 'expandAllLabel')}
-            </ChromeChip>
-          </div>
-        ) : null}
-        {/* Desktop only; the wrapper hides it so ChromeChip's own display utility does not clash. */}
-        <div className="hidden md:block">
-          <ChromeChip
-            type="button"
-            onClick={() => {
-              setArranging(true);
-              onRelayout();
-            }}
-            data-testid="topology-auto-arrange"
-            data-arranging={arranging ? 'true' : 'false'}
-            data-utility-action-token-contract="support-surface-family"
-            data-utility-action-surface-token="--chrome-surface"
-            data-utility-action-border-token="--chrome-border"
-            data-utility-action-hover-surface-token="--color-overlay-2"
-            data-utility-action-active-surface-token="--chrome-active-surface"
-            data-utility-action-active-border-token="--chrome-active-border"
-            data-utility-action-shadow-token="--chrome-shadow"
-            data-utility-action-focus-ring-token="--color-indigo-accent"
-            icon={<RefreshCcw className={cn(arranging && 'motion-safe:animate-spin')} />}
-            active={arranging}
-            compact={compact}
-            aria-label={t('relayoutAriaLabel')}
-            title={t('relayoutTitle')}
-          >
-            {arranging ? t('relayoutActiveLabel') : t('relayoutLabel')}
-          </ChromeChip>
-        </div>
-        {/* The map-view chip opens a picker, not a toggle: an on/off switch cannot name
-            which of several views is showing (`View3dMenu` doc-block). */}
-        {/* `view3dAnchorRef` hands the shared wrapper to the picker so a chip press is not
-            "outside", or the chip closes and reopens the picker in one batch. */}
-        <div
-          ref={view3dAnchorRef}
-          className="relative"
-          data-lane-popover={view3dMenuOpen ? 'open' : undefined}
-        >
-          <ChromeChip
-            type="button"
-            ref={view3dChipRef}
-            onClick={() => setView3dMenuOpen((open) => !open)}
-            // A disclosure of a labelled radiogroup, not a menu: `aria-haspopup="menu"` would promise menu
-            // items and arrow keys its radios do not have.
-            aria-expanded={view3dMenuOpen}
-            aria-controls={view3dMenuId}
-            data-testid="topology-view-3d"
-            data-view-3d={view3d ? 'true' : 'false'}
-            data-map-view={currentView}
-            data-utility-action-token-contract="support-surface-family"
-            data-utility-action-surface-token="--chrome-surface"
-            data-utility-action-border-token="--chrome-border"
-            data-utility-action-hover-surface-token="--color-overlay-2"
-            data-utility-action-active-surface-token="--chrome-active-surface"
-            data-utility-action-active-border-token="--chrome-active-border"
-            data-utility-action-shadow-token="--chrome-shadow"
-            data-utility-action-focus-ring-token="--color-indigo-accent"
-            icon={<MapIcon />}
-            active={view3d}
-            // Icon-first with the rest of the lane in the crowded density (dock or
-            // review panel open); the current view stays in the name and tooltip.
-            compact={compact}
-            className={`max-xl:[&_[data-chip-label]]:hidden ${CHROME_CHIP_COMPACT_BELOW_XL}`}
-            aria-label={`${t('mapViewAriaLabel')}: ${t(`view3dChoice.${viewMessageKey(currentView)}`)}`}
-            title={t('view3dPickerHelp', {
-              view: t(`view3dChoice.${viewMessageKey(currentView)}`),
-            })}
-          >
-            {t(`view3dChoice.${viewMessageKey(currentView)}`)}
-          </ChromeChip>
-          <View3dMenu
-            open={view3dMenuOpen}
-            onClose={(returnFocus) => {
-              setView3dMenuOpen(false);
-              if (returnFocus) focusWithoutTooltip(view3dChipRef.current);
-            }}
-            anchorRef={view3dAnchorRef}
-            groupId={view3dMenuId}
-          />
-        </div>
-        {constellationControl}
-        <ChromeChip
-          type="button"
-          onClick={onOpenSearch}
-          data-testid="topology-concept-search"
-          data-utility-action-token-contract="support-surface-family"
-          data-utility-action-surface-token="--chrome-surface"
-          data-utility-action-border-token="--chrome-border"
-          data-utility-action-hover-surface-token="--color-overlay-2"
-          data-utility-action-shadow-token="--chrome-shadow"
-          data-utility-action-focus-ring-token="--color-indigo-accent"
-          compact={compact}
-          icon={<Search />}
-          kbd={isMac ? '⌘K' : 'CtrlK'}
-          // The min-width and ⌘K cap wait for 2xl: at xl, English labels push the
-          // reserved width into the right cluster.
-          className={compact ? undefined : '2xl:min-w-[208px] max-2xl:[&_[data-chip-kbd]]:hidden'}
-          aria-label={t('searchAriaLabel')}
-          title={t('searchTitle')}
-        >
-          {t('searchLabel')}
-        </ChromeChip>
-        </div>
-        ) : null}
-        {realmChip || pathChip || trailChip || analysisChip ? (
-          // The status chips are what yields. From `xl` the group takes its natural
-          // width up to `max-w-md`, or the path chip shrinks to one letter; past that
-          // each chip truncates its label (full text in hover and accessible name).
+            </ChromeSegment>
+          ) : null}
+        </ChromeGroup>
+        {contextChips ? (
+          // The context chips are modes you are in, each with its own exit; past `max-w-md`
+          // each truncates its label (full text in hover and accessible name).
           <div
             className="pointer-events-auto flex min-w-0 items-center gap-[var(--topology-chrome-gap)] xl:max-w-md"
             data-testid="topology-status-chip-group"
           >
-            {analysisChip ? <div className="hidden min-w-0 md:contents">{analysisChip}</div> : null}
             {realmChip}
             {phoneFocusSuppressed && realmChip ? <div className="hidden xl:contents">{pathChip}{trailChip}</div> : <>{pathChip}{trailChip}</>}
           </div>
         ) : null}
-        {!onToggleExpandAll ? (
-          // that decides from `xl` whether it shares the utility line, or every tile
-          // jumps a line on a view change.
-          <div
-            aria-hidden="true"
-            inert
-            className="pointer-events-none invisible hidden h-0 shrink-0 overflow-hidden md:block"
-            data-testid="topology-expand-all-reserve"
-          >
-            <ChromeChip type="button" tabIndex={-1} icon={<ListTree />} compact={compact}>
-              {t('expandAllLabel')}
-            </ChromeChip>
-          </div>
-        ) : null}
+        {conceptSetChip}
+        {/* Zero width of its own: the fact takes only the room left, so it yields (short, then
+           hidden) instead of pushing the activity group onto the next line. */}
+        {fact ? <div className="hidden w-0 min-w-0 flex-1 pl-[var(--topology-chrome-gap)] md:flex">{fact}</div> : null}
       </div>
     </div>
   );

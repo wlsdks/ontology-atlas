@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { Bookmark, BookmarkPlus, Box, Check, FileText, Hexagon, Map as MapIcon, Play, RefreshCcw, Square, Waypoints } from 'lucide-react';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -11,16 +12,46 @@ import { useMapView, writeMapView } from '@/shared/lib/preferences/map-view-pref
 import type { MapLayoutView } from '@/shared/lib/map-canvas/map-layout-morph-store';
 
 /**
- * The view picker the map-view chip opens. A control that changes what you are looking at
- * sits over the map, not in settings, and every view, flat included, is one list so the
- * current view reads from one place. Rows name the visible shape, never the internal key.
+ * The View menu the command bar's View segment opens: how the map is drawn, in one place.
+ * Map shape first (every view, flat included, is one radio list so the current view reads from
+ * one place; rows name the visible shape, never the internal key), then the saved concept sets,
+ * then the rare layout actions, then the documents door. Each row is its icon and its word; only
+ * Replay, whose effect a word cannot show, keeps a line under it.
  */
 
 const CHOICES: readonly MapLayoutView[] = ['flat', 'hex', '3d', 'neural'];
 
+const CHOICE_ICON: Record<MapLayoutView, typeof MapIcon> = {
+  flat: MapIcon,
+  hex: Hexagon,
+  '3d': Box,
+  neural: Waypoints,
+};
+
 /** Neural keeps the message key its row had as the `coupling` arrangement. */
 export function viewMessageKey(view: MapLayoutView): string {
   return view === 'neural' ? 'coupling' : view;
+}
+
+/** A saved concept set as the menu lists it: the two most recent, each with its member count. */
+export interface ViewMenuConceptSet {
+  id: string;
+  name: string;
+  countLabel: string;
+  onSelect: () => void;
+}
+
+/** What the menu offers beyond the map shape; each row runs its action and closes the menu. */
+export interface ViewMenuActions {
+  conceptSets?: readonly ViewMenuConceptSet[];
+  /** Opens the saved concept sets list at this menu's anchor, replacing the menu. */
+  onManageConceptSets?: () => void;
+  onRelayout: () => void;
+  arranging?: boolean;
+  /** Starts the growth replay, or stops a running one. */
+  onReplayGrowth?: () => void;
+  growthReplaying?: boolean;
+  onOpenDocuments?: () => void;
 }
 
 /**
@@ -32,19 +63,85 @@ function isMapCanvas(target: Node): boolean {
   return element?.closest('canvas') != null;
 }
 
+const ROW_CLASS = 'w-full items-center gap-2.5 px-2.5 py-1.5 text-left [&>svg]:size-3.5 [&>svg]:shrink-0';
+const ACTIVE_ROW_CLASS =
+  'bg-[color:var(--chrome-active-surface)] text-[color:var(--color-text-primary)] shadow-[inset_0_0_0_1px_var(--chrome-active-border)] hover:bg-[color:var(--chrome-active-surface)]';
+
+function MenuRow({
+  icon,
+  label,
+  hint,
+  trailing,
+  active = false,
+  className,
+  ...rest
+}: {
+  icon: ReactNode;
+  label: ReactNode;
+  hint?: ReactNode;
+  trailing?: ReactNode;
+  active?: boolean;
+  className?: string;
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'className'>) {
+  return (
+    <button
+      type="button"
+      className={controlClass({
+        shape: 'row',
+        size: 'md',
+        hoverSurface: 'lift',
+        className: cn(
+          ROW_CLASS,
+          'min-h-8 text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]',
+          active && ACTIVE_ROW_CLASS,
+          className,
+        ),
+      })}
+      {...rest}
+    >
+      {icon}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body leading-body">{label}</span>
+        {hint ? (
+          // Balanced so a two-line hint never leaves one word alone on its second line.
+          <span className="break-keep text-balance text-label leading-label text-[color:var(--color-text-quaternary)]">{hint}</span>
+        ) : null}
+      </span>
+      {trailing ? (
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-quaternary)]">
+          {trailing}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <p className="px-2.5 pb-1 pt-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{children}</p>
+  );
+}
+
+function Rule() {
+  return <div aria-hidden className="mx-1 my-1.5 h-px bg-[color:var(--color-divider)]" />;
+}
+
 export function View3dMenu({
   open,
   onClose,
   anchorRef,
   groupId,
+  actions,
 }: {
   open: boolean;
-  /** `returnFocus`: a choice or Escape gives focus back to the chip; an outside press does not. */
+  /** `returnFocus`: a choice or Escape gives focus back to the View segment; an outside press does not. */
   onClose: (returnFocus: boolean) => void;
   groupId?: string;
   anchorRef?: RefObject<HTMLElement | null>;
+  actions?: ViewMenuActions;
 }) {
   const t = useTranslations('searchWidgets.hint');
+  const tControls = useTranslations('topology.controls');
   const value = useMapView();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const presence = usePanelPresence(open);
@@ -56,8 +153,8 @@ export function View3dMenu({
   };
 
   /*
-   * Arrow keys change the view with the picker still open, so the map follows while
-   * watching; a press, Enter included, chooses, closes and returns focus to the chip.
+   * Arrow keys change the view with the menu still open, so the map follows while
+   * watching; a press, Enter included, chooses, closes and returns focus to the segment.
    */
   const group = useRovingRadioGroup({ value, values: CHOICES, onChange: write });
 
@@ -84,7 +181,7 @@ export function View3dMenu({
       }
     };
     /*
-     * Putting the picker away must not walk the map. The anchor is not outside, or the chip
+     * Putting the menu away must not walk the map. The anchor is not outside, or the segment
      * closes and reopens it in one batch. A dismissing press on the canvas is swallowed on
      * pointerdown and the following click, or it selects a node and writes trail and the
      * URL's `open=` state; other chrome still acts on the first press.
@@ -110,7 +207,7 @@ export function View3dMenu({
       );
     };
     document.addEventListener('keydown', onKey);
-    // Capture phase, or the map canvas swallows pointerdown first and the picker stays open.
+    // Capture phase, or the map canvas swallows pointerdown first and the menu stays open.
     document.addEventListener('pointerdown', onDown, true);
     return () => {
       document.removeEventListener('keydown', onKey);
@@ -119,6 +216,14 @@ export function View3dMenu({
   }, [anchorRef, onClose, open]);
 
   if (!presence.mounted) return null;
+
+  const runAndClose = (action: (() => void) | undefined) => () => {
+    onClose(true);
+    action?.();
+  };
+  // Replay draws a concept's appear ramp, which only Flat and the 3D tree have.
+  const replayAvailable = value === 'flat' || value === '3d';
+  const conceptSets = actions?.conceptSets;
 
   return (
     <div
@@ -130,53 +235,92 @@ export function View3dMenu({
       className={cn(
         reducedMotion ? 'overlay-fade-only' : 'overlay-spring-surface',
         presence.exiting && 'pointer-events-none',
-        // Hangs from the chip's left edge into the map; growing leftward would put it under INDEX.
-        'absolute left-0 top-full z-40 mt-2 w-60',
-        'rounded-[var(--map-panel-radius)] border border-[color:var(--map-panel-border)]',
-        'bg-[color:var(--map-panel-surface)] p-1.5 shadow-[var(--map-panel-shadow)]',
+        // Row text lines up with the segment's icon; the top clears the bar by 8px. Growing
+        // leftward would put it under INDEX.
+        'absolute -left-1.5 top-[calc(100%+var(--chrome-group-inset)+1px+8px)] z-40 w-[308px] max-w-[calc(100vw-2rem)] whitespace-normal',
+        'rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1.5 shadow-[var(--shadow-elevation-2)]',
       )}
     >
-      <div {...group.groupProps} id={groupId} aria-label={t('mapViewAriaLabel')} className="flex flex-col gap-1">
+      <SectionLabel>{t('viewMenuShape')}</SectionLabel>
+      <div {...group.groupProps} id={groupId} aria-label={t('mapViewAriaLabel')} className="flex flex-col gap-0.5">
         {CHOICES.map((choice, index) => {
           const active = choice === value;
           const item = group.itemProps(index);
+          const Icon = CHOICE_ICON[choice];
           return (
-            <button
+            <MenuRow
               key={choice}
               {...item}
               onClick={() => {
                 item.onClick();
                 onClose(true);
               }}
-              type="button"
               data-testid={`topology-view-3d-choice-${choice}`}
-              className={controlClass({
-                shape: 'row',
-                size: 'md',
-                hoverSurface: 'lift',
-                active,
-                className: 'w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left',
-              })}
-            >
-              <span
-                className={cn(
-                  'text-body',
-                  active
-                    ? 'text-[color:var(--color-indigo-text-soft)]'
-                    : 'text-[color:var(--map-panel-text-primary)]',
-                )}
-              >
-                {t(`view3dChoice.${viewMessageKey(choice)}`)}
-              </span>
-              {/* What the row answers; balanced so a two-line hint in this 240px picker
-                  never leaves one word alone on its second line. */}
-              <span className="break-keep text-balance text-label text-[color:var(--map-panel-text-secondary)]">
-                {t(`view3dChoiceHint.${viewMessageKey(choice)}`)}
-              </span>
-            </button>
+              active={active}
+              icon={<Icon aria-hidden />}
+              label={t(`view3dChoice.${viewMessageKey(choice)}`)}
+              trailing={active ? <Check aria-hidden className="size-3.5 text-[color:var(--color-text-primary)]" /> : null}
+            />
           );
         })}
       </div>
+      {actions ? (
+        <>
+          {actions.onManageConceptSets ? (
+            <>
+              <Rule />
+              <SectionLabel>{t('viewMenuSets')}</SectionLabel>
+              {conceptSets?.map((set) => (
+                <MenuRow
+                  key={set.id}
+                  data-testid="topology-view-menu-concept-set"
+                  icon={<Bookmark aria-hidden />}
+                  label={set.name}
+                  trailing={set.countLabel}
+                  onClick={runAndClose(set.onSelect)}
+                />
+              ))}
+              <MenuRow
+                data-testid="saved-constellations-open"
+                icon={<BookmarkPlus aria-hidden />}
+                label={t('manageSetsLabel')}
+                onClick={runAndClose(actions.onManageConceptSets)}
+              />
+            </>
+          ) : null}
+          <Rule />
+          <SectionLabel>{t('viewMenuLayout')}</SectionLabel>
+          <MenuRow
+            data-testid="topology-auto-arrange"
+            data-arranging={actions.arranging ? 'true' : 'false'}
+            icon={<RefreshCcw aria-hidden className={cn(actions.arranging && 'motion-safe:animate-spin')} />}
+            label={t('relayoutLabel')}
+            onClick={runAndClose(actions.onRelayout)}
+          />
+          {actions.onReplayGrowth ? (
+            <MenuRow
+              data-testid="topology-replay-growth"
+              aria-pressed={actions.growthReplaying ?? false}
+              disabled={!replayAvailable && !actions.growthReplaying}
+              icon={actions.growthReplaying ? <Square aria-hidden /> : <Play aria-hidden />}
+              label={actions.growthReplaying ? t('replayStopLabel') : t('replayLabel')}
+              hint={replayAvailable ? t('replayHint') : t('replayUnavailableHint')}
+              onClick={runAndClose(actions.onReplayGrowth)}
+            />
+          ) : null}
+          {actions.onOpenDocuments ? (
+            <>
+              <Rule />
+              <MenuRow
+                data-testid="map-open-documents"
+                icon={<FileText aria-hidden />}
+                label={tControls('documentsLabel')}
+                onClick={runAndClose(actions.onOpenDocuments)}
+              />
+            </>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }

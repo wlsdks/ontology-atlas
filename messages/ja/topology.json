@@ -212,11 +212,11 @@
     "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（⌘O）",
     "changeAnnouncement": "概念{count}件を更新しました",
     "close": "閉じる",
-    "replayGrowthTooltip": "作られた順に再生",
     "shortcutsTooltip": "キーボードショートカット (?)",
     "spotlightWindowSummary": "直近{days}日 · {count}",
     "documentsLabel": "文書で見る",
-    "documentsTooltip": "概念の文書を一覧と本文で開きます"
+    "commandBarAriaLabel": "マップのツール",
+    "activityGroupAriaLabel": "エージェントの活動"
   },
   "empty": {
     "noMatchesTitle": "一致する概念はありません",
