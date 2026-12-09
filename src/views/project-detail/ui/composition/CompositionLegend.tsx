@@ -70,7 +70,6 @@ export function CompositionLegend({
       {counts && showMarks ? (
         <>
           <span aria-hidden className="h-4 w-px bg-[color:var(--color-border-soft)]" />
-          <span>{t("legendArea")}</span>
           <span className="inline-flex items-center gap-[7px]">
             <RecentRing on>
               <OntologyMapKindGlyph kind="capability" size={13} tone="recent" />

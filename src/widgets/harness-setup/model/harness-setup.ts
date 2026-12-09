@@ -116,7 +116,7 @@ export interface HarnessSetup {
 
 export type ToolFilter = AgentTool | null;
 
-const SECTION_GROUPS: Readonly<Record<SetupSectionId, readonly SetupGroupId[]>> = Object.freeze({
+export const SECTION_GROUPS: Readonly<Record<SetupSectionId, readonly SetupGroupId[]>> = Object.freeze({
   context: ['instructions', 'rules', 'skills', 'subagents', 'mcp', 'configs', 'ignore', 'contextHooks'],
   guardrails: ['permissions', 'blockingHooks'],
   verification: ['hooks', 'scripts', 'gitHooks', 'workflows'],

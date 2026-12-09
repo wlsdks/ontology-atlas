@@ -1,98 +1,69 @@
-import { fitTreemap, type Box, type TreemapFloor, type TreemapItem } from "@/shared/lib/treemap/binary-treemap";
+import { compareTreemapItems, fitTreemap, type Box, type TreemapFloor, type TreemapItem } from "@/shared/lib/treemap/binary-treemap";
 import type { DomainCompositionRow, DomainElement } from "./domain-composition";
 
 /**
- * Geometry of the composition map at a 16px root, each mirroring a rem spacing the cells are drawn
- * with; `compositionMetrics` scales them with the reader's text size. Borders stay 1px.
+ * Geometry of the composition map at a 16px root, each mirroring a rem spacing the map is drawn
+ * with; `compositionMetrics` scales them with the reader's text size. Borders sit inside the pads.
  */
 const BASE = {
-  domainGap: 6,
-  domainHeader: 32,
-  domainInset: 6,
-  cellGap: 4,
-  /** Cell padding, 7px by 8px. */
-  cellPadY: 7,
-  cellPadX: 8,
-  glyphColumn: { body: 18, label: 17 },
-  leading: { body: 20, label: 16 },
-  stackedGlyph: 15,
-  elementsTop: 6,
-  nameRow: 18,
-  mark: 9,
-  markGap: 3,
-  moreLabel: 22,
-  /** Below either, the cell's name drops to `text-label`. */
-  smallWidth: 120,
-  smallHeight: 64,
-  /** Below this the glyph sits above the name. */
-  stackedWidth: 84,
-  /** Element names need this width; narrower cells draw one mark per element. */
-  namesMinWidth: 118,
-  /** The legibility floor: no cell is drawn smaller, and a block holds at least one such cell. */
-  cellFloor: { width: 64, height: 40 },
-  blockMinWidth: 96,
+  domainGap: 8,
+  domainPadX: 10,
+  /** A 10px pad, the 24px header, then 8px to the first group. */
+  domainTop: 42,
+  domainBottom: 10,
+  columnGap: 8,
+  groupGap: 8,
+  /** 6px inside the group's 1px border. */
+  groupPad: 7,
+  tileGap: 6,
+  /** A tile carries its name and one fact; a chip only its name. */
+  tileHeight: { tiles: 56, chips: 28 },
+  tileMinWidth: 128,
 } as const;
-const BORDER_PX = 1;
-const MAX_TITLE_LINES = 3;
+/** More rows of domains than this read as a list, not a map; the rest fold. */
+const MAX_ROWS = 4;
+/** One pixel of slack, so rounding an edge never leaves a tile under its floor. */
+const ROUNDING_PX = 1;
 
-export type CellTextSize = keyof typeof BASE.leading;
-/** Width in pixels of `text` set in the cell's name type at `size`; the UI measures with a canvas. */
-export type MeasureText = (text: string, size: CellTextSize) => number;
+export type TileMode = keyof typeof BASE.tileHeight;
+const MODES: readonly TileMode[] = ["tiles", "chips"];
 
 export interface CompositionMetrics {
   domainGap: number;
-  domainHeader: number;
-  domainInset: number;
-  cellGap: number;
-  cellPadY: number;
-  cellPadX: number;
-  glyphColumn: Record<CellTextSize, number>;
-  leading: Record<CellTextSize, number>;
-  stackedGlyph: number;
-  elementsTop: number;
-  nameRow: number;
-  mark: number;
-  markGap: number;
-  moreLabel: number;
-  smallWidth: number;
-  smallHeight: number;
-  stackedWidth: number;
-  namesMinWidth: number;
-  cellFloor: TreemapFloor;
-  blockFloor: TreemapFloor;
+  domainPadX: number;
+  domainTop: number;
+  domainBottom: number;
+  columnGap: number;
+  groupGap: number;
+  groupPad: number;
+  tileGap: number;
+  tileHeight: Record<TileMode, number>;
+  tileMinWidth: number;
+  /** The narrowest domain column: its pads, one group's pads and one tile. */
+  domainFloor: TreemapFloor;
+  /** The shortest row of domains: header, pads and one group of one chip. */
+  rowFloor: number;
 }
 
 /** The map's geometry at `remScale` (root font size over 16px: 1, 1.125 or 1.25). */
 export function compositionMetrics(remScale = 1): CompositionMetrics {
   const at = (px: number) => px * remScale;
-  const cellFloor = { width: at(BASE.cellFloor.width), height: at(BASE.cellFloor.height) };
-  const domainHeader = at(BASE.domainHeader);
-  const domainInset = at(BASE.domainInset);
-  return {
+  const metrics = {
     domainGap: at(BASE.domainGap),
-    domainHeader,
-    domainInset,
-    cellGap: at(BASE.cellGap),
-    cellPadY: at(BASE.cellPadY) + BORDER_PX,
-    cellPadX: at(BASE.cellPadX) + BORDER_PX,
-    glyphColumn: { body: at(BASE.glyphColumn.body), label: at(BASE.glyphColumn.label) },
-    leading: { body: at(BASE.leading.body), label: at(BASE.leading.label) },
-    stackedGlyph: at(BASE.stackedGlyph),
-    elementsTop: at(BASE.elementsTop),
-    nameRow: at(BASE.nameRow),
-    mark: at(BASE.mark),
-    markGap: at(BASE.markGap),
-    moreLabel: at(BASE.moreLabel),
-    smallWidth: at(BASE.smallWidth),
-    smallHeight: at(BASE.smallHeight),
-    stackedWidth: at(BASE.stackedWidth),
-    namesMinWidth: at(BASE.namesMinWidth),
-    cellFloor,
-    // One pixel over header, insets and a floor cell, so rounding never leaves its cell short.
-    blockFloor: {
-      width: Math.ceil(Math.max(at(BASE.blockMinWidth), domainInset * 2 + cellFloor.width)) + 1,
-      height: Math.ceil(domainHeader + domainInset + cellFloor.height) + 1,
-    },
+    domainPadX: at(BASE.domainPadX),
+    domainTop: at(BASE.domainTop),
+    domainBottom: at(BASE.domainBottom),
+    columnGap: at(BASE.columnGap),
+    groupGap: at(BASE.groupGap),
+    groupPad: at(BASE.groupPad),
+    tileGap: at(BASE.tileGap),
+    tileHeight: { tiles: at(BASE.tileHeight.tiles), chips: at(BASE.tileHeight.chips) },
+    tileMinWidth: at(BASE.tileMinWidth),
+  };
+  return {
+    ...metrics,
+    domainFloor: { width: Math.ceil(2 * metrics.domainPadX + 2 * metrics.groupPad + metrics.tileMinWidth) + ROUNDING_PX, height: 0 },
+    rowFloor: Math.ceil(metrics.domainTop + metrics.domainBottom + 2 * metrics.groupPad + metrics.tileHeight.chips),
   };
 }
 
@@ -104,39 +75,39 @@ export interface CompositionCell {
   docSlug: string | null;
   /** Every element under it, as the census counts them; its label says this many. */
   elementCount: number;
-  /** Its area: the capability plus the elements no nested capability's cell already counts. */
+  /** The concepts it stands for in the census: the capability plus the elements no nested capability counts. */
   weight: number;
   elements: readonly DomainElement[];
 }
 
-export interface CellLayout {
-  kind: "cell";
-  cell: CompositionCell;
+export interface TileLayout {
+  conceptId: string;
+  role: "capability" | "element";
+  title: string;
   box: Box;
-  size: CellTextSize;
-  /** The glyph sits above the name. */
-  stacked: boolean;
-  /** Lines the name may wrap to; 1 with `nowrap` ellipsizes a name whose longest word does not fit. */
-  titleLines: number;
-  nowrap: boolean;
-  /** The name needs more lines than it gets, so the cell carries it whole in a tooltip. */
-  truncated: boolean;
-  elements: "names" | "marks" | "none";
-  /** How many elements the cell draws; the rest is `moreCount`. */
-  elementsShown: number;
-  moreCount: number;
 }
 
-/** The cells too small to draw, standing as one "+N" cell whose area is their concepts. */
-export interface FoldedCellsLayout {
+/** A capability's tile across the group's width, then its elements' tiles in the group's columns. */
+export interface GroupLayout {
+  kind: "group";
+  cell: CompositionCell;
+  box: Box;
+  tiles: TileLayout[];
+  /** Elements of this group the domain's fold holds instead. */
+  hiddenElements: number;
+}
+
+/** What a domain had no room to draw, standing as one "+N" whose N is the concepts it holds. */
+export interface FoldedConceptsLayout {
   kind: "folded";
   id: string;
   box: Box;
+  /** Every cell with at least one hidden concept, in the domain's order. */
   cells: CompositionCell[];
   concepts: number;
 }
 
-export type CellSlot = CellLayout | FoldedCellsLayout;
+export type GroupSlot = GroupLayout | FoldedConceptsLayout;
 
 export interface DomainLayout {
   kind: "domain";
@@ -144,10 +115,10 @@ export interface DomainLayout {
   /** The census total the header says. */
   value: number;
   box: Box;
-  cells: CellSlot[];
+  slots: GroupSlot[];
 }
 
-/** The domains too small to draw, standing as one "+N domains" block whose area is their concepts. */
+/** The domains too narrow to draw, standing as one "+N domains" column; its area counts their concepts. */
 export interface FoldedDomainsLayout {
   kind: "folded-domains";
   id: string;
@@ -158,7 +129,14 @@ export interface FoldedDomainsLayout {
 
 export type BlockLayout = DomainLayout | FoldedDomainsLayout;
 
-export const FOLDED_DOMAINS_ID = "#more-domains";
+export interface CompositionLayout {
+  blocks: BlockLayout[];
+  /** The map's drawn height, at most the height it was given. */
+  height: number;
+  mode: TileMode;
+}
+
+export const foldedDomainsId = (row: number) => `#more-domains-${row}`;
 export const foldedCellsId = (domainId: string) => `${domainId}#more`;
 
 /** One cell per capability, plus one for the elements a domain holds outside any capability. */
@@ -186,91 +164,296 @@ export function compositionCells(domain: DomainCompositionRow, looseTitle: strin
   return cells;
 }
 
+/** The tiles a cell draws when nothing of it folds: its capability, then its direct elements. */
+export function tilesOf(cell: CompositionCell): number {
+  return (cell.capabilityId === null ? 0 : 1) + cell.elements.length;
+}
+
 type DomainEntry = { domain: DomainCompositionRow } | { folded: DomainCompositionRow[] };
-type CellEntry = { cell: CompositionCell } | { folded: CompositionCell[] };
+interface Column {
+  item: TreemapItem<DomainEntry>;
+  x: number;
+  width: number;
+}
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 const domainWeight = (domain: DomainCompositionRow) => Math.max(1, domain.total);
+const groupHeight = (rows: number, mode: TileMode, metrics: CompositionMetrics) =>
+  2 * metrics.groupPad + rows * metrics.tileHeight[mode] + Math.max(0, rows - 1) * metrics.tileGap;
 
 /**
- * The project's map in miniature: domains as blocks whose area is their concept count, each holding
- * its capabilities as cells laid the same way, every cell deciding how it can show its name and its
- * elements. Whatever would fall under the legibility floor folds into one "+N" block or cell valued
- * at what it holds. O(n log² n) in cells when the fold search is monotone (see `fitTreemap`), plus
- * one `measure` call per name word.
+ * The project's map: domains as columns, as wide as their share of the concepts, in up to four rows,
+ * every concept one tile of one size, so counting tiles counts concepts. A capability's tile spans
+ * its group, its elements' tiles sit under it. When the window is short, tiles first drop their fact
+ * line (chips); then each domain folds what it cannot draw into one "+N", and a row folds domains
+ * narrower than the floor into "+N domains" (`fitTreemap` on a one-row strip). The arrangement
+ * drawing the most concepts (a domain's own header counting as one) wins, then tiles over chips,
+ * then fewer rows.
+ * O(R · (D log² D + T·k·log T)) for R ≤ 4 row counts, D domains, T tiles and k columns per domain.
  */
 export function layoutComposition(
   domains: readonly DomainCompositionRow[],
   area: { width: number; height: number },
-  measure: MeasureText,
   looseTitle: string,
   metrics: CompositionMetrics = compositionMetrics(),
-): BlockLayout[] {
-  const bounds: Box = { x: 0, y: 0, width: area.width, height: area.height };
-  const blocks = fitTreemap<DomainEntry>(
-    domains.map((domain) => ({ value: domainWeight(domain), key: `${domain.title}\u0000${domain.id}`, data: { domain } })),
-    bounds,
-    {
-      floor: metrics.blockFloor,
-      gapPx: metrics.domainGap,
-      fold: (hidden) => ({ value: sum(hidden.map((item) => item.value)), key: FOLDED_DOMAINS_ID, data: { folded: hidden.flatMap(domainsOf) } }),
-    },
-  );
-  return blocks.rects.map(({ item, box }): BlockLayout => {
-    if ("folded" in item.data) {
-      return { kind: "folded-domains", id: FOLDED_DOMAINS_ID, box, domains: item.data.folded, concepts: item.value };
+): CompositionLayout {
+  if (domains.length === 0 || area.width <= 0) return { blocks: [], height: 0, mode: "tiles" };
+  const sorted = domains
+    .map((domain): TreemapItem<DomainEntry> => ({ value: domainWeight(domain), key: `${domain.title}\u0000${domain.id}`, data: { domain } }))
+    .sort(compareTreemapItems);
+  const cellsById = new Map(domains.map((domain) => [domain.id, compositionCells(domain, looseTitle)] as const));
+
+  let best: { hidden: number; modeRank: number; rows: number; build: () => CompositionLayout } | null = null;
+  for (let rowCount = 1; rowCount <= Math.min(MAX_ROWS, sorted.length); rowCount += 1) {
+    const room = area.height - (rowCount - 1) * metrics.domainGap;
+    if (rowCount > 1 && room < rowCount * metrics.rowFloor) break;
+    const perRow = Math.max(1, Math.floor((area.width + metrics.domainGap) / (metrics.domainFloor.width + metrics.domainGap)));
+    const rows = chunkRows(sorted, rowCount, perRow).map((row, index) => stripColumns(row, area.width, index, metrics));
+    for (const [modeRank, mode] of MODES.entries()) {
+      const needs = rows.map((row) => Math.max(...row.map((column) => columnNeed(column, cellsById, mode, metrics))));
+      const fits = sum(needs) <= room;
+      const isLast = modeRank === MODES.length - 1;
+      if (!fits && !isLast) continue;
+      const heights = fits ? needs : shareHeights(needs, room, metrics.rowFloor);
+      const build = () => buildLayout(rows, heights, cellsById, mode, metrics);
+      const hidden = hiddenConcepts(build());
+      const candidate = { hidden, modeRank, rows: rowCount, build };
+      if (!best || candidate.hidden < best.hidden || (candidate.hidden === best.hidden && candidate.modeRank < best.modeRank)) best = candidate;
+      break;
     }
-    const { domain } = item.data;
-    const inner: Box = {
-      x: box.x + metrics.domainInset,
-      y: box.y + metrics.domainHeader,
-      width: Math.max(0, box.width - metrics.domainInset * 2),
-      height: Math.max(0, box.height - metrics.domainHeader - metrics.domainInset),
-    };
-    const foldId = foldedCellsId(domain.id);
-    const cells = fitTreemap<CellEntry>(
-      compositionCells(domain, looseTitle).map((cell) => ({ value: cell.weight, key: `${cell.title}\u0000${cell.id}`, data: { cell } })),
-      inner,
-      {
-        floor: metrics.cellFloor,
-        gapPx: metrics.cellGap,
-        fold: (hidden) => ({ value: sum(hidden.map((cellItem) => cellItem.value)), key: foldId, data: { folded: hidden.flatMap(cellsOf) } }),
-      },
-    );
-    return {
-      kind: "domain",
-      domain,
-      value: domain.total,
-      box,
-      cells: cells.rects.map(({ item: cellItem, box: cellBox }): CellSlot =>
-        "folded" in cellItem.data
-          ? { kind: "folded", id: foldId, box: cellBox, cells: cellItem.data.folded, concepts: cellItem.value }
-          : layoutCell(cellItem.data.cell, cellBox, measure, metrics),
-      ),
-    };
+  }
+  return best!.build();
+}
+
+/** Every concept a fold stands for, a folded domain itself included, summed over the layout. O(blocks + slots). */
+export function hiddenConcepts(layout: CompositionLayout): number {
+  let hidden = 0;
+  for (const block of layout.blocks) {
+    if (block.kind === "folded-domains") hidden += block.concepts + block.domains.length;
+    else for (const slot of block.slots) if (slot.kind === "folded") hidden += slot.concepts;
+  }
+  return hidden;
+}
+
+/**
+ * `rowCount` contiguous runs of the sorted domains, as even in count as they divide; when more
+ * domains wait than the rows hold at `perRow` each, the rows above fill up and the last row takes
+ * the rest, which its strip folds.
+ */
+function chunkRows<T>(sorted: readonly T[], rowCount: number, perRow: number): T[][] {
+  if (sorted.length > rowCount * perRow) {
+    return Array.from({ length: rowCount }, (_, row) => sorted.slice(row * perRow, row === rowCount - 1 ? sorted.length : (row + 1) * perRow));
+  }
+  return Array.from({ length: rowCount }, (_, row) =>
+    sorted.slice(Math.floor((row * sorted.length) / rowCount), Math.floor(((row + 1) * sorted.length) / rowCount)),
+  );
+}
+
+/**
+ * Domain columns across one row, each as wide as its share of the row's concepts: a treemap of a
+ * strip one pixel tall cuts only across its width. A column under the floor folds with the rest.
+ */
+function stripColumns(row: readonly TreemapItem<DomainEntry>[], width: number, rowIndex: number, metrics: CompositionMetrics): Column[] {
+  const fitted = fitTreemap<DomainEntry>(row, { x: 0, y: 0, width, height: 1 }, {
+    floor: metrics.domainFloor,
+    gapPx: metrics.domainGap,
+    fold: (hidden) => ({
+      value: sum(hidden.map((item) => item.value)),
+      key: foldedDomainsId(rowIndex),
+      data: { folded: hidden.flatMap((item) => ("folded" in item.data ? item.data.folded : [item.data.domain])) },
+    }),
   });
+  return fitted.rects.map(({ item, box }) => ({ item, x: box.x, width: box.width }));
 }
 
-function domainsOf(item: TreemapItem<DomainEntry>): DomainCompositionRow[] {
-  return "folded" in item.data ? item.data.folded : [item.data.domain];
+function columnNeed(column: Column, cellsById: ReadonlyMap<string, CompositionCell[]>, mode: TileMode, metrics: CompositionMetrics): number {
+  if ("folded" in column.item.data) return metrics.rowFloor;
+  const inner = innerWidth(column.width, metrics);
+  const packed = packDomain(cellsById.get(column.item.data.domain.id)!, { x: 0, y: 0, width: inner }, Number.POSITIVE_INFINITY, mode, metrics, "");
+  return Math.max(metrics.rowFloor, Math.ceil(metrics.domainTop + packed.height + metrics.domainBottom));
 }
 
-function cellsOf(item: TreemapItem<CellEntry>): CompositionCell[] {
-  return "folded" in item.data ? item.data.folded : [item.data.cell];
+const innerWidth = (columnWidth: number, metrics: CompositionMetrics) => Math.max(0, columnWidth - 2 * metrics.domainPadX);
+
+/**
+ * Row heights that fit `room`: rows under an even share keep their need, the rest share what is
+ * left equally, none under the floor. O(r log r).
+ */
+function shareHeights(needs: readonly number[], room: number, floor: number): number[] {
+  const order = needs.map((need, index) => ({ need, index })).sort((a, b) => a.need - b.need);
+  const heights = new Array<number>(needs.length);
+  let left = room;
+  for (let position = 0; position < order.length; position += 1) {
+    const share = Math.floor(left / (order.length - position));
+    const height = Math.max(floor, Math.min(order[position].need, share));
+    heights[order[position].index] = height;
+    left -= height;
+  }
+  return heights;
 }
 
-/** The drawn slot a selection lives in: the cell itself, or the fold that holds it. O(cells). */
-export function slotOf(layout: readonly BlockLayout[], cellId: string): { slotId: string; domainId: string | null } | null {
-  for (const block of layout) {
+function buildLayout(
+  rows: readonly Column[][],
+  heights: readonly number[],
+  cellsById: ReadonlyMap<string, CompositionCell[]>,
+  mode: TileMode,
+  metrics: CompositionMetrics,
+): CompositionLayout {
+  const blocks: BlockLayout[] = [];
+  let y = 0;
+  rows.forEach((row, rowIndex) => {
+    const height = heights[rowIndex];
+    for (const column of row) {
+      const box: Box = { x: column.x, y, width: column.width, height };
+      if ("folded" in column.item.data) {
+        blocks.push({ kind: "folded-domains", id: column.item.key, box, domains: column.item.data.folded, concepts: column.item.value });
+        continue;
+      }
+      const { domain } = column.item.data;
+      const inner: { x: number; y: number; width: number } = { x: box.x + metrics.domainPadX, y: box.y + metrics.domainTop, width: innerWidth(box.width, metrics) };
+      const limit = height - metrics.domainTop - metrics.domainBottom;
+      const packed = packDomain(cellsById.get(domain.id)!, inner, limit, mode, metrics, foldedCellsId(domain.id));
+      blocks.push({ kind: "domain", domain, value: domain.total, box, slots: packed.slots });
+    }
+    y += height + metrics.domainGap;
+  });
+  return { blocks, height: Math.max(0, y - metrics.domainGap), mode };
+}
+
+interface Packed {
+  slots: GroupSlot[];
+  /** Content height from the first group's top to the last group's bottom. */
+  height: number;
+}
+
+/**
+ * A domain's groups on a skyline of `k` columns: each group, in the domain's order, takes the span
+ * its elements fill and the columns where that span's skyline is lowest. Within `limit`, the most
+ * concepts that leave room for the "+N" are drawn, found by a binary search over the concept budget
+ * verified downwards (feasibility is nearly monotone). A fold always holds two or more concepts.
+ * O(T·k·log T) for T tiles.
+ */
+function packDomain(
+  cells: readonly CompositionCell[],
+  inner: { x: number; y: number; width: number },
+  limit: number,
+  mode: TileMode,
+  metrics: CompositionMetrics,
+  foldId: string,
+): Packed {
+  const columnUnit = metrics.tileMinWidth + 2 * metrics.groupPad + ROUNDING_PX;
+  const k = Math.max(1, Math.floor((inner.width + metrics.columnGap) / (columnUnit + metrics.columnGap)));
+  const columnWidth = (inner.width - (k - 1) * metrics.columnGap) / k;
+  const total = sum(cells.map(tilesOf));
+  const foldHeight = groupHeight(1, mode, metrics);
+
+  const attempt = (budget: number): Packed & { fits: boolean } => {
+    const skyline = new Array<number>(k).fill(0);
+    const slots: GroupSlot[] = [];
+    const hiddenCells: CompositionCell[] = [];
+    let left = budget;
+    for (const cell of cells) {
+      const tiles = tilesOf(cell);
+      const shown = Math.min(tiles, left);
+      left -= shown;
+      if (shown < tiles) hiddenCells.push(cell);
+      if (shown === 0) continue;
+      const hasCapability = cell.capabilityId !== null;
+      const shownElements = shown - (hasCapability ? 1 : 0);
+      const span = Math.min(k, Math.max(1, shownElements));
+      const rows = (hasCapability ? 1 : 0) + Math.ceil(shownElements / span);
+      const { offset, top } = lowestRun(skyline, span);
+      const box: Box = {
+        x: inner.x + offset * (columnWidth + metrics.columnGap),
+        y: inner.y + top,
+        width: span * columnWidth + (span - 1) * metrics.columnGap,
+        height: groupHeight(rows, mode, metrics),
+      };
+      for (let column = offset; column < offset + span; column += 1) skyline[column] = top + box.height + metrics.groupGap;
+      slots.push({ kind: "group", cell, box: snap(box), tiles: groupTiles(cell, box, shownElements, span, mode, metrics), hiddenElements: cell.elements.length - shownElements });
+    }
+    let height = Math.max(0, Math.max(...skyline) - metrics.groupGap);
+    if (budget < total) {
+      const { offset, top } = lowestRun(skyline, 1);
+      const box: Box = { x: inner.x + offset * (columnWidth + metrics.columnGap), y: inner.y + top, width: columnWidth, height: foldHeight };
+      slots.push({ kind: "folded", id: foldId, box: snap(box), cells: hiddenCells, concepts: total - budget });
+      height = Math.max(height, top + foldHeight);
+    }
+    return { slots, height, fits: height <= limit + 0.5 };
+  };
+
+  const whole = attempt(total);
+  if (whole.fits || total < 2) return whole;
+  // Budgets that leave a fold of two or more: 0 … total − 2.
+  let low = 0;
+  let high = total - 2;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (attempt(middle).fits) low = middle;
+    else high = middle - 1;
+  }
+  for (let budget = low; budget > 0; budget -= 1) {
+    const packed = attempt(budget);
+    if (packed.fits) return packed;
+  }
+  return attempt(0);
+}
+
+/** The leftmost run of `span` columns whose highest skyline is lowest. O(k·span). */
+function lowestRun(skyline: readonly number[], span: number): { offset: number; top: number } {
+  let best = { offset: 0, top: Number.POSITIVE_INFINITY };
+  for (let offset = 0; offset + span <= skyline.length; offset += 1) {
+    const top = Math.max(...skyline.slice(offset, offset + span));
+    if (top < best.top) best = { offset, top };
+  }
+  return best;
+}
+
+function groupTiles(cell: CompositionCell, box: Box, shownElements: number, span: number, mode: TileMode, metrics: CompositionMetrics): TileLayout[] {
+  const tileHeight = metrics.tileHeight[mode];
+  const x = box.x + metrics.groupPad;
+  const width = box.width - 2 * metrics.groupPad;
+  const tiles: TileLayout[] = [];
+  let y = box.y + metrics.groupPad;
+  if (cell.capabilityId !== null) {
+    tiles.push({ conceptId: cell.capabilityId, role: "capability", title: cell.title, box: snap({ x, y, width, height: tileHeight }) });
+    y += tileHeight + metrics.tileGap;
+  }
+  const elementWidth = (width - (span - 1) * metrics.tileGap) / span;
+  cell.elements.slice(0, shownElements).forEach((element, index) => {
+    const column = index % span;
+    const row = Math.floor(index / span);
+    tiles.push({
+      conceptId: element.id,
+      role: "element",
+      title: element.title,
+      box: snap({ x: x + column * (elementWidth + metrics.tileGap), y: y + row * (tileHeight + metrics.tileGap), width: elementWidth, height: tileHeight }),
+    });
+  });
+  return tiles;
+}
+
+/** Each edge rounded on its own, so neighbours keep whole-pixel gaps. */
+function snap(box: Box): Box {
+  const x = Math.round(box.x);
+  const y = Math.round(box.y);
+  return { x, y, width: Math.round(box.x + box.width) - x, height: Math.round(box.y + box.height) - y };
+}
+
+/** The drawn slot a selection lives in: the group itself, or the fold that holds it. O(slots). */
+export function slotOf(layout: CompositionLayout, cellId: string): { slotId: string; domainId: string | null } | null {
+  for (const block of layout.blocks) {
     if (block.kind === "folded-domains") {
       if (block.id === cellId || block.domains.some((domain) => domain.id === cellId || cellIdsOf(domain).includes(cellId))) {
         return { slotId: block.id, domainId: null };
       }
       continue;
     }
-    for (const slot of block.cells) {
-      const id = slot.kind === "cell" ? slot.cell.id : slot.id;
-      if (id === cellId || (slot.kind === "folded" && slot.cells.some((cell) => cell.id === cellId))) return { slotId: id, domainId: block.domain.id };
+    for (const slot of block.slots) {
+      if (slot.kind === "group" && slot.cell.id === cellId) return { slotId: cellId, domainId: block.domain.id };
+    }
+    for (const slot of block.slots) {
+      if (slot.kind === "folded" && (slot.id === cellId || slot.cells.some((cell) => cell.id === cellId))) return { slotId: slot.id, domainId: block.domain.id };
     }
   }
   return null;
@@ -278,67 +461,4 @@ export function slotOf(layout: readonly BlockLayout[], cellId: string): { slotId
 
 function cellIdsOf(domain: DomainCompositionRow): string[] {
   return [...domain.capabilities.map((capability) => capability.id), ...(domain.looseElements.length > 0 ? [`${domain.id}#loose`] : [])];
-}
-
-/** How one cell of the given box shows its name and elements. O(words in the name). */
-export function layoutCell(cell: CompositionCell, box: Box, measure: MeasureText, metrics: CompositionMetrics = compositionMetrics()): CellLayout {
-  const size: CellTextSize = box.width < metrics.smallWidth || box.height < metrics.smallHeight ? "label" : "body";
-  const leading = metrics.leading[size];
-  const stacked = box.width < metrics.stackedWidth && cell.capabilityId !== null;
-  const glyphColumn = stacked || cell.capabilityId === null ? 0 : metrics.glyphColumn[size];
-  const textWidth = Math.max(1, box.width - metrics.cellPadX * 2 - glyphColumn);
-  const nameHeightAvailable = box.height - metrics.cellPadY * 2 - (stacked ? metrics.stackedGlyph : 0);
-
-  const words = cell.title.split(/\s+/).filter(Boolean);
-  const nowrap = Math.max(0, ...words.map((word) => measure(word, size))) > textWidth;
-  const wrappedLines = nowrap ? 1 : wrapLineCount(words, textWidth, size, measure);
-  const naturalLines = Math.min(MAX_TITLE_LINES, wrappedLines);
-  const base = { kind: "cell" as const, cell, box, size, stacked, nowrap };
-  const truncatedAt = (lines: number) => nowrap || wrappedLines > lines;
-
-  const count = cell.elements.length;
-  const namesHeight = metrics.elementsTop + metrics.nameRow * count;
-  const fitsNames = count > 0 && box.width >= metrics.namesMinWidth && nameHeightAvailable - naturalLines * leading >= namesHeight;
-  if (fitsNames) {
-    return { ...base, titleLines: naturalLines, truncated: truncatedAt(naturalLines), elements: "names", elementsShown: count, moreCount: 0 };
-  }
-  if (count === 0) {
-    const lines = clampLines(Math.floor(nameHeightAvailable / leading), naturalLines);
-    return { ...base, titleLines: lines, truncated: truncatedAt(lines), elements: "none", elementsShown: 0, moreCount: 0 };
-  }
-
-  // Marks: the name keeps as many lines as leave room for at least one row of marks.
-  const markStep = metrics.mark + metrics.markGap;
-  const perRow = Math.max(1, Math.floor((box.width - metrics.cellPadX * 2 + metrics.markGap) / markStep));
-  const linesWithMarks = clampLines(Math.floor((nameHeightAvailable - metrics.elementsTop - metrics.mark) / leading), naturalLines);
-  const rows = Math.max(0, Math.floor((nameHeightAvailable - linesWithMarks * leading - metrics.elementsTop + metrics.markGap) / markStep));
-  const slots = perRow * rows;
-  const truncated = truncatedAt(linesWithMarks);
-  if (slots >= count) {
-    return { ...base, titleLines: linesWithMarks, truncated, elements: "marks", elementsShown: count, moreCount: 0 };
-  }
-  // The last row gives up the marks the `+k` label needs.
-  const shown = Math.max(0, slots - Math.ceil(metrics.moreLabel / markStep));
-  return { ...base, titleLines: linesWithMarks, truncated, elements: rows > 0 ? "marks" : "none", elementsShown: shown, moreCount: count - shown };
-}
-
-/** Lines a greedy word wrap fills at `width`, words kept whole as the cell's `keep-all` keeps them. */
-function wrapLineCount(words: readonly string[], width: number, size: CellTextSize, measure: MeasureText): number {
-  const space = measure(" ", size);
-  let lines = 1;
-  let lineWidth = 0;
-  for (const word of words) {
-    const wordWidth = measure(word, size);
-    if (lineWidth === 0) lineWidth = wordWidth;
-    else if (lineWidth + space + wordWidth <= width) lineWidth += space + wordWidth;
-    else {
-      lines += 1;
-      lineWidth = wordWidth;
-    }
-  }
-  return lines;
-}
-
-function clampLines(available: number, natural: number): number {
-  return Math.max(1, Math.min(available, natural, MAX_TITLE_LINES));
 }

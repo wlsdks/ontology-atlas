@@ -491,8 +491,9 @@ rules, blocking hooks) and Verification (hooks after an action, check scripts, G
 workflows). `buildHarnessSetup` (`src/widgets/harness-setup/model/harness-setup.ts`) regroups the
 scan and is the only place problems are decided: a missing hook script, or Codex's `AGENTS.md`
 over its default limit; `hookEventStep` in `entities/agent-files` is the one hook-event table.
-`HarnessSetupView` and `HarnessSetupSection` render it with a tool filter and a detail beside the
-lists. They live in `src/widgets/harness-setup/` so the download page's harness film can play the
+`HarnessSetupView` renders it as the loop strip (`HarnessLoopStrip`), the item list
+(`HarnessItemList`) and the detail beside it, with a tool filter; its layout, marks, cause chain
+and config preview are pure modules in `lib/`. They live in `src/widgets/harness-setup/` so the download page's harness film can play the
 same screen on an example repository; `reveal={false}` keeps that copy from scrolling or focusing
 its host page. `?view=guides`, `?view=structure`, `?view=coverage` and `?view=sensors` are rewritten to it.
 It reads files only, through the installed app's read-only harness commands

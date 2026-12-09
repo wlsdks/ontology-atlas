@@ -1,13 +1,13 @@
 {
   "pill": {
-    "full": "コード機能の{percent, number}%がマップに · {number, number}回目の分析 · {when}",
-    "shareOnly": "コード機能の{percent, number}%がマップにあります",
     "noShare": "{number, number}回目の分析 · {when}",
-    "running": "コード機能の{percent, number}%がマップに · 分析中",
-    "runningNoShare": "{number, number}回目の分析 · 分析中",
-    "starting": "コードを分析中",
     "changed": "コード機能の{percent, number}%がマップに · {number, number}回目の分析以降に{files, number}ファイル変更",
     "label": "コード分析。{summary}。押すと各回の分析を表示します。"
+  },
+  "fact": {
+    "coverage": "マップにあるコード機能",
+    "coverageAria": "コードで見つかった機能{total, number}件のうち{mapped, number}件がマップにあります",
+    "analysisNumber": "{number, number}回目の分析"
   },
   "when": {
     "today": "今日",
@@ -26,7 +26,6 @@
     "rowFirst": "マップに{after, number}% · 概念を{added, number}件追加、{changed, number}件変更",
     "rowNoShare": "概念を{added, number}件追加、{changed, number}件変更",
     "earlier": "それ以前の分析{count, number}件は、このフォルダの「.ontology-atlas/map-analysis.jsonl」にあります。",
-    "starting": "エージェントがコードを読んでいます。最初の概念を書き込むと、何回目の分析か、コードのどれだけがマップに載ったかがここに表示されます。",
     "noRecord": "このフォルダにはまだ分析の記録がありません。次にエージェントがマップに概念を追加したときから記録します。",
     "where": "この記録はこのフォルダの「.ontology-atlas/map-analysis.jsonl」に保存されます。Gitは既定でこのファイルを除外するため、フォルダを別の場所に複製すると、そこでは記録が新しく始まります。",
     "unreadable": "Atlasが「.ontology-atlas/map-analysis.jsonl」を読めなかったため、分析の一覧を表示できません。上の割合はプロジェクトノートから読んだ値です。次の分析はこのファイルにそのまま追記されます。"

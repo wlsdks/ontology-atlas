@@ -1,37 +1,22 @@
 import { describe, expect, it } from "vitest";
 
+import type { Box } from "@/shared/lib/treemap/binary-treemap";
 import {
   compositionCells,
   compositionMetrics,
-  layoutCell,
+  hiddenConcepts,
   layoutComposition,
   slotOf,
+  tilesOf,
   type BlockLayout,
-  type CellLayout,
-  type CompositionCell,
+  type CompositionLayout,
   type DomainLayout,
-  type MeasureText,
+  type GroupLayout,
 } from "./composition-layout";
 import type { DomainCompositionRow } from "./domain-composition";
 
-/** 7px per character in body type, 6px in label type: close enough to Pretendard at 13 and 11.5px. */
-const measure: MeasureText = (text, size) => text.length * (size === "body" ? 7 : 6);
-
-function cell(title: string, elements: number, overrides: Partial<CompositionCell> = {}): CompositionCell {
-  return {
-    id: `capability:${title}`,
-    capabilityId: `capability:${title}`,
-    title,
-    docSlug: null,
-    elementCount: elements,
-    weight: 1 + elements,
-    elements: Array.from({ length: elements }, (_, index) => ({ id: `element:${title}-${index}`, title: `${title} part ${index}` })),
-    ...overrides,
-  };
-}
-
 function domain(id: string, capabilities: { title: string; elements: number }[], loose = 0): DomainCompositionRow {
-  const elementCount = capabilities.reduce((sum, capability) => sum + capability.elements, 0) + loose;
+  const elementCount = capabilities.reduce((total, capability) => total + capability.elements, 0) + loose;
   return {
     id,
     title: id,
@@ -39,109 +24,104 @@ function domain(id: string, capabilities: { title: string; elements: number }[],
     capabilityCount: capabilities.length,
     elementCount,
     total: capabilities.length + elementCount,
-    capabilities: capabilities.map(({ title, elements }) => {
-      const { capabilityId, weight, ...rest } = cell(`${id}/${title}`, elements);
-      return { ...rest, elements: [...rest.elements], id: capabilityId!, ownElementCount: weight - 1 };
-    }),
-    looseElements: Array.from({ length: loose }, (_, index) => ({ id: `element:${id}-loose-${index}`, title: `loose ${index}` })),
+    capabilities: capabilities.map(({ title, elements }) => ({
+      id: `capability:${id}/${title}`,
+      title,
+      docSlug: null,
+      elementCount: elements,
+      ownElementCount: elements,
+      elements: Array.from({ length: elements }, (_, index) => ({ id: `element:${id}/${title}-${index}`, title: `${title} part ${index}`, docSlug: null })),
+    })),
+    looseElements: Array.from({ length: loose }, (_, index) => ({ id: `element:${id}-loose-${index}`, title: `loose ${index}`, docSlug: null })),
   };
 }
 
-const domainBlocks = (layout: readonly BlockLayout[]) => layout.filter((block): block is DomainLayout => block.kind === "domain");
-const drawnCells = (block: DomainLayout) => block.cells.filter((slot): slot is CellLayout => slot.kind === "cell");
+const domainBlocks = (layout: CompositionLayout) => layout.blocks.filter((block): block is DomainLayout => block.kind === "domain");
+const groupsOf = (block: DomainLayout) => block.slots.filter((slot): slot is GroupLayout => slot.kind === "group");
+const right = (box: Box) => box.x + box.width;
+const bottom = (box: Box) => box.y + box.height;
+const inside = (inner: Box, outer: Box) => inner.x >= outer.x && inner.y >= outer.y && right(inner) <= right(outer) && bottom(inner) <= bottom(outer);
+const overlaps = (a: Box, b: Box) => a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a);
+
+/** The fixture's storefront: orders 3 capabilities (2, 1, 1 elements), settlement 4 (1, 0, 0, 0), catalog 3 (1, 0, 0). */
+const storefront = [
+  domain("orders", [{ title: "Checkout", elements: 2 }, { title: "Cart", elements: 1 }, { title: "History", elements: 1 }]),
+  domain("settlement", [{ title: "Invoice", elements: 1 }, { title: "Ledger", elements: 0 }, { title: "Tax", elements: 0 }, { title: "Probe", elements: 0 }]),
+  domain("catalog", [{ title: "Product", elements: 1 }, { title: "Search", elements: 0 }, { title: "Inventory", elements: 0 }]),
+];
 
 describe("layoutComposition", () => {
-  const domains = [
-    domain("domain:big", [{ title: "Alpha", elements: 5 }, { title: "Beta", elements: 3 }]),
-    domain("domain:small", [{ title: "Gamma", elements: 1 }], 2),
-  ];
-
-  it("sizes each domain by its census total, and the cells inside by each capability plus its elements", () => {
-    const [big, small] = domainBlocks(layoutComposition(domains, { width: 1000, height: 600 }, measure, "No capability"));
-    // The header says the census total; the cells' weights sum to it.
-    expect(big.value).toBe(10);
-    expect(small.value).toBe(4);
-    // Blocks keep a 6px gap and fill the area edge to edge.
-    expect(small.box.x - (big.box.x + big.box.width)).toBe(6);
-    expect(big.box.x).toBe(0);
-    expect(small.box.x + small.box.width).toBe(1000);
+  it("lays the domains as one row of columns as wide as their concept counts, every concept a tile with its fact line", () => {
+    const layout = layoutComposition(storefront, { width: 1000, height: 600 }, "No capability");
+    expect(layout.mode).toBe("tiles");
+    const [orders, settlement, catalog] = domainBlocks(layout);
+    expect([orders, settlement, catalog].map((block) => block.box.y)).toEqual([0, 0, 0]);
+    expect(orders.box.x).toBe(0);
+    expect(right(catalog.box)).toBe(1000);
+    expect(settlement.box.x - right(orders.box)).toBe(8);
+    // Widths follow 7 : 5 : 4 concepts, gaps aside.
+    expect(orders.box.width / catalog.box.width).toBeCloseTo(7 / 4, 1);
+    // A row's columns share one height.
+    expect(new Set([orders, settlement, catalog].map((block) => block.box.height)).size).toBe(1);
+    const tiles = domainBlocks(layout).flatMap((block) => groupsOf(block).flatMap((group) => group.tiles));
+    expect(tiles).toHaveLength(16);
+    expect(new Set(tiles.map((tile) => tile.box.height))).toEqual(new Set([56]));
+    expect(hiddenConcepts(layout)).toBe(0);
   });
 
-  it("lays capability cells inside the block under its 32px header, 6px in from its edges and 4px apart", () => {
-    const [big] = domainBlocks(layoutComposition(domains, { width: 1000, height: 600 }, measure, "No capability"));
-    const [first, second] = drawnCells(big);
-    expect(first.box.x).toBe(big.box.x + 6);
-    expect(first.box.y).toBe(32);
-    const gapX = second.box.x - (first.box.x + first.box.width);
-    const gapY = second.box.y - (first.box.y + first.box.height);
-    expect(Math.max(gapX, gapY)).toBe(4);
-    expect(Math.max(...big.cells.map((c) => c.box.x + c.box.width))).toBe(big.box.x + big.box.width - 6);
+  it("spans a capability's tile over its group and sets its elements side by side when the column has room", () => {
+    const layout = layoutComposition(storefront, { width: 1000, height: 600 }, "No capability");
+    const checkout = groupsOf(domainBlocks(layout)[0]).find((group) => group.cell.title === "Checkout")!;
+    const [capability, first, second] = checkout.tiles;
+    expect(capability.role).toBe("capability");
+    expect(capability.box.width).toBe(checkout.box.width - 14);
+    expect(first.box.y).toBe(second.box.y);
+    expect(second.box.x - right(first.box)).toBe(6);
+    expect(first.box.y - bottom(capability.box)).toBe(6);
   });
 
-  it("gives a domain's own elements one cell under the loose title, weighted by their count alone", () => {
-    const [, small] = domainBlocks(layoutComposition(domains, { width: 1000, height: 600 }, measure, "No capability"));
-    const loose = drawnCells(small).find((candidate) => candidate.cell.capabilityId === null)!;
-    expect(loose.cell).toMatchObject({ id: "domain:small#loose", title: "No capability", elementCount: 2 });
+  it("drops the fact line before folding anything when the window is short", () => {
+    const layout = layoutComposition(storefront, { width: 1000, height: 300 }, "No capability");
+    expect(layout.mode).toBe("chips");
+    expect(hiddenConcepts(layout)).toBe(0);
+    expect(layout.height).toBeLessThanOrEqual(300);
   });
 
-  it("scales its spacing with the reader's text size, so the header never covers the first row", () => {
+  it("moves to a second row of domains before folding a column too narrow to hold a tile", () => {
+    const layout = layoutComposition(storefront, { width: 560, height: 600 }, "No capability");
+    const rows = new Set(domainBlocks(layout).map((block) => block.box.y));
+    expect(rows.size).toBe(2);
+    expect(hiddenConcepts(layout)).toBe(0);
+  });
+
+  it("in a narrow, short frame still draws domains and their tiles rather than folding every domain", () => {
+    const busy = Array.from({ length: 9 }, (_, index) =>
+      domain(`d${index}`, Array.from({ length: 6 - Math.floor(index / 3) }, (_, capability) => ({ title: `c${capability}`, elements: capability % 3 }))),
+    );
+    const layout = layoutComposition(busy, { width: 572, height: 377 }, "No capability");
+    const drawn = domainBlocks(layout);
+    expect(drawn.length).toBeGreaterThanOrEqual(3);
+    expect(drawn.flatMap(groupsOf).flatMap((group) => group.tiles).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it("gives a domain's own elements one group with no capability tile", () => {
+    const layout = layoutComposition([domain("solo", [{ title: "Gamma", elements: 1 }], 2)], { width: 600, height: 600 }, "No capability");
+    const loose = groupsOf(domainBlocks(layout)[0]).find((group) => group.cell.capabilityId === null)!;
+    expect(loose.cell).toMatchObject({ id: "solo#loose", title: "No capability", elementCount: 2 });
+    expect(loose.tiles.map((tile) => tile.role)).toEqual(["element", "element"]);
+  });
+
+  it("scales its spacing with the reader's text size, so the header never covers the first group", () => {
     const metrics = compositionMetrics(1.25);
-    const [big] = domainBlocks(layoutComposition(domains, { width: 1000, height: 600 }, measure, "No capability", metrics));
-    expect(Math.min(...big.cells.map((slot) => slot.box.y))).toBeGreaterThanOrEqual(big.box.y + 40);
-    expect(metrics.cellFloor).toEqual({ width: 80, height: 50 });
+    const layout = layoutComposition(storefront, { width: 1000, height: 700 }, "No capability", metrics);
+    for (const block of domainBlocks(layout)) {
+      expect(Math.min(...block.slots.map((slot) => slot.box.y))).toBeGreaterThanOrEqual(block.box.y + 52);
+    }
+    expect(metrics.tileMinWidth).toBe(160);
   });
 
   it("returns nothing for a project with no domains", () => {
-    expect(layoutComposition([], { width: 800, height: 400 }, measure, "No capability")).toEqual([]);
-  });
-});
-
-describe("layoutCell", () => {
-  it("lists element names when the cell is wide and tall enough for every one", () => {
-    const layout = layoutCell(cell("Library", 3), { x: 0, y: 0, width: 200, height: 160 }, measure);
-    expect(layout).toMatchObject({ size: "body", elements: "names", elementsShown: 3, moreCount: 0, titleLines: 1, stacked: false });
-  });
-
-  it("draws one mark per element when names do not fit, never both", () => {
-    const layout = layoutCell(cell("Library", 5), { x: 0, y: 0, width: 110, height: 80 }, measure);
-    expect(layout).toMatchObject({ size: "label", elements: "marks", elementsShown: 5, moreCount: 0 });
-  });
-
-  it("counts the marks that do not fit as +k", () => {
-    const layout = layoutCell(cell("Pay", 40), { x: 0, y: 0, width: 90, height: 60 }, measure);
-    expect(layout.elements).toBe("marks");
-    expect(layout.elementsShown + layout.moreCount).toBe(40);
-    expect(layout.moreCount).toBeGreaterThan(0);
-  });
-
-  it("sets the glyph above the name in a cell narrower than 84px", () => {
-    expect(layoutCell(cell("Pay", 0), { x: 0, y: 0, width: 80, height: 120 }, measure).stacked).toBe(true);
-    expect(layoutCell(cell("Pay", 0), { x: 0, y: 0, width: 84, height: 120 }, measure).stacked).toBe(false);
-  });
-
-  it("counts the lines a greedy word wrap fills, and says when the name is cut", () => {
-    // 49px words and a 7px space in a 100px column: two words need 105px, so each takes a line.
-    const wide = layoutCell(cell("aaaaaaa bbbbbbb ccccccc", 0), { x: 0, y: 0, width: 136, height: 200 }, measure);
-    expect(wide).toMatchObject({ size: "body", titleLines: 3, truncated: false });
-    const short = layoutCell(cell("aaaaaaa bbbbbbb ccccccc", 0), { x: 0, y: 0, width: 136, height: 40 }, measure);
-    expect(short).toMatchObject({ titleLines: 1, truncated: true });
-  });
-
-  it("wraps a long name to at most three lines, fewer when the cell is short", () => {
-    const title = "One two three four five six seven eight nine ten";
-    expect(layoutCell(cell(title, 0), { x: 0, y: 0, width: 140, height: 200 }, measure).titleLines).toBe(3);
-    expect(layoutCell(cell(title, 0), { x: 0, y: 0, width: 140, height: 40 }, measure).titleLines).toBe(1);
-  });
-
-  it("keeps a word whole: a name whose longest word is wider than the cell is one ellipsized line", () => {
-    const layout = layoutCell(cell("Internationalization", 0), { x: 0, y: 0, width: 90, height: 120 }, measure);
-    expect(layout).toMatchObject({ nowrap: true, titleLines: 1, truncated: true });
-  });
-
-  it("drops the name to label type below 120px wide or 64px tall", () => {
-    expect(layoutCell(cell("Pay", 0), { x: 0, y: 0, width: 119, height: 200 }, measure).size).toBe("label");
-    expect(layoutCell(cell("Pay", 0), { x: 0, y: 0, width: 300, height: 63 }, measure).size).toBe("label");
-    expect(layoutCell(cell("Pay", 0), { x: 0, y: 0, width: 120, height: 64 }, measure).size).toBe("body");
+    expect(layoutComposition([], { width: 800, height: 400 }, "No capability")).toEqual({ blocks: [], height: 0, mode: "tiles" });
   });
 });
 
@@ -163,72 +143,97 @@ function randomProject(next: () => number, index: number): DomainCompositionRow[
     // Skewed sizes: a few giants among many small domains and capabilities.
     const capabilityCount = Math.floor(next() ** 2 * 40);
     const capabilities = Array.from({ length: capabilityCount }, (_, capabilityIndex) => ({
-      title: `c${capabilityIndex} ${"word ".repeat(Math.floor(next() * 4))}`.trim(),
-      elements: Math.floor(next() ** 3 * 60),
+      title: `c${capabilityIndex}`,
+      elements: Math.floor(next() ** 3 * 30),
     }));
     return domain(`domain:${index}-${domainIndex}`, capabilities, next() < 0.3 ? Math.floor(next() * 8) : 0);
   });
 }
 
-describe("layoutComposition keeps every drawn rect legible", () => {
+describe("layoutComposition keeps every drawn tile legible and every concept reachable", () => {
   const frames = [
     { width: 342, height: 600, remScale: 1 },
-    { width: 1000, height: 690, remScale: 1 },
-    { width: 1512, height: 982, remScale: 1 },
+    { width: 572, height: 340, remScale: 1 },
+    { width: 1000, height: 480, remScale: 1 },
+    { width: 1100, height: 700, remScale: 1 },
     // A 2400×1400 window at the page's 1.1 zoom, in the map's own pixels.
-    { width: Math.round(2400 / 1.1), height: Math.round(1400 / 1.1), remScale: 1 },
-    { width: 1000, height: 690, remScale: 1.25 },
+    { width: 1700, height: 1000, remScale: 1 },
+    { width: 1000, height: 480, remScale: 1.25 },
   ];
 
-  it("meets the floor at both levels, folds only what is hidden, and leaves every concept reachable", () => {
+  it("meets the floors, stays in its frame without overlap, folds two or more, and leaves every concept drawn or folded once", () => {
     const next = random(20261209);
-    let folds = 0;
+    let conceptFolds = 0;
+    let domainFolds = 0;
     for (let run = 0; run < 60; run += 1) {
       const project = randomProject(next, run);
       for (const frame of frames) {
         const metrics = compositionMetrics(frame.remScale);
-        const layout = layoutComposition(project, frame, measure, "No capability", metrics);
+        const layout = layoutComposition(project, frame, "No capability", metrics);
         const where = `run ${run} at ${frame.width}×${frame.height}×${frame.remScale}`;
-        const reachedDomains = new Set<string>();
-        for (const block of layout) {
-          expect(block.box.width, where).toBeGreaterThanOrEqual(metrics.blockFloor.width);
-          expect(block.box.height, where).toBeGreaterThanOrEqual(metrics.blockFloor.height);
+        const tileHeight = metrics.tileHeight[layout.mode];
+        expect(layout.height, where).toBeLessThanOrEqual(frame.height);
+        const reachedDomains: string[] = [];
+        const blocks: BlockLayout[] = layout.blocks;
+        for (const [index, block] of blocks.entries()) {
+          expect(right(block.box), where).toBeLessThanOrEqual(frame.width);
+          expect(block.box.height, where).toBeGreaterThanOrEqual(metrics.rowFloor);
+          for (const other of blocks.slice(index + 1)) expect(overlaps(block.box, other.box), where).toBe(false);
           if (block.kind === "folded-domains") {
-            folds += 1;
+            domainFolds += 1;
             expect(block.domains.length, where).toBeGreaterThanOrEqual(2);
-            expect(block.concepts, where).toBe(block.domains.reduce((sum, hidden) => sum + Math.max(1, hidden.total), 0));
-            for (const hidden of block.domains) reachedDomains.add(hidden.id);
+            expect(block.concepts, where).toBe(block.domains.reduce((total, hidden) => total + Math.max(1, hidden.total), 0));
+            reachedDomains.push(...block.domains.map((hidden) => hidden.id));
             continue;
           }
-          reachedDomains.add(block.domain.id);
-          const reachedCells = new Set<string>();
-          for (const slot of block.cells) {
-            expect(slot.box.width, where).toBeGreaterThanOrEqual(metrics.cellFloor.width);
-            expect(slot.box.height, where).toBeGreaterThanOrEqual(metrics.cellFloor.height);
+          expect(block.box.width, where).toBeGreaterThanOrEqual(metrics.domainFloor.width);
+          reachedDomains.push(block.domain.id);
+          const drawn: string[] = [];
+          let folded = 0;
+          const boxes: Box[] = [];
+          for (const slot of block.slots) {
+            expect(inside(slot.box, block.box), `${where}: a group leaves its domain`).toBe(true);
+            expect(slot.box.y, where).toBeGreaterThanOrEqual(block.box.y + metrics.domainTop - 0.5);
+            boxes.push(slot.box);
             if (slot.kind === "folded") {
-              folds += 1;
-              expect(slot.concepts, where).toBe(slot.cells.reduce((sum, hidden) => sum + hidden.weight, 0));
-              for (const hidden of slot.cells) reachedCells.add(hidden.id);
-            } else reachedCells.add(slot.cell.id);
+              conceptFolds += 1;
+              folded += slot.concepts;
+              expect(slot.concepts, where).toBeGreaterThanOrEqual(2);
+              expect(slot.box.width, where).toBeGreaterThanOrEqual(metrics.tileMinWidth);
+              continue;
+            }
+            for (const tile of slot.tiles) {
+              expect(inside(tile.box, slot.box), `${where}: a tile leaves its group`).toBe(true);
+              expect(tile.box.width, where).toBeGreaterThanOrEqual(metrics.tileMinWidth);
+              expect(Math.abs(tile.box.height - tileHeight), where).toBeLessThanOrEqual(1);
+              drawn.push(tile.conceptId);
+            }
           }
-          expect([...reachedCells].sort(), where).toEqual(compositionCells(block.domain, "No capability").map((each) => each.id).sort());
+          for (const [first, box] of boxes.entries()) for (const other of boxes.slice(first + 1)) expect(overlaps(box, other), `${where}: groups overlap`).toBe(false);
+          const cells = compositionCells(block.domain, "No capability");
+          const all = cells.flatMap((cell) => [...(cell.capabilityId ? [cell.capabilityId] : []), ...cell.elements.map((element) => element.id)]);
+          expect(new Set(drawn).size, `${where}: a concept is drawn twice`).toBe(drawn.length);
+          expect(drawn.length + folded, `${where}: drawn and folded do not add up`).toBe(cells.reduce((total, cell) => total + tilesOf(cell), 0));
+          expect(drawn.every((id) => all.includes(id)), where).toBe(true);
         }
-        expect([...reachedDomains].sort(), where).toEqual(project.map((each) => each.id).sort());
+        expect(reachedDomains.sort(), where).toEqual(project.map((each) => each.id).sort());
       }
     }
-    expect(folds, "the generated projects exercise the fold").toBeGreaterThan(50);
+    expect(conceptFolds, "the generated projects exercise the concept fold").toBeGreaterThan(50);
+    expect(domainFolds, "the generated projects exercise the domain fold").toBeGreaterThan(5);
   });
 });
 
 describe("slotOf", () => {
-  it("finds a drawn cell itself, and a folded capability through the fold that holds it", () => {
-    const crowded = domain("domain:crowded", [{ title: "Giant", elements: 200 }, ...Array.from({ length: 30 }, (_, index) => ({ title: `tiny${index}`, elements: 0 }))]);
-    const layout = layoutComposition([crowded], { width: 600, height: 400 }, measure, "No capability");
+  it("finds a drawn group itself, and a hidden capability through the fold that holds it", () => {
+    const crowded = domain("domain:crowded", [{ title: "Giant", elements: 4 }, ...Array.from({ length: 30 }, (_, index) => ({ title: `tiny${index}`, elements: 0 }))]);
+    const layout = layoutComposition([crowded], { width: 600, height: 400 }, "No capability");
     const [block] = domainBlocks(layout);
-    const folded = block.cells.find((slot) => slot.kind === "folded");
-    expect(folded, "thirty one-concept capabilities beside a giant do not all fit").toBeDefined();
+    const folded = block.slots.find((slot) => slot.kind === "folded");
+    expect(folded, "thirty-one capabilities do not all fit in 400px").toBeDefined();
     if (folded?.kind !== "folded") return;
-    expect(slotOf(layout, folded.cells[0].id)).toEqual({ slotId: folded.id, domainId: "domain:crowded" });
+    const hidden = folded.cells.at(-1)!;
+    expect(slotOf(layout, hidden.id)).toEqual({ slotId: folded.id, domainId: "domain:crowded" });
     expect(slotOf(layout, "capability:domain:crowded/Giant")).toEqual({ slotId: "capability:domain:crowded/Giant", domainId: "domain:crowded" });
     expect(slotOf(layout, "capability:gone")).toBeNull();
   });
