@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { FIXTURE_VAULT } from "../fixture-vault";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
+import { dogfoodEvidenceVault } from "../hex-board-vaults";
 import { openMapOnApp } from "./open-map-on-app";
 import { waitForAnimationsDone } from "../settle";
 
@@ -124,8 +125,10 @@ async function openCrowdedMap(page: Page, locale: string, width: number, height:
 async function expectRestingChrome(page: Page, label: string, width: number) {
   await waitForAnimationsDone(page.getByTestId("map-command-bar"));
   const boxes = await expectNoOverlap(page, label);
+  // The keys settle once the map has drawn its lines; the fact then has room.
+  await expect(page.getByTestId("map-legend"), `${label}: the coverage fact has room at rest`).toHaveAttribute("data-coverage-shown", "true");
   const fact = await expectFactWholeOrAbsent(page, label);
-  expect(fact.shown, `${label}: the coverage fact has room at rest`).toBe(true);
+  expect(fact.shown, `${label}: the coverage fact is drawn`).toBe(true);
   // At rest with a folder open: the command bar, the agent surface, the legend and the camera group.
   await expect(page.locator("[data-chrome-group]:visible")).toHaveCount(4);
   // The agent surface keeps the command bar's row at every width.
@@ -190,4 +193,36 @@ test("reads as a plain Agent entry with no session, overlapping nothing in eithe
       await expectRestingChrome(page, `${locale} ${width} no session`, width);
     }
   }
+});
+
+/** Every legend key ends left of the camera group, and no chrome surface meets another. */
+async function expectLegendClearOfCamera(page: Page, label: string) {
+  const legend = page.getByTestId("map-legend");
+  await waitForAnimationsDone(legend);
+  await expectNoOverlap(page, label);
+  await expectFactWholeOrAbsent(page, label);
+  const keys = await legend.locator("[data-legend-key]").evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().right));
+  const cameraLeft = (await page.getByTestId("map-camera-group").boundingBox())!.x;
+  expect(Math.max(...keys), `${label}: a legend key runs under the camera group`).toBeLessThanOrEqual(cameraLeft);
+}
+
+test("seats every legend key of the product's own map at 1040 clear of the camera group, in Flat and Neural", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1040, height: 720 });
+  const vault = dogfoodEvidenceVault();
+  await installDesktopRailRuntime(page, vault.files, undefined, { replaceFixture: true, gitPathChanges: vault.changes });
+  await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off");
+  const legend = page.getByTestId("map-legend");
+  // Every resting Flat key, the stale one included once the evidence is measured.
+  await expect(legend.locator("[data-legend-key]")).toHaveCount(4, { timeout: 60_000 });
+  await expect(page.getByTestId("map-camera-group").getByTestId("topology-scope-readout")).toBeVisible();
+  await expectLegendClearOfCamera(page, "dogfood Flat 1040");
+
+  await page.getByTestId("topology-view-3d").click();
+  await page.getByTestId("topology-view-3d-choice-neural").click();
+  await page.keyboard.press("Escape");
+  const neural = legend.getByTestId("topology-neural-legend");
+  await expect(neural).toHaveAttribute("data-evidence-availability", "measured", { timeout: 30_000 });
+  await expect(neural.getByTestId("topology-neural-legend-stale")).toBeVisible();
+  await expectLegendClearOfCamera(page, "dogfood Neural 1040");
 });

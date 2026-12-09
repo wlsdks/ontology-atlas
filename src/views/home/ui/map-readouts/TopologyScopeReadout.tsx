@@ -1,4 +1,5 @@
 import { useTranslations } from "use-intl";
+import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS } from "@/widgets/ontology-map";
 import type { MapEvidence } from "@/features/vault-ontology";
 
@@ -42,6 +43,9 @@ function KeySample({ shape }: { shape: KeyShape }) {
   );
 }
 
+/** Longer than the arcs' gap between two arrival passes (up to about 100 ms), shorter than a glance. */
+const REST_KEY_HOLD_MS = 250;
+
 const SELECTION_SHAPES = [
   ["needs", "keyNeeds"],
   ["neededBy", "keyNeededBy"],
@@ -65,8 +69,10 @@ export function TopologyFlatKey({ evidence, selected, lineKinds }: { evidence: M
   const bits = lineKinds ?? FLAT_LINE_BITS.rest;
   const betweenDomains = (bits & FLAT_LINE_BITS.domains) !== 0;
   const lines = (betweenDomains ? DOMAIN_SELECTION_SHAPES : SELECTION_SHAPES).filter(([shape]) => (bits & FLAT_LINE_BITS[shape]) !== 0);
-  const restArcs = (bits & FLAT_LINE_BITS.rest) !== 0;
-  const key = "inline-flex items-center gap-1.5";
+  // The resting arcs drop for a few frames between arrival passes; their key waits that out.
+  const restArcs = useHeldFlag((bits & FLAT_LINE_BITS.rest) !== 0, REST_KEY_HOLD_MS, selected);
+  // A key that arrives fades in at the row's end; none before it moves.
+  const key = "motion-swap-in inline-flex items-center gap-1.5";
   return (
     // A list inside the legend surface; it wraps rather than run under the camera group.
     <div data-testid="topology-flat-key" data-line-kinds={bits} className="flex min-w-0">

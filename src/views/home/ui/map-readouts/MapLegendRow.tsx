@@ -32,9 +32,10 @@ function keysOnOneLinePx(slot: HTMLElement): number {
 }
 
 /**
- * The map's bottom row, one surface per job: at the left inset what the marks mean and how much of
- * the code is on the map, at the right the camera group. One flex row, so the two never overlap;
- * the coverage fact stands whole on the legend's line or is not drawn at all, never clipped.
+ * The map's bottom row, one surface per job: at the left inset how much of the code is on the map
+ * and what the marks mean, at the right the camera group. One flex row, so the two never overlap;
+ * the coverage fact stands whole on the legend's line or is not drawn at all, never clipped. The
+ * fact leads, so keys that arrive with the map's evidence join at the end and move nothing.
  */
 export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, className }: MapLegendRowProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
@@ -104,7 +105,6 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
           coverageShown && "md:flex",
         )}
       >
-        <div ref={attachSlot} className="flex min-w-0" />
         {hasCoverage ? (
           <div
             ref={coverageRef}
@@ -116,10 +116,11 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
             aria-hidden={coverageFits ? undefined : true}
             inert={!coverageFits || undefined}
           >
-            <ChromeDivider className="hidden group-has-[[data-legend-key]]/legend:block" />
             {coverage}
+            <ChromeDivider className="hidden group-has-[[data-legend-key]]/legend:block" />
           </div>
         ) : null}
+        <div ref={attachSlot} className="flex min-w-0" />
       </div>
       <div ref={cameraRef} className="flex shrink-0 items-center">{camera}</div>
     </div>

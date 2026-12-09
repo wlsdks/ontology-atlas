@@ -226,7 +226,9 @@ export function TopologyMapRenderer({
       )}
     >
       {morph.surface ? (
-        <div key={morph.surface} ref={frameRef} data-testid="topology-map-view" data-map-view={morph.surface} className="absolute inset-0">
+        // The surfaces' own ground beneath them, so the map's first painted frame keeps the hue the
+        // chrome arrived on instead of cutting from the page's canvas to the map's.
+        <div key={morph.surface} ref={frameRef} data-testid="topology-map-view" data-map-view={morph.surface} className="absolute inset-0 bg-[color:var(--map-canvas-bg-near)]">
           {morph.surface === "hex" ? (
             <ErrorBoundary onError={() => setHexFailed(true)} fallback={() => null}>
               <SilentSuspense>
@@ -338,15 +340,17 @@ export function TopologyMapRenderer({
             domeEvidence={evidenceStates}
             onHiddenDependenciesChange={setHiddenDependencyCount}
             neuralLabels={neuralLabels}
-            domeLightLegend={
+            // Seated in the bottom-left legend beside the coverage fact, clear of the camera group.
+            domeLightLegend={flatKeySlot ? createPortal(
               <TopologyNeuralLegend
                 evidence={mapEvidence}
                 nodeIds={nodes.map((node) => node.id)}
                 focused={canvasSelectedSlug !== null}
                 indirect={neuralIndirect}
                 hiddenDependencies={hiddenDependencyCount}
-              />
-            }
+              />,
+              flatKeySlot,
+            ) : null}
             detailPanelVisible={nodePanelMounted}
             footprint={footprint}
             expand={expand}
