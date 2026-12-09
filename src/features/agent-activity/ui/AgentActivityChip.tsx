@@ -22,7 +22,7 @@ import type { AgentLiveWorkInput } from '../model/agent-work-projection';
  * Atlas does not claim the agent is "Connected": only fresh heartbeats are present tense, otherwise "Last task N minutes ago".
  */
 export function AgentActivityChip({
-  leading,
+  conversation,
   groupLabel,
   className,
   suppressed = false,
@@ -33,8 +33,11 @@ export function AgentActivityChip({
   onOpenNode,
   onOpenConversation,
 }: {
-  /** The activity group's first segment (the map's Agent toggle), which stays while the rest has nothing to say. */
-  leading?: ReactNode;
+  /**
+   * The way into the conversation, in the form the group needs: `entry` (the agent's word) while no
+   * status is shown, else `caret`, the ▾ that ends the status segment, so the agent is named once.
+   */
+  conversation?: (form: 'entry' | 'caret') => ReactNode;
   /** The activity group's accessible name. */
   groupLabel?: string;
   className?: string;
@@ -47,7 +50,7 @@ export function AgentActivityChip({
   conversationOpen?: boolean;
   /**
    * The lane is in its crowded state (a docked panel beside it, or a focus). The status then
-   * folds to its dot and step word, as it does below `xl`.
+   * folds to its dot and the agent's name, as it does below `xl`.
    */
   compact?: boolean;
   /**
@@ -159,15 +162,17 @@ export function AgentActivityChip({
 
   const showBell =
     (feed.notificationsEnabled && feed.notifications.length > 0) || feed.workReceipts.length > 0;
-  const showStatus = feed.showStatus && !(liveWork !== null && conversationOpen);
+  // Only a session at work has a status; finished work is the bell's, and the surface reads as the entry.
+  const sessionAtWork = feed.work.mode === 'live' || feed.work.mode === 'recent-write';
+  const showStatus = feed.showStatus && sessionAtWork && !(liveWork !== null && conversationOpen);
   // While the stack has receded (during a datasheet investigation) its segments **unmount** — the
   // stack disappears by `opacity-0` alone, so leaving them makes an invisible but pressable control.
-  // With nothing to say and nothing to open, they take up no space; the leading segment stays.
-  if ((suppressed || (!showStatus && !showBell)) && !leading) return null;
+  // With nothing to say and nothing to open, they take up no space; the conversation entry stays.
+  if ((suppressed || (!showStatus && !showBell)) && !conversation) return null;
   if (suppressed || (!showStatus && !showBell)) {
     return (
       <ChromeGroup aria-label={groupLabel} data-testid="map-activity-group" data-chrome-group="agent-activity" className={className}>
-        {leading}
+        {conversation?.('entry')}
       </ChromeGroup>
     );
   }
@@ -193,20 +198,14 @@ export function AgentActivityChip({
       ? elapsed
         ? `${liveLabel} · ${elapsed}`
         : liveLabel
-      : feed.work.mode === 'recent-write'
-        ? feed.agentName && age
-          ? t('recentWriteAgent', { agent: feed.agentName, age })
-          : age
-            ? t('recentWrite', { age })
-            : t('quietUnknown')
-        : feed.lastAt === null
-          ? t('quietUnknown')
-          : feed.agentName
-            ? t('lastWorkedAtAgent', { agent: feed.agentName, age: age ?? '' })
-            : t('lastWorkedAt', { age: age ?? '' });
+      : feed.agentName && age
+        ? t('recentWriteAgent', { agent: feed.agentName, age })
+        : age
+          ? t('recentWrite', { age })
+          : t('quietUnknown');
   const targetPrefix = feed.work.mode === 'live' ? t('currentTarget') : t('lastTarget');
-  // The short step word a folded status keeps beside its dot, while live.
-  const foldedPhase = feed.work.mode === 'live' ? phase : null;
+  // What a folded status keeps beside its dot: who works, or the step when the name is unknown.
+  const foldedName = feed.agentName ?? (feed.work.mode === 'live' ? phase : null);
   const openPanel = (trigger: 'status' | 'bell') => {
     const surface = trigger === 'status' ? 'status' : 'notifications';
     if (openSurface === surface) {
@@ -222,7 +221,6 @@ export function AgentActivityChip({
     <>
       {showStatus ? (
         <>
-          <ChromeDivider />
           <ChromeSegment
             ref={statusRef}
             aria-haspopup="true"
@@ -249,7 +247,7 @@ export function AgentActivityChip({
               />
             }
           >
-            {/* Who and which step from `xl`; below it, or beside a docked panel, the step word alone. `aria-label` and `title` keep the whole sentence. */}
+            {/* Who and which step from `xl`; below it, or beside a docked panel, the name alone. `aria-label` and `title` keep the whole sentence. */}
             <span
               data-testid="agent-activity-status"
               className={cn(
@@ -259,13 +257,16 @@ export function AgentActivityChip({
             >
               <AgentWorkFact text={feed.work.mode === 'live' ? liveLabel : statusLabel} />
             </span>
-            {foldedPhase ? (
+            {foldedName ? (
               <span
-                data-testid="agent-activity-phase"
+                data-testid="agent-activity-folded-name"
                 aria-hidden
-                className={cn('shrink-0 whitespace-nowrap', compact ? undefined : 'xl:hidden')}
+                className={cn(
+                  'shrink-0 whitespace-nowrap font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
+                  compact ? undefined : 'xl:hidden',
+                )}
               >
-                {foldedPhase}
+                {foldedName}
               </span>
             ) : null}
             {feed.work.mode === 'live' && elapsed ? (
@@ -280,8 +281,10 @@ export function AgentActivityChip({
               </span>
             ) : null}
           </ChromeSegment>
+          {conversation?.('caret')}
         </>
       ) : null}
+      {!showStatus ? conversation?.('entry') : null}
       {showBell ? (
         <>
           <ChromeDivider />
@@ -319,7 +322,11 @@ export function AgentActivityChip({
               ) : null
             }
           >
-            {t('notificationTitle')}
+            {/* With a count to show, below 1200px or beside a docked panel the word folds into the
+               accessible name, so the agent surface keeps the command bar's row. */}
+            <span className={cn(badgeCount > 0 && (compact ? 'sr-only' : 'max-[1199px]:sr-only'))}>
+              {t('notificationTitle')}
+            </span>
           </ChromeSegment>
         </>
       ) : null}
@@ -341,7 +348,6 @@ export function AgentActivityChip({
         data-chrome-group="agent-activity"
         className={className}
       >
-        {leading}
         {showStatus || showBell ? (
           <div
             className="contents"
@@ -401,11 +407,7 @@ export function AgentActivityChip({
                 {feed.agentName ?? t('unknownAgent')}
               </span>
               <span className="min-w-0 font-mono text-caption text-[color:var(--color-text-tertiary)]">
-                <AgentWorkFact text={feed.work.mode === 'live'
-                  ? phase ?? t('writing')
-                  : feed.work.mode === 'recent-write'
-                    ? t('recentWriteShort')
-                    : t('complete')} />
+                <AgentWorkFact text={feed.work.mode === 'live' ? phase ?? t('writing') : t('recentWriteShort')} />
               </span>
             </div>
             {feed.work.summary ? (

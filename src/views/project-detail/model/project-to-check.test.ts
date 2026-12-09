@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewQueueRow } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { buildProjectToCheck, selectVisibleRows, type ProjectToCheckInput, type ToCheckRow } from "./project-to-check";
+import { buildProjectToCheck, selectVisibleGroups, selectVisibleRows, type ProjectToCheckInput, type ToCheckRow } from "./project-to-check";
 
 const SLUG = "shop";
 
@@ -156,5 +156,23 @@ describe("selectVisibleRows", () => {
   it("shows fewer rows than slots when fewer exist", () => {
     expect(selectVisibleRows([row("stale", "s1")], 3)).toHaveLength(1);
     expect(selectVisibleRows([], 3)).toEqual([]);
+  });
+});
+
+describe("selectVisibleGroups", () => {
+  it("puts the visible rows under one header per reason, each counting all of its rows", () => {
+    const rows = [row("stale", "s1"), row("definition-missing", "d1"), row("definition-missing", "d2"), row("definition-missing", "d3"), row("definition-missing", "d4")];
+    expect(selectVisibleGroups(rows, 3).map((group) => [group.reason, group.total, group.rows.map((each) => each.nodeId)])).toEqual([
+      ["stale", 1, ["s1"]],
+      ["definition-missing", 4, ["d1", "d2"]],
+    ]);
+  });
+
+  it("keeps the header and count of a reason none of whose rows fit", () => {
+    const rows = [row("raised", "r1"), row("raised", "r2"), row("stale", "s1")];
+    expect(selectVisibleGroups(rows, 2).map((group) => [group.reason, group.total, group.rows.length])).toEqual([
+      ["raised", 2, 2],
+      ["stale", 1, 0],
+    ]);
   });
 });

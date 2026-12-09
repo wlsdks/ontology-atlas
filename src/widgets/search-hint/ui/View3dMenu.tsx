@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { Bookmark, BookmarkPlus, Box, Check, FileText, Hexagon, Map as MapIcon, Play, RefreshCcw, Square, Waypoints } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Box, Check, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Waypoints } from 'lucide-react';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -52,6 +52,16 @@ export interface ViewMenuActions {
   onReplayGrowth?: () => void;
   growthReplaying?: boolean;
   onOpenDocuments?: () => void;
+  /** The Recent changes lens, listed here only below 1200px, where the bar folds its segment away. */
+  recentChanges?: ViewMenuToggle;
+}
+
+interface ViewMenuToggle {
+  label: string;
+  hint?: string;
+  pressed: boolean;
+  disabled: boolean;
+  onToggle: () => void;
 }
 
 /**
@@ -287,6 +297,22 @@ export function View3dMenu({
                 onClick={runAndClose(actions.onManageConceptSets)}
               />
             </>
+          ) : null}
+          {actions.recentChanges ? (
+            <div className="min-[1200px]:hidden">
+              <Rule />
+              <MenuRow
+                data-testid="topology-view-menu-recent"
+                aria-pressed={actions.recentChanges.pressed}
+                disabled={actions.recentChanges.disabled}
+                active={actions.recentChanges.pressed}
+                icon={<History aria-hidden />}
+                label={actions.recentChanges.label}
+                hint={actions.recentChanges.hint}
+                trailing={actions.recentChanges.pressed ? <Check aria-hidden className="size-3.5 text-[color:var(--color-text-primary)]" /> : null}
+                onClick={runAndClose(actions.recentChanges.onToggle)}
+              />
+            </div>
           ) : null}
           <Rule />
           <SectionLabel>{t('viewMenuLayout')}</SectionLabel>
