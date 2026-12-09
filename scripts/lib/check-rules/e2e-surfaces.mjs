@@ -76,25 +76,13 @@ export const rules = [
       'tests/e2e/agents/agent-connect-panel-census.spec.ts tests/e2e/web-surface-smoke.spec.ts',
     reason: 'the Agents destination changed — three e2e specs drive its tabs, its connectors card and its deep link',
     matches: [
-      /^src\/views\/(?:agents|mcp)\/.+\.tsx?$/,
+      /^src\/views\/agents\/.+\.tsx?$/,
       /^src\/app\/agents-workspace\/.+\.tsx?$/,
       /^src\/features\/mcp-connectors\/.+\.tsx?$/,
       /^src\/widgets\/app-settings-menu\/ui\/agent-setup\/(?:AgentSetupSection|AgentSetupSectionLabel|VaultAgentSetupPanel|AgentSetupTroubleshooting|AgentSetupInspection|AgentConnectionStatus)\.tsx$/,
       /^src\/widgets\/app-settings-menu\/ui\/agent-setup\/agent-setup-chips\.ts$/,
       /^src\/widgets\/app-settings-menu\/model\/agent-setup\/[^/.]+\.ts$/,
     ],
-  },
-  {
-    order: 840,
-    /*
-     * The runtime list is the other half of that destination, and only one of those three
-     * specs reaches it: `web-surface-smoke` registers `app-settings-runtimes-web`, the card a
-     * browser sees instead of the list, and asserts the link it carries. Naming the other two
-     * here would be a mapping that does not measure this file.
-     */
-    command: 'pnpm exec playwright test tests/e2e/web-surface-smoke.spec.ts',
-    reason: 'the runtime list changed — the web surface draws its degradation card instead',
-    matches: [/^src\/widgets\/app-settings-menu\/ui\/agent-setup\/AcpRuntimeSettings\.tsx$/],
   },
   {
     order: 850,

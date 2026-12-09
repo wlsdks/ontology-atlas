@@ -9,7 +9,12 @@ The door's right pane. One picture fills it at every window size:
 - **A starter's Preview, its creation step or the Code explainer:** what that
   starter makes. Code lifts concepts out of files (`codeScene`), FDE fills the
   seven type folders with documents (`organizationScene`), Empty grows one of
-  each kind (`emptyScene`).
+  each kind (`emptyScene`). FDE's and Empty's panels list the creation step's
+  rows (`folderPreviewRows`, `src/widgets/new-folder/`), built from the
+  starter's scaffold, so the written rows are exactly what Create writes, drawn
+  in brighter ink; a row still to come (a source, a folder the agent fills) is
+  dashed and lights only while it hands over, and a note says what a row is
+  for where the panel has room.
 
 ## Use
 
@@ -17,7 +22,9 @@ The door's right pane. One picture fills it at every window size:
 a `ScenePicture`. A changed `key` swaps pictures: the old one recedes while the
 new one builds. A picture already receding finishes its own exit, and one cut
 off while arriving gives way to the newest, so at most two are drawn. The same
-`key` with a new `compose` redraws in place, with no replay. `DoorStage.tsx`
+`key` with a new `compose` redraws in place, with no replay. Each layer mounts
+under its own generation number, so a picture asked again while its earlier
+copy recedes plays from the start; the receding copy holds still. `DoorStage.tsx`
 picks the scene, caption and legend.
 
 Names are set as `labelBox` says, the renderer and the clearance pass sharing

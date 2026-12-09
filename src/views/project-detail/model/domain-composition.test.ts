@@ -118,7 +118,7 @@ describe("buildProjectDomainComposition", () => {
     const result = buildProjectDomainComposition(nodes, edges, SLUG);
     const [views] = result.domains;
     expect(views.capabilities.map((cap) => cap.title)).toEqual(["Bravo", "Alpha", "Charlie"]);
-    expect(views.capabilities[0]).toEqual({ id: "capability:b", title: "Bravo", docSlug: null, elementCount: 1, ownElementCount: 1, elements: [{ id: "element:e1", title: "element:e1" }] });
+    expect(views.capabilities[0]).toEqual({ id: "capability:b", title: "Bravo", docSlug: null, elementCount: 1, ownElementCount: 1, elements: [{ id: "element:e1", title: "element:e1", docSlug: null }] });
     expect(views.capabilityCount).toBe(3);
   });
 

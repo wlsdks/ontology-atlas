@@ -5,7 +5,7 @@
 
 use automation_flow::{
     read_automations, ready_made, ready_made_text, AutomationListing, FolderKind, ListedAutomation,
-    AUTOMATIONS_DIR,
+    ReadyMadeLanguage, AUTOMATIONS_DIR,
 };
 use confined_files::VaultRoot;
 
@@ -36,23 +36,29 @@ pub(crate) async fn list_automations(
     .await?)
 }
 
-/// The ready-made automations of a folder of `folder_kind`, each judged, the one that fits a folder
-/// with none yet first. They are built into the app; nothing is read from disk.
+/// The ready-made automations of a folder of `folder_kind`, in the language of the app's `locale`,
+/// each judged, the one that fits a folder with none yet first. They are built into the app;
+/// nothing is read from disk.
 #[tauri::command]
-pub(crate) async fn ready_made_automations(folder_kind: FolderKind) -> Vec<ListedAutomation> {
-    ready_made(folder_kind)
+pub(crate) async fn ready_made_automations(
+    folder_kind: FolderKind,
+    locale: String,
+) -> Vec<ListedAutomation> {
+    ready_made(folder_kind, ReadyMadeLanguage::of_locale(&locale))
 }
 
 /// Adds the organization folder's ready-made automation `name` to the granted folder at
-/// `root_path` as `automations/<name>.md`, with the text the app holds for it. The page names the
-/// automation and nothing else: no text and no path come from it. A file already at that path is
-/// kept byte for byte and the call is refused.
+/// `root_path` as `automations/<name>.md`, with the text the app holds for it in the language of
+/// `locale`. The page names the automation and the locale and nothing else: no text and no path
+/// come from it. A file already at that path is kept byte for byte and the call is refused.
 #[tauri::command]
 pub(crate) async fn add_ready_made_automation(
     root_path: String,
     name: String,
+    locale: String,
 ) -> Result<(), String> {
-    let text = ready_made_text(FolderKind::Organization, &name)
+    let language = ReadyMadeLanguage::of_locale(&locale);
+    let text = ready_made_text(FolderKind::Organization, language, &name)
         .ok_or_else(|| coded(NOT_READY_MADE, &name))?;
     let path = format!("{AUTOMATIONS_DIR}/{name}.md");
     ensure_vault_directory(root_path.clone(), AUTOMATIONS_DIR.to_string()).await?;
@@ -112,19 +118,35 @@ mod tests {
     }
 
     #[test]
-    fn an_added_ready_made_automation_is_the_template_and_lists_judged() {
-        let folder = Folder::plant("added");
-        block_on(add_ready_made_automation(folder.root(), "handover".into())).unwrap();
-        assert_eq!(
-            folder.text("automations/handover.md").as_deref(),
-            ready_made_text(FolderKind::Organization, "handover")
-        );
-        let listing = block_on(list_automations(folder.root(), FolderKind::Organization)).unwrap();
-        assert_eq!(listing.automations.len(), 1);
-        assert!(matches!(
-            listing.automations.first().map(|listed| &listed.answer),
-            Some(Answer::Judged { .. })
-        ));
+    fn an_added_ready_made_automation_is_the_template_of_its_language_and_lists_judged() {
+        for (locale, language) in [
+            ("en", ReadyMadeLanguage::English),
+            ("ko", ReadyMadeLanguage::Korean),
+            ("ja", ReadyMadeLanguage::English),
+        ] {
+            let folder = Folder::plant(&format!("added-{locale}"));
+            block_on(add_ready_made_automation(
+                folder.root(),
+                "handover".into(),
+                locale.into(),
+            ))
+            .unwrap();
+            assert_eq!(
+                folder.text("automations/handover.md").as_deref(),
+                ready_made_text(FolderKind::Organization, language, "handover"),
+                "{locale}"
+            );
+            let listing =
+                block_on(list_automations(folder.root(), FolderKind::Organization)).unwrap();
+            assert_eq!(listing.automations.len(), 1, "{locale}");
+            assert!(
+                matches!(
+                    listing.automations.first().map(|listed| &listed.answer),
+                    Some(Answer::Judged { .. })
+                ),
+                "{locale}"
+            );
+        }
     }
 
     #[test]
@@ -135,6 +157,7 @@ mod tests {
         let refused = block_on(add_ready_made_automation(
             folder.root(),
             "weekly-note".into(),
+            "ko".into(),
         ))
         .unwrap_err();
         assert!(refused.starts_with(ALREADY_THERE), "{refused}");
@@ -147,9 +170,13 @@ mod tests {
     #[test]
     fn a_name_outside_the_ready_made_ones_writes_nothing() {
         let folder = Folder::plant("unknown-name");
-        for name in ["../escape", "handover.md", "notes", ""] {
-            let refused =
-                block_on(add_ready_made_automation(folder.root(), name.into())).unwrap_err();
+        for name in ["../escape", "handover.md", "ko/handover", "notes", ""] {
+            let refused = block_on(add_ready_made_automation(
+                folder.root(),
+                name.into(),
+                "ko".into(),
+            ))
+            .unwrap_err();
             assert!(refused.starts_with(NOT_READY_MADE), "{name}: {refused}");
         }
         assert!(std::fs::read_dir(&folder.vault).unwrap().next().is_none());

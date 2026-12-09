@@ -31,7 +31,7 @@ export function OrganizationAutomationsPage() {
   const t = useTranslations('automations.organization');
   const vault = useLocalVaultState('handle', 'manifest');
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const read = useOrganizationAutomations(rootPath, vault.manifest);
+  const read = useOrganizationAutomations(rootPath, vault.manifest, useLocale());
   const [chosen, setChosen] = useState<string | null>(null);
 
   const listing = read.listing;

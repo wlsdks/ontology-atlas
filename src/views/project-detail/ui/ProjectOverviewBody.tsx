@@ -9,14 +9,20 @@ import { cn } from "@/shared/lib/cn";
 import type { DomainCompositionRow } from "../model/domain-composition";
 import type { ProjectToCheck } from "../model/project-to-check";
 import type { ProjectChanged } from "../model/project-changed";
-import { compositionCells, compositionMetrics, FOLDED_DOMAINS_ID, layoutComposition, slotOf, type BlockLayout } from "../model/composition-layout";
+import { compositionCells, compositionMetrics, hiddenConcepts, layoutComposition, slotOf, type CompositionLayout } from "../model/composition-layout";
+import type { DomainRelations } from "../model/domain-relations";
 import { driftMarks, marksFromDays, type DriftMarks } from "../model/drift-track";
-import { CompositionTreemap, type CompositionMarks } from "./composition/CompositionTreemap";
-import { DriftList } from "./now/DriftList";
+import { buildTileFacts } from "../model/tile-facts";
+import { CompositionMap, type CompositionMarks } from "./composition/CompositionMap";
+import { DomainRelationsBand, RELATION_PAIRS_MAX, relationsBandHeight } from "./composition/DomainRelationsBand";
+import { ToCheckList } from "./now/ToCheckList";
 import { ChangedDots } from "./now/ChangedDots";
 import { CapabilityInspector } from "./now/CapabilityInspector";
 import { FoldInspector, type FoldedGroup } from "./now/FoldInspector";
-import { useCompositionFrame, useNameMeasure, useRemScale } from "./composition/use-composition-frame";
+import { useCompositionFrame, useRemScale } from "./composition/use-composition-frame";
+
+/** Between the map and the relations band below it, in px at a 16px root (`gap-3`). */
+const BAND_GAP_PX = 12;
 
 /** Window heights at which the side lists show more rows. */
 const TALL_QUERY = "(min-height: 880px)";
@@ -32,34 +38,57 @@ function LeavingInert({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The map's layout beside the relations band (`pairCount` null when no band is drawn): the band lists
+ * fewer pairs, one at least, before the map folds a concept or drops to chips for it. At most
+ * RELATION_PAIRS_MAX layouts.
+ */
+function layoutWithBand(
+  domains: readonly DomainCompositionRow[],
+  frame: { width: number; height: number },
+  pairCount: number | null,
+  looseTitle: string,
+  remScale: number,
+): { layout: CompositionLayout; bandRows: number } {
+  const metrics = compositionMetrics(remScale);
+  const layoutBeside = (rows: number) => {
+    const bandRoom = pairCount === null ? 0 : relationsBandHeight(rows, remScale) + BAND_GAP_PX * remScale;
+    return layoutComposition(domains, { width: frame.width, height: Math.max(metrics.rowFloor, frame.height - bandRoom) }, looseTitle, metrics);
+  };
+  const pairs = pairCount ?? 0;
+  const fewest = Math.min(1, pairs);
+  const tightest = layoutBeside(fewest);
+  for (let rows = Math.min(RELATION_PAIRS_MAX, pairs); rows > fewest; rows -= 1) {
+    const beside = layoutBeside(rows);
+    if (hiddenConcepts(beside) <= hiddenConcepts(tightest) && beside.mode === tightest.mode) return { layout: beside, bandRows: rows };
+  }
+  return { layout: tightest, bandRows: fewest };
+}
+
 /** A fold the layout draws, as the inspector lists it; null when `id` names no drawn fold. */
-function foldOf(layout: readonly BlockLayout[], id: string): { count: number; crumb: string | null; groups: FoldedGroup[]; domainCount: number } | null {
-  for (const block of layout) {
+function foldOf(layout: CompositionLayout, id: string, looseTitle: string): { concepts: number; domains: number; crumb: string | null; groups: FoldedGroup[] } | null {
+  for (const block of layout.blocks) {
     if (block.kind === "folded-domains") {
       if (block.id !== id) continue;
-      const groups = block.domains.map((domain) => ({ domainId: domain.id, domainTitle: domain.title, cells: compositionCells(domain, "") }));
-      return { count: block.domains.length, crumb: null, groups, domainCount: block.domains.length };
+      const groups = block.domains.map((domain) => ({ domainId: domain.id, domainTitle: domain.title, cells: compositionCells(domain, looseTitle) }));
+      return { concepts: block.concepts, domains: block.domains.length, crumb: null, groups };
     }
-    const folded = block.cells.find((slot) => slot.kind === "folded" && slot.id === id);
+    const folded = block.slots.find((slot) => slot.kind === "folded" && slot.id === id);
     if (folded?.kind === "folded") {
-      return { count: folded.cells.length, crumb: block.domain.title, groups: [{ domainId: block.domain.id, domainTitle: block.domain.title, cells: folded.cells }], domainCount: 0 };
+      return { concepts: folded.concepts, domains: 0, crumb: block.domain.title, groups: [{ domainId: block.domain.id, domainTitle: block.domain.title, cells: folded.cells }] };
     }
   }
   return null;
 }
 
-function pathOf(docs: readonly VaultDoc[], docSlug: string | null): string | null {
-  if (!docSlug) return null;
-  const path = docs.find((doc) => doc.slug === docSlug)?.frontmatter.path;
-  return typeof path === "string" && path.length > 0 ? path : null;
-}
-
 /**
- * The map in miniature beside the two time lists. Selecting a cell seats its inspector at the top
- * of the right column; hovering a row lifts its cell and hovering a cell lifts its row.
+ * The map of concept tiles over the band of relations between domains, beside what to check and
+ * what changed. Selecting a tile seats its capability's inspector at the top of the right column;
+ * hovering a row lifts its tile and hovering a tile lifts its row.
  */
 export function ProjectOverviewBody({
   domains,
+  relations,
   marks,
   toCheck,
   availability,
@@ -72,6 +101,7 @@ export function ProjectOverviewBody({
   nowMs,
 }: {
   domains: readonly DomainCompositionRow[];
+  relations: DomainRelations;
   marks: CompositionMarks;
   toCheck: ProjectToCheck;
   availability: MapEvidenceAvailability;
@@ -95,16 +125,29 @@ export function ProjectOverviewBody({
 
   const frameRef = useRef<HTMLDivElement>(null);
   const frame = useCompositionFrame(frameRef);
-  const measure = useNameMeasure();
   const remScale = useRemScale();
-  const layout = useMemo(
-    () => layoutComposition(domains, frame, measure, noCapabilityTitle, compositionMetrics(remScale)),
-    [domains, frame, measure, noCapabilityTitle, remScale],
+  const bandShown = domains.length >= 2;
+  const pairCount = relations.pairs.length;
+  const { layout, bandRows } = useMemo(
+    () => layoutWithBand(domains, frame, bandShown ? pairCount : null, noCapabilityTitle, remScale),
+    [domains, frame, bandShown, pairCount, noCapabilityTitle, remScale],
+  );
+  const pathByDocument = useMemo(() => {
+    const paths = new Map<string, string>();
+    for (const doc of docs) {
+      const path = doc.frontmatter.path;
+      if (typeof path === "string" && path.length > 0) paths.set(doc.slug, path);
+    }
+    return paths;
+  }, [docs]);
+  const facts = useMemo(
+    () => buildTileFacts({ domains, toCheck, changed, nowMs, pathOfDocument: (slug) => (slug === null ? null : (pathByDocument.get(slug) ?? null)) }),
+    [domains, toCheck, changed, nowMs, pathByDocument],
   );
 
   const selectedDomain = selectedId ? domains.find((domain) => compositionCells(domain, noCapabilityTitle).some((cell) => cell.id === selectedId)) : undefined;
   const selectedCell = selectedDomain ? compositionCells(selectedDomain, noCapabilityTitle).find((cell) => cell.id === selectedId) : undefined;
-  const selectedFold = selectedId && !selectedCell ? foldOf(layout, selectedId) : null;
+  const selectedFold = selectedId && !selectedCell ? foldOf(layout, selectedId, noCapabilityTitle) : null;
   const selectedSlot = selectedId ? slotOf(layout, selectedId) : null;
   const selectionShown = selectedCell !== undefined || selectedFold !== null;
 
@@ -129,7 +172,7 @@ export function ProjectOverviewBody({
   };
 
   const driftList = (
-    <DriftList
+    <ToCheckList
       projectName={projectName}
       toCheck={toCheck}
       availability={availability}
@@ -144,34 +187,38 @@ export function ProjectOverviewBody({
   return (
     <div
       data-testid="project-detail-body"
-      className="mt-4 grid min-w-0 grid-cols-1 gap-7 [--namew:128px] @[71rem]/project-page:grid-cols-[minmax(0,1fr)_var(--side-width)] @[71rem]/project-page:gap-6 @[71rem]/project-page:[--namew:152px] [--side-width:344px] min-[2000px]:[--namew:176px] min-[2000px]:[--side-width:400px]"
+      className="mt-4 grid min-w-0 grid-cols-1 gap-7 [--namew:128px] [--side-width:300px] @[50rem]/project-page:grid-cols-[minmax(0,1fr)_var(--side-width)] @[50rem]/project-page:gap-6 @[71rem]/project-page:[--namew:152px] @[71rem]/project-page:[--side-width:344px] min-[2000px]:[--namew:176px] min-[2000px]:[--side-width:400px]"
     >
-      <section aria-labelledby="project-detail-composition-title" data-testid="project-detail-composition" className="min-w-0">
-        <h2 id="project-detail-composition-title" className="sr-only">
-          {t("compositionHeading")}
-        </h2>
-        <CompositionTreemap
-          layout={layout}
-          frameRef={frameRef}
-          height={frame.height}
-          marks={marks}
-          selectedId={selectedId}
-          selectedSlot={selectedSlot}
-          onSelect={(id) => {
-            setSelectedId(id);
-            setHighlightedElementId(null);
-          }}
-          linkedId={linkedId}
-          onLink={setLinkedId}
-          highlightedElementId={highlightedElementId}
-        />
-      </section>
-      <div data-testid="project-detail-now" className="grid min-w-0 grid-cols-1 content-start gap-7 @max-[71rem]/project-page:grid-cols-2">
-        <AnimatePresence initial={false} mode="popLayout">
+      <div className="flex min-w-0 flex-col gap-3">
+        <section aria-labelledby="project-detail-composition-title" data-testid="project-detail-composition" className="min-w-0">
+          <h2 id="project-detail-composition-title" className="sr-only">
+            {t("compositionHeading")}
+          </h2>
+          <CompositionMap
+            layout={layout}
+            frameRef={frameRef}
+            marks={marks}
+            facts={facts}
+            selectedId={selectedId}
+            selectedSlot={selectedSlot}
+            highlightedElementId={highlightedElementId}
+            onSelect={(id, elementId = null) => {
+              setSelectedId(id);
+              setHighlightedElementId(id === null ? null : elementId);
+            }}
+            linkedId={linkedId}
+            onLink={setLinkedId}
+          />
+        </section>
+        {bandShown ? <DomainRelationsBand relations={relations} rows={bandRows} arrivalIndex={layout.blocks.length} /> : null}
+      </div>
+      <div data-testid="project-detail-now" className="grid min-w-0 grid-cols-1 content-start gap-7 @max-[50rem]/project-page:grid-cols-2">
+        {/* The leaving inspector fades where it stands before the list below rises, so the two never overlap. */}
+        <AnimatePresence initial={false} mode="wait">
           {selectedCell && selectedDomain ? (
             <motion.div
               key={selectedCell.id}
-              className="min-w-0 @max-[71rem]/project-page:col-span-2"
+              className="min-w-0 @max-[50rem]/project-page:col-span-2"
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, transition: EXIT_TRANSITION }}
@@ -183,7 +230,7 @@ export function ProjectOverviewBody({
                   domainTitle={selectedDomain.title}
                   drift={inspectorDrift(selectedCell.capabilityId)}
                   recent={selectedCell.capabilityId !== null && marks.changedIds.has(selectedCell.capabilityId)}
-                  path={pathOf(docs, selectedCell.docSlug)}
+                  path={selectedCell.docSlug === null ? null : (pathByDocument.get(selectedCell.docSlug) ?? null)}
                   recentElementIds={marks.changedIds}
                   highlightedElementId={highlightedElementId}
                   onHighlightElement={setHighlightedElementId}
@@ -194,7 +241,7 @@ export function ProjectOverviewBody({
           ) : selectedFold && selectedId ? (
             <motion.div
               key={selectedId}
-              className="min-w-0 @max-[71rem]/project-page:col-span-2"
+              className="min-w-0 @max-[50rem]/project-page:col-span-2"
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, transition: EXIT_TRANSITION }}
@@ -202,7 +249,7 @@ export function ProjectOverviewBody({
             >
               <LeavingInert>
                 <FoldInspector
-                  title={selectedId === FOLDED_DOMAINS_ID ? t("foldedDomains", { count: selectedFold.domainCount }) : t("foldedCapabilities", { count: selectedFold.count })}
+                  title={selectedFold.domains > 0 ? t("foldedDomains", { count: selectedFold.domains }) : t("foldedConcepts", { count: selectedFold.concepts })}
                   crumb={selectedFold.crumb}
                   groups={selectedFold.groups}
                   recentIds={marks.changedIds}
@@ -216,7 +263,7 @@ export function ProjectOverviewBody({
             </motion.div>
           ) : null}
         </AnimatePresence>
-        <div className={cn("min-w-0", selectionShown && "@max-[71rem]/project-page:col-span-2")}>{driftList}</div>
+        <div className={cn("min-w-0", selectionShown && "@max-[50rem]/project-page:col-span-2")}>{driftList}</div>
         {selectionShown ? null : (
           <ChangedDots
             changed={changed}

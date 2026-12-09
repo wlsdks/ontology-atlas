@@ -20,6 +20,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const detail = enMessages.projectPages.detail;
+/** Every focusable tile and fold the map draws, in its tab order. */
+const mapButtons = () => [...screen.getByTestId("project-detail-map").querySelectorAll<HTMLButtonElement>("button")];
 
 function readyAgent() {
   return {
@@ -183,7 +185,7 @@ describe("ProjectDetailPage", () => {
 
     const counts = ["domains", "capabilities", "elements", "relations"].map((kind) => screen.getByTestId(`project-detail-legend-${kind}`).textContent);
     expect(counts).toEqual(["Domains1", "Capabilities1", "Elements2", "Relations3"]);
-    expect(screen.getByTestId("project-detail-legend")).toHaveTextContent(detail.legendArea);
+    expect(screen.getByTestId("project-detail-legend")).toHaveTextContent("Changed in 7 days");
   });
 
   it("has one door to the project's own node on the map", () => {
@@ -224,7 +226,7 @@ describe("ProjectDetailPage", () => {
     expect(screen.getByTestId("project-detail-harness-link")).toHaveAttribute("href", "/architecture/");
   });
 
-  it("draws every domain as a block of capability cells, largest first, and the elements a domain holds alone in one cell", () => {
+  it("draws every domain as a column of concept tiles, largest first, and the elements a domain holds alone in one group", () => {
     mocks.insightNodes = [
       ...BASE_NODES,
       ontologyNode("domain:storage", "domain", [SLUG], "Storage"),
@@ -237,12 +239,12 @@ describe("ProjectDetailPage", () => {
     const blocks = screen.getAllByTestId("project-detail-domain-block");
     expect(blocks.map((block) => block.getAttribute("data-domain-id"))).toEqual(["domain:views", "domain:storage"]);
     expect(blocks.map((block) => within(block).getByTestId("project-detail-domain-total").textContent)).toEqual(["3", "2"]);
-    const views = within(blocks[0]).getAllByTestId("project-detail-capability-cell");
-    expect(views.map((cell) => cell.getAttribute("aria-label"))).toEqual([
-      "MCP Server, capability, 1 element",
-      `${detail.noCapability}, 1 element`,
-    ]);
-    expect(within(blocks[1]).getByTestId("project-detail-capability-cell")).toHaveTextContent("SyncQueue");
+    expect(within(blocks[0]).getAllByTestId("project-detail-capability-cell").map((cell) => cell.getAttribute("aria-label"))).toEqual(["MCP Server, capability, 1 element"]);
+    // One tile per concept: the capability's element under it, then the domain's own element in a group with no capability.
+    expect(within(blocks[0]).getAllByTestId("project-detail-element-tile").map((tile) => tile.textContent)).toEqual([`CLI 2${detail.tileNoPath}`, `CLI${detail.tileNoPath}`]);
+    expect(within(blocks[0]).getAllByTestId("project-detail-group").map((group) => group.getAttribute("data-cell-id"))).toEqual(["capability:mcp-server", "domain:views#loose"]);
+    expect(within(blocks[1]).getByTestId("project-detail-capability-cell")).toHaveTextContent("Sync");
+    expect(within(blocks[1]).getByTestId("project-detail-element-tile")).toHaveTextContent("Queue");
   });
 
   it("seats a selected capability's inspector beside the map, with its doors out, and clears it by Escape or a second press", () => {
@@ -260,8 +262,8 @@ describe("ProjectDetailPage", () => {
     expect(within(inspector).getAllByTestId("project-detail-inspector-element").map((row) => row.textContent)).toEqual(["CLI 2"]);
     expect(within(inspector).getByTestId("project-detail-inspector-map")).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Amcp-server");
     expect(within(inspector).getByTestId("project-detail-inspector-document").getAttribute("href")).toContain("slug=capabilities%2Fmcp-server");
-    // Other cells step back while one is selected; the lists stay beside it.
-    expect(screen.getAllByTestId("project-detail-capability-cell")[1].className).toContain("opacity-[.42]");
+    // Other groups step back while one is selected; the lists stay beside it.
+    expect(screen.getAllByTestId("project-detail-group")[1].className).toContain("opacity-[.42]");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     fireEvent.keyDown(cell, { key: "Escape" });
@@ -271,7 +273,7 @@ describe("ProjectDetailPage", () => {
     expect(cell).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("folds what is too small to draw into one +N cell whose list leads to each capability", () => {
+  it("folds the concepts a domain has no room for into one +N whose list leads to each capability", async () => {
     const giantElements = Array.from({ length: 200 }, (_, index) => ontologyNode(`element:g${index}`, "element", [SLUG], `G ${index}`));
     const tiny = Array.from({ length: 40 }, (_, index) => ontologyNode(`capability:t${index}`, "capability", [SLUG], `Tiny ${String(index).padStart(2, "0")}`));
     mocks.insightNodes = [
@@ -288,15 +290,16 @@ describe("ProjectDetailPage", () => {
     renderPage();
 
     const fold = screen.getByTestId("project-detail-fold-cell");
-    const drawn = screen.getAllByTestId("project-detail-capability-cell").length;
+    const drawn = screen.getAllByTestId("project-detail-capability-cell").length + screen.getAllByTestId("project-detail-element-tile").length;
     const hidden = Number(fold.getAttribute("aria-label")!.match(/\d+/)![0]);
-    expect(drawn + hidden, "every capability is drawn or folded").toBe(41);
+    expect(drawn + hidden, "every concept is drawn or folded").toBe(241);
     fireEvent.click(fold);
     const list = screen.getByTestId("project-detail-fold-inspector");
     const rows = within(list).getAllByTestId("project-detail-fold-row");
-    expect(rows).toHaveLength(hidden);
-    fireEvent.click(rows[0]);
-    expect(screen.getByTestId("project-detail-inspector")).toHaveTextContent(rows[0].textContent!.replace(/\d+$/, ""));
+    const last = rows.at(-1)!;
+    fireEvent.click(last);
+    // The fold's list leaves before the capability's panel comes in.
+    expect(await screen.findByTestId("project-detail-inspector")).toHaveTextContent(last.textContent!.replace(/\d+$/, ""));
     // The fold stands for the capability it holds while that one is shown.
     expect(screen.getByTestId("project-detail-fold-cell")).toHaveAttribute("aria-pressed", "true");
   });
@@ -313,7 +316,7 @@ describe("ProjectDetailPage", () => {
     rerender(pageElement());
     // The inspector leaves on its exit motion.
     await waitFor(() => expect(screen.queryByTestId("project-detail-inspector")).not.toBeInTheDocument());
-    expect(screen.getAllByTestId("project-detail-capability-cell").filter((cell) => cell.tabIndex === 0)).toHaveLength(1);
+    expect(mapButtons().filter((button) => button.tabIndex === 0)).toHaveLength(1);
     // Cleared, not hidden: the capability coming back does not reopen it.
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
@@ -321,17 +324,17 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByTestId("project-detail-inspector")).not.toBeInTheDocument();
   });
 
-  it("walks the cells with the arrow keys on one tab stop", () => {
+  it("walks the tiles with the arrow keys on one tab stop", () => {
     mocks.insightNodes = BASE_NODES;
     mocks.insightEdges = BASE_EDGES;
     renderPage();
 
-    const cells = screen.getAllByTestId("project-detail-capability-cell");
-    expect(cells.map((cell) => cell.tabIndex)).toEqual([0, -1]);
-    cells[0].focus();
-    fireEvent.keyDown(cells[0], { key: "ArrowRight" });
-    expect(document.activeElement).toBe(cells[1]);
-    expect(cells.map((cell) => cell.tabIndex)).toEqual([-1, 0]);
+    const tiles = mapButtons();
+    expect(tiles.map((tile) => tile.tabIndex)).toEqual([0, -1, -1]);
+    tiles[0].focus();
+    fireEvent.keyDown(tiles[0], { key: "ArrowRight" });
+    expect(document.activeElement).toBe(tiles[1]);
+    expect(tiles.map((tile) => tile.tabIndex)).toEqual([-1, 0, -1]);
   });
 
   it("says once, in the counts' tooltip, that nested domains count a concept twice", () => {

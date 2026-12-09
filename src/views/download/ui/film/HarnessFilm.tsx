@@ -316,7 +316,15 @@ export function HarnessFilm() {
             className="pointer-events-none absolute left-0 top-0 opacity-0"
             style={{ background: 'radial-gradient(closest-side, var(--color-indigo-a16), transparent)' }}
           />
-          <div ref={holder} data-harness-film-frame className="absolute left-0 top-0 origin-top-left opacity-0">
+          {/*
+            The director draws every change of the screen it plays, so the screen's own swap and stagger
+            stand still here: a copy it clones would otherwise replay them from transparent.
+          */}
+          <div
+            ref={holder}
+            data-harness-film-frame
+            className="absolute left-0 top-0 origin-top-left opacity-0 [&_.motion-stagger-in]:animate-none [&_.motion-swap-in]:animate-none [&_.motion-swap-out]:hidden"
+          >
             {Window && loaded ? (
               <Window example={loaded.example} scale={() => frame.current.s} onReady={setDirector} />
             ) : null}
