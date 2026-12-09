@@ -96,7 +96,9 @@
       "examples": "one of each kind",
       "emptyFolders": "your agent fills",
       "guides": "agent guides",
-      "wiki": "page shape"
+      "wiki": "page shape",
+      "connection": "agent connection",
+      "exampleSource": "example"
     },
     "nameLabel": "Name",
     "nameKeptHint": "The folder you pick keeps its own name.",

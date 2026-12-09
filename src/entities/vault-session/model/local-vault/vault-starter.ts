@@ -1,4 +1,4 @@
-import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
+import { WIKI_DIR, WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
 import { ORGANIZATION_TEMPLATE, ORGANIZATION_TEMPLATE_PATH } from '@/shared/lib/vault-folder/organization-template';
 import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
 import {
@@ -7,6 +7,7 @@ import {
   vaultClaudeBridgeForLocale,
   vaultSkillFilesForLocale,
 } from '../../lib/ontology-starter';
+import { starterScaffold } from '../../lib/starter-scaffold';
 import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 
 export const FULL_STARTER_SHAPE: VaultShape = { map: true, wiki: true, organization: false };
@@ -70,6 +71,24 @@ async function starterFileExists(parent: FileSystemDirectoryHandle, name: string
   }
 }
 
+/** The text of each guide the scaffold names, in its order. */
+function starterGuideFiles(paths: readonly string[], starterLocale: string): { relPath: string; content: string }[] {
+  const texts = new Map<string, string>(
+    [
+      vaultAgentGuideForLocale(starterLocale),
+      vaultClaudeBridgeForLocale(starterLocale),
+      ...vaultSkillFilesForLocale(starterLocale),
+      { relPath: `${WIKI_DIR}/_template.md`, content: WIKI_PAGE_TEMPLATE },
+      { relPath: ORGANIZATION_TEMPLATE_PATH, content: ORGANIZATION_TEMPLATE },
+    ].map((file) => [file.relPath, file.content]),
+  );
+  return paths.map((relPath) => {
+    const content = texts.get(relPath);
+    if (content === undefined) throw new Error(`missing starter guide: ${relPath}`);
+    return { relPath, content };
+  });
+}
+
 /**
  * Writes the starter for the chosen parts (`VaultShape`) into `root`, always creating the fixed
  * folder tree. It takes `root` as an argument because a creation door writes while the folder is
@@ -81,14 +100,12 @@ export async function writeVaultStarter(
   shape: VaultShape,
   onFileWritten?: (path: string) => void,
 ): Promise<StarterWrite> {
-  // An organization folder holds no code: no concept starter, agent guide, skills or MCP config,
-  // even when it gains a wiki.
-  const codebase = shape.map || (shape.wiki && !shape.organization);
+  const scaffold = starterScaffold(shape);
   // Count the two kinds separately: the toast and the settings panel must show the same number.
   let markdownCreated = 0;
   let skipped = 0;
   let firstFailure: unknown = null;
-  for (const { relPath, content } of shape.map ? materializeStarterFiles(starterLocale) : []) {
+  for (const { relPath, content } of scaffold.concepts.length > 0 ? materializeStarterFiles(starterLocale) : []) {
     try {
       const { parent, fileName } = await starterFileParent(root, relPath);
       if (await starterFileExists(parent, fileName)) {
@@ -111,15 +128,7 @@ export async function writeVaultStarter(
    * `markdownCreated`, which renders as "N concept documents". See `ontology-starter.ts`.
    */
   let guideCreated = 0;
-  for (const guide of [
-    // Claude Code does not read `AGENTS.md` directly; it goes through `CLAUDE.md`'s import.
-    // With only one of them, one of the two runtimes gets no guide at all.
-    ...(codebase ? [vaultAgentGuideForLocale(starterLocale), vaultClaudeBridgeForLocale(starterLocale)] : []),
-    ...(shape.map ? vaultSkillFilesForLocale(starterLocale) : []),
-    // The wiki page template, the same string the validator enforces.
-    ...(shape.wiki ? [{ relPath: 'wiki/_template.md', content: WIKI_PAGE_TEMPLATE }] : []),
-    ...(shape.organization ? [{ relPath: ORGANIZATION_TEMPLATE_PATH, content: ORGANIZATION_TEMPLATE }] : []),
-  ]) {
+  for (const guide of starterGuideFiles(scaffold.guides, starterLocale)) {
     try {
       const { parent, fileName } = await starterFileParent(root, guide.relPath);
       const existing = await starterFileExists(parent, fileName);
@@ -138,8 +147,7 @@ export async function writeVaultStarter(
       firstFailure ??= error;
     }
   }
-  // `sources/` from the first minute, in every shape, so the folder says where files go.
-  for (const folder of codebase ? ['domains', 'capabilities', 'elements', 'sources', 'wiki'] : ['sources']) {
+  for (const folder of scaffold.folders) {
     try {
       await root.getDirectoryHandle(folder, { create: true });
     } catch {
@@ -149,7 +157,7 @@ export async function writeVaultStarter(
 
   // Ready-to-use agent configs for "open the vault folder itself" flows.
   // Fail closed when the bundled server cannot be found: write the markdown starter only.
-  const starterLaunch = codebase ? await resolveBundledLaunch() : null;
+  const starterLaunch = scaffold.agentConfig.length > 0 ? await resolveBundledLaunch() : null;
   const agentConfigResult = starterLaunch
     ? await writeAgentConfigFiles(root, starterLaunch)
     : { created: 0, skipped: 0 };
