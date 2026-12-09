@@ -6,7 +6,7 @@ import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
 import { useLocalVault } from "@/entities/vault-session";
 import { DoorRecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
 import { BuildFromCodeConfirmDialog } from "@/features/first-run-starter";
-import { CodeExplainerDialog, DEFAULT_FOLDER_NAME, NewFolderSteps, useNewFolder, type NewFolderPlacedKind } from "@/widgets/new-folder";
+import { CodeExplainerDialog, DEFAULT_FOLDER_NAME, NewFolderSteps, useNewFolder, type NewFolderHolds, type NewFolderPlacedKind } from "@/widgets/new-folder";
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { deniedFolderName } from "@/entities/vault-session";
@@ -22,6 +22,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { DoorKey } from "./DoorKey";
 import { DOOR_STARTERS, DoorStarterCards, type DoorStarter } from "./DoorStarterCards";
 import { DoorStage, type DoorPreview } from "./DoorStage";
+import { RecentSlotPlaceholder } from "./RecentSlotPlaceholder";
 
 const subscribeNever = () => () => {};
 const readApplePlatform = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
@@ -94,11 +95,13 @@ export function FirstRunPage() {
     returnTo.current = null;
   }, [placing]);
   const [folderName, setFolderName] = useState("");
+  const [folderHolds, setFolderHolds] = useState<NewFolderHolds>("map");
   const start = useCallback((starter: DoorStarter) => {
     setPreviewing((current) => (current?.starter === starter ? current : { starter, run: (current?.run ?? 0) + 1 }));
     if (starter === "code") flow.explainCode();
     else {
       setFolderName(DEFAULT_FOLDER_NAME[starter]);
+      setFolderHolds("map");
       setPlacing(starter);
     }
   }, [flow]);
@@ -120,9 +123,9 @@ export function FirstRunPage() {
   /* The stage plays the starter being created or explained, else the one last previewed. */
   const staged: DoorStarter | null = placing ?? (flow.codeExplaining ? "code" : null);
   const stagePreview: DoorPreview | null = staged
-    ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, folderName }
+    ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, folderName, holds: folderHolds }
     : previewing
-      ? { ...previewing, folderName: previewing.starter === "code" ? "" : DEFAULT_FOLDER_NAME[previewing.starter] }
+      ? { ...previewing, folderName: previewing.starter === "code" ? "" : DEFAULT_FOLDER_NAME[previewing.starter], holds: "map" }
       : null;
 
   /* 1, 2 and 3 press the starters and ⌘O browses, on the door only, never under a dialog. */
@@ -195,7 +198,6 @@ export function FirstRunPage() {
       <DoorStarterCards
         busy={busy}
         codeChoosing={flow.codeChoosing}
-        lead={firstRun}
         cardRefs={cardRefs}
         previewing={previewing?.starter ?? null}
         onStart={start}
@@ -205,28 +207,31 @@ export function FirstRunPage() {
   );
 
   const openSection = firstRun ? (
-    <section aria-labelledby="door-open-heading" className="grid gap-1.5">
-      <h2 id="door-open-heading" className={cn(SECTION_HEADING, "flex h-7 items-center")}>{t("openShortTitle")}</h2>
-      <button
-        ref={firstRunBrowse}
-        type="button"
-        data-testid="first-run-open"
-        onClick={() => void handleOpen()}
-        disabled={busy}
-        className={controlClass({
-          shape: "row",
-          className: "grid min-h-12 grid-cols-[20px_minmax(0,1fr)_auto] gap-x-3 rounded-chip bg-[color:var(--color-elevated)] px-3 py-1.5 hover:bg-[color:var(--color-overlay-2)]",
-        })}
-      >
-        <span className="text-[color:var(--color-text-secondary)]"><AtlasIcon name="folder" size={18} /></span>
-        <span className="grid min-w-0">
-          <span className="truncate text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{browseLabel}</span>
-          <span className="truncate text-label text-[color:var(--color-text-tertiary)]">{t("browseBody")}</span>
-        </span>
-        {openKey}
-      </button>
-      <div className="px-3 py-2">{merged}</div>
-      <p className="px-3 text-label text-[color:var(--color-text-quaternary)]">{t("recentNote")}</p>
+    <section aria-labelledby="door-open-heading" className="flex flex-1 flex-col gap-1.5">
+      <h2 id="door-open-heading" className={cn(SECTION_HEADING, "flex h-7 shrink-0 items-center")}>{t("openShortTitle")}</h2>
+      <RecentSlotPlaceholder
+        note={t("recentNote")}
+        head={
+          <button
+            ref={firstRunBrowse}
+            type="button"
+            data-testid="first-run-open"
+            onClick={() => void handleOpen()}
+            disabled={busy}
+            className={controlClass({
+              shape: "row",
+              className: "grid min-h-13 w-full grid-cols-[20px_minmax(0,1fr)_auto] gap-x-3 rounded-none bg-[color:var(--color-elevated)] px-3.5 py-2 hover:bg-[color:var(--color-overlay-2)]",
+            })}
+          >
+            <span className="text-[color:var(--color-text-secondary)]"><AtlasIcon name="folder" size={18} /></span>
+            <span className="grid min-w-0">
+              <span className="truncate text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{browseLabel}</span>
+              <span className="truncate text-label text-[color:var(--color-text-tertiary)]">{t("browseBody")}</span>
+            </span>
+            {openKey}
+          </button>
+        }
+      />
     </section>
   ) : (
     <section aria-labelledby="door-open-heading" className="grid gap-1.5">
@@ -263,17 +268,37 @@ export function FirstRunPage() {
       data-door-state={firstRun ? "first-run" : "recent"}
       className="flex min-h-0 flex-1 overflow-hidden bg-[color:var(--door-stage-surface)]"
     >
-      <div data-testid="door-pane" className="flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10 pb-6 pt-16 max-lg:w-full max-lg:border-r-0">
-        <div className="flex h-8 items-center gap-2.5">
+      <div
+        data-testid="door-pane"
+        className={cn(
+          "flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10 pb-6 max-lg:w-full max-lg:border-r-0",
+          placing ? "pt-10" : "pt-16",
+        )}
+      >
+        <div className="flex h-8 shrink-0 items-center gap-2.5">
           <BrandMark detail="compact" size={28} alt="" />
           <span className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">Ontology Atlas</span>
         </div>
-        <h1 className="mt-6 break-keep text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("title")}</h1>
-        <p className="mt-1 break-keep text-body text-[color:var(--color-text-tertiary)]">{t("subtitle")}</p>
+        {/* The creation step names itself; the door's promise would push Create off a short window. */}
+        {placing ? null : (
+          <>
+            <h1 className="mt-6 break-keep text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("title")}</h1>
+            <p className="mt-1 break-keep text-body text-[color:var(--color-text-tertiary)]">{t("subtitle")}</p>
+          </>
+        )}
 
-        <div className="mt-6 grid gap-6" aria-busy={busy}>
+        <div className={cn("mt-6 flex flex-col gap-6", firstRun && !placing && "flex-1")} aria-busy={busy}>
           {placing ? (
-            <NewFolderSteps key={placing} flow={flow} startKind={placing} headingLevel={2} onExit={leavePlacing} onNameChange={setFolderName} />
+            <NewFolderSteps
+              key={placing}
+              flow={flow}
+              startKind={placing}
+              headingLevel={1}
+              showPreview={false}
+              onExit={leavePlacing}
+              onNameChange={setFolderName}
+              onHoldsChange={setFolderHolds}
+            />
           ) : firstRun ? (
             <>
               {newSection}
@@ -288,12 +313,14 @@ export function FirstRunPage() {
           {failureLine}
         </div>
 
-        <footer className="mt-auto grid gap-3 pt-8">
-          {firstRun || placing ? null : merged}
-          <p className="flex items-start gap-2 break-keep text-label text-[color:var(--color-text-quaternary)]">
-            <span className="mt-px shrink-0"><AtlasIcon name="lock" size={14} /></span>
-            {t("trustSentence")}
-          </p>
+        <footer className="mt-auto shrink-0 pt-8">
+          <div className="grid gap-3 border-t border-[color:var(--color-divider)] pt-4">
+            {placing ? null : merged}
+            <p className="flex items-start gap-2 break-keep text-label text-[color:var(--color-text-quaternary)]">
+              <span className="mt-px shrink-0"><AtlasIcon name="lock" size={14} /></span>
+              {t("trustSentence")}
+            </p>
+          </div>
         </footer>
       </div>
 

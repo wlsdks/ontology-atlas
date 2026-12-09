@@ -96,7 +96,9 @@
       "examples": "每种一个",
       "emptyFolders": "由代理填写",
       "guides": "代理指南",
-      "wiki": "页面格式"
+      "wiki": "页面格式",
+      "connection": "代理连接",
+      "exampleSource": "示例"
     },
     "nameLabel": "名称",
     "nameKeptHint": "所选文件夹保留原有名称。",

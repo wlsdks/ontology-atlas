@@ -96,7 +96,9 @@
       "examples": "種類ごとにひとつ",
       "emptyFolders": "エージェントが記入",
       "guides": "エージェント向けガイド",
-      "wiki": "ページの形"
+      "wiki": "ページの形",
+      "connection": "エージェント接続",
+      "exampleSource": "例"
     },
     "nameLabel": "名前",
     "nameKeptHint": "選んだフォルダは元の名前のままです。",
