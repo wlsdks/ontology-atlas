@@ -96,7 +96,9 @@
       "examples": "종류마다 하나",
       "emptyFolders": "에이전트가 채움",
       "guides": "에이전트 안내",
-      "wiki": "페이지 형식"
+      "wiki": "페이지 형식",
+      "connection": "에이전트 연결",
+      "exampleSource": "예시"
     },
     "nameLabel": "이름",
     "nameKeptHint": "고른 폴더는 원래 이름을 그대로 써요.",

@@ -50,13 +50,17 @@ test('FDE opens a creation step: what it makes, the folder it writes, its name a
   const steps = page.getByTestId('new-folder-steps');
   await expect(steps).toHaveAttribute('data-step', 'where');
   await expect(page.getByTestId('new-folder-what')).not.toBeEmpty();
-  await expect(page.getByTestId('new-folder-preview')).toContainText('organization/_template.md');
-  await expect(page.getByTestId('new-folder-preview')).toContainText('sources/');
+  // The stage is the one preview: it marks what Create writes, and the step does not list it again.
+  await expect(page.getByTestId('new-folder-preview')).toHaveCount(0);
+  const row = (path: string) => page.locator(`[data-testid="door-scene"] [data-scene-row="${path}"]`).last();
+  await expect(row('organization/_template.md')).toHaveAttribute('data-written', 'true');
+  await expect(row('sources/')).toHaveAttribute('data-written', 'true');
+  await expect(row('organization/units/')).toHaveAttribute('data-later', 'true');
 
   const name = page.getByTestId('new-folder-name');
   await expect(name).toHaveValue('customer-organization');
   await name.fill('claims engagement');
-  await expect(page.getByTestId('new-folder-preview-root')).toHaveText('claims engagement/');
+  await expect(row('root')).toContainText('claims engagement/');
   await expect(page.getByTestId('first-run-just-start')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('first-run-just-start')).toContainText('~/Ontology Atlas/claims engagement');
   await expect(page.getByTestId('new-folder-create')).toBeEnabled();

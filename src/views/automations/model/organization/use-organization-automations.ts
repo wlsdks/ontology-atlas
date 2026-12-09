@@ -28,12 +28,14 @@ export interface OrganizationAutomationsRead {
 /**
  * The automations of the organization folder at `rootPath`: read when the folder opens, and once
  * per burst of changes to `folderStamp`, `SETTLE_MS` after the last. The newest read wins; a failed
- * re-read keeps what was read. Outside the installed app nothing is read.
+ * re-read keeps what was read. The ready-made ones are worded for `locale`. Outside the installed
+ * app nothing is read.
  */
-export function useOrganizationAutomations(rootPath: string | null, folderStamp: unknown): OrganizationAutomationsRead {
+export function useOrganizationAutomations(rootPath: string | null, folderStamp: unknown, locale: string): OrganizationAutomationsRead {
   const [read, setRead] = useState<ReadState | null>(null);
   const serialRef = useRef(0);
   const readRootRef = useRef<string | null>(null);
+  const readLocaleRef = useRef(locale);
   const stampRef = useRef<unknown>(undefined);
   const timerRef = useRef<number | null>(null);
 
@@ -42,7 +44,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
     const readFolder = async () => {
       const listing = await listAutomations(path, 'organization');
       // Only a folder that holds no automation draws the ready-made ones.
-      const readyMade = listing?.automations.length === 0 ? await readyMadeAutomations('organization') : null;
+      const readyMade = listing?.automations.length === 0 ? await readyMadeAutomations('organization', locale) : null;
       return { listing, readyMade: readyMade ?? [] };
     };
     void readFolder().then(
@@ -55,7 +57,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
         setRead((last) => (last?.rootPath === path ? last : { rootPath: path, listing: null, readyMade: [], failed: true }));
       },
     );
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     const clear = () => {
@@ -67,8 +69,9 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
       clear();
       return clear;
     }
-    if (readRootRef.current !== rootPath) {
+    if (readRootRef.current !== rootPath || readLocaleRef.current !== locale) {
       readRootRef.current = rootPath;
+      readLocaleRef.current = locale;
       stampRef.current = folderStamp;
       clear();
       readNow(rootPath);
@@ -82,7 +85,7 @@ export function useOrganizationAutomations(rootPath: string | null, folderStamp:
       readNow(rootPath);
     }, SETTLE_MS);
     return undefined;
-  }, [rootPath, folderStamp, readNow]);
+  }, [rootPath, folderStamp, locale, readNow]);
 
   useEffect(() => () => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);

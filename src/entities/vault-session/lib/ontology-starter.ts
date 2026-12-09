@@ -82,7 +82,8 @@ function freshStarterUid(uidFactory: StarterUidFactory): string {
   return uid;
 }
 
-const CONCEPT_PATHS = [
+/** The starter's concept documents, each written with a fresh uid. */
+export const STARTER_CONCEPT_PATHS = [
   "README.md",
   "project.md",
   "domains/example-domain.md",
@@ -91,8 +92,8 @@ const CONCEPT_PATHS = [
 ] as const;
 
 const STARTER_FILES: Record<StarterLocale, ReadonlyArray<StarterFile>> = {
-  en: CONCEPT_PATHS.map((relPath) => templateFile("en", relPath)),
-  ko: CONCEPT_PATHS.map((relPath) => templateFile("ko", relPath)),
+  en: STARTER_CONCEPT_PATHS.map((relPath) => templateFile("en", relPath)),
+  ko: STARTER_CONCEPT_PATHS.map((relPath) => templateFile("ko", relPath)),
 };
 
 export function starterFilesForLocale(locale: string): ReadonlyArray<StarterFile> {
