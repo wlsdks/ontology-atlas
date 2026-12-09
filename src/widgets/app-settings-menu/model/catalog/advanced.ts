@@ -4,8 +4,7 @@ import {
   resetFrameMeter,
 } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import {
-  DEFAULT_GUIDE_AUTO_START,
-  readGuideAutoStart,
+  isGuideAutoStartChanged,
   resetGuideAutoStart,
   subscribeGuideAutoStart,
 } from '@/shared/lib/preferences/guide-auto-start';
@@ -32,7 +31,7 @@ export const ADVANCED_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsScreen.guidesLabel',
     // Every binding is read on call: a screen test that mocks this module mocks only its hooks.
     preference: {
-      isChanged: () => readGuideAutoStart() !== DEFAULT_GUIDE_AUTO_START,
+      isChanged: () => isGuideAutoStartChanged(),
       reset: () => resetGuideAutoStart(),
       subscribe: (onChange) => subscribeGuideAutoStart(onChange),
     },

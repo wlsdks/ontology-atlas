@@ -38,6 +38,11 @@ export function writeGuideAutoStart(value: boolean): void {
   window.dispatchEvent(new CustomEvent(GUIDE_AUTO_START_EVENT));
 }
 
+/** Whether the switch differs from its default; for the settings sheet's changed mark, not a firing point. */
+export function isGuideAutoStartChanged(): boolean {
+  return readGuideAutoStart() !== DEFAULT_GUIDE_AUTO_START;
+}
+
 export function resetGuideAutoStart(): void {
   writeGuideAutoStart(DEFAULT_GUIDE_AUTO_START);
 }
