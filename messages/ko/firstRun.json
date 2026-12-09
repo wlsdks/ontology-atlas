@@ -14,7 +14,6 @@
   "errorPermissionDenied": "macOS가 「{folder}」 폴더를 보호하고 있어요. 시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더에서 Ontology Atlas에 접근을 허용한 뒤 다시 열어 주세요.",
   "errorPermissionDeniedThisFolder": "이",
   "trustSentence": "파일은 이 Mac에 그대로 있고 Atlas는 아무것도 올리지 않아요. 연결한 코딩 에이전트는 질문을 자기 제공자에게 보낼 수 있어요.",
-  "browseBody": "이미 있는 마크다운 폴더를 골라요.",
   "recentNote": "연 폴더는 여기 쌓이고, 고르면 오른쪽에 그 지도가 보여요.",
   "stage": {
     "lastMap": "지난번 지도 · {when}",
@@ -28,7 +27,7 @@
   },
   "example": {
     "title": "파일이 지도가 되는 방식",
-    "body": "파일 맨 위 정보칸의 kind가 모양을 정해요",
+    "body": "파일 맨 위 정보칸의 종류가 모양을 정해요",
     "badge": "예시",
     "domainName": "결제",
     "domainOrders": "주문",
@@ -37,8 +36,6 @@
     "domainShipping": "배송"
   },
   "preview": {
-    "action": "미리 보기",
-    "actionLabel": "{kind} 미리 보기",
     "typeLegend": "조직 문서 종류",
     "code": {
       "title": "코드로 만들면",

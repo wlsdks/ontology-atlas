@@ -76,24 +76,22 @@ test('FDE opens a creation step: what it makes, the folder it writes, its name a
   await expect(page.locator('[data-testid="door-scene"] [data-scene-row="root"]').last()).toContainText('claims/');
 });
 
-test('a Preview press plays its starter on the stage, a second press replays it, another retargets', async ({ page }) => {
+test('a creation step leaves by Escape or Back to the starters, its stage back to the example, and its light comes to rest', async ({ page }) => {
   const stage = page.getByTestId('door-stage');
-  const layers = page.locator('[data-testid="door-scene"] [data-scene-layer]');
-
-  await page.getByTestId('door-preview-code').click();
-  await expect(stage).toHaveAttribute('data-stage-preview', 'code');
-  await expect(page.getByTestId('door-preview-code')).toHaveAttribute('aria-pressed', 'true');
-  const first = await stage.getAttribute('data-stage-run');
-
-  await page.getByTestId('door-preview-code').click();
-  await expect(stage).not.toHaveAttribute('data-stage-run', first!);
-  // At most two pictures leave at once, one of them cut off before it grew and crossfading out.
-  expect(await layers.count()).toBeLessThanOrEqual(3);
-
-  // The next input retargets at once: the leaving picture recedes while the new one builds.
-  await page.getByTestId('door-preview-organization').click();
-  await expect(stage).toHaveAttribute('data-stage-preview', 'organization');
-  expect(await layers.count()).toBeLessThanOrEqual(3);
-  await expect(page.locator('[data-testid="door-scene"] .motion-door-stage-layer-out')).toHaveCount(0);
-  await expect(page.locator('[data-testid="door-scene"] [data-scene-layer] .door-scene-node[data-shape="goal"]')).toHaveCount(1);
+  for (const leave of ['Escape', 'back'] as const) {
+    await page.getByTestId('first-run-organization').click();
+    await expect(page.getByTestId('new-folder-steps')).toHaveAttribute('data-step', 'where');
+    await expect(stage).toHaveAttribute('data-stage-preview', 'organization');
+    // Every animation on the stage ends: the light walks a few times, then the picture rests.
+    const endless = await page.getByTestId('door-scene').evaluate((scene) =>
+      scene.getAnimations({ subtree: true }).filter((animation) => animation.effect?.getComputedTiming().iterations === Infinity).length,
+    );
+    expect(endless).toBe(0);
+    if (leave === 'Escape') await page.keyboard.press('Escape');
+    else await page.getByTestId('first-run-shape-back').click();
+    await expect(page.getByTestId('new-folder-steps')).toHaveCount(0);
+    await expect(page.getByTestId('door-starters')).toBeVisible();
+    await expect(page.getByTestId('first-run-organization')).toBeFocused();
+    await expect(stage).toHaveAttribute('data-stage-state', 'example');
+  }
 });

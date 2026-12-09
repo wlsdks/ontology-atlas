@@ -212,3 +212,21 @@ describe('recentVaultPlace', () => {
     expect(recentVaultPlace('/Volumes/Shared/team', ['/Volumes/Shared/team'])).toEqual({ shared: '/Volumes/Shared', differing: '' });
   });
 });
+
+describe('recentVaultPlace on Windows paths', () => {
+  it('splits on backslashes and keeps them', () => {
+    expect(recentVaultPlace('C:\\Users\\dana\\work\\shop\\docs', ['C:\\Users\\dana\\work\\shop\\docs', 'C:\\Users\\dana\\work\\billing\\docs'])).toEqual({
+      shared: 'C:\\Users\\dana\\work\\',
+      differing: 'shop',
+    });
+  });
+
+  it('names the holder of a lone Windows folder', () => {
+    expect(recentVaultPlace('C:\\Users\\dana\\work\\shop\\docs', [])).toEqual({ shared: 'C:\\Users\\dana\\work\\shop', differing: '' });
+  });
+
+  it('ignores a trailing separator', () => {
+    expect(recentVaultPlace('D:\\notes\\', [])).toEqual({ shared: 'D:', differing: '' });
+  });
+});
+

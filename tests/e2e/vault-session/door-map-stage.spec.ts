@@ -68,12 +68,15 @@ test('the stage draws the folder the list points at, its legend adding up to its
   await expect(stage.locator('[role="alert"]')).toHaveCount(0);
 });
 
-test('the stage fills its pane with a large map, every domain drawn, and says how much of it is drawn', async ({ page }) => {
+test('the stage fills its pane with a large map, every domain drawn, and says how much of it is drawn; namesakes keep what tells them apart', async ({ page }) => {
   const docs = largeVault();
-  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: { [PATHS[0]]: {}, [PATHS[1]]: {} } });
+  // Two folders of one name under a long shared place: the part that differs must stay whole.
+  const shared = '/Users/probe/Documents/clients/northwind-holdings/engagements/2026';
+  const namesakes = [`${shared}/claims-west/shop`, `${shared}/claims-east/shop`];
+  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: { [namesakes[0]]: {}, [namesakes[1]]: {} } });
   await seedKnownDesktopFolders(page, [
-    { path: PATHS[0], hoursAgo: 1, kind: 'code', counts: { documents: docs.length, concepts: docs.length }, mapSummary: summarizeVaultMap(docs) },
-    { path: PATHS[1], hoursAgo: 5, kind: 'fde', counts: { documents: 30, concepts: 30 }, mapSummary: summarizeVaultMap(vault(2)) },
+    { path: namesakes[0], hoursAgo: 1, kind: 'code', counts: { documents: docs.length, concepts: docs.length }, mapSummary: summarizeVaultMap(docs) },
+    { path: namesakes[1], hoursAgo: 5, kind: 'code', counts: { documents: 30, concepts: 30 }, mapSummary: summarizeVaultMap(vault(2)) },
   ]);
   for (const [width, height] of [[1040, 720], [2560, 1440]]) {
     await page.setViewportSize({ width, height });
@@ -85,16 +88,26 @@ test('the stage fills its pane with a large map, every domain drawn, and says ho
     await expect(layer.locator('[data-island^="island-"]')).toHaveCount(9);
     for (const island of await layer.locator('[data-island^="island-"]').all()) expect(await island.locator('.door-island-member-in').count()).toBeGreaterThan(0);
     const scene = await page.getByTestId('door-scene').boundingBox();
-    // Measured once the islands have travelled out of the hub; the hub holds the centre, so a lopsided packing gives up a little height.
+    // Measured once the islands have travelled out of the hub.
     const heightShare = () =>
       layer.locator('[data-island] > g > circle').evaluateAll((discs, sceneHeight) => {
         const boxes = discs.map((disc) => disc.getBoundingClientRect());
         return (Math.max(...boxes.map((box) => box.bottom)) - Math.min(...boxes.map((box) => box.top))) / sceneHeight;
       }, scene!.height);
-    await expect.poll(heightShare, { message: `the map's height share at ${width}` }).toBeGreaterThan(0.55);
+    await expect.poll(heightShare, { message: `the map's height share at ${width}` }).toBeGreaterThan(0.6);
     // The hub stands at the stage's centre, where every other picture puts it.
     const hub = (await layer.locator('.door-island-hub').boundingBox())!;
     expect(Math.abs(hub.x + hub.width / 2 - (scene!.x + scene!.width / 2))).toBeLessThan(2);
+    const differing = page.getByTestId('recent-vault-place-differing');
+    await expect(differing).toHaveText(['claims-west', 'claims-east']);
+    for (const part of await differing.all()) {
+      const fit = await part.evaluate((element) => {
+        const line = element.parentElement!.getBoundingClientRect();
+        const own = element.getBoundingClientRect();
+        return { whole: element.scrollWidth <= element.clientWidth + 1, inside: own.left >= line.left - 1 && own.right <= line.right + 1 };
+      });
+      expect(fit, `the differing part at ${width}`).toEqual({ whole: true, inside: true });
+    }
   }
 });
 

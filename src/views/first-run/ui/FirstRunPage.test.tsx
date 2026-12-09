@@ -275,20 +275,23 @@ describe('FirstRunPage', () => {
     expect(screen.queryByText(/download/i)).not.toBeInTheDocument();
   });
 
-  it('plays a starter on the stage while its creation step shows, and a Preview press replays it', () => {
+  it('plays a starter on the stage while its creation step shows, and offers no separate Preview', () => {
     render(<FirstRunPage />);
     const stage = () => screen.getByTestId('door-stage');
     expect(stage()).toHaveAttribute('data-stage-state', 'example');
-
-    fireEvent.click(screen.getByTestId('door-preview-empty'));
-    expect(stage()).toHaveAttribute('data-stage-preview', 'empty');
-    const firstRun = stage().getAttribute('data-stage-run');
-    fireEvent.click(screen.getByTestId('door-preview-empty'));
-    expect(stage().getAttribute('data-stage-run')).not.toBe(firstRun);
-    expect(screen.getByTestId('door-preview-empty')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('door-preview-empty')).toBeNull();
 
     chooseKind('organization');
     expect(stage()).toHaveAttribute('data-stage-preview', 'organization');
+  });
+
+  it('shows one line where folders will gather, and no empty rows standing in for them', () => {
+    render(<FirstRunPage />);
+    const slot = screen.getByTestId('door-recent-slot');
+    expect(slot).toHaveTextContent('recentNote');
+    // The line, then Browse: nothing else.
+    expect(slot.children).toHaveLength(2);
+    expect(slot.children[1]).toBe(screen.getByTestId('first-run-open'));
   });
 
   it('with no folder known, Browse is the folder picker itself', () => {
@@ -358,6 +361,14 @@ describe('FirstRunPage', () => {
         starter: { locale: 'ko', shape: { map: false, wiki: false, organization: true } },
       });
     });
+  });
+
+  it('Escape from where returns to the kind that led there, from the name field too', () => {
+    render(<FirstRunPage />);
+    chooseKind('organization');
+    fireEvent.keyDown(screen.getByTestId('new-folder-name'), { key: 'Escape' });
+    expect(screen.queryByTestId('new-folder-steps')).toBeNull();
+    expect(screen.getByTestId('first-run-organization')).toHaveFocus();
   });
 
   it('Back from where returns to the kind that led there', () => {
@@ -619,6 +630,19 @@ describe('FirstRunPage', () => {
       fireEvent.focus(within(refused).getByTestId('recent-vault-open'));
       expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached');
       expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
+    });
+
+    it('a folder that answers late stops being unreached on the stage once it answers', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+      tauriFsMocks.tauriVaultPathExists.mockImplementation(async (path: string) => {
+        if (path.endsWith('/atlas')) await new Promise((resolve) => setTimeout(resolve, 700));
+        return true;
+      });
+      render(<FirstRunPage />);
+      await screen.findAllByTestId('recent-vault-row');
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-row').map((row) => row.getAttribute('data-reachability'))).not.toContain('unknown'), { timeout: 3000 });
+      expect(screen.getByTestId('door-stage')).not.toHaveAttribute('data-stage-state', 'unreached');
     });
 
     it('a folder whose map holds no concepts says so, with no last map dated', async () => {

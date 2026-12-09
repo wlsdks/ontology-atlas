@@ -64,16 +64,14 @@ export function FirstRunPage() {
   /* The active row was listed but its folder could not be checked: the stage says so instead of a map. */
   const [activeUnreached, setActiveUnreached] = useState(false);
   const activeRecord = knownFolders.find((record) => recentVaultRowKey(record) === activeKey) ?? null;
-  /* A Preview press plays its starter on the stage; pointing at a folder takes the stage back. */
+  /* Each press of a starter plays its picture from the start; pointing at a folder takes the stage back. */
   const [previewing, setPreviewing] = useState<{ starter: DoorStarter; run: number } | null>(null);
-  const preview = useCallback((starter: DoorStarter) => {
-    setPreviewing((current) => ({ starter, run: (current?.run ?? 0) + 1 }));
-  }, []);
   const activate = useCallback((record: LocalFsHandleRecord, reachability: string) => {
     setActiveKey(recentVaultRowKey(record));
     setActiveUnreached(reachability === "unknown");
     setPreviewing(null);
   }, []);
+  const learnActiveReachability = useCallback((reachability: string) => setActiveUnreached(reachability === "unknown"), []);
 
   /* Removing the last folder turns the door to its first-run face; focus goes to its Browse. */
   const firstRunBrowse = useRef<HTMLButtonElement>(null);
@@ -123,13 +121,9 @@ export function FirstRunPage() {
     codeCancelled.current = false;
     cardRefs.current.code?.focus({ preventScroll: true });
   };
-  /* The stage plays the starter being created or explained, else the one last previewed. */
+  /* The stage plays the starter being created or explained. */
   const staged: DoorStarter | null = placing ?? (flow.codeExplaining ? "code" : null);
-  const stagePreview: DoorPreview | null = staged
-    ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, folderName, holds: folderHolds }
-    : previewing
-      ? { ...previewing, folderName: previewing.starter === "code" ? "" : DEFAULT_FOLDER_NAME[previewing.starter], holds: "map" }
-      : null;
+  const stagePreview: DoorPreview | null = staged ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, folderName, holds: folderHolds } : null;
 
   /* 1, 2 and 3 press the starters and ⌘O browses, on the door only, never under a dialog. */
   const keysLive = placing === null && !busy && !flow.codeExplaining;
@@ -140,6 +134,19 @@ export function FirstRunPage() {
     ...DOOR_STARTERS.map((starter, index) => ({ combo: { key: String(index + 1) }, onFire: pressKey(() => start(starter)), disabled: !keysLive })),
     { combo: { key: "o", meta: true }, onFire: pressKey(() => void handleOpen()), disabled: !keysLive },
   ]);
+
+  /* Escape leaves a creation step as Back does, from its name field too, never from under a dialog. */
+  useEffect(() => {
+    if (placing === null || busy) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || blockingSurfaceOpen()) return;
+      event.preventDefault();
+      returnTo.current = placing;
+      setPlacing(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [placing, busy]);
 
   /*
    * Hooks hand over codes, never thrown English. Only `sentence` renders; `detail` reaches only
@@ -202,35 +209,27 @@ export function FirstRunPage() {
         busy={busy}
         codeChoosing={flow.codeChoosing}
         cardRefs={cardRefs}
-        previewing={previewing?.starter ?? null}
         onStart={start}
-        onPreview={preview}
       />
     </section>
   );
 
   const openSection = firstRun ? (
-    <section aria-labelledby="door-open-heading" className="flex flex-1 flex-col gap-1.5">
+    <section aria-labelledby="door-open-heading" className="flex flex-col gap-1.5">
       <h2 id="door-open-heading" className={cn(SECTION_HEADING, "flex h-7 shrink-0 items-center")}>{t("openShortTitle")}</h2>
       <RecentSlotPlaceholder
         note={t("recentNote")}
-        head={
+        footer={
           <button
             ref={firstRunBrowse}
             type="button"
             data-testid="first-run-open"
             onClick={() => void handleOpen()}
             disabled={busy}
-            className={controlClass({
-              shape: "row",
-              className: "grid min-h-13 w-full grid-cols-[20px_minmax(0,1fr)_auto] gap-x-3 rounded-none bg-[color:var(--color-elevated)] px-3.5 py-2 hover:bg-[color:var(--color-overlay-2)]",
-            })}
+            className={controlClass({ shape: "row", className: "atlas-touch-floor w-auto min-w-0 justify-self-start gap-3 rounded-chip py-1.5 pl-3 pr-2 text-body text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]" })}
           >
-            <span className="text-[color:var(--color-text-secondary)]"><AtlasIcon name="folder" size={18} /></span>
-            <span className="grid min-w-0">
-              <span className="truncate text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{browseLabel}</span>
-              <span className="truncate text-label text-[color:var(--color-text-tertiary)]">{t("browseBody")}</span>
-            </span>
+            <span className="grid w-5 shrink-0 place-items-center text-[color:var(--color-text-tertiary)]"><FolderPlus size={ICON_SIZE.lg} aria-hidden /></span>
+            <span className="truncate">{browseLabel}</span>
             {openKey}
           </button>
         }
@@ -265,6 +264,7 @@ export function FirstRunPage() {
           </button>
         }
         onActiveChange={activate}
+        onActiveReachability={learnActiveReachability}
         onOpen={(record) => void vault.openRecent(record)}
         onForget={forgetFolder}
         onForgetAll={(records) => void vault.forgetRecent(records)}

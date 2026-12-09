@@ -14,7 +14,6 @@
   "errorPermissionDenied": "macOSがフォルダ「{folder}」を保護しています。システム設定の「プライバシーとセキュリティ」にある「ファイルとフォルダ」でOntology Atlasを許可し、もう一度開いてください。",
   "errorPermissionDeniedThisFolder": "このフォルダ",
   "trustSentence": "ファイルはこのMacにそのまま残り、Atlasは何もアップロードしません。接続したコーディングエージェントは、質問を自分のプロバイダーに送ることがあります。",
-  "browseBody": "手元のMarkdownフォルダを選びます。",
   "recentNote": "開いたフォルダはここに並び、選ぶと右側にその地図が表示されます。",
   "stage": {
     "lastMap": "前回の地図 · {when}",
@@ -28,7 +27,7 @@
   },
   "example": {
     "title": "ファイルが地図になるしくみ",
-    "body": "ファイル先頭の情報欄にあるkindが形を決めます",
+    "body": "ファイル先頭の情報欄にある種類が形を決めます",
     "badge": "例",
     "domainName": "決済",
     "domainOrders": "注文",
@@ -37,8 +36,6 @@
     "domainShipping": "配送"
   },
   "preview": {
-    "action": "プレビュー",
-    "actionLabel": "{kind}をプレビュー",
     "typeLegend": "組織ドキュメントの種類",
     "code": {
       "title": "コードで作ると",

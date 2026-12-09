@@ -46,6 +46,7 @@ export function DoorRecentVaultList({
   heading,
   browse,
   onActiveChange,
+  onActiveReachability,
   onOpen,
   onForget,
   onForgetAll,
@@ -62,6 +63,8 @@ export function DoorRecentVaultList({
   browse: ReactNode;
   /** Must be stable: the list calls it once its rows are known. */
   onActiveChange: (record: LocalFsHandleRecord, reachability: RecentVaultReachability) => void;
+  /** Must be stable: told the active row's reachability whenever it is learned or changes. */
+  onActiveReachability: (reachability: RecentVaultReachability) => void;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
   onForgetAll?: (records: readonly LocalFsHandleRecord[]) => void;
@@ -93,6 +96,12 @@ export function DoorRecentVaultList({
     refocusRowAt.current = listed.findIndex((row) => row.record === record);
     onForget(record);
   };
+
+  /* A folder that answers late stops being unreached on the stage as soon as its row knows. */
+  const activeReachability = listed.find((row) => row.key === activeKey)?.reachability;
+  useEffect(() => {
+    if (activeReachability) onActiveReachability(activeReachability);
+  }, [activeReachability, onActiveReachability]);
 
   /* Once the list knows which folders open, the stage starts on the default row. */
   useEffect(() => {
@@ -231,14 +240,15 @@ function DoorRecentVaultRow({
             </span>
             {row.kind ? <span className="ml-2 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{t(`kind.${row.kind}`)}</span> : null}
           </span>
-          <span data-testid="recent-vault-place" className="truncate text-label tabular-nums text-[color:var(--color-text-quaternary)]">
+          {/* The shared part gives way first, then the age; the part that tells namesakes apart stays whole. */}
+          <span data-testid="recent-vault-place" className="flex min-w-0 overflow-hidden whitespace-pre text-label tabular-nums text-[color:var(--color-text-quaternary)]">
             {place ? (
               <>
-                {place.shared}
-                {place.differing ? <span data-testid="recent-vault-place-differing" className="text-[color:var(--color-text-secondary)]">{place.differing}</span> : null}
+                <span className="min-w-0 shrink truncate">{place.shared}</span>
+                {place.differing ? <span data-testid="recent-vault-place-differing" className="shrink-0 text-[color:var(--color-text-secondary)]">{place.differing}</span> : null}
               </>
             ) : null}
-            {active ? `${place ? ' · ' : ''}${when}` : null}
+            {active ? <span className="min-w-0 shrink-[0.001] truncate">{`${place ? ' · ' : ''}${when}`}</span> : null}
           </span>
         </span>
         <span data-testid="recent-vault-count" className={cn('text-right text-body-lg tabular-nums', counts ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
