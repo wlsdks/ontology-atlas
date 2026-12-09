@@ -119,7 +119,7 @@ export function AgentUsageTile() {
 
 function ReportedUsageTile({ usage }: { usage: AgentUsage }) {
   const t = useTranslations('navRail.usage');
-  const { open, setOpen, ref, surfaceRef } = useDismissibleMenu();
+  const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [placement, setPlacement] = useState<{ left: number; bottom: number; openedAtMs: number } | null>(null);
   const found = agentOf(usage);
@@ -157,18 +157,6 @@ function ReportedUsageTile({ usage }: { usage: AgentUsage }) {
       triggerRef.current?.focus({ preventScroll: true });
     }
   }, [open, surfaceRef]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const closeOnFocusElsewhere = (event: FocusEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (surfaceRef.current?.contains(target) || ref.current?.contains(target)) return;
-      setOpen(false);
-    };
-    document.addEventListener('focusin', closeOnFocusElsewhere);
-    return () => document.removeEventListener('focusin', closeOnFocusElsewhere);
-  }, [open, ref, setOpen, surfaceRef]);
 
   return (
     <div ref={ref} className="relative shrink-0">
