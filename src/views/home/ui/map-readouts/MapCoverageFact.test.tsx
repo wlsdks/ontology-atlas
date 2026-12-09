@@ -3,7 +3,7 @@ import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 import en from "../../../../../messages/en.json";
 import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
-import { MapAnalysisChip } from "./MapAnalysisChip";
+import { hasCoverageFact, MapCoverageFact } from "./MapCoverageFact";
 
 const model = (offMap: number): MapAnalysisChipModel => ({
   pill: { kind: "full", percent: 100 - offMap, number: 3, when: { kind: "days", days: 4 } },
@@ -18,7 +18,7 @@ const model = (offMap: number): MapAnalysisChipModel => ({
 
 const view = (offMap: number, onMapTheRest = () => {}) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">
-    <MapAnalysisChip model={model(offMap)} onMapTheRest={onMapTheRest} />
+    <MapCoverageFact model={model(offMap)} onMapTheRest={onMapTheRest} />
   </IntlProvider>
 );
 
@@ -38,7 +38,7 @@ describe("the map analysis chip in the app", () => {
     });
     render(
       <IntlProvider locale="en" messages={en} timeZone="UTC">
-        <MapAnalysisChip
+        <MapCoverageFact
           model={{ ...model(38), rows: [row(3, "claude-code"), row(2, "codex-acp"), row(1, "my-review-bot")] }}
           onMapTheRest={() => {}}
         />
@@ -75,18 +75,18 @@ describe("the map analysis chip in the app", () => {
     document.removeEventListener("keydown", outerEscape);
   });
 
-  it("says the agent is reading the code, not that nothing is recorded, before its first concept", () => {
-    render(
-      <IntlProvider locale="en" messages={en} timeZone="UTC">
-        <MapAnalysisChip
-          model={{ ...model(0), pill: { kind: "starting" }, share: null, counted: null, record: "absent" }}
-          onMapTheRest={() => {}}
-        />
-      </IntlProvider>,
-    );
-    expect(screen.getByTestId("map-analysis-chip-trigger").textContent).toBe(en.mapAnalysis.pill.starting);
-    fireEvent.click(screen.getByTestId("map-analysis-chip-trigger"));
-    expect(screen.getByTestId("map-analysis-starting")).toBeInTheDocument();
-    expect(screen.queryByTestId("map-analysis-no-record")).not.toBeInTheDocument();
+  it("says how many code features are on the map as figures and a ten-step meter", () => {
+    render(view(93));
+    const trigger = screen.getByTestId("map-analysis-chip-trigger");
+    expect(trigger).toHaveTextContent(en.mapAnalysis.fact.coverage);
+    expect(trigger).toHaveTextContent(/7\s*\/ 100/);
+    expect(screen.getByTestId("map-coverage-meter")).toHaveAttribute("data-filled-steps", "1");
+    expect(screen.getByTestId("map-coverage-meter").children).toHaveLength(10);
+    expect(trigger).toHaveAccessibleName(/7 of 100 code features are on the map/);
+  });
+
+  it("says nothing of a first map being drawn: the agent surface already says the agent works", () => {
+    expect(hasCoverageFact({ ...model(0), pill: { kind: "starting" }, share: null, counted: null, record: "absent" })).toBe(false);
+    expect(hasCoverageFact({ ...model(0), pill: { kind: "runningNoShare", number: 2 }, share: null })).toBe(true);
   });
 });

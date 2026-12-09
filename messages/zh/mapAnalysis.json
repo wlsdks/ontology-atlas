@@ -1,13 +1,13 @@
 {
   "pill": {
-    "full": "代码功能已有 {percent, number}% 上地图 · 第 {number, number} 次分析 · {when}",
-    "shareOnly": "代码功能已有 {percent, number}% 上地图",
     "noShare": "第 {number, number} 次分析 · {when}",
-    "running": "代码功能已有 {percent, number}% 上地图 · 正在分析",
-    "runningNoShare": "第 {number, number} 次分析 · 正在分析",
-    "starting": "正在分析代码",
     "changed": "代码功能已有 {percent, number}% 上地图 · 第 {number, number} 次分析后有 {files, number} 个文件变更",
     "label": "代码分析。{summary}。按下可查看每次分析。"
+  },
+  "fact": {
+    "coverage": "地图上的代码功能",
+    "coverageAria": "代码中找到的 {total, number} 个功能里有 {mapped, number} 个在地图上",
+    "analysisNumber": "第 {number, number} 次分析"
   },
   "when": {
     "today": "今天",
@@ -26,7 +26,6 @@
     "rowFirst": "已上地图 {after, number}% · 新增 {added, number} 个概念，修改 {changed, number} 个",
     "rowNoShare": "新增 {added, number} 个概念，修改 {changed, number} 个",
     "earlier": "更早的 {count, number} 次分析在这个文件夹的 .ontology-atlas/map-analysis.jsonl 文件里。",
-    "starting": "智能体正在读取代码。写下第一批概念后，这里会显示这是第几次分析，以及有多少代码已上地图。",
     "noRecord": "这个文件夹里还没有分析记录。下次智能体往地图上添加概念时，就会从那时开始记录。",
     "where": "这份记录保存在这个文件夹的 .ontology-atlas/map-analysis.jsonl 文件里。Git 默认不包含这个文件，所以把文件夹复制到别处后，那里的记录会重新开始。",
     "unreadable": "Atlas 无法读取 .ontology-atlas/map-analysis.jsonl，所以无法列出各次分析。上面的比例来自项目笔记。下次分析会按原样接着写入这个文件。"

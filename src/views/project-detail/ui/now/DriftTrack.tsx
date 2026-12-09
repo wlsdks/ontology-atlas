@@ -5,9 +5,10 @@ import { TICK_CODE, TICK_DOCUMENT, TICK_DOCUMENT_RECENT, TICK_GONE, Tick, Track 
 
 /**
  * When a capability's document last changed (hollow tick) and when its code changed after it (amber
- * tick), on one time axis, the gap between them drawn as the drift itself.
+ * tick), on one time axis, the gap between them drawn as the drift itself. `capBeyond` is off where
+ * labels under the axis already name an age older than it.
  */
-export function DriftTrack({ marks, documentRecent = false }: { marks: DriftMarks; documentRecent?: boolean }) {
+export function DriftTrack({ marks, documentRecent = false, capBeyond = true }: { marks: DriftMarks; documentRecent?: boolean; capBeyond?: boolean }) {
   const t = useTranslations("projectPages.detail");
   const { documentPercent, codePercent } = marks;
   return (
@@ -23,7 +24,7 @@ export function DriftTrack({ marks, documentRecent = false }: { marks: DriftMark
         <Tick testId="project-detail-drift-document" percent={documentPercent} className={documentRecent ? TICK_DOCUMENT_RECENT : TICK_DOCUMENT} />
       ) : null}
       {codePercent !== null && !marks.codeBeyond ? <Tick testId="project-detail-drift-code" percent={codePercent} className={marks.gone ? TICK_GONE : TICK_CODE} /> : null}
-      {marks.beyondDays !== null ? (
+      {capBeyond && marks.beyondDays !== null ? (
         // Older than the axis: a cap at its left edge says how old, where the tick would pin.
         <span
           data-testid="project-detail-drift-beyond"

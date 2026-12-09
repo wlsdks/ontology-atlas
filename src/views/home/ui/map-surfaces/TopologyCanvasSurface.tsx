@@ -23,6 +23,9 @@ import { useCallback, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { TopologyChangeAnnouncement } from "../map-readouts/TopologyChangeAnnouncement";
 import { TopologyScopeReadout } from "../map-readouts/TopologyScopeReadout";
+import { MapLegendRow } from "../map-readouts/MapLegendRow";
+import { hasCoverageFact, MapCoverageFact } from "../map-readouts/MapCoverageFact";
+import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
 import { resolveMapScopeCount } from "../../lib/map-scope/resolve-count";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "./TopologyMapRenderer";
 import { TopologyNoMatchesState } from "../map-overlays/TopologyNoMatchesState";
@@ -33,6 +36,9 @@ const MapCameraGroup = lazy(() => import("@/widgets/topology-controls").then((m)
 const HubRail = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.HubRail })));
 
 type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
+  /** The code-coverage fact the legend carries beside the marks. */
+  mapAnalysis: MapAnalysisChipModel | null;
+  onCoverageShownChange: (shown: boolean) => void;
   acpRuntimeLabel: string | null;
   /** The in-app agent's turn is running; known here before its heartbeat file is read back. */
   inAppTurnRunning: boolean;
@@ -53,7 +59,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "localGraphProjects" | "resolvedSelectionSlug" | "isSynthetic">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "audiencePlain" | "neural" | "hexBoard">;
-  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent">;
+  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent">;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
     "vault" | "changedSlugs" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason"
@@ -93,7 +99,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
 export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const navigate = useNavigate({ from: "/$locale" });
   const {
-    localGraphRoot, acpRuntimeLabel, inAppTurnRunning, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
+    mapAnalysis, onCoverageShownChange, localGraphRoot, acpRuntimeLabel, inAppTurnRunning, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
     heldLocalGraphStack, topologyVisibleCount, readoutStepsAside,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
     acpRuntimeController, topologyVaultReadModel, topologyAgentOrchestration, topologyPreferences,
@@ -115,7 +121,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const {
     vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason
   } = topologyVaultReadModel;
-  const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent } = topologyAgentOrchestration;
+  const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent } = topologyAgentOrchestration;
+  const [flatKeySlot, setFlatKeySlot] = useState<HTMLDivElement | null>(null);
   const organizationOffer = useOrganizationOffer(vault.manifest?.docs ?? null);
   const { t, neural } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, isSynthetic, ontologyMapGraph, resolvedRealmSlug } = topologyGraphProjection;
@@ -230,7 +237,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
               variant="sparse"
             />
           ) : null}
-          {topologyRenderState.renderCanvas && mapMountTaskReady ? <TopologyMapRenderer {...props} /> : null}
+          {topologyRenderState.renderCanvas && mapMountTaskReady ? <TopologyMapRenderer {...props} flatKeySlot={flatKeySlot} /> : null}
           {topologyRenderState.renderCanvas ? (
             <TopologyChangeAnnouncement
               touchedCount={changedSlugs.size}
@@ -318,52 +325,58 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
           <TopologyNoMatchesState onClearFilters={clearTopologyFilters} />
         ) : null}
 
-        {/* The camera line: the concept count as ink, then the camera group, on the corner the
-           readout and the rail share (`--topology-relation-legend-inset`). Below `md` it rises over
-           the tab bar. */}
-        <div
-          data-testid="map-camera-line"
+        {/* The bottom row: the legend with the coverage fact at the left inset, the camera group
+           with its scope at the right, on the corner the rail shares
+           (`--topology-relation-legend-inset`). Below `md` only the camera group rises over the tab bar. */}
+        <MapLegendRow
+          keySlotRef={setFlatKeySlot}
+          onCoverageShownChange={onCoverageShownChange}
+          coverage={mapAnalysis && hasCoverageFact(mapAnalysis)
+            ? <MapCoverageFact model={mapAnalysis} onMapTheRest={openVaultAgent} />
+            : null}
           // A toast stands above this line (`src/shared/ui/toast/toast-walls.ts`).
-          data-toast-wall="bottom"
-          data-map-name-obstacle=""
           className={cn(
-            "pointer-events-none absolute bottom-[var(--topology-floating-control-phone-bottom)] right-4 z-20 flex items-center gap-3 whitespace-nowrap md:bottom-[var(--topology-relation-legend-bottom-inset)] md:right-[var(--topology-relation-legend-inset)]",
+            "absolute bottom-[var(--topology-floating-control-phone-bottom)] left-4 right-4 z-20 md:bottom-[var(--topology-relation-legend-bottom-inset)] md:left-[var(--topology-relation-legend-inset)] md:right-[var(--topology-relation-legend-inset)]",
             renderedIndexState === "expanded" && "max-md:hidden",
           )}
-        >
-          {/* Ambient, so it steps aside while the datasheet or a right dock is open instead of
-             sharing a baseline. */}
-          <div
-            ref={readoutStackRef}
-            data-testid="topology-readout-stack"
-            className={cn(
-              "flex flex-col items-end gap-3 [text-shadow:var(--map-ink-halo)] transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none",
-              readoutStepsAside ? "opacity-0" : "opacity-100",
-            )}
-            aria-hidden={readoutStepsAside ? true : undefined}
-          >
-            <TopologyScopeReadout
-              total={topologyRenderState.renderCanvas && mapMountTaskReady && vault.restoreAttempted && !vault.partialTotal ? ontologyMapGraph.nodes.length : null}
-              members={scopeConceptCount}
-              synthetic={isSynthetic}
-            />
-            <FrameMeter />
-          </div>
-          {cameraGroupShown ? (
-            <SilentSuspense>
-              <MapCameraGroup
-                className={railMotion}
-                inert={railRecedes}
-                shortcutsOnPhone={topologyShortcutHelpPhoneVisible}
-                onFitView={() => {
-                  if (neural) handleClose();
-                  setFitViewToken((t) => t + 1);
-                }}
-                onOpenShortcuts={() => setShortcutsOpen(true)}
-              />
-            </SilentSuspense>
-          ) : null}
-        </div>
+          camera={(
+            <div data-testid="map-camera-line" data-toast-wall="bottom" data-map-name-obstacle="" className="flex items-center gap-3 whitespace-nowrap">
+              {/* The frame meter is ambient, so it steps aside while the datasheet or a right dock is open. */}
+              <div
+                ref={readoutStackRef}
+                data-testid="topology-readout-stack"
+                className={cn(
+                  "transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none",
+                  readoutStepsAside ? "opacity-0" : "opacity-100",
+                )}
+                aria-hidden={readoutStepsAside ? true : undefined}
+              >
+                <FrameMeter />
+              </div>
+              {cameraGroupShown ? (
+                <SilentSuspense>
+                  <MapCameraGroup
+                    className={railMotion}
+                    inert={railRecedes}
+                    shortcutsOnPhone={topologyShortcutHelpPhoneVisible}
+                    scope={readoutStepsAside ? undefined : (
+                      <TopologyScopeReadout
+                        total={topologyRenderState.renderCanvas && mapMountTaskReady && vault.restoreAttempted && !vault.partialTotal ? ontologyMapGraph.nodes.length : null}
+                        members={scopeConceptCount}
+                        synthetic={isSynthetic}
+                      />
+                    )}
+                    onFitView={() => {
+                      if (neural) handleClose();
+                      setFitViewToken((t) => t + 1);
+                    }}
+                    onOpenShortcuts={() => setShortcutsOpen(true)}
+                  />
+                </SilentSuspense>
+              ) : null}
+            </div>
+          )}
+        />
 
         <RecentChangesNeedsVaultDialog
           open={recentNeedsVaultOpen}

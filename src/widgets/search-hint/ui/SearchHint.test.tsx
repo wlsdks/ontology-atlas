@@ -17,13 +17,29 @@ beforeEach(() => {
 });
 
 describe("SearchHint", () => {
-  it("offers no map tools while the map has no concept, and keeps the fact", () => {
-    render(
-      <SearchHint onOpenSearch={vi.fn()} onRelayout={vi.fn()} mapHasNoConcepts fact={<span data-testid="analysis" />} />,
-    );
+  it("offers no map tools while the map has no concept", () => {
+    render(<SearchHint onOpenSearch={vi.fn()} onRelayout={vi.fn()} mapHasNoConcepts />);
     expect(screen.queryByTestId("topology-concept-search")).toBeNull();
     expect(screen.queryByTestId("topology-view-3d")).toBeNull();
-    expect(screen.getByTestId("analysis")).toBeInTheDocument();
+  });
+
+  it("lists Recent changes in the View menu for the widths that fold its segment, and marks View while it is on", () => {
+    const onToggle = vi.fn();
+    render(
+      <SearchHint
+        onOpenSearch={vi.fn()}
+        onRelayout={vi.fn()}
+        viewMenu={{ recentChanges: { label: "Recent changes", pressed: true, disabled: false, onToggle } }}
+      />,
+    );
+    expect(screen.getByTestId("topology-view-recent-mark").className).toContain("min-[1200px]:hidden");
+    fireEvent.click(screen.getByTestId("topology-view-3d"));
+    const row = screen.getByTestId("topology-view-menu-recent");
+    expect(row).toHaveAttribute("aria-pressed", "true");
+    expect(row.parentElement?.className).toContain("min-[1200px]:hidden");
+    fireEvent.click(row);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("topology-view-3d")).toHaveAttribute("aria-expanded", "false");
   });
 
   it("draws identity, find and draw as one named command bar", () => {

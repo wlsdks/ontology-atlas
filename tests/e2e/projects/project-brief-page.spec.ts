@@ -24,38 +24,59 @@ async function openProjectPage(page: Page) {
   await expect(page.getByTestId("project-detail-header")).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   // The blocks rise in once; measure them where they stand.
-  await page.getByTestId("project-detail-treemap").evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+  await page.getByTestId("project-detail-map").evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished)));
 }
 
 test.describe("the Overview reads as a map of the project", () => {
   test.use({ viewport: { width: 1512, height: 982 } });
 
-  test("the header, the legend and the whole composition map sit in the first screen at 1280x720", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await openProjectPage(page);
-    for (const testId of ["project-detail-header", "project-detail-legend", "project-detail-treemap", "project-detail-drift"]) {
-      const box = (await page.getByTestId(testId).boundingBox())!;
-      expect(box.y + box.height, `${testId} ends below the first screen`).toBeLessThanOrEqual(720);
+  test("the header, the legend, the map, its relations band and what to check sit in the first screen at 1280x720 and 1040x720", async ({ page }) => {
+    for (const [width, height] of [
+      [1280, 720],
+      [1040, 720],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      if (width === 1280) await openProjectPage(page);
+      // The band ends one breath above the window's bottom at most, once the map has laid out for this window.
+      await expect.poll(async () => {
+        const band = (await page.getByTestId("project-detail-relations").boundingBox())!;
+        return band.y + band.height;
+      }).toBeLessThanOrEqual(height - 40 + 1);
+      for (const testId of ["project-detail-header", "project-detail-legend", "project-detail-map", "project-detail-relations", "project-detail-drift"]) {
+        const box = (await page.getByTestId(testId).boundingBox())!;
+        expect(box.y + box.height, `${testId} ends below the first screen at ${width}`).toBeLessThanOrEqual(height);
+      }
+      // What to check stays a column beside the map, not a section under it.
+      const [map, drift] = [(await page.getByTestId("project-detail-map").boundingBox())!, (await page.getByTestId("project-detail-drift").boundingBox())!];
+      expect(drift.x, `what to check falls under the map at ${width}`).toBeGreaterThanOrEqual(map.x + map.width);
     }
-    // The map takes the window's height below its top, less one breath, and the page does not scroll for it.
-    const treemap = (await page.getByTestId("project-detail-treemap").boundingBox())!;
-    expect(Math.abs(treemap.y + treemap.height - (720 - 40))).toBeLessThanOrEqual(1);
   });
 
-  test("a capability whose code changed after its document draws a drift row and folds its cell's corner", async ({ page }) => {
+  test("a capability whose code changed after its document draws a labelled drift row under its reason and folds its tile's corner", async ({ page }) => {
     await openProjectPage(page);
     const drift = page.getByTestId("project-detail-drift-row").and(page.locator('[data-reason="stale"]'));
     await expect(drift).toHaveCount(1);
-    await expect(drift).toHaveAttribute("href", /\/topology\/\?mode=focus&p=capability%3Acheckout$/);
+    await expect(drift.getByTestId("project-detail-to-check-name")).toHaveAttribute("href", /\/topology\/\?mode=focus&p=capability%3Acheckout$/);
     const [documentTick, codeTick] = [(await drift.getByTestId("project-detail-drift-document").boundingBox())!, (await drift.getByTestId("project-detail-drift-code").boundingBox())!];
     expect(documentTick.x, "the document tick sits before the code tick on the 14-day axis").toBeLessThan(codeTick.x);
+    // Each tick is named under it, apart from the other.
+    const [documentLabel, codeLabel] = [drift.getByTestId("project-detail-drift-label-document"), drift.getByTestId("project-detail-drift-label-code")];
+    await expect(documentLabel).toHaveText("문서 6일 전");
+    await expect(codeLabel).toHaveText("코드 어제");
+    const [documentBox, codeBox] = [(await documentLabel.boundingBox())!, (await codeLabel.boundingBox())!];
+    expect(documentBox.x + documentBox.width).toBeLessThan(codeBox.x);
+    // The reasons are headers in words, each over its own rows.
+    await expect(page.getByTestId("project-detail-to-check-group").first()).toHaveAttribute("data-reason", "stale");
+    await expect(page.getByTestId("project-detail-to-check-group").first().getByRole("heading")).toHaveText("문서를 쓴 뒤 코드가 바뀜 · 1");
     const cell = page.locator('[data-testid="project-detail-capability-cell"][data-cell-id="capability:checkout"]');
     await expect(cell).toHaveAttribute("data-stale", "true");
     await expect(cell.getByTestId("project-detail-capability-fold")).toBeVisible();
-    // Every other row opens the document it is resolved in.
+    await expect(cell).toContainText("문서 6일 전 · 코드 어제");
+    // Every row's action opens the document it is settled in, and says what it does.
     for (const row of await page.getByTestId("project-detail-drift-row").all()) {
-      if ((await row.getAttribute("data-reason")) !== "stale") await expect(row).toHaveAttribute("href", /\/docs\/\?slug=/);
+      await expect(row.getByTestId("project-detail-to-check-act")).toHaveAttribute("href", /\/docs\/\?slug=/);
     }
+    await expect(drift.getByTestId("project-detail-to-check-act")).toHaveText("문서 다시 보기");
     await expect(page.getByTestId("project-detail-changed-map-link")).toHaveAttribute("href", /\/topology\/\?recent=auto$/);
   });
 
@@ -89,14 +110,14 @@ test.describe("the Overview reads as a map of the project", () => {
         const heights = (testId: string) => [...document.querySelectorAll(`[data-testid="${testId}"]`)].map((node) => Math.round(node.getBoundingClientRect().height));
         return {
           body: box("project-detail-body"),
-          treemap: box("project-detail-treemap"),
+          map: box("project-detail-map"),
           side: box("project-detail-now"),
-          driftHeights: heights("project-detail-drift-row"),
+          driftHeights: heights("project-detail-to-check-name"),
           changedHeights: heights("project-detail-changed-row"),
         };
       });
-      expect(layout.treemap.left).toBeCloseTo(layout.body.left, 0);
-      expect(layout.side.left - layout.treemap.right, "the map and the side column stand one gap apart").toBeCloseTo(24, 0);
+      expect(layout.map.left).toBeCloseTo(layout.body.left, 0);
+      expect(layout.side.left - layout.map.right, "the map and the side column stand one gap apart").toBeCloseTo(24, 0);
       expect(layout.side.right).toBeCloseTo(layout.body.right, 0);
       expect(Math.round(layout.side.width)).toBe(344);
       expect(new Set(layout.driftHeights).size, "drift rows differ in height").toBeLessThanOrEqual(1);
@@ -104,19 +125,33 @@ test.describe("the Overview reads as a map of the project", () => {
     });
   }
 
-  test("domains of different size draw blocks whose areas follow their concept counts", async ({ page }) => {
+  test("domains stand as columns of one height whose widths follow their concept counts, every concept one tile", async ({ page }) => {
     await openProjectPage(page);
     const blocks = await page.getByTestId("project-detail-domain-block").evaluateAll((nodes) =>
       nodes.map((node) => {
         const box = node.getBoundingClientRect();
-        return { area: box.width * box.height, total: Number(node.querySelector('[data-testid="project-detail-domain-total"]')?.textContent) };
+        const tiles = node.querySelectorAll('[data-testid="project-detail-capability-cell"], [data-testid="project-detail-element-tile"]').length;
+        return { width: box.width, height: box.height, top: box.top, tiles, total: Number(node.querySelector('[data-testid="project-detail-domain-total"]')?.textContent) };
       }),
     );
     expect(blocks.length).toBeGreaterThan(1);
     const [largest, smallest] = [blocks[0], blocks.at(-1)!];
-    expect(largest.total, "the first block is the largest domain").toBe(Math.max(...blocks.map((block) => block.total)));
-    // The 6px gaps take a few percent; the ratio of two areas is the ratio of their concept totals.
-    expect(smallest.area / largest.area).toBeCloseTo(smallest.total / largest.total, 1);
+    expect(largest.total, "the first column is the largest domain").toBe(Math.max(...blocks.map((block) => block.total)));
+    expect(new Set(blocks.map((block) => `${block.top}:${block.height}`)).size, "one row of equal columns").toBe(1);
+    // The 8px gaps take a few percent; the ratio of two widths is the ratio of their concept totals.
+    expect(smallest.width / largest.width).toBeCloseTo(smallest.total / largest.total, 1);
+    expect(blocks.map((block) => block.tiles)).toEqual(blocks.map((block) => block.total));
+    // Every tile carries a fact under its name.
+    const facts = await page.getByTestId("project-detail-tile-fact").evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""));
+    expect(facts).toHaveLength(blocks.reduce((sum, block) => sum + block.tiles, 0));
+    expect(facts.every((fact) => fact.length > 0)).toBe(true);
+    // The band names the pairs the domains lean on each other through.
+    await expect(page.getByTestId("project-detail-relations-total")).toHaveText("7");
+    expect(await page.getByTestId("project-detail-relation-pair").evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label")))).toEqual([
+      "주문–정산, 관계 3개",
+      "주문–카탈로그, 관계 3개",
+      "카탈로그–정산, 관계 1개",
+    ]);
   });
 
   test("a selected capability opens its inspector beside the map, and Escape puts it back", async ({ page }) => {
@@ -129,8 +164,8 @@ test.describe("the Overview reads as a map of the project", () => {
     await expect(inspector.getByTestId("project-detail-inspector-drift")).toBeVisible();
     // A seat beside the map, never a modal over it.
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    const [inspectorBox, treemapBox] = [(await inspector.boundingBox())!, (await page.getByTestId("project-detail-treemap").boundingBox())!];
-    expect(inspectorBox.x).toBeGreaterThanOrEqual(treemapBox.x + treemapBox.width);
+    const [inspectorBox, mapBox] = [(await inspector.boundingBox())!, (await page.getByTestId("project-detail-map").boundingBox())!];
+    expect(inspectorBox.x).toBeGreaterThanOrEqual(mapBox.x + mapBox.width);
     await page.keyboard.press("Escape");
     await expect(inspector).toHaveCount(0);
     await expect(cell).toHaveAttribute("aria-pressed", "false");

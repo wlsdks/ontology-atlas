@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslations } from "use-intl";
 
 export const SECTION_HEADING_CLASS =
   "text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]";
@@ -57,3 +58,10 @@ export const TICK_DOCUMENT_RECENT = "bg-[color:var(--map-recent-change)]";
 export const TICK_CODE = "bg-[color:var(--color-status-warning)]";
 export const TICK_GONE = "border-[1.25px] border-[color:var(--color-status-warning)] bg-[color:var(--color-canvas)]";
 export const TICK_RECENT = "bg-[color:var(--map-recent-change)]";
+
+/** Whole days ago in words: today, yesterday, or n days ago. */
+export function useAgeWords(): (days: number) => string {
+  const t = useTranslations("projectPages.detail");
+  const tAge = useTranslations("editProvenance.age");
+  return (days) => (days === 0 ? t("changedToday") : days === 1 ? tAge("yesterday") : tAge("daysAgo", { count: days }));
+}

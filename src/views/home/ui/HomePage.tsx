@@ -1,5 +1,6 @@
 import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
 import { useTopologyGrayArea } from "../model/gray-area/use-topology-gray-area";
+import { useMapAnalysisChip } from "../model/map-readouts/use-map-analysis-chip";
 import { useTopologyAgentActivity } from "../model/agent/use-topology-agent-activity";
 import { useChatSuggestions } from "../model/agent/use-chat-suggestions";
 import { useChangedSourceConcepts } from "../model/use-changed-source-concepts";
@@ -423,6 +424,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const { setFullDetailSlug } = topologyCanvasFocus;
   const gitVaultPath = topologyVaultReadModel.gitVaultPath;
+  const mapAnalysis = useMapAnalysisChip(topologyVaultReadModel.vault, gitVaultPath);
+  // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
+  const [coverageShown, setCoverageShown] = useState(true);
   const grayArea = useTopologyGrayArea({
     docs: topologyVaultReadModel.vault.manifest?.docs ?? [],
     nodes: topologyVaultReadModel.ontologyInsight?.nodes ?? [],
@@ -513,6 +517,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         />
         <>
           <TopologyCommandChrome
+            mapAnalysis={mapAnalysis}
+            coverageHidden={!coverageShown}
             grayAreaAction={grayArea.action}
             selectedDocumentAddress={datasheetModel?.documentAddress ?? null}
             routeState={routeState}
@@ -576,6 +582,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           />}
         </>
         <TopologyCanvasSurface
+          mapAnalysis={mapAnalysis}
+          onCoverageShownChange={setCoverageShown}
           localGraphRoot={localGraphRoot}
           acpRuntimeLabel={acpRuntimeLabel}
           inAppTurnRunning={Boolean(topologyAgentActivity.acpLiveWork)}

@@ -1,4 +1,5 @@
 import { useTranslations } from "use-intl";
+import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS } from "@/widgets/ontology-map";
 import type { MapEvidence } from "@/features/vault-ontology";
 
@@ -15,7 +16,8 @@ export function TopologyScopeReadout({ total, members, synthetic }: {
       data-total-concepts={total}
       data-scope-concepts={synthetic ? total : members}
       data-synthetic={synthetic ? "true" : "false"}
-      className="pointer-events-none hidden text-label tabular-nums text-[color:var(--color-text-tertiary)] md:block"
+      data-scope-line=""
+      className="pointer-events-none whitespace-nowrap text-label tabular-nums text-[color:var(--color-text-tertiary)]"
     >
       {synthetic ? t("synthetic", { count: total }) : members === total
         ? t("scopeFull", { count: total }) : t("scopePartial", { shown: members!, total })}
@@ -41,6 +43,9 @@ function KeySample({ shape }: { shape: KeyShape }) {
   );
 }
 
+/** Longer than the arcs' gap between two arrival passes (up to about 100 ms), shorter than a glance. */
+const REST_KEY_HOLD_MS = 250;
+
 const SELECTION_SHAPES = [
   ["needs", "keyNeeds"],
   ["neededBy", "keyNeededBy"],
@@ -64,19 +69,22 @@ export function TopologyFlatKey({ evidence, selected, lineKinds }: { evidence: M
   const bits = lineKinds ?? FLAT_LINE_BITS.rest;
   const betweenDomains = (bits & FLAT_LINE_BITS.domains) !== 0;
   const lines = (betweenDomains ? DOMAIN_SELECTION_SHAPES : SELECTION_SHAPES).filter(([shape]) => (bits & FLAT_LINE_BITS[shape]) !== 0);
-  const restArcs = (bits & FLAT_LINE_BITS.rest) !== 0;
+  // The resting arcs drop for a few frames between arrival passes; their key waits that out.
+  const restArcs = useHeldFlag((bits & FLAT_LINE_BITS.rest) !== 0, REST_KEY_HOLD_MS, selected);
+  // A key that arrives fades in at the row's end; none before it moves.
+  const key = "motion-swap-in inline-flex items-center gap-1.5";
   return (
-    // Map names yield to the key's whole row: its words change with every hover, the row does not.
-    <div data-testid="topology-flat-key" data-map-name-obstacle data-line-kinds={bits} className="pointer-events-none absolute bottom-12 left-[max(calc(var(--map-safe-inset-left)*1px+16px),calc(var(--map-live-inset-left,0px)+var(--map-graph-frame-margin-px)*1px))] right-[max(calc(var(--map-safe-inset-right)*1px),calc(var(--map-live-inset-right,0px)+var(--map-graph-frame-margin-px)*1px))] z-20 hidden justify-center md:flex">
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span className="inline-flex items-center gap-1.5"><KeySample shape="capability" />{t("keyCapability")}</span>
-        <span className="inline-flex items-center gap-1.5"><KeySample shape="element" />{t("keyElement")}</span>
-        {restArcs ? <span className="inline-flex items-center gap-1.5"><KeySample shape="rest" />{t("keyDependency")}</span> : null}
-        {lines.map(([shape, key]) => (
-          <span key={shape} data-key-shape={shape} className="inline-flex items-center gap-1.5"><KeySample shape={shape} />{t(key)}</span>
-        ))}
-        {stale ? <span className="inline-flex items-center gap-1.5 text-[color:var(--color-status-warning)]"><KeySample shape="stale" />{t("keyStale")}</span> : null}
-        {selected && lines.length === 0 ? <span>{t("keySelection")}</span> : null}
+    // A list inside the legend surface; it wraps rather than run under the camera group.
+    <div data-testid="topology-flat-key" data-line-kinds={bits} className="flex min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-1.5 py-1.5">
+      <span data-legend-key className={key}><KeySample shape="capability" />{t("keyCapability")}</span>
+      <span data-legend-key className={key}><KeySample shape="element" />{t("keyElement")}</span>
+      {restArcs ? <span data-legend-key className={key}><KeySample shape="rest" />{t("keyDependency")}</span> : null}
+      {lines.map(([shape, labelKey]) => (
+        <span key={shape} data-legend-key data-key-shape={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>
+      ))}
+      {stale ? <span data-legend-key className={`${key} text-[color:var(--color-status-warning)]`}><KeySample shape="stale" />{t("keyStale")}</span> : null}
+      {selected && lines.length === 0 ? <span data-legend-key>{t("keySelection")}</span> : null}
       </div>
     </div>
   );
