@@ -5,7 +5,7 @@ import { Button } from '@/shared/ui';
 
 import type { TurnDifference } from '../model/turn-difference';
 import type { UnknownFigure } from '../model/unknown-figures';
-import { OutcomeBin } from './OutcomeBin';
+import { OutcomeBin, type BinItem } from './OutcomeBin';
 import { pipelineGeometry, type BinKey, type PipelineBox, type PipelineGeometry } from './pipeline-geometry';
 import { SettleNode, type SettleNodeState } from './SettleNode';
 import { UnknownsField } from './UnknownsField';
@@ -22,7 +22,7 @@ function boxIn(element: Element, origin: DOMRect): PipelineBox {
 /**
  * The lifecycle drawn once: the field of Not read yet lines funnels into the agent, which splits
  * into the three outcome bins. The flows are measured off the boxes after layout and drawn behind
- * them; in the narrow layout the bins stand under the field and no outlet is drawn.
+ * them; in the one-column layout the bins stand under the field and no outlet is drawn.
  */
 export function UnknownsPipeline({
   field,
@@ -31,7 +31,7 @@ export function UnknownsPipeline({
   figure,
   onPickFigure,
   counts,
-  freshCounts,
+  firstItems,
   copy,
 }: {
   field: Omit<ComponentProps<typeof UnknownsField>, 'domainsRef' | 'listed' | 'onPickFigure' | 'count'>;
@@ -40,8 +40,8 @@ export function UnknownsPipeline({
   figure: UnknownFigure | null;
   onPickFigure: (figure: UnknownFigure) => void;
   counts: Record<UnknownFigure, number>;
-  /** Lines the last turn wrote into each bin, ringed there. */
-  freshCounts: { forYou: number; needsRun: number };
+  /** Each person's bin's first line, the last turn's first fresh one before the rest. */
+  firstItems: { forYou: BinItem | null; needsRun: BinItem | null };
   /** The For you bin's action and what the last answer turn left. */
   copy: { count: number; onPress: () => void; outcome: string | null; label: string };
 }) {
@@ -92,7 +92,7 @@ export function UnknownsPipeline({
   let copyAction: ReactNode = null;
   if (copy.count > 0 || copy.outcome) {
     copyAction = (
-      <div className="mt-2 flex min-w-0 flex-col items-start gap-1.5">
+      <div className="flex min-w-0 flex-col items-start gap-1.5">
         {copy.count > 0 ? (
           <Button
             variant="outline"
@@ -117,8 +117,8 @@ export function UnknownsPipeline({
         <svg aria-hidden className={styles.flows} width="100%" height="100%">
           {geometry.funnel ? (
             <>
-              <path data-testid="unknowns-funnel" d={geometry.funnel.d} fill="var(--color-indigo-accent-a12)" />
-              <path d={geometry.funnel.mouth} stroke="var(--color-indigo-accent-a32)" strokeWidth={1} fill="none" />
+              <path data-testid="unknowns-funnel" d={geometry.funnel.d} fill="var(--color-overlay-2)" />
+              <path d={geometry.funnel.mouth} stroke="var(--color-divider)" strokeWidth={1} fill="none" />
             </>
           ) : null}
           {geometry.outlets.map((outlet) => (
@@ -128,7 +128,7 @@ export function UnknownsPipeline({
               data-bin={outlet.key}
               d={outlet.d}
               fill="none"
-              stroke={outlet.dashed ? 'var(--color-border-strong)' : 'var(--color-indigo-accent)'}
+              stroke={outlet.dashed ? 'var(--color-divider)' : 'var(--color-indigo-accent)'}
               strokeOpacity={outlet.dashed ? 1 : 0.55}
               strokeDasharray={outlet.dashed ? '3 4' : undefined}
               className={styles.outlet}
@@ -169,11 +169,10 @@ export function UnknownsPipeline({
           shape="diamond"
           label={t('figureForYou')}
           count={counts.forYou}
-          marks={counts.forYou}
-          freshMarks={freshCounts.forYou}
+          item={firstItems.forYou}
+          note={t('binEmpty')}
           selected={figure === 'forYou'}
           onSelect={() => onPickFigure('forYou')}
-          zero={counts.forYou === 0}
           binRef={forYouRef}
         >
           {copyAction}
@@ -183,24 +182,21 @@ export function UnknownsPipeline({
           shape="half"
           label={t('figureNeedsRun')}
           count={counts.needsRun}
-          marks={counts.needsRun}
-          freshMarks={freshCounts.needsRun}
+          item={firstItems.needsRun}
+          note={t('binEmpty')}
           selected={figure === 'needsRun'}
           onSelect={() => onPickFigure('needsRun')}
-          zero={counts.needsRun === 0}
           binRef={needsRunRef}
         />
         <OutcomeBin
           figure="settled"
           shape="check"
           label={t('binSettled')}
-          count={lastTurn ? lastTurn.gone : '–'}
-          marks={lastTurn ? lastTurn.gone : 0}
-          freshMarks={0}
+          count={lastTurn ? lastTurn.gone : 0}
+          item={null}
+          note={lastTurn ? t('binSettledLast', { count: lastTurn.gone }) : t('binNone')}
           selected={false}
           onSelect={null}
-          zero={false}
-          empty={lastTurn ? undefined : t('binNone')}
           binRef={settledRef}
         />
       </div>

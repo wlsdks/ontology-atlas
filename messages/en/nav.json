@@ -117,10 +117,11 @@
     "toggleOff": "Off",
     "agentStatusLabel": "Show work in progress",
     "agentStatusCaption": "Shows “Working” and the time of the last write on the map while an agent or a person edits this folder. On by default.",
-    "agentNotificationsLabel": "Notifications",
-    "agentNotificationsCaption": "Announces when a task starts and ends, and when a domain appears or disappears. Single concepts and single relations are not announced: the map already shows them.",
-    "agentNotificationKindsLabel": "What to receive",
-    "agentNotificationKindsCaption": "Muted kinds do not appear in notifications.",
+    "agentNotificationsLabel": "Keep in the inbox",
+    "agentNotificationsCaption": "Keeps when a task starts and ends, and when a domain appears or disappears. Single concepts and single relations are left out: the map already shows them.",
+    "agentNotificationKindsLabel": "What to keep",
+    "notifyGroupMap": "On the map",
+    "notifyGroupInbox": "Inbox (bell icon)",
     "runtimes": {
       "diskNote": "Starting a chat gives Atlas its own settings folder for that agent inside the app, so your own settings for it are left alone. The login you already did is linked, not copied, so you do not have to sign in again. The original stays in one place.",
       "hintLabel": "What starting a chat creates"

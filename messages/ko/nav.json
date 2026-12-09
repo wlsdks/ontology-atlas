@@ -117,10 +117,11 @@
     "toggleOff": "끔",
     "agentStatusLabel": "작업 중 표시",
     "agentStatusCaption": "에이전트나 사람이 이 폴더에 쓰는 동안 지도 위에 「작업 중」과 마지막 작업 시각을 표시해요. 기본은 켜짐.",
-    "agentNotificationsLabel": "알림",
-    "agentNotificationsCaption": "작업이 시작·끝날 때, 도메인이 생기거나 사라질 때 알림에 남겨요. 개념 하나·관계 하나는 알리지 않아요. 지도가 이미 보여 줘요.",
-    "agentNotificationKindsLabel": "받을 알림",
-    "agentNotificationKindsCaption": "끈 종류는 알림에 표시되지 않아요.",
+    "agentNotificationsLabel": "알림함에 남기기",
+    "agentNotificationsCaption": "작업 시작·끝과 도메인이 생기거나 사라진 일을 남겨요. 개념 하나·관계 하나는 지도가 이미 보여 주니 남기지 않아요.",
+    "agentNotificationKindsLabel": "남길 일",
+    "notifyGroupMap": "지도 위",
+    "notifyGroupInbox": "알림함 (종 아이콘)",
     "runtimes": {
       "diskNote": "대화를 시작하면 Atlas가 그 에이전트용 설정 폴더를 앱 안에 따로 만들어요. 그 에이전트에 해 둔 기존 설정은 그대로예요. 이미 한 로그인은 복사하지 않고 링크만 걸어서, 다시 로그인하지 않아도 돼요. 원본은 그대로 한 곳에 있어요.",
       "hintLabel": "대화를 열면 무엇이 만들어지는지"

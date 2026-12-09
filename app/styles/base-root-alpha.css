@@ -142,6 +142,12 @@
     --dialog-w-lg: 960px;
     --dialog-h-lg: 720px;
     /*
+     * The settings sheet's ceiling. It grows with the window to these, a fixed margin short of the
+     * window's edges, so a large screen shows more of a pane instead of a small sheet in a wide scrim.
+     */
+    --dialog-w-xl: 1200px;
+    --dialog-h-xl: 960px;
+    /*
      * How tall a dialog may grow before its own body scrolls. Added 2026-09-05 (design council):
      * the add-a-connector dialog carried `max-h-[min(80vh,44rem)]`, the only height clamp in the
      * codebase that was not a token, so a second long dialog would have eyeballed its own number

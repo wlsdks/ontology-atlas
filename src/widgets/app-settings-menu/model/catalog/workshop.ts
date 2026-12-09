@@ -8,6 +8,9 @@ import {
 
 import { definedSettingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import { switchName, tableName } from './value-names';
+
+const onOff = switchName('settingsGathered.on', 'settingsGathered.off');
 
 export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
   {
@@ -16,6 +19,7 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.arrangeLabel',
     keywordsKey: 'settingsGathered.workshop.arrangeKeywords',
     preference: definedSettingPreference(workshopArrangement),
+    valueName: tableName({ folder: 'settingsGathered.workshop.arrangeFolder', session: 'settingsGathered.workshop.arrangeSession' }),
   },
   {
     id: 'workshop-read-sessions',
@@ -23,6 +27,7 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.sessions.label',
     keywordsKey: 'settingsGathered.workshop.sessions.keywords',
     preference: definedSettingPreference(sessionListRead),
+    valueName: onOff,
   },
   {
     id: 'workshop-read-names',
@@ -30,6 +35,7 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.names.label',
     keywordsKey: 'settingsGathered.workshop.names.keywords',
     preference: definedSettingPreference(sessionNamesRead),
+    valueName: onOff,
   },
   {
     id: 'workshop-read-pulse',
@@ -37,6 +43,7 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.pulse.label',
     keywordsKey: 'settingsGathered.workshop.pulse.keywords',
     preference: definedSettingPreference(filePulseRead),
+    valueName: onOff,
   },
   {
     id: 'workshop-read-load',
@@ -44,5 +51,6 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.load.label',
     keywordsKey: 'settingsGathered.workshop.load.keywords',
     preference: definedSettingPreference(loadRead),
+    valueName: onOff,
   },
 ];

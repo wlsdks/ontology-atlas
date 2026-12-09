@@ -2,6 +2,7 @@ import { updateAutoCheckPreference } from '@/features/app-update';
 
 import { definedSettingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
+import { tableName } from './value-names';
 
 export const ABOUT_CATALOG: readonly SettingsCatalogEntry[] = [
   { id: 'version', section: 'about', labelKey: 'settingsAbout.rows.version', keywordsKey: 'settingsAbout.keywords.version' },
@@ -12,6 +13,7 @@ export const ABOUT_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsAbout.rows.updateAuto',
     keywordsKey: 'settingsAbout.keywords.updateAuto',
     preference: definedSettingPreference(updateAutoCheckPreference),
+    valueName: tableName({ on: 'settingsAbout.on', off: 'settingsAbout.off' }),
   },
   { id: 'whats-new', section: 'about', labelKey: 'settingsAbout.rows.whatsNew', keywordsKey: 'settingsAbout.keywords.whatsNew', address: { to: '/$locale/changelog/' } },
   { id: 'keyboard-shortcuts', section: 'about', labelKey: 'settingsAbout.rows.keyboardShortcuts', keywordsKey: 'settingsAbout.keywords.keyboardShortcuts' },

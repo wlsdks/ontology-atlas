@@ -27,7 +27,7 @@
     }
   },
   "settings": {
-    "groupLabel": "When Atlas is in the background",
+    "groupLabel": "When Atlas is in the background · {platform, select, windows {Windows notification center} other {macOS Notification Center}}",
     "reset": "Reset",
     "waitingLabel": "Waiting for you",
     "waitingCaption": "An agent asks for your permission or for your answer.",
@@ -35,7 +35,7 @@
     "finishedCaption": "An agent task you started is done, or an agent working from outside Atlas stopped writing in the folder.",
     "failedLabel": "Failed",
     "failedCaption": "An agent task stopped with an error.",
-    "systemLabel": "System notification",
+    "systemLabel": "Show in the notification center",
     "systemCaption": "A banner names the agent and the folder, never what it wrote; whether it shows, and its sound, follow your system's settings.",
     "systemUnavailable": "This copy of Atlas cannot send system notifications; the icon can still ask for a look.",
     "dockLabel": "{platform, select, windows {Taskbar flash} other {Dock bounce}}",

@@ -24,6 +24,11 @@ const NAMED_ELSEWHERE = {
   'src/app/router/PageTitle.tsx': [],
   // The settings search reads the keys its catalog lists.
   'src/widgets/app-settings-menu/ui/SettingsNav.tsx': SETTINGS_CATALOG.flatMap((entry) => [entry.labelKey, entry.keywordsKey ?? []].flat()),
+  // The changed list names values by the keys each entry's value names give; every value shares its default's namespace.
+  'src/widgets/app-settings-menu/ui/settings-changed-list.tsx': SETTINGS_CATALOG.flatMap((entry) => {
+    const name = entry.preference?.value ? entry.valueName?.(entry.preference.value.fallback) : null;
+    return name ? [name.key] : [];
+  }),
 } satisfies Record<string, readonly string[]>;
 
 function readsOf(entry: string) {

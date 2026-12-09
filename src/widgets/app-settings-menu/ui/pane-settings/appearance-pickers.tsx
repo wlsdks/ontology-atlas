@@ -56,13 +56,10 @@ function CanvasBgSwatch({ variant }: { variant: CanvasBackground }) {
     >
       <rect x="0" y="0" width="240" height="56" fill="var(--map-canvas-bg-near)" />
       {variant === 'dot' ? (
-        <g stroke="var(--map-grid-major)" strokeWidth="1">
-          {[20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220].map((x) => (
-            <line key={x} x1={x} y1="0" x2={x} y2="56" />
-          ))}
-          {[14, 28, 42].map((y) => (
-            <line key={y} x1="0" y1={y} x2="240" y2={y} />
-          ))}
+        <g fill={ink}>
+          {[10, 30, 50, 70, 90, 110, 130, 150, 170, 190, 210, 230].flatMap((x) =>
+            [8, 22, 36, 50].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.2" />),
+          )}
         </g>
       ) : variant === 'web' ? (
         <g>
