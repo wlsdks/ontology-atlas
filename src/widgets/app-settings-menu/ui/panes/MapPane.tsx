@@ -3,6 +3,7 @@ import { CanvasBackgroundPicker } from '../pane-settings/appearance-pickers';
 import { ExpandSettings } from '../pane-settings/ExpandSettings';
 import { FootprintSettings } from '../pane-settings/FootprintSettings';
 import { MapSpeedSettings } from '../pane-settings/MapSpeedSettings';
+import { MapViewSettings } from '../pane-settings/MapViewSettings';
 import { SegmentSwitch, SettingsGroup, SettingsGroupHeading, SettingsRow } from '../settings-primitives';
 
 export interface MapPaneScreenControls {
@@ -14,6 +15,7 @@ export function MapPane({ screenControls }: { screenControls?: MapPaneScreenCont
   const t = useTranslations('nav.settingsMenu');
   return (
     <div className="grid min-w-0 gap-6">
+    <MapViewSettings />
     <SettingsGroup label={t('mapGroups.canvas')} testId="app-settings-map-group">
       <CanvasBackgroundPicker settingId="canvas-background" />
       <MapSpeedSettings />

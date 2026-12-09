@@ -7,6 +7,8 @@ import {
 export const SETTINGS_SECTIONS: readonly SettingsSectionId[] = [
   'screen',
   'map',
+  'workshop',
+  'library',
   'notify',
   'agents',
   'privacy',

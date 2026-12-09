@@ -7,7 +7,8 @@ import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { vaultWriteConsentOn } from '../runtime-wiring/vault-mcp-server';
 import { applyCurrentMode, type AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { modeKeepsGate } from '../session-choices/mode-safety';
-import { rememberedModel } from '../session-choices/remembered-choices';
+import { rememberOfferedModels, rememberedModel } from '../session-choices/remembered-choices';
+import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 import { latestSession, orderSessionsByRecency } from '../session-recency';
 import type { AcpSessionSummary } from '../session-summaries';
 
@@ -40,7 +41,7 @@ export interface OpenedSession {
   gateRemovedMode: string | null;
 }
 
-/** The kept model, only when this adapter offers it and the session is not already on it. */
+/** The kept or default model, only when this adapter offers it and the session is not already on it. */
 export function keptModelToApply(choices: AcpSessionChoices, keptModelId: string | null): string | null {
   if (keptModelId === null || keptModelId === choices.currentModelId) return null;
   return choices.models.some((model) => model.id === keptModelId) ? keptModelId : null;
@@ -48,7 +49,7 @@ export function keptModelToApply(choices: AcpSessionChoices, keptModelId: string
 
 /**
  * Resumes or creates the conversation on a client that has finished its handshake, then applies
- * the kept model and raises the permission gate. Null when a newer start superseded this one.
+ * the kept model (else the app's default model for this tool) and raises the permission gate. Null when a newer start superseded this one.
  * Throws when the gate cannot be raised: ready with no gate would make "outside the folder, we ask
  * first" a lie.
  */
@@ -113,8 +114,14 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
   sessionConsentRef.current = vaultWriteConsentOn(mcpServers);
 
   let choices = session.choices;
+  if (rememberChoices) rememberOfferedModels(runtimeId, choices.models);
   // Before the gate below, so the gated mode is the last thing this start applies.
-  const keptModelId = keptModelToApply(choices, rememberChoices ? rememberedModel(vaultRoot, runtimeId) : null);
+  const keptModelId = keptModelToApply(
+    choices,
+    rememberChoices
+      ? preferredConversationModel(rememberedModel(vaultRoot, runtimeId), runtimeId, readAgentDefaults().conversation)
+      : null,
+  );
   if (keptModelId !== null && await client.setModel(session.sessionId, keptModelId)) {
     choices = { ...choices, currentModelId: keptModelId };
   }

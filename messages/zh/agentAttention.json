@@ -1,0 +1,58 @@
+{
+  "notice": {
+    "unknownAgent": "智能体",
+    "waiting": {
+      "title": "{agent} 正在等你",
+      "body": "它在 {folder} 中等你回复。",
+      "bodyNoFolder": "它在等你回复。"
+    },
+    "finished": {
+      "title": "{agent} 已完成",
+      "body": "它在 {folder} 中的任务已完成。",
+      "bodyNoFolder": "它的任务已完成。"
+    },
+    "quiet": {
+      "title": "{agent} 已停止写入",
+      "body": "它已有五分钟没有更改 {folder}。",
+      "bodyNoFolder": "它已有五分钟没有更改文件夹。"
+    },
+    "failed": {
+      "title": "{agent} 因错误停止",
+      "body": "它在 {folder} 中的任务没有完成。",
+      "bodyNoFolder": "它的任务没有完成。"
+    },
+    "test": {
+      "title": "Atlas 通知已送达",
+      "body": "智能体需要你时，Atlas 会这样提醒你。"
+    }
+  },
+  "settings": {
+    "groupLabel": "Atlas 在后台时",
+    "reset": "重置",
+    "waitingLabel": "在等你时",
+    "waitingCaption": "智能体请求你的许可或等你回复时提醒。",
+    "finishedLabel": "完成时",
+    "finishedCaption": "你启动的智能体任务完成时，或在 Atlas 之外工作的智能体停止写入文件夹时提醒。",
+    "failedLabel": "失败时",
+    "failedCaption": "智能体任务因错误停止时提醒。",
+    "systemLabel": "系统通知",
+    "systemCaption": "横幅只显示智能体和文件夹的名称，不显示写入的内容；是否显示横幅以及提示音遵循系统设置。",
+    "systemUnavailable": "此版本的 Atlas 无法发送系统通知；图标仍可提醒你。",
+    "dockLabel": "{platform, select, windows {任务栏闪烁} other {程序坞弹跳}}",
+    "dockSearchLabel": "程序坞弹跳或任务栏闪烁",
+    "dockCaption": "{platform, select, windows {任务栏中的 Atlas 按钮会闪烁；智能体在等你时，会一直闪烁到你回来。} other {程序坞中的 Atlas 图标会弹跳；智能体在等你时，会一直弹跳到你回来。}}",
+    "testLabel": "发送测试",
+    "testCaption": "{platform, select, windows {立即发送一条通知；只有其他窗口在前面时任务栏才会闪烁。} other {立即发送一条通知；只有其他应用在前面时程序坞图标才会弹跳。}}",
+    "testAction": "发送测试",
+    "testSending": "正在发送…",
+    "testSent": "{platform, select, windows {已发送。如果没有看到横幅，请在“设置 › 系统 › 通知”中允许 Atlas。} linux {已发送。如果没有看到横幅，请检查桌面的通知设置。} other {已发送。如果没有看到横幅，请在“系统设置 › 通知”中允许 Atlas。}}",
+    "testBlocked": "{platform, select, windows {Windows 没有接受。请在“设置 › 系统 › 通知”中允许 Atlas。} linux {桌面环境没有接受。请检查通知设置。} other {macOS 没有接受。请在“系统设置 › 通知”中允许 Atlas。}}",
+    "testNothing": "系统通知和 {dock} 都已关闭，没有可发送的内容。",
+    "appOnly": "只有安装的应用才能在窗口外提醒你。"
+  },
+  "keywords": {
+    "moments": "通知 提醒 后台 等待 许可 完成 失败 错误 notification alert",
+    "delivery": "通知 提醒 声音 横幅 程序坞 Dock 任务栏 闪烁 notification alert sound",
+    "test": "通知 测试 声音 程序坞 Dock notification test"
+  }
+}

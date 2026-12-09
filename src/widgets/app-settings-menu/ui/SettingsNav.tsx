@@ -13,10 +13,12 @@ import { SETTINGS_NAV_GROUPS } from '../model/settings-sections';
 import type { SettingsSearchItem } from '../model/settings-search';
 import { screenPathOf } from '@/shared/lib/navigation/app-address';
 
-/** The Map and Agents sections set up those destinations, so they carry the destinations' drawings. */
+/** The Map, Workshop, Wiki and Agents sections set up those destinations, so they carry their drawings. */
 const SECTION_ICON: Record<SettingsSectionId, LucideIcon | AtlasIconName> = {
   screen: Monitor,
   map: DESTINATION_ICON.map,
+  workshop: DESTINATION_ICON.workStatus,
+  library: DESTINATION_ICON.library,
   notify: Bell,
   agents: DESTINATION_ICON.agents,
   privacy: ShieldCheck,
