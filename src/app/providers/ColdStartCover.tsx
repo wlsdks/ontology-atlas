@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useLocalVault } from "@/entities/vault-session";
 import { cn } from "@/shared/lib/cn";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { MOTION } from "@/shared/motion/tokens";
 
-import { msUntilCoverLifts, msUntilWaitShows } from "./cold-start-cover";
+import { msUntilCoverGivesWay, msUntilCoverLifts, msUntilWaitShows } from "./cold-start-cover";
 import { VaultOpeningStage, vaultOpeningWords } from "./VaultOpeningStage";
 
 /** The wait enters on `map-overlay-in` and the cover leaves on `launch-cover-out`, both within `--motion-base`. */
@@ -30,6 +31,16 @@ function useScreenStands(watching: boolean): boolean {
   return stands;
 }
 
+/** The arrived screen takes the focus the inert shell could not hold, unless the person already placed it. */
+function handFocusToTheScreen(): void {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body && active !== document.documentElement) return;
+  const main = document.querySelector<HTMLElement>("#main:not([data-route-loading])");
+  if (!main) return;
+  if (!main.hasAttribute("tabindex")) main.tabIndex = -1;
+  main.focus({ preventScroll: true });
+}
+
 /**
  * The launch is one surface: it takes over from the boot frame of `index.html` and covers every stand-in
  * the shell draws on its way (the restore, a folder's read, a screen's first render), so the person sees
@@ -40,33 +51,65 @@ export function ColdStartCover({ pathname }: { pathname: string }) {
   return launching ? <LaunchCover pathname={pathname} /> : null;
 }
 
+/** While the cover is up the whole app under it is inert, so it takes no focus and says nothing. */
+function useAppInertUnder(up: boolean): void {
+  useLayoutEffect(() => {
+    const app = document.getElementById("root");
+    if (!app) return;
+    app.inert = up;
+    if (!up) handFocusToTheScreen();
+    return () => {
+      app.inert = false;
+    };
+  }, [up]);
+}
+
 function LaunchCover({ pathname }: { pathname: string }) {
   const vault = useLocalVault("handle", "recentVaults", "restoreAttempted", "status");
-  const [up, setUp] = useState(true);
+  // Why it lifted: a screen stood, or its limit ran out first.
+  const [liftedBy, setLiftedBy] = useState<"screen" | "limit" | null>(null);
+  const up = liftedBy === null;
   // Whether it opens to the map is settled when the wait is named, so the words never change kind.
   const [wait, setWait] = useState<{ map: boolean; shownAtMs: number } | null>(null);
   const { mounted } = usePanelPresence(up, MOTION_BASE_MS);
-  const screenStands = useScreenStands(up && vault.restoreAttempted);
   const folderOpening = (vault.status === "opening" || vault.status === "loading") && vault.handle !== null;
+  // A folder read part by part draws its map before the restore has finished.
+  const screenStands = useScreenStands(up && (vault.restoreAttempted || folderOpening));
+  const openingSinceMs = useRef<number | null>(null);
   const { name, map } = vaultOpeningWords(vault, pathname);
 
   useEffect(() => {
     if (!up || !folderOpening || wait !== null || screenStands) return;
-    const id = window.setTimeout(() => setWait({ map, shownAtMs: performance.now() }), msUntilWaitShows(performance.now()));
+    const now = performance.now();
+    openingSinceMs.current ??= now;
+    const id = window.setTimeout(() => setWait({ map, shownAtMs: performance.now() }), msUntilWaitShows(now, openingSinceMs.current));
     return () => window.clearTimeout(id);
   }, [up, folderOpening, wait, screenStands, map]);
 
+  const coverSinceMs = useRef<number | null>(null);
   useEffect(() => {
-    if (!up || !vault.restoreAttempted || !screenStands) return;
-    const id = window.setTimeout(() => setUp(false), msUntilCoverLifts(performance.now(), wait?.shownAtMs ?? null, MOTION_BASE_MS));
+    if (!up) return;
+    const now = performance.now();
+    coverSinceMs.current ??= now;
+    const shownAtMs = wait?.shownAtMs ?? null;
+    const id = window.setTimeout(
+      () => setLiftedBy(screenStands ? "screen" : "limit"),
+      screenStands
+        ? msUntilCoverLifts(now, shownAtMs, MOTION_BASE_MS)
+        : msUntilCoverGivesWay(now, coverSinceMs.current, shownAtMs, MOTION_BASE_MS),
+    );
     return () => window.clearTimeout(id);
-  }, [up, vault.restoreAttempted, screenStands, wait]);
+  }, [up, screenStands, wait]);
+
+  useAppInertUnder(up);
 
   if (!mounted) return null;
-  return (
+  // Beside the app's root, not in it, so the cover stays live while everything under it is inert.
+  return createPortal(
     <div
       data-testid="cold-start-cover"
       data-cold-start-wait={wait ? "shown" : "none"}
+      data-cold-start-lift={liftedBy ?? undefined}
       aria-busy={up}
       inert={!up}
       className={cn("fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-canvas)]", up ? null : "launch-cover-out")}
@@ -78,6 +121,7 @@ function LaunchCover({ pathname }: { pathname: string }) {
           <VaultOpeningStage name={name} map={wait.map} delayed={false} />
         </div>
       ) : null}
-    </div>
+    </div>,
+    document.body,
   );
 }
