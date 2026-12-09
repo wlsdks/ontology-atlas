@@ -50,6 +50,25 @@ describe("ProjectDetailPage", () => {
       expect(screen.getByTestId("project-detail-domain-stale")).toHaveTextContent("1");
     });
 
+    it("caps a document older than the 14-day axis at its left edge with its age instead of pinning it", () => {
+      mocks.insightNodes = BASE_NODES;
+      mocks.insightEdges = BASE_EDGES;
+      mocks.evidence = {
+        availability: "measured",
+        states: new Map([["capability:mcp-server", "stale"]]),
+        movedPaths: new Map(),
+        stalePaths: new Map([
+          ["capability:mcp-server", { path: "mcp/src/server.mjs", gone: false, changedAt: daysBefore(1), documentChangedAt: daysBefore(30) }],
+        ]),
+      };
+      renderPage();
+
+      const row = screen.getByTestId("project-detail-drift-row");
+      expect(within(row).getByTestId("project-detail-drift-beyond")).toHaveTextContent("30d");
+      expect(within(row).queryByTestId("project-detail-drift-document")).not.toBeInTheDocument();
+      expect(within(row).getByTestId("project-detail-drift-code")).toBeInTheDocument();
+    });
+
     it("draws no stale mark when evidence was not measured, and says nothing was found in what Atlas read", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
@@ -153,6 +172,8 @@ describe("ProjectDetailPage", () => {
       ]);
       expect(screen.getByTestId("project-detail-changed-map-link")).toHaveAttribute("href", "/topology/?recent=auto");
       expect(cellOf("MCP Server")).toHaveAttribute("data-recent", "true");
+      // A shape, not the teal ink alone, says it changed.
+      expect(cellOf("MCP Server").querySelector('[data-recent-ring="true"]')).not.toBeNull();
     });
 
     it("says nothing changed only once the dates are read", () => {

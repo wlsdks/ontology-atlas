@@ -38,6 +38,15 @@ describe("driftMarks", () => {
       documentPercent: null,
       codePercent: 100,
       gone: true,
+      documentBeyond: false,
+      codeBeyond: false,
+      beyondDays: null,
     });
+  });
+
+  it("caps a side older than the axis at its left edge with the day count, instead of pinning it silently", () => {
+    const marks = driftMarks({ documentChangedAt: "2026-10-31T12:00:00Z", pathChangedAt: "2026-12-08T12:00:00Z" }, NOW);
+    expect(marks).toMatchObject({ documentAgo: 39, documentPercent: 0, documentBeyond: true, codeBeyond: false, beyondDays: 39 });
+    expect(driftMarks({ documentChangedAt: "2026-12-07T12:00:00Z", pathChangedAt: "2026-12-08T12:00:00Z" }, NOW).beyondDays).toBeNull();
   });
 });

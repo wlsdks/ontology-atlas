@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { binaryTreemap, insetForGap, type Box, type TreemapItem } from "./binary-treemap";
+import { binaryTreemap, fitTreemap, insetForGap, type Box, type TreemapItem } from "./binary-treemap";
 
 const BOX: Box = { x: 0, y: 0, width: 900, height: 600 };
 
@@ -57,19 +57,23 @@ describe("binaryTreemap", () => {
     const nearerAfter = binaryTreemap(items([27, 18, 18, 17]), BOX);
     expect(nearerAfter.slice(0, 2).every((rect) => rect.x === 0)).toBe(true);
     // Half of 10 is 5: 4 misses it by 1, 4 + 3 overshoots by 2, so 4 stands alone.
-    const [alone, ...others] = binaryTreemap(items([4, 3, 2, 1]), BOX);
-    expect(alone.width).toBeCloseTo((900 * 4) / 10, 9);
-    for (const rect of others) expect(rect.x).toBeGreaterThanOrEqual(alone.width - 1e-9);
+    const [alone, three] = binaryTreemap(items([4, 3, 2, 1]), BOX);
+    expect(alone).toMatchObject({ x: 0, y: 0, width: 360, height: 600 });
+    // The right 540×600 is taller than wide, so 3 of the remaining 6 takes its top half.
+    expect(three.item.value).toBe(3);
+    expect(three).toMatchObject({ x: 360, y: 0, width: 540, height: 300 });
   });
 
-  it("leaves no sliver narrower than its own cut implies when one value dwarfs the rest", () => {
-    const values = [40, 1, 1, 1, 1, 1, 1, 1, 1];
+  it("bounds no aspect ratio: one value that dwarfs another leaves a sliver", () => {
+    const [, small] = binaryTreemap(items([50, 1]), BOX);
+    expect(Math.max(small.width, small.height) / Math.min(small.width, small.height)).toBeGreaterThan(30);
+  });
+
+  it("halves a run of zero values by count instead of recursing once per item", () => {
+    const values = [5, ...Array.from({ length: 6000 }, () => 0)];
     const rects = binaryTreemap(items(values), BOX);
-    // Each small cell gets 1/48 of the area; the binary cut keeps its sides within a 1:6 ratio here.
-    for (const rect of rects.filter((candidate) => candidate.item.value === 1)) {
-      const ratio = Math.max(rect.width, rect.height) / Math.min(rect.width, rect.height);
-      expect(ratio).toBeLessThan(6);
-    }
+    expect(rects).toHaveLength(6001);
+    expect(area(rects.find((rect) => rect.item.value === 5)!)).toBeCloseTo(area(BOX), 6);
   });
 
   it("orders equal values by key, whatever order they arrive in", () => {
@@ -108,5 +112,51 @@ describe("insetForGap", () => {
     const left = insetForGap({ x: 0, y: 0, width: 33.4, height: 100 }, bounds, 4);
     const right = insetForGap({ x: 33.4, y: 0, width: 66.6, height: 100 }, bounds, 4);
     expect(right.x - (left.x + left.width)).toBe(4);
+  });
+});
+
+describe("fitTreemap", () => {
+  const floor = { width: 64, height: 40 };
+  const fold = (hidden: readonly TreemapItem<number>[]): TreemapItem<number> => ({
+    value: hidden.reduce((sum, item) => sum + item.value, 0),
+    key: "fold",
+    data: -hidden.length,
+  });
+
+  it("keeps every item when all of them meet the floor", () => {
+    const fitted = fitTreemap(items([5, 4, 3]), BOX, { floor, gapPx: 4, fold });
+    expect(fitted.hidden).toEqual([]);
+    expect(fitted.rects).toHaveLength(3);
+  });
+
+  it("folds the smallest items into one rect valued at their sum when they would fall under the floor", () => {
+    const values = [400, ...Array.from({ length: 40 }, () => 1)];
+    const fitted = fitTreemap(items(values), { x: 0, y: 0, width: 400, height: 300 }, { floor, gapPx: 4, fold });
+    expect(fitted.hidden.length).toBeGreaterThanOrEqual(2);
+    for (const rect of fitted.rects) {
+      expect(rect.box.width).toBeGreaterThanOrEqual(floor.width);
+      expect(rect.box.height).toBeGreaterThanOrEqual(floor.height);
+    }
+    const folded = fitted.rects.find((rect) => rect.item.key === "fold")!;
+    expect(folded.item.value).toBe(fitted.hidden.reduce((sum, item) => sum + item.value, 0));
+    // The largest items are the ones kept.
+    const keptValues = fitted.rects.filter((rect) => rect.item.key !== "fold").map((rect) => rect.item.value);
+    expect(Math.min(...keptValues)).toBeGreaterThanOrEqual(Math.max(...fitted.hidden.map((item) => item.value)));
+  });
+
+  it("lays the fold out last, so the largest drawn item keeps the first corner even when the fold outweighs it", () => {
+    const values = [60, 30, ...Array.from({ length: 120 }, () => 1)];
+    const fitted = fitTreemap(items(values), { x: 0, y: 0, width: 400, height: 300 }, { floor, gapPx: 4, fold });
+    const folded = fitted.rects.find((rect) => rect.item.key === "fold")!;
+    expect(folded.item.value, "the fold outweighs every kept item").toBeGreaterThan(60);
+    expect(fitted.rects[0].item.value).toBe(60);
+    expect(fitted.rects[0].box).toMatchObject({ x: 0, y: 0 });
+    expect(fitted.rects.at(-1)).toBe(folded);
+  });
+
+  it("folds everything into one rect filling the box when not even one item and a fold fit", () => {
+    const fitted = fitTreemap(items([1, 1, 1]), { x: 0, y: 0, width: 70, height: 45 }, { floor, gapPx: 4, fold });
+    expect(fitted.hidden).toHaveLength(3);
+    expect(fitted.rects).toEqual([{ item: expect.objectContaining({ key: "fold" }), box: { x: 0, y: 0, width: 70, height: 45 } }]);
   });
 });

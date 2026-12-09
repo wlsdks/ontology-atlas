@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
+import { RecentRing } from "./RecentRing";
 import { StaleFold } from "./StaleFold";
 
 export interface LegendCounts {
@@ -71,7 +72,9 @@ export function CompositionLegend({
           <span aria-hidden className="h-4 w-px bg-[color:var(--color-border-soft)]" />
           <span>{t("legendArea")}</span>
           <span className="inline-flex items-center gap-[7px]">
-            <OntologyMapKindGlyph kind="capability" size={13} tone="recent" />
+            <RecentRing on>
+              <OntologyMapKindGlyph kind="capability" size={13} tone="recent" />
+            </RecentRing>
             {t("legendRecent", { days: windowDays })}
           </span>
           {stale === "absent" ? null : (

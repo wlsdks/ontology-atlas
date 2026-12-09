@@ -103,7 +103,7 @@
     "toCheckActionCompare": "マップで確認",
     "toCheckActionOpenDocument": "文書を開く",
     "toCheckActionDefine": "定義を書く",
-    "elementsMore": "+{count}",
+    "plusCount": "+{count}",
     "legendDomains": "ドメイン",
     "legendCapabilities": "ケイパビリティ",
     "legendElements": "要素",
@@ -132,7 +132,11 @@
     "emptyAskAgent": "エージェントにマップ作成を任せる",
     "emptyCopyPrompt": "マップ作成の指示をコピー",
     "emptyCopied": "コピーしました：エージェントに貼り付けてください",
-    "emptyBuildPrompt": "つながっているコードから{slug}のマップを作ってください。analyze_repo_structureで構造を調べ、見つかったドメイン・ケイパビリティ・要素をadd_conceptsとadd_relationsで追加してから、validate_vaultを実行してください。"
+    "emptyBuildPrompt": "つながっているコードから{slug}のマップを作ってください。analyze_repo_structureで構造を調べ、見つかったドメイン・ケイパビリティ・要素をadd_conceptsとadd_relationsで追加してから、validate_vaultを実行してください。",
+    "foldedCapabilities": "ほかのケイパビリティ{count}件",
+    "foldedDomains": "ほかのドメイン{count}件",
+    "foldNote": "この大きさでは描けません。選ぶと表示します。",
+    "driftBeyond": "{days}日"
   },
   "editor": {
     "documentTitleEdit": "プロジェクトを編集 · Ontology Atlas",

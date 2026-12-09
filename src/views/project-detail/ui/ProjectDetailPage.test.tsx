@@ -7,6 +7,7 @@ import {
   mocks,
   ontologyNode,
   openMoreMenu,
+  pageElement,
   projectDoc,
   renderPage,
   resetProjectDetailMocks,
@@ -268,6 +269,56 @@ describe("ProjectDetailPage", () => {
     fireEvent.click(cell);
     fireEvent.click(cell);
     expect(cell).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("folds what is too small to draw into one +N cell whose list leads to each capability", () => {
+    const giantElements = Array.from({ length: 200 }, (_, index) => ontologyNode(`element:g${index}`, "element", [SLUG], `G ${index}`));
+    const tiny = Array.from({ length: 40 }, (_, index) => ontologyNode(`capability:t${index}`, "capability", [SLUG], `Tiny ${String(index).padStart(2, "0")}`));
+    mocks.insightNodes = [
+      ontologyNode("domain:views", "domain", [SLUG], "Views"),
+      ontologyNode("capability:giant", "capability", [SLUG], "Giant"),
+      ...giantElements,
+      ...tiny,
+    ];
+    mocks.insightEdges = [
+      containsEdge("domain:views", "capability:giant"),
+      ...giantElements.map((element) => containsEdge("capability:giant", element.id)),
+      ...tiny.map((capability) => containsEdge("domain:views", capability.id)),
+    ];
+    renderPage();
+
+    const fold = screen.getByTestId("project-detail-fold-cell");
+    const drawn = screen.getAllByTestId("project-detail-capability-cell").length;
+    const hidden = Number(fold.getAttribute("aria-label")!.match(/\d+/)![0]);
+    expect(drawn + hidden, "every capability is drawn or folded").toBe(41);
+    fireEvent.click(fold);
+    const list = screen.getByTestId("project-detail-fold-inspector");
+    const rows = within(list).getAllByTestId("project-detail-fold-row");
+    expect(rows).toHaveLength(hidden);
+    fireEvent.click(rows[0]);
+    expect(screen.getByTestId("project-detail-inspector")).toHaveTextContent(rows[0].textContent!.replace(/\d+$/, ""));
+    // The fold stands for the capability it holds while that one is shown.
+    expect(screen.getByTestId("project-detail-fold-cell")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("clears a selection whose capability left the vault, and keeps one tab stop", async () => {
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    const { rerender } = renderPage();
+    fireEvent.click(screen.getAllByTestId("project-detail-capability-cell")[0]);
+    expect(screen.getByTestId("project-detail-inspector")).toBeInTheDocument();
+
+    mocks.insightNodes = BASE_NODES.filter((node) => node.id !== "capability:mcp-server");
+    mocks.insightEdges = BASE_EDGES.filter((edge) => edge.to !== "capability:mcp-server" && edge.from !== "capability:mcp-server");
+    rerender(pageElement());
+    // The inspector leaves on its exit motion.
+    await waitFor(() => expect(screen.queryByTestId("project-detail-inspector")).not.toBeInTheDocument());
+    expect(screen.getAllByTestId("project-detail-capability-cell").filter((cell) => cell.tabIndex === 0)).toHaveLength(1);
+    // Cleared, not hidden: the capability coming back does not reopen it.
+    mocks.insightNodes = BASE_NODES;
+    mocks.insightEdges = BASE_EDGES;
+    rerender(pageElement());
+    expect(screen.queryByTestId("project-detail-inspector")).not.toBeInTheDocument();
   });
 
   it("walks the cells with the arrow keys on one tab stop", () => {

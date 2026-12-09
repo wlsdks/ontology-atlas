@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type RefObject } from "react";
+import { TEXT_SIZE_ROOT_PERCENT, useTextSize } from "@/shared/lib/preferences/text-size";
 import type { CellTextSize, MeasureText } from "../../model/composition-layout";
 
 /** The map fills the window below its top edge, down to this breath; never shorter than the floor. */
@@ -98,6 +99,9 @@ function estimateWidth(text: string, size: CellTextSize): number {
   return ems * FONT_TOKEN[size].fallbackPx;
 }
 
+/** Widths already measured, per canvas font: a name is measured once per font, not once per layout. */
+const measuredWidths = new Map<string, Map<string, number>>();
+
 /** One canvas context for every measurement; undefined until first asked, null without a canvas (jsdom). */
 let measureContext: OffscreenCanvasRenderingContext2D | null | undefined;
 
@@ -108,11 +112,18 @@ function readMeasureContext(): OffscreenCanvasRenderingContext2D | null {
   return measureContext;
 }
 
+/** The root font size over 16px, as the reader's text size sets it; the map's spacing scales by it. */
+export function useRemScale(): number {
+  return TEXT_SIZE_ROOT_PERCENT[useTextSize()] / 100;
+}
+
 /**
- * Measures cell names in the page's own font with one cached canvas context, and measures again
- * once the web font has loaded, so a fallback face never decides where a name breaks.
+ * Measures cell names in the page's own font with one cached canvas context, again once the web
+ * font has loaded and whenever the reader's text size changes, so a fallback face or a stale size
+ * never decides where a name breaks. Each (text, size) is measured once per font.
  */
 export function useNameMeasure(): MeasureText {
+  const textSize = useTextSize();
   const [fontsVersion, setFontsVersion] = useState(0);
   useEffect(() => {
     if (typeof document === "undefined" || !document.fonts) return;
@@ -124,18 +135,25 @@ export function useNameMeasure(): MeasureText {
       cancelled = true;
     };
   }, []);
-  // Read once per font load: the family and both sizes, so measuring a name costs no style read.
+  // Read once per font load and text size: the family and both sizes, so measuring costs no style read.
   const fonts = useMemo(() => {
     if (readMeasureContext() === null) return null;
     const family = getComputedStyle(document.body).fontFamily;
-    return { loadedFonts: fontsVersion, body: `400 ${fontPx("body")}px ${family}`, label: `400 ${fontPx("label")}px ${family}` };
-  }, [fontsVersion]);
+    return { loadedFonts: fontsVersion, textSize, body: `400 ${fontPx("body")}px ${family}`, label: `400 ${fontPx("label")}px ${family}` };
+  }, [fontsVersion, textSize]);
   return useCallback(
     (text: string, size: CellTextSize) => {
       const context = readMeasureContext();
       if (!context || !fonts) return estimateWidth(text, size);
-      context.font = fonts[size];
-      return context.measureText(text).width;
+      const font = fonts[size];
+      let widths = measuredWidths.get(font);
+      if (!widths) measuredWidths.set(font, (widths = new Map()));
+      const known = widths.get(text);
+      if (known !== undefined) return known;
+      context.font = font;
+      const width = context.measureText(text).width;
+      widths.set(text, width);
+      return width;
     },
     [fonts],
   );

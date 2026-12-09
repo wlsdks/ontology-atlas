@@ -16,6 +16,11 @@ export interface DomainCapability {
   docSlug: string | null;
   /** Every element under the capability, nested ones included, as the census counts them. */
   elementCount: number;
+  /**
+   * The elements whose nearest capability is this one, so a capability nested in another counts its
+   * elements once: the map weighs a cell by 1 + this, and the cells sum to the census.
+   */
+  ownElementCount: number;
   /** The elements the capability contains directly, degree descending, ties by title. */
   elements: DomainElement[];
 }
@@ -58,7 +63,9 @@ export function buildProjectDomainComposition(
   if (projectDomainIds.size === 0) return { domains: [], maxTotal: 0 };
 
   const rows = computeDomainCensusRows(nodes, edges, ["domain"], { collectCapabilityIds: true });
-  const directElements = collectDirectElements(nodes, edges, nodeById, degrees);
+  const ownerOf = firstContainers(edges, nodeById);
+  const directElements = collectDirectElements(nodes, ownerOf, degrees);
+  const ownElements = countByNearestCapability(nodes, ownerOf, nodeById);
   const elementsByCapability = new Map(
     computeDomainCensusRows(nodes, edges, ["capability"]).map((row) => [row.id, row.elementCount] as const),
   );
@@ -86,6 +93,7 @@ export function buildProjectDomainComposition(
           title: cap.display ?? cap.title,
           docSlug: cap.hasOwnDocument === false ? null : (cap.evidenceIds[0] ?? null),
           elementCount: elementsByCapability.get(cap.id) ?? 0,
+          ownElementCount: ownElements.get(cap.id) ?? 0,
           elements: directElements.get(cap.id) ?? [],
         })),
         looseElements: directElements.get(row.id) ?? [],
@@ -98,16 +106,8 @@ export function buildProjectDomainComposition(
   return { domains: composed, maxTotal };
 }
 
-/**
- * Elements keyed by the concept that contains them first, the parent rule `computeDomainCensusRows`
- * uses, so a name listed under a capability is one the census counted there. O(edges + n log n).
- */
-function collectDirectElements(
-  nodes: readonly KnowledgeGraphNode[],
-  edges: readonly KnowledgeGraphEdge[],
-  nodeById: ReadonlyMap<string, KnowledgeGraphNode>,
-  degrees: ReadonlyMap<string, number>,
-): Map<string, DomainElement[]> {
+/** Each concept's first container, the parent rule `computeDomainCensusRows` uses. O(edges). */
+function firstContainers(edges: readonly KnowledgeGraphEdge[], nodeById: ReadonlyMap<string, KnowledgeGraphNode>): Map<string, string> {
   const ownerOf = new Map<string, string>();
   for (const edge of edges) {
     if (!isContainmentRelation(edge.type)) continue;
@@ -115,6 +115,44 @@ function collectDirectElements(
     if (parent === child || !nodeById.has(parent) || !nodeById.has(child) || ownerOf.has(child)) continue;
     ownerOf.set(child, parent);
   }
+  return ownerOf;
+}
+
+/** Containment deeper than this is a cycle or malformed data, never a real nesting. */
+const MAX_CONTAINMENT_DEPTH = 64;
+
+/** Elements counted under the nearest capability above them. O(elements × depth). */
+function countByNearestCapability(
+  nodes: readonly KnowledgeGraphNode[],
+  ownerOf: ReadonlyMap<string, string>,
+  nodeById: ReadonlyMap<string, KnowledgeGraphNode>,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const node of nodes) {
+    if (node.kind !== "element") continue;
+    let owner = ownerOf.get(node.id);
+    for (let depth = 0; owner !== undefined && depth < MAX_CONTAINMENT_DEPTH; depth += 1) {
+      const kind = nodeById.get(owner)?.kind;
+      if (kind === "capability") {
+        counts.set(owner, (counts.get(owner) ?? 0) + 1);
+        break;
+      }
+      if (kind !== "element") break;
+      owner = ownerOf.get(owner);
+    }
+  }
+  return counts;
+}
+
+/**
+ * Elements keyed by the concept that contains them first, so a name listed under a capability is
+ * one the census counted there. O(edges + n log n).
+ */
+function collectDirectElements(
+  nodes: readonly KnowledgeGraphNode[],
+  ownerOf: ReadonlyMap<string, string>,
+  degrees: ReadonlyMap<string, number>,
+): Map<string, DomainElement[]> {
   const byOwner = new Map<string, KnowledgeGraphNode[]>();
   for (const node of nodes) {
     if (node.kind !== "element") continue;

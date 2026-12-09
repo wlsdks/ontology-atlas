@@ -103,7 +103,7 @@
     "toCheckActionCompare": "지도에서 확인",
     "toCheckActionOpenDocument": "문서 열기",
     "toCheckActionDefine": "정의 쓰기",
-    "elementsMore": "+{count}",
+    "plusCount": "+{count}",
     "legendDomains": "도메인",
     "legendCapabilities": "역량",
     "legendElements": "요소",
@@ -132,7 +132,11 @@
     "emptyAskAgent": "에이전트에게 지도 만들기 맡기기",
     "emptyCopyPrompt": "지도 만들기 지시문 복사",
     "emptyCopied": "복사했어요: 에이전트에 붙여 넣으세요",
-    "emptyBuildPrompt": "연결된 코드로 {slug}의 지도를 만들어 줘. analyze_repo_structure로 구조를 살펴보고, 보이는 도메인·역량·요소를 add_concepts와 add_relations로 추가한 다음 validate_vault를 실행해 줘."
+    "emptyBuildPrompt": "연결된 코드로 {slug}의 지도를 만들어 줘. analyze_repo_structure로 구조를 살펴보고, 보이는 도메인·역량·요소를 add_concepts와 add_relations로 추가한 다음 validate_vault를 실행해 줘.",
+    "foldedCapabilities": "역량 {count}개 더",
+    "foldedDomains": "도메인 {count}개 더",
+    "foldNote": "이 크기에서는 그릴 자리가 없어요. 하나를 고르면 보여 드려요.",
+    "driftBeyond": "{days}일"
   },
   "editor": {
     "documentTitleEdit": "프로젝트 편집 · Ontology Atlas",

@@ -103,7 +103,7 @@
     "toCheckActionCompare": "在地图上核对",
     "toCheckActionOpenDocument": "打开文档",
     "toCheckActionDefine": "写定义",
-    "elementsMore": "+{count}",
+    "plusCount": "+{count}",
     "legendDomains": "领域",
     "legendCapabilities": "能力",
     "legendElements": "元素",
@@ -132,7 +132,11 @@
     "emptyAskAgent": "让智能体构建地图",
     "emptyCopyPrompt": "复制构建地图的指令",
     "emptyCopied": "已复制：粘贴给你的智能体",
-    "emptyBuildPrompt": "根据已连接的代码构建 {slug} 的地图。先用 analyze_repo_structure 查看结构，用 add_concepts 和 add_relations 添加其中的领域、能力和元素，然后运行 validate_vault。"
+    "emptyBuildPrompt": "根据已连接的代码构建 {slug} 的地图。先用 analyze_repo_structure 查看结构，用 add_concepts 和 add_relations 添加其中的领域、能力和元素，然后运行 validate_vault。",
+    "foldedCapabilities": "另外 {count} 个能力",
+    "foldedDomains": "另外 {count} 个领域",
+    "foldNote": "此尺寸下画不下。选择一项即可查看。",
+    "driftBeyond": "{days} 天"
   },
   "editor": {
     "documentTitleEdit": "编辑项目 · Ontology Atlas",

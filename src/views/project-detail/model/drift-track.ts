@@ -24,6 +24,11 @@ export interface DriftMarks {
   codeAgo: number | null;
   /** The cited file is no longer at its path: its tick is drawn hollow at today. */
   gone: boolean;
+  /** Older than the axis reaches: the side's tick gives way to a cap at the left edge saying its days. */
+  documentBeyond: boolean;
+  codeBeyond: boolean;
+  /** The oldest beyond-the-axis day count the cap says, or null when both sides fit. */
+  beyondDays: number | null;
 }
 
 /** The two ticks of one drift row: when the document last changed, and when its code changed after it. */
@@ -41,11 +46,17 @@ export function marksFromDays(
   { documentAgo, codeAgo, gone = false }: { documentAgo: number | null; codeAgo: number | null; gone?: boolean },
   windowDays = DRIFT_WINDOW_DAYS,
 ): DriftMarks {
+  const documentBeyond = documentAgo !== null && documentAgo > windowDays;
+  const codeBeyond = codeAgo !== null && codeAgo > windowDays;
+  const beyond = [documentBeyond ? documentAgo : null, codeBeyond ? codeAgo : null].filter((days): days is number => days !== null);
   return {
     documentAgo,
     codeAgo,
     documentPercent: documentAgo === null ? null : axisPercent(documentAgo, windowDays),
     codePercent: codeAgo === null ? null : axisPercent(codeAgo, windowDays),
     gone,
+    documentBeyond,
+    codeBeyond,
+    beyondDays: beyond.length > 0 ? Math.max(...beyond) : null,
   };
 }

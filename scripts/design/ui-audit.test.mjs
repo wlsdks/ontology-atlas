@@ -62,6 +62,9 @@ test("regularityFindings flags same-class same-row siblings whose heights differ
 test("regularityFindings skips the children of a parent that names why their heights differ", () => {
   const item = (top, height) => ({ selector: "div.cell", classes: "DIV:cell", top, height, unequalReason: "area encodes concept count" });
   assert.deepEqual(regularityFindings([[item(0, 30), item(0, 50), item(0, 70)]]), []);
+  // The same classes under a parent that names no reason still flag.
+  const plain = (top, height) => ({ selector: "div.cell", classes: "DIV:cell", top, height });
+  assert.equal(regularityFindings([[item(0, 30), item(0, 50), item(0, 70)], [plain(0, 30), plain(0, 50), plain(0, 70)]]).length, 1);
 });
 
 test("selectorPath keeps the element and at most three ancestors", () => {

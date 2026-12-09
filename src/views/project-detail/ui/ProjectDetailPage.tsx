@@ -294,6 +294,12 @@ export function ProjectDetailPage({
 
   const vaultDocs = useVaultDocs();
   const vaultManifest = useVaultManifest();
+  // A new array identity would lay the whole map out again on every render.
+  const projectSlug = project?.slug ?? null;
+  const domainComposition = useMemo(
+    () => (projectSlug === null ? null : buildProjectDomainComposition(insightNodeList ?? [], insight?.edges ?? [], projectSlug)),
+    [insightNodeList, insight?.edges, projectSlug],
+  );
 
   if (!slug) {
     return (
@@ -329,9 +335,9 @@ export function ProjectDetailPage({
   function renderProject(project: Project, { evidence, recentChanges, review, conceptFacts }: ProjectNowFacts) {
     const projectDoc = findProjectDocInList(vaultDocs, project.slug);
     const metrics = buildProjectOntologyMetrics(insightNodes, insightEdges, project.slug);
-    const domainComposition = buildProjectDomainComposition(insightNodes, insightEdges, project.slug);
+    const composition = domainComposition ?? buildProjectDomainComposition(insightNodes, insightEdges, project.slug);
     const domainsOverlap =
-      domainComposition.domains.reduce((sum, row) => sum + row.total, 0) > metrics.capabilities + metrics.elements;
+      composition.domains.reduce((sum, row) => sum + row.total, 0) > metrics.capabilities + metrics.elements;
     // Sources and wiki pages are the folder's; nothing ties a file to one project.
     const hasLibrary = (vaultManifest?.sources?.length ?? 0) + countWikiPages(vaultDocs) > 0;
     const projectCapabilities = insightNodes.filter((node) => node.kind === "capability" && isProjectConcept(node, project.slug));
@@ -344,7 +350,7 @@ export function ProjectDetailPage({
       ? new Set(projectCapabilities.filter((node) => evidence.states.get(node.id) === "stale").map((node) => node.id))
       : NO_IDS;
     const domainNameById = new Map<string, string>();
-    for (const domain of domainComposition.domains) {
+    for (const domain of composition.domains) {
       domainNameById.set(domain.id, domain.title);
       for (const capability of domain.capabilities) if (!domainNameById.has(capability.id)) domainNameById.set(capability.id, domain.title);
     }
@@ -414,7 +420,7 @@ export function ProjectDetailPage({
         address: projectDetailAddress(connected.slug),
       })),
     ];
-    const noDomains = !insightPending && domainComposition.domains.length === 0;
+    const noDomains = !insightPending && composition.domains.length === 0;
 
     return (
       <ProjectDetailShell
@@ -508,7 +514,7 @@ export function ProjectDetailPage({
           </div>
         ) : (
           <ProjectOverviewBody
-            domains={domainComposition.domains}
+            domains={composition.domains}
             marks={{ staleIds, changedIds: changed.changedIds }}
             toCheck={toCheck}
             availability={evidenceAvailability}

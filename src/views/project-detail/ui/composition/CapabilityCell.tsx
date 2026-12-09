@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import type { CellLayout } from "../../model/composition-layout";
+import { RecentRing } from "./RecentRing";
 import { StaleFold } from "./StaleFold";
 
 const LINE_CLAMP = ["line-clamp-1", "line-clamp-2", "line-clamp-3"] as const;
@@ -22,8 +23,8 @@ export interface CellState {
 
 /**
  * One capability drawn at its share of the domain: its name, then its elements as names or one mark
- * each, never both. Its glyph strokes in the recent ink when it changed, and a corner fold marks code
- * that changed after its document. Pressing it selects it; the map link lives in the inspector.
+ * each, never both. A dashed teal ring round its glyph marks a recent change, and a corner fold marks
+ * code that changed after its document. The full name is its tooltip whenever the cell cuts it. Pressing it selects it; the map link lives in the inspector.
  */
 export const CapabilityCell = forwardRef<
   HTMLButtonElement,
@@ -40,7 +41,7 @@ export const CapabilityCell = forwardRef<
   }
 >(function CapabilityCell({ layout, origin, state, tabIndex, onSelect, onKeyDown, onPointerEnter, onPointerLeave, onFocus }, ref) {
   const t = useTranslations("projectPages.detail");
-  const { cell, box, size, stacked, titleLines, nowrap, elements, elementsShown, moreCount } = layout;
+  const { cell, box, size, stacked, titleLines, nowrap, truncated, elements, elementsShown, moreCount } = layout;
   const loose = cell.capabilityId === null;
   const label = [
     loose ? null : cell.title,
@@ -64,7 +65,7 @@ export const CapabilityCell = forwardRef<
       data-linked={state.linked ? "true" : undefined}
       aria-label={label}
       aria-pressed={state.selected}
-      title={nowrap || titleLines === 1 ? cell.title : undefined}
+      title={truncated ? cell.title : undefined}
       onClick={onSelect}
       onKeyDown={onKeyDown}
       onPointerEnter={onPointerEnter}
@@ -72,7 +73,7 @@ export const CapabilityCell = forwardRef<
       onFocus={onFocus}
       style={{ left: box.x - origin.x, top: box.y - origin.y, width: box.width, height: box.height }}
       className={cn(
-        "absolute flex flex-col items-stretch overflow-hidden rounded-chip border px-2 py-[7px] text-left",
+        "absolute flex flex-col items-stretch overflow-hidden rounded-chip border px-2 py-[0.4375rem] text-left",
         "transition-[opacity,background-color,border-color] duration-[var(--motion-base)]",
         "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
         state.selected
@@ -85,12 +86,9 @@ export const CapabilityCell = forwardRef<
     >
       <span className={cn("flex min-w-0", stacked ? "flex-col gap-1" : "items-start gap-1.5", size === "body" ? "text-body leading-body" : "text-label leading-label")}>
         {loose ? null : (
-          <OntologyMapKindGlyph
-            kind="capability"
-            size={size === "body" ? 12 : 11}
-            tone={state.recent ? "recent" : undefined}
-            className={cn("shrink-0", size === "body" ? "mt-1" : "mt-[3px]")}
-          />
+          <RecentRing on={state.recent} className={cn("self-start", size === "body" ? "mt-1" : "mt-[3px]")}>
+            <OntologyMapKindGlyph kind="capability" size={size === "body" ? 12 : 11} tone={state.recent ? "recent" : undefined} />
+          </RecentRing>
         )}
         <span
           className={cn(
@@ -132,7 +130,7 @@ export const CapabilityCell = forwardRef<
           ))}
           {moreCount > 0 ? (
             <span className="font-mono text-caption leading-caption tabular-nums text-[color:var(--color-text-quaternary)]">
-              {t("elementsMore", { count: moreCount })}
+              {t("plusCount", { count: moreCount })}
             </span>
           ) : null}
         </span>

@@ -219,18 +219,15 @@ export function baseProject() {
 }
 
 /** The one render harness: hand-written copies missed a new provider. */
-export function renderPage(
-  overrides: {
-    related?: ReturnType<typeof baseProject>[];
-    project?: Partial<React.ComponentProps<typeof ProjectDetailPage>["initialProject"]>;
-  } = {},
-) {
+type PageOverrides = {
+  related?: ReturnType<typeof baseProject>[];
+  project?: Partial<React.ComponentProps<typeof ProjectDetailPage>["initialProject"]>;
+};
+
+/** The page as `renderPage` mounts it, for a `rerender` after the mocks change. */
+export function pageElement(overrides: PageOverrides = {}) {
   const project = { ...baseProject(), ...overrides.project };
-  // The static source lists the project too, or the page settles to not-found after a press.
-  if (hoistedMocks.projectsMode === "static" && hoistedMocks.projects.length === 0) {
-    hoistedMocks.projects = [project as ReturnType<typeof baseProject>, ...(overrides.related ?? [])];
-  }
-  return render(
+  return (
     // The read-only line's folder door reads vault context.
     <IntlProvider locale="en" messages={enMessages}>
       <LocalVaultProvider>
@@ -240,8 +237,17 @@ export function renderPage(
         initialRelated={overrides.related ?? []}
       />
       </LocalVaultProvider>
-    </IntlProvider>,
+    </IntlProvider>
   );
+}
+
+export function renderPage(overrides: PageOverrides = {}) {
+  const project = { ...baseProject(), ...overrides.project };
+  // The static source lists the project too, or the page settles to not-found after a press.
+  if (hoistedMocks.projectsMode === "static" && hoistedMocks.projects.length === 0) {
+    hoistedMocks.projects = [project as ReturnType<typeof baseProject>, ...(overrides.related ?? [])];
+  }
+  return render(pageElement(overrides));
 }
 
 export function openMoreMenu() {

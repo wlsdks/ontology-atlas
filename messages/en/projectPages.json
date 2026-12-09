@@ -103,7 +103,7 @@
     "toCheckActionCompare": "Check on the map",
     "toCheckActionOpenDocument": "Open the document",
     "toCheckActionDefine": "Write a definition",
-    "elementsMore": "+{count}",
+    "plusCount": "+{count}",
     "legendDomains": "Domains",
     "legendCapabilities": "Capabilities",
     "legendElements": "Elements",
@@ -132,7 +132,11 @@
     "emptyAskAgent": "Ask an agent to build the map",
     "emptyCopyPrompt": "Copy map-building instructions",
     "emptyCopied": "Copied: paste it into your agent",
-    "emptyBuildPrompt": "Build the map of {slug} from its connected code. Survey it with analyze_repo_structure, add the domains, capabilities and elements it shows with add_concepts and add_relations, then run validate_vault."
+    "emptyBuildPrompt": "Build the map of {slug} from its connected code. Survey it with analyze_repo_structure, add the domains, capabilities and elements it shows with add_concepts and add_relations, then run validate_vault.",
+    "foldedCapabilities": "{count, plural, one {# more capability} other {# more capabilities}}",
+    "foldedDomains": "{count, plural, one {# more domain} other {# more domains}}",
+    "foldNote": "Too small to draw at this size. Choose one to see it.",
+    "driftBeyond": "{days}d"
   },
   "editor": {
     "documentTitleEdit": "Edit project · Ontology Atlas",

@@ -29,9 +29,11 @@ async function treemapGeometry(page: Page) {
     const treemap = document.querySelector('[data-testid="project-detail-treemap"]')!;
     return {
       treemap: rect(treemap),
-      blocks: [...treemap.querySelectorAll('[data-testid="project-detail-domain-block"]')].map((block) => ({
+      // A "+N domains" block tiles the map like a domain; a "+N" cell sits among the cells.
+      blocks: [...treemap.querySelectorAll('[data-testid="project-detail-domain-block"], [data-testid="project-detail-fold-domains"]')].map((block) => ({
         ...rect(block),
-        cells: [...block.querySelectorAll('[data-testid="project-detail-capability-cell"]')].map(rect),
+        header: block.querySelector("header") ? rect(block.querySelector("header")!) : null,
+        cells: [...block.querySelectorAll('[data-testid="project-detail-capability-cell"], [data-testid="project-detail-fold-cell"]')].map(rect),
       })),
     };
   });
@@ -73,6 +75,24 @@ test.describe("the composition map fills its column", () => {
       }
     });
   }
+
+  test("at the larger text size every header clears its first row and every cell keeps the floor at 1440x900", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("atlas.appearance.text-size", "larger"));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openProjectPage(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.textSize)).toBe("larger");
+    const g = await treemapGeometry(page);
+    // The cell floor is 64x40 CSS px at 16px rem; at 125% it is 80x50.
+    const floor = { width: 80, height: 50 };
+    for (const block of g.blocks) {
+      if (!block.header) continue;
+      for (const cell of block.cells) {
+        expect(cell.top, "a cell starts under its domain's header").toBeGreaterThanOrEqual(block.header.bottom - EDGE_TOLERANCE_PX);
+        expect(cell.right - cell.left).toBeGreaterThanOrEqual(floor.width - EDGE_TOLERANCE_PX);
+        expect(cell.bottom - cell.top).toBeGreaterThanOrEqual(floor.height - EDGE_TOLERANCE_PX);
+      }
+    }
+  });
 
   test("fits a phone-width window with no horizontal scroll", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

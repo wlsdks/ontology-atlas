@@ -11,7 +11,7 @@ import { AXIS_ROW_CLASS, SectionHeader, TICK_RECENT, TRACK_ROW_CLASS, Tick, Trac
 
 /**
  * What changed in the recent lens's window, one teal dot per concept on a shared time axis; the
- * same concepts wear the teal outline in the map beside it.
+ * same capabilities wear the dashed teal ring round their glyph in the map beside it.
  */
 export function ChangedDots({
   changed,

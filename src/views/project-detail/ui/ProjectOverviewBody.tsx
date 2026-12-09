@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import type { VaultDoc } from "@/entities/docs-vault";
@@ -9,12 +9,14 @@ import { cn } from "@/shared/lib/cn";
 import type { DomainCompositionRow } from "../model/domain-composition";
 import type { ProjectToCheck } from "../model/project-to-check";
 import type { ProjectChanged } from "../model/project-changed";
-import { compositionCells } from "../model/composition-layout";
+import { compositionCells, compositionMetrics, FOLDED_DOMAINS_ID, layoutComposition, slotOf, type BlockLayout } from "../model/composition-layout";
 import { driftMarks, marksFromDays, type DriftMarks } from "../model/drift-track";
 import { CompositionTreemap, type CompositionMarks } from "./composition/CompositionTreemap";
 import { DriftList } from "./now/DriftList";
 import { ChangedDots } from "./now/ChangedDots";
 import { CapabilityInspector } from "./now/CapabilityInspector";
+import { FoldInspector, type FoldedGroup } from "./now/FoldInspector";
+import { useCompositionFrame, useNameMeasure, useRemScale } from "./composition/use-composition-frame";
 
 /** Window heights at which the side lists show more rows. */
 const TALL_QUERY = "(min-height: 880px)";
@@ -28,6 +30,22 @@ function LeavingInert({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+/** A fold the layout draws, as the inspector lists it; null when `id` names no drawn fold. */
+function foldOf(layout: readonly BlockLayout[], id: string): { count: number; crumb: string | null; groups: FoldedGroup[]; domainCount: number } | null {
+  for (const block of layout) {
+    if (block.kind === "folded-domains") {
+      if (block.id !== id) continue;
+      const groups = block.domains.map((domain) => ({ domainId: domain.id, domainTitle: domain.title, cells: compositionCells(domain, "") }));
+      return { count: block.domains.length, crumb: null, groups, domainCount: block.domains.length };
+    }
+    const folded = block.cells.find((slot) => slot.kind === "folded" && slot.id === id);
+    if (folded?.kind === "folded") {
+      return { count: folded.cells.length, crumb: block.domain.title, groups: [{ domainId: block.domain.id, domainTitle: block.domain.title, cells: folded.cells }], domainCount: 0 };
+    }
+  }
+  return null;
 }
 
 function pathOf(docs: readonly VaultDoc[], docSlug: string | null): string | null {
@@ -75,8 +93,23 @@ export function ProjectOverviewBody({
   const driftSlots = tallest ? 9 : tall ? 6 : 3;
   const changedSlots = tall ? 8 : 4;
 
+  const frameRef = useRef<HTMLDivElement>(null);
+  const frame = useCompositionFrame(frameRef);
+  const measure = useNameMeasure();
+  const remScale = useRemScale();
+  const layout = useMemo(
+    () => layoutComposition(domains, frame, measure, noCapabilityTitle, compositionMetrics(remScale)),
+    [domains, frame, measure, noCapabilityTitle, remScale],
+  );
+
   const selectedDomain = selectedId ? domains.find((domain) => compositionCells(domain, noCapabilityTitle).some((cell) => cell.id === selectedId)) : undefined;
   const selectedCell = selectedDomain ? compositionCells(selectedDomain, noCapabilityTitle).find((cell) => cell.id === selectedId) : undefined;
+  const selectedFold = selectedId && !selectedCell ? foldOf(layout, selectedId) : null;
+  const selectedSlot = selectedId ? slotOf(layout, selectedId) : null;
+  const selectionShown = selectedCell !== undefined || selectedFold !== null;
+
+  // A selection whose concept left the vault, or whose fold a resize undid, is cleared as it is seen.
+  if (selectedId !== null && !selectionShown) setSelectedId(null);
 
   useEffect(() => {
     if (selectedId === null) return;
@@ -118,9 +151,12 @@ export function ProjectOverviewBody({
           {t("compositionHeading")}
         </h2>
         <CompositionTreemap
-          domains={domains}
+          layout={layout}
+          frameRef={frameRef}
+          height={frame.height}
           marks={marks}
           selectedId={selectedId}
+          selectedSlot={selectedSlot}
           onSelect={(id) => {
             setSelectedId(id);
             setHighlightedElementId(null);
@@ -155,10 +191,33 @@ export function ProjectOverviewBody({
                 />
               </LeavingInert>
             </motion.div>
+          ) : selectedFold && selectedId ? (
+            <motion.div
+              key={selectedId}
+              className="min-w-0 @max-[71rem]/project-page:col-span-2"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: EXIT_TRANSITION }}
+              transition={MOTION.base}
+            >
+              <LeavingInert>
+                <FoldInspector
+                  title={selectedId === FOLDED_DOMAINS_ID ? t("foldedDomains", { count: selectedFold.domainCount }) : t("foldedCapabilities", { count: selectedFold.count })}
+                  crumb={selectedFold.crumb}
+                  groups={selectedFold.groups}
+                  recentIds={marks.changedIds}
+                  onSelectCell={(cellId) => {
+                    setSelectedId(cellId);
+                    setHighlightedElementId(null);
+                  }}
+                  onClose={() => setSelectedId(null)}
+                />
+              </LeavingInert>
+            </motion.div>
           ) : null}
         </AnimatePresence>
-        <div className={cn("min-w-0", selectedCell && "@max-[71rem]/project-page:col-span-2")}>{driftList}</div>
-        {selectedCell ? null : (
+        <div className={cn("min-w-0", selectionShown && "@max-[71rem]/project-page:col-span-2")}>{driftList}</div>
+        {selectionShown ? null : (
           <ChangedDots
             changed={changed}
             windowDays={windowDays}

@@ -1,15 +1,15 @@
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { type CSSProperties, type KeyboardEvent, type RefObject, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
-import type { DomainCompositionRow } from "../../model/domain-composition";
-import { layoutComposition } from "../../model/composition-layout";
+import type { BlockLayout } from "../../model/composition-layout";
 import { CapabilityCell } from "./CapabilityCell";
+import { FoldedSlot } from "./FoldedSlot";
+import { RecentRing } from "./RecentRing";
 import { StaleFold } from "./StaleFold";
-import { useCompositionFrame, useNameMeasure } from "./use-composition-frame";
 
 /** Read by `pnpm ui:audit`: cells and blocks differ in height on purpose. */
-const UNEQUAL_BY_DESIGN = "area encodes concept count";
+export const UNEQUAL_BY_DESIGN = "area encodes concept count";
 
 export interface CompositionMarks {
   /** Empty unless the walk was measured, so unknown never draws as stale. */
@@ -17,42 +17,56 @@ export interface CompositionMarks {
   changedIds: ReadonlySet<string>;
 }
 
+/** The drawn slot a selection lives in, and its domain (null for the folded domains). */
+export interface SelectedSlot {
+  slotId: string;
+  domainId: string | null;
+}
+
+const slotIdsOf = (block: BlockLayout) => (block.kind === "folded-domains" ? [block.id] : block.cells.map((slot) => (slot.kind === "cell" ? slot.cell.id : slot.id)));
+
 /**
  * The project's map in miniature: each domain a block whose area is its concept count, its
- * capabilities cells laid the same way inside it. A roving tab stop walks the cells in reading
- * order; Enter selects, Escape clears.
+ * capabilities cells laid the same way inside it, and what is too small to draw folded into one
+ * "+N". A roving tab stop walks every drawn slot in reading order; Enter selects, Escape clears.
  */
 export function CompositionTreemap({
-  domains,
+  layout,
+  frameRef,
+  height,
   marks,
   selectedId,
+  selectedSlot,
   onSelect,
   linkedId,
   onLink,
   highlightedElementId,
 }: {
-  domains: readonly DomainCompositionRow[];
+  layout: readonly BlockLayout[];
+  frameRef: RefObject<HTMLDivElement | null>;
+  height: number;
   marks: CompositionMarks;
   selectedId: string | null;
-  onSelect: (cellId: string | null) => void;
+  selectedSlot: SelectedSlot | null;
+  onSelect: (slotId: string | null) => void;
   linkedId: string | null;
   onLink: (conceptId: string | null) => void;
   highlightedElementId: string | null;
 }) {
   const t = useTranslations("projectPages.detail");
-  const frameRef = useRef<HTMLDivElement>(null);
-  const frame = useCompositionFrame(frameRef);
-  const measure = useNameMeasure();
-  const looseTitle = t("noCapability");
-  const layout = useMemo(() => layoutComposition(domains, frame, measure, looseTitle), [domains, frame, measure, looseTitle]);
-  const cellOrder = useMemo(() => layout.flatMap((block) => block.cells.map((cell) => cell.cell.id)), [layout]);
+  const cellOrder = layout.flatMap(slotIdsOf);
   const cellRefs = useRef(new Map<string, HTMLButtonElement>());
   const [focusId, setFocusId] = useState<string | null>(null);
-  const tabStop = focusId !== null && cellOrder.includes(focusId) ? focusId : (selectedId ?? cellOrder[0] ?? null);
-  const selectedDomainId = selectedId ? layout.find((block) => block.cells.some((cell) => cell.cell.id === selectedId))?.domain.id : undefined;
+  // A slot that left the layout (a resize folded it) hands the stop on, so the map keeps one.
+  const tabStop = [focusId, selectedSlot?.slotId].find((id) => id != null && cellOrder.includes(id)) ?? cellOrder[0] ?? null;
+  const selectedSlotId = selectedSlot?.slotId ?? null;
+  const register = (id: string) => (node: HTMLButtonElement | null) => {
+    if (node) cellRefs.current.set(id, node);
+    else cellRefs.current.delete(id);
+  };
 
-  const moveFocus = (event: KeyboardEvent<HTMLButtonElement>, cellId: string) => {
-    const index = cellOrder.indexOf(cellId);
+  const moveFocus = (event: KeyboardEvent<HTMLButtonElement>, slotId: string) => {
+    const index = cellOrder.indexOf(slotId);
     const next =
       event.key === "ArrowRight" || event.key === "ArrowDown" ? index + 1
         : event.key === "ArrowLeft" || event.key === "ArrowUp" ? index - 1
@@ -70,6 +84,13 @@ export function CompositionTreemap({
     setFocusId(target);
     cellRefs.current.get(target)?.focus();
   };
+  const slotProps = (slotId: string) => ({
+    ref: register(slotId),
+    tabIndex: tabStop === slotId ? 0 : -1,
+    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => moveFocus(event, slotId),
+    onFocus: () => setFocusId(slotId),
+    onSelect: () => onSelect(selectedSlotId === slotId && selectedId === slotId ? null : slotId),
+  });
 
   return (
     <div
@@ -77,13 +98,28 @@ export function CompositionTreemap({
       data-testid="project-detail-treemap"
       data-ui-audit-unequal={UNEQUAL_BY_DESIGN}
       className="relative min-w-0"
-      style={{ height: frame.height }}
+      style={{ height }}
     >
       {layout.map((block, order) => {
-        const recentCount =
-          block.domain.capabilities.filter((capability) => marks.changedIds.has(capability.id)).length + (marks.changedIds.has(block.domain.id) ? 1 : 0);
+        const arrival = { "--motion-stagger-index": order } as CSSProperties;
+        if (block.kind === "folded-domains") {
+          return (
+            <FoldedSlot
+              key={block.id}
+              {...slotProps(block.id)}
+              variant="domains"
+              count={block.domains.length}
+              names={block.domains.map((domain) => domain.title)}
+              box={block.box}
+              origin={{ x: 0, y: 0 }}
+              selected={selectedSlotId === block.id}
+              dimmed={selectedSlotId !== null && selectedSlotId !== block.id}
+            />
+          );
+        }
+        const recentCount = block.domain.capabilities.filter((capability) => marks.changedIds.has(capability.id)).length;
         const staleCount = block.domain.capabilities.filter((capability) => marks.staleIds.has(capability.id)).length;
-        const steppedBack = selectedDomainId !== undefined && selectedDomainId !== block.domain.id;
+        const steppedBack = selectedSlot != null && selectedSlot.domainId !== block.domain.id;
         return (
           <section
             key={block.domain.id}
@@ -98,10 +134,12 @@ export function CompositionTreemap({
               "transition-opacity duration-[var(--motion-base)]",
               steppedBack && "opacity-60",
             )}
-            style={{ left: block.box.x, top: block.box.y, width: block.box.width, height: block.box.height, "--motion-stagger-index": order } as CSSProperties}
+            style={{ left: block.box.x, top: block.box.y, width: block.box.width, height: block.box.height, ...arrival }}
           >
             <header className="absolute inset-x-0 top-0 flex h-8 min-w-0 items-center gap-[7px] px-2.5 text-body leading-body">
-              <OntologyMapKindGlyph kind="domain" size={14} tone={marks.changedIds.has(block.domain.id) ? "recent" : undefined} />
+              <RecentRing on={marks.changedIds.has(block.domain.id)}>
+                <OntologyMapKindGlyph kind="domain" size={14} tone={marks.changedIds.has(block.domain.id) ? "recent" : undefined} />
+              </RecentRing>
               <h3 title={block.domain.definition ?? block.domain.title} className="min-w-0 truncate font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
                 {block.domain.title}
               </h3>
@@ -124,31 +162,44 @@ export function CompositionTreemap({
                 </span>
               ) : null}
             </header>
-            {block.cells.map((cellLayout) => {
-              const { cell } = cellLayout;
+            {block.cells.map((slot) => {
+              if (slot.kind === "folded") {
+                return (
+                  <FoldedSlot
+                    key={slot.id}
+                    {...slotProps(slot.id)}
+                    variant="cells"
+                    count={slot.cells.length}
+                    names={slot.cells.map((hidden) => hidden.title)}
+                    box={slot.box}
+                    origin={block.box}
+                    selected={selectedSlotId === slot.id}
+                    dimmed={selectedSlotId !== null && selectedSlotId !== slot.id}
+                  />
+                );
+              }
+              const { cell } = slot;
               const conceptId = cell.capabilityId;
+              const { ref, tabIndex, onKeyDown, onFocus, onSelect: select } = slotProps(cell.id);
               return (
                 <CapabilityCell
                   key={cell.id}
-                  ref={(node) => {
-                    if (node) cellRefs.current.set(cell.id, node);
-                    else cellRefs.current.delete(cell.id);
-                  }}
-                  layout={cellLayout}
+                  ref={ref}
+                  layout={slot}
                   origin={block.box}
-                  tabIndex={tabStop === cell.id ? 0 : -1}
+                  tabIndex={tabIndex}
                   state={{
                     recent: conceptId !== null && marks.changedIds.has(conceptId),
                     stale: conceptId !== null && marks.staleIds.has(conceptId),
-                    selected: selectedId === cell.id,
-                    dimmed: selectedId !== null && selectedId !== cell.id,
+                    selected: selectedSlotId === cell.id,
+                    dimmed: selectedSlotId !== null && selectedSlotId !== cell.id,
                     linked: linkedId !== null && (linkedId === conceptId || cell.elements.some((element) => element.id === linkedId)),
                     recentElementIds: marks.changedIds,
-                    highlightedElementId: selectedId === cell.id ? highlightedElementId : null,
+                    highlightedElementId: selectedSlotId === cell.id ? highlightedElementId : null,
                   }}
-                  onSelect={() => onSelect(selectedId === cell.id ? null : cell.id)}
-                  onKeyDown={(event) => moveFocus(event, cell.id)}
-                  onFocus={() => setFocusId(cell.id)}
+                  onSelect={select}
+                  onKeyDown={onKeyDown}
+                  onFocus={onFocus}
                   onPointerEnter={() => onLink(conceptId)}
                   onPointerLeave={() => onLink(null)}
                 />
