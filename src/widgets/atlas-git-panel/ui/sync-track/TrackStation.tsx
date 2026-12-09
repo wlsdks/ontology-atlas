@@ -51,7 +51,8 @@ export function TrackStation({
       data-testid={`git-track-station-${station.id}`}
       data-zero={station.zero ? "true" : undefined}
       aria-label={accessibleName}
-      aria-controls={controls}
+      // The timeline draws a station's section only while it holds rows.
+      aria-controls={station.count ? controls : undefined}
       aria-current={current ? "true" : undefined}
       onClick={onPress}
       className={cn(
