@@ -210,6 +210,12 @@ test("seats every legend key of the product's own map at 1040 clear of the camer
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1040, height: 720 });
   const vault = dogfoodEvidenceVault();
+  // The widest legend needs a stale key. A shallow CI checkout gives every file one commit time, so
+  // no concept reads stale there; code changed after every document makes the stale key certain.
+  const afterEveryDocument = new Date().toISOString();
+  for (const [changedPath, change] of Object.entries(vault.changes)) {
+    if (change.exists && !changedPath.endsWith(".md")) change.lastChangedAt = afterEveryDocument;
+  }
   await installDesktopRailRuntime(page, vault.files, undefined, { replaceFixture: true, gitPathChanges: vault.changes });
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off");
   const legend = page.getByTestId("map-legend");
