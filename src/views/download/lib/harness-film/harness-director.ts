@@ -286,8 +286,8 @@ export function createHarnessDirector(host: DirectorHost): Director {
       grid: local(gridNode),
       problem: problem ? { node: problem, box: local(problem) } : null,
       pane1: { box: local(pane1), sign: pane1.textContent + (pane1.querySelector('[aria-selected="true"]')?.getAttribute('data-option-key') ?? ''), scroll: pane1.scrollTop },
-      pane2: { box: local(pane2), subject: categoryOf(pane1), scroll: pane2.scrollTop },
-      pane3: { box: local(pane3), subject: pane3.querySelector('[data-harness-item]')?.getAttribute('data-harness-item') ?? '', scroll: pane3.scrollTop },
+      pane2: { box: local(pane2), subject: categoryOf(pane1), scroll: pane2.scrollTop, text: pane2.textContent },
+      pane3: { box: local(pane3), subject: pane3.querySelector('[data-harness-item]')?.getAttribute('data-harness-item') ?? '', scroll: pane3.scrollTop, text: pane3.textContent },
       rows: new Map([...pane2.querySelectorAll<HTMLElement>('[data-option-key]')].map((row) => [row.dataset.optionKey!, { node: row, box: local(row) }])),
     };
     /*
@@ -355,16 +355,29 @@ export function createHarnessDirector(host: DirectorHost): Director {
         if (opacity !== was.opacity) animate(item, [{ opacity: was.opacity }, { opacity }], T, MOVE, EASE);
       }
     }
+    /*
+     * A filter can shorten the strip, and the list and detail below it close up: each slides from
+     * where it stood, so its old copy and the new pane stay in register while one dissolves off the other.
+     */
+    for (const [pane, was] of [[pane2, before.pane2.box], [pane3, before.pane3.box]] as const) {
+      const ry = moved(was).y - local(pane).y;
+      if (Math.abs(ry) > 0.5) animate(pane, [{ transform: `translateY(${ry}px)` }, { transform: 'none' }], T, MOVE, EASE);
+    }
     if (after.pane3 !== before.pane3.subject) crossFade(old3, pane3, moved(before.pane3.box), before.pane3.scroll, T);
+    else if (pane3.textContent !== before.pane3.text) crossFade(old3, pane3, moved(before.pane3.box), before.pane3.scroll, T);
     if (after.pane2 !== before.pane2.subject) {
       crossFade(old2, pane2, moved(before.pane2.box), before.pane2.scroll, T);
     } else {
+      /*
+       * Same category, other words: a filter recounts the heading and drops a tool from each row, so
+       * every row changes height. The old list covers the new one and fades as it rises in; two lists
+       * dissolving through each other would print each name twice, a line apart.
+       */
+      if (pane2.textContent !== before.pane2.text) crossFade(old2, pane2, moved(before.pane2.box), before.pane2.scroll, T);
       const paneNow = local(pane2);
       const paneThen = before.pane2.box;
-      const seen = new Set<string>();
       for (const row of pane2.querySelectorAll<HTMLElement>('[data-option-key]')) {
         const key = row.dataset.optionKey!;
-        seen.add(key);
         const was = before.rows.get(key);
         if (!was) {
           animate(row, [{ opacity: 0 }, { opacity: 1 }], T + CROSS_OUT, CROSS_IN, EASE);
@@ -374,7 +387,6 @@ export function createHarnessDirector(host: DirectorHost): Director {
         const ry = was.box.y - paneThen.y - (now.y - paneNow.y);
         if (Math.abs(ry) > 0.5) animate(row, [{ transform: `translateY(${ry}px)` }, { transform: 'none' }], T, MOVE, EASE);
       }
-      for (const [key, was] of before.rows) if (!seen.has(key)) fadeOutClone(was.node, moved(was.box), T);
     }
   }
 
@@ -548,7 +560,11 @@ export function createHarnessDirector(host: DirectorHost): Director {
             const detail = pick<HTMLElement>(root, '[data-testid="harness-item-detail"]');
             const head = detail?.firstElementChild as HTMLElement | null;
             const facts = detail?.querySelector<HTMLElement>(':scope > dl');
-            if (detail?.parentElement && head && facts) lift([head, facts], detail.parentElement, tone, T, drop, latest);
+            /* The line between them goes up too: the card stacks what it lifts, and a gap would close. */
+            const between = detail?.querySelector<HTMLElement>(':scope > [data-harness-consequence]');
+            const sources = [head, between, facts].filter((node): node is HTMLElement => Boolean(node));
+            /* The detail's own column spaces the copies as the page spaces the originals. */
+            if (detail && head && facts) lift(sources, detail, tone, T, drop, latest);
           } else {
             const diff = pick<HTMLElement>(root, '[data-testid="harness-drift-diff"]');
             const container = diff?.closest<HTMLElement>('[data-harness-item]')?.parentElement;
