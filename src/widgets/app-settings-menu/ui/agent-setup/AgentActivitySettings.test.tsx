@@ -76,7 +76,22 @@ describe('AgentActivitySettings, when Atlas is in the background', () => {
     renderSettings();
     fireEvent.click(screen.getByTestId('app-settings-attention-test-send'));
     expect(await screen.findByTestId('app-settings-attention-test-status')).toHaveTextContent(/^Sent\./);
-    expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', expect.objectContaining({ title: 'Atlas can reach you' }));
+    expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', {
+      title: 'Atlas can reach you',
+      body: 'This is how Atlas tells you an agent needs you.',
+    });
+    expect(tauri.invoke).toHaveBeenCalledWith('attention_request', expect.anything());
+  });
+
+  it('sends no banner when this copy of Atlas cannot, and still asks for the icon', async () => {
+    desktop({ platform: 'windows', notifications: 'unavailable' });
+    renderSettings();
+    await within(row('attention-system-notification')).findByText(/cannot send system notifications/);
+    fireEvent.click(screen.getByTestId('app-settings-attention-test-send'));
+    await vi.waitFor(() => expect(screen.getByTestId('app-settings-attention-test-status')).not.toBeEmptyDOMElement());
+    const commands = tauri.invoke.mock.calls.map(([command]) => command);
+    expect(commands).toContain('attention_request');
+    expect(commands).not.toContain('attention_notify');
   });
 
   it('reports a refused test without throwing', async () => {
@@ -92,6 +107,7 @@ describe('AgentActivitySettings, when Atlas is in the background', () => {
     desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
     fireEvent.click(within(row('attention-finished')).getByRole('radio', { name: 'Off' }));
+    expect(window.localStorage.getItem('atlas.agentAttention.finished')).toBe('off');
     fireEvent.click(screen.getByTestId('app-settings-agent-attention-reset'));
     expect(within(row('attention-finished')).getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.queryByTestId('app-settings-agent-attention-reset')).toBeNull();

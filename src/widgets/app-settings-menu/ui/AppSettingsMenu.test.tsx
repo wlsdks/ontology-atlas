@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
+import { Dialog } from '@/shared/ui/surfaces/dialog';
 import { AppSettingsMenu } from './AppSettingsMenu';
 
 /**
@@ -433,6 +434,28 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     fireEvent.mouseUp(overlay);
     fireEvent.click(overlay);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  /* A pane's dialog (Clear all concepts, the meaning-search model) portals to body above the sheet. */
+  it("a press on a pane's own dialog or its scrim keeps the sheet open; a press elsewhere closes it", async () => {
+    openSheet(
+      <>
+        <AppSettingsMenu mode="no-folder" />
+        <Dialog open onClose={() => {}} aria-label="Pane dialog" testId="pane-dialog">
+          <button type="button">Cancel</button>
+        </Dialog>
+      </>,
+    );
+    const trigger = screen.getByTestId('app-settings-trigger');
+    const dialog = await screen.findByTestId('pane-dialog');
+
+    fireEvent.mouseDown(dialog);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseDown(dialog.parentElement!);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.mouseDown(document.body);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
   // The guide's autostart guard reads this marker, or a guide would open over settings.

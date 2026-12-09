@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
+import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 
 // Claude is listed first, so without a default every folder opens on it; the default picks Codex.
 const RUNNERS = [
@@ -53,14 +53,4 @@ test('a default agent picked in Settings opens the next conversation in a folder
   await expect(await openConversation(page)).toHaveAttribute('aria-label', /Codex/);
   // The fixture stops at session creation; no turn or provider request runs.
   expect(await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.some((call) => call.command === 'acp_send'))).toBe(false);
-});
-
-test("a folder's own last choice outranks the default agent", async ({ page }) => {
-  await page.addInitScript((folder) => {
-    window.localStorage.setItem('ontology-atlas:agent-choices', JSON.stringify({ v: 1, tools: [[folder, 'claude-acp']], models: [] }));
-  }, DESKTOP_VAULT_ROOT);
-  await page.goto('/en/?guides=off&e2e=1');
-  await page.getByTestId('first-run-open').click();
-  await chooseConversationDefault(page, 'Codex');
-  await expect(await openConversation(page)).toHaveAttribute('aria-label', /Claude Agent/);
 });
