@@ -12,6 +12,14 @@ const frame = (token: string, current: boolean) => (
   </div>
 );
 
+/** jsdom has no `AnimationEvent`, so React listens for the prefixed name there. */
+function appear(element: Element) {
+  act(() => {
+    if ('AnimationEvent' in window) fireEvent.animationStart(element);
+    else element.dispatchEvent(new Event('webkitAnimationStart', { bubbles: true }));
+  });
+}
+
 describe('HarnessSwap', () => {
   beforeEach(() => {
     vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -48,5 +56,26 @@ describe('HarnessSwap', () => {
     const view = render(<HarnessSwap token="hook" render={frame} />);
     act(() => view.rerender(<HarnessSwap token="script" render={frame} />));
     expect(view.container.querySelector<HTMLElement>('.motion-swap-out .code')!.scrollTop).toBe(0);
+  });
+
+  it('fades the new frame in only after the old one has faded out', () => {
+    const view = render(<HarnessSwap token="hook" render={frame} />);
+    expect(view.container.querySelector('.motion-swap-in')!.className).not.toContain('animation-delay');
+    act(() => view.rerender(<HarnessSwap token="script" render={frame} />));
+    const incoming = view.container.querySelector<HTMLElement>('.motion-swap-in')!;
+    expect(incoming.className).toContain('[animation-delay:var(--motion-fast)]');
+    expect(view.container.querySelector('.motion-swap-out p')!.textContent).toBe('hook');
+  });
+
+  it('never fades out a frame that was passed over before it appeared', () => {
+    const view = render(<HarnessSwap token="hook" render={frame} />);
+    act(() => view.rerender(<HarnessSwap token="script" render={frame} />));
+    // "script" is still waiting out the fade when the next subject comes.
+    act(() => view.rerender(<HarnessSwap token="rule" render={frame} />));
+    expect(view.container.querySelector('.motion-swap-out p')!.textContent).toBe('hook');
+    // Once a frame's fade has begun, it is the one that leaves.
+    appear(view.container.querySelector('.motion-swap-in')!);
+    act(() => view.rerender(<HarnessSwap token="skill" render={frame} />));
+    expect(view.container.querySelector('.motion-swap-out p')!.textContent).toBe('rule');
   });
 });
