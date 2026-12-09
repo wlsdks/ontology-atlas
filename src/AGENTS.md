@@ -7,6 +7,7 @@ before changing a file in this directory — nothing else surfaces them.
 - `.claude/rules/architecture.md` — `src/**`
 - `.claude/rules/design.md` — `src/**/*.tsx`, `src/**/*.css`, `src/**/ui/**`, `src/shared/motion/**`, `src/widgets/ontology-map/**`
 - `.claude/rules/surface-exceptions.md` — `src/shared/lib/**/tauri-*.ts`, `src/entities/vault-session/**`, `src/features/docs-vault-local/**`, `src/shared/config/mcp/mcp-server-launch.ts`
+- `.claude/rules/surface-exceptions-workshop.md` — `src/shared/lib/work-status/**`, `src/views/work-status/**`, `src/widgets/work-tracks/**`
 - `.claude/rules/surfaces.md` — `src/shared/lib/**/tauri-*.ts`, `src/entities/vault-session/**`, `src/features/docs-vault-local/**`, `src/shared/config/mcp/mcp-server-launch.ts`
 
 The repository root `AGENTS.md` still applies. Pointers only: never copy a

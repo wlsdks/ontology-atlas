@@ -70,7 +70,8 @@ fork.
 | Hosted agent sessions (specified, not built) | `src/entities/hosted-session/`, `src-tauri/src/terminal_holder/`, `src-tauri/crates/session-terminals/` | starts the person's agent tool in a terminal in a listed worktree on a press, draws it and carries what the person types; macOS only (thirteenth exception below) |
 
 Reads, runs and writes outside the vault are written exceptions, each with its
-gate and record, in `.claude/rules/surface-exceptions.md`.
+gate and record, in `.claude/rules/surface-exceptions.md`; Workshop's in
+`surface-exceptions-workshop.md`.
 
 ### Folder watch is latency, not a missing ability
 
