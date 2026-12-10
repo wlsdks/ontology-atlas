@@ -243,6 +243,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         commits: history,
         stretches: scope.stretches,
         split,
+        outsideFolder: typeof scope.outsideFolder === "number" ? scope.outsideFolder : null,
         referenceMs: historyNowMs,
         locale,
       }),
@@ -258,13 +259,16 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           ? "unpushed"
           : null;
 
-  /** The stations whose section the timeline draws now: a station controls only those. */
+  /**
+   * The stations whose section the timeline draws now: a station controls only those. Only here
+   * counts once it holds a commit to open; commits outside the folder alone are a named fact, and
+   * that station's press stays on Push.
+   */
   const drawnSections = useMemo(() => {
     const drawn = new Set<StationId>();
     for (const item of items) {
-      if (item.type === "section" && (item.section === "pending" || item.section === "unpushed" || item.section === "remote")) {
-        drawn.add(item.section);
-      }
+      if (item.type === "section" && (item.section === "pending" || item.section === "remote")) drawn.add(item.section);
+      if (item.type === "commit-row" && item.stretch === "unpushed") drawn.add("unpushed");
     }
     return drawn;
   }, [items]);

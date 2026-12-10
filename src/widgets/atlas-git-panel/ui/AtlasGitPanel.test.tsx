@@ -937,6 +937,9 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
       ["pushed", "shared"],
     ]);
     expect(screen.getByTestId("atlas-git-remote-push-caption")).toHaveTextContent("이 폴더 밖 커밋 1개도 보내요");
+    // The station counts two; the list under its heading holds the listed one and names the other.
+    expect(screen.getByTestId("git-track-station-unpushed")).toHaveTextContent("2");
+    expect(screen.getByTestId("atlas-git-outside-row")).toHaveTextContent("이 폴더 밖 파일만 바꾼 커밋 1개");
     expect(screen.getByTestId("atlas-git-remote-push")).not.toHaveTextContent("이 폴더 밖");
     expect(screen.getByTestId("atlas-git-remote-push")).toHaveAccessibleName(/이 폴더 밖 커밋 1개도 보내요/);
   });
@@ -985,6 +988,8 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     expect(station).toHaveTextContent("1");
     expect(station).not.toHaveAttribute("aria-controls");
     expect(screen.getByTestId("git-track-station-pending")).toHaveAttribute("aria-controls", "atlas-git-timeline-pending");
+    // The list names it under its heading, a fact with nothing to open.
+    expect(screen.getByTestId("atlas-git-outside-row")).toHaveTextContent("이 폴더 밖 파일만 바꾼 커밋 1개");
     // Every commit only here lies outside the folder's list: the press lands on Push, their action.
     fireEvent.click(station);
     expect(screen.getByTestId("atlas-git-remote-push")).toHaveFocus();

@@ -33,7 +33,9 @@ const shape = (items: TimelineItem[]) =>
           ? `${item.stretch}:${item.index}`
           : item.type === "pending-row"
             ? `pending:${item.index}`
-            : item.type,
+            : item.type === "outside-row"
+              ? `outside:${item.count}`
+              : item.type,
   );
 
 describe("buildTimeline", () => {
@@ -126,5 +128,24 @@ describe("buildTimeline with each commit's stretch read by identity", () => {
   it("counts the commit only here that the folder's list does not show", () => {
     expect(scope.unpushed).toEqual(new Set([listed[0].hash]));
     expect(scope.outsideFolder).toBe(1);
+  });
+
+  it("names the commits outside the folder under only here, so the section counts what its station does", () => {
+    const items = shape(
+      buildTimeline({ ...base, pendingCount: 0, behind: 0, commits: listed, stretches: scope.stretches, outsideFolder: scope.outsideFolder }),
+    );
+    expect(items.slice(0, 3)).toEqual(["section:unpushed", "unpushed:0", "outside:1"]);
+  });
+
+  it("draws only here for commits outside the folder alone", () => {
+    const items = shape(
+      buildTimeline({ ...base, pendingCount: 0, behind: 0, commits: listed, stretches: ["shared", "shared", "shared"], outsideFolder: 2 }),
+    );
+    expect(items.slice(0, 3)).toEqual(["section:unpushed", "outside:2", "section:shared"]);
+  });
+
+  it("names none when the count may reach outside but is not known", () => {
+    const items = shape(buildTimeline({ ...base, pendingCount: 0, behind: 0, commits: listed, stretches: scope.stretches, outsideFolder: null }));
+    expect(items.some((item) => item.startsWith("outside:"))).toBe(false);
   });
 });
