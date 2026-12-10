@@ -194,10 +194,16 @@ describe("stepStrataLod", () => {
   });
 
   it.each([2000, 5000, 10000])("resolves the pointed dot's own domain for at least 99%% of on-screen dust at %i concepts", (size) => {
+    /*
+     * One pick reads every node, as one pointer move should; picking at every dot made the check quadratic, so
+     * past 2,000 concepts it points at every `stride`-th dot on screen, an even spread of a thousand or more.
+     */
+    const stride = Math.ceil(size / 2000);
     for (const pitch of [undefined, 0.3, 0.9]) {
       const nodes = vault(size);
       const { runtime, state, camera } = settled(nodes, pitch);
       let own = 0;
+      let pointed = 0;
       let total = 0;
       nodes.forEach((node, i) => {
         const slot = state.index!.domainSlotOf[i];
@@ -205,10 +211,12 @@ describe("stepStrataLod", () => {
         const at = screenOf(runtime, node, camera);
         if (at.x < 0 || at.y < 0 || at.x > W || at.y > H) return;
         total += 1;
+        if (total % stride !== 0) return;
+        pointed += 1;
         if (pickStrataLodSlot(state, at.x, at.y) === slot) own += 1;
       });
       expect(total).toBeGreaterThan(size * 0.5);
-      expect(own / total).toBeGreaterThanOrEqual(0.99);
+      expect(own / pointed).toBeGreaterThanOrEqual(0.99);
     }
   });
 
