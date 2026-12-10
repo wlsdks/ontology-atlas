@@ -4346,6 +4346,7 @@ dependencies = [
  "icu_normalizer",
  "miniz_oxide",
  "proptest",
+ "quick-xml",
  "serde",
  "thiserror 2.0.21",
 ]

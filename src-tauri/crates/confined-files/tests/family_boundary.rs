@@ -81,6 +81,7 @@ const FAMILY: [(&str, &[&str]); 22] = [
             "answer-format",
             "icu_normalizer",
             "miniz_oxide",
+            "quick-xml",
             "serde",
             "thiserror",
         ],
@@ -514,8 +515,9 @@ fn every_family_crate_carries_the_shared_clippy_file() {
     assert!(checked > 0, "the check found no family crate to hold");
 }
 
-/// One planted way to reach the disk or a process, as the file it lives in.
-const PLANTED: [(&str, &str); 9] = [
+/// One planted way to reach the disk or a process, as the file it lives in. The last two open a
+/// file through quick-xml, the one dependency of a family crate that can.
+const PLANTED: [(&str, &str); 11] = [
     (
         "alias",
         "use std as s;\npub fn f(p: &str) { let _ = s::fs::read(p); }\n",
@@ -550,6 +552,14 @@ const PLANTED: [(&str, &str); 9] = [
     ),
     // The file is `elsewhere/io.rs`, included by a `#[path]` module in `lib.rs`.
     ("path_module", "#[path = \"elsewhere/io.rs\"]\npub mod io_elsewhere;\n"),
+    (
+        "xml_reader_file",
+        "pub fn f(p: &str) -> bool { quick_xml::Reader::from_file(p).is_ok() }\n",
+    ),
+    (
+        "xml_namespace_reader_file",
+        "pub fn f(p: &str) -> bool { quick_xml::NsReader::from_file(p).is_ok() }\n",
+    ),
 ];
 
 /// What a family crate may write: paths and bytes, no disk.
@@ -564,7 +574,9 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
     fs::create_dir_all(source.join("elsewhere")).expect("folders");
     fs::write(
         krate.join("Cargo.toml"),
-        "[package]\nname = \"planted\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n",
+        // The version the workspace locks, taken from the local cache (`--offline` below).
+        "[package]\nname = \"planted\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
+[dependencies]\nquick-xml = \"=0.41.0\"\n\n[workspace]\n",
     )
     .expect("manifest");
     let mut lib = String::new();
@@ -592,6 +604,7 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
         .args([
             "clippy",
             "--quiet",
+            "--offline",
             "--message-format",
             "short",
             "--manifest-path",
