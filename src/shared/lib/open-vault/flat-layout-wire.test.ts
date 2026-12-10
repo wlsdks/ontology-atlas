@@ -55,6 +55,11 @@ describe('encodeFlatLayoutRequest', () => {
     expect(flatLayoutRequestKey(moved)).not.toEqual(flatLayoutRequestKey(first));
   });
 
+  it('refuses an id holding a lone surrogate instead of writing it as a replacement character', () => {
+    const broken = { ...request([]), order: ['domain:a', 'domain:\ud800'] };
+    expect(() => encodeFlatLayoutRequest(broken)).toThrow('an id holds a lone surrogate');
+  });
+
   it('names an id used twice once in the string table', () => {
     expect(encodeFlatLayoutRequest(request(['domain:a'])).ids).toEqual(['project:p', 'domain:a', 'domain:b']);
   });
