@@ -330,6 +330,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
            (`--topology-relation-legend-inset`). Below `md` only the camera group rises over the tab bar. */}
         <MapLegendRow
           keySlotRef={setFlatKeySlot}
+          keysPending={topologyRenderState.renderCanvas && !mapMountTaskReady}
           onCoverageShownChange={onCoverageShownChange}
           coverage={mapAnalysis && hasCoverageFact(mapAnalysis)
             ? <MapCoverageFact model={mapAnalysis} onMapTheRest={openVaultAgent} />

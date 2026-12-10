@@ -547,6 +547,16 @@ export function admit(
     const keeps = n.id === input.focusId || input.named.has(n.id) || fan?.offsets.has(n.id) === true;
     if ((n.role === "capability" || n.role === "element") && keeps && !offAllMarks(anchor(n.id), [n])) n.backed = true;
   }
+  // Every other capability a step names keeps its remaining one-line sides, so the frame can name it
+  // clear of chrome its own side runs under: a zoom that pushes a name under a panel moves it rather
+  // than dropping it. The focus is never hidden, and a member's sides were kept above. O(names × sides).
+  for (const cand of pending) {
+    if (cand.element || cand.id === input.focusId || !ids.has(cand.id) || fallbacks.has(cand.id) || alternates.has(cand.id) || !model.capabilityById.has(cand.id)) continue;
+    const all = cand.tries();
+    const chosen = sides.get(cand.id);
+    const rest = all.flatMap((group, i) => (i !== chosen && group.length === 1 && group[0]!.leader !== true ? [group[0]!] : []));
+    if (rest.length > 0) fallbacks.set(cand.id, rest);
+  }
   const anchors = new Map<string, Point>();
   if (fan) for (const id of fan.offsets.keys()) anchors.set(id, anchor(id));
   return { step, names, ids, sides, anchors, alternates, fallbacks };

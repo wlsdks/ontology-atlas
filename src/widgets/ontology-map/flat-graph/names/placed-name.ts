@@ -37,9 +37,11 @@ export interface NameAdmission {
   /** An open star's member's other acceptable sides, best first: where its name goes when its side runs under chrome. */
   alternates: ReadonlyMap<string, readonly PlacedName[]>;
   /**
-   * An open star's member's remaining one-line sides without a leader, in its order of tries: those
-   * admission ruled out somewhere in its zoom step. The frame takes one only where, as it draws, the
-   * side stands inside the free map and clear of every drawn mark and name.
+   * A capability's remaining one-line sides without a leader, in its order of tries: an open star's
+   * member's those admission ruled out somewhere in its zoom step, any other named capability's those
+   * it did not take. The frame takes one only where, as it draws, the side stands inside the free map
+   * and clear of the chrome and of every drawn mark and name: for a member left unnamed, or a name
+   * whose own side runs under chrome.
    */
   fallbacks: ReadonlyMap<string, readonly PlacedName[]>;
 }

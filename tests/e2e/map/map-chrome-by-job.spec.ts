@@ -206,9 +206,47 @@ async function expectLegendClearOfCamera(page: Page, label: string) {
   expect(Math.max(...keys), `${label}: a legend key runs under the camera group`).toBeLessThanOrEqual(cameraLeft);
 }
 
-test("seats every legend key of the product's own map at 1040 clear of the camera group, in Flat and Neural", async ({ page }) => {
+type LegendSample = { width: number; keys: number; staleOpacity: number | null };
+type LegendWindow = Window & { __legendSamples?: LegendSample[]; __releaseEvidence?: () => void };
+
+/**
+ * Holds the Git walk's answer until the test lets it go, as the installed app's walk answers after
+ * the map has arrived, and samples the legend on every frame it stands on the page.
+ */
+async function holdEvidenceAndSampleLegend(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as LegendWindow & { __TAURI_INTERNALS__?: { invoke: (cmd: string, args?: unknown, options?: unknown) => Promise<unknown> } };
+    let release: () => void = () => {};
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    w.__releaseEvidence = () => release();
+    const internals = w.__TAURI_INTERNALS__;
+    if (internals) {
+      const invoke = internals.invoke.bind(internals);
+      internals.invoke = (cmd, args, options) => (cmd === "git_paths_last_change" ? released.then(() => invoke(cmd, args, options)) : invoke(cmd, args, options));
+    }
+    const samples: LegendSample[] = [];
+    w.__legendSamples = samples;
+    const sample = () => {
+      const legend = document.querySelector<HTMLElement>('[data-testid="map-legend"]');
+      // Laid out and not hidden, at any opacity: a route still fading in shows what it holds.
+      if (legend?.checkVisibility({ visibilityProperty: true })) {
+        const stale = legend.querySelector<HTMLElement>('[data-legend-slot="stale"][data-legend-key] > span');
+        samples.push({
+          width: legend.getBoundingClientRect().width,
+          keys: legend.querySelectorAll("[data-legend-key]").length,
+          staleOpacity: stale ? Number(getComputedStyle(stale).opacity) : null,
+        });
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+}
+
+test("arrives on the map's own ground with its legend whole, then seats every legend key of the product's own map at 1040 clear of the camera group, in Flat and Neural", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 1040, height: 720 });
+  // The owner's laptop width, where the coverage fact stands beside the keys.
+  await page.setViewportSize({ width: 1512, height: 900 });
   const vault = dogfoodEvidenceVault();
   // The widest legend needs a stale key. A shallow CI checkout gives every file one commit time, so
   // no concept reads stale there; code changed after every document makes the stale key certain.
@@ -217,10 +255,40 @@ test("seats every legend key of the product's own map at 1040 clear of the camer
     if (change.exists && !changedPath.endsWith(".md")) change.lastChangedAt = afterEveryDocument;
   }
   await installDesktopRailRuntime(page, vault.files, undefined, { replaceFixture: true, gitPathChanges: vault.changes });
+  await holdEvidenceAndSampleLegend(page);
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off");
   const legend = page.getByTestId("map-legend");
+
+  // Under the map stands the map's own ground, not the page's warm canvas, before the map view mounts.
+  await page.getByTestId("topology-map-surface").waitFor({ state: "attached" });
+  const grounds = await page.evaluate(() => {
+    let element = document.querySelector('[data-testid="topology-map-surface"]')?.parentElement ?? null;
+    while (element && getComputedStyle(element).backgroundColor === "rgba(0, 0, 0, 0)") element = element.parentElement;
+    const probe = document.createElement("div");
+    probe.style.backgroundColor = "var(--map-canvas-bg-near)";
+    document.body.append(probe);
+    const map = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { under: element ? getComputedStyle(element).backgroundColor : null, map };
+  });
+  expect(grounds.under, "the ground under the map surface").toBe(grounds.map);
+
+  // The legend first shows with the coverage fact and its keys at once; the walk's answer, held
+  // until the map has arrived as the app's own walk answers, fades the stale key in at the same width.
+  await expect(legend.locator("[data-legend-key]")).toHaveCount(3, { timeout: 60_000 });
+  await waitForAnimationsDone(legend);
+  await page.evaluate(() => (window as LegendWindow).__releaseEvidence!());
   // Every resting Flat key, the stale one included once the evidence is measured.
   await expect(legend.locator("[data-legend-key]")).toHaveCount(4, { timeout: 60_000 });
+  await waitForAnimationsDone(legend);
+  const samples = await page.evaluate(() => (window as LegendWindow).__legendSamples!);
+  expect(samples[0]?.keys, "the legend first shows with its keys").toBeGreaterThanOrEqual(3);
+  const widths = samples.map((s) => s.width);
+  expect(Math.max(...widths) - Math.min(...widths), "the legend's width from its first frame to the stale key's arrival").toBeLessThanOrEqual(1);
+  const fading = samples.filter((s) => s.staleOpacity !== null && s.staleOpacity > 0.02 && s.staleOpacity < 0.98);
+  expect(fading.length, "the stale key fades in").toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 1040, height: 720 });
   await expect(page.getByTestId("map-camera-group").getByTestId("topology-scope-readout")).toBeVisible();
   await expectLegendClearOfCamera(page, "dogfood Flat 1040");
 

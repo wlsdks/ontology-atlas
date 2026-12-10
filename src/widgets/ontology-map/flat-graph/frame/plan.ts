@@ -17,7 +17,7 @@ import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { planFanPushes } from "./fan-push";
-import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, nameRank, blockShows, memberBlockShows, planMemberFallbacks } from "./name-plan";
+import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, nameRank, blockShows, memberBlockShows, planNameFallbacks } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames } from "./name-room";
 import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
@@ -108,6 +108,8 @@ export const drawnFlowKeys = new FrameList<string>();
 const NO_IDS: ReadonlySet<string> = new Set();
 const NO_LINES: GraphAttention["lines"] = [];
 const NO_BOXES: readonly Box[] = [];
+/** The names this frame whose admitted side runs under chrome, reused so a frame allocates nothing. */
+const underChrome = new Set<string>();
 
 /** Disc radii at one growth and scale, kept until the zoom changes either. */
 function radiusCacheFor(layout: FlatGraphLayout, growth: number, scale: number): Map<string, number> {
@@ -383,6 +385,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   ranks.length = admission.names.length;
   planned.length = admission.names.length;
   const starId = F.starNow && input.focusedNodeId !== null && model.domainById.has(input.focusedNodeId) ? input.focusedNodeId : null;
+  underChrome.clear();
   for (let nIndex = 0; nIndex < admission.names.length;) {
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
@@ -400,6 +403,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
         }
       }
     }
+    if (!show && !member && end === nIndex + 1) underChrome.add(id);
     for (let i = nIndex; i < end; i += 1) {
       const n = i === nIndex ? planned[i]! : (planned[i] = admission.names[i]!);
       if (!ranked && show) planName(n, alphas, n.id === leaving ? mix : 1, false);
@@ -415,7 +419,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
       }
     }
   }
-  if (starId !== null) planMemberFallbacks(admission.fallbacks, alphas, chrome);
+  planNameFallbacks(admission.fallbacks, alphas, chrome, starId, underChrome);
   // A deselected name keeps its selected size and fades on the exit mix while its rest name fades in.
   if (leaving !== null) {
     const before = admitUnder(motion.previous);

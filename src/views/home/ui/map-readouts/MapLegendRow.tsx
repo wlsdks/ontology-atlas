@@ -13,6 +13,11 @@ interface MapLegendRowProps {
   camera: ReactNode;
   /** Reports whether the coverage fact stands on the row; hidden, the folder popover carries it. */
   onCoverageShownChange?: (shown: boolean) => void;
+  /**
+   * The map that writes the keys has not mounted yet: the legend keeps its place unseen, so it
+   * first shows with its keys rather than widening for them a moment later.
+   */
+  keysPending?: boolean;
   className?: string;
 }
 
@@ -24,7 +29,8 @@ function horizontalChromePx(element: HTMLElement): number {
 
 /** The keys' width on one line: every mark and the gaps between them. */
 function keysOnOneLinePx(slot: HTMLElement): number {
-  const keys = [...slot.querySelectorAll<HTMLElement>("[data-legend-key]")];
+  // A key's held place counts: it stands at the key's width while the key waits for its answer.
+  const keys = [...slot.querySelectorAll<HTMLElement>("[data-legend-key], [data-legend-slot]")];
   if (keys.length === 0) return 0;
   const list = keys[0]!.parentElement;
   const gap = list ? Number.parseFloat(getComputedStyle(list).columnGap) || 0 : 0;
@@ -37,7 +43,7 @@ function keysOnOneLinePx(slot: HTMLElement): number {
  * the coverage fact stands whole on the legend's line or is not drawn at all, never clipped. The
  * fact leads, so keys that arrive with the map's evidence join at the end and move nothing.
  */
-export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, className }: MapLegendRowProps) {
+export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChange, keysPending = false, className }: MapLegendRowProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const slotRef = useRef<HTMLDivElement | null>(null);
@@ -103,7 +109,10 @@ export function MapLegendRow({ keySlotRef, coverage, camera, onCoverageShownChan
           "topology-ui-scale group/legend relative hidden min-h-[var(--chrome-tile-size)] min-w-0 items-center whitespace-nowrap rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] px-[var(--chrome-group-inset)] text-label text-[color:var(--color-text-tertiary)] shadow-[var(--chrome-shadow)]",
           "md:has-[[data-legend-key]]:flex",
           coverageShown && "md:flex",
+          // Shown whole, once: the fact and the keys fade in together.
+          keysPending ? "invisible" : "map-overlay-in",
         )}
+        aria-hidden={keysPending || undefined}
       >
         {hasCoverage ? (
           <div

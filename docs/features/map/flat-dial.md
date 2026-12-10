@@ -68,7 +68,11 @@ nearest centre wins where two such areas overlap. A concept outside an open lens
 A name, with its caption or count line, is not drawn where any of its lines
 would reach under the chrome over the map: a side panel (out to the canvas
 edge, so the gap beside the rail counts), the key's row, or a control in the
-tool row. The selection's own name and count line always draw, however it was
+tool row. A pass-through slot counts only for the panel it holds: below INDEX's
+last row its empty column hides no name. A capability whose own side runs under
+the chrome takes another of its one-line sides that stands inside the free map
+clear of every drawn mark and name, so zooming in beside a panel moves a name
+rather than dropping it. The selection's own name and count line always draw, however it was
 selected: the camera framed them, and they are what the reader chose. Admission
 runs per zoom step in world space, so this is judged as the frame draws, against
 boxes measured whenever the camera measures the panels.
