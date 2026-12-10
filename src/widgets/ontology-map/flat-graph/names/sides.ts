@@ -69,14 +69,16 @@ export function sideNames(input: NameShape, id: string, role: "capability" | "el
   ];
   const below = x + px / 2;
   const centred = (dy: number): PlacedName[] => [{ id, role, text, font: f, dx: 0, dy, align: "center", box: { minX: -w / 2 - t.namePadPx, maxX: w / 2 + t.namePadPx, minY: dy - half, maxY: dy + half } }];
-  if (!input.named.has(id) && !isStarMember(input, id)) return sides;
+  const onRow = [...sides, centred(below), centred(-below)];
+  // At rest a capability tries beside its disc first, then under and over it: a star squeezed by a
+  // small window still names every capability with a side clear, rather than dropping it.
+  if (!input.named.has(id) && !isStarMember(input, id)) return role === "capability" ? onRow : sides;
   const rise = px + t.namePadPx * 2;
   const diagonal = (side: 1 | -1, dy: number, leader = true): PlacedName[] => [{
     id, role, text, font: f, dx: side * x, dy, align: side === 1 ? "left" : "right",
     box: { minX: side === 1 ? x - t.namePadPx : -x - w - t.namePadPx, maxX: side === 1 ? x + w + t.namePadPx : -x + t.namePadPx, minY: dy - half, maxY: dy + half },
     ...(leader ? { leader: true } : {}),
   }];
-  const onRow = [...sides, centred(below), centred(-below)];
   // Only a selection's far end leaves its row: a pointed-at name must stay under the pointer.
   if (!input.selected || id === input.focusId) return onRow;
   const offRow = [diagonal(1, -rise), diagonal(-1, -rise), diagonal(1, rise), diagonal(-1, rise)];
