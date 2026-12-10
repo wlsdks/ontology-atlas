@@ -1,0 +1,390 @@
+@layer base {
+  /*
+   * The preview stage's plate (`src/shared/ui/status/preview-stage/`): a screen's own marks on sample
+   * data. Each part is still in its base style; a run adds one class per verb and the part's
+   * `--preview-at` delay, so a specimen arrives, assembles and then draws no frame. The springs
+   * arrive on the plate from `springEasing()` as `--preview-spring-*`.
+   */
+  /* The plate's own names for its line inks; they alias the door's today, so either can change alone. */
+  .motion-preview-stage {
+    --preview-stage-link: var(--door-stage-edge);
+    --preview-stage-link-off-map: var(--door-stage-edge-relation);
+    container-type: inline-size;
+  }
+
+  .preview-stage-lanes {
+    --preview-gutter: 168px;
+  }
+
+  .preview-stage-lane-line,
+  .preview-stage-axis {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--color-border-strong);
+    transform-origin: 0 50%;
+  }
+
+  .preview-stage-gutter {
+    position: absolute;
+    left: 0;
+    width: calc(var(--preview-gutter) - 24px);
+  }
+
+  .preview-stage-row {
+    position: absolute;
+    left: var(--preview-gutter);
+    right: 0;
+    height: 22px;
+  }
+
+  .preview-stage-row-body {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .preview-stage-path {
+    display: inline-block;
+    font-variant-ligatures: none;
+  }
+
+  .preview-stage-row-aside {
+    flex: none;
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+
+  /* A carried row's stand-in while it sorts: 2 px of its text's width (in `ch` of the path's mono). */
+  /* A carried row's placeholder: its top comes from the scene (`ROW_BAR_BOX`), the seam under the line box. */
+  .preview-stage-bar {
+    position: absolute;
+    left: 0;
+    height: 2px;
+    font-family: var(--font-mono);
+    font-size: var(--text-body);
+  }
+
+  .preview-stage-bar-out {
+    display: block;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--color-border-strong);
+  }
+
+  /* The read head rests gone: it is drawn only while it walks the list. */
+  .preview-stage-head {
+    position: absolute;
+    top: 0;
+    left: calc(var(--preview-gutter) - 14px);
+    width: 2px;
+    height: 14px;
+    transform: translateY(var(--preview-to));
+  }
+
+  .preview-stage-head-out {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--color-indigo-accent);
+  }
+
+  .preview-stage-links {
+    position: absolute;
+    left: 0;
+    top: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .preview-stage-link {
+    fill: none;
+    stroke: var(--preview-stage-link);
+    stroke-width: 1;
+  }
+
+  .preview-stage-link[data-off-map] {
+    stroke: var(--preview-stage-link-off-map);
+  }
+
+  .preview-stage-concept,
+  .preview-stage-hour {
+    position: absolute;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+
+  .preview-stage-concept {
+    text-align: center;
+  }
+
+  .preview-stage-hour {
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    color: var(--color-text-secondary);
+  }
+
+  .preview-stage-mark {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    margin-left: -5.5px;
+    border: 1.5px solid var(--color-text-secondary);
+    border-radius: 50%;
+    background: var(--color-panel);
+  }
+
+  .preview-stage-mark[data-off-map] {
+    border-style: dashed;
+  }
+
+  .preview-stage-tick {
+    position: absolute;
+    width: 2px;
+    height: 16px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--color-text-secondary);
+  }
+
+  .preview-stage-state {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-indigo-accent);
+  }
+
+  .preview-stage-state[data-state='waiting'] {
+    background: var(--color-status-warning);
+  }
+
+  .preview-stage-state[data-state='done'] {
+    border: 1px solid var(--color-text-secondary);
+    background: transparent;
+  }
+
+  @container (max-width: 520px) {
+    .preview-stage-lanes {
+      --preview-gutter: 128px;
+    }
+
+    .preview-stage-row-aside {
+      display: none;
+    }
+  }
+
+  /* A folder line that arrives after the plate fades in; under Reduce Motion it is never applied. */
+  .preview-stage-rest-in {
+    animation: panelCrossfadeIn var(--motion-base) var(--motion-ease) both;
+  }
+
+  @keyframes motionPreviewStageDraw {
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes motionPreviewStageWrite {
+    from {
+      opacity: 0;
+      transform: translateX(-4px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes motionPreviewStageMove {
+    from {
+      transform: translateY(var(--preview-from));
+    }
+
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes motionPreviewStageLiftOut {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes motionPreviewStageBarOut {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes motionPreviewStageHead {
+    from {
+      transform: translateY(var(--preview-from));
+    }
+
+    to {
+      transform: translateY(var(--preview-to));
+    }
+  }
+
+  @keyframes motionPreviewStageHeadOut {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes motionPreviewStageDrop {
+    from {
+      transform: translateY(-14px);
+    }
+
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes motionPreviewStageTrace {
+    from {
+      stroke-dashoffset: 1;
+    }
+
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes motionPreviewStageSettle {
+    from {
+      transform: scale(0.6);
+    }
+
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes motionPreviewStageWipe {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+
+    to {
+      clip-path: inset(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .preview-stage-draw {
+      animation: motionPreviewStageDraw var(--motion-slow) var(--motion-ease) var(--preview-at) both;
+    }
+
+    .preview-stage-fade {
+      animation: panelCrossfadeIn var(--motion-settle) var(--motion-ease) var(--preview-at) both;
+    }
+
+    .preview-stage-write {
+      animation: motionPreviewStageWrite var(--motion-base) var(--motion-ease) var(--preview-at) both;
+    }
+
+    /* All carried rows lift in one frame, so every lane slot is vacant before a bar arrives. */
+    .preview-stage-lift-out {
+      animation: motionPreviewStageLiftOut var(--motion-fast) var(--motion-ease-exit) var(--preview-at) forwards;
+    }
+
+    .preview-stage-carry {
+      animation:
+        panelCrossfadeIn var(--motion-fast) var(--motion-ease) var(--preview-at) both,
+        motionPreviewStageMove var(--preview-spring-surface-ms) var(--preview-spring-surface) var(--preview-move-at) both;
+    }
+
+    /* A bar hands over as it lands: it leaves while its path writes back in. */
+    .preview-stage-bar-out {
+      animation: motionPreviewStageBarOut var(--motion-fast) var(--motion-ease-exit) var(--preview-at) forwards;
+    }
+
+    .preview-stage-head {
+      animation:
+        panelCrossfadeIn var(--motion-fast) var(--motion-ease) var(--preview-at) both,
+        motionPreviewStageHead var(--motion-expressive) var(--motion-ease) var(--preview-at) both;
+    }
+
+    /* The head is lit for its walk alone: it leaves as it reaches the list's last row. */
+    .preview-stage-head-out {
+      animation: motionPreviewStageHeadOut var(--motion-fast) var(--motion-ease-exit) calc(var(--preview-at) + var(--motion-expressive)) forwards;
+    }
+
+    .preview-stage-drop {
+      animation:
+        motionPreviewStageDrop var(--preview-spring-control-ms) var(--preview-spring-control) var(--preview-at) both,
+        panelCrossfadeIn var(--motion-fast) var(--motion-ease) var(--preview-at) both;
+    }
+
+    .preview-stage-trace {
+      stroke-dasharray: 1;
+      animation: motionPreviewStageTrace var(--motion-slow) var(--motion-ease) var(--preview-at) both;
+    }
+
+    .preview-stage-settle {
+      animation:
+        motionPreviewStageSettle var(--preview-spring-control-ms) var(--preview-spring-control) var(--preview-at) both,
+        panelCrossfadeIn var(--motion-settle) var(--motion-ease) var(--preview-at) both;
+    }
+
+    .preview-stage-wipe {
+      animation: motionPreviewStageWipe var(--motion-base) var(--motion-ease) var(--preview-at) both;
+    }
+  }
+
+  /*
+   * Reduced motion: no head, no sorting, dropping or drawing. The stage applies none of these
+   * classes then and shows its rest frame at once; a part that still carried one would only fade
+   * over `--motion-base`.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    .preview-stage-rest-in {
+      animation-duration: var(--motion-base) !important;
+    }
+
+    .preview-stage-draw,
+    .preview-stage-fade,
+    .preview-stage-write,
+    .preview-stage-lift-out,
+    .preview-stage-carry,
+    .preview-stage-bar-out,
+    .preview-stage-head,
+    .preview-stage-head-out,
+    .preview-stage-drop,
+    .preview-stage-trace,
+    .preview-stage-settle,
+    .preview-stage-wipe {
+      animation-name: panelCrossfadeIn !important;
+      animation-duration: var(--motion-base) !important;
+      animation-delay: 0ms !important;
+    }
+  }
+}

@@ -6,6 +6,7 @@ export {
   getLocalFsHandle,
   listRecentLocalFsHandles,
   putLocalFsHandle,
+  recordListedLocalFsHandleContents,
   recordLocalFsHandleContents,
   touchLocalFsHandle,
 } from './api/store';

@@ -4,7 +4,15 @@ import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/sh
 
 import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
-import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, segmentCrossesBox, summaryScene, unreachedScene, vacantScene, type PanelRowInput, type ScenePicture } from './door-scene';
+import en from '../../../../../messages/en/firstRun.json';
+import ja from '../../../../../messages/ja/firstRun.json';
+import ko from '../../../../../messages/ko/firstRun.json';
+import zh from '../../../../../messages/zh/firstRun.json';
+
+import { DOOR_EXAMPLES, exampleScene } from './door-examples';
+import { boxesOverlap, codeScene, emptyScene, fitRowText, labelBox, LIGHT_GLOW_PX, markBox, markScale, namesOverRelations, organizationScene, placeholderScene, segmentBetween, segmentCrossesBox, summaryScene, unreachedScene, vacantScene, type PanelRowInput, type SceneBox, type ScenePicture } from './door-scene';
+
+const LOCALE_MESSAGES: Record<string, { examples: Record<string, Record<string, string>> }> = { en, ja, ko, zh };
 
 const BOXES = [
   [536, 468],
@@ -37,7 +45,14 @@ function shopSummary() {
 }
 
 const SCENES: Record<string, (width: number, height: number) => ScenePicture> = {
-  example: (width, height) => exampleScene({ project: 'shop', domains: ['payments', 'orders', 'catalog', 'accounts', 'shipping'] }, width, height),
+  ...Object.fromEntries(
+    DOOR_EXAMPLES.flatMap((example) =>
+      Object.entries(LOCALE_MESSAGES).map(([locale, messages]) => {
+        const names = messages.examples[example.id];
+        return [`${example.id} (${locale})`, (width: number, height: number) => exampleScene(example, { project: names.project, domains: example.domainKeys.map((key) => names[key]) }, width, height)];
+      }),
+    ),
+  ),
   summary: (width, height) => summaryScene(shopSummary(), width, height),
   placeholder: (width, height) => placeholderScene(85, width, height),
   vacant: (width, height) => vacantScene(width, height),
@@ -48,6 +63,116 @@ const SCENES: Record<string, (width: number, height: number) => ScenePicture> = 
   empty: (width, height) => emptyScene(previewRows('empty', 'my-ontology'), width, height),
   wiki: (width, height) => emptyScene(previewRows('empty', 'my-ontology', 'wiki'), width, height),
 };
+
+/** The pictures a first run builds: the examples and the starters' previews. */
+const STARTERS = new Set(['code', 'organization', 'longName', 'empty', 'wiki']);
+const BUILT = Object.entries(SCENES).filter(([name]) => STARTERS.has(name) || DOOR_EXAMPLES.some((example) => name.startsWith(`${example.id} (`)));
+
+/** The tokens the stage runs on: `--motion-fast` (one step) and `--motion-slow`; a mark rises over three steps or travels over five. */
+const STEP_MS = 120;
+const SLOW_MS = 360;
+const RISE_STEPS = 3;
+const TRAVEL_STEPS = 5;
+/** A name fades in two steps after its mark unless the picture says otherwise, over three. */
+const NAME_DELAY_STEPS = 2;
+const NAME_FADE_STEPS = 3;
+/** `--motion-ease-place` and `--motion-ease`. */
+const EASE_PLACE = [0.34, 1.28, 0.64, 1] as const;
+const EASE = [0.25, 0.1, 0.25, 1] as const;
+/** The halo's radius over the hub's half width, at its rest size (the walk's halo; the reading light's swells no further). */
+const HALO_REACH = 3;
+
+/** `cubic-bezier(x1, y1, x2, y2)` at time share `t`, by bisection on x. */
+function bezier([x1, y1, x2, y2]: readonly [number, number, number, number], t: number): number {
+  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 40; step += 1) {
+    const mid = (low + high) / 2;
+    if (at(x1, x2, mid) < t) low = mid;
+    else high = mid;
+  }
+  return at(y1, y2, (low + high) / 2);
+}
+
+function nameShows(node: ScenePicture['nodes'][number]): number {
+  return (node.labelAt ?? node.at + NAME_DELAY_STEPS) * STEP_MS;
+}
+
+/** Every mark on screen at `ms` as its box, mid-flight included; and the light, where it is crossing. */
+function marksAt(picture: ScenePicture, ms: number): { id: string; box: SceneBox }[] {
+  const out: { id: string; box: SceneBox }[] = [];
+  for (const node of picture.nodes) {
+    const start = node.at * STEP_MS;
+    if (ms < start) continue;
+    const duration = (node.travel ? TRAVEL_STEPS : RISE_STEPS) * STEP_MS;
+    const progress = ms >= start + duration ? 1 : bezier(EASE_PLACE, (ms - start) / duration);
+    const x = node.x + node.fromX * (1 - progress);
+    const y = node.y + node.fromY * (1 - progress);
+    const size = 0.4 + 0.6 * progress;
+    out.push({ id: node.id, box: { left: x - node.halfWidth * size, right: x + node.halfWidth * size, top: y - node.halfHeight * size, bottom: y + node.halfHeight * size } });
+  }
+  if (picture.pathAt !== undefined) {
+    const byId = new Map(picture.nodes.map((node) => [node.id, node]));
+    const glow = LIGHT_GLOW_PX * picture.scale;
+    for (let index = 1; index < picture.tour.length; index += 1) {
+      const start = picture.pathAt * STEP_MS + (index - 1) * SLOW_MS;
+      if (ms < start || ms > start + SLOW_MS) continue;
+      const hop = segmentBetween(byId.get(picture.tour[index - 1])!, byId.get(picture.tour[index])!);
+      const run = hop.length * bezier(EASE, (ms - start) / SLOW_MS);
+      const radians = (hop.angleDeg * Math.PI) / 180;
+      const x = hop.x + Math.cos(radians) * run;
+      const y = hop.y + Math.sin(radians) * run;
+      out.push({ id: 'light', box: { left: x - glow, right: x + glow, top: y - glow, bottom: y + glow } });
+    }
+  }
+  return out;
+}
+
+function lastMoveMs(picture: ScenePicture): number {
+  const marks = picture.nodes.map((node) => (node.at + (node.travel ? TRAVEL_STEPS : RISE_STEPS)) * STEP_MS);
+  const names = picture.nodes.filter((node) => node.label).map((node) => nameShows(node) + NAME_FADE_STEPS * STEP_MS);
+  const walk = picture.pathAt === undefined ? 0 : picture.pathAt * STEP_MS + picture.tour.length * SLOW_MS;
+  return Math.max(picture.end * STEP_MS, ...marks, ...names, walk);
+}
+
+describe('the first-run pictures, examples and starters alike', () => {
+  for (const [name, compose] of BUILT) {
+    it(`${name} never moves a mark or the light under a name that is showing, sampled every 8 ms`, () => {
+      for (const [width, height] of BOXES) {
+        const picture = compose(width, height);
+        const names = picture.nodes.flatMap((node) => {
+          const box = labelBox(node);
+          return box ? [{ label: node.label, shows: nameShows(node), box }] : [];
+        });
+        for (let ms = 0; ms <= lastMoveMs(picture); ms += 8) {
+          const marks = marksAt(picture, ms);
+          for (const shown of names.filter((entry) => ms >= entry.shows)) {
+            for (const mark of marks) expect(boxesOverlap(mark.box, shown.box), `${mark.id} under ${shown.label} at ${ms} ms (${width} x ${height})`).toBe(false);
+          }
+        }
+      }
+    });
+
+    it(`${name} walks no ringed light: a light only where its data defines an order, and no plate inside a glow`, () => {
+      for (const [width, height] of BOXES) {
+        const picture = compose(width, height);
+        if (STARTERS.has(name)) expect(picture.tour, 'a starter has no order to walk').toEqual([]);
+        else if (picture.tour.length > 0) expect(picture.pathAt, 'an example walks the plain path').toBeDefined();
+        const hub = picture.nodes.find((node) => node.hub);
+        const glows = hub && picture.pathAt !== undefined && picture.tour[0] === hub.id;
+        if (!glows) continue;
+        const reach = hub.halfWidth * HALO_REACH;
+        const halo = { left: hub.x - reach, right: hub.x + reach, top: hub.y - reach, bottom: hub.y + reach };
+        const plated = namesOverRelations(picture);
+        for (const node of picture.nodes) {
+          const box = labelBox(node);
+          if (box && boxesOverlap(box, halo)) expect(plated.has(node.id), `${node.label} sits on a plate inside the glow`).toBe(false);
+        }
+      }
+    });
+  }
+});
 
 describe('the door stage pictures', () => {
   for (const [name, compose] of Object.entries(SCENES)) {
@@ -96,7 +221,7 @@ describe('the door stage pictures', () => {
   }
 
   it('fills the box rather than sitting small in its middle', () => {
-    for (const name of ['example', 'placeholder'] as const) {
+    for (const name of [...DOOR_EXAMPLES.map((example) => `${example.id} (ko)`), 'placeholder']) {
       const [width, height] = BOXES[2];
       const picture = SCENES[name](width, height);
       const ys = picture.nodes.map((node) => node.y);
@@ -160,6 +285,12 @@ describe('the door stage pictures', () => {
     expect(placeholderScene(85, 928, 748).nodes).toHaveLength(86);
     expect(placeholderScene(5000, 928, 748).nodes).toHaveLength(160);
     expect(placeholderScene(null, 928, 748).nodes).toHaveLength(25);
+  });
+
+  it('turns two unread folders of one count into different spirals, each stable across draws', () => {
+    const marks = (path: string) => placeholderScene(12, 928, 748, path).nodes.map((node) => [Math.round(node.x), Math.round(node.y)]);
+    expect(marks('/Users/dana/shop')).toEqual(marks('/Users/dana/shop'));
+    expect(marks('/Users/dana/shop')).not.toEqual(marks('/Users/dana/claims'));
   });
 
   it('blooms a large map by spiral band, a few animations per island, and a small one member by member', () => {

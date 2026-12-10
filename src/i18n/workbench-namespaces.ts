@@ -74,9 +74,9 @@ const MAP_NAMESPACES = [
 /** Keyed by the screen's route id. */
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
-  '/$locale/_app/architecture': ['analysisWorkbench', 'architecture', 'harness', 'metadata'],
+  '/$locale/_app/architecture': ['analysisWorkbench', 'architecture', 'harness', 'metadata', 'previewStage'],
   '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
-  '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'prBriefing', 'releases'],
+  '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'prBriefing', 'previewStage', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/git': ['atlasGit', 'metadata', 'nativeErrors'],
   // The root address chooses between the first run and the map, so it reads both.
@@ -93,7 +93,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/topology': MAP_NAMESPACES,
   '/$locale/_app/unknowns': ['agentConnect', 'branchReview', 'fullDetail', 'metadata', 'openVaultCta'],
-  '/$locale/_app/work-status': ['atlasGit', 'metadata', 'workStatus'],
+  '/$locale/_app/work-status': ['atlasGit', 'metadata', 'previewStage', 'workStatus'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The layout's namespaces and those of every screen among the matched routes. */

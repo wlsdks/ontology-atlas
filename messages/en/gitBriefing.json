@@ -220,6 +220,10 @@
   "previewOverview": "Sends in parts, then up to {bytes, plural, one {# byte} other {# bytes}} of selected passages for the overall summary.",
   "previewDetails": "Request details",
   "previewCancel": "Cancel",
-  "startTitle": "See what changed",
-  "startBody": "Open a local Git repository to see what was merged, grouped and counted."
+  "startTitle": "See merged changes by concept",
+  "startBody": "Connect a Git repository to see what merged, when, and which concepts on the map it touched.",
+  "startUngrantedBody": "Choose {name} once on this Mac and it draws here every time after.",
+  "chooseNamed": "Choose {name}",
+  "connectRepository": "Connect a Git repository",
+  "connectOtherRepository": "Connect another repository"
 }

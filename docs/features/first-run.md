@@ -55,15 +55,18 @@ turns across the 24 largest domains first, so each island draws some, 300
 relations and each domain's total. The writer keeps it under 4 KB, shortening
 names, then dropping relations, when titles run long. It is dropped when the folder leaves the list. A record
 from before it shows the legend's kinds, a dimmed placeholder and a note that
-the map shows after one more opening, never an error. Such a record names no last-map date. While the
+the map shows after one more opening, never an error. While the door waits, listed folders without a picture are read in the background, one at a time, frontmatter only, and only folders the app already holds a grant for (at most 2,000 documents or 8 MB each; a larger one keeps its placeholder), so each row's map appears without an opening. A re-pick whose read is cut short keeps the last picture. Such a record names no last-map date. While the
 list is still checking which folders open, or when every known folder is gone,
 the stage is a bare plate, never the first-run example. The picture follows the
 folder while it is open: a rename or move rewrites it when it changes.
 
 **On a true first run**, with no folder known, New comes above Open, with Code
 leading; Open is one line saying where folders will gather and the Browse row,
-with no empty rows standing in for folders. The stage shows a marked example of how four Markdown files become
-the four shapes through their `kind:`. Once FDE is chosen, the stage shows the
+with no empty rows standing in for folders. The stage shows a marked example map building itself, one of five with
+shapes of their own (a sales-data pipeline, a client's logistics teams as islands,
+an admin console's deep tree, a match server's hub and satellites, an online shop's
+two centres), each grown in its shape's order and at rest within about 4 s; a
+launch never repeats the example the last one drew. Once FDE is chosen, the stage shows the
 example of an organization folder instead: three sentences from a note and a
 mail, each with who said it and when, led to the type of document that records
 it, above a legend of the seven document types.

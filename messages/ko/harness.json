@@ -27,9 +27,8 @@
   "hookMissingHint": "설정이 이 경로를 부르는데 파일이 없어요. 오류도 나지 않고 아무것도 막지 않아요.",
   "hookUnwired": "연결 안 됨",
   "hookApprovalGateHint": "Codex는 새로 생기거나 바뀐 훅을 사람이 /hooks에서 신뢰하기 전까지 실행하지 않아요. 그 승인은 파일에 남지 않아 여기서 읽을 수 없어요.",
-  "noSource": "연결된 저장소가 없어요",
   "connectSourceAction": "소스 폴더 연결",
-  "noSourceBody": "프로젝트에 소스 폴더를 연결하면 그 저장소에서 에이전트가 읽는 파일, 훅, 검사가 여기에 채워져요.",
+  "noSourceBody": "코드 폴더를 연결하면 에이전트가 읽는 파일, 실행 전에 막는 것, 실행 뒤에 검사하는 것을 찾아 나눠 보여 줘요.",
   "noSourceNote": "폴더가 두 곳 이상 연결되어 있으면 Atlas가 어느 쪽을 읽을지 고르지 않아요.",
   "connectFoundBody": "이 온톨로지 폴더는 {name} 저장소 안에 있어요. 연결하면 그 저장소에서 에이전트가 읽는 파일, 훅, 검사가 여기에 채워져요.",
   "connectFoundAction": "{name} 연결",
@@ -39,8 +38,7 @@
   "connectFailed": "연결하지 못했어요. 다시 누르거나 다른 폴더를 골라 주세요.",
   "connectPickerTitle": "하네스를 읽을 코드 폴더 고르기",
   "failed": "읽지 못했어요",
-  "grantTitle": "이 코드 폴더를 아직 읽을 수 없어요",
-  "grantBody": "이 온톨로지 폴더는 {path}에 연결되어 있어요. 그 폴더를 한 번 고르면 Atlas가 읽을 수 있어요.",
+  "grantBody": "이 Mac에서 {name} 폴더를 한 번 고르면 지침, 규칙, 훅, 검사를 찾아 세 단계로 나눠 보여 줘요.",
   "grantAction": "{name} 고르기",
   "grantOtherFolder": "고른 폴더는 {picked}예요. 이 온톨로지 폴더는 {path}를 읽어요.",
   "grantFailed": "폴더를 고르지 못했어요. 다시 눌러 주세요.",
@@ -388,5 +386,7 @@
     "marksSplit": "사본과 다른 파일 {count}개",
     "marksEmpty": "빈 파일 {count}개",
     "absent": "없음: {names}"
-  }
+  },
+  "stageTitle": "에이전트가 거치는 세 단계를 봐요",
+  "connectOtherFolder": "다른 폴더 연결"
 }

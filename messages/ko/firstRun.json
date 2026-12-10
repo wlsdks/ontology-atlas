@@ -28,12 +28,41 @@
   "example": {
     "title": "파일이 지도가 되는 방식",
     "body": "파일 맨 위 정보칸의 종류가 모양을 정해요",
-    "badge": "예시",
-    "domainName": "결제",
-    "domainOrders": "주문",
-    "domainCatalog": "상품",
-    "domainAccounts": "계정",
-    "domainShipping": "배송"
+    "badge": "예시"
+  },
+  "examples": {
+    "sales-pipeline": {
+      "project": "판매 데이터",
+      "ingest": "수집",
+      "clean": "정제",
+      "load": "적재",
+      "reports": "리포트"
+    },
+    "fde-logistics": {
+      "project": "고객사 물류팀",
+      "receiving": "입고",
+      "stock": "재고",
+      "dispatch": "출고",
+      "settlement": "정산"
+    },
+    "admin-console": {
+      "project": "운영 콘솔",
+      "users": "사용자",
+      "permissions": "권한",
+      "auditLog": "감사 기록"
+    },
+    "match-server": {
+      "project": "매치 서버",
+      "matchmaking": "매치메이킹",
+      "rankings": "랭킹",
+      "inventory": "인벤토리",
+      "chat": "채팅"
+    },
+    "shop-logistics": {
+      "project": "온라인 상점",
+      "orders": "주문",
+      "shipping": "배송"
+    }
   },
   "preview": {
     "typeLegend": "조직 문서 종류",

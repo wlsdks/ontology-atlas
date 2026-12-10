@@ -54,12 +54,16 @@ test('the stage draws the folder the list points at, its legend adding up to its
   await expect(stage).toHaveAttribute('data-stage-folder', PATHS[0]);
   await expect(stage).toHaveAttribute('data-stage-state', 'map');
   expect(await legendTotal(page)).toBe(vault(4).length);
+  // The first picture may still be replacing the waiting one; one hover is counted from rest.
+  await expect(page.locator('[data-testid="door-scene"] [data-scene-layer]')).toHaveCount(1);
 
   await page.getByTestId('recent-vault-open').nth(1).hover();
   await expect(stage).toHaveAttribute('data-stage-folder', PATHS[1]);
   expect(await legendTotal(page)).toBe(vault(2).length);
-  // The old map leaves while the new one arrives: never more than one of each.
-  expect(await page.locator('[data-testid="door-scene"] [data-scene-layer]').count()).toBeLessThanOrEqual(2);
+  // The old map leaves while the new one arrives: one arriving, and at most two leaving (a picture
+  // the load swapped out may still be finishing its own exit on a busy machine).
+  expect(await page.locator('[data-testid="door-scene"] [data-scene-layer]:not(.motion-door-stage-layer-out)').count()).toBe(1);
+  expect(await page.locator('[data-testid="door-scene"] .motion-door-stage-layer-out').count()).toBeLessThanOrEqual(2);
   await expect(page.locator('[data-testid="door-scene"] .motion-door-stage-layer-out')).toHaveCount(0);
 
   // No picture yet: a quiet placeholder and its note, never an error.
@@ -111,13 +115,14 @@ test('the stage fills its pane with a large map, every domain drawn, and says ho
   }
 });
 
-test('a true first run builds an example map, captioned as one, the starters first', async ({ page }) => {
+test('a true first run builds one of the example maps, captioned as one, the starters first', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 832 });
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true });
   await page.goto('/en/?guides=off');
   await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'example');
   await expect(page.getByTestId('door-stage')).toContainText('Example');
-  expect(await page.locator('[data-testid="door-scene"] [data-scene-mark]').count()).toBeGreaterThan(30);
+  await expect(page.getByTestId('door-stage')).toHaveAttribute('data-example-id', /^(sales-pipeline|fde-logistics|admin-console|match-server|shop-logistics)$/);
+  expect(await page.locator('[data-testid="door-scene"] [data-scene-mark]').count()).toBeGreaterThan(20);
   const starters = await page.getByTestId('door-starters').boundingBox();
   const browse = await page.getByTestId('first-run-open').boundingBox();
   expect(starters!.y).toBeLessThan(browse!.y);

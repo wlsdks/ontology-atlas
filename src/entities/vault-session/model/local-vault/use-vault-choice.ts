@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import type { FolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CURRENT_LOCAL_FS_HANDLE_ID,
   deleteLocalFsHandle,
@@ -9,6 +10,7 @@ import {
   touchLocalFsHandle,
   type LocalFsHandleRecord,
 } from '@/entities/local-fs-handle';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
   pickTauriVaultDirectory,
   vaultRootRejectionReason,
@@ -31,6 +33,20 @@ import {
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
 import { NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
+import { readFolderPicture } from '../listed-folder-pictures/read-folder-picture';
+import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
+
+/** What the door hands the idle read of its listed folders. */
+export interface ListedFolderPictureRequest {
+  /** Aborted when the person acts or the door leaves. */
+  signal: AbortSignal;
+  /** Whether a row answered as present and granted; no other folder is read. */
+  readable: (record: LocalFsHandleRecord) => boolean;
+  /** The path of the folder the stage shows, read first. */
+  first: () => string | null;
+  /** Writes a read folder's counts and picture beside its listed record. */
+  record: (record: LocalFsHandleRecord, contents: FolderContents) => Promise<void>;
+}
 
 export function useVaultChoice({
   setState,
@@ -63,6 +79,38 @@ export function useVaultChoice({
   const refreshRecentVaults = useCallback(async () => {
     setRecentVaults(await listRecentLocalFsHandles());
   }, []);
+
+  const recentVaultsRef = useLatestRef(recentVaults);
+  /** Listed folders read or refused this session, so a door shown again does not repeat the work. */
+  const pictureAttemptsRef = useRef(new Set<string>());
+  /**
+   * While the door waits, reads the listed folders that have no map picture yet (frontmatter
+   * only, one folder at a time) and writes each one's counts and picture as it lands. Any open
+   * ends it, through the picker sequence and the read session, as well as `signal`.
+   */
+  const readListedPictures = useCallback(
+    async ({ signal, readable, first, record }: ListedFolderPictureRequest) => {
+      const pickerSequence = pickerSequenceRef.current;
+      const session = vaultReadSessionRef.current;
+      const stopped = () =>
+        signal.aborted || !mountedRef.current || pickerSequenceRef.current !== pickerSequence ||
+        vaultReadSessionRef.current !== session;
+      await readListedFolderPictures({
+        listed: () => recentVaultsRef.current,
+        readable,
+        first,
+        settled: pictureAttemptsRef.current,
+        stopped,
+        waitForIdle: () => waitForPageIdle(signal),
+        readFolder: (rootPath, options) => readFolderPicture(rootPath, options),
+        record,
+        refresh: async () => {
+          if (!stopped()) await refreshRecentVaults();
+        },
+      });
+    },
+    [mountedRef, pickerSequenceRef, recentVaultsRef, refreshRecentVaults, vaultReadSessionRef],
+  );
 
   /**
    * Picks a folder and opens it. `options.starter` is a creation door's request, written before
@@ -417,6 +465,7 @@ export function useVaultChoice({
     dismissPickedCodeProject,
     setOpenedInsidePickedFolder,
     recentVaults,
+    readListedPictures,
     open,
     openRecent,
     forgetRecent,

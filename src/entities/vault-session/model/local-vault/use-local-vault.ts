@@ -1,7 +1,6 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { countVaultContents } from '@/shared/lib/vault-folder/vault-shape';
-import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
+import { readFolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
 import {
   applyVaultChanges,
   buildLocalManifestWithEntries,
@@ -38,11 +37,6 @@ import { verifyRead } from './vault-handle';
 import { emptyState, withArrivedPart, type State, type VaultSessionCore } from './vault-state';
 import { useVaultChoice } from './use-vault-choice';
 import { useVaultDocWrites } from './use-vault-doc-writes';
-
-/** The recent-folder row's facts and the door's map picture, from one walk's documents. */
-function readFolderContents(docs: VaultManifest['docs']) {
-  return { ...countVaultContents(docs), mapSummary: summarizeVaultMap(docs) };
-}
 
 /** Throttle: every quick trip to an IDE and back would otherwise flash the UI. */
 const AUTO_REFRESH_DEBOUNCE_MS = 2000;
@@ -539,6 +533,7 @@ export function useLocalVaultInternal() {
     pickedCodeProject,
     dismissPickedCodeProject,
     recentVaults,
+    readListedPictures,
     open,
     openRecent,
     forgetRecent,
@@ -578,6 +573,7 @@ export function useLocalVaultInternal() {
     dismissPickedCodeProject,
     open,
     openRecent,
+    readListedPictures,
     forgetRecent,
     close,
     refresh,
