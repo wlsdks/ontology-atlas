@@ -17,8 +17,9 @@ pub(crate) struct OpenVaultIdentity {
     pub revision: u32,
 }
 
-/// What a layout or search request carries and its reply repeats: the open and revision it was
-/// asked on, and its number, which a newer request of the same kind outdates.
+/// What a search request carries and its reply repeats: the open and revision it was asked on,
+/// and its number, which a newer request of the same kind outdates. A layout request carries its
+/// own input and is numbered per window instead (`layout.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -50,8 +51,12 @@ pub(crate) enum OpenVaultError {
     StaleOpen,
     /// The request was asked on a revision the open folder has moved past.
     StaleRevision,
-    /// A newer request of the same kind, a new open or a closed window outdated this one.
+    /// A newer request of the same kind, a new open or a closed window outdated this one; or a
+    /// layout outlived its deadline.
     Cancelled,
+    /// The layout request bytes do not follow the format `map_layout::wire` reads, or exceed the
+    /// size a layout request may have.
+    LayoutMalformed,
     LayoutFailed,
     SearchFailed,
     ReadFailed,
@@ -59,11 +64,12 @@ pub(crate) enum OpenVaultError {
 
 impl OpenVaultError {
     #[cfg(test)]
-    pub(crate) const ALL: [OpenVaultError; 7] = [
+    pub(crate) const ALL: [OpenVaultError; 8] = [
         OpenVaultError::SnapshotMalformed,
         OpenVaultError::StaleOpen,
         OpenVaultError::StaleRevision,
         OpenVaultError::Cancelled,
+        OpenVaultError::LayoutMalformed,
         OpenVaultError::LayoutFailed,
         OpenVaultError::SearchFailed,
         OpenVaultError::ReadFailed,
@@ -75,6 +81,7 @@ impl OpenVaultError {
             OpenVaultError::StaleOpen => "stale-open",
             OpenVaultError::StaleRevision => "stale-revision",
             OpenVaultError::Cancelled => "cancelled",
+            OpenVaultError::LayoutMalformed => "layout-malformed",
             OpenVaultError::LayoutFailed => "layout-failed",
             OpenVaultError::SearchFailed => "search-failed",
             OpenVaultError::ReadFailed => "read-failed",

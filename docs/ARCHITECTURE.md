@@ -207,12 +207,21 @@ vault (reading and parsing notes, the graph, layout, search, validation),
 every rule the app and an agent must agree on, and every file access.
 TypeScript keeps rendering (canvas 2D, the WebGL2 light layer, three.js
 Neural), interaction, UI state, routing and copy. Today the app still parses,
-builds the graph, lays out the map and matches searches in the WebView;
+builds the graph and matches searches in the WebView;
 `docs/specs/2026-11-29-app-logic-in-rust.md` moves that work, slice by slice,
 to the crates the MCP server uses and to two new ones, `map-layout` and
 `name-match`, behind one typed command surface (`src-tauri/src/open_vault/`),
 and deletes each TypeScript copy as it moves (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
+
+The Flat map lays out in Rust. The WebView sends the model it is about to draw,
+its measured title blocks and its pins as bytes to `open_vault_layout`, and
+`map_layout::wire::answer` replies with every position, cluster and fitted
+scale. The model, the title rules and the drag relaxation stay in TypeScript.
+Outside the app, the `site-data` program answers the same requests through the
+same entry point for the site build and the tests, and measures title widths
+from the font the site ships (`node scripts/packaging/build-site-data.mjs`
+builds it; the installed app never runs it).
 
 ### Core architecture (planned)
 
@@ -292,6 +301,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `wiki-pages` | rule | library | `src-tauri/crates/wiki-pages` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |
+| `site-data` | program | vault | `src-tauri/crates/site-data` |
 
 Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.gen.ts`):
 
