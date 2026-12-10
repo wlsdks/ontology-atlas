@@ -73,4 +73,12 @@ test.describe("the Projects destination opens the selected project", () => {
     await expect(add).toHaveText(detail.addProject);
     await expect(add).toHaveAttribute("href", /\/project\/new\//);
   });
+
+  test("an address naming a project the folder does not hold lands on the folder's own project", async ({ page }) => {
+    await openFolder(page, ONE_PROJECT);
+
+    await page.goto("/en/project/fallback/?slug=another-folders-project&guides=off");
+    await expect(page).toHaveURL(/\/project\/fallback\/\?slug=alpha-shop$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Alpha Shop" })).toBeVisible();
+  });
 });

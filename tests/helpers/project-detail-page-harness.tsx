@@ -6,6 +6,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 
 import { LocalVaultProvider } from "@/entities/vault-session";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { vi } from "vitest";
 import enMessages from "../../messages/en.json";
 import { ProjectDetailPage } from "@/views/project-detail/ui/ProjectDetailPage";
@@ -21,6 +22,7 @@ vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link")
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: (href: string) => {
+      hoistedMocks.replacedTo.push(href);
       nav.search = href.startsWith("?") ? href.slice(1) : "";
       nav.version += 1;
     } }) };
@@ -124,6 +126,10 @@ const hoistedMocks = vi.hoisted(() => ({
   vaultBody: null as string | null,
   projects: [] as ReturnType<typeof baseProject>[],
   projectsMode: "static" as "static" | "local",
+  /** Where the Overview door leads in this folder, as `useProjectsDoorAddress` answers; null for the list. */
+  doorAddress: null as AppAddress | null,
+  /** Each address a move replaced the page with, without the language. */
+  replacedTo: [] as string[],
   vaultDocs: [] as unknown[],
   vaultManifest: null as { docs: unknown[]; sources: unknown[] } | null,
   handle: null as { rootPath: string } | null,
@@ -169,6 +175,7 @@ vi.mock("@/views/project-detail/model/project-to-check", async (importOriginal) 
 
 vi.mock("@/features/project-data-source", () => ({
   useRecordSelectedProject: () => {},
+  useProjectsDoorAddress: () => hoistedMocks.doorAddress,
   useProjects: () => ({
     projects: hoistedMocks.projects,
     loaded: true,
@@ -267,6 +274,8 @@ export function resetProjectDetailMocks() {
   hoistedMocks.vaultBody = null;
   hoistedMocks.projects = [];
   hoistedMocks.projectsMode = "static";
+  hoistedMocks.doorAddress = null;
+  hoistedMocks.replacedTo = [];
   hoistedMocks.vaultDocs = [];
   hoistedMocks.vaultManifest = null;
   hoistedMocks.handle = null;
