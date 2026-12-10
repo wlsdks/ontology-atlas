@@ -97,6 +97,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "app-update:last-check", kind: "storage", scope: "global", note: "time of the last update check" },
   { key: "app-update:auto-check", kind: "storage", scope: "global", file: "src/features/app-update/model/update-state.ts", note: "Automatic update check on this computer: on (default) or off" },
   { key: "atlas.appearance.text-size", kind: "storage", scope: "global", file: "src/shared/lib/preferences/text-size.ts", note: "Text size: default, large or larger" },
+  { key: "atlas.door.example", kind: "storage", scope: "global", file: "src/views/first-run/ui/stage/example-choice.ts", note: "The first-run example map shown last, so the next launch draws another" },
   { key: "library.wikiWriteMode", kind: "storage", scope: "global", file: "src/shared/lib/preferences/library-preferences.ts", note: "How an agent's wiki page lands on this computer: auto or ask" },
   { key: "atlas.agents.askBeforeEveryWrite", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-write-preferences.ts", note: "Ask before every agent write on this computer: off (default, Markdown writes in the folder apply without a card) or on" },
   { key: "atlas.appearance.frameMeter", kind: "storage", scope: "global", note: "frame meter display preference" },

@@ -6,18 +6,41 @@ import ko from '../../../../../messages/ko/firstRun.json';
 import zh from '../../../../../messages/zh/firstRun.json';
 
 import { DOOR_EXAMPLE_IDS, DOOR_EXAMPLES, doorExample, exampleScene, type DoorExample } from './door-examples';
-import { labelBox, segmentBetween, segmentCrossesBox, type ScenePicture } from './door-scene';
+import { labelBox, segmentBetween, segmentCrossesBox, type SceneBox, type ScenePicture } from './door-scene';
 import { pickExample } from './example-choice';
 
 const LOCALES: Record<string, { examples: Record<string, Record<string, string>> }> = { en, ja, ko, zh };
 /** The 1040 x 720 window's stage, the 1512 x 900 one's, and a 2560 px one's. */
 const BOXES = [[536, 468], [536, 512], [928, 692], [1976, 1232]] as const;
 
-/** `--motion-fast`, and the light's walk: `--stage-period` (three `--motion-expressive`) plus a sixth of it per further hop. */
+/** The motion tokens the stage runs on: `--motion-fast` (one step), `--motion-slow`, `--motion-expressive`. */
 const STEP_MS = 120;
-const WALK_MS = 1800;
-const HOP_MS = WALK_MS / 6;
-const SETTLE_BUDGET_MS = 4000;
+const SLOW_MS = 360;
+const EXPRESSIVE_MS = 600;
+/** A mark rises over three steps or travels over five; its name fades in at `labelAt` (two steps after it by default), over three. */
+const RISE_STEPS = 3;
+const TRAVEL_STEPS = 5;
+const NAME_DELAY_STEPS = 2;
+const NAME_FADE_STEPS = 3;
+/** Every example is still within this of appearing. */
+const SETTLE_BUDGET_MS = 3500;
+/** Room every relation keeps from a name, but a structural one leaving the named mark itself. */
+const NAME_CLEARANCE_PX = 6;
+/** The examples whose data defines an order for the light to walk. */
+const ORDERED = new Set(['sales-pipeline', 'fde-logistics']);
+
+/** When the last thing moves: the last mark, relation, name, light and trace. */
+function restMs(picture: ScenePicture): number {
+  const marks = picture.nodes.map((node) => (node.at + (node.travel ? TRAVEL_STEPS : RISE_STEPS)) * STEP_MS);
+  const names = picture.nodes.filter((node) => node.label).map((node) => ((node.labelAt ?? node.at + NAME_DELAY_STEPS) + NAME_FADE_STEPS) * STEP_MS);
+  const hops = picture.tour.length - 1;
+  const walk = picture.pathAt === undefined || hops < 1 ? 0 : picture.pathAt * STEP_MS + hops * SLOW_MS + EXPRESSIVE_MS;
+  return Math.max(picture.end * STEP_MS, ...marks, ...names, walk);
+}
+
+function grown(box: SceneBox, byPx: number): SceneBox {
+  return { left: box.left - byPx, right: box.right + byPx, top: box.top - byPx, bottom: box.bottom + byPx };
+}
 
 function scene(example: DoorExample, locale: string, [width, height]: readonly [number, number]): ScenePicture {
   const names = LOCALES[locale].examples[example.id];
@@ -40,14 +63,24 @@ describe('the door examples', () => {
   });
 
   for (const example of DOOR_EXAMPLES) {
-    it(`${example.id} rests within ${SETTLE_BUDGET_MS} ms: its build, then one walk of the light`, () => {
-      const picture = scene(example, 'ko', BOXES[0]);
-      const hops = picture.tour.length - 1;
-      expect(hops).toBeLessThanOrEqual(3);
-      expect(picture.end * STEP_MS + (hops - 1) * HOP_MS + WALK_MS).toBeLessThanOrEqual(SETTLE_BUDGET_MS);
+    it(`${example.id} rests within ${SETTLE_BUDGET_MS} ms of appearing`, () => {
+      for (const box of BOXES) expect(restMs(scene(example, 'ko', box)), box.join(' x ')).toBeLessThanOrEqual(SETTLE_BUDGET_MS);
     });
 
-    it(`${example.id} runs no relation under another concept's name`, () => {
+    it(`${example.id} walks the light only along an order its data defines, setting out as the picture is whole`, () => {
+      const picture = scene(example, 'ko', BOXES[0]);
+      if (!ORDERED.has(example.id)) {
+        expect(picture.tour).toEqual([]);
+        expect(picture.pathAt).toBeUndefined();
+        return;
+      }
+      expect(picture.tour.length).toBeGreaterThan(1);
+      /* Every mark is in before the light sets out, and it sets out no later than the build ends: no hold. */
+      for (const node of picture.nodes) expect(node.at, node.id).toBeLessThan(picture.pathAt!);
+      expect(picture.pathAt!).toBeLessThanOrEqual(picture.end);
+    });
+
+    it(`${example.id} keeps every relation ${NAME_CLEARANCE_PX} px off every name but its own mark's branches`, () => {
       for (const locale of Object.keys(LOCALES)) {
         for (const box of BOXES) {
           const picture = scene(example, locale, box);
@@ -57,8 +90,8 @@ describe('the door examples', () => {
             const radians = (segment.angleDeg * Math.PI) / 180;
             for (const node of picture.nodes) {
               const name = labelBox(node);
-              if (!name || node.id === edge.from || node.id === edge.to) continue;
-              expect(segmentCrossesBox(segment.x, segment.y, Math.cos(radians), Math.sin(radians), segment.length, name), `${edge.from}-${edge.to} under ${node.label} (${locale}, ${box.join(' x ')})`).toBe(false);
+              if (!name || (node.id === edge.from && edge.tier === 'tree')) continue;
+              expect(segmentCrossesBox(segment.x, segment.y, Math.cos(radians), Math.sin(radians), segment.length, grown(name, NAME_CLEARANCE_PX)), `${edge.from}-${edge.to} by ${node.label} (${locale}, ${box.join(' x ')})`).toBe(false);
             }
           }
         }
@@ -79,6 +112,17 @@ describe('the door examples', () => {
       }
     });
   }
+
+  it('sets the pipeline\'s light out from its source, through every stage in order', () => {
+    expect(scene(doorExample('sales-pipeline'), 'ko', BOXES[0]).tour).toEqual(['p', 'd0', 'd1', 'd2', 'd3']);
+  });
+
+  it('draws each hand-off under the light as it carries the work on', () => {
+    const picture = scene(doorExample('fde-logistics'), 'ko', BOXES[0]);
+    const handOffs = picture.edges.filter((edge) => /^d\d$/.test(edge.from) && /^d\d$/.test(edge.to));
+    expect(handOffs.map((edge) => edge.from)).toEqual(picture.tour.slice(0, -1));
+    handOffs.forEach((edge, index) => expect(edge.at * STEP_MS).toBeCloseTo(picture.pathAt! * STEP_MS + index * SLOW_MS));
+  });
 
   it('slides each pipeline stage out of the one before it', () => {
     const picture = scene(doorExample('sales-pipeline'), 'ko', BOXES[0]);

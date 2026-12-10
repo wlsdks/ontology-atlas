@@ -5,7 +5,7 @@ import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-conste
 import { useReadingMotion } from '@/shared/ui/marks/ontology-reading/use-reading-motion';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
-import { LABEL_PAD_PX, labelBox, labelStep, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneBridge, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
+import { LABEL_PAD_PX, labelBox, LIGHT_GLOW_PX, labelStep, namesOverRelations, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneBridge, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
 
 /** A picture to draw, named so that a new name plays it again while the same name only updates it. */
 export interface DoorSceneSpec {
@@ -43,6 +43,9 @@ const CUT_OFF_MS = 120;
 const MAX_LEAVING = 2;
 /** The hop the still frame leaves lit, so a reduced-motion reader sees one relation walked. */
 const STILL_HOP = 1;
+/** An example's halo at rest: the reading light's own rest size and brightness, which it never swells past. */
+const WALK_HALO_SHARE = 0.9;
+const WALK_HALO_OPACITY = 0.55;
 /** Each name step's type and ink; `LABEL_TYPE` in `door-scene.ts` holds the same steps' sizes. */
 const LABEL_CLASS: Record<LabelStep, string> = {
   hub: 'text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]',
@@ -176,6 +179,7 @@ const SceneLayer = memo(function SceneLayer({
 }) {
   const picture = useMemo(() => compose(width, height), [compose, width, height]);
   const byId = useMemo(() => new Map(picture.nodes.map((node) => [node.id, node])), [picture]);
+  const plated = useMemo(() => namesOverRelations(picture), [picture]);
   const viewBox = `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`;
   const islands = picture.islands !== null;
   useEffect(() => onIslands(generation, islands), [onIslands, generation, islands]);
@@ -197,16 +201,21 @@ const SceneLayer = memo(function SceneLayer({
             ))}
         {picture.arrival === 'islands' ? <IslandArrival picture={picture} byId={byId} /> : picture.arrival === 'ring' ? <RingArrival picture={picture} byId={byId} /> : <EachArrival picture={picture} byId={byId} />}
       </svg>
-      <SceneLight picture={picture} byId={byId} />
+      {picture.pathAt === undefined ? <SceneLight picture={picture} byId={byId} /> : <PathWalk picture={picture} byId={byId} />}
       {picture.islands ? <IslandNames picture={picture} /> : null}
-      {/* Above the light, each on the stage's surface, so no relation or trace runs through a name. */}
+      {/*
+        Above the light. A name a relation runs under is set on the stage's surface, so the line
+        stops at it; any other has no plate, so none shows as a box against the hub's halo.
+      */}
       {picture.nodes.map((node) => {
         const box = labelBox(node);
         return box ? (
           <span
             key={`label-${node.id}`}
-            className={`door-scene-label absolute whitespace-nowrap rounded-chip bg-[color:var(--door-stage-surface)] ${node.labelSide === 'right' ? '' : '-translate-x-1/2'} ${LABEL_CLASS[labelStep(node)]}`}
-            style={{ ...cssVariables({ '--at': node.at + 2 }), left: `${(node.labelSide === 'right' ? box.left : node.x).toFixed(1)}px`, top: `${box.top.toFixed(1)}px`, paddingInline: LABEL_PAD_PX }}
+            data-scene-label={node.id}
+            data-plated={plated.has(node.id) || undefined}
+            className={`door-scene-label absolute whitespace-nowrap rounded-chip ${plated.has(node.id) ? 'bg-[color:var(--door-stage-surface)]' : ''} ${node.labelSide === 'right' || node.labelSide === 'left' ? '' : '-translate-x-1/2'} ${LABEL_CLASS[labelStep(node)]}`}
+            style={{ ...cssVariables({ '--at': node.labelAt ?? node.at + 2 }), left: `${(node.labelSide === 'right' || node.labelSide === 'left' ? box.left : node.x).toFixed(1)}px`, top: `${box.top.toFixed(1)}px`, paddingInline: LABEL_PAD_PX }}
           >
             {node.label}
           </span>
@@ -672,8 +681,85 @@ function SceneLight({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMa
         <g key={`pulse-${index}`} transform={segmentTransform(hop)}>
           <g className="motion-door-stage-pulse" style={cssVariables({ '--reading-hop': index, '--reading-run': `${hop.length.toFixed(1)}px` })}>
             <rect x="-18" y="-1" width="18" height="2" rx="1" fill={`url(#${tailId})`} />
-            <circle r={(8 * picture.scale).toFixed(1)} fill={`url(#${sparkId})`} />
+            <circle r={(LIGHT_GLOW_PX * picture.scale).toFixed(1)} fill={`url(#${sparkId})`} />
             <circle r="2" fill="var(--door-stage-ink)" />
+          </g>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * An example's light: it walks the order its data defines (`tour`) once, one relation per
+ * `--motion-slow` from `pathAt`, a trace drawing behind it and fading over `--motion-expressive`;
+ * then the picture rests. No ring at a stop and no swell at the hub: the walk claims only the
+ * order. A halo marks the hub only where the walk sets out from it. Motion: `.door-scene-walk-*`
+ * in `app/styles/motion-door-stage.css`.
+ */
+function PathWalk({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMap<string, SceneNode> }) {
+  const id = useId();
+  const hops = useMemo(() => {
+    const out: SceneSegment[] = [];
+    for (let index = 1; index < picture.tour.length; index += 1) {
+      const from = byId.get(picture.tour[index - 1]);
+      const to = byId.get(picture.tour[index]);
+      if (from && to) out.push(segmentBetween(from, to));
+    }
+    return out;
+  }, [picture, byId]);
+  if (hops.length === 0) return null;
+  const source = byId.get(picture.tour[0]);
+  const haloId = `${id}-halo`;
+  const sparkId = `${id}-spark`;
+  const tailId = `${id}-tail`;
+  const edgeOf = (index: number) => (hops.length === 1 ? 'only' : index === 0 ? 'first' : index === hops.length - 1 ? 'last' : undefined);
+  return (
+    <svg
+      viewBox={`0 0 ${picture.width} ${picture.height}`}
+      width={picture.width}
+      height={picture.height}
+      className="absolute inset-0 block"
+      fill="none"
+      data-scene-walk=""
+      style={cssVariables({ '--walk-at': picture.pathAt ?? picture.end })}
+    >
+      <defs>
+        <radialGradient id={haloId}>
+          <stop offset="0" stopColor="var(--door-stage-light-a24)" />
+          <stop offset="0.45" stopColor="var(--door-stage-light-a10)" />
+          <stop offset="1" stopColor="var(--door-stage-light-a0)" />
+        </radialGradient>
+        <radialGradient id={sparkId}>
+          <stop offset="0" stopColor="var(--door-stage-ink)" />
+          <stop offset="0.35" stopColor="var(--door-stage-light-a50)" />
+          <stop offset="1" stopColor="var(--door-stage-light-a0)" />
+        </radialGradient>
+        <linearGradient id={tailId}>
+          <stop offset="0" stopColor="var(--door-stage-light-a0)" />
+          <stop offset="1" stopColor="var(--door-stage-light-a50)" />
+        </linearGradient>
+      </defs>
+      {source?.hub ? (
+        <g transform={`translate(${source.x.toFixed(1)} ${source.y.toFixed(1)})`}>
+          <g className="door-scene-label" style={cssVariables({ '--at': source.at + 2 })}>
+            <circle data-walk-halo="" r={(source.halfWidth * 3 * WALK_HALO_SHARE).toFixed(1)} fill={`url(#${haloId})`} opacity={WALK_HALO_OPACITY} />
+          </g>
+        </g>
+      ) : null}
+      {hops.map((hop, index) => (
+        <g key={`trace-${index}`} transform={segmentTransform(hop)}>
+          <line className="door-scene-walk-trace" style={cssVariables({ '--walk-hop': index })} x2={hop.length.toFixed(1)} stroke="var(--door-stage-ink)" strokeWidth="1.5" strokeLinecap="round" />
+        </g>
+      ))}
+      {hops.map((hop, index) => (
+        <g key={`spark-${index}`} transform={segmentTransform(hop)}>
+          <g className="door-scene-walk-travel" style={cssVariables({ '--walk-hop': index, '--walk-run': `${hop.length.toFixed(1)}px` })}>
+            <g className="door-scene-walk-spark" data-walk-spark={index} data-walk-edge={edgeOf(index)} style={cssVariables({ '--walk-hop': index })}>
+              <rect x="-18" y="-1" width="18" height="2" rx="1" fill={`url(#${tailId})`} />
+              <circle r={(LIGHT_GLOW_PX * picture.scale).toFixed(1)} fill={`url(#${sparkId})`} />
+              <circle r="2" fill="var(--door-stage-ink)" />
+            </g>
           </g>
         </g>
       ))}

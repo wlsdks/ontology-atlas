@@ -55,6 +55,22 @@
     opacity: 0;
   }
 
+  /*
+   * A first-run example's light (`PathWalk`): it walks only an order the data defines, once, from
+   * `--walk-at` steps of `--motion-fast`, one relation per `--motion-slow` on `--motion-ease`. The
+   * trace draws under the light and fades over `--motion-expressive`; no ring, no swell. The still
+   * frame (reduced motion, no observer) shows none of it: the picture as it rests.
+   */
+  .door-scene-walk-trace {
+    transform-box: fill-box;
+    transform-origin: 0 50%;
+  }
+
+  .door-scene-walk-trace,
+  .door-scene-walk-spark {
+    opacity: 0;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     /* The receding picture holds still and leaves on its own composited layer, so a swap
        repaints only the arriving one. */
@@ -64,25 +80,25 @@
     }
 
     .motion-door-stage-pulse {
-      animation: motionReadingHop var(--stage-period) ease-in-out var(--stage-walks);
+      animation: motionReadingHop var(--stage-period) var(--motion-ease) var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--stage-hop) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-trace {
-      animation: motionReadingTrace var(--stage-period) ease-in-out var(--stage-walks);
+      animation: motionReadingTrace var(--stage-period) var(--motion-ease) var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--stage-hop) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-ring {
-      animation: motionReadingRing var(--stage-period) ease-in-out var(--stage-walks);
+      animation: motionReadingRing var(--stage-period) var(--motion-ease) var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--stage-hop) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-halo {
-      animation: motionReadingBloom var(--stage-period) ease-in-out var(--stage-walks);
+      animation: motionReadingBloom var(--stage-period) var(--motion-ease) var(--stage-walks);
       animation-delay: var(--stage-loop-start);
       animation-play-state: paused;
     }
@@ -98,6 +114,58 @@
 
     .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out * {
       animation-play-state: paused;
+    }
+
+    .door-scene-walk-travel,
+    .door-scene-walk-spark,
+    .door-scene-walk-trace {
+      --walk-from: calc(var(--motion-fast) * var(--walk-at) + var(--motion-slow) * var(--walk-hop));
+      animation-play-state: paused;
+    }
+
+    .door-scene-walk-travel {
+      animation: doorSceneWalkTravel var(--motion-slow) var(--motion-ease);
+      animation-delay: var(--walk-from);
+    }
+
+    .door-scene-walk-spark {
+      animation: doorSceneWalkLit var(--motion-slow) var(--motion-ease);
+      animation-delay: var(--walk-from);
+    }
+
+    .door-scene-walk-spark[data-walk-edge='first'] {
+      animation-name: doorSceneWalkSetOut;
+    }
+
+    .door-scene-walk-spark[data-walk-edge='last'] {
+      animation-name: doorSceneWalkArrive;
+    }
+
+    .door-scene-walk-spark[data-walk-edge='only'] {
+      animation-name: doorSceneWalkOnce;
+    }
+
+    .door-scene-walk-trace {
+      animation:
+        motionReadingDraw var(--motion-slow) var(--motion-ease) both,
+        doorSceneWalkTraceFade var(--motion-expressive) var(--motion-ease) both;
+      animation-delay: var(--walk-from), calc(var(--walk-from) + var(--motion-slow));
+    }
+
+    .motion-door-stage[data-reading-motion='running'] :is(
+      .door-scene-walk-travel,
+      .door-scene-walk-spark,
+      .door-scene-walk-trace
+    ) {
+      animation-play-state: running;
+    }
+
+    .motion-door-stage[data-reading-motion='still'] :is(
+      .door-scene-walk-travel,
+      .door-scene-walk-spark,
+      .door-scene-walk-trace
+    ) {
+      animation-name: none;
     }
 
     /* A receding panel's text clears before the arriving panel's rows write in the same place. */
@@ -322,6 +390,65 @@
 
     .motion-door-stage-layer-out[data-leaving='fade'] {
       animation: motionDoorStageFadeOut var(--motion-fast) linear both !important;
+    }
+  }
+
+  @keyframes doorSceneWalkTravel {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(var(--walk-run));
+    }
+  }
+
+  /* A hop's light is lit for its whole crossing; the next hop's takes over where it lands. */
+  @keyframes doorSceneWalkLit {
+    from,
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes doorSceneWalkSetOut {
+    from {
+      opacity: 0;
+    }
+    30%,
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes doorSceneWalkArrive {
+    from,
+    60% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes doorSceneWalkOnce {
+    from {
+      opacity: 0;
+    }
+    30%,
+    60% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes doorSceneWalkTraceFade {
+    from {
+      opacity: 0.85;
+    }
+    to {
+      opacity: 0;
     }
   }
 
