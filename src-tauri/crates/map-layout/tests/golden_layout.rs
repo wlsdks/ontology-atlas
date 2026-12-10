@@ -3,7 +3,7 @@
 //! distances of the golden, the invariants the map relies on, and the bits of every position held
 //! by a stored digest. Each case also proves from its own input that it reaches the path it is
 //! named for. The writer, `src-tauri/crates/map-layout/tools/write-goldens.golden.ts`, is in Git
-//! history at the commit that wrote these files.
+//! history at `20a1f0b1a74ee788d6b33f983d24411a0aefe86b`.
 #![allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,
