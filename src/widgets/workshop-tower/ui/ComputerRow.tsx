@@ -1,11 +1,11 @@
 import { memo } from 'react';
 import { useTranslations } from 'use-intl';
 import { BUSY_TIMES, OVER_TIMES, type ComputerJudgement } from '@/shared/lib/work-status/signals/computer-verdict';
+import { COMPUTER_ROW, loadHour } from '@/shared/lib/work-status/signals/load-history';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { cn } from '@/shared/lib/cn';
-import { CountPips, LevelBar, type LevelPart } from '@/shared/ui/measure';
+import { CountPips, HourTrace, LevelBar, type LevelPart } from '@/shared/ui/measure';
 import { computerFiguresOf } from '../model/computer-figures';
-import { ComputerTrace } from './ComputerTrace';
 import { ComputerVerdict } from './ComputerVerdict';
 
 /** The name column and the now column, as the tower lines them up: narrow, then from 1400 px. */
@@ -69,6 +69,9 @@ export const ComputerRow = memo(function ComputerRow({ status, sample, judgement
   const queueInk = times !== null && times >= OVER_TIMES ? ACT_INK : WATCH_INK;
   const pressureWord = figures?.pressure === 'critical' ? t('computer.pressure.critical') : figures?.pressure === 'warning' ? t('computer.pressure.high') : null;
   const overFit = judgement.fit !== null && judgement.atWork > judgement.fit;
+  // The hour already holds this sample: the page records it before the row is told.
+  const hour = loadHour(COMPUTER_ROW, 'cores');
+  const coreCount = figures?.coreCount ?? hour?.capacity ?? null;
   return (
     <section data-testid="workshop-computer-row" data-status={status} aria-label={t('computer.name')} className={ROW_CLASS}>
       <div className="min-w-0">
@@ -92,7 +95,11 @@ export const ComputerRow = memo(function ComputerRow({ status, sample, judgement
         ) : null}
       </div>
       <div className="min-w-0">
-        <ComputerTrace coreCount={figures?.coreCount ?? null} />
+        <HourTrace
+          samples={hour}
+          capacity={coreCount}
+          labels={{ capacity: t('computer.capacity', { cores: coreCount ?? 0 }), gap: t('computer.gap'), gapShort: t('computer.gapShort') }}
+        />
       </div>
       {figures ? (
         <div className={NOW_CLASS}>

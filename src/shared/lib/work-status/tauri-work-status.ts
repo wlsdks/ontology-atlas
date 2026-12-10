@@ -88,28 +88,45 @@ export interface AgentSessionRow {
   name?: string | null;
   /**
    * The model of the session's latest assistant record: at most 40 characters, control characters
-   * removed. `null` when the records name none; absent until a read fills it. Plain text: render it,
-   * never parse, link or send it back.
+   * removed. Absent when the records read name none, or before the session's file was read. Plain
+   * text: render it, never parse, link or send it back.
    */
-  model?: string | null;
-  /** The session's subagents now; absent until a read fills it. */
+  model?: string;
+  /** The session's subagents now; absent until the session's files were read with a list. */
   subagents?: AgentSubagents;
+  /** Tool uses per 20 s in the last hour, oldest first, only steps that had one; absent with none. */
+  toolUses?: ToolUseStep[];
+}
+
+/** Tool uses in one 20-second step: `atMs` is the step's start. */
+export interface ToolUseStep {
+  atMs: number;
+  count: number;
 }
 
 /** One running subagent of a session. `type` and `model` are plain text from the person's own tool. */
 export interface SubagentRun {
+  /** At most 40 characters. */
   type: string;
+  /** At most 40 characters; `null` when its file names none. */
   model: string | null;
   /** The worktree the subagent works in; `null`: no worktree of its own, so it runs in its session's. */
   worktreeId: string | null;
-  /** Minutes since the subagent's last record; `null` when no record carries a time. */
-  quietMinutes: number | null;
+  /** Milliseconds since the epoch: its first record, else when its file was made; `null` when unknown. */
+  startedAtMs: number | null;
+  /** Milliseconds since the epoch: its last record, else its file's last write; quiet since then. */
+  lastRecordAtMs: number | null;
+  toolUses: ToolUseStep[];
 }
 
-/** `unknown`: the subagent files were missing or in a form Atlas does not know, so none is shown. */
+/**
+ * Running subagents, newest start first. `status: 'unknown'`: the session's own file was not found, so
+ * none is shown. `unknown` counts subagents whose files are in a form Atlas does not know.
+ */
 export interface AgentSubagents {
   status: 'read' | 'unknown';
   running: SubagentRun[];
+  unknown: number;
 }
 
 /**
@@ -120,7 +137,10 @@ export type AgentSessionsReadStatus = 'pending' | 'read' | 'noSession' | 'notFou
 
 export interface AgentSessionsRead {
   status: AgentSessionsReadStatus;
-  rows: AgentSessionRow[];
+  /** Rises whenever what an answer says changes. */
+  readSerial: number;
+  /** Absent when the ask sent the answer's `readSerial`: nothing changed since. */
+  rows?: AgentSessionRow[];
 }
 
 export interface WorkStatusSnapshot {
@@ -172,9 +192,13 @@ export async function readWorktreeActivity(repositoryPath: string, worktreeId: s
  * What each Claude Code session in the repository's worktrees says of itself, and how the last read
  * went. Rust paces the read (one `claude agents --json` in ten seconds, with no network) and
  * answers from its last list in between; `null` while a read runs, so the caller keeps what it had.
+ * `heldSerial` is the `readSerial` of the answer the caller holds, sent only as a plain integer: an
+ * answer unchanged since comes without rows.
  */
-export async function readAgentSessions(repositoryPath: string): Promise<AgentSessionsRead | null> {
-  return isWorkStatusAvailable() ? invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath }) : null;
+export async function readAgentSessions(repositoryPath: string, heldSerial: number | null): Promise<AgentSessionsRead | null> {
+  if (!isWorkStatusAvailable()) return null;
+  const readSerial = heldSerial !== null && Number.isSafeInteger(heldSerial) && heldSerial >= 0 ? heldSerial : null;
+  return invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath, readSerial });
 }
 
 /**
