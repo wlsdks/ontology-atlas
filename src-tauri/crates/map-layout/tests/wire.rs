@@ -19,7 +19,7 @@ use std::collections::HashMap;
 
 use map_layout::wire::{
     answer, decode_reply, decode_request, encode_reply, encode_request, seeded_answer, Outcome,
-    Reply, ReplyCluster, ReplyItem, Request, WireError,
+    Reply, ReplyCluster, ReplyItem, Request, WireError, MAX_ROUNDS,
 };
 use map_layout::{
     layout_flat_graph, AreaPx, Bounds, Capability, CapabilityDependency, DialModel, Domain,
@@ -432,6 +432,16 @@ fn every_malformed_reply_is_refused_for_its_reason() {
     }
 }
 
+#[test]
+fn every_round_count_up_to_the_limit_is_read() {
+    let mut request = request_of(&table()["requests"][0]["request"]);
+    request.tokens.domain_iterations = MAX_ROUNDS;
+    request.tokens.capability_iterations = MAX_ROUNDS;
+    request.tokens.relax_rounds = 0;
+    let (decoded, _) = decode_request(&encode_request(&request)).unwrap();
+    assert_eq!(decoded, request);
+}
+
 /// Every prefix of a full request, the request with each byte set to `0xff` or `0`, and every
 /// malformed case is read or refused without a panic, allocating at most `allocation_bound` of
 /// its length.
@@ -611,7 +621,10 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
         malformed("a token that is not finite", &token(0, f64::NAN)),
         malformed("an infinite token", &token(4, f64::INFINITY)),
         malformed("a fractional iteration count", &token(11, 400.5)),
-        malformed("an iteration count past the limit", &token(12, 10_001.0)),
+        malformed(
+            "an iteration count past the limit",
+            &token(12, f64::from(MAX_ROUNDS + 1)),
+        ),
         malformed("a negative round count", &token(13, -1.0)),
         malformed("a frame flag of 2", &spliced(&base, FRAME_FLAG_AT, 1, &[2])),
         malformed("a byte after the end", &[base.as_slice(), &[0]].concat()),

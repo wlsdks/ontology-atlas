@@ -11,9 +11,10 @@ use crate::{
     LayoutTokens, Pins, Point, Title,
 };
 
-/// The largest iteration or round count a token may ask for: 25 times the largest token today
-/// (`--map-graph-domain-iterations`, 400), so a body cannot make one layout loop for hours.
-pub const MAX_ROUNDS: u32 = 10_000;
+/// The largest count a round token may ask for. The three counts bound the domains' ForceAtlas2
+/// iterations, each cluster's ForceAtlas2 iterations before its size cut, and each cluster's
+/// separation rounds, so a body can ask at most 2.5, 4.2 and 16.7 times today's (400, 240, 60).
+pub const MAX_ROUNDS: u32 = 1_000;
 
 /// Everything one layout needs, as `layout_flat_graph` takes it.
 #[derive(Clone, Debug, PartialEq)]
