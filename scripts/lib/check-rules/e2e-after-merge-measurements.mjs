@@ -30,7 +30,7 @@ const APP_SHELL = [under('src/app/providers'), under('src/widgets/app-nav-rail')
 const PAGE_WIDTHS = [/^app\/styles\/(?:base-responsive|base-foundation|shell|tokens)\.css$/, under('src/widgets/app-nav-rail')];
 const STYLESHEETS = [/^app\/styles\/[\w-]+\.css$/];
 const DOOR_STAGE = [under('src/views/first-run/ui/stage'), /^app\/styles\/motion-door-stage\.css$/];
-const SETTINGS_SHEET = [under('src/widgets/app-settings-menu/ui')];
+const SETTINGS_CHANGED = [/^src\/widgets\/app-settings-menu\/ui\/settings-(?:changed-list|search-controls)\.tsx$/];
 
 const spec = (order, file, reason, matches) => ({
   order,
@@ -146,5 +146,5 @@ export const rules = [
   spec(5380, 'gateway/harness-film.spec.ts', 'the download page film changed', [under('src/views/download/ui/film')]),
   spec(5381, 'gateway/moru-download-hero.spec.ts', 'the download hero changed', [under('src/views/download/ui/hero')]),
   spec(5382, 'vault-session/door-stage-rest.spec.ts', 'the first screen\'s preview coming to rest changed', DOOR_STAGE),
-  spec(5383, 'app-shell/settings-changed-frames.spec.ts', 'the settings sheet\'s changed count changed', SETTINGS_SHEET),
+  spec(5383, 'app-shell/settings-changed-frames.spec.ts', 'the settings sheet\'s changed count changed', SETTINGS_CHANGED),
 ];
