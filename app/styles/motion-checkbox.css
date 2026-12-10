@@ -31,6 +31,7 @@
 
     .motion-checkbox-mark {
       transition-duration: var(--motion-fast) !important;
+      transition-timing-function: var(--motion-ease) !important;
     }
   }
 }
