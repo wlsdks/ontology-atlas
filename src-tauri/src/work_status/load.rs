@@ -1,7 +1,7 @@
 //! Load: how much memory and CPU each agent's command tree uses, summed per worktree and named by
-//! tool, and how busy this Mac's memory, CPU and GPU are. One sample is one process listing, one
-//! usage read per process under an agent (and per `java` outside every tree), and three reads for
-//! the Mac. Only the previous sample is kept, in memory; arguments, environment and open files are
+//! tool, and how busy this Mac's memory, CPU and GPU are and how much work waits for its cores. One
+//! sample is one process listing, one usage read per process under an agent (and per `java` outside
+//! every tree), and four reads for the Mac. Only the previous sample is kept, in memory; arguments, environment and open files are
 //! never read, and no path reaches the page; a session's figure goes only to a pid the page sent.
 
 // Only macOS samples, so the sampler's half is unused elsewhere.
@@ -53,6 +53,12 @@ pub(crate) struct MacLoad {
     pub(crate) core_count: u32,
     /// `None` when this Mac reports no GPU figure.
     pub(crate) gpu_percent: Option<u8>,
+    /// The Mac's 1-minute load average; `None` when macOS refuses it, leaving the rest standing.
+    #[serde(rename = "loadAverage1")]
+    pub(crate) load_average_1: Option<f64>,
+    /// The Mac's 5-minute load average, read with the 1-minute one.
+    #[serde(rename = "loadAverage5")]
+    pub(crate) load_average_5: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -92,7 +98,7 @@ pub(crate) struct Sample {
     mac_cpu: CpuTicks,
 }
 
-/// Two decimals: the page shows cores to one.
+/// Two decimals: the page shows cores and load to one.
 fn rounded(cores: f64) -> f64 {
     (cores * 100.0).round() / 100.0
 }
@@ -200,6 +206,7 @@ pub(crate) fn sample(
     let memory = source.memory().ok_or(())?;
     let mac_cpu = source.cpu().ok_or(())?;
     let gpu_percent = source.gpu_percent();
+    let load_averages = source.load_averages();
 
     let (mut rooms, mut outside) = attribute(&measured, worktrees);
     for room in rooms.values_mut() {
@@ -232,6 +239,8 @@ pub(crate) fn sample(
                 .map(rounded),
             core_count: mac_cpu.core_count,
             gpu_percent,
+            load_average_1: load_averages.map(|averages| rounded(averages.one_minute)),
+            load_average_5: load_averages.map(|averages| rounded(averages.five_minutes)),
         }),
     };
     Ok((
