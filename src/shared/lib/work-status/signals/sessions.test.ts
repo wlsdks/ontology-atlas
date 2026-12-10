@@ -5,11 +5,13 @@ import { SESSION_NAME_MAX_CHARACTERS, sessionNameOf } from './session-name';
 import {
   SESSION_LINES_LISTED,
   bezelSessionsOf,
+  lineSinceOf,
   listedFolders,
   rememberStateSince,
   sessionLinesOf,
   sessionsByPidOf,
   shownSessionLines,
+  type SessionLine,
   type StateSince,
 } from './session-lines';
 import { sameSessionRow, strongestState, withAgentSessions } from './sessions';
@@ -253,5 +255,20 @@ describe('rememberStateSince', () => {
     const waiting = rememberStateSince(same, [said('a', 1, 'waitingAnswer')], 70_000, started);
     expect(waiting.get(1)).toEqual({ state: 'waitingAnswer', sinceMs: 70_000, sinceStart: false });
     expect(rememberStateSince(waiting, [], 80_000, started).size).toBe(0);
+  });
+});
+
+describe('lineSinceOf', () => {
+  const lineOf = (state: SessionLine['state'], since: StateSince | null): SessionLine => ({ key: 'a', pid: 1, tool: 'claudeCode', ordinal: 1, ink: null, name: null, state, since });
+
+  it("shows a session's start when its state stood since it was first seen, and the span since a change", () => {
+    expect(lineSinceOf(lineOf('working', { state: 'working', sinceMs: NOW_MS - 30 * 60_000, sinceStart: true }), NOW_MS)).toEqual({ kind: 'started', atMs: NOW_MS - 30 * 60_000 });
+    expect(lineSinceOf(lineOf('waitingApproval', { state: 'waitingApproval', sinceMs: NOW_MS - 12 * 60_000, sinceStart: false }), NOW_MS)).toEqual({ kind: 'for', minutes: 12 });
+  });
+
+  it('says nothing of how long a wait first seen already under way has lasted', () => {
+    for (const state of ['waitingApproval', 'waitingAnswer'] as const) {
+      expect(lineSinceOf(lineOf(state, { state, sinceMs: NOW_MS - 10_000, sinceStart: true }), NOW_MS)).toBeNull();
+    }
   });
 });

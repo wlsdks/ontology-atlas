@@ -5,7 +5,7 @@ import { formatSize } from '@/shared/lib/format-size';
 import { showsLoadFact, type SessionLoadFacts } from '@/shared/lib/work-status/signals/load';
 import { PULSE_HOUR_MS, changesWithoutAgent, type PulseFacts, type TickHeight } from '@/shared/lib/work-status/signals/pulse';
 import { BLOCK_FOLDERS_SHOWN, isWaitingBlock, type SessionBlock, type SessionFolder } from '@/shared/lib/work-status/signals/session-board';
-import type { SessionLine } from '@/shared/lib/work-status/signals/session-lines';
+import { lineSinceOf, type SessionLine } from '@/shared/lib/work-status/signals/session-lines';
 import type { LoadGroup, WorktreeLoad } from '@/shared/lib/work-status/tauri-work-status';
 import { changedAreas } from '../model/changed-areas';
 import { clockTime, timeAgo } from '../model/format';
@@ -283,16 +283,12 @@ function roomCopy(t: ReturnType<typeof useTranslations<'workStatus'>>, locale: s
         return null;
     }
   };
-  /**
-   * Since when the session says what it says: "for 12 min" from the read that saw it change, or its
-   * start; a wait first seen under way counts from that read, never from the start.
-   */
+  /** Since when the session says what it says: "for 12 min" from the read that saw it change, or its start. */
   const lineSince = (line: SessionLine) => {
-    const since = line.since;
-    if (!since || since.sinceMs === null) return null;
-    if (since.sinceStart && line.state !== 'waitingApproval' && line.state !== 'waitingAnswer') return t('session.started', { time: clockTime(since.sinceMs, nowMs, locale) });
-    const minutes = Math.max(1, Math.floor((nowMs - since.sinceMs) / MINUTE_MS));
-    return minutes < 60 ? t('sessionLine.forMinutes', { count: minutes }) : t('sessionLine.forHours', { count: Math.floor(minutes / 60) });
+    const since = lineSinceOf(line, nowMs);
+    if (!since) return null;
+    if (since.kind === 'started') return t('session.started', { time: clockTime(since.atMs, nowMs, locale) });
+    return since.minutes < 60 ? t('sessionLine.forMinutes', { count: since.minutes }) : t('sessionLine.forHours', { count: Math.floor(since.minutes / 60) });
   };
   const sessionLine = (line: SessionLine): SessionLineCopy => ({
     key: line.key,

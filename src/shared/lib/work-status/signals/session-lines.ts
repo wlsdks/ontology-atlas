@@ -39,6 +39,23 @@ export interface SessionLine {
   since: StateSince | null;
 }
 
+/** What a session line says of since when: its start, or how long since the read that saw its state begin. */
+export type LineSince = { kind: 'started'; atMs: number } | { kind: 'for'; minutes: number };
+
+const MINUTE_MS = 60_000;
+
+/**
+ * Since when a line's session says what it says, as its line shows it at `nowMs`; `null` says
+ * nothing, as for a wait first seen already under way, whose length is unknown.
+ */
+export function lineSinceOf(line: SessionLine, nowMs: number): LineSince | null {
+  const since = line.since;
+  if (!since || since.sinceMs === null) return null;
+  const isWait = line.state === 'waitingApproval' || line.state === 'waitingAnswer';
+  if (since.sinceStart) return isWait ? null : { kind: 'started', atMs: since.sinceMs };
+  return { kind: 'for', minutes: Math.max(1, Math.floor((nowMs - since.sinceMs) / MINUTE_MS)) };
+}
+
 const LINE_ORDER: readonly SessionLineState[] = ['waitingApproval', 'waitingAnswer', 'failed', 'working', 'replied', 'workingHere', null];
 
 const byNeed = (a: SessionLine, b: SessionLine) =>
