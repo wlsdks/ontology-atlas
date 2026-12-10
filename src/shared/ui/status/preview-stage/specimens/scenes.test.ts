@@ -48,11 +48,6 @@ describe('harness scene', () => {
       expect(row.landAt - row.moveAt).toBe(PREVIEW_SPRING.surface.landMs);
     }
   });
-
-  it('replays the sort from one fast leave and the pane crossfade', () => {
-    const firstMove = Math.min(...HARNESS_SCENE.rows.map(row => row.moveAt));
-    expect(firstMove + HARNESS_SCENE.replayShift).toBe(BEAT.fast + BEAT.base);
-  });
 });
 
 describe('merge scene', () => {
@@ -86,10 +81,6 @@ describe('merge scene', () => {
     const lastLand = Math.max(...MERGE_SCENE.ticks.map(tick => tick.landAt));
     expect(Math.min(...MERGE_SCENE.links.map(link => link.drawAt))).toBeGreaterThan(lastLand);
   });
-
-  it('replays the lines from one fast leave', () => {
-    expect(Math.min(...MERGE_SCENE.links.map(link => link.drawAt)) + MERGE_SCENE.replayShift).toBe(BEAT.fast);
-  });
 });
 
 describe('workshop scene', () => {
@@ -105,10 +96,5 @@ describe('workshop scene', () => {
       expect(writes).toEqual(sorted(writes));
       expect(writes[0]).toBeGreaterThan(lane.lineAt);
     }
-  });
-
-  it('replays the writes from one fast leave', () => {
-    const firstWrite = Math.min(...WORKSHOP_SCENE.lanes.flatMap(lane => lane.files.map(file => file.writeAt)));
-    expect(firstWrite + WORKSHOP_SCENE.replayShift).toBe(BEAT.fast);
   });
 });

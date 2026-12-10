@@ -38,23 +38,16 @@ function springMotion(spring: Spring): SpringMotion {
 /** The two house springs the specimens ride: `control` drops a small mark, `surface` carries a row. */
 export const PREVIEW_SPRING = { control: springMotion(SPRING.control), surface: springMotion(SPRING.surface) } as const;
 
-/** How a specimen's plate is playing: the first arrival, a replay of its assemble beat, or the rest frame alone. */
-export type PreviewRunKind = 'arrive' | 'replay' | 'still';
+/** How a specimen's plate is playing: its one arrival, or the rest frame alone. */
+export type PreviewRunKind = 'arrive' | 'still';
 
 export interface PreviewRun {
   kind: PreviewRunKind;
-  /** Changes with every run, so a replay restarts its CSS animations from their first frame. */
-  id: number;
 }
 
-/**
- * A specimen's choreography as data. `end` is when the last thing is still. A replay first clears what
- * the assemble beat drew (one `--motion-fast` leave), then runs that beat again: every assemble part's
- * delay moves by `replayShift`, so the replay is still at `end + replayShift`.
- */
+/** A specimen's choreography as data: `end` is when the last thing is still. */
 export interface PreviewTimeline {
   end: number;
-  replayShift: number;
 }
 
 /** How many of `times` have passed at `t` (all of them under `still`). */
@@ -67,15 +60,14 @@ export function landedBy(times: readonly number[], t: number): number {
 /** An arrival waits out the pane's own crossfade (`--motion-base`), so its first beat is seen whole. */
 export const ARRIVE_LEAD_MS = BEAT.base;
 
-/** How far a run moves every part's delay: the arrival's lead, or a replay's shift. */
-export function runShift(timeline: PreviewTimeline, kind: PreviewRunKind): number {
-  if (kind === 'arrive') return ARRIVE_LEAD_MS;
-  return kind === 'replay' ? timeline.replayShift : 0;
+/** How far a run moves every part's delay: the arrival's lead, none when still. */
+export function runShift(kind: PreviewRunKind): number {
+  return kind === 'arrive' ? ARRIVE_LEAD_MS : 0;
 }
 
 /** When a run is still. */
 export function runEnd(timeline: PreviewTimeline, kind: PreviewRunKind): number {
-  return kind === 'still' ? 0 : timeline.end + runShift(timeline, kind);
+  return kind === 'still' ? 0 : timeline.end + runShift(kind);
 }
 
 /** A CSS time from milliseconds, rounded so the inline style stays short. */

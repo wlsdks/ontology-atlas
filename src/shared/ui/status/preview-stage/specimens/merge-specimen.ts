@@ -91,7 +91,6 @@ export function mergeScene(): MergeScene {
     concepts,
     hours: HOUR_MARKS.map((hour, index) => ({ hour, at: BEAT.fast + index * BEAT.stagger })),
     end,
-    replayShift: BEAT.fast - assembleAt,
   };
 }
 

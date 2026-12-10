@@ -29,7 +29,7 @@ const SPRING_STYLE = {
 /**
  * A screen with nothing to read yet: a plate drawing what the screen shows once connected, on
  * sample data and labelled as a sample, then the words and the one way in. Only the plate's contents
- * move, once (arrive, assemble, rest); hovering or focusing the action replays the assemble beat.
+ * move, once per mount (arrive, assemble, rest), so nothing moves at the moment of deciding.
  * The parent wears `PAGE_STAGE_FILL`.
  */
 export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false, title, body, action, link, note, ...rest }: {
@@ -50,23 +50,15 @@ export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false
   const t = copy;
   const reduced = usePrefersReducedMotion();
   const { Specimen, timeline } = SPECIMENS[specimen];
-  const [run, setRun] = useState<PreviewRun>({ kind: 'arrive', id: 0 });
   const [rested, setRested] = useState(false);
   const resting = reduced || rested;
-  const shown: PreviewRun = reduced ? { kind: 'still', id: run.id } : run;
+  const shown: PreviewRun = { kind: reduced ? 'still' : 'arrive' };
 
   useEffect(() => {
     if (reduced) return;
-    const timer = window.setTimeout(() => setRested(true), runEnd(timeline, run.kind));
+    const timer = window.setTimeout(() => setRested(true), runEnd(timeline, 'arrive'));
     return () => window.clearTimeout(timer);
-  }, [reduced, run, timeline]);
-
-  const replay = () => {
-    if (!resting || reduced) return;
-    // In the same render as the run, so the leaving layer is there on the replay's first frame.
-    setRested(false);
-    setRun(previous => ({ kind: 'replay', id: previous.id + 1 }));
-  };
+  }, [reduced, timeline]);
 
   return <section {...rest} data-testid="preview-stage" data-specimen={specimen} data-reduced-motion={reduced} data-resting={resting}
     className="mx-auto my-auto flex w-full max-w-[var(--measure-stage-column)] flex-col items-center py-6 text-center">
@@ -77,11 +69,8 @@ export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false
         {t('sample')}
       </span>
       <PreviewCopyContext value={copy}>
-        <div key={`${reduced}-${shown.id}`} className={cn('relative', reduced && 'preview-stage-rest-in')}>
+        <div key={String(reduced)} className={cn('relative', reduced && 'preview-stage-rest-in')}>
           <Specimen run={shown} />
-          {shown.kind === 'replay' && !resting && <div aria-hidden className="preview-stage-layer-out absolute inset-0">
-            <Specimen run={{ kind: 'still', id: shown.id }} layer="assemble" />
-          </div>}
         </div>
       </PreviewCopyContext>
     </figure>
@@ -96,7 +85,7 @@ export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false
     <h2 className={cn('text-hero leading-hero font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]', folder || reserveFolderLine ? 'mt-3' : 'mt-[var(--stage-title-gap)]')}>{title}</h2>
     {body ? <p className="mt-3 max-w-[32.5rem] text-balance text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{body}</p> : null}
     <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-      <div data-feature-stage-action onPointerEnter={replay} onFocus={replay}>{action}</div>
+      <div data-feature-stage-action>{action}</div>
       {link}
     </div>
     {note ? <div className="mt-3 flex max-w-md items-center justify-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">{note}</div> : null}

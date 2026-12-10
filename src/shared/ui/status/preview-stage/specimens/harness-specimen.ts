@@ -136,8 +136,6 @@ export function harnessScene(): HarnessScene {
     lanes,
     head: { fromY: LANE_PAD_TOP_PX + 4, toY: LANE_PAD_TOP_PX + last * LANE_ROW_PX + 4 },
     end,
-    // The rows leave their lanes, are written back into the list over one `--motion-base`, then sort again.
-    replayShift: BEAT.fast + BEAT.base - firstMove,
   };
 }
 

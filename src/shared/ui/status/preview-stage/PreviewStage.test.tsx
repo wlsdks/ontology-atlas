@@ -49,17 +49,17 @@ describe('PreviewStage', () => {
     expect(screen.getByText('/source/storefront')).toBeTruthy();
   });
 
-  it('rests after its arrival and replays the assemble beat when the action is hovered', () => {
+  it('rests after its one arrival, and hovering or focusing the action moves nothing', () => {
     renderStage('harness');
     const stage = screen.getByTestId('preview-stage');
     expect(stage.dataset.resting).toBe('false');
     act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.harness.timeline, 'arrive')); });
     expect(stage.dataset.resting).toBe('true');
-    fireEvent.pointerEnter(stage.querySelector('[data-feature-stage-action]')!);
-    expect(stage.dataset.resting).toBe('false');
-    expect(stage.querySelector('.preview-stage-layer-out')).toBeTruthy();
-    act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.harness.timeline, 'replay')); });
+    const action = stage.querySelector('[data-feature-stage-action]')!;
+    fireEvent.pointerEnter(action);
+    fireEvent.focus(screen.getByRole('button', { name: 'Choose storefront' }));
     expect(stage.dataset.resting).toBe('true');
+    expect(stage.querySelector('figure')?.dataset.previewRun).toBe('arrive');
   });
 
   it('keeps the folder line\'s place until a folder arrives, without remounting the plate', () => {
@@ -77,13 +77,6 @@ describe('PreviewStage', () => {
     expect(screen.getByRole('img')).toBe(plate);
   });
 
-  it('does not restart a run that is still playing', () => {
-    renderStage('merge');
-    const stage = screen.getByTestId('preview-stage');
-    fireEvent.pointerEnter(stage.querySelector('[data-feature-stage-action]')!);
-    expect(stage.querySelector('.preview-stage-layer-out')).toBeNull();
-  });
-
   it('shows the rest frame with full counts under reduced motion', () => {
     reducedMotion.value = true;
     renderStage('harness');
@@ -92,7 +85,5 @@ describe('PreviewStage', () => {
     expect(stage.querySelector('.preview-stage-rest-in')).toBeTruthy();
     const counts = [...stage.querySelectorAll('[data-lane-count]')].map(node => node.textContent);
     expect(counts).toEqual(['4', '2', '3']);
-    fireEvent.pointerEnter(stage.querySelector('[data-feature-stage-action]')!);
-    expect(stage.querySelector('.preview-stage-layer-out')).toBeNull();
   });
 });

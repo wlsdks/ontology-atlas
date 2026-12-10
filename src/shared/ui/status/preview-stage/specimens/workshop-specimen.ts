@@ -31,7 +31,7 @@ export interface WorkshopScene extends PreviewTimeline {
  * The Workshop plate as data. Arrive: each worktree's line draws, most recent first, half a
  * `--motion-slow` apart, and its branch and state settle in. Assemble: each agent's changed files
  * write in left to right, in the order the worktree lists them. Rest: still; the live screen's poll
- * never replays it.
+ * never restarts it.
  */
 export function workshopScene(): WorkshopScene {
   const stacked = stackLanes(WORKTREES.map(tree => tree.branch), branch => WORKTREES.find(tree => tree.branch === branch)!.files.length);
@@ -51,13 +51,12 @@ export function workshopScene(): WorkshopScene {
     };
   });
   const writes = lanes.flatMap(lane => lane.files.map(file => file.writeAt));
-  const assembleAt = Math.min(...writes);
   const end = Math.max(
     ...writes.map(at => at + BEAT.base + BEAT.settle),
     ...lanes.map(lane => lane.lineAt + BEAT.slow),
     ...lanes.map(lane => lane.nameAt + Math.max(BEAT.settle, PREVIEW_SPRING.control.durationMs)),
   );
-  return { heightPx: stacked.heightPx, lanes, end, replayShift: BEAT.fast - assembleAt };
+  return { heightPx: stacked.heightPx, lanes, end };
 }
 
 /** The one scene every render reads; it depends on nothing but the tokens. */
