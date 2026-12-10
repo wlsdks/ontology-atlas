@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentSessionRow, WorkStatusSnapshot, WorktreeRow } from '../tauri-work-status';
+import type { AgentSessionRow, SubagentRun, WorkStatusSnapshot, WorktreeRow } from '../tauri-work-status';
 import { buildWorkTracks, planRooms, type RoomEntry, type WorkTracks } from '../work-tracks';
 import { SESSION_NAME_MAX_CHARACTERS, sessionNameOf } from './session-name';
 import {
   SESSION_LINES_LISTED,
   bezelSessionsOf,
+  lineSinceOf,
   listedFolders,
   rememberStateSince,
   sessionLinesOf,
   sessionsByPidOf,
   shownSessionLines,
+  type SessionLine,
   type StateSince,
 } from './session-lines';
-import { strongestState, withAgentSessions } from './sessions';
+import { sameSessionRow, strongestState, withAgentSessions } from './sessions';
 
 const NOW_MS = 1_795_300_000_000;
 
@@ -92,6 +94,32 @@ describe('withAgentSessions', () => {
     const track = (from: WorkTracks, key: string) => from.sessions.flatMap(session => session.tracks).find(each => each.key === key);
     expect(track(moved, 'b')).toBe(track(once, 'b'));
     expect(track(moved, 'a')?.agentState).toBe('working');
+  });
+
+  it("redraws a room when its session's files say something new, and only then", () => {
+    const run: SubagentRun = { type: 'reviewer', model: 'claude-fable-5-2', worktreeId: null, startedAtMs: NOW_MS - 60_000, lastRecordAtMs: NOW_MS - 5_000, toolUses: [{ atMs: NOW_MS - 20_000, count: 3 }] };
+    const read = (patch: Partial<AgentSessionRow>): AgentSessionRow => ({
+      ...said('a', 1, 'working'),
+      model: 'claude-opus-5-5',
+      subagents: { status: 'read', running: [run], unknown: 0 },
+      toolUses: [{ atMs: NOW_MS - 20_000, count: 2 }],
+      ...patch,
+    });
+    const tracks = tracksOf([row('a', [1])]);
+    const once = withAgentSessions(tracks, [read({})]);
+    expect(withAgentSessions(once, [structuredClone(read({}))])).toBe(once);
+    const changes: Partial<AgentSessionRow>[] = [
+      { model: undefined },
+      { toolUses: [{ atMs: NOW_MS - 20_000, count: 3 }] },
+      { subagents: { status: 'unknown', running: [], unknown: 0 } },
+      { subagents: { status: 'read', running: [run], unknown: 1 } },
+      { subagents: { status: 'read', running: [{ ...run, lastRecordAtMs: NOW_MS }], unknown: 0 } },
+      { subagents: { status: 'read', running: [{ ...run, toolUses: [] }], unknown: 0 } },
+    ];
+    for (const change of changes) {
+      expect(sameSessionRow(read({}), read(change))).toBe(false);
+      expect(withAgentSessions(once, [read(change)])).not.toBe(once);
+    }
   });
 });
 
@@ -227,5 +255,20 @@ describe('rememberStateSince', () => {
     const waiting = rememberStateSince(same, [said('a', 1, 'waitingAnswer')], 70_000, started);
     expect(waiting.get(1)).toEqual({ state: 'waitingAnswer', sinceMs: 70_000, sinceStart: false });
     expect(rememberStateSince(waiting, [], 80_000, started).size).toBe(0);
+  });
+});
+
+describe('lineSinceOf', () => {
+  const lineOf = (state: SessionLine['state'], since: StateSince | null): SessionLine => ({ key: 'a', pid: 1, tool: 'claudeCode', ordinal: 1, ink: null, name: null, state, since });
+
+  it("shows a session's start when its state stood since it was first seen, and the span since a change", () => {
+    expect(lineSinceOf(lineOf('working', { state: 'working', sinceMs: NOW_MS - 30 * 60_000, sinceStart: true }), NOW_MS)).toEqual({ kind: 'started', atMs: NOW_MS - 30 * 60_000 });
+    expect(lineSinceOf(lineOf('waitingApproval', { state: 'waitingApproval', sinceMs: NOW_MS - 12 * 60_000, sinceStart: false }), NOW_MS)).toEqual({ kind: 'for', minutes: 12 });
+  });
+
+  it('says nothing of how long a wait first seen already under way has lasted', () => {
+    for (const state of ['waitingApproval', 'waitingAnswer'] as const) {
+      expect(lineSinceOf(lineOf(state, { state, sinceMs: NOW_MS - 10_000, sinceStart: true }), NOW_MS)).toBeNull();
+    }
   });
 });

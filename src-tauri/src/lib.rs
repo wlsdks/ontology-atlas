@@ -34,6 +34,8 @@ mod project_source;
 mod rfc3339;
 mod secrets;
 mod system_calls;
+#[cfg(any(target_os = "macos", test))]
+mod terminal_profiles;
 mod update_offer;
 mod vault;
 mod vault_agent_tools;
@@ -208,14 +210,18 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            // Seed the vault-grant registry before any command can run: turn the
-            // boundary on, choose where grants persist, and re-grant the app's own
-            // vault container plus every vault a prior launch recorded.
+            // Seed the grant registry before any command can run: turn the boundary
+            // on, choose where grants persist, and re-grant the app's own vault
+            // container plus every vault and code folder a prior launch recorded.
             if let Ok(store) = app.path().app_data_dir() {
                 let container = std::env::var("HOME")
                     .ok()
                     .map(|home| default_vault_parent_dir(&home));
-                vault::grants::initialize(store.join("granted-vault-roots.json"), container);
+                vault::grants::initialize(
+                    store.join("granted-vault-roots.json"),
+                    store.join("granted-source-roots.json"),
+                    container,
+                );
                 agent_undo::initialize(store.join("agent-undo"));
             }
 
