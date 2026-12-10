@@ -75,28 +75,46 @@ fn a_localhost_that_resolves_elsewhere_is_refused() {
 #[test]
 fn a_resolved_localhost_is_pinned_and_proxies_are_off() {
     let both: &Resolve = &|_, _| Ok(vec!["::1".parse().unwrap(), "127.0.0.1".parse().unwrap()]);
-    let seen = Arc::new(Mutex::new(String::new()));
+    let seen = Arc::new(Mutex::new(None));
     let seen_in = seen.clone();
     let fake = Fake::new(move |request| {
-        *seen_in.lock().unwrap() = curl_config(request);
+        *seen_in.lock().unwrap() = request.pin.cloned();
+        assert!(matches!(
+            route(request),
+            crate::llm::http::Route::Pinned {
+                host: "localhost",
+                ..
+            }
+        ));
         Ok((200, r#"{"version":"0.35.1"}"#.into()))
     });
     let runner =
         LocalRunner::connect_with("http://localhost:11434", "bge-m3", both, fake, FAST).unwrap();
     runner.version().unwrap();
-    let config = seen.lock().unwrap().clone();
-    assert!(
-        config.contains("resolve = \"localhost:11434:[::1],127.0.0.1\"\n"),
-        "{config}"
-    );
-    assert!(config.contains("noproxy = \"*\"\n"), "{config}");
-    assert!(config.contains("proto = \"=http,https\"\n"), "{config}");
+    let pin = seen
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("a resolved name is pinned");
+    assert_eq!(pin.host, "localhost");
+    let addresses: Vec<IpAddr> = vec!["::1".parse().unwrap(), "127.0.0.1".parse().unwrap()];
+    assert_eq!(pin.addresses, addresses);
 }
 
 #[test]
-fn curl_connects_to_the_pinned_address_and_keeps_the_host_name() {
+fn an_address_literal_goes_direct_never_through_a_proxy() {
+    let fake = Fake::new(move |request| {
+        assert_eq!(route(request), crate::llm::http::Route::Direct);
+        Ok((200, r#"{"version":"0.35.1"}"#.into()))
+    });
+    let runner = fake_runner("http://127.0.0.1:11434", &fake).unwrap();
+    runner.version().unwrap();
+}
+
+#[test]
+fn the_client_connects_to_the_pinned_address_and_keeps_the_host_name() {
     let stub = Stub::start(|| http("200 OK", "", br#"{"version":"0.35.1"}"#));
-    let runner = curl_runner(&format!("http://localhost:{}", stub.addr.port()));
+    let runner = http_runner(&format!("http://localhost:{}", stub.addr.port()));
     assert_eq!(runner.version().unwrap(), "0.35.1");
     let heads = stub.heads.lock().unwrap();
     let head = heads.first().unwrap().to_ascii_lowercase();
@@ -119,7 +137,7 @@ fn a_redirect_is_refused_and_never_followed() {
         )
     });
     assert_eq!(
-        curl_runner(&stub.base()).version(),
+        http_runner(&stub.base()).version(),
         Err(EmbedError::Redirected(307))
     );
     assert_eq!(stub.hits(), 1);

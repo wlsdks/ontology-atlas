@@ -1,5 +1,5 @@
 // The loopback rule for both http and https: an IP literal must be loopback, and
-// `localhost` must resolve only to loopback, after which curl is pinned to those
+// `localhost` must resolve only to loopback, after which the request is pinned to those
 // addresses so a later lookup cannot move the connection elsewhere.
 
 use super::super::local_endpoint::{local_endpoint as openai_path, normalize_base_url};
@@ -13,13 +13,20 @@ pub(super) fn system_resolve(host: &str, port: u16) -> std::io::Result<Vec<IpAdd
     Ok((host, port).to_socket_addrs()?.map(|a| a.ip()).collect())
 }
 
+/// The only addresses a loopback name may connect to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Pin {
+    pub host: String,
+    pub addresses: Vec<IpAddr>,
+}
+
 #[derive(Debug, Clone)]
 pub(super) struct Endpoint {
     /// As normalized, possibly ending in `/v1`.
     base: String,
     host: String,
-    /// A curl `resolve` entry, present when the host is a name.
-    pin: Option<String>,
+    /// Present when the host is a name.
+    pin: Option<Pin>,
 }
 
 impl Endpoint {
@@ -27,8 +34,8 @@ impl Endpoint {
         &self.host
     }
 
-    pub(super) fn pin(&self) -> Option<&str> {
-        self.pin.as_deref()
+    pub(super) fn pin(&self) -> Option<&Pin> {
+        self.pin.as_ref()
     }
 
     pub(super) fn openai_url(&self, path: &str) -> String {
@@ -56,7 +63,10 @@ pub(super) fn local_endpoint(raw: &str, resolve: &Resolve) -> Result<Endpoint, E
             if addresses.is_empty() || addresses.iter().any(|a| !a.is_loopback()) {
                 return Err(EmbedError::ResolvesElsewhere);
             }
-            Some(format!("{host}:{port}:{}", curl_addresses(&addresses)))
+            Some(Pin {
+                host: host.to_ascii_lowercase(),
+                addresses: distinct(addresses),
+            })
         }
         Err(_) => return Err(EmbedError::NotLocal),
     };
@@ -89,16 +99,13 @@ fn split_authority<'a>(authority: &'a str, scheme: &str) -> Result<(&'a str, u16
     Ok((host, port))
 }
 
-fn curl_addresses(addresses: &[IpAddr]) -> String {
-    let mut seen: Vec<String> = Vec::new();
+/// The addresses a name resolved to, first seen first; O(n²) over a resolver's handful.
+fn distinct(addresses: Vec<IpAddr>) -> Vec<IpAddr> {
+    let mut seen = Vec::with_capacity(addresses.len());
     for address in addresses {
-        let text = match address {
-            IpAddr::V4(v4) => v4.to_string(),
-            IpAddr::V6(v6) => format!("[{v6}]"),
-        };
-        if !seen.contains(&text) {
-            seen.push(text);
+        if !seen.contains(&address) {
+            seen.push(address);
         }
     }
-    seen.join(",")
+    seen
 }

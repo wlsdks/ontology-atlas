@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, readdirSync, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -34,19 +35,37 @@ describe('field trial replay scripts', () => {
     expect(() => execFileSync('bash', ['-n', join(SCRIPTS, name)], { stdio: 'pipe' })).not.toThrow();
   });
 
-  it('scan-findings.mjs reports this repository\'s own vault', () => {
-    const stdout = execFileSync(
-      process.execPath,
-      [join(SCRIPTS, 'scan-findings.mjs'), join(ROOT, 'docs', 'ontology'), ROOT],
-      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
-    );
-    const report = JSON.parse(stdout);
-    expect(typeof report).toBe('object');
-    // The dogfood vault is the one corpus that is always present; below 50 nodes
-    // means the scanner stopped reading, not that the vault shrank.
-    expect(report.nodes).toBeGreaterThan(50);
-    expect(report.tally).toBeTypeOf('object');
-    expect(report.uncertaintyByKind).toBeTypeOf('object');
+  /*
+   * A planted vault, not this repository's: validating the dogfood vault against the whole checkout took ten
+   * seconds alone and the script reads both the same way at any size. Each planted fact names the part of the
+   * report it reaches: the notes read (a file without a kind is not one), the program's findings, the doubt sections.
+   */
+  it('scan-findings.mjs reports the notes, the program\'s findings and the doubt sections of a vault', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'field-trial-scan-'));
+    try {
+      const vault = join(repo, 'vault');
+      mkdirSync(vault);
+      writeFileSync(join(vault, 'orders.md'), '---\nkind: domain\ntitle: Orders\n---\n# Orders\n');
+      writeFileSync(
+        join(vault, 'refunds.md'),
+        '---\nkind: capability\ntitle: Refunds\ndomain: orders\ndepends_on: [nowhere]\n---\n# Refunds\n\n## Uncertainty\n\nUnsure.\n',
+      );
+      writeFileSync(join(vault, 'readme.md'), '# A note without a kind\n');
+      const stdout = execFileSync(process.execPath, [join(SCRIPTS, 'scan-findings.mjs'), vault, repo], {
+        encoding: 'utf8',
+        maxBuffer: 8 * 1024 * 1024,
+      });
+      const report = JSON.parse(stdout);
+      expect(report.nodes).toBe(2);
+      expect(report.tally['dangling-graph-reference']).toBe(1);
+      expect(report.examples['dangling-graph-reference']).toEqual(['refunds']);
+      expect(report.uncertaintyByKind).toEqual({
+        domain: { nodes: 1, withDoubtSection: 0 },
+        capability: { nodes: 1, withDoubtSection: 1 },
+      });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   it('the skill section names every asset', () => {

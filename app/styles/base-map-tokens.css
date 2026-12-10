@@ -203,7 +203,7 @@
        long element title (file path) from clipping the right edge / colliding
        with its horizontal neighbor (Design Guardian readability rejection). */
     --map-label-max-width: 168;
-    --map-canvas-bg-near: #0a0a0d;
+    --map-canvas-bg-near: var(--color-map-ground);
     --map-canvas-bg-far: #050507;
     /* A fact drawn as ink on the map (the code-analysis line, the concept count) keeps a halo of
        the canvas round its glyphs, so an edge or a name passing under it never cuts a letter. */

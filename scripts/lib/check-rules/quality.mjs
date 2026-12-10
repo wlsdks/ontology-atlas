@@ -14,6 +14,12 @@ export const rules = [
     matches: [/\.(?:test|spec)\.[cm]?[jt]sx?$/],
   },
   {
+    order: 206,
+    command: 'pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts',
+    reason: 'a Vitest source changed — no wall-clock reading, real sleep or new per-case time limit outside the perf project',
+    matches: [/^(?:src|tests\/contract)\/.+\.(?:test|spec)\.tsx?$/],
+  },
+  {
     order: 210,
     command: 'pnpm knip',
     reason: 'dead-code analyzer scope, configuration, package, or implementation changed',

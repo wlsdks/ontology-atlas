@@ -34,6 +34,7 @@ export const POST_MERGE_SPECS = [
   "design-audits/responsive-overflow-audit.spec.ts",
   // Motion curves and frame samples on shared building blocks
   "motion/motion-disclosure.spec.ts",
+  "design-audits/reduced-motion-first-frame.spec.ts",
   "motion-sampler.spec.ts",
   "map/frame-loop/map-layout-morph.spec.ts",
   // Download page animation, frame budgets and layout sweeps
@@ -58,6 +59,8 @@ export const POST_MERGE_SPECS = [
   "library/answers/library-question-desk.spec.ts",
   "git/git-workbench-stacked-floor.spec.ts",
   "git/git-track-geometry.spec.ts",
+  "app-shell/page-header-meta-line.spec.ts",
+  "vault-session/door-namesake-place.spec.ts",
   "design-audits/document-scroll-lock.spec.ts",
   // The probe the geometry audits share
   "design-audits/ui-audit-probe.spec.ts",

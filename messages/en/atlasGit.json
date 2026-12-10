@@ -213,6 +213,7 @@
     },
     "row": {
       "remoteNote": "shown after Pull",
+      "outside": "{count, plural, one {# commit} other {# commits}} that changed only files outside this folder",
       "today": "Today",
       "yesterday": "Yesterday · {date}"
     },

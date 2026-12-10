@@ -322,7 +322,7 @@ export function StepList({
         pendingStation = STATION_OF[item.section] ?? null;
       } else if (item.type === "day") {
         byDay = true;
-      } else if (item.type !== "composer") {
+      } else if (item.type !== "composer" && item.type !== "outside-row") {
         if (byDay) underDay.add(index);
         if (pendingStation) firstOf.set(index, pendingStation);
         pendingStation = null;
@@ -381,6 +381,21 @@ export function StepList({
                   {pullBusy ? t("track.pulling") : t("track.row.remoteNote")}
                 </span>
               </button>
+            </li>
+          );
+        }
+        if (item.type === "outside-row") {
+          // A fact, not a row to open: the folder's history holds none of these commits.
+          return (
+            <li
+              key="outside-row"
+              data-testid="atlas-git-outside-row"
+              className="grid min-h-9 grid-cols-[22px_minmax(0,1fr)] items-center border-l-2 border-l-transparent py-[5px] pr-3.5 pl-1.5"
+            >
+              {/* Wraps rather than cuts: the sentence is the whole fact. */}
+              <span className="col-start-2 min-w-0 text-body leading-body text-[color:var(--color-text-secondary)]">
+                {t("track.row.outside", { count: item.count })}
+              </span>
             </li>
           );
         }

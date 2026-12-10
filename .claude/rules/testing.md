@@ -59,6 +59,11 @@ sleeping.
 
 - `testTimeout` (30 s) and `asyncUtilTimeout` (15 s) are hang detectors, not
   budgets. Do not narrow them per call (`{ timeout: n }`) or per lane.
+- A unit test finishes alone in well under a second or two and asserts no wall
+  time; a slower one is a test-shape defect, never a reason for a longer limit:
+  shrink its fixture, share its setup, fake its clock or count its work.
+  `unit-test-load-safety.contract.test.ts` refuses elapsed wall time, real
+  sleeps and new per-case limits outside the perf project.
 - Wait for the state the screen shows (for example `data-dock-state`), not past
   a constant. Prove an order by observing it, not by sleeping first.
 - `*.perf.test.*` runs only in the Vitest `perf` project (`pnpm test:perf`,

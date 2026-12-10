@@ -4,6 +4,7 @@ mod citable_unit;
 mod docx_units;
 mod heading_slug;
 mod markup_scan;
+mod office_xml;
 mod plain_units;
 mod read_units;
 mod source_format;
@@ -13,6 +14,7 @@ mod xlsx_units;
 mod zip_archive;
 
 pub use citable_unit::{Unit, UnitKind, UnitPlace};
+pub use office_xml::{PartStop, StopReason};
 pub use read_units::{read_units, CitableUnits};
 pub use source_format::SourceFormat;
 pub use unit_window::{UnitWindow, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, MAX_WINDOW_CHARS};

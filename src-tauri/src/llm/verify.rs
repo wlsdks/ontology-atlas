@@ -1,5 +1,5 @@
 use super::cloud_model::drop_cloud_models;
-use super::curl::{curl_argv, curl_config_for, run_curl};
+use super::http::{send_text, Call, Stop};
 use super::local_endpoint::{
     is_loopback_url, local_endpoint, normalize_base_url, LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH,
     LOCAL_PROVIDER,
@@ -36,7 +36,7 @@ pub struct LlmVerifyResult {
     pub http_status: Option<u16>,
     /// Vendor status differences are absorbed here so the UI does not re-derive them.
     pub denied: bool,
-    /// Keys go only via stdin, so they cannot appear here.
+    /// Error codes and statuses only, so a key cannot appear here.
     pub message: Option<String>,
     pub duration_ms: u64,
     /// Lets the UI state "recorded" as a fact.
@@ -78,7 +78,7 @@ impl HttpEcho {
     }
 }
 
-/// A newline would break curl's line-based config.
+/// A newline in a header value would start another header; refused with its own code.
 pub(super) fn checked_secret(secret: &str) -> Result<&str, String> {
     if secret.contains('\n') || secret.contains('\r') {
         return Err(coded("secret-has-newline", ""));
@@ -135,12 +135,14 @@ pub(super) fn verify_request(provider: &str, target: &Target<'_>) -> Result<Veri
     }
 }
 
-fn curl_config(request: &VerifyRequest) -> String {
-    curl_config_for(&request.url, &request.headers, None)
-}
+/// A connection check is a person waiting on one click.
+const VERIFY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 
-fn send_via_curl(request: &VerifyRequest) -> Result<HttpEcho, String> {
-    let (status, body) = run_curl(curl_argv(), &request.url, &curl_config(request))?;
+fn send_over_http(request: &VerifyRequest) -> Result<HttpEcho, String> {
+    let call = Call::get(&request.url)
+        .headers(&request.headers)
+        .total(VERIFY_TIMEOUT);
+    let (status, body) = send_text(&call, Stop::Never)?;
     Ok(HttpEcho {
         status,
         body_chars: body.chars().count(),
@@ -270,7 +272,7 @@ pub fn secret_verify(
             &Target::Address {
                 base_url: &base_url,
             },
-            send_via_curl,
+            send_over_http,
         );
     }
     if base_url.is_some() {
@@ -282,7 +284,7 @@ pub fn secret_verify(
         known,
         &vault_dir,
         &Target::Vendor { secret: &secret },
-        send_via_curl,
+        send_over_http,
     )
 }
 
@@ -298,7 +300,7 @@ pub fn source_model_verify(
         &Target::Address {
             base_url: &base_url,
         },
-        send_via_curl,
+        send_over_http,
     )
 }
 

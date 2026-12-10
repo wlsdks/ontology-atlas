@@ -13,10 +13,11 @@ import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 const CSS = readGlobalCss();
 
 function token(name: string): string {
-  // The first definition wins — the `:root` block, which is what the map reads.
-  const match = CSS.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`));
+  // The first definition wins — the `:root` block, which is what the map reads. An alias
+  // (`var(--other)`) is followed to its hex.
+  const match = CSS.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6}|var\\((--[\\w-]+)\\))`));
   if (!match) throw new Error(`${name} is not defined in app/globals.css`);
-  return match[1];
+  return match[2] ? token(match[2]) : match[1];
 }
 
 function rgb(hex: string): [number, number, number] {
