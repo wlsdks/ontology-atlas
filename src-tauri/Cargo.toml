@@ -196,12 +196,13 @@ tauri-plugin-deep-link = "2.4.10"
 tauri-plugin-notification = "2.4.0"
 
 # objc2 is a transitive dep already pulled by tauri — zero new supply-chain surface.
-# Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the native file panels and the running
-# macOS version an update's floor is compared with (`NSProcessInfo`, which tao and wry already enable)
-# and the window buttons on the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which they enable too).
+# Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the running macOS version an update's
+# floor is compared with (`NSProcessInfo`, which tao and wry already enable) and the window buttons on
+# the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which they enable too). The native file
+# panels come from `rfd`, which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry"] }
 keyring = { version = "3", features = ["apple-native"] }
 # The built-in model's GPU (Metal) and CPU (Accelerate) paths; Windows and Linux run candle on the CPU.
