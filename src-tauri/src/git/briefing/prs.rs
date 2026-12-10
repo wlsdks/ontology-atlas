@@ -168,65 +168,30 @@ fn introduced(root: &Path, merge: &str, integration: &str) -> bool {
         None => true,
     }
 }
+/// GitHub's own limit for one lookup, and the most the lookup may take with its wait.
+const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
+const LOOKUP_DEADLINE: Duration = Duration::from_secs(20);
+
 fn fetch(path: &str, limit: usize, cancelled: &AtomicBool) -> Result<(Value, usize), FetchError> {
+    use crate::llm::http::{self, Call, Stop};
     let url = format!("https://api.github.com/repos/{path}");
     let max = limit.min(524_288);
-    let max_text = max.to_string();
-    let mut command = std::process::Command::new("curl");
-    crate::child_process::no_console::hide_console(&mut command);
-    command
-        .args([
-            "--disable",
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--max-time",
-            "15",
-            "--proto",
-            "=https",
-            "--max-filesize",
-            &max_text,
-            "--header",
-            "Accept: application/vnd.github+json",
-            "--header",
-            "X-GitHub-Api-Version: 2022-11-28",
-            "--write-out",
-            response::TRAILER,
-            "--url",
-            &url,
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let mut child = command.spawn().map_err(|_| "unavailable")?;
-    let stdout = child.stdout.take().ok_or("unavailable")?;
-    let (send, receive) = std::sync::mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let result = stdout
-            .take((max + response::TRAILER_LIMIT + 1) as u64)
-            .read_to_end(&mut bytes);
-        let _ = send.send(result.map(|_| bytes));
-    });
-    let started = std::time::Instant::now();
-    let bytes = loop {
-        if cancelled.load(Ordering::Relaxed) || started.elapsed() > Duration::from_secs(20) {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("unavailable".into());
-        }
-        match receive.recv_timeout(Duration::from_millis(50)) {
-            Ok(Ok(bytes)) if bytes.len() <= max + response::TRAILER_LIMIT => break bytes,
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("unavailable".into());
-            }
-        }
+    let headers = response::github_headers();
+    let call = Call {
+        https_only: true,
+        max_body: max as u64,
+        ..Call::get(&url).headers(&headers).total(LOOKUP_TIMEOUT)
     };
-    let success = child.wait().map_err(|_| "unavailable")?.success();
-    response::parse(&bytes, max, success, crate::rfc3339::now_unix_seconds())
+    let deadline = std::time::Instant::now() + LOOKUP_DEADLINE;
+    let answer = http::send(&call, Stop::Flag(cancelled), Some(deadline))
+        .map_err(|_| FetchError::Unavailable)?;
+    response::parse(
+        &response::Meta::of(answer.status, &answer.headers),
+        &answer.body,
+        max,
+        answer.status < 400,
+        crate::rfc3339::now_unix_seconds(),
+    )
 }
 pub(super) fn collect(
     root: &Path,

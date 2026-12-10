@@ -22,7 +22,7 @@ fn plaintext_http_is_allowed_only_to_this_machine() {
 }
 
 #[test]
-fn a_base_url_cannot_smuggle_credentials_or_a_new_curl_option() {
+fn a_base_url_cannot_smuggle_credentials_or_whitespace() {
     for bad in [
         "",
         "localhost:11434",                 // no scheme
@@ -30,7 +30,7 @@ fn a_base_url_cannot_smuggle_credentials_or_a_new_curl_option() {
         "http://user:pw@localhost:11434",  // a secret carried in the URL
         "http://localhost:11434?key=leak", // a query we did not choose
         "http://localhost:11434#frag",
-        "http://local host:11434", // whitespace starts a new curl config token
+        "http://local host:11434", // whitespace reads differently in a log than on the wire
         "http://localhost:11434\nheader = evil",
         "http://localhost:11434\" \nheader = evil",
     ] {

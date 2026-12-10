@@ -355,9 +355,32 @@ fn a_rejected_chat_key_is_recorded_as_denied() {
 
 #[test]
 fn a_local_chat_cannot_hold_the_panel_for_three_minutes() {
-    assert_eq!(LOCAL_CHAT_TIMEOUT_SECONDS, "60");
-    assert_eq!(curl_argv_with_timeout(LOCAL_CHAT_TIMEOUT_SECONDS)[4], "60");
-    assert_eq!(curl_argv_with_timeout(CHAT_TIMEOUT_SECONDS)[4], "180");
+    assert_eq!(LOCAL_CHAT_TIMEOUT, Duration::from_secs(60));
+    assert_eq!(CHAT_TIMEOUT, Duration::from_secs(180));
+    // A model that takes the request and never answers: the call ends at its timeout.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let held = std::thread::spawn(move || {
+        use std::io::Read;
+        // Holds the request until the caller hangs up, or five seconds pass.
+        if let Ok((mut stream, _)) = listener.accept() {
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+            while matches!(stream.read(&mut [0u8; 1024]), Ok(read) if read > 0) {}
+        }
+    });
+    let request = ChatRequest {
+        url: format!("http://{address}/v1/chat/completions"),
+        headers: vec![],
+        body: "{}".into(),
+    };
+    let (_sender, mut receiver) = tokio::sync::oneshot::channel();
+    let started = std::time::Instant::now();
+    let result = send_chat_cancellable(&request, Duration::from_millis(300), &mut receiver);
+    let waited = started.elapsed();
+    let error = result.err().expect("a silent model gave an answer");
+    assert!(error.starts_with("timed-out:"), "{error}");
+    assert!(waited < Duration::from_secs(5), "{waited:?}");
+    held.join().unwrap();
 }
 
 #[cfg(unix)]

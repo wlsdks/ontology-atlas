@@ -1,8 +1,44 @@
 use serde::Serialize;
 use serde_json::Value;
 
-pub(super) const TRAILER: &str = "\nATLAS_HTTP\t%{http_code}\t%header{x-ratelimit-remaining}\t%header{x-ratelimit-reset}\t%header{retry-after}";
-pub(super) const TRAILER_LIMIT: usize = 512;
+/// The rate-limit headers together may not exceed this.
+pub(super) const META_LIMIT: usize = 512;
+
+/// The anonymous, read-only request every GitHub lookup sends.
+pub(super) fn github_headers() -> Vec<(String, String)> {
+    vec![
+        ("Accept".into(), "application/vnd.github+json".into()),
+        ("X-GitHub-Api-Version".into(), "2022-11-28".into()),
+    ]
+}
+
+/// What a GitHub answer says besides its body.
+#[derive(Debug, Default)]
+pub(super) struct Meta<'a> {
+    pub status: u16,
+    pub remaining: &'a str,
+    pub reset: &'a str,
+    pub retry_after: &'a str,
+}
+
+/// A header's first value as text; absent or not text reads as empty.
+pub(super) fn header<'h>(headers: &'h reqwest::header::HeaderMap, name: &str) -> &'h str {
+    headers
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+}
+
+impl<'a> Meta<'a> {
+    pub(super) fn of(status: u16, headers: &'a reqwest::header::HeaderMap) -> Self {
+        Self {
+            status,
+            remaining: header(headers, "x-ratelimit-remaining"),
+            reset: header(headers, "x-ratelimit-reset"),
+            retry_after: header(headers, "retry-after"),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,41 +72,28 @@ impl FetchError {
     }
 }
 
+/// `success` is false for any status from 400 up, whose body is not read as an answer.
 pub(super) fn parse(
-    bytes: &[u8],
+    meta: &Meta<'_>,
+    body: &[u8],
     max: usize,
     success: bool,
     now: i64,
 ) -> Result<(Value, usize), FetchError> {
-    let split = bytes
-        .iter()
-        .rposition(|b| *b == b'\n')
-        .ok_or(FetchError::Unavailable)?;
-    let (body, trailer) = bytes.split_at(split);
-    if body.len() > max || trailer.len() > TRAILER_LIMIT {
+    let meta_length = meta.remaining.len() + meta.reset.len() + meta.retry_after.len();
+    if body.len() > max || meta_length > META_LIMIT {
         return Err(FetchError::Unavailable);
     }
-    let fields: Vec<_> = std::str::from_utf8(trailer.get(1..).ok_or(FetchError::Unavailable)?)
-        .map_err(|_| FetchError::Unavailable)?
-        .split('\t')
-        .collect();
-    let [tag, raw_status, raw_remaining, raw_reset, raw_retry_after] = fields.as_slice() else {
-        return Err(FetchError::Unavailable);
-    };
-    if *tag != "ATLAS_HTTP" {
-        return Err(FetchError::Unavailable);
-    }
-    let status = raw_status
-        .parse::<u16>()
-        .map_err(|_| FetchError::Unavailable)?;
-    let remaining = raw_remaining.parse::<u64>().ok();
-    let retry_after = raw_retry_after
+    let status = meta.status;
+    let remaining = meta.remaining.parse::<u64>().ok();
+    let retry_after = meta
+        .retry_after
         .parse::<i64>()
         .ok()
         .filter(|v| *v > 0 && *v <= 86_400);
     if status == 429 || (status == 403 && (remaining == Some(0) || retry_after.is_some())) {
         let reset = if remaining == Some(0) {
-            raw_reset.parse::<i64>().ok()
+            meta.reset.parse::<i64>().ok()
         } else {
             None
         };
@@ -95,17 +118,28 @@ pub(super) fn parse(
 mod tests {
     use super::*;
     const NOW: i64 = 1_790_000_000;
+
+    /// `status<TAB>remaining<TAB>reset<TAB>retry-after`, as the headers would hold them.
+    fn meta(fields: &str) -> Meta<'_> {
+        let mut parts = fields.split('\t');
+        Meta {
+            status: parts.next().unwrap().parse().unwrap(),
+            remaining: parts.next().unwrap_or(""),
+            reset: parts.next().unwrap_or(""),
+            retry_after: parts.next().unwrap_or(""),
+        }
+    }
+
     #[test]
     fn recognizes_only_rate_limit_evidence_and_bounds_retry_times() {
-        for trailer in [
+        for fields in [
             "403\t0\t1790000060\t",
             "429\t\t\t60",
             "403\t58\t1790000001\t60",
         ] {
-            let bytes = format!("\nATLAS_HTTP\t{trailer}");
-            let Err(FetchError::RateLimited(Some(at))) = parse(bytes.as_bytes(), 20, false, NOW)
+            let Err(FetchError::RateLimited(Some(at))) = parse(&meta(fields), b"", 20, false, NOW)
             else {
-                panic!("missing rate limit: {trailer}");
+                panic!("missing rate limit: {fields}");
             };
             assert_eq!(
                 at,
@@ -114,18 +148,13 @@ mod tests {
                     .to_text()
             );
         }
-        for trailer in [
+        for fields in [
             "403\t58\t1790000060\t",
             "404\t0\t1790000060\t",
             "500\t0\t1790000060\t",
         ] {
             assert!(matches!(
-                parse(
-                    format!("\nATLAS_HTTP\t{trailer}").as_bytes(),
-                    20,
-                    false,
-                    NOW
-                ),
+                parse(&meta(fields), b"", 20, false, NOW),
                 Err(FetchError::Unavailable)
             ));
         }
@@ -136,36 +165,40 @@ mod tests {
             "1791000000",
         ] {
             assert!(matches!(
-                parse(
-                    format!("\nATLAS_HTTP\t403\t0\t{reset}\t").as_bytes(),
-                    20,
-                    false,
-                    NOW
-                ),
+                parse(&meta(&format!("403\t0\t{reset}\t")), b"", 20, false, NOW),
                 Err(FetchError::RateLimited(None))
             ));
         }
         assert!(matches!(
-            parse(b"\nATLAS_HTTP\t429\t\t\t", 20, false, NOW),
+            parse(&meta("429\t\t\t"), b"", 20, false, NOW),
             Err(FetchError::RateLimited(None))
         ));
     }
+
     #[test]
-    fn keeps_successful_json_and_rejects_missing_or_oversized_metadata() {
+    fn keeps_successful_json_and_rejects_oversized_bodies_or_metadata() {
         assert_eq!(
-            parse(b"{}\nATLAS_HTTP\t200\t0\t1790000060\t", 2, true, NOW).unwrap(),
+            parse(&meta("200\t0\t1790000060\t"), b"{}", 2, true, NOW).unwrap(),
             (serde_json::json!({}), 2)
         );
-        for bytes in [
-            b"{}".to_vec(),
-            b"{}\nATLAS_HTTP\t200\t0\t\t\textra".to_vec(),
-            format!("{{}}\nATLAS_HTTP\t200\t{}\t\t", "0".repeat(600)).into_bytes(),
-        ] {
-            assert!(matches!(
-                parse(&bytes, 2, true, NOW),
-                Err(FetchError::Unavailable)
-            ));
-        }
-        assert!(parse(b"{\"x\":1}\nATLAS_HTTP\t200\t0\t\t", 2, true, NOW).is_err());
+        let long = format!("200\t{}\t\t", "0".repeat(600));
+        assert!(matches!(
+            parse(&meta(&long), b"{}", 2, true, NOW),
+            Err(FetchError::Unavailable)
+        ));
+        assert!(parse(&meta("200\t0\t\t"), b"{\"x\":1}", 2, true, NOW).is_err());
+        assert!(parse(&meta("302\t\t\t"), b"{}", 2, true, NOW).is_err());
+    }
+
+    #[test]
+    fn reads_the_rate_limit_headers_of_an_answer() {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("x-ratelimit-remaining", "0".parse().unwrap());
+        headers.insert("x-ratelimit-reset", "1790000060".parse().unwrap());
+        let read = Meta::of(403, &headers);
+        assert_eq!(
+            (read.remaining, read.reset, read.retry_after),
+            ("0", "1790000060", "")
+        );
     }
 }

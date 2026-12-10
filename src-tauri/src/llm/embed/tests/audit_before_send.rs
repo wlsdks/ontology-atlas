@@ -246,10 +246,10 @@ fn an_unwritable_audit_folder_means_nothing_is_sent() {
 
 #[cfg(any(unix, windows))]
 #[test]
-fn a_batch_reaches_a_real_runner_over_curl() {
+fn a_batch_reaches_a_real_runner_over_http() {
     let stub = Stub::start(|| http("200 OK", "", embeddings_json(2, 3).as_bytes()));
-    let vault = temp_vault("curl");
-    let runner = curl_runner(&stub.base()).with_dimensions(3);
+    let vault = temp_vault("http");
+    let runner = http_runner(&stub.base()).with_dimensions(3);
     let mut run = runner.start_build(&vault, plan(2, 6)).unwrap();
     assert_eq!(run.embed_batch(&["one", "two"]).unwrap().len(), 2);
     run.finish(RunEnd::Complete).unwrap();
