@@ -132,6 +132,64 @@ describe("createDragRelaxation", () => {
     expect(new Set(positions.map(position => `${position.x},${position.y}`)).size).toBe(3);
   });
 
+  it("gives equal positions for equal runs from coincident seeds", () => {
+    const stacked: DragSeed[] = ["x", "y", "z", "w"].map(id => ({ id, x: 7, y: 7 }));
+    const run = () => {
+      const relaxation = createDragRelaxation(stacked, [{ source: "x", target: "y" }]);
+      tickTimes(relaxation, 3);
+      return relaxation.positions();
+    };
+    expect(run()).toEqual(run());
+  });
+
+  it("moves free bodies at most 3 · 0.07 px in one tick, however far the pin pulls", () => {
+    const relaxation = createDragRelaxation(seeds, relations);
+    relaxation.pin("a", 5_000, 5_000);
+    const before = relaxation.positions();
+    relaxation.tick(3);
+    const after = relaxation.positions();
+    const steps = ["root", "b", "c", "d"].map(id =>
+      Math.hypot(after.get(id)!.x - before.get(id)!.x, after.get(id)!.y - before.get(id)!.y));
+    expect(Math.max(...steps)).toBeLessThanOrEqual(3 * 0.07 + 1e-9);
+    expect(Math.max(...steps)).toBeGreaterThan(0);
+  });
+
+  it("gives the same relaxation for a shifted neighbourhood, shifted", () => {
+    const shift = 10_000;
+    const plain = createDragRelaxation(seeds, relations);
+    const shifted = createDragRelaxation(seeds.map(seed => ({ ...seed, x: seed.x + shift, y: seed.y + shift })), relations);
+    plain.pin("a", 140, 30);
+    shifted.pin("a", 140 + shift, 30 + shift);
+    tickTimes(plain, 4);
+    tickTimes(shifted, 4);
+    for (const [id, position] of plain.positions()) {
+      const moved = shifted.positions().get(id)!;
+      expect(Math.abs(moved.x - shift - position.x)).toBeLessThan(1e-6);
+      expect(Math.abs(moved.y - shift - position.y)).toBeLessThan(1e-6);
+    }
+  });
+
+  it("steps a body with more relations less than its lighter partner under the same pull", () => {
+    // Leaves sit symmetric around the heavy body, so their pulls on it cancel.
+    const pair: DragSeed[] = [
+      { id: "heavy", x: 0, y: 0 },
+      { id: "light", x: 50, y: 0 },
+      ...[0, 1, 2].map(i => ({ id: `leaf:${i}`, x: 10 * Math.cos((i * 2 * Math.PI) / 3 + Math.PI / 3), y: 10 * Math.sin((i * 2 * Math.PI) / 3 + Math.PI / 3) })),
+    ];
+    const pairRelations: DragRelation[] = [
+      { source: "heavy", target: "light" },
+      ...[0, 1, 2].map(i => ({ source: "heavy", target: `leaf:${i}` })),
+    ];
+    const relaxation = createDragRelaxation(pair, pairRelations);
+    relaxation.tick(1);
+    const after = relaxation.positions();
+    const heavyStep = Math.hypot(after.get("heavy")!.x, after.get("heavy")!.y);
+    const lightStep = Math.hypot(after.get("light")!.x - 50, after.get("light")!.y);
+    expect(lightStep).toBeLessThan(0.07);
+    expect(heavyStep).toBeGreaterThan(0);
+    expect(heavyStep).toBeLessThan(lightStep);
+  });
+
   it("tolerates duplicate seeds, self-relations, repeated and unknown relations", () => {
     const relaxation = createDragRelaxation(
       [...seeds, { id: "root", x: 900, y: 900 }],
@@ -142,6 +200,38 @@ describe("createDragRelaxation", () => {
     tickTimes(relaxation, 3, new Set(["root", "a", "missing"]));
     for (const position of relaxation.positions().values()) {
       expect(Number.isFinite(position.x) && Number.isFinite(position.y)).toBe(true);
+    }
+  });
+
+  it("matches fresh relaxations across repeated, reordered, mutated and unrestricted scopes", () => {
+    const graphSeeds = [...seeds, { id: "공유", x: 170, y: 90 }, seeds[0]];
+    const graphRelations = [...relations, relations[0], { source: "b", target: "공유" },
+      { source: "공유", target: "root" }, { source: "a", target: "a" },
+      { source: "missing", target: "root" }];
+    const relaxation = createDragRelaxation(graphSeeds, graphRelations);
+    let expected = relaxation.positions();
+    const scope = new Set(["root", "a", "b", "missing"]);
+    const scopes = [scope, scope, new Set(["b", "a", "root"]), null,
+      scope, new Set(["공유"]), new Set<string>(), new Set(["missing"]), scope];
+    for (let step = 0; step < scopes.length * 4; step += 1) {
+      if (step % 4 === 0) {
+        if (scope.has("b")) scope.delete("b");
+        else scope.add("b");
+      }
+      const fresh = createDragRelaxation(
+        [...expected].map(([id, position]) => ({ id, ...position })), graphRelations,
+      );
+      if (step % 3 !== 0) {
+        relaxation.pin("a", 500 + step * 5, 400 - step);
+        fresh.pin("a", 500 + step * 5, 400 - step);
+      } else {
+        relaxation.clearPin();
+      }
+      const active = scopes[step % scopes.length];
+      relaxation.tick(2, active);
+      fresh.tick(2, active);
+      expected = fresh.positions();
+      expect(relaxation.positions()).toEqual(expected);
     }
   });
 
