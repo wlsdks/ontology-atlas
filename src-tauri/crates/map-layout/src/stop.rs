@@ -42,6 +42,12 @@ impl<'a> Stop<'a> {
         false
     }
 
+    /// Stops the layout without asking: a worker that unwinds calls this so the others end at
+    /// their next check.
+    pub(crate) fn halt(&self) {
+        self.seen.store(true, Ordering::Relaxed);
+    }
+
     /// Whether a check has answered yes, without asking.
     pub(crate) fn seen(&self) -> bool {
         self.seen.load(Ordering::Relaxed)

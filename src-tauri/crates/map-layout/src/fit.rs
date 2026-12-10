@@ -474,6 +474,18 @@ fn graph_basis<'a>(
     }
 }
 
+/// Stops the layout when the worker holding it unwinds, so a panic in one cluster ends the others
+/// at their next check instead of after the clusters left.
+struct HaltOnPanic<'s, 'a>(&'s Stop<'a>);
+
+impl Drop for HaltOnPanic<'_, '_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.0.halt();
+        }
+    }
+}
+
 /// `items.iter().map(f).collect()` on up to `threads` threads: each takes the next unclaimed item,
 /// and the results are put back in item order, so the output does not depend on the thread count.
 /// `stop` is asked before each item; a stopped map returns the items done, a prefix in order when
@@ -493,6 +505,7 @@ fn map_in_order<T: Sync, R: Send>(
         let workers: Vec<_> = (0..threads)
             .map(|_| {
                 scope.spawn(|| {
+                    let _halt_on_panic = HaltOnPanic(stop);
                     let mut done = Vec::new();
                     loop {
                         if stop.now() {

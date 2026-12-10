@@ -9,6 +9,7 @@
 )]
 
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use map_layout::wire::{
     answer, decode_reply, decode_request, encode_request, seeded_answer, Outcome, Reply, Request,
@@ -135,6 +136,51 @@ fn a_layout_that_gives_a_number_that_is_not_finite_is_answered_with_the_seeded_p
     request.tokens.anchor_reach = 1e300;
     let reply = seeded_reply_of(&encode_request(&request));
     assert!(!reply.positions.is_empty());
+}
+
+/// The stop panics the first time a cluster's worker asks it, after the domains' checks on the
+/// caller's thread. The panic crosses back to `answer`, which replies seeded, and the other
+/// workers end at their next check instead of laying out the clusters left.
+#[test]
+fn a_panic_on_a_cluster_thread_is_answered_seeded_and_ends_the_other_workers() {
+    let case = read_case("synth-2000");
+    let bytes = encode_request(&request_of(&case));
+    let (request, ids) = decode_request(&bytes).unwrap();
+    let caller = std::thread::current().id();
+    let panicked = AtomicBool::new(false);
+    let asked_after = AtomicUsize::new(0);
+    let asked = || -> bool {
+        if panicked.load(Ordering::SeqCst) {
+            asked_after.fetch_add(1, Ordering::SeqCst);
+            return false;
+        }
+        if std::thread::current().id() != caller {
+            panicked.store(true, Ordering::SeqCst);
+            panic!("a stop that fails on a cluster's thread");
+        }
+        false
+    };
+    let reply = decode_reply(&answer(&bytes, 6, &asked).unwrap(), &ids).unwrap();
+    assert!(panicked.load(Ordering::SeqCst), "no worker asked");
+    let expected = Reply::of_layout(
+        request.number,
+        Outcome::Seeded,
+        reply.duration_us,
+        &seeded(&case),
+    );
+    assert_eq!(reply, expected);
+    let calls = AtomicUsize::new(0);
+    let counted = || {
+        calls.fetch_add(1, Ordering::Relaxed);
+        false
+    };
+    answer(&bytes, 6, &counted).unwrap();
+    let checks = calls.load(Ordering::Relaxed);
+    let after = asked_after.load(Ordering::SeqCst);
+    assert!(
+        after * 20 < checks,
+        "{after} checks after the panic, of {checks} in a whole layout"
+    );
 }
 
 #[test]
