@@ -1,4 +1,4 @@
-//! A quote from a DOCX source is looked for in the text of its paragraphs, read through
+//! A quote from a DOCX or XLSX source is looked for in the text of its units, read through
 //! `raw-source-text`: one inside the document passes, one that is not there is refused.
 
 #![allow(
@@ -56,7 +56,11 @@ fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
 const DOCUMENT_XML: &str = "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>Refund policy</w:t></w:r></w:p><w:p><w:r><w:t>A refund above 500 is approved </w:t></w:r><w:r><w:t>by the finance lead.</w:t></w:r></w:p></w:body></w:document>";
 
 fn decision(slug_name: &str, quote: &str) -> String {
-    format!("---\ntype: decision\ntitle: {slug_name}\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: written\n    when: 2026-01-10\n    source: sources/policy.docx\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+    decision_from(slug_name, "sources/policy.docx", quote)
+}
+
+fn decision_from(slug_name: &str, source: &str, quote: &str) -> String {
+    format!("---\ntype: decision\ntitle: {slug_name}\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: written\n    when: 2026-01-10\n    source: {source}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
 }
 
 fn plant(root: &Path, relative: &str, bytes: &[u8]) {
@@ -130,6 +134,44 @@ fn a_quote_past_where_reading_stopped_says_the_document_was_cut_short() {
                 "approved by the finance lead (not in the text read before reading `word/document.xml` stopped at byte {at}: it is not well-formed XML there; the quote may lie after that point)"
             )
             .as_str()
+        )]
+    );
+}
+
+#[test]
+fn a_workbook_quote_matches_whether_or_not_it_keeps_an_empty_cells_place() {
+    let folder = tempfile::tempdir().unwrap();
+    let workbook =
+        br#"<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>"#;
+    let sheet = br#"<worksheet><sheetData><row r="1"><c t="inlineStr"><is><t>approver</t></is></c><c s="1"/><c t="inlineStr"><is><t>finance lead</t></is></c></row></sheetData></worksheet>"#;
+    let xlsx = stored_zip(&[
+        ("xl/workbook.xml", workbook.as_slice()),
+        ("xl/worksheets/sheet1.xml", sheet.as_slice()),
+    ]);
+    plant(folder.path(), "sources/limits.xlsx", &xlsx);
+    for (name, quote) in [
+        ("old-form", "approver | finance lead"),
+        ("new-form", "approver |  | finance lead"),
+        ("wrong", "approver | claims lead"),
+    ] {
+        plant(
+            folder.path(),
+            &format!("organization/decisions/{name}.md"),
+            decision_from(name, "sources/limits.xlsx", quote).as_bytes(),
+        );
+    }
+    let read = read_folder(&VaultRoot::open(folder.path()).unwrap());
+    let answer = overview(&read, "2026-11-25");
+    let problems: Vec<(&str, &str)> = answer
+        .problems
+        .iter()
+        .map(|problem| (problem.location.as_str(), problem.code.as_str()))
+        .collect();
+    assert_eq!(
+        problems,
+        [(
+            "organization/decisions/wrong claim 1",
+            "quote-not-in-source"
         )]
     );
 }

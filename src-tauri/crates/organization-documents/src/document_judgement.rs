@@ -560,12 +560,14 @@ fn judge_claim(
                 );
             }
         }
-        Some(SourceText::CutShort { text, stops }) => {
-            if !text.contains(quote.as_str()) {
-                report(
-                    "quote-not-in-source".into(),
-                    not_in_text_read_before(&quote, stops),
-                );
+        Some(SourceText::Units(units)) => {
+            if !units.holds(&quote) {
+                let detail = if units.stops.is_empty() {
+                    quote.chars().take(80).collect()
+                } else {
+                    not_in_text_read_before(&quote, &units.stops)
+                };
+                report("quote-not-in-source".into(), detail);
             }
         }
     }
