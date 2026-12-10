@@ -26,11 +26,12 @@ test('a changed text size is marked, listed under Changed only, and its reset em
   const changedOnly = page.getByTestId('app-settings-changed-only');
   await changedOnly.click();
   await expect(changedOnly).toHaveAttribute('aria-pressed', 'true');
-  const listed = page.getByTestId('app-settings-search-results').locator('[data-setting-result]');
+  // The changed-only view is its own list, each row "default -> now"; a row's name opens its pane.
+  const listed = page.getByTestId('app-settings-changed-list').locator('[data-setting-result]');
   await expect(listed).toHaveCount(1);
   await expect(listed).toHaveAttribute('data-setting-result', 'type-size');
 
-  await listed.click();
+  await page.getByTestId('app-settings-changed-open-type-size').click();
   await expect(page.getByTestId('app-settings-pane-screen')).toBeVisible();
   await expect(row).toHaveAttribute('data-setting-landed', '');
   await expect(page.getByTestId('app-settings-text-size-larger')).toBeFocused();
