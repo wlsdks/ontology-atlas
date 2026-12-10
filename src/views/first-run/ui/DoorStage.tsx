@@ -184,7 +184,7 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
         state="preview"
         attributes={{ 'data-stage-preview': preview.starter, 'data-stage-run': preview.run }}
         labelledBy="door-stage-title"
-        /* The creation step replaces the door's pane in one frame, so its picture cuts in and out with it. */
+        /* The creation step replaces the door's pane in one frame; its picture cuts in two frames later, with no crossfade. */
         spec={{ key: `preview:${preview.starter}:${preview.run}`, compose: composePreview, cut: true }}
         header={
           <>
