@@ -17,8 +17,10 @@ pub(super) fn planted_resolver() -> Option<Arc<dyn reqwest::dns::Resolve>> {
 }
 
 /// Answers every lookup with an address in a block reserved for documentation.
+#[cfg(unix)]
 struct AnsweringResolver;
 
+#[cfg(unix)]
 impl reqwest::dns::Resolve for AnsweringResolver {
     fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
         let address = SocketAddr::from(([192, 0, 2, 1], 0));
@@ -644,6 +646,7 @@ fn a_call_from_a_runtime_worker_does_not_stall_the_runtime() {
 #[cfg(unix)]
 const PLANTED_PROXY_CHILD: &str = "ATLAS_PLANTED_PROXY_CHILD";
 
+#[cfg(unix)]
 const PROXY_VARIABLES: [&str; 6] = [
     "http_proxy",
     "HTTP_PROXY",

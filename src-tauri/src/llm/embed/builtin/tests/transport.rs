@@ -388,6 +388,7 @@ fn a_failed_connect_asks_for_a_direct_connection_only_behind_a_proxy() {
     assert_eq!(fetch::connect_failed(true), EmbedError::NoDirectConnection);
 }
 
+#[cfg(unix)]
 const PLANTED_PROXY_CHILD: &str = "ATLAS_DOWNLOAD_PROXY_CHILD";
 
 /// The calls run in a process started with the proxy variables, as a GUI app inherits them at
