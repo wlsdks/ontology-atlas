@@ -1,7 +1,7 @@
 {
   "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
   "registryVersion": "1.0.0",
-  "npmDependencyCutoff": "2026-12-08T02:48:38.607Z",
+  "npmDependencyCutoff": "2026-12-10T01:49:28.680Z",
   "agents": [
     {
       "id": "claude-acp",
@@ -15,7 +15,7 @@
       "cli": "claude",
       "launch": {
         "kind": "npx",
-        "package": "@agentclientprotocol/claude-agent-acp@0.115.1",
+        "package": "@agentclientprotocol/claude-agent-acp@0.116.0",
         "args": []
       }
     },
@@ -312,7 +312,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "droid@1.28.0",
+        "package": "droid@1.30.0",
         "args": [
           "exec",
           "--output-format",
@@ -350,7 +350,7 @@
       "cli": "gemini",
       "launch": {
         "kind": "npx",
-        "package": "@google/gemini-cli@0.72.1",
+        "package": "@google/gemini-cli@0.73.0",
         "args": [
           "--acp"
         ]
@@ -368,7 +368,7 @@
       "cli": "copilot",
       "launch": {
         "kind": "npx",
-        "package": "@github/copilot@1.0.122",
+        "package": "@github/copilot@1.0.123",
         "args": [
           "--acp"
         ]
@@ -454,7 +454,7 @@
       "cli": "grok",
       "launch": {
         "kind": "npx",
-        "package": "@xai-official/grok@1.0.107",
+        "package": "@xai-official/grok@1.0.108",
         "args": [
           "agent",
           "stdio"
@@ -725,7 +725,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "pi-acp@0.0.35",
+        "package": "pi-acp@0.0.36",
         "args": []
       }
     },
@@ -759,7 +759,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@qoder-ai/qodercli@1.1.107",
+        "package": "@qoder-ai/qodercli@1.1.108",
         "args": [
           "--acp"
         ]
@@ -777,7 +777,7 @@
       "cli": "qwen",
       "launch": {
         "kind": "npx",
-        "package": "@qwen-code/qwen-code@0.29.6",
+        "package": "@qwen-code/qwen-code@0.29.7",
         "args": [
           "--acp",
           "--experimental-skills"
