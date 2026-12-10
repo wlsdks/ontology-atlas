@@ -81,7 +81,6 @@ describe('guide table of contents', () => {
         expect((body ?? '').length, `${page.slug} is practically empty`).toBeGreaterThan(0);
       }
     },
-    30_000,
   );
 
   it('every chapter has a body in each reader language with the English source\'s sections', async () => {

@@ -241,6 +241,7 @@ What each contributor command answers, sorted by command.
 | `pnpm download:repo-facts` | Records this repository's star and fork counts, with the day read, for the download page's open-source section |
 | `pnpm e2e:durations -- <timings dir>` | Rebalances the browser shards from downloaded `playwright-timings-*` reports |
 | `pnpm e2e:sleeps:check` | Refuses a new fixed `waitForTimeout` without a `// measurement window:` note |
+| `pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts` | Refuses a unit or contract test outside `*.perf.test.*` that reads an elapsed wall time, sleeps on the real clock, or gives a case its own time limit beyond the recorded few; it reads sources, so its verdict is the same on a busy machine |
 | `pnpm gates:yield -- --runs=200` | Which CI checks ever failed, per run, from the lane reports CI uploads |
 | `pnpm gateway:capture -- --base-url=<static export>` | Re-shoots the app screens in `public/gateway/`, in Korean and English; `--only=map,neural` re-shoots this README's two map pictures; `--only=harness-film` re-shoots the download page's harness film stills in all four languages |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |
