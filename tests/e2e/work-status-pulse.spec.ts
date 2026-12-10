@@ -27,8 +27,15 @@ async function answered(page: Page, more = 1) {
   await expect.poll(async () => (await bridgeCalls(page)).pulseAsks).toBeGreaterThanOrEqual(from + more);
 }
 
-/** Animations running anywhere on the page: none while nothing happens. */
-const runningAnimations = (page: Page) => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === "running").length);
+/**
+ * Animations running anywhere on the page: none while nothing happens. Counted two frames on, because
+ * under Reduce Motion a style change in this frame still starts the kill rule's 0.01 ms transition, and
+ * it reads as running until the timeline next advances. Anything a frame long or longer still counts.
+ */
+const runningAnimations = (page: Page) => page.evaluate(async () => {
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  return document.getAnimations().filter((animation) => animation.playState === "running").length;
+});
 
 interface PulseFrame { at: number; round: number; flare: number; elsewhere: number }
 

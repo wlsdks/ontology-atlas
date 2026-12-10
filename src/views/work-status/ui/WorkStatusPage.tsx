@@ -51,15 +51,17 @@ export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
-  const vault = useLocalVaultState('handle');
+  const vault = useLocalVaultState('handle', 'restoreAttempted');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const root = native ? chosen ?? vaultRoot : null;
   const [readAttempt, setReadAttempt] = useState(0);
   const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
-  // A read in flight keeps the preview that was showing (the folder arriving, or a re-grant), so its plate never plays twice.
+  // The preview mounts once its words are known: never before the folder restore has answered, and a read
+  // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
+  const rootKnown = root !== null || vault.restoreAttempted;
   const readPending = root !== null && snapshot === null && !failed;
-  const showsPreview = !root || snapshot?.status === 'ungranted';
+  const showsPreview = (!root && rootKnown) || snapshot?.status === 'ungranted';
   const [previewHeld, setPreviewHeld] = useState(false);
   if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
   const nowMs = useMinuteClock(readAtMs);
@@ -145,14 +147,16 @@ export function WorkStatusPage() {
     </Button>
   );
   const stagePage = (stage: React.ReactNode) => (
-    <main id="main" data-work-status-surface className={MAIN_CLASS}>
+    // Keyed apart from the rooms' <main>: a reused node would carry the rooms' height into the stage's first
+    // frame, and under Reduce Motion the global 0.01 ms transition paints that old height once.
+    <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
       <PageHeaderBar frame="page" title={t('title')} />
       <div className={`${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}`}>{stage}</div>
     </main>
   );
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
-  if (!native) return stagePage(null);
+  if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
   const status = failed ? 'unreadable' : snapshot?.status;
   if (!root || status === 'ungranted' || (readPending && previewHeld)) {
@@ -176,7 +180,7 @@ export function WorkStatusPage() {
   const arranged = building ? arrange : 'folder';
 
   return (
-    <main id="main" data-work-status-surface aria-busy={!plan} className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] lg:h-full">
+    <main key="rooms" id="main" data-work-status-surface aria-busy={!plan} className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] lg:h-full">
       <PageHeaderBar
         frame="page"
         title={t('title')}

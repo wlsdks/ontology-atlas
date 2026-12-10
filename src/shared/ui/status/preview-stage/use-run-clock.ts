@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { BEAT, landedBy, type PreviewRun } from './preview-clock';
+import { landedBy, type PreviewRun } from './preview-clock';
 
 /**
  * The time of the latest mark a run has passed, in ms from its start: it changes only at `marks`, so
@@ -9,7 +9,7 @@ import { BEAT, landedBy, type PreviewRun } from './preview-clock';
  */
 export function useRunClock(run: PreviewRun, marks: readonly number[]): number {
   const key = marks.join(',');
-  const runKey = `${run.kind}:${run.id}:${key}`;
+  const runKey = `${run.kind}:${key}`;
   const [latest, setLatest] = useState<{ runKey: string; passed: number } | null>(null);
   useEffect(() => {
     if (run.kind === 'still') return;
@@ -22,11 +22,7 @@ export function useRunClock(run: PreviewRun, marks: readonly number[]): number {
   return latest?.runKey === runKey ? latest.passed : -Infinity;
 }
 
-/**
- * A count that ticks as `landings` pass. On a replay it holds the rested total while the assemble
- * beat clears (one `--motion-fast`), then counts again from none.
- */
-export function tickedCount(run: PreviewRun, passed: number, landings: readonly number[]): number {
-  if (run.kind === 'replay' && passed < BEAT.fast) return landings.length;
+/** A count that ticks as `landings` pass: how many have landed by `passed`. */
+export function tickedCount(passed: number, landings: readonly number[]): number {
   return landedBy(landings, passed);
 }

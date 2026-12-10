@@ -32,7 +32,7 @@ out when there is none. Markers: `data-testid="preview-stage"`,
 
 | File | Job |
 |---|---|
-| `PreviewStage.tsx` | The stage: plate, words, action; runs, rests and replays |
+| `PreviewStage.tsx` | The stage: plate, words, action; runs once, then rests |
 | `preview-copy.ts` | The injected words, shared with the specimens by context |
 | `preview-clock.ts` | The motion ramp in ms, the two house springs, run timing (pure) |
 | `use-run-clock.ts` | A count that ticks at landing times by timer, never per frame |
@@ -47,9 +47,9 @@ Three beats inside `PREVIEW_BUDGET_MS` (2.5 s): arrive, assemble, rest. Every
 delay is a sum of `--motion-*` steps and `STAGGER`; every curve is
 `--motion-ease`, `--motion-ease-exit` for a leave, or a `SPRING` through
 `springEasing()`. The arrival waits out the pane's `--motion-base` crossfade.
-Hovering or focusing the action replays the assemble beat once: the assembled
-frame leaves over `--motion-fast`, then the beat runs again. Reduced motion
-shows the rest frame with one `--motion-base` fade. Nothing loops.
+It plays once per mount: hovering or focusing the action moves nothing, so the
+plate is still at the moment of deciding. Reduced motion
+shows the rest frame from its first frame, with no animation at all. Nothing loops.
 
 ## Rules for a specimen
 

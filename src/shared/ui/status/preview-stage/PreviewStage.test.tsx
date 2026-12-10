@@ -49,17 +49,35 @@ describe('PreviewStage', () => {
     expect(screen.getByText('/source/storefront')).toBeTruthy();
   });
 
-  it('rests after its arrival and replays the assemble beat when the action is hovered', () => {
+  it('rests after its one arrival, and hovering or focusing the action moves nothing', () => {
     renderStage('harness');
     const stage = screen.getByTestId('preview-stage');
     expect(stage.dataset.resting).toBe('false');
     act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.harness.timeline, 'arrive')); });
     expect(stage.dataset.resting).toBe('true');
-    fireEvent.pointerEnter(stage.querySelector('[data-feature-stage-action]')!);
-    expect(stage.dataset.resting).toBe('false');
-    expect(stage.querySelector('.preview-stage-layer-out')).toBeTruthy();
-    act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.harness.timeline, 'replay')); });
+    const action = stage.querySelector('[data-feature-stage-action]')!;
+    fireEvent.pointerEnter(action);
+    fireEvent.focus(screen.getByRole('button', { name: 'Choose storefront' }));
     expect(stage.dataset.resting).toBe('true');
+    expect(stage.querySelector('figure')?.dataset.previewRun).toBe('still');
+  });
+
+  it('shows no count until something has landed, then the full count at rest', () => {
+    renderStage('merge');
+    const stage = screen.getByTestId('preview-stage');
+    const headline = stage.querySelector('[data-merge-count]')!;
+    expect(headline.className).toContain('opacity-0');
+    act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.merge.timeline, 'arrive')); });
+    expect(headline.className).not.toContain('opacity-0');
+    expect(headline.textContent).toBe('14');
+  });
+
+  it('hides each lane count until its first row lands', () => {
+    renderStage('harness');
+    const counts = [...screen.getByTestId('preview-stage').querySelectorAll('[data-lane-count]')];
+    expect(counts.every(count => count.className.includes('opacity-0'))).toBe(true);
+    act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.harness.timeline, 'arrive')); });
+    expect(counts.map(count => [count.textContent, count.className.includes('opacity-0')])).toEqual([['4', false], ['2', false], ['3', false]]);
   });
 
   it('keeps the folder line\'s place until a folder arrives, without remounting the plate', () => {
@@ -77,22 +95,14 @@ describe('PreviewStage', () => {
     expect(screen.getByRole('img')).toBe(plate);
   });
 
-  it('does not restart a run that is still playing', () => {
-    renderStage('merge');
-    const stage = screen.getByTestId('preview-stage');
-    fireEvent.pointerEnter(stage.querySelector('[data-feature-stage-action]')!);
-    expect(stage.querySelector('.preview-stage-layer-out')).toBeNull();
-  });
-
   it('shows the rest frame with full counts under reduced motion', () => {
     reducedMotion.value = true;
     renderStage('harness');
     const stage = screen.getByTestId('preview-stage');
     expect(stage.dataset.resting).toBe('true');
-    expect(stage.querySelector('.preview-stage-rest-in')).toBeTruthy();
+    const animated = ['rest-in', 'draw', 'fade', 'write', 'lift-out', 'carry', 'bar-out', 'head', 'head-out', 'drop', 'trace', 'settle', 'wipe'];
+    expect(stage.querySelector(animated.map(part => `.preview-stage-${part}`).join(', '))).toBeNull();
     const counts = [...stage.querySelectorAll('[data-lane-count]')].map(node => node.textContent);
     expect(counts).toEqual(['4', '2', '3']);
-    fireEvent.pointerEnter(stage.querySelector('[data-feature-stage-action]')!);
-    expect(stage.querySelector('.preview-stage-layer-out')).toBeNull();
   });
 });
