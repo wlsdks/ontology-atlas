@@ -76,6 +76,7 @@ export function useInlineConfirmFocus(
 export function DocumentConfirmStep({
   testIdPrefix,
   doorLabel,
+  doorName = doorLabel,
   lead,
   confirmLabel,
   busyLabel,
@@ -88,6 +89,8 @@ export function DocumentConfirmStep({
   /** `atlas-git-discard` or `atlas-git-restore`; suffixes `-step`, `-confirm`, `-cancel` follow. */
   testIdPrefix: string;
   doorLabel: string;
+  /** The door's and the open step's accessible name, when the drawn label leaves out what it acts on. */
+  doorName?: string;
   lead?: ReactNode;
   confirmLabel: string;
   busyLabel: string;
@@ -106,7 +109,7 @@ export function DocumentConfirmStep({
     return (
       <div
         role="group"
-        aria-label={doorLabel}
+        aria-label={doorName}
         onKeyDown={onKeyDown}
         className="git-fade-in flex w-full flex-col gap-2 rounded-[var(--radius-card)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-3"
         data-testid={`${testIdPrefix}-step`}
@@ -154,6 +157,8 @@ export function DocumentConfirmStep({
         size="sm"
         ref={triggerRef}
         data-testid={testIdPrefix}
+        aria-label={doorName === doorLabel ? undefined : doorName}
+        title={doorName === doorLabel ? undefined : doorName}
         onClick={() => setConfirming(true)}
         className={`${CONFIRM_PLACEMENT} self-start`}
       >

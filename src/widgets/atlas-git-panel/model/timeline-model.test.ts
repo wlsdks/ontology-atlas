@@ -18,7 +18,6 @@ const base: TimelineInput = {
   commits,
   stretches: ["unpushed", "shared", "shared", "shared"],
   split: "tracking" as const,
-  hasMore: true,
   referenceMs: NOW,
   locale: "en",
   timeZone: "Asia/Seoul",
@@ -57,36 +56,14 @@ describe("buildTimeline", () => {
     ]);
   });
 
-  it("runs one bold local spine through changed rows and unpushed commits", () => {
-    const local = buildTimeline(base).filter(
-      (item): item is Extract<TimelineItem, { spine: "local" | "remote" | "shared" | "neutral"; first: boolean }> =>
-        (item.type === "pending-row" || item.type === "commit-row") && item.spine === "local",
-    );
-    expect(local.map((item) => [item.first, item.last])).toEqual([
-      [true, false],
-      [false, false],
-      [false, false],
-      [false, true],
-    ]);
-  });
-
-  it("keeps the shared spine open at the bottom while older commits can be read", () => {
-    const shared = buildTimeline(base).filter((item) => item.type === "commit-row" && item.stretch === "shared");
-    const last = shared.at(-1);
-    expect(last?.type === "commit-row" && last.last).toBe(false);
-    const closed = buildTimeline({ ...base, hasMore: false }).filter((item) => item.type === "commit-row");
-    const end = closed.at(-1);
-    expect(end?.type === "commit-row" && end.last).toBe(true);
-  });
-
   it("puts the composer after the changed rows while the confirm is open", () => {
     const items = shape(buildTimeline({ ...base, confirming: true }));
     expect(items.indexOf("composer")).toBe(items.indexOf("pending:2") + 1);
   });
 
-  it("says nothing was edited, before history, when the folder matches its last commit", () => {
+  it("opens on history without an empty heading when nothing is edited", () => {
     const items = shape(buildTimeline({ ...base, pendingCount: 0, behind: 0, stretches: commits.map(() => "shared") }));
-    expect(items.slice(0, 3)).toEqual(["section:clean", "section:shared", "day:2026-12-08"]);
+    expect(items.slice(0, 2)).toEqual(["section:shared", "day:2026-12-08"]);
   });
 
   it("with a remote but an unknown split, the commits are one neutral stretch, neither only here nor shared", () => {
@@ -94,8 +71,8 @@ describe("buildTimeline", () => {
     const items = shape(timeline);
     expect(items).not.toContain("section:unpushed");
     expect(items).not.toContain("section:shared");
-    expect(items.slice(0, 4)).toEqual(["section:clean", "section:commits", "day:2026-12-08", "commits:0"]);
-    for (const item of timeline) if (item.type === "commit-row") expect(item.spine).toBe("neutral");
+    expect(items.slice(0, 3)).toEqual(["section:commits", "day:2026-12-08", "commits:0"]);
+    for (const item of timeline) if (item.type === "commit-row") expect(item.stretch).toBe("commits");
   });
 
   it("without any remote, every commit read is only here, grouped by day, with no shared stretch", () => {

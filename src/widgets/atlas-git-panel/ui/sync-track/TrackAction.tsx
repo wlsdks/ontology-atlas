@@ -18,8 +18,8 @@ export const TrackAction = forwardRef<
     /** The label as words, for the accessible name; the drawn label may carry a scope chip. */
     labelText: string;
     caption: string | null;
-    /** Caption anchored at the action's start rather than centred under it (the inbound lane). */
-    captionAt?: "center" | "start";
+    /** The caption's anchor: the action's start edge (the inbound lane) or its end edge. */
+    captionAt: "start" | "end";
     orderText: string | null;
     inactiveText: string | null;
     hint: string;
@@ -36,7 +36,7 @@ export const TrackAction = forwardRef<
     label,
     labelText,
     caption,
-    captionAt = "center",
+    captionAt,
     orderText,
     inactiveText,
     hint,
@@ -80,11 +80,9 @@ export const TrackAction = forwardRef<
           }}
           className={cn(
             "relative atlas-touch-floor gap-1.5",
+            // One quiet button for every waiting press, so the lane always reads count, verb, count, verb.
             transition.inactive &&
-              (primary
-                ? // An inactive Commit is a statement ("all committed"), so it reads as text, not a pill.
-                  "cursor-default border-transparent bg-transparent text-[color:var(--color-text-tertiary)] shadow-none hover:border-transparent hover:bg-transparent"
-                : "cursor-default border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] text-[color:var(--color-text-quaternary)] shadow-none hover:border-[color:var(--color-border-soft)] hover:bg-[color:var(--color-canvas)]"),
+              "cursor-default border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] text-[color:var(--color-text-tertiary)] shadow-none hover:border-[color:var(--color-border-soft)] hover:bg-[color:var(--color-canvas)] active:shadow-none",
             pressedRing && "ring-1 ring-[color:var(--color-border-strong)] ring-offset-2 ring-offset-[color:var(--color-canvas)]",
           )}
         >
@@ -93,7 +91,7 @@ export const TrackAction = forwardRef<
               aria-hidden
               data-order-badge=""
               className={cn(
-                "absolute -top-2 -left-2 grid size-4 place-items-center rounded-full font-mono text-caption leading-caption font-[var(--font-weight-strong)]",
+                "absolute -top-2 -left-2 grid size-4 place-items-center rounded-full font-mono text-label leading-label font-[var(--font-weight-strong)]",
                 transition.order === 1
                   ? "bg-[color:var(--color-indigo-brand)] text-[color:var(--color-text-on-accent)]"
                   : "border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] text-[color:var(--color-text-secondary)]",
@@ -109,9 +107,10 @@ export const TrackAction = forwardRef<
         <span
           aria-hidden
           data-track-caption=""
+          data-testid={`${testId}-caption`}
           className={cn(
-            "pointer-events-none absolute top-[calc(100%+4px)] text-caption leading-caption whitespace-nowrap text-[color:var(--color-text-tertiary)] max-xl:hidden",
-            captionAt === "start" && "left-0",
+            "pointer-events-none absolute top-[calc(100%+3px)] text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]",
+            captionAt === "start" ? "left-0" : "right-0",
           )}
         >
           {caption}
