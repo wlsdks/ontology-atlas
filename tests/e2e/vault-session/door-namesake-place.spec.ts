@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { installDesktopRailRuntime, seedKnownDesktopFolders } from '../desktop-rail-arrival-harness';
 
 /**
@@ -10,6 +10,38 @@ import { installDesktopRailRuntime, seedKnownDesktopFolders } from '../desktop-r
 const HOME = '/Users/probe/projects/inspections/round-four/fixtures/home';
 const PATHS = [`${HOME}/storefront/ontology`, `${HOME}/client-a/ontology`, `${HOME}/client-b/ontology`];
 
+/** Each place line's cut, as drawn. */
+const placeRows = (page: Page) =>
+  page.getByTestId('recent-vault-place').evaluateAll((lines) =>
+    lines.map((line) => {
+      const head = line.querySelector<HTMLElement>('[data-testid="recent-vault-place-shared"]');
+      const tail = line.querySelector<HTMLElement>('[data-testid="recent-vault-place-differing"]')!;
+      if (!head) return { text: '', inkRight: Number.NaN, tailLeft: 0, lineRight: 0, roomLeft: 0, nextWidth: 0, clipped: true };
+      const range = document.createRange();
+      range.selectNodeContents(head);
+      const rects = [...range.getClientRects()];
+      // The next character the cut left out, measured in the line's unseen whole head.
+      const text = head.textContent ?? '';
+      const whole = [...line.querySelectorAll('[aria-hidden]')].at(-1)?.firstChild;
+      const kept = text.length - 1;
+      let nextWidth = Number.POSITIVE_INFINITY;
+      if (whole instanceof Text && kept < whole.data.length - 1) {
+        range.setStart(whole, kept);
+        range.setEnd(whole, kept + 1);
+        nextWidth = range.getBoundingClientRect().width;
+      }
+      return {
+        text,
+        inkRight: Math.max(...rects.map((rect) => rect.right)),
+        tailLeft: tail.getBoundingClientRect().left,
+        lineRight: line.getBoundingClientRect().right,
+        roomLeft: line.getBoundingClientRect().right - tail.getBoundingClientRect().right,
+        nextWidth,
+        clipped: head.scrollWidth > head.clientWidth + 1 || tail.getBoundingClientRect().right > line.getBoundingClientRect().right + 1,
+      };
+    }),
+  );
+
 for (const [width, height] of [[1040, 720], [1512, 900]] as const) {
   test(`a namesake's differing folder follows its cut place at one distance (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -19,35 +51,12 @@ for (const [width, height] of [[1040, 720], [1512, 900]] as const) {
     await expect(page.getByTestId('recent-vault-place-differing')).toHaveCount(3, { timeout: 60_000 });
     await page.evaluate(() => document.fonts.ready);
 
-    const rows = await page.getByTestId('recent-vault-place').evaluateAll((lines) =>
-      lines.map((line) => {
-        const head = line.querySelector<HTMLElement>('[data-testid="recent-vault-place-shared"]');
-        const tail = line.querySelector<HTMLElement>('[data-testid="recent-vault-place-differing"]')!;
-        if (!head) return { text: '', inkRight: Number.NaN, tailLeft: 0, lineRight: 0, roomLeft: 0, nextWidth: 0, clipped: true };
-        const range = document.createRange();
-        range.selectNodeContents(head);
-        const rects = [...range.getClientRects()];
-        // The next character the cut left out, measured in the line's unseen whole head.
-        const text = head.textContent ?? '';
-        const whole = [...line.querySelectorAll('[aria-hidden]')].at(-1)?.firstChild;
-        const kept = text.length - 1;
-        let nextWidth = Number.POSITIVE_INFINITY;
-        if (whole instanceof Text && kept < whole.data.length - 1) {
-          range.setStart(whole, kept);
-          range.setEnd(whole, kept + 1);
-          nextWidth = range.getBoundingClientRect().width;
-        }
-        return {
-          text,
-          inkRight: Math.max(...rects.map((rect) => rect.right)),
-          tailLeft: tail.getBoundingClientRect().left,
-          lineRight: line.getBoundingClientRect().right,
-          roomLeft: line.getBoundingClientRect().right - tail.getBoundingClientRect().right,
-          nextWidth,
-          clipped: head.scrollWidth > head.clientWidth + 1 || tail.getBoundingClientRect().right > line.getBoundingClientRect().right + 1,
-        };
-      }),
-    );
+    // A font that arrives after the first fit changes the glyphs' widths, not the line's: the
+    // cut follows it. Wider letter spacing stands in for the late font.
+    const early = await placeRows(page);
+    await page.addStyleTag({ content: '[data-testid="recent-vault-place"] { letter-spacing: 0.08em; }' });
+    await expect.poll(async () => (await placeRows(page)).map((row) => row.text), { message: 'the cut refits to the new glyphs' }).not.toEqual(early.map((row) => row.text));
+    const rows = await placeRows(page);
     for (const row of rows) {
       expect(row.text, 'the shared head is cut and ends in its ellipsis').toMatch(/…$/);
       expect(row.clipped, 'nothing in the line is clipped by the box').toBe(false);

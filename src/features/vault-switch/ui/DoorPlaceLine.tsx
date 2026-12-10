@@ -23,8 +23,9 @@ export function DoorPlaceLine({ place, active }: { place: RecentVaultPlace | nul
   useLayoutEffect(() => {
     const line = lineRef.current;
     const tail = tailRef.current;
-    const text = measureRef.current?.firstChild;
-    if (!differing || !line || !tail || !(text instanceof Text)) return;
+    const measure = measureRef.current;
+    const text = measure?.firstChild;
+    if (!differing || !line || !tail || !measure || !(text instanceof Text)) return;
     const range = document.createRange();
     // Without layout (a test's document) there is nothing to measure; the line clips the whole head.
     if (typeof range.getBoundingClientRect !== 'function' || typeof ResizeObserver === 'undefined') return;
@@ -45,8 +46,12 @@ export function DoorPlaceLine({ place, active }: { place: RecentVaultPlace | nul
       setKept(fitPlaceHead(widthOf, cuts, ellipsisWidth(), room));
     };
     fit();
+    // The line's width, and the glyphs' own: a font that loads after the first fit, or a numeral
+    // style, resizes the unseen head and the tail while the line stands still.
     const observer = new ResizeObserver(fit);
     observer.observe(line);
+    observer.observe(tail);
+    observer.observe(measure);
     return () => observer.disconnect();
   }, [shared, differing]);
 
