@@ -12,8 +12,9 @@ export type OpenVaultIdentity = { openId: number,
 revision: number, };
 
 /**
- * What a layout or search request carries and its reply repeats: the open and revision it was
- * asked on, and its number, which a newer request of the same kind outdates.
+ * What a search request carries and its reply repeats: the open and revision it was asked on,
+ * and its number, which a newer request of the same kind outdates. A layout request carries its
+ * own input and is numbered per window instead (`layout.rs`).
  */
 export type RequestStamp = { openId: number, revision: number, request: number, };
 
@@ -27,7 +28,7 @@ export type RequestKind = "layout" | "search";
  * Every way an open-folder command fails. A command rejects with the code alone, which the
  * screen localizes (`coded_error.rs`).
  */
-export type OpenVaultError = "snapshot-malformed" | "stale-open" | "stale-revision" | "cancelled" | "layout-failed" | "search-failed" | "read-failed";
+export type OpenVaultError = "snapshot-malformed" | "stale-open" | "stale-revision" | "cancelled" | "layout-malformed" | "layout-failed" | "search-failed" | "read-failed";
 
 /**
  * A node's kind; in a snapshot one byte, its position in `NODE_KINDS` (Rust: `NodeKind::ALL`).

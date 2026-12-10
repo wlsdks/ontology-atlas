@@ -6,7 +6,8 @@ use std::f64::consts::PI;
 
 use crate::force_atlas2::{run_force_atlas2, Spring};
 use crate::seed::{by_id, hypot};
-use crate::separate::{separate, Body};
+use crate::separate::{separate_unless_stopped, Body};
+use crate::stop::Stop;
 use crate::{grow, Bounds, DialModel, LayoutTokens, Pins, Point};
 
 pub(crate) const HUB_ID: &str = "\u{0}hub";
@@ -16,7 +17,7 @@ const COMPACT_PULL: f64 = 0.04;
 const COMPACT_SEPARATIONS: u32 = 6;
 const MAX_STRETCH: f64 = 2.0;
 
-fn circular_seed(
+pub(crate) fn circular_seed(
     order: &[&str],
     radii: &HashMap<&str, f64>,
     tokens: &LayoutTokens,
@@ -53,6 +54,7 @@ pub(crate) fn place_domains(
     pins: Option<&Pins>,
     tokens: &LayoutTokens,
     aspect: f64,
+    stop: &Stop<'_>,
 ) -> HashMap<String, Point> {
     let no_pins = HashMap::new();
     let pinned = pins.map_or(&no_pins, |p| &p.positions);
@@ -127,6 +129,7 @@ pub(crate) fn place_domains(
             &bodies,
             &springs,
             tokens.domain_iterations,
+            stop,
         ))
     } else {
         None
@@ -163,12 +166,17 @@ pub(crate) struct Spread<'a> {
 }
 
 /// Scales the centres until no two footprints (nor a footprint and the hub) overlap, pulls them
-/// back in, separates them and stretches the picture to `aspect`. O(D² + rounds · D²).
+/// back in, separates them and stretches the picture to `aspect`. O(D² + rounds · D²), asking
+/// `stop` once a domain in the pair scale; a stopped spread leaves the centres unusable.
 pub(crate) fn spread_domains(
     centres: &mut HashMap<String, Point>,
     spread: &Spread<'_>,
     tokens: &LayoutTokens,
+    stop: &Stop<'_>,
 ) {
+    if stop.seen() {
+        return;
+    }
     let mut ids: Vec<String> = centres.keys().cloned().collect();
     ids.sort_by(|a, b| by_id(a, b));
     let any_pinned = ids.iter().any(|id| spread.pinned.contains_key(id));
@@ -179,6 +187,10 @@ pub(crate) fn spread_domains(
     if !any_pinned {
         let mut s: f64 = 0.0;
         for (i, id) in ids.iter().enumerate() {
+            // Once a domain, so the O(D) pairs between two checks bound how long a stop waits.
+            if stop.now() {
+                return;
+            }
             let p = centre_of(centres, id);
             let fp = footprint_of(id);
             if spread.has_hub {
@@ -223,14 +235,17 @@ pub(crate) fn spread_domains(
     }
     if !any_pinned {
         for _ in 0..COMPACT_ROUNDS {
+            if stop.seen() {
+                break;
+            }
             for b in bodies.iter_mut().filter(|b| !b.fixed) {
                 b.x *= 1.0 - COMPACT_PULL;
                 b.y *= 1.0 - COMPACT_PULL * spread.aspect;
             }
-            separate(&mut bodies, tokens.cluster_gap, COMPACT_SEPARATIONS);
+            separate_unless_stopped(&mut bodies, tokens.cluster_gap, COMPACT_SEPARATIONS, stop);
         }
     }
-    separate(&mut bodies, tokens.cluster_gap, PUSH_ROUNDS);
+    separate_unless_stopped(&mut bodies, tokens.cluster_gap, PUSH_ROUNDS, stop);
     let domain_count = ids.len();
     if !any_pinned {
         if let Some(domains) = bodies.get_mut(..domain_count) {
@@ -277,5 +292,99 @@ fn stretch_to_aspect(bodies: &mut [Body], aspect: f64) {
     for b in bodies.iter_mut() {
         b.x *= fx;
         b.y *= fy;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tokens() -> LayoutTokens {
+        LayoutTokens {
+            cap_spacing: 36.0,
+            domain_clearance: 58.0,
+            cluster_gap: 56.0,
+            hub_clearance: 110.0,
+            aspect: 1.6,
+            element_pitch: 13.0,
+            element_hole: 22.0,
+            orphan_pitch: 22.0,
+            flow_weight: 0.6,
+            anchor_weight: 0.12,
+            anchor_reach: 3.0,
+            domain_iterations: 400,
+            capability_iterations: 240,
+            relax_rounds: 60,
+            title_drop_px: 46.0,
+            title_half_px: 84.0,
+        }
+    }
+
+    fn spread_with(stop: &Stop<'_>) -> HashMap<String, Point> {
+        let mut centres: HashMap<String, Point> = [("a", 10.0), ("b", -10.0)]
+            .into_iter()
+            .map(|(id, x)| (id.to_string(), Point { x, y: 0.0 }))
+            .collect();
+        let footprints: HashMap<String, f64> =
+            [("a".to_string(), 80.0), ("b".to_string(), 80.0)].into();
+        let pinned = HashMap::new();
+        let spread = Spread {
+            footprints: &footprints,
+            pinned: &pinned,
+            has_hub: true,
+            hub_clearance: 110.0,
+            aspect: 1.6,
+        };
+        spread_domains(&mut centres, &spread, &tokens(), stop);
+        centres
+    }
+
+    /// The pair scale asks once a domain, so on 2,000 domains a stop waits O(D) pairs: a stop that
+    /// answers yes at the 1,000th check ends the spread inside the pair scale, before any centre
+    /// moves. Without that check the first checks come from the separation, after the scale.
+    #[test]
+    fn the_pair_scale_asks_once_a_domain() {
+        let count = 2_000;
+        let mut centres: HashMap<String, Point> = (0..count)
+            .map(|k| {
+                let angle = k as f64 * 0.1;
+                let at = Point {
+                    x: libm::cos(angle) * (1.0 + k as f64),
+                    y: libm::sin(angle) * (1.0 + k as f64),
+                };
+                (format!("d{k}"), at)
+            })
+            .collect();
+        let footprints: HashMap<String, f64> =
+            centres.keys().map(|id| (id.clone(), 40.0)).collect();
+        let pinned = HashMap::new();
+        let spread = Spread {
+            footprints: &footprints,
+            pinned: &pinned,
+            has_hub: true,
+            hub_clearance: 110.0,
+            aspect: 1.6,
+        };
+        let before = centres.clone();
+        let after = crate::stop::tests::After::new(count / 2);
+        let asked = || after.ask();
+        spread_domains(&mut centres, &spread, &tokens(), &Stop::new(&asked));
+        assert_eq!(after.calls(), count / 2);
+        assert!(
+            centres == before,
+            "a centre moved before the stop was asked"
+        );
+    }
+
+    #[test]
+    fn a_stopped_layout_leaves_the_domains_where_they_were() {
+        let yes = || true;
+        let stopped = Stop::new(&yes);
+        assert!(stopped.now());
+        let before = spread_with(&Stop::new(&|| false));
+        assert_ne!(before.get("a"), Some(&Point { x: 10.0, y: 0.0 }));
+        let after = spread_with(&stopped);
+        assert_eq!(after.get("a"), Some(&Point { x: 10.0, y: 0.0 }));
+        assert_eq!(after.get("b"), Some(&Point { x: -10.0, y: 0.0 }));
     }
 }

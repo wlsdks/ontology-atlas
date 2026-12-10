@@ -7,9 +7,12 @@
 //! by the length of their links. The earlier organization layout, stress majorization over link
 //! lengths with each home as an anchor (`clustered.rs`, `stress.rs`), is kept with its tests.
 //!
-//! Pure and single-threaded: no Tauri, no async runtime, and every transcendental function from
-//! `libm`, so one input gives the same bytes on every OS. The look follows the WebView's
-//! TypeScript layout within the tolerances of `tests/golden_layout.rs`.
+//! Pure: no Tauri, no async runtime, and every transcendental function from `libm`, so one input
+//! gives the same bytes on every OS and for any thread count. The look follows the WebView's
+//! TypeScript layout within the tolerances of `tests/golden_layout.rs`. A caller can stop a layout
+//! between units of work (`layout_flat_graph_unless_stopped`); a layout that fails falls back to
+//! the closed-form starting places (`seeded_flat_layout`); `wire` carries one request and its
+//! reply as bytes and answers it.
 
 mod cluster;
 mod clustered;
@@ -17,17 +20,22 @@ mod domains;
 mod fit;
 mod force_atlas2;
 mod seed;
+mod seeded;
 mod separate;
+mod stop;
 mod stress;
 mod unit_layout;
 mod untangle;
+pub mod wire;
 
 use std::collections::HashMap;
 
 pub use clustered::{
     layout_clustered_graph, ClusteredBody, ClusteredInput, ClusteredLayout, ClusteredLink,
 };
-pub use fit::layout_flat_graph;
+pub use fit::{layout_flat_graph, layout_flat_graph_unless_stopped};
+pub use seeded::seeded_flat_layout;
+pub use stop::Stopped;
 pub use unit_layout::{
     layout_by_unit, title_bounds, PlacedDocument, PlacedGroup, TitleSide, TitleSize, UnitLayout,
     UnitLayoutDocument, UnitLayoutInput, UnitLayoutLink, UnitPlace,
@@ -47,28 +55,28 @@ pub struct Bounds {
     pub max_y: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Domain {
     pub id: String,
     pub capability_ids: Vec<String>,
     pub direct_element_ids: Vec<String>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Capability {
     pub id: String,
     pub element_ids: Vec<String>,
 }
 
 /// Relations rolled up between two domains, `total` of them.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DomainFlow {
     pub a: String,
     pub b: String,
     pub total: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CapabilityDependency {
     pub from: String,
     pub to: String,
@@ -77,7 +85,7 @@ pub struct CapabilityDependency {
 }
 
 /// The containment the map draws: the project, its domains, their capabilities and elements.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct DialModel {
     pub project_id: Option<String>,
     pub domains: Vec<Domain>,
@@ -88,7 +96,7 @@ pub struct DialModel {
 }
 
 /// The layout's values from the map tokens (`app/styles/map-graph-tokens.css`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LayoutTokens {
     pub cap_spacing: f64,
     pub domain_clearance: f64,
@@ -109,7 +117,7 @@ pub struct LayoutTokens {
 }
 
 /// A domain's name and caption block under its disc, in screen px about the domain's centre.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Title {
     pub half_width_px: f64,
     pub top_px: f64,
@@ -124,7 +132,7 @@ pub struct AreaPx {
 
 /// Where the overview shows the graph: the screen area the fit fills, each domain's title block,
 /// the largest capability disc and the hub's own block, so members stay off all of them.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     pub area_px: Option<AreaPx>,
     pub titles: HashMap<String, Title>,
@@ -145,7 +153,7 @@ pub struct FittedScales {
 
 /// Positions a session already showed. A pinned id keeps its position and enters every pass
 /// fixed; a seed only starts its domain there. `fitted_at` covers every domain when set.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pins {
     pub positions: HashMap<String, Point>,
     pub seeds: HashMap<String, Point>,

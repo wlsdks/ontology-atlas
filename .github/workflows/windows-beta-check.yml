@@ -195,7 +195,9 @@ jobs:
   #   no OS branch in their files and no file system or process in their sources, so the answer is
   #   the same on every OS. ontology-graph's adversarial vaults (164 s of the macOS run) are here.
   # - **macOS and Windows** test the app and every crate that branches on the OS or touches files
-  #   and processes (`--set=platform`), each in a job of its own beside clippy.
+  #   and processes (`--set=platform`), each in a job of its own beside clippy. Windows also tests
+  #   the crates whose tests read the checkout's node_modules (`--set=installed`): it is the one Rust
+  #   test job that runs `pnpm install`.
   # - Clippy stays per OS: it can lint only the `cfg` branches the host compiles. Linting Windows or
   #   macOS from Linux with `--target` would need the MSVC or macOS SDK for the C build scripts
   #   (bundled SQLite, Tauri's Windows resources), which the runner does not have.
@@ -372,9 +374,10 @@ jobs:
         shell: bash
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
+      # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
         shell: bash
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       - name: Manifest from cached rows equals manifest from files
         run: node scripts/perf/vault-rows-equality.mjs
