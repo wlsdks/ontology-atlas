@@ -26,6 +26,8 @@ export const POST_MERGE_SPECS = [
   "map/neural/map-neural-lit.spec.ts",
   "map/hex-board/map-hex-board.spec.ts",
   "app-shell/route-transition-input.spec.ts",
+  "vault-session/door-stage-rest.spec.ts",
+  "app-shell/settings-changed-frames.spec.ts",
   // Every route at every width
   "gray-area/text-scale.spec.ts",
   "design-audits/overflow-sweep.spec.ts",
