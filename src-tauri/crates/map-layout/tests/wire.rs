@@ -13,6 +13,8 @@
     reason = "a test file: a bad case should fail the test loudly"
 )]
 
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use map_layout::wire::{
@@ -28,6 +30,44 @@ use serde_json::{json, Value};
 mod golden_input;
 
 const TABLE: &str = include_str!("../../../../tests/fixtures/flat-layout-wire-cases.json");
+
+/// Counts the bytes each thread asks the allocator for, so a test can bound what one decode takes.
+struct CountingAllocator;
+
+thread_local! {
+    static ALLOCATED: Cell<usize> = const { Cell::new(0) };
+}
+
+// SAFETY: every call is passed to `System` unchanged; the count is a thread-local `Cell` with no
+// destructor, which allocates nothing and cannot be reached after it is gone.
+unsafe impl GlobalAlloc for CountingAllocator {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let _ = ALLOCATED.try_with(|count| count.set(count.get() + layout.size()));
+        // SAFETY: the caller's contract for `alloc` is `System.alloc`'s.
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: `ptr` came from `System.alloc` with this `layout`.
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static COUNTING: CountingAllocator = CountingAllocator;
+
+/// The bytes this thread allocated while `f` ran, freed ones included: a bound on its peak.
+fn allocated_by<T>(f: impl FnOnce() -> T) -> usize {
+    let before = ALLOCATED.with(Cell::get);
+    let _ = std::hint::black_box(f());
+    ALLOCATED.with(Cell::get) - before
+}
+
+/// What one decode may allocate: the reader's copy budget of 16 bytes a body byte, its lists and
+/// maps, and a fixed floor for the empty containers.
+fn allocation_bound(body: &[u8]) -> usize {
+    64 * body.len() + 64 * 1024
+}
 
 fn never() -> bool {
     false
@@ -392,23 +432,38 @@ fn every_malformed_reply_is_refused_for_its_reason() {
     }
 }
 
-/// Every prefix of a full request, and the request with each byte replaced by `0xff`, is either
-/// read or refused; none panics or allocates past its length.
+/// Every prefix of a full request, the request with each byte set to `0xff` or `0`, and every
+/// malformed case is read or refused without a panic, allocating at most `allocation_bound` of
+/// its length.
 #[test]
-fn a_cut_or_corrupted_request_is_refused_without_a_panic() {
+fn a_cut_or_corrupted_request_is_refused_without_a_panic_or_a_large_allocation() {
     let table = table();
+    let within_bound = |body: &[u8], what: &str| {
+        let used = allocated_by(|| decode_request(body));
+        assert!(
+            used <= allocation_bound(body),
+            "{what}: {used} bytes for a body of {}",
+            body.len()
+        );
+    };
+    for case in table["malformedRequests"].as_array().unwrap() {
+        within_bound(
+            &unhex(case["hex"].as_str().unwrap()),
+            case["name"].as_str().unwrap(),
+        );
+    }
     for case in table["requests"].as_array().unwrap() {
         let bytes = unhex(case["hex"].as_str().unwrap());
         for end in 0..bytes.len() {
             assert!(decode_request(&bytes[..end]).is_err(), "prefix {end}");
+            within_bound(&bytes[..end], "a prefix");
         }
         for k in 0..bytes.len() {
-            let mut corrupted = bytes.clone();
-            corrupted[k] = 0xff;
-            let _ = decode_request(&corrupted);
-            let mut zeroed = bytes.clone();
-            zeroed[k] = 0;
-            let _ = decode_request(&zeroed);
+            for byte in [0xff, 0] {
+                let mut corrupted = bytes.clone();
+                corrupted[k] = byte;
+                within_bound(&corrupted, "a corrupted byte");
+            }
         }
     }
 }
@@ -581,6 +636,10 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
         malformed(
             "an order naming a domain twice",
             &with(&|r| r.order = vec!["d".to_string(), "d".to_string()]),
+        ),
+        malformed(
+            "one long id named many times",
+            &with(&|r| r.model.orphan_ids = vec!["a".repeat(1000); 400]),
         ),
     ]
 }

@@ -259,9 +259,10 @@ fn read_points(
 }
 
 /// Refuses a second use of an id where the model allows one: a list that repeated a domain or a
-/// capability would multiply the layout's work beyond the body's size.
-fn first_use(seen: &mut HashSet<String>, id: &str, read: &Reader<'_>) -> Result<(), WireError> {
-    if seen.insert(id.to_string()) {
+/// capability would multiply the layout's work beyond the body's size. Ids are kept as their table
+/// positions, so the check copies no string.
+fn first_use(seen: &mut HashSet<usize>, index: usize, read: &Reader<'_>) -> Result<(), WireError> {
+    if seen.insert(index) {
         Ok(())
     } else {
         Err(read.refuse("a domain or capability is named twice"))
@@ -293,14 +294,14 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Request, Vec<String>), WireError>
 
     let string_count = read.count(4)?;
     let mut table = Vec::with_capacity(string_count);
-    let mut in_table = HashSet::with_capacity(string_count);
     for _ in 0..string_count {
-        let id = read.string()?;
-        if !in_table.insert(id.clone()) {
-            return Err(read.refuse("the string table names an id twice"));
-        }
-        table.push(id);
+        table.push(read.string()?);
     }
+    let distinct: HashSet<&str> = table.iter().map(String::as_str).collect();
+    if distinct.len() != table.len() {
+        return Err(read.refuse("the string table names an id twice"));
+    }
+    drop(distinct);
 
     let project_id = if read.flag()? {
         Some(read.id(&table)?)
@@ -312,11 +313,12 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Request, Vec<String>), WireError>
     let domain_count = read.count(3 * 4)?;
     let mut domains = Vec::with_capacity(domain_count);
     for _ in 0..domain_count {
-        let id = read.id(&table)?;
-        first_use(&mut domain_ids, &id, &read)?;
-        let capability_ids = read.ids(&table)?;
-        for capability in &capability_ids {
-            first_use(&mut listed_capabilities, capability, &read)?;
+        let (index, id) = read.id_at(&table)?;
+        first_use(&mut domain_ids, index, &read)?;
+        let mut capability_ids = Vec::new();
+        for (index, capability) in read.ids_at(&table)? {
+            first_use(&mut listed_capabilities, index, &read)?;
+            capability_ids.push(capability);
         }
         domains.push(Domain {
             id,
@@ -328,17 +330,18 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Request, Vec<String>), WireError>
     let capability_count = read.count(2 * 4)?;
     let mut capabilities = Vec::with_capacity(capability_count);
     for _ in 0..capability_count {
-        let id = read.id(&table)?;
-        first_use(&mut capability_ids, &id, &read)?;
+        let (index, id) = read.id_at(&table)?;
+        first_use(&mut capability_ids, index, &read)?;
         capabilities.push(Capability {
             id,
             element_ids: read.ids(&table)?,
         });
     }
-    let order = read.ids(&table)?;
-    let mut ordered = HashSet::with_capacity(order.len());
-    for id in &order {
-        first_use(&mut ordered, id, &read)?;
+    let mut ordered = HashSet::new();
+    let mut order = Vec::new();
+    for (index, id) in read.ids_at(&table)? {
+        first_use(&mut ordered, index, &read)?;
+        order.push(id);
     }
     let flow_count = read.count(2 * 4 + 8)?;
     let mut flows = Vec::with_capacity(flow_count);
