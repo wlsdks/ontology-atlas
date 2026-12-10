@@ -77,11 +77,43 @@ export async function getLocalFsHandle(
   return stored ? normalizeStoredRecord(stored) : undefined;
 }
 
+/** What one read of a folder found; written together, and kept together until the next read. */
+const READ_CONTENTS = ['docCount', 'conceptCount', 'folderKind', 'mapSummary', 'countedAt'] as const;
+type ReadContents = Pick<LocalFsHandleRecord, (typeof READ_CONTENTS)[number]>;
+
+function readContentsOf(record: LocalFsHandleRecord): ReadContents | null {
+  const kept: ReadContents = {};
+  for (const field of READ_CONTENTS) {
+    if (record[field] !== undefined) Object.assign(kept, { [field]: record[field] });
+  }
+  return Object.keys(kept).length > 0 ? kept : null;
+}
+
+/**
+ * A folder written again without contents, as a pick does before its read, keeps what its last
+ * read found until the new read replaces it: a read cut short would otherwise leave the listed
+ * folder blank. Only a desktop record has an identity of its own (its path); on the web every
+ * record is `current`, so nothing can be told to be the same folder.
+ */
+async function withKeptContents(record: LocalFsHandleRecord): Promise<LocalFsHandleRecord> {
+  const identity = record.desktopRootPath;
+  if (!identity || readContentsOf(record)) return record;
+  const current = await idbGet<LocalFsHandleRecord>(recordKey(record.id));
+  const recent = (await idbGet<LocalFsHandleRecord[]>(RECENT_KEY)) ?? [];
+  for (const previous of [current, ...recent]) {
+    if (!previous || recordIdentity(previous) !== identity) continue;
+    const kept = readContentsOf(previous);
+    if (kept) return { ...record, ...kept };
+  }
+  return record;
+}
+
 export async function putLocalFsHandle(record: LocalFsHandleRecord): Promise<void> {
   const storedRecord = toStoredRecord(record);
   return queueHandleWrite(async () => {
-    await idbSet(recordKey(record.id), storedRecord);
-    await rememberRecentLocalFsHandle(storedRecord);
+    const next = await withKeptContents(storedRecord);
+    await idbSet(recordKey(record.id), next);
+    await rememberRecentLocalFsHandle(next);
   });
 }
 
@@ -141,6 +173,39 @@ export async function recordLocalFsHandleContents(
     };
     await idbSet(recordKey(id), next);
     await rememberRecentLocalFsHandle(next);
+  });
+}
+
+/**
+ * Writes what a read of a listed folder found onto its recent entry, and onto the `current` record
+ * when that is the same folder, leaving the list's order alone: the read was the app's, not a visit.
+ * No-op for a folder no longer listed, so a read that finishes after a removal cannot bring it back.
+ */
+export async function recordListedLocalFsHandleContents(
+  record: LocalFsHandleRecord,
+  contents: { docCount: number; conceptCount: number; folderKind: 'code' | 'fde' | null; mapSummary: VaultMapSummary },
+): Promise<void> {
+  // Web records all share the id `current`, so only a path names one listed folder.
+  const identity = toStoredRecord(record).desktopRootPath;
+  if (!identity) return;
+  return queueHandleWrite(async () => {
+    const existing = (await idbGet<LocalFsHandleRecord[]>(RECENT_KEY)) ?? [];
+    if (!existing.some((item) => recordIdentity(item) === identity)) return;
+    const found = {
+      docCount: contents.docCount,
+      conceptCount: contents.conceptCount,
+      folderKind: contents.folderKind ?? undefined,
+      mapSummary: contents.mapSummary,
+      countedAt: Date.now(),
+    };
+    await idbSet(
+      RECENT_KEY,
+      existing.map((item) => (recordIdentity(item) === identity ? { ...item, ...found } : item)),
+    );
+    const current = await idbGet<LocalFsHandleRecord>(recordKey(CURRENT_LOCAL_FS_HANDLE_ID));
+    if (current && recordIdentity(current) === identity) {
+      await idbSet(recordKey(CURRENT_LOCAL_FS_HANDLE_ID), { ...current, ...found });
+    }
   });
 }
 
