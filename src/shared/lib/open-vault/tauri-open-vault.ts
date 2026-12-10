@@ -1,5 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
+import { codedFailure } from '@/shared/lib/failures/failure-code';
+
 import { encodeOpenVaultSnapshot } from './encode-snapshot';
 import type { GraphSnapshot, OpenVaultIdentity, SearchReply, SearchRequest } from './open-vault-protocol';
 
@@ -29,4 +31,14 @@ export function sendOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot): 
  */
 export function searchOpenVault(request: SearchRequest): Promise<SearchReply> {
   return invoke<SearchReply>('open_vault_search', { request });
+}
+
+/**
+ * Lays out the Flat map a request describes (`flat-layout-wire.ts` writes the body) and resolves
+ * with the reply bytes. Number requests from 1 per page: a newer number cancels this window's
+ * older layout. Rejects with an `OpenVaultError` code, or `no-runtime` outside the app.
+ */
+export async function requestOpenVaultLayout(body: Uint8Array): Promise<Uint8Array> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return new Uint8Array(await invoke<ArrayBuffer>('open_vault_layout', body));
 }

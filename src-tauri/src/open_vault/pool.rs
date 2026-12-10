@@ -14,13 +14,6 @@ use tokio::sync::oneshot;
 
 use super::protocol::OpenVaultError;
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the layout and search commands are their first callers"
-    )
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pool {
     Layout,
@@ -45,7 +38,8 @@ fn layout_threads(available_cores: usize) -> usize {
 }
 
 impl Pool {
-    fn threads(self) -> usize {
+    /// The pool's size; a layout also passes it to `map_layout` as its cluster thread count.
+    pub(crate) fn threads(self) -> usize {
         match self {
             Pool::Layout => layout_threads(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
@@ -55,7 +49,8 @@ impl Pool {
         }
     }
 
-    fn thread_name(self) -> &'static str {
+    /// Each thread's name is this and its index.
+    pub(crate) fn thread_name(self) -> &'static str {
         match self {
             Pool::Layout => "open-vault-layout",
             Pool::Search => "open-vault-search",
