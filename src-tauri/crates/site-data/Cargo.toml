@@ -1,0 +1,32 @@
+[package]
+name = "site-data"
+version = "0.1.0"
+description = "The site-data program: answers a Flat layout request and measures title widths outside the app, for the site build and the tests"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "program"
+domain = "vault"
+
+[[bin]]
+name = "site-data"
+path = "src/main.rs"
+
+[lib]
+name = "site_data"
+path = "src/lib.rs"
+
+[dependencies]
+# Every layout request is answered by `map_layout::wire`, the code the app's own command calls.
+map-layout = { path = "../map-layout" }
+# Glyph advances and pair kerning from the font file `measure` is given, at the weight a title is
+# drawn in. MIT or Apache-2.0. Only the variable-font and OpenType layout tables are switched on.
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std", "variable-fonts", "opentype-layout"] }
+# The `measure` question and answer are JSON; both crates are already in the lock.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true
