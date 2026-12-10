@@ -16,7 +16,7 @@ interface Memory {
 
 /**
  * Since when each listed session has said what it says now: a session first seen counts from its
- * start, a change from the read that saw it. What was seen outlives leaving Workshop until the read
+ * start (a wait from the read that first saw it), a change from the read that saw it. What was seen outlives leaving Workshop until the read
  * is switched off; a state that ran through a span the screen did not watch is marked unwatched.
  * Owns no timer. Nothing before the first answer (`readAtMs` 0). An answer that did not name the
  * sessions (`namesSessions` false: timed out, failed, an unknown form) changes no age, so one bad read
@@ -26,7 +26,7 @@ export function useSessionStateSince(
   rows: readonly AgentSessionRow[],
   readAtMs: number,
   tracks: WorkTracks | null,
-  namesSessions: boolean = true,
+  namesSessions: boolean,
 ): ReadonlyMap<number, WatchedState> {
   const watch = useSyncExternalStore(subscribeSessionWatch, sessionWatchSnapshot, sessionWatchSnapshot);
   const [memory, setMemory] = useState<Memory>(() => ({ generation: watch.generation, rows: null, tracks: null, states: keptSeenStates(watch.generation) }));

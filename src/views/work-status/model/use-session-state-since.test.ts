@@ -28,7 +28,7 @@ describe('useSessionStateSince', () => {
 
   it('counts a session first seen from its start, and a later state from the read that brought it', () => {
     const shown = tracks(1_000);
-    const { result, rerender } = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown), { initialProps: answer(5_000_000, 'working') });
+    const { result, rerender } = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown, true), { initialProps: answer(5_000_000, 'working') });
     expect(result.current.get(41)).toMatchObject({ state: 'working', sinceMs: 1_000_000, sinceStart: true });
 
     rerender(answer(5_010_000, 'waitingApproval'));
@@ -37,13 +37,13 @@ describe('useSessionStateSince', () => {
 
   it('keeps a wait seen to begin through 31 minutes away from Workshop, "about" and red on return', () => {
     const shown = tracks(1_000);
-    const first = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown), { initialProps: answer(5_000_000, 'working') });
+    const first = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown, true), { initialProps: answer(5_000_000, 'working') });
     first.rerender(answer(5_010_000, 'waitingApproval'));
     expect(waitAgesOf(first.result.current, 5_010_000)).toEqual([{ pid: 41, minutes: 0, about: false }]);
     first.unmount();
 
     const returnedMs = 5_010_000 + 31 * MINUTE;
-    const pending = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown), { initialProps: { read: [] as AgentSessionRow[], atMs: 0 } });
+    const pending = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown, true), { initialProps: { read: [] as AgentSessionRow[], atMs: 0 } });
     expect(pending.result.current.size).toBe(0);
     pending.rerender(answer(returnedMs, 'waitingApproval'));
     const [age] = waitAgesOf(pending.result.current, returnedMs);
@@ -54,19 +54,19 @@ describe('useSessionStateSince', () => {
   it('reads an agent waiting since before Workshop opened "about" and red after 31 minutes hidden', () => {
     const openedMs = 5_000_000;
     const shown = tracks(openedMs / 1000 - 60);
-    const { result } = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown), { initialProps: answer(openedMs, 'waitingAnswer') });
-    expect(waitAgesOf(result.current, openedMs)).toEqual([{ pid: 41, minutes: 1, about: true }]);
+    const { result } = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown, true), { initialProps: answer(openedMs, 'waitingAnswer') });
+    expect(waitAgesOf(result.current, openedMs)).toEqual([{ pid: 41, minutes: 0, about: true }]);
 
     const returnedMs = openedMs + 31 * MINUTE;
     act(() => noteSessionAnswer(returnedMs));
     const [age] = waitAgesOf(result.current, returnedMs);
-    expect(age).toEqual({ pid: 41, minutes: 32, about: true });
+    expect(age).toEqual({ pid: 41, minutes: 31, about: true });
     expect(waitInkOf(age.minutes)).toBe('act');
   });
 
   it('marks a hidden span inside a wait while the screen stays mounted, without resetting it', () => {
     const shown = tracks(1_000);
-    const { result, rerender } = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown), { initialProps: answer(5_000_000, 'working') });
+    const { result, rerender } = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown, true), { initialProps: answer(5_000_000, 'working') });
     const waiting = answer(5_010_000, 'waitingApproval');
     rerender(waiting);
     act(() => noteSessionAnswer(5_010_000 + UNWATCHED_AFTER_MS));
@@ -79,19 +79,19 @@ describe('useSessionStateSince', () => {
 
   it('starts from nothing after the read is switched off', () => {
     const shown = tracks(1_000);
-    const first = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown), { initialProps: answer(5_000_000, 'working') });
+    const first = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown, true), { initialProps: answer(5_000_000, 'working') });
     first.rerender(answer(5_010_000, 'waitingApproval'));
     first.unmount();
     act(() => forgetSessionWatch());
 
-    const again = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown), { initialProps: answer(6_000_000, 'waitingApproval') });
-    expect(again.result.current.get(41)).toMatchObject({ sinceMs: 1_000_000, sinceStart: true });
+    const again = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown, true), { initialProps: answer(6_000_000, 'waitingApproval') });
+    expect(again.result.current.get(41)).toMatchObject({ sinceMs: 6_000_000, sinceStart: true });
   });
 
   it('owns no timer', () => {
     vi.useFakeTimers();
     const shown = tracks(1_000);
-    const { rerender } = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown), { initialProps: answer(5_000_000, 'working') });
+    const { rerender } = renderHook(({ read, atMs }) => useSessionStateSince(read, atMs, shown, true), { initialProps: answer(5_000_000, 'working') });
     rerender(answer(5_010_000, 'waitingApproval'));
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -102,13 +102,13 @@ describe('useSessionStateSince', () => {
       ({ read, atMs, named }) => useSessionStateSince(read, atMs, shown, named),
       { initialProps: { ...answer(5_000_000, 'waitingAnswer'), named: true } },
     );
-    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 1_000_000 });
+    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 5_000_000 });
 
     act(() => noteSessionAnswer(5_002_000));
     rerender({ read: [], atMs: 5_002_000, named: false });
-    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 1_000_000 });
+    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 5_000_000 });
 
     rerender({ ...answer(5_004_000, 'waitingAnswer'), named: true });
-    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 1_000_000, sinceStart: true });
+    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 5_000_000, sinceStart: true });
   });
 });

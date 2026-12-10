@@ -52,8 +52,9 @@ export function settledStateOf(seen: SeenState, atMs: number): StateSince {
 const plain = ({ state, sinceMs, sinceStart }: StateSince): StateSince => ({ state, sinceMs, sinceStart });
 
 /**
- * Since when each listed session has said what it says now. A session first seen takes its start;
- * a change takes the read that saw it. A change back within `STATE_SETTLE_MS` restores the state
+ * Since when each listed session has said what it says now. A session first seen takes its start,
+ * except a wait, which counts from the read that first saw it, never from the start; a change
+ * takes the read that saw it. A change back within `STATE_SETTLE_MS` restores the state
  * before, its age untouched. A pid no longer listed is dropped. The previous map comes back when
  * nothing changed. O(rows).
  */
@@ -75,7 +76,7 @@ export function rememberSeenStates(
     }
     changed = true;
     if (!kept) {
-      next.set(row.pid, { state: row.state, sinceMs: startedAtMsOf(row.pid), sinceStart: true, before: null });
+      next.set(row.pid, { state: row.state, sinceMs: isWait(row.state) ? readAtMs : startedAtMsOf(row.pid), sinceStart: true, before: null });
       continue;
     }
     const settled = settledAt(kept, readAtMs);
@@ -102,7 +103,7 @@ export function withUnwatched(seen: ReadonlyMap<number, SeenState>, watchedFromM
 
 /**
  * Each waiting session's age at `nowMs`, longest first; a wait younger than `STATE_SETTLE_MS` after
- * the settled ones. A wait whose start is unknown has no age and is left out. O(sessions log sessions).
+ * the settled ones. O(sessions log sessions).
  */
 export function waitAgesOf(watched: ReadonlyMap<number, WatchedState>, nowMs: number): WaitAge[] {
   const waits: { age: WaitAge; settled: boolean; sinceMs: number }[] = [];

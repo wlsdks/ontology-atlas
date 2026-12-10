@@ -51,9 +51,22 @@ describe('waitAgesOf', () => {
     expect(waitInkOf(waitAgesOf(withUnwatched(memory, T0), T0 + 10_000 + 30 * MINUTE)[0].minutes)).toBe('act');
   });
 
-  it('reads a wait first seen under way as "about", from the session start', () => {
-    const memory = replay([[T0, [said(1, 'waitingAnswer')]]], { 1: T0 - 3 * MINUTE });
-    expect(waitAgesOf(withUnwatched(memory, T0), T0)).toEqual([{ pid: 1, minutes: 3, about: true }]);
+  it('counts a wait first seen under way from that first read, never from the session start, and reads it "about"', () => {
+    const memory = replay(
+      [
+        [T0 - 30 * MINUTE, [said(2, 'working')]],
+        [T0 - 25 * MINUTE, [said(2, 'waitingApproval')]],
+        [T0, [said(2, 'waitingApproval'), said(1, 'waitingAnswer')]],
+      ],
+      { 1: T0 - 45 * MINUTE, 2: T0 - 60 * MINUTE },
+    );
+    const ages = waitAgesOf(withUnwatched(memory, T0 - 30 * MINUTE), T0);
+    expect(ages).toEqual([
+      { pid: 2, minutes: 25, about: false },
+      { pid: 1, minutes: 0, about: true },
+    ]);
+    expect(waitInkOf(ages[1].minutes)).toBe('watch');
+    expect(jumpOrderOf(memory, T0, new Set())).toEqual([2, 1]);
   });
 
   it('keeps the age across a span it did not watch, marks it "about", and turns it red on the same figure', () => {
@@ -83,10 +96,6 @@ describe('waitAgesOf', () => {
     ]);
     expect(waitAgesOf(withUnwatched(memory, null), T0).map(age => age.pid)).toEqual([2, 1, 4, 3]);
   });
-
-  it('leaves out a wait whose start is unknown', () => {
-    expect(waitAgesOf(withUnwatched(replay([[T0, [said(1, 'waitingApproval')]]]), T0), T0)).toEqual([]);
-  });
 });
 
 describe('rememberSeenStates', () => {
@@ -111,12 +120,12 @@ describe('rememberSeenStates', () => {
   });
 
   it('learns a first-seen start once the session is known, and drops a pid no longer listed', () => {
-    let memory = rememberSeenStates(new Map(), [said(1, 'waitingApproval'), said(2, 'working')], T0, () => null);
-    memory = rememberSeenStates(memory, [said(1, 'waitingApproval'), said(2, 'working')], T0 + 10_000, startedAt({ 1: T0 - MINUTE }));
+    let memory = rememberSeenStates(new Map(), [said(1, 'working'), said(2, 'replied')], T0, () => null);
+    memory = rememberSeenStates(memory, [said(1, 'working'), said(2, 'replied')], T0 + 10_000, startedAt({ 1: T0 - MINUTE }));
     expect(memory.get(1)).toMatchObject({ sinceMs: T0 - MINUTE, sinceStart: true });
-    const same = rememberSeenStates(memory, [said(1, 'waitingApproval'), said(2, 'working')], T0 + 20_000, startedAt({ 1: T0 - MINUTE }));
+    const same = rememberSeenStates(memory, [said(1, 'working'), said(2, 'replied')], T0 + 20_000, startedAt({ 1: T0 - MINUTE }));
     expect(same).toBe(memory);
-    expect([...rememberSeenStates(memory, [said(1, 'waitingApproval')], T0 + 30_000, () => null).keys()]).toEqual([1]);
+    expect([...rememberSeenStates(memory, [said(1, 'working')], T0 + 30_000, () => null).keys()]).toEqual([1]);
   });
 });
 

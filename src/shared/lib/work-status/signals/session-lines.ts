@@ -19,7 +19,10 @@ export interface StateSince {
   state: AgentSessionState;
   /** Milliseconds since the epoch; `null` when the session's start is unknown. */
   sinceMs: number | null;
-  /** The state was already so when this screen first saw the session, so `sinceMs` is its start. */
+  /**
+   * The state was already so when this screen first saw the session, so `sinceMs` is its start, or,
+   * for a wait, the read that first saw it.
+   */
   sinceStart: boolean;
 }
 
