@@ -216,10 +216,6 @@
     "sameFolder": "{count} in one folder",
     "cleanup": "{count} to clean up",
     "pointTo": "Show which worktrees",
-    "memory": "Memory is running low",
-    "cpu": "CPU is full",
-    "gpu": "GPU is full",
-    "pointToLoad": "Show the rooms using the most",
     "mergedToday": "{count} merged today",
     "mergedTodayOpen": "See them in Changes"
   },
@@ -335,7 +331,7 @@
     "adviceSubagents": "{name} is running {count, plural, one {# subagent} other {# subagents}}, and each adds its checks to this load."
   },
   "waits": {
-    "oldest": "longest {age}",
+    "oldest": "longest <figure>{age}</figure>",
     "none": "No agent is waiting for you."
   },
   "age": {

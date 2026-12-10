@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { FIRST_JUDGEMENT, nextJudgement, type ComputerJudgement } from '@/shared/lib/work-status/signals/computer-verdict';
 import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-status/signals/load';
+import { recordLoadSample } from '@/shared/lib/work-status/signals/load-history';
 import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
@@ -16,14 +18,16 @@ export interface WorktreeLoadState {
   /** The last good sample; `null` unless `status` is `read`. */
   sample: LoadRead | null;
   pressure: LoadPressure;
+  /** What the computer row says; a new object only when a sample arrives. */
+  judgement: ComputerJudgement;
 }
 
 /** Null answers in a row, each after telling Rust "on" again, before the screen says nothing. */
 const NULLS_BEFORE_UNSUPPORTED = 3;
 
-const NOT_ASKED: WorktreeLoadState & { root: string | null } = { root: null, status: 'pending', sample: null, pressure: NO_PRESSURE };
-const OFF: WorktreeLoadState = { status: 'off', sample: null, pressure: NO_PRESSURE };
-const PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE };
+const NOT_ASKED: WorktreeLoadState & { root: string | null } = { root: null, status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
+const OFF: WorktreeLoadState = { status: 'off', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
+const PENDING: WorktreeLoadState = { status: 'pending', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
 const NO_PIDS: readonly number[] = [];
 
 /**
@@ -70,7 +74,7 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
         // Off or busy in Rust answers null too; only a run of nulls means this system has none.
         nullsInARow += 1;
         if (nullsInARow >= NULLS_BEFORE_UNSUPPORTED) {
-          setState({ root, status: 'unsupported', sample: null, pressure: NO_PRESSURE });
+          setState({ root, status: 'unsupported', sample: null, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT });
           return;
         }
         toldOn = false;
@@ -79,11 +83,14 @@ export function useWorktreeLoad(root: string | null, enabled: boolean, sessionPi
       }
       nullsInARow = 0;
       const read: LoadRead = answer ?? { status: 'failed', worktrees: {}, outside: [], sessions: {}, mac: null };
+      recordLoadSample(root, read, Date.now());
       setState(current => {
-        const pressure = nextPressure(current.root === root ? current.pressure : NO_PRESSURE, read);
+        const same = current.root === root;
+        const pressure = nextPressure(same ? current.pressure : NO_PRESSURE, read);
+        const judgement = nextJudgement(same ? current.judgement : FIRST_JUDGEMENT, read, pressure.gpu.warning);
         return read.status === 'read'
-          ? { root, status: 'read', sample: read, pressure }
-          : { root, status: 'failed', sample: null, pressure };
+          ? { root, status: 'read', sample: read, pressure, judgement }
+          : { root, status: 'failed', sample: null, pressure, judgement };
       });
       if (visible()) timer = window.setTimeout(() => void run(sample), LOAD_SAMPLE_MS);
     };

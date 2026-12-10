@@ -216,10 +216,6 @@
     "sameFolder": "同じフォルダ{count}",
     "cleanup": "整理{count}",
     "pointTo": "どのワークツリーか表示",
-    "memory": "メモリが不足しています",
-    "cpu": "CPUがいっぱいです",
-    "gpu": "GPUがいっぱいです",
-    "pointToLoad": "最も多く使っている部屋を表示",
     "mergedToday": "今日のマージ{count}件",
     "mergedTodayOpen": "変更で見る"
   },
@@ -335,7 +331,7 @@
     "adviceSubagents": "{name}は{count}個のサブエージェントを実行しており、それぞれがこの負荷に自分のチェックを加えています。"
   },
   "waits": {
-    "oldest": "最長{age}",
+    "oldest": "最長<figure>{age}</figure>",
     "none": "返答を待っているエージェントはいません。"
   },
   "age": {
