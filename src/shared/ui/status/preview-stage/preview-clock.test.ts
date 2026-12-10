@@ -23,10 +23,9 @@ describe('preview clock', () => {
     expect(runEnd(timeline, 'arrive')).toBe(1200 + BEAT.base);
   });
 
-  it('lands a spring before it settles and passes halfway before it lands', () => {
+  it('lands a spring before it settles', () => {
     for (const spring of Object.values(PREVIEW_SPRING)) {
-      expect(spring.halfMs).toBeGreaterThan(0);
-      expect(spring.halfMs).toBeLessThan(spring.landMs);
+      expect(spring.landMs).toBeGreaterThan(0);
       expect(spring.landMs).toBeLessThanOrEqual(spring.durationMs);
       expect(spring.easing.startsWith('linear(')).toBe(true);
     }

@@ -1,5 +1,5 @@
 import { MOTION, STAGGER } from '@/shared/motion/tokens';
-import { SPRING, springEasing, springSettleMs, springState, springVisualMs, type Spring } from '@/shared/motion/spring';
+import { SPRING, springEasing, springSettleMs, springVisualMs, type Spring } from '@/shared/motion/spring';
 
 /** The motion ramp in milliseconds, read from the one JS copy of `--motion-*` (`shared/motion/tokens.ts`). */
 export const BEAT = {
@@ -22,17 +22,10 @@ export interface SpringMotion {
   durationMs: number;
   /** When the moving thing reads as arrived (the visual band): the moment a count ticks. */
   landMs: number;
-  /** When it has covered half its distance: where a moving row passes another. */
-  halfMs: number;
-}
-
-function halfway(spring: Spring): number {
-  for (let ms = 0; ms < 2000; ms += 1) if (springState(spring, ms / 1000).x >= 0.5) return ms;
-  return 0;
 }
 
 function springMotion(spring: Spring): SpringMotion {
-  return { easing: springEasing(spring), durationMs: springSettleMs(spring), landMs: springVisualMs(spring), halfMs: halfway(spring) };
+  return { easing: springEasing(spring), durationMs: springSettleMs(spring), landMs: springVisualMs(spring) };
 }
 
 /** The two house springs the specimens ride: `control` drops a small mark, `surface` carries a row. */

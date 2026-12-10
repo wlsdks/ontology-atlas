@@ -23,7 +23,6 @@ const SPRING_STYLE = {
   '--preview-spring-control-ms': ms(PREVIEW_SPRING.control.durationMs),
   '--preview-spring-surface': PREVIEW_SPRING.surface.easing,
   '--preview-spring-surface-ms': ms(PREVIEW_SPRING.surface.durationMs),
-  '--preview-lean-ms': ms(PREVIEW_SPRING.surface.halfMs * 2),
 } as CSSProperties;
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BEAT, PREVIEW_SPRING } from '../preview-clock';
-import { HARNESS_FILES, HARNESS_LANES, HARNESS_SCENE } from './harness-specimen';
+import { HARNESS_FILES, HARNESS_LANES, HARNESS_SCENE, TEXT_CLEARANCE_PX, harnessTextsAt } from './harness-specimen';
 import { MERGES, MERGE_CONCEPTS, MERGE_SCENE, dayFraction } from './merge-specimen';
 import { WORKSHOP_SCENE, WORKTREES } from './workshop-specimen';
 
@@ -19,17 +19,38 @@ describe('harness scene', () => {
     expect(writes.at(-1)).toBeLessThanOrEqual(BEAT.expressive);
   });
 
-  it('sorts lane by lane, each lane in its own order, after the walk', () => {
-    const byLane = HARNESS_LANES.map(lane => HARNESS_SCENE.rows.filter(row => row.lane === lane));
-    for (const rows of byLane) {
-      const moves = sorted(rows.map(row => row.moveAt));
-      expect(moves.every((at, i) => i === 0 || at - moves[i - 1] === BEAT.stagger)).toBe(true);
-      expect(sorted(rows.map(row => row.laneY))).toEqual(rows.map(row => row.laneY).sort((a, b) => a - b));
+  it('lifts every carried row in one frame, after the walk has written its last path', () => {
+    const carried = HARNESS_SCENE.rows.filter(row => row.moves);
+    expect(carried.length).toBeGreaterThan(0);
+    expect(HARNESS_SCENE.liftAt).toBeGreaterThanOrEqual(Math.max(...HARNESS_SCENE.rows.map(row => row.writeAt)) + BEAT.base);
+    for (const row of HARNESS_SCENE.rows.filter(other => !other.moves)) expect(row.listY).toBe(row.laneY);
+  });
+
+  it('starts the bars in run order a stagger apart, once the lift has faded, and lands each on the surface spring', () => {
+    const carried = [...HARNESS_SCENE.rows.filter(row => row.moves)].sort((a, b) => a.moveAt - b.moveAt);
+    expect(carried[0].moveAt).toBe(HARNESS_SCENE.liftAt + BEAT.fast);
+    carried.forEach((row, i) => {
+      if (i > 0) expect(row.moveAt - carried[i - 1].moveAt).toBe(BEAT.stagger);
+      expect(row.landAt - row.moveAt).toBe(PREVIEW_SPRING.surface.landMs);
+    });
+    expect(carried.at(-1)!.moveAt - carried[0].moveAt).toBeLessThanOrEqual(8 * BEAT.stagger);
+  });
+
+  it('keeps every two visible paths a row apart at every moment, sampled every 8 ms', () => {
+    let closest = Infinity;
+    for (let t = 0; t <= HARNESS_SCENE.end; t += 8) {
+      const texts = harnessTextsAt(HARNESS_SCENE, t);
+      for (let i = 0; i < texts.length; i += 1) {
+        for (let j = i + 1; j < texts.length; j += 1) closest = Math.min(closest, Math.abs(texts[i].y - texts[j].y));
+      }
     }
-    for (let i = 1; i < byLane.length; i += 1) {
-      expect(Math.min(...byLane[i].map(row => row.moveAt))).toBeGreaterThan(Math.min(...byLane[i - 1].map(row => row.moveAt)));
-    }
-    expect(Math.min(...HARNESS_SCENE.rows.map(row => row.moveAt))).toBeGreaterThan(BEAT.expressive);
+    expect(closest).toBeGreaterThanOrEqual(TEXT_CLEARANCE_PX);
+  });
+
+  it('shows every path once at rest, in its lane', () => {
+    const rest = harnessTextsAt(HARNESS_SCENE, HARNESS_SCENE.end + 1);
+    expect(rest.map(text => text.path).sort()).toEqual(HARNESS_FILES.map(file => file.path).sort());
+    for (const text of rest) expect(text.y).toBe(HARNESS_SCENE.rows.find(row => row.path === text.path)!.laneY);
   });
 
   it('names a lane before its first row lands and draws its line after its last', () => {
@@ -37,16 +58,9 @@ describe('harness scene', () => {
       const rows = HARNESS_SCENE.rows.filter(row => row.lane === lane.lane);
       expect(lane.count).toBe(rows.length);
       expect(lane.nameAt).toBeLessThan(Math.min(...rows.map(row => row.landAt)));
-      expect(lane.lineAt).toBeLessThan(Math.max(...rows.map(row => row.landAt)));
       expect(lane.lineAt + BEAT.fast).toBe(Math.max(...rows.map(row => row.landAt)));
     }
-  });
-
-  it('leans no row past its cap and lands each a surface spring after it leaves', () => {
-    for (const row of HARNESS_SCENE.rows) {
-      expect(Math.abs(row.leanPx)).toBeLessThanOrEqual(12);
-      expect(row.landAt - row.moveAt).toBe(PREVIEW_SPRING.surface.landMs);
-    }
+    expect(HARNESS_LANES).toHaveLength(HARNESS_SCENE.lanes.length);
   });
 });
 

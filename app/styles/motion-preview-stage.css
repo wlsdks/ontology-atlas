@@ -57,6 +57,23 @@
     white-space: nowrap;
   }
 
+  /* A carried row's stand-in while it sorts: 2 px of its text's width (in `ch` of the path's mono). */
+  .preview-stage-bar {
+    position: absolute;
+    top: 10px;
+    left: 0;
+    height: 2px;
+    font-family: var(--font-mono);
+    font-size: var(--text-body);
+  }
+
+  .preview-stage-bar-out {
+    display: block;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--color-border-strong);
+  }
+
   /* The read head rests gone: it is drawn only while it walks the list. */
   .preview-stage-head {
     position: absolute;
@@ -198,17 +215,23 @@
     }
   }
 
-  /* Mid-flight a row leans toward its travel and its ink dips, so two rows crossing read as passing. */
-  @keyframes motionPreviewStageLean {
-    0%,
-    100% {
+  @keyframes motionPreviewStageLiftOut {
+    from {
       opacity: 1;
-      transform: none;
     }
 
-    50% {
-      opacity: 0.4;
-      transform: translateX(var(--preview-lean));
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes motionPreviewStageBarOut {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
     }
   }
 
@@ -285,12 +308,20 @@
       animation: motionPreviewStageWrite var(--motion-base) var(--motion-ease) var(--preview-at) both;
     }
 
-    .preview-stage-move {
-      animation: motionPreviewStageMove var(--preview-spring-surface-ms) var(--preview-spring-surface) var(--preview-at) both;
+    /* All carried rows lift in one frame, so every lane slot is vacant before a bar arrives. */
+    .preview-stage-lift-out {
+      animation: motionPreviewStageLiftOut var(--motion-fast) var(--motion-ease-exit) var(--preview-at) forwards;
     }
 
-    .preview-stage-lean {
-      animation: motionPreviewStageLean var(--preview-lean-ms) var(--motion-ease) var(--preview-at) both;
+    .preview-stage-carry {
+      animation:
+        panelCrossfadeIn var(--motion-fast) var(--motion-ease) var(--preview-at) both,
+        motionPreviewStageMove var(--preview-spring-surface-ms) var(--preview-spring-surface) var(--preview-move-at) both;
+    }
+
+    /* A bar hands over as it lands: it leaves while its path writes back in. */
+    .preview-stage-bar-out {
+      animation: motionPreviewStageBarOut var(--motion-fast) var(--motion-ease-exit) var(--preview-at) forwards;
     }
 
     .preview-stage-head {
@@ -338,8 +369,9 @@
     .preview-stage-draw,
     .preview-stage-fade,
     .preview-stage-write,
-    .preview-stage-move,
-    .preview-stage-lean,
+    .preview-stage-lift-out,
+    .preview-stage-carry,
+    .preview-stage-bar-out,
     .preview-stage-head,
     .preview-stage-head-out,
     .preview-stage-drop,
