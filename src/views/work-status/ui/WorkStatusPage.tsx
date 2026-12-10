@@ -147,7 +147,9 @@ export function WorkStatusPage() {
     </Button>
   );
   const stagePage = (stage: React.ReactNode) => (
-    <main id="main" data-work-status-surface className={MAIN_CLASS}>
+    // Keyed apart from the rooms' <main>: a reused node would carry the rooms' height into the stage's first
+    // frame, and under Reduce Motion the global 0.01 ms transition paints that old height once.
+    <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
       <PageHeaderBar frame="page" title={t('title')} />
       <div className={`${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}`}>{stage}</div>
     </main>
@@ -178,7 +180,7 @@ export function WorkStatusPage() {
   const arranged = building ? arrange : 'folder';
 
   return (
-    <main id="main" data-work-status-surface aria-busy={!plan} className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] lg:h-full">
+    <main key="rooms" id="main" data-work-status-surface aria-busy={!plan} className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] lg:h-full">
       <PageHeaderBar
         frame="page"
         title={t('title')}
