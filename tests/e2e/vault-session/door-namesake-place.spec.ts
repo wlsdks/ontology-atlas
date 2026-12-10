@@ -23,15 +23,27 @@ for (const [width, height] of [[1040, 720], [1512, 900]] as const) {
       lines.map((line) => {
         const head = line.querySelector<HTMLElement>('[data-testid="recent-vault-place-shared"]');
         const tail = line.querySelector<HTMLElement>('[data-testid="recent-vault-place-differing"]')!;
-        if (!head) return { text: '', inkRight: Number.NaN, tailLeft: 0, lineRight: 0, clipped: true };
+        if (!head) return { text: '', inkRight: Number.NaN, tailLeft: 0, lineRight: 0, roomLeft: 0, nextWidth: 0, clipped: true };
         const range = document.createRange();
         range.selectNodeContents(head);
         const rects = [...range.getClientRects()];
+        // The next character the cut left out, measured in the line's unseen whole head.
+        const text = head.textContent ?? '';
+        const whole = [...line.querySelectorAll('[aria-hidden]')].at(-1)?.firstChild;
+        const kept = text.length - 1;
+        let nextWidth = Number.POSITIVE_INFINITY;
+        if (whole instanceof Text && kept < whole.data.length - 1) {
+          range.setStart(whole, kept);
+          range.setEnd(whole, kept + 1);
+          nextWidth = range.getBoundingClientRect().width;
+        }
         return {
-          text: head.textContent ?? '',
+          text,
           inkRight: Math.max(...rects.map((rect) => rect.right)),
           tailLeft: tail.getBoundingClientRect().left,
           lineRight: line.getBoundingClientRect().right,
+          roomLeft: line.getBoundingClientRect().right - tail.getBoundingClientRect().right,
+          nextWidth,
           clipped: head.scrollWidth > head.clientWidth + 1 || tail.getBoundingClientRect().right > line.getBoundingClientRect().right + 1,
         };
       }),
@@ -40,6 +52,8 @@ for (const [width, height] of [[1040, 720], [1512, 900]] as const) {
       expect(row.text, 'the shared head is cut and ends in its ellipsis').toMatch(/…$/);
       expect(row.clipped, 'nothing in the line is clipped by the box').toBe(false);
       expect(Math.abs(row.tailLeft - row.inkRight), `the differing part follows the ellipsis (${row.text})`).toBeLessThanOrEqual(1);
+      // A cut that keeps too little leaves room the next character would have filled.
+      expect(row.roomLeft, `the cut keeps every character that fits (${row.text})`).toBeLessThan(row.nextWidth + 1);
     }
   });
 }
