@@ -54,6 +54,8 @@ test('the stage draws the folder the list points at, its legend adding up to its
   await expect(stage).toHaveAttribute('data-stage-folder', PATHS[0]);
   await expect(stage).toHaveAttribute('data-stage-state', 'map');
   expect(await legendTotal(page)).toBe(vault(4).length);
+  // The first picture may still be replacing the waiting one; one hover is counted from rest.
+  await expect(page.locator('[data-testid="door-scene"] [data-scene-layer]')).toHaveCount(1);
 
   await page.getByTestId('recent-vault-open').nth(1).hover();
   await expect(stage).toHaveAttribute('data-stage-folder', PATHS[1]);
