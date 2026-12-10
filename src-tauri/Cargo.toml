@@ -40,6 +40,7 @@ members = [
   "crates/name-match",
   "crates/mcp-server",
   "crates/map-layout",
+  "crates/site-data",
 ]
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
@@ -75,6 +76,9 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
+# `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
+# TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dependencies]
 # 2.11.6 is the floor: earlier 2.x let another webview read queued channel payloads
@@ -263,6 +267,11 @@ strip = true
 opt-level = 3
 
 [profile.dev.package.vault-index]
+opt-level = 3
+
+# A layout golden or a site-data run of thousands of concepts takes seconds unoptimised and well
+# under one optimised; the tests that send them run in the dev profile.
+[profile.dev.package.map-layout]
 opt-level = 3
 
 # macOS rejects some stripped proc-macro dylibs (rust-lang/rust#157750).

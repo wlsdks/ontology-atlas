@@ -12,6 +12,7 @@ use crate::cluster::{
 };
 use crate::domains::{place_domains, spread_domains, Spread};
 use crate::seed::{by_id, golden_angle, hypot, seed_angle};
+use crate::stop::{Stop, Stopped};
 use crate::{
     direct_item_id, grow, AreaPx, Bounds, CapabilityDependency, Cluster, DialModel, FittedScales,
     FlatLayout, Frame, Item, LayoutTokens, OrderedPoints, Pins, Point, Title,
@@ -77,6 +78,7 @@ struct GraphBasis<'a> {
     centres: HashMap<String, Point>,
     degree: HashMap<&'a str, u32>,
     threads: usize,
+    stop: &'a Stop<'a>,
 }
 
 /// Places a domain graph in world space. Domains go through ForceAtlas2 around the project, each
@@ -96,11 +98,64 @@ pub fn layout_flat_graph(
     frame: Option<&Frame>,
     threads: usize,
 ) -> FlatLayout {
+    let input = LayoutInput {
+        model,
+        order,
+        tokens,
+        pins,
+        frame,
+        threads,
+    };
+    lay_out(&input, &Stop::never())
+}
+
+/// `layout_flat_graph` that asks `stopped` before every ForceAtlas2 iteration, every separation
+/// round and every cluster, and gives `None` once it has answered yes. A layout never stopped is
+/// the same bytes as `layout_flat_graph`'s. After the first yes `stopped` is not called again, and
+/// each thread still at work returns at its next check.
+pub fn layout_flat_graph_unless_stopped(
+    model: &DialModel,
+    order: &[String],
+    tokens: &LayoutTokens,
+    pins: Option<&Pins>,
+    frame: Option<&Frame>,
+    threads: usize,
+    stopped: Stopped<'_>,
+) -> Option<FlatLayout> {
+    let input = LayoutInput {
+        model,
+        order,
+        tokens,
+        pins,
+        frame,
+        threads,
+    };
+    let stop = Stop::new(stopped);
+    let layout = lay_out(&input, &stop);
+    (!stop.seen()).then_some(layout)
+}
+
+struct LayoutInput<'a> {
+    model: &'a DialModel,
+    order: &'a [String],
+    tokens: &'a LayoutTokens,
+    pins: Option<&'a Pins>,
+    frame: Option<&'a Frame>,
+    threads: usize,
+}
+
+fn lay_out(input: &LayoutInput<'_>, stop: &Stop<'_>) -> FlatLayout {
+    let LayoutInput {
+        model,
+        order,
+        tokens,
+        pins,
+        frame,
+        threads,
+    } = *input;
     let area = frame.and_then(|f| f.area_px);
-    let aspect = area.map_or(tokens.aspect, |a| {
-        MAX_ASPECT.min(MIN_ASPECT.max(a.width / a.height))
-    });
-    let mut basis = graph_basis(model, order, tokens, pins, aspect);
+    let aspect = aspect_of(area, tokens);
+    let mut basis = graph_basis(model, order, tokens, pins, aspect, stop);
     basis.threads = threads.max(1);
     let full = FitFrame::of(frame);
     let name_rows = frame.and_then(|f| {
@@ -139,6 +194,9 @@ pub fn layout_flat_graph(
         return layout;
     }
     let full_fit = fit_graph(&basis, tokens, pins, full);
+    if stop.seen() {
+        return full_fit.layout;
+    }
     let compact_fit = fit_graph(&basis, tokens, pins, name_rows);
     if full_fit.titles_hold && full_fit.shown <= compact_fit.shown * COMPACT_TITLE_GAIN {
         return full_fit.layout;
@@ -150,6 +208,13 @@ pub fn layout_flat_graph(
     };
     layout.compact_titles = true;
     layout
+}
+
+/// The shape the picture is spread to: the area's, within the clamps, or the token's without one.
+pub(crate) fn aspect_of(area: Option<AreaPx>, tokens: &LayoutTokens) -> f64 {
+    area.map_or(tokens.aspect, |a| {
+        MAX_ASPECT.min(MIN_ASPECT.max(a.width / a.height))
+    })
 }
 
 struct Fitted {
@@ -177,7 +242,7 @@ fn fit_graph(
     let mut shown = shown_of(&layout);
     let (mut before_at, mut before_shown) = (world_per_px, shown);
     let mut pass = 1;
-    while pass < TITLE_PASSES && shown > world_per_px {
+    while pass < TITLE_PASSES && shown > world_per_px && !basis.stop.seen() {
         let slope = if pass == 1 {
             0.0
         } else {
@@ -202,7 +267,7 @@ fn fit_graph(
     let titles_hold = shown <= world_per_px;
     let mut member_world_per_px = world_per_px;
     let mut pass = 0;
-    while pass < MEMBER_PASSES && shown > member_world_per_px {
+    while pass < MEMBER_PASSES && shown > member_world_per_px && !basis.stop.seen() {
         member_world_per_px = shown * TITLE_PASS_MARGIN;
         layout = place_graph(
             basis,
@@ -264,13 +329,12 @@ fn items_of(
     items
 }
 
-fn graph_basis<'a>(
+/// The domains `order` names that the model has, in that order, each with its items: capabilities
+/// by id, then the direct item. O(D + C log C + E log E).
+pub(crate) fn domains_in_order<'a>(
     model: &'a DialModel,
     order: &[String],
-    tokens: &LayoutTokens,
-    pins: Option<&Pins>,
-    aspect: f64,
-) -> GraphBasis<'a> {
+) -> (Vec<&'a str>, Vec<Vec<Item>>) {
     let domain_index: HashMap<&str, usize> = model
         .domains
         .iter()
@@ -290,17 +354,49 @@ fn graph_basis<'a>(
                 .and_then(|&k| model.domains.get(k).map(|d| (d.id.as_str(), k)))
         })
         .collect();
-    let ids: Vec<&str> = in_order.iter().map(|&(id, _)| id).collect();
-    let items: Vec<Vec<Item>> = in_order
+    let ids = in_order.iter().map(|&(id, _)| id).collect();
+    let items = in_order
         .iter()
         .map(|&(_, k)| items_of(model, &capabilities, k))
         .collect();
+    (ids, items)
+}
+
+/// Each capability's count of dependencies in either direction. O(deps).
+pub(crate) fn dependency_degree(model: &DialModel) -> HashMap<&str, u32> {
+    let mut degree: HashMap<&str, u32> = HashMap::new();
+    for dep in &model.capability_dependencies {
+        *degree.entry(dep.from.as_str()).or_insert(0) += 1;
+        *degree.entry(dep.to.as_str()).or_insert(0) += 1;
+    }
+    degree
+}
+
+/// Where a domain's members start: away from the project, or at the domain's own seed angle when
+/// there is none or the domain sits on it.
+pub(crate) fn outward_of(model: &DialModel, id: &str, centre: Point) -> f64 {
+    if model.project_id.is_some() && hypot(centre.x, centre.y) > 1e-6 {
+        libm::atan2(centre.y, centre.x)
+    } else {
+        seed_angle(id)
+    }
+}
+
+fn graph_basis<'a>(
+    model: &'a DialModel,
+    order: &[String],
+    tokens: &LayoutTokens,
+    pins: Option<&Pins>,
+    aspect: f64,
+    stop: &'a Stop<'a>,
+) -> GraphBasis<'a> {
+    let (ids, items) = domains_in_order(model, order);
     let estimates: HashMap<&str, f64> = ids
         .iter()
         .zip(&items)
         .map(|(&id, items)| (id, estimate_footprint(items, tokens)))
         .collect();
-    let centres = place_domains(model, &ids, &estimates, pins, tokens, aspect);
+    let centres = place_domains(model, &ids, &estimates, pins, tokens, aspect, stop);
 
     let mut weights: HashMap<&str, HashMap<&str, f64>> =
         ids.iter().map(|&id| (id, HashMap::new())).collect();
@@ -342,11 +438,7 @@ fn graph_basis<'a>(
         .zip(items)
         .map(|(&id, items)| {
             let c = centres.get(id).copied().unwrap_or(origin);
-            let outward = if model.project_id.is_some() && hypot(c.x, c.y) > 1e-6 {
-                libm::atan2(c.y, c.x)
-            } else {
-                seed_angle(id)
-            };
+            let outward = outward_of(model, id, c);
             let mut partners: Vec<(&str, f64)> = weights
                 .get(id)
                 .map(|w| w.iter().map(|(&k, &v)| (k, v)).collect())
@@ -370,11 +462,7 @@ fn graph_basis<'a>(
             }
         })
         .collect();
-    let mut degree: HashMap<&str, u32> = HashMap::new();
-    for dep in &model.capability_dependencies {
-        *degree.entry(dep.from.as_str()).or_insert(0) += 1;
-        *degree.entry(dep.to.as_str()).or_insert(0) += 1;
-    }
+    let degree = dependency_degree(model);
     GraphBasis {
         model,
         aspect,
@@ -382,27 +470,47 @@ fn graph_basis<'a>(
         centres,
         degree,
         threads: 1,
+        stop,
+    }
+}
+
+/// Stops the layout when the worker holding it unwinds, so a panic in one cluster ends the others
+/// at their next check instead of after the clusters left.
+struct HaltOnPanic<'s, 'a>(&'s Stop<'a>);
+
+impl Drop for HaltOnPanic<'_, '_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.0.halt();
+        }
     }
 }
 
 /// `items.iter().map(f).collect()` on up to `threads` threads: each takes the next unclaimed item,
 /// and the results are put back in item order, so the output does not depend on the thread count.
+/// `stop` is asked before each item; a stopped map returns the items done, a prefix in order when
+/// on one thread.
 fn map_in_order<T: Sync, R: Send>(
     items: &[T],
     threads: usize,
+    stop: &Stop<'_>,
     f: impl Fn(&T) -> R + Sync,
 ) -> Vec<R> {
     let threads = threads.min(items.len());
     if threads <= 1 {
-        return items.iter().map(f).collect();
+        return items.iter().take_while(|_| !stop.now()).map(f).collect();
     }
     let next = AtomicUsize::new(0);
     let mut placed: Vec<(usize, R)> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|_| {
                 scope.spawn(|| {
+                    let _halt_on_panic = HaltOnPanic(stop);
                     let mut done = Vec::new();
                     loop {
+                        if stop.now() {
+                            return done;
+                        }
                         let k = next.fetch_add(1, Ordering::Relaxed);
                         let Some(item) = items.get(k) else {
                             return done;
@@ -425,7 +533,7 @@ fn map_in_order<T: Sync, R: Send>(
     placed.into_iter().map(|(_, r)| r).collect()
 }
 
-fn fallback_title(tokens: &LayoutTokens) -> Title {
+pub(crate) fn fallback_title(tokens: &LayoutTokens) -> Title {
     Title {
         half_width_px: tokens.title_half_px,
         top_px: tokens.title_drop_px - tokens.title_half_px / 2.0,
@@ -467,7 +575,7 @@ fn place_graph(
     let member_clearance = frame.cap_disc_px * member_world_per_px;
     let mut centres = basis.centres.clone();
     let origin = Point { x: 0.0, y: 0.0 };
-    let locals: Vec<LocalCluster> = map_in_order(&basis.domains, basis.threads, |d| {
+    let locals: Vec<LocalCluster> = map_in_order(&basis.domains, basis.threads, basis.stop, |d| {
         let centre = pinned
             .contains_key(d.id)
             .then(|| centres.get(d.id).copied().unwrap_or(origin));
@@ -483,6 +591,7 @@ fn place_graph(
             title: title_at(d.id, member_world_per_px),
             room: room_of(d.id),
             member_clearance,
+            stop: basis.stop,
         };
         layout_cluster(&input, tokens)
     });
@@ -499,8 +608,33 @@ fn place_graph(
         hub_clearance: tokens.hub_clearance.max(frame.hub_px * world_per_px),
         aspect: basis.aspect,
     };
-    spread_domains(&mut centres, &spread, tokens);
+    spread_domains(&mut centres, &spread, tokens, basis.stop);
 
+    let placed = basis
+        .domains
+        .iter()
+        .zip(&locals)
+        .map(|(d, local)| (d.id, d.items.as_slice(), local));
+    assemble(
+        model,
+        placed,
+        &centres,
+        |id| title_at(id, world_per_px),
+        tokens,
+    )
+}
+
+/// The picture from each domain's centre and member offsets: the project, then per domain its
+/// disc, its items and their element fans, then the orphans in the roomiest corner, every
+/// concept in the order it is first placed. O(D + C + E + orphans · D).
+pub(crate) fn assemble<'d>(
+    model: &DialModel,
+    domains: impl Iterator<Item = (&'d str, &'d [Item], &'d LocalCluster)>,
+    centres: &HashMap<String, Point>,
+    title_of: impl Fn(&str) -> Bounds,
+    tokens: &LayoutTokens,
+) -> FlatLayout {
+    let origin = Point { x: 0.0, y: 0.0 };
     let mut positions = OrderedPoints::default();
     let mut item_at = OrderedPoints::default();
     if let Some(project) = &model.project_id {
@@ -517,12 +651,12 @@ fn place_graph(
         max_x: hub_reach,
         max_y: hub_reach,
     };
-    let mut clusters = Vec::with_capacity(basis.domains.len());
+    let mut clusters = Vec::new();
     let golden = golden_angle();
-    for (d, local) in basis.domains.iter().zip(&locals) {
-        let centre = centres.get(d.id).copied().unwrap_or(origin);
-        positions.set(d.id, centre);
-        for item in &d.items {
+    for (domain_id, items, local) in domains {
+        let centre = centres.get(domain_id).copied().unwrap_or(origin);
+        positions.set(domain_id, centre);
+        for item in items {
             let offset = local.offsets.get(&item.id).copied().unwrap_or(origin);
             let at = Point {
                 x: centre.x + offset.x,
@@ -552,7 +686,7 @@ fn place_graph(
             );
         }
         grow(&mut extent, centre, tokens.domain_clearance / 2.0);
-        let title = title_at(d.id, world_per_px);
+        let title = title_of(domain_id);
         grow(
             &mut extent,
             Point {
@@ -570,10 +704,10 @@ fn place_graph(
             0.0,
         );
         clusters.push(Cluster {
-            domain_id: d.id.to_string(),
+            domain_id: domain_id.to_string(),
             centre,
             footprint: local.footprint,
-            items: d.items.clone(),
+            items: items.to_vec(),
         });
     }
 
@@ -687,5 +821,28 @@ fn orphan_corner(extent: &Bounds, clusters: &[Cluster], radius: f64, gap: f64) -
         inside
     } else {
         pick(corners_of(extent, radius + gap)).0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stop::tests::After;
+
+    #[test]
+    fn clusters_stop_being_claimed_once_the_stop_says_yes() {
+        let items: Vec<usize> = (0..40).collect();
+        let after = After::new(3);
+        let asked = || after.ask();
+        let done = map_in_order(&items, 1, &Stop::new(&asked), |&k| k);
+        assert_eq!(done, vec![0, 1]);
+        assert_eq!(after.calls(), 3);
+
+        let after = After::new(3);
+        let asked = || after.ask();
+        let threads = 4;
+        let done = map_in_order(&items, threads, &Stop::new(&asked), |&k| k);
+        assert!(done.len() < items.len());
+        assert!(after.calls() < 3 + threads, "{} calls", after.calls());
     }
 }

@@ -3,8 +3,15 @@
 //! TypeScript that calls these commands; their messages are typed in `protocol.rs`.
 //!
 //! A window's open lasts until it sends a snapshot asking for a new open, reloads or closes;
-//! any of these cancels every job of the open it replaces.
+//! any of these cancels every job of the open it replaces. A layout request carries its own input
+//! and is numbered per window, not per open (`layout.rs`): only a reload or a closed window
+//! forgets those numbers.
+//!
+//! Known limit: a layout request the old page sent just before a reload, arriving after it, starts
+//! the new page's numbering at its own number, and the new page's lower numbers are refused as
+//! `cancelled` until they pass it. A per-page epoch on the wire would close it.
 
+pub(crate) mod layout;
 pub(crate) mod pool;
 pub(crate) mod protocol;
 mod requests;
@@ -37,6 +44,8 @@ struct OpenFolder {
 pub(crate) struct OpenVaults {
     by_window: Mutex<HashMap<String, OpenFolder>>,
     last_open_id: Mutex<u32>,
+    /// Each window's newest layout request number.
+    layouts_by_window: Mutex<HashMap<String, Arc<RequestRegistry>>>,
 }
 
 impl OpenVaults {
@@ -112,6 +121,23 @@ impl OpenVaults {
         Ok((Arc::clone(&open.snapshot), cancellation))
     }
 
+    /// Makes `number` the window's newest layout request, which outdates every older one of the
+    /// window; a number at or below one already seen is refused as `cancelled`.
+    pub(crate) fn begin_layout(
+        &self,
+        window: &str,
+        number: u32,
+    ) -> Result<Cancellation, OpenVaultError> {
+        let registry = Arc::clone(
+            self.layouts_by_window
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .entry(window.to_string())
+                .or_default(),
+        );
+        registry.begin(RequestKind::Layout, number)
+    }
+
     /// The newest snapshot the window's open holds.
     fn snapshot_of(&self, window: &str) -> Option<Arc<GraphSnapshot>> {
         self.by_window
@@ -121,7 +147,8 @@ impl OpenVaults {
             .map(|open| Arc::clone(&open.snapshot))
     }
 
-    /// Ends the window's open: a reload or a closed window has nobody left to answer.
+    /// Ends the window's open and forgets its layout numbers: a reload or a closed window has
+    /// nobody left to answer, and a reloaded page numbers its layouts from 1 again.
     pub(crate) fn forget_window(&self, window: &str) {
         let removed = self
             .by_window
@@ -130,6 +157,14 @@ impl OpenVaults {
             .remove(window);
         if let Some(removed) = removed {
             removed.requests.close();
+        }
+        let layouts = self
+            .layouts_by_window
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(window);
+        if let Some(layouts) = layouts {
+            layouts.close();
         }
     }
 }
