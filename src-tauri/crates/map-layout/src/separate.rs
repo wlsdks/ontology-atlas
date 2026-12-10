@@ -6,6 +6,7 @@
 )]
 
 use crate::seed::seed_angle;
+use crate::stop::Stop;
 
 /// The neighbour list's skin, as a share of the median padded body diameter.
 const SEPARATION_SKIN: f64 = 0.5;
@@ -114,23 +115,31 @@ fn push_apart(bodies: &mut [Body], i: usize, j: usize, gap: f64) -> bool {
 /// Pairwise separation in index order; fixed bodies never move. Below `NEIGHBOUR_LIST_FROM` bodies
 /// every pair is tested, O(rounds · n²); above it a round tests a neighbour list, see `separate_near`.
 pub fn separate(bodies: &mut [Body], gap: f64, rounds: u32) {
+    separate_unless_stopped(bodies, gap, rounds, &Stop::never());
+}
+
+/// `separate`, asking `stop` before each round; a stopped separation keeps the rounds it ran.
+pub(crate) fn separate_unless_stopped(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
     let n = bodies.len();
     if n >= NEIGHBOUR_LIST_FROM {
-        separate_near(bodies, gap, rounds);
+        separate_near(bodies, gap, rounds, stop);
         return;
     }
-    separate_pairs(bodies, gap, rounds);
+    separate_pairs(bodies, gap, rounds, stop);
 }
 
 /// The pair test over positions copied into flat arrays, with `push_apart`'s arithmetic inlined:
 /// the same pushes in the same order, with no per-pair borrow of the bodies.
-fn separate_pairs(bodies: &mut [Body], gap: f64, rounds: u32) {
+fn separate_pairs(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
     let n = bodies.len();
     let mut xs: Vec<f64> = bodies.iter().map(|b| b.x).collect();
     let mut ys: Vec<f64> = bodies.iter().map(|b| b.y).collect();
     let rs: Vec<f64> = bodies.iter().map(|b| b.r).collect();
     let fixed: Vec<bool> = bodies.iter().map(|b| b.fixed).collect();
     for _ in 0..rounds {
+        if stop.now() {
+            break;
+        }
         let mut moved = false;
         for i in 0..n {
             for j in i + 1..n {
@@ -182,7 +191,7 @@ fn separate_pairs(bodies: &mut [Body], gap: f64, rounds: u32) {
 /// Separation over a neighbour list with a skin, rebuilt when a body has drifted half the skin, so
 /// a round that moves nothing has tested every overlapping pair.
 /// O(rounds · n + rebuilds · n log n + listed pairs).
-fn separate_near(bodies: &mut [Body], gap: f64, rounds: u32) {
+fn separate_near(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
     let n = bodies.len();
     let mut diameters: Vec<f64> = bodies.iter().map(|b| 2.0 * b.r + gap).collect();
     diameters.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -192,6 +201,9 @@ fn separate_near(bodies: &mut [Body], gap: f64, rounds: u32) {
     let mut built_y = vec![0.0_f64; n];
     let mut list: Option<NeighbourList> = None;
     for _ in 0..rounds {
+        if stop.now() {
+            return;
+        }
         let drifted = list.is_none()
             || bodies
                 .iter()
@@ -238,6 +250,41 @@ mod tests {
             y,
             r: 1.0,
             fixed,
+        }
+    }
+
+    fn crowd(count: usize) -> Vec<Body> {
+        (0..count)
+            .map(|k| {
+                disc(
+                    &format!("b{k}"),
+                    (k % 12) as f64 * 1.2,
+                    (k / 12) as f64 * 1.2,
+                    false,
+                )
+            })
+            .collect()
+    }
+
+    fn positions(bodies: &[Body]) -> Vec<(f64, f64)> {
+        bodies.iter().map(|b| (b.x, b.y)).collect()
+    }
+
+    /// Both paths, the pair test below `NEIGHBOUR_LIST_FROM` bodies and the neighbour list above it.
+    #[test]
+    fn a_separation_stopped_before_its_third_round_ends_where_two_rounds_end() {
+        for count in [24, 120] {
+            let after = crate::stop::tests::After::new(3);
+            let asked = || after.ask();
+            let mut stopped = crowd(count);
+            separate_unless_stopped(&mut stopped, 0.1, 50, &Stop::new(&asked));
+            let mut two = crowd(count);
+            separate(&mut two, 0.1, 2);
+            let mut three = crowd(count);
+            separate(&mut three, 0.1, 3);
+            assert_eq!(positions(&stopped), positions(&two), "{count} bodies");
+            assert_ne!(positions(&two), positions(&three), "{count} bodies");
+            assert_eq!(after.calls(), 3, "{count} bodies");
         }
     }
 

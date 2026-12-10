@@ -6,7 +6,8 @@ use std::f64::consts::PI;
 
 use crate::force_atlas2::{run_force_atlas2, Spring};
 use crate::seed::{by_id, hypot};
-use crate::separate::{separate, Body};
+use crate::separate::{separate_unless_stopped, Body};
+use crate::stop::Stop;
 use crate::{grow, Bounds, DialModel, LayoutTokens, Pins, Point};
 
 pub(crate) const HUB_ID: &str = "\u{0}hub";
@@ -16,7 +17,7 @@ const COMPACT_PULL: f64 = 0.04;
 const COMPACT_SEPARATIONS: u32 = 6;
 const MAX_STRETCH: f64 = 2.0;
 
-fn circular_seed(
+pub(crate) fn circular_seed(
     order: &[&str],
     radii: &HashMap<&str, f64>,
     tokens: &LayoutTokens,
@@ -53,6 +54,7 @@ pub(crate) fn place_domains(
     pins: Option<&Pins>,
     tokens: &LayoutTokens,
     aspect: f64,
+    stop: &Stop<'_>,
 ) -> HashMap<String, Point> {
     let no_pins = HashMap::new();
     let pinned = pins.map_or(&no_pins, |p| &p.positions);
@@ -127,6 +129,7 @@ pub(crate) fn place_domains(
             &bodies,
             &springs,
             tokens.domain_iterations,
+            stop,
         ))
     } else {
         None
@@ -168,6 +171,7 @@ pub(crate) fn spread_domains(
     centres: &mut HashMap<String, Point>,
     spread: &Spread<'_>,
     tokens: &LayoutTokens,
+    stop: &Stop<'_>,
 ) {
     let mut ids: Vec<String> = centres.keys().cloned().collect();
     ids.sort_by(|a, b| by_id(a, b));
@@ -223,14 +227,17 @@ pub(crate) fn spread_domains(
     }
     if !any_pinned {
         for _ in 0..COMPACT_ROUNDS {
+            if stop.seen() {
+                break;
+            }
             for b in bodies.iter_mut().filter(|b| !b.fixed) {
                 b.x *= 1.0 - COMPACT_PULL;
                 b.y *= 1.0 - COMPACT_PULL * spread.aspect;
             }
-            separate(&mut bodies, tokens.cluster_gap, COMPACT_SEPARATIONS);
+            separate_unless_stopped(&mut bodies, tokens.cluster_gap, COMPACT_SEPARATIONS, stop);
         }
     }
-    separate(&mut bodies, tokens.cluster_gap, PUSH_ROUNDS);
+    separate_unless_stopped(&mut bodies, tokens.cluster_gap, PUSH_ROUNDS, stop);
     let domain_count = ids.len();
     if !any_pinned {
         if let Some(domains) = bodies.get_mut(..domain_count) {
