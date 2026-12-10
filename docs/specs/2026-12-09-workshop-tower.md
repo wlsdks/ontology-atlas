@@ -44,8 +44,9 @@ record). He asks four questions, in this order:
 Someone learning agents runs one or two and needs only question 1 and the wait; someone without
 agents sees the computer row and the worktrees where work could start (the empty state). What was
 observed: the captures of today's screen (`today-folder-1512.png`, `today-folder-1040.png`,
-`today-session-1512.png`) and the round-2 pictures (`r2-tower-*`, `r2-agent-normal-1512.png`,
-`r2-machine-normal-1512.png`, `r2-entry-storyboard.png`), attached to this spec's pull request.
+`today-session-1512.png`) and the round-3 pictures (`r3-tower-*`, `r3-agent-normal-*`,
+`r3-machine-normal-*`, `r3-entry-storyboard.png`, which supersede `r2-*`), attached to this spec's
+pull request.
 The pictures are HTML mock-ups with invented data; nothing of this design was seen in the installed
 app, so criterion 1 captures it.
 
@@ -232,7 +233,7 @@ in the first ink. Fine is grey; three inks, amber and red, nothing else.
 | Session list off or unreadable | Out of scope — same | `sessions.chip.off` or `sessions.chip.unreadable`; agents rest under `row.stateUnknown`; no ⌘J target |
 | Live line off | Out of scope — same | lanes without the live line; `reads.live.label` switch to turn it on |
 | Subagents unknown | Out of scope — same | `tower.subagents.unknown` on the row, `tower.subagents.unknownWhy` on hover |
-| 1040 px (`r2-tower-*-1040.png`) | Out of scope — same | name column 264, now column 166; live line at most 330 px; dense rows show the age alone; no name cut inside a syllable |
+| 1040 px (`r3-tower-*-1040.png`) | Out of scope — same | name column 276, now column 166; model and port beside the name; the branch leaves the row (it stays in the Agent space head); live line at most 430 px (580 at 1512); dense rows show the age alone; nothing shrinks |
 | Reduced motion | Out of scope — same | rows and spaces swap with no travel; traces still step per read |
 | Workshop hidden | Out of scope — same | nothing runs; return shows `computer.gap` |
 | An act in progress, done, refused (Round 3) | Out of scope — same | `act.stopping`; then `act.leftover.result` or `act.devServer.result` with `act.returned`; `act.devServer.stillRunning`; `act.changed` |
@@ -241,29 +242,77 @@ in the first ink. Fine is grey; three inks, amber and red, nothing else.
 
 ## Readability floors
 
-Owner, 2026-12-10: build it thinking about how the text reads. Every text role has a size floor and
-an ink floor on the ground it actually sits on. Information-bearing text is at least 7:1; main text
-is about 12:1 on the grey ramp; `--color-text-primary` on the canvas (17.6:1) is kept for one short
-line or a name, never for reading. `--text-caption` (10.5 px) and `--color-text-quaternary`
-(5.0:1 to 5.3:1) never carry information; quaternary draws bars only.
+Owner, 2026-12-10: build it thinking about how the text reads. The design round measured every
+string of ten pictures in Chromium (text, its ink composited with any opacity, and every painted
+layer under its first pixel): round 2 had 187 strings under 7:1, 22 under 11.5 px and 14 with a bar
+or line under them; the `r3-*` pictures on this pull request have none. The floors below are what
+each slice that draws text must meet; "measured" is the r3 picture on the ground named.
 
-| Role | Size floor | Ink floor | Ground | Contrast of that pair |
+| Role | Size / line, never smaller | Contrast floor | Ink | Measured |
 |---|---|---|---|---|
-| Agent name | `--text-body-lg` (14.5 px), weight 560 | `--color-text-secondary`; a waiting name primary | `--color-panel` | 12.1:1; primary 16.7:1 |
-| State word and age | `--text-body` (13 px) | secondary; amber and red tokens | panel | 12.1:1; amber and red at least 7:1, measured in TW-1 |
-| Meta: model, commits, port, branch | `--text-label` (11.5 px) | `--color-text-tertiary` | panel | 7.3:1 |
-| Subagent label | `--text-body` type, `--text-label` model | secondary, tertiary | panel | 12.1:1, 7.3:1 |
-| Live line | `--text-label`, mono | tool secondary, field tertiary; a waiting line primary | `--color-canvas` (lane ground) | 12.8:1, 7.7:1, 17.6:1 for one line |
-| Axis and gap labels | `--text-label` | tertiary | canvas | 7.7:1 |
-| Column heads | `--text-label` | tertiary | panel | 7.3:1 |
-| Figures (cores, GB) | `--text-body`, tabular | secondary | panel | 12.1:1 |
-| Foot | `--text-label` | tertiary | panel | 7.3:1 |
+| Agent name, computer name | `--text-body-lg` 14.5 / 22 | 12:1 | `--color-text-secondary`; the row waiting for the owner primary with `--font-weight-emphasis` | 12.1 on panel; waiting 16.7 |
+| Verdict word | `--text-body-lg` 14.5 / 20 | 7:1 | primary; act `--workshop-act-text` | 16.7; 8.1 |
+| State sentence | `--text-body` 13 / 20 | 7:1 | tertiary; a waiting row secondary | 7.3; 12.1 |
+| Age | `--text-body` 13 / 20; dense row `--text-label` 11.5 / 20 | 7:1 | tertiary; a wait `--color-status-warning`; over 30 min `--workshop-act-text` | 7.3; 10.4; 8.1 |
+| Meta: branch, model, commits, port | `--text-label` 11.5 / 20 | 7:1 | tertiary | 7.3 |
+| Subagent type | `--text-body` 13 / 20 | 12:1 | secondary | 12.1 |
+| Subagent model, ended age | `--text-label` 11.5 / 20 | 7:1 | tertiary | 7.3 |
+| Subagent quiet age | `--text-label` 11.5 / 20 | 7:1 | `--color-status-warning` | 10.4 |
+| Live line: command or path (mono) | `--text-body` 13 / 20 | 12:1 | secondary on `--workshop-scope-ground` | 12.8 |
+| Live line: tool word | `--text-body` 13 / 20 | 7:1 | tertiary | 7.7 |
+| Live line: the question to the owner | `--text-body` 13 / 20, emphasis | 12:1 | secondary | 12.8 |
+| Figures in the now column | `--text-body` 13 / 16 (digits only: 15 in dense rows) | live 12:1, resting 7:1 | secondary; resting and the capacity tertiary | 12.1; 7.3 |
+| Axis labels, column heads | `--text-label` 11.5 / 16 | 7:1 | tertiary; "now" secondary | 7.3 panel, 7.7 canvas |
+| Chart labels (capacity, gap, pressure track) | `--text-label` 11.5 / 16 | 7:1 | tertiary on its own `--workshop-scope-ground` box | 7.7 |
+| Group heads and counts | `--text-label` 11.5 / 20 | 7:1 | tertiary | 7.3 |
+| Foot | `--text-label` 11.5 / 20 | 7:1 | tertiary; the live value secondary | 7.3; 12.1 |
+| Key hints (⌘J, ⌘Esc, Enter) | `--text-label` 11.5 / 16 | 7:1 | secondary on the overlay chip | 10.5 |
+| Start lanes: branch | `--text-body` 13 / 20, mono | 12:1 | secondary | 12.1 |
+| Section sentences in the spaces | `--text-body` 13 / 20 | 7:1 | tertiary on panel | 7.3 |
 
-Text never sits on a bar, trace or line: the live line stands above the lane's bar room, a gap's
-words above its dotted baseline. A cut path keeps its file name and cuts the middle; a name or
-branch is cut at the end, never inside a syllable. The ratios above are the token pairs; the design
-round's `r3-readability.md` measures each role on the rendered ground, and its figures replace this
-column by a revision before TW-1 starts.
+Rules that go with the table:
+
+1. **No caption step.** Nothing in Workshop uses `--text-caption` (10.5 px); no text is under 11.5 px.
+2. **Quaternary is a mark ink only:** tape bars, branch lines, hollow dots, pips; never text.
+3. **Eye-comfort ceiling.** Primary (16.7:1) is for one short string each: a title, the verdict
+   word, the waiting row's name. Sentences, command text and the terminal stay at or under 13:1.
+4. **On a pressed or selected ground every ink steps up one** (tertiary on panel plus
+   `--color-overlay-2` measures 6.4:1, so a selected row's tertiary becomes secondary).
+5. **Nothing on `--color-elevated` uses tertiary** (6.8:1 there): lists, columns, heads and feet sit
+   on panel; only the terminal block is elevated.
+6. **Text has a ground of its own.** The live line and the chart labels are boxes filled with
+   `--workshop-scope-ground`, and grid lines, bars and branch lines stop at the box; rows of words
+   (offers, the empty-state sentence) are filled with panel. No bar or line comes within 2 px of a
+   glyph box. Each such box carries `data-text-ground`.
+7. **At 1040 nothing shrinks; things move or leave.** The model and port move beside the name, so
+   the second line keeps the commit count with its word; the branch name leaves the row and stays in
+   the Agent space head; the name column is 276 px.
+8. **A phrase shows whole or not at all.** No label ends in an ellipsis inside a phrase.
+9. **Korean line height** is at least 1.39 times the size; only digit-only figures run tighter.
+
+**Danger text.** Words and figures in the act colour use a new Workshop token,
+`--workshop-act-text` (`#f09090` in the pictures, 8.1:1 on panel): `--color-danger-text` measures
+5.7:1 on panel. Fills and dots keep `--color-status-danger`, and the global danger text token does
+not change in this work. TW-1 adds the token.
+
+**Cutting text in the middle**, measured after layout against the room the text has:
+
+- `midPath(text, max)`, a command or path, loses in this order: (1) the middle folders, (2) the
+  first folder, (3) the command's words, (4) last, the middle of the file name, keeping its start
+  and extension. It never cuts from the end. In a list of changed files, a row that would reach
+  step 4 takes a second line instead.
+- `midBranch(text, max)`, a branch name: the kind goes first (`…/release-2-10-8`), then words from
+  the middle (`…/settings-…-rereview`); the last words stay whole.
+
+**Proofs** (rows TW-1 and TW-6 below; each later slice that draws text extends them):
+
+- unit tests for `midPath` and `midBranch` with the cases above;
+- a style contract over `src/views/work-status/**`, `src/widgets/workshop-*/**`,
+  `src/shared/ui/measure/**` and `src/features/workshop-*/**`: no `--color-text-quaternary` and no
+  `--text-caption` on text;
+- a rendered check at 1512 × 900 and 1040 × 800 asserting for every text node at least 11.5 px, at
+  least 7:1 on its own ground (the composited layers under its first pixel, or its
+  `data-text-ground` box), and no bar or line under it or within 2 px of it.
 
 ## Copy
 
@@ -378,12 +427,12 @@ Each slice also runs `pnpm checks:changed -- --run --slice`, and every slice tha
 | Slice | Round | Gives | Fails when | Checked by |
 |---|---|---|---|---|
 | TW-P | 0 | this spec, the record, the rule split, the exception rows | a check is red; a line commit 1 removed from `surface-exceptions.md` is missing, character for character, from `surface-exceptions-workshop.md`; a threshold is marked guess | `pnpm decisions:check && pnpm docs:links && pnpm docs:language && pnpm agents:check && pnpm test:contracts` |
-| TW-1 | 1 | the computer row, the five forms (no trace), the wait line | the header still says `header.memory`, `.cpu` or `.gpu`; a figure lacks its capacity; text leaves the row at 1512 or 1040, ko or en; a colour is not a token; the row renders more often than samples arrive; load off leaves the row or sends an ask, and on again it does not return with the next sample | `pnpm test:run src/shared/ui/measure`, `e2e tests/e2e/work-status-load.spec.ts`, `pnpm ui:look` |
+| TW-1 | 1 | the computer row, the five forms (no trace), the wait line | the header still says `header.memory`, `.cpu` or `.gpu`; a figure lacks its capacity; a text node in Workshop's paths uses `--color-text-quaternary` or `--text-caption`; `--workshop-act-text` is missing or `--color-danger-text` changed; text leaves the row at 1512 or 1040, ko or en; a colour is not a token; the row renders more often than samples arrive; load off leaves the row or sends an ask, and on again it does not return with the next sample | `pnpm test:run src/shared/ui/measure`, `tests/contract/design/workshop-text-ink.contract.test.ts` (new), `e2e tests/e2e/work-status-load.spec.ts`, `pnpm ui:look` |
 | TW-2 | 1 | load average, the verdict, the fit | fixtures 0.9, 1.1, 2.4, 2.6, 2.2, 1.9 do not follow the verdict rule; a value swinging over 2.5 for 10 minutes rises more than once; 8 worktrees at 34.3 on 12 cores is not "fits 6"; the count of process reads changed; a planted argument appears; fewer than 12 measured pairs (three over 2.5, three under 2.0) are printed on the pull request | `cargo… work_status::load`, `signals/computer-verdict.test.ts` |
 | TW-3 | 1 | the hour | a sample 721 keeps the first; samples 20 s apart join; a failed sample draws zero; 65 full rows exceed 600 KiB; one sample recomputes more than one path, or a path has more steps than pixels; the store owns a timer; leaving and returning loses the hour | `signals/load-history.test.ts`, `hour-trace.test.tsx` |
 | TW-4 | 1 | subagents, models, branch data | the 2026-11-27 plants A to G read otherwise (A, C, D, E running; C quiet 40 min; B absent; F unknown; G nowhere); a planted string, session id or path reaches a payload or log; a second read rereads bytes; a 41-character or control-character model is returned; missing files raise an error | `cargo… work_status::subagents`, `cargo… work_status::agent_sessions` |
 | TW-5 | 1 | wait ages | a wait is not amber at first sight or not red at 30 min; a hidden span resets the age or leaves it without "about"; a state under 5 s reorders; ⌘J's order is not failed-unopened then longest; a quiet subagent turns red; a timer beyond the minute tick | `signals/wait-ages.test.ts`, `use-session-state-since.test.ts` |
-| TW-6 | 2 | tower rows, lanes, branches or pips | one agent appears twice; two rows' now edges differ by more than 0.5 px; a group is out of order or moves under the pointer; among 40 rows one change re-renders more than one row; an off-screen row computes a path; a text colour is outside three inks, amber and red; anything moves without a new read; `↑` `↓` skip row 0; a row without TW-4's data draws branches instead of the count | `signals/tower-rows.test.ts`, `e2e tests/e2e/workshop-tower.spec.ts`, `workshop-tower-geometry.spec.ts`, `pnpm ui:audit` |
+| TW-6 | 2 | tower rows, lanes, branches or pips | one agent appears twice; two rows' now edges differ by more than 0.5 px; a group is out of order or moves under the pointer; among 40 rows one change re-renders more than one row; an off-screen row computes a path; a text colour is outside three inks, amber and red; anything moves without a new read; `↑` `↓` skip row 0; a row without TW-4's data draws branches instead of the count; `midPath` or `midBranch` breaks a case of Readability floors; at 1512 × 900 or 1040 × 800 a text node is under 11.5 px, under 7:1 on its ground, or has a bar or line under it or within 2 px; the branch shows in a row at 1040 | `signals/tower-rows.test.ts`, `src/shared/lib/work-status/text-fit.test.ts` (new), `e2e tests/e2e/workshop-tower.spec.ts`, `workshop-tower-geometry.spec.ts`, `workshop-readability.spec.ts` (new), `pnpm ui:audit` |
 | TW-7 | 2 | frame, roster, navigation, ⌘J, ⌘Esc | `↓ ↓ Enter` then `⌘Esc` loses the focused row or `scrollTop`; ⌘J from the tower, an input and a space does not open the longest wait, then the next, then announce none; Ctrl+J does anything; the roster differs from the tower in rows, order or figures; `Enter` then `⌘Esc` pressed at once loses focus | `e2e tests/e2e/workshop-navigation.spec.ts`, a frame-by-frame recording |
 | TW-18 | 2 | tool-use activity and the live line | markers planted in a tool result, message text, Write `content`, Task `description` and `prompt`, and Bash `description` appear in a payload or on screen; a tool outside the closed list shows more than its name; the live line is in a log or error; a returned line is over 160 characters, holds a control or direction character, or is cut inside a syllable; one read takes more than 256 KiB of a file, or a second read rereads bytes; with the switch off the line is in a payload or Rust answers an ask; a hosted session's file is opened | `cargo… work_status::agent_sessions` |
 | TW-8 | 2 | Agent space | an outside session lacks the hour sheet or `agentSpace.ownTerminal`; a subagent lacks type, model, worktree or "no worktree" and its age; unknown subagents show an error; programs lack count, GB or CPU; Open in Changes does not open Changes; the activity read runs while the tower shows | `e2e tests/e2e/workshop-agent-space.spec.ts` |
@@ -394,9 +443,10 @@ Each slice also runs `pnpm checks:changed -- --run --slice`, and every slice tha
 | TW-13 | 3 | stop leftover processes | of six planted sleepers anything but the removed-folder `node` orphan is offered; the expected GB is not the offered sum; the next read does not state what quit and came back; a modal opens | `cargo… work_status::leftovers`, `e2e tests/e2e/workshop-stop-leftovers.spec.ts` |
 | TW-14 | 3 | ports and the dev-server stop | a stand-in on two TCP ports returns other than those two; a UDP, Unix or connected socket returns anything; the agent program, a process outside every listed agent's tree, a listener under a page-sent pid that is not Claude Code or Codex, or an Other-kind listener is offered; more socket listings in a sample than processes under listed agents (a counted fake source); a second process is signalled; no question precedes the signal | `cargo… work_status::load`, `cargo… work_status::dev_server_stop`, `e2e tests/e2e/workshop-stop-dev-server.spec.ts` |
 
-1. **Pictures before rows.** Given the r2 set, when TW-6 starts, then pictures exist of the Agent
-   space without a terminal (decision: the hour sheet), This computer at 1040, and Worktrees at
-   1040, attached to TW-6's pull request. Checked: the pull request.
+1. **Pictures before rows.** Given the r3 set, when TW-6 starts, then r3 pictures exist of the
+   Agent space without a terminal (decision: the hour sheet), This computer overloaded, and
+   Worktrees at 1512 and 1040, each meeting Readability floors, attached to TW-6's pull request.
+   Checked: the pull request.
 2. **The computer answers in figures.** Given the fake bridge at load 34.3 on 12 cores and pressure
    critical, then the row says Overloaded with `computer.cause.pressureCritical`, `11.6 / 12` over
    12 cells, `62.1 / 64` with the heaviest agent's segment red, and the header has no
@@ -434,7 +484,9 @@ Each slice also runs `pnpm checks:changed -- --run --slice`, and every slice tha
 
 ## Later
 
-1. Terminals in the Agent space (Round 4): TW-15 amends the terminals spec; next once Round 3 ships.
+1. Terminals in the Agent space (Round 4): TW-15 amends the terminals spec, including the sixteen
+   ANSI colours re-derived so each normal colour is at least 7:1 on `--color-elevated` and the bright
+   ones stay distinct; next once Round 3 ships.
 2. Commit marks on the lane: next when the owner asks when a commit landed.
 3. A subagent's task words: needs a record reversing part of `67a26c36`; next if type and model do
    not tell subagents apart.
@@ -459,3 +511,10 @@ TW-6 then waits.
   256 KiB; socket listings are counted; TW-14 and TW-18 plant the new cases; Korean copy drops the
   particle after `{kind}` and uses the catalogue's pressure terms in all locales. The owner's
   readability requirement of 2026-12-10 adds Readability floors.
+- 2026-12-10: Readability floors take the design round's measured table, rules and middle-cut
+  order (`r3-readability.md`, with the `r3-*` pictures on the pull request). Lead decisions on its
+  questions: the terminal palette is re-derived in TW-15 as a terminals-spec amendment; danger
+  words and figures use a new `--workshop-act-text` (about 8:1 on panel) while fills keep
+  `--color-status-danger` and `--color-danger-text` is unchanged; at 1040 the branch leaves the row
+  and stays in the Agent space head; the Agent space has no End act, since Atlas does not end a
+  session here, and `workStatus` holds no key for one. TW-1 and TW-6 gain the readability proofs.
