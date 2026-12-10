@@ -87,13 +87,6 @@ describe('DoorScene', () => {
     }
   });
 
-  it('plays the light a finite number of times and never sets the picture drifting, so the door comes to rest', () => {
-    const { container } = render(<DoorScene spec={SPECS[0]} />);
-    const layer = container.querySelector<HTMLElement>('[data-scene-end]')!;
-    expect(Number(layer.style.getPropertyValue('--stage-breaths'))).toBe(0);
-    expect(layer.style.getPropertyValue('--stage-walks')).toBe('1');
-  });
-
   it('swaps to and from a cut picture in one render, with nothing left receding under it', () => {
     const cut: DoorSceneSpec = { ...SPECS[1], key: 'step', cut: true };
     const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);

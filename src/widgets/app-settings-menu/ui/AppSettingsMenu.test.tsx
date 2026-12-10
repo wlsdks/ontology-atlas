@@ -1042,7 +1042,7 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     openSheet();
     fireEvent.click(screen.getByTestId('app-settings-changed-only'));
     const counts = () => [
-      screen.getByTestId('app-settings-changed-only').querySelector('.tabular-nums')?.textContent,
+      screen.getByTestId('app-settings-changed-only-count').textContent,
       screen.getByTestId('app-settings-changed-count').textContent,
       String(document.querySelectorAll('[data-setting-result]').length),
     ];

@@ -54,7 +54,7 @@ island keeps a name (`island-layout.ts`).
 | `island-layout.ts` | A folder's map as islands, pure: disc packing, member spirals, specks, spokes, bridges and names. O(n + e + P·k⁴), P packing passes (at most 6). Tested in `island-layout.test.ts` |
 | `DoorScene.tsx` | Draws a picture as SVG, the light, and the names above both on the stage's surface; `swappedLayers` decides which pictures are drawn |
 | `StageKindMark.tsx` | The 14px kind mark the legend uses |
-| `app/styles/motion-door-stage.css` | All motion: arrival steps, the exit, the breathing, the light's loop, pause and still rules |
+| `app/styles/motion-door-stage.css` | All motion: arrival steps, the exit, the light's walk, pause and still rules |
 | `app/styles/door-stage-tokens.css` | Surfaces, inks, edge and light alphas, the pane width |
 
 ## Timing
@@ -69,8 +69,7 @@ light walks the relations once, then the picture rests and paints nothing.
 In the starters' pictures each mark arrives `--at` steps of `--motion-fast` after the picture starts,
 rising out of its parent on `--motion-ease-place` or lifted out of a file in
 the panel. Relations draw from the parent end; names follow. Once whole
-(`--scene-end`) the reading mark's light walks at most four relations once and
-the picture rests; `DoorScene.tsx` sets the walk and breath counts
-(`--stage-walks` 1, `--stage-breaths` 0) on each picture. The walk pauses off
-screen and in a hidden tab (`useReadingMotion`). Under reduced motion the finished picture fades in once
+(`--scene-end`) the reading mark's light walks at most four relations once
+(`--stage-walks`) and the picture holds still; nothing drifts. The walk pauses
+off screen and in a hidden tab (`useReadingMotion`). Under reduced motion the finished picture fades in once
 and nothing travels or loops.

@@ -41,13 +41,6 @@ const LEAVING_ANIMATIONS = new Set(['motionDoorStageOut', 'motionDoorIslandsOut'
 const CUT_OFF_MS = 120;
 /** At most this many pictures leave at once; an older one is dropped as a newer one starts leaving. */
 const MAX_LEAVING = 2;
-/*
- * Once whole, the light walks the picture once and the picture holds still, so the door rests and
- * paints nothing within seconds of opening; a breath (`--motion-expressive` × 12 each way) would
- * keep it drifting long after.
- */
-const LIGHT_WALKS = 1;
-const BREATHS = 0;
 /** The hop the still frame leaves lit, so a reduced-motion reader sees one relation walked. */
 const STILL_HOP = 1;
 /** Each name step's type and ink; `LABEL_TYPE` in `door-scene.ts` holds the same steps' sizes. */
@@ -189,15 +182,9 @@ const SceneLayer = memo(function SceneLayer({
 
   return (
     <div
-      /* A large picture holds still: moving it repaints every mark each frame (measured at 2560 px). */
-      className={picture.arrival === 'each' ? 'door-scene-breathe absolute inset-0' : 'absolute inset-0'}
+      className="absolute inset-0"
       data-scene-end={picture.end}
-      style={cssVariables({
-        '--scene-end': picture.end,
-        '--stage-loop-start': `calc(var(--motion-fast) * ${picture.end})`,
-        '--stage-walks': LIGHT_WALKS,
-        '--stage-breaths': BREATHS,
-      })}
+      style={cssVariables({ '--scene-end': picture.end, '--stage-loop-start': `calc(var(--motion-fast) * ${picture.end})` })}
     >
       <svg viewBox={viewBox} width={width} height={height} className="absolute inset-0 block overflow-visible">
         {picture.panel ? <ScenePanelRows picture={picture} /> : null}

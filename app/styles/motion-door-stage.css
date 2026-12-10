@@ -2,17 +2,15 @@
   /*
    * The door's stage (`src/views/first-run/ui/stage/`): the picture it replaces recedes on its own
    * `*Out` keyframe, and one light walks the relations on the reading mark's loop (six
-   * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink, a few
-   * times, then rests. It runs only under data-reading-motion='running'; the still frame is the
+   * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink, once,
+   * then rests. It runs only under data-reading-motion='running'; the still frame is the
    * base style.
    */
   .motion-door-stage {
     --stage-loop-start: var(--motion-choreography);
     --stage-period: calc(var(--motion-expressive) * 6);
     /* The light walks a picture this many times, then rests: an idle door draws no frames. */
-    --stage-walks: 3;
-    /* Breaths in and out, an even count so a picture rests where it started. */
-    --stage-breaths: 2;
+    --stage-walks: 1;
   }
 
   .motion-door-stage-ring,
@@ -121,7 +119,7 @@
    * `--at` steps of `--motion-fast` after the picture starts, rising out of its parent or lifted
    * out of a file in the panel; relations draw from the parent's end. A large picture arrives a
    * step at a time instead, each step's marks fading in together (`.door-scene-ring`). Once whole (`--scene-end`)
-   * the picture breathes while the light above walks it. The still frame is the base style.
+   * the light above walks it once and the picture holds still. The still frame is the base style.
    */
   .door-scene-node,
   .door-scene-edge,
@@ -140,11 +138,6 @@
 
   .door-scene-lead {
     opacity: 0;
-  }
-
-  .door-scene-breathe {
-    transform-origin: 50% 50%;
-    will-change: transform;
   }
 
   .door-island-in,
@@ -200,21 +193,6 @@
     .door-scene-lead {
       animation: doorSceneLead calc(var(--motion-expressive) * 2) var(--motion-ease) both;
       animation-delay: calc(var(--motion-fast) * var(--at));
-    }
-
-    .door-scene-breathe {
-      animation: doorSceneBreathe calc(var(--motion-expressive) * 12) ease-in-out var(--stage-breaths) alternate;
-      animation-delay: calc(var(--motion-fast) * var(--scene-end));
-      animation-play-state: paused;
-    }
-
-    .motion-door-stage[data-reading-motion='running'] .door-scene-breathe {
-      animation-play-state: running;
-    }
-
-    /* The receding picture holds its breath where it is while it leaves. */
-    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out .door-scene-breathe {
-      animation-play-state: paused;
     }
 
     /*
@@ -273,7 +251,6 @@
       .door-scene-ring,
       .door-scene-row,
       .door-scene-row-lit,
-      .door-scene-breathe,
       .door-island-in,
       .door-island-member-in,
       .door-island-late,
@@ -284,7 +261,7 @@
   }
 
   /*
-   * Reduced motion: no travel, no draw and no breathing. Each part of the picture fades in once
+   * Reduced motion: no travel and no draw. Each part of the picture fades in once
    * where it ends, over one `--motion-base`; the hand-over leads are not drawn at all.
    */
   @media (prefers-reduced-motion: reduce) {
@@ -294,8 +271,7 @@
     .door-scene-ring,
     .door-scene-row,
     .door-scene-row-lit,
-    .door-scene-lead,
-    .door-scene-breathe {
+    .door-scene-lead {
       animation-name: panelCrossfadeIn !important;
       animation-duration: var(--motion-base) !important;
       animation-delay: 0ms !important;
@@ -395,16 +371,6 @@
     100% {
       opacity: 0;
       transform: none;
-    }
-  }
-
-  /* The whole picture drifts a little and swells, slow enough to read as breath. */
-  @keyframes doorSceneBreathe {
-    from {
-      transform: none;
-    }
-    to {
-      transform: translate(0.6%, -0.8%) scale(1.025);
     }
   }
 
