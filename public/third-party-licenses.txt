@@ -445,9 +445,6 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 License: MIT
 Used by:
-  @radix-ui/react-compose-refs
-  @radix-ui/react-id
-  @radix-ui/react-use-layout-effect
   @schummar/icu-type-parser (Marco Schumacher)
   @tauri-apps/plugin-process
   @tauri-apps/plugin-updater
