@@ -209,12 +209,15 @@ fn now_ms() -> i64 {
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,
 /// and holds here, so an ask already on its way starts nothing. The pace is kept: switching back
-/// on reads one second after the last read at the soonest.
+/// on reads one second after the last read at the soonest. The same choice again changes nothing.
 pub(super) fn set_reading(on: bool) {
     let Ok(mut guard) = READER.lock() else {
         return;
     };
     let reader = guard.get_or_insert_with(Reader::default);
+    if reader.off == !on {
+        return;
+    }
     reader.off = !on;
     reader.listed.clear();
     #[cfg(target_os = "macos")]

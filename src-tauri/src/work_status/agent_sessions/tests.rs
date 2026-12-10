@@ -282,6 +282,29 @@ fn the_status_reaches_the_page_in_its_own_words() {
     );
 }
 
+/// The page says "on" each time Workshop mounts; only a real change drops what the read holds.
+#[test]
+fn switching_the_read_on_while_on_keeps_the_list_held() {
+    let held = || {
+        super::READER
+            .lock()
+            .ok()
+            .and_then(|reader| reader.as_ref().map(|reader| reader.listed.len()))
+    };
+    super::set_reading(true);
+    if let Ok(mut reader) = super::READER.lock() {
+        let listed = parse_sessions(&format!("[{}]", entry(r#""status":"busy""#)), false);
+        if let Some(reader) = reader.as_mut() {
+            reader.listed = listed.expect("a list");
+        }
+    }
+    super::set_reading(true);
+    assert_eq!(held(), Some(1));
+    super::set_reading(false);
+    assert_eq!(held(), Some(0));
+    super::set_reading(true);
+}
+
 #[test]
 fn a_read_switched_back_on_waits_out_the_change_gap() {
     let start = Instant::now();
