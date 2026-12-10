@@ -23,7 +23,7 @@ The door's right pane. One picture fills it at every window size:
   a dashed hub in a dashed disc and one line saying so (`unreachedScene`).
   The hub is joined to its islands by lines, and the light walks them, only
   when every island touches the hub's disc; a looser map draws its hub alone,
-  with no halo. The folder's kind badge (`코드`/`FDE`) is the vault's own count
+  with no halo. The folder's kind badge (Code or FDE) is the vault's own count
   (`countVaultContents`: any folder with documents that is not an organization
   folder is Code), so a folder counted for the first time gains it then.
 - **A starter's Preview, its creation step or the Code explainer:** what that
