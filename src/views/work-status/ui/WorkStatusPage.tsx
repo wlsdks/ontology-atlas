@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useTranslations } from 'use-intl';
 import { FolderGit2 } from 'lucide-react';
@@ -36,6 +36,7 @@ import { useWorktreeActivity } from '../model/use-worktree-activity';
 import { mergedCountKey, useMergedToday } from '../model/use-merged-today';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
+import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WaitingLine } from './WaitingLine';
 
 const subscribe = () => () => {};
@@ -50,11 +51,19 @@ export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
-  const vault = useLocalVaultState('handle');
+  const vault = useLocalVaultState('handle', 'restoreAttempted');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const root = native ? chosen ?? vaultRoot : null;
-  const { snapshot, failed, readAtMs } = useWorkStatus(root);
+  const [readAttempt, setReadAttempt] = useState(0);
+  const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
+  // The preview mounts once its words are known: never before the folder restore has answered, and a read
+  // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
+  const rootKnown = root !== null || vault.restoreAttempted;
+  const readPending = root !== null && snapshot === null && !failed;
+  const showsPreview = (!root && rootKnown) || snapshot?.status === 'ungranted';
+  const [previewHeld, setPreviewHeld] = useState(false);
+  if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
   const nowMs = useMinuteClock(readAtMs);
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
   const sessionListOn = useSessionListReadEnabled();
@@ -124,9 +133,12 @@ export function WorkStatusPage() {
     cleanup > 0 ? { kind: 'cleanup' as RoomAlert, label: t('header.cleanup', { count: cleanup }) } : null,
   ].filter(alert => alert !== null);
 
+  /** Choosing the folder already read grants it on this Mac, and the screen reads it again at once. */
   async function chooseRepository() {
     const picked = await pickTauriSourceDirectory(t('choose.title'));
-    if (picked) setChosen(picked);
+    if (!picked) return;
+    if (picked === root) setReadAttempt(attempt => attempt + 1);
+    else setChosen(picked);
   }
   const chooseButton = (size: 'sm' | 'lg') => (
     <Button size={size} variant={size === 'sm' ? 'ghost' : 'primary'} data-testid="work-status-choose" onClick={() => void chooseRepository()}>
@@ -135,19 +147,24 @@ export function WorkStatusPage() {
     </Button>
   );
   const stagePage = (stage: React.ReactNode) => (
-    <main id="main" data-work-status-surface className={MAIN_CLASS}>
+    // Keyed apart from the rooms' <main>: a reused node would carry the rooms' height into the stage's first
+    // frame, and under Reduce Motion the global 0.01 ms transition paints that old height once.
+    <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
       <PageHeaderBar frame="page" title={t('title')} />
       <div className={`${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}`}>{stage}</div>
     </main>
   );
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
-  if (!native) return stagePage(null);
-  if (!root) return stagePage(<WorkStatusStage state="choose" title={t('choose.title')} action={chooseButton('lg')} />);
-  const folder = folderName(snapshot?.root || root);
+  if (!native || !rootKnown) return stagePage(null);
+  const choose = () => void chooseRepository();
   const status = failed ? 'unreadable' : snapshot?.status;
+  if (!root || status === 'ungranted' || (readPending && previewHeld)) {
+    return stagePage(<WorkshopPreviewStage ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} />);
+  }
+  const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
-  if (status === 'ungranted' || status === 'unreadable') {
+  if (status === 'unreadable') {
     return stagePage(<WorkStatusStage state="unreadable" title={t('unreadable', { repo: folder })} action={chooseButton('lg')} />);
   }
   if (status === 'no-history') {
@@ -163,7 +180,7 @@ export function WorkStatusPage() {
   const arranged = building ? arrange : 'folder';
 
   return (
-    <main id="main" data-work-status-surface aria-busy={!plan} className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] lg:h-full">
+    <main key="rooms" id="main" data-work-status-surface aria-busy={!plan} className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] lg:h-full">
       <PageHeaderBar
         frame="page"
         title={t('title')}

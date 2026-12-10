@@ -28,12 +28,41 @@
   "example": {
     "title": "文件如何变成地图",
     "body": "文件开头信息栏中的类型决定形状",
-    "badge": "示例",
-    "domainName": "支付",
-    "domainOrders": "订单",
-    "domainCatalog": "商品",
-    "domainAccounts": "账户",
-    "domainShipping": "配送"
+    "badge": "示例"
+  },
+  "examples": {
+    "sales-pipeline": {
+      "project": "销售数据",
+      "ingest": "采集",
+      "clean": "清洗",
+      "load": "入库",
+      "reports": "报表"
+    },
+    "fde-logistics": {
+      "project": "客户物流团队",
+      "receiving": "收货",
+      "stock": "库存",
+      "dispatch": "发货",
+      "settlement": "结算"
+    },
+    "admin-console": {
+      "project": "运营后台",
+      "users": "用户",
+      "permissions": "权限",
+      "auditLog": "审计日志"
+    },
+    "match-server": {
+      "project": "对战服务器",
+      "matchmaking": "匹配",
+      "rankings": "排行榜",
+      "inventory": "背包",
+      "chat": "聊天"
+    },
+    "shop-logistics": {
+      "project": "网店",
+      "orders": "订单",
+      "shipping": "配送"
+    }
   },
   "preview": {
     "typeLegend": "组织文档类型",

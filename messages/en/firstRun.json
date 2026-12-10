@@ -28,12 +28,41 @@
   "example": {
     "title": "How files become a map",
     "body": "The kind in the info block at the top of a file sets its shape",
-    "badge": "Example",
-    "domainName": "payments",
-    "domainOrders": "orders",
-    "domainCatalog": "catalog",
-    "domainAccounts": "accounts",
-    "domainShipping": "shipping"
+    "badge": "Example"
+  },
+  "examples": {
+    "sales-pipeline": {
+      "project": "Sales data",
+      "ingest": "Ingest",
+      "clean": "Clean",
+      "load": "Load",
+      "reports": "Reports"
+    },
+    "fde-logistics": {
+      "project": "Client logistics",
+      "receiving": "Receiving",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "settlement": "Settlement"
+    },
+    "admin-console": {
+      "project": "Admin console",
+      "users": "Users",
+      "permissions": "Permissions",
+      "auditLog": "Audit log"
+    },
+    "match-server": {
+      "project": "Match server",
+      "matchmaking": "Matchmaking",
+      "rankings": "Rankings",
+      "inventory": "Inventory",
+      "chat": "Chat"
+    },
+    "shop-logistics": {
+      "project": "Online shop",
+      "orders": "Orders",
+      "shipping": "Shipping"
+    }
   },
   "preview": {
     "typeLegend": "Organization document types",

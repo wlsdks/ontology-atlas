@@ -12,9 +12,14 @@ Changes answers "what was merged, and which few changes deserve my own eyes?"
 for a connected source repository, without reading each commit in another Git
 application. The Git destination remains scoped to vault documents and checkpoints.
 
-Without a chosen repository, Changes shows a dedicated entry with one Git folder
-action and a diagram of history drawn into measured groups. The diagram contains
-no repository results. Cancelling the picker restores focus to the action.
+Without a chosen repository, or with a recorded one this Mac has not granted
+(`sourceUngranted`), the page is the shared preview stage (`PreviewStage`,
+`specimen="merge"`): a plate labelled Sample draws one made-up day of merges
+dropping onto a time axis and then joining the concepts they touched, then the
+words and one action. With a recorded repository the stage names it and its
+action chooses that folder, whose picker grants the read and reads again at
+once; "Connect another repository" sits beside it. The plate contains no
+repository results. Cancelling the picker restores focus to the action.
 
 ## Digest
 

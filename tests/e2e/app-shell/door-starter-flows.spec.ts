@@ -47,6 +47,9 @@ test('Escape closes the Code explainer with nothing picked and focus back on Cod
 
 test('FDE opens a creation step: what it makes, the folder it writes, its name and place, and Create', async ({ page }) => {
   await page.getByTestId('first-run-organization').click();
+  // The step takes focus after its first paint; a Tab pressed at once still starts from it.
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('first-run-shape-back')).toBeFocused();
   const steps = page.getByTestId('new-folder-steps');
   await expect(steps).toHaveAttribute('data-step', 'where');
   await expect(page.getByTestId('new-folder-what')).not.toBeEmpty();

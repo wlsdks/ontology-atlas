@@ -38,6 +38,12 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
   "motion-door-stage-trace": DOOR_STAGE_STILL,
   "motion-door-stage-ring": DOOR_STAGE_STILL,
   "motion-door-stage-halo": DOOR_STAGE_STILL,
+  "door-scene-walk-travel":
+    "An example map's light crossing one relation of the order its data defines, declared only inside no-preference. Under reduced motion it is never drawn: the finished picture stands still, and the relations it would walk are already there.",
+  "door-scene-walk-spark":
+    "An example map's light fading in at the walk's start and out at its end, declared only inside no-preference. Under reduced motion it is never drawn, so there is no light to fade; the picture rests from its first frame.",
+  "door-scene-walk-trace":
+    "The trace an example map's light draws behind it and fades, declared only inside no-preference. Under reduced motion it stays at its base opacity of 0, so no relation is lit; the relation itself is drawn and carries the order.",
   "map-wait-orbit": "The loading scene's decorative orbit travel stops under reduced motion. The stationary planes, core, live status, and return action remain; map-navigation-wait.spec.ts checks every orbit's animation and transform.",
   "atlas-waiting-mark":
     "The native character remains visible beside the parent's unchanged status and Stop action; reduced motion removes the decorative frame steps and hops.",

@@ -147,4 +147,5 @@ export const rules = [
   spec(5381, 'gateway/moru-download-hero.spec.ts', 'the download hero changed', [under('src/views/download/ui/hero')]),
   spec(5382, 'vault-session/door-stage-rest.spec.ts', 'the first screen\'s preview coming to rest changed', DOOR_STAGE),
   spec(5383, 'app-shell/settings-changed-frames.spec.ts', 'the settings sheet\'s changed count changed', SETTINGS_CHANGED),
+  spec(5384, 'vault-session/door-example-launch.spec.ts', 'the first run\'s example pick across launches changed', [/^src\/views\/first-run\/ui\/stage\/(?:example-choice|door-examples)\.ts$/]),
 ];

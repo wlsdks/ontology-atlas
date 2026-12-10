@@ -375,16 +375,19 @@ export function ChangeBriefingPage() {
   }
   const activeDigestOrigin = digestOrigin?.scope === scopeKey ? digestOrigin : null;
   const [digestSelection, setDigestSelection] = useArrivalMemory<DigestSelection>(`${scopeKey}:digest-selection`, { group: null, change: null, shown: {} });
-  async function chooseRepository() {
+  /** `ungranted` is the repository already read here: choosing it again grants it and reads it, no other change. */
+  async function chooseRepository(ungranted?: string) {
     const path = await pickTauriSourceDirectory(git('chooseRepository'));
     if (!path) {
       mainRef.current?.querySelector<HTMLButtonElement>('[data-briefing-choose]')?.focus({ preventScroll: true });
       return;
     }
-    setSourceChoice(path);
-    setSection('prs');
-    setCommitExplain(false);
-    setMode('summary');
+    if (path !== ungranted) {
+      setSourceChoice(path);
+      setSection('prs');
+      setCommitExplain(false);
+      setMode('summary');
+    }
     refresh();
   }
   /* The exported HTML cannot know the folder, so it holds the frame and no stage: the folder-less stage would flash at a restored one. */
@@ -414,8 +417,9 @@ export function ChangeBriefingPage() {
     <IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={t('refresh')} onClick={readAgain}><RefreshCw size={16} /></IconButton>
   </section>;
   const digestStatus = byRelease ? null : seekingLatest ? 'loading' : status === 'empty' ? null : status;
-  /* With no repository there is no period to move through, so the page is the stage that chooses one. */
-  const sourceMissing = status === 'noSource' && !seekingLatest;
+  /* With no repository, or one this Mac has not granted, there is no period to move through: the page is the stage that chooses one. */
+  const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
+  const ungrantedRoot = status === 'sourceUngranted' ? data?.sourceRoot : undefined;
   return <main ref={mainRef} id="main" data-briefing-surface className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col overflow-y-auto bg-[color:var(--color-canvas)] pb-8 text-body text-[color:var(--color-text-primary)] lg:h-full">
     <PageHeaderBar
       frame="page"
@@ -427,9 +431,10 @@ export function ChangeBriefingPage() {
         <IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}><Settings2 size={16} aria-hidden /></IconButton>
       </>}
     />
-    <div ref={digestRef} hidden={view !== 'digest'} className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
+    {/* The stage takes the page's one stage frame, as every other first-run stage does, so it fits a 720-high window. */}
+    <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? `${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}` : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       {view === 'digest' && !sourceMissing && periodBar}
-      {view === 'digest' && sourceMissing && <div className={PAGE_STAGE_FILL}><BriefingRepositoryStage onChoose={() => void chooseRepository()} /></div>}
+      {view === 'digest' && sourceMissing && <BriefingRepositoryStage ungrantedRoot={ungrantedRoot} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}

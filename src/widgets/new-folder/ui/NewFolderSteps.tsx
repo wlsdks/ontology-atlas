@@ -8,6 +8,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { NewFolderFlow, NewFolderHolds, NewFolderPlacedKind } from '../model/use-new-folder';
 import { DoorCard } from './DoorCard';
 import { NewFolderPlaceStep } from './NewFolderPlaceStep';
+import { focusAfterPaint } from './focus-after-paint';
 
 /**
  * The New steps, shared by the first-run screen and the switcher's dialog: the kind (Code, FDE,
@@ -58,14 +59,17 @@ export function NewFolderSteps({
   const entered = useRef(false);
   const busy = flow.busy;
 
-  /* Each step takes focus as it enters; Back returns it to the card that led there. */
+  /* Each step takes focus as it enters; Back returns it to the card that led there. The steps
+     mounting take it after their first paint, so the click that opened them stays one light frame. */
   useEffect(() => {
     const returning = kind === null ? previousKind.current : null;
     previousKind.current = kind;
     const first = !entered.current;
     entered.current = true;
     if (returning) cardRefs.current[returning]?.focus();
-    else if (!first || focusOnEnter) panel.current?.focus({ preventScroll: true });
+    else if (!first) panel.current?.focus({ preventScroll: true });
+    else if (focusOnEnter) return focusAfterPaint(panel.current, { preventScroll: true });
+    return undefined;
   }, [kind, focusOnEnter]);
 
   const Heading = headingLevel === 1 ? 'h1' : 'h2';

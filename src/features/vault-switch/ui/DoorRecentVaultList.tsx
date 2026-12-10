@@ -18,6 +18,7 @@ import {
   type RecentVaultRow,
 } from '../lib/recent-vault-row';
 import { useRecentVaultReachability } from '../model/use-recent-vault-reachability';
+import { useIdleFolderPictures } from '../model/use-idle-folder-pictures';
 import { DoorPlaceLine } from './DoorPlaceLine';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { useForgetMissing } from './use-forget-missing';
@@ -81,6 +82,15 @@ export function DoorRecentVaultList({
   const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingCount: missing.length, onForget, onForgetAll });
   const fallback = defaultActiveRow(listed);
   const activeListed = listed.some((row) => row.key === activeKey);
+
+  /* Folders listed without a map picture are read while the door waits, so no two stages look alike. */
+  useIdleFolderPictures({
+    listRef,
+    ready: reachability !== null,
+    busy,
+    readablePaths: new Set(listed.flatMap((row) => (row.reachability === 'ready' && row.path ? [row.path] : []))),
+    activePath: listed.find((row) => row.key === activeKey)?.path ?? null,
+  });
 
   /* A removed row hands focus to the row that took its place, or the one above. */
   const refocusRowAt = useRef<number | null>(null);
