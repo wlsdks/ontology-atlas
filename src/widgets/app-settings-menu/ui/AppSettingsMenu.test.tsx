@@ -1036,6 +1036,27 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     window.localStorage.clear();
   });
 
+  it('changes the field count, the heading count and the rows in the same commit as a row reset', () => {
+    window.localStorage.setItem('atlas.appearance.text-size', 'larger');
+    window.localStorage.setItem('atlas.appearance.map-drag-speed', '2');
+    openSheet();
+    fireEvent.click(screen.getByTestId('app-settings-changed-only'));
+    const counts = () => [
+      screen.getByTestId('app-settings-changed-only').querySelector('.tabular-nums')?.textContent,
+      screen.getByTestId('app-settings-changed-count').textContent,
+      String(document.querySelectorAll('[data-setting-result]').length),
+    ];
+    expect(counts()).toEqual(['2', '2', '2']);
+
+    fireEvent.click(screen.getByTestId('app-settings-changed-reset-pan-speed'));
+    expect(counts()).toEqual(['1', '1', '1']);
+
+    fireEvent.click(screen.getByTestId('app-settings-changed-reset-type-size'));
+    expect(counts()).toEqual(['0', '0', '0']);
+    expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('settingsSheet.changedEmpty');
+    expect(screen.queryByTestId('app-settings-reset-all')).toBeNull();
+  });
+
   it('lists changed settings across panes, opens one on its row, and empties after reset all', async () => {
     window.localStorage.setItem('atlas.appearance.text-size', 'larger');
     window.localStorage.setItem('atlas.appearance.map-drag-speed', '2');

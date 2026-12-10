@@ -33,7 +33,9 @@ leaves by drawing its members into their domains and its islands into the hub;
 a picture cut off within its first `--motion-fast` crossfades out instead. At
 most two pictures leave at once. Each layer mounts under its own generation
 number, so a picture asked again while its earlier copy recedes plays from the
-start; the receding copy holds still. `DoorStage.tsx`
+start; the receding copy holds still. A spec marked `cut` (a starter's creation
+step, whose pane replaces the door's in one frame) swaps with nothing receding,
+both ways, so no earlier picture stays under its caption. `DoorStage.tsx`
 picks the scene, caption and legend.
 
 Names are set as `labelBox` says, the renderer sharing `LABEL_GAP_PX`,
@@ -62,13 +64,13 @@ members bloom out of their domain in spiral order across one `--motion-slow`
 (above 80 members in all, one group per spiral band, at most four per island),
 and bridges, spokes, specks and names fade in last; the hub never moves. Under
 reduced motion a new map crossfades over the old in one `--motion-fast`. The
-light walks the relations three times and the picture breathes in and out once, then the
-picture rests.
+light walks the relations once, then the picture rests and paints nothing.
 
 In the starters' pictures each mark arrives `--at` steps of `--motion-fast` after the picture starts,
 rising out of its parent on `--motion-ease-place` or lifted out of a file in
 the panel. Relations draw from the parent end; names follow. Once whole
-(`--scene-end`) the picture breathes while the reading mark's light walks at
-most four relations. Both loops pause off screen and in a hidden tab
-(`useReadingMotion`). Under reduced motion the finished picture fades in once
+(`--scene-end`) the reading mark's light walks at most four relations once and
+the picture rests; `DoorScene.tsx` sets the walk and breath counts
+(`--stage-walks` 1, `--stage-breaths` 0) on each picture. The walk pauses off
+screen and in a hidden tab (`useReadingMotion`). Under reduced motion the finished picture fades in once
 and nothing travels or loops.

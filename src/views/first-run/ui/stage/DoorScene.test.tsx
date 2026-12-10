@@ -87,6 +87,24 @@ describe('DoorScene', () => {
     }
   });
 
+  it('plays the light a finite number of times and never sets the picture drifting, so the door comes to rest', () => {
+    const { container } = render(<DoorScene spec={SPECS[0]} />);
+    const layer = container.querySelector<HTMLElement>('[data-scene-end]')!;
+    expect(Number(layer.style.getPropertyValue('--stage-breaths'))).toBe(0);
+    expect(layer.style.getPropertyValue('--stage-walks')).toBe('1');
+  });
+
+  it('swaps to and from a cut picture in one render, with nothing left receding under it', () => {
+    const cut: DoorSceneSpec = { ...SPECS[1], key: 'step', cut: true };
+    const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
+    rerender(<DoorScene spec={SPECS[2]} />);
+    rerender(<DoorScene spec={cut} />);
+    expect(layerKeys(container)).toEqual(['step']);
+    rerender(<DoorScene spec={SPECS[0]} />);
+    expect(layerKeys(container)).toEqual(['example']);
+    expect(container.querySelector('[data-leaving]')).toBeNull();
+  });
+
   it('asked back for the picture that is receding, lets it go and draws it anew', () => {
     const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
     rerender(<DoorScene spec={SPECS[1]} />);

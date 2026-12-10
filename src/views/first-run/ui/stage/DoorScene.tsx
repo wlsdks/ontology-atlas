@@ -11,6 +11,11 @@ import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, PANEL_GEOMETRY, segmentBetween, 
 export interface DoorSceneSpec {
   key: string;
   compose: (width: number, height: number) => ScenePicture;
+  /**
+   * A swap to or from this picture drops the other at once: its caption and the pane beside it
+   * change in one frame, so no earlier picture may stay drawn under the new caption.
+   */
+  cut?: boolean;
 }
 
 /**
@@ -36,6 +41,13 @@ const LEAVING_ANIMATIONS = new Set(['motionDoorStageOut', 'motionDoorIslandsOut'
 const CUT_OFF_MS = 120;
 /** At most this many pictures leave at once; an older one is dropped as a newer one starts leaving. */
 const MAX_LEAVING = 2;
+/*
+ * Once whole, the light walks the picture once and the picture holds still, so the door rests and
+ * paints nothing within seconds of opening; a breath (`--motion-expressive` × 12 each way) would
+ * keep it drifting long after.
+ */
+const LIGHT_WALKS = 1;
+const BREATHS = 0;
 /** The hop the still frame leaves lit, so a reduced-motion reader sees one relation walked. */
 const STILL_HOP = 1;
 /** Each name step's type and ink; `LABEL_TYPE` in `door-scene.ts` holds the same steps' sizes. */
@@ -58,10 +70,12 @@ function segmentTransform(segment: SceneSegment): string {
  * The layers after a new picture is asked for: the current one recedes while the new one builds.
  * A picture already receding keeps receding to its own end, and the one interrupted while it
  * arrived gives way to the newest, so no more than three are ever drawn: two leaving, one arriving.
+ * A swap to or from a `cut` picture draws the new one alone.
  */
 function swappedLayers(layers: readonly Layer[], spec: DoorSceneSpec, reducedMotion: boolean): Layer[] {
   const arriving: Layer = { spec, leaving: null, generation: Math.max(...layers.map((layer) => layer.generation)) + 1, grown: false, islands: false };
   const entering = layers[layers.length - 1];
+  if (spec.cut || entering.spec.cut) return [arriving];
   const leaving: Leaving = reducedMotion || !entering.grown ? 'fade' : entering.islands ? 'contract' : 'recede';
   const stillLeaving = layers.filter((layer) => layer.leaving !== null && layer.spec.key !== spec.key).slice(-(MAX_LEAVING - 1));
   return [...stillLeaving, { ...entering, leaving }, arriving];
@@ -91,8 +105,8 @@ function useSceneBox() {
 
 /**
  * The door stage's drawing: a picture that builds itself (concepts arriving, relations drawing,
- * files lighting up and handing their concepts over), then breathes while one light walks its
- * relations a few times, and rests. A new spec key plays the new picture while the previous one
+ * files lighting up and handing their concepts over), then one light walks its
+ * relations once, and rests. A new spec key plays the new picture while the previous one
  * recedes, so at most two leave while one arrives. Motion: `app/styles/motion-door-stage.css`.
  */
 export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
@@ -178,7 +192,12 @@ const SceneLayer = memo(function SceneLayer({
       /* A large picture holds still: moving it repaints every mark each frame (measured at 2560 px). */
       className={picture.arrival === 'each' ? 'door-scene-breathe absolute inset-0' : 'absolute inset-0'}
       data-scene-end={picture.end}
-      style={cssVariables({ '--scene-end': picture.end, '--stage-loop-start': `calc(var(--motion-fast) * ${picture.end})` })}
+      style={cssVariables({
+        '--scene-end': picture.end,
+        '--stage-loop-start': `calc(var(--motion-fast) * ${picture.end})`,
+        '--stage-walks': LIGHT_WALKS,
+        '--stage-breaths': BREATHS,
+      })}
     >
       <svg viewBox={viewBox} width={width} height={height} className="absolute inset-0 block overflow-visible">
         {picture.panel ? <ScenePanelRows picture={picture} /> : null}
