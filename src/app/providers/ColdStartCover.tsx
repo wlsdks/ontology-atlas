@@ -44,7 +44,8 @@ function handFocusToTheScreen(): void {
 /**
  * The launch is one surface: it takes over from the boot frame of `index.html` and covers every stand-in
  * the shell draws on its way (the restore, a folder's read, a screen's first render), so the person sees
- * the canvas, at most one named wait, then the screen whole. A later folder switch has no cover.
+ * the map's ground (the boot frame's), at most one named wait, then the screen whole. A later folder
+ * switch has no cover.
  */
 export function ColdStartCover({ pathname }: { pathname: string }) {
   const [launching] = useState(() => typeof document !== "undefined" && document.getElementById("boot") !== null);
@@ -112,7 +113,7 @@ function LaunchCover({ pathname }: { pathname: string }) {
       data-cold-start-lift={liftedBy ?? undefined}
       aria-busy={up}
       inert={!up}
-      className={cn("fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-canvas)]", up ? null : "launch-cover-out")}
+      className={cn("fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--map-canvas-bg-near)]", up ? null : "launch-cover-out")}
     >
       {/* The rail's top cell, the window's grip, is under the cover. */}
       <div aria-hidden data-tauri-drag-region="" className="h-[var(--app-title-bar-height)]" />

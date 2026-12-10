@@ -16,7 +16,7 @@
         "label": "main",
         "title": "Ontology Atlas",
         "theme": "Dark",
-        "backgroundColor": "#0b0b0a",
+        "backgroundColor": "#0a0a0d",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "width": 1512,
