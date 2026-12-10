@@ -158,6 +158,9 @@ fn repo_root_of(path: &Path) -> Option<PathBuf> {
     crate::git::find_repo_root(path).ok().flatten()
 }
 
+/// A record of granted folders is a few kilobytes; one past this is not Atlas's own.
+const GRANT_RECORD_MAX_BYTES: u64 = 1024 * 1024;
+
 /// Reads the roots a prior launch persisted. A record written only by a genuine grant
 /// is the Rust-owned proof of the user's earlier choice that restore re-grants from.
 ///
@@ -165,6 +168,16 @@ fn repo_root_of(path: &Path) -> Option<PathBuf> {
 /// `<name>.damaged-<seconds>` and logged, and the launch goes on with no restored roots: the person
 /// picks the folder again, and the next save cannot overwrite what was there.
 fn read_persisted(store: &Path) -> Vec<String> {
+    match std::fs::symlink_metadata(store) {
+        Ok(meta) if !meta.is_file() || meta.len() > GRANT_RECORD_MAX_BYTES => {
+            log::error!(
+                "the granted folders record at {} is not a plain file within {GRANT_RECORD_MAX_BYTES} bytes; restoring none",
+                store.display()
+            );
+            return Vec::new();
+        }
+        _ => {}
+    }
     let bytes = match std::fs::read(store) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
@@ -251,11 +264,16 @@ pub(crate) fn initialize(
 
 /// The recorded roots a launch may grant again. The record is a file any process of
 /// this user can write, so each root passes the picker's refusals again; a refused one
-/// is dropped and leaves the record at its next save.
+/// is dropped and leaves the record at its next save. Only canonical paths are recorded,
+/// so a path that no longer resolves to itself had a part turned into a link after the
+/// grant: following it would grant a folder the person never picked, so it is dropped.
 fn restorable_roots(persisted: Vec<String>) -> Vec<PathBuf> {
     persisted
         .into_iter()
-        .filter_map(|raw| std::fs::canonicalize(raw).ok())
+        .filter_map(|raw| {
+            let root = std::fs::canonicalize(&raw).ok()?;
+            (root.as_os_str() == std::ffi::OsStr::new(&raw)).then_some(root)
+        })
         .filter(|root| root.is_dir() && crate::vault_root_rejection(root).is_none())
         .collect()
 }
@@ -673,6 +691,44 @@ mod tests {
             vec![kept.to_string_lossy().to_string()],
             "a refused root leaves the record at its next save"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_recorded_source_root_turned_into_a_link_is_not_followed() {
+        let base = tmp("source-link-swap");
+        let store = base.join("granted-vault-roots.json");
+        let source_store = base.join("granted-source-roots.json");
+        let picked = base.join("repo").join("pkg");
+        std::fs::create_dir_all(&picked).unwrap();
+        let elsewhere = base.join("private-notes");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        let recorded = vec![picked.to_string_lossy().to_string()];
+        std::fs::write(&source_store, serde_json::to_vec(&recorded).unwrap()).unwrap();
+        std::fs::remove_dir(&picked).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &picked).unwrap();
+
+        let reg = restored_from(&store, &source_store);
+        assert!(
+            !reg.is_source_granted(&elsewhere),
+            "a link made after the pick must not grant its target"
+        );
+        assert!(!reg.is_source_granted(&picked));
+    }
+
+    #[test]
+    fn an_oversized_grant_record_restores_nothing() {
+        let base = tmp("source-oversized");
+        let store = base.join("granted-vault-roots.json");
+        let source_store = base.join("granted-source-roots.json");
+        let kept = base.join("code");
+        std::fs::create_dir_all(&kept).unwrap();
+        let mut recorded = vec![kept.to_string_lossy().to_string()];
+        recorded.extend((0..20_000).map(|i| format!("/nowhere/{i:0>60}")));
+        std::fs::write(&source_store, serde_json::to_vec(&recorded).unwrap()).unwrap();
+
+        let reg = restored_from(&store, &source_store);
+        assert!(!reg.is_source_granted(&kept));
     }
 
     #[test]
