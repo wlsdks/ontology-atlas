@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use map_layout::wire::{decode_reply, decode_request, encode_request, Outcome, Request};
 
 use super::{
-    lay_out, request_number, stop_when, withholds_message, LAYOUT_DEADLINE,
-    LAYOUT_REQUEST_BYTES_MAX,
+    lay_out, layout_panic_hook, request_number, stop_when, withholds_message, PanicSink,
+    LAYOUT_DEADLINE, LAYOUT_REQUEST_BYTES_MAX,
 };
 use crate::open_vault::pool::{run_on, Pool};
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestStamp};
@@ -114,6 +114,15 @@ fn malformed_bytes_reject_layout_malformed() {
 #[test]
 fn the_synth_2000_golden_answers_with_the_digest_stored_beside_it() {
     let case = golden_input::read_case("synth-2000");
+    // The golden's one number a parser without `float_roundtrip` reads 1 ULP low, as 44.8.
+    let compact = case
+        .frame
+        .as_ref()
+        .and_then(|frame| frame.compact_titles.as_ref());
+    assert_eq!(
+        compact.map(|titles| titles["domain:dom-0"].half_width_px.to_bits()),
+        Some(44.800000000000004_f64.to_bits())
+    );
     let body = request_bytes("synth-2000", 3);
     let (_, ids) = decode_request(&body).unwrap();
     let reply = decode_reply(&block_on(lay_out(body, never)).unwrap(), &ids).unwrap();
@@ -388,5 +397,50 @@ fn the_command_answers_raw_bytes_and_rejects_with_a_code() {
             Err(serde_json::Value::String(refused)) => assert_eq!(refused, code),
             _ => panic!("{code}: not refused with its code"),
         }
+    }
+}
+
+/// The hook is the process's own while it is set, so every line is kept with its thread and only
+/// the planted thread's are judged.
+#[test]
+fn a_planted_layout_panic_leaves_its_marker_out_of_stderr_and_the_panic_log() {
+    const MARKER: &str = "concept:planted-marker-7f3a";
+    const THREAD: &str = "open-vault-layout-planted";
+    let written: Arc<Mutex<Vec<(PanicSink, String)>>> = Arc::default();
+    let passed_on: Arc<Mutex<Vec<String>>> = Arc::default();
+    let (write_to, pass_to) = (Arc::clone(&written), Arc::clone(&passed_on));
+    let hook = layout_panic_hook(
+        Box::new(move |_| {
+            let thread = std::thread::current();
+            pass_to
+                .lock()
+                .unwrap()
+                .push(thread.name().unwrap_or_default().to_string());
+        }),
+        move |sink, line| write_to.lock().unwrap().push((sink, line.to_string())),
+    );
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(hook);
+    let planted = std::thread::Builder::new()
+        .name(THREAD.into())
+        .spawn(|| panic!("{MARKER}"))
+        .unwrap()
+        .join();
+    std::panic::set_hook(previous);
+    assert!(planted.is_err());
+    assert!(!passed_on.lock().unwrap().iter().any(|name| name == THREAD));
+    let lines: Vec<(PanicSink, String)> = written
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(_, line)| line.contains(THREAD))
+        .cloned()
+        .collect();
+    let sinks: Vec<PanicSink> = lines.iter().map(|(sink, _)| *sink).collect();
+    assert_eq!(sinks, [PanicSink::PanicLog, PanicSink::Stderr]);
+    for (sink, line) in &lines {
+        assert!(!line.contains(MARKER), "{sink:?}: {line}");
+        assert!(line.contains(&format!("{}:", file!())), "{sink:?}: {line}");
+        assert!(line.ends_with("layout panic"), "{sink:?}: {line}");
     }
 }

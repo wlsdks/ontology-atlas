@@ -34,7 +34,7 @@ fn reveal_log_dir(dir: PathBuf) -> Result<(), String> {
 }
 
 /// The release binary is stripped, so this line is the only record of where it died.
-fn format_panic_report(thread_name: &str, location: &str, message: &str) -> String {
+pub(crate) fn format_panic_report(thread_name: &str, location: &str, message: &str) -> String {
     format!("panic in thread '{thread_name}' at {location}: {message}")
 }
 
@@ -97,7 +97,7 @@ fn panic_report_path() -> Option<PathBuf> {
     None
 }
 
-fn append_panic_report_file(report: &str) {
+pub(crate) fn append_panic_report_file(report: &str) {
     let Some(path) = panic_report_path() else {
         return;
     };

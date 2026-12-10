@@ -19,6 +19,7 @@ use super::pool::{run_on, Pool};
 use super::protocol::OpenVaultError;
 use super::requests::Cancellation;
 use super::OpenVaults;
+use crate::app_shell::app_log::{append_panic_report_file, format_panic_report};
 
 /// The largest request body read. The largest real request, the 20,000-file golden
 /// (`synth-20000`: 11,000 concepts), is 437,813 bytes; 8 MiB leaves 19 times that for a larger
@@ -121,15 +122,24 @@ fn withholds_message(thread: Option<&str>, file: Option<&str>) -> bool {
         || file.is_some_and(|file| file.replace('\\', "/").contains("map-layout/src/"))
 }
 
-/// Puts a hook over the app's panic logger that writes a layout's panic as its thread and place
-/// only, to standard error, and passes every other panic on unchanged. A layout's panic is caught
-/// and answered with the seeded placement, which the app log records (`lay_out`).
-pub(crate) fn withhold_layout_panic_messages() {
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info: &PanicHookInfo<'_>| {
+/// Where the line a withheld layout panic leaves is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PanicSink {
+    PanicLog,
+    Stderr,
+}
+
+type PanicHook = Box<dyn Fn(&PanicHookInfo<'_>) + Send + Sync + 'static>;
+
+/// A hook that writes a layout's panic as its thread, place and the words "layout panic" to
+/// `write`, and passes every other panic to `previous` unchanged.
+pub(crate) fn layout_panic_hook(
+    previous: PanicHook,
+    write: impl Fn(PanicSink, &str) + Send + Sync + 'static,
+) -> PanicHook {
+    Box::new(move |info: &PanicHookInfo<'_>| {
         let thread = std::thread::current();
-        let file = info.location().map(|at| at.file());
-        if !withholds_message(thread.name(), file) {
+        if !withholds_message(thread.name(), info.location().map(|at| at.file())) {
             previous(info);
             return;
         }
@@ -137,12 +147,27 @@ pub(crate) fn withhold_layout_panic_messages() {
             .location()
             .map(|at| format!("{}:{}:{}", at.file(), at.line(), at.column()))
             .unwrap_or_else(|| "unknown location".to_string());
-        // `writeln!`, not `eprintln!`, which panics on a closed pipe; a panic here would abort.
-        let _ = writeln!(
-            std::io::stderr(),
-            "panic in thread '{}' at {location}: message withheld, it can name the open folder's concepts",
-            thread.name().unwrap_or("unnamed")
+        let report = format_panic_report(
+            thread.name().unwrap_or("unnamed"),
+            &location,
+            "layout panic",
         );
+        write(PanicSink::PanicLog, &report);
+        write(PanicSink::Stderr, &report);
+    })
+}
+
+/// Puts [`layout_panic_hook`] over the app's panic logger: a layout's panic reaches `panic.log`
+/// and standard error without its message. It is caught and answered with the seeded placement,
+/// which the app log records (`lay_out`).
+pub(crate) fn withhold_layout_panic_messages() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(layout_panic_hook(previous, |sink, report| match sink {
+        PanicSink::PanicLog => append_panic_report_file(report),
+        // `writeln!`, not `eprintln!`, which panics on a closed pipe; a panic here would abort.
+        PanicSink::Stderr => {
+            let _ = writeln!(std::io::stderr(), "{report}");
+        }
     }));
 }
 
