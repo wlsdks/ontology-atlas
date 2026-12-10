@@ -82,7 +82,7 @@ describe('nativeErrorMessage', () => {
     expect(nativeErrorMessage('audit-blocked:audit-log-write-failed: EACCES')).toContain(
       'audit-blocked:',
     );
-    expect(nativeErrorMessage('timed-out: curl exit 28')).toContain('timed-out:');
+    expect(nativeErrorMessage('timed-out: request limit')).toContain('timed-out:');
   });
 });
 
@@ -99,7 +99,7 @@ describe('the catalogue covers every code Rust mints', () => {
     'git/snapshot.rs',
     'llm/chat.rs',
     'llm/chat/request.rs',
-    'llm/curl.rs',
+    'llm/http.rs',
     'llm/local_endpoint.rs',
     'llm/verify.rs',
     'llm_audit.rs',

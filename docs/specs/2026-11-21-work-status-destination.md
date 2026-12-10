@@ -149,9 +149,9 @@ leaving Atlas for it breaks the promise, and built last.
 - **GitHub, measured once:** 1 open PR (a draft); 99 of the last 100 Actions runs completed. The many
   tasks live on this Mac. **CI triggers:** `checks.yml:24,36-37`, `e2e.yml:22,33-34`; jobs skip
   drafts (`checks.yml:62`). A push to an integration branch runs no CI.
-- **Atlas reads GitHub today only for Changes,** unauthenticated, after a press: `public_curl` puts
-  the URL on argv and sends no `Authorization` header (`transport.rs:332-369`); a secret-bearing
-  request elsewhere goes through `src-tauri/src/llm/curl.rs:5,17` (configuration over stdin).
+- **Atlas reads GitHub today only for Changes,** unauthenticated, after a press: `public_call`
+  sends no `Authorization` header (`prs/inventory/transport.rs`); every request, a secret-bearing
+  one included, goes through the in-process client `src-tauri/src/llm/http.rs`.
 - **`gh`:** `/opt/homebrew/bin/gh` is installed; `gh config get -h github.com user` returns the
   account with no network request; `gh auth status` makes one (reviewer).
 - **`pr:land` spends both GitHub buckets:** GraphQL (`scripts/lib/landing/pr-land/github-cli.mjs:128`) and REST
@@ -1044,7 +1044,7 @@ Numbers are stable names. Next in order: 3, 2, 12, 10, then the rest as their co
 4. Agent state walked on a Windows machine; until then Windows has CI only.
 5. Device flow with Atlas's GitHub App, as its own decision: change the `forbidden.md` wording
    first; disclose the App owner's standing access in the dialog; register the App under an
-   organisation with a private-key policy; keep tokens in Rust only, sent through `llm/curl.rs`;
+   organisation with a private-key policy; keep tokens in Rust only, sent through `llm/http.rs`;
    "stop reading" deletes the token and names github.com/settings/apps/authorizations.
 6. Team view by person and agent author; next when a team lead's capture exists.
 7. GitLab, with the provider interface; then Bitbucket Cloud, Azure DevOps, Bitbucket Data

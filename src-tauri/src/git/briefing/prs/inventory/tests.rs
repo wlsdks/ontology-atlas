@@ -597,34 +597,24 @@ fn rejects_nonpublic_or_unidentified_repository_before_any_page_request() {
 
 #[test]
 fn transport_uses_an_explicit_anonymous_get_without_redirects_or_proxy() {
-    let command = public_curl(
+    use crate::llm::http::{Method, Redirects, Route};
+    let headers = super::response::github_headers();
+    let call = public_call(
         "https://api.github.com/repos/owner/repo",
-        "15",
-        "2097152",
-        "trailer",
+        &headers,
+        Duration::from_secs(15),
+        2_097_152,
     );
-    assert_eq!(command.get_program(), "/usr/bin/curl");
-    let args: Vec<_> = command
-        .get_args()
-        .map(|arg| arg.to_str().unwrap())
-        .collect();
-    assert!(args.windows(2).any(|pair| pair == ["--request", "GET"]));
-    assert!(args.windows(2).any(|pair| pair == ["--noproxy", "*"]));
-    assert!(args.windows(2).any(|pair| pair == ["--proto", "=https"]));
-    assert!(!args.iter().any(|arg| matches!(
-        *arg,
-        "--location" | "-L" | "--insecure" | "-k" | "--user" | "-u"
-    )));
-    assert!(!args
+    assert_eq!(call.method, Method::Get);
+    assert!(call.body.is_none());
+    assert_eq!(call.route, Route::Direct);
+    assert_eq!(call.redirects, Redirects::Refuse);
+    assert!(call.https_only);
+    assert_eq!(call.max_body, 2_097_152);
+    assert!(!call
+        .headers
         .iter()
-        .any(|arg| arg.to_ascii_lowercase().contains("authorization:")));
-    assert_eq!(
-        command
-            .get_envs()
-            .map(|(key, value)| (key.to_str().unwrap(), value.unwrap().to_str().unwrap()))
-            .collect::<Vec<_>>(),
-        vec![("LC_ALL", "C")]
-    );
+        .any(|(name, _)| name.eq_ignore_ascii_case("authorization")));
 }
 
 #[test]
@@ -682,19 +672,31 @@ fn multiple_unavailable_versions_remain_visible_and_conflict_with_retained_origi
 
 #[test]
 fn rejects_unparseable_or_redirect_http_without_following_it() {
-    let framed = b"\nATLAS_LINK\t\nATLAS_HTTP\t302\t\t\t";
+    use super::response::Meta;
+    let status = |status| Meta {
+        status,
+        ..Meta::default()
+    };
     assert!(matches!(
-        parse_response(b"{}", framed, ACTION_BYTES, true),
+        parse_response(b"{}", "", &status(302), ACTION_BYTES, true),
         Err(PageError::Unavailable)
     ));
-    let framed = b"\nATLAS_LINK\t\nATLAS_HTTP\t429\t\t\t";
     assert!(matches!(
-        parse_response(b"{}", framed, ACTION_BYTES, false),
+        parse_response(b"{}", "", &status(429), ACTION_BYTES, false),
         Err(PageError::RateLimited(None))
     ));
-    let framed = b"\nATLAS_LINK\t\nATLAS_HTTP\t200\t\t\t";
     assert!(matches!(
-        parse_response(b"not-json", framed, ACTION_BYTES, true),
+        parse_response(b"not-json", "", &status(200), ACTION_BYTES, true),
+        Err(PageError::Unavailable)
+    ));
+    assert!(matches!(
+        parse_response(
+            b"[]",
+            "<x>;\r\nrel=\"next\"",
+            &status(200),
+            ACTION_BYTES,
+            true
+        ),
         Err(PageError::Unavailable)
     ));
 }
