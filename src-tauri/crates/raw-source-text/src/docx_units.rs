@@ -9,7 +9,7 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::heading_slug::heading_slug;
-use crate::office_xml::{joined_notes, walk, Node, ReadStop, Vocabulary::Word};
+use crate::office_xml::{walk, Node, PartStop, ReadStop, Vocabulary::Word};
 use crate::unit_window::WindowCollector;
 
 struct Paragraph {
@@ -125,13 +125,15 @@ fn ambiguous_bases(paragraphs: &[Paragraph], counts: &HashMap<&str, usize>) -> V
         .collect()
 }
 
-/// Offers the units of `document_xml` and returns its notes, if any: headings that repeat, and
-/// where the part stopped being read.
+/// Offers the units of `document_xml`, adds where it stopped being read to `stops`, and returns
+/// the note about headings that repeat, if any.
 pub(crate) fn offer_docx_units(
     document_xml: &str,
     collector: &mut WindowCollector,
+    stops: &mut Vec<PartStop>,
 ) -> Option<String> {
     let (paragraphs, stop) = paragraphs_of(document_xml);
+    stops.extend(stop.map(|stop| stop.in_part("word/document.xml", "a document part")));
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for base in paragraphs
         .iter()
@@ -174,16 +176,12 @@ pub(crate) fn offer_docx_units(
             kind,
         });
     }
-    let ambiguous_note = (!ambiguous.is_empty()).then(|| {
+    (!ambiguous.is_empty()).then(|| {
         format!(
             "Ambiguous legacy DOCX heading addresses: {}. Duplicate headings use distinct generated anchors in the returned units; cite those anchors instead.",
             ambiguous.join(", ")
         )
-    });
-    joined_notes([
-        ambiguous_note,
-        stop.map(|stop| stop.note("word/document.xml", "a document part")),
-    ])
+    })
 }
 
 #[cfg(test)]
@@ -226,7 +224,7 @@ mod tests {
         ]
         .concat();
         let mut collector = WindowCollector::new(&UnitWindow::default());
-        let note = offer_docx_units(&xml, &mut collector).expect("a note");
+        let note = offer_docx_units(&xml, &mut collector, &mut Vec::new()).expect("a note");
         let units = collector.finish().units;
         let anchors: Vec<&str> = units.iter().map(|unit| unit.anchor.as_str()).collect();
         assert_eq!(

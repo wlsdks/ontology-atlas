@@ -10,7 +10,7 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::office_xml::{
-    joined_notes, walk, Node, ReadStop,
+    walk, Node, PartStop, ReadStop,
     Vocabulary::{OfficeRelationships, PackageRelationships, Sheet},
     Walked,
 };
@@ -221,10 +221,10 @@ pub(crate) fn offer_xlsx_units(
     archive: &mut ZipArchive<'_>,
     only_sheet: Option<usize>,
     collector: &mut WindowCollector,
-) -> Result<Option<String>, UnitsError> {
-    let mut notes = Vec::new();
+    stops: &mut Vec<PartStop>,
+) -> Result<(), UnitsError> {
     let mut note_stop = |stop: Option<ReadStop>, part: &str, kind: &str| {
-        notes.push(stop.map(|stop| stop.note(part, kind)));
+        stops.extend(stop.map(|stop| stop.in_part(part, kind)));
     };
     let workbook = archive
         .unpack("xl/workbook.xml")?
@@ -342,5 +342,5 @@ pub(crate) fn offer_xlsx_units(
             Walked::Whole => {}
         }
     }
-    Ok(joined_notes(notes))
+    Ok(())
 }

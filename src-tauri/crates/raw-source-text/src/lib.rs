@@ -14,6 +14,7 @@ mod xlsx_units;
 mod zip_archive;
 
 pub use citable_unit::{Unit, UnitKind, UnitPlace};
+pub use office_xml::{PartStop, StopReason};
 pub use read_units::{read_units, CitableUnits};
 pub use source_format::SourceFormat;
 pub use unit_window::{UnitWindow, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, MAX_WINDOW_CHARS};

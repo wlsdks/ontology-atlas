@@ -34,7 +34,7 @@ the disk is `confined-files`' (`VaultRoot::read_raw_source`), and this crate nam
   text; no entity a file declares is expanded (`&e9;` stays as written). A part stops being read
   where it stops being XML, past 512 open elements or past 128 namespace declarations in scope,
   which bounds what finding a name's namespace costs; the reply's note then names the part and the
-  byte where its reading stopped.
+  byte where its reading stopped, and `CitableUnits::stops` says the same as data.
 - A reference that names no character (`&#99999999;`) stays as written; one bad reference no longer
   fails the read.
 - A text format whose first 8,000 bytes hold a NUL (Git's own test) is reported as `binary` with

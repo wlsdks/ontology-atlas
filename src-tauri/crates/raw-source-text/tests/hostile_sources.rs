@@ -412,6 +412,14 @@ fn a_part_that_stops_being_xml_keeps_what_came_before_and_says_where() {
     ]);
     let units = read(&archive, "xlsx").expect("xlsx");
     assert_eq!(anchored_texts(&units), ["s1r1 1", "s1r2 2"]);
+    assert_eq!(
+        units.stops,
+        [raw_source_text::PartStop {
+            part: "`xl/worksheets/sheet1.xml`".to_string(),
+            at_byte: (sheet.len() - b"<c ".len()) as u64,
+            reason: raw_source_text::StopReason::NotXml,
+        }]
+    );
     let note = units.note.expect("a note");
     assert!(
         note.contains("`xl/worksheets/sheet1.xml`") && note.contains("not well-formed XML"),

@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use confined_files::{RawSourcePath, VaultRoot};
 use icu_normalizer::ComposingNormalizerBorrowed;
-use raw_source_text::{read_units, SourceFormat, UnitWindow, MAX_UNIT_LIMIT};
+use raw_source_text::{read_units, PartStop, SourceFormat, UnitWindow, MAX_UNIT_LIMIT};
 use rayon::prelude::*;
 
 /// The largest source read for a quote check; a larger one is reported as not readable.
@@ -16,6 +16,9 @@ pub const SOURCE_MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub enum SourceText {
     /// The text, squashed ([`squash`]).
     Squashed(String),
+    /// A DOCX or XLSX whose reading stopped partway: the text read before, squashed, and where
+    /// each part stopped.
+    CutShort { text: String, stops: Vec<PartStop> },
     /// A format nobody can read here (a PDF, an image): a quote from it is accepted unchecked.
     NotReadableHere,
     /// Not a file under `sources/` that can be read, and why.
@@ -73,9 +76,10 @@ fn read_source(root: &VaultRoot, path: &str) -> SourceText {
     }
 }
 
-/// The text of every unit of a DOCX or XLSX, one window at a time.
+/// The text of every unit of a DOCX or XLSX, one window at a time, and where its reading stopped.
 fn joined_units(bytes: &[u8], extension: &str) -> SourceText {
     let mut text = String::new();
+    let mut stops: Vec<PartStop>;
     let mut window = UnitWindow {
         from: 1,
         limit: MAX_UNIT_LIMIT,
@@ -90,12 +94,18 @@ fn joined_units(bytes: &[u8], extension: &str) -> SourceText {
             text.push_str(&unit.text);
             text.push('\n');
         }
+        stops = units.stops;
         match units.next {
             Some(next) if units.truncated && next > window.from => window.from = next,
             _ => break,
         }
     }
-    SourceText::Squashed(squash(&text))
+    let text = squash(&text);
+    if stops.is_empty() {
+        SourceText::Squashed(text)
+    } else {
+        SourceText::CutShort { text, stops }
+    }
 }
 
 #[cfg(test)]

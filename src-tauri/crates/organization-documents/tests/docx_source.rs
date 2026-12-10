@@ -99,3 +99,37 @@ fn a_quote_inside_a_docx_passes_and_one_that_is_not_there_is_refused() {
     assert_eq!(found.judgement.claims.len(), 1);
     assert!(found.judgement.claims[0].quote_checked);
 }
+
+#[test]
+fn a_quote_past_where_reading_stopped_says_the_document_was_cut_short() {
+    let folder = tempfile::tempdir().unwrap();
+    let cut = DOCUMENT_XML.replace(
+        "<w:p><w:r><w:t>A refund",
+        "<w:p><w:r><w:t><![CDATA[never closed</w:t></w:r></w:p><w:p><w:r><w:t>A refund",
+    );
+    let docx = stored_zip(&[("word/document.xml", cut.as_bytes())]);
+    plant(folder.path(), "sources/policy.docx", &docx);
+    plant(
+        folder.path(),
+        "organization/decisions/after.md",
+        decision("after", "approved by the finance lead").as_bytes(),
+    );
+    let read = read_folder(&VaultRoot::open(folder.path()).unwrap());
+    let answer = overview(&read, "2026-11-25");
+    let details: Vec<(&str, &str)> = answer
+        .problems
+        .iter()
+        .map(|problem| (problem.code.as_str(), problem.detail.as_str()))
+        .collect();
+    let at = cut.find("<![CDATA[").unwrap();
+    assert_eq!(
+        details,
+        [(
+            "quote-not-in-source",
+            format!(
+                "approved by the finance lead (not in the text read before reading `word/document.xml` stopped at byte {at}: it is not well-formed XML there; the quote may lie after that point)"
+            )
+            .as_str()
+        )]
+    );
+}

@@ -2,6 +2,7 @@
 
 use crate::citable_unit::Unit;
 use crate::docx_units::offer_docx_units;
+use crate::office_xml::PartStop;
 use crate::plain_units::{offer_html_units, offer_line_units, offer_table_units};
 use crate::source_format::SourceFormat;
 use crate::unit_window::{UnitWindow, WindowCollector};
@@ -24,6 +25,8 @@ pub struct CitableUnits {
     /// The `from` that continues after the last unit returned, when `truncated`.
     pub next: Option<usize>,
     pub note: Option<String>,
+    /// Each part of a DOCX or XLSX that was not read to its end; the note says the same in words.
+    pub stops: Vec<PartStop>,
 }
 
 const NO_TEXT_ADVICE: &str =
@@ -38,6 +41,7 @@ fn no_units(format: SourceFormat, from: usize, note: String) -> CitableUnits {
         truncated: false,
         next: None,
         note: Some(note),
+        stops: Vec::new(),
     }
 }
 
@@ -57,6 +61,7 @@ pub fn read_units(
     }
     let mut collector = WindowCollector::new(window);
     let mut note = None;
+    let mut stops = Vec::new();
     match format {
         SourceFormat::Docx => {
             let mut archive = ZipArchive::open(bytes)?;
@@ -65,11 +70,15 @@ pub fn read_units(
                 .ok_or(UnitsError::MissingPart {
                     part: "word/document.xml",
                 })?;
-            note = offer_docx_units(&String::from_utf8_lossy(&document), &mut collector);
+            note = offer_docx_units(
+                &String::from_utf8_lossy(&document),
+                &mut collector,
+                &mut stops,
+            );
         }
         SourceFormat::Xlsx => {
             let mut archive = ZipArchive::open(bytes)?;
-            note = offer_xlsx_units(&mut archive, window.sheet, &mut collector)?;
+            offer_xlsx_units(&mut archive, window.sheet, &mut collector, &mut stops)?;
         }
         SourceFormat::Csv => {
             let delimiter = if extension.eq_ignore_ascii_case("tsv") {
@@ -111,6 +120,16 @@ pub fn read_units(
         next: truncated.then_some(collected.first + kept),
         units: collected.units,
         truncated,
-        note,
+        note: joined_notes(note, &stops),
+        stops,
     })
+}
+
+/// `note` and a note for each stop, in order, as one, or `None` when there are none.
+fn joined_notes(note: Option<String>, stops: &[PartStop]) -> Option<String> {
+    let notes: Vec<String> = note
+        .into_iter()
+        .chain(stops.iter().map(PartStop::note))
+        .collect();
+    (!notes.is_empty()).then(|| notes.join(" "))
 }

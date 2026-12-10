@@ -173,9 +173,9 @@ fn declarations(start: &BytesStart<'_>) -> usize {
         .count()
 }
 
-/// Why a part was not read to its end.
+/// Why a part of a DOCX or XLSX was not read to its end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StopReason {
+pub enum StopReason {
     NotXml,
     TooDeep,
     TooManyDeclarations,
@@ -207,10 +207,29 @@ fn shown_part(part: &str, kind: &str) -> String {
 }
 
 impl ReadStop {
-    /// The note a reader of `part`, a part of the kind `kind` names, is told: its text past this
-    /// point is not in the units.
-    pub(crate) fn note(&self, part: &str, kind: &str) -> String {
-        let why = match self.reason {
+    /// This stop in `part`, a part of the kind `kind` names.
+    pub(crate) fn in_part(self, part: &str, kind: &str) -> PartStop {
+        PartStop {
+            part: shown_part(part, kind),
+            at_byte: self.at_byte,
+            reason: self.reason,
+        }
+    }
+}
+
+/// Where reading a part of a DOCX or XLSX stopped: the units hold none of its text past that point.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartStop {
+    /// The part's path in backticks when it is a plain path, else what kind of part it is.
+    pub part: String,
+    pub at_byte: u64,
+    pub reason: StopReason,
+}
+
+impl PartStop {
+    /// Why reading stopped, as a clause: `it is not well-formed XML there`.
+    pub fn why(&self) -> String {
+        match self.reason {
             StopReason::NotXml => "it is not well-formed XML there".to_string(),
             StopReason::TooDeep => format!("its elements nest deeper than {MAX_DEPTH}"),
             StopReason::TooManyDeclarations => {
@@ -218,11 +237,16 @@ impl ReadStop {
                     "it has more than {MAX_DECLARATIONS_IN_SCOPE} namespace declarations in scope"
                 )
             }
-        };
+        }
+    }
+
+    /// The note a reader of the units is told.
+    pub(crate) fn note(&self) -> String {
         format!(
-            "Reading {} stopped at byte {}: {why}. Its text after that point is not in these units.",
-            shown_part(part, kind),
-            self.at_byte
+            "Reading {} stopped at byte {}: {}. Its text after that point is not in these units.",
+            self.part,
+            self.at_byte,
+            self.why()
         )
     }
 }
@@ -262,12 +286,6 @@ impl<B> Walked<B> {
             Self::Whole | Self::Broke(_) => None,
         }
     }
-}
-
-/// The notes a read gathered, in order, as one, or `None` when there are none.
-pub(crate) fn joined_notes(notes: impl IntoIterator<Item = Option<String>>) -> Option<String> {
-    let notes: Vec<String> = notes.into_iter().flatten().collect();
-    (!notes.is_empty()).then(|| notes.join(" "))
 }
 
 /// Reads `xml` and hands each node to `visit` until `visit` breaks or the part ends. A part that
