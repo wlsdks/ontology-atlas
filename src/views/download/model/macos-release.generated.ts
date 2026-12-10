@@ -55,16 +55,16 @@ export interface WindowsRelease {
 export const MACOS_RELEASE: MacosRelease = {
   published: true,
   prerelease: false,
-  tag: "v2.10.12",
-  publishedAt: "2026-12-10T04:25:56Z",
-  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.12",
+  tag: "v2.10.14",
+  publishedAt: "2026-12-10T21:57:30Z",
+  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.14",
   assets: [
     {
       arch: "aarch64",
-      fileName: "ontology-atlas_2.10.12_aarch64.dmg",
-      sizeBytes: 30907370,
-      sha256: "051939fcd32341887e80ab93ad6da081061b5348c9086063dc3c2cf0d3e3f3bb",
-      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.12/ontology-atlas_2.10.12_aarch64.dmg",
+      fileName: "ontology-atlas_2.10.14_aarch64.dmg",
+      sizeBytes: 31310790,
+      sha256: "3637477e82f77f6d5890a4565bb10d254853469f4f5e029aed0d66a5f387cc0c",
+      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.14/ontology-atlas_2.10.14_aarch64.dmg",
     },
   ],
 };
@@ -72,16 +72,16 @@ export const MACOS_RELEASE: MacosRelease = {
 export const WINDOWS_RELEASE: WindowsRelease = {
   published: true,
   prerelease: false,
-  tag: "v2.10.12",
-  publishedAt: "2026-12-10T04:25:56Z",
-  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.12",
+  tag: "v2.10.14",
+  publishedAt: "2026-12-10T21:57:30Z",
+  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.14",
   assets: [
     {
       arch: "x64",
-      fileName: "ontology-atlas_2.10.12_windows_x64-setup.exe",
-      sizeBytes: 22924717,
-      sha256: "28a1ff90b877e3537cf8bbd06b4c373c7f53df596f384fd56d4574c935ef93ad",
-      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.12/ontology-atlas_2.10.12_windows_x64-setup.exe",
+      fileName: "ontology-atlas_2.10.14_windows_x64-setup.exe",
+      sizeBytes: 23058248,
+      sha256: "03ecaa1dee909c8bd1be5db6d5bacb0925f23667e6243616bb277c72c1c9e167",
+      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.14/ontology-atlas_2.10.14_windows_x64-setup.exe",
       signed: false,
     },
   ],
