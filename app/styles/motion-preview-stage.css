@@ -5,7 +5,10 @@
    * `--preview-at` delay, so a specimen arrives, assembles and then draws no frame. The springs
    * arrive on the plate from `springEasing()` as `--preview-spring-*`.
    */
+  /* The plate's own names for its line inks; they alias the door's today, so either can change alone. */
   .motion-preview-stage {
+    --preview-stage-link: var(--door-stage-edge);
+    --preview-stage-link-off-map: var(--door-stage-edge-relation);
     container-type: inline-size;
   }
 
@@ -102,12 +105,12 @@
 
   .preview-stage-link {
     fill: none;
-    stroke: var(--door-stage-edge);
+    stroke: var(--preview-stage-link);
     stroke-width: 1;
   }
 
   .preview-stage-link[data-off-map] {
-    stroke: var(--door-stage-edge-relation);
+    stroke: var(--preview-stage-link-off-map);
   }
 
   .preview-stage-concept,
