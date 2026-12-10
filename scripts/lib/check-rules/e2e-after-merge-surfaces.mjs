@@ -89,4 +89,21 @@ export const rules = [
       /^src\/views\/automations\/ui\/automation-builder\.module\.css$/,
     ],
   },
+  {
+    order: 5226,
+    command: 'pnpm exec playwright test tests/e2e/app-shell/page-header-meta-line.spec.ts',
+    reason: "the page header bar's row or its meta's place changed",
+    matches: [
+      /^src\/shared\/ui\/layout\/page-header-(?:bar\.tsx|meta-fit\.ts)$/,
+    ],
+  },
+  {
+    order: 5227,
+    command: 'pnpm exec playwright test tests/e2e/vault-session/door-namesake-place.spec.ts',
+    reason: "the door's place line under a folder name changed",
+    matches: [
+      /^src\/features\/vault-switch\/ui\/(?:DoorPlaceLine|DoorRecentVaultList)\.tsx$/,
+      /^src\/features\/vault-switch\/lib\/(?:place-fit|recent-vault-row)\.ts$/,
+    ],
+  },
 ]

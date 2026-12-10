@@ -24,7 +24,9 @@ export type TimelineItem =
   | { type: "pending-row"; index: number }
   | { type: "composer" }
   | { type: "day"; bucket: DayBucket }
-  | { type: "commit-row"; index: number; stretch: CommitStretch };
+  | { type: "commit-row"; index: number; stretch: CommitStretch }
+  /** Commits only here that touch nothing in the folder, so its list cannot show them. */
+  | { type: "outside-row"; count: number };
 
 export interface TimelineInput {
   /** Commits only on the upstream, as of the last fetch; `null` or 0 draws no remote section. */
@@ -42,6 +44,12 @@ export interface TimelineInput {
   stretches: readonly CommitStretch[];
   /** Only `tracking` draws the remote section; only commits only here under it skip day labels. */
   split: CommitSplit;
+  /**
+   * Commits only here outside the folder's list (`CommitScope.outsideFolder`): a count is named
+   * under only here, so the section holds what its station counts. `"maybe"`, `null` or absent
+   * names none.
+   */
+  outsideFolder?: number | "maybe" | null;
   referenceMs: number;
   locale: string;
   timeZone?: string;
@@ -62,12 +70,15 @@ export function buildTimeline(input: TimelineInput): TimelineItem[] {
     if (input.confirming) items.push({ type: "composer" });
   }
 
+  const outside = tracking && typeof input.outsideFolder === "number" ? input.outsideFolder : 0;
   for (const stretch of ["unpushed", "commits", "shared"] as const) {
     const rows = rowsOf(input, stretch);
-    if (rows.length === 0) continue;
+    const named = stretch === "unpushed" ? outside : 0;
+    if (rows.length === 0 && named === 0) continue;
     items.push({ type: "section", section: stretch });
     // Commits only here, with an upstream to compare, are few and recent: no day labels.
     pushCommits(items, input, rows, stretch, stretch !== "unpushed" || !tracking);
+    if (named > 0) items.push({ type: "outside-row", count: named });
   }
   return items;
 }

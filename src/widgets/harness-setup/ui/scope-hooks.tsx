@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { CircleHelp, Info } from 'lucide-react';
 
 import { AGENT_TOOL_LABELS } from '@/entities/agent-files';
@@ -36,6 +36,26 @@ function scopeName(file: ScopeFile): string {
 
 function captionKey(file: ScopeFile): string {
   return file.picked ? 'scopes.picked' : `scopes.caption.${file.scope}`;
+}
+
+const CAPTION_SEPARATOR = ' · ';
+
+/**
+ * Who a file reaches, kept whole: it moves under the file's name when the row is too narrow, and a
+ * caption wider than the pane breaks only between its parts, never inside one.
+ */
+function ScopeCaption({ text }: { text: string }) {
+  const parts = text.split(CAPTION_SEPARATOR);
+  return (
+    <span data-scope-caption className="ml-auto max-w-full text-right text-label text-[color:var(--color-text-secondary)]">
+      {parts.map((part, index) => (
+        <Fragment key={part}>
+          {index > 0 ? CAPTION_SEPARATOR : null}
+          <span className="whitespace-nowrap">{part}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
 }
 
 function placeKey(file: ScopeFile): string {
@@ -192,7 +212,7 @@ function ScopeFileHeading({
       data-scope-heading={file.id}
       className="sticky -top-4 z-[1] flex flex-col gap-px border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-2.5 pb-1.5 pt-[7px] shadow-[inset_0_-1px_0_var(--color-overlay-1)] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-2 before:bg-[color:var(--color-canvas)]"
     >
-      <div className="flex min-h-5 min-w-0 items-center gap-2">
+      <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2">
         <ReachMark reach={SCOPE_REACH[file.scope]} />
         <span className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{scopeName(file)}</span>
         <span className="shrink-0 whitespace-nowrap rounded-chip border border-[color:var(--color-border-soft)] px-1.5 text-label text-[color:var(--color-text-tertiary)]">
@@ -209,7 +229,7 @@ function ScopeFileHeading({
             <CircleHelp size={ICON_SIZE.sm} aria-hidden />
           </IconButton>
         ) : null}
-        <span className="min-w-0 flex-1 text-pretty text-right text-label text-[color:var(--color-text-secondary)]">{say(captionKey(file))}</span>
+        <ScopeCaption text={say(captionKey(file))} />
       </div>
       <div className="flex h-4 min-w-0 items-center gap-2 pl-5">
         <ScopePath path={path} className="flex-1 text-label text-[color:var(--color-text-tertiary)]" />
