@@ -65,4 +65,8 @@ disallowed-methods = [
   { path = "std::os::unix::fs::chown", reason = "write files through confined-files", allow-invalid = true },
   { path = "std::os::windows::fs::symlink_file", reason = "write files through confined-files", allow-invalid = true },
   { path = "std::os::windows::fs::symlink_dir", reason = "write files through confined-files", allow-invalid = true },
+  # A crate that reads XML gets its bytes from confined-files; quick-xml could open a path itself.
+  # A family crate without quick-xml has no such path, so a missing one is not an error.
+  { path = "quick_xml::Reader::from_file", reason = "open files through confined-files", allow-invalid = true },
+  { path = "quick_xml::NsReader::from_file", reason = "open files through confined-files", allow-invalid = true },
 ]

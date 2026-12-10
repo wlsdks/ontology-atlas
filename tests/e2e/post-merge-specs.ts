@@ -34,6 +34,7 @@ export const POST_MERGE_SPECS = [
   "design-audits/responsive-overflow-audit.spec.ts",
   // Motion curves and frame samples on shared building blocks
   "motion/motion-disclosure.spec.ts",
+  "design-audits/reduced-motion-first-frame.spec.ts",
   "motion-sampler.spec.ts",
   "map/frame-loop/map-layout-morph.spec.ts",
   // Download page animation, frame budgets and layout sweeps

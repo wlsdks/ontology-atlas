@@ -413,7 +413,7 @@
    * why the label is legible before the box has finished growing.
    *
    * Reduced motion is already correct through the global kill rule below
-   * (`transition-duration: 0.01ms !important`): the reveal still happens, the
+   * (`transition-duration: 0.01ms` on a `step-start` curve): the reveal still happens, the
    * growth does not. That is the equivalent this file asks for — remove the
    * moving axis, keep the information — so no carve-out is added.
    */

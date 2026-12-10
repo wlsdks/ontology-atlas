@@ -387,6 +387,7 @@
     .motion-work-fill {
       transition-property: background-color, opacity !important;
       transition-duration: var(--motion-fast) !important;
+      transition-timing-function: var(--motion-ease) !important;
     }
 
     .motion-progress-reveal {
