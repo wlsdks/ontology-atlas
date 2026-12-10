@@ -35,9 +35,11 @@ export interface SceneNode {
   ghost: boolean;
   /** Where its name stands: under the mark unless a relation leaves that way. */
   labelSide?: LabelSide;
+  /** The step its name fades in on; unset, two steps after the mark. */
+  labelAt?: number;
 }
 
-export type LabelSide = 'below' | 'above' | 'right';
+export type LabelSide = 'below' | 'above' | 'right' | 'left';
 
 export type SceneEdgeTier = 'main' | 'tree' | 'relation' | 'ghost';
 
@@ -108,6 +110,12 @@ export interface ScenePicture {
   tour: string[];
   /** The step the picture is whole on; the ambient loop starts there. */
   end: number;
+  /**
+   * Set on a first-run example: its light walks `tour` from this step as a plain path, one
+   * relation per `--motion-slow`, with no ring at a stop and no swell of the hub after. Unset, the
+   * reading light walks from `end`.
+   */
+  pathAt?: number;
   /**
    * `each`: every mark and relation arrives on its own step, rising out of its parent. `ring`: a
    * large picture arrives a few steps at a time, every mark sharing its step faded in together,
@@ -373,6 +381,9 @@ const LIFTED_LANDING_STEPS = 3;
 export function relationAt(one: SceneNode, other: SceneNode): number {
   return Math.max(...[one, other].map((mark) => mark.at + (mark.travel ? LIFTED_LANDING_STEPS : 0)));
 }
+
+/** The light's glow radius at the door's base size; its core is 2 px. */
+export const LIGHT_GLOW_PX = 8;
 
 /** A relation draws over this many steps (`--motion-slow`); the light waits for the last. */
 export const RELATION_DRAW_STEPS = 3;
@@ -740,6 +751,8 @@ export interface SceneBox {
 /** A name's box starts this far below its mark's outline, and pads its text this much each side. */
 export const LABEL_GAP_PX = 3;
 export const LABEL_PAD_PX = 4;
+/** A hub's name beside it stands further off: its relations leave its corners, close beside the name. */
+const HUB_SIDE_GAP_PX = 8;
 /** The hub's name, a domain's or unit's, and every other: each on its own step of the text ramp. */
 export type LabelStep = 'hub' | 'major' | 'minor';
 /** Each step's size and line height in px (`text-body-lg`, `text-body`, `text-label`). */
@@ -770,12 +783,37 @@ export function labelBox(node: SceneNode): SceneBox | null {
   if (!node.label) return null;
   const { linePx } = LABEL_TYPE[labelStep(node)];
   const width = labelWidth(node);
-  if (node.labelSide === 'right') {
-    const left = node.x + node.halfWidth + LABEL_GAP_PX;
+  if (node.labelSide === 'right' || node.labelSide === 'left') {
+    const gap = node.hub ? HUB_SIDE_GAP_PX : LABEL_GAP_PX;
+    const left = node.labelSide === 'right' ? node.x + node.halfWidth + gap : node.x - node.halfWidth - gap - width;
     return { left, right: left + width, top: node.y - linePx / 2, bottom: node.y + linePx / 2 };
   }
   const top = node.labelSide === 'above' ? node.y - node.halfHeight - LABEL_GAP_PX - linePx : node.y + node.halfHeight + LABEL_GAP_PX;
   return { left: node.x - width / 2, right: node.x + width / 2, top, bottom: top + linePx };
+}
+
+/**
+ * The marks whose names a relation runs under: only these are set on the stage's surface, so a
+ * name no line reaches shows no plate against the hub's halo. O(n · e).
+ */
+export function namesOverRelations(picture: Pick<ScenePicture, 'nodes' | 'edges'>): Set<string> {
+  const byId = new Map(picture.nodes.map((node) => [node.id, node]));
+  const segments = picture.edges.flatMap((edge) => {
+    const from = byId.get(edge.from);
+    const to = byId.get(edge.to);
+    return from && to ? [segmentBetween(from, to)] : [];
+  });
+  const covered = new Set<string>();
+  for (const node of picture.nodes) {
+    const box = labelBox(node);
+    if (!box) continue;
+    const crossed = segments.some((segment) => {
+      const radians = (segment.angleDeg * Math.PI) / 180;
+      return segmentCrossesBox(segment.x, segment.y, Math.cos(radians), Math.sin(radians), segment.length, box);
+    });
+    if (crossed) covered.add(node.id);
+  }
+  return covered;
 }
 
 export function markBox(node: SceneNode): SceneBox {

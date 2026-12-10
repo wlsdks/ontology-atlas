@@ -99,6 +99,24 @@ describe('DoorScene', () => {
     expect(container.querySelector('[data-leaving]')).toBeNull();
   });
 
+  it('walks an example\'s ordered light with no ring and no swell, and sets its hub\'s name on no plate', () => {
+    const names = { project: 'Sales data', domains: ['Ingest', 'Clean', 'Load', 'Reports'] };
+    const { container } = render(<DoorScene spec={{ key: 'sales', compose: (width, height) => exampleScene(doorExample('sales-pipeline'), names, width, height) }} />);
+    expect(container.querySelectorAll('[data-scene-walk]').length).toBe(1);
+    expect(container.querySelectorAll('[data-walk-spark]').length).toBe(4);
+    expect(container.querySelector('.motion-door-stage-ring, .motion-door-stage-halo, .motion-door-stage-pulse')).toBeNull();
+    expect(container.querySelector('[data-walk-halo]')).not.toBeNull();
+    const hubName = container.querySelector<HTMLElement>('[data-scene-label="p"]')!;
+    expect(hubName.dataset.plated).toBeUndefined();
+    expect(hubName.className).not.toMatch(/\bbg-/);
+  });
+
+  it('draws no light at all on an example whose data defines no order', () => {
+    const { container } = render(<DoorScene spec={SPECS[0]} />);
+    expect(container.querySelector('[data-scene-walk], .motion-door-stage-light, [data-walk-halo]')).toBeNull();
+    expect(container.querySelector<HTMLElement>('[data-scene-label="p"]')!.className).not.toMatch(/\bbg-/);
+  });
+
   it('asked back for the picture that is receding, lets it go and draws it anew', () => {
     const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
     rerender(<DoorScene spec={SPECS[1]} />);
