@@ -52,7 +52,7 @@ drift and change lists beside it. Nothing on the page unfolds in place: no
 modal.
 
 #### Header
-- The header bar's title is the tab's name, Overview. Only when the folder holds several projects does a chip at its right, "Other projects", lead to the list; with one project, while loading, and on the not-found states the bar holds no link (the not-found states keep their own "Project list" action). There is no breadcrumb: the name is the heading below it
+- The header bar's title is the tab's name, Overview. Only when the folder holds several projects does a chip at its right, "Other projects", lead to the list; with one project, while loading, and on the invalid-address state the bar holds no link (that state keeps its own "Project list" action). There is no breadcrumb: the name is the heading below it
 - Project glyph and inline-editable name (`InlineEditable`, when the project can be managed; the word shown is the locale's `display_<locale>` when present, and editing it in place edits that key, otherwise the canonical name). The name stays the page's level-1 heading, and its accessible name is the project name
 - One line under it: the authored description (inline-editable), or the first sentence of the project document when there is none, cut with an ellipsis at 720px with the whole text as its tooltip, then "Updated 12.09" (ko) or "Updated Dec 9" (the year only when it is not this year). A read-only folder adds one line saying why nothing here is editable, with the door to open the folder
 - At the right: "Open on the map" (filled; the project's own node, `?p=project:<slug>`), "Copy prompt for your agent" (outline), and "More". The menu opens under its trigger with right edges aligned: see the copied prompt (the shared centred `Dialog`), copy link, the Ontology document, quick edit (only when the project can be managed; `ProjectQuickEditPanel`), the overview instructions (copy them, or in the installed app with a guarded runtime open the page's agent dock with them), "Add project" (the form, `/project/new`), the Wiki (only when the folder holds sources), the Harness (only where the desktop app can read the folder), Changes, and the first three connected projects (dependency or `relates` graph)
@@ -80,9 +80,10 @@ modal.
 - From 71rem of page column the map and a 344px side column (400px from a 2000px window) stand 24px apart; below it everything is one column and the side column's two lists sit side by side under the map. A project with no domains draws a dashed frame of ghost cells with "No domains yet", "Ask an agent to build the map" (opens the page's agent dock in the installed app with a guarded runtime, else copies the instructions) and "Connect a domain on the map"
 - Search palette (`⌘K`, this page's own project palette) and shortcut sheet (`?`, the shell's) open as overlays (not a route change) so context isn't lost
 
-#### Empty / not-found
+#### Empty / missing
 - Invalid slug → "Project not found" panel + back-to-workspace button
 - Loading → "Loading project data" gray panel
+- A slug the open folder does not hold (another folder's link, a folder switch on this page, a project deleted from its editor) is never a landing: once the folder has loaded, the page replaces its address with where the Overview door leads in this folder, the selected project or else the list
 
 ### `/project/fallback/?slug=<slug>&mode=edit` — Full editor
 

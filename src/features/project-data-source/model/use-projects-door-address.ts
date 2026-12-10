@@ -23,7 +23,8 @@ export function useSelectedProjectSlug(): string | null {
  */
 export function useProjectsDoorAddress(): AppAddress | null {
   const slug = useSelectedProjectSlug();
-  return slug ? projectDetailAddress(slug) : null;
+  // One identity per project, so an effect that moves to it runs once.
+  return useMemo(() => (slug ? projectDetailAddress(slug) : null), [slug]);
 }
 
 export function useRecordSelectedProject(slug: string | null): void {

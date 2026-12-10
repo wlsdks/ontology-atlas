@@ -34,6 +34,7 @@ import {
   useProjects,
   useProjectMutations,
   useProjectBody,
+  useProjectsDoorAddress,
   useRecordSelectedProject,
   useVaultDocs,
   useVaultManifest,
@@ -70,6 +71,7 @@ import { CompositionLegend } from "./composition/CompositionLegend";
 import { CompositionEmpty } from "./composition/CompositionEmpty";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 import { textOfAddress } from "@/shared/lib/navigation/app-address";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 
 const NO_IDS: ReadonlySet<string> = new Set();
 const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
@@ -208,9 +210,6 @@ export function ProjectDetailPage({
   const [related, setRelated] = useState<Project[]>(
     initialRelated,
   );
-  const [resolved, setResolved] = useState(
-    !slug || Boolean(initialProject),
-  );
   // One clock per visit, so every "days ago" on the page counts from the same moment.
   const [nowMs] = useState(() => Date.now());
   const buildPromptCopy = useCopyFeedback();
@@ -267,7 +266,6 @@ export function ProjectDetailPage({
         setProject(null);
       }
       setRelated(nextRelated);
-      if (projectsQuery.loaded || projectsQuery.error !== null) setResolved(true);
     });
     return () => {
       cancelled = true;
@@ -278,6 +276,19 @@ export function ProjectDetailPage({
     projectsQuery.error,
     slug,
   ]);
+
+  /*
+   * An address can outlive its project: another folder's link, a folder switch, a removed document.
+   * The page then goes where the Overview door leads in this folder, never to a dead end.
+   */
+  const projectsDoorAddress = useProjectsDoorAddress() ?? DESTINATION_ADDRESS.projects;
+  const projectMissing =
+    Boolean(slug) &&
+    (projectsQuery.loaded || projectsQuery.error !== null) &&
+    !projectsQuery.projects.some((listed) => listed.slug === slug);
+  useEffect(() => {
+    if (projectMissing) void navigate({ ...projectsDoorAddress, replace: true });
+  }, [projectMissing, projectsDoorAddress, navigate]);
 
   const { insight } = useOntologyInsight();
   const insightPending = insight === null;
@@ -312,19 +323,8 @@ export function ProjectDetailPage({
     );
   }
 
-  if (!project) {
-    if (!resolved) {
-      return <ProjectDetailLoading />;
-    }
-
-    return (
-        <ProjectDetailState
-          testId="project-detail-not-found"
-          title={t("stateNotFoundTitle")}
-          description={t("stateNotFoundDesc")}
-        />
-      );
-  }
+  // Still reading the folder, or on the way to where the Overview door leads.
+  if (!project) return <ProjectDetailLoading />;
 
   return (
     <ProjectNowFactsReader nodes={insightNodeList} docs={vaultDocs}>

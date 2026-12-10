@@ -65,18 +65,33 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByText(detail.domainEmptyTitle)).not.toBeInTheDocument();
   });
 
-  it("clears the same slug's static initial fact once the local source settles", async () => {
+  it("clears the same slug's static initial fact once the local source settles, and leaves for the list", async () => {
     mocks.insightNodes = [];
     mocks.insightEdges = [];
     mocks.projectsMode = "local";
     renderPage();
 
-    await waitFor(() =>
-      expect(screen.getByTestId("project-detail-not-found")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(mocks.replacedTo.at(-1)).toBe("/projects/"));
     expect(
       screen.queryByRole("heading", { name: "ontology-atlas" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("lands on the folder's own project, never on an error, when the address names a project the folder does not hold", async () => {
+    mocks.projectsMode = "local";
+    mocks.projects = [baseProject()];
+    mocks.doorAddress = { to: "/$locale/project/fallback/", search: { slug: SLUG } };
+    render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <LocalVaultProvider>
+          <ProjectDetailPage slug="storefront" />
+        </LocalVaultProvider>
+      </IntlProvider>,
+    );
+
+    await waitFor(() => expect(mocks.replacedTo.at(-1)).toBe(`/project/fallback/?slug=${SLUG}`));
+    expect(new Set(mocks.replacedTo), "every move goes to the same place").toEqual(new Set([`/project/fallback/?slug=${SLUG}`]));
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
   it("opens this project's own document from the menu, or the folder's documents when none is known", () => {
