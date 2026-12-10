@@ -1,0 +1,57 @@
+{
+  "sample": "Sample",
+  "plateLabel": "A sample of what this screen shows once connected",
+  "harness": {
+    "lanes": {
+      "context": {
+        "title": "Context",
+        "caption": "What an agent reads"
+      },
+      "guardrails": {
+        "title": "Guardrails",
+        "caption": "What stops it first"
+      },
+      "verification": {
+        "title": "Verification",
+        "caption": "What checks it after"
+      }
+    },
+    "kinds": {
+      "guide": "Guide",
+      "rule": "Rule",
+      "skill": "Skill",
+      "permissions": "Permissions",
+      "blockHook": "Block hook",
+      "gitHook": "Git hook",
+      "ci": "CI",
+      "script": "Script"
+    }
+  },
+  "merge": {
+    "count": "merged changes · today",
+    "concepts": {
+      "payment": {
+        "name": "Payment approval",
+        "domain": "Orders"
+      },
+      "stock": {
+        "name": "Stock sync",
+        "domain": "Catalog"
+      },
+      "coupon": {
+        "name": "Coupon apply",
+        "domain": "Orders"
+      },
+      "offMap": {
+        "name": "Off the map",
+        "domain": "No concept"
+      }
+    },
+    "touched": "{domain} · {count}"
+  },
+  "workshop": {
+    "working": "Working · {minutes} min",
+    "waiting": "Waiting for input · {minutes} min",
+    "done": "Done · {hours} h ago"
+  }
+}

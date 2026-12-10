@@ -207,7 +207,7 @@ test('reads a public PR from a source-only entry without opening a vault', async
   await installBriefingRuntime(page);
   await page.goto('/en/changes/?guides=off');
   await setBriefingMode(page, 'empty');
-  await page.getByRole('button', { name: 'Choose Git repository' }).click();
+  await page.getByRole('button', { name: 'Connect a Git repository', exact: true }).click();
   await openOriginals(page);
   await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
   await expect(page.getByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();

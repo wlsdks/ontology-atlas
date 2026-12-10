@@ -16,7 +16,7 @@ test('unconnected desktop keeps Library reachable and repository cancellation re
   await page.goto('/en/changes/?guides=off');
   const stage = page.locator('[data-briefing-state="no-repository"]');
   await expect(stage).toBeVisible();
-  const choose = page.getByRole('button', { name: 'Choose Git repository', exact: true });
+  const choose = page.getByRole('button', { name: 'Connect a Git repository', exact: true });
   await choose.click();
   await expect(stage).toBeVisible();
   await expect(choose).toBeFocused();

@@ -41,7 +41,7 @@ function TracksArtwork({ arriving, engaged, reduced }: FeatureStageMotion) {
   );
 }
 
-export type WorkStatusStageState = 'choose' | 'not-repository' | 'unreadable' | 'git-missing' | 'empty';
+export type WorkStatusStageState = 'not-repository' | 'unreadable' | 'git-missing' | 'empty';
 
 export function WorkStatusStage({ state, title, body, action }: { state: WorkStatusStageState; title: string; body?: string; action?: ReactNode }) {
   return (

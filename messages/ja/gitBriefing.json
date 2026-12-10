@@ -220,6 +220,10 @@
   "previewOverview": "分けて送った後、選んだ箇所を最大{bytes}バイト送り、全体の要約を作ります。",
   "previewDetails": "リクエストの詳細",
   "previewCancel": "キャンセル",
-  "startTitle": "何が変わったかを見る",
-  "startBody": "ローカルのGitリポジトリを開くと、マージされた変更をまとめて数えて表示します。"
+  "startTitle": "マージされた変更を概念ごとに見る",
+  "startBody": "Gitリポジトリを接続すると、いつ何がマージされ、地図のどの概念に触れたかを表示します。",
+  "startUngrantedBody": "このMacで{name}フォルダを一度選ぶと、次からは開くたびにすぐ描きます。",
+  "chooseNamed": "{name}を選ぶ",
+  "connectRepository": "Gitリポジトリを接続",
+  "connectOtherRepository": "別のリポジトリを接続"
 }

@@ -220,6 +220,10 @@
   "previewOverview": "나눠 보낸 뒤, 고른 구절을 최대 {bytes}바이트까지 다시 보내 전체 요약을 만들어요.",
   "previewDetails": "요청 세부 정보",
   "previewCancel": "취소",
-  "startTitle": "무엇이 바뀌었는지 보기",
-  "startBody": "로컬 Git 저장소를 열면 머지된 변경을 묶어서 세어 보여줘요."
+  "startTitle": "머지된 변경을 개념별로 봐요",
+  "startBody": "Git 저장소를 연결하면 무엇이 언제 머지됐고 지도의 어느 개념에 닿았는지 보여 줘요.",
+  "startUngrantedBody": "이 Mac에서 {name} 폴더를 한 번 고르면, 그다음부터는 열 때마다 바로 그려요.",
+  "chooseNamed": "{name} 고르기",
+  "connectRepository": "Git 저장소 연결",
+  "connectOtherRepository": "다른 저장소 연결"
 }

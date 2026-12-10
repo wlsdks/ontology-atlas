@@ -197,7 +197,7 @@
     "lastCommit": "last commit {ago}",
     "close": "Close"
   },
-  "unreadable": "{repo} could not be read. Choose the repository folder again to grant access.",
+  "unreadable": "{repo} can't be read right now. Choose the repository folder again.",
   "choose": {
     "title": "Choose the Git repository your agents work in",
     "action": "Choose repository folder"
@@ -486,5 +486,12 @@
   },
   "live": {
     "status": "A row shows the newest tool its agent ran and one thing it works on: the command, the file, the search pattern, the address or the subagent type; for any other tool, its name alone. Atlas reads it from {tool}'s own session file on this computer, keeps only that one line in memory, never writes it down or sends it, and drops it when you switch this off."
+  },
+  "preview": {
+    "title": "See where your agents work",
+    "chooseBody": "Choose the Git repository your agents work in to see which agent works in each worktree and what it changes.",
+    "ungrantedBody": "Choose {name} once on this Mac to see which agent works in each worktree and what it changes.",
+    "chooseNamed": "Choose {name}",
+    "chooseOther": "Choose another repository"
   }
 }

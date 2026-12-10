@@ -19,7 +19,8 @@ export interface WorkStatusRead {
  * nothing changes, up to `WATCH_SLOWEST_MS`, and is back to a second after a change. A hidden
  * screen asks nothing.
  */
-export function useWorkStatus(repositoryPath: string | null): WorkStatusRead {
+/** A new `attempt` reads again at once, as after a grant of the same folder. */
+export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkStatusRead {
   const [read, setRead] = useState<WorkStatusRead & { path: string | null }>({ path: null, snapshot: null, failed: false, readAtMs: 0 });
 
   useEffect(() => {
@@ -99,7 +100,7 @@ export function useWorkStatus(repositoryPath: string | null): WorkStatusRead {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [repositoryPath]);
+  }, [repositoryPath, attempt]);
 
   return read.path === repositoryPath ? read : { snapshot: null, failed: false, readAtMs: 0 };
 }
