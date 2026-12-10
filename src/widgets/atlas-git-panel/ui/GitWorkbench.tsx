@@ -174,12 +174,22 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   const repoRoot = status?.repoRoot ?? null;
   const inSubfolder = Boolean(repoRoot && vaultPath && vaultPath !== repoRoot);
   const aheadHashes = status?.aheadHashes;
+  const aheadIdsCut = status?.aheadIdsCut;
   const aheadWithoutMerges = status?.aheadWithoutMerges;
   const aheadInFolder = status?.aheadInFolder;
   const scope = useMemo(
     () =>
-      readCommitScope({ split, ahead, aheadHashes, aheadWithoutMerges, aheadInFolder, inSubfolder, commits: history }),
-    [split, ahead, aheadHashes, aheadWithoutMerges, aheadInFolder, inSubfolder, history],
+      readCommitScope({
+        split,
+        ahead,
+        aheadHashes,
+        aheadIdsCut,
+        aheadWithoutMerges,
+        aheadInFolder,
+        inSubfolder,
+        commits: history,
+      }),
+    [split, ahead, aheadHashes, aheadIdsCut, aheadWithoutMerges, aheadInFolder, inSubfolder, history],
   );
   const operation = status?.operation ?? null;
   // A write already running holds the document writes too: one write at a time.

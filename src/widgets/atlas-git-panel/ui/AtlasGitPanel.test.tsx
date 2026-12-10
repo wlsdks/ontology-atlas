@@ -243,7 +243,7 @@ describe("AtlasGitPanel desktop", () => {
     const isoTime = new Date(nowMs - 2 * 60 * 60 * 1_000).toISOString();
     installDesktopGit({
       // Steps only here carry a relative time; shared ones sit under a day label.
-      status: { ...STATUS_WITH_CHANGES, aheadHashes: ["localized-time", "fallback-time"] },
+      status: { ...STATUS_WITH_CHANGES, aheadIdsCut: false, aheadHashes: ["localized-time", "fallback-time"] },
       history: [
         {
           ...HISTORY[0],
@@ -285,7 +285,7 @@ describe("AtlasGitPanel desktop", () => {
     const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => nowMs);
     const isoTime = new Date(nowMs - 2 * 60 * 60 * 1_000).toISOString();
     installDesktopGit({
-      status: { ...STATUS_WITH_CHANGES, aheadHashes: [HISTORY[0].hash] },
+      status: { ...STATUS_WITH_CHANGES, aheadIdsCut: false, aheadHashes: [HISTORY[0].hash] },
       history: () => [
         {
           ...HISTORY[0],
@@ -885,7 +885,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
   });
 
   it("marks the unpushed range in the list", async () => {
-    installDesktopGit({ status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 2, aheadHashes: [HISTORY[0].hash] } });
+    installDesktopGit({ status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 2, aheadIdsCut: false, aheadHashes: [HISTORY[0].hash] } });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     const sections = await screen.findAllByTestId("atlas-git-section");
     const text = sections.map((element) => element.textContent).join(" ");
@@ -911,7 +911,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
         ...STATUS_WITH_CHANGES,
         ahead: 2,
         behind: 1,
-        aheadHashes: [UNPUSHED_HERE.hash, OUTSIDE_ONLY],
+        aheadIdsCut: false, aheadHashes: [UNPUSHED_HERE.hash, OUTSIDE_ONLY],
         aheadWithoutMerges: 2,
         aheadInFolder: 1,
       },
@@ -941,7 +941,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
 
   it("a station press selects the first row of its stretch, and only that station is current", async () => {
     installDesktopGit({
-      status: { ...STATUS_WITH_CHANGES, ahead: 2, behind: 1, aheadHashes: [UNPUSHED_HERE.hash, OUTSIDE_ONLY] },
+      status: { ...STATUS_WITH_CHANGES, ahead: 2, behind: 1, aheadIdsCut: false, aheadHashes: [UNPUSHED_HERE.hash, OUTSIDE_ONLY] },
       history: [UNPUSHED_HERE, PUSHED],
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
@@ -966,7 +966,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
 
   it("a station controls its timeline section only while the timeline draws it", async () => {
     installDesktopGit({
-      status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 0, aheadHashes: [OUTSIDE_ONLY], aheadWithoutMerges: 1, aheadInFolder: 0 },
+      status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 0, aheadIdsCut: false, aheadHashes: [OUTSIDE_ONLY], aheadWithoutMerges: 1, aheadInFolder: 0 },
       history: [PUSHED],
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);

@@ -131,6 +131,7 @@ describe("buildTimeline with each commit's stretch read by identity", () => {
     split: "tracking",
     ahead: 2,
     aheadHashes: [listed[0].hash, OUTSIDE_ONLY],
+    aheadIdsCut: false,
     aheadWithoutMerges: 2,
     aheadInFolder: 1,
     inSubfolder: true,

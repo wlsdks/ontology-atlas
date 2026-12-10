@@ -42,20 +42,24 @@ export async function readGitHistoryPage(
 
 /**
  * History is read before the status: a commit made between the two reads is then missing from
- * the list or counted as only here, never listed without its id and so drawn as pushed.
+ * the list or counted as only here, never listed without its id and so drawn as pushed. The diff
+ * needs neither, so it starts at once.
  */
 export async function readGitWorkspace(
   vaultPath: string,
   historyLimit: number,
 ): Promise<GitWorkspaceRead | null> {
-  // Outside a repository the history read fails; the status below says so without an error.
+  const diffRead = gitDiff(vaultPath);
+  // Outside a repository the diff is never awaited; handled here so its failure stays quiet.
+  diffRead.catch(() => undefined);
+  // Outside a repository the history read fails too; the status below says so without an error.
   const early = await readGitHistoryPage(vaultPath, historyLimit).catch(() => null);
   const status = await gitStatus(vaultPath);
   if (!status) return null;
   if (!status.initialized) {
     return { status, changes: [], diffText: "", diffTooLarge: false, history: [], historyHasMore: false };
   }
-  const [diff, page] = await Promise.all([gitDiff(vaultPath), early ?? readGitHistoryPage(vaultPath, historyLimit)]);
+  const [diff, page] = await Promise.all([diffRead, early ?? readGitHistoryPage(vaultPath, historyLimit)]);
   return {
     status,
     changes: diff?.files ?? [],

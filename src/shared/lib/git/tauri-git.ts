@@ -59,12 +59,17 @@ export interface GitStatusResult {
   ahead: number | null;
   behind: number | null;
   /**
-   * The full ids `ahead` counts (`@{u}..HEAD`), newest first and repository-wide, at most
-   * `AHEAD_IDS_READ` while `ahead` stays exact. Absent without an upstream, when git could not
-   * list them, or from an older bridge: then nothing says which listed commit is pushed.
+   * The full ids `ahead` counts (`@{u}..HEAD`), newest first and repository-wide, at most 200
+   * while `ahead` stays exact. Absent without an upstream, when git could not list them, or from
+   * an older bridge: then nothing says which listed commit is pushed.
    */
   aheadHashes?: string[];
-  /** Commits only here that are not merges, repository-wide; absent with `aheadHashes`. */
+  /** More commits are only here than `aheadHashes` holds; absent with it. */
+  aheadIdsCut?: boolean;
+  /**
+   * Commits only here that are not merges, repository-wide; absent with `aheadHashes`, and when
+   * the vault is the repository's root, where nothing lies outside it.
+   */
   aheadWithoutMerges?: number;
   /** Of those, the ones touching the vault folder, as `gitHistory` lists it; absent with them. */
   aheadInFolder?: number;
@@ -87,9 +92,6 @@ export interface GitStatusResult {
    */
   operation?: "merge" | "rebase" | null;
 }
-
-/** The most ids `GitStatusResult.aheadHashes` holds (Rust `RANGE_HASHES_READ`). */
-export const AHEAD_IDS_READ = 200;
 
 /** Rust `PushOutcome` — a failed push is guidance, not a crash: the commit is already local. */
 interface GitPushOutcome {

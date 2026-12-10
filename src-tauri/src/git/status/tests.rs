@@ -92,6 +92,11 @@ fn status_names_each_commit_only_here_and_none_without_an_upstream() {
     scratch.add_origin();
     scratch.commit("two.md", "two");
     scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    let even = git_status(scratch.vault()).unwrap();
+    assert_eq!(
+        (even.ahead_hashes, even.ahead_ids_cut),
+        (Some(Vec::new()), Some(false))
+    );
     // The pushed tip leaves this branch: the upstream holds one commit this computer lacks.
     scratch.git(&["reset", "-q", "--hard", "HEAD~1"]);
     scratch.commit("three.md", "three");
@@ -102,16 +107,25 @@ fn status_names_each_commit_only_here_and_none_without_an_upstream() {
     let status = git_status(scratch.vault()).unwrap();
     assert_eq!((status.ahead, status.behind), (Some(2), Some(1)));
     assert_eq!(status.ahead_hashes, Some(vec![newest.clone(), older]));
+    assert_eq!(status.ahead_ids_cut, Some(false));
+    // At the repository's root nothing lies outside the folder, so no folder count is read.
+    assert_eq!(
+        (status.ahead_without_merges, status.ahead_in_folder),
+        (None, None)
+    );
     let json = serde_json::to_value(&status).unwrap();
     assert_eq!(json["aheadHashes"][0], newest.as_str());
 
-    // Past the cap the ids stop at the newest ones while the count stays exact.
+    // Past the cap the ids stop at the newest ones and say so, while the count stays exact.
     let root = std::path::Path::new(&scratch.work);
     assert_eq!(
-        range_hashes_capped(root, AHEAD_RANGE, 1),
-        Some(vec![newest])
+        range_hashes(root, AHEAD_RANGE, 1),
+        Some((vec![newest], true))
     );
-    assert_eq!(status.ahead, Some(2));
+    assert_eq!(
+        range_hashes(root, AHEAD_RANGE, 2).map(|(_, cut)| cut),
+        Some(false)
+    );
 }
 
 fn write(scratch: &Scratch, path: &str, body: &str) {
@@ -150,6 +164,27 @@ fn status_counts_commits_only_here_in_the_folder_leaving_merges_out() {
     );
     assert_eq!(status.ahead_without_merges, Some(3));
     assert_eq!(status.ahead_in_folder, Some(1));
+}
+
+#[test]
+fn status_counts_a_merged_commit_in_the_folder_that_a_later_one_undid() {
+    let scratch = Scratch::new("status-ahead-full-history");
+    write(&scratch, "vault/a.md", "init");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    scratch.git(&["checkout", "-q", "-b", "side"]);
+    write(&scratch, "vault/x.md", "add x");
+    scratch.git(&["rm", "-q", "vault/x.md"]);
+    scratch.git(&["commit", "-qm", "remove x"]);
+    scratch.git(&["checkout", "-q", "main"]);
+    write(&scratch, "src/t.ts", "outside");
+    scratch.git(&["merge", "-q", "--no-ff", "--no-edit", "side"]);
+
+    let vault = scratch.work.join("vault").to_string_lossy().into_owned();
+    let status = git_status(vault).unwrap();
+    assert_eq!(status.ahead_without_merges, Some(3));
+    // Both side commits touched the folder, though the merge leaves it as it was.
+    assert_eq!(status.ahead_in_folder, Some(2));
 }
 
 #[test]

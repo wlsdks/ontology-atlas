@@ -1,4 +1,3 @@
-import { AHEAD_IDS_READ } from "@/shared/lib/git/tauri-git";
 import type { CommitSplit, CommitStretch } from "./timeline-model";
 
 /**
@@ -13,13 +12,17 @@ export interface CommitScopeInput {
   split: CommitSplit;
   /** Repository-wide commits the upstream lacks; `null` when not read. */
   ahead: number | null;
-  /** The ids `ahead` counts, newest first, at most `AHEAD_IDS_READ`; absent from an older bridge. */
+  /** The ids `ahead` counts, newest first, possibly cut short; absent from an older bridge. */
   aheadHashes: readonly string[] | undefined;
-  /** Repository-wide commits only here that are not merges; absent from an older bridge. */
+  /** The bridge cut `aheadHashes` short of every commit only here. */
+  aheadIdsCut: boolean | undefined;
+  /**
+   * Repository-wide commits only here that are not merges, and those touching the folder; absent
+   * at the repository's root, where nothing lies outside the folder, and from an older bridge.
+   */
   aheadWithoutMerges: number | undefined;
-  /** Of those, the ones touching the folder; absent from an older bridge. */
   aheadInFolder: number | undefined;
-  /** The folder is part of a larger repository, so commits can lie outside it. */
+  /** The folder is part of a larger repository: an older bridge's count may reach outside it. */
   inSubfolder: boolean;
   /** The folder's commits read, newest first. */
   commits: readonly { hash: string }[];
@@ -60,8 +63,8 @@ export function readCommitScope(input: CommitScopeInput): CommitScope {
   if (!input.aheadHashes) return neutral(input.inSubfolder && input.ahead > 0 ? "maybe" : null);
 
   const aheadIds = new Set(input.aheadHashes);
-  // Under the cap the ids are the whole range, read with the list; past it the rest is unknown.
-  const idsComplete = input.aheadHashes.length < AHEAD_IDS_READ || aheadIds.size >= input.ahead;
+  // Uncut ids are the whole range, read after the list; past a cut the rest is unknown.
+  const idsComplete = input.aheadIdsCut === false;
   const stretchOf = (hash: string): CommitStretch =>
     aheadIds.has(hash) ? "unpushed" : idsComplete ? "shared" : "commits";
   const stretches = commits.map((commit) => stretchOf(commit.hash));
@@ -69,9 +72,8 @@ export function readCommitScope(input: CommitScopeInput): CommitScope {
   return { stretches, unpushed, stretchOf, outsideFolder: outsideCount(input) };
 }
 
-/** At the repository's root nothing is outside the folder, an empty commit included. */
 function outsideCount(input: CommitScopeInput): number | null {
-  if (!input.inSubfolder || input.aheadWithoutMerges === undefined || input.aheadInFolder === undefined) return null;
+  if (input.aheadWithoutMerges === undefined || input.aheadInFolder === undefined) return null;
   const outside = input.aheadWithoutMerges - input.aheadInFolder;
   return outside > 0 ? outside : null;
 }
