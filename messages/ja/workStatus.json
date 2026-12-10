@@ -68,7 +68,7 @@
     },
     "live": {
       "label": "各エージェントがしていること",
-      "caption": "各エージェントの最新のツールと最初の引数（コマンドなど）をその行に表示します。"
+      "caption": "各エージェントの最新のツールと、その対象（コマンドやファイルなど）をその行に表示します。"
     }
   },
   "names": {
@@ -370,9 +370,9 @@
       "unread": "読み取れず"
     },
     "cause": {
-      "queue": "コアより仕事が{times}倍多い",
-      "pressureHigh": "メモリ圧迫が高い",
-      "pressureCritical": "メモリ圧迫が危険な段階です",
+      "queue": "コアより仕事が{times}倍多い状態です",
+      "pressureHigh": "メモリプレッシャーが高い状態です",
+      "pressureCritical": "メモリプレッシャーが危険な段階です",
       "gpu": "GPUが30秒間90%を超えています"
     },
     "fit": {
@@ -381,13 +381,13 @@
     },
     "queue": "待ち行列 ×{times}",
     "pressure": {
-      "high": "圧迫 高",
-      "critical": "圧迫 危険"
+      "high": "プレッシャー：高い",
+      "critical": "プレッシャー：危険"
     },
     "capacity": "{cores}コア",
     "gap": "作業室を閉じていた間",
     "gapShort": "閉じていた",
-    "pressureTrack": "メモリ圧迫"
+    "pressureTrack": "メモリプレッシャー"
   },
   "group": {
     "needsYou": "返答待ち",
@@ -445,8 +445,8 @@
     "noQueue": "待ちなし",
     "idleCores": "コア{cores}個が空いています",
     "memory": "メモリ",
-    "memoryRule": "macOSの圧迫で判断",
-    "pressureFor": "圧迫{level} · {age}継続",
+    "memoryRule": "macOSのメモリプレッシャーで判断",
+    "pressureFor": "プレッシャー{level} · {age}継続",
     "who": "誰が使っているか",
     "byMemory": "メモリの多い順",
     "column": {
@@ -472,23 +472,23 @@
       "button": "整理",
       "what": "残ったプロセス{count}個",
       "ask": "残ったプロセス{count}個に終了を求めますか？ 約{memory}が戻ります。ほかには触れません。",
-      "result": "{gone}個終了 · {memory}戻った"
+      "result": "{gone}個終了 · {memory}回収"
     },
     "devServer": {
       "button": "止める",
       "what": "{agent}の開発サーバー",
       "ask": "ポート{port}の{kind}を止めますか？ {agent}のセッションは動き続けます。約{memory}が戻ります。",
-      "result": "ポート{port}の{kind}を止めました · {memory}戻った",
+      "result": "ポート{port}の{kind}を止めました。{memory}が戻りました。",
       "stillRunning": "ポート{port}の{kind}は終了せず、まだ実行中です。{agent}のターミナルで止めてください。"
     },
     "expected": "−{memory}見込み",
-    "returned": "−{memory}取り戻した",
+    "returned": "−{memory}回収済み",
     "confirm": "止める",
     "cancel": "キャンセル",
     "stopping": "止めています…",
     "changed": "何も止めていません。Atlasが一覧を作った後に変わりました。一覧を更新しました。"
   },
   "live": {
-    "status": "各行に、そのエージェントが最後に実行したツールと最初の引数（コマンドやファイルなど）を表示します。このコンピュータにある{tool}のセッションファイルから読みます。Atlasはその1行だけをメモリに置き、書き留めたり送ったりせず、これをオフにするとすぐ消します。"
+    "status": "各行に、そのエージェントが最後に実行したツールと、その対象を1つ表示します。対象はコマンド、ファイル、検索パターン、アドレス、サブエージェントの種類のいずれかで、ほかのツールは名前だけを表示します。このコンピュータにある{tool}のセッションファイルから読みます。Atlasはその1行だけをメモリに置き、書き留めたり送ったりせず、これをオフにするとすぐ消します。"
   }
 }

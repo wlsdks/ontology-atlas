@@ -1356,3 +1356,6 @@ the name. The exception rows these need are the owner's to write, drafted under 
   Terminal seat becomes the tower's Agent space (hosted sessions are tower rows, the pane its
   centre, the column its right column) and F1's ports are read for every listed session. Slice
   TW-15 writes the changes to W3, W3b, F1 and criterion 4 here (record `80f8a6cb`).
+- 2026-12-10: Workshop's exceptions moved to `.claude/rules/surface-exceptions-workshop.md`: the
+  third and fifth exceptions this spec cites in 1.2 and its exception rows, and the
+  `hosted-agent-terminal` marker, now live there.

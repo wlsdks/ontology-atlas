@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: git
 date: 2026-12-09
-decisions: []
+decisions: [80f8a6cb-044e-4849-a0f5-fb7972d69ea1]
 supersedes: [docs/specs/2026-11-27-workshop-control-tower.md, docs/specs/2026-11-25-workshop-sessions-view.md]
 ---
 
@@ -113,7 +113,8 @@ choice is deleted. Every function the building had keeps a home (criterion 8).
   the computer row, the offers (Round 3), the groups Waiting for you, Working and Resting, the
   start line, and a foot (read cadence, freshness, worktrees, merged, merged today). Each agent
   row: dot, name, branch; state word and age, model, commits, port; the activity lane from the
-  session's start to now with the live line at its now end; cores and GB with their levels.
+  session's start to now with the live line at its now end (the newest tool and one field from a
+  closed list: a command, file, pattern, address or subagent type; any other tool, its name alone); cores and GB with their levels.
   Subagents branch from their agent's lane at their start (running first, latest on top).
 - **Agent space.** The roster (the tower folded to 312 px) on the left; until Round 4 the centre
   is the agent's hour sheet: Work done (the lane at full width, tool runs, commits), Load (the
@@ -194,7 +195,8 @@ in the first ink. Fine is grey; three inks, amber and red, nothing else.
 5. When leftover processes exist (Round 3), Atlas shows an offer under the computer row with the
    count, makeup and expected GB; a press puts a question in place of the button; Stop asks each
    to quit; the next read shows what came back, then the offer leaves.
-6. When an agent's tree holds a dev server (Round 3), its Agent space shows Stop beside the program
+6. When an agent's tree holds a dev server (Round 3: a Node.js, Python or Java process listening on a
+   TCP port, not the agent program), its Agent space shows Stop beside the program
    with port, kind and expected GB, and the same question; while memory pressure is high or
    critical, the same offer also sits under the computer row.
 7. **When the evidence is missing or wrong:** a failed load read shows `computer.verdict.unread`,
@@ -209,7 +211,8 @@ in the first ink. Fine is grey; three inks, amber and red, nothing else.
 
 | Resource | Budget |
 |---|---|
-| Reads | the existing 5 s load read and 10 s session-list read, only while Workshop is visible; one more system call a sample (load average); tool-use records ride the session-list read, the first read at most the last 256 KiB a session, then appended bytes only |
+| Reads | the existing 5 s load read and 10 s session-list read, only while Workshop is visible; one more system call a sample (load average); tool-use records ride the session-list read: the bytes appended since the last read, up to 256 KiB a session; when more was appended, or on the first read, only the last 256 KiB |
+| Sockets | one socket listing per process already under a listed agent's tree, per sample, counted; none for any other process |
 | Timers | none new; the shared minute tick only; no `requestAnimationFrame` |
 | Memory | the page's hour: 720 samples a series; 65 rows of a full hour under 600 KiB; lanes 180 counts per agent and subagent |
 | Drawing | a trace is one stepped SVG path, at most one step per pixel, recomputed only when its sample arrives; 12 rows and row 0 in at most 400 DOM nodes |
@@ -236,6 +239,32 @@ in the first ink. Fine is grey; three inks, amber and red, nothing else.
 | Agent ended while its space is open | Out of scope — same | `agentSpace.ended`; ⌘Esc returns to the tower |
 | Windows | Out of scope — same | `tower.windows`; worktrees and sessions still show |
 
+## Readability floors
+
+Owner, 2026-12-10: build it thinking about how the text reads. Every text role has a size floor and
+an ink floor on the ground it actually sits on. Information-bearing text is at least 7:1; main text
+is about 12:1 on the grey ramp; `--color-text-primary` on the canvas (17.6:1) is kept for one short
+line or a name, never for reading. `--text-caption` (10.5 px) and `--color-text-quaternary`
+(5.0:1 to 5.3:1) never carry information; quaternary draws bars only.
+
+| Role | Size floor | Ink floor | Ground | Contrast of that pair |
+|---|---|---|---|---|
+| Agent name | `--text-body-lg` (14.5 px), weight 560 | `--color-text-secondary`; a waiting name primary | `--color-panel` | 12.1:1; primary 16.7:1 |
+| State word and age | `--text-body` (13 px) | secondary; amber and red tokens | panel | 12.1:1; amber and red at least 7:1, measured in TW-1 |
+| Meta: model, commits, port, branch | `--text-label` (11.5 px) | `--color-text-tertiary` | panel | 7.3:1 |
+| Subagent label | `--text-body` type, `--text-label` model | secondary, tertiary | panel | 12.1:1, 7.3:1 |
+| Live line | `--text-label`, mono | tool secondary, field tertiary; a waiting line primary | `--color-canvas` (lane ground) | 12.8:1, 7.7:1, 17.6:1 for one line |
+| Axis and gap labels | `--text-label` | tertiary | canvas | 7.7:1 |
+| Column heads | `--text-label` | tertiary | panel | 7.3:1 |
+| Figures (cores, GB) | `--text-body`, tabular | secondary | panel | 12.1:1 |
+| Foot | `--text-label` | tertiary | panel | 7.3:1 |
+
+Text never sits on a bar, trace or line: the live line stands above the lane's bar room, a gap's
+words above its dotted baseline. A cut path keeps its file name and cuts the middle; a name or
+branch is cut at the end, never inside a syllable. The ratios above are the token pairs; the design
+round's `r3-readability.md` measures each role on the rendered ground, and its figures replace this
+column by a revision before TW-1 starts.
+
 ## Copy
 
 English below; Korean, Japanese and Chinese in `messages/{ko,ja,zh}/workStatus.json` under the
@@ -244,7 +273,8 @@ Kept keys: `title`, `header.waiting`, `header.mergedToday`, `room.waitingApprova
 `room.waitingAnswer`, `room.working`, `room.replied`, `room.sessionFailed`, `room.untouched`,
 `room.lockLeft`, `room.lastCommit`, `git.uncommitted`, `panel.copyPath`, `panel.copyCommand`,
 `panel.loadTitle`, `monitor.lastHour`, `monitor.justNow`, `tower.failed`, `tower.windows`,
-`tower.other`, `tower.subagents.*`, `tower.leftover.someLeft`, `sessions.*`, `reads.*`, `load.off`.
+`tower.other`, `tower.pressure.*`, `tower.subagents.*`, `tower.leftover.someLeft`, `tool.*`,
+`sessions.*`, `reads.*`, `load.off`, `load.status`, `load.tool.*`, `pulse.*`.
 
 | Key | Where it appears | English |
 |---|---|---|
@@ -303,8 +333,8 @@ Kept keys: `title`, `header.waiting`, `header.mergedToday`, `room.waitingApprova
 | `act.expected`, `act.returned` | GB column of an offer | −{memory} expected · −{memory} returned |
 | `act.confirm`, `.cancel`, `.stopping` | question buttons; while acting | Stop · Cancel · Stopping… |
 | `act.changed` | a refused act | Nothing was stopped: it changed after Atlas listed it. The list is updated. |
-| `reads.live.label`, `.caption` | What this screen reads | What each agent is doing · Shows each agent's newest tool and its first argument, such as a command, on its row. |
-| `live.status` | the switch's detail | A row shows the newest tool its agent ran and that tool's first argument, such as a command or a file, read from {tool}'s own session file on this computer. Atlas keeps only that one line in memory, never writes it down or sends it, and drops it when you switch this off. |
+| `reads.live.label`, `.caption` | What this screen reads | What each agent is doing · Shows on each row the newest tool its agent ran and what it works on, such as a command or a file. |
+| `live.status` | the switch's detail | A row shows the newest tool its agent ran and one thing it works on: the command, the file, the search pattern, the address or the subagent type; for any other tool, its name alone. Atlas reads it from {tool}'s own session file on this computer, keeps only that one line in memory, never writes it down or sends it, and drops it when you switch this off. |
 
 ## Edge cases
 
@@ -340,13 +370,14 @@ Kept keys: `title`, `header.waiting`, `header.mergedToday`, `room.waitingApprova
 
 ## Acceptance criteria
 
-Each slice also runs `pnpm checks:changed -- --run --slice`. `cargo… <filter>` is
+Each slice also runs `pnpm checks:changed -- --run --slice`, and every slice that draws text attaches a
+1040 capture measuring each of its text roles against the readability floors. `cargo… <filter>` is
 `cargo test --manifest-path src-tauri/Cargo.toml --lib <filter>`; `e2e <spec>` is
 `pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test <spec>`.
 
 | Slice | Round | Gives | Fails when | Checked by |
 |---|---|---|---|---|
-| TW-P | 0 | this spec, the record, the rule split, the exception rows | a check is red; the move changed a word; a threshold is marked guess | `pnpm decisions:check && pnpm docs:links && pnpm docs:language && pnpm agents:check && pnpm test:contracts` |
+| TW-P | 0 | this spec, the record, the rule split, the exception rows | a check is red; a line commit 1 removed from `surface-exceptions.md` is missing, character for character, from `surface-exceptions-workshop.md`; a threshold is marked guess | `pnpm decisions:check && pnpm docs:links && pnpm docs:language && pnpm agents:check && pnpm test:contracts` |
 | TW-1 | 1 | the computer row, the five forms (no trace), the wait line | the header still says `header.memory`, `.cpu` or `.gpu`; a figure lacks its capacity; text leaves the row at 1512 or 1040, ko or en; a colour is not a token; the row renders more often than samples arrive; load off leaves the row or sends an ask, and on again it does not return with the next sample | `pnpm test:run src/shared/ui/measure`, `e2e tests/e2e/work-status-load.spec.ts`, `pnpm ui:look` |
 | TW-2 | 1 | load average, the verdict, the fit | fixtures 0.9, 1.1, 2.4, 2.6, 2.2, 1.9 do not follow the verdict rule; a value swinging over 2.5 for 10 minutes rises more than once; 8 worktrees at 34.3 on 12 cores is not "fits 6"; the count of process reads changed; a planted argument appears; fewer than 12 measured pairs (three over 2.5, three under 2.0) are printed on the pull request | `cargo… work_status::load`, `signals/computer-verdict.test.ts` |
 | TW-3 | 1 | the hour | a sample 721 keeps the first; samples 20 s apart join; a failed sample draws zero; 65 full rows exceed 600 KiB; one sample recomputes more than one path, or a path has more steps than pixels; the store owns a timer; leaving and returning loses the hour | `signals/load-history.test.ts`, `hour-trace.test.tsx` |
@@ -354,14 +385,14 @@ Each slice also runs `pnpm checks:changed -- --run --slice`. `cargo… <filter>`
 | TW-5 | 1 | wait ages | a wait is not amber at first sight or not red at 30 min; a hidden span resets the age or leaves it without "about"; a state under 5 s reorders; ⌘J's order is not failed-unopened then longest; a quiet subagent turns red; a timer beyond the minute tick | `signals/wait-ages.test.ts`, `use-session-state-since.test.ts` |
 | TW-6 | 2 | tower rows, lanes, branches or pips | one agent appears twice; two rows' now edges differ by more than 0.5 px; a group is out of order or moves under the pointer; among 40 rows one change re-renders more than one row; an off-screen row computes a path; a text colour is outside three inks, amber and red; anything moves without a new read; `↑` `↓` skip row 0; a row without TW-4's data draws branches instead of the count | `signals/tower-rows.test.ts`, `e2e tests/e2e/workshop-tower.spec.ts`, `workshop-tower-geometry.spec.ts`, `pnpm ui:audit` |
 | TW-7 | 2 | frame, roster, navigation, ⌘J, ⌘Esc | `↓ ↓ Enter` then `⌘Esc` loses the focused row or `scrollTop`; ⌘J from the tower, an input and a space does not open the longest wait, then the next, then announce none; Ctrl+J does anything; the roster differs from the tower in rows, order or figures; `Enter` then `⌘Esc` pressed at once loses focus | `e2e tests/e2e/workshop-navigation.spec.ts`, a frame-by-frame recording |
-| TW-18 | 2 | tool-use activity and the live line | a planted string in a tool result, message text, second argument or `description` reaches a payload; the live line is in a log or error; a returned line is over 160 characters, holds a control or direction character, or is cut inside a syllable; the first read exceeds 256 KiB or a second rereads bytes; with the switch off the line is in a payload or Rust answers an ask; a hosted session's file is opened | `cargo… work_status::agent_sessions` |
+| TW-18 | 2 | tool-use activity and the live line | markers planted in a tool result, message text, Write `content`, Task `description` and `prompt`, and Bash `description` appear in a payload or on screen; a tool outside the closed list shows more than its name; the live line is in a log or error; a returned line is over 160 characters, holds a control or direction character, or is cut inside a syllable; one read takes more than 256 KiB of a file, or a second read rereads bytes; with the switch off the line is in a payload or Rust answers an ask; a hosted session's file is opened | `cargo… work_status::agent_sessions` |
 | TW-8 | 2 | Agent space | an outside session lacks the hour sheet or `agentSpace.ownTerminal`; a subagent lacks type, model, worktree or "no worktree" and its age; unknown subagents show an error; programs lack count, GB or CPU; Open in Changes does not open Changes; the activity read runs while the tower shows | `e2e tests/e2e/workshop-agent-space.spec.ts` |
 | TW-9 | 2 | This computer | agents plus other programs do not sum to memory in use within rounding; a Who uses it row does not open its agent on `Enter`; the calm state shows an offer or amber; the read's duration is missing | `e2e tests/e2e/workshop-computer-space.spec.ts` |
 | TW-10 | 2 | Worktrees | the three groups lack counts; a 7-day worktree is not amber with its age; a stale lock lacks its command to copy; the bridge gained a writing command | `e2e tests/e2e/workshop-worktrees-space.spec.ts` |
 | TW-11 | 2 | the building leaves | a function of the building has no new home: the repository chooser, the reads switches, merged today's link to Changes, the cleanup command | `pnpm typecheck && pnpm lint && pnpm knip && pnpm messages:check && pnpm test:run` |
 | TW-12 | 3 | the signal gate | a changed start, uid, parent, name or folder still gets a signal; pid 1, Atlas, an ancestor, an agent program, an unlisted pid or a stale generation gets one; any `SIGKILL`, `SIGSTOP` or group signal; a log line holds a path or follows its signal | `cargo… work_status::process_signal` |
 | TW-13 | 3 | stop leftover processes | of six planted sleepers anything but the removed-folder `node` orphan is offered; the expected GB is not the offered sum; the next read does not state what quit and came back; a modal opens | `cargo… work_status::leftovers`, `e2e tests/e2e/workshop-stop-leftovers.spec.ts` |
-| TW-14 | 3 | ports and the dev-server stop | a stand-in on two TCP ports returns other than those two; a UDP, Unix or connected socket returns anything; the agent program or a process outside every listed session is offered; a second process is signalled; no question precedes the signal | `cargo… work_status::load`, `cargo… work_status::dev_server_stop`, `e2e tests/e2e/workshop-stop-dev-server.spec.ts` |
+| TW-14 | 3 | ports and the dev-server stop | a stand-in on two TCP ports returns other than those two; a UDP, Unix or connected socket returns anything; the agent program, a process outside every listed agent's tree, a listener under a page-sent pid that is not Claude Code or Codex, or an Other-kind listener is offered; more socket listings in a sample than processes under listed agents (a counted fake source); a second process is signalled; no question precedes the signal | `cargo… work_status::load`, `cargo… work_status::dev_server_stop`, `e2e tests/e2e/workshop-stop-dev-server.spec.ts` |
 
 1. **Pictures before rows.** Given the r2 set, when TW-6 starts, then pictures exist of the Agent
    space without a terminal (decision: the hour sheet), This computer at 1040, and Worktrees at
@@ -422,3 +453,9 @@ TW-6 then waits.
 ## Revisions
 
 - 2026-12-09: first draft.
+- 2026-12-10: after the independent review: the live line shows one field from a closed list per
+  tool; the dev-server stop admits only Node.js, Python and Java under a page-sent pid Rust's own
+  listing names as Claude Code or Codex; appended bytes are read up to 256 KiB, else the last
+  256 KiB; socket listings are counted; TW-14 and TW-18 plant the new cases; Korean copy drops the
+  particle after `{kind}` and uses the catalogue's pressure terms in all locales. The owner's
+  readability requirement of 2026-12-10 adds Readability floors.

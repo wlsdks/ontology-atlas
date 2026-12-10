@@ -68,7 +68,7 @@
     },
     "live": {
       "label": "What each agent is doing",
-      "caption": "Shows each agent's newest tool and its first argument, such as a command, on its row."
+      "caption": "Shows on each row the newest tool its agent ran and what it works on, such as a command or a file."
     }
   },
   "names": {
@@ -489,6 +489,6 @@
     "changed": "Nothing was stopped: it changed after Atlas listed it. The list is updated."
   },
   "live": {
-    "status": "A row shows the newest tool its agent ran and that tool's first argument, such as a command or a file, read from {tool}'s own session file on this computer. Atlas keeps only that one line in memory, never writes it down or sends it, and drops it when you switch this off."
+    "status": "A row shows the newest tool its agent ran and one thing it works on: the command, the file, the search pattern, the address or the subagent type; for any other tool, its name alone. Atlas reads it from {tool}'s own session file on this computer, keeps only that one line in memory, never writes it down or sends it, and drops it when you switch this off."
   }
 }

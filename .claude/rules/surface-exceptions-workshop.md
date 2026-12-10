@@ -1,18 +1,20 @@
 ---
 paths:
-  - "src-tauri/src/work_status/**"
-  - "src/shared/lib/work-status/**"
+  - "src-tauri/**"
   - "src/views/work-status/**"
+  - "src/shared/lib/work-status/**"
   - "src/widgets/work-tracks/**"
+  - "src/shared/lib/preferences/work-status-preferences.ts"
+  - "src/widgets/app-settings-menu/model/catalog/workshop.ts"
+  - "src/widgets/app-settings-menu/ui/panes/WorkshopPane.tsx"
   - "docs/features/work-status.md"
   - "docs/specs/*workshop*.md"
 ---
 
 # Workshop's written exceptions to local-first reads
 
-Workshop's sections of `surface-exceptions.md`, which owns the order, the
-other exceptions and the rule for adding one; numbering and meaning are its.
-A folder a Workshop slice creates adds its path above in the same commit.
+Six of Workshop's sections of `surface-exceptions.md`, which owns the order,
+the other exceptions and the rule for adding one; numbering and meaning are its.
 
 ## Reading the person's own agent processes
 
@@ -26,7 +28,7 @@ The third, for Work status only:
 | Never read | arguments or environment (`KERN_PROCARGS2`, `/proc/<pid>/environ`), open files (listening ports aside), another user's processes, a per-program GPU figure |
 | Platforms | macOS and Linux for the agent processes; the load read on macOS only; Windows reads none |
 | Gate | `src-tauri/src/work_status/worktrees/tests.rs`; for load, the tests under `src-tauri/src/work_status/load/` |
-| Specified, not built | listening TCP ports under any listed session (a pid the page sent), not only a hosted one, returned the same way; the page keeps an hour of the returned figures in memory (720 samples a series), gone on reload, a repository change or an hour after its row left, never written (`docs/specs/2026-12-09-workshop-tower.md`) |
+| Specified, not built | each listening TCP port under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, nothing else of its sockets, not only under a hosted one, returned the same way; the page keeps an hour of the returned figures in memory (720 samples a series), gone on reload, a repository change or an hour after its row left, never written (`docs/specs/2026-12-09-workshop-tower.md`) |
 | Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb` |
 
 A new field, a signal or a send needs a record.
@@ -43,11 +45,11 @@ The fifth, for Work status only:
 | Returned to the page | how the read went (one word of a closed list), and for a session whose folder lies in a listed worktree: the worktree's id, its pid, one of five states and, under Name below, its name |
 | Name | read with each list while the session-list switch and Show session names (on by default) are both on; only a string; control and direction-override characters removed, cut to one line of at most 60 characters, never inside a Hangul syllable; empty means no name, and the room says `{tool} {number}`. Held in Rust with the last list and dropped with it, or at once when either switch goes off; the page holds it in view state only and draws it as plain text |
 | A name never reaches | a file, a log, error text, storage, a URL, an argument the page sends back to Rust, an agent session, or the network |
-| Subagents | with each list, in `~/.claude`, a visible `CLAUDE_CONFIG_DIR` and Orca profile homes: `projects/<cwd>/<sessionId>/subagents/`; `agentType`, `model`, worktree and file times from `agent-*.meta.json` (another key: unknown); from the session's `.jsonl`, its `cwd` (a listed worktree, else skip) and `<task-notification>` ids and statuses; the page gets type, model, worktree id or unknown. Never `description` or other text (`67a26c36`). A session whose root is a hosted session's root (thirteenth exception) is skipped: its `.jsonl` and `agent-*.meta.json` are never opened (`d3de3e43`) |
+| Subagents | with each list, in `~/.claude`, a visible `CLAUDE_CONFIG_DIR` and Orca profile homes: `projects/<cwd>/<sessionId>/subagents/`; `agentType`, `model`, worktree and file times from `agent-*.meta.json` (another key: unknown); from the session's `.jsonl`, its `cwd` (a listed worktree, else skip) and `<task-notification>` ids and statuses; the page gets type, model, worktree id or unknown. Never `description` or other text (`67a26c36`). A session whose root is a hosted session's root (thirteenth exception) is skipped: its `.jsonl`, `agent-*.meta.json` and `agent-*.jsonl` are never opened (`d3de3e43`) |
 | Never read | a session's `id`; `sessionId` stays in Rust; any field outside the documented ones makes its entry unknown |
 | Platforms | macOS; no other platform runs it |
 | Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection` and the planted-name tests); `src/shared/lib/work-status/signals/sessions.test.ts` |
-| Specified, not built | in the onward read of a listed session's `.jsonl` (first read its last 256 KiB at most, then appended bytes only): the `model` of its latest assistant record (40 characters, control characters removed, else none); each tool-use record's time, returned as counts per 20 s for the last hour; while the session-list switch and What each agent is doing (on by default) are both on, the newest tool-use record's tool name and first string argument, cleaned and cut as a name is, to one line of at most 160 characters, held, dropped and kept from everything a name never reaches. From a subagent's `agent-<id>.jsonl`, its tool-use times as the same counts and its first and last record times. Never a tool result, message text, another argument or `description` (`docs/specs/2026-12-09-workshop-tower.md`) |
+| Specified, not built | in the onward read of a listed session's `.jsonl` (the bytes appended since the last read, up to 256 KiB; when more was appended, or on the first read, only the last 256 KiB): the `model` of its latest assistant record (40 characters, control characters removed, else none); each tool-use record's time, returned as counts per 20 s for the last hour; while the session-list switch and What each agent is doing (on by default) are both on, the newest tool-use record's tool name and one field from a closed list: Bash `command`; Read, Edit, Write, MultiEdit `file_path`; NotebookEdit `notebook_path`; Grep, Glob `pattern`; WebFetch `url`; WebSearch `query`; Task, Agent `subagent_type`; any other tool, MCP tools included, its name alone. That line is cleaned and cut as a name is, to one line of at most 160 characters, and held, dropped and kept from everything a name never reaches. From a subagent's `agent-<id>.jsonl`, read the same way, its tool-use times as the same counts and its first and last record times. Never a tool result, message text, another field (Write `content`, a `prompt`, any `description`) (`docs/specs/2026-12-09-workshop-tower.md`) |
 | Record | `929c2179`; names: `3c8614d6`; model, tool use: `80f8a6cb` |
 
 Another program, argument or variable, or a run without the sandbox, needs a
@@ -80,10 +82,11 @@ amended by `docs/specs/2026-12-09-workshop-tower.md`):
 | | |
 |---|---|
 | Read | while visible, each minute, from the existing listing: for own processes parented by launchd, folder, terminal, any child; a leftover's memory; no spawn. For a dev server, the third exception's ports and tool kinds |
-| Signal | one press on a list Rust offered, then a question in place: `SIGTERM` to a leftover; `SIGTERM` to one dev server, a process under a listed session's tree, not the agent program, holding a listening TCP port, of the load read's closed tool kinds, the question naming port, kind and GB |
+| Press | Rust cannot tell a press from a page script; the guard is the content policy (`tests/contract/security/web-csp-parity.contract.test.ts`) |
+| Signal | one press on a list Rust offered, then a question in place: `SIGTERM` to a leftover; `SIGTERM` to one dev server: a process under the tree of a pid the page sent that Rust's own listing names as Claude Code or Codex, not the agent program, holding a listening TCP port, of the kind Node.js, Python or Java (never Agent programs, Git, Xcode build, Rust build, Gradle daemon or Other programs), the question naming port, kind and GB |
 | Write | a log line before each signal (no path, last 1,000) |
 | Never | `SIGKILL`, `SIGSTOP`, group signals; agent programs, Atlas or its ancestors, pid 1, another user, a terminal's job other than that dev server; a pid whose start, uid, parent, name or folder changed; a priority change; a worktree unlocked or removed; acting hidden or unpressed |
-| Gate | the controls spec's criteria |
+| Gate | the controls spec's criteria; the tower spec's slices TW-12 to TW-14 and its criterion 7 |
 | Record | `ed30a160`; the dev server, priority and removal dropped: `80f8a6cb` |
 
 Another read, signal or target needs a record.

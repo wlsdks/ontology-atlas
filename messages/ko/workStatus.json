@@ -68,7 +68,7 @@
     },
     "live": {
       "label": "에이전트가 하는 일",
-      "caption": "에이전트마다 가장 최근 도구와 첫 인자(명령 등)를 그 줄에 보여 줘요."
+      "caption": "에이전트마다 가장 최근 도구와 그 대상(명령이나 파일 등)을 그 줄에 보여 줘요."
     }
   },
   "names": {
@@ -335,7 +335,7 @@
     "adviceSubagents": "{name}에서 서브에이전트 {count}개가 돌고 있고, 각각이 이 부하에 자기 검사를 더해요."
   },
   "waits": {
-    "oldest": "가장 오래 {age}",
+    "oldest": "최장 {age}",
     "none": "내 답을 기다리는 에이전트가 없어요."
   },
   "age": {
@@ -371,8 +371,8 @@
     },
     "cause": {
       "queue": "코어보다 일이 {times}배 많아요",
-      "pressureHigh": "메모리 압력이 높아요",
-      "pressureCritical": "메모리 압력이 위험 단계예요",
+      "pressureHigh": "메모리 압박이 높아요",
+      "pressureCritical": "메모리 압박이 위험 단계예요",
       "gpu": "GPU가 30초째 90%를 넘어요"
     },
     "fit": {
@@ -381,13 +381,13 @@
     },
     "queue": "대기열 ×{times}",
     "pressure": {
-      "high": "압력 높음",
-      "critical": "압력 위험"
+      "high": "압박 높음",
+      "critical": "압박 위험"
     },
     "capacity": "{cores}코어",
     "gap": "작업실을 닫아 둔 동안",
     "gapShort": "닫아 둠",
-    "pressureTrack": "메모리 압력"
+    "pressureTrack": "메모리 압박"
   },
   "group": {
     "needsYou": "내 답 대기",
@@ -403,7 +403,7 @@
     },
     "subagent": {
       "quiet": "조용한 지 {age}",
-      "ended": "끝남 {age} 전"
+      "ended": "{age} 전 끝남"
     }
   },
   "start": {
@@ -445,8 +445,8 @@
     "noQueue": "줄 선 일 없음",
     "idleCores": "코어 {cores}개가 비어 있어요",
     "memory": "메모리",
-    "memoryRule": "macOS의 압력으로 판단",
-    "pressureFor": "압력 {level} · {age}째",
+    "memoryRule": "macOS의 메모리 압박으로 판단",
+    "pressureFor": "압박 {level} · {age}째",
     "who": "누가 쓰나",
     "byMemory": "메모리 많은 순",
     "column": {
@@ -471,15 +471,15 @@
     "leftover": {
       "button": "정리",
       "what": "남은 프로세스 {count}개",
-      "ask": "남은 프로세스 {count}개에 종료를 요청할까요? 약 {memory}를 돌려받아요. 다른 것은 건드리지 않아요.",
+      "ask": "남은 프로세스 {count}개에 종료를 요청할까요? 약 {memory} 돌려받아요. 다른 것은 건드리지 않아요.",
       "result": "{gone}개 종료 · {memory} 돌아옴"
     },
     "devServer": {
       "button": "멈추기",
       "what": "{agent}의 개발 서버",
-      "ask": "포트 {port}의 {kind}를 멈출까요? {agent} 세션은 계속 실행돼요. 약 {memory}를 돌려받아요.",
-      "result": "포트 {port}의 {kind}를 멈췄어요 · {memory} 돌아옴",
-      "stillRunning": "포트 {port}의 {kind}가 종료되지 않아 아직 실행 중이에요. {agent}의 터미널에서 멈춰 주세요."
+      "ask": "포트 {port}의 {kind} 프로세스를 멈출까요? {agent} 세션은 계속 실행돼요. 약 {memory} 돌려받아요.",
+      "result": "포트 {port}의 {kind} 프로세스를 멈췄어요 · {memory} 돌아옴",
+      "stillRunning": "포트 {port}의 {kind} 프로세스가 종료되지 않아 아직 실행 중이에요. {agent}의 터미널에서 멈춰 주세요."
     },
     "expected": "−{memory} 예상",
     "returned": "−{memory} 돌려받음",
@@ -489,6 +489,6 @@
     "changed": "아무것도 멈추지 않았어요. Atlas가 목록을 그린 뒤 바뀌었어요. 목록을 새로 고쳤어요."
   },
   "live": {
-    "status": "줄마다 그 에이전트가 가장 최근에 실행한 도구와 첫 인자(명령이나 파일 등)를 보여 줘요. 이 컴퓨터에 있는 {tool}의 세션 파일에서 읽어요. Atlas는 그 한 줄만 메모리에 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요."
+    "status": "줄마다 그 에이전트가 가장 최근에 실행한 도구와 그 대상 하나를 보여 줘요. 대상은 명령, 파일, 검색 패턴, 주소, 서브에이전트 종류 중 하나이고, 그 밖의 도구는 이름만 보여 줘요. 이 컴퓨터에 있는 {tool}의 세션 파일에서 읽어요. Atlas는 그 한 줄만 메모리에 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요."
   }
 }

@@ -17,8 +17,9 @@ outside the vault, in decision order: what it may read, run, send or write, its
 gate and its record (`surfaces.md` owns the bridge roster). Another exception
 needs a decision record and a section here.
 
-Workshop's six (the third, fifth, sixth, ninth, thirteenth and fourteenth)
-live in `surface-exceptions-workshop.md`, in the same order and numbering.
+Six of Workshop's (the third, fifth, sixth, ninth, thirteenth and fourteenth)
+live in `surface-exceptions-workshop.md`, in the same order and numbering; a
+folder a Workshop slice creates adds its path to that file in the same commit.
 
 ## Reading the person's agent config files
 
