@@ -302,3 +302,19 @@ fn a_hangul_document_name_reads_as_written() {
         .unwrap();
     assert_eq!(paths_and_statuses(side), expected);
 }
+
+#[test]
+fn the_merge_read_refuses_an_option_shaped_hash() {
+    let scratch = Scratch::new("option-hash");
+    let marker = std::env::temp_dir().join(format!("option-hash-{}", std::process::id()));
+    let _ = fs::remove_file(&marker);
+    let output = format!("--output={}", marker.display());
+    let root = scratch.work.clone();
+    let mut kinds = HashMap::new();
+    let found = merge_files(&root, &root, ".", &[output.as_str()], &mut kinds);
+    assert!(found.is_empty());
+    assert!(
+        fs::read_to_string(&marker).is_err(),
+        "the merge read wrote the marker"
+    );
+}
