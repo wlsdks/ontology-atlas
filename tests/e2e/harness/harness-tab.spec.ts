@@ -40,7 +40,7 @@ test.describe("harness tab", () => {
 
     await test.step("the three stages name their totals", async () => {
       await expect(stage(page, "context").locator("[data-harness-section-total]")).toContainText("15");
-      await expect(stage(page, "guardrails").locator("[data-harness-section-total]")).toContainText("4");
+      await expect(stage(page, "guardrails").locator("[data-harness-section-total]")).toContainText("6");
       await expect(stage(page, "verification").locator("[data-harness-section-total]")).toContainText("5");
     });
 
