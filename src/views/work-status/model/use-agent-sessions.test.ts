@@ -108,6 +108,26 @@ describe('useAgentSessions', () => {
     expect(result.current.rows[0].name).toBe('feat-a-x1');
   });
 
+  it('hands on a new tool-use step on a row whose state and name did not change', async () => {
+    const row = { worktreeId: 'feat-a', pid: 41, state: 'working', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 1 }] };
+    native.readAgentSessions.mockResolvedValue({ status: 'read', rows: [row] });
+    const { result } = renderHook(() => useAgentSessions('/repo', true));
+    await settle(0);
+    const stepped = { ...row, toolUses: [...row.toolUses, { atMs: 40_000, count: 2 }] };
+    native.readAgentSessions.mockResolvedValue({ status: 'read', rows: [stepped] });
+    await settle(SESSIONS_ASK_MS);
+    expect(result.current.rows[0].toolUses).toEqual(stepped.toolUses);
+  });
+
+  it('keeps the model, tool uses and subagents of a row while names are off', async () => {
+    const subagents = { status: 'read', running: [], unknown: 1 };
+    const row = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 3 }], subagents };
+    native.readAgentSessions.mockResolvedValue({ status: 'read', rows: [row] });
+    const { result } = renderHook(() => useAgentSessions('/repo', true, false));
+    await settle(0);
+    expect(result.current.rows).toEqual([{ worktreeId: 'feat-a', pid: 41, state: 'working', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 3 }], subagents }]);
+  });
+
   it('restarts the session watch from the first answer after a hidden span, and forgets it when switched off', async () => {
     const { rerender } = renderHook(({ enabled }) => useAgentSessions('/repo', enabled), { initialProps: { enabled: true } });
     await settle(0);

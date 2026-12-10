@@ -6,6 +6,7 @@ import {
   type AgentSessionRow,
   type AgentSessionsReadStatus,
 } from '@/shared/lib/work-status/tauri-work-status';
+import { sameSessionRow } from '@/shared/lib/work-status/signals/sessions';
 import { forgetSessionWatch, noteSessionAnswer } from './session-watch';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
@@ -27,10 +28,9 @@ const OFF: SessionListRead = { rows: NO_ROWS, status: 'off', readAtMs: 0 };
 const PENDING: SessionListRead = { rows: NO_ROWS, status: 'pending', readAtMs: 0 };
 
 const sameRows = (a: readonly AgentSessionRow[], b: readonly AgentSessionRow[]) =>
-  a.length === b.length
-  && a.every((row, index) => row.pid === b[index].pid && row.worktreeId === b[index].worktreeId && row.state === b[index].state && (row.name ?? null) === (b[index].name ?? null));
+  a.length === b.length && a.every((row, index) => row.worktreeId === b[index].worktreeId && sameSessionRow(row, b[index]));
 
-const withoutName = ({ worktreeId, pid, state }: AgentSessionRow): AgentSessionRow => ({ worktreeId, pid, state });
+const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow => row;
 
 /**
  * What each Claude Code session in the repository says of itself and how the read went, asked
