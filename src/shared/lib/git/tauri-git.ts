@@ -144,9 +144,12 @@ export interface GitCommitInfo {
   subject: string;
   relativeTime: string;
   isoTime: string;
-  /** `kind` is read from the file on disk now, so it is `null` for deleted files. Empty for a merge. */
+  /**
+   * `kind` is read from the file on disk now, so it is `null` for deleted files. A merge's are what
+   * it brought onto the first-parent line, as `gitCommitDiff` shows.
+   */
   files: GitChangeEntry[];
-  /** More than one parent: drawn as "brought in", with no concepts counted. Absent on older bridges. */
+  /** More than one parent: a row whose files name no concept reads "brought in". Absent on older bridges. */
   isMerge?: boolean;
 }
 

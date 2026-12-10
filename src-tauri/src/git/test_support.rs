@@ -72,6 +72,39 @@ impl Scratch {
     pub(super) fn vault(&self) -> String {
         self.work.to_string_lossy().into_owned()
     }
+
+    /// A vault in `docs/` and a clean merge of a side branch whose `docs/two.md` (and a file
+    /// outside the vault) the first-parent line lacked. Before it, the side branch took in `main`
+    /// while `main` held no vault change, a merge that brought nothing onto its own line. Returns
+    /// the vault path and the last merge's hash.
+    pub(super) fn merged_side_branch(&self) -> (String, String) {
+        let vault = self.work.join("docs");
+        fs::create_dir_all(&vault).unwrap();
+        self.commit("docs/base.md", "base");
+        self.git(&["switch", "-q", "-c", "side"]);
+        fs::write(vault.join("two.md"), "two\n").unwrap();
+        fs::write(self.work.join("outside.txt"), "outside\n").unwrap();
+        self.git(&["add", "docs/two.md", "outside.txt"]);
+        self.git(&["commit", "-qm", "two"]);
+        self.git(&["switch", "-q", "main"]);
+        self.commit("other.txt", "other");
+        self.git(&["switch", "-q", "side"]);
+        self.git(&[
+            "merge",
+            "-q",
+            "--no-ff",
+            "-m",
+            "Merge main into side",
+            "main",
+        ]);
+        self.git(&["switch", "-q", "main"]);
+        self.commit("docs/three.md", "three");
+        self.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
+        (
+            vault.to_string_lossy().into_owned(),
+            self.git(&["rev-parse", "HEAD"]),
+        )
+    }
 }
 
 impl Drop for Scratch {

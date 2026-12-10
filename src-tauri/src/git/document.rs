@@ -76,6 +76,8 @@ pub fn git_document_diff(
                 WHOLE,
                 "--no-color",
                 "--format=",
+                // As `git_commit_diff`: a clean merge's combined diff is empty.
+                "--diff-merges=first-parent",
                 &src,
                 "--",
                 &repo_rel,

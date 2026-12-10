@@ -89,25 +89,78 @@ fn a_tree_diff_past_the_cap_is_dropped_whole_and_says_so() {
     assert_eq!((huge.diff.as_str(), huge.too_large), ("", true));
 }
 
-/// A merge lists the files it brought in and diffs them against its first parent, so selecting
-/// one never reads "0 changed".
+/// A merge lists the files it brought onto the first-parent line, the same change its diff
+/// shows, so selecting one never reads "0 concepts, 0 files". A clean merge's default combined
+/// diff is empty, so the list must not rely on it.
 #[test]
-fn a_merge_is_flagged_in_the_list_and_diffs_what_it_brought_in() {
+fn a_merge_lists_and_diffs_what_it_brought_in() {
     let scratch = Scratch::new("merge-first-parent");
+    let (vault, merge_hash) = scratch.merged_side_branch();
+    let combined = scratch.git(&["show", "--format=", &merge_hash, "--", "docs"]);
+    assert_eq!(
+        combined, "",
+        "the premise: a clean merge's combined diff is empty"
+    );
+
+    let history = git_history(vault.clone(), Some(10), None).unwrap();
+    let merge = &history[0];
+    assert_eq!(merge.hash, merge_hash);
+    assert!(merge.is_merge);
+    let paths: Vec<&str> = merge.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, vec!["docs/two.md"]);
+    assert_eq!(merge.files[0].status, "added");
+    assert_eq!(merge.files[0].slug, "two");
+
+    let diff = git_commit_diff(vault, merge.hash.clone()).unwrap();
+    assert!(diff.diff.contains("+two"), "{}", diff.diff);
+}
+
+/// Reading merges against their first parent must not change which commits are listed: in the
+/// list's own walk it turns off git's history simplification, which adds every merge in the
+/// vault's history, those that brought it nothing included.
+#[test]
+fn reading_merges_lists_the_same_commits() {
+    let scratch = Scratch::new("merge-same-list");
+    let (vault, _) = scratch.merged_side_branch();
+
+    let history = git_history(vault, Some(10), None).unwrap();
+    let subjects: Vec<&str> = history
+        .iter()
+        .map(|commit| commit.subject.as_str())
+        .collect();
+    assert_eq!(subjects, vec!["Merge side", "three", "two", "base"]);
+    let merges = history.iter().filter(|commit| commit.is_merge).count();
+    assert_eq!(merges, 1);
+    let paths_of = |subject: &str| -> Vec<&str> {
+        let commit = history
+            .iter()
+            .find(|commit| commit.subject == subject)
+            .unwrap();
+        commit.files.iter().map(|file| file.path.as_str()).collect()
+    };
+    assert_eq!(paths_of("two"), vec!["docs/two.md"]);
+    assert_eq!(paths_of("three"), vec!["docs/three.md"]);
+}
+
+/// A single document's history reads a merge's change to that document the same way.
+#[test]
+fn a_document_history_lists_what_a_merge_brought_to_it() {
+    let scratch = Scratch::new("merge-document");
+    let vault = scratch.work.join("docs");
+    fs::create_dir_all(&vault).unwrap();
+    scratch.commit("docs/shared.md", "a\nb\nc\n");
     scratch.git(&["switch", "-q", "-c", "side"]);
-    scratch.commit("two.md", "two");
+    fs::write(vault.join("shared.md"), "a\nb\nside\n").unwrap();
+    scratch.git(&["commit", "-qam", "side edit"]);
     scratch.git(&["switch", "-q", "main"]);
-    scratch.commit("three.md", "three");
+    fs::write(vault.join("shared.md"), "main\nb\nc\n").unwrap();
+    scratch.git(&["commit", "-qam", "main edit"]);
     scratch.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
 
-    let history = git_history(scratch.vault(), Some(2), None).unwrap();
+    let vault = vault.to_string_lossy().into_owned();
+    let history = git_history(vault, Some(10), Some("docs/shared.md".into())).unwrap();
     let merge = &history[0];
-    assert_eq!(merge.subject, "Merge side");
     assert!(merge.is_merge);
-    // The list reads each commit's own change; the merge's is read by the diff below.
-    assert!(merge.files.is_empty());
-    assert!(!history[1].is_merge);
-
-    let diff = git_commit_diff(scratch.vault(), merge.hash.clone()).unwrap();
-    assert!(diff.diff.contains("+two"), "{}", diff.diff);
+    let paths: Vec<&str> = merge.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, vec!["docs/shared.md"]);
 }

@@ -1,4 +1,5 @@
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::Path;
 
 use super::changes::{
@@ -20,11 +21,10 @@ pub struct GitCommitInfo {
     subject: String,
     relative_time: String,
     iso_time: String,
-    /// Carries `kind`/`slug` so history reads at the concept level. Empty for a merge: the list
-    /// reads each commit's own change, and a merge's change is what it brought in, which the
-    /// commit diff reads against the first parent.
+    /// Carries `kind`/`slug` so history reads at the concept level. A merge's are what it brought
+    /// onto the first-parent line, the change `git_commit_diff` shows.
     files: Vec<ChangeEntry>,
-    /// More than one parent: the screen labels it "brought in" and counts no concepts for it.
+    /// More than one parent: a row whose files name no concept reads "brought in".
     is_merge: bool,
 }
 
@@ -51,6 +51,11 @@ fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
     }
 }
 
+/// Leads each `git log` field after the first.
+const SEP: char = '\x1f';
+/// Leads each record; at the tail, `--name-status` lines would attach to the next commit.
+const REC: char = '\x1e';
+
 /// Empty list when there are no commits.
 #[tauri::command(async)]
 pub fn git_history(
@@ -67,10 +72,6 @@ pub fn git_history(
         None => vault_spec,
     };
     let max_count = limit.unwrap_or(10).max(1).to_string();
-    const SEP: char = '\x1f';
-    // The separator leads each record; at the tail, `--name-status` lines would attach
-    // to the next commit.
-    const REC: char = '\x1e';
     let format = format!("--pretty=format:{REC}%h{SEP}%H{SEP}%s{SEP}%cr{SEP}%cI{SEP}%P");
 
     let out = run_git(
@@ -93,8 +94,8 @@ pub fn git_history(
     if trimmed.is_empty() {
         return Ok(Vec::new());
     }
-    let mut kinds = std::collections::HashMap::new();
-    let commits = trimmed
+    let mut kinds = HashMap::new();
+    let mut commits: Vec<GitCommitInfo> = trimmed
         .split(REC)
         .filter(|block| !block.trim().is_empty())
         .filter_map(|block| {
@@ -122,7 +123,60 @@ pub fn git_history(
             })
         })
         .collect();
+    let merges: Vec<&str> = commits
+        .iter()
+        .filter(|commit| commit.is_merge)
+        .map(|commit| commit.hash.as_str())
+        .collect();
+    let mut brought_in = merge_files(&repo_root, &vault_dir, &pathspec, &merges, &mut kinds);
+    for commit in commits.iter_mut().filter(|commit| commit.is_merge) {
+        commit.files = brought_in.remove(&commit.hash).unwrap_or_default();
+    }
     Ok(commits)
+}
+
+/// What each listed merge brought onto its first-parent line, by full hash, read over those merges
+/// alone: on the list's own walk `--diff-merges=first-parent` turns off git's history
+/// simplification, listing every merge in the folder's history. A failed read gives no files.
+fn merge_files(
+    repo_root: &Path,
+    vault_dir: &Path,
+    pathspec: &str,
+    merges: &[&str],
+    kinds: &mut HashMap<String, KindSlug>,
+) -> HashMap<String, Vec<ChangeEntry>> {
+    let mut by_hash = HashMap::new();
+    if merges.is_empty() {
+        return by_hash;
+    }
+    let format = format!("--pretty=format:{REC}%H");
+    let mut args = vec![
+        "log",
+        "--no-walk",
+        "--diff-merges=first-parent",
+        &format,
+        "--name-status",
+        "--no-renames",
+    ];
+    args.extend_from_slice(merges);
+    args.extend_from_slice(&["--", pathspec]);
+    let Ok(out) = run_git(repo_root, &args) else {
+        return by_hash;
+    };
+    if !out.success {
+        return by_hash;
+    }
+    for block in out.stdout.split(REC) {
+        let mut lines = block.trim_matches('\n').lines();
+        let Some(hash) = lines.next().map(str::trim).filter(|hash| !hash.is_empty()) else {
+            continue;
+        };
+        let files = lines
+            .filter_map(|line| history_change_entry(line, repo_root, vault_dir, kinds))
+            .collect();
+        by_hash.insert(hash.to_string(), files);
+    }
+    by_hash
 }
 
 /// One `M\tpath` line. `kind` comes from the file on disk now, not the blob at that
@@ -131,7 +185,7 @@ fn history_change_entry(
     line: &str,
     repo_root: &Path,
     vault_dir: &Path,
-    kinds: &mut std::collections::HashMap<String, KindSlug>,
+    kinds: &mut HashMap<String, KindSlug>,
 ) -> Option<ChangeEntry> {
     let mut cols = line.split('\t');
     let code = cols.next()?.trim();
