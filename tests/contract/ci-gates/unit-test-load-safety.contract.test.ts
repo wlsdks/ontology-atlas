@@ -182,6 +182,8 @@ function isTimeLimit(node: ts.Expression): boolean {
 
 /** A case, suite or hook given its own time limit, and `vi.setConfig` changing one. */
 export function ownTimeouts(path: string, text: string): Finding[] {
+  // Only a text that could hold a limit is parsed: an options key, a value after a closing body, or a number last in a call.
+  if (!/timeout|setConfig|[})]\s*,\s*[\w$.]+\s*,?\s*\)|,\s*\d[\d_]*\s*,?\s*\)/i.test(text)) return [];
   const file = parse(path, text);
   const out: Finding[] = [];
   walkNodes(file, (node) => {
@@ -281,6 +283,8 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
         "it('runs', () => {}, 60_000);",
         "it('runs', { timeout: 60_000 }, () => {});",
         "it.each([1])('runs %i', () => {}, LIMIT);",
+        "it('runs', () => work(), LIMIT);",
+        "it('runs', run, 60_000);",
         "describe('suite', { timeout: 1 }, () => {});",
         "beforeAll(async () => {}, 20_000);",
         "vi.setConfig({ testTimeout: 60_000 });",
