@@ -3,12 +3,13 @@
 //! carry `p1`, the one page a short letter or note has.
 
 use std::collections::{HashMap, HashSet};
+use std::ops::ControlFlow;
 
 use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::heading_slug::heading_slug;
-use crate::markup_scan::{element_spans, open_tags, rewrite_tags, text_of};
+use crate::office_xml::{walk, Node, Vocabulary::Word};
 use crate::unit_window::WindowCollector;
 
 struct Paragraph {
@@ -17,16 +18,11 @@ struct Paragraph {
     heading_base: Option<String>,
 }
 
-/// The tabs and line breaks of a paragraph read as spaces, so words do not fuse.
-fn space_for_tab_and_break(tag: &str) -> Option<&'static str> {
-    let is_break = tag.strip_prefix("w:br").is_some_and(|rest| {
-        !rest
-            .as_bytes()
-            .first()
-            .is_some_and(|&byte| byte.is_ascii_alphanumeric() || byte == b'_')
-            && rest.ends_with('/')
-    });
-    (tag == "w:tab/" || is_break).then_some(" ")
+/// A `<w:p>` as it is read: its text so far and the first style it names.
+#[derive(Default)]
+struct OpenParagraph {
+    text: String,
+    style: Option<String>,
 }
 
 fn is_heading_style(style: &str) -> bool {
@@ -40,27 +36,50 @@ fn is_heading_style(style: &str) -> bool {
         )
 }
 
-fn paragraph_style(paragraph: &str) -> &str {
-    open_tags(paragraph, "w:pStyle")
-        .into_iter()
-        .find_map(|tag| {
-            let at = tag.find("w:val=\"")? + "w:val=\"".len();
-            let length = tag.get(at..)?.find('"')?;
-            tag.get(at..at + length).filter(|style| !style.is_empty())
-        })
-        .unwrap_or("")
+/// Every `<w:p>` of the document in order, with its text and style; tabs and line breaks read as
+/// spaces, so words do not fuse. A paragraph ends at the first `</w:p>` after it, so a text box's
+/// paragraph inside it is read as part of it and the rest of it after the box is not read.
+fn read_paragraphs(document_xml: &str) -> Vec<OpenParagraph> {
+    let mut paragraphs = Vec::new();
+    let mut open: Option<OpenParagraph> = None;
+    walk::<()>(document_xml, |node| {
+        match node {
+            Node::Open(tag) if tag.name.is(Word, "p") => {
+                open.get_or_insert_with(OpenParagraph::default);
+            }
+            Node::Close(name) if name.is(Word, "p") => paragraphs.extend(open.take()),
+            Node::Open(tag) | Node::Empty(tag) => {
+                if let Some(paragraph) = open.as_mut() {
+                    if tag.name.is(Word, "tab") || tag.name.is(Word, "br") {
+                        paragraph.text.push(' ');
+                    } else if tag.name.is(Word, "pStyle") && paragraph.style.is_none() {
+                        paragraph.style = tag
+                            .attribute(Some(Word), "val")
+                            .filter(|style| !style.is_empty());
+                    }
+                }
+            }
+            Node::Text(text) => {
+                if let Some(paragraph) = open.as_mut() {
+                    paragraph.text.push_str(text);
+                }
+            }
+            Node::Close(_) => {}
+        }
+        ControlFlow::Continue(())
+    });
+    paragraphs
 }
 
 fn paragraphs_of(document_xml: &str) -> Vec<Paragraph> {
     let mut paragraphs = Vec::new();
     let mut heading_count = 0usize;
-    for span in element_spans(document_xml, "w:p") {
-        let spaced = rewrite_tags(span, space_for_tab_and_break);
-        let text = collapse_whitespace(trim(&text_of(&spaced)));
+    for read in read_paragraphs(document_xml) {
+        let text = collapse_whitespace(trim(&read.text));
         if text.is_empty() {
             continue;
         }
-        if is_heading_style(paragraph_style(span)) {
+        if is_heading_style(read.style.as_deref().unwrap_or("")) {
             heading_count += 1;
             let slug = heading_slug(&text);
             let base = if slug.is_empty() {

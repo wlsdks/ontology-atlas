@@ -4,6 +4,7 @@ mod citable_unit;
 mod docx_units;
 mod heading_slug;
 mod markup_scan;
+mod office_xml;
 mod plain_units;
 mod read_units;
 mod source_format;

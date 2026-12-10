@@ -4,13 +4,14 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ops::ControlFlow;
 
 use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
-use crate::markup_scan::{
-    attribute_pair, attribute_value, between, decode_xml_text, open_tags, row_cells, sheet_rows,
-    text_of,
+use crate::office_xml::{
+    walk, Node,
+    Vocabulary::{OfficeRelationships, PackageRelationships, Sheet},
 };
 use crate::unit_window::WindowCollector;
 use crate::units_error::UnitsError;
@@ -22,26 +23,73 @@ struct SheetEntry {
     relationship_id: String,
 }
 
+/// The workbook's sheets that carry a name and a non-empty `r:id`, numbered in order.
 fn sheets_of(workbook_xml: &str) -> Vec<SheetEntry> {
-    open_tags(workbook_xml, "sheet")
-        .into_iter()
-        .filter_map(|tag| attribute_pair(tag, "name", "r:id"))
-        .enumerate()
-        .map(|(index, (name, relationship_id))| SheetEntry {
-            number: index + 1,
-            name: decode_xml_text(name),
-            relationship_id: relationship_id.to_string(),
-        })
-        .collect()
+    let mut sheets = Vec::new();
+    walk::<()>(workbook_xml, |node| {
+        if let Node::Open(tag) | Node::Empty(tag) = node {
+            if tag.name.is(Sheet, "sheet") {
+                let name = tag.attribute(None, "name");
+                let id = tag
+                    .attribute(Some(OfficeRelationships), "id")
+                    .filter(|id| !id.is_empty());
+                if let (Some(name), Some(relationship_id)) = (name, id) {
+                    sheets.push(SheetEntry {
+                        number: sheets.len() + 1,
+                        name,
+                        relationship_id,
+                    });
+                }
+            }
+        }
+        ControlFlow::Continue(())
+    });
+    sheets
 }
 
 /// The part path of each relationship, by its id; a later relationship with the same id wins.
 fn targets_of(relationships_xml: &str) -> HashMap<String, String> {
-    open_tags(relationships_xml, "Relationship")
-        .into_iter()
-        .filter_map(|tag| attribute_pair(tag, "Id", "Target"))
-        .map(|(id, target)| (id.to_string(), target.to_string()))
-        .collect()
+    let mut targets = HashMap::new();
+    walk::<()>(relationships_xml, |node| {
+        if let Node::Open(tag) | Node::Empty(tag) = node {
+            if tag.name.is(PackageRelationships, "Relationship") {
+                let id = tag.attribute(None, "Id");
+                let target = tag
+                    .attribute(None, "Target")
+                    .filter(|target| !target.is_empty());
+                if let (Some(id), Some(target)) = (id, target) {
+                    targets.insert(id, target);
+                }
+            }
+        }
+        ControlFlow::Continue(())
+    });
+    targets
+}
+
+/// The text of each `<si>` in order, an empty `<si/>` holding its place.
+fn shared_strings_of(shared_xml: &str) -> Vec<String> {
+    let mut shared = Vec::new();
+    let mut open: Option<String> = None;
+    walk::<()>(shared_xml, |node| {
+        match node {
+            Node::Open(tag) if tag.name.is(Sheet, "si") => {
+                open.get_or_insert_with(String::new);
+            }
+            Node::Empty(tag) if tag.name.is(Sheet, "si") && open.is_none() => {
+                shared.push(String::new());
+            }
+            Node::Close(name) if name.is(Sheet, "si") => shared.extend(open.take()),
+            Node::Text(text) => {
+                if let Some(item) = open.as_mut() {
+                    item.push_str(text);
+                }
+            }
+            _ => {}
+        }
+        ControlFlow::Continue(())
+    });
+    shared
 }
 
 /// `target` below `xl/`: a leading `/` and a leading `xl/` are dropped.
@@ -50,34 +98,80 @@ fn sheet_part(target: &str) -> String {
     format!("xl/{}", target.strip_prefix("xl/").unwrap_or(target))
 }
 
-/// What a cell holds before its whitespace is collapsed. A shared string is borrowed, so a row of
-/// cells that all name one megabyte of text costs the cells, not the megabytes.
-fn cell_text<'a>(attributes: &str, body: &str, shared: &'a [String]) -> Cow<'a, str> {
-    let cell_type = attribute_value(attributes, "t");
-    let first_value = || between(body, "<v>", "</v>").first().copied().unwrap_or("");
-    match cell_type {
-        Some("s") => {
-            let index = text_of(first_value());
-            let digits: String = trim(&index)
-                .chars()
-                .take_while(char::is_ascii_digit)
-                .collect();
-            Cow::Borrowed(
-                digits
-                    .parse::<usize>()
-                    .ok()
-                    .and_then(|index| shared.get(index))
-                    .map_or("", String::as_str),
-            )
+/// Which of a cell's children text is being read from.
+enum Reading {
+    Nothing,
+    Value,
+    Inline,
+}
+
+/// A `<c>` as it is read: its type, and the text of its first `<v>` and its first `<is>`.
+struct OpenCell {
+    cell_type: Option<String>,
+    value: Option<String>,
+    inline: Option<String>,
+    reading: Reading,
+}
+
+impl OpenCell {
+    fn new(cell_type: Option<String>) -> Self {
+        Self {
+            cell_type: cell_type.filter(|cell_type| !cell_type.is_empty()),
+            value: None,
+            inline: None,
+            reading: Reading::Nothing,
         }
-        Some("inlineStr") => Cow::Owned(text_of(
-            between(body, "<is>", "</is>")
-                .first()
-                .copied()
-                .unwrap_or(""),
-        )),
-        _ => Cow::Owned(text_of(first_value())),
     }
+
+    /// What the cell holds before its whitespace is collapsed. A shared string is borrowed, so a
+    /// row of cells that all name one megabyte of text costs the cells, not the megabytes.
+    fn text(self, shared: &[String]) -> Cow<'_, str> {
+        match self.cell_type.as_deref() {
+            Some("s") => {
+                let index = self.value.unwrap_or_default();
+                let digits: String = trim(&index)
+                    .chars()
+                    .take_while(char::is_ascii_digit)
+                    .collect();
+                Cow::Borrowed(
+                    digits
+                        .parse::<usize>()
+                        .ok()
+                        .and_then(|index| shared.get(index))
+                        .map_or("", String::as_str),
+                )
+            }
+            Some("inlineStr") => Cow::Owned(self.inline.unwrap_or_default()),
+            _ => Cow::Owned(self.value.unwrap_or_default()),
+        }
+    }
+}
+
+/// A numbered `<row>` as it is read. Its cells stop at the last one with text: an empty cell is
+/// only counted until a cell with text follows it, so a row of empty cells costs no memory.
+struct OpenRow<'s> {
+    number: String,
+    cells: Vec<Cow<'s, str>>,
+    empty_cells: usize,
+    cell: Option<OpenCell>,
+}
+
+impl<'s> OpenRow<'s> {
+    fn push(&mut self, cell: Cow<'s, str>) {
+        if trim(&cell).is_empty() {
+            self.empty_cells += 1;
+            return;
+        }
+        self.cells
+            .extend(std::iter::repeat_n(Cow::Borrowed(""), self.empty_cells));
+        self.empty_cells = 0;
+        self.cells.push(cell);
+    }
+}
+
+/// The digits of a row's `r`, as written; a row without them is not read.
+fn row_number(number: Option<String>) -> Option<String> {
+    number.filter(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 /// The text of a row of cells: each collapsed, the empty ones at the end already dropped, the rest
@@ -100,6 +194,28 @@ fn row_size(cells: &[Cow<'_, str>]) -> usize {
     })
 }
 
+/// Offers a row that has a cell with text, or refuses one past what a read may unpack.
+fn offer_row(
+    sheet: &SheetEntry,
+    row: OpenRow<'_>,
+    collector: &mut WindowCollector,
+) -> ControlFlow<UnitsError> {
+    let anchor = || format!("s{}r{}", sheet.number, row.number);
+    if row.cells.is_empty() {
+        return ControlFlow::Continue(());
+    }
+    if row_size(&row.cells) > UNPACK_BUDGET_BYTES {
+        return ControlFlow::Break(UnitsError::RowPastBudget { anchor: anchor() });
+    }
+    collector.offer(|| Unit {
+        anchor: anchor(),
+        place: UnitPlace::Sheet(sheet.name.clone()),
+        text: row_text(&row.cells),
+        kind: UnitKind::Row,
+    });
+    ControlFlow::Continue(())
+}
+
 pub(crate) fn offer_xlsx_units(
     archive: &mut ZipArchive<'_>,
     only_sheet: Option<usize>,
@@ -116,11 +232,10 @@ pub(crate) fn offer_xlsx_units(
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
         .unwrap_or_default();
     let targets = targets_of(&relationships);
-    let mut shared = Vec::new();
-    if let Some(bytes) = archive.unpack("xl/sharedStrings.xml")? {
-        let xml = String::from_utf8_lossy(&bytes);
-        shared.extend(between(&xml, "<si>", "</si>").into_iter().map(text_of));
-    }
+    let shared = archive
+        .unpack("xl/sharedStrings.xml")?
+        .map(|bytes| shared_strings_of(&String::from_utf8_lossy(&bytes)))
+        .unwrap_or_default();
     for sheet in sheets {
         if only_sheet.is_some_and(|wanted| wanted != sheet.number) {
             continue;
@@ -133,26 +248,83 @@ pub(crate) fn offer_xlsx_units(
             continue;
         };
         let xml = String::from_utf8_lossy(&bytes);
-        for row in sheet_rows(&xml) {
-            let cells: Vec<Cow<'_, str>> = row_cells(row.body)
-                .iter()
-                .map(|cell| cell_text(cell.attributes, cell.body, &shared))
-                .collect();
-            let Some(last) = cells.iter().rposition(|cell| !trim(cell).is_empty()) else {
-                continue;
-            };
-            let cells = cells.get(..=last).unwrap_or_default();
-            if row_size(cells) > UNPACK_BUDGET_BYTES {
-                return Err(UnitsError::RowPastBudget {
-                    anchor: format!("s{}r{}", sheet.number, row.number),
-                });
+        let mut row: Option<OpenRow<'_>> = None;
+        let refused = walk(&xml, |node| {
+            match node {
+                Node::Open(tag) if tag.name.is(Sheet, "row") => {
+                    if row.is_none() {
+                        row = row_number(tag.attribute(None, "r")).map(|number| OpenRow {
+                            number,
+                            cells: Vec::new(),
+                            empty_cells: 0,
+                            cell: None,
+                        });
+                    }
+                }
+                Node::Close(name) if name.is(Sheet, "row") => {
+                    if let Some(row) = row.take() {
+                        return offer_row(&sheet, row, collector);
+                    }
+                }
+                Node::Open(tag) if tag.name.is(Sheet, "c") => {
+                    if let Some(row) = row.as_mut() {
+                        row.cell
+                            .get_or_insert_with(|| OpenCell::new(tag.attribute(None, "t")));
+                    }
+                }
+                Node::Empty(tag) if tag.name.is(Sheet, "c") => {
+                    if let Some(row) = row.as_mut().filter(|row| row.cell.is_none()) {
+                        row.push(Cow::Borrowed(""));
+                    }
+                }
+                Node::Close(name) if name.is(Sheet, "c") => {
+                    if let Some(row) = row.as_mut() {
+                        if let Some(cell) = row.cell.take() {
+                            row.push(cell.text(&shared));
+                        }
+                    }
+                }
+                Node::Open(tag) => {
+                    if let Some(cell) = row.as_mut().and_then(|row| row.cell.as_mut()) {
+                        if tag.name.is(Sheet, "v") && cell.value.is_none() {
+                            cell.value = Some(String::new());
+                            cell.reading = Reading::Value;
+                        } else if tag.name.is(Sheet, "is") && cell.inline.is_none() {
+                            cell.inline = Some(String::new());
+                            cell.reading = Reading::Inline;
+                        }
+                    }
+                }
+                Node::Close(name) => {
+                    if let Some(cell) = row.as_mut().and_then(|row| row.cell.as_mut()) {
+                        let ends = match cell.reading {
+                            Reading::Value => name.is(Sheet, "v"),
+                            Reading::Inline => name.is(Sheet, "is"),
+                            Reading::Nothing => false,
+                        };
+                        if ends {
+                            cell.reading = Reading::Nothing;
+                        }
+                    }
+                }
+                Node::Text(text) => {
+                    if let Some(cell) = row.as_mut().and_then(|row| row.cell.as_mut()) {
+                        let into = match cell.reading {
+                            Reading::Value => cell.value.as_mut(),
+                            Reading::Inline => cell.inline.as_mut(),
+                            Reading::Nothing => None,
+                        };
+                        if let Some(into) = into {
+                            into.push_str(text);
+                        }
+                    }
+                }
+                Node::Empty(_) => {}
             }
-            collector.offer(|| Unit {
-                anchor: format!("s{}r{}", sheet.number, row.number),
-                place: UnitPlace::Sheet(sheet.name.clone()),
-                text: row_text(cells),
-                kind: UnitKind::Row,
-            });
+            ControlFlow::Continue(())
+        });
+        if let Some(refused) = refused {
+            return Err(refused);
         }
     }
     Ok(())
