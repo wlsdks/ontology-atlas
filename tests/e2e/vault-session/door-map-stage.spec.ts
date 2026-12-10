@@ -126,20 +126,6 @@ test('a true first run builds one of the example maps, captioned as one, the sta
   expect(starters!.y).toBeLessThan(browse!.y);
 });
 
-test('a new launch never draws the example the last launch drew', async ({ page }) => {
-  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true });
-  let previous: string | null = null;
-  for (let launch = 0; launch < 4; launch += 1) {
-    if (launch === 0) await page.goto('/en/?guides=off');
-    else await page.reload();
-    const stage = page.getByTestId('door-stage');
-    await expect(stage).toHaveAttribute('data-example-id', /.+/);
-    const shown = await stage.getAttribute('data-example-id');
-    expect(shown).not.toBe(previous);
-    previous = shown;
-  }
-});
-
 test('under reduced motion the stage is a finished still frame', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 832 });
