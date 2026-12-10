@@ -1467,6 +1467,389 @@
           "requestNumber": 4294967295
         }
       }
+    },
+    {
+      "hex": "010c00000000000000008042400000000000804d400000000000804b400000000000c05b40000000000000f83f0000000000002c40000000000000354000000000000037409a9999999999e13fa4703d0ad7a3c03f33333333333307400000000000c07240000000000000694000000000000049400000000000804740000000000040554001010000000000e095400000000000e08a400000000000002c4000000000008049400b0000000c00000070726f6a6563743a73686f700d000000646f6d61696e3a6f7264657273130000006361706162696c6974793a636865636b6f75740f0000006361706162696c6974793a636172740f000000656c656d656e743a726563656970740e000000646f6d61696e3a62696c6c696e67120000006361706162696c6974793a696e766f69636512000000656c656d656e743a7061792d627574746f6e11000000656c656d656e743a636172642d666f726d0e000000656c656d656e743a6261736b65740a0000006e6f74653a6c6f6f7365010000000002000000010000000200000002000000030000000100000004000000050000000100000006000000000000000300000002000000020000000700000008000000030000000100000009000000060000000000000002000000010000000500000001000000010000000500000000000000000008400100000002000000060000000100000005000000010000000a00000002000000050000000000000000a0514000000000000033400000000000804d400100000034333333332b554000000000000033400000000000804d400102000000050000000000000000204a4000000000000033400000000000804040010000000000000000104e400000000000003340000000000080404000",
+      "ids": [
+        "project:shop",
+        "domain:orders",
+        "capability:checkout",
+        "capability:cart",
+        "element:receipt",
+        "domain:billing",
+        "capability:invoice",
+        "element:pay-button",
+        "element:card-form",
+        "element:basket",
+        "note:loose"
+      ],
+      "name": "every token a different value, so two tokens written in each other's place are caught",
+      "reply": {
+        "hex": "010c000000000000000000012ccc31d75fc0f23f2ccc31d75fc0f23f010000000000e09540010000000000e08a40b5b360a9a8425cc0792db3e6c83580c09ef662a1230a71400e7a9816569a7d400b00000000000000000000000000000001000000d38ca62a4ec5b5c3030000006e34eb42c1a975c3090000002a6f0443e5cb66c3020000001f99cd41b2c4f1c308000000d4fdf741bb23fec307000000950b284284dee3c3040000004a09adc2af64ebc305000000a376a62a00408c43060000004515bdc236ea83430a000000ace57243b1d2d54302000000010000000115e98753b1684003000000030000006e34eb42c1a975c30100000009000000020000001f99cd41b2c4f1c3020000000800000007000000ffffffff45aa92c29838e3c30100000004000000050000000100000000a05c4001000000060000004515bdc236ea834300000000010000000a000000",
+        "value": {
+          "clusters": [
+            {
+              "domainId": "domain:orders",
+              "footprint": 197.541446643103,
+              "items": [
+                {
+                  "elementIds": [
+                    "element:basket"
+                  ],
+                  "id": "capability:cart",
+                  "x": 117.60240173339844,
+                  "y": -245.66310119628906
+                },
+                {
+                  "elementIds": [
+                    "element:card-form",
+                    "element:pay-button"
+                  ],
+                  "id": "capability:checkout",
+                  "x": 25.699766159057617,
+                  "y": -483.53668212890625
+                },
+                {
+                  "elementIds": [
+                    "element:receipt"
+                  ],
+                  "id": null,
+                  "x": -73.33255767822266,
+                  "y": -454.442138671875
+                }
+              ]
+            },
+            {
+              "domainId": "domain:billing",
+              "footprint": 114.50000000000001,
+              "items": [
+                {
+                  "elementIds": [],
+                  "id": "capability:invoice",
+                  "x": -94.54154205322266,
+                  "y": 263.82977294921875
+                }
+              ]
+            }
+          ],
+          "compactTitles": false,
+          "durationUs": 0,
+          "extent": {
+            "maxX": 272.63369883210714,
+            "maxY": 473.6460176426052,
+            "minX": -113.0415442890506,
+            "minY": -518.7230962751629
+          },
+          "fittedAt": {
+            "areaHeightPx": 860.0,
+            "areaWidthPx": 1400.0,
+            "memberWorldPerPx": 1.1719664007221224,
+            "worldPerPx": 1.1719664007221224
+          },
+          "orphanIds": [
+            "note:loose"
+          ],
+          "outcome": "settled",
+          "positions": [
+            [
+              "project:shop",
+              0.0,
+              0.0
+            ],
+            [
+              "domain:orders",
+              2.9585239965344845e-13,
+              -363.54144287109375
+            ],
+            [
+              "capability:cart",
+              117.60240173339844,
+              -245.66310119628906
+            ],
+            [
+              "element:basket",
+              132.43423461914062,
+              -230.7964630126953
+            ],
+            [
+              "capability:checkout",
+              25.699766159057617,
+              -483.53668212890625
+            ],
+            [
+              "element:card-form",
+              30.998939514160156,
+              -508.2791442871094
+            ],
+            [
+              "element:pay-button",
+              42.01131057739258,
+              -455.7384033203125
+            ],
+            [
+              "element:receipt",
+              -86.51814270019531,
+              -470.7865905761719
+            ],
+            [
+              "domain:billing",
+              2.956984429449555e-13,
+              280.5
+            ],
+            [
+              "capability:invoice",
+              -94.54154205322266,
+              263.82977294921875
+            ],
+            [
+              "note:loose",
+              242.89715576171875,
+              427.6460266113281
+            ]
+          ],
+          "requestNumber": 12
+        }
+      },
+      "request": {
+        "capabilities": [
+          {
+            "elementIds": [
+              "element:pay-button",
+              "element:card-form"
+            ],
+            "id": "capability:checkout"
+          },
+          {
+            "elementIds": [
+              "element:basket"
+            ],
+            "id": "capability:cart"
+          },
+          {
+            "elementIds": [],
+            "id": "capability:invoice"
+          }
+        ],
+        "capabilityDependencies": [
+          {
+            "from": "capability:checkout",
+            "fromDomain": "domain:orders",
+            "to": "capability:invoice",
+            "toDomain": "domain:billing"
+          }
+        ],
+        "domains": [
+          {
+            "capabilityIds": [
+              "capability:checkout",
+              "capability:cart"
+            ],
+            "directElementIds": [
+              "element:receipt"
+            ],
+            "id": "domain:orders"
+          },
+          {
+            "capabilityIds": [
+              "capability:invoice"
+            ],
+            "directElementIds": [],
+            "id": "domain:billing"
+          }
+        ],
+        "flows": [
+          {
+            "a": "domain:orders",
+            "b": "domain:billing",
+            "total": 3
+          }
+        ],
+        "frame": {
+          "areaPx": {
+            "height": 860,
+            "width": 1400
+          },
+          "capDiscPx": 14,
+          "compactTitles": [
+            [
+              "domain:billing",
+              52.25,
+              19,
+              33
+            ],
+            [
+              "domain:orders",
+              60.125,
+              19,
+              33
+            ]
+          ],
+          "hubPx": 51,
+          "titles": [
+            [
+              "domain:billing",
+              70.5,
+              19,
+              59
+            ],
+            [
+              "domain:orders",
+              84.67500000000001,
+              19,
+              59
+            ]
+          ]
+        },
+        "order": [
+          "domain:orders",
+          "domain:billing"
+        ],
+        "orphanIds": [
+          "note:loose"
+        ],
+        "pins": null,
+        "projectId": "project:shop",
+        "requestNumber": 12,
+        "tokens": {
+          "anchorReach": 2.9,
+          "anchorWeight": 0.13,
+          "aspect": 1.5,
+          "capSpacing": 37,
+          "capabilityIterations": 200,
+          "clusterGap": 55,
+          "domainClearance": 59,
+          "domainIterations": 300,
+          "elementHole": 21,
+          "elementPitch": 14,
+          "flowWeight": 0.55,
+          "hubClearance": 111,
+          "orphanPitch": 23,
+          "relaxRounds": 50,
+          "titleDropPx": 47,
+          "titleHalfPx": 85
+        }
+      },
+      "seededReply": {
+        "hex": "010c000000010000000000007ce3161e771871c036d1dc156f7776c09261c0791d355b401ac3db893a297c400b000000000000000000000000000000010000008b62d52801aa6dc303000000e5989b42d06d24c309000000db2dba42f20816c302000000d31ea5bf9d23a2c308000000835ad5bf1ccaaec307000000eba9a6416c6b96c304000000591a0bc3668384c3050000008b62d52801aa6d43060000006ddbaac0d4099a430a000000004453c3d449ca430200000001000000eb76894880aa5f400300000003000000e5989b42d06d24c3010000000900000002000000d31ea5bf9d23a2c3020000000800000007000000ffffffffddfeecc2987c82c30100000004000000050000003d20f3bd41db524001000000060000006ddbaac0d4099a4300000000010000000a000000",
+        "value": {
+          "clusters": [
+            {
+              "domainId": "domain:orders",
+              "footprint": 126.66407979416151,
+              "items": [
+                {
+                  "elementIds": [
+                    "element:basket"
+                  ],
+                  "id": "capability:cart",
+                  "x": 77.79862213134766,
+                  "y": -164.428955078125
+                },
+                {
+                  "elementIds": [
+                    "element:card-form",
+                    "element:pay-button"
+                  ],
+                  "id": "capability:checkout",
+                  "x": -1.2900031805038452,
+                  "y": -324.2782287597656
+                },
+                {
+                  "elementIds": [
+                    "element:receipt"
+                  ],
+                  "id": null,
+                  "x": -118.4977798461914,
+                  "y": -260.973388671875
+                }
+              ]
+            },
+            {
+              "domainId": "domain:billing",
+              "footprint": 75.42588757269637,
+              "items": [
+                {
+                  "elementIds": [],
+                  "id": "capability:invoice",
+                  "x": -5.339285373687744,
+                  "y": 308.0767822265625
+                }
+              ]
+            }
+          ],
+          "compactTitles": false,
+          "durationUs": 0,
+          "extent": {
+            "maxX": 108.82992404734821,
+            "maxY": 450.576791628309,
+            "minX": -273.5290814298712,
+            "minY": -359.46462045914393
+          },
+          "fittedAt": null,
+          "orphanIds": [
+            "note:loose"
+          ],
+          "outcome": "seeded",
+          "positions": [
+            [
+              "project:shop",
+              0.0,
+              0.0
+            ],
+            [
+              "domain:orders",
+              2.3690486624836603e-14,
+              -237.66407775878906
+            ],
+            [
+              "capability:cart",
+              77.79862213134766,
+              -164.428955078125
+            ],
+            [
+              "element:basket",
+              93.08956146240234,
+              -150.03494262695312
+            ],
+            [
+              "capability:checkout",
+              -1.2900031805038452,
+              -324.2782287597656
+            ],
+            [
+              "element:card-form",
+              -1.6668246984481812,
+              -349.5789794921875
+            ],
+            [
+              "element:pay-button",
+              20.83296775817871,
+              -300.8392333984375
+            ],
+            [
+              "element:receipt",
+              -139.10292053222656,
+              -265.02655029296875
+            ],
+            [
+              "domain:billing",
+              2.3690486624836603e-14,
+              237.66407775878906
+            ],
+            [
+              "capability:invoice",
+              -5.339285373687744,
+              308.0767822265625
+            ],
+            [
+              "note:loose",
+              -211.265625,
+              404.5767822265625
+            ]
+          ],
+          "requestNumber": 12
+        }
+      }
     }
   ]
 }
