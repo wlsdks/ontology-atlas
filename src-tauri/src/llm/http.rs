@@ -461,23 +461,26 @@ fn classify(error: reqwest::Error) -> Failure {
     if causes(&error).any(is_tls) {
         return Failure::Tls;
     }
-    // hyper-util names its connect steps only in text ("dns error", "tcp connect error",
-    // "tunnel error: ...", "SOCKS error: ..."); no type it exports says which step failed.
-    let named = |text: &str| causes(&error).any(|cause| cause.to_string() == text);
-    let tunnel = causes(&error).any(|cause| {
-        let text = cause.to_string();
-        text.starts_with("tunnel error: ") || text.starts_with("SOCKS error: ")
-    });
-    let tcp = causes(&error).any(|cause| cause.to_string().starts_with("tcp "));
-    if tunnel && !tcp {
+    // hyper-util and reqwest name connect steps only in text, and a SOCKS error hides its
+    // cause; no type they export says which step failed.
+    let text = |test: &dyn Fn(&str) -> bool| causes(&error).any(|cause| test(&cause.to_string()));
+    if text(&|cause| cause == "dns error" || cause == "error resolving for socks proxy") {
+        return Failure::HostNotFound;
+    }
+    if text(&|cause| cause == "SOCKS error: failed to create underlying connection") {
+        // The SOCKS proxy itself could not be reached, as with a down HTTP proxy.
+        return Failure::ConnectionRefused;
+    }
+    let tcp = text(&|cause| cause.starts_with("tcp "));
+    if !tcp
+        && text(&|cause| cause.starts_with("tunnel error: ") || cause.starts_with("SOCKS error: "))
+    {
         // The proxy was reached and refused the tunnel or broke it off.
         return Failure::Broken("proxy-tunnel".into());
     }
     if error.is_connect() {
         let https = error.url().is_some_and(|url| url.scheme() == "https");
-        return if named("dns error") {
-            Failure::HostNotFound
-        } else if https && !tcp {
+        return if https && !tcp && causes(&error).any(is_cut_off) {
             // Connected, then the handshake ended before any certificate: a reset or EOF.
             Failure::Tls
         } else {
@@ -506,6 +509,17 @@ fn causes<'e>(
 
 fn is_tls(cause: &(dyn std::error::Error + 'static)) -> bool {
     cause.downcast_ref::<rustls::Error>().is_some()
+}
+
+fn is_cut_off(cause: &(dyn std::error::Error + 'static)) -> bool {
+    cause.downcast_ref::<std::io::Error>().is_some_and(|io| {
+        matches!(
+            io.kind(),
+            std::io::ErrorKind::ConnectionReset
+                | std::io::ErrorKind::ConnectionAborted
+                | std::io::ErrorKind::UnexpectedEof
+        )
+    })
 }
 
 /// The deepest cause, which names what broke without the URL reqwest's own message carries.

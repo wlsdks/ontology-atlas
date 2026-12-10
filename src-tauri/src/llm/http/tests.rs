@@ -16,6 +16,16 @@ pub(super) fn planted_resolver() -> Option<Arc<dyn reqwest::dns::Resolve>> {
     PLANTED.with(|planted| planted.borrow().clone())
 }
 
+/// Answers every lookup with an address in a block reserved for documentation.
+struct AnsweringResolver;
+
+impl reqwest::dns::Resolve for AnsweringResolver {
+    fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let address = SocketAddr::from(([192, 0, 2, 1], 0));
+        Box::pin(async move { Ok(Box::new(std::iter::once(address)) as reqwest::dns::Addrs) })
+    }
+}
+
 /// Fails every lookup, as a resolver with no entry for the name would.
 struct RefusingResolver;
 
@@ -722,4 +732,82 @@ fn calls_under_a_planted_proxy() {
         send(&direct, Stop::Never, None).unwrap_err(),
         Failure::HostNotFound
     );
+}
+
+#[cfg(unix)]
+const SOCKS_CASE: &str = "ATLAS_PLANTED_SOCKS_CASE";
+
+/// A SOCKS5 server that takes the greeting, then refuses every CONNECT.
+#[cfg(unix)]
+fn refusing_socks_proxy() -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut buffer = [0u8; 512];
+            let _ = stream.read(&mut buffer);
+            let _ = stream.write_all(&[5, 0]);
+            let _ = stream.read(&mut buffer);
+            let _ = stream.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]);
+        }
+    });
+    addr
+}
+
+/// Each case runs in a process started with its own proxy, as the app would be.
+#[cfg(unix)]
+#[test]
+fn a_failed_socks_proxy_keeps_the_codes_the_screen_reads() {
+    let closed = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let refusing = refusing_socks_proxy();
+    for (proxy, case) in [
+        (format!("socks5://{closed}"), "answer:connection-refused"),
+        (format!("socks5://{closed}"), "refuse:host-not-found"),
+        (
+            format!("socks5h://{refusing}"),
+            "none:no-response: proxy-tunnel",
+        ),
+    ] {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+        child
+            .args([
+                "llm::http::tests::calls_under_a_planted_socks_proxy",
+                "--exact",
+                "--ignored",
+                "--test-threads=1",
+            ])
+            .env(SOCKS_CASE, case)
+            .env_remove("no_proxy")
+            .env_remove("NO_PROXY");
+        for key in PROXY_VARIABLES {
+            child.env(key, &proxy);
+        }
+        let output = child.output().unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "{proxy} {case}\n{stdout}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "runs inside a_failed_socks_proxy_keeps_the_codes_the_screen_reads"]
+fn calls_under_a_planted_socks_proxy() {
+    let case = std::env::var(SOCKS_CASE).expect("started without a planted SOCKS proxy");
+    let (resolver, expected) = case.split_once(':').unwrap();
+    let planted: Option<Arc<dyn reqwest::dns::Resolve>> = match resolver {
+        "answer" => Some(Arc::new(AnsweringResolver)),
+        "refuse" => Some(Arc::new(RefusingResolver)),
+        _ => None,
+    };
+    PLANTED.with(|slot| *slot.borrow_mut() = planted);
+    let call = Call::get("https://atlas-remote.invalid/v1/models").total(Duration::from_secs(10));
+    assert_eq!(send_text(&call, Stop::Never).unwrap_err(), expected);
 }
