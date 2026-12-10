@@ -456,3 +456,30 @@ fn a_self_closing_row_takes_no_cells_of_the_row_after_it() {
     let units = read(&archive, "xlsx").expect("xlsx");
     assert_eq!(anchored_texts(&units), ["s1r4 1"]);
 }
+
+#[test]
+fn a_tag_past_the_declaration_bound_is_named_where_it_ends() {
+    let declarations: String = (0..129)
+        .map(|index| format!(" xmlns:p{index}=\"urn:{index}\""))
+        .collect();
+    let head = format!(
+        "<w:document xmlns:w=\"{WORD}\"><w:body><w:p><w:r><w:t>kept</w:t></w:r></w:p><e{declarations}>"
+    );
+    let document = format!("{head}<w:p><w:r><w:t>lost</w:t></w:r></w:p></e></w:body></w:document>");
+    let units = read(
+        &zip_of(&[entry("word/document.xml", document.as_bytes())]),
+        "docx",
+    )
+    .expect("docx");
+    assert_eq!(anchored_texts(&units), ["p1 kept"]);
+    assert_eq!(
+        units.note.as_deref(),
+        Some(
+            format!(
+                "Reading `word/document.xml` stopped at byte {}: it has more than 128 namespace declarations in scope. Its text after that point is not in these units.",
+                head.len()
+            )
+            .as_str()
+        )
+    );
+}

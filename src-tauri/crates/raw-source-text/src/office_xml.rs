@@ -15,7 +15,7 @@
 use std::ops::ControlFlow;
 
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::name::{NamespaceResolver, QName, ResolveResult};
+use quick_xml::name::{NamespaceError, NamespaceResolver, QName, ResolveResult};
 use quick_xml::NsReader;
 
 use crate::markup_scan::{decode_xml_text, reference_text};
@@ -207,6 +207,25 @@ impl ReadStop {
     }
 }
 
+/// Where and why `error` stopped `reader`. A namespace error comes from the start tag just read,
+/// after the parser's own error position was last set, so it is placed after that tag.
+fn stop_at<R>(reader: &NsReader<R>, error: &quick_xml::Error) -> ReadStop {
+    match error {
+        quick_xml::Error::Namespace(NamespaceError::TooManyDeclarations(_)) => ReadStop {
+            at_byte: reader.buffer_position(),
+            reason: StopReason::TooManyDeclarations,
+        },
+        quick_xml::Error::Namespace(_) => ReadStop {
+            at_byte: reader.buffer_position(),
+            reason: StopReason::NotXml,
+        },
+        _ => ReadStop {
+            at_byte: reader.error_position(),
+            reason: StopReason::NotXml,
+        },
+    }
+}
+
 /// How a walk over a part ended.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Walked<B> {
@@ -248,11 +267,9 @@ pub(crate) fn walk<B>(xml: &str, mut visit: impl FnMut(Node<'_>) -> ControlFlow<
     let mut in_scope = 0_usize;
     let mut reference = String::new();
     loop {
-        let Ok(event) = reader.read_event() else {
-            return Walked::Stopped(ReadStop {
-                at_byte: reader.error_position(),
-                reason: StopReason::NotXml,
-            });
+        let event = match reader.read_event() {
+            Ok(event) => event,
+            Err(error) => return Walked::Stopped(stop_at(&reader, &error)),
         };
         let at_byte = reader.buffer_position();
         let resolver = reader.resolver();
