@@ -546,6 +546,20 @@ describe('FirstRunPage', () => {
       ).toHaveLength(1);
     });
 
+    it('leads folders that share a name with the folder that tells them apart', async () => {
+      const inProject = (project: string, key: string) => ({ ...folder('atlas'), id: key, desktopRootPath: `/Users/me/dev/${project}/atlas` });
+      mocks.vault.recentVaults = [inProject('shop', 'a'), inProject('blog', 'b'), folder('notes')];
+      mocks.vault.awaitingVaultChoice = true;
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+
+      render(<FirstRunPage />);
+
+      await screen.findByTestId('recent-vault-list');
+      const titles = screen.getAllByTestId('recent-vault-name').map((name) => name.textContent);
+      expect(titles).toEqual(['shop', 'blog', 'notes']);
+      expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual([' / atlas', ' / atlas']);
+    });
+
     it('opens the folder the person picks through the existing recent-open flow', async () => {
       const picked = folder('atlas-old');
       mocks.vault.recentVaults = [folder('atlas'), picked];
