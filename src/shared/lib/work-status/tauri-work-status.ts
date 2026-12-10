@@ -137,7 +137,10 @@ export type AgentSessionsReadStatus = 'pending' | 'read' | 'noSession' | 'notFou
 
 export interface AgentSessionsRead {
   status: AgentSessionsReadStatus;
-  rows: AgentSessionRow[];
+  /** Rises whenever what an answer says changes. */
+  readSerial: number;
+  /** Absent when the ask sent the answer's `readSerial`: nothing changed since. */
+  rows?: AgentSessionRow[];
 }
 
 export interface WorkStatusSnapshot {
@@ -189,9 +192,13 @@ export async function readWorktreeActivity(repositoryPath: string, worktreeId: s
  * What each Claude Code session in the repository's worktrees says of itself, and how the last read
  * went. Rust paces the read (one `claude agents --json` in ten seconds, with no network) and
  * answers from its last list in between; `null` while a read runs, so the caller keeps what it had.
+ * `heldSerial` is the `readSerial` of the answer the caller holds, sent only as a plain integer: an
+ * answer unchanged since comes without rows.
  */
-export async function readAgentSessions(repositoryPath: string): Promise<AgentSessionsRead | null> {
-  return isWorkStatusAvailable() ? invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath }) : null;
+export async function readAgentSessions(repositoryPath: string, heldSerial: number | null): Promise<AgentSessionsRead | null> {
+  if (!isWorkStatusAvailable()) return null;
+  const readSerial = heldSerial !== null && Number.isSafeInteger(heldSerial) && heldSerial >= 0 ? heldSerial : null;
+  return invoke<AgentSessionsRead | null>('work_status_agent_sessions', { repositoryPath, readSerial });
 }
 
 /**
