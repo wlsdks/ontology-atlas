@@ -1,5 +1,6 @@
 //! A session's subagents from Claude Code's own files: each `agent-<id>.meta.json` gives a type,
-//! a model and a worktree, each `agent-<id>.jsonl` its tool uses and record times. Neither file is
+//! a model, a worktree and whether it finished, each `agent-<id>.jsonl` its tool uses and record
+//! times. Neither file is
 //! documented, so a meta key outside the measured list, a meta over 64 KiB or a link makes that
 //! subagent unknown, never a guess.
 
@@ -22,8 +23,9 @@ const TYPE_MAX_CHARS: usize = 40;
 const META_SUFFIX: &str = ".meta.json";
 const FILE_PREFIX: &str = "agent-";
 
-/// The keys a subagent's meta file was seen with on 2026-12-10 (747 files). Only `agentType`,
-/// `model` and `worktreePath` are read; every other value is skipped unread.
+/// The 21 keys a subagent's meta file was seen with on 2026-12-10 (747 files). Only the values of
+/// `agentType`, `model`, `worktreePath` and the boolean `finished` are read; every other value is
+/// skipped unread, and another key makes the subagent unknown.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Meta {
@@ -32,6 +34,8 @@ struct Meta {
     model: Option<String>,
     #[serde(rename = "worktreePath")]
     worktree_path: Option<String>,
+    /// A foreground subagent gets no task notification; this is how its end is known.
+    finished: Option<bool>,
     #[serde(rename = "description", default)]
     _description: IgnoredAny,
     #[serde(rename = "isBuiltIn", default)]
@@ -50,8 +54,6 @@ struct Meta {
     _tool_use_id: IgnoredAny,
     #[serde(rename = "worktreeBranch", default)]
     _worktree_branch: IgnoredAny,
-    #[serde(rename = "finished", default)]
-    _finished: IgnoredAny,
     #[serde(rename = "launchedWithDefaults", default)]
     _launched_with_defaults: IgnoredAny,
     #[serde(rename = "modelNotNamed", default)]
@@ -77,6 +79,15 @@ struct Known {
     worktree_id: Option<String>,
 }
 
+/// What a subagent's meta file says of it.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum MetaSays {
+    /// A key outside the measured list, a file over 64 KiB, a link, or no type.
+    Unknown,
+    Finished,
+    Running,
+}
+
 /// One subagent followed across reads.
 #[derive(Default)]
 pub(crate) struct Subagent {
@@ -84,6 +95,8 @@ pub(crate) struct Subagent {
     meta_stamp: Option<SystemTime>,
     /// `None`: unknown.
     known: Option<Known>,
+    /// Its meta says it finished.
+    finished: bool,
     /// When the meta file was made: the subagent's start when its first records went unread.
     created_ms: Option<i64>,
     transcript: Cursor,
@@ -154,14 +167,14 @@ impl Subagent {
     }
 
     /// Reads the meta file again when it changed, and the records appended to its own file
-    /// unless the meta is unknown. Returns whether it is known.
+    /// unless the meta is unknown or says it finished.
     pub(crate) fn read(
         &mut self,
         folder: &Path,
         id: &str,
         worktrees: &[(PathBuf, String)],
         now_ms: i64,
-    ) -> bool {
+    ) -> MetaSays {
         let meta = meta_path(folder, id);
         let stamp = std::fs::symlink_metadata(&meta)
             .ok()
@@ -172,18 +185,24 @@ impl Subagent {
                 .ok()
                 .and_then(|found| found.created().ok())
                 .map(epoch_ms);
-            self.known = read_small(&meta, META_MAX_BYTES)
-                .and_then(|bytes| serde_json::from_slice::<Meta>(&bytes).ok())
-                .and_then(|meta| known(meta, worktrees));
+            let meta = read_small(&meta, META_MAX_BYTES)
+                .and_then(|bytes| serde_json::from_slice::<Meta>(&bytes).ok());
+            self.finished = meta
+                .as_ref()
+                .is_some_and(|meta| meta.finished == Some(true));
+            self.known = meta.and_then(|meta| known(meta, worktrees));
         }
         if self.known.is_none() {
-            return false;
+            return MetaSays::Unknown;
+        }
+        if self.finished {
+            return MetaSays::Finished;
         }
         if let Some(appended) = read_appended(&transcript_path(folder, id), &mut self.transcript) {
             self.take(&appended, now_ms);
         }
         self.last_seen_ms = self.newest_sign_ms(folder, id);
-        true
+        MetaSays::Running
     }
 
     fn take(&mut self, appended: &Appended, now_ms: i64) {

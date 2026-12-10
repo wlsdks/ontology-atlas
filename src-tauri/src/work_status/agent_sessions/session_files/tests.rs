@@ -488,6 +488,52 @@ fn missing_files_read_as_unknown_or_none_never_an_error() {
     );
 }
 
+/// A foreground subagent gets no task notification: its meta's `finished` ends it, and only a
+/// boolean is read there.
+#[test]
+fn a_meta_that_says_finished_ends_its_subagent_without_a_notification() {
+    let plants = plant("finished");
+    let subagents = plants.session_file.with_extension("").join("subagents");
+    let add = |id: &str, agent_type: &str, finished: Value| {
+        plants.scratch.write(
+            &subagents.join(format!("agent-{id}.meta.json")),
+            &meta(agent_type, json!({ "finished": finished })),
+        );
+        plants.scratch.write(
+            &subagents.join(format!("agent-{id}.jsonl")),
+            &tool_use(
+                &plants.repo,
+                plants.now_ms - 5000,
+                "Read",
+                json!({"file_path": "a"}),
+            ),
+        );
+    };
+    add("h08", "type-h", json!(true));
+    add("i09", "type-i", json!(PLANTED));
+    add("j10", "type-j", json!(true));
+    // A status Atlas does not know would make j10 unknown; its meta says it finished.
+    plants.scratch.append(
+        &plants.session_file,
+        &user_text(&plants.repo, plants.now_ms, &notification("j10", "paused")),
+    );
+    opened::take();
+    let rows = read_rows(&plants, &mut Follower::default(), true);
+    let row = &payload(&rows)[0];
+    let mut running = running_types(row);
+    running.sort();
+    assert_eq!(running, ["type-a", "type-c", "type-d", "type-e"]);
+    assert_eq!(
+        row["subagents"]["unknown"], 2,
+        "F, and i09's finished that is no boolean"
+    );
+    let (paths, _) = opened::take();
+    assert!(
+        !paths.contains(&subagents.join("agent-h08.jsonl")),
+        "a finished subagent's records are not read"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_meta_that_is_a_link_is_not_followed() {

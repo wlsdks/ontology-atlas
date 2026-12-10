@@ -22,7 +22,7 @@ use super::plain_text::PlainText;
 use super::worktree_of;
 use records::{read_record, Record, WithDetail, WithoutDetail};
 use steps::ToolUseSteps;
-use subagents::{in_order, listed_ids, Subagent, SubagentRun};
+use subagents::{in_order, listed_ids, MetaSays, Subagent, SubagentRun};
 use tail::{read_appended, Cursor};
 
 pub(crate) use homes::config_homes;
@@ -344,8 +344,9 @@ fn live_line(tool: &str, detail: Option<&str>) -> Option<LiveLine> {
     Some(LiveLine { tool, detail })
 }
 
-/// The running subagents in `folder`: those with a meta file, no end notification, and a sign of
-/// work no older than the first notification read. A missing folder means none ran.
+/// The running subagents in `folder`: those with a meta file that does not say `finished`, no end
+/// notification, and a sign of work no older than the first notification read. A missing folder
+/// means none ran.
 fn read_subagents(
     followed: &mut HashMap<String, Subagent>,
     file: &SessionFile,
@@ -383,10 +384,6 @@ fn read_subagents(
         if file.ended.contains(&id) {
             continue;
         }
-        if file.odd.contains(&id) {
-            read.unknown += 1;
-            continue;
-        }
         let seen = match followed.get(&id) {
             Some(subagent) => subagent.newest_sign_ms(folder, &id),
             None => Subagent::default().newest_sign_ms(folder, &id),
@@ -401,11 +398,12 @@ fn read_subagents(
     let mut runs = vec![];
     for (id, _) in candidates {
         let subagent = followed.entry(id.clone()).or_default();
-        if !subagent.read(folder, &id, worktrees, now_ms) {
-            read.unknown += 1;
-            continue;
+        match subagent.read(folder, &id, worktrees, now_ms) {
+            MetaSays::Finished => {}
+            // A notification with a status Atlas does not know leaves it unknown.
+            MetaSays::Running if !file.odd.contains(&id) => runs.extend(subagent.run(now_ms)),
+            MetaSays::Running | MetaSays::Unknown => read.unknown += 1,
         }
-        runs.extend(subagent.run(now_ms));
     }
     read.running = in_order(runs);
     read
