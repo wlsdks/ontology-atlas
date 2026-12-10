@@ -9,12 +9,12 @@ import { EXAMPLE_FILES, readExample } from './harness-example';
  * scanner or the example's files changes the film. These are the facts its captions promise.
  */
 describe('the harness film example', () => {
-  it('counts 21 files the agent reads, 4 guardrails and 9 checks', async () => {
+  it('counts 21 files the agent reads, 5 guardrails (each permission rule one) and 9 checks', async () => {
     const { report } = await readExample();
     const setup = buildHarnessSetup(report, null);
     expect(Object.fromEntries(setup.sections.map((section) => [section.id, section.total]))).toEqual({
       context: 21,
-      guardrails: 4,
+      guardrails: 5,
       verification: 9,
     });
   });

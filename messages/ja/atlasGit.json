@@ -213,6 +213,7 @@
     },
     "row": {
       "remoteNote": "Pullすると内容が見えます",
+      "outside": "このフォルダ外のファイルだけを変えたコミット{count}件",
       "today": "今日",
       "yesterday": "昨日 · {date}"
     },

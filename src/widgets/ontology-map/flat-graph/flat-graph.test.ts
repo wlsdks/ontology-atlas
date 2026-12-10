@@ -1255,3 +1255,53 @@ describe("flat graph layout reuse", () => {
     expect(drawn?.text).toBe(retitle);
   });
 });
+
+describe("resting capability names in a small window", () => {
+  const stars = { order: ["checkout", "cart-pricing", "order-history"], billing: ["invoice", "billing-ledger", "tax-report"], catalog: ["product-detail", "catalog-search", "inventory-sync"] };
+  const titles: Record<string, string> = {
+    checkout: "결제 승인", "cart-pricing": "장바구니 가격 계산", "order-history": "주문 내역", invoice: "청구서 발행", "billing-ledger": "정산 원장",
+    "tax-report": "세금 신고 자료", "product-detail": "상품 상세", "catalog-search": "검색 색인", "inventory-sync": "재고 동기화",
+  };
+  const capabilities = Object.values(stars).flat();
+  const store = modelOf(
+    [
+      { id: "p", kind: "project" }, ...Object.keys(stars).map((id) => ({ id, kind: "domain" })), ...capabilities.map((id) => ({ id, kind: "capability", title: titles[id] })),
+      { id: "payment-gateway", kind: "element" }, { id: "order-repository", kind: "element" }, { id: "invoice-renderer", kind: "element" },
+    ],
+    [
+      ...Object.keys(stars).map((d) => ({ from: "p", to: d, type: "contains" })),
+      ...Object.entries(stars).flatMap(([d, members]) => members.map((c) => ({ from: d, to: c, type: "contains" }))),
+      { from: "checkout", to: "payment-gateway", type: "contains" }, { from: "order-history", to: "order-repository", type: "contains" }, { from: "invoice", to: "invoice-renderer", type: "contains" },
+      { from: "billing-ledger", to: "invoice", type: "depends_on" }, { from: "cart-pricing", to: "catalog-search", type: "depends_on" }, { from: "checkout", to: "billing-ledger", type: "depends_on" },
+      { from: "inventory-sync", to: "order-history", type: "depends_on" }, { from: "product-detail", to: "catalog-search", type: "depends_on" }, { from: "tax-report", to: "billing-ledger", type: "depends_on" },
+    ],
+  );
+  // Hangul sets about a full em per syllable, wider than the Latin measure the other cases use.
+  const measureHangul = (text: string, font: string) => [...text].reduce((sum, ch) => sum + (/[\uac00-\ud7a3]/.test(ch) ? 1 : 0.6), 0) * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12);
+
+  it("names every capability of a three-member star at the overview, the smallest window included", () => {
+    const t = TOKENS.paint;
+    const css = cssValues();
+    const input = { model: store, tokens: t, labels: LABELS, measureText: measureHangul, fontFamily: "sans-serif hangul" };
+    const unnamed: string[] = [];
+    for (let width = 560; width <= 1500; width += 40) {
+      const area = { width, height: Math.round(width * 0.62) };
+      const fitted = layoutFlatGraph(store, circularDomainOrder(store, null).order, TOKENS.layout, null, {
+        areaPx: area, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: t.capDiscMaxPx, hubPx: hubBlockReachPx({ model: store, tokens: t }),
+      });
+      const e = fitted.extent;
+      const entry = Math.min(area.width / (e.maxX - e.minX), area.height / (e.maxY - e.minY)) * Number(css.get("--map-overview-entry-ratio"));
+      const floor = computeEffectiveCameraScaleMin(entry, Number(css.get("--map-camera-min-zoom-ratio")), 0, true);
+      const growth = zoomGrowth(1, t);
+      const radius = (id: string) => (id === store.projectId ? graphDiscRadiusPx("project", 0, t, growth) : store.domainById.has(id) ? graphDiscRadiusPx("domain", 0, t, growth)
+        : capabilityDiscRadiusPx(fitted, store.domainOf.get(id) ?? ORPHAN_ROOM, store.capabilityById.get(id)?.elementIds.length ?? 0, t, entry, growth));
+      const admitted = admittedNames({
+        model: store, layout: fitted, tokens: t, labels: LABELS, measureText: measureHangul, fontFamily: "sans-serif hangul", scale: entry, growth,
+        elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
+        named: new Set(), reach: null, lines: [], discRadius: radius, elementSpacingPx: 0, hubCaption: null, zoomFloorScale: floor,
+      });
+      unnamed.push(...capabilities.filter((id) => !admitted.ids.has(id)).map((id) => `${id} at ${width}px`));
+    }
+    expect(unnamed).toEqual([]);
+  });
+});
