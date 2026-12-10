@@ -65,6 +65,10 @@
     "load": {
       "label": "内存·CPU·GPU",
       "caption": "显示每个房间和这台 Mac 的整体使用量。"
+    },
+    "live": {
+      "label": "每个代理在做什么",
+      "caption": "在每个代理的行上显示它最新的工具及其对象（如命令或文件）。"
     }
   },
   "names": {
@@ -329,5 +333,162 @@
       "unknownWhy": "Atlas 读取 Claude Code 自己的子代理文件，其格式没有公开文档。这个会话的文件没有找到，或不是 Atlas 认识的格式，所以宁可不显示也不猜测。其他内容不受影响。"
     },
     "adviceSubagents": "{name} 正在运行 {count} 个子代理，每个都会把自己的检查加到这份负载上。"
+  },
+  "waits": {
+    "oldest": "最久 {age}",
+    "none": "没有等你回复的代理。"
+  },
+  "age": {
+    "minutes": "{minutes} 分钟",
+    "hours": "{hours} 小时 {minutes} 分钟",
+    "about": "约 {age}",
+    "ago": "{age} 前"
+  },
+  "path": {
+    "computer": "这台电脑",
+    "worktrees": "工作树",
+    "back": "控制塔"
+  },
+  "keys": {
+    "nextWait": "下一个等你回复的代理",
+    "back": "返回控制塔"
+  },
+  "axis": {
+    "agents": "代理 {running} / {limit}",
+    "hourAgo": "60 分钟前",
+    "now": "现在",
+    "cores": "核心",
+    "memory": "GB"
+  },
+  "computer": {
+    "name": "这台电脑",
+    "verdict": {
+      "first": "读取中",
+      "calm": "尚有余量",
+      "busy": "繁忙",
+      "over": "过载",
+      "unread": "未读取"
+    },
+    "cause": {
+      "queue": "工作量是核心的 {times} 倍",
+      "pressureHigh": "内存压力偏高",
+      "pressureCritical": "内存压力处于危急级别",
+      "gpu": "GPU 已连续 30 秒超过 90%"
+    },
+    "fit": {
+      "label": "工作中的工作树",
+      "count": "{running} / 约 {fits}"
+    },
+    "queue": "排队 ×{times}",
+    "pressure": {
+      "high": "压力偏高",
+      "critical": "压力危急"
+    },
+    "capacity": "{cores} 核",
+    "gap": "工作室关闭期间",
+    "gapShort": "已关闭",
+    "pressureTrack": "内存压力"
+  },
+  "group": {
+    "needsYou": "等你回复",
+    "working": "工作中",
+    "resting": "空闲"
+  },
+  "row": {
+    "stateUnknown": "未知",
+    "commits": "{count} 个提交",
+    "noNews": "暂无动静",
+    "live": {
+      "ask": "要运行吗？{command}"
+    },
+    "subagent": {
+      "quiet": "已安静 {age}",
+      "ended": "{age} 前结束"
+    }
+  },
+  "start": {
+    "line": "可开始的位置 {count}",
+    "all": "全部显示",
+    "ahead": "领先 {count} 个提交",
+    "none": {
+      "title": "没有正在运行的代理",
+      "body": "在终端里于其中一个工作树启动代理，它的工作就会沿着那一行流动。"
+    }
+  },
+  "foot": {
+    "cadence": "每 5 秒读取",
+    "ago": "{seconds} 秒前",
+    "failed": "读取失败",
+    "worktrees": "工作树 {count}",
+    "merged": "已合并 {count}"
+  },
+  "roster": {
+    "title": "代理"
+  },
+  "agentSpace": {
+    "did": "完成的工作",
+    "toolRuns": "工具运行 {count} 次",
+    "running": "运行中",
+    "memory": "内存",
+    "cpu": "CPU 使用",
+    "subagents": "子代理",
+    "noSubagents": "过去 1 小时没有运行过子代理。",
+    "noPrograms": "这个代理下没有正在运行的程序。",
+    "ownTerminal": "这个代理在它自己的终端里运行，请在那个终端里回复。",
+    "inAtlas": "这个代理在 Atlas 的代理对话中运行，请在那个对话里回复。",
+    "openChanges": "打开变更",
+    "ended": "这个代理已结束。返回控制塔之前，过去 1 小时的记录会留在这里。"
+  },
+  "computerSpace": {
+    "processor": "处理器",
+    "loadAverage": "平均负载 1 分钟 {one} · 5 分钟 {five}",
+    "noQueue": "无排队",
+    "idleCores": "{cores} 个核心空闲",
+    "memory": "内存",
+    "memoryRule": "按 macOS 的压力判断",
+    "pressureFor": "压力 {level} · 已持续 {age}",
+    "who": "谁在使用",
+    "byMemory": "按内存从多到少",
+    "column": {
+      "programs": "程序",
+      "subagents": "子代理",
+      "models": "模型"
+    },
+    "acts": "可以做的事",
+    "nothingToReturn": "现在没有可收回的。没有遗留进程。",
+    "fitMore": "按现在的负载，大约还能让 {count} 个工作树开始工作。",
+    "models": "模型",
+    "modelsOf": "会话和子代理",
+    "ownCost": "这个页面的开销",
+    "readTime": "一次读取"
+  },
+  "worktreesSpace": {
+    "noAgent": "无代理",
+    "merged": "已合并",
+    "openAgent": "打开代理"
+  },
+  "act": {
+    "leftover": {
+      "button": "清理",
+      "what": "{count} 个遗留进程",
+      "ask": "要让 {count} 个遗留进程退出吗？约可收回 {memory}，其他一概不动。",
+      "result": "{gone} 个已退出 · 收回 {memory}"
+    },
+    "devServer": {
+      "button": "停止",
+      "what": "{agent} 的开发服务器",
+      "ask": "要停止端口 {port} 上的 {kind} 吗？{agent} 会话会继续运行。约可收回 {memory}。",
+      "result": "已停止端口 {port} 上的 {kind} · 收回 {memory}",
+      "stillRunning": "端口 {port} 上的 {kind} 没有退出，仍在运行。请在 {agent} 的终端里停止它。"
+    },
+    "expected": "预计 −{memory}",
+    "returned": "已收回 −{memory}",
+    "confirm": "停止",
+    "cancel": "取消",
+    "stopping": "正在停止…",
+    "changed": "什么都没有停止：Atlas 列出后它发生了变化。列表已更新。"
+  },
+  "live": {
+    "status": "每一行显示该代理最近运行的工具及其一个对象：命令、文件、搜索模式、地址或子代理类型；其他工具只显示名称。读取自这台电脑上 {tool} 自己的会话文件。Atlas 只在内存中保留这一行，从不记录或发送，关闭此项后立即丢弃。"
   }
 }

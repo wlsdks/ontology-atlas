@@ -1,7 +1,8 @@
 ---
 title: "Workshop: a control tower for this computer's load"
 doc_type: spec
-status: draft
+status: superseded
+superseded_by: [docs/specs/2026-12-09-workshop-tower.md]
 area: git
 date: 2026-11-27
 decisions: []
@@ -381,3 +382,6 @@ new record.
   letters and digits as `-`, long names cut with a hash), read from its binary by the Harness
   Improve review; it is a hint only, and a session counts only when the `cwd` in its own file is
   the main checkout or a listed worktree. Criterion 4 plants a colliding folder.
+- 2026-12-09: superseded by `docs/specs/2026-12-09-workshop-tower.md`, which keeps the measurements,
+  the verdict rule, the fit, the subagent rules and criteria 1 to 4 and 6, and drops the band,
+  session inks, the hatched queue and the beacon (record `80f8a6cb`).

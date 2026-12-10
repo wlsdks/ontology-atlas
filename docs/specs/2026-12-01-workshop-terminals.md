@@ -1352,3 +1352,10 @@ the name. The exception rows these need are the owner's to write, drafted under 
   `switch.whereOff` and the two `nav.settingsMenu.*` strings are new. Criterion 16's "in the
   panel" is read as that section; the architecture's sentence follows. The line and **Turn on**
   above By folder are unchanged.
+- 2026-12-09: amended by `docs/specs/2026-12-09-workshop-tower.md`: the view switch leaves, so the
+  Terminal seat becomes the tower's Agent space (hosted sessions are tower rows, the pane its
+  centre, the column its right column) and F1's ports are read for every listed session. Slice
+  TW-15 writes the changes to W3, W3b, F1 and criterion 4 here (record `80f8a6cb`).
+- 2026-12-10: Workshop's exceptions moved to `.claude/rules/surface-exceptions-workshop.md`: the
+  third and fifth exceptions this spec cites in 1.2 and its exception rows, and the
+  `hosted-agent-terminal` marker, now live there.
