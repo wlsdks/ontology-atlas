@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { ms, runShift, type PreviewRun } from '../preview-clock';
+import { BEAT, ms, runShift, type PreviewRun } from '../preview-clock';
 import { usePreviewCopy } from '../preview-copy';
 import { LANE_PAD_TOP_PX } from './harness-specimen';
 import { WORKTREES, WORKSHOP_SCENE as SCENE } from './workshop-specimen';
@@ -28,9 +28,12 @@ export function WorkshopSpecimen({ run }: { run: PreviewRun }) {
           </div>
         </>
         {lane.files.map(file => <div key={file.path} className="preview-stage-row" style={{ top: file.y }}>
-          <div className={cn('preview-stage-row-body', moving && 'preview-stage-wipe')} style={{ '--preview-at': ms(file.writeAt + shift) } as CSSProperties}>
-            <SpecimenPath path={file.path} />
-            <span className="preview-stage-row-aside font-mono tabular-nums">{file.removed > 0 ? `+${file.added} −${file.removed}` : `+${file.added}`}</span>
+          <div className="preview-stage-row-body">
+            <SpecimenPath path={file.path} className={cn(moving && 'preview-stage-wipe')} style={{ '--preview-at': ms(file.writeAt + shift) } as CSSProperties} />
+            {/* A diff count lands whole once its path is written, never wiped through its digits. */}
+            <span className={cn('preview-stage-row-aside font-mono tabular-nums', moving && 'preview-stage-fade')} style={{ '--preview-at': ms(file.writeAt + BEAT.base + shift) } as CSSProperties}>
+              {file.removed > 0 ? `+${file.added} −${file.removed}` : `+${file.added}`}
+            </span>
           </div>
         </div>)}
       </div>;
