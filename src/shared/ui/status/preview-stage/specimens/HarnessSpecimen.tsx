@@ -25,7 +25,7 @@ export function HarnessSpecimen({ run }: { run: PreviewRun }) {
         <div className={cn('preview-stage-gutter', arriving && 'preview-stage-fade')} style={{ top: lane.top + LANE_PAD_TOP_PX, '--preview-at': ms(lane.nameAt + shift) } as CSSProperties}>
           <p className="flex items-baseline gap-2 text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
             {t(`lanes.${lane.lane}.title`)}
-            <span data-lane-count={lane.lane} className="font-[var(--font-weight-strong)] tabular-nums">{count}</span>
+            <span data-lane-count={lane.lane} className={cn('min-w-[2ch] font-[var(--font-weight-strong)] tabular-nums', count === 0 && 'opacity-0')}>{count}</span>
           </p>
           <p className="text-label leading-label text-[color:var(--color-text-secondary)]">{t(`lanes.${lane.lane}.caption`)}</p>
         </div>

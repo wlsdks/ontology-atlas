@@ -36,6 +36,8 @@ export function MergeSpecimen({ run }: { run: PreviewRun }) {
   const tickLandings = useMemo(() => SCENE.ticks.map(tick => tick.landAt + shift), [shift]);
   const linkLandings = useMemo(() => SCENE.links.map(link => link.landAt + shift), [shift]);
   const passed = useRunClock(run, [...tickLandings, ...linkLandings]);
+  // A count shows from its first landing, so no zero stands in for a sample that has not arrived yet.
+  const merged = tickedCount(passed, tickLandings);
   const lines = width > 0 && <svg className="preview-stage-links" width={width} height={MERGE_Y.height} aria-hidden>
     {SCENE.links.map(link => <path key={`${link.merge}-${link.concept}`} pathLength={1} d={linkPath(width, MERGES[link.merge].minute, link.concept)}
       data-off-map={link.concept === 'offMap' || undefined}
@@ -43,8 +45,8 @@ export function MergeSpecimen({ run }: { run: PreviewRun }) {
   </svg>;
   return <div ref={ref} className="relative" style={{ height: MERGE_Y.height }}>
     <p className="flex items-baseline gap-2.5">
-      <span data-merge-count className="min-w-[2ch] text-display leading-display font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">
-        {tickedCount(passed, tickLandings)}
+      <span data-merge-count className={cn('min-w-[2ch] text-display leading-display font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]', merged === 0 && 'opacity-0')}>
+        {merged}
       </span>
       <span className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('count')}</span>
     </p>
@@ -52,11 +54,12 @@ export function MergeSpecimen({ run }: { run: PreviewRun }) {
     {SCENE.concepts.map(concept => {
       const at = { '--preview-at': ms(concept.markAt + shift), left: percent(conceptFraction(concept.concept)) } as CSSProperties;
       const landings = SCENE.links.flatMap((link, index) => (link.concept === concept.concept ? [linkLandings[index]] : []));
+      const touched = tickedCount(passed, landings);
       return <div key={concept.concept}>
         <div className={cn('preview-stage-concept', arriving && 'preview-stage-fade')} style={{ ...at, top: MERGE_Y.conceptName }}>
           <p className="text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(`concepts.${concept.concept}.name`)}</p>
-          <p className="text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]">
-            {t('touched', { domain: t(`concepts.${concept.concept}.domain`), count: tickedCount(passed, landings) })}
+          <p className={cn('text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]', touched === 0 && 'opacity-0')}>
+            {t('touched', { domain: t(`concepts.${concept.concept}.domain`), count: touched })}
           </p>
         </div>
         <span data-off-map={concept.concept === 'offMap' || undefined} className={cn('preview-stage-mark', arriving && 'preview-stage-settle')}

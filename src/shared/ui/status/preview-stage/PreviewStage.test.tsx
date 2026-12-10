@@ -62,6 +62,24 @@ describe('PreviewStage', () => {
     expect(stage.querySelector('figure')?.dataset.previewRun).toBe('arrive');
   });
 
+  it('shows no count until something has landed, then the full count at rest', () => {
+    renderStage('merge');
+    const stage = screen.getByTestId('preview-stage');
+    const headline = stage.querySelector('[data-merge-count]')!;
+    expect(headline.className).toContain('opacity-0');
+    act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.merge.timeline, 'arrive')); });
+    expect(headline.className).not.toContain('opacity-0');
+    expect(headline.textContent).toBe('14');
+  });
+
+  it('hides each lane count until its first row lands', () => {
+    renderStage('harness');
+    const counts = [...screen.getByTestId('preview-stage').querySelectorAll('[data-lane-count]')];
+    expect(counts.every(count => count.className.includes('opacity-0'))).toBe(true);
+    act(() => { vi.advanceTimersByTime(runEnd(SPECIMENS.harness.timeline, 'arrive')); });
+    expect(counts.map(count => [count.textContent, count.className.includes('opacity-0')])).toEqual([['4', false], ['2', false], ['3', false]]);
+  });
+
   it('keeps the folder line\'s place until a folder arrives, without remounting the plate', () => {
     function Late({ folder }: { folder?: string }) {
       const preview = useTranslations('previewStage');
