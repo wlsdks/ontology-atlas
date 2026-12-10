@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { WAIT_ACT_MINUTES, type WaitAge } from '@/shared/lib/work-status/signals/wait-ages';
+import { waitInkOf, type WaitAge } from '@/shared/lib/work-status/signals/wait-ages';
 import { AgeFigure, ageParts } from '@/shared/ui/measure';
 
 const COUNT_CLASS =
@@ -8,7 +8,8 @@ const OLDEST_CLASS = 'text-[color:var(--color-text-tertiary)]';
 
 /**
  * The header's waits: how many agents wait for the person, and the longest wait's age, amber from
- * its first second and in the act colour from 30 minutes. Nothing while none waits.
+ * its first second and in the act colour from 30 minutes, "about" when the screen did not watch all
+ * of it. Nothing while none waits.
  */
 export function WaitingLine({ count, ages, title, onPoint }: { count: number; ages: readonly WaitAge[]; title: string; onPoint: () => void }) {
   const t = useTranslations('workStatus');
@@ -30,7 +31,7 @@ export function WaitingLine({ count, ages, title, onPoint }: { count: number; ag
           {' · '}
           {t.rich('waits.oldest', {
             age: ageLabel(oldest),
-            figure: () => <AgeFigure minutes={oldest.minutes} tone={oldest.minutes >= WAIT_ACT_MINUTES ? 'act' : 'watch'} label={ageLabel(oldest)} />,
+            figure: () => <AgeFigure minutes={oldest.minutes} tone={waitInkOf(oldest.minutes)} label={ageLabel(oldest)} />,
           })}
         </span>
       ) : null}

@@ -20,7 +20,7 @@ describe('Work status bridge', () => {
 
   it('asks nothing in the web build and answers that there is nothing to read', async () => {
     tauri.isTauri.mockReturnValue(false);
-    expect(await readAgentSessions('/repo')).toBeNull();
+    expect(await readAgentSessions('/repo', null)).toBeNull();
     expect(await readFilePulse('/repo', ['a'])).toBeNull();
     expect(await readLoad('/repo')).toBeNull();
     await setSessionNamesRead(true);
@@ -48,6 +48,14 @@ describe('Work status bridge', () => {
       ['work_status_set_load', { on: false }],
       ['work_status_set_session_names', { on: false }],
     ]);
+  });
+
+  it('sends the held read serial only as a plain non-negative integer', async () => {
+    tauri.isTauri.mockReturnValue(true);
+    tauri.invoke.mockResolvedValue(null);
+    for (const held of [7, null, -1, 1.5, Number.NaN, 2 ** 60]) await readAgentSessions('/repo', held);
+    expect(tauri.invoke.mock.calls.map(([, args]) => args.readSerial)).toEqual([7, null, null, null, null, null]);
+    expect(tauri.invoke.mock.calls[0]).toEqual(['work_status_agent_sessions', { repositoryPath: '/repo', readSerial: 7 }]);
   });
 
   it('applies switch commands one after another, in the order the page sent them', async () => {

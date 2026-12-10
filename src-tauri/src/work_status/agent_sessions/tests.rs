@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::claude_sessions;
-use super::name::{SessionName, NAME_MAX_CHARS, NAME_MAX_CODE_POINTS};
 use super::pace::{Pace, CHANGE_GAP, STEADY_GAP};
 use super::parse::{parse_sessions, session_state, SessionState};
+use super::plain_text::{SessionName, CODE_POINTS_PER_CHAR, NAME_MAX_CHARS};
 use crate::work_status::agent_processes::{AgentProcess, AgentTool};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -125,14 +125,13 @@ fn planted_name() -> String {
 
 #[test]
 fn a_name_is_one_line_of_at_most_sixty_characters_with_no_control_or_override() {
-    let name = SessionName::from_raw(&planted_name()).expect("a name");
+    let name = SessionName::name(&planted_name()).expect("a name");
     let text = name.text();
     assert_eq!(text.chars().count(), NAME_MAX_CHARS);
     assert!(text.starts_with(PLANTED));
     assert!(!text.contains('\n') && !text.contains("second line"));
 
-    let overridden =
-        SessionName::from_raw("\u{202E}abc\u{2066}def\u{2069}\u{7}\t").expect("a name");
+    let overridden = SessionName::name("\u{202E}abc\u{2066}def\u{2069}\u{7}\t").expect("a name");
     assert_eq!(overridden.text(), "abcdef");
     assert!(!format!("{name:?}").contains(PLANTED));
 }
@@ -140,12 +139,10 @@ fn a_name_is_one_line_of_at_most_sixty_characters_with_no_control_or_override() 
 #[test]
 fn a_name_keeps_hangul_emoji_and_right_to_left_text_and_never_splits_a_syllable() {
     let hangul = "가".repeat(70);
-    let cut = SessionName::from_raw(&hangul).expect("a name");
+    let cut = SessionName::name(&hangul).expect("a name");
     assert_eq!(cut.text(), "가".repeat(NAME_MAX_CHARS));
     assert_eq!(
-        SessionName::from_raw("작업 🚀 שלום")
-            .expect("a name")
-            .text(),
+        SessionName::name("작업 🚀 שלום").expect("a name").text(),
         "작업 🚀 שלום"
     );
     // A syllable written as three letters, and a family emoji of five code points, each count as
@@ -155,13 +152,13 @@ fn a_name_keeps_hangul_emoji_and_right_to_left_text_and_never_splits_a_syllable(
         "a".repeat(NAME_MAX_CHARS - 1)
     );
     assert_eq!(
-        SessionName::from_raw(&letters).expect("a name").text(),
+        SessionName::name(&letters).expect("a name").text(),
         format!("{}\u{1100}\u{1161}\u{11A8}", "a".repeat(NAME_MAX_CHARS - 1))
     );
     let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
     let emoji = format!("{}{family}z", "a".repeat(NAME_MAX_CHARS - 1));
     assert_eq!(
-        SessionName::from_raw(&emoji).expect("a name").text(),
+        SessionName::name(&emoji).expect("a name").text(),
         format!("{}{family}", "a".repeat(NAME_MAX_CHARS - 1))
     );
 }
@@ -173,8 +170,8 @@ fn a_name_of_one_enormous_character_stays_short() {
     let marks = format!("a{}", "\u{0301}".repeat(200_000));
     let jamo = "\u{1100}".repeat(100_000);
     for raw in [marks, jamo] {
-        let name = SessionName::from_raw(&raw).expect("a name");
-        assert!(name.text().chars().count() <= NAME_MAX_CODE_POINTS);
+        let name = SessionName::name(&raw).expect("a name");
+        assert!(name.text().chars().count() <= NAME_MAX_CHARS * CODE_POINTS_PER_CHAR);
     }
 }
 
@@ -187,7 +184,7 @@ fn nothing_usable_is_no_name() {
         "\nafter a break",
         "\u{200B}\u{2060}\u{FEFF} \u{200B}",
     ] {
-        assert!(SessionName::from_raw(raw).is_none(), "{:?}", raw.len());
+        assert!(SessionName::name(raw).is_none(), "{:?}", raw.len());
     }
     for fields in [
         r#""name":7"#,
@@ -285,6 +282,29 @@ fn the_status_reaches_the_page_in_its_own_words() {
     );
 }
 
+/// The page says "on" each time Workshop mounts; only a real change drops what the read holds.
+#[test]
+fn switching_the_read_on_while_on_keeps_the_list_held() {
+    let held = || {
+        super::READER
+            .lock()
+            .ok()
+            .and_then(|reader| reader.as_ref().map(|reader| reader.listed.len()))
+    };
+    super::set_reading(true);
+    if let Ok(mut reader) = super::READER.lock() {
+        let listed = parse_sessions(&format!("[{}]", entry(r#""status":"busy""#)), false);
+        if let Some(reader) = reader.as_mut() {
+            reader.listed = listed.expect("a list");
+        }
+    }
+    super::set_reading(true);
+    assert_eq!(held(), Some(1));
+    super::set_reading(false);
+    assert_eq!(held(), Some(0));
+    super::set_reading(true);
+}
+
 #[test]
 fn a_read_switched_back_on_waits_out_the_change_gap() {
     let start = Instant::now();
@@ -296,15 +316,26 @@ fn a_read_switched_back_on_waits_out_the_change_gap() {
     assert!(pace.take_turn(start + CHANGE_GAP, &sessions));
 }
 
-/// The join compares folders as paths of this system, and the read runs on macOS alone, so these
-/// speak in POSIX paths.
-#[cfg(unix)]
+/// The join and the rows are built on macOS alone, so these speak in POSIX paths.
+#[cfg(target_os = "macos")]
 mod with_posix_paths {
     use std::path::PathBuf;
 
+    use serde_json::json;
+
     use super::super::parse::{parse_sessions, ListedSession, SessionState};
-    use super::super::{forget_names, join, worktree_folders};
+    use super::super::session_files::Follower;
+    use super::super::{forget_names, joined, rows, worktree_folders, ReadStatus, Reader};
+    use super::super::{SeenSession, SessionRow};
     use super::{entry, PLANTED};
+
+    fn join(
+        listed: &[ListedSession],
+        sessions: &[SeenSession],
+        worktrees: &[(PathBuf, String)],
+    ) -> Vec<SessionRow> {
+        rows(&joined(listed, sessions, worktrees), &Follower::default())
+    }
 
     #[test]
     fn a_session_id_never_reaches_a_value_and_a_name_only_while_names_are_on() {
@@ -349,6 +380,7 @@ mod with_posix_paths {
             folder: PathBuf::from(folder),
             state: SessionState::WaitingApproval,
             name: None,
+            key: None,
         }
     }
 
@@ -380,6 +412,49 @@ mod with_posix_paths {
             serde_json::to_string(&rows).expect("rows serialize"),
             r#"[{"worktreeId":"fix","pid":41,"state":"waitingApproval"}]"#
         );
+    }
+
+    /// The page sends back the serial it holds; while nothing changed it gets no rows, so none is
+    /// cloned or serialized.
+    #[test]
+    fn an_unchanged_answer_carries_its_serial_and_no_rows() {
+        let worktrees = [(PathBuf::from("/repo"), "main".to_string())];
+        let sessions = [(41, Some(1_700_000_000))];
+        let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
+        let mut reader = Reader::default();
+        reader.take(ReadStatus::Read, waiting());
+        let first = reader.answer(&sessions, &worktrees, None);
+        assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));
+        let held = first.read_serial;
+
+        let same = reader.answer(&sessions, &worktrees, Some(held));
+        assert_eq!(
+            serde_json::to_value(&same).expect("an answer serializes"),
+            json!({"status": "read", "readSerial": held})
+        );
+        assert!(reader
+            .answer(&sessions, &worktrees, Some(held - 1))
+            .rows
+            .is_some());
+        assert!(reader.answer(&sessions, &worktrees, None).rows.is_some());
+
+        reader.take(ReadStatus::Read, waiting());
+        assert_eq!(reader.answer(&sessions, &worktrees, Some(held)).rows, None);
+
+        let mut working = waiting();
+        working[0].state = SessionState::Working;
+        reader.take(ReadStatus::Read, working);
+        let changed = reader.answer(&sessions, &worktrees, Some(held));
+        assert!(changed.read_serial > held && changed.rows.is_some());
+
+        let held = changed.read_serial;
+        let gone = reader.answer(&[], &worktrees, Some(held));
+        assert!(gone.read_serial > held);
+        assert_eq!(gone.rows, Some(vec![]));
+
+        let held = gone.read_serial;
+        reader.take(ReadStatus::TimedOut, vec![]);
+        assert!(reader.answer(&[], &worktrees, Some(held)).read_serial > held);
     }
 
     /// A repository whose Git folder records three linked worktrees: one under it, one elsewhere that

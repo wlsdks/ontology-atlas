@@ -85,11 +85,13 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
     // What each Claude Code session says of itself, as the session-list read returns it.
     let sessions: unknown[] = [];
     target.__workStatusSessions = (next: unknown[]) => { sessions = next; };
+    let sessionsSaid = "";
+    let sessionsSerial = 0;
     target.isTauri = true;
     target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
     target.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
-      invoke(command: string, args: { worktreeId?: string; on?: boolean; sessionPids?: number[] } = {}) {
+      invoke(command: string, args: { worktreeId?: string; on?: boolean; sessionPids?: number[]; readSerial?: number | null } = {}) {
         calls.sent.push(JSON.stringify(args ?? {}));
         const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
         if (command === "pick_source_directory") return answer("/Users/probe/repo");
@@ -105,7 +107,13 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
           calls.asks += 1;
           // Names off: Rust keeps none, so no answer carries one.
           const listed = structuredClone(sessions).map((each) => (calls.namesOn === false ? { ...(each as Row), name: undefined } : each));
-          return answer({ status: state.sessionStatus, rows: listed });
+          // Rust raises the serial when what it says changes, and leaves the rows out for the serial the page holds.
+          const said = JSON.stringify({ status: state.sessionStatus, rows: listed });
+          if (said !== sessionsSaid) {
+            sessionsSaid = said;
+            sessionsSerial += 1;
+          }
+          return answer(args.readSerial === sessionsSerial ? { status: state.sessionStatus, readSerial: sessionsSerial } : { status: state.sessionStatus, readSerial: sessionsSerial, rows: listed });
         }
         if (command === "work_status_set_agent_sessions_read") {
           if (!args.on) calls.forgets += 1;
