@@ -18,8 +18,8 @@ use std::cell::Cell;
 use std::collections::HashMap;
 
 use map_layout::wire::{
-    answer, decode_reply, decode_request, encode_reply, encode_request, seeded_answer, Outcome,
-    Reply, ReplyCluster, ReplyItem, Request, WireError, MAX_ROUNDS,
+    answer, decode_reply, decode_request, encode_reply, encode_request, request_key, seeded_answer,
+    Outcome, Reply, ReplyCluster, ReplyItem, Request, WireError, MAX_ROUNDS,
 };
 use map_layout::{
     layout_flat_graph, AreaPx, Bounds, Capability, CapabilityDependency, DialModel, Domain,
@@ -430,6 +430,22 @@ fn every_malformed_reply_is_refused_for_its_reason() {
             other => panic!("{}: {other:?}", case["name"]),
         }
     }
+}
+
+#[test]
+fn two_requests_that_differ_only_in_number_differ_only_in_bytes_1_to_4_and_share_a_key() {
+    let mut request = request_of(&table()["requests"][1]["request"]);
+    let first = encode_request(&request);
+    request.number = request.number.wrapping_add(0x0101_0101);
+    let second = encode_request(&request);
+    assert_eq!(first.len(), second.len());
+    let differing: Vec<usize> = (0..first.len())
+        .filter(|&k| first[k] != second[k])
+        .collect();
+    assert_eq!(differing, vec![1, 2, 3, 4]);
+    assert_eq!(request_key(&first), request_key(&second));
+    request.tokens.cap_spacing += 1.0;
+    assert_ne!(request_key(&first), request_key(&encode_request(&request)));
 }
 
 #[test]

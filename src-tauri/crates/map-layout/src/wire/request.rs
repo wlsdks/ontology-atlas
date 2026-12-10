@@ -55,6 +55,16 @@ fn tokens_in_order(t: &LayoutTokens) -> [f64; 16] {
     ]
 }
 
+/// Bytes 0 to 4: the version and the request number, the only bytes a newer request for the same
+/// picture changes.
+const KEY_FROM: usize = 5;
+
+/// What decides a request's picture: its bytes after the version and number. Two requests with
+/// equal keys get the same layout, so a kept reply can answer the second. O(1).
+pub fn request_key(request_bytes: &[u8]) -> &[u8] {
+    request_bytes.get(KEY_FROM..).unwrap_or_default()
+}
+
 /// Writes a request; ids are numbered in the order first written. O(bytes + map entries · log).
 pub fn encode_request(request: &Request) -> Vec<u8> {
     let mut head = Writer::default();

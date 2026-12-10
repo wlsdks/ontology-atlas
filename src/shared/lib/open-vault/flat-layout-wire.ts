@@ -114,6 +114,17 @@ export interface FlatLayoutReply {
   orphanIds: string[];
 }
 
+/** Bytes 0 to 4: the version and the request number, the only bytes a newer request for the same picture changes. */
+const KEY_FROM = 5;
+
+/**
+ * What decides a request's picture: its bytes after the version and number. Two requests with equal keys get the
+ * same layout, so a kept reply can answer the second. A view of the bytes, not a copy. O(1).
+ */
+export function flatLayoutRequestKey(bytes: Uint8Array): Uint8Array {
+  return bytes.subarray(KEY_FROM);
+}
+
 /** UTF-16 code-unit order, the order Rust writes map entries in (`by_id`). */
 function sortedEntries<V>(map: ReadonlyMap<string, V>): [string, V][] {
   return [...map].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
