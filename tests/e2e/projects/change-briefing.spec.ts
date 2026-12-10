@@ -63,7 +63,7 @@ test('navigates calendar periods and applies an inclusive custom interval', asyn
   })).toEqual([new Date('2024-02-29T00:00:00').getTime() / 1000, new Date('2024-03-01T00:00:00').getTime() / 1000]);
 });
 
-for (const mode of ['partial', 'empty', 'stale', 'no-history', 'ungranted'] as const) {
+for (const mode of ['partial', 'empty', 'stale', 'no-history'] as const) {
   test(`preserves date recovery for ${mode} source evidence`, async ({ page }) => {
     await enter(page);
     await setBriefingMode(page, mode);
@@ -72,9 +72,26 @@ for (const mode of ['partial', 'empty', 'stale', 'no-history', 'ungranted'] as c
     else await expect(page.getByTestId('briefing-status')).toBeVisible();
     await expect(page.getByTestId('briefing-range')).toBeVisible();
     await capture(page, mode);
-    if (mode === 'stale' || mode === 'ungranted') await expect(page.getByTestId('briefing-ready')).toHaveCount(0);
+    if (mode === 'stale') await expect(page.getByTestId('briefing-ready')).toHaveCount(0);
   });
 }
+
+test('recovers an ungranted repository in one press of its named folder', async ({ page }) => {
+  await enter(page);
+  await page.getByTestId('change-back-to-summary').click();
+  await setBriefingMode(page, 'ungranted');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const stage = page.getByTestId('briefing-stage');
+  await expect(stage).toHaveAttribute('data-briefing-state', 'ungranted');
+  await expect(stage.getByTestId('preview-stage')).toHaveAttribute('data-specimen', 'merge');
+  await expect(stage).toContainText('/source/storefront');
+  await expect(page.getByTestId('briefing-range')).toHaveCount(0);
+  await capture(page, 'ungranted');
+  await setBriefingMode(page, 'ready');
+  await stage.getByRole('button', { name: 'Choose storefront', exact: true }).click();
+  await expect(page.getByTestId('briefing-stage')).toHaveCount(0);
+  await expect(page.getByTestId('briefing-range')).toBeVisible();
+});
 
 for (const mode of ['binary', 'truncated', 'revert', 'patch-error'] as const) {
   test(`keeps surrounding evidence when the file comparison is ${mode}`, async ({ page }) => {
@@ -168,8 +185,9 @@ test('draws the prerendered stage settled as soon as reduced motion is known', a
   await page.goto('/en/changes/?guides=off');
   const faintestMarkOpacity = await page.waitForFunction(() => {
     const stage = document.querySelector('[data-testid="briefing-stage"][data-reduced-motion="true"]');
-    if (!stage) return null;
-    const marks = [stage, ...stage.querySelectorAll('[data-feature-stage-art] svg circle')];
+    const plate = stage?.querySelector('[data-testid="preview-stage"][data-resting="true"] figure[data-preview-run="still"]');
+    if (!stage || !plate) return null;
+    const marks = [stage, plate];
     return { value: Math.min(...marks.map(mark => Number(getComputedStyle(mark).opacity))) };
   }, undefined, { polling: 'raf' });
   expect((await faintestMarkOpacity.jsonValue())?.value).toBe(1);
@@ -253,7 +271,7 @@ test('starts from a cold native launch and reads source history without opening 
   await page.getByRole('link', { name: new RegExp(`^${en.navRail.changes}`) }).click();
   await expect(page.locator('[data-tabbar=primary]')).toHaveCount(0);
   await expect(page).toHaveURL(/\/changes/);
-  await page.getByRole('button', { name: 'Choose Git repository', exact: true }).click();
+  await page.getByRole('button', { name: en.gitBriefing.connectRepository, exact: true }).click();
   await openOriginals(page);
   await page.getByTestId('briefing-source-browser').click();
   await expect(page.getByTestId('briefing-ready')).toBeVisible();

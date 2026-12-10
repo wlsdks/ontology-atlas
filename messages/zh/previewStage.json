@@ -1,0 +1,57 @@
+{
+  "sample": "示例",
+  "plateLabel": "连接后此页面显示内容的示例",
+  "harness": {
+    "lanes": {
+      "context": {
+        "title": "上下文",
+        "caption": "智能体读取的内容"
+      },
+      "guardrails": {
+        "title": "护栏",
+        "caption": "运行前拦下的内容"
+      },
+      "verification": {
+        "title": "验证",
+        "caption": "运行后检查的内容"
+      }
+    },
+    "kinds": {
+      "guide": "指南",
+      "rule": "规则",
+      "skill": "技能",
+      "permissions": "权限规则",
+      "blockHook": "拦截钩子",
+      "gitHook": "Git 钩子",
+      "ci": "CI",
+      "script": "脚本"
+    }
+  },
+  "merge": {
+    "count": "已合并的变更 · 今天",
+    "concepts": {
+      "payment": {
+        "name": "支付批准",
+        "domain": "订单"
+      },
+      "stock": {
+        "name": "库存同步",
+        "domain": "目录"
+      },
+      "coupon": {
+        "name": "优惠券应用",
+        "domain": "订单"
+      },
+      "offMap": {
+        "name": "地图之外",
+        "domain": "没有概念的代码"
+      }
+    },
+    "touched": "{domain} · {count} 次"
+  },
+  "workshop": {
+    "working": "工作中 · {minutes} 分钟",
+    "waiting": "等待输入 · {minutes} 分钟",
+    "done": "已结束 · {hours} 小时前"
+  }
+}

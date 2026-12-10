@@ -33,7 +33,13 @@ export interface SceneNode {
   hub: boolean;
   /** A vacant place the folder grows into, drawn dashed. */
   ghost: boolean;
+  /** Where its name stands: under the mark unless a relation leaves that way. */
+  labelSide?: LabelSide;
+  /** The step its name fades in on; unset, two steps after the mark. */
+  labelAt?: number;
 }
+
+export type LabelSide = 'below' | 'above' | 'right' | 'left';
 
 export type SceneEdgeTier = 'main' | 'tree' | 'relation' | 'ghost';
 
@@ -104,6 +110,12 @@ export interface ScenePicture {
   tour: string[];
   /** The step the picture is whole on; the ambient loop starts there. */
   end: number;
+  /**
+   * Set on a first-run example: its light walks `tour` from this step as a plain path, one
+   * relation per `--motion-slow`, with no ring at a stop and no swell of the hub after. Unset, the
+   * reading light walks from `end`.
+   */
+  pathAt?: number;
   /**
    * `each`: every mark and relation arrives on its own step, rising out of its parent. `ring`: a
    * large picture arrives a few steps at a time, every mark sharing its step faded in together,
@@ -212,7 +224,7 @@ export function markScale(width: number, height: number): number {
   return Math.min(MAX_MARK_SCALE, Math.max(1, Math.min(width, height) / BASE_SIDE_PX));
 }
 
-function half(shape: SceneShape, scale: number, hub: boolean) {
+export function half(shape: SceneShape, scale: number, hub: boolean) {
   const base = HALF[shape];
   const grow = scale * (hub ? HUB_SCALE : 1);
   return { halfWidth: base.halfWidth * grow, halfHeight: base.halfHeight * grow };
@@ -366,12 +378,15 @@ function node(placed: Placed, scale: number, at: number, from: { x: number; y: n
 const LIFTED_LANDING_STEPS = 3;
 
 /** The step a relation between two concepts may start drawing on: once both are in place. */
-function relationAt(one: SceneNode, other: SceneNode): number {
+export function relationAt(one: SceneNode, other: SceneNode): number {
   return Math.max(...[one, other].map((mark) => mark.at + (mark.travel ? LIFTED_LANDING_STEPS : 0)));
 }
 
+/** The light's glow radius at the door's base size; its core is 2 px. */
+export const LIGHT_GLOW_PX = 8;
+
 /** A relation draws over this many steps (`--motion-slow`); the light waits for the last. */
-const RELATION_DRAW_STEPS = 3;
+export const RELATION_DRAW_STEPS = 3;
 
 function treeEdges(placed: readonly Placed[], nodes: ReadonlyMap<string, SceneNode>): SceneEdge[] {
   return placed
@@ -572,67 +587,6 @@ function rowAnchor(panel: ScenePanel, row: SceneRow): { x: number; y: number } {
   return { x: panel.x + panel.width - PANEL_GEOMETRY.endRoomPx, y: row.y };
 }
 
-export interface ExampleNames {
-  project: string;
-  domains: readonly string[];
-}
-
-/** Capabilities per example domain, and elements per capability: a shop of 5 domains, 12 capabilities, 18 elements. */
-const EXAMPLE_SHAPE: readonly (readonly number[])[] = [[2, 1, 2], [1, 2], [2, 1, 1], [2, 1], [1, 2]];
-
-/**
- * How files become a map, built in front of the person: the project, then its domains one after
- * another, their capabilities, and the elements last, each rising out of its parent along the
- * relation that draws with it.
- */
-export function exampleScene(names: ExampleNames, width: number, height: number): ScenePicture {
-  const scale = markScale(width, height);
-  const root: SceneTree = {
-    id: 'hub',
-    shape: 'project',
-    label: names.project,
-    children: EXAMPLE_SHAPE.map((capabilities, domainIndex) => ({
-      id: `d${domainIndex}`,
-      shape: 'domain',
-      label: names.domains[domainIndex] ?? null,
-      children: capabilities.map((elements, capabilityIndex) => ({
-        id: `d${domainIndex}c${capabilityIndex}`,
-        shape: 'capability',
-        children: Array.from({ length: elements }, (_, elementIndex) => ({ id: `d${domainIndex}c${capabilityIndex}e${elementIndex}`, shape: 'element' }) as SceneTree),
-      })),
-    })),
-  };
-  const frame = fillFrame(0, 0, width, height, EDGE_ROOM_PX * scale);
-  const placed = layoutSceneTree(root, frame, [0.4, 0.72, 0.98], -Math.PI / 2 + 0.35);
-  const byDepth = [0, 0, 0, 0];
-  const counts = [1, 0, 0, 0];
-  for (const place of placed) if (place.depth > 0) counts[place.depth] += 1;
-  /* Each ring starts once the ring inside it has begun to land, and staggers over its own span. */
-  const ringStart = [0, 2, 7, 12];
-  const ringSpan = [0, 4, 5, 6];
-  const nodes = new Map<string, SceneNode>();
-  for (const place of placed) {
-    const order = byDepth[place.depth]++;
-    const at = ringStart[place.depth] + (counts[place.depth] > 1 ? (ringSpan[place.depth] * order) / (counts[place.depth] - 1) : 0);
-    const parent = place.parent ? nodes.get(place.parent)! : null;
-    nodes.set(place.tree.id, node(place, scale, at, parent));
-  }
-  return {
-    width,
-    height,
-    scale,
-    nodes: [...nodes.values()],
-    edges: treeEdges(placed, nodes),
-    rows: [],
-    leads: [],
-    panel: null,
-    tour: ['d1', 'hub', 'd2', 'd2c0', 'd2c0e0'],
-    end: 20,
-    arrival: 'each',
-    islands: null,
-  };
-}
-
 /**
  * Above this many marks a picture arrives ring by ring (`SceneArrival`), and a folder's islands
  * bloom band by band: one running animation per mark costs frames past it.
@@ -797,6 +751,8 @@ export interface SceneBox {
 /** A name's box starts this far below its mark's outline, and pads its text this much each side. */
 export const LABEL_GAP_PX = 3;
 export const LABEL_PAD_PX = 4;
+/** A hub's name beside it stands further off: its relations leave its corners, close beside the name. */
+const HUB_SIDE_GAP_PX = 8;
 /** The hub's name, a domain's or unit's, and every other: each on its own step of the text ramp. */
 export type LabelStep = 'hub' | 'major' | 'minor';
 /** Each step's size and line height in px (`text-body-lg`, `text-body`, `text-label`). */
@@ -814,15 +770,85 @@ export function labelStep(node: Pick<SceneNode, 'hub' | 'shape'>): LabelStep {
   return node.shape === 'domain' || node.shape === 'unit' ? 'major' : 'minor';
 }
 
-/** The box a mark's name covers, as the renderer sets it: centred under the mark. */
+/** The width a name is set in at its step, padding included. */
+export function labelWidth(node: Pick<SceneNode, 'hub' | 'shape' | 'label'>): number {
+  const { fontPx } = LABEL_TYPE[labelStep(node)];
+  let textPx = 0;
+  for (const character of node.label ?? '') textPx += (isWideCharacter(character) ? LABEL_WIDE_EM : LABEL_NARROW_EM) * fontPx;
+  return textPx + LABEL_PAD_PX * 2;
+}
+
+/** The box a mark's name covers, as the renderer sets it: centred under or over the mark, or beside it. */
 export function labelBox(node: SceneNode): SceneBox | null {
   if (!node.label) return null;
-  const { fontPx, linePx } = LABEL_TYPE[labelStep(node)];
-  let textPx = 0;
-  for (const character of node.label) textPx += (isWideCharacter(character) ? LABEL_WIDE_EM : LABEL_NARROW_EM) * fontPx;
-  const half = textPx / 2 + LABEL_PAD_PX;
-  const top = node.y + node.halfHeight + LABEL_GAP_PX;
-  return { left: node.x - half, right: node.x + half, top, bottom: top + linePx };
+  const { linePx } = LABEL_TYPE[labelStep(node)];
+  const width = labelWidth(node);
+  if (node.labelSide === 'right' || node.labelSide === 'left') {
+    const gap = node.hub ? HUB_SIDE_GAP_PX : LABEL_GAP_PX;
+    const left = node.labelSide === 'right' ? node.x + node.halfWidth + gap : node.x - node.halfWidth - gap - width;
+    return { left, right: left + width, top: node.y - linePx / 2, bottom: node.y + linePx / 2 };
+  }
+  const top = node.labelSide === 'above' ? node.y - node.halfHeight - LABEL_GAP_PX - linePx : node.y + node.halfHeight + LABEL_GAP_PX;
+  return { left: node.x - width / 2, right: node.x + width / 2, top, bottom: top + linePx };
+}
+
+/** A name fades in this many steps after its mark sets out, unless a mark is still passing it. */
+const NAME_DELAY_STEPS = 2;
+/** Steps a mark takes to land: rising out of its parent (`--motion-slow`), or travelling (`--motion-expressive`). */
+export const RISE_STEPS = 3;
+export const TRAVEL_STEPS = 5;
+/** How far past its place `--motion-ease-place` carries a mark, as a share of its way. */
+const OVERSHOOT_SHARE = 0.1;
+
+/** The box a mark sweeps on its way in: from its source at 0.4 of its size to its place, and a little past it. */
+function sweptBox(node: SceneNode): SceneBox {
+  const reach = Math.hypot(node.fromX, node.fromY) * OVERSHOOT_SHARE;
+  const start = { x: node.x + node.fromX, y: node.y + node.fromY, halfWidth: node.halfWidth * 0.4, halfHeight: node.halfHeight * 0.4 };
+  return {
+    left: Math.min(start.x - start.halfWidth, node.x - node.halfWidth - reach),
+    right: Math.max(start.x + start.halfWidth, node.x + node.halfWidth + reach),
+    top: Math.min(start.y - start.halfHeight, node.y - node.halfHeight - reach),
+    bottom: Math.max(start.y + start.halfHeight, node.y + node.halfHeight + reach),
+  };
+}
+
+/**
+ * The marks with each name's step set: two after its mark sets out, or once every mark whose way in
+ * crosses the name has landed, its own included, so nothing moves under a name already showing. O(n²).
+ */
+export function withNameSteps(nodes: readonly SceneNode[]): SceneNode[] {
+  const swept = nodes.map((node) => ({ box: sweptBox(node), landed: node.at + (node.travel ? TRAVEL_STEPS : RISE_STEPS) }));
+  return nodes.map((node) => {
+    const name = labelBox(node);
+    if (!name) return node;
+    let at = node.at + NAME_DELAY_STEPS;
+    for (const way of swept) if (boxesOverlap(way.box, name)) at = Math.max(at, way.landed);
+    return { ...node, labelAt: at };
+  });
+}
+
+/**
+ * The marks whose names a relation runs under: only these are set on the stage's surface, so a
+ * name no line reaches shows no plate against the hub's halo. O(n · e).
+ */
+export function namesOverRelations(picture: Pick<ScenePicture, 'nodes' | 'edges'>): Set<string> {
+  const byId = new Map(picture.nodes.map((node) => [node.id, node]));
+  const segments = picture.edges.flatMap((edge) => {
+    const from = byId.get(edge.from);
+    const to = byId.get(edge.to);
+    return from && to ? [segmentBetween(from, to)] : [];
+  });
+  const covered = new Set<string>();
+  for (const node of picture.nodes) {
+    const box = labelBox(node);
+    if (!box) continue;
+    const crossed = segments.some((segment) => {
+      const radians = (segment.angleDeg * Math.PI) / 180;
+      return segmentCrossesBox(segment.x, segment.y, Math.cos(radians), Math.sin(radians), segment.length, box);
+    });
+    if (crossed) covered.add(node.id);
+  }
+  return covered;
 }
 
 export function markBox(node: SceneNode): SceneBox {
@@ -837,16 +863,28 @@ export function boxesOverlap(one: SceneBox, other: SceneBox): boolean {
 const PLACEHOLDER_MAX_DOTS = 159;
 const PLACEHOLDER_UNKNOWN_DOTS = 24;
 
+/** FNV-1a over a folder's path: one folder always turns its spiral the same way, two folders differently. O(length). */
+function pathSeed(path: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < path.length; index += 1) hash = Math.imul(hash ^ path.charCodeAt(index), 0x01000193) >>> 0;
+  return hash;
+}
+
 /**
  * A folder read before the door kept pictures: as many unknown concepts as it last counted,
- * gathered round a hub, with no relations drawn because none are known.
+ * gathered round a hub, with no relations drawn because none are known. `folderPath` seeds where
+ * the spiral starts and which way it winds, so two unread folders never draw the same picture;
+ * without one it starts at zero and winds clockwise.
  */
-export function placeholderScene(conceptCount: number | null, width: number, height: number): ScenePicture {
+export function placeholderScene(conceptCount: number | null, width: number, height: number, folderPath: string | null = null): ScenePicture {
   const scale = markScale(width, height);
   const dots = Math.min(PLACEHOLDER_MAX_DOTS, Math.max(0, conceptCount ?? PLACEHOLDER_UNKNOWN_DOTS));
   const count = dots + 1;
   const frame = fillFrame(0, 0, width, height, EDGE_ROOM_PX * scale);
-  const golden = Math.PI * (3 - Math.sqrt(5));
+  const seed = folderPath ? pathSeed(folderPath) : 0;
+  const start = ((seed % 3600) / 3600) * 2 * Math.PI;
+  const winding = seed & 0x8000 ? -1 : 1;
+  const golden = winding * Math.PI * (3 - Math.sqrt(5));
   const hub: SceneNode = {
     id: 'hub', shape: 'project', x: frame.cx, y: frame.cy, ...half('project', scale, true), label: null,
     at: 0, fromX: 0, fromY: 0, travel: false, hub: true, ghost: false,
@@ -856,7 +894,7 @@ export function placeholderScene(conceptCount: number | null, width: number, hei
   const eachArrives = count <= EACH_ARRIVAL_MAX_MARKS;
   for (let index = 1; index < count; index += 1) {
     const radius = 0.18 + 0.8 * Math.sqrt(index / count);
-    const angle = index * golden;
+    const angle = start + index * golden;
     const x = frame.cx + Math.cos(angle) * frame.rx * radius;
     const y = frame.cy + Math.sin(angle) * frame.ry * radius;
     nodes.push({
@@ -956,7 +994,7 @@ export function codeScene(width: number, height: number): ScenePicture {
   /* Built from the leaves up, so a relation draws when its parent arrives, from the parent's end. */
   const edges = treeEdges(placed, nodes);
   const end = Math.max(Math.max(arrival.get('hub') ?? 0, rowById.get('atlas')!.at) + 3, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: ['domain-checkout', 'hub', 'domain-refunds', 'capability-refund', 'element-refund.ts'], end, arrival: 'each', islands: null };
+  return { width, height, scale, nodes: withNameSteps([...nodes.values()]), edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: [], end, arrival: 'each', islands: null };
 }
 
 export interface OrganizationNames {
@@ -1063,7 +1101,7 @@ export function organizationScene(previewRows: readonly PanelRowInput[], names: 
   const relations: SceneEdge[] = ORGANIZATION_RELATIONS.map(([from, to]) => ({ from, to, at: relationAt(nodes.get(from)!, nodes.get(to)!), tier: 'relation' }));
   const edges = [...treeEdges(placed, nodes).map((edge) => ({ ...edge, tier: edge.from === 'customer' ? 'main' : 'tree' }) satisfies SceneEdge), ...relations];
   const end = Math.max(Math.max(...[...nodes.values()].map((mark) => mark.at)) + 4, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: ['ship', 'customer', 'operations', 'clerk', 'intake'], end, arrival: 'each', islands: null };
+  return { width, height, scale, nodes: withNameSteps([...nodes.values()]), edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: [], end, arrival: 'each', islands: null };
 }
 
 /** What an empty folder's starter writes, in the language its files are written in (`templates/starter-vault`). */
@@ -1157,5 +1195,5 @@ export function emptyScene(previewRows: readonly PanelRowInput[], width: number,
   }
   const edges = treeEdges(placed, nodes);
   const end = Math.max(Math.max(EMPTY_VACANT_FIRST_STEP + ghostOrder * 0.45, ...specs.map((spec) => spec.at)) + 4, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: leads.length > 0 ? ['project', 'domain', 'capability', 'element'] : [], end, arrival: 'each', islands: null };
+  return { width, height, scale, nodes: withNameSteps([...nodes.values()]), edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: [], end, arrival: 'each', islands: null };
 }

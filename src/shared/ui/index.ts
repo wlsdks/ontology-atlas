@@ -20,6 +20,7 @@ export { ToastProvider, useToast, useToastAnchor } from './toast/toast';
 export { EmptyState } from './status/empty-state';
 export { FeatureStage, FeatureStagePulse, type FeatureStageMotion } from './status/feature-stage';
 export { WaitStage } from './status/wait-stage';
+export { PreviewStage, PREVIEW_STAGE_LINK_CLASS } from './status/preview-stage/PreviewStage';
 export { Select } from './fields/select';
 export { InlineEditable } from './fields/inline-editable';
 /* A new primitive ships with consumers and a gate: `docs/DECISIONS.md`, two dead primitives. */

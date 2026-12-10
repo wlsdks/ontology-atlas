@@ -1,0 +1,57 @@
+{
+  "sample": "예시",
+  "plateLabel": "연결하면 보이는 화면의 예시",
+  "harness": {
+    "lanes": {
+      "context": {
+        "title": "컨텍스트",
+        "caption": "에이전트가 읽는 것"
+      },
+      "guardrails": {
+        "title": "가드레일",
+        "caption": "실행 전에 막는 것"
+      },
+      "verification": {
+        "title": "검증",
+        "caption": "실행 뒤에 검사하는 것"
+      }
+    },
+    "kinds": {
+      "guide": "지침",
+      "rule": "규칙",
+      "skill": "스킬",
+      "permissions": "권한 규칙",
+      "blockHook": "차단 훅",
+      "gitHook": "Git 훅",
+      "ci": "CI",
+      "script": "스크립트"
+    }
+  },
+  "merge": {
+    "count": "머지된 변경 · 오늘",
+    "concepts": {
+      "payment": {
+        "name": "결제 승인",
+        "domain": "주문"
+      },
+      "stock": {
+        "name": "재고 동기화",
+        "domain": "카탈로그"
+      },
+      "coupon": {
+        "name": "쿠폰 적용",
+        "domain": "주문"
+      },
+      "offMap": {
+        "name": "지도 밖",
+        "domain": "개념이 없는 코드"
+      }
+    },
+    "touched": "{domain} · {count}건"
+  },
+  "workshop": {
+    "working": "작업 중 · {minutes}분",
+    "waiting": "입력 기다림 · {minutes}분",
+    "done": "끝남 · {hours}시간 전"
+  }
+}

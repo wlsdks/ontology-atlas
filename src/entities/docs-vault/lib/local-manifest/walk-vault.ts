@@ -1,3 +1,7 @@
+import { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
+
+export { VAULT_SOURCES_DIR };
+
 export interface WalkEntry {
   handle: FileSystemFileHandle;
   relativePath: string;
@@ -6,12 +10,6 @@ export interface WalkEntry {
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i;
 
-/**
- * Top-level raw-source folder: listed by name, format, size and mtime, never read. Mirrored in
- * `vault::walk` (`vault-walk-rules.contract.test.ts`); if the walks diverge the fingerprint counts
- * a different file set.
- */
-export const VAULT_SOURCES_DIR = 'sources';
 
 export function isVaultSourcePath(relativePath: string): boolean {
   return relativePath.startsWith(`${VAULT_SOURCES_DIR}/`);

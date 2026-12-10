@@ -24,7 +24,11 @@ with its name, the file-change pulse and the load each room carries.
 Work status reads the repository the open folder lives in. Without an open
 folder, or to read another repository, **Choose repository folder** grants a
 read of the chosen folder for this launch, the same grant Changes uses. Nothing
-in the repository is written.
+in the repository is written. Before a folder is chosen, and when the recorded
+one is not granted, the page is the shared preview stage (`PreviewStage`,
+`specimen="workshop"`): a plate labelled Sample shows three worktrees, their
+state and the files each agent is changing, then the one action; for an
+ungranted folder it names that folder and choosing it reads again at once.
 
 ## What it reads
 

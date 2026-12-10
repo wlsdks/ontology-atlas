@@ -220,6 +220,10 @@
   "previewOverview": "分批发送后，再发送最多 {bytes} 字节的所选段落来生成总摘要。",
   "previewDetails": "请求详情",
   "previewCancel": "取消",
-  "startTitle": "查看改了什么",
-  "startBody": "打开本地 Git 仓库，即可看到已合并的变更，按类归组并计数。"
+  "startTitle": "按概念查看已合并的变更",
+  "startBody": "连接 Git 仓库后，可以看到何时合并了什么，以及它触及地图上的哪些概念。",
+  "startUngrantedBody": "在这台 Mac 上选择一次 {name} 文件夹，之后每次打开都会直接绘制。",
+  "chooseNamed": "选择 {name}",
+  "connectRepository": "连接 Git 仓库",
+  "connectOtherRepository": "连接其他仓库"
 }

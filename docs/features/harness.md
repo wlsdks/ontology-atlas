@@ -26,9 +26,10 @@ rewritten in place to `?view=overview`, so an old link and the tab a person pres
 installed app's read-only harness commands can read, so the app arrives on Setup. An address that names a view always wins; `?role=` or `?stage=` with no
 `?view=` opens Architecture, the only view with either.
 
-Without a reading, Setup is one centred stage (`HarnessUnreadStage`): a repository card forking to
-the three sections (Context, Guardrails, Verification), then the reason in one sentence and the one
-way forward. A folder with no connected
+Without a reading, Setup is one centred stage (`HarnessUnreadStage` over the shared `PreviewStage`,
+`specimen="harness"`): a plate labelled Sample lists a sample folder's harness files as a directory
+walk returns them, then sorts them into the three sections (Context, Guardrails, Verification), then
+the reason in one sentence and the one way forward. A folder with no connected
 repository still arrives on Setup, and the stage connects it in place (`HarnessConnectSource`): it
 names the Git repository that holds the opened folder and connects it in one press, with "Choose
 another folder" beside it; with no such repository the one button opens the folder picker. The
@@ -37,7 +38,8 @@ tab. A failed measurement or write says so on the stage and keeps both buttons. 
 records no project, or a binding this stage cannot make, links to Projects. A recorded code
 folder the app may not read yet (`source-root-not-granted`, as after copying or moving the
 ontology folder) gets the same stage (`HarnessGrantSource`, `data-harness-unread="not-granted"`):
-it names the path and offers choosing that folder, whose picker grants the read, then reads again;
+it names the folder and its path above the title and offers choosing that folder, whose picker
+grants the read, then reads again;
 a pick of another folder names the one this ontology folder reads, with Projects beside it. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
