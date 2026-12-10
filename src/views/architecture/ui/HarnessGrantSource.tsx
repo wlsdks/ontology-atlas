@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { FolderCode } from 'lucide-react';
 
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
-import { Button } from '@/shared/ui';
+import { Button, PREVIEW_STAGE_LINK_CLASS } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -51,13 +51,14 @@ export function HarnessGrantSource({ sourceRoot, lastPick, onPicked }: {
 
   return <HarnessUnreadStage
     reason="not-granted"
-    title={t('grantTitle')}
-    body={<span className="break-words" data-testid="harness-grant-path" data-source-root={sourceRoot}>{t('grantBody', { path: sourceRoot })}</span>}
+    folder={{ name, path: sourceRoot, testId: 'harness-grant-path' }}
+    body={t('grantBody', { name })}
     note={note}
     action={<Button variant="primary" size="lg" className="atlas-touch-floor atlas-touch-floor-wide" disabled={choosing}
       data-testid="harness-grant-pick" onClick={() => void choose()}>
       <FolderCode size={ICON_SIZE.lg} aria-hidden />
       {t('grantAction', { name })}
     </Button>}
+    link={<Link to="/$locale/projects/" className={PREVIEW_STAGE_LINK_CLASS}>{t('connectOtherFolder')}</Link>}
   />;
 }

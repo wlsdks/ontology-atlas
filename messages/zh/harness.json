@@ -27,9 +27,8 @@
   "hookMissingHint": "配置指向了这个路径，但文件不存在。这既不会报错也不会拦截：你以为在起作用的防护其实悄悄缺失了。",
   "hookUnwired": "未接入",
   "hookApprovalGateHint": "Codex 会对每个钩子条目计算哈希，新增或有改动的条目在有人于 /hooks 中信任之前不会运行。这项批准不记录在任何文件里，所以无法读取。",
-  "noSource": "尚未连接仓库",
   "connectSourceAction": "连接源文件夹",
-  "noSourceBody": "为项目连接源文件夹后，该仓库的指令和检查就会显示在这里。",
+  "noSourceBody": "连接代码文件夹后，会找出智能体读取的文件、运行前拦下的内容和运行后检查的内容，并分开显示。",
   "noSourceNote": "连接了多个文件夹时，Atlas 不会替你判断指的是哪一个 Harness。",
   "connectFoundBody": "这个本体文件夹位于 {name} 仓库中。连接后，智能体在该仓库中读取的文件、钩子和检查会显示在这里。",
   "connectFoundAction": "连接 {name}",
@@ -39,8 +38,7 @@
   "connectFailed": "连接失败。请再按一次或选择其他文件夹。",
   "connectPickerTitle": "选择要读取 Harness 的代码文件夹",
   "failed": "无法读取",
-  "grantTitle": "暂时无法读取这个代码文件夹",
-  "grantBody": "这个本体文件夹连接到 {path}。选择该文件夹一次，Atlas 即可读取。",
+  "grantBody": "在这台 Mac 上选择一次 {name} 文件夹，就会找出其中的指南、规则、钩子和检查，并分为三个阶段显示。",
   "grantAction": "选择 {name}",
   "grantOtherFolder": "你选择的是 {picked}。这个本体文件夹读取的是 {path}。",
   "grantFailed": "未能选择文件夹。请再按一次。",
@@ -388,5 +386,7 @@
     "marksSplit": "{count} 个文件与副本不同",
     "marksEmpty": "{count} 个空文件",
     "absent": "无：{names}"
-  }
+  },
+  "stageTitle": "查看智能体经过的三个阶段",
+  "connectOtherFolder": "连接其他文件夹"
 }

@@ -1,48 +1,34 @@
-import { motion } from 'framer-motion';
 import { useTranslations } from 'use-intl';
 import { FolderGit2 } from 'lucide-react';
-import { MOTION, STAGGER } from '@/shared/motion';
-import { Button, FeatureStage, FeatureStagePulse, type FeatureStageMotion } from '@/shared/ui';
+
+import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import { Button, PREVIEW_STAGE_LINK_CLASS, PreviewStage } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-const HISTORY_X = 52;
-const BAR_X = 132;
-const COMMIT_YS = [64, 96, 128, 160, 192, 224, 256];
-const COMMIT_GROUP = [0, 0, 0, 0, 1, 1, 2];
-const BARS = [{ y: 112, width: 168 }, { y: 184, width: 84 }, { y: 248, width: 42 }];
-
-function DigestArtwork({ arriving, engaged, reduced }: FeatureStageMotion) {
-  const draw = reduced ? MOTION.fast : MOTION.choreography;
-  return <div className="relative aspect-square">
-    <svg viewBox="0 0 320 320" className="absolute inset-0 h-full w-full text-[color:var(--color-indigo-line-a32)]" fill="none">
-      <motion.path d={`M${HISTORY_X} 40v248`} stroke="currentColor" strokeWidth="2" initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={draw} />
-      <FeatureStagePulse d={`M${HISTORY_X} 40v248`} delay={MOTION.choreography.duration} engaged={engaged} reduced={reduced} />
-      {COMMIT_YS.map((y, index) => {
-        const bar = BARS[COMMIT_GROUP[index]];
-        return <motion.path key={`link-${y}`} d={`M${HISTORY_X + 6} ${y}C${HISTORY_X + 44} ${y} ${BAR_X - 40} ${bar.y} ${BAR_X - 8} ${bar.y}`} stroke="currentColor" strokeWidth="1" strokeOpacity="0.6"
-          initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }}
-          transition={reduced ? MOTION.fast : { ...MOTION.slow, delay: MOTION.base.duration + index * STAGGER }} />;
-      })}
-      {COMMIT_YS.map((y, index) => <motion.circle key={y} cx={HISTORY_X} cy={y} r="5" fill="var(--color-canvas)" stroke="currentColor" strokeWidth="2"
-        initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-        transition={reduced ? MOTION.fast : { ...MOTION.base, delay: index * STAGGER }} />)}
-      {BARS.map((bar, index) => <motion.rect key={bar.y} x={BAR_X} y={bar.y - 9} height="18" rx="3" width={bar.width}
-        fill={index === 0 ? 'var(--color-indigo-accent)' : 'var(--color-text-quaternary)'}
-        style={{ originX: 0 }}
-        initial={reduced ? false : { scaleX: 0 }} animate={{ scaleX: engaged && index === 0 ? 1.08 : 1 }}
-        transition={reduced ? MOTION.fast : arriving ? { ...MOTION.expressive, delay: MOTION.slow.duration + index * STAGGER * 2 } : MOTION.settle} />)}
-    </svg>
-  </div>;
-}
-
-export function BriefingRepositoryStage({ onChoose }: { onChoose: () => void }) {
+/**
+ * Merge history before it can read a repository: none is connected, or the connected one is not
+ * granted on this Mac. Choosing it in the picker grants it and the page reads it.
+ */
+export function BriefingRepositoryStage({ onChoose, ungrantedRoot, onChooseOther }: {
+  onChoose: () => void;
+  /** The repository this ontology folder reads, when this Mac has not granted it. */
+  ungrantedRoot?: string;
+  onChooseOther?: () => void;
+}) {
   const t = useTranslations('gitBriefing');
-  return <FeatureStage
-    data-testid="briefing-stage"
-    data-briefing-state="no-repository"
-    art={state => <DigestArtwork {...state} />}
-    title={t('startTitle')}
-    body={t('startBody')}
-    action={<Button size="lg" data-briefing-choose onClick={onChoose}><FolderGit2 size={ICON_SIZE.lg} aria-hidden />{t('chooseRepository')}</Button>}
-  />;
+  const reduced = usePrefersReducedMotion();
+  const name = ungrantedRoot?.split('/').filter(Boolean).at(-1);
+  return <div data-testid="briefing-stage" data-briefing-state={name ? 'ungranted' : 'no-repository'} data-reduced-motion={reduced} className="flex flex-1 flex-col">
+    <PreviewStage
+      specimen="merge"
+      folder={ungrantedRoot && name ? { name, path: ungrantedRoot } : undefined}
+      title={t('startTitle')}
+      body={name ? t('startUngrantedBody', { name }) : t('startBody')}
+      action={<Button size="lg" data-briefing-choose onClick={onChoose}>
+        <FolderGit2 size={ICON_SIZE.lg} aria-hidden />
+        {name ? t('chooseNamed', { name }) : t('connectRepository')}
+      </Button>}
+      link={name && onChooseOther ? <button type="button" className={PREVIEW_STAGE_LINK_CLASS} onClick={onChooseOther}>{t('connectOtherRepository')}</button> : undefined}
+    />
+  </div>;
 }

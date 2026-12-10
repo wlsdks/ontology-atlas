@@ -27,9 +27,8 @@
   "hookMissingHint": "The config names this path and the file is not there. Nothing errors and nothing is blocked.",
   "hookUnwired": "Not wired",
   "hookApprovalGateHint": "Codex hashes every hook entry and will not run a new or changed one until a person trusts it in /hooks. That approval lives in no file, so we cannot read it.",
-  "noSource": "No repository is connected",
   "connectSourceAction": "Connect source folder",
-  "noSourceBody": "Connect a source folder to a project and the files, hooks and checks an agent meets in that repository fill in here.",
+  "noSourceBody": "Connect a code folder to see the files an agent reads, what stops it before it runs, and what checks it after.",
   "noSourceNote": "When more than one folder is connected, Atlas does not pick which one to read.",
   "connectFoundBody": "This ontology folder sits inside the {name} repository. Connect it and the files, hooks and checks an agent meets there fill in here.",
   "connectFoundAction": "Connect {name}",
@@ -39,8 +38,7 @@
   "connectFailed": "Could not connect. Press again or choose another folder.",
   "connectPickerTitle": "Choose the code folder to read the harness from",
   "failed": "Could not read it",
-  "grantTitle": "Atlas can't read this code folder yet",
-  "grantBody": "This ontology folder is connected to {path}. Choose that folder once and Atlas can read it.",
+  "grantBody": "Choose {name} once on this Mac to sort its guides, rules, hooks and checks into the three stages.",
   "grantAction": "Choose {name}",
   "grantOtherFolder": "You chose {picked}. This ontology folder reads {path}.",
   "grantFailed": "The folder could not be chosen. Press again.",
@@ -388,5 +386,7 @@
     "marksSplit": "{count, plural, one {# differs from its copy} other {# differ from their copies}}",
     "marksEmpty": "{count, plural, one {# empty file} other {# empty files}}",
     "absent": "None: {names}"
-  }
+  },
+  "stageTitle": "See the three stages an agent passes",
+  "connectOtherFolder": "Connect another folder"
 }

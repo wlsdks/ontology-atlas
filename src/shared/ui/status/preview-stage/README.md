@@ -1,0 +1,61 @@
+# Preview stage
+
+The stage a screen shows while it has nothing to read yet: a plate labelled
+Sample drawing what the screen shows once connected, on sample data, then the
+words and the one way in. Merge history, Harness and Workshop use it.
+
+## Use
+
+One call from the host, inside a parent that wears `PAGE_STAGE_FILL`:
+
+```tsx
+<PreviewStage
+  specimen="merge"
+  folder={{ name: 'storefront', path: '/source/storefront' }}
+  title={t('startTitle')}
+  body={t('startUngrantedBody', { name: 'storefront' })}
+  action={<Button size="lg" onClick={choose}>{t('chooseNamed', { name: 'storefront' })}</Button>}
+  link={<button type="button" className={PREVIEW_STAGE_LINK_CLASS} onClick={chooseOther}>{t('connectOtherRepository')}</button>}
+/>
+```
+
+`folder` names a code folder the screen knows but cannot read yet; leave it
+out when there is none. Markers: `data-testid="preview-stage"`,
+`data-specimen`, `data-resting`, `data-reduced-motion`.
+
+## Parts
+
+| File | Job |
+|---|---|
+| `PreviewStage.tsx` | The stage: plate, words, action; runs, rests and replays |
+| `preview-clock.ts` | The motion ramp in ms, the two house springs, run timing (pure) |
+| `use-run-clock.ts` | A count that ticks at landing times by timer, never per frame |
+| `specimens/*-specimen.ts` | Each plate's sample data and choreography (pure, tested) |
+| `specimens/*Specimen.tsx` | Each plate drawn from its scene |
+| `specimens/registry.ts` | Specimen name to component and timeline |
+| `app/styles/motion-preview-stage.css` | Layout, keyframes, reduced-motion equivalents |
+
+## Timing
+
+Three beats inside `PREVIEW_BUDGET_MS` (2.5 s): arrive, assemble, rest. Every
+delay is a sum of `--motion-*` steps and `STAGGER`; every curve is
+`--motion-ease`, `--motion-ease-exit` for a leave, or a `SPRING` through
+`springEasing()`. The arrival waits out the pane's `--motion-base` crossfade.
+Hovering or focusing the action replays the assemble beat once: the assembled
+frame leaves over `--motion-fast`, then the beat runs again. Reduced motion
+shows the rest frame with one `--motion-base` fade. Nothing loops.
+
+## Rules for a specimen
+
+- It draws only what its real screen draws, in the screen's own words, and
+  moves in its data's order (time of day, directory order, run order).
+- One protagonist per beat; words and the action never move.
+- Text is at least 11.5 px and 7:1 on the plate; nothing sits within 2 px of
+  a line; at 1040 x 720 the stage fits without scrolling.
+
+## Removing it
+
+Delete this folder and `app/styles/motion-preview-stage.css`, drop its import
+from `app/globals.css`, its export from `src/shared/ui/index.ts`, the
+`previewStage` message namespace and its route entries in
+`src/i18n/workbench-namespaces.ts`, then give each host back a plain stage.

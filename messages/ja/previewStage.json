@@ -1,0 +1,57 @@
+{
+  "sample": "例",
+  "plateLabel": "接続すると表示される画面の例",
+  "harness": {
+    "lanes": {
+      "context": {
+        "title": "コンテキスト",
+        "caption": "エージェントが読むもの"
+      },
+      "guardrails": {
+        "title": "ガードレール",
+        "caption": "実行前に止めるもの"
+      },
+      "verification": {
+        "title": "検証",
+        "caption": "実行後に確かめるもの"
+      }
+    },
+    "kinds": {
+      "guide": "指針",
+      "rule": "ルール",
+      "skill": "スキル",
+      "permissions": "権限ルール",
+      "blockHook": "ブロックフック",
+      "gitHook": "Git フック",
+      "ci": "CI",
+      "script": "スクリプト"
+    }
+  },
+  "merge": {
+    "count": "マージされた変更 · 今日",
+    "concepts": {
+      "payment": {
+        "name": "決済承認",
+        "domain": "注文"
+      },
+      "stock": {
+        "name": "在庫同期",
+        "domain": "カタログ"
+      },
+      "coupon": {
+        "name": "クーポン適用",
+        "domain": "注文"
+      },
+      "offMap": {
+        "name": "地図の外",
+        "domain": "概念のないコード"
+      }
+    },
+    "touched": "{domain} · {count}件"
+  },
+  "workshop": {
+    "working": "作業中 · {minutes}分",
+    "waiting": "入力待ち · {minutes}分",
+    "done": "完了 · {hours}時間前"
+  }
+}
