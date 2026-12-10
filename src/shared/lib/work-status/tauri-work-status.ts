@@ -86,6 +86,30 @@ export interface AgentSessionRow {
    * gives none. Plain text from the person's own tool: render it, never parse, link or pass it on.
    */
   name?: string | null;
+  /**
+   * The model of the session's latest assistant record: at most 40 characters, control characters
+   * removed. `null` when the records name none; absent until a read fills it. Plain text: render it,
+   * never parse, link or send it back.
+   */
+  model?: string | null;
+  /** The session's subagents now; absent until a read fills it. */
+  subagents?: AgentSubagents;
+}
+
+/** One running subagent of a session. `type` and `model` are plain text from the person's own tool. */
+export interface SubagentRun {
+  type: string;
+  model: string | null;
+  /** The worktree the subagent works in; `null`: no worktree of its own, so it runs in its session's. */
+  worktreeId: string | null;
+  /** Minutes since the subagent's last record; `null` when no record carries a time. */
+  quietMinutes: number | null;
+}
+
+/** `unknown`: the subagent files were missing or in a form Atlas does not know, so none is shown. */
+export interface AgentSubagents {
+  status: 'read' | 'unknown';
+  running: SubagentRun[];
 }
 
 /**
@@ -260,6 +284,10 @@ export interface MacLoad {
   coreCount: number;
   /** The busiest accelerator's "Device Utilization %"; `null` when the Mac reports none. */
   gpuPercent: number | null;
+  /** macOS's 1-minute load average; absent or `null` until a read fills it. */
+  loadAverage1?: number | null;
+  /** macOS's 5-minute load average; absent or `null` until a read fills it. */
+  loadAverage5?: number | null;
 }
 
 /** One load sample. `failed`: a read of this sample failed, and no number in it stands. */
