@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::path::Path;
 
+use super::briefing::valid_hash;
 use super::changes::{
     build_change_summary, get_porcelain_status, path_based_slug, read_kind_slug, ChangeEntry,
     KindSlug,
@@ -51,10 +52,11 @@ fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
     }
 }
 
-/// Leads each `git log` field after the first.
-const SEP: char = '\x1f';
-/// Leads each record; at the tail, `--name-status` lines would attach to the next commit.
-const REC: char = '\x1e';
+/// Fields of a `git_history` record, in `HISTORY_FORMAT`'s order.
+const HISTORY_FIELDS: usize = 6;
+/// A NUL leads each record and parts its fields. `%s` stops at a NUL and git refuses one in a
+/// message, so a subject cannot forge a record, a field or a hash for the merge read's argv.
+const HISTORY_FORMAT: &str = "--format=%x00%H%x00%h%x00%s%x00%cr%x00%cI%x00%P";
 
 /// Empty list when there are no commits.
 #[tauri::command(async)]
@@ -72,14 +74,16 @@ pub fn git_history(
         None => vault_spec,
     };
     let max_count = limit.unwrap_or(10).max(1).to_string();
-    let format = format!("--pretty=format:{REC}%h{SEP}%H{SEP}%s{SEP}%cr{SEP}%cI{SEP}%P");
 
     let out = run_git(
         &repo_root,
         &[
+            "-c",
+            "core.quotepath=false",
             "log",
+            "-z",
             &format!("--max-count={max_count}"),
-            &format,
+            HISTORY_FORMAT,
             "--name-status",
             "--no-renames",
             "--",
@@ -90,36 +94,29 @@ pub fn git_history(
         // Zero commits and the like degrade to an empty list.
         return Ok(Vec::new());
     }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        return Ok(Vec::new());
-    }
     let mut kinds = HashMap::new();
-    let mut commits: Vec<GitCommitInfo> = trimmed
-        .split(REC)
-        .filter(|block| !block.trim().is_empty())
-        .filter_map(|block| {
-            let mut lines = block.trim_matches('\n').lines();
-            let mut fields = lines.next()?.split(SEP);
-            let info = (
-                fields.next()?.to_string(),
-                fields.next()?.to_string(),
-                fields.next().unwrap_or("").to_string(),
-                fields.next().unwrap_or("").to_string(),
-                fields.next().unwrap_or("").to_string(),
-            );
-            let is_merge = fields.next().unwrap_or("").split_whitespace().count() > 1;
-            let files = lines
-                .filter_map(|line| history_change_entry(line, &repo_root, &vault_dir, &mut kinds))
-                .collect();
+    let mut commits: Vec<GitCommitInfo> = log_records(&out.stdout, HISTORY_FIELDS)
+        .into_iter()
+        .filter_map(|record| {
+            let &[hash, short_hash, subject, relative_time, iso_time, parents] =
+                record.fields.as_slice()
+            else {
+                return None;
+            };
             Some(GitCommitInfo {
-                short_hash: info.0,
-                hash: info.1,
-                subject: info.2,
-                relative_time: info.3,
-                iso_time: info.4,
-                files,
-                is_merge,
+                hash: hash.to_string(),
+                short_hash: short_hash.to_string(),
+                subject: subject.to_string(),
+                relative_time: relative_time.to_string(),
+                iso_time: iso_time.to_string(),
+                is_merge: parents.split_whitespace().count() > 1,
+                files: record
+                    .entries
+                    .iter()
+                    .filter_map(|&(code, path)| {
+                        history_change_entry(code, path, &repo_root, &vault_dir, &mut kinds)
+                    })
+                    .collect(),
             })
         })
         .collect();
@@ -146,19 +143,28 @@ fn merge_files(
     kinds: &mut HashMap<String, KindSlug>,
 ) -> HashMap<String, Vec<ChangeEntry>> {
     let mut by_hash = HashMap::new();
-    if merges.is_empty() {
+    // Only a full hash reaches argv, whatever a parse let through.
+    let hashes: Vec<&str> = merges
+        .iter()
+        .copied()
+        .filter(|hash| valid_hash(hash))
+        .collect();
+    if hashes.is_empty() {
         return by_hash;
     }
-    let format = format!("--pretty=format:{REC}%H");
     let mut args = vec![
+        "-c",
+        "core.quotepath=false",
         "log",
+        "-z",
         "--no-walk",
         "--diff-merges=first-parent",
-        &format,
+        "--format=%x00%H",
         "--name-status",
         "--no-renames",
+        "--end-of-options",
     ];
-    args.extend_from_slice(merges);
+    args.extend_from_slice(&hashes);
     args.extend_from_slice(&["--", pathspec]);
     let Ok(out) = run_git(repo_root, &args) else {
         return by_hash;
@@ -166,31 +172,66 @@ fn merge_files(
     if !out.success {
         return by_hash;
     }
-    for block in out.stdout.split(REC) {
-        let mut lines = block.trim_matches('\n').lines();
-        let Some(hash) = lines.next().map(str::trim).filter(|hash| !hash.is_empty()) else {
+    for record in log_records(&out.stdout, 1) {
+        let &[hash] = record.fields.as_slice() else {
             continue;
         };
-        let files = lines
-            .filter_map(|line| history_change_entry(line, repo_root, vault_dir, kinds))
+        let files = record
+            .entries
+            .iter()
+            .filter_map(|&(code, path)| {
+                history_change_entry(code, path, repo_root, vault_dir, kinds)
+            })
             .collect();
         by_hash.insert(hash.to_string(), files);
     }
     by_hash
 }
 
-/// One `M\tpath` line. `kind` comes from the file on disk now, not the blob at that
+/// One commit of `git log -z` output whose format leads with a NUL: its format fields, then its
+/// `--name-status` entries as (status, path).
+struct LogRecord<'a> {
+    fields: Vec<&'a str>,
+    entries: Vec<(&'a str, &'a str)>,
+}
+
+/// Splits `git log -z` output in one pass. Fields are taken by count, so an empty subject stays a
+/// field; a status or path is never empty, so an empty token only ever starts a record.
+/// `--no-renames` keeps every entry one status and one path.
+fn log_records(stdout: &str, field_count: usize) -> Vec<LogRecord<'_>> {
+    let mut records = Vec::new();
+    let mut tokens = stdout.split('\0').peekable();
+    while let Some(token) = tokens.next() {
+        if !token.is_empty() {
+            continue;
+        }
+        let fields: Vec<&str> = tokens.by_ref().take(field_count).collect();
+        if fields.len() < field_count {
+            break;
+        }
+        let mut entries = Vec::new();
+        while let Some(code) = tokens.next_if(|token| !token.is_empty()) {
+            let Some(path) = tokens.next_if(|token| !token.is_empty()) else {
+                break;
+            };
+            // `-z` puts the newline that parts a commit's header from its entries on the first.
+            entries.push((code.trim_start_matches('\n'), path));
+        }
+        records.push(LogRecord { fields, entries });
+    }
+    records
+}
+
+/// One `--name-status` entry. `kind` comes from the file on disk now, not the blob at that
 /// commit, to avoid a `git show` per commit; deleted files get only a path slug.
 fn history_change_entry(
-    line: &str,
+    code: &str,
+    path: &str,
     repo_root: &Path,
     vault_dir: &Path,
     kinds: &mut HashMap<String, KindSlug>,
 ) -> Option<ChangeEntry> {
-    let mut cols = line.split('\t');
-    let code = cols.next()?.trim();
-    let path = cols.next()?.trim();
-    if code.is_empty() || path.is_empty() {
+    if path.is_empty() {
         return None;
     }
     let status = match code.chars().next()? {
