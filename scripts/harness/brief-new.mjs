@@ -73,6 +73,7 @@ export function renderBrief({ slug, owns, read, budget, port, checks }) {
     '4. Scratch: your session scratchpad only; never ~/scratch or the repository.',
     '5. Checks that must stay green:',
     ...checkLines,
+    '   Two speeds: while editing, run only what answers in seconds (the touched tests, `tsc` or `cargo check -p <crate>` and that crate\'s tests). Run the slow checks once, after the edits are done, then rerun only what failed.',
     '   Finish with `pnpm checks:changed -- --run --slice`: the lead runs test:contracts, knip, typecheck, build and the test:mcp suites once on the integration tree. Quote every command exactly as run.',
     `6. Primary sources: ${read.length ? read.map((p) => `\`${p}\``).join(', ') : 'the owned files'}.`,
     `7. Merge: ${landing}`,
