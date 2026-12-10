@@ -167,8 +167,65 @@ pub(crate) fn ensure_managed_node(
     Ok(bin)
 }
 
-/// Progress comes from the growing file size, not curl output, which rewrites
-/// one line with `\r` and differs between versions.
+/// The archive's own limit; `limit` is the whole step's.
+const NODE_DOWNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
+/// Redirect hops to follow, each to https; the archive's hash is checked after.
+const NODE_DOWNLOAD_REDIRECTS: usize = 10;
+/// How often progress reaches the screen.
+const PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Writes each piece of the archive to `dest` as it arrives and reports its size so far.
+struct ArchiveWriter<'r> {
+    file: std::fs::File,
+    written: u64,
+    total: u64,
+    reported: std::time::Instant,
+    report: NodeProgress<'r>,
+    failure: Option<String>,
+}
+
+impl crate::llm::http::Receive for ArchiveWriter<'_> {
+    fn head(&mut self, status: u16, _: &reqwest::header::HeaderMap) -> crate::llm::http::Flow {
+        // Anything but success is a failed download.
+        if (200..300).contains(&status) {
+            crate::llm::http::Flow::More
+        } else {
+            self.failure = Some("node-download-failed".to_string());
+            crate::llm::http::Flow::Done
+        }
+    }
+
+    fn chunk(&mut self, bytes: &[u8]) -> crate::llm::http::Flow {
+        use std::io::Write;
+        if let Err(err) = self.file.write_all(bytes) {
+            self.failure = Some(format!("node-download-failed:{err}"));
+            return crate::llm::http::Flow::Done;
+        }
+        self.written += bytes.len() as u64;
+        if self.reported.elapsed() >= PROGRESS_EVERY {
+            self.reported = std::time::Instant::now();
+            // Never report above the denominator.
+            (self.report)(
+                "downloading",
+                Some(self.written.min(self.total)),
+                Some(self.total),
+            );
+        }
+        crate::llm::http::Flow::More
+    }
+}
+
+/// The archive's pinned size bounds the body: a longer one is not the pinned archive.
+fn archive_call(url: &str, total: u64) -> crate::llm::http::Call<'_> {
+    use crate::llm::http::{Call, Redirects};
+    Call {
+        https_only: true,
+        redirects: Redirects::FollowHttps(NODE_DOWNLOAD_REDIRECTS),
+        max_body: total,
+        ..Call::get(url).total(NODE_DOWNLOAD_TIMEOUT)
+    }
+}
+
 fn download_with_progress(
     url: &str,
     dest: &Path,
@@ -176,42 +233,34 @@ fn download_with_progress(
     limit: std::time::Duration,
     report: NodeProgress<'_>,
 ) -> Result<(), String> {
-    let mut child =
-        crate::child_process::no_console::hide_console(&mut std::process::Command::new("curl"))
-            .args(["-fsSL", "--max-time", "600", "-o"])
-            .arg(dest)
-            .arg(url)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .map_err(|err| format!("node-download-failed:{err}"))?;
-
-    let started = std::time::Instant::now();
+    use crate::llm::http::{self, Failure, Stop};
+    let file = std::fs::File::create(dest).map_err(|err| format!("node-download-failed:{err}"))?;
     report("downloading", Some(0), Some(total));
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                if !status.success() {
-                    return Err("node-download-failed".to_string());
-                }
-                report("downloading", Some(total), Some(total));
-                return Ok(());
-            }
-            Ok(None) => {}
-            Err(err) => return Err(format!("node-download-failed:{err}")),
+    let mut writer = ArchiveWriter {
+        file,
+        written: 0,
+        total,
+        reported: std::time::Instant::now(),
+        report,
+        failure: None,
+    };
+    let call = archive_call(url, total);
+    let deadline = std::time::Instant::now() + limit;
+    let streamed = http::stream(&call, Stop::Never, Some(deadline), &mut writer);
+    if let Some(failure) = writer.failure {
+        return Err(failure);
+    }
+    match streamed {
+        Ok(_) => {
+            writer
+                .file
+                .sync_all()
+                .map_err(|err| format!("node-download-failed:{err}"))?;
+            report("downloading", Some(total), Some(total));
+            Ok(())
         }
-        if started.elapsed() > limit {
-            // Reclaim the killed child, or a zombie remains.
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("node-download-failed:timeout".to_string());
-        }
-        if let Ok(meta) = std::fs::metadata(dest) {
-            // Never report above the denominator.
-            report("downloading", Some(meta.len().min(total)), Some(total));
-        }
-        std::thread::sleep(std::time::Duration::from_millis(250));
+        Err(Failure::Deadline) => Err("node-download-failed:timeout".to_string()),
+        Err(_) => Err("node-download-failed".to_string()),
     }
 }
 
@@ -301,6 +350,14 @@ mod tests {
             "size magnitude is implausible: {}",
             artifact.bytes
         );
+    }
+
+    #[test]
+    fn the_archive_download_is_bounded_by_its_pinned_size() {
+        let call = archive_call("https://nodejs.org/dist/node.tar.gz", 41_000_000);
+        assert_eq!(call.max_body, 41_000_000);
+        assert!(call.https_only);
+        assert!(call.headers.is_empty() && call.body.is_none());
     }
 
     #[test]

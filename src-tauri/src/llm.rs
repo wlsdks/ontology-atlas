@@ -1,12 +1,11 @@
-// BYOK connection checks and chat round trips. The key never crosses IPC or argv
-// (curl reads URL and headers from stdin, or `ps` would show it), an audit line is
-// reserved before every send, and nothing runs without a user click.
+// BYOK connection checks and chat round trips. The key never crosses IPC and never leaves this
+// process except to the host it is for (`http.rs`), an audit line is reserved before every send,
+// and nothing runs without a user click.
 
 pub(crate) mod chat;
 mod cloud_model;
-pub(crate) mod curl;
 pub(crate) mod embed;
-mod http_output;
+pub(crate) mod http;
 mod local_endpoint;
 pub(crate) mod requests;
 pub(crate) mod verify;
