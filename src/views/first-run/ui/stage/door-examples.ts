@@ -1,4 +1,4 @@
-import { boxesOverlap, half, labelBox, markScale, relationAt, RELATION_DRAW_STEPS, type LabelSide, type SceneBox, type SceneEdge, type SceneEdgeTier, type SceneNode, type ScenePicture, type SceneShape } from './door-scene';
+import { half, labelBox, markScale, relationAt, RELATION_DRAW_STEPS, RISE_STEPS, TRAVEL_STEPS, withNameSteps, type LabelSide, type SceneEdge, type SceneEdgeTier, type SceneNode, type ScenePicture, type SceneShape } from './door-scene';
 import { frameDrawing, type AxisExtent } from './example-camera';
 
 /**
@@ -288,49 +288,12 @@ export function doorExample(id: DoorExampleId): DoorExample {
 
 /** Room kept clear at the pane's edges, at the door's base size. */
 const FRAME_MARGIN_PX = 8;
-/** Steps a mark takes to land: rising out of its parent, or travelling from afar. */
-const RISE_STEPS = 3;
-const TRAVEL_STEPS = 5;
 /**
  * The share of its arrival after which a mark or relation reads as in place: half way through,
  * `--motion-ease` has covered 80 % of the way and `--motion-ease-place` all of it. The light sets
  * out there, so nothing holds still between the build and the walk.
  */
 const SETTLED_SHARE = 0.5;
-/** A name fades in this many steps after its mark sets out, unless a mark is still passing it. */
-const NAME_DELAY_STEPS = 2;
-/** How far past its place `--motion-ease-place` carries a mark, as a share of its way. */
-const OVERSHOOT_SHARE = 0.1;
-
-/** The box a mark sweeps on its way in: from its source at 0.4 of its size to its place, and a little past it. */
-function sweptBox(node: SceneNode): SceneBox {
-  const reach = Math.hypot(node.fromX, node.fromY) * OVERSHOOT_SHARE;
-  const start = { x: node.x + node.fromX, y: node.y + node.fromY, halfWidth: node.halfWidth * 0.4, halfHeight: node.halfHeight * 0.4 };
-  return {
-    left: Math.min(start.x - start.halfWidth, node.x - node.halfWidth - reach),
-    right: Math.max(start.x + start.halfWidth, node.x + node.halfWidth + reach),
-    top: Math.min(start.y - start.halfHeight, node.y - node.halfHeight - reach),
-    bottom: Math.max(start.y + start.halfHeight, node.y + node.halfHeight + reach),
-  };
-}
-
-/**
- * Each name's step: two after its mark sets out, or once every mark whose way in crosses the name
- * has landed, its own included, so nothing moves under a name already showing. O(n²).
- */
-function nameSteps(nodes: readonly SceneNode[]): Map<string, number> {
-  const swept = nodes.map((node) => ({ box: sweptBox(node), landed: node.at + (node.travel ? TRAVEL_STEPS : RISE_STEPS) }));
-  const steps = new Map<string, number>();
-  for (const node of nodes) {
-    const name = labelBox(node);
-    if (!name) continue;
-    let at = node.at + NAME_DELAY_STEPS;
-    for (const way of swept) if (boxesOverlap(way.box, name)) at = Math.max(at, way.landed);
-    steps.set(node.id, at);
-  }
-  return steps;
-}
-
 function extents(node: SceneNode): { horizontal: AxisExtent; vertical: AxisExtent } {
   const box = labelBox(node);
   return {
@@ -370,8 +333,7 @@ export function exampleScene(example: DoorExample, names: ExampleNames, width: n
       fromY: from ? (from[1] - mark.v) * fit.y.scale : 0,
     });
   });
-  const nameAt = nameSteps([...nodes.values()]);
-  for (const [id, at] of nameAt) nodes.set(id, { ...nodes.get(id)!, labelAt: at });
+  for (const node of withNameSteps([...nodes.values()])) nodes.set(node.id, node);
   const edges: SceneEdge[] = draft.relations.map((relation) => ({
     from: relation.from,
     to: relation.to,

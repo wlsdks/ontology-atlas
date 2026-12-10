@@ -5,7 +5,7 @@ import { DoorScene, type DoorSceneSpec } from './DoorScene';
 import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
 import { doorExample, exampleScene } from './door-examples';
-import { placeholderScene, summaryScene } from './door-scene';
+import { codeScene, placeholderScene, summaryScene } from './door-scene';
 
 const SPECS: DoorSceneSpec[] = [
   { key: 'example', compose: (width, height) => exampleScene(doorExample('match-server'), { project: 'server', domains: ['a', 'b', 'c', 'd'] }, width, height) },
@@ -115,6 +115,14 @@ describe('DoorScene', () => {
     const { container } = render(<DoorScene spec={SPECS[0]} />);
     expect(container.querySelector('[data-scene-walk], .motion-door-stage-light, [data-walk-halo]')).toBeNull();
     expect(container.querySelector<HTMLElement>('[data-scene-label="p"]')!.className).not.toMatch(/\bbg-/);
+  });
+
+  it('draws no light, ring or halo on a starter\'s preview, and no plate on its hub\'s name where no line runs under it', () => {
+    const { container } = render(<DoorScene spec={{ key: 'code', compose: (width, height) => codeScene(width, height) }} />);
+    expect(container.querySelector('[data-scene-walk], .motion-door-stage-light, [data-walk-halo]')).toBeNull();
+    for (const name of container.querySelectorAll<HTMLElement>('[data-scene-label]')) {
+      expect(/\bbg-/.test(name.className), name.textContent ?? '').toBe(name.dataset.plated === 'true');
+    }
   });
 
   it('asked back for the picture that is receding, lets it go and draws it anew', () => {

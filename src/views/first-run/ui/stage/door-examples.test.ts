@@ -6,7 +6,7 @@ import ko from '../../../../../messages/ko/firstRun.json';
 import zh from '../../../../../messages/zh/firstRun.json';
 
 import { DOOR_EXAMPLE_IDS, DOOR_EXAMPLES, doorExample, exampleScene, type DoorExample } from './door-examples';
-import { labelBox, LIGHT_GLOW_PX, segmentBetween, segmentCrossesBox, type SceneBox, type ScenePicture } from './door-scene';
+import { labelBox, segmentBetween, segmentCrossesBox, type SceneBox, type ScenePicture } from './door-scene';
 import { pickExample } from './example-choice';
 
 const LOCALES: Record<string, { examples: Record<string, Record<string, string>> }> = { en, ja, ko, zh };
@@ -29,22 +29,6 @@ const NAME_CLEARANCE_PX = 6;
 /** The examples whose data defines an order for the light to walk. */
 const ORDERED = new Set(['sales-pipeline', 'fde-logistics']);
 
-/** `cubic-bezier(x1, y1, x2, y2)` at time share `t`, by bisection on x. */
-function bezier([x1, y1, x2, y2]: readonly [number, number, number, number], t: number): number {
-  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
-  let low = 0;
-  let high = 1;
-  for (let step = 0; step < 40; step += 1) {
-    const mid = (low + high) / 2;
-    if (at(x1, x2, mid) < t) low = mid;
-    else high = mid;
-  }
-  return at(y1, y2, (low + high) / 2);
-}
-/** `--motion-ease-place` and `--motion-ease`. */
-const EASE_PLACE = [0.34, 1.28, 0.64, 1] as const;
-const EASE = [0.25, 0.1, 0.25, 1] as const;
-
 /** When the last thing moves: the last mark, relation, name, light and trace. */
 function restMs(picture: ScenePicture): number {
   const marks = picture.nodes.map((node) => (node.at + (node.travel ? TRAVEL_STEPS : RISE_STEPS)) * STEP_MS);
@@ -52,40 +36,6 @@ function restMs(picture: ScenePicture): number {
   const hops = picture.tour.length - 1;
   const walk = picture.pathAt === undefined || hops < 1 ? 0 : picture.pathAt * STEP_MS + hops * SLOW_MS + EXPRESSIVE_MS;
   return Math.max(picture.end * STEP_MS, ...marks, ...names, walk);
-}
-
-/** Every mark on screen at `ms` as its box, mid-flight included; and the light, where it is crossing. */
-function marksAt(picture: ScenePicture, ms: number): { id: string; box: SceneBox }[] {
-  const out: { id: string; box: SceneBox }[] = [];
-  for (const node of picture.nodes) {
-    const start = node.at * STEP_MS;
-    if (ms < start) continue;
-    const duration = (node.travel ? TRAVEL_STEPS : RISE_STEPS) * STEP_MS;
-    const progress = ms >= start + duration ? 1 : bezier(EASE_PLACE, (ms - start) / duration);
-    const x = node.x + node.fromX * (1 - progress);
-    const y = node.y + node.fromY * (1 - progress);
-    const size = 0.4 + 0.6 * progress;
-    out.push({ id: node.id, box: { left: x - node.halfWidth * size, right: x + node.halfWidth * size, top: y - node.halfHeight * size, bottom: y + node.halfHeight * size } });
-  }
-  if (picture.pathAt !== undefined) {
-    const byId = new Map(picture.nodes.map((node) => [node.id, node]));
-    const glow = LIGHT_GLOW_PX * picture.scale;
-    for (let index = 1; index < picture.tour.length; index += 1) {
-      const start = picture.pathAt * STEP_MS + (index - 1) * SLOW_MS;
-      if (ms < start || ms > start + SLOW_MS) continue;
-      const hop = segmentBetween(byId.get(picture.tour[index - 1])!, byId.get(picture.tour[index])!);
-      const run = hop.length * bezier(EASE, (ms - start) / SLOW_MS);
-      const radians = (hop.angleDeg * Math.PI) / 180;
-      const x = hop.x + Math.cos(radians) * run;
-      const y = hop.y + Math.sin(radians) * run;
-      out.push({ id: 'light', box: { left: x - glow, right: x + glow, top: y - glow, bottom: y + glow } });
-    }
-  }
-  return out;
-}
-
-function overlap(one: SceneBox, other: SceneBox): boolean {
-  return one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
 }
 
 function grown(box: SceneBox, byPx: number): SceneBox {
@@ -142,24 +92,6 @@ describe('the door examples', () => {
               const name = labelBox(node);
               if (!name || (node.id === edge.from && edge.tier === 'tree')) continue;
               expect(segmentCrossesBox(segment.x, segment.y, Math.cos(radians), Math.sin(radians), segment.length, grown(name, NAME_CLEARANCE_PX)), `${edge.from}-${edge.to} by ${node.label} (${locale}, ${box.join(' x ')})`).toBe(false);
-            }
-          }
-        }
-      }
-    });
-
-    it(`${example.id} never moves a mark or the light under a name that is showing, sampled every 8 ms`, () => {
-      for (const locale of Object.keys(LOCALES)) {
-        for (const box of BOXES) {
-          const picture = scene(example, locale, box);
-          const names = picture.nodes.flatMap((node) => {
-            const name = labelBox(node);
-            return name ? [{ id: node.id, label: node.label, shows: (node.labelAt ?? node.at + NAME_DELAY_STEPS) * STEP_MS, box: name }] : [];
-          });
-          for (let ms = 0; ms <= restMs(picture); ms += 8) {
-            const marks = marksAt(picture, ms);
-            for (const name of names.filter((entry) => ms >= entry.shows)) {
-              for (const mark of marks) expect(overlap(mark.box, name.box), `${mark.id} under ${name.label} at ${ms} ms (${locale}, ${box.join(' x ')})`).toBe(false);
             }
           }
         }

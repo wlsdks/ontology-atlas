@@ -57,9 +57,9 @@ Names are set as `labelBox` says, under the mark unless the picture puts one
 over it or to either side (`labelSide`) where its relations leave that way; a
 hub's name beside it stands further off, clear of the relations leaving its
 corners. In the examples every relation keeps 6 px off every name but the
-branches leaving the named mark itself, and a name fades in only once every
-mark whose way in crosses it has landed (`labelAt`), so nothing moves under a
-name that is showing. A name a relation runs under is set on the stage's
+branches leaving the named mark itself. In every built picture a name fades in
+only once every mark whose way in crosses it has landed (`labelAt`), so nothing
+moves under a name that is showing. A name a relation runs under is set on the stage's
 surface so the line stops at it; any other has no plate, so none shows as a
 box against the hub's halo (`namesOverRelations`). The renderer shares `LABEL_GAP_PX`,
 `LABEL_PAD_PX` and `LABEL_TYPE`; the starters' scripted places are tested to keep
@@ -92,13 +92,16 @@ and bridges, spokes, specks and names fade in last; the hub never moves. Under
 reduced motion a new map crossfades over the old in one `--motion-fast`. The
 light walks the relations once, then the picture rests and paints nothing.
 
-In the starters' pictures each mark arrives `--at` steps of `--motion-fast` after the picture starts,
+In the starters' and examples' pictures each mark arrives `--at` steps of `--motion-fast` after the picture starts,
 rising out of its parent on `--motion-ease-place` or lifted out of a file in
-the panel. Relations draw from the parent end; names follow. Once whole
-(`--scene-end`) the reading mark's light walks at most four relations once
-(`--stage-walks`) over `--stage-period`, three `--motion-expressive` steps with
-each hop a sixth of it, and the picture holds still; nothing drifts. An
-example's light is the plain path walk instead (`pathAt`, `PathWalk`): it sets
+the panel. Relations draw from the parent end; names follow, each once every
+mark crossing it has landed (`withNameSteps`). A starter has no order for a
+light to walk, so it rests once grown, with no halo. A folder's islands keep
+the reading mark's light: once whole (`--scene-end`) it walks at most four
+relations once (`--stage-walks`) over `--stage-period`, three
+`--motion-expressive` steps with each hop a sixth of it, and the picture holds
+still; nothing drifts. An example's light is the plain path walk instead
+(`pathAt`, `PathWalk`): it sets
 out as the picture reads whole (every arrival half done), one relation per
 `--motion-slow` on `--motion-ease`, its trace fading over
 `--motion-expressive`, with no ring at a stop and no swell of the hub. Every

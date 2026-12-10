@@ -792,6 +792,41 @@ export function labelBox(node: SceneNode): SceneBox | null {
   return { left: node.x - width / 2, right: node.x + width / 2, top, bottom: top + linePx };
 }
 
+/** A name fades in this many steps after its mark sets out, unless a mark is still passing it. */
+const NAME_DELAY_STEPS = 2;
+/** Steps a mark takes to land: rising out of its parent (`--motion-slow`), or travelling (`--motion-expressive`). */
+export const RISE_STEPS = 3;
+export const TRAVEL_STEPS = 5;
+/** How far past its place `--motion-ease-place` carries a mark, as a share of its way. */
+const OVERSHOOT_SHARE = 0.1;
+
+/** The box a mark sweeps on its way in: from its source at 0.4 of its size to its place, and a little past it. */
+function sweptBox(node: SceneNode): SceneBox {
+  const reach = Math.hypot(node.fromX, node.fromY) * OVERSHOOT_SHARE;
+  const start = { x: node.x + node.fromX, y: node.y + node.fromY, halfWidth: node.halfWidth * 0.4, halfHeight: node.halfHeight * 0.4 };
+  return {
+    left: Math.min(start.x - start.halfWidth, node.x - node.halfWidth - reach),
+    right: Math.max(start.x + start.halfWidth, node.x + node.halfWidth + reach),
+    top: Math.min(start.y - start.halfHeight, node.y - node.halfHeight - reach),
+    bottom: Math.max(start.y + start.halfHeight, node.y + node.halfHeight + reach),
+  };
+}
+
+/**
+ * The marks with each name's step set: two after its mark sets out, or once every mark whose way in
+ * crosses the name has landed, its own included, so nothing moves under a name already showing. O(n²).
+ */
+export function withNameSteps(nodes: readonly SceneNode[]): SceneNode[] {
+  const swept = nodes.map((node) => ({ box: sweptBox(node), landed: node.at + (node.travel ? TRAVEL_STEPS : RISE_STEPS) }));
+  return nodes.map((node) => {
+    const name = labelBox(node);
+    if (!name) return node;
+    let at = node.at + NAME_DELAY_STEPS;
+    for (const way of swept) if (boxesOverlap(way.box, name)) at = Math.max(at, way.landed);
+    return { ...node, labelAt: at };
+  });
+}
+
 /**
  * The marks whose names a relation runs under: only these are set on the stage's surface, so a
  * name no line reaches shows no plate against the hub's halo. O(n · e).
@@ -959,7 +994,7 @@ export function codeScene(width: number, height: number): ScenePicture {
   /* Built from the leaves up, so a relation draws when its parent arrives, from the parent's end. */
   const edges = treeEdges(placed, nodes);
   const end = Math.max(Math.max(arrival.get('hub') ?? 0, rowById.get('atlas')!.at) + 3, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: ['domain-checkout', 'hub', 'domain-refunds', 'capability-refund', 'element-refund.ts'], end, arrival: 'each', islands: null };
+  return { width, height, scale, nodes: withNameSteps([...nodes.values()]), edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: [], end, arrival: 'each', islands: null };
 }
 
 export interface OrganizationNames {
@@ -1066,7 +1101,7 @@ export function organizationScene(previewRows: readonly PanelRowInput[], names: 
   const relations: SceneEdge[] = ORGANIZATION_RELATIONS.map(([from, to]) => ({ from, to, at: relationAt(nodes.get(from)!, nodes.get(to)!), tier: 'relation' }));
   const edges = [...treeEdges(placed, nodes).map((edge) => ({ ...edge, tier: edge.from === 'customer' ? 'main' : 'tree' }) satisfies SceneEdge), ...relations];
   const end = Math.max(Math.max(...[...nodes.values()].map((mark) => mark.at)) + 4, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: ['ship', 'customer', 'operations', 'clerk', 'intake'], end, arrival: 'each', islands: null };
+  return { width, height, scale, nodes: withNameSteps([...nodes.values()]), edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: [], end, arrival: 'each', islands: null };
 }
 
 /** What an empty folder's starter writes, in the language its files are written in (`templates/starter-vault`). */
@@ -1160,5 +1195,5 @@ export function emptyScene(previewRows: readonly PanelRowInput[], width: number,
   }
   const edges = treeEdges(placed, nodes);
   const end = Math.max(Math.max(EMPTY_VACANT_FIRST_STEP + ghostOrder * 0.45, ...specs.map((spec) => spec.at)) + 4, ...edges.map((edge) => edge.at + RELATION_DRAW_STEPS));
-  return { width, height, scale, nodes: [...nodes.values()], edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: leads.length > 0 ? ['project', 'domain', 'capability', 'element'] : [], end, arrival: 'each', islands: null };
+  return { width, height, scale, nodes: withNameSteps([...nodes.values()]), edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: [], end, arrival: 'each', islands: null };
 }
