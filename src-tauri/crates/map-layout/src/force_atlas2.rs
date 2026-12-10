@@ -12,6 +12,7 @@ use std::collections::HashMap;
 
 use crate::seed::by_id;
 use crate::separate::Body;
+use crate::stop::Stop;
 use crate::Point;
 
 /// From this many bodies Barnes-Hut is faster than exact repulsion (measured in Node 24: 0.9x at
@@ -97,8 +98,14 @@ fn add(rows: &mut [f32], at: usize, value: f64) {
 
 /// Synchronous ForceAtlas2 over bodies sorted by id and springs merged per pair: identical input
 /// gives identical output. Returns each body's position in input order; a run that moves nothing
-/// returns the input positions unrounded.
-pub fn run_force_atlas2(bodies: &[Body], springs: &[Spring], iterations: u32) -> Vec<Point> {
+/// returns the input positions unrounded. `stop` is asked before each iteration; a stopped run
+/// returns where it got to.
+pub(crate) fn run_force_atlas2(
+    bodies: &[Body],
+    springs: &[Spring],
+    iterations: u32,
+    stop: &Stop<'_>,
+) -> Vec<Point> {
     let unmoved = || {
         bodies
             .iter()
@@ -137,6 +144,9 @@ pub fn run_force_atlas2(bodies: &[Body], springs: &[Spring], iterations: u32) ->
     let barnes_hut = sorted.len() >= BARNES_HUT_BODIES;
     let mut regions = Vec::new();
     for _ in 0..iterations {
+        if stop.now() {
+            break;
+        }
         iterate(&mut rows, &edges, barnes_hut, &mut regions);
     }
     let mut out = unmoved();
@@ -436,5 +446,47 @@ fn iterate(rows: &mut [f32], edges: &[Edge], barnes_hut: bool, regions: &mut Vec
         store(rows, n + NODE_X, x);
         let y = read(rows, n + NODE_Y) + dy * (speed / SLOW_DOWN);
         store(rows, n + NODE_Y, y);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stop::tests::After;
+
+    fn bodies() -> Vec<Body> {
+        (0..12)
+            .map(|k| Body {
+                id: format!("b{k:02}"),
+                x: f64::from(k % 4) * 7.0,
+                y: f64::from(k / 4) * 5.0,
+                r: 2.0,
+                fixed: k == 0,
+            })
+            .collect()
+    }
+
+    fn springs() -> Vec<Spring> {
+        (1..12)
+            .map(|k| Spring {
+                a: "b00".to_string(),
+                b: format!("b{k:02}"),
+                weight: 1.0,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_run_stopped_before_its_fourth_iteration_ends_where_three_iterations_end() {
+        let after = After::new(4);
+        let asked = || after.ask();
+        let stopped = run_force_atlas2(&bodies(), &springs(), 50, &Stop::new(&asked));
+        let three = run_force_atlas2(&bodies(), &springs(), 3, &Stop::never());
+        assert_eq!(stopped, three);
+        assert_ne!(
+            three,
+            run_force_atlas2(&bodies(), &springs(), 4, &Stop::never())
+        );
+        assert_eq!(after.calls(), 4);
     }
 }
