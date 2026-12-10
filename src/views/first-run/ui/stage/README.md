@@ -2,7 +2,14 @@
 
 The door's right pane. One picture fills it at every window size:
 
-- **A true first run:** an example map builds itself (`exampleScene`).
+- **A true first run:** one of five example maps builds itself (`exampleScene`,
+  `door-examples.ts`), each its own shape grown in its shape's order: a pipeline
+  whose stages slide out of the one before, islands that drift in before the
+  organization lands and the hand-offs draw, a deep tree grown depth first, a
+  hub whose satellites bloom in angle order, and two centres that grow at once
+  before the relations between them draw. Each launch picks one other than the
+  last (`example-choice.ts`; the last id is a display preference in
+  `localStorage`, `atlas.door.example`).
 - **A recent folder:** its last map as domain islands, from the small picture
   its record keeps (`summaryScene` over `islandScene`,
   `src/shared/lib/vault-folder/map-summary/`). Each domain owns a disc sized by
@@ -38,7 +45,8 @@ step, whose pane replaces the door's in one frame) swaps with nothing receding,
 both ways, so no earlier picture stays under its caption. `DoorStage.tsx`
 picks the scene, caption and legend.
 
-Names are set as `labelBox` says, the renderer sharing `LABEL_GAP_PX`,
+Names are set as `labelBox` says, under the mark unless the picture puts one
+over it or beside it (`labelSide`) where its relations leave downward, the renderer sharing `LABEL_GAP_PX`,
 `LABEL_PAD_PX` and `LABEL_TYPE`; the starters' scripted places are tested to keep
 every name clear down to the 1040 x 720 window's stage. An island's name is
 tried away from the hub, then at sixteen angles round its disc, nearest first,
@@ -51,6 +59,9 @@ island keeps a name (`island-layout.ts`).
 | File | Job |
 |---|---|
 | `door-scene.ts` | Pure pictures: every mark's place, arrival step and source, every relation and lead, the light's tour, the names' boxes. Tested in `door-scene.test.ts` |
+| `door-examples.ts` | The first-run examples: one entry each (id, domain message keys, camera stretch, a drawing in its own units with arrival steps and the light's tour); `exampleScene` frames one. Adding an example is one entry and its names under `firstRun.examples.<id>` in every locale. Tested in `door-examples.test.ts` |
+| `example-camera.ts` | Fits a drawing to the pane: each axis fills its room, neither stretching past the example's bound over the other, and the spare room becomes even margins; names keep their pixel size. O(n · 40) by bisection |
+| `example-choice.ts` | One example per launch, never the one shown last |
 | `island-layout.ts` | A folder's map as islands, pure: disc packing, member spirals, specks, spokes, bridges and names. O(n + e + P·k⁴), P packing passes (at most 6). Tested in `island-layout.test.ts` |
 | `DoorScene.tsx` | Draws a picture as SVG, the light, and the names above both on the stage's surface; `swappedLayers` decides which pictures are drawn |
 | `StageKindMark.tsx` | The 14px kind mark the legend uses |
@@ -70,6 +81,8 @@ In the starters' pictures each mark arrives `--at` steps of `--motion-fast` afte
 rising out of its parent on `--motion-ease-place` or lifted out of a file in
 the panel. Relations draw from the parent end; names follow. Once whole
 (`--scene-end`) the reading mark's light walks at most four relations once
-(`--stage-walks`) and the picture holds still; nothing drifts. The walk pauses
+(`--stage-walks`) over `--stage-period`, three `--motion-expressive` steps with
+each hop a sixth of it, and the picture holds still; nothing drifts. Every
+example rests within 4 s of appearing (`door-examples.test.ts`). The walk pauses
 off screen and in a hidden tab (`useReadingMotion`). Under reduced motion the finished picture fades in once
 and nothing travels or loops.

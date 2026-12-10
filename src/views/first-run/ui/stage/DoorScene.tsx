@@ -5,7 +5,7 @@ import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-conste
 import { useReadingMotion } from '@/shared/ui/marks/ontology-reading/use-reading-motion';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
-import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneBridge, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
+import { LABEL_PAD_PX, labelBox, labelStep, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneBridge, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
 
 /** A picture to draw, named so that a new name plays it again while the same name only updates it. */
 export interface DoorSceneSpec {
@@ -200,17 +200,18 @@ const SceneLayer = memo(function SceneLayer({
       <SceneLight picture={picture} byId={byId} />
       {picture.islands ? <IslandNames picture={picture} /> : null}
       {/* Above the light, each on the stage's surface, so no relation or trace runs through a name. */}
-      {picture.nodes.map((node) =>
-        node.label ? (
+      {picture.nodes.map((node) => {
+        const box = labelBox(node);
+        return box ? (
           <span
             key={`label-${node.id}`}
-            className={`door-scene-label absolute -translate-x-1/2 whitespace-nowrap rounded-chip bg-[color:var(--door-stage-surface)] ${LABEL_CLASS[labelStep(node)]}`}
-            style={{ ...cssVariables({ '--at': node.at + 2 }), left: `${node.x.toFixed(1)}px`, top: `${(node.y + node.halfHeight + LABEL_GAP_PX).toFixed(1)}px`, paddingInline: LABEL_PAD_PX }}
+            className={`door-scene-label absolute whitespace-nowrap rounded-chip bg-[color:var(--door-stage-surface)] ${node.labelSide === 'right' ? '' : '-translate-x-1/2'} ${LABEL_CLASS[labelStep(node)]}`}
+            style={{ ...cssVariables({ '--at': node.at + 2 }), left: `${(node.labelSide === 'right' ? box.left : node.x).toFixed(1)}px`, top: `${box.top.toFixed(1)}px`, paddingInline: LABEL_PAD_PX }}
           >
             {node.label}
           </span>
-        ) : null,
-      )}
+        ) : null;
+      })}
     </div>
   );
 });

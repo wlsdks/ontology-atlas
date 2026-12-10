@@ -62,8 +62,11 @@ folder while it is open: a rename or move rewrites it when it changes.
 
 **On a true first run**, with no folder known, New comes above Open, with Code
 leading; Open is one line saying where folders will gather and the Browse row,
-with no empty rows standing in for folders. The stage shows a marked example of how four Markdown files become
-the four shapes through their `kind:`. Once FDE is chosen, the stage shows the
+with no empty rows standing in for folders. The stage shows a marked example map building itself, one of five with
+shapes of their own (a sales-data pipeline, a client's logistics teams as islands,
+an admin console's deep tree, a match server's hub and satellites, an online shop's
+two centres), each grown in its shape's order and at rest within about 4 s; a
+launch never repeats the example the last one drew. Once FDE is chosen, the stage shows the
 example of an organization folder instead: three sentences from a note and a
 mail, each with who said it and when, led to the type of document that records
 it, above a legend of the seven document types.

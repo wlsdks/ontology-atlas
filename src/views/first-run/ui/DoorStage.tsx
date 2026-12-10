@@ -10,12 +10,12 @@ import { ORGANIZATION_GLYPH_TYPES, OrganizationTypeGlyph } from '@/shared/ui/mar
 import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
 import type { DoorStarter } from './DoorStarterCards';
-import { codeScene, emptyScene, exampleScene, organizationScene, placeholderScene, summaryScene, unreachedScene, vacantScene, type OrganizationNames, type PanelRowInput } from './stage/door-scene';
+import { doorExample, exampleScene } from './stage/door-examples';
+import { codeScene, emptyScene, organizationScene, placeholderScene, summaryScene, unreachedScene, vacantScene, type OrganizationNames, type PanelRowInput } from './stage/door-scene';
 import { StageKindMark } from './stage/StageKindMark';
 import { DoorScene, type DoorSceneSpec } from './stage/DoorScene';
+import { launchExample } from './stage/example-choice';
 
-const EXAMPLE_PROJECT = 'shop';
-const EXAMPLE_DOMAINS = ['domainName', 'domainOrders', 'domainCatalog', 'domainAccounts', 'domainShipping'] as const;
 const ORGANIZATION_NAMES = ['customer', 'operations', 'operationsHead', 'orderClerk', 'orderLedger', 'orderIntake', 'lateOrders', 'weeklyCounts', 'shipFast'] as const;
 
 /** A starter the stage plays: `run` counts presses, so pressing again plays it from the start. */
@@ -91,7 +91,7 @@ function usePreviewRows(starter: DoorStarter | null, folderName: string, holds: 
   );
 }
 
-const BADGE = 'shrink-0 rounded-micro border border-[color:var(--color-border-strong)] px-1.5 font-mono text-caption leading-caption text-[color:var(--color-text-tertiary)]';
+const BADGE = 'shrink-0 rounded-micro border border-[color:var(--color-border-strong)] px-1.5 font-mono text-label leading-label text-[color:var(--color-text-tertiary)]';
 
 /** The stage's frame: caption over the drawing, legend and tip under it, the drawing filling the rest. */
 function StageFrame({
@@ -141,10 +141,15 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
   const tSwitch = useTranslations('vaultSwitch');
   const [nowMs] = useState(() => Date.now());
 
-  const domainsKey = EXAMPLE_DOMAINS.map((key) => t(`example.${key}`)).join('\u0000');
+  const [exampleId] = useState(launchExample);
+  const example = doorExample(exampleId);
+  const namesKey = [t(`examples.${exampleId}.project`), ...example.domainKeys.map((key) => t(`examples.${exampleId}.${key}`))].join('\u0000');
   const composeExample = useCallback(
-    (width: number, height: number) => exampleScene({ project: EXAMPLE_PROJECT, domains: domainsKey.split('\u0000') }, width, height),
-    [domainsKey],
+    (width: number, height: number) => {
+      const [project, ...domains] = namesKey.split('\u0000');
+      return exampleScene(example, { project, domains }, width, height);
+    },
+    [example, namesKey],
   );
   const organizationKey = ORGANIZATION_NAMES.map((key) => t(`preview.names.${key}`)).join('\u0000');
   const folderName = preview?.folderName ?? '';
@@ -155,6 +160,7 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
   const summary = record?.mapSummary;
   const picture = useMemo(() => (summary ? readVaultMapSummary(summary) : null), [summary]);
   const conceptCount = record?.conceptCount ?? null;
+  const folderPath = record ? record.desktopRootPath ?? recentVaultRowKey(record) : null;
   /* A folder holding no concepts, or only its project, draws its hub and the places its domains will take. */
   const vacant = picture !== null && (picture.nodes.length === 0 || (picture.nodes.length === 1 && picture.nodes[0].kind === 'project'));
   const drawnConcepts = picture ? picture.nodes.length : null;
@@ -168,8 +174,8 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
           ? (width: number, height: number) => summaryScene(picture, width, height)
           : vacant
             ? (width: number, height: number) => vacantScene(width, height)
-            : (width: number, height: number) => placeholderScene(conceptCount, width, height),
-    [unreached, unreachedNote, picture, vacant, conceptCount],
+            : (width: number, height: number) => placeholderScene(conceptCount, width, height, folderPath),
+    [unreached, unreachedNote, picture, vacant, conceptCount, folderPath],
   );
 
   if (preview && composePreview) {
@@ -189,7 +195,7 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
                 </h2>
                 <span className={BADGE}>{t('example.badge')}</span>
               </div>
-              <p className="break-keep text-label text-[color:var(--color-text-quaternary)]">{t(`preview.${preview.starter}.body`)}</p>
+              <p className="break-keep text-label text-[color:var(--color-text-tertiary)]">{t(`preview.${preview.starter}.body`)}</p>
             </div>
           </>
         }
@@ -202,8 +208,9 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
     return (
       <StageFrame
         state={firstRun ? 'example' : 'waiting'}
+        attributes={{ 'data-example-id': exampleId }}
         labelledBy="door-stage-title"
-        spec={{ key: 'example', compose: composeExample }}
+        spec={{ key: `example:${exampleId}`, compose: composeExample }}
         header={
           <>
             <div className="grid gap-0.5">
@@ -211,14 +218,14 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
                 <h2 id="door-stage-title" className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('example.title')}</h2>
                 <span className={BADGE}>{t('example.badge')}</span>
               </div>
-              <p className="break-keep text-label text-[color:var(--color-text-quaternary)]">{t('example.body')}</p>
+              <p className="break-keep text-label text-[color:var(--color-text-tertiary)]">{t('example.body')}</p>
             </div>
           </>
         }
         footer={
           <>
             <KindLegend counts={null} />
-            {firstRun ? null : <p className="text-label text-[color:var(--color-text-quaternary)]">{t('stage.tip')}</p>}
+            {firstRun ? null : <p className="text-label text-[color:var(--color-text-tertiary)]">{t('stage.tip')}</p>}
           </>
         }
       />
@@ -261,16 +268,16 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
               <span className="shrink-0 rounded-micro border border-[color:var(--color-border-strong)] px-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{tSwitch(`kind.${record.folderKind}`)}</span>
             ) : null}
           </div>
-          {facts ? <p className="truncate font-mono text-label text-[color:var(--color-text-quaternary)]">{facts}</p> : null}
+          {facts ? <p className="truncate font-mono text-label text-[color:var(--color-text-tertiary)]">{facts}</p> : null}
         </div>
       }
       footer={
         <>
           <div key={key} className="door-stage-facts grid gap-1">
-            {footnote ? <p data-testid="door-stage-footnote" className="text-label tabular-nums text-[color:var(--color-text-quaternary)]">{footnote}</p> : null}
+            {footnote ? <p data-testid="door-stage-footnote" className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">{footnote}</p> : null}
             <KindLegend counts={unreached ? null : (picture?.counts ?? null)} />
           </div>
-          <p className="text-label text-[color:var(--color-text-quaternary)]">{t('stage.tip')}</p>
+          <p className="text-label text-[color:var(--color-text-tertiary)]">{t('stage.tip')}</p>
         </>
       }
     />

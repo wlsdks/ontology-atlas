@@ -4,7 +4,15 @@ import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/sh
 
 import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
-import { boxesOverlap, codeScene, emptyScene, exampleScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, segmentCrossesBox, summaryScene, unreachedScene, vacantScene, type PanelRowInput, type ScenePicture } from './door-scene';
+import en from '../../../../../messages/en/firstRun.json';
+import ja from '../../../../../messages/ja/firstRun.json';
+import ko from '../../../../../messages/ko/firstRun.json';
+import zh from '../../../../../messages/zh/firstRun.json';
+
+import { DOOR_EXAMPLES, exampleScene } from './door-examples';
+import { boxesOverlap, codeScene, emptyScene, fitRowText, labelBox, markBox, markScale, organizationScene, placeholderScene, segmentCrossesBox, summaryScene, unreachedScene, vacantScene, type PanelRowInput, type ScenePicture } from './door-scene';
+
+const LOCALE_MESSAGES: Record<string, { examples: Record<string, Record<string, string>> }> = { en, ja, ko, zh };
 
 const BOXES = [
   [536, 468],
@@ -37,7 +45,14 @@ function shopSummary() {
 }
 
 const SCENES: Record<string, (width: number, height: number) => ScenePicture> = {
-  example: (width, height) => exampleScene({ project: 'shop', domains: ['payments', 'orders', 'catalog', 'accounts', 'shipping'] }, width, height),
+  ...Object.fromEntries(
+    DOOR_EXAMPLES.flatMap((example) =>
+      Object.entries(LOCALE_MESSAGES).map(([locale, messages]) => {
+        const names = messages.examples[example.id];
+        return [`${example.id} (${locale})`, (width: number, height: number) => exampleScene(example, { project: names.project, domains: example.domainKeys.map((key) => names[key]) }, width, height)];
+      }),
+    ),
+  ),
   summary: (width, height) => summaryScene(shopSummary(), width, height),
   placeholder: (width, height) => placeholderScene(85, width, height),
   vacant: (width, height) => vacantScene(width, height),
@@ -96,7 +111,7 @@ describe('the door stage pictures', () => {
   }
 
   it('fills the box rather than sitting small in its middle', () => {
-    for (const name of ['example', 'placeholder'] as const) {
+    for (const name of [...DOOR_EXAMPLES.map((example) => `${example.id} (ko)`), 'placeholder']) {
       const [width, height] = BOXES[2];
       const picture = SCENES[name](width, height);
       const ys = picture.nodes.map((node) => node.y);
@@ -160,6 +175,12 @@ describe('the door stage pictures', () => {
     expect(placeholderScene(85, 928, 748).nodes).toHaveLength(86);
     expect(placeholderScene(5000, 928, 748).nodes).toHaveLength(160);
     expect(placeholderScene(null, 928, 748).nodes).toHaveLength(25);
+  });
+
+  it('turns two unread folders of one count into different spirals, each stable across draws', () => {
+    const marks = (path: string) => placeholderScene(12, 928, 748, path).nodes.map((node) => [Math.round(node.x), Math.round(node.y)]);
+    expect(marks('/Users/dana/shop')).toEqual(marks('/Users/dana/shop'));
+    expect(marks('/Users/dana/shop')).not.toEqual(marks('/Users/dana/claims'));
   });
 
   it('blooms a large map by spiral band, a few animations per island, and a small one member by member', () => {

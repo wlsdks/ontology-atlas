@@ -111,16 +111,31 @@ test('the stage fills its pane with a large map, every domain drawn, and says ho
   }
 });
 
-test('a true first run builds an example map, captioned as one, the starters first', async ({ page }) => {
+test('a true first run builds one of the example maps, captioned as one, the starters first', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 832 });
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true });
   await page.goto('/en/?guides=off');
   await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'example');
   await expect(page.getByTestId('door-stage')).toContainText('Example');
-  expect(await page.locator('[data-testid="door-scene"] [data-scene-mark]').count()).toBeGreaterThan(30);
+  await expect(page.getByTestId('door-stage')).toHaveAttribute('data-example-id', /^(sales-pipeline|fde-logistics|admin-console|match-server|shop-logistics)$/);
+  expect(await page.locator('[data-testid="door-scene"] [data-scene-mark]').count()).toBeGreaterThan(20);
   const starters = await page.getByTestId('door-starters').boundingBox();
   const browse = await page.getByTestId('first-run-open').boundingBox();
   expect(starters!.y).toBeLessThan(browse!.y);
+});
+
+test('a new launch never draws the example the last launch drew', async ({ page }) => {
+  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true });
+  let previous: string | null = null;
+  for (let launch = 0; launch < 4; launch += 1) {
+    if (launch === 0) await page.goto('/en/?guides=off');
+    else await page.reload();
+    const stage = page.getByTestId('door-stage');
+    await expect(stage).toHaveAttribute('data-example-id', /.+/);
+    const shown = await stage.getAttribute('data-example-id');
+    expect(shown).not.toBe(previous);
+    previous = shown;
+  }
 });
 
 test('under reduced motion the stage is a finished still frame', async ({ page }) => {
