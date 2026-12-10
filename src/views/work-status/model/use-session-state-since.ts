@@ -18,13 +18,20 @@ interface Memory {
  * Since when each listed session has said what it says now: a session first seen counts from its
  * start, a change from the read that saw it. What was seen outlives leaving Workshop until the read
  * is switched off; a state that ran through a span the screen did not watch is marked unwatched.
- * Owns no timer. Nothing before the first answer (`readAtMs` 0).
+ * Owns no timer. Nothing before the first answer (`readAtMs` 0). An answer that did not name the
+ * sessions (`namesSessions` false: timed out, failed, an unknown form) changes no age, so one bad read
+ * never restarts a wait.
  */
-export function useSessionStateSince(rows: readonly AgentSessionRow[], readAtMs: number, tracks: WorkTracks | null): ReadonlyMap<number, WatchedState> {
+export function useSessionStateSince(
+  rows: readonly AgentSessionRow[],
+  readAtMs: number,
+  tracks: WorkTracks | null,
+  namesSessions: boolean = true,
+): ReadonlyMap<number, WatchedState> {
   const watch = useSyncExternalStore(subscribeSessionWatch, sessionWatchSnapshot, sessionWatchSnapshot);
   const [memory, setMemory] = useState<Memory>(() => ({ generation: watch.generation, rows: null, tracks: null, states: keptSeenStates(watch.generation) }));
   let current = memory.generation === watch.generation ? memory : { generation: watch.generation, rows: null, tracks: null, states: NOTHING_SEEN };
-  if (readAtMs > 0 && (rows !== current.rows || tracks !== current.tracks)) {
+  if (readAtMs > 0 && namesSessions && (rows !== current.rows || tracks !== current.tracks)) {
     const startedAtMs = new Map<number, number>();
     for (const session of tracks?.sessions ?? []) {
       if (session.pid !== null && session.startedAt !== null) startedAtMs.set(session.pid, session.startedAt * 1000);

@@ -95,4 +95,20 @@ describe('useSessionStateSince', () => {
     rerender(answer(5_010_000, 'waitingApproval'));
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('keeps a wait through an answer that did not name the sessions, then counts on from where it was', () => {
+    const shown = tracks(1_000);
+    const { result, rerender } = renderHook(
+      ({ read, atMs, named }) => useSessionStateSince(read, atMs, shown, named),
+      { initialProps: { ...answer(5_000_000, 'waitingAnswer'), named: true } },
+    );
+    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 1_000_000 });
+
+    act(() => noteSessionAnswer(5_002_000));
+    rerender({ read: [], atMs: 5_002_000, named: false });
+    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 1_000_000 });
+
+    rerender({ ...answer(5_004_000, 'waitingAnswer'), named: true });
+    expect(result.current.get(41)).toMatchObject({ state: 'waitingAnswer', sinceMs: 1_000_000, sinceStart: true });
+  });
 });
