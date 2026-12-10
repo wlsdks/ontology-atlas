@@ -85,7 +85,7 @@ fn a_pull_streams_progress_between_its_two_download_lines() {
         ])
     });
     let mut seen = Vec::new();
-    curl_runner(&stub.base())
+    http_runner(&stub.base())
         .pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |p| {
             seen.push(p.percent)
         })
@@ -126,7 +126,7 @@ fn a_pull_error_line_is_reported_and_closed_as_failed() {
         ])
     });
     let outcome =
-        curl_runner(&stub.base()).pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |_| {});
+        http_runner(&stub.base()).pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |_| {});
     assert_eq!(
         outcome,
         Err(EmbedError::PullFailed("no space left on device".into()))
@@ -150,7 +150,7 @@ fn a_pull_stops_when_cancelled() {
     let cancel = AtomicBool::new(false);
     // Unheeded, the cancel would leave the stub's held stream to the one-second silence limit,
     // which answers `TimedOut`.
-    let outcome = curl_runner(&stub.base()).pull(&vault, "bge-m3", &cancel, &mut |_| {
+    let outcome = http_runner(&stub.base()).pull(&vault, "bge-m3", &cancel, &mut |_| {
         cancel.store(true, Ordering::Relaxed)
     });
     assert_eq!(outcome, Err(EmbedError::Cancelled));
@@ -165,7 +165,7 @@ fn a_pull_stream_is_cut_at_its_byte_and_silence_limits() {
     let line = r#"{"status":"pulling x","digest":"sha256:x","total":100,"completed":1}"#;
     let flood = Stub::start(move || progress_lines(&vec![line; 2_000]));
     assert_eq!(
-        curl_runner(&flood.base()).pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |_| {}),
+        http_runner(&flood.base()).pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |_| {}),
         Err(EmbedError::ResponseTooLarge)
     );
     // The whole-pull limit is set past the stub's six-second hold, so only the one-second silence
@@ -175,7 +175,7 @@ fn a_pull_stream_is_cut_at_its_byte_and_silence_limits() {
         &silent.base(),
         "bge-m3",
         &loopback_resolver,
-        Arc::new(CurlTransport),
+        Arc::new(HttpTransport),
         Timeouts {
             pull: StreamLimits {
                 total: Duration::from_secs(60),

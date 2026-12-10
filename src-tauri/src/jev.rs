@@ -3,20 +3,21 @@
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::llm::curl::{curl_argv_with_timeout, curl_config_for, run_curl};
+use crate::llm::http::{send_text, Call, Stop};
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
 use crate::secrets::{is_cleared, Step};
 use keyring::Entry;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 const SERVICE: &str = "Ontology Atlas";
 const ACCOUNT: &str = "jev-judgment";
 const URL: &str = "https://api.typesafe.ai/v1/systemone";
 const HOST: &str = "api.typesafe.ai";
 const MODEL: &str = "jev-latest";
+const JUDGE_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn entry() -> Result<Entry, String> {
     Entry::new(SERVICE, ACCOUNT).map_err(|err| coded("keychain-unavailable", err))
@@ -216,7 +217,7 @@ fn judge_with<F>(
     send: F,
 ) -> Result<JevJudgment, String>
 where
-    F: FnOnce(&str) -> Result<(u16, String), String>,
+    F: FnOnce(&Call<'_>) -> Result<(u16, String), String>,
 {
     let (claim_chars, evidence_chars) = validate_payload(payload)?;
     let logged_at = llm_audit::now_iso();
@@ -245,16 +246,15 @@ where
         },
     )
     .map_err(|err| format!("audit-blocked:{err}"))?;
-    let config = curl_config_for(
-        URL,
-        &[
-            ("authorization".into(), format!("Bearer {secret}")),
-            ("content-type".into(), "application/json".into()),
-        ],
-        Some(payload),
-    );
+    let headers = [
+        ("authorization".to_string(), format!("Bearer {secret}")),
+        ("content-type".to_string(), "application/json".to_string()),
+    ];
+    let call = Call::post(URL, payload.as_bytes())
+        .headers(&headers)
+        .total(JUDGE_TIMEOUT);
     let started = Instant::now();
-    let echo = send(&config);
+    let echo = send(&call);
     let duration_ms = started.elapsed().as_millis() as u64;
     let (status, body) = match &echo {
         Ok((status, body)) => (Some(*status), body.as_str()),
@@ -302,8 +302,8 @@ pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, Str
     if secret.contains(['\r', '\n']) {
         return Err(coded("secret-has-newline", ""));
     }
-    judge_with(&vault, &payload, &secret, |config| {
-        run_curl(curl_argv_with_timeout("30"), URL, config)
+    judge_with(&vault, &payload, &secret, |call| {
+        send_text(call, Stop::Never)
     })
 }
 
@@ -391,19 +391,6 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_key_cannot_enter_curl_argv() {
-        let args = curl_argv_with_timeout("30");
-        assert!(!args.join(" ").contains("sample-secret"));
-        let config = curl_config_for(
-            URL,
-            &[("authorization".into(), "Bearer sample-secret".into())],
-            Some("{}"),
-        );
-        assert!(config.contains("sample-secret"));
-        assert!(config.contains(URL));
-    }
-
-    #[test]
     fn reads_only_a_well_formed_three_way_answer() {
         let judgment = parse_answer(OK_ANSWER, "2026-09-25T00:00:00.000Z".into()).unwrap();
         assert_eq!(judgment.choice, "contradicted");
@@ -424,11 +411,14 @@ mod tests {
         let vault = temp_vault("ok");
         let audit_path = crate::llm_audit::audit_log_path(&vault);
         let sent = Cell::new(false);
-        let judgment = judge_with(&vault, SAMPLE_REQUEST.trim(), "sample-secret", |config| {
+        let judgment = judge_with(&vault, SAMPLE_REQUEST.trim(), "sample-secret", |call| {
             let reserved = fs::read_to_string(&audit_path).unwrap();
             assert!(reserved.contains("\"provider\":\"jev\""));
             assert!(!reserved.contains("\"outcome\""));
-            assert!(config.contains("Bearer sample-secret"));
+            assert_eq!(call.url, URL);
+            assert!(call
+                .headers
+                .contains(&("authorization".into(), "Bearer sample-secret".into())));
             sent.set(true);
             Ok((200, OK_ANSWER.into()))
         })
