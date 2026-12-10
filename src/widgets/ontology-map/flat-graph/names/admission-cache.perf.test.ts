@@ -17,7 +17,7 @@ import {
 } from "../../model/containment-tree";
 import { cachedGraphAttention } from "../attention";
 import { layoutFlatGraph } from "../layout";
-import { admittedNames } from "../names";
+import { admittedNames, FOCUS_CACHE_MAX } from "../names";
 import { resolveFlatGraphTokens } from "../tokens";
 import type { NameInput } from "./placed-name";
 import { zoomStep } from "./zoom-step";
@@ -89,4 +89,29 @@ it("admits each zoom step once per element-name visibility however often a zoom 
   // Measured 2026-12-10: 20 admissions, one per (step, visibility) pair and attention; a cache
   // dropped at each crossing re-admits every step of each leg, 170 in all, growing with the trips.
   expect(admissions.count).toBe(pairs * attentions.length);
+});
+
+it("admits again when the font changes, and keeps at most the focus cap of attentions per visibility", () => {
+  const scale = FIT;
+  const base = {
+    model, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, growth: 1, scale,
+    elementLabel: (id: string) => id, staleByDomain: null, agentFocusId: null, discRadius: () => 4, elementSpacingPx: PITCH * scale, hubCaption: null,
+    lit: null, focusId: null, selected: false, named: new Set<string>(), reach: null, lines: [],
+  };
+  const fresh = layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
+  admissions.count = 0;
+  admittedNames({ ...base, layout: fresh, fontFamily: "sans-serif", attentionKey: "rest", openStarId: null });
+  admittedNames({ ...base, layout: fresh, fontFamily: "sans-serif", attentionKey: "rest", openStarId: null });
+  expect(admissions.count).toBe(1);
+  admittedNames({ ...base, layout: fresh, fontFamily: "serif", attentionKey: "rest", openStarId: null });
+  expect(admissions.count).toBe(2);
+
+  const domainIds = [...model.domainById.keys()];
+  const open = (i: number) => admittedNames({ ...base, layout: fresh, fontFamily: "serif", attentionKey: `star-${i}`, openStarId: domainIds[i % domainIds.length]! });
+  admissions.count = 0;
+  for (let i = 0; i < FOCUS_CACHE_MAX + 8; i += 1) open(i);
+  expect(admissions.count).toBe(FOCUS_CACHE_MAX + 8);
+  open(0);
+  // The first attention left with the cap's clear, so it is admitted again.
+  expect(admissions.count).toBe(FOCUS_CACHE_MAX + 9);
 });

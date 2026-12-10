@@ -46,11 +46,9 @@ interface NameSteps {
   focus: Map<string, Map<number, NameAdmission>>;
 }
 /**
- * Admissions for one layout, held apart by whether element names show, since admission names
- * elements only past `elementNameSpacingPx`. That threshold moves with the live scale, so one
- * cache for both would be dropped each time a zoom crossed it. Visibility rises with the scale, so
- * only the step the threshold falls in is held twice: `rest` stays within the steps reached plus
- * one, and `focus` within `FOCUS_CACHE_MAX` admissions per visibility.
+ * Admissions for one layout, held per element-name visibility, which flips with the live scale; one
+ * shared cache would drop at every crossing. Only the threshold's step is held twice; `focus` keeps at
+ * most `FOCUS_CACHE_MAX` per visibility.
  */
 interface NameCache {
   font: string;
@@ -60,7 +58,7 @@ interface NameCache {
   withoutElements: NameSteps;
   withElements: NameSteps;
 }
-const FOCUS_CACHE_MAX = 32;
+export const FOCUS_CACHE_MAX = 32;
 const caches = new WeakMap<FlatGraphLayout, NameCache>();
 
 function nearest(map: ReadonlyMap<number, NameAdmission>, step: number, below: boolean): NameAdmission | null {
