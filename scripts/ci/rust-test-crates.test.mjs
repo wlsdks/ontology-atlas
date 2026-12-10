@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { isPortableCrate, rustTestCrates, workspaceMembers } from './rust-test-crates.mjs';
+import { isPortableCrate, needsInstalledDependencies, rustTestCrates, workspaceMembers } from './rust-test-crates.mjs';
 
 function crate(files) {
   const directory = mkdtempSync(path.join(tmpdir(), 'rust-test-crates-'));
@@ -36,13 +36,56 @@ test('a crate is portable only while no file branches on the OS and its sources 
   }
 });
 
+test('a crate needs the installed dependencies only when it reads the checkout node_modules', (t) => {
+  const cases = [
+    [{ 'src/lib.rs': 'pub fn f() {}' }, false],
+    [{ 'src/lib.rs': 'const IGNORED: &str = "node_modules";' }, false],
+    [{ 'tests/walk.rs': 'fn t() { plant(root, "node_modules/pkg/README.md"); }' }, false],
+    [{ 'tests/font.rs': 'const FONT: &str = "../../../node_modules/pretendard/x.ttf";' }, true],
+    [{ 'src/lib.rs': 'const A: &str = "/../node_modules/a";' }, true],
+  ];
+  for (const [files, installed] of cases) {
+    const directory = crate(files);
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    assert.equal(needsInstalledDependencies(directory), installed, JSON.stringify(files));
+  }
+});
+
 test('every workspace crate lands in exactly one set and the app runs where it ships', () => {
   const workspace = path.join(process.cwd(), 'src-tauri');
-  const { portable, platform } = rustTestCrates(workspace);
+  const { portable, platform, installed } = rustTestCrates(workspace);
   const members = workspaceMembers(readFileSync(path.join(workspace, 'Cargo.toml'), 'utf8'));
+  const all = [...portable, ...platform, ...installed];
   assert.equal(platform[0], 'ontology-atlas');
-  assert.equal(portable.length + platform.length, members.length + 1);
-  assert.equal(new Set([...portable, ...platform]).size, members.length + 1);
+  assert.equal(all.length, members.length + 1);
+  assert.equal(new Set(all).size, members.length + 1);
   assert.ok(portable.length > 0, 'no crate runs on Linux');
   assert.ok(platform.includes('vault-index'), 'the index branches on the OS and must run on macOS and Windows');
+  assert.ok(installed.includes('site-data'), 'site-data measures the font in node_modules');
+});
+
+/** Each job of a workflow file, by its id. */
+function workflowJobs(workflow) {
+  const jobs = new Map();
+  const starts = [...workflow.matchAll(/^ {2}([A-Za-z][\w-]*):\n/gm)];
+  starts.forEach((match, index) => {
+    jobs.set(match[1], workflow.slice(match.index, starts[index + 1]?.index ?? workflow.length));
+  });
+  return jobs;
+}
+
+test('the installed crates run only in a job that installs the JavaScript dependencies first', () => {
+  const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
+  const runners = [...workflowJobs(workflow)].filter(([, job]) => job.includes('rust-test-crates.mjs --set=installed'));
+  assert.ok(runners.length > 0, 'no job tests the installed crates');
+  for (const [name, job] of runners) {
+    const install = job.indexOf('run: pnpm install --frozen-lockfile');
+    assert.ok(install > -1, `${name} tests the installed crates without pnpm install`);
+    assert.ok(install < job.indexOf('--set=installed'), `${name} installs after testing the installed crates`);
+  }
+  for (const [name, job] of workflowJobs(workflow)) {
+    if (job.includes('cargo test') && !job.includes('pnpm install --frozen-lockfile')) {
+      assert.ok(!job.includes('--set=installed') && !job.includes('--workspace'), `${name} cannot test the installed crates`);
+    }
+  }
 });

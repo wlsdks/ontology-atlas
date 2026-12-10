@@ -3,8 +3,9 @@
  * Which Rust workspace crates run their tests on Linux alone and which on macOS and Windows, as
  * `-p <crate>` arguments for `cargo test`.
  *
- *   node scripts/ci/rust-test-crates.mjs --set=portable   # Linux: crates whose code is the same on every OS
- *   node scripts/ci/rust-test-crates.mjs --set=platform   # macOS and Windows: the app and every other crate
+ *   node scripts/ci/rust-test-crates.mjs --set=portable    # Linux: crates whose code is the same on every OS
+ *   node scripts/ci/rust-test-crates.mjs --set=platform    # macOS and Windows: the app and every other crate
+ *   node scripts/ci/rust-test-crates.mjs --set=installed   # Windows only: crates whose tests read node_modules
  *
  * A crate is portable when no source or test file branches on the operating system (`cfg(windows)`,
  * `cfg(unix)`, `cfg(target_os)`, `cfg(target_family)`, `std::os::unix`, `std::os::windows`) and its
@@ -14,6 +15,12 @@
  * plant fixtures in a temporary folder do not make a crate platform-bound. The root package is the
  * Tauri app and always runs on macOS and Windows.
  *
+ * A crate whose files climb out of the crate into the checkout's `../node_modules/` (site-data
+ * measures the font the site ships) needs `pnpm install` before its tests; a `node_modules` folder
+ * a test plants in a vault is not such a read. Of the three jobs only the Windows one installs, so such a
+ * crate is in the `installed` set, which that job runs after the platform set; the macOS job stays
+ * as long as it is and the Linux job needs no install.
+ *
  * The rule reads the files, so a crate that gains a gate moves to the platform set by itself.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -22,7 +29,9 @@ import { fileURLToPath } from 'node:url';
 
 const OS_GATE = /\bcfg(?:!|_attr)?\s*\([^\n]*?\b(?:windows|unix|target_os|target_family)\b|\bstd::os::(?:unix|windows)\b/;
 const SYSTEM_ACCESS = /\bstd::(?:fs|process)\b|\buse\s+std::\{[^}]*\b(?:fs|process)\b/;
+const NEEDS_INSTALL = /\.\.\/node_modules\//;
 const APP_PACKAGE = 'ontology-atlas';
+const SETS = ['portable', 'platform', 'installed'];
 
 function rustFiles(directory) {
   if (!existsSync(directory)) return [];
@@ -60,24 +69,39 @@ export function isPortableCrate(directory) {
   return !anyFileMatches(sources, SYSTEM_ACCESS);
 }
 
-/** `{ portable, platform }`: package names, each workspace crate in exactly one, the app in `platform`. */
+/** Whether the crate at `directory` reads the checkout's JavaScript dependencies, so its tests need `pnpm install`. */
+export function needsInstalledDependencies(directory) {
+  const files = ['src', 'tests', 'benches', 'examples'].flatMap((folder) => rustFiles(path.join(directory, folder)));
+  return anyFileMatches(files, NEEDS_INSTALL);
+}
+
+/**
+ * `{ portable, platform, installed }`: package names, each workspace crate in exactly one, the app in
+ * `platform`.
+ */
 export function rustTestCrates(workspace) {
   const manifest = readFileSync(path.join(workspace, 'Cargo.toml'), 'utf8');
   const portable = [];
+  const installed = [];
   const platform = [packageName(manifest)];
   if (platform[0] !== APP_PACKAGE) throw new Error(`the root package is ${platform[0]}, not ${APP_PACKAGE}`);
   for (const member of workspaceMembers(manifest)) {
     const directory = path.join(workspace, member);
     const name = packageName(readFileSync(path.join(directory, 'Cargo.toml'), 'utf8'));
-    (isPortableCrate(directory) ? portable : platform).push(name);
+    if (needsInstalledDependencies(directory)) installed.push(name);
+    else (isPortableCrate(directory) ? portable : platform).push(name);
   }
-  return { portable: portable.sort(), platform: [platform[0], ...platform.slice(1).sort()] };
+  return {
+    portable: portable.sort(),
+    platform: [platform[0], ...platform.slice(1).sort()],
+    installed: installed.sort(),
+  };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const set = process.argv.slice(2).find((argument) => argument.startsWith('--set='))?.slice('--set='.length);
-  if (set !== 'portable' && set !== 'platform') {
-    console.error('usage: rust-test-crates.mjs --set=portable|platform');
+  if (!SETS.includes(set)) {
+    console.error(`usage: rust-test-crates.mjs --set=${SETS.join('|')}`);
     process.exit(2);
   }
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');

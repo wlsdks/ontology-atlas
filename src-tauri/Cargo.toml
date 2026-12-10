@@ -40,6 +40,7 @@ members = [
   "crates/name-match",
   "crates/mcp-server",
   "crates/map-layout",
+  "crates/site-data",
 ]
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
@@ -255,6 +256,11 @@ strip = true
 opt-level = 3
 
 [profile.dev.package.vault-index]
+opt-level = 3
+
+# A layout golden or a site-data run of thousands of concepts takes seconds unoptimised and well
+# under one optimised; the tests that send them run in the dev profile.
+[profile.dev.package.map-layout]
 opt-level = 3
 
 # macOS rejects some stripped proc-macro dylibs (rust-lang/rust#157750).
