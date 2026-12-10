@@ -26,6 +26,14 @@ export const rules = [
     ],
   },
   {
+    order: 5107,
+    command: 'pnpm exec playwright test tests/e2e/design-audits/reduced-motion-first-frame.spec.ts',
+    reason: 'the reduced-motion kill rule changed',
+    matches: [
+      /^app\/styles\/base-responsive\.css$/,
+    ],
+  },
+  {
     order: 5108,
     command: 'pnpm exec playwright test tests/e2e/motion-sampler.spec.ts',
     reason: 'the motion sampler instrument changed',

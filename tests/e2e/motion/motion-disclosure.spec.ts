@@ -78,14 +78,14 @@ function maxStepShare(values: number[]): number {
   return max;
 }
 
-/** The settings sheet's Expand detail is a live `RowDisclosure`, opened over a map that has drawn. */
+/** The Map settings pane's Expand detail is a live `RowDisclosure`, opened over a map that has drawn. */
 async function openExpandDetail(page: Page) {
   await installDesktopRailRuntime(page);
   await page.goto("/en/?guides=off&e2e=1");
   await page.getByTestId("first-run-open").click();
   await waitForMapSettled(page);
   await page.locator('[data-testid="app-settings-trigger"]:visible').click();
-  await page.getByTestId("app-settings-nav-expand").click();
+  await page.getByTestId("app-settings-nav-map").click();
   const trigger = page.getByTestId("app-settings-expand-detail-toggle");
   await expect(trigger).toHaveAttribute("aria-expanded", "false", { timeout: 30_000 });
   const box = page.locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);

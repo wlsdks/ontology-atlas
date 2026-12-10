@@ -27,7 +27,7 @@
     }
   },
   "settings": {
-    "groupLabel": "Atlas 在后台时",
+    "groupLabel": "Atlas 在后台时 · {platform, select, windows {Windows 通知中心} other {macOS 通知中心}}",
     "reset": "重置",
     "waitingLabel": "在等你时",
     "waitingCaption": "智能体请求你的许可或等你回复时提醒。",
@@ -35,7 +35,7 @@
     "finishedCaption": "你启动的智能体任务完成时，或在 Atlas 之外工作的智能体停止写入文件夹时提醒。",
     "failedLabel": "失败时",
     "failedCaption": "智能体任务因错误停止时提醒。",
-    "systemLabel": "系统通知",
+    "systemLabel": "在通知中心显示",
     "systemCaption": "横幅只显示智能体和文件夹的名称，不显示写入的内容；是否显示横幅以及提示音遵循系统设置。",
     "systemUnavailable": "此版本的 Atlas 无法发送系统通知；图标仍可提醒你。",
     "dockLabel": "{platform, select, windows {任务栏闪烁} other {程序坞弹跳}}",

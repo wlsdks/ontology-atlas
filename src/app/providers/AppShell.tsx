@@ -13,7 +13,6 @@ import { FolderOpen } from "lucide-react";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useToast } from "@/shared/ui";
-import { WaitStage } from "@/shared/ui/status/wait-stage";
 import { useTranslations } from "use-intl";
 import {
   AppNavRail,
@@ -23,7 +22,7 @@ import {
 } from "@/widgets/app-nav-rail";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { useAtlasGitContext } from "@/widgets/atlas-git-panel";
-import { useArrivingManifest, useDataSourceMode, useLocalVault, useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
+import { useArrivingManifest, useDataSourceMode, useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import {
   folderMappingRun,
   isMappingActive,
@@ -56,6 +55,8 @@ import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
 import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
+import { ColdStartCover } from "./ColdStartCover";
+import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
 import { beginMapNavigation, cancelMapNavigation, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
@@ -112,6 +113,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
 
   return (
     <FolderCrumbContext.Provider value={folderCrumb}>
+    <ColdStartCover pathname={pathname} />
     <ShellFrame
       rail={<AppNavRailSlot />}
       overlay={<MapNavigationOverlay />}
@@ -195,18 +197,13 @@ function VaultRouteIdentityBoundary({
   }, [desktopWithoutVault, navigate, vault.restoreAttempted]);
 
   if (localLoadPending || sourceRestorePending) {
-    return (
-      <VaultOpeningPane
-        name={vault.status === "loading" ? (vault.handle?.name ?? null) : null}
-        reserveRail={!vault.manifest && !vault.partialTotal}
-        map={isMapCanvasRoute(pathname) && !lastReadFoundNoConcept(vault)}
-      />
-    );
+    return <VaultOpeningPane words={vaultOpeningWords(vault, pathname)} reserveRail={!vault.manifest && !vault.partialTotal} />;
   }
   if (desktopWithoutVault) {
     return (
       <div
         data-testid="vault-route-identity-pending"
+        data-route-loading="true"
         aria-busy="true"
         className="min-h-full bg-[color:var(--color-canvas)]"
       />
@@ -216,13 +213,6 @@ function VaultRouteIdentityBoundary({
   return children;
 }
 
-function lastReadFoundNoConcept(vault: Pick<LocalVaultState, "status" | "handle" | "recentVaults">): boolean {
-  if (vault.status !== "loading" || !vault.handle) return false;
-  const rootPath = getTauriVaultRootPath(vault.handle);
-  const record = rootPath ? vault.recentVaults.find((entry) => entry.desktopRootPath === rootPath) : undefined;
-  return record?.conceptCount === 0 && (record.docCount ?? 0) > 0;
-}
-
 /**
  * A folder that is opening says so, and names it once the read has started.
  *
@@ -230,12 +220,11 @@ function lastReadFoundNoConcept(vault: Pick<LocalVaultState, "status" | "handle"
  * It enters on `RouteLoadingFallback`'s 400ms anti-flash delay (`route-loading-in`), and it is
  * not `<main>`, so `RouteFocusManager` does not send focus into a pane about to be replaced.
  */
-function VaultOpeningPane({ name, reserveRail, map }: { name: string | null; reserveRail: boolean; map: boolean }) {
-  const t = useTranslations("vaultSwitch");
-  const tMapEntry = useTranslations("mapEntry");
+function VaultOpeningPane({ words, reserveRail }: { words: VaultOpeningWords; reserveRail: boolean }) {
   return (
     <div
       data-testid="vault-route-identity-pending"
+      data-route-loading="true"
       aria-busy="true"
       className="flex min-h-full flex-1 bg-[color:var(--color-canvas)]"
     >
@@ -252,11 +241,7 @@ function VaultOpeningPane({ name, reserveRail, map }: { name: string | null; res
       <div className="flex min-w-0 flex-1 flex-col">
         <FolderTitleBar />
         <div className="relative min-h-0 flex-1">
-          {map ? (
-            <WaitStage mark="orbit" title={tMapEntry("mapComing")} detail={tMapEntry("loadingDetail")} delayed />
-          ) : (
-            <WaitStage mark="reading" title={name ? t("openingNamed", { name }) : t("openingUnnamed")} delayed />
-          )}
+          <VaultOpeningStage {...words} delayed />
         </div>
       </div>
     </div>

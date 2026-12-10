@@ -121,8 +121,11 @@ session list, and on macOS Work status reads it:
 | anything else, an unknown field, no list | the words the room had |
 
 A waiting room is the first admitted to the stage and keeps its place in
-session order. The header counts waiting rooms before its other warnings, and
-pressing the count outlines them; a session's floor heading counts its own. A
+session order. The header counts waiting rooms before its other warnings, with
+the longest wait's age beside the count (**longest 6 min**, amber, in the act
+colour from 30 minutes; **about** when the wait was under way when the screen
+first saw it), and pressing the count outlines them; a session's floor heading
+counts its own. A
 waiting session is said even where an ended session left its lock in the
 folder. The
 room panel says where to answer: in the terminal or app that session runs in.
@@ -155,7 +158,9 @@ reads two ways while the building has rooms. By folder is the building above
 and the default; Atlas keeps the last choice in the app's storage
 (`atlas.workStatus.arrangeBy`, `folder` or `session`, never a name or pid), and
 any other stored value opens By folder. The plan is
-[`docs/specs/2026-11-25-workshop-sessions-view.md`](../specs/2026-11-25-workshop-sessions-view.md).
+[`docs/specs/2026-11-25-workshop-sessions-view.md`](../specs/2026-11-25-workshop-sessions-view.md). The tower in
+[`docs/specs/2026-12-09-workshop-tower.md`](../specs/2026-12-09-workshop-tower.md) retires both
+arrangements; until it ships, they work as described here.
 
 By session draws one block per agent session at work in the repository's
 folders, in the order the building numbers sessions, so a block never moves for
@@ -185,9 +190,9 @@ CPU of the session's own command tree, its program and every command it
 started wherever that runs (for a session Atlas started, the agent and its
 commands, not the adapter Atlas runs it through), with its two heaviest program groups besides the
 agent itself; it holds in a shared folder, since it counts no other session's
-processes. By session sends the pids of the sessions it shows with each load
-ask (By folder sends none); nothing else it reads differs. The figures come
-with the next sample, up to 5 seconds after By session is pressed.
+processes. Both arrangements send the pids of the listed sessions with each
+load ask, since the computer row splits memory by agent; nothing else it reads
+differs.
 
 ### The reads panel
 
@@ -282,19 +287,36 @@ core. The room panel's **Load** gives the room's totals, up to five groups,
 what runs outside every room, and one line for this Mac; GPU use is the whole
 Mac's, since macOS names no program for it without administrator rights. A
 room whose agent was started in another folder counts only the commands it
-runs there and says so. The header warns in amber when macOS reports memory
-pressure for two samples, or CPU or GPU stays at 90 % or more for six (30
-seconds); pressing the memory or CPU words outlines the rooms using the most.
-A failed sample says so in the panel and raises no warning; a Mac that reports
-no GPU figure shows none.
+runs there and says so. A failed sample says so in the panel; a Mac that
+reports no GPU figure shows none.
 
-By session, the page also sends the pids of the sessions it shows, at most 64,
+The page also sends the pids of the listed sessions, at most 64,
 and Rust credits each process it already measured to a session the page sent:
 an Atlas agent session when one is among its ancestors, else the nearest agent
 program among itself and its ancestors whose pid was sent, so a session started
 inside another keeps its own tree. Only a pid the page sent comes back. A session whose figure Rust did not
 give, such as one Atlas knows no pid for, shows no load line. Why:
 [the decision](../records/decisions/2026-11-25-work-status-session-load-635500f0-5355-46c2-a37f-93d4cac16afc.md).
+
+### This computer
+
+While load is on, the first row of Workshop is this computer, under the header.
+It says a verdict beside the name: **Reading** until the first sample, then
+**Room to spare**, **Busy** (amber) or **Overloaded** (red), and **Not read**
+after a failed sample, which draws no figure. Overloaded comes from critical
+memory pressure, Busy from high pressure or the GPU at 90 % or more for six
+samples; once macOS's 1-minute load average is read, also from 2.5 times and
+as much work as the cores can run. A line under the verdict names the cause.
+Each sample is judged alone for now.
+**Worktrees at work** counts the worktrees keeping 0.1 core or more busy under
+an agent, as pips against about how many this computer keeps up with, once
+macOS's 5-minute load average is read. On the right, cores in use stand over
+one cell per core and memory in use over the total in GB (**41.0 / 64**), one
+segment per listed agent, heaviest first, then other programs; the heaviest
+agent's segment turns red while pressure is critical, and **Queue ×2.1** and
+**Pressure critical** stand under the levels. The row draws again only when a
+sample arrives; switched off, it leaves and no sample is asked for, and
+switched on it returns with the next sample. The header says no load words.
 
 ## The building
 

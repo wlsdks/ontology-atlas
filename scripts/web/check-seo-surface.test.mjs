@@ -6,8 +6,8 @@ import { evaluateLocaleCluster, evaluateSeoSurface, parseHead } from './check-se
 const ORIGIN = 'https://example.test';
 const LOCALES = ['en', 'ko'];
 const messages = {
-  en: { rootEntry: { redirectBody: 'Desktop placeholder.' }, download: { heroTitleLine1: 'Gateway headline.' } },
-  ko: { rootEntry: { redirectBody: '데스크톱 자리.' }, download: { heroTitleLine1: '게이트웨이 제목.' } },
+  en: { firstRun: { subtitle: 'Desktop door.' }, download: { heroTitleLine1: 'Gateway headline.' } },
+  ko: { firstRun: { subtitle: '데스크톱 문.' }, download: { heroTitleLine1: '게이트웨이 제목.' } },
 };
 
 function alternates(route) {
@@ -103,7 +103,7 @@ test('rule 4: desktop copy in an indexed page fails, read from the catalog', () 
   const input = greenExport();
   input.pages.set(
     '/ko/guide/',
-    page({ canonical: `${ORIGIN}/ko/guide/`, route: 'guide', title: 'Guide ko', description: 'Guide ko', body: `<div hidden>${messages.ko.rootEntry.redirectBody}</div>` }),
+    page({ canonical: `${ORIGIN}/ko/guide/`, route: 'guide', title: 'Guide ko', description: 'Guide ko', body: `<div hidden>${messages.ko.firstRun.subtitle}</div>` }),
   );
   assert.deepEqual(rules(input), ['4-desktop-copy']);
 });

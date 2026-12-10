@@ -2,52 +2,57 @@ use super::*;
 use crate::git::test_support::Scratch;
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// An empty result here would draw every step as outside the concepts, silently.
 #[test]
 fn history_change_entry_reads_status_code_and_path() {
     let repo = PathBuf::from("/repo");
     let vault = PathBuf::from("/repo/docs");
-    let added = history_change_entry(
-        "A\tdocs/elements/foo.md",
-        &repo,
-        &vault,
-        &mut HashMap::new(),
-    )
-    .unwrap();
+    let entry = |code: &str, path: &str| {
+        history_change_entry(code, path, &repo, &vault, &mut HashMap::new()).unwrap()
+    };
+    let added = entry("A", "docs/elements/foo.md");
     assert_eq!(added.status, "added");
     assert_eq!(added.path, "docs/elements/foo.md");
     assert_eq!(added.slug, "elements/foo");
     assert_eq!(added.kind, None);
 
-    assert_eq!(
-        history_change_entry("D\tdocs/gone.md", &repo, &vault, &mut HashMap::new())
-            .unwrap()
-            .status,
-        "deleted"
-    );
-    assert_eq!(
-        history_change_entry("M\tdocs/x.md", &repo, &vault, &mut HashMap::new())
-            .unwrap()
-            .status,
-        "modified"
-    );
-    assert_eq!(
-        history_change_entry("R100\tdocs/y.md", &repo, &vault, &mut HashMap::new())
-            .unwrap()
-            .status,
-        "renamed"
-    );
+    assert_eq!(entry("D", "docs/gone.md").status, "deleted");
+    assert_eq!(entry("M", "docs/x.md").status, "modified");
+    assert_eq!(entry("R100", "docs/y.md").status, "renamed");
 }
 
 #[test]
-fn history_change_entry_rejects_lines_without_a_tab() {
+fn history_change_entry_rejects_an_empty_status_or_path() {
     let repo = PathBuf::from("/repo");
     let vault = PathBuf::from("/repo/docs");
-    assert!(history_change_entry("", &repo, &vault, &mut HashMap::new()).is_none());
-    assert!(history_change_entry("no tab here", &repo, &vault, &mut HashMap::new()).is_none());
-    assert!(history_change_entry("M\t", &repo, &vault, &mut HashMap::new()).is_none());
+    assert!(history_change_entry("", "docs/x.md", &repo, &vault, &mut HashMap::new()).is_none());
+    assert!(history_change_entry("M", "", &repo, &vault, &mut HashMap::new()).is_none());
+}
+
+/// Fields go by count, so an empty subject stays a field and the next record is not shifted.
+#[test]
+fn log_records_reads_fields_by_count_and_entries_by_pair() {
+    let first = "a".repeat(40);
+    let second = "b".repeat(40);
+    let out = format!(
+        "\0{first}\0aaaaaaa\0\0now\0iso\0p\0\nA\0docs/a.md\0M\0docs/b c.md\0\0{second}\0bbbbbbb\0subject\0now\0iso\0p q\0"
+    );
+    let records = log_records(&out, HISTORY_FIELDS);
+    assert_eq!(records.len(), 2);
+    assert_eq!(
+        records[0].fields,
+        vec![first.as_str(), "aaaaaaa", "", "now", "iso", "p"]
+    );
+    assert_eq!(
+        records[0].entries,
+        vec![("A", "docs/a.md"), ("M", "docs/b c.md")]
+    );
+    assert_eq!(records[1].fields[0], second);
+    assert_eq!(records[1].fields[5], "p q");
+    assert!(records[1].entries.is_empty());
 }
 
 #[test]
@@ -57,9 +62,9 @@ fn history_rows_of_one_path_reuse_the_first_read() {
     fs::write(dir.join("docs/a.md"), "---\nkind: capability\n---\n").unwrap();
     let vault = dir.join("docs");
     let mut kinds = HashMap::new();
-    let first = history_change_entry("M\tdocs/a.md", &dir, &vault, &mut kinds).unwrap();
+    let first = history_change_entry("M", "docs/a.md", &dir, &vault, &mut kinds).unwrap();
     fs::write(dir.join("docs/a.md"), "---\nkind: element\n---\n").unwrap();
-    let second = history_change_entry("A\tdocs/a.md", &dir, &vault, &mut kinds).unwrap();
+    let second = history_change_entry("A", "docs/a.md", &dir, &vault, &mut kinds).unwrap();
     assert_eq!(first.kind.as_deref(), Some("capability"));
     assert_eq!(
         second.kind, first.kind,
@@ -89,25 +94,227 @@ fn a_tree_diff_past_the_cap_is_dropped_whole_and_says_so() {
     assert_eq!((huge.diff.as_str(), huge.too_large), ("", true));
 }
 
-/// A merge lists the files it brought in and diffs them against its first parent, so selecting
-/// one never reads "0 changed".
+/// A merge lists the files it brought onto the first-parent line, the same change its diff
+/// shows, so selecting one never reads "0 concepts, 0 files". A clean merge's default combined
+/// diff is empty, so the list must not rely on it.
 #[test]
-fn a_merge_is_flagged_in_the_list_and_diffs_what_it_brought_in() {
+fn a_merge_lists_and_diffs_what_it_brought_in() {
     let scratch = Scratch::new("merge-first-parent");
+    let (vault, merge_hash) = scratch.merged_side_branch();
+    let combined = scratch.git(&["show", "--format=", &merge_hash, "--", "docs"]);
+    assert_eq!(
+        combined, "",
+        "the premise: a clean merge's combined diff is empty"
+    );
+
+    let history = git_history(vault.clone(), Some(10), None).unwrap();
+    let merge = &history[0];
+    assert_eq!(merge.hash, merge_hash);
+    assert!(merge.is_merge);
+    let paths: Vec<&str> = merge.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, vec!["docs/two.md"]);
+    assert_eq!(merge.files[0].status, "added");
+    assert_eq!(merge.files[0].slug, "two");
+
+    let diff = git_commit_diff(vault, merge.hash.clone()).unwrap();
+    assert!(diff.diff.contains("+two"), "{}", diff.diff);
+}
+
+/// Reading merges against their first parent must not change which commits are listed: in the
+/// list's own walk it turns off git's history simplification, which adds every merge in the
+/// vault's history, those that brought it nothing included.
+#[test]
+fn reading_merges_lists_the_same_commits() {
+    let scratch = Scratch::new("merge-same-list");
+    let (vault, _) = scratch.merged_side_branch();
+
+    let history = git_history(vault, Some(10), None).unwrap();
+    let subjects: Vec<&str> = history
+        .iter()
+        .map(|commit| commit.subject.as_str())
+        .collect();
+    assert_eq!(subjects, vec!["Merge side", "three", "two", "base"]);
+    let merges = history.iter().filter(|commit| commit.is_merge).count();
+    assert_eq!(merges, 1);
+    let paths_of = |subject: &str| -> Vec<&str> {
+        let commit = history
+            .iter()
+            .find(|commit| commit.subject == subject)
+            .unwrap();
+        commit.files.iter().map(|file| file.path.as_str()).collect()
+    };
+    assert_eq!(paths_of("two"), vec!["docs/two.md"]);
+    assert_eq!(paths_of("three"), vec!["docs/three.md"]);
+}
+
+/// A single document's history reads a merge's change to that document the same way.
+#[test]
+fn a_document_history_lists_what_a_merge_brought_to_it() {
+    let scratch = Scratch::new("merge-document");
+    let vault = scratch.work.join("docs");
+    fs::create_dir_all(&vault).unwrap();
+    scratch.commit("docs/shared.md", "a\nb\nc\n");
     scratch.git(&["switch", "-q", "-c", "side"]);
-    scratch.commit("two.md", "two");
+    fs::write(vault.join("shared.md"), "a\nb\nside\n").unwrap();
+    scratch.git(&["commit", "-qam", "side edit"]);
     scratch.git(&["switch", "-q", "main"]);
-    scratch.commit("three.md", "three");
+    fs::write(vault.join("shared.md"), "main\nb\nc\n").unwrap();
+    scratch.git(&["commit", "-qam", "main edit"]);
     scratch.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
 
-    let history = git_history(scratch.vault(), Some(2), None).unwrap();
+    let vault = vault.to_string_lossy().into_owned();
+    let history = git_history(vault, Some(10), Some("docs/shared.md".into())).unwrap();
     let merge = &history[0];
-    assert_eq!(merge.subject, "Merge side");
     assert!(merge.is_merge);
-    // The list reads each commit's own change; the merge's is read by the diff below.
-    assert!(merge.files.is_empty());
-    assert!(!history[1].is_merge);
+    let paths: Vec<&str> = merge.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, vec!["docs/shared.md"]);
+}
 
-    let diff = git_commit_diff(scratch.vault(), merge.hash.clone()).unwrap();
-    assert!(diff.diff.contains("+two"), "{}", diff.diff);
+/// A subject is the person's text: its control characters must not part records, and no part of
+/// it may reach the merge read's argv, where `--output=<path>` would write a file.
+#[test]
+fn planted_subject_never_reaches_argv() {
+    let scratch = Scratch::new("planted-subject");
+    let marker = std::env::temp_dir().join(format!("planted-write-{}", std::process::id()));
+    let _ = fs::remove_file(&marker);
+    let subject = format!(
+        "innocent\x1eX\x1f--pretty=format:echo planted\x1fs\x1fr\x1fi\x1fa b\x1eZ\x1f-s\x1fs\x1fr\x1fi\x1fa b\x1eY\x1f--output={}\x1fs\x1fr\x1fi\x1fa b",
+        marker.display()
+    );
+    fs::write(scratch.work.join("two.md"), "two").unwrap();
+    scratch.git(&["add", "two.md"]);
+    scratch.git(&["commit", "-qm", &subject]);
+
+    let history = git_history(scratch.vault(), Some(10), None).unwrap();
+    let written = fs::read_to_string(&marker).ok();
+    let _ = fs::remove_file(&marker);
+    assert!(written.is_none(), "git wrote {marker:?}: {written:?}");
+    // The subject is one row, read whole, and forges no merge.
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[0].subject, subject);
+    assert!(history.iter().all(|commit| !commit.is_merge));
+}
+
+fn paths_and_statuses(commit: &GitCommitInfo) -> Vec<(&str, &str)> {
+    commit
+        .files
+        .iter()
+        .map(|file| (file.path.as_str(), file.status.as_str()))
+        .collect()
+}
+
+/// A vault in `docs/` with one committed document.
+fn docs_vault(scratch: &Scratch) -> String {
+    fs::create_dir_all(scratch.work.join("docs")).unwrap();
+    scratch.commit("docs/base.md", "base");
+    scratch.work.join("docs").to_string_lossy().into_owned()
+}
+
+/// A move on the side branch reads as the old path deleted and the new one added, the shape
+/// every other step's list has; a rename entry would carry two paths.
+#[test]
+fn a_merge_lists_a_moved_document_as_deleted_and_added() {
+    let scratch = Scratch::new("merge-move");
+    let vault = docs_vault(&scratch);
+    scratch.git(&["switch", "-q", "-c", "side"]);
+    scratch.git(&["mv", "docs/base.md", "docs/moved.md"]);
+    scratch.git(&["commit", "-qm", "move"]);
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.commit("docs/three.md", "three");
+    scratch.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
+
+    let history = git_history(vault, Some(10), None).unwrap();
+    assert!(history[0].is_merge);
+    assert_eq!(
+        paths_and_statuses(&history[0]),
+        vec![("docs/base.md", "deleted"), ("docs/moved.md", "added")]
+    );
+}
+
+fn merge_committed_at(work: &Path, branch: &str, message: &str, date: &str) {
+    let out = Command::new("git")
+        .args(["merge", "-q", "--no-ff", "-m", message, branch])
+        .env("GIT_COMMITTER_DATE", date)
+        .current_dir(work)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// Each merge keeps its own files. The later merge carries the older committer date (a clock
+/// that ran behind), so the merge read, sorted by date, answers in the other order from the list.
+#[test]
+fn two_merges_each_list_their_own_files() {
+    let scratch = Scratch::new("merge-two");
+    let vault = docs_vault(&scratch);
+    for (branch, main_file, date) in [
+        ("first", "docs/m1.md", "2030-01-01T00:00:00Z"),
+        ("second", "docs/m2.md", "2029-01-01T00:00:00Z"),
+    ] {
+        scratch.git(&["switch", "-q", "-c", branch]);
+        scratch.commit(&format!("docs/{branch}.md"), branch);
+        scratch.git(&["switch", "-q", "main"]);
+        scratch.commit(main_file, main_file);
+        merge_committed_at(&scratch.work, branch, &format!("Merge {branch}"), date);
+    }
+
+    let history = git_history(vault, Some(20), None).unwrap();
+    let merge = |subject: &str| {
+        history
+            .iter()
+            .find(|commit| commit.subject == subject)
+            .unwrap()
+    };
+    assert_eq!(history[0].subject, "Merge second");
+    assert_eq!(
+        paths_and_statuses(merge("Merge second")),
+        vec![("docs/second.md", "added")]
+    );
+    assert_eq!(
+        paths_and_statuses(merge("Merge first")),
+        vec![("docs/first.md", "added")]
+    );
+}
+
+/// A Hangul name with a space reads as written; git's default quoting would turn it into octal
+/// escapes inside quotes, which no reader of the list unquotes.
+#[test]
+fn a_hangul_document_name_reads_as_written() {
+    let scratch = Scratch::new("merge-hangul");
+    let vault = docs_vault(&scratch);
+    scratch.git(&["switch", "-q", "-c", "side"]);
+    scratch.commit("docs/한글 이름.md", "hangul");
+    scratch.git(&["switch", "-q", "main"]);
+    scratch.commit("docs/three.md", "three");
+    scratch.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
+
+    let history = git_history(vault, Some(10), None).unwrap();
+    let expected = vec![("docs/한글 이름.md", "added")];
+    assert!(history[0].is_merge);
+    assert_eq!(paths_and_statuses(&history[0]), expected);
+    let side = history
+        .iter()
+        .find(|commit| commit.subject == "hangul")
+        .unwrap();
+    assert_eq!(paths_and_statuses(side), expected);
+}
+
+#[test]
+fn the_merge_read_refuses_an_option_shaped_hash() {
+    let scratch = Scratch::new("option-hash");
+    let marker = std::env::temp_dir().join(format!("option-hash-{}", std::process::id()));
+    let _ = fs::remove_file(&marker);
+    let output = format!("--output={}", marker.display());
+    let root = scratch.work.clone();
+    let mut kinds = HashMap::new();
+    let found = merge_files(&root, &root, ".", &[output.as_str()], &mut kinds);
+    assert!(found.is_empty());
+    assert!(
+        fs::read_to_string(&marker).is_err(),
+        "the merge read wrote the marker"
+    );
 }

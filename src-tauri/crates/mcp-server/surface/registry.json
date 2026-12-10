@@ -1,6 +1,6 @@
 {
   "serverName": "ontology-atlas-mcp",
-  "serverVersion": "2.10.10",
+  "serverVersion": "2.10.12",
   "readTools": [
     "connection_info",
     "list_concepts",

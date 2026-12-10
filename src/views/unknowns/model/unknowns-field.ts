@@ -7,6 +7,16 @@ export const CLUSTER_DOTS = 24;
 /** Dots one domain row draws; past it the row counts the lines of the concepts it leaves out. */
 export const ROW_DOTS = 160;
 
+/** Past this many concepts on the field, their names under the dots would outweigh the dots: none is named. */
+export const NAMED_CLUSTERS_MAX = 24;
+
+/** Whether the field names each concept under its dots; O(domain rows). */
+export function namesClusters(field: readonly FieldRow[]): boolean {
+  let clusters = 0;
+  for (const row of field) clusters += row.clusters.length;
+  return clusters <= NAMED_CLUSTERS_MAX;
+}
+
 /** One concept's Not read yet lines in reading order: a cluster of dots, the first `shown` drawn. */
 export interface FieldCluster {
   slug: string;

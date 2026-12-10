@@ -178,14 +178,14 @@ describe("ProjectDetailPage", () => {
     expect(screen.queryByTestId("project-agent-dock-frame")).not.toBeInTheDocument();
   });
 
-  it("counts this project's own concepts in the legend, beside the keys to the map's marks", () => {
+  it("counts this project's own concepts in the legend, and keys no recent mark the map no longer draws", () => {
     mocks.insightNodes = [...BASE_NODES, ontologyNode("domain:elsewhere", "domain", ["other"], "Elsewhere")];
     mocks.insightEdges = BASE_EDGES;
     renderPage();
 
     const counts = ["domains", "capabilities", "elements", "relations"].map((kind) => screen.getByTestId(`project-detail-legend-${kind}`).textContent);
     expect(counts).toEqual(["Domains1", "Capabilities1", "Elements2", "Relations3"]);
-    expect(screen.getByTestId("project-detail-legend")).toHaveTextContent("Changed in 7 days");
+    expect(screen.getByTestId("project-detail-legend")).not.toHaveTextContent("Changed in 7 days");
   });
 
   it("has one door to the project's own node on the map", () => {
@@ -265,6 +265,10 @@ describe("ProjectDetailPage", () => {
     // Other groups step back while one is selected; the lists stay beside it.
     expect(screen.getAllByTestId("project-detail-group")[1].className).toContain("opacity-[.42]");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // Laid over the side column's top, out of its flow: the lists under it keep their places.
+    expect(screen.getByTestId("project-detail-inspector-seat").className).toMatch(/\babsolute\b/);
+    expect(screen.getByTestId("project-detail-now").firstElementChild).toContainElement(screen.getByTestId("project-detail-drift"));
+    expect(screen.getByTestId("project-detail-changed-heading")).toBeInTheDocument();
 
     fireEvent.keyDown(cell, { key: "Escape" });
     expect(cell).toHaveAttribute("aria-pressed", "false");

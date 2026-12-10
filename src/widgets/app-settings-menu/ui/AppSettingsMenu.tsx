@@ -36,11 +36,11 @@ import { SettingsNav, useSettingsSearchItems } from './SettingsNav';
 import {
   orderedSettingsResults,
   SettingsChangedOnlyToggle,
-  SettingsResetAllChanged,
   SettingsSearchField,
   SettingsSearchResults,
   useSettingsSearchCursor,
 } from './settings-search-controls';
+import { SettingsChangedList } from './settings-changed-list';
 import { markLandedRow, SettingsPaneHead, settingRowFocusTarget } from './settings-primitives';
 import { useSettingsTriggerLabel } from './use-settings-trigger-label';
 
@@ -177,6 +177,10 @@ export function AppSettingsMenu({
   const searchItems = useSettingsSearchItems();
   const changedIds = useChangedSettingIds(SETTINGS_CATALOG);
   const changedSet = useMemo(() => new Set(changedIds), [changedIds]);
+  const changedSections = useMemo(
+    () => new Set(changedIds.flatMap((id) => settingsEntryOf(id)?.section ?? [])),
+    [changedIds],
+  );
   const searching = query.trim() !== '';
   const listing = searching || changedOnly;
   const listed = listing ? listSettings(searchItems, query, changedOnly ? changedSet : null) : [];
@@ -392,7 +396,7 @@ export function AppSettingsMenu({
                 aria-labelledby={titleId}
                 data-surface-role="settings-dock"
                 tabIndex={-1}
-                className={`${settingsPresence.exiting ? 'app-settings-panel-out' : 'app-settings-panel-in'} relative flex h-[var(--dialog-h-lg)] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] w-[var(--dialog-w-lg)] focus:outline-none max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-body shadow-[var(--shadow-elevation-3)]`}
+                className={`${settingsPresence.exiting ? 'app-settings-panel-out' : 'app-settings-panel-in'} relative flex h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] sm:h-[min(var(--dialog-h-xl),calc(100dvh-5rem))] sm:w-[min(var(--dialog-w-xl),calc(100vw-6rem))] focus:outline-none flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] text-body shadow-[var(--shadow-elevation-3)]`}
                 data-testid="app-settings-popover"
               >
                 <div className="flex min-h-0 flex-1 flex-col sm:flex-row" data-testid="app-settings-body">
@@ -411,26 +415,30 @@ export function AppSettingsMenu({
                     }
                     shownSection={listing ? null : section}
                     onSelect={showSection}
+                    changedSections={changedSections}
                     searchField={
-                      <>
-                        <SettingsSearchField
-                          value={query}
-                          onValueChange={setQuery}
-                          listId={listId}
-                          activeId={cursor.active?.id ?? null}
-                          expanded={listing}
-                          onMove={cursor.move}
-                          onOpen={() => {
-                            if (cursor.active) openResult(cursor.active);
-                          }}
-                          inputRef={searchRef}
-                        />
-                        <SettingsChangedOnlyToggle
-                          on={changedOnly}
-                          count={changedIds.length}
-                          onToggle={() => setChangedOnly((on) => !on)}
-                        />
-                      </>
+                      <SettingsSearchField
+                        value={query}
+                        onValueChange={setQuery}
+                        listId={listId}
+                        activeId={changedOnly ? null : cursor.active?.id ?? null}
+                        expanded={searching && !changedOnly}
+                        onMove={cursor.move}
+                        onOpen={() => {
+                          if (!changedOnly && cursor.active) openResult(cursor.active);
+                        }}
+                        inputRef={searchRef}
+                        trailing={
+                          <SettingsChangedOnlyToggle
+                            on={changedOnly}
+                            count={changedIds.length}
+                            onToggle={() => {
+                              setAnimateSection(true);
+                              setChangedOnly((on) => !on);
+                            }}
+                          />
+                        }
+                      />
                     }
                   />
 
@@ -447,19 +455,24 @@ export function AppSettingsMenu({
                     }}
                     data-testid={listing ? 'app-settings-pane-search' : `app-settings-pane-${section}`}
                   >
-                    {listing ? (
-                      <>
-                        <SettingsSearchResults
-                          query={query}
-                          groups={groups}
-                          listId={listId}
-                          activeId={cursor.active?.id ?? null}
-                          onOpen={openResult}
-                          onPoint={cursor.point}
-                          changedOnly={changedOnly}
-                        />
-                        {changedOnly && groups.length > 0 ? <SettingsResetAllChanged onReset={resetListedChanges} /> : null}
-                      </>
+                    {changedOnly ? (
+                      <SettingsChangedList
+                        items={listed}
+                        query={query}
+                        listId={listId}
+                        onOpen={openResult}
+                        onResetAll={resetListedChanges}
+                        onRowReset={() => searchRef.current?.focus()}
+                      />
+                    ) : listing ? (
+                      <SettingsSearchResults
+                        query={query}
+                        groups={groups}
+                        listId={listId}
+                        activeId={cursor.active?.id ?? null}
+                        onOpen={openResult}
+                        onPoint={cursor.point}
+                      />
                     ) : (
                       <>
                         <SettingsPaneHead

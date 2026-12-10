@@ -12,9 +12,13 @@ domain = "library"
 
 [dependencies]
 answer-format = { path = "../answer-format" }
-# A DOCX or XLSX is a ZIP of DEFLATE streams. The app already links this exact version (png,
-# through tray-icon), so it adds no crate. MIT or Zlib or Apache-2.0.
-miniz_oxide = "=0.8.9"
+# A DOCX or XLSX is a ZIP of DEFLATE streams. The app already links 0.8 (png, through tray-icon);
+# a caret requirement unifies with it, so it adds no crate. MIT or Zlib or Apache-2.0.
+miniz_oxide = "0.8.9"
+# The XML parts of a DOCX or XLSX, read with namespaces resolved, so `<x:row>` is a row whatever the
+# prefix. The app already links 0.41 (plist, through tauri) with no features; its one dependency is
+# memchr, so it adds no crate. MIT.
+quick-xml = "0.41.0"
 # `NFKD` for the heading names an anchor is made of; the same pin as `vault-document`.
 icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
 serde = { version = "1", features = ["derive"] }

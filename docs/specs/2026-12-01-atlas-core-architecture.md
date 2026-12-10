@@ -2729,3 +2729,6 @@ named step.
   follows 7.7; feature and widget folders renamed after the name count.
 - 2026-12-04: added the Organization domain (3.2) for the organization folder's rules
   (`docs/specs/2026-12-04-organization-folders.md`).
+- 2026-12-10: Workshop's exceptions moved to `.claude/rules/surface-exceptions-workshop.md`, so the
+  `hosted-agent-terminal` marker that 5.9 and 9.2 look for in `surface-exceptions.md` now lives
+  there; a check of markers reads both files.

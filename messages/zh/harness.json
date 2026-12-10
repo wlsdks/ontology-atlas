@@ -386,6 +386,7 @@
     },
     "problemCount": "{count} 个问题",
     "marksSplit": "{count} 个文件与副本不同",
-    "marksEmpty": "{count} 个空文件"
+    "marksEmpty": "{count} 个空文件",
+    "absent": "无：{names}"
   }
 }

@@ -39,17 +39,26 @@ export function nameBlockDraws(names: readonly PlacedName[], from: number, to: n
   return names[from]!.id === selectedId || nameBlockClear(names, from, to, x, y, obstacles);
 }
 
-interface NameCache {
-  font: string;
-  floor: number;
-  elementNames: boolean;
-  stale: ReadonlyMap<string, number> | null;
-  hubCaption: string | null;
+/** The steps admitted at one element-name visibility. */
+interface NameSteps {
   rest: Map<number, NameAdmission>;
   /** Per attention (what is lit, the agent's focus, the open star), its admitted steps. */
   focus: Map<string, Map<number, NameAdmission>>;
 }
-const FOCUS_CACHE_MAX = 32;
+/**
+ * Admissions for one layout, held per element-name visibility, which flips with the live scale; one
+ * shared cache would drop at every crossing. Only the threshold's step is held twice; `focus` keeps at
+ * most `FOCUS_CACHE_MAX` per visibility.
+ */
+interface NameCache {
+  font: string;
+  floor: number;
+  stale: ReadonlyMap<string, number> | null;
+  hubCaption: string | null;
+  withoutElements: NameSteps;
+  withElements: NameSteps;
+}
+export const FOCUS_CACHE_MAX = 32;
 const caches = new WeakMap<FlatGraphLayout, NameCache>();
 
 function nearest(map: ReadonlyMap<number, NameAdmission>, step: number, below: boolean): NameAdmission | null {
@@ -90,24 +99,28 @@ export function admittedNames(input: NameInput): NameAdmission {
   const elementNames = input.elementSpacingPx >= input.tokens.elementNameSpacingPx;
   let cache = caches.get(input.layout);
   const floor = input.zoomFloorScale ?? 0;
-  if (!cache || cache.font !== input.fontFamily || cache.floor !== floor || cache.elementNames !== elementNames || cache.stale !== input.staleByDomain || cache.hubCaption !== input.hubCaption) {
-    cache = { font: input.fontFamily, floor, elementNames, stale: input.staleByDomain, hubCaption: input.hubCaption, rest: new Map(), focus: new Map() };
+  if (!cache || cache.font !== input.fontFamily || cache.floor !== floor || cache.stale !== input.staleByDomain || cache.hubCaption !== input.hubCaption) {
+    cache = {
+      font: input.fontFamily, floor, stale: input.staleByDomain, hubCaption: input.hubCaption,
+      withoutElements: { rest: new Map(), focus: new Map() }, withElements: { rest: new Map(), focus: new Map() },
+    };
     caches.set(input.layout, cache);
   }
+  const held = elementNames ? cache.withElements : cache.withoutElements;
   if (input.lit !== null || input.agentFocusId !== null || (input.openStarId ?? null) !== null) {
     const attention = `${input.attentionKey}|${input.agentFocusId ?? ""}|${input.openStarId ?? ""}`;
-    let steps = cache.focus.get(attention);
+    let steps = held.focus.get(attention);
     const hit = steps?.get(step);
     if (hit) return hit;
     let admitted = 0;
-    for (const held of cache.focus.values()) admitted += held.size;
+    for (const kept of held.focus.values()) admitted += kept.size;
     if (admitted >= FOCUS_CACHE_MAX) {
-      cache.focus.clear();
+      held.focus.clear();
       steps = undefined;
     }
     if (!steps) {
       steps = new Map();
-      cache.focus.set(attention, steps);
+      held.focus.set(attention, steps);
     }
     // Under attention a step names what the attention asks, each name on the side it took at the
     // nearest step shown, so a camera zooming across steps does not swing a name to another side and back.
@@ -116,10 +129,10 @@ export function admittedNames(input: NameInput): NameAdmission {
     steps.set(step, made);
     return made;
   }
-  const hit = cache.rest.get(step);
+  const hit = held.rest.get(step);
   if (hit) return hit;
   const restInput = { ...input, lit: null, focusId: null, agentFocusId: null, selected: false, named: NO_NAMES, reach: null, lines: [] };
-  const made = admit(restInput, step, nearest(cache.rest, step, true), nearest(cache.rest, step, false)?.ids ?? null);
-  cache.rest.set(step, made);
+  const made = admit(restInput, step, nearest(held.rest, step, true), nearest(held.rest, step, false)?.ids ?? null);
+  held.rest.set(step, made);
   return made;
 }

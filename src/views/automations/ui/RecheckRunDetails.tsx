@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import {
   type RecheckConcept,
@@ -98,6 +98,13 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   const [pending, setPending] = useState<string | null>(null);
   const [answer, setAnswer] = useState<{ text: string; warning: boolean } | null>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
+  // The row focus returns to once an undo has answered, one object per answer. An undone row moves
+  // to the Undone group, a new element; a frame can fire before the commit that moves it and focus
+  // the row about to go, so focus moves in the commit itself.
+  const [returnFocus, setReturnFocus] = useState<{ path: string } | null>(null);
+  useLayoutEffect(() => {
+    if (returnFocus) rows.current.get(returnFocus.path)?.focus();
+  }, [returnFocus]);
   const undone = recheckUndonePaths(ledger, entry.id);
   const groupOf = (concept: RecheckConcept): Group => (concept.outcome === 'accurate' && undone.has(concept.path) ? 'undone' : concept.outcome);
   const undoable = recheck.commit ? recheck.concepts.filter((concept) => groupOf(concept) === 'accurate') : [];
@@ -113,7 +120,8 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
     const result = await onUndo(entry.id, paths).catch((): RecheckUndoOutcome => ({ outcome: 'refused', undone: [], skipped: [], detail: null }));
     setPending(null);
     setAnswer(undoAnswer(result));
-    if (returnTo) requestAnimationFrame(() => rows.current.get(returnTo)?.focus());
+    // The runner has read the new ledger before it answers, so this commits with the row's move.
+    setReturnFocus(returnTo ? { path: returnTo } : null);
   };
 
   const undoAnswer = (result: RecheckUndoOutcome | null): { text: string; warning: boolean } | null => {

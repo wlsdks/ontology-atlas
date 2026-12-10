@@ -58,6 +58,21 @@ export interface GitStatusResult {
   /** `[ahead, behind]` as of the last fetch; both `null` with no upstream. */
   ahead: number | null;
   behind: number | null;
+  /**
+   * The full ids `ahead` counts (`@{u}..HEAD`), newest first and repository-wide, at most 200
+   * while `ahead` stays exact. Absent without an upstream, when git could not list them, or from
+   * an older bridge: then nothing says which listed commit is pushed.
+   */
+  aheadHashes?: string[];
+  /** More commits are only here than `aheadHashes` holds; absent with it. */
+  aheadIdsCut?: boolean;
+  /**
+   * Commits only here that are not merges, repository-wide; absent with `aheadHashes`, and when
+   * the vault is the repository's root, where nothing lies outside it.
+   */
+  aheadWithoutMerges?: number;
+  /** Of those, the ones touching the vault folder, as `gitHistory` lists it; absent with them. */
+  aheadInFolder?: number;
   /** Already-staged paths outside the vault; the snapshot leaves them alone (informational). */
   stagedOutsideVault: string[];
   /**
@@ -129,9 +144,12 @@ export interface GitCommitInfo {
   subject: string;
   relativeTime: string;
   isoTime: string;
-  /** `kind` is read from the file on disk now, so it is `null` for deleted files. Empty for a merge. */
+  /**
+   * `kind` is read from the file on disk now, so it is `null` for deleted files. A merge's are what
+   * it brought onto the first-parent line, as `gitCommitDiff` shows.
+   */
   files: GitChangeEntry[];
-  /** More than one parent: drawn as "brought in", with no concepts counted. Absent on older bridges. */
+  /** More than one parent: a row whose files name no concept reads "brought in". Absent on older bridges. */
   isMerge?: boolean;
 }
 

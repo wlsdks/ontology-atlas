@@ -59,6 +59,11 @@ sleeping.
 
 - `testTimeout` (30 s) and `asyncUtilTimeout` (15 s) are hang detectors, not
   budgets. Do not narrow them per call (`{ timeout: n }`) or per lane.
+- A unit test finishes alone in well under a second or two and asserts no wall
+  time; a slower one is a test-shape defect, never a reason for a longer limit:
+  shrink its fixture, share its setup, fake its clock or count its work.
+  `unit-test-load-safety.contract.test.ts` refuses elapsed wall time, real
+  sleeps and new per-case limits outside the perf project.
 - Wait for the state the screen shows (for example `data-dock-state`), not past
   a constant. Prove an order by observing it, not by sleeping first.
 - `*.perf.test.*` runs only in the Vitest `perf` project (`pnpm test:perf`,
@@ -82,6 +87,16 @@ sleeping.
   write a test that duplicates the implementation or pins prose.
 - Update an e2e baseline only for an intentional rendered change.
 - Deleting a screen or renderer deletes its e2e specs in the same PR.
+
+## Cadence
+
+Check in two speeds. While editing, run only what answers in seconds: the
+touched file's tests, `tsc` on its project, `cargo check -p <crate>` and that
+crate's tests. Run the slow checks once, after a slice's edits are done:
+browser specs, `cargo test --workspace`, release builds, the app rebuild and
+motion recordings. When one fails, fix it and rerun that check alone, not the
+batch. The integration tree and CI run the browser suite again, so a slice runs
+its mapped specs once.
 
 ## Escalation
 

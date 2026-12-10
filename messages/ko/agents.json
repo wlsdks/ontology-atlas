@@ -99,8 +99,6 @@
     "shelf": {
       "title": "설치하면 쓸 수 있는 에이전트",
       "search": "이름으로 찾기",
-      "showAll": "모두 보기 {count}",
-      "showFewer": "접기",
       "none": "‘{query}’에 맞는 에이전트가 없어요"
     }
   },

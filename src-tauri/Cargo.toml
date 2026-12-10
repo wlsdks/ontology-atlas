@@ -1,6 +1,6 @@
 [package]
 name = "ontology-atlas"
-version = "2.10.10"
+version = "2.10.12"
 description = "Local-first codebase ontology workbench"
 authors = ["ontology-atlas contributors"]
 edition = "2021"
@@ -79,7 +79,10 @@ ts-rs = "12.0.1"
 [dependencies]
 # 2.11.6 is the floor: earlier 2.x let another webview read queued channel payloads
 # (GHSA-w28w-mhc8-qvjv).
-tauri = { version = "2.11.6", features = ["tray-icon"] }
+# `macos-private-api` sets two private WebKit keys: `drawsBackground` off, so the window's canvas
+# `backgroundColor` (`tauri.conf.json`) shows until the first paint, and `fullScreenEnabled` on.
+# Downloads are Developer ID builds (`docs/DESKTOP-MACOS.md`), not App Store ones.
+tauri = { version = "2.11.6", features = ["macos-private-api", "tray-icon"] }
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 uuid = { version = "1", features = ["v4"] }
@@ -103,7 +106,15 @@ notify-debouncer-full = "0.8"
 # session's name at 60 user-perceived characters, as the page counts them, never inside one.
 unicode-segmentation = "1"
 futures-util = "0.3"
-tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "sync", "time"] }
+# `rt-multi-thread` (Tauri's runtime already has it) names `block_in_place`, which lets a synchronous
+# caller drive an HTTP request on that runtime from a worker thread.
+tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "sync", "time"] }
+# Every HTTP request the app makes (`src/llm/http.rs`), in place of a spawned system curl. Both are
+# the copies the updater already links: reqwest 0.13 over rustls with `ring`, the OS trust store
+# through rustls-platform-verifier. `socks` keeps a `socks5://` proxy variable working as it did
+# under curl; it is hyper-util code already compiled, not a crate. No new crate enters the graph.
+reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tauri-plugin-updater = { version = "2.10.1", default-features = false, features = ["rustls-tls"] }
 # The updater already depends on semver 1 and hands the comparator its `Version`; naming the crate
 # lets `update_offer.rs` read precedence and build metadata. No new crate enters the graph.
@@ -193,12 +204,13 @@ tauri-plugin-deep-link = "2.4.10"
 tauri-plugin-notification = "2.4.0"
 
 # objc2 is a transitive dep already pulled by tauri — zero new supply-chain surface.
-# Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the native file panels and the running
-# macOS version an update's floor is compared with (`NSProcessInfo`, which tao and wry already enable)
-# and the window buttons on the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which they enable too).
+# Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the running macOS version an update's
+# floor is compared with (`NSProcessInfo`, which tao and wry already enable) and the window buttons on
+# the drawn title bar (`NSView`, `NSButton`, `NSGeometry`, which they enable too). The native file
+# panels come from `rfd`, which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry"] }
 keyring = { version = "3", features = ["apple-native"] }
 # The built-in model's GPU (Metal) and CPU (Accelerate) paths; Windows and Linux run candle on the CPU.

@@ -48,7 +48,7 @@ fork.
 | Git | `src/shared/lib/git/tauri-git.ts` | runs Git for the vault's history and snapshots |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | API keys live only in the OS keychain |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | local folder confirmation and secure bounded reads are macOS-only |
-| Source-folder read grant | `pickTauriSourceDirectory` in `src/shared/lib/vault-folder/native-vault/tauri-project-source.ts`, `src-tauri/src/project_source/access.rs` | the native picker grants read-only source access, not vault write access |
+| Source-folder read grant | `pickTauriSourceDirectory` in `src/shared/lib/vault-folder/native-vault/tauri-project-source.ts`, `src-tauri/src/project_source/access.rs` | the native picker grants read-only source access, not vault write access; Atlas keeps the pick across launches in its own record in app data, refuses it again at each launch, and drops it when its path no longer resolves to itself |
 | Harness source read | `src/shared/lib/project-source/tauri-harness-source.ts`, `src-tauri/src/harness_source/` | reads allow-listed harness files, dot directories included (second exception below) |
 | Code reader | `src/shared/lib/project-source/tauri-code-reader.ts`, `src-tauri/src/code_reader/` | reads the bound code folder, which lies outside the vault folder |
 | Agent settings scopes | `src/shared/lib/harness-scopes/tauri-harness-scopes.ts`, `src-tauri/src/harness_scopes/` | opens home and dot folders (fourth exception below) |
@@ -63,14 +63,15 @@ fork.
 | Library sources | `src/shared/lib/vault-folder/native-vault/tauri-library-sources.ts`, `src-tauri/src/library/` | Rust hashes whole scans so files do not cross IPC |
 | Discovery outside the folder | `discover_source_candidates` in `src-tauri/src/library/source_discovery.rs` | a bound project root is an absolute path |
 | Reveal a file in Finder | `reveal_vault_file` in `src-tauri/src/library/reveal.rs` | hands over the granted file; reveal, never launch |
-| Work status | `src/shared/lib/work-status/tauri-work-status.ts`, `src-tauri/src/work_status/` | runs Git and reads the lock holder's start time, which no page could |
+| Work status | `src/shared/lib/work-status/tauri-work-status.ts`, `src-tauri/src/work_status/` | runs Git and reads the lock holder's start time, which no page could; reads agent processes, this computer's load, Claude Code's session list and subagent files, and file-change notices; on a press, stops leftover processes or one dev server (third, fifth, sixth and ninth exceptions) |
 | Agent undo | `src/shared/lib/agent-undo/tauri-agent-undo.ts`, `src-tauri/src/agent_undo.rs`, `src-tauri/crates/agent-undo/` | copies the vault's Markdown and two binding files into the app's data folder as an agent turn starts, and puts a turn's write groups back through the person's writer; no Git |
 | API-key agent tools | `src/shared/lib/llm-connection/tauri-vault-agent-tools.ts`, `src-tauri/src/vault_agent_tools.rs` | runs the bundled MCP server per conversation for a granted vault, allowlisted to the construction profile plus `get_constellation`; each reply it sends is in the local audit log |
 | Agent attention | `src/features/agent-attention/model/attention-bridge.ts`, `src-tauri/src/agent_attention.rs` | while the window is in the background, a system notification naming only the agent and the folder, and a Dock bounce or taskbar flash; the notification plugin runs without its page script, and the app reads no notification permission |
 | Hosted agent sessions (specified, not built) | `src/entities/hosted-session/`, `src-tauri/src/terminal_holder/`, `src-tauri/crates/session-terminals/` | starts the person's agent tool in a terminal in a listed worktree on a press, draws it and carries what the person types; macOS only (thirteenth exception below) |
 
 Reads, runs and writes outside the vault are written exceptions, each with its
-gate and record, in `.claude/rules/surface-exceptions.md`.
+gate and record, in `.claude/rules/surface-exceptions.md`; Workshop's in
+`surface-exceptions-workshop.md`.
 
 ### Folder watch is latency, not a missing ability
 

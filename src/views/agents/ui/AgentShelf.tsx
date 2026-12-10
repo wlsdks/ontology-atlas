@@ -16,31 +16,27 @@ import { chatLaneOf, matchesShelfQuery } from '../model/agent-paths';
 const CHIP_MARK = '[&_[data-vendor-mark]]:size-6 [&_[data-vendor-mark-ink]]:size-4';
 
 /**
- * Agents not on this computer, as one shelf of small marks rather than a catalogue of rows: none
- * of them reaches the folder, so none is drawn on the board. A press opens that agent's install
- * detail; opening another closes the first. Below 1280px the shelf shows the featured names and
- * "Show all".
+ * Agents not on this computer, as one search row rather than a wall of names: none of them reaches
+ * the folder, so none is drawn on the board. A name typed lists the matches as small marks; a press
+ * opens that agent's install detail, and opening another closes the first.
  */
 export function AgentShelf({
   agents,
-  featured,
   loginChecked,
   onRuntimesChanged,
 }: {
   agents: readonly AcpRuntimeStatus[];
-  featured: number;
   loginChecked: boolean;
   onRuntimesChanged: () => void;
 }) {
   const t = useTranslations('agents.board');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
-  const shown = agents.filter((agent) => matchesShelfQuery(agent, query));
   const searching = query.trim().length > 0;
+  const shown = searching ? agents.filter((agent) => matchesShelfQuery(agent, query)) : [];
   return (
     <section data-testid="agents-shelf" aria-labelledby="agents-shelf-heading" className="grid min-w-0 content-start gap-2.5">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <h2 id="agents-shelf-heading" className="text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
           {t('shelf.title')}
         </h2>
@@ -57,37 +53,23 @@ export function AgentShelf({
           placeholder={t('shelf.search')}
           data-testid="agents-shelf-search"
           onChange={(event) => setQuery(event.target.value)}
-          className="ml-auto w-44 xl:w-56"
+          className="w-56 xl:w-64"
         />
       </div>
-      {shown.length === 0 ? (
+      {!searching ? null : shown.length === 0 ? (
         <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('shelf.none', { query: query.trim() })}</p>
       ) : (
-        <ul className="flex min-w-0 flex-wrap gap-1.5">
-          {shown.map((agent, index) => (
+        <ul data-testid="agents-shelf-results" className="flex min-w-0 flex-wrap gap-1.5">
+          {shown.map((agent) => (
             <ShelfChip
               key={agent.id}
               agent={agent}
-              /* Below 1280px only the featured names show until "Show all"; a search shows every match. */
-              folded={!searching && !showAll && index >= featured}
               open={openId === agent.id}
               loginChecked={loginChecked}
               onToggle={(next) => setOpenId(next ? agent.id : null)}
               onRuntimesChanged={onRuntimesChanged}
             />
           ))}
-          {!searching && agents.length > featured ? (
-            <li className="xl:hidden">
-              <button
-                type="button"
-                aria-expanded={showAll}
-                onClick={() => setShowAll((value) => !value)}
-                className={controlClass({ shape: 'chip', size: 'md', tone: 'strong', hoverSurface: 'lift', className: 'border-[color:var(--color-border-strong)]' })}
-              >
-                {showAll ? t('shelf.showFewer') : t('shelf.showAll', { count: agents.length })}
-              </button>
-            </li>
-          ) : null}
         </ul>
       )}
     </section>
@@ -96,14 +78,12 @@ export function AgentShelf({
 
 function ShelfChip({
   agent,
-  folded,
   open,
   loginChecked,
   onToggle,
   onRuntimesChanged,
 }: {
   agent: AcpRuntimeStatus;
-  folded: boolean;
   open: boolean;
   loginChecked: boolean;
   onToggle: (open: boolean) => void;
@@ -130,7 +110,7 @@ function ShelfChip({
   };
 
   return (
-    <li ref={containerRef} className={cn('relative', folded && 'max-xl:hidden')} onKeyDown={onKeyDown}>
+    <li ref={containerRef} className="relative" onKeyDown={onKeyDown}>
       <button
         ref={triggerRef}
         type="button"

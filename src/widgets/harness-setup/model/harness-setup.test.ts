@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { scanHarness, type HarnessReport, type HarnessScanPort } from '@/entities/agent-files';
 
-import { buildHarnessSetup, type SetupGroupId, type SetupSectionId } from './harness-setup';
+import { buildHarnessSetup, groupTally, type SetupGroupId, type SetupSectionId } from './harness-setup';
 
 function memoryPort(files: Record<string, string>): HarnessScanPort {
   const paths = Object.keys(files);
@@ -256,5 +256,16 @@ describe('buildHarnessSetup — hooks are sorted by the step their event runs in
   it('counts a settings file with only allow rules as allow rules, with no deny or ask', async () => {
     const setup = await setupOf({ permissions: { allow: ['Bash(pnpm test:*)', 'Read(./src/**)'] } });
     expect(setup.items.get('permissions:.claude/settings.json')?.permissionCounts).toEqual({ allow: 2, ask: 0, deny: 0 });
+  });
+
+  it('counts permission rules one by one, as the legend under them names them', async () => {
+    const setup = await setupOf({
+      permissions: { allow: ['Bash(pnpm test:*)'], deny: ['Bash(rm -rf:*)', 'Read(.env*)'] },
+      hooks: { PreToolUse: [{ hooks: [{ command: '.claude/hooks/h.sh' }] }] },
+    });
+    const guardrails = setup.sections.find((section) => section.id === 'guardrails');
+    const permissions = guardrails?.groups.find((group) => group.id === 'permissions');
+    expect(permissions && groupTally(permissions.items)).toBe(3);
+    expect(guardrails?.total).toBe(4);
   });
 });

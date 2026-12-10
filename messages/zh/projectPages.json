@@ -91,6 +91,7 @@
     "toCheckRaisedNote": "需要决定：“{note}”",
     "rowOpensMap": "在地图上打开。",
     "domainStaleWords": "{count} 个文档写成后代码文件有改动的能力",
+    "domainStaleCount": "待确认 {count}",
     "markStale": "代码有改动",
     "markRecent": "最近",
     "toCheckMarkRaised": "需要决定",

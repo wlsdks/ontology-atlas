@@ -45,7 +45,7 @@ fn the_embed_and_download_lines_match_the_shared_reader_fixture() {
         "http://127.0.0.1:11434",
         "bge-m3",
         &loopback_resolver,
-        Arc::new(CurlTransport),
+        Arc::new(HttpTransport),
         FAST,
     )
     .unwrap();

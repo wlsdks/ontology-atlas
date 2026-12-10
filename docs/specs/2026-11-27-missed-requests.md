@@ -80,11 +80,11 @@ by scratchpad scripts that are not committed.
   (`src/shared/lib/llm-connection/local-endpoint.ts:8-14`). A runner on loopback can still serve
   a cloud model: embedding refuses one by name (`is_cloud_name`, `src-tauri/src/llm/embed/ollama.rs:69`)
   and by the runner's remote marker (`refuse_remote_model`, `:96`), chat does not. Embedding pins
-  curl to the resolved loopback address with `noproxy` (`src-tauri/src/llm/embed/loopback.rs:1-3`,
-  `src-tauri/src/llm/embed/transport.rs:66-69`); local construction removes proxy variables
+  the request to the resolved loopback address with no proxy (`src-tauri/src/llm/embed/loopback.rs:1-3`,
+  `route` in `src-tauri/src/llm/embed/transport.rs`); local construction uses no proxy
   (`src-tauri/src/llm/chat.rs:93-104`). The built-in model, bge-m3, only turns text into vectors
-  (`src-tauri/src/llm/embed/builtin.rs:1`); the app ships no model that writes text. A curl call
-  can be cancelled mid-flight (`run_curl_until`, `src-tauri/src/llm/curl.rs:78-84`).
+  (`src-tauri/src/llm/embed/builtin.rs:1`); the app ships no model that writes text. A request
+  can be cancelled mid-flight (`Stop::Flag` in `src-tauri/src/llm/http.rs`).
 - **Sessions, last 30 days.** 283 Claude Code session files, 3.58 GB. Lines whose `cwd` is the main
   checkout, a path under it, or a worktree Git lists: 22 files in 19 sessions, 2.05 GB, 345,848
   lines (1.5 s to read once cached), holding 693 typed messages: 555 in the checkout, 73 under it
@@ -279,7 +279,7 @@ Keys are in `messages/<locale>/missedRequests.json` (en, ko, ja, zh). The Englis
   verdict. It passes with at least 9 of 15 code requests found, at most 3 of 25 others called code
   requests, and at least 8 of 10 verdicts right. Measured on the labels, the 27B would pass (59%
   found, 1 false) and the 4B would not (15 false). Passing is remembered per model name and address.
-- **Stop.** The request in flight is cancelled through `run_curl_until`'s cancel flag; the runner may
+- **Stop.** The request in flight is cancelled through the HTTP client's stop flag; the runner may
   keep the model in memory afterwards, and `run.loaded` says so.
 - **Kept.** In Atlas's app data, one folder per repository named by the SHA-256 of its real path,
   mode 0700: each request's message, times, ids, the model's answer, the commits shown and the

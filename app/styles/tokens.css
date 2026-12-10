@@ -20,6 +20,12 @@
 @theme static {
   /* Background surfaces */
   --color-canvas: #0b0b0a;
+  /*
+   * The map's ground, cooler than the canvas: the surface a remembered folder opens onto. The launch
+   * paints it before any screen stands (window colour, theme-color, boot frame, launch cover), so the
+   * lift onto the map changes no tint. Gate: `window-canvas-colour.contract.test.ts`.
+   */
+  --color-map-ground: #0a0a0d;
   --color-panel: #121211;
   --color-elevated: #1b1b19;
 
@@ -512,8 +518,8 @@
    * become whitespace and belongs to the reader.
    */
   --git-timeline-w: clamp(330px, 26vw, 500px);
-  /* The track's lane: a 32px action plus its caption under it; 64px below 1280 hides captions. */
-  --git-lane-h: 72px;
+  /* The track's lane: a 32px action; its caption hangs into the gap under the lane. */
+  --git-lane-h: 56px;
   /* At 2400 the track's two plates stay within one glance instead of 2300px apart. */
   --git-page-max: 1960px;
   /* The third column from 1900: the concept's neighbours and the document's commits. */
@@ -528,12 +534,6 @@
   --git-when-w: 104px;
   /* List row height. One line, three columns; font size sets the lower bound, and wider windows add a thumb's breadth for easier scanning rhythm (Fitts — vertically long targets are easier to tap). */
   --git-row-h: clamp(38px, 4.2vh, 48px);
-  /* Image height. As windows grow, images must grow too — fixing them leaves neighbors unchanged while top/bottom margins expand on 1080 vertical. Lower bound is the minimum preventing overlap with seven neighbors; upper bound is the point beyond which only lines lengthen without adding information.
-     Prototype measurement 386px sits in the middle of this ramp. */
-  --git-ego-min-h: clamp(280px, 32vh, 440px);
-  /* Property table column — lower bound is the minimum preventing clipping of mono slugs like 「domains/shop」;
-     above that, width passes to the image (readability increases but information does not). */
-  --git-ego-facts-w: clamp(220px, 22vw, 320px);
 
   /*
    * Row height is a token, not a content byproduct: container dimensions are design decisions

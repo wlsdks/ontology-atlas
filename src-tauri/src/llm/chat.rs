@@ -8,11 +8,7 @@ use super::cloud_model::{
     has_remote_marker, ollama_api_url, refuse_cloud_name, refuse_shown_remote, show_request_body,
     CLOUD_MODEL_REFUSED,
 };
-use super::curl::{
-    curl_argv, curl_argv_with_timeout, curl_command, curl_config_for, interpret_curl_output,
-    run_curl, TIMED_OUT_PREFIX,
-};
-use super::http_output;
+use super::http::{self, send_text, Call, Stop};
 use super::local_endpoint::{
     is_loopback_authority, is_loopback_url, normalize_base_url, LOCAL_DEFAULT_BASE_URL,
     LOCAL_PROVIDER,
@@ -23,16 +19,18 @@ use super::{host_of, AUDIT_BLOCKED_PREFIX};
 use crate::coded_error::coded;
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef};
 use crate::secrets;
-use request::{chat_request, curl_chat_config, model_placement, validate_model_id, ChatRequest};
+use request::{chat_request, model_placement, validate_model_id, ChatRequest};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Models may take tens of seconds on tool calls; [Stop] is the user-side bound
 /// and this bounds a hanging socket.
-const CHAT_TIMEOUT_SECONDS: &str = "180";
+const CHAT_TIMEOUT: Duration = Duration::from_secs(180);
 /// Local retries are free, so fail one round trip sooner than a remote model.
-const LOCAL_CHAT_TIMEOUT_SECONDS: &str = "60";
+const LOCAL_CHAT_TIMEOUT: Duration = Duration::from_secs(60);
+/// The model check before a local chat answers from the runner's own list.
+const SHOW_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The body is returned for normalization; only its length is logged.
 struct ChatEcho {
@@ -66,13 +64,13 @@ pub struct AuditScopeInput {
 
 fn send_chat_cancellable(
     request: &ChatRequest,
-    timeout: &'static str,
+    timeout: Duration,
     cancellation: &mut tokio::sync::oneshot::Receiver<()>,
 ) -> Result<ChatEcho, String> {
     send_chat_with_policy(request, timeout, cancellation, false)
 }
 /// Construction sends source code, so it accepts only this computer and a bounded body; the
-/// proxy rule is `curl_command`'s, the same for every loopback request.
+/// proxy rule is `Route::for_url`'s, the same for every loopback request.
 fn construction_request_policy(request: &ChatRequest) -> Result<(), String> {
     let endpoint = normalize_base_url(&request.url)?;
     if !is_loopback_url(&endpoint) {
@@ -85,34 +83,22 @@ fn construction_request_policy(request: &ChatRequest) -> Result<(), String> {
 }
 fn send_chat_with_policy(
     request: &ChatRequest,
-    timeout: &'static str,
+    timeout: Duration,
     cancellation: &mut tokio::sync::oneshot::Receiver<()>,
     construction: bool,
 ) -> Result<ChatEcho, String> {
     if construction {
         construction_request_policy(request)?;
     }
-    let command = curl_command(curl_argv_with_timeout(timeout), &request.url);
-    let config = curl_chat_config(request);
-    let output = tauri::async_runtime::block_on(http_output::capture_cancelled(
-        command,
-        config.as_bytes(),
-        cancellation,
-    ))
-    .map_err(|error| match error {
-        http_output::CaptureError::Request(error) => coded("request-failed", error),
-        http_output::CaptureError::Response(error) => coded("no-response", error),
-        http_output::CaptureError::Cancelled => coded("cancelled", ""),
-        // A chat capture has no deadline of its own; curl's `--max-time` bounds it.
-        http_output::CaptureError::TimedOut => format!("{TIMED_OUT_PREFIX} capture deadline"),
-    })?;
-    let (status, body) = interpret_curl_output(
-        output.status.code(),
-        output.status.success(),
-        &String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr).trim(),
-    )?;
-    Ok(ChatEcho { status, body })
+    let call = Call::post(&request.url, request.body.as_bytes())
+        .headers(&request.headers)
+        .total(timeout);
+    let answer =
+        http::send(&call, Stop::Signal(cancellation), None).map_err(|failure| failure.coded())?;
+    Ok(ChatEcho {
+        status: answer.status,
+        body: answer.text(),
+    })
 }
 
 /// The screen says a loopback chat never leaves this computer; a cloud model copied
@@ -181,13 +167,12 @@ where
     answer
 }
 
-fn show_via_curl(url: &str, body: &str) -> Result<(u16, String), String> {
+fn show_over_http(url: &str, body: &str) -> Result<(u16, String), String> {
     let headers = [("content-type".to_string(), "application/json".to_string())];
-    run_curl(
-        curl_argv(),
-        url,
-        &curl_config_for(url, &headers, Some(body)),
-    )
+    let call = Call::post(url, body.as_bytes())
+        .headers(&headers)
+        .total(SHOW_TIMEOUT);
+    send_text(&call, Stop::Never)
 }
 
 /// Order is the contract: reserve, send only on success, finalize.
@@ -300,7 +285,7 @@ pub async fn llm_chat(
         if provider == LOCAL_PROVIDER {
             let base_url = base_url.unwrap_or_else(|| LOCAL_DEFAULT_BASE_URL.to_string());
             refuse_remote_local_model(&base_url, &model, |url, body| {
-                show_audited(&vault_dir, url, body, show_via_curl)
+                show_audited(&vault_dir, url, body, show_over_http)
             })?;
             return chat_with(
                 LOCAL_PROVIDER,
@@ -312,9 +297,7 @@ pub async fn llm_chat(
                 },
                 &body,
                 scope,
-                |request| {
-                    send_chat_cancellable(request, LOCAL_CHAT_TIMEOUT_SECONDS, &mut owned.receiver)
-                },
+                |request| send_chat_cancellable(request, LOCAL_CHAT_TIMEOUT, &mut owned.receiver),
             );
         }
         if base_url.is_some() {
@@ -330,7 +313,7 @@ pub async fn llm_chat(
             &Target::Vendor { secret: &secret },
             &body,
             scope,
-            |request| send_chat_cancellable(request, CHAT_TIMEOUT_SECONDS, &mut owned.receiver),
+            |request| send_chat_cancellable(request, CHAT_TIMEOUT, &mut owned.receiver),
         )
     })
     .await

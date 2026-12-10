@@ -14,6 +14,8 @@ export interface SettingPreference {
   reset(): void;
   /** Calls `onChange` whenever the value may have changed; returns the unsubscribe. */
   subscribe(onChange: () => void): () => void;
+  /** The stored value and its default, for naming them; absent where several fields make one row. */
+  value?: { read(): unknown; fallback: unknown };
 }
 
 /** The shape `definePreference` returns, so a preference built with it becomes a handle in one call. */
@@ -30,6 +32,7 @@ export function definedSettingPreference<V>(preference: DefinedPreference<V>): S
     isChanged: () => !Object.is(preference.read(), preference.fallback),
     reset: () => preference.write(preference.fallback),
     subscribe: preference.subscribe,
+    value: { read: () => preference.read(), fallback: preference.fallback },
   };
 }
 
@@ -49,6 +52,7 @@ export function settingPreference<V>({
     isChanged: () => !Object.is(read(), fallback),
     reset,
     subscribe,
+    value: { read, fallback },
   };
 }
 

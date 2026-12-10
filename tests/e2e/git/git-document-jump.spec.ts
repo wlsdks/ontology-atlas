@@ -114,7 +114,8 @@ async function jumpToImport(page: Page) {
 
 async function restoreFromDoor(page: Page, path: string) {
   const door = page.getByTestId("atlas-git-restore");
-  await expect(door, "the restore door does not name the file it puts back").toContainText(path);
+  // The door reads "restore this version"; its name and its confirm step carry the path.
+  await expect(door, "the restore door does not name the file it puts back").toHaveAccessibleName(new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   await door.click();
   await expect(page.getByTestId("atlas-git-restore-step")).toContainText(path);
   await page.getByTestId("atlas-git-restore-confirm").click();

@@ -2,12 +2,15 @@
   /*
    * The door's stage (`src/views/first-run/ui/stage/`): the picture it replaces recedes on its own
    * `*Out` keyframe, and one light walks the relations on the reading mark's loop (six
-   * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink. Loops run
-   * only under data-reading-motion='running'; the still frame is the base style.
+   * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink, once,
+   * then rests. It runs only under data-reading-motion='running'; the still frame is the
+   * base style.
    */
   .motion-door-stage {
     --stage-loop-start: var(--motion-choreography);
     --stage-period: calc(var(--motion-expressive) * 6);
+    /* The light walks a picture this many times, then rests: an idle door draws no frames. */
+    --stage-walks: 1;
   }
 
   .motion-door-stage-ring,
@@ -59,25 +62,25 @@
     }
 
     .motion-door-stage-pulse {
-      animation: motionReadingHop var(--stage-period) ease-in-out infinite;
+      animation: motionReadingHop var(--stage-period) ease-in-out var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-trace {
-      animation: motionReadingTrace var(--stage-period) ease-in-out infinite;
+      animation: motionReadingTrace var(--stage-period) ease-in-out var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-ring {
-      animation: motionReadingRing var(--stage-period) ease-in-out infinite;
+      animation: motionReadingRing var(--stage-period) ease-in-out var(--stage-walks);
       animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-halo {
-      animation: motionReadingBloom var(--stage-period) ease-in-out infinite;
+      animation: motionReadingBloom var(--stage-period) ease-in-out var(--stage-walks);
       animation-delay: var(--stage-loop-start);
       animation-play-state: paused;
     }
@@ -116,7 +119,7 @@
    * `--at` steps of `--motion-fast` after the picture starts, rising out of its parent or lifted
    * out of a file in the panel; relations draw from the parent's end. A large picture arrives a
    * step at a time instead, each step's marks fading in together (`.door-scene-ring`). Once whole (`--scene-end`)
-   * the picture breathes while the light above walks it. The still frame is the base style.
+   * the light above walks it once and the picture holds still. The still frame is the base style.
    */
   .door-scene-node,
   .door-scene-edge,
@@ -137,9 +140,11 @@
     opacity: 0;
   }
 
-  .door-scene-breathe {
-    transform-origin: 50% 50%;
-    will-change: transform;
+  .door-island-in,
+  .door-island-out,
+  .door-island-member-in {
+    transform-box: fill-box;
+    transform-origin: center;
   }
 
   /* A row read but not written lights only while it hands over, so the lit rows left are the written ones. */
@@ -190,19 +195,53 @@
       animation-delay: calc(var(--motion-fast) * var(--at));
     }
 
-    .door-scene-breathe {
-      animation: doorSceneBreathe calc(var(--motion-expressive) * 12) ease-in-out infinite alternate;
-      animation-delay: calc(var(--motion-fast) * var(--scene-end));
-      animation-play-state: paused;
+    /*
+     * A folder's islands (`IslandArrival`): each disc travels out of the hub over 0.45 of
+     * `--motion-slow`, its members bloom out of their domain in spiral order across one
+     * `--motion-slow`, and the lines, specks and names fade in last. The hub only fades in place.
+     */
+    .door-island-in {
+      animation: doorIslandTravel calc(var(--motion-slow) * 0.45) var(--motion-ease) both;
     }
 
-    .motion-door-stage[data-reading-motion='running'] .door-scene-breathe {
+    .door-island-member-in {
+      animation: doorIslandBloom var(--motion-base) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-island-late {
+      animation: motionReadingFade var(--motion-base) var(--motion-ease) both;
+      animation-delay: calc(var(--motion-fast) * var(--at));
+    }
+
+    .door-island-hub {
+      animation: motionReadingFade var(--motion-fast) var(--motion-ease) both;
+    }
+
+    /* A folder's name, place, legend and footnote fade in with its picture instead of leading it. */
+    .door-stage-facts {
+      animation: motionReadingFade var(--motion-slow) var(--motion-ease) both;
+    }
+
+    /* Leaving, each island shrinks into its domain mark as it draws into the hub, all at once. */
+    .motion-door-stage-layer-out[data-leaving='contract'] {
+      animation: motionDoorIslandsOut var(--motion-base) var(--motion-ease-exit) both;
+    }
+
+    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out[data-leaving='contract'] .door-island-out {
+      animation: doorIslandContractOut var(--motion-base) var(--motion-ease-exit) both;
       animation-play-state: running;
     }
 
-    /* The receding picture holds its breath where it is while it leaves. */
-    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out .door-scene-breathe {
-      animation-play-state: paused;
+    /* Names, lines, specks and the light go first, so nothing is left floating where an island was. */
+    .motion-door-stage[data-reading-motion] .motion-door-stage-layer-out[data-leaving='contract'] :is(.door-island-late, .motion-door-stage-light) {
+      animation: motionDoorStageFadeOut var(--motion-fast) var(--motion-ease-exit) both;
+      animation-play-state: running;
+    }
+
+    /* A picture cut off before it grew holds where it is and crossfades out. */
+    .motion-door-stage-layer-out[data-leaving='fade'] {
+      animation: motionDoorStageFadeOut var(--motion-fast) var(--motion-ease-exit) both;
     }
 
     .motion-door-stage[data-reading-motion='still'] :is(
@@ -212,14 +251,17 @@
       .door-scene-ring,
       .door-scene-row,
       .door-scene-row-lit,
-      .door-scene-breathe
+      .door-island-in,
+      .door-island-member-in,
+      .door-island-late,
+      .door-island-hub
     ) {
       animation-name: none;
     }
   }
 
   /*
-   * Reduced motion: no travel, no draw and no breathing. Each part of the picture fades in once
+   * Reduced motion: no travel and no draw. Each part of the picture fades in once
    * where it ends, over one `--motion-base`; the hand-over leads are not drawn at all.
    */
   @media (prefers-reduced-motion: reduce) {
@@ -229,8 +271,7 @@
     .door-scene-ring,
     .door-scene-row,
     .door-scene-row-lit,
-    .door-scene-lead,
-    .door-scene-breathe {
+    .door-scene-lead {
       animation-name: panelCrossfadeIn !important;
       animation-duration: var(--motion-base) !important;
       animation-delay: 0ms !important;
@@ -246,6 +287,39 @@
       animation-duration: var(--motion-base);
       animation-timing-function: var(--motion-ease-exit);
       animation-fill-mode: both;
+    }
+
+    /* A folder's islands: nothing travels or blooms; the new map crossfades over the old in one `--motion-fast`. */
+    .door-stage-facts,
+    .door-island-in,
+    .door-island-member-in,
+    .door-island-late,
+    .door-island-hub {
+      animation-name: panelCrossfadeIn !important;
+      animation-duration: var(--motion-fast) !important;
+      animation-timing-function: linear !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+    }
+
+    /* The still trace arrives with the islands it joins, not a frame ahead of them. */
+    .motion-door-stage-light {
+      animation-name: panelCrossfadeIn !important;
+      animation-duration: var(--motion-fast) !important;
+      animation-timing-function: linear !important;
+      animation-fill-mode: both !important;
+    }
+
+    /* An island does not contract: it fades where it stands, with the picture leaving round it. */
+    .motion-door-stage-layer-out .door-island-out {
+      animation-name: motionDoorStageFadeOut !important;
+      animation-duration: var(--motion-fast) !important;
+      animation-timing-function: linear !important;
+      animation-fill-mode: both !important;
+    }
+
+    .motion-door-stage-layer-out[data-leaving='fade'] {
+      animation: motionDoorStageFadeOut var(--motion-fast) linear both !important;
     }
   }
 
@@ -300,18 +374,57 @@
     }
   }
 
-  /* The whole picture drifts a little and swells, slow enough to read as breath. */
-  @keyframes doorSceneBreathe {
+  /* The map a new row replaces: it dims and settles back a little as the new one gathers. */
+  @keyframes motionDoorStagePanelOut {
     from {
-      transform: none;
+      opacity: 1;
     }
     to {
-      transform: translate(0.6%, -0.8%) scale(1.025);
+      opacity: 0;
     }
   }
 
-  /* The map a new row replaces: it dims and settles back a little as the new one gathers. */
-  @keyframes motionDoorStagePanelOut {
+  @keyframes doorIslandTravel {
+    from {
+      transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.4);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes doorIslandBloom {
+    from {
+      transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.4);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+
+  @keyframes doorIslandContractOut {
+    to {
+      transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.4);
+      opacity: 0;
+    }
+  }
+
+  /* The islands' layer stays whole while they draw in, then clears: its marks carry the exit. */
+  @keyframes motionDoorIslandsOut {
+    0%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes motionDoorStageFadeOut {
     from {
       opacity: 1;
     }

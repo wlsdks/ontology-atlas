@@ -16,7 +16,7 @@ export const ALLOWED_DIFFERENCES = [
   { rule: 'next-size-adjust', reason: 'Next adds this marker to every page; Vite has no counterpart' },
   { rule: 'icon query strings', reason: "Next appends a content hash to the icon links; Vite links the files plainly, compared without the query" },
   { rule: '404 robots', reason: "Next adds its own `noindex` beside the page's `noindex, follow`; Vite writes the page's one tag" },
-  { rule: 'workbench face', reason: "on an app address Next server-renders the whole workbench; Vite writes the loading picture, as the spec's Decision 2 and 3 say" },
+  { rule: 'workbench face', reason: "on an app address Next server-renders the whole workbench; Vite writes the boot frame in the workbench's place" },
   { rule: 'image markers', reason: "`next/image` adds `data-nimg` and `style=\"color:transparent\"` (it hides the alt text until the file arrives); an `<img>` keeps the alt text" },
   { rule: 'locale entry text', reason: "at `/<language>/` Next's HTML holds the entry only in a streamed hidden boundary and shows no text without scripts; Vite writes the gateway entry text, which a script replaces by sending the visitor on" },
   { rule: 'hidden markup', reason: "Next keeps streamed boundaries in hidden elements (`<div hidden>`, `<template>`), which no reader sees" },

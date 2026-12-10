@@ -16,10 +16,17 @@
     view-transition-name: app-pane;
   }
 
-  ::view-transition-old(app-pane),
+  /*
+   * One screen at a time, never a dissolve of two, and the whole swap within `--motion-base`: the
+   * leaving image fades out over its first half, the arriving one holds at 0 (`both`) and fades in
+   * over the second, so between them the pane is the canvas. Own `animation`s drop the UA blend.
+   */
+  ::view-transition-old(app-pane) {
+    animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) both;
+  }
+
   ::view-transition-new(app-pane) {
-    animation-duration: var(--motion-base);
-    animation-timing-function: var(--motion-ease);
+    animation: panelCrossfadeIn calc(var(--motion-base) / 2) var(--motion-ease) calc(var(--motion-base) / 2) both;
   }
 
   /*
@@ -38,12 +45,27 @@
     pointer-events: none;
   }
 
+  /* Reduced motion keeps the two opacity-only halves: a crossfade reclaims its duration token. */
   @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(app-pane),
     ::view-transition-new(app-pane) {
-      animation-duration: var(--motion-base);
+      animation-duration: calc(var(--motion-base) / 2);
     }
   }
+
+  /*
+   * The launch cover lifts the same way, within `--motion-base`: its named wait leaves over the first
+   * half, then the bare canvas over the second, so the wait never dissolves into the arrived screen.
+   */
+  .launch-cover-out {
+    animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) calc(var(--motion-base) / 2) both;
+    pointer-events: none;
+  }
+
+  .launch-cover-out > [data-launch-wait] {
+    animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) both;
+  }
+
   /* Route loading subtitle — most entries finish within 400ms, so we stay silent before that.
      Rendering immediately causes subtitles to flash on every normal entry, which is worse
      than the blank screen we aimed to fix.
@@ -391,7 +413,7 @@
    * why the label is legible before the box has finished growing.
    *
    * Reduced motion is already correct through the global kill rule below
-   * (`transition-duration: 0.01ms !important`): the reveal still happens, the
+   * (`transition-duration: 0.01ms` on a `step-start` curve): the reveal still happens, the
    * growth does not. That is the equivalent this file asks for — remove the
    * moving axis, keep the information — so no carve-out is added.
    */
@@ -493,6 +515,13 @@
 
   .select-listbox[data-state="closed"] {
     animation: select-unpop calc(var(--motion-fast) * 0.67) var(--motion-ease) both;
+    pointer-events: none;
+  }
+
+  /* A picked list only fades, with no travel; what the pick moves under it waits for `afterPick`.
+     Under reduced motion `Select` removes a picked list at once, so no equivalent is needed. */
+  .select-listbox[data-state="picked"] {
+    animation: overlayFadeOut var(--motion-fast) var(--motion-ease) both;
     pointer-events: none;
   }
 

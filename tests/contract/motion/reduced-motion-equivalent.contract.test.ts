@@ -15,7 +15,7 @@ const READING_MARK_STILL =
 
 /** Every part of the door's map stage shares one reduced equivalent: the finished still frame. */
 const DOOR_STAGE_STILL =
-  "Part of the door stage's light and swap, declared only inside no-preference. Under reduced motion the picture stands drawn with one relation lit and the hub's halo at rest, and a swapped picture is replaced at once; the caption and legend carry the facts. door-map-stage.spec.ts checks the still frame.";
+  "Part of the door stage's light and swap, declared only inside no-preference. Under reduced motion the picture stands drawn with one relation lit and the hub's halo at rest, and a swapped picture and its words crossfade in one --motion-fast; the light's walks and breaths are finite and stand still; the caption and legend carry the facts. door-map-stage.spec.ts checks the still frame.";
 
 /**
  * Animated classes are extracted from the CSS; any not mentioned in the reduced block must be recorded
@@ -293,5 +293,32 @@ describe('reduced-motion equivalent contract', () => {
       /\*,?\s*\*::before/.test(r.selector.replace(/\s+/g, ' ')),
     );
     expect(global!.body).toMatch(/transition-duration:\s*0\.01ms/);
+  });
+
+  /*
+   * Not 0s, which starts no transition and sends no `transitionend`; on any curve but step-start
+   * the transition's first frame paints the old value (`reduced-motion-first-frame.spec.ts`).
+   */
+  it('the global kill rule lands a transition on its new value in its first frame', () => {
+    const global = allRules.find((r) =>
+      /\*,?\s*\*::before/.test(r.selector.replace(/\s+/g, ' ')),
+    );
+    expect(
+      global!.body,
+      'without step-start every style change under reduced motion paints one frame of its old value',
+    ).toMatch(/transition-timing-function:\s*step-start\s*!important/);
+  });
+
+  it('an equivalent that gives a transition its time back gives its curve back too', () => {
+    const restored = allRules.filter((r) => /transition-duration:\s*(?:var\(|calc\()/.test(r.body));
+    expect(restored.length, 'no equivalent restores a transition, so this test is passing empty-handed').toBeGreaterThan(0);
+    const stepped = restored
+      .filter((r) => !/transition-timing-function:\s*[^;]*!important/.test(r.body))
+      .map((r) => r.selector.replace(/\s+/g, ' '));
+    expect(
+      stepped,
+      `These restore a transition's time but keep the kill rule's step-start curve, so the change lands at once ` +
+        `and the time only delays transitionend:\n${stepped.join('\n')}`,
+    ).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
@@ -39,6 +39,7 @@ const tauriFsMocks = vi.hoisted(() => ({
   })),
   pickTauriVaultDirectory: vi.fn(async () => null as { name: string } | null),
   getTauriVaultRootPath: vi.fn(() => null as string | null),
+  tauriVaultPathExists: vi.fn(async (_path: string) => true),
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => tauriFsMocks);
@@ -166,6 +167,7 @@ describe('FirstRunPage', () => {
     }));
     toastMocks.show.mockClear();
     tauriFsMocks.pickTauriVaultDirectory.mockResolvedValue(null);
+    tauriFsMocks.tauriVaultPathExists.mockResolvedValue(true);
     tauriFsMocks.getTauriVaultRootPath.mockReturnValue(null);
     agentMocks.detectAcpRuntimes.mockResolvedValue([]);
     agentMocks.requestAgentChat.mockClear();
@@ -273,20 +275,23 @@ describe('FirstRunPage', () => {
     expect(screen.queryByText(/download/i)).not.toBeInTheDocument();
   });
 
-  it('plays a starter on the stage while its creation step shows, and a Preview press replays it', () => {
+  it('plays a starter on the stage while its creation step shows, and offers no separate Preview', () => {
     render(<FirstRunPage />);
     const stage = () => screen.getByTestId('door-stage');
     expect(stage()).toHaveAttribute('data-stage-state', 'example');
-
-    fireEvent.click(screen.getByTestId('door-preview-empty'));
-    expect(stage()).toHaveAttribute('data-stage-preview', 'empty');
-    const firstRun = stage().getAttribute('data-stage-run');
-    fireEvent.click(screen.getByTestId('door-preview-empty'));
-    expect(stage().getAttribute('data-stage-run')).not.toBe(firstRun);
-    expect(screen.getByTestId('door-preview-empty')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('door-preview-empty')).toBeNull();
 
     chooseKind('organization');
     expect(stage()).toHaveAttribute('data-stage-preview', 'organization');
+  });
+
+  it('shows one line where folders will gather, and no empty rows standing in for them', () => {
+    render(<FirstRunPage />);
+    const slot = screen.getByTestId('door-recent-slot');
+    expect(slot).toHaveTextContent('recentNote');
+    // The line, then Browse: nothing else.
+    expect(slot.children).toHaveLength(2);
+    expect(slot.children[1]).toBe(screen.getByTestId('first-run-open'));
   });
 
   it('with no folder known, Browse is the folder picker itself', () => {
@@ -356,6 +361,14 @@ describe('FirstRunPage', () => {
         starter: { locale: 'ko', shape: { map: false, wiki: false, organization: true } },
       });
     });
+  });
+
+  it('Escape from where returns to the kind that led there, from the name field too', () => {
+    render(<FirstRunPage />);
+    chooseKind('organization');
+    fireEvent.keyDown(screen.getByTestId('new-folder-name'), { key: 'Escape' });
+    expect(screen.queryByTestId('new-folder-steps')).toBeNull();
+    expect(screen.getByTestId('first-run-organization')).toHaveFocus();
   });
 
   it('Back from where returns to the kind that led there', () => {
@@ -533,6 +546,20 @@ describe('FirstRunPage', () => {
       ).toHaveLength(1);
     });
 
+    it('leads folders that share a name with the folder that tells them apart', async () => {
+      const inProject = (project: string, key: string) => ({ ...folder('atlas'), id: key, desktopRootPath: `/Users/me/dev/${project}/atlas` });
+      mocks.vault.recentVaults = [inProject('shop', 'a'), inProject('blog', 'b'), folder('notes')];
+      mocks.vault.awaitingVaultChoice = true;
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+
+      render(<FirstRunPage />);
+
+      await screen.findByTestId('recent-vault-list');
+      const titles = screen.getAllByTestId('recent-vault-name').map((name) => name.textContent);
+      expect(titles).toEqual(['shop', 'blog', 'notes']);
+      expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual([' / atlas', ' / atlas']);
+    });
+
     it('opens the folder the person picks through the existing recent-open flow', async () => {
       const picked = folder('atlas-old');
       mocks.vault.recentVaults = [folder('atlas'), picked];
@@ -594,6 +621,46 @@ describe('FirstRunPage', () => {
       await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder'));
       expect(screen.getByTestId('door-stage')).toHaveTextContent('stage.noPicture');
       expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
+    });
+
+    it('a folder it could not reach carries a dot and a dash, no warning line, and its stage says why', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+      tauriFsMocks.tauriVaultPathExists.mockImplementation(async (path: string) => {
+        if (path.endsWith('atlas-old')) throw new Error('Operation not permitted');
+        return true;
+      });
+
+      render(<FirstRunPage />);
+      const rows = await screen.findAllByTestId('recent-vault-row');
+      const refused = rows.find((row) => row.getAttribute('data-reachability') === 'unknown')!;
+      expect(refused).toBeTruthy();
+      expect(within(refused).getByTestId('recent-vault-state-mark')).toBeTruthy();
+      expect(within(refused).getByTestId('recent-vault-count')).toHaveTextContent('—');
+      expect(screen.queryByTestId('recent-vault-notice-unknown')).toBeNull();
+      // Still openable: a press asks for the grant again.
+      expect(within(refused).getByTestId('recent-vault-open')).not.toBeDisabled();
+
+      fireEvent.focus(within(refused).getByTestId('recent-vault-open'));
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached');
+      expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
+    });
+
+    it('a folder that answers late stops being unreached on the stage once it answers', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+      let answerAtlas: (exists: boolean) => void = () => undefined;
+      tauriFsMocks.tauriVaultPathExists.mockImplementation((path: string) =>
+        path.endsWith('/atlas') ? new Promise<boolean>((resolve) => { answerAtlas = resolve; }) : Promise.resolve(true),
+      );
+      render(<FirstRunPage />);
+      // The list draws at its first-answer deadline with this folder still unanswered.
+      await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached'));
+
+      answerAtlas(true);
+      // The stage hears from the row a render after the row knows, so it is the stage that is awaited.
+      await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder'));
+      expect(screen.getAllByTestId('recent-vault-row').map((row) => row.getAttribute('data-reachability'))).not.toContain('unknown');
     });
 
     it('a folder whose map holds no concepts says so, with no last map dated', async () => {

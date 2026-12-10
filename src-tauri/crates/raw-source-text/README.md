@@ -15,7 +15,8 @@ the disk is `confined-files`' (`VaultRoot::read_raw_source`), and this crate nam
 | `src/docx_units.rs` | A DOCX by paragraph, headings numbering their own anchors |
 | `src/xlsx_units.rs` | An XLSX by row, shared strings and cached formula values resolved |
 | `src/zip_archive.rs` | A ZIP's entries, unpacked on request under a budget; nothing it declares is believed |
-| `src/markup_scan.rs` | The forward scans for a tag, a cell, a row and a reference that the three XML shapes need; no pattern backs up |
+| `src/office_xml.rs` | A DOCX or XLSX part read with quick-xml's namespace-aware reader: elements by namespace and local name, references and CDATA as text, depth and declarations bounded |
+| `src/markup_scan.rs` | The forward scans an HTML file is read with, and the references XML and HTML spell characters with; no pattern backs up |
 | `src/heading_slug.rs` | A heading's title as an anchor spells it |
 | `src/units_error.rs` | `UnitsError`: a DOCX or XLSX that is not one |
 
@@ -27,6 +28,13 @@ the disk is `confined-files`' (`VaultRoot::read_raw_source`), and this crate nam
   and a row past 64 MiB of text (a 1,789-byte file can name a megabyte 300 times) is refused before
   its cells are joined. The window stops building units once it
   holds its 60,000 characters, so at most two units over that are ever built.
+- A DOCX or XLSX part is read as XML with its namespaces resolved: `<x:row>` and `<ns0:p>` are a
+  row and a paragraph when their prefix is bound to SpreadsheetML or WordprocessingML (transitional
+  or strict), and a part that declares no namespace is read by the prefixes Office writes. CDATA is
+  text; no entity a file declares is expanded (`&e9;` stays as written). A part stops being read
+  where it stops being XML, past 512 open elements or past 128 namespace declarations in scope,
+  which bounds what finding a name's namespace costs; the reply's note then names the part and the
+  byte where its reading stopped, and `CitableUnits::stops` says the same as data.
 - A reference that names no character (`&#99999999;`) stays as written; one bad reference no longer
   fails the read.
 - A text format whose first 8,000 bytes hold a NUL (Git's own test) is reported as `binary` with

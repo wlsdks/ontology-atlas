@@ -17,6 +17,10 @@ for (const [width, height] of [[1040, 720], [1440, 900]] as const) {
         await page.keyboard.press('ControlOrMeta+Comma');
         await expect(page.getByTestId('app-settings-popover')).toBeVisible({ timeout: 1_000 });
       }).toPass({ timeout: 15_000 });
+      // The sheet grows with the window: 96px narrower and 80px shorter, to 1200 by 960 at most.
+      const sheet = (await page.getByTestId('app-settings-popover').boundingBox())!;
+      expect(Math.round(sheet.width)).toBe(Math.min(1200, width - 96));
+      expect(Math.round(sheet.height)).toBe(Math.min(960, height - 80));
       await page.keyboard.press('ControlOrMeta+Comma');
       await expect(page.getByTestId('app-settings-search')).toBeFocused();
     });

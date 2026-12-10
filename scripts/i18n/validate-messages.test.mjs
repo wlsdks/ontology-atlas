@@ -200,7 +200,6 @@ describe('i18n message catalog', () => {
         ko.settingsFolder.documentsBodyStatic,
         ko.settingsFolder.documentsCtaLocal,
         ko.settingsFolder.documentsCtaStatic,
-        ko.rootEntry.openingLocalVaultPicker,
       ].join('\n'),
       /frontmatter|vault|Vault|토폴로지|source|Source/,
     );

@@ -6,6 +6,7 @@ import {
   displayFolderPath,
   staleCountAge,
   partitionRecentVaultRows,
+  recentVaultPlace,
   recentVaultRowKey,
 } from './recent-vault-row';
 
@@ -187,3 +188,45 @@ describe('staleCountAge', () => {
     expect(staleCountAge({ lastAccessedAt: now, counts: null }, now)).toBeNull();
   });
 });
+
+describe('recentVaultPlace', () => {
+  it('shows the holding folder alone when no other row shares the name', () => {
+    expect(recentVaultPlace('/Users/dana/dev/atlas/docs/ontology', [])).toEqual({ shared: '~/dev/atlas/docs', differing: '' });
+  });
+
+  it('splits off what two namesakes share, so the segment that differs can be brighter', () => {
+    const one = '/Users/dana/work/shop/docs';
+    const other = '/Users/dana/work/billing-api/docs';
+    expect(recentVaultPlace(one, [one, other])).toEqual({ shared: '~/work/', differing: 'shop' });
+    expect(recentVaultPlace(other, [one, other])).toEqual({ shared: '~/work/', differing: 'billing-api' });
+  });
+
+  it('keeps every namesake in view: the shared part is what all of them share', () => {
+    const paths = ['/Users/dana/dev/atlas/docs/ontology', '/Users/dana/Documents/2026-archive/ontology', '/Users/dana/dev/other/ontology'];
+    expect(recentVaultPlace(paths[0], paths)).toEqual({ shared: '~/', differing: 'dev/atlas/docs' });
+    expect(recentVaultPlace(paths[1], paths)).toEqual({ shared: '~/', differing: 'Documents/2026-archive' });
+  });
+
+  it('has no place without a path, and nothing to brighten when a namesake sits in the same folder', () => {
+    expect(recentVaultPlace(null, ['/a/b'])).toBeNull();
+    expect(recentVaultPlace('/Volumes/Shared/team', ['/Volumes/Shared/team'])).toEqual({ shared: '/Volumes/Shared', differing: '' });
+  });
+});
+
+describe('recentVaultPlace on Windows paths', () => {
+  it('splits on backslashes and keeps them', () => {
+    expect(recentVaultPlace('C:\\Users\\dana\\work\\shop\\docs', ['C:\\Users\\dana\\work\\shop\\docs', 'C:\\Users\\dana\\work\\billing\\docs'])).toEqual({
+      shared: 'C:\\Users\\dana\\work\\',
+      differing: 'shop',
+    });
+  });
+
+  it('names the holder of a lone Windows folder', () => {
+    expect(recentVaultPlace('C:\\Users\\dana\\work\\shop\\docs', [])).toEqual({ shared: 'C:\\Users\\dana\\work\\shop', differing: '' });
+  });
+
+  it('ignores a trailing separator', () => {
+    expect(recentVaultPlace('D:\\notes\\', [])).toEqual({ shared: 'D:', differing: '' });
+  });
+});
+

@@ -117,10 +117,11 @@
     "toggleOff": "オフ",
     "agentStatusLabel": "作業中を表示",
     "agentStatusCaption": "エージェントまたは人がこのフォルダを編集している間、マップに「作業中」と最後に書き込んだ時刻を表示します。既定ではオンです。",
-    "agentNotificationsLabel": "通知",
-    "agentNotificationsCaption": "タスクの開始と終了、ドメインの出現と消滅を知らせます。個々の概念やつながりはマップに表示されるため通知しません。",
-    "agentNotificationKindsLabel": "受け取る内容",
-    "agentNotificationKindsCaption": "オフにした種類は通知に表示されません。",
+    "agentNotificationsLabel": "受信箱に残す",
+    "agentNotificationsCaption": "タスクの開始と終了、ドメインの出現と消滅を残します。個々の概念やつながりはマップに表示されるため残しません。",
+    "agentNotificationKindsLabel": "残すもの",
+    "notifyGroupMap": "マップ上",
+    "notifyGroupInbox": "受信箱（ベルのアイコン）",
     "runtimes": {
       "diskNote": "チャットを始めると、Atlasがアプリ内にそのエージェント専用の設定フォルダを作るため、お使いの設定には手を加えません。すでに済ませたログインはコピーではなくリンクされるので、再度サインインする必要はありません。元のデータは1か所にだけ残ります。",
       "hintLabel": "チャット開始時に作られるもの"

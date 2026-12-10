@@ -21,6 +21,11 @@ const config = ts.parseJsonConfigFileContent(
   ROOT,
 );
 const host = ts.createCompilerHost(config.options);
+/*
+ * One answer per specifier and directory: each walk asks again for the modules every screen shares, and an
+ * uncached resolution probes the file system for each extension and `index` file every time.
+ */
+const resolutionCache = ts.createModuleResolutionCache(ROOT, (file) => file, config.options);
 
 type Names = ReadonlySet<string> | 'all';
 
@@ -47,7 +52,7 @@ interface ModuleFacts {
 }
 
 function resolve(specifier: string, from: string): string | null {
-  const resolved = ts.resolveModuleName(specifier, from, config.options, host).resolvedModule;
+  const resolved = ts.resolveModuleName(specifier, from, config.options, host, resolutionCache).resolvedModule;
   if (!resolved || resolved.isExternalLibraryImport) return null;
   const file = resolved.resolvedFileName;
   if (!file.startsWith(ROOT) || file.endsWith('.d.ts') || !/\.[cm]?[jt]sx?$/.test(file)) return null;
@@ -71,7 +76,7 @@ function factsOf(file: string): ModuleFacts {
   const cached = factsCache.get(file);
   if (cached) return cached;
   const text = readFileSync(file, 'utf8');
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const facts: ModuleFacts = {
     client: false,
     imports: [],
@@ -135,7 +140,7 @@ function factsOf(file: string): ModuleFacts {
 
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node)) {
-      const at = () => `${path.relative(ROOT, file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+      const at = () => `${path.relative(ROOT, file)}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
         facts.imports.push({ specifier: node.arguments[0].text, names: 'all' });
       }

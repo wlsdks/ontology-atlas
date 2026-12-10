@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::attribute::ToolGroup;
-use super::source::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
+use super::source::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
 use super::{sample, LoadRead, LoadStatus, Sample, Sampler, MAX_SESSION_PIDS, SAMPLE_GAP};
 use crate::work_status::agent_processes::{AgentTool, ProcessFacts};
 
@@ -21,10 +21,12 @@ struct FakeMac {
     refuse_listing: bool,
     refuse_memory: bool,
     cpu_ticks: Option<CpuTicks>,
+    load_averages: Option<LoadAverages>,
     listings: usize,
     usage_reads: usize,
     folder_reads: usize,
     mac_reads: usize,
+    load_average_reads: usize,
 }
 
 impl LoadSource for FakeMac {
@@ -56,6 +58,10 @@ impl LoadSource for FakeMac {
         self.mac_reads += 1;
         self.gpu
     }
+    fn load_averages(&mut self) -> Option<LoadAverages> {
+        self.load_average_reads += 1;
+        self.load_averages
+    }
 }
 
 impl FakeMac {
@@ -67,6 +73,10 @@ impl FakeMac {
                 core_count: 18,
             }),
             gpu: Some(31),
+            load_averages: Some(LoadAverages {
+                one_minute: 34.314,
+                five_minutes: 30.006,
+            }),
             ..Self::default()
         }
     }
@@ -405,7 +415,7 @@ fn program_names_fall_in_a_closed_list_and_a_gradle_daemon_is_placed_by_its_fold
 }
 
 #[test]
-fn one_sample_makes_one_listing_and_one_usage_read_per_process_under_an_agent() {
+fn one_sample_makes_one_listing_one_load_average_read_and_one_usage_read_per_agent_process() {
     for others in [10, 600] {
         let mut mac = FakeMac::with_cpu();
         agent_tree(&mut mac);
@@ -417,7 +427,29 @@ fn one_sample_makes_one_listing_and_one_usage_read_per_process_under_an_agent() 
         assert_eq!(mac.usage_reads, 3, "{others} others");
         assert_eq!(mac.folder_reads, 3, "{others} others");
         assert_eq!(mac.mac_reads, 3, "{others} others");
+        assert_eq!(mac.load_average_reads, 1, "{others} others");
     }
+}
+
+#[test]
+fn the_load_averages_ride_the_sample_rounded_and_a_refused_one_leaves_the_rest() {
+    let mut mac = FakeMac::with_cpu();
+    agent_tree(&mut mac);
+    let (read, _) = first_sample(&mut mac);
+    let numbers = read.mac.expect("the Mac's numbers");
+    assert_eq!(numbers.load_average_1, Some(34.31));
+    assert_eq!(numbers.load_average_5, Some(30.01));
+
+    mac.load_averages = None;
+    let (read, _) = first_sample(&mut mac);
+    assert_eq!(read.status, LoadStatus::Read);
+    let numbers = read.mac.expect("the Mac's numbers without a load average");
+    assert_eq!(
+        (numbers.load_average_1, numbers.load_average_5),
+        (None, None)
+    );
+    assert_eq!(numbers.core_count, 18);
+    assert!(read.worktrees.contains_key("a"));
 }
 
 #[test]
@@ -559,7 +591,9 @@ fn the_payload_speaks_the_page_contract() {
             "pressure": "warning",
             "cpuCores": null,
             "coreCount": 18,
-            "gpuPercent": 31
+            "gpuPercent": 31,
+            "loadAverage1": 34.31,
+            "loadAverage5": 30.01
         })
     );
 }
@@ -681,13 +715,18 @@ mod on_this_mac {
         assert_eq!(a.groups.iter().map(|group| group.count).sum::<u32>(), 2);
         let mac = read.mac.as_ref().expect("the Mac's numbers");
         assert!(mac.memory_total_bytes > 0 && mac.core_count > 0);
+        // A Mac running this test has work in its run queue, so both averages are read and above 0.
+        assert!(mac.load_average_1.is_some_and(|load| load > 0.0));
+        assert!(mac.load_average_5.is_some_and(|load| load > 0.0));
         println!(
-            "mac: used {} MiB of {} MiB, {:?}, {} cores, GPU {:?}%",
+            "mac: used {} MiB of {} MiB, {:?}, {} cores, GPU {:?}%, load {:?} / {:?}",
             mac.memory_used_bytes / MIB,
             mac.memory_total_bytes / MIB,
             mac.pressure,
             mac.core_count,
-            mac.gpu_percent
+            mac.gpu_percent,
+            mac.load_average_1,
+            mac.load_average_5
         );
         let sent = serde_json::to_string(&read).expect("serializes");
         assert!(!sent.contains(PLANTED));

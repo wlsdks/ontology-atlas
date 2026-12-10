@@ -157,7 +157,7 @@ describe("ProjectDetailPage", () => {
       expect(action.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
     });
 
-    it("places this project's changes on the lens's own axis, newest first, and outlines the same concepts in the map", () => {
+    it("places this project's changes on the lens's own axis, newest first, and draws no second mark for them in the map", () => {
       mocks.insightNodes = [...BASE_NODES, ontologyNode("capability:other", "capability", ["other"], "Other")];
       mocks.insightEdges = BASE_EDGES;
       mocks.recent = {
@@ -186,8 +186,9 @@ describe("ProjectDetailPage", () => {
       ]);
       expect(screen.getByTestId("project-detail-changed-map-link")).toHaveAttribute("href", "/topology/?recent=auto");
       expect(cellOf("MCP Server")).toHaveAttribute("data-recent", "true");
-      // A shape, not the teal ink alone, says it changed.
-      expect(cellOf("MCP Server").querySelector('[data-recent-ring="true"]')).not.toBeNull();
+      // One mark per tile, the stale fold: the list beside the map says what changed.
+      expect(cellOf("MCP Server").querySelector('[data-recent-ring]')).toBeNull();
+      expect(screen.queryByTestId("project-detail-domain-recent")).not.toBeInTheDocument();
     });
 
     it("says nothing changed only once the dates are read", () => {

@@ -1,6 +1,4 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { Bot, HardDrive, Network } from "lucide-react";
-import { useTranslations } from "use-intl";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { isDesktopShell } from "@/shared/lib/desktop-shell/desktop-shell";
@@ -36,72 +34,33 @@ export function RootEntryPage({ search }: { search: HomeSearch }) {
   }, [workbenchLikely]);
 
   // Not yet known whether this is the installed app.
-  if (!clientReady) return <DesktopVaultRedirect />;
+  if (!clientReady) return <NeutralFrame />;
   if (vaultOpen) {
     if (views) return <views.HomePage search={search} />;
-    if (desktop) return <DesktopVaultRedirect />;
+    if (desktop) return <NeutralFrame />;
     // The shell already shows the rail, so a bare frame would flash beside it.
     return <RouteLoadingFallback />;
   } else if (desktop || vault.awaitingVaultChoice) {
     // A neutral frame until the restore is attempted, or FirstRun flashes.
-    return vault.restoreAttempted && views ? <views.FirstRunPage /> : <DesktopVaultRedirect />;
+    return vault.restoreAttempted && views ? <views.FirstRunPage /> : <NeutralFrame />;
   }
-  return <DesktopVaultRedirect />;
+  return <NeutralFrame />;
 }
 
-function DesktopVaultRedirect() {
-  const t = useTranslations('rootEntry');
-  const proofItems = [
-    { icon: HardDrive, label: t('redirectFilesProof') },
-    { icon: Network, label: t('redirectGraphProof') },
-    { icon: Bot, label: t('redirectAgentProof') },
-  ] as const;
-
+/**
+ * The frame `/` holds while it cannot yet say which screen comes: bare canvas, since words now would
+ * name the folder or the map before the restore knows either. A stand-in (`data-route-loading`), so
+ * focus and the launch cover wait for the screen that replaces it.
+ */
+function NeutralFrame() {
   return (
     <main
       id="main"
       tabIndex={-1}
       aria-busy="true"
-      className="flex min-h-full items-center justify-center bg-[color:var(--color-canvas)] px-6 py-10"
-    >
-      <section className="grid w-full max-w-2xl justify-items-center gap-5 text-center">
-        <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
-          {t('redirectEyebrow')}
-        </p>
-        <div className="grid gap-2">
-          <h1 className="text-display font-[var(--font-weight-strong)] leading-display text-[color:var(--color-text-primary)] md:text-hero">
-            {t('redirectTitle')}
-          </h1>
-          <p className="mx-auto max-w-xl text-body leading-title text-[color:var(--color-text-tertiary)]">
-            {t('redirectBody')}
-          </p>
-        </div>
-        <div className="grid w-full overflow-hidden rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] sm:grid-cols-3">
-          {proofItems.map((item, index) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                className={`flex min-w-0 items-center gap-2 px-3 py-3 text-left ${
-                  index > 0
-                    ? "border-t border-[color:var(--color-border-soft)] sm:border-l sm:border-t-0"
-                    : ""
-                }`}
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-chip border border-[color:var(--color-divider)] text-[color:var(--color-text-tertiary)]">
-                  <Icon size={14} aria-hidden />
-                </span>
-                <span className="text-label font-[var(--font-weight-signature)] leading-body text-[color:var(--color-text-secondary)]">
-                  {item.label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-        <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--color-text-quaternary)]">
-          {t('openingLocalVaultPicker')}
-        </p>
-      </section>
-    </main>
+      data-route-loading="true"
+      data-testid="root-entry-neutral-frame"
+      className="min-h-full flex-1 bg-[color:var(--color-canvas)]"
+    />
   );
 }

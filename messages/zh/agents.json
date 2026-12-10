@@ -99,8 +99,6 @@
     "shelf": {
       "title": "安装后即可使用的智能体",
       "search": "按名称查找",
-      "showAll": "全部显示 {count}",
-      "showFewer": "收起",
       "none": "没有与“{query}”匹配的智能体"
     }
   },

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -12,7 +13,9 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { CONTROL_DISABLED_CLASS, CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from "@/shared/ui/control-class";
-import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
+import { EXIT_WINDOW_MS, usePanelPresence } from "@/shared/lib/render-timing/use-presence";
+import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
+import { MOTION } from "@/shared/motion/tokens";
 import {
   listboxBottomIsHidden,
   listboxGrowth,
@@ -31,6 +34,11 @@ export interface SelectOption {
 export interface SelectProps {
   value: string;
   onChange: (value: string) => void;
+  /**
+   * Runs once a picked list has gone. A pick that moves the rows under the list (an editor that
+   * closes) waits for this, so the fading list never lies over rows that are moving.
+   */
+  afterPick?: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
   ariaLabel?: string;
@@ -60,6 +68,8 @@ export const SELECT_SIZE_CLASS = {
   lg: "h-[var(--control-h-lg)] text-body-lg",
 } as const;
 
+/** `.select-listbox[data-state="picked"]` fades over `--motion-fast`; the list stays mounted that long. */
+const PICK_EXIT_MS = MOTION.fast.duration * 1000;
 const ANCHOR_GAP = 4;
 const VIEWPORT_PAD = 8;
 /**
@@ -126,6 +136,7 @@ function readGrowth(list: HTMLUListElement, availableHeight: number): ListboxGro
 export function Select({
   value,
   onChange,
+  afterPick,
   options,
   placeholder,
   ariaLabel,
@@ -154,7 +165,19 @@ export function Select({
     top: false,
     bottom: false,
   });
-  const { mounted, exiting } = usePanelPresence(open);
+  /* A picked list leaves on an opacity-only fade; under reduced motion it goes in the pick's frame. */
+  const [picked, setPicked] = useState(false);
+  const reducedMotion = usePrefersReducedMotion();
+  const pickExitMs = reducedMotion ? 0 : PICK_EXIT_MS;
+  const { mounted, exiting } = usePanelPresence(open, picked ? pickExitMs : EXIT_WINDOW_MS);
+  const pickedValueRef = useRef<string | null>(null);
+  const runAfterPick = useEffectEvent((pickedValue: string) => afterPick?.(pickedValue));
+  useEffect(() => {
+    if (mounted || pickedValueRef.current === null) return;
+    const pickedValue = pickedValueRef.current;
+    pickedValueRef.current = null;
+    runAfterPick(pickedValue);
+  }, [mounted]);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -171,6 +194,8 @@ export function Select({
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
     // Measured on open, not after mount, which would draw one frame at (0,0) and jump.
     if (triggerRef.current) setAnchor(measureAnchor(triggerRef.current));
+    pickedValueRef.current = null;
+    setPicked(false);
     setOpen(true);
   }, [disabled, selectedIndex]);
 
@@ -186,10 +211,14 @@ export function Select({
     (index: number) => {
       const option = options[index];
       if (!option) return;
+      setPicked(true);
       onChange(option.value);
       closeList();
+      // A closed trigger's typeahead picks with no list on screen, so nothing is left to wait for.
+      if (mounted) pickedValueRef.current = option.value;
+      else afterPick?.(option.value);
     },
-    [options, onChange, closeList],
+    [options, onChange, closeList, mounted, afterPick],
   );
 
   // Closes without refocusing the trigger, since the pressed target takes focus. The list is
@@ -399,7 +428,7 @@ export function Select({
     : undefined;
 
   const list =
-    mounted && anchor ? (
+    mounted && anchor && !(exiting && picked && reducedMotion) ? (
       <ul
         ref={listRef}
         id={listboxId}
@@ -410,7 +439,7 @@ export function Select({
         // Exiting frames leave the accessibility tree and tab order at once.
         aria-hidden={exiting || undefined}
         inert={exiting || undefined}
-        data-state={exiting ? "closed" : "open"}
+        data-state={exiting ? (picked ? "picked" : "closed") : "open"}
         data-placement={anchor.placement}
         // Left in the DOM so the installed-app verifier can read why the list stopped here.
         data-capped-by={growth?.cappedBy}

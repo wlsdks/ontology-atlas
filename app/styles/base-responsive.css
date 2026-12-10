@@ -219,13 +219,6 @@
     }
   }
 
-  /* The Git track's lanes drop their captions below 1280, so a lane needs only the action. */
-  @media (max-width: 1279.98px) {
-    :root {
-      --git-lane-h: 64px;
-    }
-  }
-
   /* 78 steps from 1536px: a 743px line, half of a 1920 pane. Mirror: `PROSE_MEASURE_STEPS_WIDE`. */
   @media (min-width: 1536px) {
     :root {
@@ -265,12 +258,16 @@
   }
 
 @media (prefers-reduced-motion: reduce) {
+    /* 0.01ms, not 0s: a 0s transition never starts, so code waiting on `transitionend` would hang.
+       Its first frame draws progress 0, the old value on any curve but `step-start`, which a delay
+       still holds back. A carve-out that restores a transition's time restores its curve too. */
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      transition-timing-function: step-start !important;
       scroll-behavior: auto !important;
     }
     [data-harness-detail] {
@@ -299,6 +296,7 @@
 
     .ai-row-disclosure-body {
       transition-duration: var(--motion-fast) !important;
+      transition-timing-function: var(--motion-ease) !important;
     }
 
     .ai-row-disclosure[data-state='closed'] .ai-row-disclosure-body {
@@ -325,6 +323,7 @@
     .build-detail {
       translate: none;
       transition-duration: var(--motion-fast) !important;
+      transition-timing-function: var(--motion-ease) !important;
     }
 
     /* ① Already opacity-only — revert time only. */
@@ -365,6 +364,12 @@
     .app-settings-scrim-in,
     .app-settings-scrim-out {
       animation-duration: var(--motion-base) !important;
+    }
+
+    /* Opacity only: the launch cover's two-step lift keeps its time. */
+    .launch-cover-out,
+    .launch-cover-out > [data-launch-wait] {
+      animation-duration: calc(var(--motion-base) / 2) !important;
     }
 
     .map-overlay-in,

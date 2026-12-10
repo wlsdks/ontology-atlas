@@ -92,6 +92,23 @@ describe('useWorktreeLoad', () => {
     expect(result.current.status).toBe('failed');
   });
 
+  it('judges the computer from each sample: reading before the first, then its verdict held through one calm sample, not read after a failure', async () => {
+    native.readLoad.mockResolvedValueOnce({ ...SAMPLE, mac: { ...mac, pressure: 'critical' } }).mockResolvedValueOnce(SAMPLE).mockResolvedValue(FAILED);
+    const { result } = renderHook(() => useWorktreeLoad('/repo', true));
+    expect(result.current.judgement.verdict).toBe('first');
+    await settle(0);
+    expect(result.current.judgement).toMatchObject({ verdict: 'over', cause: 'pressureCritical' });
+    const judged = result.current.judgement;
+    await settle(LOAD_SAMPLE_MS - 1);
+    expect(result.current.judgement).toBe(judged);
+    await settle(1);
+    // A verdict steps down only after six samples under its line.
+    expect(result.current.judgement).not.toBe(judged);
+    expect(result.current.judgement.verdict).toBe('over');
+    await settle(LOAD_SAMPLE_MS);
+    expect(result.current.judgement.verdict).toBe('unread');
+  });
+
   it('switched off, samples nothing, tells Rust, and holds no sample', async () => {
     const { result, rerender } = renderHook(({ on }) => useWorktreeLoad('/repo', on), { initialProps: { on: true } });
     await settle(0);

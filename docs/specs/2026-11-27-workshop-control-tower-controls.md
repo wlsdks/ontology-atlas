@@ -237,3 +237,6 @@ None — ending a live session stays refused (record `ed30a160`), reversible by 
 - 2026-11-27: split from the tower spec after its review ("fix"): the leftover rule closed against
   session hosts; every read, the log and the generation's lifetime declared; removal unlocks a
   stale lock and names other ignored files; pause and its watchdog removed from the record.
+- 2026-12-09: amended by `docs/specs/2026-12-09-workshop-tower.md`: slice 2 is its TW-12 and TW-13;
+  Later 4's dev-server stop is built as TW-14; slices 3 and 4 (removal, background priority) move
+  to Later and the ninth exception no longer allows them (record `80f8a6cb`).

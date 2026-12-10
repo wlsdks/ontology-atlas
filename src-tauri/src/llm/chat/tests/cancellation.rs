@@ -25,7 +25,7 @@ fn cancellation_finalizes_the_reserved_audit_before_the_next_send() {
             let row: serde_json::Value = serde_json::from_str(reserved.trim()).unwrap();
             assert!(row.get("outcome").is_none());
             sender.send(()).unwrap();
-            send_chat_cancellable(request, LOCAL_CHAT_TIMEOUT_SECONDS, &mut receiver)
+            send_chat_cancellable(request, LOCAL_CHAT_TIMEOUT, &mut receiver)
         },
     );
     assert_eq!(result.unwrap_err(), "cancelled");

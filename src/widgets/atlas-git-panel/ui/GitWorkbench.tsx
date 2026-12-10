@@ -16,7 +16,7 @@ import { shownPendingPath } from "../lib/shown-pending-path";
 import { humanizeStepSubject, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
 import type { ConceptEgo } from "../model/build-concept-ego";
-import type { StateShape } from "@/shared/ui/marks/state-mark";
+import { readCommitScope } from "../model/commit-scope";
 import { buildTimeline, type CommitSplit } from "../model/timeline-model";
 import { buildTrackModel, type StationId } from "../model/track-model";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
@@ -25,7 +25,7 @@ import { CommitComposer, SnapshotOutcome } from "./commit-confirm";
 import { CommitDetail } from "./CommitDetail";
 import { DocumentHistory } from "./commit-detail/DocumentHistory";
 import { DetailSection } from "./commit-detail/DetailSection";
-import { ConceptEgoCard } from "./ConceptEgoCard";
+import { ConceptFacts } from "./ConceptFacts";
 import { DiscardDock } from "./DiscardDock";
 import { useInlineConfirmFocus } from "./DocumentConfirmStep";
 import { PendingDocumentPane, type ChangedDocument } from "./PendingDocumentPane";
@@ -33,11 +33,9 @@ import { PullScopePane } from "./PullScopePane";
 import { RemoteResultLine, RemoteSetup } from "./remote-controls";
 import { StepList, StepListScroller, type PendingRow } from "./StepList";
 import { SyncTrack } from "./sync-track/SyncTrack";
-import type { StationConcept } from "./sync-track/TrackStation";
 
 /** The context column appears from this width, beside the timeline and the reader. */
 const CONTEXT_COLUMN_MIN_PX = 1900;
-const DAY_MS = 86_400_000;
 
 export interface GitWorkbenchProps {
   t: Translator;
@@ -170,8 +168,26 @@ export function GitWorkbench(props: GitWorkbenchProps) {
    */
   const split: CommitSplit =
     tracking && ahead !== null ? "tracking" : remoteState === "no-remote" ? "local" : "unknown";
-  const unpushedCount =
-    split === "tracking" ? Math.min(ahead ?? 0, history.length) : split === "local" ? history.length : 0;
+  const repoRoot = status?.repoRoot ?? null;
+  const inSubfolder = Boolean(repoRoot && vaultPath && vaultPath !== repoRoot);
+  const aheadHashes = status?.aheadHashes;
+  const aheadIdsCut = status?.aheadIdsCut;
+  const aheadWithoutMerges = status?.aheadWithoutMerges;
+  const aheadInFolder = status?.aheadInFolder;
+  const scope = useMemo(
+    () =>
+      readCommitScope({
+        split,
+        ahead,
+        aheadHashes,
+        aheadIdsCut,
+        aheadWithoutMerges,
+        aheadInFolder,
+        inSubfolder,
+        commits: history,
+      }),
+    [split, ahead, aheadHashes, aheadIdsCut, aheadWithoutMerges, aheadInFolder, inSubfolder, history],
+  );
   const operation = status?.operation ?? null;
   // A write already running holds the document writes too: one write at a time.
   const writeBusy = props.restoreBusy || remoteBusy !== null || snapshotting;
@@ -225,59 +241,55 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         pendingCount: allDocuments.length,
         confirming,
         commits: history,
-        unpushedCount,
+        stretches: scope.stretches,
         split,
-        hasMore: historyHasMore,
+        outsideFolder: scope.outsideFolder,
         referenceMs: historyNowMs,
         locale,
       }),
-    [tracking, behind, allDocuments.length, confirming, history, unpushedCount, split, historyHasMore, historyNowMs, locale],
+    [tracking, behind, allDocuments.length, confirming, history, scope, split, historyNowMs, locale],
   );
 
-  const pendingConcepts = useMemo<StationConcept[]>(
-    () =>
-      documents
-        .filter((document) => document.kind)
-        .map((document) => ({
-          id: document.id ?? document.entry.path,
-          label: document.label,
-          kind: document.kind ?? "",
-          recent: true,
-          stale: isStale(document),
-        })),
-    [documents, isStale],
-  );
-  const unpushedConcepts = useMemo<StationConcept[]>(() => {
-    const seen = new Set<string>();
-    const out: StationConcept[] = [];
-    for (const commit of history.slice(0, unpushedCount)) {
-      // A merge brings in commits made elsewhere; its concepts are not work done here.
-      if (commit.isMerge) continue;
-      const at = Date.parse(commit.isoTime);
-      for (const concept of concepts.get(commit.hash) ?? []) {
-        if (seen.has(concept.id)) continue;
-        seen.add(concept.id);
-        out.push({ ...concept, recent: Number.isFinite(at) && historyNowMs - at < DAY_MS, stale: staleIds.has(concept.id) });
-      }
-    }
-    return out;
-  }, [history, unpushedCount, concepts, historyNowMs, staleIds]);
-
-  const unpushedIndex = selection.kind === "commit" ? history.findIndex((commit) => commit.hash === selection.hash) : -1;
   const currentStation: StationId | null =
     selection.kind === "pending"
       ? hasChangesStation(changeCount)
       : selection.kind === "remote"
         ? "remote"
-        : unpushedIndex >= 0 && unpushedIndex < unpushedCount
+        : scope.unpushed.has(selection.hash)
           ? "unpushed"
           : null;
 
+  /**
+   * The stations whose section the timeline draws now: a station controls only those. Only here
+   * counts once it holds a commit to open; commits outside the folder alone are a named fact, and
+   * that station's press stays on Push.
+   */
+  const drawnSections = useMemo(() => {
+    const drawn = new Set<StationId>();
+    for (const item of items) {
+      if (item.type === "section" && (item.section === "pending" || item.section === "remote")) drawn.add(item.section);
+      if (item.type === "commit-row" && item.stretch === "unpushed") drawn.add("unpushed");
+    }
+    return drawn;
+  }, [items]);
+
   const timelineRef = useRef<HTMLDivElement | null>(null);
-  const focusStation = (station: StationId) => {
+  /** A station's press selects the first row of its stretch, so the detail beside it follows. */
+  const selectStation = (station: StationId) => {
+    if (station === "remote" && drawnSections.has("remote")) setSelection({ kind: "remote" });
+    if (station === "pending" && pendingRows.length > 0) {
+      setSelection({ kind: "pending" });
+      setSelectedPath(pendingRows[0].path);
+    }
+    if (station === "unpushed") {
+      const first = items.find((item) => item.type === "commit-row" && item.stretch === "unpushed");
+      const commit = first?.type === "commit-row" ? history[first.index] : undefined;
+      if (commit) setSelection({ kind: "commit", hash: commit.hash });
+    }
     const row = timelineRef.current?.querySelector<HTMLElement>(`[data-section-first="${station}"]`);
     if (row) {
-      row.focus();
+      row.focus({ preventScroll: true });
+      row.scrollIntoView?.({ block: "nearest" });
       return;
     }
     timelineRef.current?.querySelector<HTMLElement>(`[data-section="${station}"]`)?.scrollIntoView?.({ block: "nearest" });
@@ -291,13 +303,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
 
   const settledHash = snapshotResult?.commitHash ?? null;
   const showRemoteSetup = props.remoteOpen && remoteState === "no-remote";
-  const unpushedHashes = useMemo(() => new Set(history.slice(0, unpushedCount).map((commit) => commit.hash)), [history, unpushedCount]);
-  const markOf = useCallback(
-    (hash: string): StateShape =>
-      unpushedHashes.has(hash) ? "half" : split === "tracking" ? "check" : split === "local" ? "half" : "dot",
-    [unpushedHashes, split],
-  );
-
   /*
    * A step named by what it changed, for a document's history rows: its concepts, then the
    * documents an automatic subject names, then the person's sentence without its code.
@@ -318,15 +323,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     return stripConventionalPrefix(commit.subject);
   };
 
-  const pendingNote = [
-    statusCounts.added > 0 ? t("statusAdded", { count: statusCounts.added }) : null,
-    statusCounts.modified > 0 ? t("statusModified", { count: statusCounts.modified }) : null,
-    statusCounts.deleted > 0 ? t("statusDeleted", { count: statusCounts.deleted }) : null,
-    statusCounts.renamed > 0 ? t("statusRenamed", { count: statusCounts.renamed }) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
   const pendingHistory = (document: ChangedDocument) => (
     <DocumentHistory
       key={document.entry.path}
@@ -337,12 +333,10 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       changedHere={false}
       whenOf={props.whenOf}
       stepTitleOf={stepTitleOf}
-      markOf={markOf}
       onJump={(target) => props.onJumpToCommit(target, { path: document.entry.path, lens: "concepts", conceptId: document.id ?? null })}
     />
   );
 
-  const repoRoot = status?.repoRoot ?? null;
   const folderLabel = `${repoRoot && vaultPath && vaultPath.startsWith(repoRoot) && vaultPath !== repoRoot ? vaultPath.slice(repoRoot.length).replace(/^[\\/]/, "") : folderNameOf(vaultPath)}/`;
 
   return (
@@ -362,8 +356,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         ahead={ahead}
         behind={behind}
         pendingCount={changeCount}
-        pendingConcepts={pendingConcepts}
-        unpushedConcepts={unpushedConcepts}
         currentStation={currentStation}
         confirming={confirming}
         commitRef={triggerRef}
@@ -373,11 +365,13 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           if (kind === "pull") setSelection({ kind: "remote" });
           props.onRemoteAction(kind);
         }}
-        onStation={focusStation}
+        onStation={selectStation}
+        drawnSections={drawnSections}
+        pushOutside={scope.outsideFolder}
         remoteOpen={props.remoteOpen}
         setRemoteOpen={props.setRemoteOpen}
         checkedAgo={props.checkedAgo}
-        outsideFolder={Boolean(repoRoot && vaultPath && vaultPath !== repoRoot)}
+        outsideFolder={inSubfolder}
         results={
           <>
             <RemoteResultLine notice={props.remoteActionNotice} error={props.remoteActionError} />
@@ -391,7 +385,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
             />
           </>
         }
-        showStale={pendingConcepts.some((concept) => concept.stale) || unpushedConcepts.some((concept) => concept.stale) || hasStaleInHistory(history, concepts, staleIds)}
       />
       {showRemoteSetup ? (
         <div className="mt-3 flex-none">
@@ -409,7 +402,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
 
       <div
         className={cn(
-          "mt-3 grid flex-1 grid-cols-1 border-t border-[color:var(--color-divider)] max-lg:content-start lg:min-h-0",
+          "grid flex-1 grid-cols-1 border-t border-[color:var(--color-divider)] max-lg:content-start lg:min-h-0",
           "lg:grid-cols-[var(--git-timeline-w)_minmax(0,1fr)]",
           wide && "lg:grid-cols-[var(--git-timeline-w)_minmax(0,1fr)_var(--git-context-w)]",
         )}
@@ -432,7 +425,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               staleIds={staleIds}
               settledHash={settledHash}
               pendingRows={pendingRows}
-              pendingNote={pendingNote}
               shownPendingPath={shownPath}
               onSelectPending={(path) => {
                 setSelection({ kind: "pending" });
@@ -442,8 +434,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               setSelection={setSelection}
               upstream={upstream}
               pullBusy={remoteBusy === "pull"}
-              checkedAgo={props.checkedAgo}
-              referenceMs={historyNowMs}
               composer={
                 <div ref={composerRef}>
                   <CommitComposer
@@ -506,7 +496,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               pulling={remoteBusy === "pull"}
               checkedAgo={props.checkedAgo}
               folderLabel={folderLabel}
-              outsideFolder={Boolean(repoRoot && vaultPath && vaultPath !== repoRoot)}
+              outsideFolder={inSubfolder}
               documents={allDocuments.map((document) => ({ path: document.entry.path, label: document.label, kind: document.kind }))}
               pendingCount={changeCount}
               ahead={ahead ?? 0}
@@ -534,18 +524,16 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                   follow={props.followed?.hash === picked.hash ? props.followed : null}
                   whenOf={props.whenOf}
                   stepTitleOf={stepTitleOf}
-                  markOf={markOf}
-                  stretchTag={
-                    unpushedHashes.has(picked.hash)
-                      ? { shape: "half", label: t("track.unpushedState") }
-                      : tracking
-                        ? { shape: "check", label: t("track.section.shared", { upstream: upstream ?? "" }) }
+                  stretchLabel={
+                    scope.stretchOf(picked.hash) === "unpushed"
+                      ? t("track.unpushedState")
+                      : scope.stretchOf(picked.hash) === "shared" && tracking
+                        ? t("track.section.shared", { upstream: upstream ?? "" })
                         : null
                   }
                   focusedConceptId={props.focusedConceptId}
                   setFocusedConceptId={props.setFocusedConceptId}
                   egoFor={props.egoFor}
-                  kindLabel={props.kindLabel}
                   contextHost={wide ? contextHost : null}
                 />
               );
@@ -563,11 +551,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               <>
                 {shownDocument.id ? (
                   <DetailSection label={t("track.context.ego")}>
-                    <ConceptEgoCard
-                      ego={props.egoFor(shownDocument.id)}
-                      t={t}
-                      kindLabel={props.kindLabel}
-                    />
+                    <ConceptFacts ego={props.egoFor(shownDocument.id)} t={t} />
                   </DetailSection>
                 ) : null}
                 <div className="px-4 pb-4">{pendingHistory(shownDocument)}</div>
@@ -589,13 +573,4 @@ export function GitWorkbench(props: GitWorkbenchProps) {
 
 function hasChangesStation(changeCount: number): StationId | null {
   return changeCount > 0 ? "pending" : null;
-}
-
-function hasStaleInHistory(
-  history: readonly GitCommitInfo[],
-  concepts: ReadonlyMap<string, readonly { id: string }[]>,
-  staleIds: ReadonlySet<string>,
-): boolean {
-  if (staleIds.size === 0) return false;
-  return history.some((commit) => (concepts.get(commit.hash) ?? []).some((concept) => staleIds.has(concept.id)));
 }

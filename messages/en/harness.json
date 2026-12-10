@@ -386,6 +386,7 @@
     },
     "problemCount": "{count, plural, one {# problem} other {# problems}}",
     "marksSplit": "{count, plural, one {# differs from its copy} other {# differ from their copies}}",
-    "marksEmpty": "{count, plural, one {# empty file} other {# empty files}}"
+    "marksEmpty": "{count, plural, one {# empty file} other {# empty files}}",
+    "absent": "None: {names}"
   }
 }

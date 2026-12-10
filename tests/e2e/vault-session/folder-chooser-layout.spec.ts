@@ -31,7 +31,7 @@ test('the door holds still while its pane scrolls, and every action remains reac
       await page.setViewportSize({ width, height });
       await page.goto(`/${locale}/?guides=off`);
       await expect(page.getByTestId('recent-vault-row')).toHaveCount(5);
-      await expect(page.getByTestId('recent-vault-notice-unknown')).toHaveCount(1);
+      await expect(page.getByTestId('recent-vault-state-mark')).toHaveCount(1);
       await page.evaluate(() => document.fonts.ready);
       const pane = page.getByTestId('door-pane');
       const geometry = await pane.evaluate(el => ({
@@ -129,9 +129,9 @@ test('keyboard walks the list and the starters and returns focus without writing
   await page.keyboard.press('ArrowDown');
   await expect(rows.nth(1)).toBeFocused();
   await expect(page.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', '/Users/probe/unavailable-project');
-  // The starters in key order, Code first, each followed by its Preview.
+  // The starters in key order: Code, FDE, then Empty. A card is one stop; its step plays the preview.
   await page.getByTestId('first-run-code-project').focus();
-  for (const id of ['door-preview-code', 'first-run-organization', 'door-preview-organization', 'first-run-empty']) {
+  for (const id of ['first-run-organization', 'first-run-empty']) {
     await page.keyboard.press('Tab');
     await expect(page.getByTestId(id)).toBeFocused();
   }

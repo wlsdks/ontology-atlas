@@ -136,7 +136,8 @@ function readTextUnder(root, relativePath) {
   return fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : null;
 }
 
-const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** How `scripts/vite/atlas-index-html.ts` opens the boot frame it writes into `index.html`. */
+const BOOT_FRAME_OPENING = '<div id="boot"';
 
 function hasAllText(text, fragments) {
   return fragments.every((fragment) => text.includes(fragment));
@@ -194,18 +195,9 @@ export function evaluateDesktopSmoke({
   addCheck("assets", "packaged app assets exist", existsUnder(appDir, "assets"), "assets");
   addCheck("root-entry", "Tauri app root entry exists", existsUnder(appDir, DESKTOP_SMOKE_ROOT_ENTRY), DESKTOP_SMOKE_ROOT_ENTRY);
 
-  // The first frames of the installed app: the loading picture in every language is in the document itself.
+  // The first frame of the installed app is the document's own boot frame, the canvas before any script.
   const document = readTextUnder(appDir, DESKTOP_SMOKE_ROOT_ENTRY) ?? "";
-  for (const locale of locales) {
-    const words = JSON.parse(fs.readFileSync(path.join(root, "messages", locale, "mapEntry.json"), "utf8"));
-    const expected = [words.mapComing, words.loadingDetail].map(escapeHtml);
-    addCheck(
-      `loading-picture:${locale}`,
-      `${locale} loading picture words are in the app document`,
-      hasAllText(document, expected),
-      expected.join(", "),
-    );
-  }
+  addCheck("boot-frame", "the app document opens on its boot frame", document.includes(BOOT_FRAME_OPENING), BOOT_FRAME_OPENING);
 
   const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
   addCheck("manifest", "the app build's manifest exists", manifest !== null, manifestPath);

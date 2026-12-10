@@ -27,7 +27,7 @@
     }
   },
   "settings": {
-    "groupLabel": "Atlas가 뒤에 있을 때",
+    "groupLabel": "Atlas가 뒤에 있을 때 · {platform, select, windows {Windows 알림 센터} other {macOS 알림 센터}}",
     "reset": "초기화",
     "waitingLabel": "나를 기다릴 때",
     "waitingCaption": "에이전트가 허락이나 답을 기다릴 때 알려요.",
@@ -35,7 +35,7 @@
     "finishedCaption": "내가 시작한 에이전트 작업이 끝나거나, Atlas 바깥에서 일하던 에이전트가 폴더에 쓰기를 멈추면 알려요.",
     "failedLabel": "실패했을 때",
     "failedCaption": "에이전트 작업이 오류로 멈추면 알려요.",
-    "systemLabel": "시스템 알림",
+    "systemLabel": "알림 센터에 띄우기",
     "systemCaption": "배너에는 에이전트와 폴더 이름만 나오고 쓴 내용은 나오지 않아요. 배너가 보일지와 소리는 시스템 설정을 따라요.",
     "systemUnavailable": "이 Atlas는 시스템 알림을 보낼 수 없어요. 아이콘으로는 계속 알려요.",
     "dockLabel": "{platform, select, windows {작업 표시줄 깜박임} other {독 아이콘 튀기기}}",

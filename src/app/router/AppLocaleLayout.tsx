@@ -15,7 +15,7 @@ import { AppOnlyPage } from '@/views/app-only';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
 import { BottomTabBar } from '@/widgets/bottom-tab-bar';
 
-import { BootPictureRemover } from './BootPictureRemover';
+import { BootFrameRemover } from './BootFrameRemover';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -28,7 +28,7 @@ const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 function AppOnlyFace({ locale, messages }: { locale: AppLocale; messages: MessageCatalog }) {
   return (
     <IntlProvider locale={locale} messages={{ appOnly: messages.appOnly }}>
-      <BootPictureRemover />
+      <BootFrameRemover />
       <AppOnlyPage locale={locale} />
     </IntlProvider>
   );
@@ -48,7 +48,7 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
   return (
     <AppAddressFaces appOnly={<AppOnlyFace locale={locale} messages={messages} />}>
       <IntlProvider locale={locale} timeZone={browserTimeZone()} messages={messages}>
-        <BootPictureRemover />
+        <BootFrameRemover />
         <LocaleDocumentChrome locale={locale} />
         <MotionProvider>
           <TaxonomyProvider>

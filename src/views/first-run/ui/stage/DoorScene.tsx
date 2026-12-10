@@ -1,26 +1,46 @@
-import { memo, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
 
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-constellation';
 import { useReadingMotion } from '@/shared/ui/marks/ontology-reading/use-reading-motion';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 
-import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneEdge, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
+import { LABEL_GAP_PX, LABEL_PAD_PX, labelStep, PANEL_GEOMETRY, segmentBetween, type LabelStep, type SceneBridge, type SceneEdge, type SceneIsland, type SceneNode, type ScenePicture, type SceneRow, type SceneSegment } from './door-scene';
 
 /** A picture to draw, named so that a new name plays it again while the same name only updates it. */
 export interface DoorSceneSpec {
   key: string;
   compose: (width: number, height: number) => ScenePicture;
+  /**
+   * A swap to or from this picture drops the other at once: its caption and the pane beside it
+   * change in one frame, so no earlier picture may stay drawn under the new caption.
+   */
+  cut?: boolean;
 }
+
+/**
+ * How a picture leaves: `recede` dims and settles back, `contract` draws each island back into the
+ * hub, `fade` crossfades a picture cut off before it had grown (or any picture under reduced motion).
+ */
+type Leaving = 'recede' | 'contract' | 'fade';
 
 interface Layer {
   spec: DoorSceneSpec;
-  leaving: boolean;
+  leaving: Leaving | null;
   /** Counts every picture asked for, so one asked again while its earlier copy recedes mounts anew and plays. */
   generation: number;
+  /** Past its first `--motion-fast`: interrupted after that, it is drawn back rather than cut off. */
+  grown: boolean;
+  /** Whether its picture is a folder's islands, read once it is composed. */
+  islands: boolean;
 }
 
-const LEAVING_ANIMATION = 'motionDoorStageOut';
+/** The leaving animations, one per way of leaving; a layer is dropped when its own ends. */
+const LEAVING_ANIMATIONS = new Set(['motionDoorStageOut', 'motionDoorIslandsOut', 'motionDoorStageFadeOut']);
+/** A picture younger than this is cut off and crossfaded rather than drawn back: `--motion-fast`. */
+const CUT_OFF_MS = 120;
+/** At most this many pictures leave at once; an older one is dropped as a newer one starts leaving. */
+const MAX_LEAVING = 2;
 /** The hop the still frame leaves lit, so a reduced-motion reader sees one relation walked. */
 const STILL_HOP = 1;
 /** Each name step's type and ink; `LABEL_TYPE` in `door-scene.ts` holds the same steps' sizes. */
@@ -42,14 +62,16 @@ function segmentTransform(segment: SceneSegment): string {
 /**
  * The layers after a new picture is asked for: the current one recedes while the new one builds.
  * A picture already receding keeps receding to its own end, and the one interrupted while it
- * arrived gives way to the newest, so no more than two are ever drawn.
+ * arrived gives way to the newest, so no more than three are ever drawn: two leaving, one arriving.
+ * A swap to or from a `cut` picture draws the new one alone.
  */
 function swappedLayers(layers: readonly Layer[], spec: DoorSceneSpec, reducedMotion: boolean): Layer[] {
-  const arriving = { spec, leaving: false, generation: Math.max(...layers.map((layer) => layer.generation)) + 1 };
-  if (reducedMotion) return [arriving];
+  const arriving: Layer = { spec, leaving: null, generation: Math.max(...layers.map((layer) => layer.generation)) + 1, grown: false, islands: false };
   const entering = layers[layers.length - 1];
-  const receding = layers.find((layer) => layer.leaving && layer.spec.key !== spec.key);
-  return [receding ?? { ...entering, leaving: true }, arriving];
+  if (spec.cut || entering.spec.cut) return [arriving];
+  const leaving: Leaving = reducedMotion || !entering.grown ? 'fade' : entering.islands ? 'contract' : 'recede';
+  const stillLeaving = layers.filter((layer) => layer.leaving !== null && layer.spec.key !== spec.key).slice(-(MAX_LEAVING - 1));
+  return [...stillLeaving, { ...entering, leaving }, arriving];
 }
 
 /** Tracks the drawing box in real pixels; a hidden stage measures zero and composes nothing. */
@@ -76,15 +98,15 @@ function useSceneBox() {
 
 /**
  * The door stage's drawing: a picture that builds itself (concepts arriving, relations drawing,
- * files lighting up and handing their concepts over), then breathes while one light walks its
- * relations. A new spec key plays the new picture while the previous one recedes, so at most one
- * leaves while one arrives. Motion: `app/styles/motion-door-stage.css`.
+ * files lighting up and handing their concepts over), then one light walks its
+ * relations once, and rests. A new spec key plays the new picture while the previous one
+ * recedes, so at most two leave while one arrives. Motion: `app/styles/motion-door-stage.css`.
  */
 export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
   const { ref: motionRef, initial } = useReadingMotion<HTMLDivElement>();
   const { ref: boxRef, box } = useSceneBox();
   const reducedMotion = usePrefersReducedMotion();
-  const [layers, setLayers] = useState<Layer[]>(() => [{ spec, leaving: false, generation: 0 }]);
+  const [layers, setLayers] = useState<Layer[]>(() => [{ spec, leaving: null, generation: 0, grown: true, islands: false }]);
 
   const entering = layers[layers.length - 1];
   if (entering.spec.key !== spec.key) {
@@ -93,10 +115,21 @@ export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
     setLayers([...layers.slice(0, -1), { ...entering, spec }]);
   }
 
-  const dropLeaving = (event: AnimationEvent<HTMLDivElement>) => {
-    if (event.animationName !== LEAVING_ANIMATION || event.target !== event.currentTarget) return;
-    setLayers((current) => current.filter((layer) => !layer.leaving));
+  const dropLeaving = (generation: number) => (event: AnimationEvent<HTMLDivElement>) => {
+    if (!LEAVING_ANIMATIONS.has(event.animationName) || event.target !== event.currentTarget) return;
+    setLayers((current) => current.filter((layer) => layer.generation !== generation));
   };
+  useEffect(() => {
+    if (entering.grown) return undefined;
+    const timer = window.setTimeout(() => {
+      setLayers((current) => current.map((layer) => (layer.generation === entering.generation ? { ...layer, grown: true } : layer)));
+    }, CUT_OFF_MS);
+    return () => window.clearTimeout(timer);
+  }, [entering.generation, entering.grown]);
+  /* The arriving layer says once whether it drew islands, so its exit can draw them back in. Stable, so the memoised layers do not redraw on a swap. */
+  const markIslands = useCallback((generation: number, islands: boolean) => {
+    setLayers((current) => (current.some((layer) => layer.generation === generation && layer.islands !== islands) ? current.map((layer) => (layer.generation === generation ? { ...layer, islands } : layer)) : current));
+  }, []);
 
   return (
     <div
@@ -112,10 +145,11 @@ export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
               <div
                 key={layer.generation}
                 data-scene-layer={layer.spec.key}
-                onAnimationEnd={layer.leaving ? dropLeaving : undefined}
+                data-leaving={layer.leaving ?? undefined}
+                onAnimationEnd={layer.leaving ? dropLeaving(layer.generation) : undefined}
                 className={layer.leaving ? 'motion-door-stage-layer-out absolute inset-0' : 'absolute inset-0'}
               >
-                <SceneLayer compose={layer.spec.compose} width={box.width} height={box.height} reducedMotion={reducedMotion} />
+                <SceneLayer compose={layer.spec.compose} width={box.width} height={box.height} reducedMotion={reducedMotion} generation={layer.generation} onIslands={markIslands} />
               </div>
             ))
           : null}
@@ -130,20 +164,25 @@ const SceneLayer = memo(function SceneLayer({
   width,
   height,
   reducedMotion,
+  generation,
+  onIslands,
 }: {
   compose: DoorSceneSpec['compose'];
   width: number;
   height: number;
   reducedMotion: boolean;
+  generation: number;
+  onIslands: (generation: number, islands: boolean) => void;
 }) {
   const picture = useMemo(() => compose(width, height), [compose, width, height]);
   const byId = useMemo(() => new Map(picture.nodes.map((node) => [node.id, node])), [picture]);
   const viewBox = `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`;
+  const islands = picture.islands !== null;
+  useEffect(() => onIslands(generation, islands), [onIslands, generation, islands]);
 
   return (
     <div
-      /* A large picture holds still: moving it repaints every mark each frame (measured at 2560 px). */
-      className={picture.arrival === 'each' ? 'door-scene-breathe absolute inset-0' : 'absolute inset-0'}
+      className="absolute inset-0"
       data-scene-end={picture.end}
       style={cssVariables({ '--scene-end': picture.end, '--stage-loop-start': `calc(var(--motion-fast) * ${picture.end})` })}
     >
@@ -156,9 +195,10 @@ const SceneLayer = memo(function SceneLayer({
                 <line className="door-scene-lead" style={cssVariables({ '--at': lead.at })} x2={lead.length.toFixed(1)} stroke="var(--door-stage-light-a50)" strokeWidth="1" strokeDasharray="3 4" strokeLinecap="round" />
               </g>
             ))}
-        {picture.arrival === 'ring' ? <RingArrival picture={picture} byId={byId} /> : <EachArrival picture={picture} byId={byId} />}
+        {picture.arrival === 'islands' ? <IslandArrival picture={picture} byId={byId} /> : picture.arrival === 'ring' ? <RingArrival picture={picture} byId={byId} /> : <EachArrival picture={picture} byId={byId} />}
       </svg>
       <SceneLight picture={picture} byId={byId} />
+      {picture.islands ? <IslandNames picture={picture} /> : null}
       {/* Above the light, each on the stage's surface, so no relation or trace runs through a name. */}
       {picture.nodes.map((node) =>
         node.label ? (
@@ -274,6 +314,169 @@ function RingArrival({ picture, byId }: { picture: ScenePicture; byId: ReadonlyM
   );
 }
 
+function SceneLine({ edge, byId }: { edge: Pick<SceneEdge, 'from' | 'to' | 'tier'>; byId: ReadonlyMap<string, SceneNode> }) {
+  const from = byId.get(edge.from);
+  const to = byId.get(edge.to);
+  if (!from || !to) return null;
+  const segment = segmentBetween(from, to);
+  if (segment.length <= 0) return null;
+  const angle = (segment.angleDeg * Math.PI) / 180;
+  return (
+    <line
+      data-tier={edge.tier}
+      x1={segment.x.toFixed(1)}
+      y1={segment.y.toFixed(1)}
+      x2={(segment.x + Math.cos(angle) * segment.length).toFixed(1)}
+      y2={(segment.y + Math.sin(angle) * segment.length).toFixed(1)}
+      {...edgePaint(edge as SceneEdge)}
+    />
+  );
+}
+
+/** A mark set at its place, inside the group its bloom moves; leaving, it rides its island's contraction. */
+function IslandMember({ node }: { node: SceneNode }) {
+  const travel = cssVariables({ '--at': node.at, '--from-x': `${node.fromX.toFixed(1)}px`, '--from-y': `${node.fromY.toFixed(1)}px` });
+  return (
+    <g transform={`translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`}>
+      <g className="door-island-member-in" data-scene-mark={node.shape} style={travel}>
+        <SceneMark node={node} />
+      </g>
+    </g>
+  );
+}
+
+/**
+ * A folder's islands: each disc with its domain and members travels out of the hub, the members
+ * bloom out of their domain in spiral order, and the bridges, spokes, relations, specks and names
+ * fade in last. Leaving, each island shrinks into its domain mark as it draws into the hub, which
+ * never moves: one animation per island, not per member. O(n + e) elements, CSS alone.
+ */
+function IslandArrival({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMap<string, SceneNode> }) {
+  const { islands, bridges, lateAt, alert } = picture.islands!;
+  const hub = picture.nodes.find((node) => node.hub) ?? null;
+  const late = cssVariables({ '--at': lateAt });
+  return (
+    <>
+      <g className="door-island-late" style={late}>
+        <IslandBridges bridges={bridges.filter((bridge) => !bridge.straight)} />
+        {picture.edges.map((edge) => (
+          <SceneLine key={`${edge.from}-${edge.to}`} edge={edge} byId={byId} />
+        ))}
+      </g>
+      {islands.map((island) => (
+        <IslandDisc key={island.id} island={island} byId={byId} late={late} />
+      ))}
+      {/* Over the grounds, so a bridge visibly enters both discs instead of reading as a stray dash. */}
+      <g className="door-island-late" style={late}>
+        <IslandBridges bridges={bridges.filter((bridge) => bridge.straight)} />
+      </g>
+      {hub ? (
+        <g transform={`translate(${hub.x.toFixed(1)} ${hub.y.toFixed(1)})`}>
+          <g className="door-island-hub" data-scene-mark={hub.shape}>
+            <SceneMark node={hub} />
+          </g>
+        </g>
+      ) : null}
+      {alert ? <circle data-scene-alert="" cx={alert.x.toFixed(1)} cy={alert.y.toFixed(1)} r={4.5 * picture.scale} fill="var(--color-status-warning)" stroke="var(--door-stage-surface)" strokeWidth="2" /> : null}
+    </>
+  );
+}
+
+function IslandBridges({ bridges }: { bridges: readonly SceneBridge[] }) {
+  return bridges.map((bridge) => (
+    <path
+      key={bridge.id}
+      data-bridge={bridge.straight ? 'straight' : 'curve'}
+      d={bridge.path}
+      fill="none"
+      stroke={bridge.straight ? 'var(--door-stage-edge-main)' : 'var(--door-stage-edge)'}
+      strokeWidth={bridge.width.toFixed(2)}
+      strokeLinecap="round"
+    />
+  ));
+}
+
+function IslandDisc({ island, byId, late }: { island: SceneIsland; byId: ReadonlyMap<string, SceneNode>; late: CSSProperties }) {
+  const domain = island.domain ? byId.get(island.domain) : undefined;
+  const home = cssVariables({ '--from-x': `${island.fromX.toFixed(1)}px`, '--from-y': `${island.fromY.toFixed(1)}px` });
+  return (
+    <g className="door-island-out" data-island={island.id} style={home}>
+      <g className="door-island-in" style={home}>
+        <circle
+          cx={island.x.toFixed(1)}
+          cy={island.y.toFixed(1)}
+          r={island.radius.toFixed(1)}
+          fill={island.ghost ? 'none' : 'var(--color-overlay-1)'}
+          stroke={island.ghost ? 'var(--door-stage-edge)' : 'none'}
+          strokeDasharray={island.ghost ? '3 4' : undefined}
+        />
+        {island.specks || island.relations.length > 0 ? (
+          <g className="door-island-late" style={late}>
+            {island.specks ? <path d={island.specks} fill="var(--color-text-quaternary)" opacity="0.55" /> : null}
+            {island.relations.map((relation) => (
+              <SceneLine key={`${relation.from}-${relation.to}`} edge={{ ...relation, tier: 'relation' }} byId={byId} />
+            ))}
+          </g>
+        ) : null}
+        {domain ? (
+          <g transform={`translate(${domain.x.toFixed(1)} ${domain.y.toFixed(1)})`} data-scene-mark="domain">
+            <SceneMark node={domain} />
+          </g>
+        ) : null}
+        {island.bands
+          ? island.bands.map((band) => (
+              /* A band blooms where it stands, out of its domain; the island's own travel offset is not inherited. */
+              <g key={band.at} className="door-island-member-in" style={cssVariables({ '--at': band.at, '--from-x': '0px', '--from-y': '0px' })}>
+                {band.members.map((id) => {
+                  const node = byId.get(id);
+                  return node ? (
+                    <g key={id} transform={`translate(${node.x.toFixed(1)} ${node.y.toFixed(1)})`} data-scene-mark={node.shape}>
+                      <SceneMark node={node} />
+                    </g>
+                  ) : null;
+                })}
+              </g>
+            ))
+          : island.members.map((id) => {
+              const node = byId.get(id);
+              return node ? <IslandMember key={id} node={node} /> : null;
+            })}
+      </g>
+    </g>
+  );
+}
+
+/** Each island's name and total beside its disc, and the line under a hub not reached. */
+function IslandNames({ picture }: { picture: ScenePicture }) {
+  const { names, lateAt, note } = picture.islands!;
+  const late = cssVariables({ '--at': lateAt });
+  return (
+    <>
+      {names.map((name) => (
+        <span
+          key={name.id}
+          data-island-name=""
+          title={name.text === name.label ? undefined : name.label}
+          className="door-island-late absolute whitespace-nowrap text-body leading-[18px] text-[color:var(--color-text-secondary)]"
+          style={{ ...late, left: `${name.box.left.toFixed(1)}px`, top: `${name.box.top.toFixed(1)}px`, height: `${(name.box.bottom - name.box.top).toFixed(1)}px` }}
+        >
+          {name.text}
+          <span className="ml-1.5 text-label tabular-nums text-[color:var(--color-text-quaternary)]">{name.total}</span>
+        </span>
+      ))}
+      {note ? (
+        <span
+          data-scene-note=""
+          className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-body text-[color:var(--color-amber-source-text-a85)]"
+          style={{ left: `${note.x.toFixed(1)}px`, top: `${note.y.toFixed(1)}px` }}
+        >
+          {note.text}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 /** One concept's outline in the stage's hand, centred on (0, 0); a vacant place is dashed. */
 function SceneMark({ node }: { node: SceneNode }) {
   const paint = {
@@ -298,7 +501,7 @@ function SceneMark({ node }: { node: SceneNode }) {
         </>
       );
     case 'domain':
-      return <rect x={-halfWidth} y={-halfHeight} width={halfWidth * 2} height={halfHeight * 2} rx={halfHeight * 0.5} {...paint} />;
+      return <rect x={-halfWidth} y={-halfHeight} width={halfWidth * 2} height={halfHeight * 2} rx={halfHeight * 0.5} {...paint} stroke={node.ghost ? paint.stroke : 'var(--color-text-secondary)'} />;
     case 'capability':
       return <circle r={halfWidth} {...paint} />;
     case 'element':
@@ -333,6 +536,8 @@ function SceneMark({ node }: { node: SceneNode }) {
           {glyph(halfWidth * 0.9)}
         </>
       );
+    case 'speck':
+      return <circle r={halfWidth} fill="var(--door-stage-node)" />;
     default:
       return <circle r={halfWidth} fill="var(--door-stage-surface)" stroke="var(--door-stage-edge-main)" strokeWidth={1.25} />;
   }

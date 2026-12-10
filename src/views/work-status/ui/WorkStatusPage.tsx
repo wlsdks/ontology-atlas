@@ -13,14 +13,16 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { buildWorkTracks, folderName, planRooms, withActivity } from '@/shared/lib/work-status/work-tracks';
 import { withAgentSessions } from '@/shared/lib/work-status/signals/sessions';
-import { heaviestRooms, loadSessionPids } from '@/shared/lib/work-status/signals/load';
+import { loadSessionPids } from '@/shared/lib/work-status/signals/load';
+import { waitAgesOf } from '@/shared/lib/work-status/signals/wait-ages';
 import { withChangeSigns } from '@/shared/lib/work-status/signals/pulse';
 import { listedFolders, sessionsByPidOf } from '@/shared/lib/work-status/signals/session-lines';
 import { sessionNameOf } from '@/shared/lib/work-status/signals/session-name';
 import { Button, InfoHint, PageHeaderBar, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
-import { ARRANGE_TABS_ID, EmptyRoom, RoomShelf, WorkBuilding, pointToRoomKeys, pointToRooms, usePulseClock, type BuildingLive, type RoomAlert } from '@/widgets/work-tracks';
+import { ARRANGE_TABS_ID, EmptyRoom, RoomShelf, WorkBuilding, pointToRooms, usePulseClock, type BuildingLive, type RoomAlert } from '@/widgets/work-tracks';
+import { ComputerRow, ModelsInUse } from '@/widgets/workshop-tower';
 import { useMinuteClock } from '../model/use-minute-clock';
 import { useRunningMemory } from '../model/use-running-memory';
 import { useSessionIdentity } from '../model/use-session-identity';
@@ -34,6 +36,7 @@ import { useWorktreeActivity } from '../model/use-worktree-activity';
 import { mergedCountKey, useMergedToday } from '../model/use-merged-today';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
+import { WaitingLine } from './WaitingLine';
 
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
@@ -61,7 +64,12 @@ export function WorkStatusPage() {
   const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn);
   const read = useMemo(() => (snapshot?.status === 'ready' ? withAgentSessions(buildWorkTracks(snapshot), sessionList.rows) : null), [snapshot, sessionList.rows]);
   const tracks = useSessionIdentity(read);
-  const since = useSessionStateSince(sessionList.rows, sessionList.readAtMs, tracks);
+  const since = useSessionStateSince(
+    sessionList.rows,
+    sessionList.readAtMs,
+    tracks,
+    sessionList.status === 'read' || sessionList.status === 'noSession',
+  );
   const seenRunningAt = useRunningMemory(tracks, readAtMs);
   const plan = useMemo(() => (tracks ? planRooms(tracks, nowMs, seenRunningAt) : null), [tracks, nowMs, seenRunningAt]);
   const roomKeys = useMemo(() => (plan ? [...plan.stage, ...plan.floors.flatMap(floor => floor.rooms)].map(room => room.key) : []), [plan]);
@@ -78,7 +86,8 @@ export function WorkStatusPage() {
   // A counted change is a sign of work: it keeps a held room from dozing, and promotes none.
   const signsOfWork = useMemo(() => withChangeSigns(seenRunningAt, pulse.worktrees), [seenRunningAt, pulse.worktrees]);
   const arrange = workshopArrangement.use();
-  const sessionPids = useMemo(() => loadSessionPids(arrange === 'session', tracks?.sessions ?? []), [arrange, tracks]);
+  // Row 0 splits memory by agent in both arrangements, so every listed session's pid is sent.
+  const sessionPids = useMemo(() => loadSessionPids(true, tracks?.sessions ?? []), [tracks]);
   const load = useWorktreeLoad(readyRoot, loadOn, sessionPids);
   const live = useMemo<BuildingLive>(() => ({
     sessions: { sessionsByPid: sessionsByPidOf(tracks?.sessions ?? []), listedIn: listedFolders(sessionList.rows), since },
@@ -109,17 +118,11 @@ export function WorkStatusPage() {
     workshopArrangement.write('folder');
     requestAnimationFrame(() => requestAnimationFrame(show));
   };
+  const waitAges = useMemo(() => waitAgesOf(since, nowMs), [since, nowMs]);
   const alerts = [
-    waiting > 0 ? { kind: 'waiting' as RoomAlert, label: t('header.waiting', { count: waiting }) } : null,
     sameFolder > 0 ? { kind: 'sameFolder' as RoomAlert, label: t('header.sameFolder', { count: sameFolder }) } : null,
     cleanup > 0 ? { kind: 'cleanup' as RoomAlert, label: t('header.cleanup', { count: cleanup }) } : null,
   ].filter(alert => alert !== null);
-  const sample = load.sample;
-  const loadAlerts = [
-    load.pressure.memory.warning && sample ? { kind: 'memory' as const, label: t('header.memory'), rooms: heaviestRooms(sample, 'memory') } : null,
-    load.pressure.cpu.warning && sample ? { kind: 'cpu' as const, label: t('header.cpu'), rooms: heaviestRooms(sample, 'cpu') } : null,
-  ].filter(alert => alert !== null);
-  const gpuFull = load.pressure.gpu.warning && sample !== null;
 
   async function chooseRepository() {
     const picked = await pickTauriSourceDirectory(t('choose.title'));
@@ -177,42 +180,27 @@ export function WorkStatusPage() {
                 </Link>
               </span>
             ) : null}
+            <WaitingLine
+              count={waiting}
+              ages={waitAges}
+              title={arrange === 'session' ? t('bySession.pointTo') : t('header.pointTo')}
+              onPoint={() => pointTo(() => pointToRooms('waiting', reduced), false)}
+            />
             {alerts.map(alert => (
               <span key={alert.kind}>
                 {' · '}
                 <button
                   type="button"
                   data-testid={`work-status-alert-${alert.kind}`}
-                  title={arrange === 'session' && alert.kind === 'waiting' ? t('bySession.pointTo') : t('header.pointTo')}
-                  onClick={() => pointTo(() => pointToRooms(alert.kind, reduced), alert.kind !== 'waiting')}
+                  title={t('header.pointTo')}
+                  onClick={() => pointTo(() => pointToRooms(alert.kind, reduced), true)}
                   className={ALERT_CLASS}
                 >
                   {alert.label}
                 </button>
               </span>
             ))}
-            {loadAlerts.map(alert => (
-              <span key={alert.kind}>
-                {' · '}
-                <button
-                  type="button"
-                  data-testid={`work-status-alert-${alert.kind}`}
-                  title={t('header.pointToLoad')}
-                  onClick={() => pointTo(() => pointToRoomKeys(alert.rooms, reduced), true)}
-                  className={ALERT_CLASS}
-                >
-                  {alert.label}
-                </button>
-              </span>
-            ))}
-            {gpuFull ? (
-              <span>
-                {' · '}
-                <span data-testid="work-status-alert-gpu" className="font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)]">{t('header.gpu')}</span>
-              </span>
-            ) : null}
           </span>
-          {gpuFull ? <InfoHint label={t('load.gpuWhy')} align="left">{t('load.gpuWhy')}</InfoHint> : null}
           <WorkStatusReads line={sessionListLine(sessionList.status)} choices={{ names: namesOn, pulse: pulseOn, load: loadOn }} />
           <InfoHint label={t('about.label')} align="left">{arranged === 'session' ? t('bySession.about') : t('about.body')}</InfoHint>
           </span>
@@ -236,6 +224,10 @@ export function WorkStatusPage() {
           </span>
         ) : chooseButton('sm')}
       />
+      {load.status === 'pending' || load.status === 'read' || load.status === 'failed' ? (
+        <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} />
+      ) : null}
+      <ModelsInUse rows={sessionList.rows} />
       {plan === null || tracks === null ? (
         <div className="min-h-0 flex-1" />
       ) : onlyMain ? (

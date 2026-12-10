@@ -2,39 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { AtlasMapProbe } from "../atlas-map-probe";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
+import { LARGE_FOLDER_DOCUMENTS, LARGE_FOLDER_UNREAD_UNTIL_DRAWN, largeFolderFiles } from "../large-folder-fixture";
 import { waitForMapStill } from "../settle";
 
-const DOMAINS = 50;
-const CAPABILITIES = 200;
-const DIRECT_ELEMENTS = 300;
-const ELEMENTS = 1749;
-const DOCUMENTS = 1 + DOMAINS + CAPABILITIES + ELEMENTS;
-const UNREAD_UNTIL_DRAWN = Array.from(
-  { length: Math.ceil(ELEMENTS / 2) },
-  (_, at) => `elements/e-${String(ELEMENTS - 1 - at).padStart(5, "0")}.md`,
-);
-
-function generatedVault(): Record<string, string> {
-  const pad = (n: number) => String(n).padStart(5, "0");
-  const body = (title: string) => `\n${title} keeps one boundary of the product honest.\n\n## Includes\n- One responsibility.\n`;
-  const files: Record<string, string> = {};
-  const domains = Array.from({ length: DOMAINS }, (_, d) => `domains/d-${pad(d)}`);
-  files["atlas.md"] = `---\nkind: project\ntitle: Atlas\nslug: atlas\ndomains: [${domains.join(", ")}]\n---\n${body("Atlas")}`;
-  for (const domain of domains) files[`${domain}.md`] = `---\nkind: domain\ntitle: ${domain}\n---\n${body(domain)}`;
-  const listed: string[][] = Array.from({ length: CAPABILITIES }, () => []);
-  for (let e = 0; e < ELEMENTS; e += 1) {
-    const element = `elements/e-${pad(e)}`;
-    const direct = e < DIRECT_ELEMENTS;
-    if (!direct) listed[(e * 7) % CAPABILITIES]!.push(element);
-    files[`${element}.md`] = `---\nkind: element\ntitle: ${element}\n${direct ? `domain: ${domains[e % DOMAINS]}\n` : ""}---\n${body(element)}`;
-  }
-  for (let c = 0; c < CAPABILITIES; c += 1) {
-    const capability = `capabilities/c-${pad(c)}`;
-    const elements = listed[c]!.length ? `elements: [${listed[c]!.join(", ")}]\n` : "";
-    files[`${capability}.md`] = `---\nkind: capability\ntitle: ${capability}\ndomain: ${domains[c % DOMAINS]}\n${elements}---\n${body(capability)}`;
-  }
-  return files;
-}
+const DOCUMENTS = LARGE_FOLDER_DOCUMENTS;
+const UNREAD_UNTIL_DRAWN = LARGE_FOLDER_UNREAD_UNTIL_DRAWN;
 
 const WIKI_PAGES = 450;
 const WIKI_UNREAD_UNTIL_CHECKED = Array.from(
@@ -122,7 +94,7 @@ test.use({ viewport: { width: 1512, height: 982 } });
 
 test("a 2,000-document vault draws its overview while it is still being read, and ends with every concept", async ({ page }) => {
   test.setTimeout(120_000);
-  await installDesktopRailRuntime(page, generatedVault(), undefined, {
+  await installDesktopRailRuntime(page, largeFolderFiles(), undefined, {
     replaceFixture: true,
     holdReadsUntilReleased: UNREAD_UNTIL_DRAWN,
   });
@@ -177,8 +149,7 @@ test("a large folder of wiki pages that arrives in parts reaches the Library wit
     replaceFixture: true,
     holdReadsUntilReleased: WIKI_UNREAD_UNTIL_CHECKED,
   });
-  // Armed at the press: the app's index.html paints the map's loading picture at every boot,
-  // before any folder is chosen, and that picture is not a map drawn for this folder.
+  // Armed at the press: what mounts before it belongs to the launch, not to this folder.
   await page.addInitScript(() => {
     const mapParts = '[data-testid="map-entry-fallback"], [data-testid="topology-command-chrome"], [data-testid="topology-map-surface"]';
     const seen = window as unknown as { mapMounted?: boolean; armMapWatch?: () => void };
