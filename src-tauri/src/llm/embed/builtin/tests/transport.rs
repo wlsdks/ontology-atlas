@@ -358,9 +358,10 @@ fn a_refused_connection_is_a_failed_download_unless_a_proxy_is_named() {
         .unwrap();
     let url = format!("http://{addr}/file");
     // Windows retries a refused connect for about two seconds before the client hears of it,
-    // which `LOCAL_HTTP`'s two-second connect limit would report as a timeout instead.
+    // which `LOCAL_HTTP`'s two-second limits, the read limit included, would report as a timeout.
     let patient = HttpFetch {
         connect_timeout: Duration::from_secs(20),
+        idle: Duration::from_secs(20),
         ..LOCAL_HTTP
     };
     let offline = patient.get(&url, 0, &never(), &mut following());

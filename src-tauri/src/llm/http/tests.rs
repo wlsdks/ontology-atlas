@@ -89,6 +89,23 @@ fn read_head(stream: &mut TcpStream) -> String {
     String::from_utf8_lossy(&head).into_owned()
 }
 
+/// Reads the body the head declares. A server that closes with a body unread makes Windows
+/// reset the connection, so the client sees a broken answer instead of the one written.
+fn read_declared_body(stream: &mut TcpStream, head: &str) -> Vec<u8> {
+    let length: usize = head
+        .lines()
+        .find_map(|line| {
+            line.to_ascii_lowercase()
+                .strip_prefix("content-length: ")
+                .map(str::to_owned)
+        })
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(0);
+    let mut body = vec![0u8; length];
+    let _ = stream.read_exact(&mut body);
+    body
+}
+
 fn answer(status: &str, extra_headers: &str, body: &[u8]) -> Vec<u8> {
     let mut out = format!(
         "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n{extra_headers}\r\n",
@@ -133,17 +150,7 @@ fn a_post_carries_its_body_and_headers_and_the_app_name() {
     let (body_tx, body_rx) = mpsc::channel();
     let body_tx = Mutex::new(body_tx);
     let server = Server::start(move |mut stream, head| {
-        let length: usize = head
-            .lines()
-            .find_map(|line| {
-                line.to_ascii_lowercase()
-                    .strip_prefix("content-length: ")
-                    .map(str::to_owned)
-            })
-            .and_then(|value| value.trim().parse().ok())
-            .unwrap_or(0);
-        let mut body = vec![0u8; length];
-        let _ = stream.read_exact(&mut body);
+        let body = read_declared_body(&mut stream, head);
         let _ = body_tx.lock().unwrap().send(body);
         let _ = stream.write_all(&answer("200 OK", "", b""));
     });
@@ -265,7 +272,8 @@ fn a_redirect_comes_back_and_the_key_never_reaches_the_other_host() {
         let _ = stream.write_all(&answer("200 OK", "", b"elsewhere"));
     });
     let target = format!("http://localhost:{}/steal", elsewhere.addr.port());
-    let server = Server::start(move |mut stream, _| {
+    let server = Server::start(move |mut stream, head| {
+        read_declared_body(&mut stream, head);
         let _ = stream.write_all(&answer(
             "307 Temporary Redirect",
             &format!("Location: {target}\r\n"),
