@@ -6,6 +6,10 @@
 //! any of these cancels every job of the open it replaces. A layout request carries its own input
 //! and is numbered per window, not per open (`layout.rs`): only a reload or a closed window
 //! forgets those numbers.
+//!
+//! Known limit: a layout request the old page sent just before a reload, arriving after it, starts
+//! the new page's numbering at its own number, and the new page's lower numbers are refused as
+//! `cancelled` until they pass it. A per-page epoch on the wire would close it.
 
 pub(crate) mod layout;
 pub(crate) mod pool;

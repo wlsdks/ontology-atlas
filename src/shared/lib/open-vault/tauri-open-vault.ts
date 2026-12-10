@@ -6,8 +6,8 @@ import { encodeOpenVaultSnapshot } from './encode-snapshot';
 import type { GraphSnapshot, OpenVaultIdentity, SearchReply, SearchRequest } from './open-vault-protocol';
 
 /**
- * The only caller of the `open_vault_*` commands (`src-tauri/src/open_vault/`). The website has
- * no open folder and answers `null`.
+ * The only caller of the `open_vault_*` commands (`src-tauri/src/open_vault/`). Outside the app a
+ * snapshot send answers `null` and a layout request rejects with `no-runtime`.
  */
 
 let lastSnapshotSent: Promise<unknown> = Promise.resolve();

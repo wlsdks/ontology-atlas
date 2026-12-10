@@ -5,6 +5,8 @@ use std::io::Write;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
+use crate::open_vault::layout::withholds_message;
+
 #[tauri::command]
 pub(crate) async fn reveal_app_log_dir(app: AppHandle) -> Result<(), String> {
     let dir = app.path().app_log_dir().map_err(|err| err.to_string())?;
@@ -34,33 +36,62 @@ fn reveal_log_dir(dir: PathBuf) -> Result<(), String> {
 }
 
 /// The release binary is stripped, so this line is the only record of where it died.
-pub(crate) fn format_panic_report(thread_name: &str, location: &str, message: &str) -> String {
+fn format_panic_report(thread_name: &str, location: &str, message: &str) -> String {
     format!("panic in thread '{thread_name}' at {location}: {message}")
+}
+
+/// Where the hook writes a panic's line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PanicSink {
+    PanicLog,
+    Stderr,
+}
+
+type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Send + Sync + 'static>;
+
+/// The app's panic hook: one line of thread, location and message to `panic.log`, then stderr,
+/// then `previous`. A layout's panic gets the words "layout panic" for its message and skips
+/// `previous`, which would print it: the message can quote a concept id of the open folder.
+fn panic_logger(
+    previous: PanicHook,
+    write: impl Fn(PanicSink, &str) + Send + Sync + 'static,
+) -> PanicHook {
+    Box::new(move |info| {
+        let thread = std::thread::current();
+        let withheld = withholds_message(thread.name(), info.location().map(|at| at.file()));
+        let message = if withheld {
+            "layout panic".to_string()
+        } else {
+            info.payload()
+                .downcast_ref::<&str>()
+                .map(|text| (*text).to_string())
+                .or_else(|| info.payload().downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "unknown panic payload".to_string())
+        };
+        let location = info
+            .location()
+            .map(|at| format!("{}:{}:{}", at.file(), at.line(), at.column()))
+            .unwrap_or_else(|| "unknown location".to_string());
+        let report = format_panic_report(thread.name().unwrap_or("unnamed"), &location, &message);
+        write(PanicSink::PanicLog, &report);
+        write(PanicSink::Stderr, &report);
+        if !withheld {
+            previous(info);
+        }
+    })
 }
 
 /// Writes `panic.log` and stderr, then defers to the previous hook. Never touches `log`.
 pub(crate) fn install_panic_logger() {
     let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let message = info
-            .payload()
-            .downcast_ref::<&str>()
-            .map(|text| (*text).to_string())
-            .or_else(|| info.payload().downcast_ref::<String>().cloned())
-            .unwrap_or_else(|| "unknown panic payload".to_string());
-        let location = info
-            .location()
-            .map(|at| format!("{}:{}:{}", at.file(), at.line(), at.column()))
-            .unwrap_or_else(|| "unknown location".to_string());
-        let thread = std::thread::current();
-        let thread_name = thread.name().unwrap_or("unnamed").to_string();
-        let report = format_panic_report(&thread_name, &location, &message);
+    std::panic::set_hook(panic_logger(previous, |sink, report| match sink {
         // No `log::error!`: the logger can itself panic, and a panic inside the hook aborts.
-        append_panic_report_file(&report);
+        PanicSink::PanicLog => append_panic_report_file(report),
         // `writeln!`, not `eprintln!`, which panics on a closed pipe, a real state for a
         // Finder-launched app; a double panic would lose both reports.
-        let _ = writeln!(std::io::stderr(), "{report}");
-        previous(info);
+        PanicSink::Stderr => {
+            let _ = writeln!(std::io::stderr(), "{report}");
+        }
     }));
 }
 
@@ -97,7 +128,7 @@ fn panic_report_path() -> Option<PathBuf> {
     None
 }
 
-pub(crate) fn append_panic_report_file(report: &str) {
+fn append_panic_report_file(report: &str) {
     let Some(path) = panic_report_path() else {
         return;
     };
@@ -224,7 +255,78 @@ mod webview_error_report_tests {
 
 #[cfg(test)]
 mod panic_report_tests {
-    use super::format_panic_report;
+    use std::sync::{Arc, Mutex};
+
+    use super::{format_panic_report, panic_logger, PanicSink};
+
+    /// The process has one panic hook, so the tests that set it take turns.
+    static PLANTING: Mutex<()> = Mutex::new(());
+
+    /// The lines a planted panic on a thread named `thread` leaves, with each sink, and whether
+    /// the previous hook was called for it. The hook is the process's own while set, so only the
+    /// planted thread's lines are kept.
+    fn planted_panic(
+        thread: &'static str,
+        marker: &'static str,
+    ) -> (Vec<(PanicSink, String)>, bool) {
+        let _one_hook_at_a_time = PLANTING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let written: Arc<Mutex<Vec<(PanicSink, String)>>> = Arc::default();
+        let passed_on: Arc<Mutex<Vec<String>>> = Arc::default();
+        let (write_to, pass_to) = (Arc::clone(&written), Arc::clone(&passed_on));
+        let hook = panic_logger(
+            Box::new(move |_| {
+                let current = std::thread::current();
+                pass_to
+                    .lock()
+                    .unwrap()
+                    .push(current.name().unwrap_or_default().to_string());
+            }),
+            move |sink, line| write_to.lock().unwrap().push((sink, line.to_string())),
+        );
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(hook);
+        let planted = std::thread::Builder::new()
+            .name(thread.into())
+            .spawn(move || panic!("{marker}"))
+            .unwrap()
+            .join();
+        std::panic::set_hook(previous);
+        assert!(planted.is_err());
+        let lines = written
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, line)| line.contains(thread))
+            .cloned()
+            .collect();
+        let passed = passed_on.lock().unwrap().iter().any(|name| name == thread);
+        (lines, passed)
+    }
+
+    #[test]
+    fn a_layout_panic_leaves_its_marker_out_of_the_panic_log_and_stderr() {
+        let marker = "concept:planted-marker-7f3a";
+        let (lines, passed_on) = planted_panic("open-vault-layout-planted", marker);
+        let sinks: Vec<PanicSink> = lines.iter().map(|(sink, _)| *sink).collect();
+        assert_eq!(sinks, [PanicSink::PanicLog, PanicSink::Stderr]);
+        for (sink, line) in &lines {
+            assert!(!line.contains(marker), "{sink:?}: {line}");
+            assert!(line.contains(&format!("{}:", file!())), "{sink:?}: {line}");
+            assert!(line.ends_with("layout panic"), "{sink:?}: {line}");
+        }
+        assert!(!passed_on, "the previous hook would print the message");
+    }
+
+    #[test]
+    fn another_panic_keeps_its_message_and_reaches_the_previous_hook() {
+        let marker = "planted-message-c41e";
+        let (lines, passed_on) = planted_panic("panic-log-planted", marker);
+        assert_eq!(lines.len(), 2);
+        assert!(lines.iter().all(|(_, line)| line.ends_with(marker)));
+        assert!(passed_on);
+    }
 
     #[test]
     fn panic_report_names_thread_location_and_message() {

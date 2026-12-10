@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use map_layout::wire::{decode_reply, decode_request, encode_request, Outcome, Request};
 
 use super::{
-    lay_out, layout_panic_hook, request_number, stop_when, withholds_message, PanicSink,
-    LAYOUT_DEADLINE, LAYOUT_REQUEST_BYTES_MAX,
+    answer_layout, lay_out, request_number, stop_when, withholds_message, LAYOUT_DEADLINE,
+    LAYOUT_REQUEST_BYTES_MAX,
 };
 use crate::open_vault::pool::{run_on, Pool};
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestStamp};
@@ -229,6 +229,32 @@ fn a_new_open_does_not_cancel_a_layout() {
     assert!(!layout.is_cancelled());
 }
 
+/// The deadline counts from the request's arrival: one that arrived a deadline ago is cancelled
+/// before it starts, and one that just arrived, of the same window, is answered.
+#[test]
+fn a_request_that_arrived_a_deadline_ago_answers_cancelled() {
+    let vaults = OpenVaults::default();
+    let arrived = Instant::now()
+        .checked_sub(LAYOUT_DEADLINE)
+        .expect("the clock reaches back one deadline");
+    assert_eq!(
+        block_on(answer_layout(
+            &vaults,
+            "main",
+            &request_bytes("repo-vault", 1),
+            arrived
+        )),
+        Err(OpenVaultError::Cancelled)
+    );
+    assert!(block_on(answer_layout(
+        &vaults,
+        "main",
+        &request_bytes("repo-vault", 2),
+        Instant::now()
+    ))
+    .is_ok());
+}
+
 #[test]
 fn a_layout_past_its_deadline_answers_cancelled_never_seeded() {
     let vaults = OpenVaults::default();
@@ -397,50 +423,5 @@ fn the_command_answers_raw_bytes_and_rejects_with_a_code() {
             Err(serde_json::Value::String(refused)) => assert_eq!(refused, code),
             _ => panic!("{code}: not refused with its code"),
         }
-    }
-}
-
-/// The hook is the process's own while it is set, so every line is kept with its thread and only
-/// the planted thread's are judged.
-#[test]
-fn a_planted_layout_panic_leaves_its_marker_out_of_stderr_and_the_panic_log() {
-    const MARKER: &str = "concept:planted-marker-7f3a";
-    const THREAD: &str = "open-vault-layout-planted";
-    let written: Arc<Mutex<Vec<(PanicSink, String)>>> = Arc::default();
-    let passed_on: Arc<Mutex<Vec<String>>> = Arc::default();
-    let (write_to, pass_to) = (Arc::clone(&written), Arc::clone(&passed_on));
-    let hook = layout_panic_hook(
-        Box::new(move |_| {
-            let thread = std::thread::current();
-            pass_to
-                .lock()
-                .unwrap()
-                .push(thread.name().unwrap_or_default().to_string());
-        }),
-        move |sink, line| write_to.lock().unwrap().push((sink, line.to_string())),
-    );
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(hook);
-    let planted = std::thread::Builder::new()
-        .name(THREAD.into())
-        .spawn(|| panic!("{MARKER}"))
-        .unwrap()
-        .join();
-    std::panic::set_hook(previous);
-    assert!(planted.is_err());
-    assert!(!passed_on.lock().unwrap().iter().any(|name| name == THREAD));
-    let lines: Vec<(PanicSink, String)> = written
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|(_, line)| line.contains(THREAD))
-        .cloned()
-        .collect();
-    let sinks: Vec<PanicSink> = lines.iter().map(|(sink, _)| *sink).collect();
-    assert_eq!(sinks, [PanicSink::PanicLog, PanicSink::Stderr]);
-    for (sink, line) in &lines {
-        assert!(!line.contains(MARKER), "{sink:?}: {line}");
-        assert!(line.contains(&format!("{}:", file!())), "{sink:?}: {line}");
-        assert!(line.ends_with("layout panic"), "{sink:?}: {line}");
     }
 }

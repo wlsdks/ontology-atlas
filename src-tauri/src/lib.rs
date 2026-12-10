@@ -111,7 +111,6 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
     install_panic_logger();
-    open_vault::layout::withhold_layout_panic_messages();
     if let Some(path) = std::env::var_os("PATH") {
         std::env::set_var(
             "PATH",

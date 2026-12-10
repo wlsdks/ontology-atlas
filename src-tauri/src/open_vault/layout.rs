@@ -8,8 +8,6 @@
 //! it is outdated or [`LAYOUT_DEADLINE`] after the request arrived, and answers `cancelled`; only a
 //! layout that panics or gives a number that is not finite is answered with the seeded placement.
 
-use std::io::Write;
-use std::panic::PanicHookInfo;
 use std::time::{Duration, Instant};
 
 use map_layout::wire::{answer, WireError, WIRE_VERSION};
@@ -19,12 +17,11 @@ use super::pool::{run_on, Pool};
 use super::protocol::OpenVaultError;
 use super::requests::Cancellation;
 use super::OpenVaults;
-use crate::app_shell::app_log::{append_panic_report_file, format_panic_report};
 
 /// The largest request body read. The largest real request, the 20,000-file golden
 /// (`synth-20000`: 11,000 concepts), is 437,813 bytes; 8 MiB leaves 19 times that for a larger
-/// folder while bounding the ids one body can make the reader copy (16 bytes a body byte,
-/// `map_layout::wire`) at 128 MiB.
+/// folder. The worst 8 MiB body, one id named as often as the reader's copy budget allows, peaks
+/// at 160 MB while it is read (measured, ids of 1 to 104 bytes).
 pub(crate) const LAYOUT_REQUEST_BYTES_MAX: usize = 8 * 1024 * 1024;
 
 /// How long a layout may run, counted from its request's arrival. The WebView stops waiting after
@@ -95,6 +92,23 @@ where
     .await
 }
 
+/// The command without Tauri: numbers the request for `window`, then lays it out until a newer
+/// request of the window, a reload, or [`LAYOUT_DEADLINE`] after `arrived`.
+pub(crate) async fn answer_layout(
+    state: &OpenVaults,
+    window: &str,
+    body: &[u8],
+    arrived: Instant,
+) -> Result<Vec<u8>, OpenVaultError> {
+    let number = request_number(body)?;
+    let cancellation = state.begin_layout(window, number)?;
+    lay_out(
+        body.to_vec(),
+        stop_when(cancellation, arrived + LAYOUT_DEADLINE),
+    )
+    .await
+}
+
 /// Lays out the Flat map the request body describes and answers with the reply bytes. Fails with a
 /// code: `layout-malformed`, `cancelled` (a newer request of this window, a reload, or the
 /// deadline) or `layout-failed`.
@@ -104,71 +118,21 @@ pub(crate) async fn open_vault_layout<R: tauri::Runtime>(
     state: tauri::State<'_, OpenVaults>,
     request: Request<'_>,
 ) -> Result<Response, String> {
-    let deadline = Instant::now() + LAYOUT_DEADLINE;
+    let arrived = Instant::now();
     let InvokeBody::Raw(body) = request.body() else {
         return Err(OpenVaultError::LayoutMalformed.into());
     };
-    let number = request_number(body)?;
-    let cancellation = state.begin_layout(webview.label(), number)?;
-    let reply = lay_out(body.clone(), stop_when(cancellation, deadline)).await?;
-    Ok(Response::new(reply))
+    Ok(Response::new(
+        answer_layout(&state, webview.label(), body, arrived).await?,
+    ))
 }
 
 /// Whether a panic's message is kept out of the logs: one on a layout pool thread, or one raised
 /// in `map-layout`'s code on a cluster worker. Its message can quote a concept id of the open
 /// folder (a failed `expect`, a string slice), and the panic log would keep it on disk.
-fn withholds_message(thread: Option<&str>, file: Option<&str>) -> bool {
+pub(crate) fn withholds_message(thread: Option<&str>, file: Option<&str>) -> bool {
     thread.is_some_and(|name| name.starts_with(Pool::Layout.thread_name()))
         || file.is_some_and(|file| file.replace('\\', "/").contains("map-layout/src/"))
-}
-
-/// Where the line a withheld layout panic leaves is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PanicSink {
-    PanicLog,
-    Stderr,
-}
-
-type PanicHook = Box<dyn Fn(&PanicHookInfo<'_>) + Send + Sync + 'static>;
-
-/// A hook that writes a layout's panic as its thread, place and the words "layout panic" to
-/// `write`, and passes every other panic to `previous` unchanged.
-pub(crate) fn layout_panic_hook(
-    previous: PanicHook,
-    write: impl Fn(PanicSink, &str) + Send + Sync + 'static,
-) -> PanicHook {
-    Box::new(move |info: &PanicHookInfo<'_>| {
-        let thread = std::thread::current();
-        if !withholds_message(thread.name(), info.location().map(|at| at.file())) {
-            previous(info);
-            return;
-        }
-        let location = info
-            .location()
-            .map(|at| format!("{}:{}:{}", at.file(), at.line(), at.column()))
-            .unwrap_or_else(|| "unknown location".to_string());
-        let report = format_panic_report(
-            thread.name().unwrap_or("unnamed"),
-            &location,
-            "layout panic",
-        );
-        write(PanicSink::PanicLog, &report);
-        write(PanicSink::Stderr, &report);
-    })
-}
-
-/// Puts [`layout_panic_hook`] over the app's panic logger: a layout's panic reaches `panic.log`
-/// and standard error without its message. It is caught and answered with the seeded placement,
-/// which the app log records (`lay_out`).
-pub(crate) fn withhold_layout_panic_messages() {
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(layout_panic_hook(previous, |sink, report| match sink {
-        PanicSink::PanicLog => append_panic_report_file(report),
-        // `writeln!`, not `eprintln!`, which panics on a closed pipe; a panic here would abort.
-        PanicSink::Stderr => {
-            let _ = writeln!(std::io::stderr(), "{report}");
-        }
-    }));
 }
 
 #[cfg(test)]
