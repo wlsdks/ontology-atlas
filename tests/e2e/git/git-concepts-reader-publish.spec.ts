@@ -77,7 +77,8 @@ for (const [width, height] of SIZES) {
     const geometry = await page.evaluate((added) => {
       const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement;
       const reader = q("atlas-git-concept-diff").getBoundingClientRect();
-      const card = q("atlas-git-concept-ego").getBoundingClientRect();
+      const card = q("atlas-git-concept-chip").getBoundingClientRect();
+      const facts = q("atlas-git-concept-facts").getBoundingClientRect();
       const history = q("atlas-git-document-history").getBoundingClientRect();
       const evidence = q("atlas-git-evidence").getBoundingClientRect();
       const measure = q("atlas-git-concept-diff").querySelector("article > div")!.getBoundingClientRect();
@@ -89,16 +90,18 @@ for (const [width, height] of SIZES) {
       return {
         cardAbove: card.bottom <= reader.top + 1,
         historyBelow: reader.bottom <= history.top + 1,
+        factsBelow: history.bottom <= facts.top + 1,
         insideColumn: reader.left >= evidence.left - 1 && reader.right <= evidence.right + 1,
         startLine: Math.abs(measure.left - card.left),
         hits,
         overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     }, ADDED);
-    expect(geometry.cardAbove, "the reader starts under the concept's card").toBe(true);
-    expect(geometry.historyBelow, "the document's other steps and door close the reader").toBe(true);
+    expect(geometry.cardAbove, "the reader starts under the concept's chip").toBe(true);
+    expect(geometry.historyBelow, "the document's other steps follow the reader").toBe(true);
+    expect(geometry.factsBelow, "the concept's facts close the column").toBe(true);
     expect(geometry.insideColumn).toBe(true);
-    expect(geometry.startLine, "the reader's text starts on the card's line").toBeLessThanOrEqual(1);
+    expect(geometry.startLine, "the reader's text starts on the chip's line").toBeLessThanOrEqual(1);
     expect(geometry.hits, "the changed line is uncovered along its width").toEqual([true, true, true]);
     expect(geometry.overflowX).toBeLessThanOrEqual(0);
     // The restore door for what was just read stays on screen.

@@ -34,8 +34,8 @@ rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
 [target.'cfg(windows)'.dependencies]
 # A sidecar file's identity, link count and change time from its open handle; the app already links
-# this exact version (vault-index reads the same facts for its stamps).
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+# 0.61 (vault-index reads the same facts for its stamps), and a caret requirement unifies with it.
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [features]
 # Pause points a test parks a racing edit at (`before_commit`, `before_entry`). The released

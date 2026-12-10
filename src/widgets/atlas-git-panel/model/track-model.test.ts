@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildTrackModel, markRun, type TrackInput } from "./track-model";
+import { buildTrackModel, type TrackInput } from "./track-model";
 
 const base: TrackInput = {
   pendingCount: 3,
@@ -146,18 +146,5 @@ describe("buildTrackModel", () => {
       expect(model.push).toMatchObject({ inactive: true, inactiveWhy: reason, order: null });
       expect(model.plate).toBe(reason);
     }
-  });
-});
-
-describe("markRun", () => {
-  it("draws one mark per item up to the cap and folds the rest into a count", () => {
-    expect(markRun(3, 6)).toEqual({ shown: 3, overflow: 0 });
-    expect(markRun(9, 6)).toEqual({ shown: 6, overflow: 3 });
-    expect(markRun(4, 3)).toEqual({ shown: 3, overflow: 1 });
-  });
-
-  it("draws no counted mark for zero or an unknown count", () => {
-    expect(markRun(0, 6)).toEqual({ shown: 0, overflow: 0 });
-    expect(markRun(null, 6)).toEqual({ shown: 0, overflow: 0 });
   });
 });
