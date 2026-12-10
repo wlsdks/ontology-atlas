@@ -59,7 +59,7 @@ describe('PreviewStage', () => {
     fireEvent.pointerEnter(action);
     fireEvent.focus(screen.getByRole('button', { name: 'Choose storefront' }));
     expect(stage.dataset.resting).toBe('true');
-    expect(stage.querySelector('figure')?.dataset.previewRun).toBe('arrive');
+    expect(stage.querySelector('figure')?.dataset.previewRun).toBe('still');
   });
 
   it('shows no count until something has landed, then the full count at rest', () => {

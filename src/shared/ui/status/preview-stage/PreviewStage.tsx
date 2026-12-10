@@ -51,7 +51,8 @@ export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false
   const { Specimen, timeline } = SPECIMENS[specimen];
   const [rested, setRested] = useState(false);
   const resting = reduced || rested;
-  const shown: PreviewRun = { kind: reduced ? 'still' : 'arrive' };
+  // At rest the plate draws its still form: the same pixels, without the arrival's hidden in-flight parts.
+  const shown: PreviewRun = { kind: resting ? 'still' : 'arrive' };
 
   useEffect(() => {
     if (reduced) return;
