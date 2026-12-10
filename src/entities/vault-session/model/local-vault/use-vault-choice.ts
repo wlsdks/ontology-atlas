@@ -1,3 +1,4 @@
+import type { FolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CURRENT_LOCAL_FS_HANDLE_ID,
@@ -6,7 +7,6 @@ import {
   getLocalFsHandle,
   listRecentLocalFsHandles,
   putLocalFsHandle,
-  recordListedLocalFsHandleContents,
   touchLocalFsHandle,
   type LocalFsHandleRecord,
 } from '@/entities/local-fs-handle';
@@ -44,6 +44,8 @@ export interface ListedFolderPictureRequest {
   readable: (record: LocalFsHandleRecord) => boolean;
   /** The path of the folder the stage shows, read first. */
   first: () => string | null;
+  /** Writes a read folder's counts and picture beside its listed record. */
+  record: (record: LocalFsHandleRecord, contents: FolderContents) => Promise<void>;
 }
 
 export function useVaultChoice({
@@ -87,7 +89,7 @@ export function useVaultChoice({
    * ends it, through the picker sequence and the read session, as well as `signal`.
    */
   const readListedPictures = useCallback(
-    async ({ signal, readable, first }: ListedFolderPictureRequest) => {
+    async ({ signal, readable, first, record }: ListedFolderPictureRequest) => {
       const pickerSequence = pickerSequenceRef.current;
       const session = vaultReadSessionRef.current;
       const stopped = () =>
@@ -101,7 +103,7 @@ export function useVaultChoice({
         stopped,
         waitForIdle: () => waitForPageIdle(signal),
         readFolder: (rootPath, options) => readFolderPicture(rootPath, options),
-        record: recordListedLocalFsHandleContents,
+        record,
         refresh: async () => {
           if (!stopped()) await refreshRecentVaults();
         },

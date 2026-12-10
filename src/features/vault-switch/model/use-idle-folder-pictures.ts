@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
+import { recordListedLocalFsHandleContents, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
 
 /** The door's own arrival plays first; reads start once it has rested this long. */
 export const IDLE_PICTURES_START_MS = 1200;
@@ -63,6 +63,7 @@ export function useIdleFolderPictures({
             readable: (record: LocalFsHandleRecord) =>
               typeof record.desktopRootPath === 'string' && readableRef.current.has(record.desktopRootPath),
             first: () => activeRef.current,
+            record: recordListedLocalFsHandleContents,
           }),
         )
         .catch(() => undefined);

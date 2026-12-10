@@ -1,4 +1,4 @@
-import { VAULT_SOURCES_DIR } from '@/entities/docs-vault';
+import { VAULT_SOURCES_DIR } from '@/shared/lib/vault-folder/vault-sources-dir';
 import { readFolderContents, type FolderContents } from '@/shared/lib/vault-folder/map-summary/folder-contents';
 import type { MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
 import { nativeVaultFingerprint, type NativeVaultStamp } from '@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint';
