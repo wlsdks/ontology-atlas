@@ -148,7 +148,7 @@ export function SettingsChangedOnlyToggle({
       )}
     >
       <span className="min-w-0 truncate">{t('changedHeading')}</span>
-      <span className="shrink-0 font-mono tabular-nums">{count}</span>
+      <span data-testid="app-settings-changed-only-count" className="shrink-0 font-mono tabular-nums">{count}</span>
     </Chip>
   );
 }

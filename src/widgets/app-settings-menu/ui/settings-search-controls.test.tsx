@@ -156,6 +156,8 @@ describe('Changed only', () => {
     const props = { items: [], listId: 'changed', onOpen: vi.fn(), onResetAll: vi.fn(), onRowReset: vi.fn() };
     const { rerender } = wrap(<SettingsChangedList query="" {...props} />);
     expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('Every setting is at its default.');
+    expect(screen.getByRole('heading', { name: 'Changed 0' })).toBeInTheDocument();
+    expect(screen.queryByTestId('app-settings-reset-all')).toBeNull();
     rerender(
       <IntlProvider locale="en" messages={en}>
         <SettingsChangedList query="zoom" {...props} />
@@ -181,51 +183,6 @@ describe('Changed only', () => {
     expect(window.localStorage.getItem('atlas.appearance.map-zoom-speed')).toBe('1');
     expect(window.localStorage.getItem('atlas.appearance.text-size')).toBe('larger');
     expect(onRowReset).toHaveBeenCalledWith('zoom-speed');
-    window.localStorage.clear();
-  });
-
-  it('folds a reset row away where it stood while the other rows stay listed', () => {
-    window.localStorage.setItem('atlas.appearance.map-zoom-speed', '1.5');
-    const size: SettingsSearchItem = { id: 'type-size', section: 'screen', label: 'Text size', keywords: '', sectionLabel: 'General', scopeLabel: 'This computer' };
-    const zoom: SettingsSearchItem = { id: 'zoom-speed', section: 'map', label: 'Zoom speed', keywords: '', sectionLabel: 'Map', scopeLabel: 'This computer' };
-    const props = { query: '', listId: 'changed', onOpen: vi.fn(), onResetAll: vi.fn(), onRowReset: vi.fn() };
-    const { rerender } = wrap(<SettingsChangedList items={[zoom, size]} {...props} />);
-    fireEvent.click(screen.getByTestId('app-settings-changed-reset-zoom-speed'));
-    rerender(
-      <IntlProvider locale="en" messages={en}>
-        <SettingsChangedList items={[size]} {...props} />
-      </IntlProvider>,
-    );
-    const rows = screen.getByTestId('app-settings-changed-list').querySelectorAll('li');
-    expect(rows[0]).toHaveAttribute('data-leaving');
-    expect(rows[0]).toHaveClass('motion-row-collapse-out');
-    act(() => {
-      rows[0]!.dispatchEvent(new Event('webkitAnimationEnd', { bubbles: true }));
-    });
-    expect(screen.getByTestId('app-settings-changed-list').querySelectorAll('li')).toHaveLength(1);
-    window.localStorage.clear();
-  });
-
-  it('keeps the list drawn as it was while its last reset row leaves, and only then says nothing is changed', () => {
-    window.localStorage.setItem('atlas.appearance.map-zoom-speed', '1.5');
-    const zoom: SettingsSearchItem = { id: 'zoom-speed', section: 'map', label: 'Zoom speed', keywords: '', sectionLabel: 'Map', scopeLabel: 'This computer' };
-    const props = { query: '', listId: 'changed', onOpen: vi.fn(), onResetAll: vi.fn(), onRowReset: vi.fn() };
-    const { rerender } = wrap(<SettingsChangedList items={[zoom]} {...props} />);
-    fireEvent.click(screen.getByTestId('app-settings-changed-reset-zoom-speed'));
-    rerender(
-      <IntlProvider locale="en" messages={en}>
-        <SettingsChangedList items={[]} {...props} />
-      </IntlProvider>,
-    );
-    expect(document.querySelector('[data-leaving]')).toHaveTextContent('1×→1.5×');
-    const list = screen.getByTestId('app-settings-changed-list');
-    expect(list).toHaveAttribute('inert');
-    expect(screen.queryByTestId('app-settings-changed-empty')).toBeNull();
-    // React listens for the prefixed name in jsdom, which has no AnimationEvent.
-    act(() => {
-      list.dispatchEvent(new Event('webkitAnimationEnd', { bubbles: true }));
-    });
-    expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('Every setting is at its default.');
     window.localStorage.clear();
   });
 

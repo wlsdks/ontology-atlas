@@ -87,6 +87,17 @@ describe('DoorScene', () => {
     }
   });
 
+  it('swaps to and from a cut picture in one render, with nothing left receding under it', () => {
+    const cut: DoorSceneSpec = { ...SPECS[1], key: 'step', cut: true };
+    const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
+    rerender(<DoorScene spec={SPECS[2]} />);
+    rerender(<DoorScene spec={cut} />);
+    expect(layerKeys(container)).toEqual(['step']);
+    rerender(<DoorScene spec={SPECS[0]} />);
+    expect(layerKeys(container)).toEqual(['example']);
+    expect(container.querySelector('[data-leaving]')).toBeNull();
+  });
+
   it('asked back for the picture that is receding, lets it go and draws it anew', () => {
     const { container, rerender } = render(<DoorScene spec={SPECS[0]} />);
     rerender(<DoorScene spec={SPECS[1]} />);
