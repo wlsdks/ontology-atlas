@@ -96,30 +96,12 @@ export interface AgentSessionRow {
   subagents?: AgentSubagents;
   /** Tool uses per 20 s in the last hour, oldest first, only steps that had one; absent with none. */
   toolUses?: ToolUseStep[];
-  /**
-   * The newest tool the session ran and what it works on. Only while the session list and "What each
-   * agent is doing" are both on; Rust neither reads nor holds it otherwise. Plain text: render it,
-   * never parse, link, store, log or send it back.
-   */
-  live?: AgentLiveLine;
 }
 
 /** Tool uses in one 20-second step: `atMs` is the step's start. */
 export interface ToolUseStep {
   atMs: number;
   count: number;
-}
-
-/**
- * One line of at most 160 characters with `tool` and `detail` together, each with control and
- * direction-override characters removed. `detail` is the one field the tool has on a closed list
- * (Bash's command; the file of Read, Edit, Write, MultiEdit and NotebookEdit; the pattern of Grep and
- * Glob; WebFetch's address; WebSearch's query; the subagent type of Task and Agent); any other tool,
- * MCP tools included, has none.
- */
-export interface AgentLiveLine {
-  tool: string;
-  detail?: string;
 }
 
 /** One running subagent of a session. `type` and `model` are plain text from the person's own tool. */

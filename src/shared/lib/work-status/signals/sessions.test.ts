@@ -101,7 +101,6 @@ describe('withAgentSessions', () => {
       model: 'claude-opus-5-5',
       subagents: { status: 'read', running: [run], unknown: 0 },
       toolUses: [{ atMs: NOW_MS - 20_000, count: 2 }],
-      live: { tool: 'Bash', detail: 'git status' },
       ...patch,
     });
     const tracks = tracksOf([row('a', [1])]);
@@ -109,8 +108,6 @@ describe('withAgentSessions', () => {
     expect(withAgentSessions(once, [structuredClone(read({}))])).toBe(once);
     const changes: Partial<AgentSessionRow>[] = [
       { model: undefined },
-      { live: { tool: 'Bash', detail: 'ls' } },
-      { live: undefined },
       { toolUses: [{ atMs: NOW_MS - 20_000, count: 3 }] },
       { subagents: { status: 'unknown', running: [], unknown: 0 } },
       { subagents: { status: 'read', running: [run], unknown: 1 } },

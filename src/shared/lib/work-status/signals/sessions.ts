@@ -39,8 +39,6 @@ export function sameSessionRow(a: AgentSessionRow, b: AgentSessionRow): boolean 
     a.state === b.state &&
     (a.name ?? null) === (b.name ?? null) &&
     (a.model ?? null) === (b.model ?? null) &&
-    (a.live?.tool ?? null) === (b.live?.tool ?? null) &&
-    (a.live?.detail ?? null) === (b.live?.detail ?? null) &&
     sameSteps(a.toolUses, b.toolUses) &&
     sameSubagents(a.subagents, b.subagents)
   );

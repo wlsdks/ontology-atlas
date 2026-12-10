@@ -9,7 +9,7 @@ use super::super::parse::{parse_sessions, ListedSession};
 use super::super::plain_text::{PlainText, MODEL_MAX_CHARS};
 use super::super::{joined, rows, targets, SessionRow};
 use super::homes::folder_name;
-use super::records::{read_record, WithDetail, WithoutDetail};
+use super::records::read_record;
 use super::steps::{ToolUseSteps, STEP_COUNT_CAP, STEP_MS};
 use super::tail::{opened, read_appended, Cursor, READ_CAP_BYTES};
 use super::Follower;
@@ -283,7 +283,7 @@ fn listed(repo: &Path, session_id: &str) -> Vec<ListedSession> {
     parse_sessions(&entry.to_string(), false).expect("a list")
 }
 
-fn read_rows(plants: &Plants, follower: &mut Follower, keep_live: bool) -> Vec<SessionRow> {
+fn read_rows(plants: &Plants, follower: &mut Follower) -> Vec<SessionRow> {
     let listed = listed(&plants.repo, SESSION_ID);
     let sessions = [(PID, Some(1_700_000_000))];
     let worktrees = [(plants.repo.clone(), "main".to_string())];
@@ -292,7 +292,6 @@ fn read_rows(plants: &Plants, follower: &mut Follower, keep_live: bool) -> Vec<S
         &targets(&joined),
         &plants.homes,
         &worktrees,
-        keep_live,
         plants.now_ms,
     );
     rows(&joined, follower)
@@ -315,7 +314,7 @@ fn running_types(row: &Value) -> Vec<String> {
 fn the_planted_cases_read_as_measured() {
     let plants = plant("cases");
     opened::take();
-    let rows = read_rows(&plants, &mut Follower::default(), true);
+    let rows = read_rows(&plants, &mut Follower::default());
     let row = &payload(&rows)[0];
 
     let mut running = running_types(row);
@@ -344,7 +343,6 @@ fn the_planted_cases_read_as_measured() {
     assert_eq!(run("type-a")["toolUses"].as_array().map(Vec::len), Some(2));
 
     assert_eq!(row["model"], "claude-opus-5-5");
-    assert_eq!(row["live"], json!({"tool": "Bash", "detail": "git status"}));
     let tool_uses: i64 = row["toolUses"]
         .as_array()
         .expect("tool-use steps")
@@ -365,7 +363,7 @@ fn the_planted_cases_read_as_measured() {
 fn no_planted_string_session_id_or_path_reaches_a_payload_or_its_debug_form() {
     let plants = plant("leak");
     let mut follower = Follower::default();
-    let rows = read_rows(&plants, &mut follower, true);
+    let rows = read_rows(&plants, &mut follower);
     let text = format!("{} {rows:?}", payload(&rows));
     for secret in [
         PLANTED,
@@ -384,7 +382,7 @@ fn no_planted_string_session_id_or_path_reaches_a_payload_or_its_debug_form() {
 fn a_second_read_takes_only_the_bytes_appended_since() {
     let plants = plant("onward");
     let mut follower = Follower::default();
-    read_rows(&plants, &mut follower, true);
+    read_rows(&plants, &mut follower);
     opened::take();
 
     let added = tool_use(
@@ -394,15 +392,11 @@ fn a_second_read_takes_only_the_bytes_appended_since() {
         json!({"pattern": "fn main"}),
     );
     plants.scratch.append(&plants.session_file, &added);
-    let rows = read_rows(&plants, &mut follower, true);
+    read_rows(&plants, &mut follower);
     let (_, bytes) = opened::take();
     assert_eq!(bytes, added.len());
-    assert_eq!(
-        payload(&rows)[0]["live"],
-        json!({"tool": "Grep", "detail": "fn main"})
-    );
 
-    read_rows(&plants, &mut follower, true);
+    read_rows(&plants, &mut follower);
     assert_eq!(opened::take().1, 0);
 }
 
@@ -463,7 +457,6 @@ fn missing_files_read_as_unknown_or_none_never_an_error() {
         &targets(&joined),
         &plants.homes,
         &worktrees,
-        true,
         plants.now_ms,
     );
     let row = &payload(&rows(&joined, &follower))[0];
@@ -473,7 +466,7 @@ fn missing_files_read_as_unknown_or_none_never_an_error() {
     // A session file with no `subagents/` folder: no subagent ran.
     let subagents = plants.session_file.with_extension("").join("subagents");
     fs::remove_dir_all(&subagents).expect("subagents removed");
-    let row = &payload(&read_rows(&plants, &mut Follower::default(), true))[0];
+    let row = &payload(&read_rows(&plants, &mut Follower::default()))[0];
     assert_eq!(
         row["subagents"],
         json!({"status": "read", "running": [], "unknown": 0})
@@ -481,7 +474,7 @@ fn missing_files_read_as_unknown_or_none_never_an_error() {
 
     // No home at all.
     let mut empty = Follower::default();
-    empty.read(&targets(&joined), &[], &worktrees, true, plants.now_ms);
+    empty.read(&targets(&joined), &[], &worktrees, plants.now_ms);
     assert_eq!(
         payload(&rows(&joined, &empty))[0]["subagents"]["status"],
         "unknown"
@@ -518,7 +511,7 @@ fn a_meta_that_says_finished_ends_its_subagent_without_a_notification() {
         &user_text(&plants.repo, plants.now_ms, &notification("j10", "paused")),
     );
     opened::take();
-    let rows = read_rows(&plants, &mut Follower::default(), true);
+    let rows = read_rows(&plants, &mut Follower::default());
     let row = &payload(&rows)[0];
     let mut running = running_types(row);
     running.sort();
@@ -542,7 +535,7 @@ fn a_meta_that_is_a_link_is_not_followed() {
     let target = plants.scratch.0.join("elsewhere.meta.json");
     plants.scratch.write(&target, &meta("type-h", json!({})));
     std::os::unix::fs::symlink(&target, subagents.join("agent-h08.meta.json")).expect("a link");
-    let rows = read_rows(&plants, &mut Follower::default(), true);
+    let rows = read_rows(&plants, &mut Follower::default());
     let row = &payload(&rows)[0];
     assert!(!running_types(row).contains(&"type-h".to_string()));
     assert_eq!(row["subagents"]["unknown"], 2);
@@ -580,7 +573,6 @@ fn a_hosted_session_has_no_file_opened() {
         &targets(&joined),
         &plants.homes,
         &worktrees,
-        true,
         plants.now_ms,
     );
     assert!(rows(&joined, &follower).is_empty());
@@ -588,173 +580,20 @@ fn a_hosted_session_has_no_file_opened() {
 }
 
 #[test]
-fn switched_off_the_live_line_is_neither_read_nor_held() {
-    let plants = plant("live-off");
-    let mut follower = Follower::default();
-    let on = read_rows(&plants, &mut follower, true);
-    assert!(payload(&on)[0].get("live").is_some());
-
-    follower.forget_live();
-    let dropped = rows(
-        &joined(
-            &listed(&plants.repo, SESSION_ID),
-            &[(PID, Some(1_700_000_000))],
-            &[(plants.repo.clone(), "main".to_string())],
-        ),
-        &follower,
-    );
-    assert_eq!(payload(&dropped)[0].get("live"), None);
-
-    let mut fresh = Follower::default();
-    let off = read_rows(&plants, &mut fresh, false);
-    assert_eq!(payload(&off)[0].get("live"), None);
-    plants.scratch.append(
-        &plants.session_file,
-        &tool_use(
-            &plants.repo,
-            plants.now_ms,
-            "Bash",
-            json!({"command": "ls"}),
-        ),
-    );
-    let still_off = read_rows(&plants, &mut fresh, false);
-    assert_eq!(payload(&still_off)[0].get("live"), None);
-    assert_eq!(payload(&still_off)[0]["model"], "claude-opus-5-5");
-}
-
-fn only_tool_use(input: Value, name: &str) -> (String, Option<String>) {
-    let record = json!({
-        "type": "assistant", "timestamp": stamp(now_ms()),
-        "message": {"model": "m", "content": "BLOCKS"}
-    });
-    let text = with_blocks(record, &tool_use_block(name, &input));
-    let record = read_record::<WithDetail>(text.as_bytes()).expect("a record");
-    let tool_use = record.tool_uses.into_iter().next().expect("a tool use");
-    (tool_use.tool, tool_use.detail)
-}
-
-#[test]
-fn each_tool_shows_its_one_listed_field_and_nothing_else() {
-    let cases = [
-        (
-            "Bash",
-            json!({"command": "ls", "description": PLANTED}),
-            Some("ls"),
-        ),
-        (
-            "Read",
-            json!({"file_path": "a.rs", "limit": 4}),
-            Some("a.rs"),
-        ),
-        (
-            "Edit",
-            json!({"file_path": "a.rs", "old_string": PLANTED, "new_string": PLANTED}),
-            Some("a.rs"),
-        ),
-        (
-            "Write",
-            json!({"content": PLANTED, "file_path": "a.rs"}),
-            Some("a.rs"),
-        ),
-        (
-            "MultiEdit",
-            json!({"file_path": "a.rs", "edits": [PLANTED]}),
-            Some("a.rs"),
-        ),
-        (
-            "NotebookEdit",
-            json!({"notebook_path": "n.ipynb", "new_source": PLANTED}),
-            Some("n.ipynb"),
-        ),
-        (
-            "Grep",
-            json!({"pattern": "fn", "path": PLANTED}),
-            Some("fn"),
-        ),
-        (
-            "Glob",
-            json!({"pattern": "*.rs", "path": PLANTED}),
-            Some("*.rs"),
-        ),
-        (
-            "WebFetch",
-            json!({"url": "https://example.com", "prompt": PLANTED}),
-            Some("https://example.com"),
-        ),
-        (
-            "WebSearch",
-            json!({"query": "rust", "allowed_domains": [PLANTED]}),
-            Some("rust"),
-        ),
-        (
-            "Task",
-            json!({"subagent_type": "reviewer", "prompt": PLANTED, "description": PLANTED}),
-            Some("reviewer"),
-        ),
-        (
-            "Agent",
-            json!({"description": PLANTED, "subagent_type": "reviewer", "prompt": PLANTED}),
-            Some("reviewer"),
-        ),
-        (
-            "mcp__server__run",
-            json!({"command": PLANTED, "query": PLANTED}),
-            None,
-        ),
-        (
-            "SendMessage",
-            json!({"message": PLANTED, "to": PLANTED}),
-            None,
-        ),
-        ("Bash", json!({"command": {"nested": PLANTED}}), None),
-    ];
-    for (name, input, expected) in cases {
-        let (tool, detail) = only_tool_use(input, name);
-        assert_eq!(tool, name);
-        assert_eq!(detail.as_deref(), expected, "{name}");
-    }
-
-    let without = with_blocks(
-        json!({"type": "assistant", "message": {"content": "BLOCKS"}}),
-        &tool_use_block("Bash", &json!({"command": PLANTED})),
-    );
-    let record = read_record::<WithoutDetail>(without.as_bytes()).expect("a record");
-    assert_eq!(record.tool_uses.len(), 1);
-    assert_eq!(record.tool_uses[0].detail, None);
-
-    // An input written before its tool's name is skipped, so no field is read for an unknown tool.
-    let input_first = with_blocks(
-        json!({"type": "assistant", "message": {"content": "BLOCKS"}}),
+fn only_tool_use_blocks_are_counted_and_no_input_is_read() {
+    let record = with_blocks(
+        json!({"type": "assistant", "message": {"model": "m", "content": "BLOCKS"}}),
         &format!(
-            r#"{{"input":{{"command":{}}},"type":"tool_use","name":"Bash"}}"#,
+            r#"{},{},{{"type":"text","text":{}}},{{"type":"tool_result","content":{}}}"#,
+            tool_use_block("Bash", &json!({"command": PLANTED})),
+            tool_use_block("mcp__server__run", &json!({"query": PLANTED})),
+            json!(PLANTED),
             json!(PLANTED)
         ),
     );
-    let record = read_record::<WithDetail>(input_first.as_bytes()).expect("a record");
-    assert!(record
-        .tool_uses
-        .iter()
-        .all(|tool_use| tool_use.detail.is_none()));
-}
-
-#[test]
-fn the_live_line_is_one_clean_line_of_at_most_160_characters() {
-    let command = format!("\u{202E}echo {}\nrm -rf {PLANTED}", "가".repeat(400));
-    let line = super::live_line("Bash", Some(&command)).expect("a line");
-    let value = serde_json::to_value(&line).expect("a line serializes");
-    let detail = value["detail"].as_str().expect("a detail");
-    assert!(!detail.contains('\n') && !detail.contains('\u{202E}') && !detail.contains(PLANTED));
     assert_eq!(
-        unicode_segmentation::UnicodeSegmentation::graphemes(detail, true).count()
-            + "Bash".len()
-            + 2,
-        160
-    );
-    assert!(!format!("{line:?}").contains("echo"));
-    let mcp = super::live_line("mcp__vault__search", None).expect("a line");
-    assert_eq!(
-        serde_json::to_value(&mcp).expect("a line serializes"),
-        json!({"tool": "mcp__vault__search"})
+        read_record(record.as_bytes()).map(|record| record.tool_uses),
+        Some(2)
     );
 }
 
@@ -762,7 +601,7 @@ fn the_live_line_is_one_clean_line_of_at_most_160_characters() {
 fn a_model_of_41_characters_or_none_left_is_no_model() {
     let forty = "m".repeat(MODEL_MAX_CHARS);
     assert_eq!(
-        PlainText::model(&forty).map(|model| model.chars()),
+        PlainText::model(&forty).map(|model| model.text().len()),
         Some(40)
     );
     assert!(PlainText::model(&format!("{forty}x")).is_none());
@@ -779,16 +618,16 @@ fn a_model_of_41_characters_or_none_left_is_no_model() {
     };
     let mut file = super::SessionFile::new(PathBuf::from("/nowhere"), &key());
     for model in ["claude-opus-5-5", "<synthetic>"] {
-        let read = read_record::<WithoutDetail>(record(model).as_bytes()).expect("a record");
-        file.take(read, false, now_ms());
+        let read = read_record(record(model).as_bytes()).expect("a record");
+        file.take(read, now_ms());
     }
     assert_eq!(
         file.model.as_ref().map(PlainText::text),
         Some("claude-opus-5-5")
     );
     let read =
-        read_record::<WithoutDetail>(record(&format!("{forty}x")).as_bytes()).expect("a record");
-    file.take(read, false, now_ms());
+        read_record(record(&format!("{forty}x")).as_bytes()).expect("a record");
+    file.take(read, now_ms());
     assert_eq!(file.model, None);
 }
 
@@ -800,7 +639,7 @@ fn key() -> super::SessionKey {
 fn only_a_notification_of_the_users_own_text_ends_a_subagent() {
     let end = |content: Value, kind: &str| {
         let text = json!({"type": kind, "message": {"content": content}}).to_string();
-        read_record::<WithoutDetail>(text.as_bytes())
+        read_record(text.as_bytes())
             .and_then(|record| record.task_end)
             .map(|end| (end.id, end.known_status))
     };
@@ -908,7 +747,7 @@ fn real_session_files_are_read_and_understood() {
         .collect();
     let mut follower = Follower::default();
     let started = std::time::Instant::now();
-    follower.read(&targets, &homes, &worktrees, true, now_ms());
+    follower.read(&targets, &homes, &worktrees, now_ms());
     let facts: Vec<_> = keys.iter().filter_map(|key| follower.facts(key)).collect();
     let count = |kind: super::SubagentsStatus| {
         facts
@@ -917,14 +756,13 @@ fn real_session_files_are_read_and_understood() {
             .count()
     };
     println!(
-        "{} sessions in {:?}: {} read, {} unknown; {} with a model, {} with tool uses, {} live; {} subagents running, {} unknown",
+        "{} sessions in {:?}: {} read, {} unknown; {} with a model, {} with tool uses; {} subagents running, {} unknown",
         facts.len(),
         started.elapsed(),
         count(super::SubagentsStatus::Read),
         count(super::SubagentsStatus::Unknown),
         facts.iter().filter(|each| each.model.is_some()).count(),
         facts.iter().filter(|each| !each.tool_uses.is_empty()).count(),
-        facts.iter().filter(|each| each.live.is_some()).count(),
         facts.iter().map(|each| each.subagents.running.len()).sum::<usize>(),
         facts.iter().map(|each| each.subagents.unknown).sum::<usize>(),
     );

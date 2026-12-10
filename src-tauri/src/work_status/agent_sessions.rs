@@ -3,8 +3,8 @@
 //! (`session_files`). The list is read by one fixed call on macOS, which gives the program no
 //! network; no argument or environment of any process is read, and nothing is written. Only the
 //! last list and the facts read with it are held, in memory, until the person switches the read
-//! off; a session's id never leaves Rust, its name is held only while the person leaves names on,
-//! and its newest tool only while the person leaves "What each agent is doing" on.
+//! off; a session's id never leaves Rust, and its name is held only while the person leaves names
+//! on.
 
 // Only macOS runs the call, so its parse and half the statuses are unused elsewhere.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -30,7 +30,7 @@ use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
 use pace::{Pace, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::{PlainText, SessionName};
-use session_files::{config_homes, Follower, LiveLine, SessionFacts, SubagentsRead, Target};
+use session_files::{config_homes, Follower, SessionFacts, SubagentsRead, Target};
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;
@@ -55,10 +55,6 @@ pub(crate) struct SessionRow {
     /// Tool uses per 20 s in the last hour, oldest first; only steps that had one.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     tool_uses: Vec<session_files::ToolUseStep>,
-    /// The newest tool and what it works on; only while "What each agent is doing" is on. Never
-    /// written, logged or sent anywhere but the page, as a name.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    live: Option<LiveLine>,
 }
 
 /// How the last read of the list went: what the status line says beside its switch.
@@ -93,8 +89,6 @@ struct Reader {
     off: bool,
     /// The person switched session names off: the list is read without them.
     names_off: bool,
-    /// The person switched "What each agent is doing" off: no tool's detail is read or held.
-    live_off: bool,
     pace: Pace,
     status: ReadStatus,
     listed: Vec<ListedSession>,
@@ -130,7 +124,6 @@ pub(super) fn sessions_read(
                 &targets(&joined),
                 &config_homes(),
                 &worktrees,
-                !reader.live_off,
                 now_ms(),
             );
         }
@@ -182,29 +175,6 @@ pub(super) fn set_names(on: bool) {
         reader.pace.expect_change();
     } else {
         forget_names(&mut reader.listed);
-    }
-}
-
-/// Whether the person leaves "What each agent is doing" on. Off drops every newest tool held at
-/// once, waiting out a read in flight, and later reads keep none; on asks for the next read as
-/// after a change, so the line returns within one read.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the What each agent is doing switch is not wired yet"
-    )
-)]
-pub(super) fn set_live(on: bool) {
-    let Ok(mut guard) = READER.lock() else {
-        return;
-    };
-    let reader = guard.get_or_insert_with(Reader::default);
-    reader.live_off = !on;
-    if on {
-        reader.pace.expect_change();
-    } else {
-        reader.follower.forget_live();
     }
 }
 
@@ -369,7 +339,6 @@ impl SessionRow {
             tool_uses: facts
                 .map(|facts| facts.tool_uses.clone())
                 .unwrap_or_default(),
-            live: facts.and_then(|facts| facts.live.clone()),
         }
     }
 }

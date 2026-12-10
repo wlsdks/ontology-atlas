@@ -1,6 +1,5 @@
 //! The onward read of each listed session's own files, with each list read: from its `.jsonl`,
-//! its model, its tool uses per 20 s and, while the person leaves it on, the newest tool and what
-//! it works on; from its `subagents/` folder, the subagents still running. Only sessions joined to
+//! its model and its tool uses per 20 s; from its `subagents/` folder, the subagents still running. Only sessions joined to
 //! a listed worktree are read, so a session under Atlas's own agent (whose program the process read
 //! never credits) has no file opened. A session's id and every path stay in Rust.
 
@@ -20,7 +19,7 @@ use serde::Serialize;
 use super::parse::SessionKey;
 use super::plain_text::PlainText;
 use super::worktree_of;
-use records::{read_record, Record, WithDetail, WithoutDetail};
+use records::{read_record, Record};
 use steps::ToolUseSteps;
 use subagents::{in_order, listed_ids, MetaSays, Subagent, SubagentRun};
 use tail::{read_appended, Cursor};
@@ -34,19 +33,6 @@ const ENDED_CAP: usize = 4096;
 const SUBAGENT_LISTING_CAP: usize = 4096;
 /// Subagents of one session read on, the most recently active first.
 const SUBAGENTS_FOLLOWED: usize = 64;
-const TOOL_MAX_CHARS: usize = 60;
-/// The live line, tool and detail together.
-const LIVE_LINE_MAX_CHARS: usize = 160;
-/// Between the tool and its detail when the page draws them on one line.
-const LIVE_LINE_GAP_CHARS: usize = 2;
-
-/// The newest tool a session ran and the one thing it works on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct LiveLine {
-    tool: PlainText,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    detail: Option<PlainText>,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,7 +55,6 @@ pub(crate) struct SubagentsRead {
 pub(crate) struct SessionFacts {
     pub(crate) model: Option<PlainText>,
     pub(crate) tool_uses: Vec<ToolUseStep>,
-    pub(crate) live: Option<LiveLine>,
     pub(crate) subagents: SubagentsRead,
 }
 
@@ -78,7 +63,6 @@ impl SessionFacts {
         Self {
             model: None,
             tool_uses: vec![],
-            live: None,
             subagents: SubagentsRead {
                 status: SubagentsStatus::Unknown,
                 running: vec![],
@@ -104,38 +88,25 @@ pub(crate) struct Follower {
 }
 
 impl Follower {
-    /// Reads on each target's files and forgets every session not among them. `keep_live`: the
-    /// newest tool's detail is read and kept. O(targets × (homes + subagents)) file reads.
+    /// Reads on each target's files and forgets every session not among them.
+    /// O(targets × (homes + subagents)) file reads.
     pub(crate) fn read(
         &mut self,
         targets: &[Target],
         homes: &[PathBuf],
         worktrees: &[(PathBuf, String)],
-        keep_live: bool,
         now_ms: i64,
     ) {
         let keys: HashSet<&SessionKey> = targets.iter().map(|target| target.key).collect();
         self.sessions.retain(|key, _| keys.contains(key));
         for target in targets {
             let followed = self.sessions.entry(target.key.clone()).or_default();
-            followed.read(target, homes, worktrees, keep_live, now_ms);
+            followed.read(target, homes, worktrees, now_ms);
         }
     }
 
     pub(crate) fn facts(&self, key: &SessionKey) -> Option<&SessionFacts> {
         self.sessions.get(key)?.facts.as_ref()
-    }
-
-    /// Drops every live line held; none is read again until `read` is asked to keep them.
-    pub(crate) fn forget_live(&mut self) {
-        for followed in self.sessions.values_mut() {
-            for file in &mut followed.files {
-                file.live = None;
-            }
-            if let Some(facts) = &mut followed.facts {
-                facts.live = None;
-            }
-        }
     }
 
     pub(crate) fn clear(&mut self) {
@@ -168,7 +139,6 @@ struct SessionFile {
     verdict: Verdict,
     model: Option<PlainText>,
     tool_uses: ToolUseSteps,
-    live: Option<LiveLine>,
     ended: HashSet<String>,
     /// Subagent ids a notification ended with a status Atlas does not know.
     odd: HashSet<String>,
@@ -182,7 +152,6 @@ impl Followed {
         target: &Target,
         homes: &[PathBuf],
         worktrees: &[(PathBuf, String)],
-        keep_live: bool,
         now_ms: i64,
     ) {
         let has_accepted = self
@@ -204,7 +173,7 @@ impl Followed {
             Verdict::Pending
         };
         for file in self.files.iter_mut().filter(|file| file.verdict == due) {
-            file.read(target.worktree_id, worktrees, keep_live, now_ms);
+            file.read(target.worktree_id, worktrees, now_ms);
             if file.verdict == Verdict::Accepted {
                 break;
             }
@@ -228,7 +197,6 @@ impl Followed {
         self.facts = Some(SessionFacts {
             model: file.model.clone(),
             tool_uses: file.tool_uses.read(now_ms),
-            live: file.live.clone().filter(|_| keep_live),
             subagents,
         });
     }
@@ -243,7 +211,6 @@ impl SessionFile {
             verdict: Verdict::Pending,
             model: None,
             tool_uses: ToolUseSteps::default(),
-            live: None,
             ended: HashSet::new(),
             odd: HashSet::new(),
             unread_before_ms: None,
@@ -252,32 +219,15 @@ impl SessionFile {
 
     /// Reads the records appended since the last read. While the file's `cwd` is unknown its
     /// records are only searched for one; another worktree's file is rejected and never read again.
-    fn read(
-        &mut self,
-        worktree_id: &str,
-        worktrees: &[(PathBuf, String)],
-        keep_live: bool,
-        now_ms: i64,
-    ) {
+    fn read(&mut self, worktree_id: &str, worktrees: &[(PathBuf, String)], now_ms: i64) {
         let Some(appended) = read_appended(&self.transcript, &mut self.cursor) else {
             return;
         };
-        // A file not yet known to be the session's is read without any tool's detail.
-        let records_of = |with_detail: bool| -> Vec<Record> {
-            appended
-                .lines
-                .split(|byte| *byte == b'\n')
-                .filter_map(|line| {
-                    if with_detail {
-                        read_record::<WithDetail>(line)
-                    } else {
-                        read_record::<WithoutDetail>(line)
-                    }
-                })
-                .collect()
-        };
-        let pending = self.verdict == Verdict::Pending;
-        let mut records = records_of(keep_live && !pending);
+        let records: Vec<Record> = appended
+            .lines
+            .split(|byte| *byte == b'\n')
+            .filter_map(read_record)
+            .collect();
         if appended.skipped {
             let first_time = records.iter().find_map(|record| record.at_ms);
             self.unread_before_ms = Some(first_time.unwrap_or(now_ms));
@@ -291,34 +241,25 @@ impl SessionFile {
             };
             if worktree_of(Path::new(cwd), worktrees).as_deref() == Some(worktree_id) {
                 self.verdict = Verdict::Accepted;
-                if keep_live {
-                    records = records_of(true);
-                }
             } else {
                 self.verdict = Verdict::Rejected;
                 return;
             }
         }
         for record in records {
-            self.take(record, keep_live, now_ms);
-        }
-        if !keep_live {
-            self.live = None;
+            self.take(record, now_ms);
         }
     }
 
-    fn take(&mut self, record: Record, keep_live: bool, now_ms: i64) {
+    fn take(&mut self, record: Record, now_ms: i64) {
         if let Some(model) = record.model.as_deref() {
             if model != SYNTHETIC_MODEL {
                 self.model = PlainText::model(model);
             }
         }
-        for tool_use in record.tool_uses {
-            if let Some(at_ms) = record.at_ms {
+        if let Some(at_ms) = record.at_ms {
+            for _ in 0..record.tool_uses {
                 self.tool_uses.add(at_ms, now_ms);
-            }
-            if keep_live {
-                self.live = live_line(&tool_use.tool, tool_use.detail.as_deref());
             }
         }
         if let Some(end) = record.task_end {
@@ -336,13 +277,6 @@ impl SessionFile {
 
 /// Claude Code names a reply it wrote itself, such as an error, `<synthetic>`: no model's.
 const SYNTHETIC_MODEL: &str = "<synthetic>";
-
-fn live_line(tool: &str, detail: Option<&str>) -> Option<LiveLine> {
-    let tool = PlainText::line(tool, TOOL_MAX_CHARS)?;
-    let room = LIVE_LINE_MAX_CHARS.saturating_sub(tool.chars() + LIVE_LINE_GAP_CHARS);
-    let detail = detail.and_then(|detail| PlainText::line(detail, room));
-    Some(LiveLine { tool, detail })
-}
 
 /// The running subagents in `folder`: those with a meta file that does not say `finished`, no end
 /// notification, and a sign of work no older than the first notification read. A missing folder

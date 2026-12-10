@@ -282,20 +282,6 @@ fn the_status_reaches_the_page_in_its_own_words() {
     );
 }
 
-/// The live line's switch holds in Rust: off, the reader keeps no detail and reads none.
-#[test]
-fn what_each_agent_is_doing_switched_off_holds_in_rust() {
-    let live_off = |on: bool| {
-        super::set_live(on);
-        super::READER
-            .lock()
-            .ok()
-            .and_then(|reader| reader.as_ref().map(|reader| reader.live_off))
-    };
-    assert_eq!(live_off(false), Some(true));
-    assert_eq!(live_off(true), Some(false));
-}
-
 #[test]
 fn a_read_switched_back_on_waits_out_the_change_gap() {
     let start = Instant::now();

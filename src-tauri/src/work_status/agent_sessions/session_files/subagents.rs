@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::super::parse::is_id;
 use super::super::plain_text::PlainText;
-use super::records::{read_record, WithoutDetail};
+use super::records::read_record;
 use super::steps::{ToolUseStep, ToolUseSteps};
 use super::tail::{read_appended, read_small, Appended, Cursor};
 use super::worktree_of;
@@ -207,7 +207,7 @@ impl Subagent {
 
     fn take(&mut self, appended: &Appended, now_ms: i64) {
         for line in appended.lines.split(|byte| *byte == b'\n') {
-            let Some(record) = read_record::<WithoutDetail>(line) else {
+            let Some(record) = read_record(line) else {
                 continue;
             };
             let Some(at_ms) = record.at_ms else {
@@ -217,7 +217,7 @@ impl Subagent {
                 self.first_record_ms = Some(at_ms);
             }
             self.last_record_ms = Some(self.last_record_ms.map_or(at_ms, |last| last.max(at_ms)));
-            for _ in &record.tool_uses {
+            for _ in 0..record.tool_uses {
                 self.tool_uses.add(at_ms, now_ms);
             }
         }

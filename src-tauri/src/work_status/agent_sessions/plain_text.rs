@@ -1,8 +1,8 @@
-//! Text from the person's own Claude Code (a session's name, a model, a subagent's type, what a
-//! tool works on) reduced to one short line of plain text. Such text can be written from the
-//! person's own conversation, so it lives only in memory and goes only to the page: its `Debug`
-//! form says how long it is and never what it says, so no log line, error or panic message built
-//! from a value that holds it can carry the text.
+//! Text from the person's own Claude Code (a session's name, a model, a subagent's type) reduced
+//! to one short line of plain text. Such text can be written from the person's own conversation,
+//! so it lives only in memory and goes only to the page: its `Debug` form says how long it is and
+//! never what it says, so no log line, error or panic message built from a value that holds it
+//! can carry the text.
 
 use serde::Serialize;
 use unicode_segmentation::UnicodeSegmentation;
@@ -75,11 +75,6 @@ impl PlainText {
         text.chars()
             .any(|c| !is_invisible(c))
             .then(|| Self(text.to_string()))
-    }
-
-    /// How many characters a person sees.
-    pub(crate) fn chars(&self) -> usize {
-        self.0.graphemes(true).count()
     }
 
     #[cfg(test)]
