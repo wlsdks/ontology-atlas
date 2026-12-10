@@ -258,9 +258,11 @@ export function OntologyMapDetailPanel({
   return (
     /*
      * `Surface` carries the exit window. The outer box carries width only; the inner box is the
-     * one scroll body, and the footer stays outside its clipping boundary.
+     * one scroll body, and the footer stays outside its clipping boundary. The outer box declares
+     * the surface because it is the one that enters and leaves.
      */
     <Surface
+      {...transientSurface("anchored")}
       open={open}
       motion="overlay"
       // A dense target shares its first paint with the camera/layout work. The
@@ -277,7 +279,6 @@ export function OntologyMapDetailPanel({
       <div
         role="group"
         aria-label={title}
-        {...transientSurface("anchored")}
         data-testid="map-detail-panel"
         data-selected-node-id={nodeId}
         data-selected-node-kind={kind}
