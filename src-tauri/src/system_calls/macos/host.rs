@@ -99,3 +99,11 @@ pub(crate) fn sysctl_number<T: SysctlNumber>(name: &std::ffi::CStr) -> Option<T>
     };
     (status == 0 && size == size_of::<T>()).then_some(value)
 }
+
+/// The 1- and 5-minute load averages, as `getloadavg` gives them; the 15-minute one is not asked.
+pub(crate) fn load_averages() -> Option<[f64; 2]> {
+    let mut averages = [0.0_f64; 2];
+    // SAFETY: the buffer holds two doubles and the call is told two, so it writes no more.
+    let filled = unsafe { libc::getloadavg(averages.as_mut_ptr(), 2) };
+    (filled == 2).then_some(averages)
+}

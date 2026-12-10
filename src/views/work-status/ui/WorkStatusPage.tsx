@@ -64,7 +64,12 @@ export function WorkStatusPage() {
   const sessionList = useAgentSessions(readyRoot, sessionListOn, namesOn);
   const read = useMemo(() => (snapshot?.status === 'ready' ? withAgentSessions(buildWorkTracks(snapshot), sessionList.rows) : null), [snapshot, sessionList.rows]);
   const tracks = useSessionIdentity(read);
-  const since = useSessionStateSince(sessionList.rows, sessionList.readAtMs, tracks);
+  const since = useSessionStateSince(
+    sessionList.rows,
+    sessionList.readAtMs,
+    tracks,
+    sessionList.status === 'read' || sessionList.status === 'noSession',
+  );
   const seenRunningAt = useRunningMemory(tracks, readAtMs);
   const plan = useMemo(() => (tracks ? planRooms(tracks, nowMs, seenRunningAt) : null), [tracks, nowMs, seenRunningAt]);
   const roomKeys = useMemo(() => (plan ? [...plan.stage, ...plan.floors.flatMap(floor => floor.rooms)].map(room => room.key) : []), [plan]);

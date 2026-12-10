@@ -1,11 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetSessionWatch, sessionWatchSnapshot, UNWATCHED_AFTER_MS } from './session-watch';
 import { SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
 
-const WAITING = { status: 'read', rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
+const WAITING = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe('useAgentSessions', () => {
@@ -15,6 +16,7 @@ describe('useAgentSessions', () => {
     native.setAgentSessionsRead.mockReset().mockResolvedValue(undefined);
     native.setSessionNamesRead.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    forgetSessionWatch();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -22,7 +24,7 @@ describe('useAgentSessions', () => {
     const { result } = renderHook(() => useAgentSessions('/repo', true));
     expect(result.current.status).toBe('pending');
     await settle(0);
-    expect(result.current).toMatchObject(WAITING);
+    expect(result.current).toMatchObject({ status: WAITING.status, rows: WAITING.rows });
     await settle(SESSIONS_ASK_MS * 3);
     expect(native.readAgentSessions).toHaveBeenCalledTimes(4);
     expect(native.setAgentSessionsRead.mock.calls).toEqual([[true]]);
@@ -69,17 +71,28 @@ describe('useAgentSessions', () => {
     expect(result.current).toMatchObject({ rows: [], status: 'pending' });
   });
 
+  it('sends back the serial it holds and keeps its object while Rust answers that nothing changed', async () => {
+    const { result } = renderHook(() => useAgentSessions('/repo', true));
+    await settle(0);
+    const held = result.current;
+    expect(native.readAgentSessions.mock.calls[0]).toEqual(['/repo', null]);
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1 });
+    await settle(SESSIONS_ASK_MS);
+    expect(native.readAgentSessions.mock.calls[1]).toEqual(['/repo', 1]);
+    expect(result.current).toBe(held);
+  });
+
   it('keeps what it had while Rust answers that a read is running', async () => {
     const { result } = renderHook(() => useAgentSessions('/repo', true));
     await settle(0);
     native.readAgentSessions.mockResolvedValue(null);
     await settle(SESSIONS_ASK_MS);
-    expect(result.current).toMatchObject(WAITING);
+    expect(result.current).toMatchObject({ status: WAITING.status, rows: WAITING.rows });
   });
 
   it('hands on no name while names are off, tells Rust, and puts the name in no call, storage or address', async () => {
     const planted = `ATLAS_PLANTED_7f3c${'x'.repeat(500)}`;
-    native.readAgentSessions.mockResolvedValue({ status: 'read', rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', name: planted }] });
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', name: planted }] });
     const { result, rerender } = renderHook(({ names }) => useAgentSessions('/repo', true, names), { initialProps: { names: true } });
     await settle(0);
     expect(result.current.rows[0].name).toBe(planted);
@@ -98,11 +111,49 @@ describe('useAgentSessions', () => {
   });
 
   it('hands on a name the next answer brings once names are on', async () => {
-    native.readAgentSessions.mockResolvedValue({ status: 'read', rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working' }] });
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working' }] });
     const { result } = renderHook(() => useAgentSessions('/repo', true));
     await settle(0);
-    native.readAgentSessions.mockResolvedValue({ status: 'read', rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1' }] });
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 2, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1' }] });
     await settle(SESSIONS_ASK_MS);
     expect(result.current.rows[0].name).toBe('feat-a-x1');
+  });
+
+  it('hands on a new tool-use step on a row whose state and name did not change', async () => {
+    const row = { worktreeId: 'feat-a', pid: 41, state: 'working', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 1 }] };
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [row] });
+    const { result } = renderHook(() => useAgentSessions('/repo', true));
+    await settle(0);
+    const stepped = { ...row, toolUses: [...row.toolUses, { atMs: 40_000, count: 2 }] };
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 2, rows: [stepped] });
+    await settle(SESSIONS_ASK_MS);
+    expect(result.current.rows[0].toolUses).toEqual(stepped.toolUses);
+  });
+
+  it('keeps the model, tool uses and subagents of a row while names are off', async () => {
+    const subagents = { status: 'read', running: [], unknown: 1 };
+    const row = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 3 }], subagents };
+    native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [row] });
+    const { result } = renderHook(() => useAgentSessions('/repo', true, false));
+    await settle(0);
+    expect(result.current.rows).toEqual([{ worktreeId: 'feat-a', pid: 41, state: 'working', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 3 }], subagents }]);
+  });
+
+  it('restarts the session watch from the first answer after a hidden span, and forgets it when switched off', async () => {
+    const { rerender } = renderHook(({ enabled }) => useAgentSessions('/repo', enabled), { initialProps: { enabled: true } });
+    await settle(0);
+    const firstWatch = sessionWatchSnapshot().watchedFromMs;
+    await settle(SESSIONS_ASK_MS * 3);
+    expect(sessionWatchSnapshot().watchedFromMs).toBe(firstWatch);
+
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    await settle(UNWATCHED_AFTER_MS * 4);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    await settle(SESSIONS_ASK_MS);
+    expect(sessionWatchSnapshot().watchedFromMs).toBeGreaterThan((firstWatch ?? 0) + UNWATCHED_AFTER_MS * 4);
+
+    const generation = sessionWatchSnapshot().generation;
+    rerender({ enabled: false });
+    expect(sessionWatchSnapshot()).toEqual({ generation: generation + 1, watchedFromMs: null });
   });
 });

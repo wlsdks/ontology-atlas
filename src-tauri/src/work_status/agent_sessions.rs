@@ -1,32 +1,38 @@
 //! Whether a Claude Code session waits for its person, works or has replied, from Claude Code's
-//! own session list (`claude agents --json`). The list is read by one fixed call on macOS, which
-//! gives the program no network; no argument, environment or transcript of any process is read,
-//! and nothing is written. Only the last list, without ids, is held, in memory, until the person
-//! switches the read off; it holds each session's name only while the person leaves names on.
+//! own session list (`claude agents --json`), and with each list what its own session files say
+//! (`session_files`). The list is read by one fixed call on macOS, which gives the program no
+//! network; no argument or environment of any process is read, and nothing is written. Only the
+//! last list and the facts read with it are held, in memory, until the person switches the read
+//! off; a session's id never leaves Rust, and its name is held only while the person leaves names
+//! on.
 
 // Only macOS runs the call, so its parse and half the statuses are unused elsewhere.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 #[cfg(target_os = "macos")]
 mod call;
-mod name;
 mod pace;
 mod parse;
+mod plain_text;
+#[cfg(target_os = "macos")]
+mod session_files;
 #[cfg(test)]
 mod tests;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
 use super::agent_processes::{AgentProcess, AgentTool};
 use super::fingerprint::common_dir;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
-use name::SessionName;
 use pace::{Pace, SeenSession};
 use parse::{ListedSession, SessionState};
+use plain_text::SessionName;
+#[cfg(target_os = "macos")]
+use session_files::{config_homes, Follower, SessionFacts, Target};
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;
@@ -42,6 +48,10 @@ pub(crate) struct SessionRow {
     /// One line of at most 60 characters; never written, logged or sent anywhere but the page.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<SessionName>,
+    /// What the session's own files said at the last read; absent until they were read.
+    #[cfg(target_os = "macos")]
+    #[serde(flatten)]
+    files: Option<SessionFacts>,
 }
 
 /// How the last read of the list went: what the status line says beside its switch.
@@ -65,9 +75,15 @@ pub(crate) enum ReadStatus {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SessionsRead {
     status: ReadStatus,
-    rows: Vec<SessionRow>,
+    /// Rises whenever what an answer says changes: the status, a row, its state or name, or what
+    /// its files say.
+    read_serial: u64,
+    /// Absent when the ask already held `read_serial`: nothing changed since.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rows: Option<Vec<SessionRow>>,
 }
 
 #[derive(Default)]
@@ -79,18 +95,28 @@ struct Reader {
     pace: Pace,
     status: ReadStatus,
     listed: Vec<ListedSession>,
+    #[cfg(target_os = "macos")]
+    follower: Follower,
+    serial: u64,
+    /// The pid and worktree of each row last answered.
+    answered: Vec<(u32, String)>,
 }
 
+/// Held through one read: the list call (killed after 5 s) and at most 1 MiB of files per joined
+/// session. An ask finding it held answers `None` at once, so no page ask waits on it; only a
+/// switch waits out the read in flight.
 static READER: Mutex<Option<Reader>> = Mutex::new(None);
 
 /// Each Claude Code session standing in one of the repository's worktrees, with what it says of
 /// itself, and how the last read went. Reads the list when `Pace` allows, else answers from the
 /// last one; `None` while another read runs or the read is switched off. A list that cannot be
-/// read leaves no rows, so rooms keep the words they had.
+/// read leaves no rows, so rooms keep the words they had. An ask holding the current serial gets
+/// no rows.
 pub(super) fn sessions_read(
     root: &Path,
     processes: &[AgentProcess],
     working_folder: &Path,
+    held_serial: Option<u64>,
 ) -> Option<SessionsRead> {
     let mut guard = READER.try_lock().ok()?;
     let reader = guard.get_or_insert_with(Reader::default);
@@ -98,33 +124,106 @@ pub(super) fn sessions_read(
         return None;
     }
     let sessions = claude_sessions(processes);
+    let worktrees = worktree_folders(root);
     if reader.pace.take_turn(Instant::now(), &sessions) {
-        (reader.status, reader.listed) = match read_list(working_folder, !reader.names_off) {
+        let (status, listed) = match read_list(working_folder, !reader.names_off) {
             Ok(listed) => (ReadStatus::Read, listed),
             Err(status) => (status, vec![]),
         };
+        reader.take(status, listed);
+        #[cfg(target_os = "macos")]
+        if reader.status == ReadStatus::Read {
+            let joined = joined(&reader.listed, &sessions, &worktrees);
+            let homes = config_homes();
+            if reader
+                .follower
+                .read(&targets(&joined), &homes, &worktrees, now_ms())
+            {
+                reader.serial += 1;
+            }
+        }
     }
     if sessions.is_empty() {
-        reader.listed.clear();
-        reader.status = status_with_no_session();
+        reader.take(status_with_no_session(), vec![]);
+        // No session is a target, so what the follower holds ages out.
+        #[cfg(target_os = "macos")]
+        reader.follower.read(&[], &[], &worktrees, now_ms());
     }
-    Some(SessionsRead {
-        status: reader.status,
-        rows: join(&reader.listed, &sessions, &worktree_folders(root)),
-    })
+    Some(reader.answer(&sessions, &worktrees, held_serial))
+}
+
+impl Reader {
+    /// Holds a read's status and list, raising the serial when either changed.
+    fn take(&mut self, status: ReadStatus, listed: Vec<ListedSession>) {
+        if status != self.status || listed != self.listed {
+            (self.status, self.listed) = (status, listed);
+            self.serial += 1;
+        }
+    }
+
+    /// The answer to an ask holding `held_serial`, with rows only when they changed since; a
+    /// session that joins or leaves raises the serial. O(listed × (sessions + worktrees)).
+    fn answer(
+        &mut self,
+        sessions: &[SeenSession],
+        worktrees: &[(PathBuf, String)],
+        held_serial: Option<u64>,
+    ) -> SessionsRead {
+        let joined = joined(&self.listed, sessions, worktrees);
+        let same_join = joined.len() == self.answered.len()
+            && joined
+                .iter()
+                .zip(&self.answered)
+                .all(|((entry, id), (pid, answered))| entry.pid == *pid && id == answered);
+        if !same_join {
+            self.answered = joined
+                .iter()
+                .map(|(entry, id)| (entry.pid, id.clone()))
+                .collect();
+            self.serial += 1;
+        }
+        SessionsRead {
+            status: self.status,
+            read_serial: self.serial,
+            rows: (held_serial != Some(self.serial)).then(|| self.rows(&joined)),
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn rows(&self, joined: &[(&ListedSession, String)]) -> Vec<SessionRow> {
+        rows(joined, &self.follower)
+    }
+
+    /// Elsewhere the list is never read, so no session joins.
+    #[cfg(not(target_os = "macos"))]
+    fn rows(&self, _: &[(&ListedSession, String)]) -> Vec<SessionRow> {
+        Vec::new()
+    }
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as i64)
 }
 
 /// Whether the person leaves the read on. Off drops the last list, waiting out a read in flight,
 /// and holds here, so an ask already on its way starts nothing. The pace is kept: switching back
-/// on reads one second after the last read at the soonest.
+/// on reads one second after the last read at the soonest. The same choice again changes nothing.
 pub(super) fn set_reading(on: bool) {
     let Ok(mut guard) = READER.lock() else {
         return;
     };
     let reader = guard.get_or_insert_with(Reader::default);
+    if reader.off == !on {
+        return;
+    }
     reader.off = !on;
     reader.listed.clear();
+    #[cfg(target_os = "macos")]
+    reader.follower.clear();
     reader.status = ReadStatus::default();
+    reader.serial += 1;
     reader.pace.expect_change();
 }
 
@@ -140,6 +239,7 @@ pub(super) fn set_names(on: bool) {
         reader.pace.expect_change();
     } else {
         forget_names(&mut reader.listed);
+        reader.serial += 1;
     }
 }
 
@@ -228,12 +328,13 @@ pub(crate) fn worktree_folders(root: &Path) -> Vec<(PathBuf, String)> {
 
 /// A listed session counts when the process read shows the same pid as Claude Code, started no
 /// later than the session did (a later start is another program that took the pid), and its
-/// folder lies in a worktree: the deepest one. O(listed × (sessions + worktrees)).
-pub(crate) fn join(
-    listed: &[ListedSession],
+/// folder lies in a worktree: the deepest one. A session under Atlas's own agent is never in
+/// `sessions`, so it never counts. O(listed × (sessions + worktrees)).
+pub(crate) fn joined<'a>(
+    listed: &'a [ListedSession],
     sessions: &[SeenSession],
     worktrees: &[(PathBuf, String)],
-) -> Vec<SessionRow> {
+) -> Vec<(&'a ListedSession, String)> {
     listed
         .iter()
         .filter_map(|entry| {
@@ -241,17 +342,51 @@ pub(crate) fn join(
             if (*process_start)? > entry.started_at_ms / 1000 + START_SLACK_SECONDS {
                 return None;
             }
-            let folder = normalize(&entry.folder.to_string_lossy());
-            let (_, worktree_id) = worktrees
-                .iter()
-                .filter(|(path, _)| folder.starts_with(path))
-                .max_by_key(|(path, _)| path.components().count())?;
-            Some(SessionRow {
-                worktree_id: worktree_id.clone(),
-                pid: entry.pid,
-                state: entry.state,
-                name: entry.name.clone(),
+            Some((entry, worktree_of(&entry.folder, worktrees)?))
+        })
+        .collect()
+}
+
+/// The deepest listed worktree `folder` lies in. O(worktrees).
+pub(crate) fn worktree_of(folder: &Path, worktrees: &[(PathBuf, String)]) -> Option<String> {
+    let folder = normalize(&folder.to_string_lossy());
+    worktrees
+        .iter()
+        .filter(|(path, _)| folder.starts_with(path))
+        .max_by_key(|(path, _)| path.components().count())
+        .map(|(_, id)| id.clone())
+}
+
+/// Whose files to read: each joined session with an id.
+#[cfg(target_os = "macos")]
+pub(crate) fn targets<'a>(joined: &'a [(&'a ListedSession, String)]) -> Vec<Target<'a>> {
+    joined
+        .iter()
+        .filter_map(|(entry, worktree_id)| {
+            Some(Target {
+                key: entry.key.as_ref()?,
+                cwd: &entry.folder,
+                worktree_id,
             })
+        })
+        .collect()
+}
+
+/// The rows of the joined sessions, each with what its files said at the last read.
+#[cfg(target_os = "macos")]
+pub(crate) fn rows(joined: &[(&ListedSession, String)], follower: &Follower) -> Vec<SessionRow> {
+    joined
+        .iter()
+        .map(|(entry, worktree_id)| SessionRow {
+            worktree_id: worktree_id.clone(),
+            pid: entry.pid,
+            state: entry.state,
+            name: entry.name.clone(),
+            files: entry
+                .key
+                .as_ref()
+                .and_then(|key| follower.facts(key))
+                .cloned(),
         })
         .collect()
 }
