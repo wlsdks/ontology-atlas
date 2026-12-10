@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::fs;
 
 #[test]
-fn the_key_never_appears_in_argv() {
+fn the_key_travels_only_in_its_header() {
     let request = verify_request(
         "anthropic",
         &Target::Vendor {
@@ -12,14 +12,15 @@ fn the_key_never_appears_in_argv() {
         },
     )
     .unwrap();
-    for arg in curl_argv() {
-        assert!(!arg.contains("sk-ant"), "argv carries the key: {arg}");
-    }
-    assert!(curl_config(&request).contains("sk-ant-secret-value"));
+    assert!(!request.url.contains("sk-ant"));
+    assert!(request
+        .headers
+        .contains(&("x-api-key".to_string(), "sk-ant-secret-value".to_string())));
 }
 
 #[test]
-fn curl_config_quotes_values_so_a_key_cannot_inject_options() {
+fn a_key_with_quotes_and_backslashes_is_sent_as_written() {
+    // No config file sits between the key and the header any more, so nothing is escaped.
     let request = verify_request(
         "openai",
         &Target::Vendor {
@@ -27,10 +28,13 @@ fn curl_config_quotes_values_so_a_key_cannot_inject_options() {
         },
     )
     .unwrap();
-    let config = curl_config(&request);
-    assert!(config.contains(r#"Bearer abc\"def\\ghi"#), "{config}");
-    // One line each, so a value cannot add an option line.
-    assert_eq!(config.lines().count(), 2);
+    assert_eq!(
+        request.headers,
+        [(
+            "authorization".to_string(),
+            "Bearer abc\"def\\ghi".to_string()
+        )]
+    );
 }
 
 #[test]
@@ -60,13 +64,12 @@ fn the_gemini_key_travels_in_a_header_never_in_the_url() {
         "the URL must not carry the key"
     );
     assert!(!request.url.contains("AIza-secret-value"));
-    for arg in curl_argv() {
-        assert!(!arg.contains("AIza"), "argv carries the key: {arg}");
-    }
-    let config = curl_config(&request);
-    assert!(
-        config.contains("x-goog-api-key: AIza-secret-value"),
-        "{config}"
+    assert_eq!(
+        request.headers,
+        [(
+            "x-goog-api-key".to_string(),
+            "AIza-secret-value".to_string()
+        )]
     );
 }
 

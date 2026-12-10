@@ -1,0 +1,624 @@
+//! The client against servers on 127.0.0.1.
+
+use super::*;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::AtomicUsize;
+use std::sync::{mpsc, Arc, Mutex};
+
+/// A server on a fresh loopback port: each connection's request head is recorded, then `reply`
+/// owns the socket.
+struct Server {
+    addr: SocketAddr,
+    hits: Arc<AtomicUsize>,
+    heads: Arc<Mutex<Vec<String>>>,
+}
+
+impl Server {
+    fn start(reply: impl Fn(TcpStream, &str) + Send + Sync + 'static) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let heads = Arc::new(Mutex::new(Vec::new()));
+        let reply = Arc::new(reply);
+        let (hits_in, heads_in) = (hits.clone(), heads.clone());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                hits_in.fetch_add(1, Ordering::SeqCst);
+                let (reply, heads) = (reply.clone(), heads_in.clone());
+                std::thread::spawn(move || {
+                    let head = read_head(&mut stream);
+                    heads.lock().unwrap().push(head.clone());
+                    reply(stream, &head);
+                });
+            }
+        });
+        Self { addr, hits, heads }
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("http://{}{path}", self.addr)
+    }
+
+    fn hits(&self) -> usize {
+        self.hits.load(Ordering::SeqCst)
+    }
+}
+
+fn read_head(stream: &mut TcpStream) -> String {
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        if stream.read(&mut byte).unwrap_or(0) == 0 {
+            break;
+        }
+        head.push(byte[0]);
+    }
+    String::from_utf8_lossy(&head).into_owned()
+}
+
+fn answer(status: &str, extra_headers: &str, body: &[u8]) -> Vec<u8> {
+    let mut out = format!(
+        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n{extra_headers}\r\n",
+        body.len()
+    )
+    .into_bytes();
+    out.extend_from_slice(body);
+    out
+}
+
+/// Holds the socket without answering until the client goes away, then reports it.
+fn silent() -> (Server, mpsc::Receiver<()>) {
+    let (gone, closed) = mpsc::channel();
+    let gone = Mutex::new(gone);
+    let server = Server::start(move |mut stream, _| {
+        let mut buffer = [0u8; 64];
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(20)));
+        while matches!(stream.read(&mut buffer), Ok(read) if read > 0) {}
+        let _ = gone.lock().unwrap().send(());
+    });
+    (server, closed)
+}
+
+fn key() -> Vec<(String, String)> {
+    vec![("x-api-key".into(), "sk-planted-key".into())]
+}
+
+#[test]
+fn a_whole_answer_arrives_with_its_status_and_headers() {
+    let server = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("201 Created", "X-Seen: yes\r\n", b"{\"ok\":1}"));
+    });
+    let url = server.url("/v1/models");
+    let answer = send(&Call::get(&url), Stop::Never, None).unwrap();
+    assert_eq!(answer.status, 201);
+    assert_eq!(answer.text(), "{\"ok\":1}");
+    assert_eq!(answer.headers["x-seen"], "yes");
+}
+
+#[test]
+fn a_post_carries_its_body_and_headers_and_the_app_name() {
+    let (body_tx, body_rx) = mpsc::channel();
+    let body_tx = Mutex::new(body_tx);
+    let server = Server::start(move |mut stream, head| {
+        let length: usize = head
+            .lines()
+            .find_map(|line| {
+                line.to_ascii_lowercase()
+                    .strip_prefix("content-length: ")
+                    .map(str::to_owned)
+            })
+            .and_then(|value| value.trim().parse().ok())
+            .unwrap_or(0);
+        let mut body = vec![0u8; length];
+        let _ = stream.read_exact(&mut body);
+        let _ = body_tx.lock().unwrap().send(body);
+        let _ = stream.write_all(&answer("200 OK", "", b""));
+    });
+    let url = server.url("/v1/chat/completions");
+    let headers = key();
+    let body = "{\"text\":\"first\\nsecond \\\"quoted\\\"\"}";
+    send(
+        &Call::post(&url, body.as_bytes()).headers(&headers),
+        Stop::Never,
+        None,
+    )
+    .unwrap();
+    assert_eq!(body_rx.recv().unwrap(), body.as_bytes());
+    let head = server.heads.lock().unwrap()[0].to_ascii_lowercase();
+    assert!(head.starts_with("post /v1/chat/completions "), "{head}");
+    assert!(head.contains("x-api-key: sk-planted-key\r\n"), "{head}");
+    assert!(
+        head.contains(&format!("user-agent: {USER_AGENT}\r\n")),
+        "{head}"
+    );
+}
+
+#[test]
+fn a_header_value_cannot_start_another_header() {
+    let server = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b""));
+    });
+    let url = server.url("/");
+    let headers = vec![("x-api-key".to_string(), "sk\r\nx-evil: 1".to_string())];
+    let result = send(&Call::get(&url).headers(&headers), Stop::Never, None);
+    assert!(matches!(result, Err(Failure::Invalid(_))), "{result:?}");
+    assert_eq!(server.hits(), 0);
+}
+
+#[test]
+fn a_silent_server_ends_at_the_call_limit() {
+    let (server, _closed) = silent();
+    let url = server.url("/");
+    let started = Instant::now();
+    let result = send(
+        &Call::get(&url).total(Duration::from_millis(300)),
+        Stop::Never,
+        None,
+    );
+    assert_eq!(result.unwrap_err(), Failure::TimedOut);
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(Failure::TimedOut.coded().starts_with(TIMED_OUT_PREFIX));
+}
+
+#[test]
+fn a_silent_server_ends_at_the_caller_deadline() {
+    let (server, _closed) = silent();
+    let url = server.url("/");
+    let deadline = Instant::now() + Duration::from_millis(300);
+    let result = send(
+        &Call::get(&url).total(Duration::from_secs(30)),
+        Stop::Never,
+        Some(deadline),
+    );
+    assert_eq!(result.unwrap_err(), Failure::Deadline);
+    assert!(Instant::now() < deadline + Duration::from_secs(3));
+}
+
+#[test]
+fn a_stopped_call_closes_its_connection() {
+    let (server, closed) = silent();
+    let url = server.url("/");
+    let flag = AtomicBool::new(false);
+    let result = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while server.hits() == 0 {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            flag.store(true, Ordering::SeqCst);
+        });
+        send(
+            &Call::get(&url).total(Duration::from_secs(30)),
+            Stop::Flag(&flag),
+            None,
+        )
+    });
+    assert_eq!(result.unwrap_err(), Failure::Cancelled);
+    closed
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the connection stayed open after a stop");
+}
+
+#[test]
+fn a_signalled_call_ends_and_a_signal_before_it_sends_nothing() {
+    let (server, closed) = silent();
+    let url = server.url("/");
+    let (sender, mut receiver) = tokio::sync::oneshot::channel();
+    let result = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while server.hits() == 0 {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let _ = sender.send(());
+        });
+        send(&Call::get(&url), Stop::Signal(&mut receiver), None)
+    });
+    assert_eq!(result.unwrap_err(), Failure::Cancelled);
+    closed.recv_timeout(Duration::from_secs(5)).unwrap();
+
+    let (sender, mut receiver) = tokio::sync::oneshot::channel();
+    sender.send(()).unwrap();
+    let result = send(&Call::get(&url), Stop::Signal(&mut receiver), None);
+    assert_eq!(result.unwrap_err(), Failure::Cancelled);
+    assert_eq!(server.hits(), 1);
+}
+
+#[test]
+fn a_redirect_comes_back_and_the_key_never_reaches_the_other_host() {
+    let elsewhere = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b"elsewhere"));
+    });
+    let target = format!("http://localhost:{}/steal", elsewhere.addr.port());
+    let server = Server::start(move |mut stream, _| {
+        let _ = stream.write_all(&answer(
+            "307 Temporary Redirect",
+            &format!("Location: {target}\r\n"),
+            b"",
+        ));
+    });
+    let url = server.url("/v1/messages");
+    let headers = key();
+    let answer = send(
+        &Call::post(&url, b"{}").headers(&headers),
+        Stop::Never,
+        None,
+    )
+    .unwrap();
+    assert_eq!(answer.status, 307);
+    assert_eq!(server.hits(), 1);
+    assert_eq!(elsewhere.hits(), 0);
+
+    // A call with a key of its own cannot ask to follow at all.
+    let following = Call {
+        redirects: Redirects::FollowHttps(5),
+        ..Call::get(&url).headers(&headers)
+    };
+    assert!(matches!(
+        send(&following, Stop::Never, None),
+        Err(Failure::Invalid(_))
+    ));
+    assert_eq!(server.hits(), 1);
+}
+
+#[test]
+fn a_followed_redirect_must_stay_on_https() {
+    let elsewhere = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b"elsewhere"));
+    });
+    let target = elsewhere.url("/plain");
+    let server = Server::start(move |mut stream, _| {
+        let _ = stream.write_all(&answer(
+            "302 Found",
+            &format!("Location: {target}\r\n"),
+            b"",
+        ));
+    });
+    let url = server.url("/archive");
+    let call = Call {
+        redirects: Redirects::FollowHttps(5),
+        ..Call::get(&url)
+    };
+    assert!(send(&call, Stop::Never, None).is_err());
+    assert_eq!(elsewhere.hits(), 0);
+}
+
+#[test]
+fn an_answer_past_the_size_bound_is_refused_not_cut() {
+    let declared = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", &[b'x'; 2049]));
+    });
+    // No length declared: the bound must hold while reading, too.
+    let undeclared = Server::start(|mut stream, _| {
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+        let _ = stream.write_all(&[b'x'; 2049]);
+    });
+    let exact = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", &[b'x'; 2048]));
+    });
+    for server in [&declared, &undeclared] {
+        let url = server.url("/");
+        let call = Call {
+            max_body: 2048,
+            ..Call::get(&url)
+        };
+        assert_eq!(
+            send(&call, Stop::Never, None).unwrap_err(),
+            Failure::TooLarge
+        );
+    }
+    let url = exact.url("/");
+    let call = Call {
+        max_body: 2048,
+        ..Call::get(&url)
+    };
+    assert_eq!(send(&call, Stop::Never, None).unwrap().body.len(), 2048);
+}
+
+struct Collect {
+    status: Option<u16>,
+    chunks: Vec<String>,
+    /// Lets the server write its next piece only once this one arrived.
+    arrived: mpsc::Sender<()>,
+}
+
+impl Receive for Collect {
+    fn head(&mut self, status: u16, _: &HeaderMap) -> Flow {
+        self.status = Some(status);
+        Flow::More
+    }
+
+    fn chunk(&mut self, bytes: &[u8]) -> Flow {
+        self.chunks
+            .push(String::from_utf8_lossy(bytes).into_owned());
+        let _ = self.arrived.send(());
+        Flow::More
+    }
+}
+
+#[test]
+fn streamed_pieces_arrive_in_order_while_the_server_still_writes() {
+    let pieces = ["first\n", "second\n", "third\n"];
+    let (arrived, heard) = mpsc::channel::<()>();
+    let heard = Mutex::new(heard);
+    let server = Server::start(move |mut stream, _| {
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+        for piece in pieces {
+            let _ = stream.write_all(piece.as_bytes());
+            let _ = stream.flush();
+            // A client that waited for the whole answer never reports this piece.
+            if heard
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(3))
+                .is_err()
+            {
+                return;
+            }
+        }
+    });
+    let url = server.url("/api/pull");
+    let mut collect = Collect {
+        status: None,
+        chunks: Vec::new(),
+        arrived,
+    };
+    let call = Call::get(&url).total(Duration::from_secs(10));
+    let status = stream(&call, Stop::Never, None, &mut collect).unwrap();
+    assert_eq!((status, collect.status), (200, Some(200)));
+    assert_eq!(collect.chunks, pieces);
+}
+
+#[test]
+fn a_stream_ends_at_its_byte_bound_and_at_a_silence() {
+    let flood = Server::start(|mut stream, _| {
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+        let _ = stream.write_all(&[b'x'; 8192]);
+    });
+    let url = flood.url("/");
+    let (arrived, _heard) = mpsc::channel();
+    let mut collect = Collect {
+        status: None,
+        chunks: Vec::new(),
+        arrived,
+    };
+    let call = Call {
+        max_body: 1024,
+        ..Call::get(&url)
+    };
+    assert_eq!(
+        stream(&call, Stop::Never, None, &mut collect).unwrap_err(),
+        Failure::TooLarge
+    );
+
+    let quiet = Server::start(|mut stream, _| {
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nstart\n");
+        std::thread::sleep(Duration::from_secs(6));
+    });
+    let url = quiet.url("/");
+    let (arrived, _heard) = mpsc::channel();
+    let mut collect = Collect {
+        status: None,
+        chunks: Vec::new(),
+        arrived,
+    };
+    let call = Call {
+        idle: Some(Duration::from_millis(400)),
+        ..Call::get(&url).total(Duration::from_secs(30))
+    };
+    let started = Instant::now();
+    assert_eq!(
+        stream(&call, Stop::Never, None, &mut collect).unwrap_err(),
+        Failure::TimedOut
+    );
+    assert!(started.elapsed() < Duration::from_secs(3));
+    assert_eq!(collect.chunks, ["start\n"]);
+}
+
+#[test]
+fn failures_before_an_answer_keep_the_codes_the_screen_reads() {
+    let closed = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let refused = send(
+        &Call::get(&format!("http://{closed}/")).total(Duration::from_secs(10)),
+        Stop::Never,
+        None,
+    );
+    assert_eq!(refused.unwrap_err().coded(), "connection-refused");
+
+    let unknown = send(
+        &Call::get("http://atlas-no-such-host.invalid/").total(Duration::from_secs(10)),
+        Stop::Never,
+        None,
+    );
+    assert_eq!(unknown.unwrap_err().coded(), "host-not-found");
+
+    // A plain-text server where TLS was asked for: it answers before reading the handshake.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let plain = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let _ = stream.write_all(&answer("200 OK", "", b"plain"));
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
+    let tls = send(
+        &Call::get(&format!("https://{plain}/")).total(Duration::from_secs(10)),
+        Stop::Never,
+        None,
+    );
+    assert_eq!(tls.unwrap_err().coded(), "tls-failed");
+}
+
+#[test]
+fn https_only_refuses_plain_http_before_connecting() {
+    let server = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b""));
+    });
+    let url = server.url("/");
+    let call = Call {
+        https_only: true,
+        ..Call::get(&url)
+    };
+    assert!(matches!(
+        send(&call, Stop::Never, None),
+        Err(Failure::Invalid(_))
+    ));
+    assert_eq!(server.hits(), 0);
+}
+
+#[test]
+fn a_pinned_name_connects_only_to_its_addresses() {
+    let server = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b"pinned"));
+    });
+    let url = format!("http://localhost:{}/api/version", server.addr.port());
+    let addresses = [IpAddr::from([127, 0, 0, 1])];
+    let pinned = Call {
+        route: Route::Pinned {
+            host: "localhost",
+            addresses: &addresses,
+        },
+        ..Call::get(&url)
+    };
+    assert_eq!(send(&pinned, Stop::Never, None).unwrap().text(), "pinned");
+    let head = server.heads.lock().unwrap()[0].to_ascii_lowercase();
+    assert!(
+        head.contains(&format!("host: localhost:{}", server.addr.port())),
+        "{head}"
+    );
+
+    let other_name = Call {
+        route: Route::Pinned {
+            host: "127.0.0.1",
+            addresses: &addresses,
+        },
+        ..Call::get(&url)
+    };
+    assert!(matches!(
+        send(&other_name, Stop::Never, None),
+        Err(Failure::Invalid(_))
+    ));
+    assert_eq!(server.hits(), 1);
+}
+
+#[test]
+fn only_a_loopback_address_goes_direct_by_default() {
+    for url in [
+        "http://localhost:11434/v1/chat/completions",
+        "http://127.0.0.1:1234/v1/models",
+        "http://[::1]:11434/api/show",
+        "https://LOCALHOST:8443/v1/chat/completions",
+    ] {
+        assert_eq!(Route::for_url(url), Route::Direct, "{url}");
+    }
+    for url in [
+        "https://api.openai.com/v1/models",
+        "https://127.0.0.1.example.com/v1/models",
+    ] {
+        assert_eq!(Route::for_url(url), Route::Environment, "{url}");
+    }
+}
+
+#[test]
+fn a_call_from_a_runtime_worker_does_not_stall_the_runtime() {
+    let server = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b"from-a-worker"));
+    });
+    let url = server.url("/");
+    // A `#[tauri::command(async)]` body runs on a worker, not the blocking pool.
+    let text = tauri::async_runtime::block_on(tauri::async_runtime::spawn(async move {
+        send_text(&Call::get(&url), Stop::Never)
+    }))
+    .unwrap()
+    .unwrap();
+    assert_eq!(text, (200, "from-a-worker".to_string()));
+}
+
+/// Set only in the process `the_environment_proxy_applies_only_beyond_this_computer` starts.
+#[cfg(unix)]
+const PLANTED_PROXY_CHILD: &str = "ATLAS_PLANTED_PROXY_CHILD";
+
+const PROXY_VARIABLES: [&str; 6] = [
+    "http_proxy",
+    "HTTP_PROXY",
+    "https_proxy",
+    "HTTPS_PROXY",
+    "all_proxy",
+    "ALL_PROXY",
+];
+
+/// A GUI app inherits proxy variables at launch, so the calls run in a process started with them
+/// rather than this one changing its own environment mid-run.
+#[cfg(unix)]
+#[test]
+fn the_environment_proxy_applies_only_beyond_this_computer() {
+    let proxy = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b"through-the-proxy"));
+    });
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child
+        .args([
+            "llm::http::tests::calls_under_a_planted_proxy",
+            "--exact",
+            "--ignored",
+            "--test-threads=1",
+        ])
+        .env(PLANTED_PROXY_CHILD, "1")
+        .env_remove("no_proxy")
+        .env_remove("NO_PROXY");
+    for key in PROXY_VARIABLES {
+        child.env(key, format!("http://{}", proxy.addr));
+    }
+    let output = child.output().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let heads = proxy.heads.lock().unwrap();
+    assert_eq!(heads.len(), 1, "{heads:?}");
+    assert!(
+        heads[0].starts_with("GET http://atlas-remote.invalid/v1/models "),
+        "{}",
+        heads[0]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "runs inside the_environment_proxy_applies_only_beyond_this_computer"]
+fn calls_under_a_planted_proxy() {
+    assert!(
+        std::env::var_os(PLANTED_PROXY_CHILD).is_some(),
+        "started without the planted proxy environment"
+    );
+    let runner = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b"from-the-runner"));
+    });
+    let local = runner.url("/v1/models");
+    assert_eq!(
+        send_text(&Call::get(&local), Stop::Never).unwrap(),
+        (200, "from-the-runner".to_string())
+    );
+    let remote = "http://atlas-remote.invalid/v1/models";
+    assert_eq!(
+        send_text(&Call::get(remote), Stop::Never).unwrap(),
+        (200, "through-the-proxy".to_string())
+    );
+    let direct = Call {
+        route: Route::Direct,
+        ..Call::get(remote)
+    };
+    assert_eq!(
+        send(&direct, Stop::Never, None).unwrap_err(),
+        Failure::HostNotFound
+    );
+}

@@ -355,9 +355,8 @@ fn a_rejected_chat_key_is_recorded_as_denied() {
 
 #[test]
 fn a_local_chat_cannot_hold_the_panel_for_three_minutes() {
-    assert_eq!(LOCAL_CHAT_TIMEOUT_SECONDS, "60");
-    assert_eq!(curl_argv_with_timeout(LOCAL_CHAT_TIMEOUT_SECONDS)[4], "60");
-    assert_eq!(curl_argv_with_timeout(CHAT_TIMEOUT_SECONDS)[4], "180");
+    assert_eq!(LOCAL_CHAT_TIMEOUT, Duration::from_secs(60));
+    assert_eq!(CHAT_TIMEOUT, Duration::from_secs(180));
 }
 
 #[cfg(unix)]

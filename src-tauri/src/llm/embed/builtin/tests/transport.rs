@@ -1,8 +1,9 @@
-//! The curl transport against a server on 127.0.0.1.
+//! The download transport against a server on 127.0.0.1.
 
-use super::super::fetch::{self, parse_head, ContentRange, CurlFetch, Fetch, Head, Sink};
+use super::super::fetch::{self, head_of, ContentRange, Fetch, Head, HttpFetch, Sink};
 use super::fake::bytes;
 use super::*;
+use reqwest::header::{HeaderMap, HeaderValue};
 use std::io::Write as _;
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;
@@ -53,8 +54,8 @@ fn header_names(head: &str) -> Vec<String> {
     names
 }
 
-const LOCAL_HTTP: CurlFetch = CurlFetch {
-    protocols: "=http",
+const LOCAL_HTTP: HttpFetch = HttpFetch {
+    https_only: false,
     connect_timeout: Duration::from_secs(2),
     idle: Duration::from_secs(2),
     proxy_named: || false,
@@ -92,39 +93,29 @@ fn following() -> Collect {
 }
 
 #[test]
-fn the_shipped_transport_asks_https_only_and_sends_nothing_else() {
-    let config = fetch::HTTPS_ONLY.config("https://huggingface.co/x\"\nurl = \"https://evil", 7);
-    let lines: Vec<&str> = config.lines().collect();
-    assert_eq!(
-        lines.get(1..).unwrap(),
-        [
-            "header = \"Range: bytes=7-\"",
-            "header = \"User-Agent:\"",
-            "header = \"Accept:\"",
-            "noproxy = \"*\"",
-            "proto = \"=https\"",
-            "globoff",
-            "connect-timeout = 20",
-            "speed-limit = 1",
-            "speed-time = 60",
-        ]
-    );
-    assert_eq!(
-        lines.iter().filter(|line| line.starts_with("url")).count(),
-        1
-    );
-    assert!(!fetch::HTTPS_ONLY
-        .config("https://huggingface.co/x", 0)
-        .contains("Range"));
+fn the_shipped_transport_is_https_only_with_its_limits() {
+    const { assert!(fetch::HTTPS_ONLY.https_only) };
+    assert_eq!(fetch::HTTPS_ONLY.connect_timeout, Duration::from_secs(20));
+    assert_eq!(fetch::HTTPS_ONLY.idle, Duration::from_secs(60));
+}
+
+fn headers(pairs: &[(&'static str, &str)]) -> HeaderMap {
+    let mut map = HeaderMap::new();
+    for (name, value) in pairs {
+        map.append(*name, HeaderValue::from_str(value).unwrap());
+    }
+    map
 }
 
 #[test]
-fn response_heads_parse_from_http1_and_http2() {
-    let head = parse_head(&[
-        "HTTP/2 206".to_string(),
-        "content-range: bytes 400-999/1000".to_string(),
-        "Content-Length: 600".to_string(),
-    ])
+fn response_heads_are_read_and_an_oversized_one_is_refused() {
+    let head = head_of(
+        206,
+        &headers(&[
+            ("content-range", "bytes 400-999/1000"),
+            ("content-length", "600"),
+        ]),
+    )
     .unwrap();
     assert_eq!(head.status, 206);
     assert_eq!(head.content_length, Some(600));
@@ -136,20 +127,24 @@ fn response_heads_parse_from_http1_and_http2() {
             total: 1_000
         })
     );
-    let head = parse_head(&[
-        "HTTP/1.1 302 Found".to_string(),
-        "Location: https://cdn-lfs.hf.co/a?b=c:d".to_string(),
-    ])
+    let head = head_of(
+        302,
+        &headers(&[("location", "https://cdn-lfs.hf.co/a?b=c:d")]),
+    )
     .unwrap();
     assert_eq!(
         head.location.as_deref(),
         Some("https://cdn-lfs.hf.co/a?b=c:d")
     );
-    assert!(parse_head(&["garbage".to_string()]).is_err());
+    let big = "x".repeat(70 * 1024);
+    assert_eq!(
+        head_of(200, &headers(&[("x-padding", &big)])),
+        Err(EmbedError::ResponseTooLarge)
+    );
 }
 
 #[test]
-fn curl_asks_for_the_rest_of_a_file_with_host_and_range_only() {
+fn the_rest_of_a_file_is_asked_for_with_host_and_range_only() {
     let data = bytes(300_000, 3);
     let served = data.clone();
     let server = stub(move |head| {
@@ -183,13 +178,18 @@ fn curl_asks_for_the_rest_of_a_file_with_host_and_range_only() {
 
     LOCAL_HTTP.get(&url, 0, &never(), &mut following()).unwrap();
     let heads = server.heads.lock().unwrap();
-    assert!(heads[0].contains("Range: bytes=1000-"), "{}", heads[0]);
-    assert_eq!(header_names(&heads[0]), ["host", "range"]);
-    assert_eq!(header_names(&heads[1]), ["host"]);
+    assert!(
+        heads[0].to_ascii_lowercase().contains("range: bytes=1000-"),
+        "{}",
+        heads[0]
+    );
+    // No User-Agent; `Accept: */*` is the client's own and names nothing.
+    assert_eq!(header_names(&heads[0]), ["accept", "host", "range"]);
+    assert_eq!(header_names(&heads[1]), ["accept", "host"]);
 }
 
 #[test]
-fn curl_hands_back_a_redirect_without_following_it() {
+fn a_redirect_is_handed_back_without_being_followed() {
     let server = stub(|_| {
         b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:9/next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             .to_vec()
@@ -239,7 +239,7 @@ fn the_shipped_transport_refuses_plain_http_before_connecting() {
     let result = fetch::HTTPS_ONLY.get(&format!("http://{addr}/file"), 0, &never(), &mut sink);
     assert!(result.is_err());
     assert!(sink.head.is_none());
-    // curl has exited, so a connection it made would already be queued.
+    // The call has returned, so a connection it made would already be queued.
     listener.set_nonblocking(true).unwrap();
     assert!(matches!(
         listener.accept(),
@@ -267,7 +267,7 @@ fn stalling() -> (std::net::SocketAddr, mpsc::Receiver<()>) {
 }
 
 #[test]
-fn stop_kills_curl_mid_body() {
+fn a_stop_closes_the_connection_mid_body() {
     let (addr, closed) = stalling();
     let stop = Arc::new(AtomicBool::new(false));
     let mut sink = Collect {
@@ -279,13 +279,13 @@ fn stop_kills_curl_mid_body() {
     assert!(matches!(result, Err(EmbedError::Cancelled)), "{result:?}");
     closed
         .recv_timeout(Duration::from_secs(5))
-        .expect("curl kept the connection open after a stop");
+        .expect("the connection stayed open after a stop");
 }
 
 #[test]
 fn a_transfer_that_stalls_times_out() {
     let (addr, _closed) = stalling();
-    let quick = CurlFetch {
+    let quick = HttpFetch {
         idle: Duration::from_secs(1),
         ..LOCAL_HTTP
     };
@@ -305,9 +305,9 @@ fn a_refused_connection_is_a_failed_download_unless_a_proxy_is_named() {
         .local_addr()
         .unwrap();
     let url = format!("http://{addr}/file");
-    // Windows retries a refused connect for about two seconds before curl hears of it, which
-    // `LOCAL_HTTP`'s two-second connect limit would report as a timeout instead.
-    let patient = CurlFetch {
+    // Windows retries a refused connect for about two seconds before the client hears of it,
+    // which `LOCAL_HTTP`'s two-second connect limit would report as a timeout instead.
+    let patient = HttpFetch {
         connect_timeout: Duration::from_secs(20),
         ..LOCAL_HTTP
     };
@@ -316,7 +316,7 @@ fn a_refused_connection_is_a_failed_download_unless_a_proxy_is_named() {
         matches!(&offline, Err(EmbedError::Request(detail)) if detail == "connect-failed"),
         "{offline:?}"
     );
-    let behind_a_proxy = CurlFetch {
+    let behind_a_proxy = HttpFetch {
         proxy_named: || true,
         ..patient
     };

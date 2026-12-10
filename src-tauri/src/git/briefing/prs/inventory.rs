@@ -6,7 +6,7 @@ use std::time::Instant;
 mod transport;
 use transport::{fetch, identity_until, next_page, page_path, repositories_until, Page, PageError};
 #[cfg(test)]
-use transport::{parse_response, public_curl};
+use transport::{parse_response, public_call};
 
 const PAGE_SIZES: [usize; 5] = [20, 10, 5, 2, 1];
 
@@ -27,7 +27,6 @@ const OMISSION_LIMIT: usize = 400;
 const SCAN_LIMIT: usize = 32;
 const LINK_BYTES: usize = 8192;
 const ACTION_SECONDS: u64 = 60;
-const LIST_TRAILER: &str = "%{stderr}\nATLAS_LINK\t%header{link}";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

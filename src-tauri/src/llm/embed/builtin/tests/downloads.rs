@@ -369,7 +369,7 @@ fn only_https_on_hugging_face_hosts_passes_the_redirect_check() {
         "https://cas-bridge.xethub.hf.co/xet-bridge-us/abc",
         "https://cdn-lfs-us-1.huggingface.co/x",
         "/api/resolve-cache/models/BAAI/bge-m3/x/tokenizer.json",
-        // Allowed here; `globoff` keeps curl from expanding it into many requests.
+        // Allowed here; the client sends it as one request, never a range of them.
         "https://cdn-lfs.hf.co/x?part=[1-9999999]",
     ] {
         assert!(checked_url(allowed, Some(&base)).is_ok(), "{allowed}");
