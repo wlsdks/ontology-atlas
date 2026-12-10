@@ -28,12 +28,14 @@ use serde_json::{json, Value};
 
 /// Crates that may name the standard library's disk and process items: the two this rule
 /// protects, the app's index crate, which carries its own confinement
-/// (`vault-index/src/confine.rs`), and the undo store, which reads the vault and writes only its
-/// own folder in the app's data.
-const OWNERS: [&str; 4] = [
+/// (`vault-index/src/confine.rs`), the undo store, which reads the vault and writes only its
+/// own folder in the app's data, and the `site-data` program, which reads only its standard input
+/// and the font file its caller names, and which only the site build and the tests run.
+const OWNERS: [&str; 5] = [
     "agent-undo",
     "confined-files",
     "hardened-git",
+    "site-data",
     "vault-index",
 ];
 
