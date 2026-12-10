@@ -49,7 +49,7 @@ delay is a sum of `--motion-*` steps and `STAGGER`; every curve is
 `springEasing()`. The arrival waits out the pane's `--motion-base` crossfade.
 It plays once per mount: hovering or focusing the action moves nothing, so the
 plate is still at the moment of deciding. Reduced motion
-shows the rest frame with one `--motion-base` fade. Nothing loops.
+shows the rest frame from its first frame, with no animation at all. Nothing loops.
 
 ## Rules for a specimen
 

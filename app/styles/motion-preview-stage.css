@@ -181,7 +181,7 @@
     }
   }
 
-  /* Reduce Motion: the rest frame, faded in once. */
+  /* A folder line that arrives after the plate fades in; under Reduce Motion it is never applied. */
   .preview-stage-rest-in {
     animation: panelCrossfadeIn var(--motion-base) var(--motion-ease) both;
   }
@@ -361,8 +361,9 @@
   }
 
   /*
-   * Reduced motion: no head, no sorting, dropping or drawing. The specimen shows its rest frame and
-   * fades in once over `--motion-base`; a part that still carries a run's class does the same.
+   * Reduced motion: no head, no sorting, dropping or drawing. The stage applies none of these
+   * classes then and shows its rest frame at once; a part that still carried one would only fade
+   * over `--motion-base`.
    */
   @media (prefers-reduced-motion: reduce) {
     .preview-stage-rest-in {

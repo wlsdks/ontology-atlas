@@ -100,7 +100,8 @@ describe('PreviewStage', () => {
     renderStage('harness');
     const stage = screen.getByTestId('preview-stage');
     expect(stage.dataset.resting).toBe('true');
-    expect(stage.querySelector('.preview-stage-rest-in')).toBeTruthy();
+    const animated = ['rest-in', 'draw', 'fade', 'write', 'lift-out', 'carry', 'bar-out', 'head', 'head-out', 'drop', 'trace', 'settle', 'wipe'];
+    expect(stage.querySelector(animated.map(part => `.preview-stage-${part}`).join(', '))).toBeNull();
     const counts = [...stage.querySelectorAll('[data-lane-count]')].map(node => node.textContent);
     expect(counts).toEqual(['4', '2', '3']);
   });
