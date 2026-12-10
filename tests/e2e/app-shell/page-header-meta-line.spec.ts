@@ -37,7 +37,8 @@ const headerFacts = (page: Page) =>
       (element) => element.getClientRects().length > 0 && element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX !== 'visible',
     );
     return {
-      inBar: bar.contains(meta),
+      // The meta is one element in both places: on the row it stands inside the bar's box.
+      inBar: metaBox.bottom <= bar.getBoundingClientRect().bottom,
       metaTop: metaBox.top,
       metaRight: metaBox.right,
       barBottom: bar.getBoundingClientRect().bottom,
@@ -69,4 +70,40 @@ test('a short meta stays on the bar row', async ({ page }) => {
   await openWorkStatus(page, [main], {}, { width: 1512, height: 900, locale: 'ko' });
   await expect(page.locator('[data-page-header-meta]')).toContainText('repo', { timeout: 60_000 });
   expect((await headerFacts(page)).inBar).toBe(true);
+});
+
+test('a meta that moves between the row and the line under it keeps focus and an open hint', async ({ page }) => {
+  await lengthenRepository(page);
+  await openWorkStatus(page, [main], {}, { width: 1512, height: 800, locale: 'ko' });
+  await expect(page.locator('[data-page-header-meta]')).toContainText(LONG_REPOSITORY, { timeout: 60_000 });
+  await expect.poll(async () => (await headerFacts(page)).inBar, { message: 'at 1512 the long meta stands on the row' }).toBe(true);
+
+  // A window resize closes the reads panel by design; the button itself must keep focus.
+  const reads = page.getByTestId('work-status-reads-open');
+  await reads.focus();
+  // Every frame of the move as it is painted: an observer made after the bar's sees each layout once
+  // the bar has answered it, and the row never overflows, since the move renders before paint.
+  await page.evaluate(() => {
+    const overflows: number[] = [];
+    (window as unknown as { __rowOverflow: number[] }).__rowOverflow = overflows;
+    const row = document.querySelector<HTMLElement>('[data-page-header-row]')!;
+    new ResizeObserver(() => overflows.push(row.scrollWidth - row.clientWidth)).observe(row);
+  });
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect.poll(async () => (await headerFacts(page)).inBar, { message: 'at 1100 the meta moves under the bar' }).toBe(false);
+  const overflows = await page.evaluate(() => (window as unknown as { __rowOverflow: number[] }).__rowOverflow);
+  expect(Math.max(...overflows), 'no painted frame shows the row overflowing').toBeLessThanOrEqual(0);
+  const focusInMeta = () => page.evaluate(() => Boolean(document.activeElement?.closest('[data-page-header-meta]')));
+  expect(await focusInMeta(), 'focus stays on the reads button as the meta moves').toBe(true);
+  await expect(reads).toBeFocused();
+
+  // An InfoHint opens on focus: moving back onto the row keeps it focused, so it stays open.
+  const hint = page.locator('[data-page-header-meta] [aria-describedby]').last();
+  await hint.focus();
+  const tooltip = page.locator(`[id="${await hint.getAttribute('aria-describedby')}"]`);
+  await expect(tooltip).toBeVisible();
+  await page.setViewportSize({ width: 1512, height: 800 });
+  await expect.poll(async () => (await headerFacts(page)).inBar, { message: 'back at 1512 the meta returns to the row' }).toBe(true);
+  await expect(hint, 'the hint keeps focus').toBeFocused();
+  await expect(tooltip, 'the hint stays open').toBeVisible();
 });

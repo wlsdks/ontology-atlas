@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 
 import { cn } from '@/shared/lib/cn';
 
@@ -63,12 +64,8 @@ export function PageHeaderBar({
   const crumb = useFolderCrumb('bar');
   const rowRef = useRef<HTMLDivElement>(null);
   const metaRef = useRef<HTMLDivElement>(null);
-  const below = useMetaBelow(rowRef, metaRef, Boolean(meta));
-  const metaBox = (className: string) => (
-    <div ref={metaRef} data-page-header-meta="" className={cn('motion-swap-in flex items-baseline', className)}>
-      {meta}
-    </div>
-  );
+  const place = useMetaPlace(rowRef, metaRef, Boolean(meta));
+  // One element in both places, so a move keeps focus, an open popover and the arrival fade's end.
   return (
     <>
       <TitleBarFrame className={className}>
@@ -81,7 +78,21 @@ export function PageHeaderBar({
               </>
             ) : null}
             <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap', tabs && 'max-sm:sr-only', titleClassName)}>{title}</Title>
-            {meta && !below ? metaBox('ml-1 shrink-0') : null}
+            {meta ? (
+              <div
+                ref={metaRef}
+                data-page-header-meta=""
+                data-page-header-meta-place={place.below ? 'below' : 'row'}
+                className={cn(
+                  'motion-swap-in flex items-baseline',
+                  // Under the bar it hangs from the bar's lower edge on the frame's gutter; the space
+                  // after the bar holds its height in the page's flow.
+                  place.below ? cn('absolute inset-x-0 top-full mt-px min-w-0 bg-[color:var(--color-canvas)] py-2', PAGE_HEADER_FRAMES[frame]) : 'ml-1 shrink-0',
+                )}
+              >
+                {meta}
+              </div>
+            ) : null}
           </div>
           {tabs ? (
             <div data-testid={tabsTestId} className="min-w-0">
@@ -95,11 +106,7 @@ export function PageHeaderBar({
           {actions ? <div className={cn('ml-auto flex items-center gap-2', tabs ? 'shrink-0' : 'min-w-0')}>{actions}</div> : null}
         </div>
       </TitleBarFrame>
-      {meta && below ? (
-        <div data-page-header-meta-line="" className={cn('flex shrink-0 items-baseline py-2', PAGE_HEADER_FRAMES[frame])}>
-          {metaBox('min-w-0 max-w-full')}
-        </div>
-      ) : null}
+      {place.below ? <div aria-hidden data-page-header-meta-space="" className="shrink-0" style={{ height: place.height }} /> : null}
     </>
   );
 }
@@ -140,8 +147,29 @@ function FolderCrumbSeat({ crumb }: { crumb: ReactNode }) {
 const META_MARGIN_PX = 4;
 
 /**
- * Whether the meta belongs under the bar, or `null` before the row and meta are laid out. The meta's
- * box is its natural width (a help popover it holds hidden would swell its scroll width); the
+ * The meta's natural width: the span of its own children, so the full-width line it stands on under
+ * the bar, or a popover it holds (hidden, or open past its box), does not count.
+ */
+function metaNaturalWidth(meta: HTMLElement): number {
+  let left = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  const range = document.createRange();
+  for (const node of meta.childNodes) {
+    let box: DOMRect | null = null;
+    if (node instanceof Element) box = node.getBoundingClientRect();
+    else if (node instanceof Text && node.data.trim() && typeof range.getBoundingClientRect === 'function') {
+      range.selectNodeContents(node);
+      box = range.getBoundingClientRect();
+    }
+    if (!box || box.width === 0) continue;
+    left = Math.min(left, box.left);
+    right = Math.max(right, box.right);
+  }
+  return right > left ? right - left : 0;
+}
+
+/**
+ * Whether the meta belongs under the bar, or `null` before the row and meta are laid out. The
  * actions may already give way inside the row, so theirs is the larger of box and content.
  */
 function metaGoesBelow(row: HTMLElement | null, meta: HTMLElement | null): boolean | null {
@@ -153,7 +181,7 @@ function metaGoesBelow(row: HTMLElement | null, meta: HTMLElement | null): boole
   return !metaFitsInline({
     titleEnd: title.getBoundingClientRect().right - row.getBoundingClientRect().left,
     metaLead: (Number.parseFloat(getComputedStyle(crumbs).columnGap) || 0) + META_MARGIN_PX,
-    metaWidth: meta.getBoundingClientRect().width,
+    metaWidth: metaNaturalWidth(meta),
     rowGap: Number.parseFloat(rowStyle.columnGap) || 0,
     others: [...row.children].filter((child) => child !== crumbs).map((child) => Math.max(child.getBoundingClientRect().width, child.scrollWidth)),
     paddingRight: Number.parseFloat(rowStyle.paddingRight) || 0,
@@ -161,33 +189,54 @@ function metaGoesBelow(row: HTMLElement | null, meta: HTMLElement | null): boole
   });
 }
 
+/** Where the meta stands: on the row, or under the bar and this tall. */
+interface MetaPlace {
+  below: boolean;
+  height: number;
+}
+
+const ON_ROW: MetaPlace = { below: false, height: 0 };
+
+function measureMetaPlace(row: HTMLElement | null, meta: HTMLElement | null): MetaPlace | null {
+  const below = metaGoesBelow(row, meta);
+  if (below === null || !row || !meta) return null;
+  if (!below) return ON_ROW;
+  return { below, height: meta.getBoundingClientRect().height };
+}
+
+function settleMetaPlace(
+  rowRef: RefObject<HTMLDivElement | null>,
+  metaRef: RefObject<HTMLDivElement | null>,
+  setPlace: (update: (current: MetaPlace) => MetaPlace) => void,
+) {
+  const next = measureMetaPlace(rowRef.current, metaRef.current);
+  if (next) setPlace((current) => (samePlace(current, next) ? current : next));
+}
+
+const samePlace = (a: MetaPlace, b: MetaPlace) => a.below === b.below && Math.abs(a.height - b.height) < 0.5;
+
 /**
- * Whether the meta stands under the bar: measured before paint, after every render (a count or an
- * action may arrive), and whenever the row, a child of it or the meta changes size. Without layout
- * (a test's document) it stays on the row.
+ * Where the meta stands: measured before paint, after every render (a count or an action may
+ * arrive), and whenever the row, a child of it or the meta changes size, rendered at once from the
+ * observer too, so no frame shows the row overflowing. Without layout (a test's document) it stays
+ * on the row.
  */
-function useMetaBelow(rowRef: RefObject<HTMLDivElement | null>, metaRef: RefObject<HTMLDivElement | null>, hasMeta: boolean): boolean {
-  const [below, setBelow] = useState(false);
+function useMetaPlace(rowRef: RefObject<HTMLDivElement | null>, metaRef: RefObject<HTMLDivElement | null>, hasMeta: boolean): MetaPlace {
+  const [place, setPlace] = useState<MetaPlace>(ON_ROW);
   const measurable = hasMeta && typeof ResizeObserver !== 'undefined';
   // After every render, settling at once: the answer does not depend on where the meta stands.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (!measurable) return;
-    const next = metaGoesBelow(rowRef.current, metaRef.current);
-    if (next !== null) setBelow(next);
+    if (measurable) settleMetaPlace(rowRef, metaRef, setPlace);
   });
   useLayoutEffect(() => {
     const row = rowRef.current;
     if (!measurable || !row) return;
-    const observer = new ResizeObserver(() => {
-      const next = metaGoesBelow(rowRef.current, metaRef.current);
-      if (next !== null) setBelow(next);
-    });
+    const observer = new ResizeObserver(() => flushSync(() => settleMetaPlace(rowRef, metaRef, setPlace)));
     observer.observe(row);
     for (const child of row.children) observer.observe(child);
-    // The meta is a new element each time it moves, so the subscription follows `below`.
     if (metaRef.current) observer.observe(metaRef.current);
     return () => observer.disconnect();
-  }, [rowRef, metaRef, measurable, below]);
-  return hasMeta && below;
+  }, [rowRef, metaRef, measurable]);
+  return hasMeta ? place : ON_ROW;
 }
