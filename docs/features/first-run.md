@@ -55,7 +55,7 @@ turns across the 24 largest domains first, so each island draws some, 300
 relations and each domain's total. The writer keeps it under 4 KB, shortening
 names, then dropping relations, when titles run long. It is dropped when the folder leaves the list. A record
 from before it shows the legend's kinds, a dimmed placeholder and a note that
-the map shows after one more opening, never an error. Such a record names no last-map date. While the
+the map shows after one more opening, never an error. While the door waits, listed folders without a picture are read in the background, one at a time, frontmatter only, and only folders the app already holds a grant for (at most 2,000 documents or 8 MB each; a larger one keeps its placeholder), so each row's map appears without an opening. A re-pick whose read is cut short keeps the last picture. Such a record names no last-map date. While the
 list is still checking which folders open, or when every known folder is gone,
 the stage is a bare plate, never the first-run example. The picture follows the
 folder while it is open: a rename or move rewrites it when it changes.
