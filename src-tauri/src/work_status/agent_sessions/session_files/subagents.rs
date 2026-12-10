@@ -14,7 +14,7 @@ use super::super::parse::is_id;
 use super::super::plain_text::PlainText;
 use super::records::read_record;
 use super::steps::{ToolUseStep, ToolUseSteps};
-use super::tail::{read_appended, read_small, Appended, Cursor};
+use super::tail::{read_small, read_within, Appended, Cursor};
 use super::worktree_of;
 
 const META_MAX_BYTES: u64 = 64 * 1024;
@@ -105,6 +105,8 @@ pub(crate) struct Subagent {
     /// `newest_sign_ms` as of the last read.
     last_seen_ms: Option<i64>,
     tool_uses: ToolUseSteps,
+    /// The first read that found it no longer among those followed.
+    pub(crate) left_at_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -167,13 +169,34 @@ impl Subagent {
     }
 
     /// Reads the meta file again when it changed, and the records appended to its own file
-    /// unless the meta is unknown or says it finished.
+    /// within `budget` unless the meta is unknown or says it finished.
     pub(crate) fn read(
         &mut self,
         folder: &Path,
         id: &str,
         worktrees: &[(PathBuf, String)],
         now_ms: i64,
+        budget: &mut u64,
+    ) -> MetaSays {
+        let says = self.read_meta(folder, id, worktrees);
+        if says != MetaSays::Running {
+            return says;
+        }
+        if let Some(appended) =
+            read_within(&transcript_path(folder, id), &mut self.transcript, budget)
+        {
+            self.take(&appended, now_ms);
+        }
+        self.last_seen_ms = self.newest_sign_ms(folder, id);
+        MetaSays::Running
+    }
+
+    /// What its meta file says, read again only when it changed.
+    pub(crate) fn read_meta(
+        &mut self,
+        folder: &Path,
+        id: &str,
+        worktrees: &[(PathBuf, String)],
     ) -> MetaSays {
         let meta = meta_path(folder, id);
         let stamp = std::fs::symlink_metadata(&meta)
@@ -198,10 +221,6 @@ impl Subagent {
         if self.finished {
             return MetaSays::Finished;
         }
-        if let Some(appended) = read_appended(&transcript_path(folder, id), &mut self.transcript) {
-            self.take(&appended, now_ms);
-        }
-        self.last_seen_ms = self.newest_sign_ms(folder, id);
         MetaSays::Running
     }
 

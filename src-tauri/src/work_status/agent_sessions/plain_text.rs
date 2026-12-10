@@ -12,10 +12,7 @@ use unicode_segmentation::UnicodeSegmentation;
 pub(crate) const NAME_MAX_CHARS: usize = 60;
 /// The most code points a line keeps per character it may show, so one character built of
 /// thousands of combining marks cannot make a long string of one short line.
-const CODE_POINTS_PER_CHAR: usize = 4;
-/// The most code points a name keeps.
-#[cfg(test)]
-pub(crate) const NAME_MAX_CODE_POINTS: usize = NAME_MAX_CHARS * CODE_POINTS_PER_CHAR;
+pub(crate) const CODE_POINTS_PER_CHAR: usize = 4;
 /// A model's name longer than this is not a model's name, so none is shown.
 pub(crate) const MODEL_MAX_CHARS: usize = 40;
 

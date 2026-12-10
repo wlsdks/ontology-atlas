@@ -60,10 +60,7 @@ fn profile_reads_stop_at_the_bound() {
     for index in 0..MAX_TERMINAL_PROFILES + 4 {
         std::fs::create_dir_all(root.join(format!("p{index:02}")).join("home")).expect("profile");
     }
-    assert_eq!(
-        terminal_profile_homes(&home).len(),
-        MAX_TERMINAL_PROFILES
-    );
+    assert_eq!(terminal_profile_homes(&home).len(), MAX_TERMINAL_PROFILES);
     let _ = std::fs::remove_dir_all(&home);
 }
 

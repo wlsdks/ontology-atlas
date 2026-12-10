@@ -1,7 +1,8 @@
 //! The onward read of each listed session's own files, with each list read: from its `.jsonl`,
-//! its model and its tool uses per 20 s; from its `subagents/` folder, the subagents still running. Only sessions joined to
-//! a listed worktree are read, so a session under Atlas's own agent (whose program the process read
-//! never credits) has no file opened. A session's id and every path stay in Rust.
+//! its model and its tool uses per 20 s; from its `subagents/` folder, the subagents still
+//! running. Only sessions joined to a listed worktree are read, so a session under Atlas's own
+//! agent (whose program the process read never credits) has no file opened. A session's id and
+//! every path stay in Rust.
 
 mod homes;
 mod records;
@@ -22,10 +23,10 @@ use super::worktree_of;
 use records::{read_record, Record};
 use steps::ToolUseSteps;
 use subagents::{in_order, listed_ids, MetaSays, Subagent, SubagentRun};
-use tail::{read_appended, Cursor};
+use tail::{read_within, Cursor};
 
 pub(crate) use homes::config_homes;
-pub(crate) use steps::ToolUseStep;
+use steps::ToolUseStep;
 
 /// Subagent ids a session's notifications ended, kept so each is never read again.
 const ENDED_CAP: usize = 4096;
@@ -33,6 +34,23 @@ const ENDED_CAP: usize = 4096;
 const SUBAGENT_LISTING_CAP: usize = 4096;
 /// Subagents of one session read on, the most recently active first.
 const SUBAGENTS_FOLLOWED: usize = 64;
+/// The most transcript bytes one session's read takes, its own file first and then its
+/// subagents', the most recently active first. Meta files, at most 64 KiB each, are read only
+/// when they change.
+const SESSION_READ_CAP_BYTES: u64 = 1024 * 1024;
+/// How long a session or subagent that left the targets keeps its cursor and counts, so a return
+/// reads only the bytes appended since.
+const KEPT_AFTER_LEAVING_MS: i64 = 60 * 60 * 1000;
+
+/// Whether a followed session or subagent is kept: always while it is a target, else for
+/// `KEPT_AFTER_LEAVING_MS` after the first read that found it gone.
+fn still_kept(left_at_ms: &mut Option<i64>, is_target: bool, now_ms: i64) -> bool {
+    if is_target {
+        *left_at_ms = None;
+        return true;
+    }
+    now_ms - *left_at_ms.get_or_insert(now_ms) < KEPT_AFTER_LEAVING_MS
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,9 +69,14 @@ pub(crate) struct SubagentsRead {
 }
 
 /// What a row shows of its session's files.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SessionFacts {
+    /// The model of the session's latest assistant record, at most 40 characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) model: Option<PlainText>,
+    /// Tool uses per 20 s in the last hour, oldest first; only steps that had one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) tool_uses: Vec<ToolUseStep>,
     pub(crate) subagents: SubagentsRead,
 }
@@ -88,21 +111,25 @@ pub(crate) struct Follower {
 }
 
 impl Follower {
-    /// Reads on each target's files and forgets every session not among them.
-    /// O(targets × (homes + subagents)) file reads.
+    /// Reads on each target's files, and forgets a session an hour after it left the targets.
+    /// Whether any target's facts changed. O(targets × (homes + subagents)) file reads.
     pub(crate) fn read(
         &mut self,
         targets: &[Target],
         homes: &[PathBuf],
         worktrees: &[(PathBuf, String)],
         now_ms: i64,
-    ) {
+    ) -> bool {
         let keys: HashSet<&SessionKey> = targets.iter().map(|target| target.key).collect();
-        self.sessions.retain(|key, _| keys.contains(key));
+        self.sessions.retain(|key, followed| {
+            still_kept(&mut followed.left_at_ms, keys.contains(key), now_ms)
+        });
+        let mut changed = false;
         for target in targets {
             let followed = self.sessions.entry(target.key.clone()).or_default();
-            followed.read(target, homes, worktrees, now_ms);
+            changed |= followed.read(target, homes, worktrees, now_ms);
         }
+        changed
     }
 
     pub(crate) fn facts(&self, key: &SessionKey) -> Option<&SessionFacts> {
@@ -120,6 +147,8 @@ struct Followed {
     files: Vec<SessionFile>,
     subagents: HashMap<String, Subagent>,
     facts: Option<SessionFacts>,
+    /// The first read that found it no longer a target.
+    left_at_ms: Option<i64>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -147,13 +176,15 @@ struct SessionFile {
 }
 
 impl Followed {
+    /// Reads on the session's files within `SESSION_READ_CAP_BYTES`; whether its facts changed.
     fn read(
         &mut self,
         target: &Target,
         homes: &[PathBuf],
         worktrees: &[(PathBuf, String)],
         now_ms: i64,
-    ) {
+    ) -> bool {
+        let mut budget = SESSION_READ_CAP_BYTES;
         let has_accepted = self
             .files
             .iter()
@@ -173,7 +204,7 @@ impl Followed {
             Verdict::Pending
         };
         for file in self.files.iter_mut().filter(|file| file.verdict == due) {
-            file.read(target.worktree_id, worktrees, now_ms);
+            file.read(target.worktree_id, worktrees, now_ms, &mut budget);
             if file.verdict == Verdict::Accepted {
                 break;
             }
@@ -182,23 +213,27 @@ impl Followed {
             .files
             .iter()
             .find(|file| file.verdict == Verdict::Accepted);
-        let Some(file) = accepted else {
-            self.subagents.clear();
-            self.facts = Some(SessionFacts::unknown());
-            return;
+        let facts = match accepted {
+            None => {
+                self.subagents.clear();
+                SessionFacts::unknown()
+            }
+            Some(file) => SessionFacts {
+                model: file.model.clone(),
+                tool_uses: file.tool_uses.read(now_ms),
+                subagents: read_subagents(
+                    &mut self.subagents,
+                    file,
+                    &file.folder.join(target.key.file_stem()).join("subagents"),
+                    worktrees,
+                    now_ms,
+                    &mut budget,
+                ),
+            },
         };
-        let subagents = read_subagents(
-            &mut self.subagents,
-            file,
-            &file.folder.join(target.key.file_stem()).join("subagents"),
-            worktrees,
-            now_ms,
-        );
-        self.facts = Some(SessionFacts {
-            model: file.model.clone(),
-            tool_uses: file.tool_uses.read(now_ms),
-            subagents,
-        });
+        let changed = self.facts.as_ref() != Some(&facts);
+        self.facts = Some(facts);
+        changed
     }
 }
 
@@ -219,8 +254,14 @@ impl SessionFile {
 
     /// Reads the records appended since the last read. While the file's `cwd` is unknown its
     /// records are only searched for one; another worktree's file is rejected and never read again.
-    fn read(&mut self, worktree_id: &str, worktrees: &[(PathBuf, String)], now_ms: i64) {
-        let Some(appended) = read_appended(&self.transcript, &mut self.cursor) else {
+    fn read(
+        &mut self,
+        worktree_id: &str,
+        worktrees: &[(PathBuf, String)],
+        now_ms: i64,
+        budget: &mut u64,
+    ) {
+        let Some(appended) = read_within(&self.transcript, &mut self.cursor, budget) else {
             return;
         };
         let records: Vec<Record> = appended
@@ -279,14 +320,16 @@ impl SessionFile {
 const SYNTHETIC_MODEL: &str = "<synthetic>";
 
 /// The running subagents in `folder`: those with a meta file that does not say `finished`, no end
-/// notification, and a sign of work no older than the first notification read. A missing folder
-/// means none ran.
+/// notification, and a sign of work no older than the first notification read. One quiet since
+/// before that, whose meta does not say `finished`, counts as unknown, never as gone. A missing
+/// folder means none ran. O(listed + followed × followed).
 fn read_subagents(
     followed: &mut HashMap<String, Subagent>,
     file: &SessionFile,
     folder: &Path,
     worktrees: &[(PathBuf, String)],
     now_ms: i64,
+    budget: &mut u64,
 ) -> SubagentsRead {
     let mut read = SubagentsRead {
         status: SubagentsStatus::Read,
@@ -322,17 +365,25 @@ fn read_subagents(
             Some(subagent) => subagent.newest_sign_ms(folder, &id),
             None => Subagent::default().newest_sign_ms(folder, &id),
         };
-        if recent_enough(seen) {
-            candidates.push((id, seen));
-        }
+        candidates.push((id, seen));
     }
     candidates.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     candidates.truncate(SUBAGENTS_FOLLOWED);
-    followed.retain(|id, _| candidates.iter().any(|(candidate, _)| candidate == id));
+    followed.retain(|id, subagent| {
+        let is_candidate = candidates.iter().any(|(candidate, _)| candidate == id);
+        still_kept(&mut subagent.left_at_ms, is_candidate, now_ms)
+    });
     let mut runs = vec![];
-    for (id, _) in candidates {
+    for (id, seen) in candidates {
         let subagent = followed.entry(id.clone()).or_default();
-        match subagent.read(folder, &id, worktrees, now_ms) {
+        // Quiet since before the first notification read: its end may lie in the unread part.
+        if !recent_enough(seen) {
+            if subagent.read_meta(folder, &id, worktrees) != MetaSays::Finished {
+                read.unknown += 1;
+            }
+            continue;
+        }
+        match subagent.read(folder, &id, worktrees, now_ms, budget) {
             MetaSays::Finished => {}
             // A notification with a status Atlas does not know leaves it unknown.
             MetaSays::Running if !file.odd.contains(&id) => runs.extend(subagent.run(now_ms)),

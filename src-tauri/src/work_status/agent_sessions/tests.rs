@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use super::claude_sessions;
 use super::pace::{Pace, CHANGE_GAP, STEADY_GAP};
 use super::parse::{parse_sessions, session_state, SessionState};
-use super::plain_text::{SessionName, NAME_MAX_CHARS, NAME_MAX_CODE_POINTS};
+use super::plain_text::{SessionName, CODE_POINTS_PER_CHAR, NAME_MAX_CHARS};
 use crate::work_status::agent_processes::{AgentProcess, AgentTool};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -171,7 +171,7 @@ fn a_name_of_one_enormous_character_stays_short() {
     let jamo = "\u{1100}".repeat(100_000);
     for raw in [marks, jamo] {
         let name = SessionName::name(&raw).expect("a name");
-        assert!(name.text().chars().count() <= NAME_MAX_CODE_POINTS);
+        assert!(name.text().chars().count() <= NAME_MAX_CHARS * CODE_POINTS_PER_CHAR);
     }
 }
 
@@ -293,15 +293,26 @@ fn a_read_switched_back_on_waits_out_the_change_gap() {
     assert!(pace.take_turn(start + CHANGE_GAP, &sessions));
 }
 
-/// The join compares folders as paths of this system, and the read runs on macOS alone, so these
-/// speak in POSIX paths.
-#[cfg(unix)]
+/// The join and the rows are built on macOS alone, so these speak in POSIX paths.
+#[cfg(target_os = "macos")]
 mod with_posix_paths {
     use std::path::PathBuf;
 
+    use serde_json::json;
+
     use super::super::parse::{parse_sessions, ListedSession, SessionState};
-    use super::super::{forget_names, join, worktree_folders};
+    use super::super::session_files::Follower;
+    use super::super::{forget_names, joined, rows, worktree_folders, ReadStatus, Reader};
+    use super::super::{SeenSession, SessionRow};
     use super::{entry, PLANTED};
+
+    fn join(
+        listed: &[ListedSession],
+        sessions: &[SeenSession],
+        worktrees: &[(PathBuf, String)],
+    ) -> Vec<SessionRow> {
+        rows(&joined(listed, sessions, worktrees), &Follower::default())
+    }
 
     #[test]
     fn a_session_id_never_reaches_a_value_and_a_name_only_while_names_are_on() {
@@ -378,6 +389,49 @@ mod with_posix_paths {
             serde_json::to_string(&rows).expect("rows serialize"),
             r#"[{"worktreeId":"fix","pid":41,"state":"waitingApproval"}]"#
         );
+    }
+
+    /// The page sends back the serial it holds; while nothing changed it gets no rows, so none is
+    /// cloned or serialized.
+    #[test]
+    fn an_unchanged_answer_carries_its_serial_and_no_rows() {
+        let worktrees = [(PathBuf::from("/repo"), "main".to_string())];
+        let sessions = [(41, Some(1_700_000_000))];
+        let waiting = || vec![listed(41, 1_700_000_037_000, "/repo")];
+        let mut reader = Reader::default();
+        reader.take(ReadStatus::Read, waiting());
+        let first = reader.answer(&sessions, &worktrees, None);
+        assert_eq!(first.rows.as_ref().map(Vec::len), Some(1));
+        let held = first.read_serial;
+
+        let same = reader.answer(&sessions, &worktrees, Some(held));
+        assert_eq!(
+            serde_json::to_value(&same).expect("an answer serializes"),
+            json!({"status": "read", "readSerial": held})
+        );
+        assert!(reader
+            .answer(&sessions, &worktrees, Some(held - 1))
+            .rows
+            .is_some());
+        assert!(reader.answer(&sessions, &worktrees, None).rows.is_some());
+
+        reader.take(ReadStatus::Read, waiting());
+        assert_eq!(reader.answer(&sessions, &worktrees, Some(held)).rows, None);
+
+        let mut working = waiting();
+        working[0].state = SessionState::Working;
+        reader.take(ReadStatus::Read, working);
+        let changed = reader.answer(&sessions, &worktrees, Some(held));
+        assert!(changed.read_serial > held && changed.rows.is_some());
+
+        let held = changed.read_serial;
+        let gone = reader.answer(&[], &worktrees, Some(held));
+        assert!(gone.read_serial > held);
+        assert_eq!(gone.rows, Some(vec![]));
+
+        let held = gone.read_serial;
+        reader.take(ReadStatus::TimedOut, vec![]);
+        assert!(reader.answer(&[], &worktrees, Some(held)).read_serial > held);
     }
 
     /// A repository whose Git folder records three linked worktrees: one under it, one elsewhere that

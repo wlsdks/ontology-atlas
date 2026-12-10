@@ -1,22 +1,26 @@
 //! The onward read of a session file: the whole lines appended since the last read, at most
-//! 256 KiB a read, never a byte read twice. Files are opened without following a link and read
-//! only when they are regular files; a missing file is no error, only nothing to read.
+//! 256 KiB of one file a read and less when the session read's budget has less left. A whole line
+//! is never read twice; a line still being written is left for the next read, which takes it
+//! whole. Files are opened without following a link and read only when they are regular files; a
+//! missing file is no error, only nothing to read.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
 /// The most bytes one read takes of one file.
 pub(crate) const READ_CAP_BYTES: u64 = 256 * 1024;
 
-/// How far a file has been read. The next read starts at `offset`; a file replaced or cut
-/// shorter is read again as a new one.
+/// How far a file has been read. The next read starts at `offset`, the start of the first line
+/// not yet taken whole; a file replaced or cut shorter is read again as a new one.
 #[derive(Default)]
 pub(crate) struct Cursor {
     offset: u64,
     /// Device and inode of the file read, so a replaced file is not read on from an old offset.
     identity: Option<(u64, u64)>,
-    /// The last read ended inside a line: its rest is skipped, never parsed from its middle.
+    /// The last read skipped bytes and ended inside the line it began in, a line longer than a
+    /// read: its rest is skipped, never parsed from its middle.
     in_line: bool,
 }
 
@@ -28,6 +32,8 @@ pub(crate) struct Appended {
     /// Bytes between the last read and these were never read: more was appended than one read
     /// takes, or this is the first read of a file larger than that.
     pub(crate) skipped: bool,
+    /// The bytes this read took from the file, the partial line it left included.
+    pub(crate) bytes_read: u64,
 }
 
 /// Opens `path` for reading only if it is a regular file reached without a link as its last
@@ -35,37 +41,18 @@ pub(crate) struct Appended {
 pub(crate) fn open_regular(path: &Path) -> Option<(File, std::fs::Metadata)> {
     #[cfg(test)]
     opened::record(path);
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-    }
-    #[cfg(not(unix))]
-    if std::fs::symlink_metadata(path)
-        .ok()?
-        .file_type()
-        .is_symlink()
-    {
-        return None;
-    }
-    let file = options.open(path).ok()?;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
     let meta = file.metadata().ok()?;
     meta.is_file().then_some((file, meta))
 }
 
 /// Which file this is, so a file put in another's place is not read on from its offset.
-#[cfg(unix)]
 fn identity(meta: &std::fs::Metadata) -> (u64, u64) {
-    use std::os::unix::fs::MetadataExt;
     (meta.dev(), meta.ino())
-}
-
-/// Only macOS reads session files; elsewhere a cut file is the only replacement noticed.
-#[cfg(not(unix))]
-fn identity(_: &std::fs::Metadata) -> (u64, u64) {
-    (0, 0)
 }
 
 /// The whole of a regular file of at most `cap` bytes; `None` when it is larger or not regular.
@@ -79,66 +66,75 @@ pub(crate) fn read_small(path: &Path, cap: u64) -> Option<Vec<u8>> {
     (bytes.len() as u64 <= cap).then_some(bytes)
 }
 
-/// The whole lines appended to `path` since `cursor`, moving it to the end of what was read. The
-/// first read, and a read after more than `READ_CAP_BYTES` was appended, take only the last
-/// `READ_CAP_BYTES` and drop the line they begin inside. `None` when the file cannot be read.
-pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor) -> Option<Appended> {
+/// `read_appended` with at most `READ_CAP_BYTES` and no more than `budget` has left, lowered by the
+/// bytes read; nothing once the budget is spent, so the cursor waits for the next read.
+pub(crate) fn read_within(path: &Path, cursor: &mut Cursor, budget: &mut u64) -> Option<Appended> {
+    if *budget == 0 {
+        return None;
+    }
+    let appended = read_appended(path, cursor, READ_CAP_BYTES.min(*budget))?;
+    *budget = budget.saturating_sub(appended.bytes_read);
+    Some(appended)
+}
+
+/// The whole lines appended to `path` since `cursor`, moving it to the start of the first line not
+/// yet whole. The first read, and a read after more than `cap` was appended, take only the last
+/// `cap` bytes and drop the line they begin inside. `None` when the file cannot be read.
+/// O(bytes read).
+pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, cap: u64) -> Option<Appended> {
     let (mut file, meta) = open_regular(path)?;
     let identity = identity(&meta);
-    let first = cursor.identity != Some(identity) || meta.len() < cursor.offset;
+    let length = meta.len();
+    let first = cursor.identity != Some(identity) || length < cursor.offset;
     if first {
         *cursor = Cursor {
             identity: Some(identity),
             ..Cursor::default()
         };
     }
-    let length = meta.len();
-    let start = if first || length - cursor.offset > READ_CAP_BYTES {
-        length.saturating_sub(READ_CAP_BYTES).max(cursor.offset)
+    let start = if first || length - cursor.offset > cap {
+        length.saturating_sub(cap).max(cursor.offset)
     } else {
         cursor.offset
     };
     let skipped = start > cursor.offset;
-    let from_start = start == 0;
     let mut bytes = Vec::with_capacity((length - start) as usize);
     file.seek(SeekFrom::Start(start)).ok()?;
     file.take(length - start).read_to_end(&mut bytes).ok()?;
     #[cfg(test)]
     opened::count_bytes(bytes.len());
-    cursor.offset = start + bytes.len() as u64;
+    let bytes_read = bytes.len() as u64;
+    let mut appended = Appended {
+        lines: vec![],
+        from_start: start == 0,
+        skipped,
+        bytes_read,
+    };
 
     // A read past skipped bytes may begin inside a line; that line is dropped whole.
-    let mut lines = bytes;
-    if skipped || cursor.in_line {
-        match lines.iter().position(|byte| *byte == b'\n') {
-            Some(end) => {
-                lines.drain(..=end);
-            }
+    let first_whole = if skipped || cursor.in_line {
+        match bytes.iter().position(|byte| *byte == b'\n') {
+            Some(end) => end + 1,
             None => {
+                cursor.offset = start + bytes_read;
                 cursor.in_line = true;
-                return Some(Appended {
-                    lines: vec![],
-                    from_start,
-                    skipped,
-                });
+                return Some(appended);
             }
         }
-    }
-    match lines.iter().rposition(|byte| *byte == b'\n') {
-        Some(end) => {
-            cursor.in_line = end + 1 < lines.len();
-            lines.truncate(end + 1);
-        }
-        None => {
-            cursor.in_line = !lines.is_empty();
-            lines.clear();
-        }
-    }
-    Some(Appended {
-        lines,
-        from_start,
-        skipped,
-    })
+    } else {
+        0
+    };
+    let end = bytes
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |last| last + 1)
+        .max(first_whole);
+    cursor.offset = start + end as u64;
+    cursor.in_line = false;
+    bytes.truncate(end);
+    bytes.drain(..first_whole);
+    appended.lines = bytes;
+    Some(appended)
 }
 
 /// Which files the tests saw opened and how many bytes were read, on this thread.

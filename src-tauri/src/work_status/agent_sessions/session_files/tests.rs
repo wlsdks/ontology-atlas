@@ -284,17 +284,26 @@ fn listed(repo: &Path, session_id: &str) -> Vec<ListedSession> {
 }
 
 fn read_rows(plants: &Plants, follower: &mut Follower) -> Vec<SessionRow> {
+    read_at(plants, follower, plants.now_ms);
     let listed = listed(&plants.repo, SESSION_ID);
-    let sessions = [(PID, Some(1_700_000_000))];
     let worktrees = [(plants.repo.clone(), "main".to_string())];
-    let joined = joined(&listed, &sessions, &worktrees);
-    follower.read(
-        &targets(&joined),
-        &plants.homes,
-        &worktrees,
-        plants.now_ms,
-    );
-    rows(&joined, follower)
+    rows(&joined(&listed, &SESSIONS, &worktrees), follower)
+}
+
+const SESSIONS: [(u32, Option<i64>); 1] = [(PID, Some(1_700_000_000))];
+
+/// One read of the planted session's files at `now_ms`; whether its facts changed.
+fn read_at(plants: &Plants, follower: &mut Follower, now_ms: i64) -> bool {
+    let listed = listed(&plants.repo, SESSION_ID);
+    let worktrees = [(plants.repo.clone(), "main".to_string())];
+    let joined = joined(&listed, &SESSIONS, &worktrees);
+    follower.read(&targets(&joined), &plants.homes, &worktrees, now_ms)
+}
+
+/// A read in which the planted session is no target.
+fn read_without(plants: &Plants, follower: &mut Follower, now_ms: i64) {
+    let worktrees = [(plants.repo.clone(), "main".to_string())];
+    follower.read(&[], &plants.homes, &worktrees, now_ms);
 }
 
 fn payload(rows: &[SessionRow]) -> Value {
@@ -392,12 +401,110 @@ fn a_second_read_takes_only_the_bytes_appended_since() {
         json!({"pattern": "fn main"}),
     );
     plants.scratch.append(&plants.session_file, &added);
-    read_rows(&plants, &mut follower);
+    assert!(
+        read_at(&plants, &mut follower, plants.now_ms),
+        "a new tool use"
+    );
     let (_, bytes) = opened::take();
     assert_eq!(bytes, added.len());
 
-    read_rows(&plants, &mut follower);
+    assert!(
+        !read_at(&plants, &mut follower, plants.now_ms),
+        "nothing new"
+    );
     assert_eq!(opened::take().1, 0);
+}
+
+/// A session or subagent that leaves and returns within the hour reads only what was appended;
+/// one gone longer is read again as new.
+#[test]
+fn a_cursor_outlives_leaving_the_targets_for_an_hour() {
+    let plants = plant("return");
+    let mut follower = Follower::default();
+    read_rows(&plants, &mut follower);
+    read_without(&plants, &mut follower, plants.now_ms + MINUTE_MS);
+
+    let subagents = plants.session_file.with_extension("").join("subagents");
+    let meta = subagents.join("agent-a01.meta.json");
+    let aside = plants.scratch.0.join("a01.meta.json");
+    fs::rename(&meta, &aside).expect("meta moved aside");
+    read_rows(&plants, &mut follower);
+    fs::rename(&aside, &meta).expect("meta back");
+
+    let added = tool_use(
+        &plants.repo,
+        plants.now_ms,
+        "Grep",
+        json!({"pattern": PLANTED}),
+    );
+    plants.scratch.append(&plants.session_file, &added);
+    plants
+        .scratch
+        .append(&subagents.join("agent-a01.jsonl"), &added);
+    opened::take();
+    read_at(&plants, &mut follower, plants.now_ms + 60 * MINUTE_MS);
+    assert_eq!(opened::take().1, 2 * added.len());
+
+    read_without(&plants, &mut follower, plants.now_ms + 60 * MINUTE_MS);
+    read_without(&plants, &mut follower, plants.now_ms + 120 * MINUTE_MS);
+    read_at(&plants, &mut follower, plants.now_ms + 120 * MINUTE_MS);
+    let transcript = fs::metadata(&plants.session_file)
+        .expect("a transcript")
+        .len();
+    assert!(
+        opened::take().1 as u64 > transcript,
+        "read again from the start"
+    );
+}
+
+/// Background subagents end by a notification in the session's file. One quiet since before the
+/// first read's tail may have ended in the bytes that were not read, so it is unknown.
+#[test]
+fn a_quiet_subagent_before_a_first_read_tail_is_unknown_never_absent() {
+    let plants = plant("tail");
+    let records = fs::read_to_string(&plants.session_file).expect("a transcript");
+    let pad = user_text(
+        &plants.repo,
+        plants.now_ms - 30 * MINUTE_MS,
+        &"p".repeat(1000),
+    );
+    let padded = pad.repeat(300) + &records;
+    assert!(padded.len() as u64 > READ_CAP_BYTES);
+    plants.scratch.write(&plants.session_file, &padded);
+
+    let rows = read_rows(&plants, &mut Follower::default());
+    let row = &payload(&rows)[0];
+    let mut running = running_types(row);
+    running.sort();
+    assert_eq!(running, ["type-a", "type-d", "type-e"]);
+    assert_eq!(row["subagents"]["unknown"], 2, "C, quiet 40 minutes, and F");
+}
+
+/// One session's read takes at most about 1 MiB of transcripts, its subagents' most recently
+/// active first, and leaves the rest for the next read.
+#[test]
+fn one_session_read_takes_at_most_one_mebibyte_newest_subagents_first() {
+    let plants = plant("budget");
+    let subagents = plants.session_file.with_extension("").join("subagents");
+    let big = line(json!({"type": "user", "pad": "x".repeat(1000)})).repeat(300);
+    for index in 1..=5_i64 {
+        plants.scratch.write(
+            &subagents.join(format!("agent-k0{index}.meta.json")),
+            &meta(&format!("type-k{index}"), json!({})),
+        );
+        let file = subagents.join(format!("agent-k0{index}.jsonl"));
+        plants.scratch.write(&file, &big);
+        set_modified(&file, plants.now_ms - 500 * index);
+    }
+    opened::take();
+    read_rows(&plants, &mut Follower::default());
+    let (paths, bytes) = opened::take();
+    assert!(bytes as u64 <= super::SESSION_READ_CAP_BYTES);
+    assert!(bytes as u64 > super::SESSION_READ_CAP_BYTES - READ_CAP_BYTES);
+    assert!(paths.contains(&subagents.join("agent-k01.jsonl")));
+    for unread in ["agent-k05.jsonl", "agent-a01.jsonl"] {
+        assert!(!paths.contains(&subagents.join(unread)), "{unread}");
+    }
 }
 
 #[test]
@@ -410,39 +517,45 @@ fn one_read_takes_at_most_256_kib_and_drops_the_line_it_begins_inside() {
     let mut cursor = Cursor::default();
     opened::take();
 
-    let first = read_appended(&file, &mut cursor).expect("a read");
+    let first = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
     assert!(opened::take().1 as u64 <= READ_CAP_BYTES);
     assert!(first.skipped && !first.from_start);
     assert!(first.lines.starts_with(b"{"));
     assert!(first.lines.ends_with(b"\n"));
 
     scratch.append(&file, &record.repeat(300));
-    let second = read_appended(&file, &mut cursor).expect("a read");
+    let second = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
     assert!(opened::take().1 as u64 <= READ_CAP_BYTES);
     assert!(second.skipped);
 
     scratch.append(&file, &record.repeat(2));
-    let third = read_appended(&file, &mut cursor).expect("a read");
+    let third = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
     assert_eq!(opened::take().1, record.len() * 2);
     assert!(!third.skipped);
     assert_eq!(third.lines, record.repeat(2).as_bytes());
 }
 
 #[test]
-fn an_unfinished_line_is_skipped_never_read_twice() {
+fn a_line_still_being_written_is_left_and_read_whole_the_next_time() {
     let scratch = Scratch::new("unfinished");
     let file = scratch.0.join("session.jsonl");
     let whole = line(json!({"type": "user"}));
     scratch.write(&file, &format!("{whole}{{\"type\":\"us"));
     let mut cursor = Cursor::default();
-    let first = read_appended(&file, &mut cursor).expect("a read");
+    let first = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
     assert_eq!(first.lines, whole.as_bytes());
     opened::take();
 
     scratch.append(&file, &format!("er\"}}\n{whole}"));
-    let second = read_appended(&file, &mut cursor).expect("a read");
-    assert_eq!(opened::take().1, "er\"}\n".len() + whole.len());
-    assert_eq!(second.lines, whole.as_bytes());
+    let second = read_appended(&file, &mut cursor, READ_CAP_BYTES).expect("a read");
+    assert_eq!(opened::take().1, whole.len() * 2);
+    assert_eq!(second.lines, whole.repeat(2).as_bytes());
+    assert_eq!(
+        read_appended(&file, &mut cursor, READ_CAP_BYTES)
+            .expect("a read")
+            .bytes_read,
+        0
+    );
 }
 
 #[test]
@@ -453,12 +566,7 @@ fn missing_files_read_as_unknown_or_none_never_an_error() {
     let sessions = [(PID, Some(1_700_000_000))];
     let worktrees = [(plants.repo.clone(), "main".to_string())];
     let joined = joined(&listed, &sessions, &worktrees);
-    follower.read(
-        &targets(&joined),
-        &plants.homes,
-        &worktrees,
-        plants.now_ms,
-    );
+    follower.read(&targets(&joined), &plants.homes, &worktrees, plants.now_ms);
     let row = &payload(&rows(&joined, &follower))[0];
     assert_eq!(row["subagents"]["status"], "unknown");
     assert_eq!(row.get("model"), None);
@@ -541,10 +649,10 @@ fn a_meta_that_is_a_link_is_not_followed() {
     assert_eq!(row["subagents"]["unknown"], 2);
 }
 
-/// A Claude Code program under Atlas's own agent is credited to no worktree, so its session joins
-/// no row and none of its files is opened.
+/// A Claude Code program under Atlas's own ACP agent (planted as its child) is credited to no
+/// worktree, so its session joins no row and none of its files is opened.
 #[test]
-fn a_hosted_session_has_no_file_opened() {
+fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
     use crate::work_status::agent_processes::{credit_to_agents, AgentTool, ProcessFacts};
     let plants = plant("hosted");
     let fact = |pid, parent, tool| ProcessFacts {
@@ -569,12 +677,7 @@ fn a_hosted_session_has_no_file_opened() {
     let joined = joined(&listed, &sessions, &worktrees);
     opened::take();
     let mut follower = Follower::default();
-    follower.read(
-        &targets(&joined),
-        &plants.homes,
-        &worktrees,
-        plants.now_ms,
-    );
+    follower.read(&targets(&joined), &plants.homes, &worktrees, plants.now_ms);
     assert!(rows(&joined, &follower).is_empty());
     assert_eq!(opened::take(), (vec![], 0));
 }
@@ -625,8 +728,7 @@ fn a_model_of_41_characters_or_none_left_is_no_model() {
         file.model.as_ref().map(PlainText::text),
         Some("claude-opus-5-5")
     );
-    let read =
-        read_record(record(&format!("{forty}x")).as_bytes()).expect("a record");
+    let read = read_record(record(&format!("{forty}x")).as_bytes()).expect("a record");
     file.take(read, now_ms());
     assert_eq!(file.model, None);
 }
