@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use transport::{CurlTransport, Request, StreamLimits, Transport};
+use transport::{HttpTransport, Request, StreamLimits, Transport};
 
 pub(crate) use audit::RunEnd;
 pub(crate) use ollama::PullProgress;
@@ -42,14 +42,14 @@ const MAX_DIMENSIONS: usize = 8_192;
 pub(crate) const PULLABLE_MODELS: [&str; 2] = ["bge-m3", "qwen3-embedding:0.6b"];
 const MAX_MODEL_CHARS: usize = 200;
 
-/// curl's `--max-time` values: a batch may wait for a cold model load, a query is
+/// Each request's whole-time limit: a batch may wait for a cold model load, a query is
 /// a person waiting, a probe only asks whether something answers. The waits bound
 /// how long a line waits for the audit log another send holds.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Timeouts {
-    pub batch: &'static str,
-    pub query: &'static str,
-    pub probe: &'static str,
+    pub batch: Duration,
+    pub query: Duration,
+    pub probe: Duration,
     /// Outlasts a query's 10 s hold, so a closing line is not lost to it.
     pub line_wait: Duration,
     pub query_line_wait: Duration,
@@ -59,9 +59,9 @@ pub(crate) struct Timeouts {
 }
 
 pub(crate) const TIMEOUTS: Timeouts = Timeouts {
-    batch: "120",
-    query: "10",
-    probe: "5",
+    batch: Duration::from_secs(120),
+    query: Duration::from_secs(10),
+    probe: Duration::from_secs(5),
     line_wait: Duration::from_secs(15),
     query_line_wait: Duration::from_secs(2),
     question: Duration::from_secs(10),
@@ -244,7 +244,7 @@ impl LocalRunner {
             base_url,
             model,
             &loopback::system_resolve,
-            Arc::new(CurlTransport),
+            Arc::new(HttpTransport),
             TIMEOUTS,
         )
     }
@@ -418,7 +418,7 @@ impl LocalRunner {
         &self,
         body: &str,
         count: usize,
-        timeout: &'static str,
+        timeout: Duration,
         cancel: Option<&AtomicBool>,
         deadline: Option<Instant>,
     ) -> Result<Sent, EmbedError> {

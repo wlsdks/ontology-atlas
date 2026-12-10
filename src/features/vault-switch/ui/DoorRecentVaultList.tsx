@@ -19,6 +19,7 @@ import {
 } from '../lib/recent-vault-row';
 import { useRecentVaultReachability } from '../model/use-recent-vault-reachability';
 import { useIdleFolderPictures } from '../model/use-idle-folder-pictures';
+import { DoorPlaceLine } from './DoorPlaceLine';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { useForgetMissing } from './use-forget-missing';
 
@@ -257,14 +258,7 @@ function DoorRecentVaultRow({
             {row.kind ? <span className="ml-2 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{t(`kind.${row.kind}`)}</span> : null}
           </span>
           {/* The shared part gives way with an ellipsis; the part that tells namesakes apart stays whole, and the title already leads with it. */}
-          <span data-testid="recent-vault-place" className="flex min-w-0 overflow-hidden whitespace-pre text-label tabular-nums text-[color:var(--color-text-tertiary)]">
-            {place ? (
-              <>
-                <span className="min-w-0 shrink truncate">{place.shared}</span>
-                {place.differing ? <span data-testid="recent-vault-place-differing" className="shrink-0">{place.differing}</span> : null}
-              </>
-            ) : null}
-          </span>
+          <DoorPlaceLine place={place} active={active} />
         </span>
         <span data-testid="recent-vault-count" className={cn('text-right text-body-lg tabular-nums', counts ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
           {counts ? counts.conceptCount : '—'}

@@ -98,7 +98,7 @@ pub use signals::{
     signals, AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand,
     SignalDocument, Signals,
 };
-pub use source_text::{read_sources, squash, SourceText, SOURCE_MAX_BYTES};
+pub use source_text::{read_sources, squash, SourceText, UnitsText, SOURCE_MAX_BYTES};
 pub use today::{
     organization_today, CalmDay, Mine, NewAnswer, NewSince, OrganizationToday, SeatCount, ToAsk,
     TodayPromise, TodayQuestion, WaitingDraft, CALM_DAYS_AHEAD, NEW_SHOWN, QUESTIONS_SHOWN,

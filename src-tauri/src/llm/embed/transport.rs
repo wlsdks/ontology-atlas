@@ -1,22 +1,18 @@
-// curl with the same stdin-only config as chat, plus three lines: no proxy (an
-// environment proxy would carry vault text off the machine), http and https only,
-// and the pinned address. curl follows no redirect without `--location`, and the
-// caller refuses any 3xx.
+// The app's HTTP client (`llm/http.rs`) with three rules of its own: no proxy (an environment
+// proxy would carry vault text off the machine), and a resolved name pinned to its loopback
+// addresses. No redirect is followed, and the caller refuses any 3xx.
 
-use super::super::curl::{curl_argv_with_timeout, curl_config_for, run_curl_until};
-use super::super::local_endpoint::{is_loopback_url, keep_on_this_computer};
+use super::super::http::{self, Call, Failure, Flow, Receive, Route, Stop};
+use super::loopback::Pin;
 use super::EmbedError;
-use std::io::{BufRead, BufReader, Read};
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 pub(super) struct Request<'a> {
     pub url: &'a str,
     pub body: Option<&'a str>,
-    pub timeout: &'static str,
-    pub pin: Option<&'a str>,
+    pub timeout: Duration,
+    pub pin: Option<&'a Pin>,
     /// A moment the request may not outlast, besides its own `timeout`; a question's one limit.
     pub deadline: Option<Instant>,
 }
@@ -56,64 +52,105 @@ pub(super) trait Transport: Send + Sync {
     ) -> Result<Option<u16>, EmbedError>;
 }
 
-pub(super) struct CurlTransport;
+pub(super) struct HttpTransport;
 
-pub(super) fn curl_config(request: &Request<'_>) -> String {
-    let headers = match request.body {
-        Some(_) => vec![("Content-Type".to_string(), "application/json".to_string())],
-        None => vec![],
-    };
-    let mut config = curl_config_for(request.url, &headers, request.body);
-    config.push_str("noproxy = \"*\"\n");
-    config.push_str("proto = \"=http,https\"\n");
-    if let Some(pin) = request.pin {
-        config.push_str(&format!("resolve = \"{pin}\"\n"));
+/// Never `Route::Environment`: a runner is on this computer whatever the proxy variables say.
+pub(super) fn route<'a>(request: &Request<'a>) -> Route<'a> {
+    match request.pin {
+        Some(pin) => Route::Pinned {
+            host: &pin.host,
+            addresses: &pin.addresses,
+        },
+        None => Route::Direct,
     }
-    config
 }
 
-fn curl_error(message: String) -> EmbedError {
-    if message.starts_with("timed-out:") {
-        EmbedError::TimedOut
-    } else if message.contains("stdout_limit_bytes") {
-        EmbedError::ResponseTooLarge
-    } else if message == "cancelled" {
-        EmbedError::Cancelled
-    } else {
-        EmbedError::Request(message)
+fn call<'a>(request: &Request<'a>, headers: &'a [(String, String)]) -> Call<'a> {
+    let call = match request.body {
+        Some(body) => Call::post(request.url, body.as_bytes()).headers(headers),
+        None => Call::get(request.url),
+    };
+    Call {
+        route: route(request),
+        ..call
+    }
+}
+
+/// Sent only with a body, as before.
+fn json_headers() -> Vec<(String, String)> {
+    vec![("Content-Type".to_string(), "application/json".to_string())]
+}
+
+fn embed_error(failure: Failure) -> EmbedError {
+    match failure {
+        Failure::TimedOut | Failure::Deadline => EmbedError::TimedOut,
+        Failure::TooLarge => EmbedError::ResponseTooLarge,
+        Failure::Cancelled => EmbedError::Cancelled,
+        other => EmbedError::Request(other.coded()),
     }
 }
 
 /// A pull reports progress many times a second; no single line is longer.
-const MAX_STREAM_LINE_BYTES: u64 = 64 * 1024;
+const MAX_STREAM_LINE_BYTES: usize = 64 * 1024;
 
-struct KillOnDrop(Child);
+/// Cuts a byte stream into trimmed, non-empty lines; O(received bytes), at most one line held.
+struct Lines<'f> {
+    partial: Vec<u8>,
+    on_line: &'f mut dyn FnMut(&str) -> bool,
+    stopped: bool,
+    too_long: bool,
+}
 
-impl Drop for KillOnDrop {
-    fn drop(&mut self) {
-        if !matches!(self.0.try_wait(), Ok(Some(_))) {
-            let _ = self.0.kill();
+impl Lines<'_> {
+    fn hand_over(&mut self, line: &[u8]) -> Flow {
+        let text = String::from_utf8_lossy(line);
+        let text = text.trim();
+        if text.is_empty() || (self.on_line)(text) {
+            Flow::More
+        } else {
+            self.stopped = true;
+            Flow::Done
         }
-        let _ = self.0.wait();
+    }
+
+    fn finish(&mut self) {
+        if !self.stopped && !self.too_long && !self.partial.is_empty() {
+            let rest = std::mem::take(&mut self.partial);
+            let _ = self.hand_over(&rest);
+        }
     }
 }
 
-impl Transport for CurlTransport {
-    fn send(&self, request: &Request<'_>) -> Result<(u16, String), EmbedError> {
-        if request
-            .deadline
-            .is_some_and(|deadline| Instant::now() >= deadline)
-        {
-            return Err(EmbedError::TimedOut);
+impl Receive for Lines<'_> {
+    fn head(&mut self, _: u16, _: &reqwest::header::HeaderMap) -> Flow {
+        Flow::More
+    }
+
+    fn chunk(&mut self, bytes: &[u8]) -> Flow {
+        for piece in bytes.split_inclusive(|byte| *byte == b'\n') {
+            self.partial.extend_from_slice(piece);
+            if self.partial.len() > MAX_STREAM_LINE_BYTES {
+                self.too_long = true;
+                return Flow::Done;
+            }
+            if piece.ends_with(b"\n") {
+                let line = std::mem::take(&mut self.partial);
+                if self.hand_over(&line) == Flow::Done {
+                    return Flow::Done;
+                }
+            }
         }
-        run_curl_until(
-            curl_argv_with_timeout(request.timeout),
-            request.url,
-            &curl_config(request),
-            None,
-            request.deadline,
-        )
-        .map_err(curl_error)
+        Flow::More
+    }
+}
+
+impl Transport for HttpTransport {
+    fn send(&self, request: &Request<'_>) -> Result<(u16, String), EmbedError> {
+        let headers = json_headers();
+        let call = call(request, &headers).total(request.timeout);
+        http::send(&call, Stop::Never, request.deadline)
+            .map(|answer| (answer.status, answer.text()))
+            .map_err(embed_error)
     }
 
     fn send_until(
@@ -121,17 +158,11 @@ impl Transport for CurlTransport {
         request: &Request<'_>,
         cancel: &AtomicBool,
     ) -> Result<(u16, String), EmbedError> {
-        if cancel.load(Ordering::SeqCst) {
-            return Err(EmbedError::Cancelled);
-        }
-        run_curl_until(
-            curl_argv_with_timeout(request.timeout),
-            request.url,
-            &curl_config(request),
-            Some(cancel),
-            request.deadline,
-        )
-        .map_err(curl_error)
+        let headers = json_headers();
+        let call = call(request, &headers).total(request.timeout);
+        http::send(&call, Stop::Flag(cancel), request.deadline)
+            .map(|answer| (answer.status, answer.text()))
+            .map_err(embed_error)
     }
 
     fn stream(
@@ -141,130 +172,28 @@ impl Transport for CurlTransport {
         cancel: &AtomicBool,
         on_line: &mut dyn FnMut(&str) -> bool,
     ) -> Result<Option<u16>, EmbedError> {
-        use std::io::Write;
-        let mut config = curl_config(request);
-        config.push_str("speed-limit = 1\n");
-        config.push_str(&format!("speed-time = {}\n", limits.idle.as_secs().max(1)));
-        config.push_str(&format!("max-time = {}\n", limits.total.as_secs().max(1)));
-        config.push_str(&format!("connect-timeout = {}\n", request.timeout));
-        let mut command = Command::new("curl");
-        crate::child_process::no_console::hide_console(&mut command).args([
-            "--disable",
-            "--silent",
-            "--show-error",
-            "--no-buffer",
-            "--write-out",
-            "\n%{http_code}",
-            "--config",
-            "-",
-        ]);
-        if is_loopback_url(request.url) {
-            keep_on_this_computer(&mut command);
+        let headers = json_headers();
+        let call = Call {
+            connect: Some(request.timeout),
+            idle: Some(limits.idle),
+            max_body: limits.max_bytes,
+            ..call(request, &headers).total(limits.total)
+        };
+        let mut lines = Lines {
+            partial: Vec::new(),
+            on_line,
+            stopped: false,
+            too_long: false,
+        };
+        let status = http::stream(&call, Stop::Flag(cancel), request.deadline, &mut lines)
+            .map_err(embed_error)?;
+        if lines.too_long {
+            return Err(EmbedError::ResponseTooLarge);
         }
-        let mut child = KillOnDrop(
-            command
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .map_err(|err| EmbedError::Request(err.to_string()))?,
-        );
-        let mut stdin = child
-            .0
-            .stdin
-            .take()
-            .ok_or_else(|| EmbedError::Request("stdin".into()))?;
-        stdin
-            .write_all(config.as_bytes())
-            .map_err(|err| EmbedError::Request(err.to_string()))?;
-        drop(stdin);
-        let stdout = child
-            .0
-            .stdout
-            .take()
-            .ok_or_else(|| EmbedError::Request("stdout".into()))?;
-        let stderr = child
-            .0
-            .stderr
-            .take()
-            .ok_or_else(|| EmbedError::Request("stderr".into()))?;
-        let stderr_reader = std::thread::spawn(move || {
-            let mut text = String::new();
-            let _ = stderr.take(64 * 1024).read_to_string(&mut text);
-            text
-        });
-        let (lines_tx, lines_rx) = mpsc::channel::<Result<String, EmbedError>>();
-        let max_bytes = limits.max_bytes;
-        std::thread::spawn(move || {
-            let mut reader = BufReader::new(stdout);
-            let mut seen: u64 = 0;
-            loop {
-                let mut line = Vec::new();
-                let read = (&mut reader)
-                    .take(MAX_STREAM_LINE_BYTES + 1)
-                    .read_until(b'\n', &mut line);
-                seen = seen.saturating_add(line.len() as u64);
-                match read {
-                    Ok(0) => return,
-                    Ok(_) if line.len() as u64 > MAX_STREAM_LINE_BYTES || seen > max_bytes => {
-                        let _ = lines_tx.send(Err(EmbedError::ResponseTooLarge));
-                        return;
-                    }
-                    Ok(_) => {
-                        let text = String::from_utf8_lossy(&line).trim().to_string();
-                        if lines_tx.send(Ok(text)).is_err() {
-                            return;
-                        }
-                    }
-                    Err(err) => {
-                        let _ = lines_tx.send(Err(EmbedError::Request(err.to_string())));
-                        return;
-                    }
-                }
-            }
-        });
-
-        // The last non-empty line is curl's `--write-out` status; hold each line
-        // back by one so it is never handed to `on_line`.
-        let mut held: Option<String> = None;
-        let started = Instant::now();
-        let mut heard = Instant::now();
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err(EmbedError::Cancelled);
-            }
-            if heard.elapsed() > limits.idle || started.elapsed() > limits.total {
-                return Err(EmbedError::TimedOut);
-            }
-            match lines_rx.recv_timeout(Duration::from_millis(100)) {
-                Ok(Ok(line)) if line.is_empty() => heard = Instant::now(),
-                Ok(Ok(line)) => {
-                    heard = Instant::now();
-                    if let Some(previous) = held.replace(line) {
-                        if !on_line(&previous) {
-                            return Ok(None);
-                        }
-                    }
-                }
-                Ok(Err(error)) => return Err(error),
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-                Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            }
+        if lines.stopped {
+            return Ok(None);
         }
-        let status = child
-            .0
-            .wait()
-            .map_err(|err| EmbedError::Request(err.to_string()))?;
-        let stderr = stderr_reader.join().unwrap_or_default();
-        if !status.success() {
-            return Err(match status.code() {
-                Some(28) => EmbedError::TimedOut,
-                _ => EmbedError::Request(crate::coded_error::squeeze(&stderr)),
-            });
-        }
-        held.as_deref()
-            .and_then(|line| line.parse::<u16>().ok())
-            .map(Some)
-            .ok_or_else(|| EmbedError::Request("no-status".into()))
+        lines.finish();
+        Ok((!lines.stopped).then_some(status))
     }
 }

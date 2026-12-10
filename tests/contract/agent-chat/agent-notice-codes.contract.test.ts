@@ -64,10 +64,11 @@ describe('the agent notice codes mean the same thing on both sides', () => {
     ).toBe(reserveCalls.length);
   });
 
-  it('tags the curl timeout answer with its code', () => {
-    // curl exit 28 is the timeout. The English `/timed out/i` fallback in `noticeFor` stays as a
-    // second net, but it must not be the only one — a localized curl build says it differently.
-    expect(llmSource).toMatch(/Some\(28\) => format!\("\{TIMED_OUT_PREFIX\}/);
+  it('tags both timeout answers of the HTTP client with its code', () => {
+    // The English `/timed out/i` fallback in `noticeFor` stays as a second net, but it must not be
+    // the only one: the client's own limit and the caller's deadline both carry the code.
+    expect(llmSource).toMatch(/Failure::TimedOut => format!\("\{TIMED_OUT_PREFIX\}/);
+    expect(llmSource).toMatch(/Failure::Deadline => format!\("\{TIMED_OUT_PREFIX\}/);
   });
 
   it('leaves no Korean-prose matcher behind in the screen logic', () => {

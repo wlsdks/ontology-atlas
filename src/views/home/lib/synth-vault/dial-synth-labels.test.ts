@@ -81,8 +81,22 @@ const measure = createMeasureText();
 
 interface FrameOptions { width: number; indexOpen: boolean; zoom?: number; focusDomain?: string; focusNode?: string }
 
+/*
+ * The rest layout depends on the model alone, and the product lays it out once per vault, not once per
+ * selection: a selection sweep over a 10,000-concept vault spent nearly all its time laying it out again.
+ */
+const scenes = new WeakMap<DialModel, ReturnType<typeof layoutDial>>();
+function sceneOf(model: DialModel) {
+  let scene = scenes.get(model);
+  if (!scene) {
+    scene = layoutDial(model, circularDomainOrder(model, null).order, TOKENS, null);
+    scenes.set(model, scene);
+  }
+  return scene;
+}
+
 function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOptions) {
-  const scene = layoutDial(model, circularDomainOrder(model, null).order, TOKENS, null);
+  const scene = sceneOf(model);
   const free: Box = { minX: 8 + (options.indexOpen ? INDEX_PX : 0), minY: 70, maxX: options.width - 64, maxY: VIEW_H - 36 };
   const pad = dialOverviewPad(scene, model, LABELS, measure, TOKENS);
   const e = scene.extent;

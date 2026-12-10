@@ -86,10 +86,18 @@ describe('useVaultTextSearch', () => {
 
   it('answers nothing while no folder is open', async () => {
     bridge.handle = null;
-    const { result } = renderHook(() => useVaultTextSearch({ query: '지도', docs: [doc('a')], getDocContent: vi.fn() }));
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(result.current).toEqual({ bodyIndex: undefined, status: null });
-    expect(bridge.search).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useVaultTextSearch({ query: '지도', docs: [doc('a')], getDocContent: vi.fn() }));
+      // Past every wait the search keeps (the query settling, the build poll), on a clock no load can slow.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(result.current).toEqual({ bodyIndex: undefined, status: null });
+      expect(bridge.search).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

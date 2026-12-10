@@ -16,6 +16,7 @@ use crate::shape::{
     RULED_OUT, SAMPLE, SECTIONS, STATE, THEN, UNIT, UNIT_MAX_CHARS,
 };
 use crate::source_text::{squash, SourceText};
+use raw_source_text::PartStop;
 
 /// One finding: where (a slug, or `<slug> claim <n>`), its code, and the value it is about.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -559,6 +560,16 @@ fn judge_claim(
                 );
             }
         }
+        Some(SourceText::Units(units)) => {
+            if !units.holds(&quote) {
+                let detail = if units.stops.is_empty() {
+                    quote.chars().take(80).collect()
+                } else {
+                    not_in_text_read_before(&quote, &units.stops)
+                };
+                report("quote-not-in-source".into(), detail);
+            }
+        }
     }
     let owned = |key: &str| raw.text(key).map(str::to_string);
     let claim = Claim {
@@ -583,6 +594,27 @@ fn judge_claim(
         condition,
     };
     Some((claim, measure_keys))
+}
+
+/// The detail of a quote missing from a source whose reading stopped partway: the quote may lie
+/// past the point each part stopped at.
+fn not_in_text_read_before(quote: &str, stops: &[PartStop]) -> String {
+    let excerpt: String = quote.chars().take(80).collect();
+    let stopped: Vec<String> = stops
+        .iter()
+        .map(|stop| {
+            format!(
+                "reading {} stopped at byte {}: {}",
+                stop.part,
+                stop.at_byte,
+                stop.why()
+            )
+        })
+        .collect();
+    format!(
+        "{excerpt} (not in the text read before {}; the quote may lie after that point)",
+        stopped.join("; ")
+    )
 }
 
 /// A claim's `if`, its visible text, or the problem with it: only a `then` claim carries one, and

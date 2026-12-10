@@ -20,6 +20,12 @@
 @theme static {
   /* Background surfaces */
   --color-canvas: #0b0b0a;
+  /*
+   * The map's ground, cooler than the canvas: the surface a remembered folder opens onto. The launch
+   * paints it before any screen stands (window colour, theme-color, boot frame, launch cover), so the
+   * lift onto the map changes no tint. Gate: `window-canvas-colour.contract.test.ts`.
+   */
+  --color-map-ground: #0a0a0d;
   --color-panel: #121211;
   --color-elevated: #1b1b19;
 

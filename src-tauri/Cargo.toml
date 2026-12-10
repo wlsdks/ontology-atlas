@@ -106,7 +106,15 @@ notify-debouncer-full = "0.8"
 # session's name at 60 user-perceived characters, as the page counts them, never inside one.
 unicode-segmentation = "1"
 futures-util = "0.3"
-tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "sync", "time"] }
+# `rt-multi-thread` (Tauri's runtime already has it) names `block_in_place`, which lets a synchronous
+# caller drive an HTTP request on that runtime from a worker thread.
+tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "sync", "time"] }
+# Every HTTP request the app makes (`src/llm/http.rs`), in place of a spawned system curl. Both are
+# the copies the updater already links: reqwest 0.13 over rustls with `ring`, the OS trust store
+# through rustls-platform-verifier. `socks` keeps a `socks5://` proxy variable working as it did
+# under curl; it is hyper-util code already compiled, not a crate. No new crate enters the graph.
+reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tauri-plugin-updater = { version = "2.10.1", default-features = false, features = ["rustls-tls"] }
 # The updater already depends on semver 1 and hands the comparator its `Version`; naming the crate
 # lets `update_offer.rs` read precedence and build metadata. No new crate enters the graph.
