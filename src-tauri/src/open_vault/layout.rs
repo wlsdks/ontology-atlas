@@ -18,11 +18,9 @@ use super::protocol::OpenVaultError;
 use super::requests::Cancellation;
 use super::OpenVaults;
 
-/// The largest request body read. The largest real request, the 20,000-file golden
-/// (`synth-20000`: 11,000 concepts), is 437,813 bytes; 8 MiB leaves 19 times that for a larger
-/// folder. The worst 8 MiB body, one id named as often as the reader's copy budget allows, peaks
-/// at 160 MB while it is read (measured, ids of 1 to 104 bytes).
-pub(crate) const LAYOUT_REQUEST_BYTES_MAX: usize = 8 * 1024 * 1024;
+/// One cap for the app and the site's layout program; the worst body and its peak are measured
+/// beside it in `map_layout::wire`.
+pub(crate) use map_layout::wire::LAYOUT_REQUEST_BYTES_MAX;
 
 /// How long a layout may run, counted from its request's arrival. The WebView stops waiting after
 /// the same 10 s and keeps the picture it has, so a longer job would only hold the pool.

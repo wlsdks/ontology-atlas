@@ -49,7 +49,8 @@ pub const WIRE_VERSION: u8 = 1;
 
 /// The largest request body a caller reads. The largest real request, the 20,000-file golden
 /// (`synth-20000`: 11,000 concepts), is 437,813 bytes; 8 MiB leaves 19 times that for a larger
-/// folder while bounding the ids one body can make the reader copy (16 bytes a body byte) at 128 MiB.
+/// folder. The worst 8 MiB body, one id named as often as the reader's copy budget allows, peaks
+/// at 160 MB while it is read (measured, ids of 1 to 104 bytes).
 pub const LAYOUT_REQUEST_BYTES_MAX: usize = 8 * 1024 * 1024;
 
 /// Cores a layout leaves to the WebView and the app's main thread, and the most it takes.

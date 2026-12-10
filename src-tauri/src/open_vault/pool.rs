@@ -26,16 +26,8 @@ const SEARCH_THREADS: usize = 2;
 /// The reader's own count (`src-tauri/crates/vault-document/src/reader_threads.rs`,
 /// `READER_THREADS`): more threads only add CPU, because the opens of one volume serialize.
 const READ_THREADS: usize = 3;
-/// Cores a layout leaves to the WebView and the app's main thread.
-const CORES_LEFT_BESIDE_A_LAYOUT: usize = 2;
-const LAYOUT_THREADS_MAX: usize = 6;
-
-/// `available_parallelism − 2`, at least 1 and at most 6.
-fn layout_threads(available_cores: usize) -> usize {
-    available_cores
-        .saturating_sub(CORES_LEFT_BESIDE_A_LAYOUT)
-        .clamp(1, LAYOUT_THREADS_MAX)
-}
+/// One rule for the app and the site's layout program (`map_layout::wire`).
+use map_layout::wire::layout_threads;
 
 impl Pool {
     /// The pool's size; a layout also passes it to `map_layout` as its cluster thread count.

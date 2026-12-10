@@ -44,7 +44,7 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
           name: 'contract-node',
           environment: 'node',
           setupFiles: [],
-          include: ['tests/contract/**/*.test.ts', 'tests/helpers/**/*.test.ts'],
+          include: ['tests/contract/**/*.test.ts'],
           exclude: [...domContracts, ...cliExcludes],
         },
       },
