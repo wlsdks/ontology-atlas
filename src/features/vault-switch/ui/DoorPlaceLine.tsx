@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import type { RecentVaultPlace } from '../lib/recent-vault-row';
-import { fitPlaceHead } from '../lib/place-fit';
+import { fitPlaceHead, graphemeCuts } from '../lib/place-fit';
 
 const ELLIPSIS = '…';
 
@@ -38,9 +38,11 @@ export function DoorPlaceLine({ place, active }: { place: RecentVaultPlace | nul
       range.setEnd(text, shared.length + ELLIPSIS.length);
       return range.getBoundingClientRect().width;
     };
+    // A cut stands only where a character as read ends, so an emoji or a jamo syllable stays whole.
+    const cuts = graphemeCuts(shared);
     const fit = () => {
       const room = line.getBoundingClientRect().width - tail.getBoundingClientRect().width;
-      setKept(fitPlaceHead(widthOf, shared.length, ellipsisWidth(), room));
+      setKept(fitPlaceHead(widthOf, cuts, ellipsisWidth(), room));
     };
     fit();
     const observer = new ResizeObserver(fit);
