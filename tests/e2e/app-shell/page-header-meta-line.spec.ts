@@ -11,7 +11,7 @@ import { main, openWorkStatus } from '../work-status-bridge';
 const LONG_REPOSITORY = 'ontology-atlas-workshop-control-tower-integration-repository';
 
 /** Rename the repository the stubbed bridge reads, so the meta runs long. */
-async function lengthenRepository(page: Page) {
+async function lengthenRepository(page: Page, repository = LONG_REPOSITORY) {
   await page.addInitScript((name) => {
     let internals: { invoke: (command: string, args?: unknown) => Promise<unknown> } | undefined;
     Object.defineProperty(window, '__TAURI_INTERNALS__', {
@@ -24,7 +24,7 @@ async function lengthenRepository(page: Page) {
         internals = value;
       },
     });
-  }, LONG_REPOSITORY);
+  }, repository);
 }
 
 const headerFacts = (page: Page) =>
@@ -106,4 +106,23 @@ test('a meta that moves between the row and the line under it keeps focus and an
   await expect.poll(async () => (await headerFacts(page)).inBar, { message: 'back at 1512 the meta returns to the row' }).toBe(true);
   await expect(hint, 'the hint keeps focus').toBeFocused();
   await expect(tooltip, 'the hint stays open').toBeVisible();
+});
+
+test('the line under the bar keeps the row gutter the page sets', async ({ page }) => {
+  // Wider than the page column, the frame's gutter grows past Work status's own; only a meta this
+  // long leaves the row there.
+  const repository = Array.from({ length: 4 }, () => LONG_REPOSITORY).join('-');
+  await lengthenRepository(page, repository);
+  await openWorkStatus(page, [main], {}, { width: 2200, height: 800, locale: 'ko' });
+  await expect(page.locator('[data-page-header-meta]')).toContainText(repository, { timeout: 60_000 });
+  await expect.poll(async () => (await headerFacts(page)).inBar).toBe(false);
+  // Work status sets its row's gutter itself; the line under the bar follows the row.
+  const lefts = await page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>('[data-page-header-row]')!;
+    return {
+      gutter: row.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(row).paddingLeft),
+      meta: document.querySelector('[data-page-header-meta]')!.firstElementChild!.getBoundingClientRect().left,
+    };
+  });
+  expect(Math.abs(lefts.meta - lefts.gutter), 'the meta starts on the row gutter').toBeLessThanOrEqual(0.5);
 });

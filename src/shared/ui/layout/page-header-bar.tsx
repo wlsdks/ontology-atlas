@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
 import { cn } from '@/shared/lib/cn';
@@ -66,6 +66,7 @@ export function PageHeaderBar({
   const metaRef = useRef<HTMLDivElement>(null);
   const place = useMetaPlace(rowRef, metaRef, Boolean(meta));
   // One element in both places, so a move keeps focus, an open popover and the arrival fade's end.
+  const metaStyle: CSSProperties | undefined = place.below ? { paddingLeft: place.left, paddingRight: place.right } : undefined;
   return (
     <>
       <TitleBarFrame className={className}>
@@ -83,11 +84,12 @@ export function PageHeaderBar({
                 ref={metaRef}
                 data-page-header-meta=""
                 data-page-header-meta-place={place.below ? 'below' : 'row'}
+                style={metaStyle}
                 className={cn(
                   'motion-swap-in flex items-baseline',
-                  // Under the bar it hangs from the bar's lower edge on the frame's gutter; the space
+                  // Under the bar it hangs from the bar's lower edge on the row's own gutter; the space
                   // after the bar holds its height in the page's flow.
-                  place.below ? cn('absolute inset-x-0 top-full mt-px min-w-0 bg-[color:var(--color-canvas)] py-2', PAGE_HEADER_FRAMES[frame]) : 'ml-1 shrink-0',
+                  place.below ? 'absolute inset-x-0 top-full mt-px min-w-0 bg-[color:var(--color-canvas)] py-2' : 'ml-1 shrink-0',
                 )}
               >
                 {meta}
@@ -189,19 +191,28 @@ function metaGoesBelow(row: HTMLElement | null, meta: HTMLElement | null): boole
   });
 }
 
-/** Where the meta stands: on the row, or under the bar and this tall. */
+/** Where the meta stands: on the row, or under the bar on the row's gutter and this tall. */
 interface MetaPlace {
   below: boolean;
+  left: number;
+  right: number;
   height: number;
 }
 
-const ON_ROW: MetaPlace = { below: false, height: 0 };
+const ON_ROW: MetaPlace = { below: false, left: 0, right: 0, height: 0 };
 
 function measureMetaPlace(row: HTMLElement | null, meta: HTMLElement | null): MetaPlace | null {
   const below = metaGoesBelow(row, meta);
   if (below === null || !row || !meta) return null;
   if (!below) return ON_ROW;
-  return { below, height: meta.getBoundingClientRect().height };
+  // The row's padding, whatever frame or caller set it, so the line keeps the title's gutter.
+  const rowStyle = getComputedStyle(row);
+  return {
+    below,
+    left: Number.parseFloat(rowStyle.paddingLeft) || 0,
+    right: Number.parseFloat(rowStyle.paddingRight) || 0,
+    height: meta.getBoundingClientRect().height,
+  };
 }
 
 function settleMetaPlace(
@@ -213,7 +224,7 @@ function settleMetaPlace(
   if (next) setPlace((current) => (samePlace(current, next) ? current : next));
 }
 
-const samePlace = (a: MetaPlace, b: MetaPlace) => a.below === b.below && Math.abs(a.height - b.height) < 0.5;
+const samePlace = (a: MetaPlace, b: MetaPlace) => a.below === b.below && a.left === b.left && a.right === b.right && Math.abs(a.height - b.height) < 0.5;
 
 /**
  * Where the meta stands: measured before paint, after every render (a count or an action may
