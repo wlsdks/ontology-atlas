@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { hexagonPoints } from '@/shared/ui/marks/ontology-reading/reading-constellation';
@@ -100,12 +101,38 @@ function useSceneBox() {
 }
 
 /**
+ * `value`, adopted two animation frames after it changed, by key: input runs just before its
+ * frame's animation callbacks, so the first callback still belongs to the click. A new picture's
+ * mount and styles thus never share a frame with the click that asked for it. The first value is
+ * drawn at once; a new compose for the same key passes straight through.
+ */
+function useNextFrame(value: DoorSceneSpec): DoorSceneSpec {
+  const [shown, setShown] = useState(value);
+  /* The newest spec, so a parent's re-render while the frames pass neither restarts them nor goes stale. */
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+  });
+  useEffect(() => {
+    if (shown.key === value.key) return undefined;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => flushSync(() => setShown(latest.current)));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shown.key, value.key]);
+  return shown.key === value.key ? value : shown;
+}
+
+/**
  * The door stage's drawing: a picture that builds itself (concepts arriving, relations drawing,
  * files lighting up and handing their concepts over), then one light walks its
  * relations once, and rests. A new spec key plays the new picture while the previous one
  * recedes, so at most two leave while one arrives. Motion: `app/styles/motion-door-stage.css`.
  */
-export function DoorScene({ spec }: { spec: DoorSceneSpec }) {
+export function DoorScene({ spec: asked }: { spec: DoorSceneSpec }) {
+  /* The click that opens a starter's step commits its own panel first; the picture's marks, names
+     and their styles follow in a later frame, so no frame carries both. */
+  const spec = useNextFrame(asked);
   const { ref: motionRef, initial } = useReadingMotion<HTMLDivElement>();
   const { ref: boxRef, box } = useSceneBox();
   const reducedMotion = usePrefersReducedMotion();

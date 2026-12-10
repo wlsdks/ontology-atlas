@@ -106,5 +106,7 @@ out as the picture reads whole (every arrival half done), one relation per
 `--motion-slow` on `--motion-ease`, its trace fading over
 `--motion-expressive`, with no ring at a stop and no swell of the hub. Every
 example rests within 3.5 s of appearing (`door-examples.test.ts`). The walk pauses
-off screen and in a hidden tab (`useReadingMotion`). Under reduced motion the finished picture fades in once
+off screen and in a hidden tab (`useReadingMotion`). A new picture mounts two animation frames after
+the spec that asked for it (`useNextFrame`), so the click opening a starter's
+step and the picture's mount never share a frame. Under reduced motion the finished picture fades in once
 and nothing travels or loops.
