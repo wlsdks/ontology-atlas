@@ -11,7 +11,7 @@ use super::super::{joined, rows, targets, SessionRow};
 use super::homes::folder_name;
 use super::records::read_record;
 use super::steps::{ToolUseSteps, STEP_COUNT_CAP, STEP_MS};
-use super::tail::{opened, read_appended, Cursor, READ_CAP_BYTES};
+use super::tail::{opened, read_appended, read_within, Cursor, READ_CAP_BYTES};
 use super::Follower;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -510,6 +510,30 @@ fn a_followed_subagent_survives_an_onward_skipped_read() {
     let worktrees = [(plants.repo.clone(), "main".to_string())];
     let row = &payload(&rows(&joined(&listed, &SESSIONS, &worktrees), &follower))[0];
     assert_eq!(running_types(row), ["type-a"], "A is at work: {row}");
+}
+
+/// A budget nearly spent takes what it can from the cursor on and leaves the rest whole for the
+/// next read; it never jumps ahead past bytes it could not take.
+#[test]
+fn a_spent_budget_leaves_the_rest_for_the_next_read() {
+    let scratch = Scratch::new("spent-budget");
+    let file = scratch.0.join("agent.jsonl");
+    let record = line(json!({"type": "user", "pad": "x".repeat(1000)}));
+    scratch.write(&file, &record.repeat(10));
+    let mut cursor = Cursor::default();
+    let mut unlimited = u64::MAX;
+    read_within(&file, &mut cursor, &mut unlimited).expect("a read");
+    scratch.append(&file, &record.repeat(100));
+
+    let mut budget = 10 * 1024;
+    let part = read_within(&file, &mut cursor, &mut budget).expect("a read");
+    assert!(!part.skipped);
+    let taken = part.lines.len() / record.len();
+    assert!(taken > 0 && budget < record.len() as u64);
+
+    let rest = read_within(&file, &mut cursor, &mut (1024 * 1024)).expect("a read");
+    assert!(!rest.skipped);
+    assert_eq!(rest.lines.len() / record.len(), 100 - taken);
 }
 
 /// One session's read takes at most about 1 MiB of transcripts, its subagents' most recently

@@ -1,7 +1,7 @@
 //! The onward read of a session file: the whole lines appended since the last read, at most
-//! 256 KiB of one file a read and less when the session read's budget has less left. A whole line
-//! is never read twice; a line still being written is left for the next read, which takes it
-//! whole. Files are opened without following a link and read only when they are regular files; a
+//! 256 KiB of one file a read and less when the session read's budget has less left, the rest
+//! left for the next read. A whole line is never read twice; a line still being written is left
+//! for the next read, which takes it whole. Files are opened without following a link and read only when they are regular files; a
 //! missing file is no error, only nothing to read.
 
 use std::fs::File;
@@ -66,22 +66,23 @@ pub(crate) fn read_small(path: &Path, cap: u64) -> Option<Vec<u8>> {
     (bytes.len() as u64 <= cap).then_some(bytes)
 }
 
-/// `read_appended` with at most `READ_CAP_BYTES` and no more than `budget` has left, lowered by the
-/// bytes read; nothing once the budget is spent, so the cursor waits for the next read.
+/// `read_appended` taking no more than `budget` has left, lowered by the bytes read; nothing once
+/// the budget is spent, so the cursor waits for the next read.
 pub(crate) fn read_within(path: &Path, cursor: &mut Cursor, budget: &mut u64) -> Option<Appended> {
     if *budget == 0 {
         return None;
     }
-    let appended = read_appended(path, cursor, READ_CAP_BYTES.min(*budget))?;
+    let appended = read_appended(path, cursor, *budget)?;
     *budget = budget.saturating_sub(appended.bytes_read);
     Some(appended)
 }
 
-/// The whole lines appended to `path` since `cursor`, moving it to the start of the first line not
-/// yet whole. The first read, and a read after more than `cap` was appended, take only the last
-/// `cap` bytes and drop the line they begin inside. `None` when the file cannot be read.
-/// O(bytes read).
-pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, cap: u64) -> Option<Appended> {
+/// The whole lines appended to `path` since `cursor`, at most `limit` bytes on from where the
+/// read starts, moving the cursor to the start of the first line not yet taken whole. The first
+/// read, and a read after more than `READ_CAP_BYTES` was appended, start at the last
+/// `READ_CAP_BYTES` and drop the line they begin inside; `limit` never moves the start. `None`
+/// when the file cannot be read. O(bytes read).
+pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, limit: u64) -> Option<Appended> {
     let (mut file, meta) = open_regular(path)?;
     let identity = identity(&meta);
     let length = meta.len();
@@ -92,15 +93,16 @@ pub(crate) fn read_appended(path: &Path, cursor: &mut Cursor, cap: u64) -> Optio
             ..Cursor::default()
         };
     }
-    let start = if first || length - cursor.offset > cap {
-        length.saturating_sub(cap).max(cursor.offset)
+    let start = if first || length - cursor.offset > READ_CAP_BYTES {
+        length.saturating_sub(READ_CAP_BYTES).max(cursor.offset)
     } else {
         cursor.offset
     };
     let skipped = start > cursor.offset;
-    let mut bytes = Vec::with_capacity((length - start) as usize);
+    let taken = (length - start).min(limit);
+    let mut bytes = Vec::with_capacity(taken as usize);
     file.seek(SeekFrom::Start(start)).ok()?;
-    file.take(length - start).read_to_end(&mut bytes).ok()?;
+    file.take(taken).read_to_end(&mut bytes).ok()?;
     #[cfg(test)]
     opened::count_bytes(bytes.len());
     let bytes_read = bytes.len() as u64;
