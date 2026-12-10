@@ -113,7 +113,7 @@ function LaunchCover({ pathname }: { pathname: string }) {
       data-cold-start-lift={liftedBy ?? undefined}
       aria-busy={up}
       inert={!up}
-      className={cn("fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--map-canvas-bg-near)]", up ? null : "launch-cover-out")}
+      className={cn("fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-map-ground)]", up ? null : "launch-cover-out")}
     >
       {/* The rail's top cell, the window's grip, is under the cover. */}
       <div aria-hidden data-tauri-drag-region="" className="h-[var(--app-title-bar-height)]" />

@@ -12,11 +12,12 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const read = (relative: string) => readFileSync(path.join(repoRoot, relative), 'utf8');
 
-const LAUNCH_TOKEN = '--map-canvas-bg-near';
+/** A global token: the launch paints it before the map's own tokens mean anything. */
+const LAUNCH_TOKEN = '--color-map-ground';
 
 function launchSurface(): string {
-  const match = new RegExp(`${LAUNCH_TOKEN}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(read('app/styles/base-map-tokens.css'));
-  if (!match) throw new Error(`app/styles/base-map-tokens.css declares no hex ${LAUNCH_TOKEN}`);
+  const match = new RegExp(`${LAUNCH_TOKEN}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(read('app/styles/tokens.css'));
+  if (!match) throw new Error(`app/styles/tokens.css declares no hex ${LAUNCH_TOKEN}`);
   return match[1]!.toLowerCase();
 }
 
@@ -46,5 +47,9 @@ describe('the window is the map ground until the screen stands', () => {
     const paint = `bg-[color:var(${LAUNCH_TOKEN})]`;
     expect(read('scripts/vite/atlas-index-html.ts')).toContain(paint);
     expect(read('src/app/providers/ColdStartCover.tsx')).toContain(paint);
+  });
+
+  it('is the ground the map draws on, so the lift onto the map changes no tint', () => {
+    expect(read('app/styles/base-map-tokens.css')).toMatch(new RegExp(`--map-canvas-bg-near:\\s*var\\(${LAUNCH_TOKEN}\\)\\s*;`));
   });
 });

@@ -21,7 +21,7 @@ type LocaleCode = keyof typeof LOCALE_META;
  * Busy like the route stand-ins, so focus a person puts on its `#main` moves to the screen's.
  */
 export const BOOT_FRAME = [
-  '<div id="boot" aria-busy="true" class="fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--map-canvas-bg-near)]">',
+  '<div id="boot" aria-busy="true" class="fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-map-ground)]">',
   '<main id="main" tabindex="-1" data-route-loading="true" class="h-full"></main>',
   '</div>',
 ].join('');

@@ -40,7 +40,9 @@ describe("walked-path ink: all three selectable tones stay legible", () => {
    */
   it("all three tones exceed 3:1 at the lowest density", () => {
     const css = readGlobalCss();
-    const bg = hexRgb(/--map-canvas-bg-near:\s*(#[0-9a-fA-F]{6})/.exec(css)![1]);
+    // The map's ground is an alias of the global `--color-map-ground`.
+    expect(css).toMatch(/--map-canvas-bg-near:\s*var\(--color-map-ground\)/);
+    const bg = hexRgb(/--color-map-ground:\s*(#[0-9a-fA-F]{6})/.exec(css)![1]);
     const tones = {
       amber: /--color-footprint-trail:\s*(#[0-9a-fA-F]{6})/.exec(css)![1],
       indigo: /--color-footprint-trail-indigo:\s*(#[0-9a-fA-F]{6})/.exec(css)![1],
