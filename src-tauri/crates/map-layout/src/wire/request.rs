@@ -16,6 +16,11 @@ use crate::{
 /// separation rounds, so a body can ask at most 2.5, 4.2 and 16.7 times today's (400, 240, 60).
 pub const MAX_ROUNDS: u32 = 1_000;
 
+/// The most domains a request may name. The largest folder the performance work plans for, 50,000
+/// files of the `all` shape, holds 200 (`docs/specs/2026-11-20-large-folders-load-gradually.md`);
+/// ten times that keeps the O(D²) domain passes near 4 million pairs.
+pub const MAX_DOMAINS: usize = 2_048;
+
 /// Everything one layout needs, as `layout_flat_graph` takes it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
@@ -322,6 +327,9 @@ pub fn decode_request(bytes: &[u8]) -> Result<(Request, Vec<String>), WireError>
     let mut domain_ids = HashSet::new();
     let mut listed_capabilities = HashSet::new();
     let domain_count = read.count(3 * 4)?;
+    if domain_count > MAX_DOMAINS {
+        return Err(read.refuse("more domains than a map draws"));
+    }
     let mut domains = Vec::with_capacity(domain_count);
     for _ in 0..domain_count {
         let (index, id) = read.id_at(&table)?;
