@@ -499,15 +499,39 @@ fn digest_f32(positions: &[(String, f32, f32)]) -> u64 {
         })
 }
 
+/// Goldens below this many concepts are also laid out directly and compared with the reply in
+/// full; the larger one would take most of a minute in a debug build.
+const FULL_COMPARISON_BELOW: usize = 3_000;
+
+/// The reply to a golden's request: the concepts in the golden's order at the bits its digest
+/// holds. Returns the reply for further checks.
+fn golden_through_the_wire(case: &golden_input::Case) -> Reply {
+    let name = case.name;
+    let bytes = encode_request(&golden_request(case));
+    let (_, ids) = decode_request(&bytes).unwrap();
+    let reply = decode_reply(&answer(&bytes, 6, &never).unwrap(), &ids).unwrap();
+    let placed: Vec<&str> = reply.positions.iter().map(|(id, ..)| id.as_str()).collect();
+    let expected: Vec<&str> = case.expected.ids.iter().map(String::as_str).collect();
+    assert_eq!(placed, expected, "{name}: concepts or their order");
+    assert_eq!(
+        digest_f32(&reply.positions),
+        case.digest_f32,
+        "{name}: digest"
+    );
+    reply
+}
+
 #[test]
 fn every_golden_through_the_wire_gives_the_direct_layout_narrowed_to_f32() {
     for &name in golden_input::CASES {
         let case = golden_input::read_case(name);
         let request = golden_request(&case);
-        let bytes = encode_request(&request);
-        let (decoded, ids) = decode_request(&bytes).unwrap();
+        let (decoded, _) = decode_request(&encode_request(&request)).unwrap();
         assert_eq!(decoded, request, "{name}: the request crossed unchanged");
-        let reply = decode_reply(&answer(&bytes, 6, &never).unwrap(), &ids).unwrap();
+        if case.expected.ids.len() >= FULL_COMPARISON_BELOW {
+            continue;
+        }
+        let reply = golden_through_the_wire(&case);
         let direct = layout_flat_graph(
             &case.model,
             &case.order,
@@ -518,16 +542,17 @@ fn every_golden_through_the_wire_gives_the_direct_layout_narrowed_to_f32() {
         );
         let expected = Reply::of_layout(3, Outcome::Settled, reply.duration_us, &direct);
         assert_eq!(reply, expected, "{name}");
-        assert_eq!(
-            digest_f32(&reply.positions),
-            case.digest_f32,
-            "{name}: digest"
-        );
-        assert!(
-            reply.fitted_at == direct.fitted_at && reply.extent == direct.extent,
-            "{name}: fitted scales and extent cross exactly"
-        );
     }
+}
+
+/// `cargo test --release -p map-layout --test wire -- --ignored --exact
+/// the_largest_golden_through_the_wire_gives_its_digest`.
+#[test]
+#[ignore = "lays out 11,000 concepts; run it in a release build"]
+fn the_largest_golden_through_the_wire_gives_its_digest() {
+    let case = golden_input::read_case("synth-20000");
+    assert!(case.expected.ids.len() >= FULL_COMPARISON_BELOW);
+    golden_through_the_wire(&case);
 }
 
 /// A pinned position crosses back unchanged: an `f32` widened to `f64` and narrowed again is the
