@@ -2,7 +2,8 @@ import type { LoadRead, MemoryPressure } from '../tauri-work-status';
 
 /** The hour the page keeps: 720 samples a series, and none older than an hour before the newest. */
 const SAMPLES_A_SERIES = 720;
-const HOUR_MS = 60 * 60 * 1000;
+/** The hour a series keeps and a trace draws. */
+export const HOUR_MS = 60 * 60 * 1000;
 /** macOS counts memory in binary gigabytes, so a 64 GB Mac reads 64. */
 const BYTES_PER_GB = 1024 ** 3;
 const PRESSURE_LEVEL: Readonly<Record<MemoryPressure, number>> = { normal: 0, warning: 1, critical: 2 };

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { HOUR_MS } from '@/shared/lib/work-status/signals/load-history';
 
-const HOUR_MS = 60 * 60 * 1000;
 /**
  * Two samples further apart than this did not follow one another: the read runs 5 s after the last
  * answer, so this is two periods and a slow read. Samples 20 s apart never join.
