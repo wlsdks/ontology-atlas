@@ -178,7 +178,8 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
         state="preview"
         attributes={{ 'data-stage-preview': preview.starter, 'data-stage-run': preview.run }}
         labelledBy="door-stage-title"
-        spec={{ key: `preview:${preview.starter}:${preview.run}`, compose: composePreview }}
+        /* The creation step replaces the door's pane in one frame, so its picture cuts in and out with it. */
+        spec={{ key: `preview:${preview.starter}:${preview.run}`, compose: composePreview, cut: true }}
         header={
           <>
             <div className="grid gap-0.5">

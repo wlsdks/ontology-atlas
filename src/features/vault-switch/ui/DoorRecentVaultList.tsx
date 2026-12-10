@@ -24,7 +24,7 @@ import { useForgetMissing } from './use-forget-missing';
 const KIND_GLYPH = { code: 'code', fde: 'organization' } as const;
 
 /** The row grid, shared by the heading so its caption stands over the count column. */
-const ROW_GRID = 'grid grid-cols-[20px_minmax(0,1fr)_3rem_4.75rem] items-center gap-x-3 pl-3 pr-10';
+const ROW_GRID = 'grid grid-cols-[20px_minmax(0,1fr)_3rem_5.5rem] items-center gap-x-3 pl-3 pr-10';
 
 /** The row the door shows first: the folder last open when it can open, else the first listed. */
 function defaultActiveRow(listed: readonly RecentVaultRow[]): RecentVaultRow | undefined {
@@ -33,7 +33,7 @@ function defaultActiveRow(listed: readonly RecentVaultRow[]): RecentVaultRow | u
 
 /**
  * The door's recent folders: one whole-row press per folder, its kind's glyph, name, kind word and
- * place, its concept count, and its age (or the Enter hint on the active row, whose map the stage
+ * place, its concept count, and its age (with the Enter key beside it on the active row, whose map the stage
  * draws). A folder Atlas could not reach carries a warning dot; its stage says why. Arrow keys move
  * between rows. Under them one row holds the person's Browse and, when some are gone, the line
  * that reviews them. The store keeps five folders, so every row is always drawn.
@@ -240,7 +240,7 @@ function DoorRecentVaultRow({
             </span>
             {row.kind ? <span className="ml-2 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{t(`kind.${row.kind}`)}</span> : null}
           </span>
-          {/* The shared part gives way first, then the age; the part that tells namesakes apart stays whole. */}
+          {/* The shared part gives way with an ellipsis; the part that tells namesakes apart stays whole. */}
           <span data-testid="recent-vault-place" className="flex min-w-0 overflow-hidden whitespace-pre text-label tabular-nums text-[color:var(--color-text-quaternary)]">
             {place ? (
               <>
@@ -248,21 +248,26 @@ function DoorRecentVaultRow({
                 {place.differing ? <span data-testid="recent-vault-place-differing" className="shrink-0 text-[color:var(--color-text-secondary)]">{place.differing}</span> : null}
               </>
             ) : null}
-            {active ? <span className="min-w-0 shrink-[0.001] truncate">{`${place ? ' · ' : ''}${when}`}</span> : null}
           </span>
         </span>
         <span data-testid="recent-vault-count" className={cn('text-right text-body-lg tabular-nums', counts ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
           {counts ? counts.conceptCount : '—'}
         </span>
-        <span className="flex items-center justify-end gap-1.5 text-label tabular-nums">
-          {active ? (
-            <span data-testid="recent-vault-enter-hint" className="flex items-center gap-1.5 text-[color:var(--color-text-tertiary)]">
-              {t('open')}
-              <kbd className="inline-grid min-w-5 place-items-center rounded-micro border border-b-2 border-[color:var(--color-border-strong)] px-1 font-mono text-caption">↵</kbd>
-            </span>
-          ) : (
-            <span className="text-[color:var(--color-text-quaternary)]">{when}</span>
-          )}
+        {/* The age keeps its column on every row; the active row adds only the Enter key, the whole row being the button. */}
+        <span className="flex min-w-0 items-center justify-end gap-1.5 text-label tabular-nums">
+          <span data-testid="recent-vault-age" className="min-w-0 truncate text-[color:var(--color-text-quaternary)]">{when}</span>
+          {/* Every row keeps the key's slot, so the ages stand in one column. */}
+          <span className="grid w-5 shrink-0 place-items-center">
+            {active ? (
+              <kbd
+                data-testid="recent-vault-enter-hint"
+                aria-hidden
+                className="inline-grid min-w-5 place-items-center rounded-micro border border-b-2 border-[color:var(--color-border-strong)] px-1 font-mono text-caption text-[color:var(--color-text-tertiary)]"
+              >
+                ↵
+              </kbd>
+            ) : null}
+          </span>
         </span>
       </button>
       {/* A fixed column over the row's right edge; the folder last open keeps it empty. */}

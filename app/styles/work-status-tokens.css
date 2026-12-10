@@ -1,7 +1,8 @@
 /*
- * Work status (src/widgets/work-tracks). One ink per agent session, so a session's floor, name tags
- * and the accents of its Moru read as one; each ink clears 3:1 on the room walls and none borrows a
- * signal tone (warning, error, success). The server ground and seam stay for the web notice's art.
+ * Work status (src/widgets/work-tracks), and Workshop's measure forms below. One ink per agent
+ * session, so a session's floor, name tags and the accents of its Moru read as one; each ink
+ * clears 3:1 on the room walls and none borrows a signal tone (warning, error, success). The
+ * server ground and seam stay for the web notice's art.
  */
 @layer base {
   :root {
@@ -64,5 +65,21 @@
     --work-room-rim-alert-top: 92%;
     --work-room-rim-alert-foot: 30%;
     --work-room-spark-length: 160px;
+
+    /*
+     * Workshop's measure forms (src/shared/ui/measure, src/widgets/workshop-tower). Fine is grey;
+     * amber watches and red acts, each beside a word and a figure. A level is a track with the
+     * agents' share in `-fill` and other programs' in `-rest`; a count draws pips `-pip-size`
+     * square. Words and figures in the act colour use `-act-text`, 8:1 on panel, where the global
+     * danger text measures 5.7:1; fills and dots keep `-act`.
+     */
+    --workshop-level-track: var(--color-overlay-2);
+    --workshop-level-fill: var(--color-text-tertiary);
+    --workshop-level-rest: #6b6a65;
+    --workshop-level-height: 6px;
+    --workshop-pip-size: 5px;
+    --workshop-watch: var(--color-status-warning);
+    --workshop-act: var(--color-status-danger);
+    --workshop-act-text: #f09090;
   }
 }

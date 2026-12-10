@@ -284,8 +284,9 @@ export function FirstRunPage() {
       <div
         data-testid="door-pane"
         className={cn(
-          "flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10 pb-6 max-lg:w-full max-lg:border-r-0",
-          placing ? "pt-10" : "pt-16",
+          "flex w-[var(--door-pane-width)] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10 max-lg:w-full max-lg:border-r-0",
+          /* The app's shortest window tightens the pane's air, never its type, so three folders and the footer fit. */
+          placing ? "pt-10" : "pt-16 [@media(max-height:800px)]:pt-10",
         )}
       >
         <div className="flex h-8 shrink-0 items-center gap-2.5">
@@ -295,12 +296,12 @@ export function FirstRunPage() {
         {/* The creation step names itself; the door's promise would push Create off a short window. */}
         {placing ? null : (
           <>
-            <h1 className="mt-6 break-keep text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("title")}</h1>
+            <h1 className="mt-6 break-keep [@media(max-height:800px)]:mt-4 text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("title")}</h1>
             <p className="mt-1 break-keep text-body text-[color:var(--color-text-tertiary)]">{t("subtitle")}</p>
           </>
         )}
 
-        <div className={cn("mt-6 flex flex-col gap-6", firstRun && !placing ? "flex-1" : "shrink")} aria-busy={busy}>
+        <div className={cn("mt-6 flex flex-col gap-6 [@media(max-height:800px)]:mt-4 [@media(max-height:800px)]:gap-5", firstRun && !placing ? "flex-1" : "shrink")} aria-busy={busy}>
           {placing ? (
             <NewFolderSteps
               key={placing}
@@ -326,7 +327,8 @@ export function FirstRunPage() {
           {failureLine}
         </div>
 
-        <footer className="mt-auto shrink-0 pt-8">
+        {/* Held at the pane's foot, so a list that scrolls passes under it and never cuts its last line. */}
+        <footer className="sticky bottom-0 mt-auto shrink-0 bg-[color:var(--door-pane-surface)] pt-8 pb-6 [@media(max-height:800px)]:pt-4">
           <div className="grid gap-3 border-t border-[color:var(--color-divider)] pt-4">
             {placing ? null : merged}
             <p className="flex items-start gap-2 break-keep text-label text-[color:var(--color-text-quaternary)]">

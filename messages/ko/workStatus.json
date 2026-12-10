@@ -216,10 +216,6 @@
     "sameFolder": "같은 폴더 {count}",
     "cleanup": "정리 {count}",
     "pointTo": "어느 워크트리인지 보기",
-    "memory": "메모리가 부족해요",
-    "cpu": "CPU가 꽉 찼어요",
-    "gpu": "GPU가 꽉 찼어요",
-    "pointToLoad": "가장 많이 쓰는 방 보기",
     "mergedToday": "오늘 머지 {count}개",
     "mergedTodayOpen": "변경에서 보기"
   },
@@ -335,7 +331,7 @@
     "adviceSubagents": "{name}에서 서브에이전트 {count}개가 돌고 있고, 각각이 이 부하에 자기 검사를 더해요."
   },
   "waits": {
-    "oldest": "최장 {age}",
+    "oldest": "가장 오래 <figure>{age}</figure>",
     "none": "내 답을 기다리는 에이전트가 없어요."
   },
   "age": {
