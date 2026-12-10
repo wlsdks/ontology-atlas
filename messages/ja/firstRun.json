@@ -28,12 +28,41 @@
   "example": {
     "title": "ファイルが地図になるしくみ",
     "body": "ファイル先頭の情報欄にある種類が形を決めます",
-    "badge": "例",
-    "domainName": "決済",
-    "domainOrders": "注文",
-    "domainCatalog": "商品",
-    "domainAccounts": "アカウント",
-    "domainShipping": "配送"
+    "badge": "例"
+  },
+  "examples": {
+    "sales-pipeline": {
+      "project": "販売データ",
+      "ingest": "収集",
+      "clean": "整形",
+      "load": "格納",
+      "reports": "レポート"
+    },
+    "fde-logistics": {
+      "project": "顧客の物流チーム",
+      "receiving": "入荷",
+      "stock": "在庫",
+      "dispatch": "出荷",
+      "settlement": "精算"
+    },
+    "admin-console": {
+      "project": "管理コンソール",
+      "users": "ユーザー",
+      "permissions": "権限",
+      "auditLog": "監査ログ"
+    },
+    "match-server": {
+      "project": "マッチサーバー",
+      "matchmaking": "マッチング",
+      "rankings": "ランキング",
+      "inventory": "インベントリ",
+      "chat": "チャット"
+    },
+    "shop-logistics": {
+      "project": "オンラインショップ",
+      "orders": "注文",
+      "shipping": "配送"
+    }
   },
   "preview": {
     "typeLegend": "組織ドキュメントの種類",

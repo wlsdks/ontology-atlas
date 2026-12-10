@@ -33,7 +33,11 @@ export interface SceneNode {
   hub: boolean;
   /** A vacant place the folder grows into, drawn dashed. */
   ghost: boolean;
+  /** Where its name stands: under the mark unless a relation leaves that way. */
+  labelSide?: LabelSide;
 }
+
+export type LabelSide = 'below' | 'above' | 'right';
 
 export type SceneEdgeTier = 'main' | 'tree' | 'relation' | 'ghost';
 
@@ -212,7 +216,7 @@ export function markScale(width: number, height: number): number {
   return Math.min(MAX_MARK_SCALE, Math.max(1, Math.min(width, height) / BASE_SIDE_PX));
 }
 
-function half(shape: SceneShape, scale: number, hub: boolean) {
+export function half(shape: SceneShape, scale: number, hub: boolean) {
   const base = HALF[shape];
   const grow = scale * (hub ? HUB_SCALE : 1);
   return { halfWidth: base.halfWidth * grow, halfHeight: base.halfHeight * grow };
@@ -366,12 +370,12 @@ function node(placed: Placed, scale: number, at: number, from: { x: number; y: n
 const LIFTED_LANDING_STEPS = 3;
 
 /** The step a relation between two concepts may start drawing on: once both are in place. */
-function relationAt(one: SceneNode, other: SceneNode): number {
+export function relationAt(one: SceneNode, other: SceneNode): number {
   return Math.max(...[one, other].map((mark) => mark.at + (mark.travel ? LIFTED_LANDING_STEPS : 0)));
 }
 
 /** A relation draws over this many steps (`--motion-slow`); the light waits for the last. */
-const RELATION_DRAW_STEPS = 3;
+export const RELATION_DRAW_STEPS = 3;
 
 function treeEdges(placed: readonly Placed[], nodes: ReadonlyMap<string, SceneNode>): SceneEdge[] {
   return placed
@@ -572,67 +576,6 @@ function rowAnchor(panel: ScenePanel, row: SceneRow): { x: number; y: number } {
   return { x: panel.x + panel.width - PANEL_GEOMETRY.endRoomPx, y: row.y };
 }
 
-export interface ExampleNames {
-  project: string;
-  domains: readonly string[];
-}
-
-/** Capabilities per example domain, and elements per capability: a shop of 5 domains, 12 capabilities, 18 elements. */
-const EXAMPLE_SHAPE: readonly (readonly number[])[] = [[2, 1, 2], [1, 2], [2, 1, 1], [2, 1], [1, 2]];
-
-/**
- * How files become a map, built in front of the person: the project, then its domains one after
- * another, their capabilities, and the elements last, each rising out of its parent along the
- * relation that draws with it.
- */
-export function exampleScene(names: ExampleNames, width: number, height: number): ScenePicture {
-  const scale = markScale(width, height);
-  const root: SceneTree = {
-    id: 'hub',
-    shape: 'project',
-    label: names.project,
-    children: EXAMPLE_SHAPE.map((capabilities, domainIndex) => ({
-      id: `d${domainIndex}`,
-      shape: 'domain',
-      label: names.domains[domainIndex] ?? null,
-      children: capabilities.map((elements, capabilityIndex) => ({
-        id: `d${domainIndex}c${capabilityIndex}`,
-        shape: 'capability',
-        children: Array.from({ length: elements }, (_, elementIndex) => ({ id: `d${domainIndex}c${capabilityIndex}e${elementIndex}`, shape: 'element' }) as SceneTree),
-      })),
-    })),
-  };
-  const frame = fillFrame(0, 0, width, height, EDGE_ROOM_PX * scale);
-  const placed = layoutSceneTree(root, frame, [0.4, 0.72, 0.98], -Math.PI / 2 + 0.35);
-  const byDepth = [0, 0, 0, 0];
-  const counts = [1, 0, 0, 0];
-  for (const place of placed) if (place.depth > 0) counts[place.depth] += 1;
-  /* Each ring starts once the ring inside it has begun to land, and staggers over its own span. */
-  const ringStart = [0, 2, 7, 12];
-  const ringSpan = [0, 4, 5, 6];
-  const nodes = new Map<string, SceneNode>();
-  for (const place of placed) {
-    const order = byDepth[place.depth]++;
-    const at = ringStart[place.depth] + (counts[place.depth] > 1 ? (ringSpan[place.depth] * order) / (counts[place.depth] - 1) : 0);
-    const parent = place.parent ? nodes.get(place.parent)! : null;
-    nodes.set(place.tree.id, node(place, scale, at, parent));
-  }
-  return {
-    width,
-    height,
-    scale,
-    nodes: [...nodes.values()],
-    edges: treeEdges(placed, nodes),
-    rows: [],
-    leads: [],
-    panel: null,
-    tour: ['d1', 'hub', 'd2', 'd2c0', 'd2c0e0'],
-    end: 20,
-    arrival: 'each',
-    islands: null,
-  };
-}
-
 /**
  * Above this many marks a picture arrives ring by ring (`SceneArrival`), and a folder's islands
  * bloom band by band: one running animation per mark costs frames past it.
@@ -814,15 +757,25 @@ export function labelStep(node: Pick<SceneNode, 'hub' | 'shape'>): LabelStep {
   return node.shape === 'domain' || node.shape === 'unit' ? 'major' : 'minor';
 }
 
-/** The box a mark's name covers, as the renderer sets it: centred under the mark. */
+/** The width a name is set in at its step, padding included. */
+export function labelWidth(node: Pick<SceneNode, 'hub' | 'shape' | 'label'>): number {
+  const { fontPx } = LABEL_TYPE[labelStep(node)];
+  let textPx = 0;
+  for (const character of node.label ?? '') textPx += (isWideCharacter(character) ? LABEL_WIDE_EM : LABEL_NARROW_EM) * fontPx;
+  return textPx + LABEL_PAD_PX * 2;
+}
+
+/** The box a mark's name covers, as the renderer sets it: centred under or over the mark, or beside it. */
 export function labelBox(node: SceneNode): SceneBox | null {
   if (!node.label) return null;
-  const { fontPx, linePx } = LABEL_TYPE[labelStep(node)];
-  let textPx = 0;
-  for (const character of node.label) textPx += (isWideCharacter(character) ? LABEL_WIDE_EM : LABEL_NARROW_EM) * fontPx;
-  const half = textPx / 2 + LABEL_PAD_PX;
-  const top = node.y + node.halfHeight + LABEL_GAP_PX;
-  return { left: node.x - half, right: node.x + half, top, bottom: top + linePx };
+  const { linePx } = LABEL_TYPE[labelStep(node)];
+  const width = labelWidth(node);
+  if (node.labelSide === 'right') {
+    const left = node.x + node.halfWidth + LABEL_GAP_PX;
+    return { left, right: left + width, top: node.y - linePx / 2, bottom: node.y + linePx / 2 };
+  }
+  const top = node.labelSide === 'above' ? node.y - node.halfHeight - LABEL_GAP_PX - linePx : node.y + node.halfHeight + LABEL_GAP_PX;
+  return { left: node.x - width / 2, right: node.x + width / 2, top, bottom: top + linePx };
 }
 
 export function markBox(node: SceneNode): SceneBox {
@@ -837,16 +790,28 @@ export function boxesOverlap(one: SceneBox, other: SceneBox): boolean {
 const PLACEHOLDER_MAX_DOTS = 159;
 const PLACEHOLDER_UNKNOWN_DOTS = 24;
 
+/** FNV-1a over a folder's path: one folder always turns its spiral the same way, two folders differently. O(length). */
+function pathSeed(path: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < path.length; index += 1) hash = Math.imul(hash ^ path.charCodeAt(index), 0x01000193) >>> 0;
+  return hash;
+}
+
 /**
  * A folder read before the door kept pictures: as many unknown concepts as it last counted,
- * gathered round a hub, with no relations drawn because none are known.
+ * gathered round a hub, with no relations drawn because none are known. `folderPath` seeds where
+ * the spiral starts and which way it winds, so two unread folders never draw the same picture;
+ * without one it starts at zero and winds clockwise.
  */
-export function placeholderScene(conceptCount: number | null, width: number, height: number): ScenePicture {
+export function placeholderScene(conceptCount: number | null, width: number, height: number, folderPath: string | null = null): ScenePicture {
   const scale = markScale(width, height);
   const dots = Math.min(PLACEHOLDER_MAX_DOTS, Math.max(0, conceptCount ?? PLACEHOLDER_UNKNOWN_DOTS));
   const count = dots + 1;
   const frame = fillFrame(0, 0, width, height, EDGE_ROOM_PX * scale);
-  const golden = Math.PI * (3 - Math.sqrt(5));
+  const seed = folderPath ? pathSeed(folderPath) : 0;
+  const start = ((seed % 3600) / 3600) * 2 * Math.PI;
+  const winding = seed & 0x8000 ? -1 : 1;
+  const golden = winding * Math.PI * (3 - Math.sqrt(5));
   const hub: SceneNode = {
     id: 'hub', shape: 'project', x: frame.cx, y: frame.cy, ...half('project', scale, true), label: null,
     at: 0, fromX: 0, fromY: 0, travel: false, hub: true, ghost: false,
@@ -856,7 +821,7 @@ export function placeholderScene(conceptCount: number | null, width: number, hei
   const eachArrives = count <= EACH_ARRIVAL_MAX_MARKS;
   for (let index = 1; index < count; index += 1) {
     const radius = 0.18 + 0.8 * Math.sqrt(index / count);
-    const angle = index * golden;
+    const angle = start + index * golden;
     const x = frame.cx + Math.cos(angle) * frame.rx * radius;
     const y = frame.cy + Math.sin(angle) * frame.ry * radius;
     nodes.push({

@@ -1,14 +1,16 @@
 @layer base {
   /*
    * The door's stage (`src/views/first-run/ui/stage/`): the picture it replaces recedes on its own
-   * `*Out` keyframe, and one light walks the relations on the reading mark's loop (six
-   * `--motion-expressive` steps, its keyframes in `motion-reading.css`), in primary ink, once,
-   * then rests. It runs only under data-reading-motion='running'; the still frame is the
-   * base style.
+   * `*Out` keyframe, and one light walks the relations on the reading mark's keyframes
+   * (`motion-reading.css`) over three `--motion-expressive` steps, a hop a sixth of that, in
+   * primary ink, once, then rests: a door is still within about 4 s of opening. It runs only
+   * under data-reading-motion='running'; the still frame is the base style.
    */
   .motion-door-stage {
     --stage-loop-start: var(--motion-choreography);
-    --stage-period: calc(var(--motion-expressive) * 6);
+    --stage-period: calc(var(--motion-expressive) * 3);
+    /* The keyframes cross one relation in the first sixth of the period, so each hop starts there. */
+    --stage-hop: calc(var(--stage-period) / 6);
     /* The light walks a picture this many times, then rests: an idle door draws no frames. */
     --stage-walks: 1;
   }
@@ -63,19 +65,19 @@
 
     .motion-door-stage-pulse {
       animation: motionReadingHop var(--stage-period) ease-in-out var(--stage-walks);
-      animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-delay: calc(var(--stage-loop-start) + var(--stage-hop) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-trace {
       animation: motionReadingTrace var(--stage-period) ease-in-out var(--stage-walks);
-      animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-delay: calc(var(--stage-loop-start) + var(--stage-hop) * var(--reading-hop));
       animation-play-state: paused;
     }
 
     .motion-door-stage-ring {
       animation: motionReadingRing var(--stage-period) ease-in-out var(--stage-walks);
-      animation-delay: calc(var(--stage-loop-start) + var(--motion-expressive) * var(--reading-hop));
+      animation-delay: calc(var(--stage-loop-start) + var(--stage-hop) * var(--reading-hop));
       animation-play-state: paused;
     }
 

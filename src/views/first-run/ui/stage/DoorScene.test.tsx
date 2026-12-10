@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DoorScene, type DoorSceneSpec } from './DoorScene';
 import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
-import { exampleScene, placeholderScene, summaryScene } from './door-scene';
+import { doorExample, exampleScene } from './door-examples';
+import { placeholderScene, summaryScene } from './door-scene';
 
 const SPECS: DoorSceneSpec[] = [
-  { key: 'example', compose: (width, height) => exampleScene({ project: 'shop', domains: ['a', 'b', 'c', 'd', 'e'] }, width, height) },
+  { key: 'example', compose: (width, height) => exampleScene(doorExample('match-server'), { project: 'server', domains: ['a', 'b', 'c', 'd'] }, width, height) },
   { key: 'few', compose: (width, height) => placeholderScene(4, width, height) },
   { key: 'many', compose: (width, height) => placeholderScene(40, width, height) },
 ];
