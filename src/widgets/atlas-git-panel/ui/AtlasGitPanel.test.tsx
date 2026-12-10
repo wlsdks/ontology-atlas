@@ -242,6 +242,8 @@ describe("AtlasGitPanel desktop", () => {
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(nowMs);
     const isoTime = new Date(nowMs - 2 * 60 * 60 * 1_000).toISOString();
     installDesktopGit({
+      // Steps only here carry a relative time; shared ones sit under a day label.
+      status: { ...STATUS_WITH_CHANGES, aheadIdsCut: false, aheadHashes: ["localized-time", "fallback-time"] },
       history: [
         {
           ...HISTORY[0],
@@ -283,6 +285,7 @@ describe("AtlasGitPanel desktop", () => {
     const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => nowMs);
     const isoTime = new Date(nowMs - 2 * 60 * 60 * 1_000).toISOString();
     installDesktopGit({
+      status: { ...STATUS_WITH_CHANGES, aheadIdsCut: false, aheadHashes: [HISTORY[0].hash] },
       history: () => [
         {
           ...HISTORY[0],
@@ -882,7 +885,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
   });
 
   it("marks the unpushed range in the list", async () => {
-    installDesktopGit({ status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 2 } });
+    installDesktopGit({ status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 2, aheadIdsCut: false, aheadHashes: [HISTORY[0].hash] } });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     const sections = await screen.findAllByTestId("atlas-git-section");
     const text = sections.map((element) => element.textContent).join(" ");
@@ -892,6 +895,88 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     fireEvent.click(screen.getByTestId("atlas-git-behind-row"));
     expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("저장소 전체 · Pull이 바꿀 수 있는 곳");
     expect(tauriApiMock.invoke.mock.calls.filter(([command]) => command === "git_pull")).toHaveLength(0);
+  });
+
+  /*
+   * Two commits only here: the newer touches this folder, the other only a folder outside it, so
+   * the folder's list holds one of them above an older commit the upstream already has.
+   */
+  const UNPUSHED_HERE = { ...HISTORY[0], shortHash: "29007b5", hash: "29007b5".padEnd(40, "0"), subject: "docs(order): note the retry" };
+  const PUSHED = { ...HISTORY[0], shortHash: "c8918dc", hash: "c8918dc".padEnd(40, "0"), subject: "feat(billing): export the tax file" };
+  const OUTSIDE_ONLY = "678a4a8".padEnd(40, "0");
+
+  it("marks a listed commit pushed or not by its id and counts the one outside this folder", async () => {
+    installDesktopGit({
+      status: {
+        ...STATUS_WITH_CHANGES,
+        ahead: 2,
+        behind: 1,
+        aheadIdsCut: false, aheadHashes: [UNPUSHED_HERE.hash, OUTSIDE_ONLY],
+        aheadWithoutMerges: 2,
+        aheadInFolder: 1,
+      },
+      history: [UNPUSHED_HERE, PUSHED],
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    await screen.findByTestId("git-track-push-outside");
+    const stretches = screen
+      .getAllByTestId("atlas-git-history-item")
+      .map((row) => [row.textContent?.includes("tax file") ? "pushed" : "here", row.getAttribute("data-stretch")]);
+    expect(stretches).toEqual([
+      ["here", "unpushed"],
+      ["pushed", "shared"],
+    ]);
+    expect(screen.getByTestId("git-track-push-outside")).toHaveTextContent("이 폴더 밖 커밋 1");
+    expect(screen.getByTestId("atlas-git-remote-push")).toHaveAccessibleName(/이 폴더 밖 커밋 1/);
+  });
+
+  it("from an older bridge without ids claims no listed commit and says the count may reach outside", async () => {
+    installDesktopGit({ status: { ...STATUS_WITH_CHANGES, ahead: 2, behind: 1 }, history: [UNPUSHED_HERE, PUSHED] });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    expect(await screen.findByTestId("git-track-push-outside")).toHaveTextContent("섞였을 수 있음");
+    for (const row of screen.getAllByTestId("atlas-git-history-item")) {
+      expect(row).toHaveAttribute("data-stretch", "commits");
+    }
+  });
+
+  it("a station press selects the first row of its stretch, and only that station is current", async () => {
+    installDesktopGit({
+      status: { ...STATUS_WITH_CHANGES, ahead: 2, behind: 1, aheadIdsCut: false, aheadHashes: [UNPUSHED_HERE.hash, OUTSIDE_ONLY] },
+      history: [UNPUSHED_HERE, PUSHED],
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    const station = await screen.findByTestId("git-track-station-unpushed");
+    fireEvent.click(station);
+    const selected = await waitFor(() => {
+      const row = screen.getAllByTestId("atlas-git-history-item").find((item) => item.getAttribute("aria-expanded") === "true");
+      expect(row).toBeDefined();
+      return row!;
+    });
+    expect(selected).toHaveTextContent(/note the retry/i);
+    expect(selected).toHaveFocus();
+    const current = ["pending", "unpushed", "remote"].filter(
+      (id) => screen.getByTestId(`git-track-station-${id}`).getAttribute("aria-current") === "true",
+    );
+    expect(current).toEqual(["unpushed"]);
+
+    fireEvent.click(screen.getByTestId("git-track-station-remote"));
+    await waitFor(() => expect(screen.getByTestId("atlas-git-behind-row")).toHaveAttribute("aria-current", "true"));
+    expect(screen.getByTestId("git-track-station-unpushed")).not.toHaveAttribute("aria-current");
+  });
+
+  it("a station controls its timeline section only while the timeline draws it", async () => {
+    installDesktopGit({
+      status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 0, aheadIdsCut: false, aheadHashes: [OUTSIDE_ONLY], aheadWithoutMerges: 1, aheadInFolder: 0 },
+      history: [PUSHED],
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    const station = await screen.findByTestId("git-track-station-unpushed");
+    expect(station).toHaveTextContent("1");
+    expect(station).not.toHaveAttribute("aria-controls");
+    expect(screen.getByTestId("git-track-station-pending")).toHaveAttribute("aria-controls", "atlas-git-timeline-pending");
+    // Every commit only here lies outside the folder's list: the press lands on Push, their action.
+    fireEvent.click(station);
+    expect(screen.getByTestId("atlas-git-remote-push")).toHaveFocus();
   });
 
   it("calls git_fetch only when Fetch is pressed", async () => {

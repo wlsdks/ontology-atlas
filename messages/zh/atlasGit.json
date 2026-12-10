@@ -200,6 +200,8 @@
     "firstSendWhy": "首次发送这个分支",
     "pullWhy": "取到这里 · 这个文件夹之外也可能改变",
     "pullScope": "整个仓库",
+    "pushOutside": "此文件夹外的提交 {count}",
+    "pushOutsideMaybe": "可能含此文件夹外的提交",
     "noBranch": "没有可 Push 的分支",
     "noTarget": "没有 Push 目标",
     "check": "重新检查",

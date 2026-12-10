@@ -200,6 +200,8 @@
     "firstSendWhy": "first send of this branch",
     "pullWhy": "bring here · files outside this folder may change",
     "pullScope": "whole repo",
+    "pushOutside": "{count, plural, one {# commit} other {# commits}} outside this folder",
+    "pushOutsideMaybe": "may include commits outside this folder",
     "noBranch": "No branch to push",
     "noTarget": "Nowhere to push",
     "check": "Check again",

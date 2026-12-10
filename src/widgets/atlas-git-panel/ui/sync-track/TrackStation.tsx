@@ -39,7 +39,8 @@ export function TrackStation({
   conceptSlots: number;
   /** The selection on the right sits in this station's stretch. */
   current: boolean;
-  controls: string;
+  /** The timeline section this station's press moves to; absent while the timeline draws none. */
+  controls: string | undefined;
   onPress: () => void;
 }) {
   const shownConcepts = concepts.slice(0, conceptSlots);
@@ -51,8 +52,7 @@ export function TrackStation({
       data-testid={`git-track-station-${station.id}`}
       data-zero={station.zero ? "true" : undefined}
       aria-label={accessibleName}
-      // The timeline draws a station's section only while it holds rows.
-      aria-controls={station.count ? controls : undefined}
+      aria-controls={controls}
       aria-current={current ? "true" : undefined}
       onClick={onPress}
       className={cn(
