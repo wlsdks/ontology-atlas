@@ -480,6 +480,38 @@ fn a_quiet_subagent_before_a_first_read_tail_is_unknown_never_absent() {
     assert_eq!(row["subagents"]["unknown"], 2, "C, quiet 40 minutes, and F");
 }
 
+/// A later read that skips part of the session's file moves the first time it read forward; a
+/// followed subagent that keeps writing is still running, never stuck as unknown.
+#[test]
+fn a_followed_subagent_survives_an_onward_skipped_read() {
+    let plants = plant("onward-skip");
+    let mut follower = Follower::default();
+    read_rows(&plants, &mut follower);
+
+    let later = plants.now_ms + 10 * MINUTE_MS;
+    let pad = user_text(&plants.repo, later - MINUTE_MS, &"p".repeat(1000));
+    plants
+        .scratch
+        .append(&plants.session_file, &pad.repeat(300));
+    let a01 = plants
+        .session_file
+        .with_extension("")
+        .join("subagents/agent-a01.jsonl");
+    for step in 0..=3_i64 {
+        let at = later + step * 20_000;
+        plants.scratch.append(
+            &a01,
+            &tool_use(&plants.repo, at - 1000, "Grep", json!({"pattern": "x"})),
+        );
+        set_modified(&a01, at - 1000);
+        read_at(&plants, &mut follower, at);
+    }
+    let listed = listed(&plants.repo, SESSION_ID);
+    let worktrees = [(plants.repo.clone(), "main".to_string())];
+    let row = &payload(&rows(&joined(&listed, &SESSIONS, &worktrees), &follower))[0];
+    assert_eq!(running_types(row), ["type-a"], "A is at work: {row}");
+}
+
 /// One session's read takes at most about 1 MiB of transcripts, its subagents' most recently
 /// active first, and leaves the rest for the next read.
 #[test]

@@ -160,12 +160,12 @@ fn epoch_ms(time: SystemTime) -> i64 {
 }
 
 impl Subagent {
-    /// The newest sign of work known without reading its records: its last record, else its
-    /// file's or its meta's last write.
+    /// The newest sign of work known without reading its records: the later of its last record
+    /// read and its file's last write, else its meta's last write.
     pub(crate) fn newest_sign_ms(&self, folder: &Path, id: &str) -> Option<i64> {
-        self.last_record_ms
-            .or_else(|| modified_ms(&transcript_path(folder, id)))
-            .or_else(|| modified_ms(&meta_path(folder, id)))
+        let written = modified_ms(&transcript_path(folder, id))
+            .or_else(|| modified_ms(&meta_path(folder, id)));
+        self.last_record_ms.max(written)
     }
 
     /// Reads the meta file again when it changed, and the records appended to its own file
