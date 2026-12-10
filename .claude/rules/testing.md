@@ -83,6 +83,16 @@ sleeping.
 - Update an e2e baseline only for an intentional rendered change.
 - Deleting a screen or renderer deletes its e2e specs in the same PR.
 
+## Cadence
+
+Check in two speeds. While editing, run only what answers in seconds: the
+touched file's tests, `tsc` on its project, `cargo check -p <crate>` and that
+crate's tests. Run the slow checks once, after a slice's edits are done:
+browser specs, `cargo test --workspace`, release builds, the app rebuild and
+motion recordings. When one fails, fix it and rerun that check alone, not the
+batch. The integration tree and CI run the browser suite again, so a slice runs
+its mapped specs once.
+
 ## Escalation
 
 Start from `checks:changed` and any sibling test. Escalate only when the change
