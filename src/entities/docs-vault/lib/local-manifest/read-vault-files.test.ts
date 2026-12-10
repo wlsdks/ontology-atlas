@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const readTauriVaultTextFile = vi.fn();
 const readTauriVaultTextFiles = vi.fn();
@@ -12,37 +12,51 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
 const { createMarkdownReader, mapPooled } = await import('./read-vault-files');
 
 describe('mapPooled', () => {
+  /* The reads finish on a fake clock, so the order they finish in is the one each test names, however busy the machine. */
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
   it('returns results in input order however the reads finish', async () => {
-    const out = await mapPooled([30, 1, 15, 0], 4, async (ms) => {
-      await new Promise((resolve) => setTimeout(resolve, ms));
+    const out = mapPooled([30, 1, 15, 0], 4, async (ms) => {
+      await after(ms);
       return ms;
     });
-    expect(out).toEqual([30, 1, 15, 0]);
+    await vi.runAllTimersAsync();
+    expect(await out).toEqual([30, 1, 15, 0]);
   });
 
   it('never has more reads in flight than the concurrency', async () => {
     let inFlight = 0;
     let peak = 0;
-    await mapPooled(Array.from({ length: 12 }, (_, i) => i), 3, async () => {
+    const done = mapPooled(Array.from({ length: 12 }, (_, i) => i), 3, async () => {
       inFlight += 1;
       peak = Math.max(peak, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 1));
+      await after(1);
       inFlight -= 1;
     });
+    await vi.runAllTimersAsync();
+    await done;
     expect(peak).toBe(3);
   });
 
   it('rejects with the first failure and starts no further read after it', async () => {
     const started: number[] = [];
-    await expect(
+    const run = expect(
       mapPooled([0, 1, 2, 3, 4, 5], 2, async (item) => {
         started.push(item);
         if (item === 1) throw new Error('read failed');
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await after(20);
         return item;
       }),
     ).rejects.toThrow('read failed');
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await run;
+    // Every read already started finishes; none after the failure begins.
+    await vi.runAllTimersAsync();
     expect(started).toEqual([0, 1]);
   });
 
