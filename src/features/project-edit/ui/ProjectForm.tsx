@@ -6,8 +6,6 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "use-intl";
 
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -24,7 +22,6 @@ import {
 } from "@/entities/project";
 import { useTaxonomy } from "@/features/taxonomy";
 import {
-  projectFormSchema,
   formValuesToProjectInput,
   type ProjectFormValues,
 } from "../model/schema";
@@ -126,16 +123,6 @@ export function ProjectForm({
   );
   const [savedValues, setSavedValues] = useState<ProjectFormValues>(initialValues);
   const [values, setValues] = useState<ProjectFormValues>(initialValues);
-
-  // `values` state is the source of truth; RHF only supplements dirty and submit state.
-  // The resolver's inferred types do not match RHF's Resolver signature, hence `as never`.
-  const rhfMethods = useForm<ProjectFormValues>({
-    defaultValues: initialValues,
-    resolver: zodResolver(projectFormSchema) as never,
-  });
-  const rhfIsDirty = rhfMethods.formState.isDirty;
-  const rhfReset = rhfMethods.reset;
-  const rhfSetValue = rhfMethods.setValue;
   const categoryOptions = useMemo(
     () =>
       withKeptTaxonomyOption(
@@ -214,9 +201,8 @@ export function ProjectForm({
     values.detail,
     values.slug,
   ]);
-  // RHF's `isDirty` has false negatives on nested arrays, so the baseline comparison is OR'd in.
-  const isDirty =
-    rhfIsDirty || JSON.stringify(values) !== JSON.stringify(savedValues);
+  // Dirty means the edited values differ from the last saved ones; a save moves the baseline.
+  const isDirty = JSON.stringify(values) !== JSON.stringify(savedValues);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -246,12 +232,6 @@ export function ProjectForm({
   ) => {
     setSaveNotice(null);
     setValues((previous) => ({ ...previous, [key]: v }));
-    // `Path<T>` is not compatible with `keyof T` in RHF 7.x, hence `as never`.
-    rhfSetValue(
-      key as Parameters<typeof rhfSetValue>[0],
-      v as never,
-      { shouldDirty: true, shouldValidate: false },
-    );
   };
 
   const focusField = (field: keyof ProjectFormValues) => {
@@ -277,7 +257,6 @@ export function ProjectForm({
     if (slugManuallyEdited) return;
     const nextSlug = slugify(name);
     setValues((previous) => ({ ...previous, slug: nextSlug }));
-    rhfSetValue("slug", nextSlug, { shouldDirty: true, shouldValidate: false });
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -310,7 +289,6 @@ export function ProjectForm({
       const input = formValuesToProjectInput(data, position);
       await onSubmit(input, { behavior: submitBehavior });
       setSavedValues(data);
-      rhfReset(data);
       if (submitBehavior === "stay") {
         setSaveNotice(
           mode === "create"
