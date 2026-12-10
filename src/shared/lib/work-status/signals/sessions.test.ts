@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentSessionRow, WorkStatusSnapshot, WorktreeRow } from '../tauri-work-status';
+import type { AgentSessionRow, SubagentRun, WorkStatusSnapshot, WorktreeRow } from '../tauri-work-status';
 import { buildWorkTracks, planRooms, type RoomEntry, type WorkTracks } from '../work-tracks';
 import { SESSION_NAME_MAX_CHARACTERS, sessionNameOf } from './session-name';
 import {
@@ -12,7 +12,7 @@ import {
   shownSessionLines,
   type StateSince,
 } from './session-lines';
-import { strongestState, withAgentSessions } from './sessions';
+import { sameSessionRow, strongestState, withAgentSessions } from './sessions';
 
 const NOW_MS = 1_795_300_000_000;
 
@@ -92,6 +92,35 @@ describe('withAgentSessions', () => {
     const track = (from: WorkTracks, key: string) => from.sessions.flatMap(session => session.tracks).find(each => each.key === key);
     expect(track(moved, 'b')).toBe(track(once, 'b'));
     expect(track(moved, 'a')?.agentState).toBe('working');
+  });
+
+  it("redraws a room when its session's files say something new, and only then", () => {
+    const run: SubagentRun = { type: 'reviewer', model: 'claude-fable-5-2', worktreeId: null, startedAtMs: NOW_MS - 60_000, lastRecordAtMs: NOW_MS - 5_000, toolUses: [{ atMs: NOW_MS - 20_000, count: 3 }] };
+    const read = (patch: Partial<AgentSessionRow>): AgentSessionRow => ({
+      ...said('a', 1, 'working'),
+      model: 'claude-opus-5-5',
+      subagents: { status: 'read', running: [run], unknown: 0 },
+      toolUses: [{ atMs: NOW_MS - 20_000, count: 2 }],
+      live: { tool: 'Bash', detail: 'git status' },
+      ...patch,
+    });
+    const tracks = tracksOf([row('a', [1])]);
+    const once = withAgentSessions(tracks, [read({})]);
+    expect(withAgentSessions(once, [structuredClone(read({}))])).toBe(once);
+    const changes: Partial<AgentSessionRow>[] = [
+      { model: undefined },
+      { live: { tool: 'Bash', detail: 'ls' } },
+      { live: undefined },
+      { toolUses: [{ atMs: NOW_MS - 20_000, count: 3 }] },
+      { subagents: { status: 'unknown', running: [], unknown: 0 } },
+      { subagents: { status: 'read', running: [run], unknown: 1 } },
+      { subagents: { status: 'read', running: [{ ...run, lastRecordAtMs: NOW_MS }], unknown: 0 } },
+      { subagents: { status: 'read', running: [{ ...run, toolUses: [] }], unknown: 0 } },
+    ];
+    for (const change of changes) {
+      expect(sameSessionRow(read({}), read(change))).toBe(false);
+      expect(withAgentSessions(once, [read(change)])).not.toBe(once);
+    }
   });
 });
 
