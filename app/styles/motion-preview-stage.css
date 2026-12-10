@@ -61,9 +61,9 @@
   }
 
   /* A carried row's stand-in while it sorts: 2 px of its text's width (in `ch` of the path's mono). */
+  /* A carried row's placeholder: its top comes from the scene (`ROW_BAR_BOX`), the seam under the line box. */
   .preview-stage-bar {
     position: absolute;
-    top: 10px;
     left: 0;
     height: 2px;
     font-family: var(--font-mono);

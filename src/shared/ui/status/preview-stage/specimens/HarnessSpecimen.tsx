@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { ms, runShift, type PreviewRun } from '../preview-clock';
 import { usePreviewCopy } from '../preview-copy';
 import { tickedCount, useRunClock } from '../use-run-clock';
-import { HARNESS_SCENE as SCENE, LANE_PAD_TOP_PX } from './harness-specimen';
+import { HARNESS_SCENE as SCENE, LANE_PAD_TOP_PX, ROW_BAR_BOX } from './harness-specimen';
 import { SpecimenPath } from './SpecimenPath';
 
 /**
@@ -33,7 +33,7 @@ export function HarnessSpecimen({ run }: { run: PreviewRun }) {
     })}
     {SCENE.rows.map(row => {
       const aside = <span className={cn('preview-stage-row-aside', arriving && 'preview-stage-fade')} style={{ '--preview-at': ms(row.landAt + shift) } as CSSProperties}>{t(`kinds.${row.kind}`)}</span>;
-      if (!arriving || !row.moves) {
+      if (!arriving || !row.lifts) {
         return <div key={row.path} data-row={row.path} className="preview-stage-row" style={{ top: row.laneY }}>
           <div className="preview-stage-row-body">
             <SpecimenPath path={row.path} className={cn(arriving && 'preview-stage-write')} style={{ '--preview-at': ms(row.writeAt + shift) } as CSSProperties} />
@@ -41,7 +41,8 @@ export function HarnessSpecimen({ run }: { run: PreviewRun }) {
           </div>
         </div>;
       }
-      // A carried row: its text in the list until the lift, a bar of its width in flight, its text again in its lane.
+      // A lifted row: its text in the list until the lift, a bar of its width in the seam under it (carried if the
+      // row moves), its text again in its lane once no bar will pass over it.
       return <div key={row.path} data-row={row.path}>
         <div aria-hidden className="preview-stage-row" style={{ top: row.listY }}>
           <div className="preview-stage-row-body preview-stage-lift-out" style={{ '--preview-at': ms(SCENE.liftAt + shift) } as CSSProperties}>
@@ -50,7 +51,7 @@ export function HarnessSpecimen({ run }: { run: PreviewRun }) {
         </div>
         <div aria-hidden className="preview-stage-row" style={{ top: row.laneY }}>
           <span className="preview-stage-bar preview-stage-carry"
-            style={{ width: `${row.path.length}ch`, '--preview-from': `${row.listY - row.laneY}px`, '--preview-at': ms(SCENE.liftAt + shift), '--preview-move-at': ms(row.moveAt + shift) } as CSSProperties}>
+            style={{ top: ROW_BAR_BOX.top, width: `${row.path.length}ch`, '--preview-from': `${row.listY - row.laneY}px`, '--preview-at': ms(SCENE.liftAt + shift), '--preview-move-at': ms(row.moveAt + shift) } as CSSProperties}>
             <span className="preview-stage-bar-out" style={{ '--preview-at': ms(row.landAt + shift) } as CSSProperties} />
           </span>
         </div>
