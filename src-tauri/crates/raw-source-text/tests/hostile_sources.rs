@@ -379,4 +379,50 @@ fn a_part_that_declares_entities_or_nests_deep_ends_in_an_answer() {
     )
     .expect("docx");
     assert_eq!(anchored_texts(&units), ["p1 first"]);
+    let note = units.note.expect("a note where the read stopped");
+    assert!(
+        note.starts_with("Reading `word/document.xml` stopped at byte ")
+            && note.contains("nest deeper than 512"),
+        "{note}"
+    );
+}
+
+#[test]
+fn a_part_that_stops_being_xml_keeps_what_came_before_and_says_where() {
+    let document = format!(
+        "<w:document xmlns:w=\"{WORD}\"><w:body><w:p><w:r><w:t>kept</w:t></w:r></w:p><w:p><w:r><w:t>lost</w:t><![CDATA[never closed</w:r></w:p></w:body></w:document>"
+    );
+    let units = read(
+        &zip_of(&[entry("word/document.xml", document.as_bytes())]),
+        "docx",
+    )
+    .expect("docx");
+    assert_eq!(anchored_texts(&units), ["p1 kept"]);
+    let note = units.note.expect("a note");
+    assert!(
+        note.contains("`word/document.xml`") && note.contains("not well-formed XML"),
+        "{note}"
+    );
+    let workbook =
+        br#"<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>"#;
+    let sheet = br#"<worksheet><sheetData><row r="1"><c><v>1</v></c></row><row r="2"><c><v>2</v></c></row><row r="3"><c "#;
+    let archive = zip_of(&[
+        entry("xl/workbook.xml", workbook),
+        entry("xl/worksheets/sheet1.xml", sheet),
+    ]);
+    let units = read(&archive, "xlsx").expect("xlsx");
+    assert_eq!(anchored_texts(&units), ["s1r1 1", "s1r2 2"]);
+    let note = units.note.expect("a note");
+    assert!(
+        note.contains("`xl/worksheets/sheet1.xml`") && note.contains("not well-formed XML"),
+        "{note}"
+    );
+    // A whole part reads with no note.
+    let whole =
+        br#"<worksheet><sheetData><row r="1"><c><v>1</v></c></row></sheetData></worksheet>"#;
+    let archive = zip_of(&[
+        entry("xl/workbook.xml", workbook),
+        entry("xl/worksheets/sheet1.xml", whole),
+    ]);
+    assert_eq!(read(&archive, "xlsx").expect("xlsx").note, None);
 }

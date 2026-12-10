@@ -10,8 +10,9 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::office_xml::{
-    walk, Node,
+    joined_notes, walk, Node, ReadStop,
     Vocabulary::{OfficeRelationships, PackageRelationships, Sheet},
+    Walked,
 };
 use crate::unit_window::WindowCollector;
 use crate::units_error::UnitsError;
@@ -24,9 +25,9 @@ struct SheetEntry {
 }
 
 /// The workbook's sheets that carry a name and a non-empty `r:id`, numbered in order.
-fn sheets_of(workbook_xml: &str) -> Vec<SheetEntry> {
+fn sheets_of(workbook_xml: &str) -> (Vec<SheetEntry>, Option<ReadStop>) {
     let mut sheets = Vec::new();
-    walk::<()>(workbook_xml, |node| {
+    let walked = walk::<()>(workbook_xml, |node| {
         if let Node::Open(tag) | Node::Empty(tag) = node {
             if tag.name.is(Sheet, "sheet") {
                 let name = tag.attribute(None, "name");
@@ -44,13 +45,13 @@ fn sheets_of(workbook_xml: &str) -> Vec<SheetEntry> {
         }
         ControlFlow::Continue(())
     });
-    sheets
+    (sheets, walked.stop())
 }
 
 /// The part path of each relationship, by its id; a later relationship with the same id wins.
-fn targets_of(relationships_xml: &str) -> HashMap<String, String> {
+fn targets_of(relationships_xml: &str) -> (HashMap<String, String>, Option<ReadStop>) {
     let mut targets = HashMap::new();
-    walk::<()>(relationships_xml, |node| {
+    let walked = walk::<()>(relationships_xml, |node| {
         if let Node::Open(tag) | Node::Empty(tag) = node {
             if tag.name.is(PackageRelationships, "Relationship") {
                 let id = tag.attribute(None, "Id");
@@ -64,14 +65,14 @@ fn targets_of(relationships_xml: &str) -> HashMap<String, String> {
         }
         ControlFlow::Continue(())
     });
-    targets
+    (targets, walked.stop())
 }
 
 /// The text of each `<si>` in order, an empty `<si/>` holding its place.
-fn shared_strings_of(shared_xml: &str) -> Vec<String> {
+fn shared_strings_of(shared_xml: &str) -> (Vec<String>, Option<ReadStop>) {
     let mut shared = Vec::new();
     let mut open: Option<String> = None;
-    walk::<()>(shared_xml, |node| {
+    let walked = walk::<()>(shared_xml, |node| {
         match node {
             Node::Open(tag) if tag.name.is(Sheet, "si") => {
                 open.get_or_insert_with(String::new);
@@ -89,7 +90,7 @@ fn shared_strings_of(shared_xml: &str) -> Vec<String> {
         }
         ControlFlow::Continue(())
     });
-    shared
+    (shared, walked.stop())
 }
 
 /// `target` below `xl/`: a leading `/` and a leading `xl/` are dropped.
@@ -220,22 +221,29 @@ pub(crate) fn offer_xlsx_units(
     archive: &mut ZipArchive<'_>,
     only_sheet: Option<usize>,
     collector: &mut WindowCollector,
-) -> Result<(), UnitsError> {
+) -> Result<Option<String>, UnitsError> {
+    let mut notes = Vec::new();
+    let mut note_stop = |stop: Option<ReadStop>, part: &str| {
+        notes.push(stop.map(|stop| stop.note(part)));
+    };
     let workbook = archive
         .unpack("xl/workbook.xml")?
         .ok_or(UnitsError::MissingPart {
             part: "xl/workbook.xml",
         })?;
-    let sheets = sheets_of(&String::from_utf8_lossy(&workbook));
+    let (sheets, stop) = sheets_of(&String::from_utf8_lossy(&workbook));
+    note_stop(stop, "xl/workbook.xml");
     let relationships = archive
         .unpack("xl/_rels/workbook.xml.rels")?
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
         .unwrap_or_default();
-    let targets = targets_of(&relationships);
-    let shared = archive
+    let (targets, stop) = targets_of(&relationships);
+    note_stop(stop, "xl/_rels/workbook.xml.rels");
+    let (shared, stop) = archive
         .unpack("xl/sharedStrings.xml")?
         .map(|bytes| shared_strings_of(&String::from_utf8_lossy(&bytes)))
         .unwrap_or_default();
+    note_stop(stop, "xl/sharedStrings.xml");
     for sheet in sheets {
         if only_sheet.is_some_and(|wanted| wanted != sheet.number) {
             continue;
@@ -244,12 +252,13 @@ pub(crate) fn offer_xlsx_units(
             .get(&sheet.relationship_id)
             .cloned()
             .unwrap_or_else(|| format!("worksheets/sheet{}.xml", sheet.number));
-        let Some(bytes) = archive.unpack(&sheet_part(&target))? else {
+        let part = sheet_part(&target);
+        let Some(bytes) = archive.unpack(&part)? else {
             continue;
         };
         let xml = String::from_utf8_lossy(&bytes);
         let mut row: Option<OpenRow<'_>> = None;
-        let refused = walk(&xml, |node| {
+        let walked = walk(&xml, |node| {
             match node {
                 Node::Open(tag) if tag.name.is(Sheet, "row") => {
                     if row.is_none() {
@@ -323,9 +332,11 @@ pub(crate) fn offer_xlsx_units(
             }
             ControlFlow::Continue(())
         });
-        if let Some(refused) = refused {
-            return Err(refused);
+        match walked {
+            Walked::Broke(refused) => return Err(refused),
+            Walked::Stopped(stop) => note_stop(Some(stop), &part),
+            Walked::Whole => {}
         }
     }
-    Ok(())
+    Ok(joined_notes(notes))
 }

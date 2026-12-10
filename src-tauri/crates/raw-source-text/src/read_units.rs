@@ -69,7 +69,7 @@ pub fn read_units(
         }
         SourceFormat::Xlsx => {
             let mut archive = ZipArchive::open(bytes)?;
-            offer_xlsx_units(&mut archive, window.sheet, &mut collector)?;
+            note = offer_xlsx_units(&mut archive, window.sheet, &mut collector)?;
         }
         SourceFormat::Csv => {
             let delimiter = if extension.eq_ignore_ascii_case("tsv") {

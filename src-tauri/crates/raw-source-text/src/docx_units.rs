@@ -9,7 +9,7 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::heading_slug::heading_slug;
-use crate::office_xml::{walk, Node, Vocabulary::Word};
+use crate::office_xml::{joined_notes, walk, Node, ReadStop, Vocabulary::Word};
 use crate::unit_window::WindowCollector;
 
 struct Paragraph {
@@ -39,10 +39,10 @@ fn is_heading_style(style: &str) -> bool {
 /// Every `<w:p>` of the document in order, with its text and style; tabs and line breaks read as
 /// spaces, so words do not fuse. A paragraph ends at the first `</w:p>` after it, so a text box's
 /// paragraph inside it is read as part of it and the rest of it after the box is not read.
-fn read_paragraphs(document_xml: &str) -> Vec<OpenParagraph> {
+fn read_paragraphs(document_xml: &str) -> (Vec<OpenParagraph>, Option<ReadStop>) {
     let mut paragraphs = Vec::new();
     let mut open: Option<OpenParagraph> = None;
-    walk::<()>(document_xml, |node| {
+    let walked = walk::<()>(document_xml, |node| {
         match node {
             Node::Open(tag) if tag.name.is(Word, "p") => {
                 open.get_or_insert_with(OpenParagraph::default);
@@ -68,13 +68,14 @@ fn read_paragraphs(document_xml: &str) -> Vec<OpenParagraph> {
         }
         ControlFlow::Continue(())
     });
-    paragraphs
+    (paragraphs, walked.stop())
 }
 
-fn paragraphs_of(document_xml: &str) -> Vec<Paragraph> {
+fn paragraphs_of(document_xml: &str) -> (Vec<Paragraph>, Option<ReadStop>) {
+    let (read_paragraphs, stop) = read_paragraphs(document_xml);
     let mut paragraphs = Vec::new();
     let mut heading_count = 0usize;
-    for read in read_paragraphs(document_xml) {
+    for read in read_paragraphs {
         let text = collapse_whitespace(trim(&read.text));
         if text.is_empty() {
             continue;
@@ -98,7 +99,7 @@ fn paragraphs_of(document_xml: &str) -> Vec<Paragraph> {
             });
         }
     }
-    paragraphs
+    (paragraphs, stop)
 }
 
 /// The headings whose natural anchor several headings share, as `base (N occurrences)`.
@@ -118,12 +119,13 @@ fn ambiguous_bases(paragraphs: &[Paragraph], counts: &HashMap<&str, usize>) -> V
         .collect()
 }
 
-/// Offers the units of `document_xml` and returns the note about headings that repeat, if any.
+/// Offers the units of `document_xml` and returns its notes, if any: headings that repeat, and
+/// where the part stopped being read.
 pub(crate) fn offer_docx_units(
     document_xml: &str,
     collector: &mut WindowCollector,
 ) -> Option<String> {
-    let paragraphs = paragraphs_of(document_xml);
+    let (paragraphs, stop) = paragraphs_of(document_xml);
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for base in paragraphs
         .iter()
@@ -166,12 +168,16 @@ pub(crate) fn offer_docx_units(
             kind,
         });
     }
-    (!ambiguous.is_empty()).then(|| {
+    let ambiguous_note = (!ambiguous.is_empty()).then(|| {
         format!(
             "Ambiguous legacy DOCX heading addresses: {}. Duplicate headings use distinct generated anchors in the returned units; cite those anchors instead.",
             ambiguous.join(", ")
         )
-    })
+    });
+    joined_notes([
+        ambiguous_note,
+        stop.map(|stop| stop.note("word/document.xml")),
+    ])
 }
 
 #[cfg(test)]

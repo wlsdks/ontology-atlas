@@ -173,10 +173,68 @@ fn declarations(start: &BytesStart<'_>) -> usize {
         .count()
 }
 
-/// Reads `xml` and hands each node to `visit` until `visit` breaks, which `walk` returns, or the
-/// part ends. A part that stops being XML, nests past `MAX_DEPTH` or declares past
-/// `MAX_DECLARATIONS_IN_SCOPE` is read up to there.
-pub(crate) fn walk<B>(xml: &str, mut visit: impl FnMut(Node<'_>) -> ControlFlow<B>) -> Option<B> {
+/// Why a part was not read to its end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StopReason {
+    NotXml,
+    TooDeep,
+    TooManyDeclarations,
+}
+
+/// Where and why a part stopped being read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ReadStop {
+    pub(crate) at_byte: u64,
+    pub(crate) reason: StopReason,
+}
+
+impl ReadStop {
+    /// The note a reader of `part` is told: its text past this point is not in the units.
+    pub(crate) fn note(&self, part: &str) -> String {
+        let why = match self.reason {
+            StopReason::NotXml => "it is not well-formed XML there".to_string(),
+            StopReason::TooDeep => format!("its elements nest deeper than {MAX_DEPTH}"),
+            StopReason::TooManyDeclarations => {
+                format!(
+                    "it has more than {MAX_DECLARATIONS_IN_SCOPE} namespace declarations in scope"
+                )
+            }
+        };
+        format!(
+            "Reading `{part}` stopped at byte {}: {why}. Its text after that point is not in these units.",
+            self.at_byte
+        )
+    }
+}
+
+/// How a walk over a part ended.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Walked<B> {
+    Whole,
+    Broke(B),
+    Stopped(ReadStop),
+}
+
+impl<B> Walked<B> {
+    /// Where the part stopped being read, when it was not read to its end or to a break.
+    pub(crate) fn stop(&self) -> Option<ReadStop> {
+        match self {
+            Self::Stopped(stop) => Some(*stop),
+            Self::Whole | Self::Broke(_) => None,
+        }
+    }
+}
+
+/// The notes a read gathered, in order, as one, or `None` when there are none.
+pub(crate) fn joined_notes(notes: impl IntoIterator<Item = Option<String>>) -> Option<String> {
+    let notes: Vec<String> = notes.into_iter().flatten().collect();
+    (!notes.is_empty()).then(|| notes.join(" "))
+}
+
+/// Reads `xml` and hands each node to `visit` until `visit` breaks or the part ends. A part that
+/// stops being XML, nests past `MAX_DEPTH` or declares past `MAX_DECLARATIONS_IN_SCOPE` is read up
+/// to there, and the walk says where.
+pub(crate) fn walk<B>(xml: &str, mut visit: impl FnMut(Node<'_>) -> ControlFlow<B>) -> Walked<B> {
     let mut reader = NsReader::from_str(xml);
     let config = reader.config_mut();
     config.check_end_names = false;
@@ -191,15 +249,28 @@ pub(crate) fn walk<B>(xml: &str, mut visit: impl FnMut(Node<'_>) -> ControlFlow<
     let mut reference = String::new();
     loop {
         let Ok(event) = reader.read_event() else {
-            return None;
+            return Walked::Stopped(ReadStop {
+                at_byte: reader.error_position(),
+                reason: StopReason::NotXml,
+            });
         };
+        let at_byte = reader.buffer_position();
         let resolver = reader.resolver();
         let flow = match &event {
             Event::Start(start) => {
                 let declared = declarations(start);
                 in_scope += declared;
-                if open.len() >= MAX_DEPTH || in_scope > MAX_DECLARATIONS_IN_SCOPE {
-                    return None;
+                if open.len() >= MAX_DEPTH {
+                    return Walked::Stopped(ReadStop {
+                        at_byte,
+                        reason: StopReason::TooDeep,
+                    });
+                }
+                if in_scope > MAX_DECLARATIONS_IN_SCOPE {
+                    return Walked::Stopped(ReadStop {
+                        at_byte,
+                        reason: StopReason::TooManyDeclarations,
+                    });
                 }
                 open.push(declared);
                 visit(Node::Open(Tag {
@@ -210,7 +281,10 @@ pub(crate) fn walk<B>(xml: &str, mut visit: impl FnMut(Node<'_>) -> ControlFlow<
             }
             Event::Empty(start) => {
                 if in_scope + declarations(start) > MAX_DECLARATIONS_IN_SCOPE {
-                    return None;
+                    return Walked::Stopped(ReadStop {
+                        at_byte,
+                        reason: StopReason::TooManyDeclarations,
+                    });
                 }
                 visit(Node::Empty(Tag {
                     name: Name::resolved(start.name(), resolver, true),
@@ -235,13 +309,13 @@ pub(crate) fn walk<B>(xml: &str, mut visit: impl FnMut(Node<'_>) -> ControlFlow<
                 reference_text(std::str::from_utf8(name).unwrap_or(""), &mut reference);
                 visit(Node::Text(&reference))
             }
-            Event::Eof => return None,
+            Event::Eof => return Walked::Whole,
             Event::Comment(_) | Event::Decl(_) | Event::PI(_) | Event::DocType(_) => {
                 ControlFlow::Continue(())
             }
         };
         if let ControlFlow::Break(value) = flow {
-            return Some(value);
+            return Walked::Broke(value);
         }
     }
 }
