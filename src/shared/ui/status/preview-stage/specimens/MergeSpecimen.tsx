@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { ms, runShift, type PreviewRun } from '../preview-clock';
 import { usePreviewCopy } from '../preview-copy';
 import { tickedCount, useRunClock } from '../use-run-clock';
-import { conceptFraction, dayFraction, linkPath, MERGE_Y, MERGES, MERGE_SCENE as SCENE } from './merge-specimen';
+import { conceptXs, dayFraction, linkPath, MERGE_Y, MERGES, MERGE_SCENE as SCENE } from './merge-specimen';
 
 const percent = (fraction: number) => `${(fraction * 100).toFixed(3)}%`;
 
@@ -38,8 +38,9 @@ export function MergeSpecimen({ run }: { run: PreviewRun }) {
   const passed = useRunClock(run, [...tickLandings, ...linkLandings]);
   // A count shows from its first landing, so no zero stands in for a sample that has not arrived yet.
   const merged = tickedCount(passed, tickLandings);
+  const columns = useMemo(() => conceptXs(width), [width]);
   const lines = width > 0 && <svg className="preview-stage-links" width={width} height={MERGE_Y.height} aria-hidden>
-    {SCENE.links.map(link => <path key={`${link.merge}-${link.concept}`} pathLength={1} d={linkPath(width, MERGES[link.merge].minute, link.concept)}
+    {SCENE.links.map(link => <path key={`${link.merge}-${link.concept}`} pathLength={1} d={linkPath(width, MERGES[link.merge].minute, columns[link.concept])}
       data-off-map={link.concept === 'offMap' || undefined}
       className={cn('preview-stage-link', moving && 'preview-stage-trace')} style={{ '--preview-at': ms(link.drawAt + shift) } as CSSProperties} />)}
   </svg>;
@@ -52,7 +53,7 @@ export function MergeSpecimen({ run }: { run: PreviewRun }) {
     </p>
     {lines}
     {SCENE.concepts.map(concept => {
-      const at = { '--preview-at': ms(concept.markAt + shift), left: percent(conceptFraction(concept.concept)) } as CSSProperties;
+      const at = { '--preview-at': ms(concept.markAt + shift), left: columns[concept.concept] } as CSSProperties;
       const landings = SCENE.links.flatMap((link, index) => (link.concept === concept.concept ? [linkLandings[index]] : []));
       const touched = tickedCount(passed, landings);
       return <div key={concept.concept}>
