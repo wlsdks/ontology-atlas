@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetSessionWatch, sessionWatchSnapshot, UNWATCHED_AFTER_MS } from './session-watch';
 import { SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
@@ -15,6 +16,7 @@ describe('useAgentSessions', () => {
     native.setAgentSessionsRead.mockReset().mockResolvedValue(undefined);
     native.setSessionNamesRead.mockReset().mockResolvedValue(undefined);
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    forgetSessionWatch();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -104,5 +106,23 @@ describe('useAgentSessions', () => {
     native.readAgentSessions.mockResolvedValue({ status: 'read', rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1' }] });
     await settle(SESSIONS_ASK_MS);
     expect(result.current.rows[0].name).toBe('feat-a-x1');
+  });
+
+  it('restarts the session watch from the first answer after a hidden span, and forgets it when switched off', async () => {
+    const { rerender } = renderHook(({ enabled }) => useAgentSessions('/repo', enabled), { initialProps: { enabled: true } });
+    await settle(0);
+    const firstWatch = sessionWatchSnapshot().watchedFromMs;
+    await settle(SESSIONS_ASK_MS * 3);
+    expect(sessionWatchSnapshot().watchedFromMs).toBe(firstWatch);
+
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    await settle(UNWATCHED_AFTER_MS * 4);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    await settle(SESSIONS_ASK_MS);
+    expect(sessionWatchSnapshot().watchedFromMs).toBeGreaterThan((firstWatch ?? 0) + UNWATCHED_AFTER_MS * 4);
+
+    const generation = sessionWatchSnapshot().generation;
+    rerender({ enabled: false });
+    expect(sessionWatchSnapshot()).toEqual({ generation: generation + 1, watchedFromMs: null });
   });
 });

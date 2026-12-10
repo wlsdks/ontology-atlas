@@ -6,6 +6,7 @@ import {
   type AgentSessionRow,
   type AgentSessionsReadStatus,
 } from '@/shared/lib/work-status/tauri-work-status';
+import { forgetSessionWatch, noteSessionAnswer } from './session-watch';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
@@ -34,15 +35,18 @@ const withoutName = ({ worktreeId, pid, state }: AgentSessionRow): AgentSessionR
 /**
  * What each Claude Code session in the repository says of itself and how the read went, asked
  * while the screen is visible and the read is switched on. An answer equal to the last keeps its
- * object, so nothing downstream recomputes; a hidden screen asks nothing. Switched off, nothing is
- * asked and Rust is told, so no program is started and the list it held is dropped. With names
+ * object, so nothing downstream recomputes; a hidden screen asks nothing, and each answer tells the
+ * session watch the screen was watching. Switched off, nothing is asked and Rust is told, so no
+ * program is started and the list it held is dropped, here and in the session watch. With names
  * off Rust is told too, and no row handed on carries a name, whatever an answer holds.
  */
 export function useAgentSessions(root: string | null, enabled: boolean, namesOn: boolean = true): SessionListRead {
   const [read, setRead] = useState(NOT_ASKED);
 
   useEffect(() => {
-    if (!enabled) void setAgentSessionsRead(false).catch(() => undefined);
+    if (enabled) return;
+    void setAgentSessionsRead(false).catch(() => undefined);
+    forgetSessionWatch();
   }, [enabled]);
 
   useEffect(() => {
@@ -58,10 +62,12 @@ export function useAgentSessions(root: string | null, enabled: boolean, namesOn:
         const answer = await readAgentSessions(root).catch(() => null);
         if (cancelled) return;
         if (answer) {
+          const atMs = Date.now();
+          noteSessionAnswer(atMs);
           setRead(current =>
             current.root === root && current.status === answer.status && sameRows(current.rows, answer.rows)
               ? current
-              : { root, rows: answer.rows, status: answer.status, readAtMs: Date.now() },
+              : { root, rows: answer.rows, status: answer.status, readAtMs: atMs },
           );
         }
       }
