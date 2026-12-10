@@ -127,7 +127,7 @@ export function DoorRecentVaultList({
         <div className="col-span-2 -ml-3 flex min-w-0 items-center gap-2">
           {heading}
         </div>
-        {listed.length > 0 ? <span className="text-right text-caption text-[color:var(--color-text-quaternary)]">{t('door.conceptsColumn')}</span> : null}
+        {listed.length > 0 ? <span className="text-right text-label text-[color:var(--color-text-tertiary)]">{t('door.conceptsColumn')}</span> : null}
       </div>
       {listed.length > 0 ? (
         <div className="grid gap-0.5">
@@ -232,20 +232,26 @@ function DoorRecentVaultRow({
         <span className="grid min-w-0">
           {/* Wrapped, never cut: two long names often differ only at their ends. */}
           <span className="min-w-0 [overflow-wrap:anywhere]">
+            {/* Namesakes lead with the folder that tells them apart; the shared name follows, quieter. */}
             <span
               data-testid="recent-vault-name"
               className={cn('text-body-lg font-[var(--font-weight-emphasis)]', active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
             >
-              {row.name}
+              {place?.differing || row.name}
             </span>
+            {place?.differing ? (
+              <span data-testid="recent-vault-namesake" className="text-body-lg text-[color:var(--color-text-tertiary)]">
+                {` / ${row.name}`}
+              </span>
+            ) : null}
             {row.kind ? <span className="ml-2 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{t(`kind.${row.kind}`)}</span> : null}
           </span>
-          {/* The shared part gives way with an ellipsis; the part that tells namesakes apart stays whole. */}
-          <span data-testid="recent-vault-place" className="flex min-w-0 overflow-hidden whitespace-pre text-label tabular-nums text-[color:var(--color-text-quaternary)]">
+          {/* The shared part gives way with an ellipsis; the part that tells namesakes apart stays whole, and the title already leads with it. */}
+          <span data-testid="recent-vault-place" className="flex min-w-0 overflow-hidden whitespace-pre text-label tabular-nums text-[color:var(--color-text-tertiary)]">
             {place ? (
               <>
                 <span className="min-w-0 shrink truncate">{place.shared}</span>
-                {place.differing ? <span data-testid="recent-vault-place-differing" className="shrink-0 text-[color:var(--color-text-secondary)]">{place.differing}</span> : null}
+                {place.differing ? <span data-testid="recent-vault-place-differing" className="shrink-0">{place.differing}</span> : null}
               </>
             ) : null}
           </span>
@@ -255,7 +261,7 @@ function DoorRecentVaultRow({
         </span>
         {/* The age keeps its column on every row; the active row adds only the Enter key, the whole row being the button. */}
         <span className="flex min-w-0 items-center justify-end gap-1.5 text-label tabular-nums">
-          <span data-testid="recent-vault-age" className="min-w-0 truncate text-[color:var(--color-text-quaternary)]">{when}</span>
+          <span data-testid="recent-vault-age" className="min-w-0 truncate text-[color:var(--color-text-tertiary)]">{when}</span>
           {/* Every row keeps the key's slot, so the ages stand in one column. */}
           <span className="grid w-5 shrink-0 place-items-center">
             {active ? (
