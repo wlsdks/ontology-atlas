@@ -6,7 +6,8 @@ use std::f64::consts::PI;
 
 use crate::force_atlas2::{run_force_atlas2, Spring};
 use crate::seed::{by_id, golden_angle, hypot, round_half_up, seed_unit};
-use crate::separate::{separate, Body};
+use crate::separate::{separate_unless_stopped, Body};
+use crate::stop::Stop;
 use crate::{Bounds, CapabilityDependency, Item, LayoutTokens, Point};
 
 pub(crate) const TITLE_LEFT: &str = "\u{0}title-left";
@@ -51,6 +52,7 @@ pub(crate) struct ClusterInput<'a> {
     pub title: Bounds,
     pub room: f64,
     pub member_clearance: f64,
+    pub stop: &'a Stop<'a>,
 }
 
 pub(crate) fn element_fan_radius(count: usize, tokens: &LayoutTokens) -> f64 {
@@ -60,7 +62,7 @@ pub(crate) fn element_fan_radius(count: usize, tokens: &LayoutTokens) -> f64 {
     tokens.element_hole + tokens.element_pitch * libm::sqrt(count as f64 / PI / PACKING)
 }
 
-fn item_reach(item: &Item, tokens: &LayoutTokens) -> f64 {
+pub(crate) fn item_reach(item: &Item, tokens: &LayoutTokens) -> f64 {
     (tokens.cap_spacing / 2.0).max(element_fan_radius(item.element_ids.len(), tokens))
 }
 
@@ -84,6 +86,39 @@ fn budgeted_iterations(iterations: u32, body_count: usize) -> u32 {
     iterations.min(budget as u32)
 }
 
+/// Members by dependency degree, most first, then by id: the order the spiral seeds them in.
+/// O(n log n).
+pub(crate) fn ranked_members<'i>(items: &'i [Item], degree: &HashMap<&str, u32>) -> Vec<&'i Item> {
+    let degree_of = |id: &str| degree.get(id).copied().unwrap_or(0);
+    let mut ranked: Vec<&Item> = items.iter().collect();
+    ranked.sort_by(|a, b| {
+        degree_of(&b.id)
+            .cmp(&degree_of(&a.id))
+            .then_with(|| by_id(&a.id, &b.id))
+    });
+    ranked
+}
+
+/// Where the `k`-th of `count` ranked members starts, about its domain: a golden-angle spiral from
+/// the domain's clearance out to its estimated footprint, turned to `outward`. O(1).
+pub(crate) fn spiral_seed(
+    k: usize,
+    count: usize,
+    estimate: f64,
+    outward: f64,
+    id: &str,
+    tokens: &LayoutTokens,
+) -> Point {
+    let (k, count) = (k as f64, count as f64);
+    let radius = tokens.domain_clearance
+        + (estimate - tokens.domain_clearance) * libm::sqrt((k + 0.5) / count);
+    let angle = outward + k * golden_angle() + (seed_unit(id) - 0.5) * SEED_JITTER;
+    Point {
+        x: libm::cos(angle) * radius,
+        y: libm::sin(angle) * radius,
+    }
+}
+
 pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) -> LocalCluster {
     let ClusterInput {
         domain_id,
@@ -91,6 +126,7 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
         title,
         room,
         member_clearance,
+        stop,
         ..
     } = *input;
     let reach: HashMap<String, f64> = items
@@ -98,13 +134,7 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
         .map(|it| (it.id.clone(), item_reach(it, tokens)))
         .collect();
     let reach_of = |id: &str| reach.get(id).copied().unwrap_or(0.0);
-    let degree_of = |id: &str| input.degree.get(id).copied().unwrap_or(0);
-    let mut ranked: Vec<&Item> = items.iter().collect();
-    ranked.sort_by(|a, b| {
-        degree_of(&b.id)
-            .cmp(&degree_of(&a.id))
-            .then_with(|| by_id(&a.id, &b.id))
-    });
+    let ranked = ranked_members(items, input.degree);
     let estimate = estimate_footprint(items, tokens);
 
     let mut bodies = vec![Body {
@@ -132,20 +162,18 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
         fixed: true,
     });
     let mut any_pinned = false;
-    let golden = golden_angle();
-    let count = ranked.len() as f64;
+    let count = ranked.len();
     for (k, item) in ranked.iter().enumerate() {
         let pin = input
             .centre
             .and_then(|centre| input.pinned.get(&item.id).map(|pin| (pin, centre)));
         any_pinned |= pin.is_some();
-        let k = k as f64;
-        let radius = tokens.domain_clearance
-            + (estimate - tokens.domain_clearance) * libm::sqrt((k + 0.5) / count);
-        let angle = input.outward + k * golden + (seed_unit(&item.id) - 0.5) * SEED_JITTER;
         let (x, y) = match pin {
             Some((pin, centre)) => (pin.x - centre.x, pin.y - centre.y),
-            None => (libm::cos(angle) * radius, libm::sin(angle) * radius),
+            None => {
+                let seed = spiral_seed(k, count, estimate, input.outward, &item.id, tokens);
+                (seed.x, seed.y)
+            }
         };
         bodies.push(Body {
             id: item.id.clone(),
@@ -218,7 +246,7 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
     } else {
         budgeted_iterations(tokens.capability_iterations, bodies.len())
     };
-    let placed = run_force_atlas2(&bodies, &springs, iterations);
+    let placed = run_force_atlas2(&bodies, &springs, iterations, stop);
     bodies.truncate(relaxed_count);
     let mut relaxed = bodies;
     for (b, at) in relaxed.iter_mut().zip(&placed) {
@@ -245,12 +273,13 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
 
     let clear_title = |relaxed: &mut Vec<Body>| {
         fan_clear_of(relaxed, member_range.clone(), &title, member_clearance);
-        separate(relaxed, 0.0, tokens.relax_rounds);
+        separate_unless_stopped(relaxed, 0.0, tokens.relax_rounds, stop);
         let mut round = 0;
         while round < TITLE_CLEAR_ROUNDS
+            && !stop.seen()
             && clear_box(relaxed, member_range.clone(), &title, member_clearance)
         {
-            separate(relaxed, 0.0, TITLE_CLEAR_SEPARATIONS);
+            separate_unless_stopped(relaxed, 0.0, TITLE_CLEAR_SEPARATIONS, stop);
             round += 1;
         }
         clear_box(relaxed, member_range.clone(), &title, member_clearance);
@@ -273,6 +302,9 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
         let settled = snapshot(&relaxed);
         let mut taken = false;
         for share in STAR_ROOM_SHARES {
+            if stop.seen() {
+                break;
+            }
             restore(&mut relaxed, &natural);
             if star_reach(&relaxed, &reach_of) >= room * share {
                 break;

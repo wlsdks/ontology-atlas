@@ -17,11 +17,11 @@ use std::time::Instant;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let name: &'static str = match args.get(1).map(String::as_str) {
-        Some("repo-vault") => "repo-vault",
-        Some("synth-2000") => "synth-2000",
-        _ => "synth-20000",
-    };
+    let name: &'static str = args
+        .get(1)
+        .and_then(|wanted| golden_input::CASES.iter().find(|name| *name == wanted))
+        .copied()
+        .unwrap_or("synth-20000");
     let runs: usize = args.get(2).and_then(|r| r.parse().ok()).unwrap_or(1);
     let threads: usize = args.get(3).and_then(|r| r.parse().ok()).unwrap_or(1);
     let print_positions = args.get(4).is_some_and(|a| a == "positions");
@@ -32,8 +32,8 @@ fn main() {
             &case.model,
             &case.order,
             &case.tokens,
-            None,
-            Some(&case.frame),
+            case.pins.as_ref(),
+            case.frame.as_ref(),
             threads,
         );
         let wall_ms = started.elapsed().as_secs_f64() * 1000.0;

@@ -563,3 +563,17 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   The target is missed and kept; the next layout slice cuts the rounds. `serde_json`'s
   `float_roundtrip`, which `map-layout`'s dev-dependency turns on across the workspace, made a
   number past `f32` a parse error, so the embedding reader now reads `f64` and narrows.
+- 2026-12-10: the owner chose to finish the layout move in Rust. This round's plan departs from
+  slice 1's deletion list: (1) a layout request carries its own input, the model the WebView is
+  about to draw with its domain order, area, measured title blocks and pins, so the dial model,
+  order, links, containment tree, placement and title modules stay in TypeScript until slice 3
+  makes Rust's graph the input; (2) requests are numbered per window, a newer one cancelling the
+  older, with no open id or revision until slice 3; (3) `/download` runs no Flat layout and needs
+  no layout file, only `/sample` does; (4) the drag keeps a small relaxation of Atlas's own in
+  TypeScript, capped in bodies and iterations, because an invoke resolves after the frame and
+  `/sample` drags on the website, so graphology still leaves; (5) one layout program
+  (`site-data`) answers the site build, the faked app runtime and unit tests; (6) goldens hold
+  p95 at most 0.001 and largest at most 0.01 nearest-neighbour distances under the spec's outer
+  bound, each with a digest of the positions' bits asserted on every lane; (7) gap G1, CPU time
+  at 20,000 concepts over 1.5 s, stays open: cutting the separation rounds moves positions by
+  design, so it is its own later slice judged at the outer bound with stills.

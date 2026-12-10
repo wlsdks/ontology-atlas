@@ -417,6 +417,7 @@ pub fn run() {
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
             open_vault::open_vault_snapshot,
+            open_vault::layout::open_vault_layout,
             open_vault::search::open_vault_search,
             app_shell::app_log::log_webview_error,
             secrets::secret_set,
