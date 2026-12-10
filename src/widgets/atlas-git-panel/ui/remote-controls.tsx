@@ -34,9 +34,10 @@ export function RemoteResultLine({
       ref={ref}
       tabIndex={-1}
       role="status"
+      title={text}
       data-testid={error ? `atlas-git-${kind}-error` : `atlas-git-${kind}-notice`}
       className={cn(
-        "git-fade-in min-w-0 text-label leading-label break-words focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
+        "git-fade-in max-w-full min-w-0 truncate text-label leading-label focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
         error
           ? "text-[color:var(--color-danger-text)]"
           : "text-[color:var(--color-text-tertiary)]",

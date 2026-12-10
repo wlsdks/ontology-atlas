@@ -219,13 +219,6 @@
     }
   }
 
-  /* The Git track's lanes drop their captions below 1280, so a lane needs only the action. */
-  @media (max-width: 1279.98px) {
-    :root {
-      --git-lane-h: 64px;
-    }
-  }
-
   /* 78 steps from 1536px: a 743px line, half of a 1920 pane. Mirror: `PROSE_MEASURE_STEPS_WIDE`. */
   @media (min-width: 1536px) {
     :root {

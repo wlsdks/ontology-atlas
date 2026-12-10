@@ -4,6 +4,7 @@ import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { StateMark } from "@/shared/ui/marks/state-mark";
 import { Disclosure } from "@/shared/ui";
 import { ConceptGlyph } from "./ConceptGlyph";
+import { LineDelta } from "./LineDelta";
 import { gitDocumentDiff, type GitChangeEntry } from "@/shared/lib/git/tauri-git";
 import { parseUnifiedDiff, type AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
 
@@ -59,7 +60,7 @@ export function PendingDocumentPane({
         className="git-fade-in grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-4 pt-5 pb-3.5"
       >
         <h2 className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 text-display leading-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-          {kind ? <ConceptGlyph kind={kind} size={20} recent stale={stale} /> : null}
+          {kind ? <ConceptGlyph kind={kind} size={20} stale={stale} staleLabel={t("track.reader.stale")} /> : null}
           <span className={cn("min-w-0 truncate", !kind && "font-mono")}>{label}</span>
         </h2>
         {door ? (
@@ -71,18 +72,13 @@ export function PendingDocumentPane({
           {kind ? <span className="text-[color:var(--color-text-secondary)]">{kindLabel(kind)}</span> : null}
           <span className={cn(TAG, "border-transparent bg-[color:var(--color-overlay-2)]")}>
             <StateMark shape="hollow" size={11} />
-            {t(statusKey(entry.status, isDocument))} · {t("track.editedState")}
+            {t(documentStatusKey(entry.status, isDocument))} · {t("track.editedState")}
           </span>
           <span className="min-w-0 font-mono break-all">{entry.path}</span>
           {entry.renamedFrom ? (
             <span className="min-w-0 break-all">{t("docReaderRenamedFrom", { path: entry.renamedFrom })}</span>
           ) : null}
-          {hunk ? (
-            <span className="font-mono tabular-nums">
-              <span className="text-[color:var(--color-success-text-a90)]">{`+${hunk.added}`}</span>{" "}
-              <span className="text-[color:var(--color-danger-text)]">{`−${hunk.removed}`}</span>
-            </span>
-          ) : null}
+          <LineDelta delta={hunk} />
           {stale ? (
             <span
               data-testid="atlas-git-stale-tag"
@@ -92,7 +88,7 @@ export function PendingDocumentPane({
             </span>
           ) : null}
           {stagedOutsideCount > 0 ? (
-            <span className="text-caption text-[color:var(--color-text-quaternary)]">
+            <span>
               {t("stagedOutsideNotice", { count: stagedOutsideCount })}
             </span>
           ) : null}
@@ -128,7 +124,6 @@ export function DocumentChangeReader({
   fallbackTooLarge = false,
   source,
   action = null,
-  heading = null,
   bare = false,
 }: {
   t: Translator;
@@ -138,7 +133,6 @@ export function DocumentChangeReader({
   fallbackTooLarge?: boolean;
   source?: string;
   action?: React.ReactNode;
-  heading?: string | null;
   /** The caller draws the header; only the document is drawn here. */
   bare?: boolean;
 }) {
@@ -186,8 +180,6 @@ export function DocumentChangeReader({
       firstHeadingIndex: firstHeading,
     };
   }, [file, isDocument]);
-  const added = file?.added ?? 0;
-  const removed = file?.removed ?? 0;
 
   return (
     <article
@@ -204,37 +196,28 @@ export function DocumentChangeReader({
       */}
       <div className="flex w-full max-w-[var(--measure-doc-column)] flex-col gap-4">
       {bare ? null : <header className="flex flex-none flex-col gap-1">
-        {heading ? (
-          <h3 className="text-label text-[color:var(--color-text-tertiary)]">{heading}</h3>
-        ) : (
-          <h2
-            className="flex items-center gap-2 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
-          >
-            {kind ? <OntologyMapKindGlyph kind={kind} size={source ? 14 : 16} /> : null}
-            <span className="min-w-0 truncate">{label}</span>
-          </h2>
-        )}
-        <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-caption text-[color:var(--color-text-quaternary)]">
+        <h2
+          className="flex items-center gap-2 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+        >
+          {kind ? <OntologyMapKindGlyph kind={kind} size={source ? 14 : 16} /> : null}
+          <span className="min-w-0 truncate">{label}</span>
+        </h2>
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
           {/* The path, unless the name above or the step's file chooser already prints it. */}
           {entry.path === label || source ? null : <span className="min-w-0 break-all font-mono">{entry.path}</span>}
-          <span className="text-[color:var(--color-text-tertiary)]">
-            {t(statusKey(entry.status, isDocument))}
-          </span>
+          <span>{t(documentStatusKey(entry.status, isDocument))}</span>
           {/* A renamed document carries the name it had: "renamed" without it is half the fact. */}
           {entry.renamedFrom ? (
             <span className="min-w-0 break-all">{t("docReaderRenamedFrom", { path: entry.renamedFrom })}</span>
           ) : null}
-          <span className="font-mono tabular-nums">
-            <span className="text-[color:var(--color-success-text-a90)]">{`+${added}`}</span>{" "}
-            <span className="text-[color:var(--color-danger-text)]">{`−${removed}`}</span>
-          </span>
+          <LineDelta delta={file} />
 
         </p>
         {action ? <div className="mt-1 flex w-full flex-none flex-col">{action}</div> : null}
       </header>}
 
       {lines.length === 0 && (whole !== undefined || !vaultPath) ? (
-        <p className="text-label leading-prose text-[color:var(--color-text-quaternary)]">
+        <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">
           {t(fallbackTooLarge ? "diffTooLarge" : "diffEmpty")}
         </p>
       ) : null}
@@ -243,7 +226,7 @@ export function DocumentChangeReader({
       {longDocument || partial ? (
         <p
           data-testid="atlas-git-doc-fragment"
-          className="flex items-center gap-2 text-caption leading-label text-[color:var(--color-text-quaternary)]"
+          className="flex items-center gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]"
         >
           <span aria-hidden className="w-4 border-t border-dashed border-[color:var(--color-border-strong)]" />
           <span className="min-w-0">{longDocument ? t("docReaderLong") : t("docReaderPartial")}</span>
@@ -254,9 +237,9 @@ export function DocumentChangeReader({
         frontmatterChanged ? (
           <section
             data-testid="atlas-git-doc-frontmatter"
-            className="flex flex-none flex-col rounded-[var(--radius-card)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] -mx-2 px-2 py-2 text-caption leading-label"
+            className="flex flex-none flex-col rounded-[var(--radius-card)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] -mx-2 px-2 py-2 text-label leading-label"
           >
-            <p className="pb-1 text-[color:var(--color-text-quaternary)]">{t("docReaderInfoBox")}</p>
+            <p className="pb-1 text-[color:var(--color-text-tertiary)]">{t("docReaderInfoBox")}</p>
             {frontmatter.map((line, index) => (
               <p key={index} className={cn("whitespace-pre-wrap break-all -mx-1 px-1 font-mono text-[color:var(--color-text-tertiary)]", markClass(line.kind))}>
                 <MarkLabel t={t} kind={line.kind} />
@@ -271,7 +254,7 @@ export function DocumentChangeReader({
             className="flex-none"
             data-testid="atlas-git-doc-frontmatter"
           >
-            <div className="mt-1 flex flex-col font-mono text-caption leading-label text-[color:var(--color-text-tertiary)]">
+            <div className="mt-1 flex flex-col font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
               {frontmatter.map((line, index) => (
                 <p key={index} className="whitespace-pre-wrap break-all px-1">{line.text}</p>
               ))}
@@ -296,7 +279,8 @@ export function DocumentChangeReader({
 
 type Line = { kind: "added" | "removed" | "context" | "skip"; text: string };
 
-function statusKey(status: string, isDocument: boolean): string {
+/** The copy key naming what happened to a document or file: new, changed, deleted or renamed. */
+export function documentStatusKey(status: string, isDocument: boolean): string {
   const noun = isDocument ? "" : "File";
   if (status === "added") return `docReader${noun}New`;
   if (status === "deleted") return `docReader${noun}Deleted`;
@@ -345,7 +329,7 @@ function inlineMarkdown(text: string): React.ReactNode {
       );
     } else if (piece.startsWith("`")) {
       out.push(
-        <code key={key} className="rounded-[var(--radius-micro)] bg-[color:var(--color-overlay-1)] px-1 font-mono text-caption">
+        <code key={key} className="rounded-[var(--radius-micro)] bg-[color:var(--color-overlay-1)] px-1 font-mono text-label">
           {piece.slice(1, -1)}
         </code>,
       );
@@ -374,7 +358,7 @@ function inlineMarkdown(text: string): React.ReactNode {
  *  would make the reading a lie. */
 function SkipRule({ t }: { t: Translator }) {
   return (
-    <p className="my-1 flex items-center gap-2 text-caption text-[color:var(--color-text-quaternary)]">
+    <p className="my-1 flex items-center gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
       <span aria-hidden className="flex-1 border-t border-dashed border-[color:var(--color-border-strong)]" />
       <span aria-hidden>⋯</span>
       <span aria-hidden className="flex-1 border-t border-dashed border-[color:var(--color-border-strong)]" />
@@ -388,7 +372,7 @@ function FileLine({ t, line }: { t: Translator; line: Line }) {
   return (
     <p
       className={cn(
-        "-mx-2 px-2 font-mono text-caption leading-label break-all whitespace-pre-wrap text-[color:var(--color-text-tertiary)]",
+        "-mx-2 px-2 font-mono text-label leading-label break-all whitespace-pre-wrap text-[color:var(--color-text-tertiary)]",
         markClass(line.kind),
       )}
     >
@@ -438,7 +422,7 @@ function ProseLine({
     const bullet = item[1] === "-" || item[1] === "*" ? "•" : item[1];
     return (
       <p className={cn("-mx-2 flex gap-2 px-2 pl-5 text-reading leading-prose text-[color:var(--color-text-secondary)]", mark)}>
-        <span aria-hidden className="shrink-0 tabular-nums text-[color:var(--color-text-quaternary)]">{bullet}</span>
+        <span aria-hidden className="shrink-0 tabular-nums text-[color:var(--color-text-tertiary)]">{bullet}</span>
         <MarkLabel t={t} kind={line.kind} />
         <span className="min-w-0 break-words">{inlineMarkdown(item[2])}</span>
       </p>

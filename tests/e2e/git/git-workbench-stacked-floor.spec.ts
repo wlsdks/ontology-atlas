@@ -18,7 +18,7 @@ const STEPS = Array.from({ length: 11 }, (_, i) => ({
   files: [{ path: "domains/order.md", status: "modified", kind: "domain", slug: "domains/order", renamedFrom: null }],
 }));
 
-test("repository-wide pull is visible and the remote row opens its scope by both keyboard activations", async ({ page }) => {
+test("Pull reads plainly at the repository root and the remote row opens its scope by both keyboard activations", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await installDesktopRailRuntime(page, {}, undefined, { commits: STEPS, gitStatus: { ahead: 0, behind: 1 } });
   await page.addInitScript(() => {
@@ -35,11 +35,11 @@ test("repository-wide pull is visible and the remote row opens its scope by both
   });
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
-  // Pull names its reach on the button itself, at every width.
+  // The vault is the repository's root, so Pull's reach is its tooltip only: no caption.
   const pull = page.getByTestId("atlas-git-remote-pull");
   await expect(pull).toBeVisible({ timeout: 60_000 });
-  await expect(pull).toHaveAccessibleName(/^Pull 1 · /);
-  await expect(page.getByTestId("git-track-pull-scope")).toBeVisible();
+  await expect(pull).toHaveAccessibleName(/^Pull(, step \d)?$/);
+  await expect(page.getByTestId("atlas-git-remote-pull-caption")).toHaveCount(0);
 
   // The remote row reads what Pull would bring and where it reaches; reading never pulls.
   const row = page.getByTestId("atlas-git-behind-row");

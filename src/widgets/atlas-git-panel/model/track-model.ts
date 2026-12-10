@@ -5,8 +5,8 @@ import type { GitRemoteState, RemoteAction } from "../lib/remote-state";
  * The track's model: where the work is and which press moves it, read from one status. Pure, so
  * the order rule and every remote state are tested without a DOM.
  *
- * Complexity: O(1). Every field is a constant number of comparisons on the counts; the marks a
- * station draws are capped (`markRun`), so nothing grows with the repository.
+ * Complexity: O(1). Every field is a constant number of comparisons on the counts, so nothing
+ * grows with the repository.
  */
 
 /** The three places work can stand, in the order the track draws them. */
@@ -19,7 +19,7 @@ export interface Station {
   /** True when more exist than were read (`count` is a floor, drawn as `N+`). */
   atLeast: boolean;
   shape: StateShape;
-  /** Nothing stands here now: a dashed station and a dashed zero mark. */
+  /** Nothing stands here now: the station draws no mark and steps back in ink. */
   zero: boolean;
 }
 
@@ -206,16 +206,4 @@ function station(id: StationId, count: number | null, atLeast: boolean, shape: S
 
 function inactive(reason: InactiveReason | null): Pick<Transition, "inactive" | "inactiveWhy"> {
   return { inactive: reason !== null, inactiveWhy: reason };
-}
-
-/**
- * How many marks a station draws for its count, and how many it folds into `+N`. A zero count
- * draws one dashed zero mark; an unknown count draws none.
- *
- * Complexity: O(1).
- */
-export function markRun(count: number | null, cap: number): { shown: number; overflow: number } {
-  if (count === null || count <= 0) return { shown: 0, overflow: 0 };
-  const shown = Math.min(count, Math.max(1, cap));
-  return { shown, overflow: count - shown };
 }

@@ -29,12 +29,11 @@ export interface ConceptEgo {
   domainLabel: string | null;
   /** This concept's evidence document (a slug inside the vault). The derivation always guarantees one. */
   docSlug: string | null;
-  summary: string | null;
   /** The reference MCP takes verbatim to point an agent at this concept. */
   agentSlug: string | null;
   projectLabels: readonly string[];
   neighbors: Readonly<Record<EgoBearing, readonly EgoNeighbor[]>>;
-  /** Neighbours across all four bearings. At 0 the drawing is skipped. */
+  /** Neighbours across all four bearings; at 0 the facts say the concept has none yet. */
   total: number;
 }
 
@@ -97,7 +96,6 @@ export function buildConceptEgo(
     kind: self.kind,
     domainLabel: neighbors.belongsTo.find((n) => n.kind === "domain")?.label ?? null,
     docSlug: self.evidenceIds[0] ?? null,
-    summary: self.summary?.trim() || null,
     agentSlug: self.agentSlug ?? self.evidenceIds[0] ?? null,
     projectLabels: self.projectIds
       .map((id) => byId.get(id))
