@@ -426,3 +426,33 @@ fn a_part_that_stops_being_xml_keeps_what_came_before_and_says_where() {
     ]);
     assert_eq!(read(&archive, "xlsx").expect("xlsx").note, None);
 }
+
+#[test]
+fn declarations_leave_scope_with_the_element_that_made_them() {
+    let siblings: String = (0..1_000)
+        .map(|index| format!("<e xmlns:p{index}=\"urn:{index}\"></e>"))
+        .collect();
+    let document = format!(
+        "<w:document xmlns:w=\"{WORD}\"><w:body>{siblings}<w:p><w:r><w:t>read</w:t></w:r></w:p></w:body></w:document>"
+    );
+    let units = read(
+        &zip_of(&[entry("word/document.xml", document.as_bytes())]),
+        "docx",
+    )
+    .expect("docx");
+    assert_eq!(anchored_texts(&units), ["p1 read"]);
+    assert_eq!(units.note, None);
+}
+
+#[test]
+fn a_self_closing_row_takes_no_cells_of_the_row_after_it() {
+    let workbook =
+        br#"<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>"#;
+    let sheet = br#"<worksheet><sheetData><row r="3" customHeight="1"/><row r="4"><c><v>1</v></c></row></sheetData></worksheet>"#;
+    let archive = zip_of(&[
+        entry("xl/workbook.xml", workbook),
+        entry("xl/worksheets/sheet1.xml", sheet),
+    ]);
+    let units = read(&archive, "xlsx").expect("xlsx");
+    assert_eq!(anchored_texts(&units), ["s1r4 1"]);
+}
