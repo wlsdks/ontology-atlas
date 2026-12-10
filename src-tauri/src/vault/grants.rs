@@ -2,7 +2,8 @@
 //! A `root_path` from the WebView only proves a relative path cannot escape that argument, so a root is
 //! honoured only when it equals or sits inside a native-picker choice, the app's vault container, or a
 //! Rust-owned record of a prior choice; a verification launch adds its fixture folders for that launch only
-//! and never persisted (`grant_launch_vault_root`).
+//! and never persisted (`grant_launch_vault_root`). A code folder the person picks for project-source
+//! inspection keeps its own record beside the vaults', restored through the same refusals.
 //! Enforcement starts at `initialize`; before it (unit tests) the gate is permissive, and a test enforces
 //! on its own thread through `EnforcedScope`.
 
@@ -20,16 +21,21 @@ pub(crate) struct Registry {
     /// Roots the user chose for vault content: picker result, app vault container,
     /// restored prior choice. Vault read/write/list/git all gate on these.
     vaults: HashSet<PathBuf>,
-    /// Repository roots discovered from a granted vault, for project-source
-    /// inspection only (it may climb to the repo the vault lives in). Never widens
-    /// what the content commands can read. A binding may name any folder inside one,
-    /// so `harness_source::authorized_source_root` refuses a dot or secret folder below it.
+    /// Roots for project-source inspection only: the repository a granted vault lives
+    /// in, and every code folder in `picked_sources`. Never widens what the content
+    /// commands can read. A binding may name any folder inside one, so
+    /// `harness_source::authorized_source_root` refuses a dot or secret folder below it.
     sources: HashSet<PathBuf>,
+    /// The code folders the person picked, the subset of `sources` `persist_sources`
+    /// records; a vault's repository is found again from the vault at each launch.
+    picked_sources: HashSet<PathBuf>,
     /// The subset of `vaults` granted for this launch only. `persist` leaves them out,
     /// so a verification run leaves the person's grant list as it found it.
     launch_only: HashSet<PathBuf>,
     /// Where granted vault roots persist across launches; `None` in tests.
     store: Option<PathBuf>,
+    /// Where picked code folders persist across launches; `None` in tests.
+    source_store: Option<PathBuf>,
 }
 
 fn within(roots: &HashSet<PathBuf>, path: &Path) -> bool {
@@ -78,35 +84,62 @@ impl Registry {
         }
     }
 
+    /// Adds a picked code folder (already canonical and past the picker's refusals).
+    fn grant_source(&mut self, root: PathBuf) {
+        self.sources.insert(root.clone());
+        self.picked_sources.insert(root);
+    }
+
     fn persist(&self) {
-        let Some(store) = self.store.as_ref() else {
-            return;
-        };
-        let mut roots: Vec<String> = self
-            .vaults
-            .iter()
-            .filter(|root| !self.launch_only.contains(*root))
-            .map(|p| p.to_string_lossy().to_string())
-            .collect();
-        roots.sort();
-        // A plain `fs::write` truncates the record first: a crash in between leaves an empty or
-        // half-written list, and the next launch forgets every folder the person chose.
-        let written = store
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| serde_json::to_vec_pretty(&roots).map_err(std::io::Error::from))
-            .and_then(|json| ::confined_files::write_file_durably(store, &json));
-        match written {
-            Ok(::confined_files::FolderFlush::Failed(error)) => log::warn!(
-                "saved the granted vault folders to {} but could not flush its folder: {error}",
-                store.display()
-            ),
-            Ok(_) => {}
-            Err(error) => log::error!(
-                "could not save the granted vault folders to {}: {error}",
-                store.display()
-            ),
+        if let Some(store) = self.store.as_ref() {
+            let chosen = self
+                .vaults
+                .iter()
+                .filter(|root| !self.launch_only.contains(*root));
+            write_record(store, chosen, "vault");
         }
+    }
+
+    fn persist_sources(&self) {
+        if let Some(store) = self.source_store.as_ref() {
+            write_record(store, self.picked_sources.iter(), "code");
+        }
+    }
+
+    /// Grants what a launch restored and remembers where both records live.
+    fn restore(&mut self, store: PathBuf, source_store: PathBuf, restored: Restored) {
+        self.store = Some(store);
+        self.source_store = Some(source_store);
+        for (root, repo) in restored.vaults {
+            self.grant(root, repo);
+        }
+        for root in restored.sources {
+            self.grant_source(root);
+        }
+    }
+}
+
+/// Writes `roots` as a sorted JSON list of paths; `kind` names the folders in the log.
+fn write_record<'a>(store: &Path, roots: impl Iterator<Item = &'a PathBuf>, kind: &str) {
+    let mut roots: Vec<String> = roots.map(|p| p.to_string_lossy().to_string()).collect();
+    roots.sort();
+    // A plain `fs::write` truncates the record first: a crash in between leaves an empty or
+    // half-written list, and the next launch forgets every folder the person chose.
+    let written = store
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| serde_json::to_vec_pretty(&roots).map_err(std::io::Error::from))
+        .and_then(|json| ::confined_files::write_file_durably(store, &json));
+    match written {
+        Ok(::confined_files::FolderFlush::Failed(error)) => log::warn!(
+            "saved the granted {kind} folders to {} but could not flush its folder: {error}",
+            store.display()
+        ),
+        Ok(_) => {}
+        Err(error) => log::error!(
+            "could not save the granted {kind} folders to {}: {error}",
+            store.display()
+        ),
     }
 }
 
@@ -125,6 +158,9 @@ fn repo_root_of(path: &Path) -> Option<PathBuf> {
     crate::git::find_repo_root(path).ok().flatten()
 }
 
+/// A record of granted folders is a few kilobytes; one past this is not Atlas's own.
+const GRANT_RECORD_MAX_BYTES: u64 = 1024 * 1024;
+
 /// Reads the roots a prior launch persisted. A record written only by a genuine grant
 /// is the Rust-owned proof of the user's earlier choice that restore re-grants from.
 ///
@@ -132,12 +168,22 @@ fn repo_root_of(path: &Path) -> Option<PathBuf> {
 /// `<name>.damaged-<seconds>` and logged, and the launch goes on with no restored roots: the person
 /// picks the folder again, and the next save cannot overwrite what was there.
 fn read_persisted(store: &Path) -> Vec<String> {
+    match std::fs::symlink_metadata(store) {
+        Ok(meta) if !meta.is_file() || meta.len() > GRANT_RECORD_MAX_BYTES => {
+            log::error!(
+                "the granted folders record at {} is not a plain file within {GRANT_RECORD_MAX_BYTES} bytes; restoring none",
+                store.display()
+            );
+            return Vec::new();
+        }
+        _ => {}
+    }
     let bytes = match std::fs::read(store) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
         Err(error) => {
             log::error!(
-                "could not read the granted vault folders from {}: {error}",
+                "could not read the granted folders from {}: {error}",
                 store.display()
             );
             return Vec::new();
@@ -161,46 +207,73 @@ fn set_aside_damaged(store: &Path, error: &serde_json::Error) {
     let aside = PathBuf::from(aside);
     match std::fs::rename(store, &aside) {
         Ok(()) => log::error!(
-            "the granted vault folders in {} could not be read ({error}); kept as {}",
+            "the granted folders in {} could not be read ({error}); kept as {}",
             store.display(),
             aside.display()
         ),
         Err(rename_error) => log::error!(
-            "the granted vault folders in {} could not be read ({error}) nor set aside: {rename_error}",
+            "the granted folders in {} could not be read ({error}) nor set aside: {rename_error}",
             store.display()
         ),
     }
 }
 
-/// Production startup: turn enforcement on, remember where to persist, re-grant the
-/// app's own vault container and every vault a prior launch recorded.
-pub(crate) fn initialize(store: PathBuf, app_vault_container: Option<PathBuf>) {
-    let persisted = read_persisted(&store);
-    let mut restored: Vec<(PathBuf, Option<PathBuf>)> = Vec::new();
+/// What a launch grants again: each vault with the repository it lives in, and each
+/// picked code folder.
+struct Restored {
+    vaults: Vec<(PathBuf, Option<PathBuf>)>,
+    sources: Vec<PathBuf>,
+}
+
+/// Reads both records and the app's vault container. Finding a vault's repository
+/// runs git, so this stays off the registry lock.
+fn read_restorable(
+    store: &Path,
+    source_store: &Path,
+    app_vault_container: Option<PathBuf>,
+) -> Restored {
+    let mut vaults: Vec<(PathBuf, Option<PathBuf>)> = Vec::new();
     if let Some(container) = app_vault_container.and_then(|c| std::fs::canonicalize(c).ok()) {
-        restored.push((container.clone(), repo_root_of(&container)));
+        vaults.push((container.clone(), repo_root_of(&container)));
     }
-    restored.extend(restorable_roots(persisted).into_iter().map(|root| {
-        let repo = repo_root_of(&root);
-        (root, repo)
-    }));
-    {
-        let mut reg = lock();
-        reg.store = Some(store);
-        for (root, repo) in restored {
-            reg.grant(root, repo);
-        }
+    vaults.extend(
+        restorable_roots(read_persisted(store))
+            .into_iter()
+            .map(|root| {
+                let repo = repo_root_of(&root);
+                (root, repo)
+            }),
+    );
+    Restored {
+        vaults,
+        sources: restorable_roots(read_persisted(source_store)),
     }
+}
+
+/// Production startup: turn enforcement on, remember where to persist, re-grant the
+/// app's own vault container, every vault and every code folder a prior launch recorded.
+pub(crate) fn initialize(
+    store: PathBuf,
+    source_store: PathBuf,
+    app_vault_container: Option<PathBuf>,
+) {
+    let restored = read_restorable(&store, &source_store, app_vault_container);
+    lock().restore(store, source_store, restored);
     ENFORCING.store(true, Ordering::SeqCst);
 }
 
 /// The recorded roots a launch may grant again. The record is a file any process of
 /// this user can write, so each root passes the picker's refusals again; a refused one
-/// is dropped and leaves the record at its next save.
+/// is dropped and leaves the record at its next save. Only canonical paths are recorded,
+/// so a path that no longer resolves to itself had a part turned into a link after the
+/// grant: following it would grant a folder the person never picked, so it is dropped.
 fn restorable_roots(persisted: Vec<String>) -> Vec<PathBuf> {
     persisted
         .into_iter()
-        .filter_map(|raw| std::fs::canonicalize(raw).ok())
+        .filter_map(|raw| {
+            let root = std::fs::canonicalize(&raw).ok()?;
+            (root.as_os_str() == std::ffi::OsStr::new(&raw)).then_some(root)
+        })
         .filter(|root| root.is_dir() && crate::vault_root_rejection(root).is_none())
         .collect()
 }
@@ -217,12 +290,15 @@ pub(crate) fn grant_vault_root(root: &Path) {
     reg.persist();
 }
 
+/// Grants a code folder the person picked (`project_source::access`, which applies the
+/// picker's refusals first) and persists it so the next launch restores it.
 pub(crate) fn grant_source_root(root: &Path) {
     let Ok(canonical) = std::fs::canonicalize(root) else {
         return;
     };
     with_registry(|registry| {
-        registry.sources.insert(canonical);
+        registry.grant_source(canonical);
+        registry.persist_sources();
     });
 }
 
@@ -540,6 +616,144 @@ mod tests {
             base.join("gone").to_string_lossy().to_string(),
         ];
         assert_eq!(restorable_roots(persisted), vec![kept]);
+    }
+
+    fn restored_from(store: &Path, source_store: &Path) -> Registry {
+        let mut reg = Registry::default();
+        let restored = read_restorable(store, source_store, None);
+        reg.restore(store.to_path_buf(), source_store.to_path_buf(), restored);
+        reg
+    }
+
+    #[test]
+    fn a_picked_source_root_survives_a_relaunch() {
+        let base = tmp("source-relaunch");
+        let store = base.join("granted-vault-roots.json");
+        let source_store = base.join("granted-source-roots.json");
+        let code = base.join("code");
+        std::fs::create_dir_all(code.join("src")).unwrap();
+        let mut before = Registry {
+            store: Some(store.clone()),
+            source_store: Some(source_store.clone()),
+            ..Registry::default()
+        };
+        before.grant_source(code.clone());
+        before.persist_sources();
+
+        let after = restored_from(&store, &source_store);
+        assert!(
+            after.is_source_granted(&code),
+            "the picked folder opens again"
+        );
+        assert!(
+            after.is_source_granted(&code.join("src")),
+            "and what it holds"
+        );
+        assert!(
+            !after.is_source_granted(&base),
+            "but not the folder above it"
+        );
+        assert!(
+            !after.is_vault_granted(&code),
+            "a code folder never becomes a content root"
+        );
+    }
+
+    #[test]
+    fn a_recorded_source_root_that_is_now_rejected_is_dropped() {
+        let base = tmp("source-rejected");
+        let store = base.join("granted-vault-roots.json");
+        let source_store = base.join("granted-source-roots.json");
+        let kept = base.join("code");
+        std::fs::create_dir_all(&kept).unwrap();
+        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap();
+        let home = std::fs::canonicalize(home).unwrap();
+        let gone = base.join("gone");
+        let recorded = vec![
+            kept.to_string_lossy().to_string(),
+            home.to_string_lossy().to_string(),
+            "/".to_string(),
+            gone.to_string_lossy().to_string(),
+        ];
+        std::fs::write(&source_store, serde_json::to_vec(&recorded).unwrap()).unwrap();
+
+        let reg = restored_from(&store, &source_store);
+        assert!(reg.is_source_granted(&kept));
+        assert!(!reg.is_source_granted(&home), "the home folder is refused");
+        assert!(
+            !reg.is_source_granted(Path::new("/etc")),
+            "a filesystem root"
+        );
+
+        reg.persist_sources();
+        assert_eq!(
+            read_persisted(&source_store),
+            vec![kept.to_string_lossy().to_string()],
+            "a refused root leaves the record at its next save"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_recorded_source_root_turned_into_a_link_is_not_followed() {
+        let base = tmp("source-link-swap");
+        let store = base.join("granted-vault-roots.json");
+        let source_store = base.join("granted-source-roots.json");
+        let picked = base.join("repo").join("pkg");
+        std::fs::create_dir_all(&picked).unwrap();
+        let elsewhere = base.join("private-notes");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        let recorded = vec![picked.to_string_lossy().to_string()];
+        std::fs::write(&source_store, serde_json::to_vec(&recorded).unwrap()).unwrap();
+        std::fs::remove_dir(&picked).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &picked).unwrap();
+
+        let reg = restored_from(&store, &source_store);
+        assert!(
+            !reg.is_source_granted(&elsewhere),
+            "a link made after the pick must not grant its target"
+        );
+        assert!(!reg.is_source_granted(&picked));
+    }
+
+    #[test]
+    fn an_oversized_grant_record_restores_nothing() {
+        let base = tmp("source-oversized");
+        let store = base.join("granted-vault-roots.json");
+        let source_store = base.join("granted-source-roots.json");
+        let kept = base.join("code");
+        std::fs::create_dir_all(&kept).unwrap();
+        let mut recorded = vec![kept.to_string_lossy().to_string()];
+        recorded.extend((0..20_000).map(|i| format!("/nowhere/{i:0>60}")));
+        std::fs::write(&source_store, serde_json::to_vec(&recorded).unwrap()).unwrap();
+
+        let reg = restored_from(&store, &source_store);
+        assert!(!reg.is_source_granted(&kept));
+    }
+
+    #[test]
+    fn a_vault_grant_or_its_repository_never_enters_the_code_folder_record() {
+        let base = tmp("source-record-scope");
+        let store = base.join("granted-vault-roots.json");
+        let source_store = base.join("granted-source-roots.json");
+        let repo = base.join("repo");
+        let vault = repo.join("atlas");
+        let fixture = base.join("fixture");
+        std::fs::create_dir_all(&vault).unwrap();
+        std::fs::create_dir_all(&fixture).unwrap();
+        let mut reg = Registry {
+            store: Some(store.clone()),
+            source_store: Some(source_store.clone()),
+            ..Registry::default()
+        };
+        reg.grant(vault.clone(), Some(repo.clone()));
+        reg.grant_for_launch(fixture.clone(), Some(base.clone()));
+        reg.persist();
+        reg.persist_sources();
+
+        assert!(read_persisted(&source_store).is_empty());
+        let after = restored_from(&store, &source_store);
+        assert!(!after.is_source_granted(&base), "a launch-only repository");
     }
 
     #[test]
