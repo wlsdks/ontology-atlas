@@ -47,6 +47,23 @@ use crate::{layout_flat_graph_unless_stopped, seeded_flat_layout};
 
 pub const WIRE_VERSION: u8 = 1;
 
+/// The largest request body a caller reads. The largest real request, the 20,000-file golden
+/// (`synth-20000`: 11,000 concepts), is 437,813 bytes; 8 MiB leaves 19 times that for a larger
+/// folder while bounding the ids one body can make the reader copy (16 bytes a body byte) at 128 MiB.
+pub const LAYOUT_REQUEST_BYTES_MAX: usize = 8 * 1024 * 1024;
+
+/// Cores a layout leaves to the WebView and the app's main thread, and the most it takes.
+const CORES_LEFT_BESIDE_A_LAYOUT: usize = 2;
+const LAYOUT_THREADS_MAX: usize = 6;
+
+/// The threads one layout runs on given the machine's cores: `available_cores − 2`, at least 1 and
+/// at most 6. A reply's positions do not depend on it.
+pub fn layout_threads(available_cores: usize) -> usize {
+    available_cores
+        .saturating_sub(CORES_LEFT_BESIDE_A_LAYOUT)
+        .clamp(1, LAYOUT_THREADS_MAX)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WireError {
     /// The bytes are not a message of this format; `at` is the byte offset reading reached. The
@@ -141,4 +158,16 @@ pub fn answer(
 pub fn seeded_answer(request_bytes: &[u8]) -> Result<Vec<u8>, WireError> {
     let (request, ids) = decode_request(request_bytes)?;
     seeded_reply(&request, &ids, Instant::now())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::layout_threads;
+
+    #[test]
+    fn a_layout_leaves_two_cores_and_takes_one_to_six() {
+        for (cores, threads) in [(0, 1), (1, 1), (3, 1), (4, 2), (8, 6), (18, 6)] {
+            assert_eq!(layout_threads(cores), threads, "{cores} cores");
+        }
+    }
 }

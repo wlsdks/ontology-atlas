@@ -7,21 +7,58 @@ use ttf_parser::{Face, GlyphId, Tag};
 
 const KERN_FEATURE: Tag = Tag::from_bytes(b"kern");
 
+/// The most lookup indices the face's `kern` features may name, counted before duplicates go, and
+/// the most subtables their lookups may hold. Pretendard names 4 and holds 10; a face past either
+/// is refused, so a crafted file cannot make one pair cost more than this many subtable reads.
+const KERN_INDICES_MAX: usize = 4_096;
+const KERN_SUBTABLES_MAX: usize = 512;
+
+/// One bit per possible lookup index.
+const LOOKUP_BITS: usize = 1 << 16;
+
 /// The lookup indices of every `kern` feature of the face, whatever its script, in the order a
-/// shaper applies them (ascending index), each once.
-pub(crate) fn kern_lookups(face: &Face<'_>) -> Vec<u16> {
+/// shaper applies them (ascending index), each once. O(feature records + indices named), in a
+/// fixed 8 KiB bitset.
+pub(crate) fn kern_lookups(face: &Face<'_>) -> Result<Vec<u16>, String> {
     let Some(gpos) = face.tables().gpos else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    let mut lookups: Vec<u16> = gpos
+    let mut named = 0usize;
+    let mut seen = [0u64; LOOKUP_BITS / 64];
+    for feature in gpos
         .features
         .into_iter()
         .filter(|feature| feature.tag == KERN_FEATURE)
-        .flat_map(|feature| feature.lookup_indices)
+    {
+        named += usize::from(feature.lookup_indices.len());
+        if named > KERN_INDICES_MAX {
+            return Err(format!(
+                "the font's kern features name more than {KERN_INDICES_MAX} lookups"
+            ));
+        }
+        for index in feature.lookup_indices {
+            if let Some(word) = seen.get_mut(usize::from(index) / 64) {
+                *word |= 1 << (index % 64);
+            }
+        }
+    }
+    let lookups: Vec<u16> = (0..=u16::MAX)
+        .filter(|index| {
+            seen.get(usize::from(*index) / 64)
+                .is_some_and(|word| word & (1 << (index % 64)) != 0)
+        })
         .collect();
-    lookups.sort_unstable();
-    lookups.dedup();
-    lookups
+    let subtables: usize = lookups
+        .iter()
+        .filter_map(|&index| gpos.lookups.get(index))
+        .map(|lookup| usize::from(lookup.subtables.len()))
+        .sum();
+    if subtables > KERN_SUBTABLES_MAX {
+        return Err(format!(
+            "the font's kern lookups hold more than {KERN_SUBTABLES_MAX} subtables"
+        ));
+    }
+    Ok(lookups)
 }
 
 /// The advance `left` gains in front of `right`, in font units, at the face's current variation.

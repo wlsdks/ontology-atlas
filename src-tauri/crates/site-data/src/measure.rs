@@ -1,7 +1,8 @@
 //! `measure`: how wide a title is drawn, from the font file the site ships, so the site build
 //! lays out its maps with the widths a browser would measure.
 //!
-//! Question on stdin: `{"texts": [{"text": "Orders", "weight": 650, "px": 15}, …]}`. Answer on
+//! Question on stdin: `{"texts": [{"text": "Orders", "weight": 650, "px": 15}, …]}`, every text
+//! in NFC (decomposed Hangul is refused, since a browser composes it). Answer on
 //! stdout: `{"widths": [px, …]}` in the same order. A width is the sum of the characters' advances
 //! at that weight and the kerning between neighbours, scaled to `px`; a character the face lacks
 //! counts one em, because the page draws it in another face whose width is not known here.
@@ -36,8 +37,8 @@ struct Answer {
     widths: Vec<f64>,
 }
 
-/// The widths of `texts` in px drawn in the face `font` holds. O(characters) after the face is
-/// parsed; the face is parsed once.
+/// The widths of `texts` in px drawn in the face `font` holds. O(characters · kern subtables)
+/// after the face is parsed once.
 pub fn widths(font: &[u8], texts: &[Text]) -> Result<Vec<f64>, String> {
     let mut face =
         Face::parse(font, 0).map_err(|error| format!("the font file is not a font: {error}"))?;
@@ -46,7 +47,7 @@ pub fn widths(font: &[u8], texts: &[Text]) -> Result<Vec<f64>, String> {
         .variation_axes()
         .into_iter()
         .find(|axis| axis.tag == WEIGHT_AXIS);
-    let kerning = kern_lookups(&face);
+    let kerning = kern_lookups(&face)?;
     texts
         .iter()
         .enumerate()
@@ -56,13 +57,35 @@ pub fn widths(font: &[u8], texts: &[Text]) -> Result<Vec<f64>, String> {
                     "text {index} needs a finite weight and a px size above zero"
                 ));
             }
+            if text.text.chars().any(is_conjoining_jamo) {
+                return Err(format!(
+                    "text {index} holds decomposed Hangul; send titles in NFC"
+                ));
+            }
             if let Some(axis) = weight_axis {
                 let weight = (text.weight as f32).clamp(axis.min_value, axis.max_value);
                 face.set_variation(WEIGHT_AXIS, weight);
             }
-            Ok(text_units(&face, &kerning, units_per_em, &text.text) / units_per_em * text.px)
+            let width =
+                text_units(&face, &kerning, units_per_em, &text.text) / units_per_em * text.px;
+            if !width.is_finite() {
+                return Err(format!(
+                    "text {index} has no finite width at {} px",
+                    text.px
+                ));
+            }
+            Ok(width)
         })
         .collect()
+}
+
+/// A conjoining Hangul jamo: a syllable written decomposed (NFD), which a browser composes into
+/// one glyph and a sum of advances would not.
+fn is_conjoining_jamo(character: char) -> bool {
+    matches!(
+        character,
+        '\u{1100}'..='\u{11FF}' | '\u{A960}'..='\u{A97F}' | '\u{D7B0}'..='\u{D7FF}'
+    )
 }
 
 /// One line of `text` in font units: advances, a missing character as one em, and the kerning
