@@ -216,10 +216,6 @@
     "sameFolder": "同一文件夹 {count}",
     "cleanup": "待清理 {count}",
     "pointTo": "显示是哪些工作树",
-    "memory": "内存不足",
-    "cpu": "CPU 已满",
-    "gpu": "GPU 已满",
-    "pointToLoad": "显示用得最多的房间",
     "mergedToday": "今天合并 {count} 个",
     "mergedTodayOpen": "在变更中查看"
   },
@@ -335,7 +331,7 @@
     "adviceSubagents": "{name} 正在运行 {count} 个子代理，每个都会把自己的检查加到这份负载上。"
   },
   "waits": {
-    "oldest": "最久 {age}",
+    "oldest": "最久 <figure>{age}</figure>",
     "none": "没有等你回复的代理。"
   },
   "age": {
