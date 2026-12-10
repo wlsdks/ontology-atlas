@@ -7,8 +7,9 @@
 use std::collections::HashMap;
 use std::mem::size_of;
 
-/// Bytes of copied ids, each counted with its `String`, a body may make the reader hold per byte
-/// it carries. The goldens need at most 3.8 (`synth-20000`), so 16 leaves four times that room.
+/// Bytes of copied ids, each counted with the `(usize, String)` entry a list holds it in, a body
+/// may make the reader hold per byte it carries. The goldens need at most 4.5 (`synth-20000`), so
+/// 16 leaves three and a half times that room.
 pub(super) const COPY_BUDGET_PER_BYTE: usize = 16;
 
 use super::WireError;
@@ -120,7 +121,7 @@ impl<'a> Reader<'a> {
         let id = table
             .get(index)
             .ok_or_else(|| self.refuse("an id is outside the string table"))?;
-        let cost = id.len() + size_of::<String>();
+        let cost = id.len() + size_of::<(usize, String)>();
         self.copy_budget = self
             .copy_budget
             .checked_sub(cost)

@@ -40,7 +40,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Instant;
 
 pub use reply::{decode_reply, encode_reply, Outcome, Reply, ReplyCluster, ReplyItem};
-pub use request::{decode_request, encode_request, request_key, Request, MAX_ROUNDS};
+pub use request::{decode_request, encode_request, request_key, Request, MAX_DOMAINS, MAX_ROUNDS};
 
 use crate::stop::Stopped;
 use crate::{layout_flat_graph_unless_stopped, seeded_flat_layout};

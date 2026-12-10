@@ -19,7 +19,7 @@ use std::collections::HashMap;
 
 use map_layout::wire::{
     answer, decode_reply, decode_request, encode_reply, encode_request, request_key, seeded_answer,
-    Outcome, Reply, ReplyCluster, ReplyItem, Request, WireError, MAX_ROUNDS,
+    Outcome, Reply, ReplyCluster, ReplyItem, Request, WireError, MAX_DOMAINS, MAX_ROUNDS,
 };
 use map_layout::{
     layout_flat_graph, AreaPx, Bounds, Capability, CapabilityDependency, DialModel, Domain,
@@ -456,6 +456,34 @@ fn every_round_count_up_to_the_limit_is_read() {
     request.tokens.relax_rounds = 0;
     let (decoded, _) = decode_request(&encode_request(&request)).unwrap();
     assert_eq!(decoded, request);
+}
+
+/// A map of `MAX_DOMAINS` empty domains is read; one more is refused before any is copied, so no
+/// body can ask for the O(D²) domain passes past that size.
+#[test]
+fn more_domains_than_a_map_draws_are_refused() {
+    let with_domains = |count: usize| {
+        let mut request = request_of(&table()["requests"][0]["request"]);
+        let ids: Vec<String> = (0..count).map(|k| format!("domain:{k}")).collect();
+        request.model.domains = ids
+            .iter()
+            .map(|id| Domain {
+                id: id.clone(),
+                capability_ids: Vec::new(),
+                direct_element_ids: Vec::new(),
+            })
+            .collect();
+        request.order = ids;
+        encode_request(&request)
+    };
+    assert!(decode_request(&with_domains(MAX_DOMAINS)).is_ok());
+    assert!(matches!(
+        decode_request(&with_domains(MAX_DOMAINS + 1)),
+        Err(WireError::Malformed {
+            reason: "more domains than a map draws",
+            ..
+        })
+    ));
 }
 
 /// Every prefix of a full request, the request with each byte set to `0xff` or `0`, and every

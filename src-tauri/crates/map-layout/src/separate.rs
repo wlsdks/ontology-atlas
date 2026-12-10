@@ -30,7 +30,9 @@ struct NeighbourList {
 
 /// For each body, the later bodies within `reach` of touching it; fixed pairs are left out. A
 /// sweep over x, then a sort of the pair keys: O(n log n + x-overlapping pairs + listed pairs · log).
-fn neighbour_list(bodies: &[Body], gap: f64, reach: f64) -> NeighbourList {
+/// Asks `stop` once a body of the sweep, whose x-overlapping pairs can be O(n) each; `None` once
+/// stopped.
+fn neighbour_list(bodies: &[Body], gap: f64, reach: f64, stop: &Stop<'_>) -> Option<NeighbourList> {
     let n = bodies.len();
     let mut by_left: Vec<usize> = (0..n).collect();
     by_left.sort_by(|&a, &b| {
@@ -41,6 +43,9 @@ fn neighbour_list(bodies: &[Body], gap: f64, reach: f64) -> NeighbourList {
     });
     let mut keys: Vec<u64> = Vec::new();
     for s in 0..n {
+        if stop.now() {
+            return None;
+        }
         let i = by_left[s];
         let p = &bodies[i];
         let right = p.x + p.r + gap + reach;
@@ -71,7 +76,7 @@ fn neighbour_list(bodies: &[Body], gap: f64, reach: f64) -> NeighbourList {
     for i in 0..n {
         start[i + 1] += start[i];
     }
-    NeighbourList { start, to }
+    Some(NeighbourList { start, to })
 }
 
 /// Pushes two bodies apart until they keep `gap`, a fixed one never moving; reports whether they
@@ -118,7 +123,8 @@ pub fn separate(bodies: &mut [Body], gap: f64, rounds: u32) {
     separate_unless_stopped(bodies, gap, rounds, &Stop::never());
 }
 
-/// `separate`, asking `stop` before each round; a stopped separation keeps the rounds it ran.
+/// `separate`, asking `stop` before each round and, on the neighbour list, once a body inside
+/// one; a separation stopped at a round's start keeps the rounds it ran.
 pub(crate) fn separate_unless_stopped(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
     let n = bodies.len();
     if n >= NEIGHBOUR_LIST_FROM {
@@ -213,7 +219,7 @@ fn separate_near(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
                     dx * dx + dy * dy > limit
                 });
         if drifted {
-            list = Some(neighbour_list(bodies, gap, skin));
+            list = neighbour_list(bodies, gap, skin, stop);
             for (b, (x, y)) in bodies
                 .iter()
                 .zip(built_x.iter_mut().zip(built_y.iter_mut()))
@@ -227,6 +233,10 @@ fn separate_near(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
         };
         let mut moved = false;
         for i in 0..n {
+            // A crowded body can list O(n) neighbours, so a round asks once a body.
+            if stop.now() {
+                return;
+            }
             for &j in &to[start[i]..start[i + 1]] {
                 if push_apart(bodies, i, j, gap) {
                     moved = true;
@@ -270,11 +280,21 @@ mod tests {
         bodies.iter().map(|b| (b.x, b.y)).collect()
     }
 
+    /// The checks an unstopped separation of `rounds` rounds makes.
+    fn checks_in(count: usize, rounds: u32) -> usize {
+        let never = crate::stop::tests::After::new(usize::MAX);
+        let asked = || never.ask();
+        separate_unless_stopped(&mut crowd(count), 0.1, rounds, &Stop::new(&asked));
+        never.calls()
+    }
+
     /// Both paths, the pair test below `NEIGHBOUR_LIST_FROM` bodies and the neighbour list above it.
+    /// The stop answers yes at the first check of the third round.
     #[test]
     fn a_separation_stopped_before_its_third_round_ends_where_two_rounds_end() {
         for count in [24, 120] {
-            let after = crate::stop::tests::After::new(3);
+            let third_round = checks_in(count, 2) + 1;
+            let after = crate::stop::tests::After::new(third_round);
             let asked = || after.ask();
             let mut stopped = crowd(count);
             separate_unless_stopped(&mut stopped, 0.1, 50, &Stop::new(&asked));
@@ -284,8 +304,22 @@ mod tests {
             separate(&mut three, 0.1, 3);
             assert_eq!(positions(&stopped), positions(&two), "{count} bodies");
             assert_ne!(positions(&two), positions(&three), "{count} bodies");
-            assert_eq!(after.calls(), 3, "{count} bodies");
+            assert_eq!(after.calls(), third_round, "{count} bodies");
         }
+    }
+
+    /// The neighbour list's sweep and each round's pushes ask once a body, so a crowd whose
+    /// bodies all overlap in x waits O(n) pairs for a stop, not O(n²).
+    #[test]
+    fn a_neighbour_list_round_asks_once_a_body() {
+        let count = 2_000;
+        let column: Vec<Body> = (0..count)
+            .map(|k| disc(&format!("b{k}"), 0.0, k as f64 * 3.0, false))
+            .collect();
+        let never = crate::stop::tests::After::new(usize::MAX);
+        let asked = || never.ask();
+        separate_unless_stopped(&mut column.clone(), 0.1, 1, &Stop::new(&asked));
+        assert!(never.calls() >= 2 * count, "{} checks", never.calls());
     }
 
     #[test]

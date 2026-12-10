@@ -166,7 +166,8 @@ pub(crate) struct Spread<'a> {
 }
 
 /// Scales the centres until no two footprints (nor a footprint and the hub) overlap, pulls them
-/// back in, separates them and stretches the picture to `aspect`. O(D² + rounds · D²).
+/// back in, separates them and stretches the picture to `aspect`. O(D² + rounds · D²), asking
+/// `stop` once a domain in the pair scale; a stopped spread leaves the centres unusable.
 pub(crate) fn spread_domains(
     centres: &mut HashMap<String, Point>,
     spread: &Spread<'_>,
@@ -186,6 +187,10 @@ pub(crate) fn spread_domains(
     if !any_pinned {
         let mut s: f64 = 0.0;
         for (i, id) in ids.iter().enumerate() {
+            // Once a domain, so the O(D) pairs between two checks bound how long a stop waits.
+            if stop.now() {
+                return;
+            }
             let p = centre_of(centres, id);
             let fp = footprint_of(id);
             if spread.has_hub {
@@ -332,6 +337,43 @@ mod tests {
         };
         spread_domains(&mut centres, &spread, &tokens(), stop);
         centres
+    }
+
+    /// The pair scale asks once a domain, so on 2,000 domains a stop waits O(D) pairs: a stop that
+    /// answers yes at the 1,000th check ends the spread inside the pair scale, before any centre
+    /// moves. Without that check the first checks come from the separation, after the scale.
+    #[test]
+    fn the_pair_scale_asks_once_a_domain() {
+        let count = 2_000;
+        let mut centres: HashMap<String, Point> = (0..count)
+            .map(|k| {
+                let angle = k as f64 * 0.1;
+                let at = Point {
+                    x: libm::cos(angle) * (1.0 + k as f64),
+                    y: libm::sin(angle) * (1.0 + k as f64),
+                };
+                (format!("d{k}"), at)
+            })
+            .collect();
+        let footprints: HashMap<String, f64> =
+            centres.keys().map(|id| (id.clone(), 40.0)).collect();
+        let pinned = HashMap::new();
+        let spread = Spread {
+            footprints: &footprints,
+            pinned: &pinned,
+            has_hub: true,
+            hub_clearance: 110.0,
+            aspect: 1.6,
+        };
+        let before = centres.clone();
+        let after = crate::stop::tests::After::new(count / 2);
+        let asked = || after.ask();
+        spread_domains(&mut centres, &spread, &tokens(), &Stop::new(&asked));
+        assert_eq!(after.calls(), count / 2);
+        assert!(
+            centres == before,
+            "a centre moved before the stop was asked"
+        );
     }
 
     #[test]
