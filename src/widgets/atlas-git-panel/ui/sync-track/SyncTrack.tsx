@@ -15,9 +15,10 @@ const TRACK_GRID =
 /**
  * Both lanes in one grid, so a station and the press under it share a column line: arrowhead,
  * first station, connector, Commit, the stretch, second station, connector, Push, gap, arrowhead.
+ * Push's connector keeps 48px below xl so the sending packet travels instead of twitching.
  */
 const LANES_GRID =
-  "grid-cols-[10px_auto_28px_auto_minmax(12px,1fr)_auto_28px_auto_8px_10px] xl:grid-cols-[10px_auto_72px_auto_minmax(12px,1fr)_auto_72px_auto_8px_10px]";
+  "grid-cols-[10px_auto_28px_auto_minmax(12px,1fr)_auto_48px_auto_8px_10px] xl:grid-cols-[10px_auto_72px_auto_minmax(12px,1fr)_auto_72px_auto_8px_10px]";
 /** A lane's line runs under its whole row; everything on it sits above, on a canvas fill. */
 const LANE_LINE = "pointer-events-none z-0 col-span-full h-0 self-center justify-self-stretch border-t";
 
