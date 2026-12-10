@@ -13,11 +13,13 @@
     reason = "a test file: a bad case should fail the test loudly"
 )]
 
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use map_layout::wire::{
-    answer, decode_reply, decode_request, encode_reply, encode_request, seeded_answer, Outcome,
-    Reply, ReplyCluster, ReplyItem, Request, WireError,
+    answer, decode_reply, decode_request, encode_reply, encode_request, request_key, seeded_answer,
+    Outcome, Reply, ReplyCluster, ReplyItem, Request, WireError, MAX_ROUNDS,
 };
 use map_layout::{
     layout_flat_graph, AreaPx, Bounds, Capability, CapabilityDependency, DialModel, Domain,
@@ -28,6 +30,44 @@ use serde_json::{json, Value};
 mod golden_input;
 
 const TABLE: &str = include_str!("../../../../tests/fixtures/flat-layout-wire-cases.json");
+
+/// Counts the bytes each thread asks the allocator for, so a test can bound what one decode takes.
+struct CountingAllocator;
+
+thread_local! {
+    static ALLOCATED: Cell<usize> = const { Cell::new(0) };
+}
+
+// SAFETY: every call is passed to `System` unchanged; the count is a thread-local `Cell` with no
+// destructor, which allocates nothing and cannot be reached after it is gone.
+unsafe impl GlobalAlloc for CountingAllocator {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let _ = ALLOCATED.try_with(|count| count.set(count.get() + layout.size()));
+        // SAFETY: the caller's contract for `alloc` is `System.alloc`'s.
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: `ptr` came from `System.alloc` with this `layout`.
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static COUNTING: CountingAllocator = CountingAllocator;
+
+/// The bytes this thread allocated while `f` ran, freed ones included: a bound on its peak.
+fn allocated_by<T>(f: impl FnOnce() -> T) -> usize {
+    let before = ALLOCATED.with(Cell::get);
+    let _ = std::hint::black_box(f());
+    ALLOCATED.with(Cell::get) - before
+}
+
+/// What one decode may allocate: the reader's copy budget of 16 bytes a body byte, its lists and
+/// maps, and a fixed floor for the empty containers.
+fn allocation_bound(body: &[u8]) -> usize {
+    64 * body.len() + 64 * 1024
+}
 
 fn never() -> bool {
     false
@@ -392,23 +432,64 @@ fn every_malformed_reply_is_refused_for_its_reason() {
     }
 }
 
-/// Every prefix of a full request, and the request with each byte replaced by `0xff`, is either
-/// read or refused; none panics or allocates past its length.
 #[test]
-fn a_cut_or_corrupted_request_is_refused_without_a_panic() {
+fn two_requests_that_differ_only_in_number_differ_only_in_bytes_1_to_4_and_share_a_key() {
+    let mut request = request_of(&table()["requests"][1]["request"]);
+    let first = encode_request(&request);
+    request.number = request.number.wrapping_add(0x0101_0101);
+    let second = encode_request(&request);
+    assert_eq!(first.len(), second.len());
+    let differing: Vec<usize> = (0..first.len())
+        .filter(|&k| first[k] != second[k])
+        .collect();
+    assert_eq!(differing, vec![1, 2, 3, 4]);
+    assert_eq!(request_key(&first), request_key(&second));
+    request.tokens.cap_spacing += 1.0;
+    assert_ne!(request_key(&first), request_key(&encode_request(&request)));
+}
+
+#[test]
+fn every_round_count_up_to_the_limit_is_read() {
+    let mut request = request_of(&table()["requests"][0]["request"]);
+    request.tokens.domain_iterations = MAX_ROUNDS;
+    request.tokens.capability_iterations = MAX_ROUNDS;
+    request.tokens.relax_rounds = 0;
+    let (decoded, _) = decode_request(&encode_request(&request)).unwrap();
+    assert_eq!(decoded, request);
+}
+
+/// Every prefix of a full request, the request with each byte set to `0xff` or `0`, and every
+/// malformed case is read or refused without a panic, allocating at most `allocation_bound` of
+/// its length.
+#[test]
+fn a_cut_or_corrupted_request_is_refused_without_a_panic_or_a_large_allocation() {
     let table = table();
+    let within_bound = |body: &[u8], what: &str| {
+        let used = allocated_by(|| decode_request(body));
+        assert!(
+            used <= allocation_bound(body),
+            "{what}: {used} bytes for a body of {}",
+            body.len()
+        );
+    };
+    for case in table["malformedRequests"].as_array().unwrap() {
+        within_bound(
+            &unhex(case["hex"].as_str().unwrap()),
+            case["name"].as_str().unwrap(),
+        );
+    }
     for case in table["requests"].as_array().unwrap() {
         let bytes = unhex(case["hex"].as_str().unwrap());
         for end in 0..bytes.len() {
             assert!(decode_request(&bytes[..end]).is_err(), "prefix {end}");
+            within_bound(&bytes[..end], "a prefix");
         }
         for k in 0..bytes.len() {
-            let mut corrupted = bytes.clone();
-            corrupted[k] = 0xff;
-            let _ = decode_request(&corrupted);
-            let mut zeroed = bytes.clone();
-            zeroed[k] = 0;
-            let _ = decode_request(&zeroed);
+            for byte in [0xff, 0] {
+                let mut corrupted = bytes.clone();
+                corrupted[k] = byte;
+                within_bound(&corrupted, "a corrupted byte");
+            }
         }
     }
 }
@@ -434,15 +515,39 @@ fn digest_f32(positions: &[(String, f32, f32)]) -> u64 {
         })
 }
 
+/// Goldens below this many concepts are also laid out directly and compared with the reply in
+/// full; the larger one would take most of a minute in a debug build.
+const FULL_COMPARISON_BELOW: usize = 3_000;
+
+/// The reply to a golden's request: the concepts in the golden's order at the bits its digest
+/// holds. Returns the reply for further checks.
+fn golden_through_the_wire(case: &golden_input::Case) -> Reply {
+    let name = case.name;
+    let bytes = encode_request(&golden_request(case));
+    let (_, ids) = decode_request(&bytes).unwrap();
+    let reply = decode_reply(&answer(&bytes, 6, &never).unwrap(), &ids).unwrap();
+    let placed: Vec<&str> = reply.positions.iter().map(|(id, ..)| id.as_str()).collect();
+    let expected: Vec<&str> = case.expected.ids.iter().map(String::as_str).collect();
+    assert_eq!(placed, expected, "{name}: concepts or their order");
+    assert_eq!(
+        digest_f32(&reply.positions),
+        case.digest_f32,
+        "{name}: digest"
+    );
+    reply
+}
+
 #[test]
 fn every_golden_through_the_wire_gives_the_direct_layout_narrowed_to_f32() {
     for &name in golden_input::CASES {
         let case = golden_input::read_case(name);
         let request = golden_request(&case);
-        let bytes = encode_request(&request);
-        let (decoded, ids) = decode_request(&bytes).unwrap();
+        let (decoded, _) = decode_request(&encode_request(&request)).unwrap();
         assert_eq!(decoded, request, "{name}: the request crossed unchanged");
-        let reply = decode_reply(&answer(&bytes, 6, &never).unwrap(), &ids).unwrap();
+        if case.expected.ids.len() >= FULL_COMPARISON_BELOW {
+            continue;
+        }
+        let reply = golden_through_the_wire(&case);
         let direct = layout_flat_graph(
             &case.model,
             &case.order,
@@ -453,16 +558,17 @@ fn every_golden_through_the_wire_gives_the_direct_layout_narrowed_to_f32() {
         );
         let expected = Reply::of_layout(3, Outcome::Settled, reply.duration_us, &direct);
         assert_eq!(reply, expected, "{name}");
-        assert_eq!(
-            digest_f32(&reply.positions),
-            case.digest_f32,
-            "{name}: digest"
-        );
-        assert!(
-            reply.fitted_at == direct.fitted_at && reply.extent == direct.extent,
-            "{name}: fitted scales and extent cross exactly"
-        );
     }
+}
+
+/// `cargo test --release -p map-layout --test wire -- --ignored --exact
+/// the_largest_golden_through_the_wire_gives_its_digest`.
+#[test]
+#[ignore = "lays out 11,000 concepts; run it in a release build"]
+fn the_largest_golden_through_the_wire_gives_its_digest() {
+    let case = golden_input::read_case("synth-20000");
+    assert!(case.expected.ids.len() >= FULL_COMPARISON_BELOW);
+    golden_through_the_wire(&case);
 }
 
 /// A pinned position crosses back unchanged: an `f32` widened to `f64` and narrowed again is the
@@ -556,7 +662,10 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
         malformed("a token that is not finite", &token(0, f64::NAN)),
         malformed("an infinite token", &token(4, f64::INFINITY)),
         malformed("a fractional iteration count", &token(11, 400.5)),
-        malformed("an iteration count past the limit", &token(12, 10_001.0)),
+        malformed(
+            "an iteration count past the limit",
+            &token(12, f64::from(MAX_ROUNDS + 1)),
+        ),
         malformed("a negative round count", &token(13, -1.0)),
         malformed("a frame flag of 2", &spliced(&base, FRAME_FLAG_AT, 1, &[2])),
         malformed("a byte after the end", &[base.as_slice(), &[0]].concat()),
@@ -581,6 +690,10 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
         malformed(
             "an order naming a domain twice",
             &with(&|r| r.order = vec!["d".to_string(), "d".to_string()]),
+        ),
+        malformed(
+            "one long id named many times",
+            &with(&|r| r.model.orphan_ids = vec!["a".repeat(1000); 400]),
         ),
     ]
 }

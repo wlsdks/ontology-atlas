@@ -114,6 +114,17 @@ export interface FlatLayoutReply {
   orphanIds: string[];
 }
 
+/** Bytes 0 to 4: the version and the request number, the only bytes a newer request for the same picture changes. */
+const KEY_FROM = 5;
+
+/**
+ * What decides a request's picture: its bytes after the version and number. Two requests with equal keys get the
+ * same layout, so a kept reply can answer the second. A view of the bytes, not a copy. O(1).
+ */
+export function flatLayoutRequestKey(bytes: Uint8Array): Uint8Array {
+  return bytes.subarray(KEY_FROM);
+}
+
 /** UTF-16 code-unit order, the order Rust writes map entries in (`by_id`). */
 function sortedEntries<V>(map: ReadonlyMap<string, V>): [string, V][] {
   return [...map].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -160,7 +171,8 @@ function createWriter() {
 
 /**
  * Writes a request. Ids are numbered in the order first written and map entries go in id order,
- * so equal requests give equal bytes. O(bytes + map entries · log).
+ * so equal requests give equal bytes. Throws on an id holding a lone surrogate: UTF-8 cannot carry
+ * it, and two such ids could reach Rust as one. O(bytes + map entries · log).
  */
 export function encodeFlatLayoutRequest(request: FlatLayoutRequest): EncodedFlatLayoutRequest {
   const ids: string[] = [];
@@ -169,6 +181,7 @@ export function encodeFlatLayoutRequest(request: FlatLayoutRequest): EncodedFlat
   const id = (value: string) => {
     let position = index.get(value);
     if (position === undefined) {
+      if (!value.isWellFormed()) throw new Error('flat layout request: an id holds a lone surrogate, which UTF-8 cannot carry');
       position = ids.length;
       ids.push(value);
       index.set(value, position);

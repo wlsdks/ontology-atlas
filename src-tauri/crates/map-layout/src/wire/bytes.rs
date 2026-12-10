@@ -1,14 +1,23 @@
 //! Little-endian reading that refuses instead of panicking, and the matching writing. A reader
 //! checks every count against the bytes left before it allocates, so a hostile length cannot make
-//! it reserve more than the body could hold.
+//! it reserve more than the body could hold, and charges every id it copies out of the string
+//! table to a budget, so a long id named many times cannot make it hold more than
+//! [`COPY_BUDGET_PER_BYTE`] times the body.
 
 use std::collections::HashMap;
+use std::mem::size_of;
+
+/// Bytes of copied ids, each counted with its `String`, a body may make the reader hold per byte
+/// it carries. The goldens need at most 3.8 (`synth-20000`), so 16 leaves four times that room.
+pub(super) const COPY_BUDGET_PER_BYTE: usize = 16;
 
 use super::WireError;
 
 pub(super) struct Reader<'a> {
     all: &'a [u8],
     rest: &'a [u8],
+    /// Bytes of ids the reader may still copy out of the string table.
+    copy_budget: usize,
 }
 
 impl<'a> Reader<'a> {
@@ -16,6 +25,7 @@ impl<'a> Reader<'a> {
         Reader {
             all: bytes,
             rest: bytes,
+            copy_budget: bytes.len().saturating_mul(COPY_BUDGET_PER_BYTE),
         }
     }
 
@@ -104,20 +114,35 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(super) fn id(&mut self, table: &[String]) -> Result<String, WireError> {
+    /// An id and its position in the table; its copy is charged to the budget.
+    pub(super) fn id_at(&mut self, table: &[String]) -> Result<(usize, String), WireError> {
         let index = self.index(table.len())?;
-        table
+        let id = table
             .get(index)
-            .cloned()
-            .ok_or_else(|| self.refuse("an id is outside the string table"))
+            .ok_or_else(|| self.refuse("an id is outside the string table"))?;
+        let cost = id.len() + size_of::<String>();
+        self.copy_budget = self
+            .copy_budget
+            .checked_sub(cost)
+            .ok_or_else(|| self.refuse("the ids repeat more bytes than the body allows"))?;
+        Ok((index, id.clone()))
+    }
+
+    pub(super) fn id(&mut self, table: &[String]) -> Result<String, WireError> {
+        Ok(self.id_at(table)?.1)
     }
 
     /// A `u32` count and that many ids.
     pub(super) fn ids(&mut self, table: &[String]) -> Result<Vec<String>, WireError> {
+        Ok(self.ids_at(table)?.into_iter().map(|(_, id)| id).collect())
+    }
+
+    /// A `u32` count and that many ids, each with its position in the table.
+    pub(super) fn ids_at(&mut self, table: &[String]) -> Result<Vec<(usize, String)>, WireError> {
         let count = self.count(4)?;
         let mut ids = Vec::with_capacity(count);
         for _ in 0..count {
-            ids.push(self.id(table)?);
+            ids.push(self.id_at(table)?);
         }
         Ok(ids)
     }

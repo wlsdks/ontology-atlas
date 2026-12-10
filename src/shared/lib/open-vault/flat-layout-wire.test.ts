@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest, type FlatLayoutRequest } from './flat-layout-wire';
+import {
+  decodeFlatLayoutReply,
+  encodeFlatLayoutRequest,
+  flatLayoutRequestKey,
+  type FlatLayoutRequest,
+} from './flat-layout-wire';
 
 const tokens: FlatLayoutRequest['tokens'] = {
   capSpacing: 36, domainClearance: 58, clusterGap: 56, hubClearance: 110, aspect: 1.6, elementPitch: 13, elementHole: 22,
@@ -38,6 +43,21 @@ describe('encodeFlatLayoutRequest', () => {
       pins: { ...request([]).pins!, positions: new Map([['domain:b', { x: 1, y: -1 }], ['domain:a', { x: 0, y: -0 }]]) },
     });
     expect(backward.bytes).toEqual(forward.bytes);
+  });
+
+  it('writes two requests that differ only in number with different bytes 1 to 4 and one key', () => {
+    const first = encodeFlatLayoutRequest(request(['domain:a'])).bytes;
+    const second = encodeFlatLayoutRequest({ ...request(['domain:a']), requestNumber: 0x0303_0303 }).bytes;
+    const differing = Array.from(first.keys()).filter((k) => first[k] !== second[k]);
+    expect(differing).toEqual([1, 2, 3, 4]);
+    expect(flatLayoutRequestKey(second)).toEqual(flatLayoutRequestKey(first));
+    const moved = encodeFlatLayoutRequest({ ...request(['domain:a']), tokens: { ...tokens, capSpacing: 37 } }).bytes;
+    expect(flatLayoutRequestKey(moved)).not.toEqual(flatLayoutRequestKey(first));
+  });
+
+  it('refuses an id holding a lone surrogate instead of writing it as a replacement character', () => {
+    const broken = { ...request([]), order: ['domain:a', 'domain:\ud800'] };
+    expect(() => encodeFlatLayoutRequest(broken)).toThrow('an id holds a lone surrogate');
   });
 
   it('names an id used twice once in the string table', () => {

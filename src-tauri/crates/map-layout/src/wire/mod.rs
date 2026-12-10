@@ -7,7 +7,7 @@
 //! flag followed by the value when it is 1. A string is a `u32` byte length and UTF-8. An id is a
 //! `u32` position in the request's string table. Every number is finite.
 //!
-//! Request: `u8` version; `u32` number; the 16 layout tokens as `f64` in the field order of
+//! Request: `u8` version; `u32` number (bytes 1 to 4, left out of [`request_key`]); the 16 layout tokens as `f64` in the field order of
 //! [`LayoutTokens`](crate::LayoutTokens) (TypeScript's `LAYOUT_KEYS` order), the three counts
 //! whole numbers up to [`MAX_ROUNDS`]; a frame flag, and with a frame an
 //! optional area (`f64` width, height) and `f64` cap disc px and hub px; `u32` string count and the
@@ -40,7 +40,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Instant;
 
 pub use reply::{decode_reply, encode_reply, Outcome, Reply, ReplyCluster, ReplyItem};
-pub use request::{decode_request, encode_request, Request, MAX_ROUNDS};
+pub use request::{decode_request, encode_request, request_key, Request, MAX_ROUNDS};
 
 use crate::stop::Stopped;
 use crate::{layout_flat_graph_unless_stopped, seeded_flat_layout};

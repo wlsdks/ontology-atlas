@@ -173,6 +173,9 @@ pub(crate) fn spread_domains(
     tokens: &LayoutTokens,
     stop: &Stop<'_>,
 ) {
+    if stop.seen() {
+        return;
+    }
     let mut ids: Vec<String> = centres.keys().cloned().collect();
     ids.sort_by(|a, b| by_id(a, b));
     let any_pinned = ids.iter().any(|id| spread.pinned.contains_key(id));
@@ -284,5 +287,62 @@ fn stretch_to_aspect(bodies: &mut [Body], aspect: f64) {
     for b in bodies.iter_mut() {
         b.x *= fx;
         b.y *= fy;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tokens() -> LayoutTokens {
+        LayoutTokens {
+            cap_spacing: 36.0,
+            domain_clearance: 58.0,
+            cluster_gap: 56.0,
+            hub_clearance: 110.0,
+            aspect: 1.6,
+            element_pitch: 13.0,
+            element_hole: 22.0,
+            orphan_pitch: 22.0,
+            flow_weight: 0.6,
+            anchor_weight: 0.12,
+            anchor_reach: 3.0,
+            domain_iterations: 400,
+            capability_iterations: 240,
+            relax_rounds: 60,
+            title_drop_px: 46.0,
+            title_half_px: 84.0,
+        }
+    }
+
+    fn spread_with(stop: &Stop<'_>) -> HashMap<String, Point> {
+        let mut centres: HashMap<String, Point> = [("a", 10.0), ("b", -10.0)]
+            .into_iter()
+            .map(|(id, x)| (id.to_string(), Point { x, y: 0.0 }))
+            .collect();
+        let footprints: HashMap<String, f64> =
+            [("a".to_string(), 80.0), ("b".to_string(), 80.0)].into();
+        let pinned = HashMap::new();
+        let spread = Spread {
+            footprints: &footprints,
+            pinned: &pinned,
+            has_hub: true,
+            hub_clearance: 110.0,
+            aspect: 1.6,
+        };
+        spread_domains(&mut centres, &spread, &tokens(), stop);
+        centres
+    }
+
+    #[test]
+    fn a_stopped_layout_leaves_the_domains_where_they_were() {
+        let yes = || true;
+        let stopped = Stop::new(&yes);
+        assert!(stopped.now());
+        let before = spread_with(&Stop::new(&|| false));
+        assert_ne!(before.get("a"), Some(&Point { x: 10.0, y: 0.0 }));
+        let after = spread_with(&stopped);
+        assert_eq!(after.get("a"), Some(&Point { x: 10.0, y: 0.0 }));
+        assert_eq!(after.get("b"), Some(&Point { x: -10.0, y: 0.0 }));
     }
 }
