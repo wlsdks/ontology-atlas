@@ -21,6 +21,7 @@ export function WorkshopPreviewStage({ ungrantedRoot, onChoose, onChooseOther }:
       copy={preview}
       specimen="workshop"
       folder={ungrantedRoot && name ? { name, path: ungrantedRoot } : undefined}
+      reserveFolderLine
       title={t('preview.title')}
       body={name ? t('preview.ungrantedBody', { name }) : t('preview.chooseBody')}
       action={<Button size="lg" variant="primary" data-testid="work-status-choose" onClick={onChoose}>

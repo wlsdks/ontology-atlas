@@ -62,6 +62,21 @@ describe('PreviewStage', () => {
     expect(stage.dataset.resting).toBe('true');
   });
 
+  it('keeps the folder line\'s place until a folder arrives, without remounting the plate', () => {
+    function Late({ folder }: { folder?: string }) {
+      const preview = useTranslations('previewStage');
+      return <PreviewStage specimen="workshop" copy={preview} reserveFolderLine folder={folder ? { name: 'storefront', path: folder } : undefined}
+        title="See it" action={<button type="button">Choose</button>} />;
+    }
+    const view = render(<IntlProvider locale="en" messages={en}><Late /></IntlProvider>);
+    const plate = screen.getByRole('img');
+    expect(view.container.querySelector('[data-preview-folder="reserved"]')).toBeTruthy();
+    view.rerender(<IntlProvider locale="en" messages={en}><Late folder="/source/storefront" /></IntlProvider>);
+    expect(view.container.querySelector('[data-preview-folder="reserved"]')).toBeNull();
+    expect(screen.getByText('/source/storefront').closest('p')?.className).toContain('preview-stage-rest-in');
+    expect(screen.getByRole('img')).toBe(plate);
+  });
+
   it('does not restart a run that is still playing', () => {
     renderStage('merge');
     const stage = screen.getByTestId('preview-stage');

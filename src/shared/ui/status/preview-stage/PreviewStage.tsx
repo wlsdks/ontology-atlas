@@ -32,12 +32,14 @@ const SPRING_STYLE = {
  * move, once (arrive, assemble, rest); hovering or focusing the action replays the assemble beat.
  * The parent wears `PAGE_STAGE_FILL`.
  */
-export function PreviewStage({ specimen, copy, folder, title, body, action, link, note, ...rest }: {
+export function PreviewStage({ specimen, copy, folder, reserveFolderLine = false, title, body, action, link, note, ...rest }: {
   specimen: SpecimenName;
   /** The host's `useTranslations('previewStage')`: the badge, the plate's label and every word drawn on it. */
   copy: PreviewCopy;
   /** The code folder the screen will read, when one is named but cannot be read yet. */
   folder?: { name: string; path: string; testId?: string };
+  /** Keep the folder line's height while no folder is named, for a screen whose folder can arrive after the first frame; it then fades in place. */
+  reserveFolderLine?: boolean;
   title: ReactNode;
   body?: ReactNode;
   action: ReactNode;
@@ -83,12 +85,15 @@ export function PreviewStage({ specimen, copy, folder, title, body, action, link
         </div>
       </PreviewCopyContext>
     </figure>
-    {folder && <p className="mt-7 flex max-w-full min-w-0 items-center justify-center gap-2">
+    {folder ? <p data-preview-folder className={cn('mt-7 flex max-w-full min-w-0 items-center justify-center gap-2', reserveFolderLine && 'preview-stage-rest-in')}>
       <FolderGit2 size={ICON_SIZE.lg} aria-hidden className="shrink-0 text-[color:var(--color-text-secondary)]" />
       <span className="shrink-0 text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{folder.name}</span>
       <span data-testid={folder.testId} title={folder.path} className="min-w-0 truncate font-mono text-label leading-label text-[color:var(--color-text-secondary)]">{folder.path}</span>
+    </p> : reserveFolderLine && <p aria-hidden data-preview-folder="reserved" className="invisible mt-7 flex items-center justify-center gap-2">
+      <FolderGit2 size={ICON_SIZE.lg} className="shrink-0" />
+      <span className="text-body leading-body">&nbsp;</span>
     </p>}
-    <h2 className={cn('text-hero leading-hero font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]', folder ? 'mt-3' : 'mt-[var(--stage-title-gap)]')}>{title}</h2>
+    <h2 className={cn('text-hero leading-hero font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]', folder || reserveFolderLine ? 'mt-3' : 'mt-[var(--stage-title-gap)]')}>{title}</h2>
     {body ? <p className="mt-3 max-w-[32.5rem] text-balance text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{body}</p> : null}
     <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
       <div data-feature-stage-action onPointerEnter={replay} onFocus={replay}>{action}</div>
