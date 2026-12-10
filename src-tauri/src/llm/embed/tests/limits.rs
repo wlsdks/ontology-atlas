@@ -1,4 +1,4 @@
-//! Response limits, with curl and a real socket.
+//! Response limits, with the HTTP client and a real socket.
 
 use super::*;
 
@@ -6,7 +6,7 @@ use super::*;
 fn a_five_mib_answer_is_refused() {
     let stub = Stub::start(|| http("200 OK", "", &vec![b' '; 5 * 1024 * 1024]));
     assert_eq!(
-        curl_runner(&stub.base()).version(),
+        http_runner(&stub.base()).version(),
         Err(EmbedError::ResponseTooLarge)
     );
 }
@@ -16,7 +16,7 @@ fn a_runner_that_never_answers_times_out() {
     let stub = Stub::start(|| Reply::Hang);
     let started = Instant::now();
     assert_eq!(
-        curl_runner(&stub.base()).version(),
+        http_runner(&stub.base()).version(),
         Err(EmbedError::TimedOut)
     );
     assert!(started.elapsed() < Duration::from_secs(5));
@@ -25,8 +25,8 @@ fn a_runner_that_never_answers_times_out() {
 /// Each request's own limit outlasts the stub's six-second stall, so only the question's one
 /// deadline can answer `TimedOut`; without it the stub's closed socket would be a request error.
 const SLOW_REQUESTS: Timeouts = Timeouts {
-    query: "30",
-    probe: "30",
+    query: Duration::from_secs(30),
+    probe: Duration::from_secs(30),
     question: Duration::from_millis(400),
     ..FAST
 };
@@ -40,7 +40,7 @@ fn a_question_ends_at_its_one_deadline_wherever_the_runner_stalls() {
         &stub.base(),
         "bge-m3",
         &loopback_resolver,
-        Arc::new(CurlTransport),
+        Arc::new(HttpTransport),
         SLOW_REQUESTS,
     )
     .unwrap();
@@ -65,7 +65,7 @@ fn a_question_ends_at_its_one_deadline_wherever_the_runner_stalls() {
         &stub.base(),
         "bge-m3",
         &loopback_resolver,
-        Arc::new(CurlTransport),
+        Arc::new(HttpTransport),
         SLOW_REQUESTS,
     )
     .unwrap();
@@ -91,7 +91,7 @@ fn a_stop_ends_a_batch_the_runner_has_not_answered_and_closes_the_run_as_stopped
         }
     });
     let vault = temp_vault("stopped-batch");
-    let runner = curl_runner(&stub.base());
+    let runner = http_runner(&stub.base());
     let mut run = runner.start_build(&vault, plan(1, 10)).unwrap();
     let stop = AtomicBool::new(false);
     let ended = std::thread::scope(|scope| {

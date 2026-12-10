@@ -224,176 +224,76 @@ pub(super) fn repositories_until(
     Ok(result)
 }
 
+/// GitHub's own limit for one page.
+const PAGE_TIMEOUT: Duration = Duration::from_secs(15);
+
 pub(super) fn fetch(
     path: &str,
     limit: usize,
     deadline: Instant,
     cancelled: &AtomicBool,
 ) -> Result<Page, PageError> {
+    use crate::llm::http::{self, Failure, Stop};
     if cancelled.load(Ordering::Acquire) {
         return Err(PageError::Cancelled);
     }
     let remaining = deadline
         .checked_duration_since(Instant::now())
         .ok_or(PageError::Deadline)?;
-    let timeout = format!("{:.3}", remaining.as_secs_f64().min(15.0));
     let url = format!("https://api.github.com/repos/{path}");
-    let format = format!("{LIST_TRAILER}{}", response::TRAILER);
-    let max = limit.to_string();
-    let mut child = public_curl(&url, &timeout, &max, &format)
-        .spawn()
-        .map_err(|_| PageError::Unavailable)?;
-    let stdout = child.stdout.take().ok_or(PageError::Unavailable)?;
-    let stderr = child.stderr.take().ok_or(PageError::Unavailable)?;
-    let (send, receive) = std::sync::mpsc::sync_channel(1);
-    let (send_meta, receive_meta) = std::sync::mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let read = stdout.take((limit + 1) as u64).read_to_end(&mut bytes);
-        let _ = send.send(read.map(|_| bytes));
-    });
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let read = stderr
-            .take((LINK_BYTES + response::TRAILER_LIMIT + 2049) as u64)
-            .read_to_end(&mut bytes);
-        let _ = send_meta.send(read.map(|_| bytes));
-    });
-    let bytes = loop {
-        if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
-            let cancelled = cancelled.load(Ordering::Acquire);
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(if cancelled {
-                PageError::Cancelled
-            } else {
-                PageError::Deadline
-            });
-        }
-        match receive.recv_timeout(Duration::from_millis(50)) {
-            Ok(Ok(bytes)) if bytes.len() <= limit => break bytes,
-            Ok(Ok(_)) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(PageError::Oversized);
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(PageError::Unavailable);
-            }
-        }
-    };
-    let status = loop {
-        if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
-            let cancelled = cancelled.load(Ordering::Acquire);
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(if cancelled {
-                PageError::Cancelled
-            } else {
-                PageError::Deadline
-            });
-        }
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
-            Err(_) => return Err(PageError::Unavailable),
-        }
-    };
-    if status.code() == Some(63) {
-        return Err(PageError::Oversized);
-    }
-    let metadata = loop {
-        if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
-            return Err(if cancelled.load(Ordering::Acquire) {
-                PageError::Cancelled
-            } else {
-                PageError::Deadline
-            });
-        }
-        match receive_meta.recv_timeout(Duration::from_millis(50)) {
-            Ok(Ok(bytes)) if bytes.len() <= LINK_BYTES + response::TRAILER_LIMIT + 2048 => {
-                break bytes
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
-            _ => return Err(PageError::Unavailable),
-        }
-    };
-    parse_response(&bytes, &metadata, limit, status.success())
+    let headers = response::github_headers();
+    let answer = http::send(
+        &public_call(&url, &headers, remaining.min(PAGE_TIMEOUT), limit),
+        Stop::Flag(cancelled),
+        Some(deadline),
+    )
+    .map_err(|failure| match failure {
+        Failure::Cancelled => PageError::Cancelled,
+        Failure::Deadline => PageError::Deadline,
+        Failure::TooLarge => PageError::Oversized,
+        _ => PageError::Unavailable,
+    })?;
+    let link = response::header(&answer.headers, "link");
+    parse_response(
+        &answer.body,
+        link,
+        &response::Meta::of(answer.status, &answer.headers),
+        limit,
+        answer.status < 400,
+    )
 }
 
-pub(super) fn public_curl(
-    url: &str,
-    timeout: &str,
-    max: &str,
-    trailer: &str,
-) -> std::process::Command {
-    let mut command = std::process::Command::new("/usr/bin/curl");
-    command
-        .env_clear()
-        .env("LC_ALL", "C")
-        .args([
-            "--disable",
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--request",
-            "GET",
-            "--noproxy",
-            "*",
-            "--max-time",
-            timeout,
-            "--proto",
-            "=https",
-            "--max-filesize",
-            max,
-            "--header",
-            "Accept: application/vnd.github+json",
-            "--header",
-            "X-GitHub-Api-Version: 2022-11-28",
-            "--write-out",
-            trailer,
-            "--url",
-            url,
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    command
+/// An anonymous GET straight to GitHub: no proxy, no redirect, https only, at most `limit` bytes.
+pub(super) fn public_call<'a>(
+    url: &'a str,
+    headers: &'a [(String, String)],
+    timeout: Duration,
+    limit: usize,
+) -> crate::llm::http::Call<'a> {
+    use crate::llm::http::{Call, Redirects, Route};
+    Call {
+        route: Route::Direct,
+        redirects: Redirects::Refuse,
+        https_only: true,
+        max_body: limit as u64,
+        ..Call::get(url).headers(headers).total(timeout)
+    }
 }
 
 pub(super) fn parse_response(
     body: &[u8],
-    metadata: &[u8],
+    link: &str,
+    meta: &response::Meta<'_>,
     max: usize,
     success: bool,
 ) -> Result<Page, PageError> {
-    let marker = b"\nATLAS_LINK\t";
-    let split = metadata
-        .windows(marker.len())
-        .rposition(|part| part == marker)
-        .ok_or(PageError::Unavailable)?;
-    let tail = metadata
-        .get(split + marker.len()..)
-        .ok_or(PageError::Unavailable)?;
-    let http = tail
-        .windows(b"\nATLAS_HTTP\t".len())
-        .position(|part| part == b"\nATLAS_HTTP\t")
-        .ok_or(PageError::Unavailable)?;
-    let link = std::str::from_utf8(tail.get(..http).ok_or(PageError::Unavailable)?)
-        .map_err(|_| PageError::Unavailable)?;
     if link.len() > LINK_BYTES || link.contains(['\n', '\r', '\t']) {
         return Err(PageError::Unavailable);
     }
     if body.len() > max {
         return Err(PageError::Oversized);
     }
-    let mut framed = Vec::with_capacity(body.len() + tail.len() - http);
-    framed.extend_from_slice(body);
-    framed.extend_from_slice(tail.get(http..).ok_or(PageError::Unavailable)?);
-    match response::parse(&framed, max, success, crate::rfc3339::now_unix_seconds()) {
+    match response::parse(meta, body, max, success, crate::rfc3339::now_unix_seconds()) {
         Ok((value, size)) => Ok(Page {
             value,
             link: link.into(),

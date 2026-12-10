@@ -65,6 +65,10 @@ disallowed-methods = [
   { path = "std::os::unix::fs::chown", reason = "write files through confined-files", allow-invalid = true },
   { path = "std::os::windows::fs::symlink_file", reason = "write files through confined-files", allow-invalid = true },
   { path = "std::os::windows::fs::symlink_dir", reason = "write files through confined-files", allow-invalid = true },
+  # A crate that reads XML gets its bytes from confined-files; quick-xml could open a path itself.
+  # A family crate without quick-xml has no such path, so a missing one is not an error.
+  { path = "quick_xml::Reader::from_file", reason = "open files through confined-files", allow-invalid = true },
+  { path = "quick_xml::NsReader::from_file", reason = "open files through confined-files", allow-invalid = true },
   # The server writes a vault only through the permit of `write_checkpoint.rs`, which carries the
   # read-only, consent and write-lock checks; that one file allows these calls.
   { path = "confined_files::VaultRoot::write_path", reason = "a write handler gets its path from its Permit" },

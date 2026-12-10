@@ -1,5 +1,4 @@
 use crate::coded_error::coded;
-use crate::llm::curl::curl_config_for;
 use crate::llm::local_endpoint::{
     local_endpoint, normalize_base_url, LOCAL_CHAT_PATH, LOCAL_PROVIDER,
 };
@@ -99,10 +98,6 @@ pub(super) fn chat_request(
         (LOCAL_PROVIDER, _) | ("anthropic" | "openai" | "gemini", _) => Err(wrong_target(provider)),
         (other, _) => Err(coded("unsupported-provider", other)),
     }
-}
-
-pub(super) fn curl_chat_config(request: &ChatRequest) -> String {
-    curl_config_for(&request.url, &request.headers, Some(&request.body))
 }
 
 #[cfg(test)]

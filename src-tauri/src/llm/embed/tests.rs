@@ -1,7 +1,7 @@
 use super::loopback::Resolve;
 use super::ollama::{is_embedding_only_name, PullTracker};
 use super::response::parse_embeddings;
-use super::transport::{curl_config, CurlTransport, Request, StreamLimits, Transport};
+use super::transport::{route, HttpTransport, Request, StreamLimits, Transport};
 use super::*;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -19,9 +19,9 @@ mod shared_reader;
 mod validation;
 
 const FAST: Timeouts = Timeouts {
-    batch: "2",
-    query: "1",
-    probe: "1",
+    batch: Duration::from_secs(2),
+    query: Duration::from_secs(1),
+    probe: Duration::from_secs(1),
     line_wait: Duration::from_millis(1_500),
     query_line_wait: Duration::from_millis(200),
     question: Duration::from_secs(2),
@@ -266,12 +266,12 @@ fn read_request(stream: &mut TcpStream) -> String {
     String::from_utf8_lossy(&bytes).to_string()
 }
 
-fn curl_runner(base: &str) -> LocalRunner {
+fn http_runner(base: &str) -> LocalRunner {
     LocalRunner::connect_with(
         base,
         "bge-m3",
         &loopback_resolver,
-        Arc::new(CurlTransport),
+        Arc::new(HttpTransport),
         FAST,
     )
     .unwrap()

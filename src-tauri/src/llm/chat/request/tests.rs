@@ -1,12 +1,9 @@
 use super::*;
-use crate::llm::chat::CHAT_TIMEOUT_SECONDS;
-use crate::llm::curl::curl_argv_with_timeout;
 use crate::llm::host_of;
 use crate::llm::verify::verify_request;
 
 #[test]
-fn a_chat_key_never_appears_in_argv_and_neither_does_the_vault_excerpt() {
-    // A vault excerpt on argv would be readable with `ps`.
+fn a_chat_key_rides_in_a_header_and_the_vault_excerpt_only_in_the_body() {
     let request = chat_request(
         "anthropic",
         "claude-sonnet-4-5",
@@ -16,20 +13,20 @@ fn a_chat_key_never_appears_in_argv_and_neither_does_the_vault_excerpt() {
         r#"{"messages":[{"role":"user","content":"결제 처리 노드"}]}"#,
     )
     .unwrap();
-    for arg in curl_argv_with_timeout(CHAT_TIMEOUT_SECONDS) {
-        assert!(!arg.contains("sk-ant"), "argv carries the key: {arg}");
-        assert!(!arg.contains("결제"), "argv carries a vault excerpt: {arg}");
-    }
-    let config = curl_chat_config(&request);
-    assert!(config.contains("sk-ant-secret-value"));
-    assert!(config.contains("결제 처리 노드"));
-    assert!(config.contains("request = \"POST\""));
+    assert!(!request.url.contains("sk-ant") && !request.url.contains("결제"));
+    assert!(request
+        .headers
+        .contains(&("x-api-key".to_string(), "sk-ant-secret-value".to_string())));
+    assert!(request
+        .headers
+        .iter()
+        .all(|(_, value)| !value.contains("결제")));
+    assert!(request.body.contains("결제 처리 노드"));
 }
 
 #[test]
-fn a_json_body_survives_the_curl_config_escape_round_trip() {
-    // Inside quotes curl turns `\n` back into a newline, so backslashes are escaped
-    // first or the sent JSON breaks.
+fn a_json_body_is_sent_byte_for_byte() {
+    // No config file sits between the body and the wire any more, so nothing is escaped.
     let body = r#"{"text":"first\nsecond","quote":"say \"hi\""}"#;
     let request = chat_request(
         "openai",
@@ -38,25 +35,7 @@ fn a_json_body_survives_the_curl_config_escape_round_trip() {
         body,
     )
     .unwrap();
-    let config = curl_chat_config(&request);
-    let data_line = config
-        .lines()
-        .find(|line| line.starts_with("data = "))
-        .expect("a data line must exist");
-    let quoted = data_line.trim_start_matches("data = ");
-    let inner = &quoted[1..quoted.len() - 1];
-    let mut restored = String::new();
-    let mut chars = inner.chars();
-    while let Some(ch) = chars.next() {
-        if ch == '\\' {
-            restored.push(chars.next().expect("an escape must not be truncated"));
-        } else {
-            restored.push(ch);
-        }
-    }
-    assert_eq!(restored, body);
-    // url, two headers, request, data: still one option per line.
-    assert_eq!(config.lines().count(), 5, "{config}");
+    assert_eq!(request.body, body);
 }
 
 #[test]

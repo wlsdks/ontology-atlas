@@ -170,12 +170,12 @@ and with whose key. The strip reads Agents | Models. Decision:
 - **Sent log** — one line with the whole count of Atlas's own transfers in
   `.ontology-atlas/llm-audit.jsonl` (coding agents talk to their providers themselves and are not
   in it), the newest five transfers, and a Finder button that selects the file once it exists.
-  Native connection checks, model replies and Jev checks capture at most 4 MiB of
-  response output and 64 KiB of diagnostics per request. Larger outputs fail;
-  a truncated reply is never returned as a successful answer. Credentials and
-  request content still travel to curl through stdin, with an audit reservation
-  before sending. Stop in direct-model chat or local Compile cancels that
-  turn's native request and reaps its owned HTTP process. Folder changes and
+  Native connection checks, model replies and Jev checks read at most 4 MiB of
+  response per request. Larger answers fail; a truncated reply is never returned
+  as a successful answer. Credentials and request content stay inside the app
+  until they are written to the connection, with an audit reservation before
+  sending. Stop in direct-model chat or local Compile cancels that turn's native
+  request and closes its connection. Folder changes and
   caller unmounts retire unfinished requests too. A replacement for the same
   selected vault waits for the canceled request's audit cleanup before sending;
   completed outcomes remain intact. The existing audit format records an
