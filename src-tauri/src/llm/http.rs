@@ -4,7 +4,7 @@
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use std::future::Future;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -12,6 +12,12 @@ use std::time::{Duration, Instant};
 pub(crate) const TIMED_OUT_PREFIX: &str = "timed-out:";
 /// A whole answer read into memory is refused past this, not cut short.
 pub(crate) const MAX_BODY_BYTES: u64 = 4 * 1024 * 1024;
+const LOCALHOST: &str = "localhost";
+/// Port 0: the address keeps the port the URL names.
+const LOCALHOST_ADDRESSES: [SocketAddr; 2] = [
+    SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0),
+    SocketAddr::new(IpAddr::V6(Ipv6Addr::LOCALHOST), 0),
+];
 /// How often a waiting call looks at a stop flag.
 const STOP_POLL: Duration = Duration::from_millis(50);
 /// GitHub refuses a request without one.
@@ -298,8 +304,11 @@ fn prepare(call: &Call<'_>) -> Result<Prepared, Failure> {
     if !matches!(url.scheme(), "http" | "https") || (call.https_only && url.scheme() != "https") {
         return Err(Failure::Invalid("scheme-refused".into()));
     }
-    if matches!(call.redirects, Redirects::FollowHttps(_)) && !call.headers.is_empty() {
-        return Err(Failure::Invalid("redirect-with-headers".into()));
+    // A followed 307 or 308 resends the body, and any hop would carry the headers.
+    if matches!(call.redirects, Redirects::FollowHttps(_))
+        && (!call.headers.is_empty() || call.body.is_some())
+    {
+        return Err(Failure::Invalid("redirect-with-content".into()));
     }
     let mut headers = HeaderMap::new();
     for (name, value) in call.headers {
@@ -334,6 +343,18 @@ fn client(call: &Call<'_>, url: &reqwest::Url) -> Result<reqwest::Client, Failur
         .pool_max_idle_per_host(0);
     if call.user_agent {
         builder = builder.user_agent(USER_AGENT);
+    }
+    if !matches!(call.route, Route::Pinned { .. })
+        && url
+            .host_str()
+            .is_some_and(|host| host.eq_ignore_ascii_case(LOCALHOST))
+    {
+        // `localhost` is this computer whatever a resolver or hosts file answers.
+        builder = builder.resolve_to_addrs(LOCALHOST, &LOCALHOST_ADDRESSES);
+    }
+    #[cfg(test)]
+    if let Some(resolver) = tests::planted_resolver() {
+        builder = builder.dns_resolver(resolver);
     }
     builder = match call.route {
         Route::Environment => builder,
@@ -440,10 +461,25 @@ fn classify(error: reqwest::Error) -> Failure {
     if causes(&error).any(is_tls) {
         return Failure::Tls;
     }
+    // hyper-util names its connect steps only in text ("dns error", "tcp connect error",
+    // "tunnel error: ...", "SOCKS error: ..."); no type it exports says which step failed.
+    let named = |text: &str| causes(&error).any(|cause| cause.to_string() == text);
+    let tunnel = causes(&error).any(|cause| {
+        let text = cause.to_string();
+        text.starts_with("tunnel error: ") || text.starts_with("SOCKS error: ")
+    });
+    let tcp = causes(&error).any(|cause| cause.to_string().starts_with("tcp "));
+    if tunnel && !tcp {
+        // The proxy was reached and refused the tunnel or broke it off.
+        return Failure::Broken("proxy-tunnel".into());
+    }
     if error.is_connect() {
-        // hyper-util names a failed lookup "dns error"; no type says so.
-        return if causes(&error).any(|cause| cause.to_string() == "dns error") {
+        let https = error.url().is_some_and(|url| url.scheme() == "https");
+        return if named("dns error") {
             Failure::HostNotFound
+        } else if https && !tcp {
+            // Connected, then the handshake ended before any certificate: a reset or EOF.
+            Failure::Tls
         } else {
             Failure::ConnectionRefused
         };

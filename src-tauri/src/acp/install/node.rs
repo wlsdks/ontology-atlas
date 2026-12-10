@@ -215,6 +215,17 @@ impl crate::llm::http::Receive for ArchiveWriter<'_> {
     }
 }
 
+/// The archive's pinned size bounds the body: a longer one is not the pinned archive.
+fn archive_call(url: &str, total: u64) -> crate::llm::http::Call<'_> {
+    use crate::llm::http::{Call, Redirects};
+    Call {
+        https_only: true,
+        redirects: Redirects::FollowHttps(NODE_DOWNLOAD_REDIRECTS),
+        max_body: total,
+        ..Call::get(url).total(NODE_DOWNLOAD_TIMEOUT)
+    }
+}
+
 fn download_with_progress(
     url: &str,
     dest: &Path,
@@ -222,7 +233,7 @@ fn download_with_progress(
     limit: std::time::Duration,
     report: NodeProgress<'_>,
 ) -> Result<(), String> {
-    use crate::llm::http::{self, Call, Failure, Redirects, Stop};
+    use crate::llm::http::{self, Failure, Stop};
     let file = std::fs::File::create(dest).map_err(|err| format!("node-download-failed:{err}"))?;
     report("downloading", Some(0), Some(total));
     let mut writer = ArchiveWriter {
@@ -233,12 +244,7 @@ fn download_with_progress(
         report,
         failure: None,
     };
-    let call = Call {
-        https_only: true,
-        redirects: Redirects::FollowHttps(NODE_DOWNLOAD_REDIRECTS),
-        max_body: u64::MAX,
-        ..Call::get(url).total(NODE_DOWNLOAD_TIMEOUT)
-    };
+    let call = archive_call(url, total);
     let deadline = std::time::Instant::now() + limit;
     let streamed = http::stream(&call, Stop::Never, Some(deadline), &mut writer);
     if let Some(failure) = writer.failure {
@@ -344,6 +350,14 @@ mod tests {
             "size magnitude is implausible: {}",
             artifact.bytes
         );
+    }
+
+    #[test]
+    fn the_archive_download_is_bounded_by_its_pinned_size() {
+        let call = archive_call("https://nodejs.org/dist/node.tar.gz", 41_000_000);
+        assert_eq!(call.max_body, 41_000_000);
+        assert!(call.https_only);
+        assert!(call.headers.is_empty() && call.body.is_none());
     }
 
     #[test]

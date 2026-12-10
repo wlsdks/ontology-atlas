@@ -6,6 +6,25 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::AtomicUsize;
 use std::sync::{mpsc, Arc, Mutex};
 
+thread_local! {
+    /// A resolver a test plants for the calls this thread prepares.
+    static PLANTED: std::cell::RefCell<Option<Arc<dyn reqwest::dns::Resolve>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+pub(super) fn planted_resolver() -> Option<Arc<dyn reqwest::dns::Resolve>> {
+    PLANTED.with(|planted| planted.borrow().clone())
+}
+
+/// Fails every lookup, as a resolver with no entry for the name would.
+struct RefusingResolver;
+
+impl reqwest::dns::Resolve for RefusingResolver {
+    fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(async { Err("planted resolver knows no name".into()) })
+    }
+}
+
 /// A server on a fresh loopback port: each connection's request head is recorded, then `reply`
 /// owns the socket.
 struct Server {
@@ -253,15 +272,22 @@ fn a_redirect_comes_back_and_the_key_never_reaches_the_other_host() {
     assert_eq!(server.hits(), 1);
     assert_eq!(elsewhere.hits(), 0);
 
-    // A call with a key of its own cannot ask to follow at all.
-    let following = Call {
+    // A call with a key or a body of its own cannot ask to follow at all: a 307 or 308 would
+    // resend both.
+    let with_key = Call {
         redirects: Redirects::FollowHttps(5),
         ..Call::get(&url).headers(&headers)
     };
-    assert!(matches!(
-        send(&following, Stop::Never, None),
-        Err(Failure::Invalid(_))
-    ));
+    let with_body = Call {
+        redirects: Redirects::FollowHttps(5),
+        ..Call::post(&url, b"vault text")
+    };
+    for following in [with_key, with_body] {
+        assert!(matches!(
+            send(&following, Stop::Never, None),
+            Err(Failure::Invalid(_))
+        ));
+    }
     assert_eq!(server.hits(), 1);
 }
 
@@ -456,6 +482,34 @@ fn failures_before_an_answer_keep_the_codes_the_screen_reads() {
     assert_eq!(tls.unwrap_err().coded(), "tls-failed");
 }
 
+/// Accepts one connection and ends it mid-handshake: with `reset` the client's hello stays unread,
+/// so the close sends a reset; otherwise the hello is read and the close is a clean EOF.
+fn handshake_ender(reset: bool) -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            std::thread::sleep(Duration::from_millis(200));
+            if !reset {
+                let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+                let _ = stream.read(&mut [0u8; 4096]);
+            }
+        }
+    });
+    addr
+}
+
+#[test]
+fn a_handshake_cut_by_reset_or_eof_is_a_tls_failure() {
+    for reset in [true, false] {
+        let addr = handshake_ender(reset);
+        let url = format!("https://{addr}/");
+        let call = Call::get(&url).total(Duration::from_secs(10));
+        let failure = send(&call, Stop::Never, None).unwrap_err();
+        assert_eq!(failure.coded(), "tls-failed", "reset={reset}: {failure:?}");
+    }
+}
+
 #[test]
 fn https_only_refuses_plain_http_before_connecting() {
     let server = Server::start(|mut stream, _| {
@@ -478,20 +532,31 @@ fn a_pinned_name_connects_only_to_its_addresses() {
     let server = Server::start(|mut stream, _| {
         let _ = stream.write_all(&answer("200 OK", "", b"pinned"));
     });
-    let url = format!("http://localhost:{}/api/version", server.addr.port());
+    // A name no resolver answers: only the pin can reach the server.
+    let host = "atlas-pinned.invalid";
+    let url = format!("http://{host}:{}/api/version", server.addr.port());
     let addresses = [IpAddr::from([127, 0, 0, 1])];
     let pinned = Call {
         route: Route::Pinned {
-            host: "localhost",
+            host,
             addresses: &addresses,
         },
-        ..Call::get(&url)
+        ..Call::get(&url).total(Duration::from_secs(10))
     };
     assert_eq!(send(&pinned, Stop::Never, None).unwrap().text(), "pinned");
     let head = server.heads.lock().unwrap()[0].to_ascii_lowercase();
     assert!(
-        head.contains(&format!("host: localhost:{}", server.addr.port())),
+        head.contains(&format!("host: {host}:{}", server.addr.port())),
         "{head}"
+    );
+
+    let unpinned = Call {
+        route: Route::Direct,
+        ..Call::get(&url).total(Duration::from_secs(10))
+    };
+    assert_eq!(
+        send(&unpinned, Stop::Never, None).unwrap_err(),
+        Failure::HostNotFound
     );
 
     let other_name = Call {
@@ -506,6 +571,30 @@ fn a_pinned_name_connects_only_to_its_addresses() {
         Err(Failure::Invalid(_))
     ));
     assert_eq!(server.hits(), 1);
+}
+
+#[test]
+fn localhost_is_this_computer_whatever_the_resolver_says() {
+    let server = Server::start(|mut stream, _| {
+        let _ = stream.write_all(&answer("200 OK", "", b"this-computer"));
+    });
+    PLANTED.with(|planted| *planted.borrow_mut() = Some(Arc::new(RefusingResolver)));
+    let local = format!("http://LocalHost:{}/v1/models", server.addr.port());
+    let answered = send(
+        &Call::get(&local).total(Duration::from_secs(10)),
+        Stop::Never,
+        None,
+    );
+    // The planted resolver is in force: any other name fails to resolve.
+    let other = format!("http://atlas-elsewhere.test:{}/", server.addr.port());
+    let elsewhere = send(
+        &Call::get(&other).total(Duration::from_secs(10)),
+        Stop::Never,
+        None,
+    );
+    PLANTED.with(|planted| *planted.borrow_mut() = None);
+    assert_eq!(answered.unwrap().text(), "this-computer");
+    assert_eq!(elsewhere.unwrap_err(), Failure::HostNotFound);
 }
 
 #[test]
@@ -559,8 +648,13 @@ const PROXY_VARIABLES: [&str; 6] = [
 #[cfg(unix)]
 #[test]
 fn the_environment_proxy_applies_only_beyond_this_computer() {
-    let proxy = Server::start(|mut stream, _| {
-        let _ = stream.write_all(&answer("200 OK", "", b"through-the-proxy"));
+    let proxy = Server::start(|mut stream, head| {
+        let reply = if head.starts_with("CONNECT ") {
+            answer("403 Forbidden", "", b"")
+        } else {
+            answer("200 OK", "", b"through-the-proxy")
+        };
+        let _ = stream.write_all(&reply);
     });
     let mut child = std::process::Command::new(std::env::current_exe().unwrap());
     child
@@ -584,12 +678,13 @@ fn the_environment_proxy_applies_only_beyond_this_computer() {
         String::from_utf8_lossy(&output.stderr)
     );
     let heads = proxy.heads.lock().unwrap();
-    assert_eq!(heads.len(), 1, "{heads:?}");
+    assert_eq!(heads.len(), 2, "{heads:?}");
+    let asked = |start: &str| heads.iter().any(|head| head.starts_with(start));
     assert!(
-        heads[0].starts_with("GET http://atlas-remote.invalid/v1/models "),
-        "{}",
-        heads[0]
+        asked("GET http://atlas-remote.invalid/v1/models "),
+        "{heads:?}"
     );
+    assert!(asked("CONNECT atlas-remote.invalid:443 "), "{heads:?}");
 }
 
 #[cfg(unix)]
@@ -613,6 +708,12 @@ fn calls_under_a_planted_proxy() {
         send_text(&Call::get(remote), Stop::Never).unwrap(),
         (200, "through-the-proxy".to_string())
     );
+    // A proxy that refuses the tunnel is no answer, not a refused connection.
+    let tunnel = send_text(
+        &Call::get("https://atlas-remote.invalid/v1/models"),
+        Stop::Never,
+    );
+    assert_eq!(tunnel.unwrap_err(), "no-response: proxy-tunnel");
     let direct = Call {
         route: Route::Direct,
         ..Call::get(remote)

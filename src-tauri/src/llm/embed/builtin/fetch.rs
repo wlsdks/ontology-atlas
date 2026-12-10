@@ -6,7 +6,7 @@ use super::super::super::http::{self, Call, Failure, Flow, Receive, Route, Stop}
 use super::super::EmbedError;
 use reqwest::header::HeaderMap;
 use std::sync::atomic::AtomicBool;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// `Content-Range: bytes <start>-<end>/<total>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +51,8 @@ pub(crate) struct HttpFetch {
     pub connect_timeout: Duration,
     /// The longest a transfer may stay silent.
     pub idle: Duration,
+    /// The slowest a transfer may go: a trickle that never falls silent still ends.
+    pub slowest: Rate,
     /// Whether the environment the app sees names a proxy; read only when a connect failed.
     pub proxy_named: fn() -> bool,
 }
@@ -59,8 +61,19 @@ pub(crate) const HTTPS_ONLY: HttpFetch = HttpFetch {
     https_only: true,
     connect_timeout: Duration::from_secs(20),
     idle: Duration::from_secs(60),
+    slowest: Rate {
+        bytes: 60,
+        window: Duration::from_secs(60),
+    },
     proxy_named: proxy_in_env,
 };
+
+/// At least `bytes` in each `window` of the body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Rate {
+    pub bytes: u64,
+    pub window: Duration,
+}
 
 /// The variables a proxy for an https download is named in.
 const PROXY_VARIABLES: [&str; 4] = ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"];
@@ -104,14 +117,19 @@ fn range_from(from: u64) -> Vec<(String, String)> {
     }
 }
 
-/// Hands a response to a `Sink`, keeping the first error it raises.
+/// Hands a response to a `Sink`, keeping the first error it raises, and ends a body that
+/// arrives slower than `slowest`.
 struct ToSink<'s> {
     sink: &'s mut dyn Sink,
     error: Option<EmbedError>,
+    slowest: Rate,
+    /// When the current window began and the bytes it has had.
+    window: (Instant, u64),
 }
 
 impl Receive for ToSink<'_> {
     fn head(&mut self, status: u16, headers: &HeaderMap) -> Flow {
+        self.window = (Instant::now(), 0);
         match head_of(status, headers).and_then(|head| self.sink.head(&head)) {
             Ok(true) => Flow::More,
             Ok(false) => Flow::Done,
@@ -123,6 +141,16 @@ impl Receive for ToSink<'_> {
     }
 
     fn chunk(&mut self, bytes: &[u8]) -> Flow {
+        let (began, had) = self.window;
+        let had = had + bytes.len() as u64;
+        self.window = (began, had);
+        if began.elapsed() >= self.slowest.window {
+            if had < self.slowest.bytes {
+                self.error = Some(EmbedError::TimedOut);
+                return Flow::Done;
+            }
+            self.window = (Instant::now(), 0);
+        }
         match self.sink.body(bytes) {
             Ok(()) => Flow::More,
             Err(error) => {
@@ -142,7 +170,12 @@ impl Fetch for HttpFetch {
         sink: &mut dyn Sink,
     ) -> Result<(), EmbedError> {
         let range = range_from(from);
-        let mut to_sink = ToSink { sink, error: None };
+        let mut to_sink = ToSink {
+            sink,
+            error: None,
+            slowest: self.slowest,
+            window: (Instant::now(), 0),
+        };
         let streamed = http::stream(
             &self.call(url, &range),
             Stop::Flag(cancel),

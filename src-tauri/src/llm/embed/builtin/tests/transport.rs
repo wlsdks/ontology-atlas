@@ -1,6 +1,6 @@
 //! The download transport against a server on 127.0.0.1.
 
-use super::super::fetch::{self, head_of, ContentRange, Fetch, Head, HttpFetch, Sink};
+use super::super::fetch::{self, head_of, ContentRange, Fetch, Head, HttpFetch, Rate, Sink};
 use super::fake::bytes;
 use super::*;
 use reqwest::header::{HeaderMap, HeaderValue};
@@ -58,6 +58,10 @@ const LOCAL_HTTP: HttpFetch = HttpFetch {
     https_only: false,
     connect_timeout: Duration::from_secs(2),
     idle: Duration::from_secs(2),
+    slowest: Rate {
+        bytes: 1,
+        window: Duration::from_secs(60),
+    },
     proxy_named: || false,
 };
 
@@ -97,6 +101,13 @@ fn the_shipped_transport_is_https_only_with_its_limits() {
     const { assert!(fetch::HTTPS_ONLY.https_only) };
     assert_eq!(fetch::HTTPS_ONLY.connect_timeout, Duration::from_secs(20));
     assert_eq!(fetch::HTTPS_ONLY.idle, Duration::from_secs(60));
+    assert_eq!(
+        fetch::HTTPS_ONLY.slowest,
+        Rate {
+            bytes: 60,
+            window: Duration::from_secs(60)
+        }
+    );
 }
 
 fn headers(pairs: &[(&'static str, &str)]) -> HeaderMap {
@@ -299,6 +310,47 @@ fn a_transfer_that_stalls_times_out() {
 }
 
 #[test]
+fn a_trickle_that_never_falls_silent_still_ends() {
+    // Forty bytes over two seconds, one every fifty milliseconds: never silent for long.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
+        read_request(&mut stream);
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 40\r\n\r\n");
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(50));
+            if stream.write_all(b"x").is_err() {
+                return;
+            }
+        }
+    });
+    // At the shipped rate scaled down: fewer than 1000 bytes in 300 ms is too slow.
+    let strict = HttpFetch {
+        slowest: Rate {
+            bytes: 1_000,
+            window: Duration::from_millis(300),
+        },
+        ..LOCAL_HTTP
+    };
+    let started = Instant::now();
+    let result = strict.get(
+        &format!("http://{addr}/file"),
+        0,
+        &never(),
+        &mut following(),
+    );
+    assert!(matches!(result, Err(EmbedError::TimedOut)), "{result:?}");
+    assert!(
+        started.elapsed() < Duration::from_millis(1_500),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
 fn a_refused_connection_is_a_failed_download_unless_a_proxy_is_named() {
     let addr = TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -334,4 +386,75 @@ fn a_failed_connect_asks_for_a_direct_connection_only_behind_a_proxy() {
         EmbedError::Request(_)
     ));
     assert_eq!(fetch::connect_failed(true), EmbedError::NoDirectConnection);
+}
+
+const PLANTED_PROXY_CHILD: &str = "ATLAS_DOWNLOAD_PROXY_CHILD";
+
+/// The calls run in a process started with the proxy variables, as a GUI app inherits them at
+/// launch, rather than this one changing its own environment mid-run.
+#[cfg(unix)]
+#[test]
+fn a_download_goes_direct_even_with_a_proxy_named() {
+    let proxy = stub(|_| b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nproxy".to_vec());
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child
+        .args([
+            "llm::embed::builtin::tests::transport::downloads_under_a_planted_proxy",
+            "--exact",
+            "--ignored",
+            "--test-threads=1",
+        ])
+        .env(PLANTED_PROXY_CHILD, "1")
+        .env_remove("no_proxy")
+        .env_remove("NO_PROXY");
+    for key in [
+        "http_proxy",
+        "HTTP_PROXY",
+        "https_proxy",
+        "HTTPS_PROXY",
+        "all_proxy",
+        "ALL_PROXY",
+    ] {
+        child.env(key, format!("http://{}", proxy.addr));
+    }
+    let output = child.output().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let heads = proxy.heads.lock().unwrap();
+    assert!(heads.is_empty(), "{heads:?}");
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "runs inside a_download_goes_direct_even_with_a_proxy_named"]
+fn downloads_under_a_planted_proxy() {
+    assert!(
+        std::env::var_os(PLANTED_PROXY_CHILD).is_some(),
+        "started without the planted proxy environment"
+    );
+    // A name no resolver answers: only a proxy could fetch it.
+    let plain = LOCAL_HTTP.get(
+        "http://atlas-model.invalid/model.safetensors",
+        0,
+        &never(),
+        &mut following(),
+    );
+    assert!(
+        matches!(&plain, Err(EmbedError::Request(detail)) if detail == "connect-failed"),
+        "{plain:?}"
+    );
+    let secure = fetch::HTTPS_ONLY.get(
+        "https://atlas-model.invalid/model.safetensors",
+        0,
+        &never(),
+        &mut following(),
+    );
+    assert!(
+        matches!(secure, Err(EmbedError::NoDirectConnection)),
+        "{secure:?}"
+    );
 }
