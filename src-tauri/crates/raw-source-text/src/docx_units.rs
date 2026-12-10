@@ -176,7 +176,7 @@ pub(crate) fn offer_docx_units(
     });
     joined_notes([
         ambiguous_note,
-        stop.map(|stop| stop.note("word/document.xml")),
+        stop.map(|stop| stop.note("word/document.xml", "a document part")),
     ])
 }
 

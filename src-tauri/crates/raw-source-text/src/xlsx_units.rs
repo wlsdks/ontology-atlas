@@ -223,8 +223,8 @@ pub(crate) fn offer_xlsx_units(
     collector: &mut WindowCollector,
 ) -> Result<Option<String>, UnitsError> {
     let mut notes = Vec::new();
-    let mut note_stop = |stop: Option<ReadStop>, part: &str| {
-        notes.push(stop.map(|stop| stop.note(part)));
+    let mut note_stop = |stop: Option<ReadStop>, part: &str, kind: &str| {
+        notes.push(stop.map(|stop| stop.note(part, kind)));
     };
     let workbook = archive
         .unpack("xl/workbook.xml")?
@@ -232,18 +232,22 @@ pub(crate) fn offer_xlsx_units(
             part: "xl/workbook.xml",
         })?;
     let (sheets, stop) = sheets_of(&String::from_utf8_lossy(&workbook));
-    note_stop(stop, "xl/workbook.xml");
+    note_stop(stop, "xl/workbook.xml", "the workbook part");
     let relationships = archive
         .unpack("xl/_rels/workbook.xml.rels")?
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
         .unwrap_or_default();
     let (targets, stop) = targets_of(&relationships);
-    note_stop(stop, "xl/_rels/workbook.xml.rels");
+    note_stop(
+        stop,
+        "xl/_rels/workbook.xml.rels",
+        "the workbook's relationships part",
+    );
     let (shared, stop) = archive
         .unpack("xl/sharedStrings.xml")?
         .map(|bytes| shared_strings_of(&String::from_utf8_lossy(&bytes)))
         .unwrap_or_default();
-    note_stop(stop, "xl/sharedStrings.xml");
+    note_stop(stop, "xl/sharedStrings.xml", "the shared strings part");
     for sheet in sheets {
         if only_sheet.is_some_and(|wanted| wanted != sheet.number) {
             continue;
@@ -334,7 +338,7 @@ pub(crate) fn offer_xlsx_units(
         });
         match walked {
             Walked::Broke(refused) => return Err(refused),
-            Walked::Stopped(stop) => note_stop(Some(stop), &part),
+            Walked::Stopped(stop) => note_stop(Some(stop), &part, "a worksheet part"),
             Walked::Whole => {}
         }
     }

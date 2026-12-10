@@ -188,9 +188,28 @@ pub(crate) struct ReadStop {
     pub(crate) reason: StopReason,
 }
 
+/// The longest part path a note repeats; a longer one is named by its kind.
+const SHOWN_PART_MAX_CHARS: usize = 128;
+
+/// `part` in backticks when it is a plain path (at most [`SHOWN_PART_MAX_CHARS`] of letters,
+/// digits, `_`, `.`, `/` and `-`), else `kind`: a path the file's author wrote never reaches the
+/// reader of a note.
+fn shown_part(part: &str, kind: &str) -> String {
+    let plain = part.len() <= SHOWN_PART_MAX_CHARS
+        && part
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'/' | b'-'));
+    if plain {
+        format!("`{part}`")
+    } else {
+        kind.to_string()
+    }
+}
+
 impl ReadStop {
-    /// The note a reader of `part` is told: its text past this point is not in the units.
-    pub(crate) fn note(&self, part: &str) -> String {
+    /// The note a reader of `part`, a part of the kind `kind` names, is told: its text past this
+    /// point is not in the units.
+    pub(crate) fn note(&self, part: &str, kind: &str) -> String {
         let why = match self.reason {
             StopReason::NotXml => "it is not well-formed XML there".to_string(),
             StopReason::TooDeep => format!("its elements nest deeper than {MAX_DEPTH}"),
@@ -201,7 +220,8 @@ impl ReadStop {
             }
         };
         format!(
-            "Reading `{part}` stopped at byte {}: {why}. Its text after that point is not in these units.",
+            "Reading {} stopped at byte {}: {why}. Its text after that point is not in these units.",
+            shown_part(part, kind),
             self.at_byte
         )
     }
