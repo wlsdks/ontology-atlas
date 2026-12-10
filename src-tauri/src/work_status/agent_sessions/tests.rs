@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::claude_sessions;
-use super::name::{SessionName, NAME_MAX_CHARS, NAME_MAX_CODE_POINTS};
 use super::pace::{Pace, CHANGE_GAP, STEADY_GAP};
 use super::parse::{parse_sessions, session_state, SessionState};
+use super::plain_text::{SessionName, NAME_MAX_CHARS, NAME_MAX_CODE_POINTS};
 use crate::work_status::agent_processes::{AgentProcess, AgentTool};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -125,14 +125,13 @@ fn planted_name() -> String {
 
 #[test]
 fn a_name_is_one_line_of_at_most_sixty_characters_with_no_control_or_override() {
-    let name = SessionName::from_raw(&planted_name()).expect("a name");
+    let name = SessionName::name(&planted_name()).expect("a name");
     let text = name.text();
     assert_eq!(text.chars().count(), NAME_MAX_CHARS);
     assert!(text.starts_with(PLANTED));
     assert!(!text.contains('\n') && !text.contains("second line"));
 
-    let overridden =
-        SessionName::from_raw("\u{202E}abc\u{2066}def\u{2069}\u{7}\t").expect("a name");
+    let overridden = SessionName::name("\u{202E}abc\u{2066}def\u{2069}\u{7}\t").expect("a name");
     assert_eq!(overridden.text(), "abcdef");
     assert!(!format!("{name:?}").contains(PLANTED));
 }
@@ -140,12 +139,10 @@ fn a_name_is_one_line_of_at_most_sixty_characters_with_no_control_or_override() 
 #[test]
 fn a_name_keeps_hangul_emoji_and_right_to_left_text_and_never_splits_a_syllable() {
     let hangul = "가".repeat(70);
-    let cut = SessionName::from_raw(&hangul).expect("a name");
+    let cut = SessionName::name(&hangul).expect("a name");
     assert_eq!(cut.text(), "가".repeat(NAME_MAX_CHARS));
     assert_eq!(
-        SessionName::from_raw("작업 🚀 שלום")
-            .expect("a name")
-            .text(),
+        SessionName::name("작업 🚀 שלום").expect("a name").text(),
         "작업 🚀 שלום"
     );
     // A syllable written as three letters, and a family emoji of five code points, each count as
@@ -155,13 +152,13 @@ fn a_name_keeps_hangul_emoji_and_right_to_left_text_and_never_splits_a_syllable(
         "a".repeat(NAME_MAX_CHARS - 1)
     );
     assert_eq!(
-        SessionName::from_raw(&letters).expect("a name").text(),
+        SessionName::name(&letters).expect("a name").text(),
         format!("{}\u{1100}\u{1161}\u{11A8}", "a".repeat(NAME_MAX_CHARS - 1))
     );
     let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
     let emoji = format!("{}{family}z", "a".repeat(NAME_MAX_CHARS - 1));
     assert_eq!(
-        SessionName::from_raw(&emoji).expect("a name").text(),
+        SessionName::name(&emoji).expect("a name").text(),
         format!("{}{family}", "a".repeat(NAME_MAX_CHARS - 1))
     );
 }
@@ -173,7 +170,7 @@ fn a_name_of_one_enormous_character_stays_short() {
     let marks = format!("a{}", "\u{0301}".repeat(200_000));
     let jamo = "\u{1100}".repeat(100_000);
     for raw in [marks, jamo] {
-        let name = SessionName::from_raw(&raw).expect("a name");
+        let name = SessionName::name(&raw).expect("a name");
         assert!(name.text().chars().count() <= NAME_MAX_CODE_POINTS);
     }
 }
@@ -187,7 +184,7 @@ fn nothing_usable_is_no_name() {
         "\nafter a break",
         "\u{200B}\u{2060}\u{FEFF} \u{200B}",
     ] {
-        assert!(SessionName::from_raw(raw).is_none(), "{:?}", raw.len());
+        assert!(SessionName::name(raw).is_none(), "{:?}", raw.len());
     }
     for fields in [
         r#""name":7"#,
@@ -285,6 +282,20 @@ fn the_status_reaches_the_page_in_its_own_words() {
     );
 }
 
+/// The live line's switch holds in Rust: off, the reader keeps no detail and reads none.
+#[test]
+fn what_each_agent_is_doing_switched_off_holds_in_rust() {
+    let live_off = |on: bool| {
+        super::set_live(on);
+        super::READER
+            .lock()
+            .ok()
+            .and_then(|reader| reader.as_ref().map(|reader| reader.live_off))
+    };
+    assert_eq!(live_off(false), Some(true));
+    assert_eq!(live_off(true), Some(false));
+}
+
 #[test]
 fn a_read_switched_back_on_waits_out_the_change_gap() {
     let start = Instant::now();
@@ -349,6 +360,7 @@ mod with_posix_paths {
             folder: PathBuf::from(folder),
             state: SessionState::WaitingApproval,
             name: None,
+            key: None,
         }
     }
 

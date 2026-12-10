@@ -1,0 +1,240 @@
+//! A session's subagents from Claude Code's own files: each `agent-<id>.meta.json` gives a type,
+//! a model and a worktree, each `agent-<id>.jsonl` its tool uses and record times. Neither file is
+//! documented, so a meta key outside the measured list, a meta over 64 KiB or a link makes that
+//! subagent unknown, never a guess.
+
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use serde::de::IgnoredAny;
+use serde::{Deserialize, Serialize};
+
+use super::super::parse::is_id;
+use super::super::plain_text::PlainText;
+use super::records::{read_record, WithoutDetail};
+use super::steps::{ToolUseStep, ToolUseSteps};
+use super::tail::{read_appended, read_small, Appended, Cursor};
+use super::worktree_of;
+
+const META_MAX_BYTES: u64 = 64 * 1024;
+/// A subagent type is cut to this many characters.
+const TYPE_MAX_CHARS: usize = 40;
+const META_SUFFIX: &str = ".meta.json";
+const FILE_PREFIX: &str = "agent-";
+
+/// The keys a subagent's meta file was seen with on 2026-12-10 (747 files). Only `agentType`,
+/// `model` and `worktreePath` are read; every other value is skipped unread.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Meta {
+    #[serde(rename = "agentType")]
+    agent_type: Option<String>,
+    model: Option<String>,
+    #[serde(rename = "worktreePath")]
+    worktree_path: Option<String>,
+    #[serde(rename = "description", default)]
+    _description: IgnoredAny,
+    #[serde(rename = "isBuiltIn", default)]
+    _is_built_in: IgnoredAny,
+    #[serde(rename = "pickedEffortModel", default)]
+    _picked_effort_model: IgnoredAny,
+    #[serde(rename = "requestNonInteractive", default)]
+    _request_non_interactive: IgnoredAny,
+    #[serde(rename = "requestShape", default)]
+    _request_shape: IgnoredAny,
+    #[serde(rename = "spawnDepth", default)]
+    _spawn_depth: IgnoredAny,
+    #[serde(rename = "spawnedWithWorktree", default)]
+    _spawned_with_worktree: IgnoredAny,
+    #[serde(rename = "toolUseId", default)]
+    _tool_use_id: IgnoredAny,
+    #[serde(rename = "worktreeBranch", default)]
+    _worktree_branch: IgnoredAny,
+    #[serde(rename = "finished", default)]
+    _finished: IgnoredAny,
+    #[serde(rename = "launchedWithDefaults", default)]
+    _launched_with_defaults: IgnoredAny,
+    #[serde(rename = "modelNotNamed", default)]
+    _model_not_named: IgnoredAny,
+    #[serde(rename = "parentAgentId", default)]
+    _parent_agent_id: IgnoredAny,
+    #[serde(rename = "inheritedWorktreePath", default)]
+    _inherited_worktree_path: IgnoredAny,
+    #[serde(rename = "launchedOnNamedModel", default)]
+    _launched_on_named_model: IgnoredAny,
+    #[serde(rename = "isFork", default)]
+    _is_fork: IgnoredAny,
+    #[serde(rename = "revivedAt", default)]
+    _revived_at: IgnoredAny,
+    #[serde(rename = "worktreeCleanlyRemoved", default)]
+    _worktree_cleanly_removed: IgnoredAny,
+}
+
+/// What a meta file says, as far as the page shows it.
+struct Known {
+    kind: PlainText,
+    model: Option<PlainText>,
+    worktree_id: Option<String>,
+}
+
+/// One subagent followed across reads.
+#[derive(Default)]
+pub(crate) struct Subagent {
+    /// When the meta file read was last changed; a change reads it again.
+    meta_stamp: Option<SystemTime>,
+    /// `None`: unknown.
+    known: Option<Known>,
+    /// When the meta file was made: the subagent's start when its first records went unread.
+    created_ms: Option<i64>,
+    transcript: Cursor,
+    first_record_ms: Option<i64>,
+    last_record_ms: Option<i64>,
+    /// `newest_sign_ms` as of the last read.
+    last_seen_ms: Option<i64>,
+    tool_uses: ToolUseSteps,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SubagentRun {
+    #[serde(rename = "type")]
+    kind: PlainText,
+    model: Option<PlainText>,
+    /// A listed worktree's id; `None`: no worktree of its own.
+    worktree_id: Option<String>,
+    /// Milliseconds since the epoch: its first record, else when its meta file was made.
+    started_at_ms: Option<i64>,
+    /// Milliseconds since the epoch: its last record, else when its file was last written.
+    last_record_at_ms: Option<i64>,
+    tool_uses: Vec<ToolUseStep>,
+}
+
+/// The ids of `agent-<id>.meta.json` files in `folder`, at most `cap`; empty when it is missing.
+pub(crate) fn listed_ids(folder: &Path, cap: usize) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return vec![];
+    };
+    entries
+        .take(cap)
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let id = name.strip_prefix(FILE_PREFIX)?.strip_suffix(META_SUFFIX)?;
+            is_id(id).then(|| id.to_string())
+        })
+        .collect()
+}
+
+pub(crate) fn meta_path(folder: &Path, id: &str) -> PathBuf {
+    folder.join(format!("{FILE_PREFIX}{id}{META_SUFFIX}"))
+}
+
+pub(crate) fn transcript_path(folder: &Path, id: &str) -> PathBuf {
+    folder.join(format!("{FILE_PREFIX}{id}.jsonl"))
+}
+
+/// When a file was last written, in milliseconds, without following a link.
+pub(crate) fn modified_ms(path: &Path) -> Option<i64> {
+    let modified = std::fs::symlink_metadata(path).ok()?.modified().ok()?;
+    Some(epoch_ms(modified))
+}
+
+fn epoch_ms(time: SystemTime) -> i64 {
+    time.duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as i64)
+}
+
+impl Subagent {
+    /// The newest sign of work known without reading its records: its last record, else its
+    /// file's or its meta's last write.
+    pub(crate) fn newest_sign_ms(&self, folder: &Path, id: &str) -> Option<i64> {
+        self.last_record_ms
+            .or_else(|| modified_ms(&transcript_path(folder, id)))
+            .or_else(|| modified_ms(&meta_path(folder, id)))
+    }
+
+    /// Reads the meta file again when it changed, and the records appended to its own file
+    /// unless the meta is unknown. Returns whether it is known.
+    pub(crate) fn read(
+        &mut self,
+        folder: &Path,
+        id: &str,
+        worktrees: &[(PathBuf, String)],
+        now_ms: i64,
+    ) -> bool {
+        let meta = meta_path(folder, id);
+        let stamp = std::fs::symlink_metadata(&meta)
+            .ok()
+            .and_then(|found| found.modified().ok());
+        if stamp.is_none() || stamp != self.meta_stamp {
+            self.meta_stamp = stamp;
+            self.created_ms = std::fs::symlink_metadata(&meta)
+                .ok()
+                .and_then(|found| found.created().ok())
+                .map(epoch_ms);
+            self.known = read_small(&meta, META_MAX_BYTES)
+                .and_then(|bytes| serde_json::from_slice::<Meta>(&bytes).ok())
+                .and_then(|meta| known(meta, worktrees));
+        }
+        if self.known.is_none() {
+            return false;
+        }
+        if let Some(appended) = read_appended(&transcript_path(folder, id), &mut self.transcript) {
+            self.take(&appended, now_ms);
+        }
+        self.last_seen_ms = self.newest_sign_ms(folder, id);
+        true
+    }
+
+    fn take(&mut self, appended: &Appended, now_ms: i64) {
+        for line in appended.lines.split(|byte| *byte == b'\n') {
+            let Some(record) = read_record::<WithoutDetail>(line) else {
+                continue;
+            };
+            let Some(at_ms) = record.at_ms else {
+                continue;
+            };
+            if appended.from_start && self.first_record_ms.is_none() {
+                self.first_record_ms = Some(at_ms);
+            }
+            self.last_record_ms = Some(self.last_record_ms.map_or(at_ms, |last| last.max(at_ms)));
+            for _ in &record.tool_uses {
+                self.tool_uses.add(at_ms, now_ms);
+            }
+        }
+    }
+
+    /// What the page shows of a known subagent.
+    pub(crate) fn run(&self, now_ms: i64) -> Option<SubagentRun> {
+        let known = self.known.as_ref()?;
+        Some(SubagentRun {
+            kind: known.kind.clone(),
+            model: known.model.clone(),
+            worktree_id: known.worktree_id.clone(),
+            started_at_ms: self.first_record_ms.or(self.created_ms),
+            last_record_at_ms: self.last_seen_ms,
+            tool_uses: self.tool_uses.read(now_ms),
+        })
+    }
+}
+
+fn known(meta: Meta, worktrees: &[(PathBuf, String)]) -> Option<Known> {
+    Some(Known {
+        kind: PlainText::line(&meta.agent_type?, TYPE_MAX_CHARS)?,
+        model: meta.model.as_deref().and_then(PlainText::model),
+        worktree_id: meta
+            .worktree_path
+            .as_deref()
+            .and_then(|path| worktree_of(Path::new(path), worktrees)),
+    })
+}
+
+/// Newest start first, then the one quiet longest, so the order holds from read to read.
+pub(crate) fn in_order(mut runs: Vec<SubagentRun>) -> Vec<SubagentRun> {
+    runs.sort_by(|a, b| {
+        b.started_at_ms
+            .cmp(&a.started_at_ms)
+            .then_with(|| a.last_record_at_ms.cmp(&b.last_record_at_ms))
+    });
+    runs
+}

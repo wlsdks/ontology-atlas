@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-use super::name::SessionName;
+use super::plain_text::SessionName;
 
 const KINDS: [&str; 2] = ["interactive", "background"];
 const STATUSES: [&str; 3] = ["busy", "waiting", "idle"];
@@ -18,6 +18,40 @@ const WAITS: [&str; 5] = [
     "worker request",
 ];
 const BACKGROUND_STATES: [&str; 5] = ["working", "blocked", "done", "failed", "stopped"];
+
+/// An id is a short run of letters, digits, `-` and `_`; anything else is no id.
+const ID_MAX_CHARS: usize = 64;
+
+/// Session ids and subagent ids, so that one cannot name another folder.
+pub(crate) fn is_id(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= ID_MAX_CHARS
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+/// A session's id as its list gives it: only used to find its files, never sent, logged or shown.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) struct SessionKey(String);
+
+impl std::fmt::Debug for SessionKey {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("SessionKey(..)")
+    }
+}
+
+impl SessionKey {
+    /// A key from a listed id that `is_id`; `None` for any other.
+    pub(crate) fn from_listed(raw: &str) -> Option<Self> {
+        is_id(raw).then(|| Self(raw.to_string()))
+    }
+
+    /// The id as the session's file and folder are named.
+    pub(crate) fn file_stem(&self) -> &str {
+        &self.0
+    }
+}
 
 /// What a session says of itself, as far as a room shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -39,10 +73,13 @@ pub(crate) struct ListedSession {
     pub(crate) state: SessionState,
     /// Absent when the person switched names off, or the entry has no usable one.
     pub(crate) name: Option<SessionName>,
+    /// Which session files are this session's; absent when the list gives no usable id.
+    pub(crate) key: Option<SessionKey>,
 }
 
-/// One entry of the list. A field outside these makes the entry unknown. The ids are never read
-/// into a value; the name is read only while the person leaves names on.
+/// One entry of the list. A field outside these makes the entry unknown. `id` is never read into a
+/// value, and `sessionId` only into a key that stays in Rust; the name is read only while the
+/// person leaves names on.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Entry {
@@ -58,7 +95,7 @@ struct Entry {
     #[serde(default)]
     name: Option<serde_json::Value>,
     #[serde(rename = "sessionId", default)]
-    _session_id: IgnoredAny,
+    session_id: Option<serde_json::Value>,
     #[serde(rename = "id", default)]
     _id: IgnoredAny,
 }
@@ -90,7 +127,11 @@ fn listed(entry: Entry, keep_names: bool) -> Option<ListedSession> {
             entry.state.as_deref(),
         )?,
         name: match (keep_names, entry.name) {
-            (true, Some(serde_json::Value::String(raw))) => SessionName::from_raw(&raw),
+            (true, Some(serde_json::Value::String(raw))) => SessionName::name(&raw),
+            _ => None,
+        },
+        key: match entry.session_id {
+            Some(serde_json::Value::String(raw)) => SessionKey::from_listed(&raw),
             _ => None,
         },
     })
