@@ -51,15 +51,17 @@ export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
-  const vault = useLocalVaultState('handle');
+  const vault = useLocalVaultState('handle', 'restoreAttempted');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const root = native ? chosen ?? vaultRoot : null;
   const [readAttempt, setReadAttempt] = useState(0);
   const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
-  // A read in flight keeps the preview that was showing (the folder arriving, or a re-grant), so its plate never plays twice.
+  // The preview mounts once its words are known: never before the folder restore has answered, and a read
+  // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
+  const rootKnown = root !== null || vault.restoreAttempted;
   const readPending = root !== null && snapshot === null && !failed;
-  const showsPreview = !root || snapshot?.status === 'ungranted';
+  const showsPreview = (!root && rootKnown) || snapshot?.status === 'ungranted';
   const [previewHeld, setPreviewHeld] = useState(false);
   if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
   const nowMs = useMinuteClock(readAtMs);
@@ -152,7 +154,7 @@ export function WorkStatusPage() {
   );
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
-  if (!native) return stagePage(null);
+  if (!native || !rootKnown) return stagePage(null);
   const choose = () => void chooseRepository();
   const status = failed ? 'unreadable' : snapshot?.status;
   if (!root || status === 'ungranted' || (readPending && previewHeld)) {
