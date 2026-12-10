@@ -907,7 +907,14 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
 
   it("marks a listed commit pushed or not by its id and counts the one outside this folder", async () => {
     installDesktopGit({
-      status: { ...STATUS_WITH_CHANGES, ahead: 2, behind: 1, aheadHashes: [UNPUSHED_HERE.hash, OUTSIDE_ONLY] },
+      status: {
+        ...STATUS_WITH_CHANGES,
+        ahead: 2,
+        behind: 1,
+        aheadHashes: [UNPUSHED_HERE.hash, OUTSIDE_ONLY],
+        aheadWithoutMerges: 2,
+        aheadInFolder: 1,
+      },
       history: [UNPUSHED_HERE, PUSHED],
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
@@ -959,7 +966,7 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
 
   it("a station controls its timeline section only while the timeline draws it", async () => {
     installDesktopGit({
-      status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 0, aheadHashes: [OUTSIDE_ONLY] },
+      status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 0, aheadHashes: [OUTSIDE_ONLY], aheadWithoutMerges: 1, aheadInFolder: 0 },
       history: [PUSHED],
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
@@ -967,6 +974,9 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     expect(station).toHaveTextContent("1");
     expect(station).not.toHaveAttribute("aria-controls");
     expect(screen.getByTestId("git-track-station-pending")).toHaveAttribute("aria-controls", "atlas-git-timeline-pending");
+    // Every commit only here lies outside the folder's list: the press lands on Push, their action.
+    fireEvent.click(station);
+    expect(screen.getByTestId("atlas-git-remote-push")).toHaveFocus();
   });
 
   it("calls git_fetch only when Fetch is pressed", async () => {

@@ -77,20 +77,21 @@ fn status_names_a_merge_git_stopped_in_the_middle_of() {
 }
 
 #[test]
-fn status_names_each_commit_on_one_side_only_and_none_without_an_upstream() {
+fn status_names_each_commit_only_here_and_none_without_an_upstream() {
     let scratch = Scratch::new("status-range-hashes");
     let status = git_status(scratch.vault()).unwrap();
-    assert!(status.ahead_hashes.is_none() && status.behind_hashes.is_none());
+    assert!(status.ahead_hashes.is_none());
     let json = serde_json::to_value(&status).unwrap();
-    assert!(
-        json.get("aheadHashes").is_none(),
-        "absent, not null, without an upstream"
-    );
+    for key in ["aheadHashes", "aheadWithoutMerges", "aheadInFolder"] {
+        assert!(
+            json.get(key).is_none(),
+            "{key} is absent, not null, without an upstream"
+        );
+    }
 
     scratch.add_origin();
     scratch.commit("two.md", "two");
     scratch.git(&["push", "-q", "-u", "origin", "main"]);
-    let pushed = scratch.git(&["rev-parse", "HEAD"]);
     // The pushed tip leaves this branch: the upstream holds one commit this computer lacks.
     scratch.git(&["reset", "-q", "--hard", "HEAD~1"]);
     scratch.commit("three.md", "three");
@@ -101,15 +102,85 @@ fn status_names_each_commit_on_one_side_only_and_none_without_an_upstream() {
     let status = git_status(scratch.vault()).unwrap();
     assert_eq!((status.ahead, status.behind), (Some(2), Some(1)));
     assert_eq!(status.ahead_hashes, Some(vec![newest.clone(), older]));
-    assert_eq!(status.behind_hashes, Some(vec![pushed]));
     let json = serde_json::to_value(&status).unwrap();
     assert_eq!(json["aheadHashes"][0], newest.as_str());
 
     // Past the cap the ids stop at the newest ones while the count stays exact.
     let root = std::path::Path::new(&scratch.work);
     assert_eq!(
-        range_hashes_capped(root, "@{upstream}..HEAD", 1),
+        range_hashes_capped(root, AHEAD_RANGE, 1),
         Some(vec![newest])
     );
     assert_eq!(status.ahead, Some(2));
+}
+
+fn write(scratch: &Scratch, path: &str, body: &str) {
+    let file = scratch.work.join(path);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, body).unwrap();
+    scratch.git(&["add", path]);
+    scratch.git(&["commit", "-qm", body]);
+}
+
+#[test]
+fn status_counts_commits_only_here_in_the_folder_leaving_merges_out() {
+    let scratch = Scratch::new("status-ahead-in-folder");
+    write(&scratch, "vault/a.md", "init");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    // The upstream moves on in the folder from an older branch, then this branch merges it in.
+    scratch.git(&["checkout", "-q", "-b", "side"]);
+    for name in ["m3", "m4", "m5", "m6"] {
+        write(&scratch, &format!("vault/{name}.md"), name);
+    }
+    scratch.git(&["push", "-q", "origin", "side:main"]);
+    scratch.git(&["checkout", "-q", "main"]);
+    write(&scratch, "vault/l.md", "local in folder");
+    write(&scratch, "src/x.ts", "local outside");
+    scratch.git(&["commit", "-q", "--allow-empty", "-m", "empty"]);
+    scratch.git(&["fetch", "-q", "origin"]);
+    scratch.git(&["merge", "-q", "--no-edit", "origin/main"]);
+
+    let vault = scratch.work.join("vault").to_string_lossy().into_owned();
+    let status = git_status(vault).unwrap();
+    assert_eq!(
+        status.ahead,
+        Some(4),
+        "the merge, the two files and the empty commit"
+    );
+    assert_eq!(status.ahead_without_merges, Some(3));
+    assert_eq!(status.ahead_in_folder, Some(1));
+}
+
+#[test]
+fn status_claims_no_commits_only_here_on_a_detached_head_or_a_branch_with_no_commit() {
+    let scratch = Scratch::new("status-ahead-unknown");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    scratch.commit("two.md", "two");
+
+    scratch.git(&["checkout", "-q", "--detach"]);
+    let status = git_status(scratch.vault()).unwrap();
+    assert_eq!(
+        (
+            status.ahead_hashes,
+            status.ahead_without_merges,
+            status.ahead_in_folder
+        ),
+        (None, None, None)
+    );
+
+    // An orphan branch told to track main has an upstream but no commit to compare with it.
+    scratch.git(&["checkout", "-q", "--orphan", "fresh"]);
+    scratch.git(&["config", "branch.fresh.remote", "origin"]);
+    scratch.git(&["config", "branch.fresh.merge", "refs/heads/main"]);
+    let status = git_status(scratch.vault()).unwrap();
+    assert_eq!(
+        (
+            status.ahead_hashes,
+            status.ahead_without_merges,
+            status.ahead_in_folder
+        ),
+        (None, None, None)
+    );
 }

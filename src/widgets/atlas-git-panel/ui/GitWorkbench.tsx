@@ -171,10 +171,15 @@ export function GitWorkbench(props: GitWorkbenchProps) {
    */
   const split: CommitSplit =
     tracking && ahead !== null ? "tracking" : remoteState === "no-remote" ? "local" : "unknown";
+  const repoRoot = status?.repoRoot ?? null;
+  const inSubfolder = Boolean(repoRoot && vaultPath && vaultPath !== repoRoot);
   const aheadHashes = status?.aheadHashes;
+  const aheadWithoutMerges = status?.aheadWithoutMerges;
+  const aheadInFolder = status?.aheadInFolder;
   const scope = useMemo(
-    () => readCommitScope({ split, ahead, aheadHashes, commits: history, hasMore: historyHasMore }),
-    [split, ahead, aheadHashes, history, historyHasMore],
+    () =>
+      readCommitScope({ split, ahead, aheadHashes, aheadWithoutMerges, aheadInFolder, inSubfolder, commits: history }),
+    [split, ahead, aheadHashes, aheadWithoutMerges, aheadInFolder, inSubfolder, history],
   );
   const operation = status?.operation ?? null;
   // A write already running holds the document writes too: one write at a time.
@@ -369,8 +374,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     />
   );
 
-  const repoRoot = status?.repoRoot ?? null;
-  const inSubfolder = Boolean(repoRoot && vaultPath && vaultPath !== repoRoot);
   const folderLabel = `${repoRoot && vaultPath && vaultPath.startsWith(repoRoot) && vaultPath !== repoRoot ? vaultPath.slice(repoRoot.length).replace(/^[\\/]/, "") : folderNameOf(vaultPath)}/`;
 
   return (
@@ -403,15 +406,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         }}
         onStation={selectStation}
         drawnSections={drawnSections}
-        pushOutside={
-          ahead && ahead > 0
-            ? scope.idsMissing
-              ? inSubfolder
-                ? "maybe"
-                : null
-              : scope.outsideFolder
-            : null
-        }
+        pushOutside={scope.outsideFolder}
         remoteOpen={props.remoteOpen}
         setRemoteOpen={props.setRemoteOpen}
         checkedAgo={props.checkedAgo}

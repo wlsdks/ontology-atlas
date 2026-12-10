@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { useRef, type Ref } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { StateMark } from "@/shared/ui/marks/state-mark";
@@ -142,6 +142,13 @@ export function SyncTrack({
             ? t("remotePushNoneHint")
             : t("remotePushUnknownHint");
 
+  const pushRef = useRef<HTMLButtonElement | null>(null);
+  // Commits only here that the folder's list does not hold have no row to show: Push is their action.
+  const pressUnpushed = () => {
+    if (!drawnSections.has("unpushed") && stations.unpushed.count && pushRef.current) pushRef.current.focus();
+    else onStation("unpushed");
+  };
+
   const unpushedWord = t("track.commitsWord", { count: stations.unpushed.count ?? 0 });
   // With a remote but no upstream nothing says which commits it holds: the station claims none.
   const unpushedState = stations.unpushed.count === null ? t("track.unpushedUnknown") : t("track.unpushedState");
@@ -202,13 +209,14 @@ export function SyncTrack({
               conceptSlots={2}
               current={currentStation === "unpushed"}
               controls={drawnSections.has("unpushed") ? timelineSectionId("unpushed") : undefined}
-              onPress={() => onStation("unpushed")}
+              onPress={pressUnpushed}
             />
             <span className={cn(LANE_GAP, "relative self-stretch")}>
               {model.packet === "outbound" ? <TrackPacket direction="outbound" /> : null}
             </span>
             {push ? (
               <TrackAction
+                ref={pushRef}
                 testId="atlas-git-remote-push"
                 transition={push}
                 label={

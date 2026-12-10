@@ -131,8 +131,10 @@ describe("buildTimeline with each commit's stretch read by identity", () => {
     split: "tracking",
     ahead: 2,
     aheadHashes: [listed[0].hash, OUTSIDE_ONLY],
+    aheadWithoutMerges: 2,
+    aheadInFolder: 1,
+    inSubfolder: true,
     commits: listed,
-    hasMore: true,
   });
 
   it("marks only the listed commit the upstream lacks, never the pushed one below it", () => {
