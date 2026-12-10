@@ -1,5 +1,5 @@
-//! The goldens the TypeScript layout wrote (`tools/write-goldens.golden.ts`), compiled in and
-//! read into the crate's input types; shared by the golden test and the timing example.
+//! The goldens the TypeScript layout wrote, compiled in and read into the crate's input types;
+//! shared by the golden test and the timing example.
 
 #![allow(
     dead_code,
@@ -9,8 +9,8 @@
 use std::collections::HashMap;
 
 use map_layout::{
-    AreaPx, Capability, CapabilityDependency, DialModel, Domain, DomainFlow, Frame, LayoutTokens,
-    Point, Title,
+    AreaPx, Capability, CapabilityDependency, DialModel, Domain, DomainFlow, FittedScales, Frame,
+    LayoutTokens, Pins, Point, Title,
 };
 use serde::Deserialize;
 
@@ -82,11 +82,36 @@ struct GoldenFrame {
     hub_px: f64,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GoldenFitted {
     pub world_per_px: f64,
     pub member_world_per_px: f64,
+    /// Absent when the layout had no area to fit.
+    #[serde(default)]
+    pub area_width_px: Option<f64>,
+    #[serde(default)]
+    pub area_height_px: Option<f64>,
+}
+
+impl From<GoldenFitted> for FittedScales {
+    fn from(f: GoldenFitted) -> Self {
+        FittedScales {
+            world_per_px: f.world_per_px,
+            member_world_per_px: f.member_world_per_px,
+            area_width_px: f.area_width_px,
+            area_height_px: f.area_height_px,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GoldenPins {
+    positions: Vec<(String, f64, f64)>,
+    seeds: Vec<(String, f64, f64)>,
+    compact_titles: bool,
+    fitted_at: Option<GoldenFitted>,
 }
 
 #[derive(Deserialize)]
@@ -101,6 +126,7 @@ pub struct GoldenExpected {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GoldenInput {
+    written_at: String,
     project_id: Option<String>,
     domains: Vec<GoldenDomain>,
     capabilities: Vec<GoldenCapability>,
@@ -109,38 +135,86 @@ struct GoldenInput {
     orphan_ids: Vec<String>,
     order: Vec<String>,
     tokens: GoldenTokens,
-    frame: GoldenFrame,
+    frame: Option<GoldenFrame>,
+    pins: Option<GoldenPins>,
     expected: GoldenExpected,
 }
 
 pub struct Case {
     pub name: &'static str,
+    /// The commit whose TypeScript layout wrote the golden.
+    pub written_at: String,
     pub model: DialModel,
     pub order: Vec<String>,
     pub tokens: LayoutTokens,
-    pub frame: Frame,
+    pub frame: Option<Frame>,
+    pub pins: Option<Pins>,
     pub expected: GoldenExpected,
     pub golden: Vec<Point>,
     pub floor: Vec<Point>,
+    /// The digests of the Rust layout's positions stored beside the golden: `f64` and `f32` bits.
+    pub digest_f64: u64,
+    pub digest_f32: u64,
 }
 
-/// The goldens, compiled in: a family crate reads no file outside `confined-files`.
-fn golden_files(name: &str) -> (&'static str, &'static [u8], &'static [u8]) {
-    macro_rules! case {
-        ($name:literal) => {
-            (
-                include_str!(concat!("../goldens/", $name, ".json")),
-                include_bytes!(concat!("../goldens/", $name, ".golden.f32")).as_slice(),
-                include_bytes!(concat!("../goldens/", $name, ".floor.f32")).as_slice(),
-            )
-        };
-    }
-    match name {
-        "repo-vault" => case!("repo-vault"),
-        "synth-2000" => case!("synth-2000"),
-        "synth-20000" => case!("synth-20000"),
-        other => panic!("no golden named {other}"),
-    }
+struct GoldenFiles {
+    input: &'static str,
+    golden: &'static [u8],
+    floor: &'static [u8],
+    digest: &'static str,
+}
+
+macro_rules! goldens {
+    ($($name:literal),* $(,)?) => {
+        /// Every golden, by name.
+        pub const CASES: &[&str] = &[$($name),*];
+
+        /// The goldens, compiled in: a family crate reads no file outside `confined-files`.
+        fn golden_files(name: &str) -> GoldenFiles {
+            match name {
+                $($name => GoldenFiles {
+                    input: include_str!(concat!("../goldens/", $name, ".json")),
+                    golden: include_bytes!(concat!("../goldens/", $name, ".golden.f32")).as_slice(),
+                    floor: include_bytes!(concat!("../goldens/", $name, ".floor.f32")).as_slice(),
+                    digest: include_str!(concat!("../goldens/", $name, ".digest")),
+                },)*
+                other => panic!("no golden named {other}"),
+            }
+        }
+    };
+}
+
+goldens!(
+    "repo-vault",
+    "synth-2000",
+    "synth-20000",
+    "repo-vault-390x492",
+    "repo-vault-390x844",
+    "repo-vault-2600x700",
+    "repo-vault-no-frame",
+    "pinned-seeded",
+    "pinned-refit",
+    "pinned-other-area",
+    "one-wide-domain",
+    "domains-120",
+    "no-project-orphans",
+    "non-ascii-ids",
+    "zero-domains",
+    "one-empty-domain",
+);
+
+/// A digest file's line `<label> <16 hex digits>`.
+fn digest_line(text: &str, label: &str) -> u64 {
+    text.lines()
+        .find_map(|line| line.strip_prefix(label)?.strip_prefix(' '))
+        .and_then(|hex| u64::from_str_radix(hex.trim(), 16).ok())
+        .unwrap_or_else(|| panic!("the digest file names no {label} digest"))
+}
+
+fn points_of(rows: Vec<(String, f64, f64)>) -> HashMap<String, Point> {
+    rows.into_iter()
+        .map(|(id, x, y)| (id, Point { x, y }))
+        .collect()
 }
 
 fn read_points(bytes: &[u8]) -> Vec<Point> {
@@ -169,8 +243,8 @@ fn titles(rows: Vec<(String, f64, f64, f64)>) -> HashMap<String, Title> {
 }
 
 pub fn read_case(name: &'static str) -> Case {
-    let (text, golden, floor) = golden_files(name);
-    let input: GoldenInput = serde_json::from_str(text).unwrap();
+    let files = golden_files(name);
+    let input: GoldenInput = serde_json::from_str(files.input).unwrap();
     let t = input.tokens;
     let model = DialModel {
         project_id: input.project_id,
@@ -230,8 +304,7 @@ pub fn read_case(name: &'static str) -> Case {
         title_drop_px: t.title_drop_px,
         title_half_px: t.title_half_px,
     };
-    let f = input.frame;
-    let frame = Frame {
+    let frame = input.frame.map(|f| Frame {
         area_px: Some(AreaPx {
             width: f.area_px.width,
             height: f.area_px.height,
@@ -240,15 +313,25 @@ pub fn read_case(name: &'static str) -> Case {
         compact_titles: Some(titles(f.compact_titles)),
         cap_disc_px: f.cap_disc_px,
         hub_px: f.hub_px,
-    };
+    });
+    let pins = input.pins.map(|p| Pins {
+        positions: points_of(p.positions),
+        seeds: points_of(p.seeds),
+        compact_titles: p.compact_titles,
+        fitted_at: p.fitted_at.map(FittedScales::from),
+    });
     Case {
         name,
+        written_at: input.written_at,
         model,
         order: input.order,
         tokens,
         frame,
+        pins,
         expected: input.expected,
-        golden: read_points(golden),
-        floor: read_points(floor),
+        golden: read_points(files.golden),
+        floor: read_points(files.floor),
+        digest_f64: digest_line(files.digest, "f64"),
+        digest_f32: digest_line(files.digest, "f32"),
     }
 }
