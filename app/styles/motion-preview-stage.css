@@ -73,7 +73,6 @@
     height: 100%;
     border-radius: 1px;
     background: var(--color-indigo-accent);
-    opacity: 0;
   }
 
   .preview-stage-links {
@@ -312,14 +311,14 @@
     }
 
     .preview-stage-head {
-      animation: motionPreviewStageHead var(--motion-expressive) var(--motion-ease) var(--preview-at) both;
+      animation:
+        panelCrossfadeIn var(--motion-fast) var(--motion-ease) var(--preview-at) both,
+        motionPreviewStageHead var(--motion-expressive) var(--motion-ease) var(--preview-at) both;
     }
 
     /* The head is lit for its walk alone: it leaves as it reaches the list's last row. */
     .preview-stage-head-out {
-      animation:
-        panelCrossfadeIn var(--motion-fast) var(--motion-ease) var(--preview-at) both,
-        motionPreviewStageHeadOut var(--motion-fast) var(--motion-ease-exit) calc(var(--preview-at) + var(--motion-expressive)) forwards;
+      animation: motionPreviewStageHeadOut var(--motion-fast) var(--motion-ease-exit) calc(var(--preview-at) + var(--motion-expressive)) forwards;
     }
 
     .preview-stage-drop {

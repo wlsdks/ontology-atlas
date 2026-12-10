@@ -57,6 +57,11 @@ export function WorkStatusPage() {
   const root = native ? chosen ?? vaultRoot : null;
   const [readAttempt, setReadAttempt] = useState(0);
   const { snapshot, failed, readAtMs } = useWorkStatus(root, readAttempt);
+  // A read in flight keeps the preview that was showing (the folder arriving, or a re-grant), so its plate never plays twice.
+  const readPending = root !== null && snapshot === null && !failed;
+  const showsPreview = !root || snapshot?.status === 'ungranted';
+  const [previewHeld, setPreviewHeld] = useState(false);
+  if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
   const nowMs = useMinuteClock(readAtMs);
   const readyRoot = snapshot?.status === 'ready' ? snapshot.root : null;
   const sessionListOn = useSessionListReadEnabled();
@@ -149,11 +154,12 @@ export function WorkStatusPage() {
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native) return stagePage(null);
   const choose = () => void chooseRepository();
-  if (!root) return stagePage(<WorkshopPreviewStage onChoose={choose} onChooseOther={choose} />);
-  const folder = folderName(snapshot?.root || root);
   const status = failed ? 'unreadable' : snapshot?.status;
+  if (!root || status === 'ungranted' || (readPending && previewHeld)) {
+    return stagePage(<WorkshopPreviewStage ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} />);
+  }
+  const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
-  if (status === 'ungranted') return stagePage(<WorkshopPreviewStage ungrantedRoot={snapshot?.root || root} onChoose={choose} onChooseOther={choose} />);
   if (status === 'unreadable') {
     return stagePage(<WorkStatusStage state="unreadable" title={t('unreadable', { repo: folder })} action={chooseButton('lg')} />);
   }
