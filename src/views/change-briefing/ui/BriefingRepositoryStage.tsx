@@ -16,10 +16,12 @@ export function BriefingRepositoryStage({ onChoose, ungrantedRoot, onChooseOther
   onChooseOther?: () => void;
 }) {
   const t = useTranslations('gitBriefing');
+  const preview = useTranslations('previewStage');
   const reduced = usePrefersReducedMotion();
   const name = ungrantedRoot?.split('/').filter(Boolean).at(-1);
   return <div data-testid="briefing-stage" data-briefing-state={name ? 'ungranted' : 'no-repository'} data-reduced-motion={reduced} className="flex flex-1 flex-col">
     <PreviewStage
+      copy={preview}
       specimen="merge"
       folder={ungrantedRoot && name ? { name, path: ungrantedRoot } : undefined}
       title={t('startTitle')}

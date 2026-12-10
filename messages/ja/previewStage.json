@@ -22,7 +22,7 @@
       "skill": "スキル",
       "permissions": "権限ルール",
       "blockHook": "ブロックフック",
-      "gitHook": "Git フック",
+      "gitHook": "Gitフック",
       "ci": "CI",
       "script": "スクリプト"
     }

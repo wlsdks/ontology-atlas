@@ -9,8 +9,11 @@ words and the one way in. Merge history, Harness and Workshop use it.
 One call from the host, inside a parent that wears `PAGE_STAGE_FILL`:
 
 ```tsx
+const preview = useTranslations('previewStage');
+
 <PreviewStage
   specimen="merge"
+  copy={preview}
   folder={{ name: 'storefront', path: '/source/storefront' }}
   title={t('startTitle')}
   body={t('startUngrantedBody', { name: 'storefront' })}
@@ -19,7 +22,9 @@ One call from the host, inside a parent that wears `PAGE_STAGE_FILL`:
 />
 ```
 
-`folder` names a code folder the screen knows but cannot read yet; leave it
+`copy` carries the plate's words: the host reads the `previewStage` namespace
+and hands it in, so this part never reads the app's translations itself
+(`design-system-extraction-boundary`). `folder` names a code folder the screen knows but cannot read yet; leave it
 out when there is none. Markers: `data-testid="preview-stage"`,
 `data-specimen`, `data-resting`, `data-reduced-motion`.
 
@@ -28,6 +33,7 @@ out when there is none. Markers: `data-testid="preview-stage"`,
 | File | Job |
 |---|---|
 | `PreviewStage.tsx` | The stage: plate, words, action; runs, rests and replays |
+| `preview-copy.ts` | The injected words, shared with the specimens by context |
 | `preview-clock.ts` | The motion ramp in ms, the two house springs, run timing (pure) |
 | `use-run-clock.ts` | A count that ticks at landing times by timer, never per frame |
 | `specimens/*-specimen.ts` | Each plate's sample data and choreography (pure, tested) |

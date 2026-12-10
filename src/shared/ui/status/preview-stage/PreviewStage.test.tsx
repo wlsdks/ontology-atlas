@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { IntlProvider } from 'use-intl';
+import { IntlProvider, useTranslations } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PreviewStage } from './PreviewStage';
@@ -16,13 +16,15 @@ class StillResizeObserver {
   disconnect() {}
 }
 
+/** A host: it reads the plate's words and hands them in. */
+function Host({ specimen }: { specimen: SpecimenName }) {
+  const preview = useTranslations('previewStage');
+  return <PreviewStage specimen={specimen} copy={preview} folder={{ name: 'storefront', path: '/source/storefront' }} title="See it" body="Choose it once."
+    action={<button type="button">Choose storefront</button>} link={<button type="button">Another</button>} />;
+}
+
 function renderStage(specimen: SpecimenName) {
-  return render(
-    <IntlProvider locale="en" messages={en}>
-      <PreviewStage specimen={specimen} folder={{ name: 'storefront', path: '/source/storefront' }} title="See it" body="Choose it once."
-        action={<button type="button">Choose storefront</button>} link={<button type="button">Another</button>} />
-    </IntlProvider>,
-  );
+  return render(<IntlProvider locale="en" messages={en}><Host specimen={specimen} /></IntlProvider>);
 }
 
 describe('PreviewStage', () => {

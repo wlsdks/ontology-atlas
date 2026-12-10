@@ -14,9 +14,11 @@ export function WorkshopPreviewStage({ ungrantedRoot, onChoose, onChooseOther }:
   onChooseOther: () => void;
 }) {
   const t = useTranslations('workStatus');
+  const preview = useTranslations('previewStage');
   const name = ungrantedRoot?.split('/').filter(Boolean).at(-1);
   return <div data-testid="work-status-stage" data-work-status-state={name ? 'ungranted' : 'choose'} className="flex flex-1 flex-col">
     <PreviewStage
+      copy={preview}
       specimen="workshop"
       folder={ungrantedRoot && name ? { name, path: ungrantedRoot } : undefined}
       title={t('preview.title')}

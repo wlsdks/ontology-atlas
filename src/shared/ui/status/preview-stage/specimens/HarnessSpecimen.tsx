@@ -1,8 +1,8 @@
 import { useMemo, type CSSProperties } from 'react';
-import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { BEAT, ms, runShift, type PreviewRun } from '../preview-clock';
+import { usePreviewCopy } from '../preview-copy';
 import { tickedCount, useRunClock } from '../use-run-clock';
 import type { SpecimenLayer } from './specimen-layer';
 import { HARNESS_SCENE as SCENE, LANE_PAD_TOP_PX } from './harness-specimen';
@@ -13,7 +13,7 @@ import { SpecimenPath } from './SpecimenPath';
  * through, each lane a line, never a card.
  */
 export function HarnessSpecimen({ run, layer = 'whole' }: { run: PreviewRun; layer?: SpecimenLayer }) {
-  const t = useTranslations('previewStage.harness');
+  const t = usePreviewCopy('harness');
   const arriving = run.kind === 'arrive';
   const moving = run.kind !== 'still';
   const shift = runShift(SCENE, run.kind);

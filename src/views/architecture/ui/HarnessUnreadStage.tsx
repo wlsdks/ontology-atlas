@@ -24,8 +24,10 @@ export function HarnessUnreadStage({ reason = 'no-source', body, action, link, n
   folder?: { name: string; path: string; testId?: string };
 }) {
   const t = useTranslations('harness');
+  const preview = useTranslations('previewStage');
   return <div data-testid="harness-unread-stage" data-harness-unread={reason} className="flex flex-1 flex-col">
     <PreviewStage
+      copy={preview}
       specimen="harness"
       folder={folder}
       title={t('stageTitle')}

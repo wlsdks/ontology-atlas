@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
-import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { ms, runShift, type PreviewRun } from '../preview-clock';
+import { usePreviewCopy } from '../preview-copy';
 import type { SpecimenLayer } from './specimen-layer';
 import { LANE_PAD_TOP_PX } from './harness-specimen';
 import { WORKTREES, WORKSHOP_SCENE as SCENE } from './workshop-specimen';
@@ -10,7 +10,7 @@ import { SpecimenPath } from './SpecimenPath';
 
 /** Workshop on a sample repository: a lane per worktree, its branch and state, and the files its agent changed. */
 export function WorkshopSpecimen({ run, layer = 'whole' }: { run: PreviewRun; layer?: SpecimenLayer }) {
-  const t = useTranslations('previewStage.workshop');
+  const t = usePreviewCopy('workshop');
   const arriving = run.kind === 'arrive';
   const moving = run.kind !== 'still';
   const shift = runShift(SCENE, run.kind);

@@ -1,5 +1,4 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
 import { FolderGit2 } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
@@ -7,6 +6,7 @@ import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PREVIEW_SPRING, ms, runEnd, type PreviewRun } from './preview-clock';
+import { PreviewCopyContext, type PreviewCopy } from './preview-copy';
 import { SPECIMENS, type SpecimenName } from './specimens/registry';
 
 /** The quiet second way in beside the stage's primary action. */
@@ -32,8 +32,10 @@ const SPRING_STYLE = {
  * move, once (arrive, assemble, rest); hovering or focusing the action replays the assemble beat.
  * The parent wears `PAGE_STAGE_FILL`.
  */
-export function PreviewStage({ specimen, folder, title, body, action, link, note, ...rest }: {
+export function PreviewStage({ specimen, copy, folder, title, body, action, link, note, ...rest }: {
   specimen: SpecimenName;
+  /** The host's `useTranslations('previewStage')`: the badge, the plate's label and every word drawn on it. */
+  copy: PreviewCopy;
   /** The code folder the screen will read, when one is named but cannot be read yet. */
   folder?: { name: string; path: string; testId?: string };
   title: ReactNode;
@@ -43,7 +45,7 @@ export function PreviewStage({ specimen, folder, title, body, action, link, note
   note?: ReactNode;
   [data: `data-${string}`]: string | boolean | undefined;
 }) {
-  const t = useTranslations('previewStage');
+  const t = copy;
   const reduced = usePrefersReducedMotion();
   const { Specimen, timeline } = SPECIMENS[specimen];
   const [run, setRun] = useState<PreviewRun>({ kind: 'arrive', id: 0 });
@@ -72,12 +74,14 @@ export function PreviewStage({ specimen, folder, title, body, action, link, note
         <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-indigo-accent)]" />
         {t('sample')}
       </span>
-      <div key={`${reduced}-${shown.id}`} className={cn('relative', reduced && 'preview-stage-rest-in')}>
-        <Specimen run={shown} />
-        {shown.kind === 'replay' && !resting && <div aria-hidden className="preview-stage-layer-out absolute inset-0">
-          <Specimen run={{ kind: 'still', id: shown.id }} layer="assemble" />
-        </div>}
-      </div>
+      <PreviewCopyContext value={copy}>
+        <div key={`${reduced}-${shown.id}`} className={cn('relative', reduced && 'preview-stage-rest-in')}>
+          <Specimen run={shown} />
+          {shown.kind === 'replay' && !resting && <div aria-hidden className="preview-stage-layer-out absolute inset-0">
+            <Specimen run={{ kind: 'still', id: shown.id }} layer="assemble" />
+          </div>}
+        </div>
+      </PreviewCopyContext>
     </figure>
     {folder && <p className="mt-7 flex max-w-full min-w-0 items-center justify-center gap-2">
       <FolderGit2 size={ICON_SIZE.lg} aria-hidden className="shrink-0 text-[color:var(--color-text-secondary)]" />

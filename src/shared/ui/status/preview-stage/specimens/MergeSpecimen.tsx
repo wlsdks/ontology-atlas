@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { BEAT, ms, runShift, type PreviewRun } from '../preview-clock';
+import { usePreviewCopy } from '../preview-copy';
 import { tickedCount, useRunClock } from '../use-run-clock';
 import type { SpecimenLayer } from './specimen-layer';
 import { conceptFraction, dayFraction, linkPath, MERGE_Y, MERGES, MERGE_SCENE as SCENE } from './merge-specimen';
@@ -29,7 +29,7 @@ function useWidth() {
  * from each to the concept its files touched.
  */
 export function MergeSpecimen({ run, layer = 'whole' }: { run: PreviewRun; layer?: SpecimenLayer }) {
-  const t = useTranslations('previewStage.merge');
+  const t = usePreviewCopy('merge');
   const [ref, width] = useWidth();
   const arriving = run.kind === 'arrive';
   const moving = run.kind !== 'still';
