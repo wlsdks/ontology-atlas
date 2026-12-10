@@ -26,7 +26,8 @@ The third, for Work status only:
 | Never read | arguments or environment (`KERN_PROCARGS2`, `/proc/<pid>/environ`), open files (listening ports aside), another user's processes, a per-program GPU figure |
 | Platforms | macOS and Linux for the agent processes; the load read on macOS only; Windows reads none |
 | Gate | `src-tauri/src/work_status/worktrees/tests.rs`; for load, the tests under `src-tauri/src/work_status/load/` |
-| Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d` |
+| Specified, not built | listening TCP ports under any listed session (a pid the page sent), not only a hosted one, returned the same way; the page keeps an hour of the returned figures in memory (720 samples a series), gone on reload, a repository change or an hour after its row left, never written (`docs/specs/2026-12-09-workshop-tower.md`) |
+| Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb` |
 
 A new field, a signal or a send needs a record.
 
@@ -46,7 +47,8 @@ The fifth, for Work status only:
 | Never read | a session's `id`; `sessionId` stays in Rust; any field outside the documented ones makes its entry unknown |
 | Platforms | macOS; no other platform runs it |
 | Gate | `src-tauri/src/work_status/agent_sessions/tests.rs` (`the_program_cannot_open_a_connection` and the planted-name tests); `src/shared/lib/work-status/signals/sessions.test.ts` |
-| Record | `929c2179`; names: `3c8614d6` |
+| Specified, not built | in the onward read of a listed session's `.jsonl` (first read its last 256 KiB at most, then appended bytes only): the `model` of its latest assistant record (40 characters, control characters removed, else none); each tool-use record's time, returned as counts per 20 s for the last hour; while the session-list switch and What each agent is doing (on by default) are both on, the newest tool-use record's tool name and first string argument, cleaned and cut as a name is, to one line of at most 160 characters, held, dropped and kept from everything a name never reaches. From a subagent's `agent-<id>.jsonl`, its tool-use times as the same counts and its first and last record times. Never a tool result, message text, another argument or `description` (`docs/specs/2026-12-09-workshop-tower.md`) |
+| Record | `929c2179`; names: `3c8614d6`; model, tool use: `80f8a6cb` |
 
 Another program, argument or variable, or a run without the sandbox, needs a
 new decision record.
@@ -72,16 +74,17 @@ decision record.
 
 ## Workshop › control tower: acting on the person's processes
 
-The ninth, specified, not built (`docs/specs/2026-11-27-workshop-control-tower-controls.md`):
+The ninth, specified, not built (`docs/specs/2026-11-27-workshop-control-tower-controls.md`,
+amended by `docs/specs/2026-12-09-workshop-tower.md`):
 
 | | |
 |---|---|
-| Read | while visible, each minute, from the existing listing: for own processes parented by launchd, folder, terminal, any child; a leftover's memory; no spawn |
-| Signal | one press on a list Rust offered: `SIGTERM` to a leftover; background priority and back for an agent's build |
-| Write | `git worktree unlock` of a stale lock, then `remove` without `--force`, after a confirm; a log line first (no path, last 1,000) |
-| Never | `SIGKILL`, `SIGSTOP`, group signals; agent programs, Atlas or its ancestors, pid 1, another user, a terminal's job; a pid whose start, uid, parent, name or folder changed; acting hidden or unpressed |
+| Read | while visible, each minute, from the existing listing: for own processes parented by launchd, folder, terminal, any child; a leftover's memory; no spawn. For a dev server, the third exception's ports and tool kinds |
+| Signal | one press on a list Rust offered, then a question in place: `SIGTERM` to a leftover; `SIGTERM` to one dev server, a process under a listed session's tree, not the agent program, holding a listening TCP port, of the load read's closed tool kinds, the question naming port, kind and GB |
+| Write | a log line before each signal (no path, last 1,000) |
+| Never | `SIGKILL`, `SIGSTOP`, group signals; agent programs, Atlas or its ancestors, pid 1, another user, a terminal's job other than that dev server; a pid whose start, uid, parent, name or folder changed; a priority change; a worktree unlocked or removed; acting hidden or unpressed |
 | Gate | the controls spec's criteria |
-| Record | `ed30a160` |
+| Record | `ed30a160`; the dev server, priority and removal dropped: `80f8a6cb` |
 
 Another read, signal or target needs a record.
 

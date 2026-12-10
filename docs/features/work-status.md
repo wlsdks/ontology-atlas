@@ -155,7 +155,9 @@ reads two ways while the building has rooms. By folder is the building above
 and the default; Atlas keeps the last choice in the app's storage
 (`atlas.workStatus.arrangeBy`, `folder` or `session`, never a name or pid), and
 any other stored value opens By folder. The plan is
-[`docs/specs/2026-11-25-workshop-sessions-view.md`](../specs/2026-11-25-workshop-sessions-view.md).
+[`docs/specs/2026-11-25-workshop-sessions-view.md`](../specs/2026-11-25-workshop-sessions-view.md). The tower in
+[`docs/specs/2026-12-09-workshop-tower.md`](../specs/2026-12-09-workshop-tower.md) retires both
+arrangements; until it ships, they work as described here.
 
 By session draws one block per agent session at work in the repository's
 folders, in the order the building numbers sessions, so a block never moves for

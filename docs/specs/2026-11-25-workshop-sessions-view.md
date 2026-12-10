@@ -1,7 +1,8 @@
 ---
 title: "Workshop: a view by session"
 doc_type: spec
-status: draft
+status: superseded
+superseded_by: [docs/specs/2026-12-09-workshop-tower.md]
 area: git
 date: 2026-11-25
 decisions: []
@@ -321,3 +322,5 @@ the other answer.
   (`docs/records/decisions/2026-11-25-work-status-session-load-635500f0-5355-46c2-a37f-93d4cac16afc.md`).
 - 2026-11-25: after review, a process counts toward the nearest sent session above it, so a session
   started inside another keeps its own tree; the block drops its edge stripe, icon and commit age.
+- 2026-12-09: superseded by `docs/specs/2026-12-09-workshop-tower.md`: the tower shows every session
+  as a row, so By session and the switch leave with the building (record `80f8a6cb`).

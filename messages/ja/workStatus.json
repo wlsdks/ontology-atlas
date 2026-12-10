@@ -65,6 +65,10 @@
     "load": {
       "label": "メモリ・CPU・GPU",
       "caption": "部屋ごとと、このMac全体の使用量を表示します。"
+    },
+    "live": {
+      "label": "各エージェントがしていること",
+      "caption": "各エージェントの最新のツールと最初の引数（コマンドなど）をその行に表示します。"
     }
   },
   "names": {
@@ -329,5 +333,162 @@
       "unknownWhy": "AtlasはClaude Code自身のサブエージェントファイルを読みますが、その形式は公開されていません。このセッションではファイルが見つからないか、Atlasの知らない形式だったため、推測せずに何も表示しません。ほかの内容には影響しません。"
     },
     "adviceSubagents": "{name}は{count}個のサブエージェントを実行しており、それぞれがこの負荷に自分のチェックを加えています。"
+  },
+  "waits": {
+    "oldest": "最長{age}",
+    "none": "返答を待っているエージェントはいません。"
+  },
+  "age": {
+    "minutes": "{minutes}分",
+    "hours": "{hours}時間{minutes}分",
+    "about": "約{age}",
+    "ago": "{age}前"
+  },
+  "path": {
+    "computer": "このコンピュータ",
+    "worktrees": "ワークツリー",
+    "back": "管制塔"
+  },
+  "keys": {
+    "nextWait": "次に返答を待つエージェント",
+    "back": "管制塔に戻る"
+  },
+  "axis": {
+    "agents": "エージェント{running} / {limit}",
+    "hourAgo": "60分前",
+    "now": "現在",
+    "cores": "コア",
+    "memory": "GB"
+  },
+  "computer": {
+    "name": "このコンピュータ",
+    "verdict": {
+      "first": "読み取り中",
+      "calm": "余裕あり",
+      "busy": "混雑",
+      "over": "過負荷",
+      "unread": "読み取れず"
+    },
+    "cause": {
+      "queue": "コアより仕事が{times}倍多い",
+      "pressureHigh": "メモリ圧迫が高い",
+      "pressureCritical": "メモリ圧迫が危険な段階です",
+      "gpu": "GPUが30秒間90%を超えています"
+    },
+    "fit": {
+      "label": "作業中のワークツリー",
+      "count": "{running} / 約{fits}"
+    },
+    "queue": "待ち行列 ×{times}",
+    "pressure": {
+      "high": "圧迫 高",
+      "critical": "圧迫 危険"
+    },
+    "capacity": "{cores}コア",
+    "gap": "作業室を閉じていた間",
+    "gapShort": "閉じていた",
+    "pressureTrack": "メモリ圧迫"
+  },
+  "group": {
+    "needsYou": "返答待ち",
+    "working": "作業中",
+    "resting": "休止中"
+  },
+  "row": {
+    "stateUnknown": "不明",
+    "commits": "コミット{count}",
+    "noNews": "まだ動きなし",
+    "live": {
+      "ask": "実行しますか？ {command}"
+    },
+    "subagent": {
+      "quiet": "{age}静か",
+      "ended": "{age}前に終了"
+    }
+  },
+  "start": {
+    "line": "開始できる場所{count}",
+    "all": "すべて表示",
+    "ahead": "先行コミット{count}",
+    "none": {
+      "title": "実行中のエージェントはいません",
+      "body": "ターミナルでこれらのワークツリーのどれかにエージェントを起動すると、その行の上に作業が流れます。"
+    }
+  },
+  "foot": {
+    "cadence": "5秒ごとに読み取り",
+    "ago": "{seconds}秒前",
+    "failed": "読み取り失敗",
+    "worktrees": "ワークツリー{count}",
+    "merged": "マージ済み{count}"
+  },
+  "roster": {
+    "title": "エージェント"
+  },
+  "agentSpace": {
+    "did": "やったこと",
+    "toolRuns": "ツール実行{count}",
+    "running": "実行中",
+    "memory": "メモリ",
+    "cpu": "CPU使用",
+    "subagents": "サブエージェント",
+    "noSubagents": "この1時間に実行されたサブエージェントはありません。",
+    "noPrograms": "このエージェントの下で実行中のプログラムはありません。",
+    "ownTerminal": "このエージェントは自分のターミナルで実行中です。返答はそのターミナルでしてください。",
+    "inAtlas": "このエージェントはAtlasのエージェント会話で実行中です。返答はその会話でしてください。",
+    "openChanges": "変更を開く",
+    "ended": "このエージェントは終了しました。管制塔に戻るまで、この1時間の記録がここに残ります。"
+  },
+  "computerSpace": {
+    "processor": "プロセッサ",
+    "loadAverage": "負荷平均：1分{one} · 5分{five}",
+    "noQueue": "待ちなし",
+    "idleCores": "コア{cores}個が空いています",
+    "memory": "メモリ",
+    "memoryRule": "macOSの圧迫で判断",
+    "pressureFor": "圧迫{level} · {age}継続",
+    "who": "誰が使っているか",
+    "byMemory": "メモリの多い順",
+    "column": {
+      "programs": "プログラム",
+      "subagents": "サブエージェント",
+      "models": "モデル"
+    },
+    "acts": "できること",
+    "nothingToReturn": "いま取り戻せるものはありません。残ったプロセスはありません。",
+    "fitMore": "いまの負荷なら、ワークツリーをあと約{count}個作業させられます。",
+    "models": "モデル",
+    "modelsOf": "セッションとサブエージェント",
+    "ownCost": "この画面が使うもの",
+    "readTime": "1回の読み取り"
+  },
+  "worktreesSpace": {
+    "noAgent": "エージェントなし",
+    "merged": "マージ済み",
+    "openAgent": "エージェントを開く"
+  },
+  "act": {
+    "leftover": {
+      "button": "整理",
+      "what": "残ったプロセス{count}個",
+      "ask": "残ったプロセス{count}個に終了を求めますか？ 約{memory}が戻ります。ほかには触れません。",
+      "result": "{gone}個終了 · {memory}戻った"
+    },
+    "devServer": {
+      "button": "止める",
+      "what": "{agent}の開発サーバー",
+      "ask": "ポート{port}の{kind}を止めますか？ {agent}のセッションは動き続けます。約{memory}が戻ります。",
+      "result": "ポート{port}の{kind}を止めました · {memory}戻った",
+      "stillRunning": "ポート{port}の{kind}は終了せず、まだ実行中です。{agent}のターミナルで止めてください。"
+    },
+    "expected": "−{memory}見込み",
+    "returned": "−{memory}取り戻した",
+    "confirm": "止める",
+    "cancel": "キャンセル",
+    "stopping": "止めています…",
+    "changed": "何も止めていません。Atlasが一覧を作った後に変わりました。一覧を更新しました。"
+  },
+  "live": {
+    "status": "各行に、そのエージェントが最後に実行したツールと最初の引数（コマンドやファイルなど）を表示します。このコンピュータにある{tool}のセッションファイルから読みます。Atlasはその1行だけをメモリに置き、書き留めたり送ったりせず、これをオフにするとすぐ消します。"
   }
 }

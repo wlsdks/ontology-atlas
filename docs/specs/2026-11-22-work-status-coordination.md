@@ -428,3 +428,5 @@ text in a PR, branch, commit, log, lane name, ticket or subagent file; a paused 
   remove and background priority by hand move there under record `ed30a160`; pause, Automatic,
   holds, build-folder deletion, findings and the local model are not carried. Record 2 above was
   never recorded and does not stand.
+- 2026-12-09: the tower spec that replaced this one is itself superseded by
+  `docs/specs/2026-12-09-workshop-tower.md` (record `80f8a6cb`).

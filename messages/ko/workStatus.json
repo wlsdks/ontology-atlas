@@ -65,6 +65,10 @@
     "load": {
       "label": "메모리·CPU·GPU",
       "caption": "방별 사용량과 이 Mac 전체 사용량을 보여 줘요."
+    },
+    "live": {
+      "label": "에이전트가 하는 일",
+      "caption": "에이전트마다 가장 최근 도구와 첫 인자(명령 등)를 그 줄에 보여 줘요."
     }
   },
   "names": {
@@ -329,5 +333,162 @@
       "unknownWhy": "Atlas는 Claude Code가 남기는 서브에이전트 파일을 읽는데, 이 파일의 형식은 문서로 공개돼 있지 않아요. 이 세션에서는 파일을 찾지 못했거나 Atlas가 아는 형식이 아니어서, 추측하지 않고 아무것도 보여 주지 않아요. 다른 내용에는 영향이 없어요."
     },
     "adviceSubagents": "{name}에서 서브에이전트 {count}개가 돌고 있고, 각각이 이 부하에 자기 검사를 더해요."
+  },
+  "waits": {
+    "oldest": "가장 오래 {age}",
+    "none": "내 답을 기다리는 에이전트가 없어요."
+  },
+  "age": {
+    "minutes": "{minutes}분",
+    "hours": "{hours}시간 {minutes}분",
+    "about": "약 {age}",
+    "ago": "{age} 전"
+  },
+  "path": {
+    "computer": "이 컴퓨터",
+    "worktrees": "워크트리",
+    "back": "관제탑"
+  },
+  "keys": {
+    "nextWait": "다음으로 나를 기다리는 에이전트",
+    "back": "관제탑으로 돌아가기"
+  },
+  "axis": {
+    "agents": "에이전트 {running} / {limit}",
+    "hourAgo": "60분 전",
+    "now": "지금",
+    "cores": "코어",
+    "memory": "GB"
+  },
+  "computer": {
+    "name": "이 컴퓨터",
+    "verdict": {
+      "first": "읽는 중",
+      "calm": "여유",
+      "busy": "바쁨",
+      "over": "과부하",
+      "unread": "읽지 못함"
+    },
+    "cause": {
+      "queue": "코어보다 일이 {times}배 많아요",
+      "pressureHigh": "메모리 압력이 높아요",
+      "pressureCritical": "메모리 압력이 위험 단계예요",
+      "gpu": "GPU가 30초째 90%를 넘어요"
+    },
+    "fit": {
+      "label": "작업 중 워크트리",
+      "count": "{running} / 약 {fits}"
+    },
+    "queue": "대기열 ×{times}",
+    "pressure": {
+      "high": "압력 높음",
+      "critical": "압력 위험"
+    },
+    "capacity": "{cores}코어",
+    "gap": "작업실을 닫아 둔 동안",
+    "gapShort": "닫아 둠",
+    "pressureTrack": "메모리 압력"
+  },
+  "group": {
+    "needsYou": "내 답 대기",
+    "working": "작업 중",
+    "resting": "쉬는 중"
+  },
+  "row": {
+    "stateUnknown": "모름",
+    "commits": "커밋 {count}",
+    "noNews": "아직 소식 없음",
+    "live": {
+      "ask": "실행할까요? {command}"
+    },
+    "subagent": {
+      "quiet": "조용한 지 {age}",
+      "ended": "끝남 {age} 전"
+    }
+  },
+  "start": {
+    "line": "시작할 수 있는 곳 {count}",
+    "all": "모두 보기",
+    "ahead": "앞선 커밋 {count}",
+    "none": {
+      "title": "실행 중인 에이전트가 없어요",
+      "body": "터미널에서 이 워크트리 중 하나에 에이전트를 시작하면, 그 줄 위로 하는 일이 흘러가요."
+    }
+  },
+  "foot": {
+    "cadence": "5초마다 읽음",
+    "ago": "{seconds}초 전",
+    "failed": "읽지 못함",
+    "worktrees": "워크트리 {count}",
+    "merged": "머지됨 {count}"
+  },
+  "roster": {
+    "title": "에이전트"
+  },
+  "agentSpace": {
+    "did": "한 일",
+    "toolRuns": "도구 실행 {count}",
+    "running": "실행 중",
+    "memory": "메모리",
+    "cpu": "CPU 사용",
+    "subagents": "서브에이전트",
+    "noSubagents": "지난 1시간 동안 실행된 서브에이전트가 없어요.",
+    "noPrograms": "이 에이전트 아래에서 실행 중인 프로그램이 없어요.",
+    "ownTerminal": "이 에이전트는 자기 터미널에서 실행 중이에요. 답은 그 터미널에서 해 주세요.",
+    "inAtlas": "이 에이전트는 Atlas의 에이전트 대화에서 실행 중이에요. 답은 그 대화에서 해 주세요.",
+    "openChanges": "변경 열기",
+    "ended": "이 에이전트가 끝났어요. 관제탑으로 돌아가기 전까지 지난 1시간 기록이 여기 남아 있어요."
+  },
+  "computerSpace": {
+    "processor": "프로세서",
+    "loadAverage": "부하 평균 1분 {one} · 5분 {five}",
+    "noQueue": "줄 선 일 없음",
+    "idleCores": "코어 {cores}개가 비어 있어요",
+    "memory": "메모리",
+    "memoryRule": "macOS의 압력으로 판단",
+    "pressureFor": "압력 {level} · {age}째",
+    "who": "누가 쓰나",
+    "byMemory": "메모리 많은 순",
+    "column": {
+      "programs": "프로그램",
+      "subagents": "서브에이전트",
+      "models": "모델"
+    },
+    "acts": "할 수 있는 일",
+    "nothingToReturn": "지금은 돌려받을 것이 없어요. 남은 프로세스가 없어요.",
+    "fitMore": "지금 부하라면 워크트리 약 {count}개가 더 일을 시작할 수 있어요.",
+    "models": "모델",
+    "modelsOf": "세션과 서브에이전트",
+    "ownCost": "이 화면이 쓰는 것",
+    "readTime": "읽기 한 번"
+  },
+  "worktreesSpace": {
+    "noAgent": "에이전트 없음",
+    "merged": "머지됨",
+    "openAgent": "에이전트 열기"
+  },
+  "act": {
+    "leftover": {
+      "button": "정리",
+      "what": "남은 프로세스 {count}개",
+      "ask": "남은 프로세스 {count}개에 종료를 요청할까요? 약 {memory}를 돌려받아요. 다른 것은 건드리지 않아요.",
+      "result": "{gone}개 종료 · {memory} 돌아옴"
+    },
+    "devServer": {
+      "button": "멈추기",
+      "what": "{agent}의 개발 서버",
+      "ask": "포트 {port}의 {kind}를 멈출까요? {agent} 세션은 계속 실행돼요. 약 {memory}를 돌려받아요.",
+      "result": "포트 {port}의 {kind}를 멈췄어요 · {memory} 돌아옴",
+      "stillRunning": "포트 {port}의 {kind}가 종료되지 않아 아직 실행 중이에요. {agent}의 터미널에서 멈춰 주세요."
+    },
+    "expected": "−{memory} 예상",
+    "returned": "−{memory} 돌려받음",
+    "confirm": "멈추기",
+    "cancel": "취소",
+    "stopping": "멈추는 중…",
+    "changed": "아무것도 멈추지 않았어요. Atlas가 목록을 그린 뒤 바뀌었어요. 목록을 새로 고쳤어요."
+  },
+  "live": {
+    "status": "줄마다 그 에이전트가 가장 최근에 실행한 도구와 첫 인자(명령이나 파일 등)를 보여 줘요. 이 컴퓨터에 있는 {tool}의 세션 파일에서 읽어요. Atlas는 그 한 줄만 메모리에 두고, 적어 두거나 밖으로 보내지 않으며, 이 설정을 끄면 바로 지워요."
   }
 }

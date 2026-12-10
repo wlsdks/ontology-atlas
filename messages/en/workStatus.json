@@ -65,6 +65,10 @@
     "load": {
       "label": "Memory, CPU, GPU",
       "caption": "Shows use per room and for this whole Mac."
+    },
+    "live": {
+      "label": "What each agent is doing",
+      "caption": "Shows each agent's newest tool and its first argument, such as a command, on its row."
     }
   },
   "names": {
@@ -329,5 +333,162 @@
       "unknownWhy": "Atlas reads Claude Code's own subagent files, whose form is not documented. For this session they were not found or not in a form Atlas knows, so it shows none rather than guess. Nothing else is affected."
     },
     "adviceSubagents": "{name} is running {count, plural, one {# subagent} other {# subagents}}, and each adds its checks to this load."
+  },
+  "waits": {
+    "oldest": "longest {age}",
+    "none": "No agent is waiting for you."
+  },
+  "age": {
+    "minutes": "{minutes} min",
+    "hours": "{hours} h {minutes} min",
+    "about": "about {age}",
+    "ago": "{age} ago"
+  },
+  "path": {
+    "computer": "This computer",
+    "worktrees": "Worktrees",
+    "back": "Tower"
+  },
+  "keys": {
+    "nextWait": "Next agent waiting for you",
+    "back": "Back to the tower"
+  },
+  "axis": {
+    "agents": "Agents {running} / {limit}",
+    "hourAgo": "60 min ago",
+    "now": "now",
+    "cores": "Cores",
+    "memory": "GB"
+  },
+  "computer": {
+    "name": "This computer",
+    "verdict": {
+      "first": "Reading",
+      "calm": "Room to spare",
+      "busy": "Busy",
+      "over": "Overloaded",
+      "unread": "Not read"
+    },
+    "cause": {
+      "queue": "{times} times more work than cores",
+      "pressureHigh": "Memory pressure is high",
+      "pressureCritical": "Memory pressure is critical",
+      "gpu": "GPU above 90% for 30 seconds"
+    },
+    "fit": {
+      "label": "Worktrees at work",
+      "count": "{running} / about {fits}"
+    },
+    "queue": "Queue ×{times}",
+    "pressure": {
+      "high": "Pressure high",
+      "critical": "Pressure critical"
+    },
+    "capacity": "{cores} cores",
+    "gap": "While Workshop was closed",
+    "gapShort": "Closed",
+    "pressureTrack": "Memory pressure"
+  },
+  "group": {
+    "needsYou": "Waiting for you",
+    "working": "Working",
+    "resting": "Resting"
+  },
+  "row": {
+    "stateUnknown": "Unknown",
+    "commits": "{count, plural, one {# commit} other {# commits}}",
+    "noNews": "Nothing yet",
+    "live": {
+      "ask": "Run it? {command}"
+    },
+    "subagent": {
+      "quiet": "quiet for {age}",
+      "ended": "ended {age} ago"
+    }
+  },
+  "start": {
+    "line": "{count, plural, one {# place to start} other {# places to start}}",
+    "all": "Show all",
+    "ahead": "{count, plural, one {# commit ahead} other {# commits ahead}}",
+    "none": {
+      "title": "No agent is running",
+      "body": "Start an agent in one of these worktrees from your terminal, and its work runs along that line."
+    }
+  },
+  "foot": {
+    "cadence": "Read every 5 seconds",
+    "ago": "{seconds} s ago",
+    "failed": "Read failed",
+    "worktrees": "{count, plural, one {# worktree} other {# worktrees}}",
+    "merged": "{count} merged"
+  },
+  "roster": {
+    "title": "Agents"
+  },
+  "agentSpace": {
+    "did": "Work done",
+    "toolRuns": "{count, plural, one {# tool run} other {# tool runs}}",
+    "running": "Running",
+    "memory": "Memory",
+    "cpu": "CPU",
+    "subagents": "Subagents",
+    "noSubagents": "No subagent ran in the last hour.",
+    "noPrograms": "No program is running under this agent.",
+    "ownTerminal": "This agent runs in its own terminal. Answer it there.",
+    "inAtlas": "This agent runs in Atlas's agent conversation. Answer it there.",
+    "openChanges": "Open in Changes",
+    "ended": "This agent has ended. Its last hour stays here until you go back to the tower."
+  },
+  "computerSpace": {
+    "processor": "Processor",
+    "loadAverage": "Load average 1 min {one} · 5 min {five}",
+    "noQueue": "Nothing queued",
+    "idleCores": "{cores} cores idle",
+    "memory": "Memory",
+    "memoryRule": "judged by macOS's pressure",
+    "pressureFor": "Pressure {level} for {age}",
+    "who": "Who uses it",
+    "byMemory": "most memory first",
+    "column": {
+      "programs": "Programs",
+      "subagents": "Subagents",
+      "models": "Models"
+    },
+    "acts": "What you can do",
+    "nothingToReturn": "Nothing to return now: no leftover process.",
+    "fitMore": "{count, plural, one {At this load, about # more worktree can start work.} other {At this load, about # more worktrees can start work.}}",
+    "models": "Models",
+    "modelsOf": "sessions and subagents",
+    "ownCost": "What this screen uses",
+    "readTime": "One read"
+  },
+  "worktreesSpace": {
+    "noAgent": "No agent",
+    "merged": "Merged",
+    "openAgent": "Open agent"
+  },
+  "act": {
+    "leftover": {
+      "button": "Clean up",
+      "what": "{count, plural, one {# leftover process} other {# leftover processes}}",
+      "ask": "{count, plural, one {Ask # leftover process to quit?} other {Ask # leftover processes to quit?}} About {memory} comes back. Nothing else is touched.",
+      "result": "{gone} quit · {memory} came back"
+    },
+    "devServer": {
+      "button": "Stop",
+      "what": "{agent}'s dev server",
+      "ask": "Stop {kind} on port {port}? The {agent} session keeps running. About {memory} comes back.",
+      "result": "{kind} on port {port} stopped · {memory} came back",
+      "stillRunning": "{kind} on port {port} did not quit and is still running. Stop it in {agent}'s terminal."
+    },
+    "expected": "−{memory} expected",
+    "returned": "−{memory} returned",
+    "confirm": "Stop",
+    "cancel": "Cancel",
+    "stopping": "Stopping…",
+    "changed": "Nothing was stopped: it changed after Atlas listed it. The list is updated."
+  },
+  "live": {
+    "status": "A row shows the newest tool its agent ran and that tool's first argument, such as a command or a file, read from {tool}'s own session file on this computer. Atlas keeps only that one line in memory, never writes it down or sends it, and drops it when you switch this off."
   }
 }
