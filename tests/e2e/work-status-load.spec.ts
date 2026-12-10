@@ -7,7 +7,7 @@ import { CLAUDE, CLAUDE_LATER, bridgeCalls, failOnConsoleNoise, main, openWorkSt
  * capacity, the header says no load words, every listed session's pid rides the ask in either
  * arrangement, nothing leaves the row in either locale or width, and the switch removes the row and
  * brings it back with the next sample. The verdict rule is proven in
- * `src/views/work-status/model/use-worktree-load.test.ts`, the forms in `src/shared/ui/measure/`,
+ * `src/shared/lib/work-status/signals/computer-verdict.test.ts`, the forms in `src/shared/ui/measure/`,
  * who a process counts for in `src-tauri/src/work_status/load/tests.rs`.
  */
 
@@ -79,13 +79,11 @@ test.describe("work status load", () => {
     await page.setViewportSize({ width: 1040, height: 800 });
     expect(await textOutsideTheRow(page)).toEqual([]);
 
+    // The figures follow the next sample; the verdict steps down only after six samples under its line.
     await setLoad(page, sample(CALM_MAC));
-    await expect(row.getByTestId("workshop-computer-verdict")).toHaveText("Room to spare");
     await expect(row.getByTestId("workshop-computer-cores")).toContainText("5.9 / 12");
     await expect(row.getByTestId("workshop-computer-memory")).toContainText("41.0 / 64");
-    // Calm, the fit draws all its pips: the longest line the name column holds at 1040.
-    await expect(row.getByTestId("workshop-computer-fit")).toContainText("2 / about 18");
-    expect(await textOutsideTheRow(page)).toEqual([]);
+    await expect(row.getByTestId("workshop-computer-verdict")).toHaveText("Overloaded");
 
     await page.getByTestId("work-status-reads-open").click();
     const load = page.getByTestId("work-status-read-load");
@@ -96,9 +94,13 @@ test.describe("work status load", () => {
     const samplesWhileOff = (await bridgeCalls(page)).loadSamples;
     await load.getByRole("radio", { name: "On" }).click();
     await expect.poll(async () => (await bridgeCalls(page)).loadOn).toBe(true);
+    // Switched on again, the first sample sets the verdict at once.
     await expect(row.getByTestId("workshop-computer-verdict")).toHaveText("Room to spare");
     expect((await bridgeCalls(page)).loadSamples).toBeGreaterThan(samplesWhileOff);
     await page.keyboard.press("Escape");
+    // Calm, the fit draws all its pips: the longest line the name column holds at 1040.
+    await expect(row.getByTestId("workshop-computer-fit")).toContainText("2 / about 18");
+    expect(await textOutsideTheRow(page)).toEqual([]);
 
     await page.goto("/ko/work-status/");
     await page.getByTestId("work-status-choose").click();
