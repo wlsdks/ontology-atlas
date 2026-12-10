@@ -3014,13 +3014,24 @@ describe("AtlasGitPanel — review fixes on the track", () => {
     expect(heading?.querySelector("[data-state-mark]")).toHaveAttribute("data-state-mark", "dot");
   });
 
-  it("labels a merge as brought in and counts no concepts for it", async () => {
+  it("labels a merge that brought no concepts as brought in", async () => {
     installDesktopGit({
       status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 0 },
       history: [{ ...HISTORY[0], subject: "Merge branch 'side'", files: [], isMerge: true }],
     });
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
     expect(await screen.findByTestId("atlas-git-history-item")).toHaveTextContent("머지로 들여옴");
+  });
+
+  it("counts the files a merge brought onto its first-parent line", async () => {
+    installDesktopGit({
+      status: { ...STATUS_WITH_CHANGES, ahead: 1, behind: 0 },
+      history: [{ ...HISTORY[0], subject: "Merge branch 'side'", isMerge: true }],
+    });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
+    await screen.findByTestId("atlas-git-history-detail");
+    expect(screen.getByTestId("atlas-git-lens-files")).toHaveTextContent("1");
   });
 
   it("holds discard while a Pull runs: one write at a time", async () => {

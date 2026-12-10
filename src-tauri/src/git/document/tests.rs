@@ -200,3 +200,15 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// A document read at a merge is what the merge brought onto the first-parent line, the same
+/// change the step's diff shows; a clean merge's combined diff would leave the reader empty.
+#[test]
+fn a_document_read_at_a_merge_is_what_it_brought_in() {
+    let scratch = crate::git::test_support::Scratch::new("document-at-merge");
+    let (vault, merge_hash) = scratch.merged_side_branch();
+
+    let read = git_document_diff(vault, "docs/two.md".into(), Some(merge_hash), None).unwrap();
+    assert!(!read.too_large);
+    assert!(read.diff.contains("+two"), "{}", read.diff);
+}
