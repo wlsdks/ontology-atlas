@@ -73,6 +73,14 @@ export interface PermissionCounts {
   deny: number;
 }
 
+/** How many a group's items count as: a settings file counts its permission rules, as the legend under them names them. */
+export function groupTally(items: readonly SetupItem[]): number {
+  return items.reduce((sum, item) => {
+    const counts = item.permissionCounts;
+    return sum + (counts ? counts.allow + counts.ask + counts.deny : 1);
+  }, 0);
+}
+
 export interface SetupGroup {
   id: SetupGroupId;
   items: SetupItem[];
@@ -462,7 +470,7 @@ export function buildHarnessSetup(
       id,
       groups,
       aside: id === 'verification' ? VERIFICATION_ASIDE.map(visibleGroup).filter((group) => group !== null) : [],
-      total: groups.reduce((sum, group) => sum + group.items.length, 0),
+      total: groups.reduce((sum, group) => sum + groupTally(group.items), 0),
     };
   });
 

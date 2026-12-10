@@ -213,6 +213,7 @@
     },
     "row": {
       "remoteNote": "Pull하면 내용이 보여요",
+      "outside": "이 폴더 밖 파일만 바꾼 커밋 {count}개",
       "today": "오늘",
       "yesterday": "어제 · {date}"
     },

@@ -5,7 +5,7 @@ import { RowButton } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 
 import { fileMarkKind, type ProblemKinds } from '../lib/file-marks';
-import type { SetupGroupId, SetupItem, SetupProblem, SetupSectionId } from '../model/harness-setup';
+import { groupTally, type SetupGroupId, type SetupItem, type SetupProblem, type SetupSectionId } from '../model/harness-setup';
 import { HarnessFileMark } from './HarnessFileMarks';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
 import { formatBytes, shortLabel } from './harness-setup-format';
@@ -29,7 +29,7 @@ export interface SetupCategory {
 }
 
 export function categorySize(category: SetupCategory): number {
-  return category.count ?? category.items.length;
+  return category.count ?? groupTally(category.items);
 }
 
 export interface SetupArea {
