@@ -58,8 +58,10 @@ test('the stage draws the folder the list points at, its legend adding up to its
   await page.getByTestId('recent-vault-open').nth(1).hover();
   await expect(stage).toHaveAttribute('data-stage-folder', PATHS[1]);
   expect(await legendTotal(page)).toBe(vault(2).length);
-  // The old map leaves while the new one arrives: never more than one of each.
-  expect(await page.locator('[data-testid="door-scene"] [data-scene-layer]').count()).toBeLessThanOrEqual(2);
+  // The old map leaves while the new one arrives: one arriving, and at most two leaving (a picture
+  // the load swapped out may still be finishing its own exit on a busy machine).
+  expect(await page.locator('[data-testid="door-scene"] [data-scene-layer]:not(.motion-door-stage-layer-out)').count()).toBe(1);
+  expect(await page.locator('[data-testid="door-scene"] .motion-door-stage-layer-out').count()).toBeLessThanOrEqual(2);
   await expect(page.locator('[data-testid="door-scene"] .motion-door-stage-layer-out')).toHaveCount(0);
 
   // No picture yet: a quiet placeholder and its note, never an error.
