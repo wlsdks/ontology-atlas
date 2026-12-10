@@ -1,6 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { StateMark, type StateShape } from "@/shared/ui/marks/state-mark";
 import type { GitChangeEntry, GitCommitInfo } from "@/shared/lib/git/tauri-git";
 import {
   changedDocumentLabel,
@@ -19,8 +18,9 @@ import { CommitLensTabs } from "./commit-detail/CommitLensTabs";
 import { DetailSection } from "./commit-detail/DetailSection";
 import { DocumentHistory } from "./commit-detail/DocumentHistory";
 import { RestoreDock } from "./commit-detail/RestoreDock";
-import { ConceptEgoCard } from "./ConceptEgoCard";
-import { DocumentChangeReader, type ChangedDocument } from "./PendingDocumentPane";
+import { ConceptFacts } from "./ConceptFacts";
+import { LineDelta } from "./LineDelta";
+import { DocumentChangeReader, documentStatusKey, type ChangedDocument } from "./PendingDocumentPane";
 
 export type { CommitConcept } from "../lib/commit-documents";
 
@@ -42,12 +42,10 @@ export function CommitDetail({
   follow = null,
   whenOf,
   stepTitleOf,
-  markOf,
-  stretchTag = null,
+  stretchLabel = null,
   focusedConceptId,
   setFocusedConceptId,
   egoFor,
-  kindLabel,
   contextHost = null,
 }: {
   t: CopyTranslate;
@@ -74,16 +72,13 @@ export function CommitDetail({
   follow?: DocumentFollow | null;
   whenOf: (isoTime: string) => string;
   stepTitleOf: (commit: GitCommitInfo) => string;
-  /** Where each commit lives, drawn on the document's history rows. */
-  markOf?: (hash: string) => StateShape;
-  /** Where this commit lives (only here, or on the upstream), tagged at the header's right. */
-  stretchTag?: { shape: StateShape; label: string } | null;
+  /** Where this commit lives (only here, or on the upstream), at the end of the date line. */
+  stretchLabel?: string | null;
   focusedConceptId: string | null;
   setFocusedConceptId: (id: string) => void;
   egoFor: (nodeId: string) => ConceptEgo | null;
-  kindLabel: (kind: string) => string;
   /**
-   * From 1900 the concept's neighbours and the document's history stand in the context column
+   * From 1900 the document's history and the concept's facts stand in the context column
    * beside the reader; this is that column, and they render into it.
    */
   contextHost?: HTMLElement | null;
@@ -143,8 +138,8 @@ export function CommitDetail({
     if (!focused) return null;
     return files.find((file) => fileCarriesNode(file, focused)) ?? null;
   }, [files, focused]);
-  // The concepts lens also reads the change itself, between the card and the document's
-  // history, so the restore door follows what was just read.
+  // The concepts lens reads the change right under the chips, so the restore door beside them
+  // follows what is being read.
   const focusedLabel = concepts.find((concept) => concept.id === focused)?.label ?? null;
   const focusedDocument = useMemo<ChangedDocument | null>(
     () =>
@@ -157,8 +152,7 @@ export function CommitDetail({
     () => patchOf(perFile, focusedFile?.path ?? null),
     [perFile, focusedFile],
   );
-  // Keyed by hash and path as in the files lens; opens with a section label, since the card
-  // above already names the concept.
+  // Keyed by hash and path as in the files lens; bare, since the chip above names the document.
   const conceptReader = focusedDocument ? (
     <div
       key={`${hash}:${focusedDocument.entry.path}:${diff === null ? "reading" : "read"}`}
@@ -172,7 +166,7 @@ export function CommitDetail({
         fallback={focusedFallback}
         fallbackTooLarge={diffTooLarge}
         source={hash}
-        heading={t("changedLines")}
+        bare
       />
     </div>
   ) : null;
@@ -183,7 +177,7 @@ export function CommitDetail({
     file.status === "deleted" ? (
       <p
         data-testid="atlas-git-restore-absent"
-        className="text-caption leading-label text-[color:var(--color-text-quaternary)]"
+        className="text-label leading-label text-[color:var(--color-text-tertiary)]"
       >
         {t("restoreAbsentDeleted")}
       </p>
@@ -246,18 +240,7 @@ export function CommitDetail({
         concepts={concepts}
         hash={hash}
         isoTime={isoTime}
-        relativeTime={relativeTime}
-        aside={
-          stretchTag ? (
-            <span
-              data-testid="atlas-git-detail-stretch"
-              className="inline-flex h-5 items-center gap-1.5 rounded-[var(--radius-micro)] bg-[color:var(--color-overlay-2)] px-1.5 text-label whitespace-nowrap text-[color:var(--color-text-secondary)]"
-            >
-              <StateMark shape={stretchTag.shape} size={11} />
-              {stretchTag.label}
-            </span>
-          ) : null
-        }
+        stretchLabel={stretchLabel}
       />
 
       <CommitLensTabs
@@ -277,23 +260,26 @@ export function CommitDetail({
                 concepts={concepts}
                 focused={focused}
                 onPick={pickConcept}
-                action={focusedFile ? restoreDoor(focusedFile) : null}
+                action={
+                  focusedFile ? (
+                    <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 has-[[data-testid=atlas-git-restore-step]]:basis-full">
+                      <span
+                        data-testid="atlas-git-concept-change"
+                        className="flex items-baseline gap-1.5 text-label leading-label whitespace-nowrap text-[color:var(--color-text-tertiary)]"
+                      >
+                        {t(documentStatusKey(focusedFile.status, Boolean(focusedFile.kind)))}
+                        <LineDelta delta={focusedFallback} />
+                      </span>
+                      {restoreDoor(focusedFile)}
+                    </div>
+                  ) : null
+                }
               />
-              {focused ? inContext(
-                <DetailSection label={t("egoHeading")} note={contextHost ? undefined : t("egoHint")}>
-                  <ConceptEgoCard
-                    ego={egoFor(focused)}
-                    t={t}
-                    kindLabel={kindLabel}
-                    onSelect={pickConcept}
-                  />
-                </DetailSection>,
-              ) : null}
               {notInStep}
               {conceptReader}
               {focusedFile
                 ? inContext(
-                    <div className="px-4 pb-4">
+                    <div className="px-4">
                       {/* Keyed by document, so a new document never shows the last one's rows while reading. */}
                       <DocumentHistory
                         key={focusedFile.path}
@@ -303,7 +289,6 @@ export function CommitDetail({
                         currentHash={hash}
                         whenOf={whenOf}
                         stepTitleOf={stepTitleOf}
-                        markOf={markOf}
                         onJump={(target) =>
                           onJumpToCommit(target, { path: focusedFile.path, lens: "concepts", conceptId: focused })
                         }
@@ -311,10 +296,17 @@ export function CommitDetail({
                     </div>,
                   )
                 : null}
+              {focused
+                ? inContext(
+                    <DetailSection label={t("egoHeading")}>
+                      <ConceptFacts ego={egoFor(focused)} t={t} onSelect={pickConcept} />
+                    </DetailSection>,
+                  )
+                : null}
             </>
           ) : (
             <>
-              <p className="px-4 py-6 text-label text-[color:var(--color-text-quaternary)]">
+              <p className="px-4 py-6 text-label leading-label text-[color:var(--color-text-tertiary)]">
                 {t("stepNoConcepts")}
               </p>
               {notInStep}

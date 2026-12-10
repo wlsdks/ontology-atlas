@@ -7,7 +7,7 @@ import type { CommitConcept } from "../../lib/commit-documents";
 import { shortHash } from "../../lib/step-title";
 import type { CopyTranslate } from "../../lib/translator";
 
-/** The step's headline and byline, its copyable id and when it happened. */
+/** The step's headline and byline, its copyable id, when it happened and where it lives. */
 export function CommitDetailHeader({
   t,
   subject,
@@ -15,8 +15,7 @@ export function CommitDetailHeader({
   concepts,
   hash,
   isoTime,
-  relativeTime,
-  aside = null,
+  stretchLabel,
 }: {
   t: CopyTranslate;
   subject: string;
@@ -24,9 +23,8 @@ export function CommitDetailHeader({
   concepts: readonly CommitConcept[];
   hash: string;
   isoTime: string;
-  relativeTime: string;
-  /** Where the commit lives, at the header's right. */
-  aside?: React.ReactNode;
+  /** Where the commit lives (only here, or on the upstream), at the end of the date line. */
+  stretchLabel: string | null;
 }) {
   const format = useFormatter();
   const { state: hashState, copy: copyHash } = useCopyFeedback();
@@ -42,8 +40,7 @@ export function CommitDetailHeader({
   }, [format, isoTime]);
 
   return (
-    <header className="flex flex-none flex-col gap-1.5 px-4 pt-5 pb-4">
-      <div className="flex items-start justify-between gap-4">
+    <header className="flex flex-none flex-col gap-1.5 px-4 pt-5 pb-3">
       <h2
         data-testid="atlas-git-detail-headline"
         title={subject}
@@ -53,8 +50,6 @@ export function CommitDetailHeader({
       >
         {title}
       </h2>
-      {aside ? <div className="flex-none pt-1">{aside}</div> : null}
-      </div>
       {byline ? (
         <p
           data-testid="atlas-git-detail-byline"
@@ -63,7 +58,7 @@ export function CommitDetailHeader({
           {byline}
         </p>
       ) : null}
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-[color:var(--color-text-tertiary)]">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
         <button
           type="button"
           data-testid="atlas-git-detail-hash"
@@ -86,8 +81,12 @@ export function CommitDetailHeader({
         <time dateTime={isoTime} className="tabular-nums">
           {dateLabel}
         </time>
-        <span aria-hidden className="text-[color:var(--color-text-quaternary)]">·</span>
-        <span>{relativeTime}</span>
+        {stretchLabel ? (
+          <>
+            <span aria-hidden>·</span>
+            <span data-testid="atlas-git-detail-stretch">{stretchLabel}</span>
+          </>
+        ) : null}
       </p>
     </header>
   );

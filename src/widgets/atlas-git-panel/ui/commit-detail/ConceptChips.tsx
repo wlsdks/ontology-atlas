@@ -24,7 +24,7 @@ export function ConceptChips({
   /** The pressed chip; `null` while nothing is pressed, and the group then makes its first chip the tab stop (APG). */
   focused: string | null;
   onPick: (id: string) => void;
-  /** The restore door, at the chip row's right end. */
+  /** The read document's status and the restore door, at the chip row's right end. */
   action?: React.ReactNode;
 }) {
   const kindLabel = useOntologyKindLabel();
@@ -41,7 +41,7 @@ export function ConceptChips({
   });
 
   return (
-    <div className="flex flex-none flex-wrap items-end justify-between gap-x-4 gap-y-2.5 px-4 pt-4">
+    <div className="flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 pt-4">
       <div {...conceptGroup.groupProps} aria-label={t("conceptChipsAria")} className="flex min-w-0 flex-col gap-3">
         {groups.map((group) => (
           <div key={group.kind || "all"} className="flex flex-col gap-1.5">
@@ -49,7 +49,7 @@ export function ConceptChips({
               <p className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
                 <OntologyMapKindGlyph kind={group.kind} size={12} />
                 {kindLabel(group.kind)}
-                <span className="tabular-nums text-[color:var(--color-text-quaternary)]">{group.concepts.length}</span>
+                <span className="tabular-nums">{group.concepts.length}</span>
               </p>
             ) : null}
             <div className="flex flex-wrap gap-1.5">

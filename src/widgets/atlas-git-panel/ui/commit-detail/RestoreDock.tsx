@@ -30,7 +30,8 @@ export function RestoreDock({
     >
       <DocumentConfirmStep
         testIdPrefix="atlas-git-restore"
-        doorLabel={t("restoreAction", { path })}
+        doorLabel={t("restoreDoor")}
+        doorName={t("restoreAction", { path })}
         confirmLabel={t("restoreButton")}
         busyLabel={t("restoreRunning")}
         cancelLabel={t("cancelButton")}
@@ -46,7 +47,7 @@ export function RestoreDock({
             {t("restoreConfirmPending", { added: pending.added, removed: pending.removed })}
           </p>
         ) : null}
-        <p className="text-caption leading-label text-[color:var(--color-text-quaternary)]">
+        <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">
           {t("restoreConfirmLands")}
           {others > 0 ? ` ${t("restoreConfirmOthers", { count: others })}` : ""}
         </p>

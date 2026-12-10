@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde::Serialize;
 
 use super::changes::{find_staged_outside_vault, get_full_porcelain_status, get_porcelain_status};
@@ -5,7 +7,7 @@ use super::repo::{
     divergence_counts, find_repo_root, get_current_branch, get_head_hash, get_head_short_hash,
     get_remote_url, get_upstream_ref, is_head_detached, operation_in_progress, vault_pathspec,
 };
-use super::runner::validate_vault_dir;
+use super::runner::{run_git, validate_vault_dir};
 
 #[cfg(test)]
 mod tests;
@@ -25,6 +27,23 @@ pub struct GitStatusResult {
     pub(super) ahead: Option<usize>,
     /// `None` without an upstream.
     pub(super) behind: Option<usize>,
+    /// The commits `ahead` counts (`@{u}..HEAD`), newest first, so the page can tell each listed
+    /// commit by its identity. Repository-wide; at most `AHEAD_IDS_READ`, while `ahead` stays
+    /// exact. Absent without an upstream or when git could not list them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) ahead_hashes: Option<Vec<String>>,
+    /// More commits are only here than `ahead_hashes` holds; absent with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) ahead_ids_cut: Option<bool>,
+    /// Commits only here that are not merges, repository-wide. With `ahead_in_folder` it says how
+    /// many lie outside the folder; a merge changes no folder of its own. Absent with the ids, and
+    /// at the repository's root, where nothing is outside the folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) ahead_without_merges: Option<usize>,
+    /// Of those, the ones that touch the folder, through the pathspec `git_history` lists with;
+    /// absent with `ahead_without_merges`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) ahead_in_folder: Option<usize>,
     /// Read locally, never contacting the remote. "No remote", "never pushed" and
     /// "no branch" need different next steps, or connecting a remote overwrites origin.
     pub(super) has_origin: bool,
@@ -53,6 +72,10 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             staged_outside_vault: Vec::new(),
             ahead: None,
             behind: None,
+            ahead_hashes: None,
+            ahead_ids_cut: None,
+            ahead_without_merges: None,
+            ahead_in_folder: None,
             has_origin: false,
             detached: false,
             head_short_hash: None,
@@ -69,6 +92,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
         Some(_) => divergence_counts(&repo_root),
         None => (None, None),
     };
+    let only_here = read_only_here(&repo_root, &pathspec, ahead);
 
     Ok(GitStatusResult {
         initialized: true,
@@ -79,10 +103,105 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
         staged_outside_vault: staged_outside,
         ahead,
         behind,
+        ahead_hashes: only_here.hashes,
+        ahead_ids_cut: only_here.cut,
+        ahead_without_merges: only_here.without_merges,
+        ahead_in_folder: only_here.in_folder,
         has_origin: get_remote_url(&repo_root, "origin").is_some(),
         detached: is_head_detached(&repo_root),
         head_short_hash: get_head_short_hash(&repo_root),
         head_hash: get_head_hash(&repo_root),
         operation: operation_in_progress(&repo_root),
     })
+}
+
+/// How many commit ids `ahead_hashes` sends; the counts beside them stay exact.
+const AHEAD_IDS_READ: usize = 200;
+
+/// The commits on this branch the upstream lacks.
+const AHEAD_RANGE: &str = "@{upstream}..HEAD";
+
+/// The commits only here, read for the page: their ids, and how many of the non-merge ones touch
+/// the folder. Every field `None` when `ahead` is unknown.
+#[derive(Debug, Default)]
+struct OnlyHere {
+    hashes: Option<Vec<String>>,
+    cut: Option<bool>,
+    without_merges: Option<usize>,
+    in_folder: Option<usize>,
+}
+
+/// Reads nothing when `ahead` is 0 or unknown, and no folder count at the repository's root.
+///
+/// Complexity: at most three `git rev-list` walks of the range, the ids bounded by the cap.
+fn read_only_here(repo_root: &Path, pathspec: &str, ahead: Option<usize>) -> OnlyHere {
+    let Some(ahead) = ahead else {
+        return OnlyHere::default();
+    };
+    let (hashes, cut) = if ahead == 0 {
+        (Vec::new(), false)
+    } else {
+        match range_hashes(repo_root, AHEAD_RANGE, AHEAD_IDS_READ) {
+            Some(read) => read,
+            None => return OnlyHere::default(),
+        }
+    };
+    let (without_merges, in_folder) = if pathspec == "." {
+        (None, None)
+    } else if ahead == 0 {
+        (Some(0), Some(0))
+    } else {
+        (
+            count_without_merges(repo_root, None),
+            count_without_merges(repo_root, Some(pathspec)),
+        )
+    };
+    OnlyHere {
+        hashes: Some(hashes),
+        cut: Some(cut),
+        without_merges,
+        in_folder,
+    }
+}
+
+/// The non-merge commits in `AHEAD_RANGE`, those touching `pathspec` when given. Full history, so
+/// a commit on a merged branch counts even when that branch's later commits undo it. A broken or
+/// vanished upstream, or a branch with no commit yet, is `None`.
+fn count_without_merges(repo_root: &Path, pathspec: Option<&str>) -> Option<usize> {
+    let mut args = vec![
+        "rev-list",
+        "--count",
+        "--no-merges",
+        "--full-history",
+        AHEAD_RANGE,
+        "--",
+    ];
+    args.extend(pathspec);
+    let out = run_git(repo_root, &args).ok()?;
+    if !out.success {
+        return None;
+    }
+    out.stdout.trim().parse().ok()
+}
+
+/// The full ids in `range`, newest first, at most `cap`, and whether more exist: one more than
+/// the cap is read to know. No pathspec: the page tells each commit of its folder's list by them.
+/// A broken or vanished upstream is `None`, never an empty list, which would claim every listed
+/// commit is pushed.
+fn range_hashes(repo_root: &Path, range: &str, cap: usize) -> Option<(Vec<String>, bool)> {
+    let max_count = format!("--max-count={}", cap + 1);
+    let out = run_git(repo_root, &["rev-list", &max_count, range, "--"]).ok()?;
+    if !out.success {
+        return None;
+    }
+    let mut hashes: Vec<String> = out
+        .stdout
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect();
+    let cut = hashes.len() > cap;
+    hashes.truncate(cap);
+    Some((hashes, cut))
 }
