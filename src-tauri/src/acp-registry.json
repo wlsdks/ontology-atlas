@@ -1,7 +1,7 @@
 {
   "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
   "registryVersion": "1.0.0",
-  "npmDependencyCutoff": "2026-12-10T16:25:40.828Z",
+  "npmDependencyCutoff": "2026-12-10T19:01:55.372Z",
   "agents": [
     {
       "id": "claude-acp",
@@ -15,7 +15,7 @@
       "cli": "claude",
       "launch": {
         "kind": "npx",
-        "package": "@agentclientprotocol/claude-agent-acp@0.116.0",
+        "package": "@agentclientprotocol/claude-agent-acp@0.117.0",
         "args": []
       }
     },
