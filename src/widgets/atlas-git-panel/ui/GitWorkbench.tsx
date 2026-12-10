@@ -243,7 +243,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         commits: history,
         stretches: scope.stretches,
         split,
-        outsideFolder: typeof scope.outsideFolder === "number" ? scope.outsideFolder : null,
+        outsideFolder: scope.outsideFolder,
         referenceMs: historyNowMs,
         locale,
       }),

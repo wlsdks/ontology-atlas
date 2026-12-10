@@ -145,7 +145,9 @@ describe("buildTimeline with each commit's stretch read by identity", () => {
   });
 
   it("names none when the count may reach outside but is not known", () => {
-    const items = shape(buildTimeline({ ...base, pendingCount: 0, behind: 0, commits: listed, stretches: scope.stretches, outsideFolder: null }));
-    expect(items.some((item) => item.startsWith("outside:"))).toBe(false);
+    for (const outsideFolder of ["maybe", null] as const) {
+      const items = shape(buildTimeline({ ...base, pendingCount: 0, behind: 0, commits: listed, stretches: scope.stretches, outsideFolder }));
+      expect(items.some((item) => item.startsWith("outside:"))).toBe(false);
+    }
   });
 });

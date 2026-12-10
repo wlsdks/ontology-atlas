@@ -45,10 +45,11 @@ export interface TimelineInput {
   /** Only `tracking` draws the remote section; only commits only here under it skip day labels. */
   split: CommitSplit;
   /**
-   * Commits only here outside the folder's list (`CommitScope.outsideFolder` when a number): named
-   * under only here, so the section holds what its station counts. `null` or absent names none.
+   * Commits only here outside the folder's list (`CommitScope.outsideFolder`): a count is named
+   * under only here, so the section holds what its station counts. `"maybe"`, `null` or absent
+   * names none.
    */
-  outsideFolder?: number | null;
+  outsideFolder?: number | "maybe" | null;
   referenceMs: number;
   locale: string;
   timeZone?: string;
@@ -69,7 +70,7 @@ export function buildTimeline(input: TimelineInput): TimelineItem[] {
     if (input.confirming) items.push({ type: "composer" });
   }
 
-  const outside = tracking ? (input.outsideFolder ?? 0) : 0;
+  const outside = tracking && typeof input.outsideFolder === "number" ? input.outsideFolder : 0;
   for (const stretch of ["unpushed", "commits", "shared"] as const) {
     const rows = rowsOf(input, stretch);
     const named = stretch === "unpushed" ? outside : 0;
