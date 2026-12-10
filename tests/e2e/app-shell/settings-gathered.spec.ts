@@ -57,11 +57,11 @@ test('the map view chosen in settings is the map\'s, and the map\'s own pick sho
 
   const changedOnly = page.getByTestId('app-settings-changed-only');
   await changedOnly.click();
-  const listed = page.getByTestId('app-settings-search-results').locator('[data-setting-result]');
+  const listed = page.getByTestId('app-settings-changed-list').locator('[data-setting-result]');
   await expect(listed).toHaveCount(2);
   await expect(listed.nth(0)).toHaveAttribute('data-setting-result', 'map-view');
   await expect(listed.nth(1)).toHaveAttribute('data-setting-result', 'hex-relief');
-  await listed.nth(0).click();
+  await page.getByTestId('app-settings-changed-open-map-view').click();
   await page.getByRole('button', { name: 'Reset Map view to its default' }).click();
   await expect(page.getByTestId('app-settings-map-view-flat')).toHaveAttribute('aria-checked', 'true');
   await closeSheet(page);
@@ -90,7 +90,7 @@ test('a Workshop read switched in settings stops on the Workshop, and the Worksh
 
   await trigger(page).click();
   await page.getByTestId('app-settings-changed-only').click();
-  const listed = page.getByTestId('app-settings-search-results').locator('[data-setting-result]');
+  const listed = page.getByTestId('app-settings-changed-list').locator('[data-setting-result]');
   await expect(listed).toHaveCount(2);
   await expect(listed.nth(0)).toHaveAttribute('data-setting-result', 'workshop-read-pulse');
   await expect(listed.nth(1)).toHaveAttribute('data-setting-result', 'workshop-read-load');

@@ -105,15 +105,11 @@ test("no map utility tile is left visible under an open panel", async ({ page })
   const withCard = await tiles();
   expect(withCard.filter((t) => t.covered), JSON.stringify(withCard)).toEqual([]);
 
-  // Beside an open dock the card moves left with the tiles, so it still stands on them.
-  const capability = await page.evaluate(() => {
-    const m = (window as unknown as { __atlasMap: { nodes: () => Array<{ kind: string; hidden: boolean; alpha: number; x: number; y: number }> } }).__atlasMap;
-    const c = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
-    const node = m.nodes().find((n) => !n.hidden && n.alpha > 0.5 && n.kind === "capability" && n.x > 420 && n.x < c.width - 420 && n.y > 120 && n.y < c.height - 120)!;
-    return { x: c.left + node.x, y: c.top + node.y };
-  });
-  await page.mouse.click(capability.x, capability.y);
-  await page.getByTestId("map-detail-panel-action-ask-agent").click();
+  // Beside an open dock the card moves left with the tiles, so it still stands on them. The dock
+  // opens from the map's own Agent control: a focused concept's lines are Flat's, which picks no line.
+  await page.getByTestId("map-edge-panel-close").click();
+  await expect(page.getByTestId("map-edge-panel")).toHaveCount(0);
+  await page.getByTestId("topology-vault-agent-toggle").click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
   await waitForMapStill(page);
   await openRelationCard();

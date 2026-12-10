@@ -13,6 +13,13 @@ const SURFACE_FRAMES = 30;
 
 async function routeSettled(page: import("@playwright/test").Page) {
   await page.waitForLoadState("networkidle");
+  /*
+   * Every `goto` is a launch. Until the folder has opened, the launch cover holds the app inert over
+   * the opening pane, whose only trigger is the busy folder chip: a trigger read then cannot take
+   * focus, and the arriving screen replaces it.
+   */
+  await expect(page.getByTestId("cold-start-cover")).toHaveCount(0);
+  await expect(page.getByTestId("vault-route-identity-pending")).toHaveCount(0);
   await waitForBoxStill(page.locator("body"));
 }
 

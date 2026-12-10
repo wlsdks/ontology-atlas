@@ -635,14 +635,18 @@ describe('FirstRunPage', () => {
     it('a folder that answers late stops being unreached on the stage once it answers', async () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
       mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
-      tauriFsMocks.tauriVaultPathExists.mockImplementation(async (path: string) => {
-        if (path.endsWith('/atlas')) await new Promise((resolve) => setTimeout(resolve, 700));
-        return true;
-      });
+      let answerAtlas: (exists: boolean) => void = () => undefined;
+      tauriFsMocks.tauriVaultPathExists.mockImplementation((path: string) =>
+        path.endsWith('/atlas') ? new Promise<boolean>((resolve) => { answerAtlas = resolve; }) : Promise.resolve(true),
+      );
       render(<FirstRunPage />);
-      await screen.findAllByTestId('recent-vault-row');
-      await waitFor(() => expect(screen.getAllByTestId('recent-vault-row').map((row) => row.getAttribute('data-reachability'))).not.toContain('unknown'), { timeout: 3000 });
-      expect(screen.getByTestId('door-stage')).not.toHaveAttribute('data-stage-state', 'unreached');
+      // The list draws at its first-answer deadline with this folder still unanswered.
+      await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached'));
+
+      answerAtlas(true);
+      // The stage hears from the row a render after the row knows, so it is the stage that is awaited.
+      await waitFor(() => expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'placeholder'));
+      expect(screen.getAllByTestId('recent-vault-row').map((row) => row.getAttribute('data-reachability'))).not.toContain('unknown');
     });
 
     it('a folder whose map holds no concepts says so, with no last map dated', async () => {
