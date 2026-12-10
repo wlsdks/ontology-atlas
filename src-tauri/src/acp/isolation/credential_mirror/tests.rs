@@ -1,4 +1,5 @@
 use super::*;
+use crate::terminal_profiles::{MAX_TERMINAL_PROFILES, TERMINAL_PROFILE_ROOT};
 
 #[test]
 fn claude_keychain_service_matches_the_two_measured_items() {
@@ -60,7 +61,7 @@ fn profile_reads_stop_at_the_bound() {
         std::fs::create_dir_all(root.join(format!("p{index:02}")).join("home")).expect("profile");
     }
     assert_eq!(
-        terminal_profile_config_dirs(&home).len(),
+        terminal_profile_homes(&home).len(),
         MAX_TERMINAL_PROFILES
     );
     let _ = std::fs::remove_dir_all(&home);

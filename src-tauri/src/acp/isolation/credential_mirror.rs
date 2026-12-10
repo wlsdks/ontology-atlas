@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 #[cfg(target_os = "macos")]
 use crate::acp::bounded_command::{bounded_output, bounded_success, KEYCHAIN_PROBE_TIMEOUT};
+#[cfg(any(target_os = "macos", test))]
+use crate::terminal_profiles::terminal_profile_homes;
 
 /// `Claude Code-credentials-<first 8 hex of sha256(config dir)>`; tests pin two measured values.
 #[cfg(any(target_os = "macos", test))]
@@ -23,36 +25,6 @@ pub(super) fn claude_credentials_service(config_dir: &Path) -> String {
 #[cfg(any(target_os = "macos", test))]
 const DEFAULT_CLAUDE_CREDENTIALS_SERVICE: &str = "Claude Code-credentials";
 
-/// Where a terminal manager keeps one Claude config folder per profile, each with its own login;
-/// a terminal it opens sets `CLAUDE_CONFIG_DIR` to `<profile>/home`, which the app never sees.
-#[cfg(any(target_os = "macos", test))]
-const TERMINAL_PROFILE_ROOT: &[&str] =
-    &["Library", "Application Support", "orca", "claude-profiles"];
-
-/// Bounds the keychain reads one session start may make.
-#[cfg(any(target_os = "macos", test))]
-const MAX_TERMINAL_PROFILES: usize = 16;
-
-/// `<root>/<profile>/home` folders that exist, sorted so the reads are stable; links are not followed.
-#[cfg(any(target_os = "macos", test))]
-fn terminal_profile_config_dirs(home: &Path) -> Vec<std::path::PathBuf> {
-    let root = TERMINAL_PROFILE_ROOT
-        .iter()
-        .fold(home.to_path_buf(), |path, part| path.join(part));
-    let Ok(entries) = std::fs::read_dir(&root) else {
-        return Vec::new();
-    };
-    let mut dirs: Vec<std::path::PathBuf> = entries
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .map(|entry| entry.path().join("home"))
-        .filter(|dir| std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
-        .collect();
-    dirs.sort();
-    dirs.truncate(MAX_TERMINAL_PROFILES);
-    dirs
-}
-
 /// Each keychain item a terminal's Claude could sign in with, beside the `.claude.json` that
 /// names its account. Not a precedence list; `choose_terminal_credential` decides.
 #[cfg(any(target_os = "macos", test))]
@@ -68,7 +40,7 @@ fn terminal_login_services(home: &Path) -> Vec<(String, std::path::PathBuf)> {
             home_document,
         ),
     ];
-    services.extend(terminal_profile_config_dirs(home).into_iter().map(|dir| {
+    services.extend(terminal_profile_homes(home).into_iter().map(|dir| {
         let document = dir.join(".claude.json");
         (claude_credentials_service(&dir), document)
     }));

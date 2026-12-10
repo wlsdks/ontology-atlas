@@ -4,11 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
-/// Where a terminal manager keeps one Claude config folder per profile; a terminal it opens sets
-/// `CLAUDE_CONFIG_DIR` to `<profile>/home`, which the app never sees.
-const TERMINAL_PROFILE_ROOT: &[&str] =
-    &["Library", "Application Support", "orca", "claude-profiles"];
-const MAX_TERMINAL_PROFILES: usize = 16;
+use crate::terminal_profiles::terminal_profile_homes;
+
 /// Claude Code cuts a longer folder name and adds a hash of the whole.
 const FOLDER_NAME_MAX: usize = 200;
 /// Entries of `projects/` looked at for one cut name.
@@ -29,25 +26,6 @@ pub(crate) fn config_homes() -> Vec<PathBuf> {
     homes.extend(terminal_profile_homes(&home));
     let mut seen = std::collections::HashSet::new();
     homes.retain(|path| seen.insert(path.clone()));
-    homes
-}
-
-/// `<root>/<profile>/home` folders that exist, sorted; links are not followed.
-fn terminal_profile_homes(home: &Path) -> Vec<PathBuf> {
-    let root = TERMINAL_PROFILE_ROOT
-        .iter()
-        .fold(home.to_path_buf(), |path, part| path.join(part));
-    let Ok(entries) = std::fs::read_dir(&root) else {
-        return vec![];
-    };
-    let mut homes: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .map(|entry| entry.path().join("home"))
-        .filter(|dir| is_real_folder(dir))
-        .collect();
-    homes.sort();
-    homes.truncate(MAX_TERMINAL_PROFILES);
     homes
 }
 
