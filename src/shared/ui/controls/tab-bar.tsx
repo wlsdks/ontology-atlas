@@ -53,7 +53,8 @@ export function TabBar({
   orientation?: 'horizontal' | 'vertical';
   /**
    * `segmented` seats the tabs in a recessed well under one sliding raised thumb, for a page
-   * header that holds a few sibling views. Horizontal only.
+   * header that holds a few sibling views. Horizontal only. The well is `--control-h-md` tall
+   * (thumb, 3px inset, hairline), so it keeps clear air above and below in the 44px title bar.
    */
   variant?: 'underline' | 'segmented';
   /**
@@ -281,7 +282,7 @@ export function TabBar({
              */
             className={
               segmented
-                ? "relative inline-flex min-h-[var(--control-h-sm)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip bg-transparent px-3.5 font-[var(--font-weight-emphasis)] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
+                ? "relative inline-flex min-h-[calc(var(--control-h-md)-8px)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip bg-transparent px-3.5 font-[var(--font-weight-emphasis)] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
                   (selfPainted
                     ? "bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]"
                     : active
