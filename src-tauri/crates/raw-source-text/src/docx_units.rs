@@ -36,7 +36,8 @@ fn is_heading_style(style: &str) -> bool {
         )
 }
 
-/// Every `<w:p>` of the document in order, with its text and style; tabs and line breaks read as
+/// Every `<w:p>` of the document with text, in order, with its text and style (an empty one is
+/// dropped as it closes, so a document of empty paragraphs holds none); tabs and line breaks read as
 /// spaces, so words do not fuse. A paragraph ends at the first `</w:p>` after it, so a text box's
 /// paragraph inside it is read as part of it and the rest of it after the box is not read.
 fn read_paragraphs(document_xml: &str) -> (Vec<OpenParagraph>, Option<ReadStop>) {
@@ -47,7 +48,12 @@ fn read_paragraphs(document_xml: &str) -> (Vec<OpenParagraph>, Option<ReadStop>)
             Node::Open(tag) if tag.name.is(Word, "p") => {
                 open.get_or_insert_with(OpenParagraph::default);
             }
-            Node::Close(name) if name.is(Word, "p") => paragraphs.extend(open.take()),
+            Node::Close(name) if name.is(Word, "p") => {
+                paragraphs.extend(
+                    open.take()
+                        .filter(|paragraph| !trim(&paragraph.text).is_empty()),
+                );
+            }
             Node::Open(tag) | Node::Empty(tag) => {
                 if let Some(paragraph) = open.as_mut() {
                     if tag.name.is(Word, "tab") || tag.name.is(Word, "br") {
@@ -190,6 +196,22 @@ mod tests {
             format!("<w:pPr><w:pStyle w:val=\"{style}\"/></w:pPr>")
         });
         format!("<w:p>{style}<w:r><w:t>{text}</w:t></w:r></w:p>")
+    }
+
+    #[test]
+    fn a_paragraph_of_only_whitespace_is_not_kept() {
+        let xml = [
+            "<w:p><w:r><w:t> \u{3000}</w:t><w:tab/></w:r></w:p>",
+            &paragraph(None, "kept"),
+            "<w:p/><w:p></w:p>",
+        ]
+        .concat();
+        let (read, stop) = read_paragraphs(&xml);
+        let texts: Vec<&str> = read
+            .iter()
+            .map(|paragraph| paragraph.text.as_str())
+            .collect();
+        assert_eq!((texts, stop), (vec!["kept"], None));
     }
 
     #[test]
