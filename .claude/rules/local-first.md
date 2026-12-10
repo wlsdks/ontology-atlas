@@ -11,7 +11,7 @@
    enter the map, tree and editing at once. The website opens none.
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology.
    Only the user's files hold it; beside them Atlas keeps what it can rebuild or
-   ask for again (vault handle, preferences, the app's index); the agent undo
+   ask for again (folder grants, preferences, the app's index); the agent undo
    store: a turn's files, copied as it starts only to put them back, in the
    app's data folder on this computer, pruned to the last conversations, never
    read as the ontology, deleted with the folder's state when it leaves the
