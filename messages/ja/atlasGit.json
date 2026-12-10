@@ -200,6 +200,8 @@
     "firstSendWhy": "このブランチを初めて送る",
     "pullWhy": "ここに取り込む · このフォルダの外も変わりえます",
     "pullScope": "リポジトリ全体",
+    "pushOutside": "このフォルダー外のコミット {count}",
+    "pushOutsideMaybe": "このフォルダー外のコミットを含む場合あり",
     "noBranch": "Pushするブランチなし",
     "noTarget": "Push先なし",
     "check": "もう一度確認",

@@ -17,6 +17,7 @@ import { humanizeStepSubject, stripConventionalPrefix } from "../lib/step-title"
 import type { Translator } from "../lib/translator";
 import type { ConceptEgo } from "../model/build-concept-ego";
 import type { StateShape } from "@/shared/ui/marks/state-mark";
+import { readCommitScope } from "../model/commit-scope";
 import { buildTimeline, type CommitSplit } from "../model/timeline-model";
 import { buildTrackModel, type StationId } from "../model/track-model";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
@@ -170,8 +171,11 @@ export function GitWorkbench(props: GitWorkbenchProps) {
    */
   const split: CommitSplit =
     tracking && ahead !== null ? "tracking" : remoteState === "no-remote" ? "local" : "unknown";
-  const unpushedCount =
-    split === "tracking" ? Math.min(ahead ?? 0, history.length) : split === "local" ? history.length : 0;
+  const aheadHashes = status?.aheadHashes;
+  const scope = useMemo(
+    () => readCommitScope({ split, ahead, aheadHashes, commits: history, hasMore: historyHasMore }),
+    [split, ahead, aheadHashes, history, historyHasMore],
+  );
   const operation = status?.operation ?? null;
   // A write already running holds the document writes too: one write at a time.
   const writeBusy = props.restoreBusy || remoteBusy !== null || snapshotting;
@@ -225,13 +229,13 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         pendingCount: allDocuments.length,
         confirming,
         commits: history,
-        unpushedCount,
+        stretches: scope.stretches,
         split,
         hasMore: historyHasMore,
         referenceMs: historyNowMs,
         locale,
       }),
-    [tracking, behind, allDocuments.length, confirming, history, unpushedCount, split, historyHasMore, historyNowMs, locale],
+    [tracking, behind, allDocuments.length, confirming, history, scope, split, historyHasMore, historyNowMs, locale],
   );
 
   const pendingConcepts = useMemo<StationConcept[]>(
@@ -250,9 +254,9 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   const unpushedConcepts = useMemo<StationConcept[]>(() => {
     const seen = new Set<string>();
     const out: StationConcept[] = [];
-    for (const commit of history.slice(0, unpushedCount)) {
+    for (const commit of history) {
       // A merge brings in commits made elsewhere; its concepts are not work done here.
-      if (commit.isMerge) continue;
+      if (commit.isMerge || !scope.unpushed.has(commit.hash)) continue;
       const at = Date.parse(commit.isoTime);
       for (const concept of concepts.get(commit.hash) ?? []) {
         if (seen.has(concept.id)) continue;
@@ -261,23 +265,45 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       }
     }
     return out;
-  }, [history, unpushedCount, concepts, historyNowMs, staleIds]);
+  }, [history, scope, concepts, historyNowMs, staleIds]);
 
-  const unpushedIndex = selection.kind === "commit" ? history.findIndex((commit) => commit.hash === selection.hash) : -1;
   const currentStation: StationId | null =
     selection.kind === "pending"
       ? hasChangesStation(changeCount)
       : selection.kind === "remote"
         ? "remote"
-        : unpushedIndex >= 0 && unpushedIndex < unpushedCount
+        : scope.unpushed.has(selection.hash)
           ? "unpushed"
           : null;
 
+  /** The stations whose section the timeline draws now: a station controls only those. */
+  const drawnSections = useMemo(() => {
+    const drawn = new Set<StationId>();
+    for (const item of items) {
+      if (item.type === "section" && (item.section === "pending" || item.section === "unpushed" || item.section === "remote")) {
+        drawn.add(item.section);
+      }
+    }
+    return drawn;
+  }, [items]);
+
   const timelineRef = useRef<HTMLDivElement | null>(null);
-  const focusStation = (station: StationId) => {
+  /** A station's press selects the first row of its stretch, so the detail beside it follows. */
+  const selectStation = (station: StationId) => {
+    if (station === "remote" && drawnSections.has("remote")) setSelection({ kind: "remote" });
+    if (station === "pending" && pendingRows.length > 0) {
+      setSelection({ kind: "pending" });
+      setSelectedPath(pendingRows[0].path);
+    }
+    if (station === "unpushed") {
+      const first = items.find((item) => item.type === "commit-row" && item.stretch === "unpushed");
+      const commit = first?.type === "commit-row" ? history[first.index] : undefined;
+      if (commit) setSelection({ kind: "commit", hash: commit.hash });
+    }
     const row = timelineRef.current?.querySelector<HTMLElement>(`[data-section-first="${station}"]`);
     if (row) {
-      row.focus();
+      row.focus({ preventScroll: true });
+      row.scrollIntoView?.({ block: "nearest" });
       return;
     }
     timelineRef.current?.querySelector<HTMLElement>(`[data-section="${station}"]`)?.scrollIntoView?.({ block: "nearest" });
@@ -291,11 +317,12 @@ export function GitWorkbench(props: GitWorkbenchProps) {
 
   const settledHash = snapshotResult?.commitHash ?? null;
   const showRemoteSetup = props.remoteOpen && remoteState === "no-remote";
-  const unpushedHashes = useMemo(() => new Set(history.slice(0, unpushedCount).map((commit) => commit.hash)), [history, unpushedCount]);
   const markOf = useCallback(
-    (hash: string): StateShape =>
-      unpushedHashes.has(hash) ? "half" : split === "tracking" ? "check" : split === "local" ? "half" : "dot",
-    [unpushedHashes, split],
+    (hash: string): StateShape => {
+      const stretch = scope.stretchOf(hash);
+      return stretch === "unpushed" ? "half" : stretch === "shared" ? "check" : "dot";
+    },
+    [scope],
   );
 
   /*
@@ -343,6 +370,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   );
 
   const repoRoot = status?.repoRoot ?? null;
+  const inSubfolder = Boolean(repoRoot && vaultPath && vaultPath !== repoRoot);
   const folderLabel = `${repoRoot && vaultPath && vaultPath.startsWith(repoRoot) && vaultPath !== repoRoot ? vaultPath.slice(repoRoot.length).replace(/^[\\/]/, "") : folderNameOf(vaultPath)}/`;
 
   return (
@@ -373,11 +401,21 @@ export function GitWorkbench(props: GitWorkbenchProps) {
           if (kind === "pull") setSelection({ kind: "remote" });
           props.onRemoteAction(kind);
         }}
-        onStation={focusStation}
+        onStation={selectStation}
+        drawnSections={drawnSections}
+        pushOutside={
+          ahead && ahead > 0
+            ? scope.idsMissing
+              ? inSubfolder
+                ? "maybe"
+                : null
+              : scope.outsideFolder
+            : null
+        }
         remoteOpen={props.remoteOpen}
         setRemoteOpen={props.setRemoteOpen}
         checkedAgo={props.checkedAgo}
-        outsideFolder={Boolean(repoRoot && vaultPath && vaultPath !== repoRoot)}
+        outsideFolder={inSubfolder}
         results={
           <>
             <RemoteResultLine notice={props.remoteActionNotice} error={props.remoteActionError} />
@@ -506,7 +544,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               pulling={remoteBusy === "pull"}
               checkedAgo={props.checkedAgo}
               folderLabel={folderLabel}
-              outsideFolder={Boolean(repoRoot && vaultPath && vaultPath !== repoRoot)}
+              outsideFolder={inSubfolder}
               documents={allDocuments.map((document) => ({ path: document.entry.path, label: document.label, kind: document.kind }))}
               pendingCount={changeCount}
               ahead={ahead ?? 0}
@@ -536,9 +574,9 @@ export function GitWorkbench(props: GitWorkbenchProps) {
                   stepTitleOf={stepTitleOf}
                   markOf={markOf}
                   stretchTag={
-                    unpushedHashes.has(picked.hash)
+                    scope.stretchOf(picked.hash) === "unpushed"
                       ? { shape: "half", label: t("track.unpushedState") }
-                      : tracking
+                      : scope.stretchOf(picked.hash) === "shared" && tracking
                         ? { shape: "check", label: t("track.section.shared", { upstream: upstream ?? "" }) }
                         : null
                   }

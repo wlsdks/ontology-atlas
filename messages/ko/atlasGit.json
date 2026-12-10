@@ -200,6 +200,8 @@
     "firstSendWhy": "이 브랜치를 처음 보내기",
     "pullWhy": "이 컴퓨터로 받기 · 이 폴더 밖도 바뀔 수 있음",
     "pullScope": "저장소 전체",
+    "pushOutside": "이 폴더 밖 커밋 {count}",
+    "pushOutsideMaybe": "이 폴더 밖 커밋이 섞였을 수 있음",
     "noBranch": "Push할 브랜치 없음",
     "noTarget": "Push할 곳 없음",
     "check": "다시 확인",

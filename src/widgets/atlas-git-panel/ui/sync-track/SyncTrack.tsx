@@ -16,6 +16,9 @@ const LEGEND_INDENT = "lg:pl-[150px] xl:pl-[196px]";
 const LANE =
   "relative flex h-[var(--git-lane-h)] min-w-0 items-center before:pointer-events-none before:absolute before:inset-x-0 before:top-1/2 before:border-t before:content-['']";
 const LANE_GAP = "min-w-2 flex-[1_1_12px]";
+/** A scope note inside a lane button's label: what the count beside it covers. */
+const SCOPE_CHIP =
+  "ml-1 inline-flex items-center gap-1 text-label leading-label font-normal text-[color:var(--color-text-tertiary)]";
 
 /** Ids of the timeline sections a station's press moves focus to. */
 export const timelineSectionId = (station: StationId) => `atlas-git-timeline-${station}`;
@@ -51,6 +54,8 @@ export function SyncTrack({
   onCommit,
   onRemoteAction,
   onStation,
+  drawnSections,
+  pushOutside,
   remoteOpen,
   setRemoteOpen,
   checkedAgo,
@@ -76,6 +81,13 @@ export function SyncTrack({
   onCommit: () => void;
   onRemoteAction: (kind: RemoteAction) => void;
   onStation: (station: StationId) => void;
+  /** The stations whose section the timeline draws: each controls its section only then. */
+  drawnSections: ReadonlySet<StationId>;
+  /**
+   * Commits only here that the folder's list leaves out, beside the repository-wide Push count;
+   * `"maybe"` when an older bridge cannot say which, `null` when there are none or it is unknown.
+   */
+  pushOutside: number | "maybe" | null;
   remoteOpen: boolean;
   setRemoteOpen: (open: boolean) => void;
   checkedAgo: string | null;
@@ -101,6 +113,12 @@ export function SyncTrack({
       : ahead && ahead > 0
         ? `${t("remotePush")} ${ahead}`
         : t("remotePush");
+  const pushOutsideText =
+    pushOutside === "maybe"
+      ? t("track.pushOutsideMaybe")
+      : pushOutside && pushOutside > 0
+        ? t("track.pushOutside", { count: pushOutside })
+        : null;
   const pushLabel = push?.busy ? t("track.pushing") : pushIdle;
   const pullCount = behind && behind > 0 ? behind : null;
   const pullIdle = pullCount ? `${t("track.pullLabel")} ${pullCount}` : t("track.pullLabel");
@@ -154,7 +172,7 @@ export function SyncTrack({
               concepts={pendingConcepts}
               conceptSlots={3}
               current={currentStation === "pending"}
-              controls={timelineSectionId("pending")}
+              controls={drawnSections.has("pending") ? timelineSectionId("pending") : undefined}
               onPress={() => onStation("pending")}
             />
             <span className={LANE_GAP} />
@@ -183,7 +201,7 @@ export function SyncTrack({
               concepts={unpushedConcepts}
               conceptSlots={2}
               current={currentStation === "unpushed"}
-              controls={timelineSectionId("unpushed")}
+              controls={drawnSections.has("unpushed") ? timelineSectionId("unpushed") : undefined}
               onPress={() => onStation("unpushed")}
             />
             <span className={cn(LANE_GAP, "relative self-stretch")}>
@@ -193,8 +211,25 @@ export function SyncTrack({
               <TrackAction
                 testId="atlas-git-remote-push"
                 transition={push}
-                label={<SteadyLabel idle={pushIdle} busy={t("track.pushing")} isBusy={push.busy} />}
-                labelText={pushLabel}
+                label={
+                  <SteadyLabel
+                    isBusy={push.busy}
+                    busy={t("track.pushing")}
+                    idle={
+                      <>
+                        {pushIdle}
+                        {pushOutsideText ? (
+                          // The count is the repository's; the list beside it holds this folder's.
+                          <span data-testid="git-track-push-outside" className={SCOPE_CHIP}>
+                            <RepositoryGlyph />
+                            {pushOutsideText}
+                          </span>
+                        ) : null}
+                      </>
+                    }
+                  />
+                }
+                labelText={push.busy || !pushOutsideText ? pushLabel : `${pushLabel} · ${pushOutsideText}`}
                 caption={pushCaption}
                 orderText={orderText(push)}
                 inactiveText={inactiveText(push)}
@@ -243,10 +278,7 @@ export function SyncTrack({
                       <>
                         {pullIdle}
                         {/* Pull's reach is always shown, whatever the count: it changes the whole repository. */}
-                        <span
-                          data-testid="git-track-pull-scope"
-                          className="ml-1 inline-flex items-center gap-1 text-label leading-label font-normal text-[color:var(--color-text-tertiary)]"
-                        >
+                        <span data-testid="git-track-pull-scope" className={SCOPE_CHIP}>
                           <RepositoryGlyph />
                           {t("track.pullScope")}
                         </span>
@@ -278,7 +310,7 @@ export function SyncTrack({
                 concepts={[]}
                 conceptSlots={0}
                 current={currentStation === "remote"}
-                controls={timelineSectionId("remote")}
+                controls={drawnSections.has("remote") ? timelineSectionId("remote") : undefined}
                 onPress={() => onStation("remote")}
               />
               <span className="w-[18px] flex-none" />

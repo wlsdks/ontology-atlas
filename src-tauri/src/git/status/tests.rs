@@ -75,3 +75,41 @@ fn status_names_a_merge_git_stopped_in_the_middle_of() {
     scratch.git(&["merge", "--abort"]);
     assert_eq!(git_status(scratch.vault()).unwrap().operation, None);
 }
+
+#[test]
+fn status_names_each_commit_on_one_side_only_and_none_without_an_upstream() {
+    let scratch = Scratch::new("status-range-hashes");
+    let status = git_status(scratch.vault()).unwrap();
+    assert!(status.ahead_hashes.is_none() && status.behind_hashes.is_none());
+    let json = serde_json::to_value(&status).unwrap();
+    assert!(
+        json.get("aheadHashes").is_none(),
+        "absent, not null, without an upstream"
+    );
+
+    scratch.add_origin();
+    scratch.commit("two.md", "two");
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    let pushed = scratch.git(&["rev-parse", "HEAD"]);
+    // The pushed tip leaves this branch: the upstream holds one commit this computer lacks.
+    scratch.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    scratch.commit("three.md", "three");
+    scratch.commit("four.md", "four");
+    let newest = scratch.git(&["rev-parse", "HEAD"]);
+    let older = scratch.git(&["rev-parse", "HEAD~1"]);
+
+    let status = git_status(scratch.vault()).unwrap();
+    assert_eq!((status.ahead, status.behind), (Some(2), Some(1)));
+    assert_eq!(status.ahead_hashes, Some(vec![newest.clone(), older]));
+    assert_eq!(status.behind_hashes, Some(vec![pushed]));
+    let json = serde_json::to_value(&status).unwrap();
+    assert_eq!(json["aheadHashes"][0], newest.as_str());
+
+    // Past the cap the ids stop at the newest ones while the count stays exact.
+    let root = std::path::Path::new(&scratch.work);
+    assert_eq!(
+        range_hashes_capped(root, "@{upstream}..HEAD", 1),
+        Some(vec![newest])
+    );
+    assert_eq!(status.ahead, Some(2));
+}

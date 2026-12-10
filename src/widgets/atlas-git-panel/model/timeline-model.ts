@@ -4,11 +4,11 @@ import { dayBucket, type DayBucket } from "../lib/day-bucket";
  * The timeline's order: one list of sections, the stretch each row belongs to, and the spine's
  * stroke through it. The order is fixed so where a row sits says where its work lives: only on
  * the remote, not committed, committed but only here, then shared with the upstream. Where the
- * split is not known (a remote but no upstream, or counts git could not read) the commits are one
- * neutral stretch that claims neither.
+ * split is not known (a remote but no upstream, counts or ids git could not read) the commits are
+ * one neutral stretch that claims neither.
  *
- * Complexity: O(p + n) for p changed files and n commits read, one pass each; day labels compare
- * each commit's bucket with the one before it, so no grouping map is built.
+ * Complexity: O(p + n) for p changed files and n commits read, a constant number of passes; day
+ * labels compare each commit's bucket with the one before it, so no grouping map is built.
  */
 
 /**
@@ -49,13 +49,13 @@ export interface TimelineInput {
   /** Commits read, newest first. */
   commits: readonly { isoTime: string }[];
   /**
-   * How many of the newest commits are only on this computer. With an upstream it is `ahead`;
-   * without a remote, every commit read. Ignored when the split is unknown.
+   * Each commit's stretch, in the order of `commits` (`readCommitScope`): decided by the commit's
+   * identity, never by its position, since the list holds only the folder's commits.
    */
-  unpushedCount: number;
-  /** Only `tracking` has a shared stretch; the other two group their commits by day. */
+  stretches: readonly CommitStretch[];
+  /** Only `tracking` draws the remote section; only commits only here under it skip day labels. */
   split: CommitSplit;
-  /** Older commits exist below the last one read: the last stretch's spine continues. */
+  /** Older commits exist below the last one read: the stretch holding the last row continues. */
   hasMore: boolean;
   referenceMs: number;
   locale: string;
@@ -71,11 +71,23 @@ export function buildTimeline(input: TimelineInput): TimelineItem[] {
     items.push({ type: "remote-row", behind, spine: "remote", first: true, last: true });
   }
 
-  const unpushed =
-    input.split === "unknown" ? 0 : Math.max(0, Math.min(input.unpushedCount, input.commits.length));
+  const unpushed = rowsOf(input, "unpushed");
+  const neutral = rowsOf(input, "commits");
+  const shared = rowsOf(input, "shared");
+  const lastRow = input.commits.length - 1;
+  const continuesBelow = (rows: readonly number[]) => input.hasMore && rows.at(-1) === lastRow;
+  const runEnds = (spine: Spine, rows: readonly number[]) => {
+    let position = 0;
+    const open = continuesBelow(rows);
+    return (): SpineEnds => {
+      const at = position++;
+      return { spine, first: at === 0, last: at === rows.length - 1 && !open };
+    };
+  };
+
   // Changed rows and commits only here are one local run: the spine runs through both.
-  const localRows = input.pendingCount + unpushed;
-  const localContinues = !tracking && input.hasMore && unpushed === input.commits.length;
+  const localRows = input.pendingCount + unpushed.length;
+  const localContinues = continuesBelow(unpushed);
   let localIndex = 0;
   const localEnds = (): SpineEnds => {
     const position = localIndex++;
@@ -94,56 +106,52 @@ export function buildTimeline(input: TimelineInput): TimelineItem[] {
     if (input.confirming) items.push({ type: "composer" });
   }
 
-  if (unpushed > 0) {
-    items.push({ type: "section", section: "unpushed", count: unpushed });
-    pushCommits(items, input, 0, unpushed, "unpushed", !tracking, localEnds);
+  if (unpushed.length > 0) {
+    items.push({ type: "section", section: "unpushed", count: unpushed.length });
+    pushCommits(items, input, unpushed, "unpushed", !tracking, localEnds);
   }
 
   if (input.pendingCount === 0) items.push({ type: "section", section: "clean", count: null });
 
-  if (input.split === "unknown" && input.commits.length > 0) {
-    let index = 0;
-    const rows = input.commits.length;
-    const neutralEnds = (): SpineEnds => {
-      const position = index++;
-      return { spine: "neutral", first: position === 0, last: position === rows - 1 && !input.hasMore };
-    };
+  if (neutral.length > 0) {
     items.push({ type: "section", section: "commits", count: null });
-    pushCommits(items, input, 0, rows, "commits", true, neutralEnds);
+    pushCommits(items, input, neutral, "commits", true, runEnds("neutral", neutral));
   }
 
-  if (tracking && input.commits.length > unpushed) {
-    const sharedRows = input.commits.length - unpushed;
-    let sharedIndex = 0;
-    const sharedEnds = (): SpineEnds => {
-      const position = sharedIndex++;
-      return { spine: "shared", first: position === 0, last: position === sharedRows - 1 && !input.hasMore };
-    };
+  if (shared.length > 0) {
     items.push({ type: "section", section: "shared", count: null });
-    pushCommits(items, input, unpushed, input.commits.length, "shared", true, sharedEnds);
+    pushCommits(items, input, shared, "shared", true, runEnds("shared", shared));
   }
   return items;
+}
+
+/** The indexes of the commits in one stretch, in list order. O(n). */
+function rowsOf(input: TimelineInput, stretch: CommitStretch): number[] {
+  const rows: number[] = [];
+  for (let index = 0; index < input.commits.length; index += 1) {
+    if ((input.stretches[index] ?? "commits") === stretch) rows.push(index);
+  }
+  return rows;
 }
 
 function pushCommits(
   items: TimelineItem[],
   input: TimelineInput,
-  from: number,
-  to: number,
+  rows: readonly number[],
   stretch: CommitStretch,
   byDay: boolean,
   ends: () => SpineEnds,
 ) {
   let lastKey: string | null = null;
-  for (let index = from; index < to; index += 1) {
+  rows.forEach((index, position) => {
     if (byDay) {
       const bucket = dayBucket(input.commits[index].isoTime, input.referenceMs, input.locale, input.timeZone);
       if (bucket && bucket.key !== lastKey) {
         const spine: Spine = stretch === "shared" ? "shared" : stretch === "commits" ? "neutral" : "local";
-        items.push({ type: "day", bucket, spine, continues: index !== from });
+        items.push({ type: "day", bucket, spine, continues: position !== 0 });
         lastKey = bucket.key;
       }
     }
     items.push({ type: "commit-row", index, stretch, ...ends() });
-  }
+  });
 }

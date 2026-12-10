@@ -58,6 +58,14 @@ export interface GitStatusResult {
   /** `[ahead, behind]` as of the last fetch; both `null` with no upstream. */
   ahead: number | null;
   behind: number | null;
+  /**
+   * The full ids `ahead` counts (`@{u}..HEAD`), newest first and repository-wide, at most 200
+   * while `ahead` stays exact. Absent without an upstream, when git could not list them, or from
+   * an older bridge: then nothing says which listed commit is pushed.
+   */
+  aheadHashes?: string[];
+  /** The full ids `behind` counts (`HEAD..@{u}`), with the same bound and absence. */
+  behindHashes?: string[];
   /** Already-staged paths outside the vault; the snapshot leaves them alone (informational). */
   stagedOutsideVault: string[];
   /**
