@@ -36,6 +36,7 @@ const isScriptLint = (command) => command.startsWith('pnpm exec eslint --max-war
 
 const SECURITY_COMMAND = SECURITY_RULES[0].command;
 const TEST_HYGIENE_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/test-title-language.contract.test.ts';
+const LOAD_SAFETY_COMMAND = 'pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts';
 const IME_ENTER_GUARD_COMMAND = 'pnpm exec vitest run tests/contract/controls/ime-enter-guard.contract.test.ts';
 const TOKEN_GATES_COMMAND =
   'pnpm exec vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts tests/contract/design-tokens/design-doc-token-integrity.contract.test.ts tests/contract/design-tokens/quaternary-ink-surface.contract.test.ts';
@@ -53,6 +54,7 @@ function domainCommands(result) {
       command !== DEAD_CODE_COMMAND &&
       command !== SECURITY_COMMAND &&
       command !== TEST_HYGIENE_COMMAND &&
+      command !== LOAD_SAFETY_COMMAND &&
       command !== IME_ENTER_GUARD_COMMAND &&
       !isScriptLint(command),
   );
@@ -230,6 +232,13 @@ describe('focused check suggestions', () => {
     }
     for (const path of ['src/shared/lib/cn.ts', 'scripts/desktop/desktop-smoke.mjs', 'tests/e2e/settle.ts', 'app/globals.css']) {
       assert.ok(!commandNames(suggestFocusedChecks([path])).includes(TEST_HYGIENE_COMMAND), path);
+    }
+    // The load-safety gate reads the Vitest sources the unit suite runs, not browser specs or node:test files.
+    const vitestSources = tests.slice(0, 2).concat('tests/contract/ci-gates/test-title-language.contract.test.ts');
+    assert.equal(commandNames(suggestFocusedChecks(vitestSources)).filter((command) => command === LOAD_SAFETY_COMMAND).length, 1);
+    for (const path of vitestSources) assert.ok(commandNames(suggestFocusedChecks([path])).includes(LOAD_SAFETY_COMMAND), path);
+    for (const path of ['tests/e2e/app-shell/rail-destinations.spec.ts', 'scripts/desktop/desktop-smoke.test.mjs', 'src/shared/lib/cn.ts']) {
+      assert.ok(!commandNames(suggestFocusedChecks([path])).includes(LOAD_SAFETY_COMMAND), path);
     }
   });
 

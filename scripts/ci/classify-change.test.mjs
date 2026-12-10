@@ -94,6 +94,7 @@ test('app tests run affected Vitest and the test-source ratchets without waking 
   assert.equal(plan.lanes.unit.contract, 'focused');
   assert.deepEqual(plan.lanes.unit.contractFiles, [...new Set([
     'tests/contract/ci-gates/test-title-language.contract.test.ts',
+    'tests/contract/ci-gates/unit-test-load-safety.contract.test.ts',
     ...coreContractFiles(),
     ...ratchetContractFiles(),
   ])].sort());

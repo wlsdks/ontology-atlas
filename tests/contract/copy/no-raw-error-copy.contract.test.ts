@@ -102,14 +102,21 @@ function walk(dir: string): string[] {
 
 const SOURCES = walk('src');
 
+/* R1 and R2 each read the whole tree; one parse per file serves both, and a probe's own text parses fresh. */
+const parsed = new Map<string, ts.SourceFile>();
+
 function parse(path: string, text: string): ts.SourceFile {
-  return ts.createSourceFile(
+  const known = parsed.get(path);
+  if (known?.text === text) return known;
+  const file = ts.createSourceFile(
     path,
     text,
     ts.ScriptTarget.Latest,
     true,
     path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
+  parsed.set(path, file);
+  return file;
 }
 
 /**
@@ -310,9 +317,9 @@ export function rawFailurePreferredOverCopy(path: string, text: string): Leak[] 
     if (
       preferred
       && fallback
+      && isCopy(fallback, file, names)
       && containsRawFailure(preferred)
       && !isCopy(preferred, file, names)
-      && isCopy(fallback, file, names)
       && !inDeveloperPosition(node, file, names)
       && !flowsOnlyToDeveloperPositions(node, file, names)
     ) {
