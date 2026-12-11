@@ -155,6 +155,8 @@ function createEmpty(holds: 'map' | 'wiki' | 'both', place: 'just-start' | 'crea
 
 describe('FirstRunPage', () => {
   beforeEach(() => {
+    /* Calls, not implementations: a case reads its own calls whatever case ran before it. */
+    vi.clearAllMocks();
     mocks.vault = makeVault();
     tauriFsMocks.ensureDefaultVaultParentDir.mockResolvedValue(
       '/Users/me/Documents/Ontology Atlas',
@@ -165,13 +167,10 @@ describe('FirstRunPage', () => {
       kind: 'directory' as const,
       name: rootPath.split('/').pop() ?? rootPath,
     }));
-    toastMocks.show.mockClear();
     tauriFsMocks.pickTauriVaultDirectory.mockResolvedValue(null);
     tauriFsMocks.tauriVaultPathExists.mockResolvedValue(true);
     tauriFsMocks.getTauriVaultRootPath.mockReturnValue(null);
     agentMocks.detectAcpRuntimes.mockResolvedValue([]);
-    agentMocks.requestAgentChat.mockClear();
-    agentMocks.queueAgentChatIntent.mockClear();
   });
 
   describe('starting from a code project', () => {
