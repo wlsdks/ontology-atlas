@@ -11,9 +11,10 @@ const query = (text: string) => {
 };
 
 describe('resolveAddressView', () => {
-  it('reads the two views, and the overview for an unknown or missing value', () => {
+  it('reads each view, and the overview for an unknown or missing value', () => {
     expect(resolveAddressView(query('view=overview'))).toBe('overview');
     expect(resolveAddressView(query('view=architecture'))).toBe('architecture');
+    expect(resolveAddressView(query('view=improve'))).toBe('improve');
     expect(resolveAddressView(query('view=not-a-view'))).toBe('overview');
     // A name every object inherits is not a retired view.
     expect(resolveAddressView(query('view=constructor'))).toBe('overview');
