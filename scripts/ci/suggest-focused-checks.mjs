@@ -6,8 +6,10 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isCommentOnlyChange, supportsCommentOnlyCheck } from '../lib/ci/comment-only-change.mjs';
-import { createPassStore, passStoreDirectory, stepInputs, stepKey } from '../lib/ci/check-passes.mjs';
-import { batchSteps, orderSteps } from '../lib/ci/check-steps.mjs';
+import {
+  createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
+} from '../lib/ci/check-passes.mjs';
+import { batchSteps, isGeneratorStep, orderSteps } from '../lib/ci/check-steps.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 
 import {
@@ -307,17 +309,25 @@ export function nodeTestFileOutcomes(text, cwd) {
   return { outcomes, unattributed };
 }
 
-/** Which members of an entry passed. A batch member passes only when its own files did. */
-function memberResults(entry, code, report) {
+/**
+ * Which members of an entry passed. A batch member passes only when its own files did, and none
+ * passes when the process failed: an unhandled error or a teardown failure reaches no file in
+ * Vitest's report, so a member marked `passed` there may still have caused it.
+ */
+export function memberResults(entry, code, report) {
   // Alone, a Vitest file no project includes fails with "No test files found"; in a batch it must too.
   if (code === 0 && entry.kind === 'vitest-run' && report) {
     return entry.members.map((member) => member.parsed.files.every((file) => report.outcomes.has(file)));
   }
-  if (code === 0) return entry.members.map(() => true);
-  if (entry.kind === 'single' || !report || report.unattributed) return entry.members.map(() => false);
-  const results = entry.members.map((member) => member.parsed.files.every((file) => report.outcomes.get(file) === true));
-  // Every file passed yet the process failed: the cause sits outside any one file.
-  return results.every(Boolean) ? results.map(() => false) : results;
+  return entry.members.map(() => code === 0);
+}
+
+/** The files a failed batch reports as failed, to name them; empty when the report cannot tell. */
+function reportedFailures(entry, report) {
+  if (entry.kind === 'single' || !report || report.unattributed) return [];
+  return entry.members
+    .filter((member) => member.parsed.files.some((file) => report.outcomes.get(file) === false))
+    .flatMap((member) => member.parsed.files.filter((file) => report.outcomes.get(file) === false));
 }
 
 function runEntry(entry, { cwd, spawn }) {
@@ -396,27 +406,14 @@ export function runFocusedChecks({
   if (store === undefined) store = spawn === spawnSync ? defaultStore({ cwd, spawn }) : null;
   const recentFailures = store ? store.recentFailures() : new Set();
   commands = orderSteps(commands, { recentFailures });
-  const tree = store ? tryContentTree({ cwd, spawn }) || null : null;
-  const keyOf = (command, inputs) => stepKey(command, inputs, { root: cwd, tree });
-  const planned = commands.map((row) => {
-    const inputs = store ? stepInputs(row.command, { root: cwd, scripts }) : { cache: false };
-    const key = keyOf(row.command, inputs);
-    return { ...row, inputs, key, found: key && !fresh ? store.find(key) : null };
-  });
-  const skipped = planned.filter((row) => row.found);
-  for (const row of skipped) {
-    stdout.write(`[focused-checks] skip (passed ${describeAge(row.found.at, now)} on the same inputs): ${row.command}\n`);
-  }
-  const entries = batchSteps(planned.filter((row) => !row.found));
-  for (const entry of entries) {
-    if (entry.kind === 'single') continue;
-    stdout.write(`[focused-checks] batched ${entry.members.length} \`${entry.prefix}\` commands (${entry.files.length} files) into one run; the same files run with the same flags.\n`);
-  }
   const failures = [];
   const treeScoped = [];
   let firstCode = 0;
-  for (const [index, entry] of entries.entries()) {
-    stdout.write(`\n[focused-checks] (${index + 1}/${entries.length}) ${entry.command}\n`);
+  let tree = null;
+  let generated = null;
+  const keyOf = (command, inputs) => stepKey(command, inputs, { root: cwd, tree, generated });
+  const execute = (entry, label) => {
+    stdout.write(`\n[focused-checks] ${label} ${entry.command}\n`);
     const started = Date.now();
     const { code: exitCode, report } = runEntry(entry, { cwd, spawn });
     const passed = memberResults(entry, exitCode, report);
@@ -430,26 +427,61 @@ export function runFocusedChecks({
       if (member.inputs.scope === 'tree') treeScoped.push(member);
       else if (keyOf(member.command, member.inputs) === member.key) recordPass(store, member);
     }
-    if (code !== 0) {
-      if (firstCode === 0) firstCode = code;
-      const failed = entry.members.filter((_, position) => !passed[position]);
-      failures.push({ entry, failed });
-      if (entry.kind !== 'single') {
-        const attributed = failed.length < entry.members.length;
-        stdout.write(exitCode === 0
-          ? `[focused-checks] in this batch, no test file matched: ${failed.flatMap((member) => member.parsed.files).join(' ')}\n`
-          : attributed
-          ? `[focused-checks] in this batch, failed: ${failed.flatMap((member) => member.parsed.files).join(' ')}\n`
-          : '[focused-checks] the batch failed outside any one file (setup, a crash, or an unreadable report); every member counts as failed.\n');
-      }
-      if (!keepGoing) break;
+    if (code === 0) return true;
+    if (firstCode === 0) firstCode = code;
+    const failed = entry.members.filter((_, position) => !passed[position]);
+    failures.push({ entry, failed });
+    if (entry.kind !== 'single') {
+      const named = reportedFailures(entry, report);
+      stdout.write(exitCode === 0
+        ? `[focused-checks] in this batch, no test file matched: ${failed.flatMap((member) => member.parsed.files).join(' ')}\n`
+        : named.length > 0
+        ? `[focused-checks] in this batch, failed: ${named.join(' ')}; the process failed, so no member counts as passed.\n`
+        : '[focused-checks] the batch failed outside any one file (setup, a crash, or an unreadable report); every member counts as failed.\n');
+    }
+    return false;
+  };
+  // Generators run first and uncached, so every key below and every test sees their fresh output.
+  const generatorEntries = batchSteps(commands
+    .filter((row) => isGeneratorStep(row.command))
+    .map((row) => ({ ...row, inputs: { cache: false }, key: null })));
+  let stopped = false;
+  for (const [index, entry] of generatorEntries.entries()) {
+    if (execute(entry, `(generator ${index + 1}/${generatorEntries.length})`) || keepGoing) continue;
+    stopped = true;
+    break;
+  }
+  if (store) {
+    tree = tryContentTree({ cwd, spawn }) || null;
+    generated = tryGeneratedFingerprint(cwd);
+  }
+  const planned = commands.filter((row) => !isGeneratorStep(row.command)).map((row) => {
+    const inputs = store ? stepInputs(row.command, { root: cwd, scripts }) : { cache: false };
+    const key = generated === null && inputs.scope === 'tree' ? null : keyOf(row.command, inputs);
+    return { ...row, inputs, key, found: key && !fresh ? store.find(key) : null };
+  });
+  const skipped = planned.filter((row) => row.found);
+  for (const row of skipped) {
+    stdout.write(`[focused-checks] skip (passed ${describeAge(row.found.at, now)} on the same inputs): ${row.command}\n`);
+  }
+  const entries = stopped ? [] : batchSteps(planned.filter((row) => !row.found));
+  for (const entry of entries) {
+    if (entry.kind === 'single') continue;
+    stdout.write(`[focused-checks] batched ${entry.members.length} \`${entry.prefix}\` commands (${entry.files.length} files) into one run; the same files run with the same flags.\n`);
+  }
+  for (const [index, entry] of entries.entries()) {
+    if (!execute(entry, `(${index + 1}/${entries.length})`) && !keepGoing) break;
+  }
+  if (store && treeScoped.length > 0) {
+    const after = {
+      root: cwd, tree: tryContentTree({ cwd, spawn }) || null, generated: tryGeneratedFingerprint(cwd),
+    };
+    for (const member of treeScoped) {
+      if (after.generated !== null && stepKey(member.command, member.inputs, after) === member.key) recordPass(store, member);
     }
   }
-  if (store && treeScoped.length > 0 && tryContentTree({ cwd, spawn }) === tree) {
-    for (const member of treeScoped) recordPass(store, member);
-  }
   try { store?.prune(); } catch { /* a full store only costs reruns */ }
-  const ran = failures.length === 0 ? entries.length : null;
+  const ran = failures.length === 0 ? generatorEntries.length + entries.length : null;
   if (failures.length > 0) {
     stdout.write(`\n[focused-checks] ${failures.length} failed:\n`);
     for (const { failed } of failures) for (const member of failed) stdout.write(`  ${member.command}\n`);
@@ -460,6 +492,14 @@ export function runFocusedChecks({
   }
   stdout.write(`\n[focused-checks] ${ran} passed${skipped.length > 0 ? `, ${skipped.length} skipped as already passed` : ''}\n`);
   return 0;
+}
+
+function tryGeneratedFingerprint(cwd) {
+  try {
+    return generatedFingerprint(cwd);
+  } catch {
+    return null;
+  }
 }
 
 function tryContentTree({ cwd, spawn }) {

@@ -564,6 +564,7 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     'src/a.ts': 'export const a = 1;\n',
     'src/a.test.ts': "import { a } from './a';\na;\n",
     'src/b.test.ts': 'export {};\n',
+    '.gitignore': '/src/entities/docs-vault/data/\n/messages/*.json\n',
   };
   const A = 'pnpm exec vitest run src/a.test.ts';
   const B = 'pnpm exec vitest run src/b.test.ts';
@@ -637,11 +638,13 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     const failed = go(ctx, failing, { keepGoing: true });
     assert.equal(failed.code, 1);
     assert.match(failed.output, /in this batch, failed: src\/a\.test\.ts/);
-    assert.match(failed.output, /1 failed:\n {2}pnpm exec vitest run src\/a\.test\.ts\n/);
+    assert.match(failed.output, /1 failed:\n {2}pnpm exec vitest run src\/a\.test\.ts\n {2}pnpm exec vitest run src\/b\.test\.ts\n/);
 
     const next = fixSpawnCwd(runner(), ctx.root);
     go(ctx, next);
-    assert.deepEqual(next.ran, [A], 'the batch attributed the failure to a.test alone; b.test and knip passed and are skipped');
+    assert.equal(next.ran.length, 1, 'knip passed alone and is skipped');
+    assert.match(next.ran[0], /src\/a\.test\.ts src\/b\.test\.ts$/,
+      'b.test passed inside a batch that exited non-zero, so it was not recorded');
 
     const fresh = fixSpawnCwd(runner(), ctx.root);
     go(ctx, fresh, { fresh: true });
@@ -658,7 +661,9 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     const all = fixSpawnCwd(runner({ exit: { [KNIP]: 4 }, failing: ['src/b.test.ts'] }), ctx.root);
     const kept = go(ctx, all, { keepGoing: true });
     assert.equal(kept.code, 4, 'the first failure\'s exit code');
-    assert.match(kept.output, /2 failed:\n {2}pnpm knip\n {2}pnpm exec vitest run src\/b\.test\.ts\n/);
+    assert.match(kept.output, /in this batch, failed: src\/b\.test\.ts;/);
+    assert.match(kept.output, /2 failed:\n {2}pnpm knip\n {2}pnpm exec vitest run src\/a\.test\.ts\n {2}pnpm exec vitest run src\/b\.test\.ts\n/,
+      'a batch that exited non-zero lists every member, since none counts as passed');
   }));
 
   it('fails a batched file Vitest did not run, as it fails alone', () => repository((ctx) => {
@@ -683,6 +688,60 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     const next = fixSpawnCwd(runner(), ctx.root);
     go(ctx, next, { commands: [{ command: A }, { command: B }] });
     assert.equal(next.ran.length, 1, 'neither member was recorded');
+  }));
+
+  it('records no member of a batch that exited non-zero, even one its report marks passed', () => repository((ctx) => {
+    // An unhandled error is attributed to no file: b.test may have thrown it while its tests passed.
+    const play = runner();
+    const unhandled = { ...play, spawn: (command, args, options) => {
+      if (command === 'git') return play.spawn(command, args, options);
+      play.ran.push(command);
+      const report = /--outputFile\.json=(\S+)/.exec(command)?.[1];
+      const testResults = [['src/a.test.ts', 'failed'], ['src/b.test.ts', 'passed']].map(([file, status]) => ({ name: join(ctx.root, file), status }));
+      writeFileSync(report, JSON.stringify({ testResults }));
+      return { status: 1 };
+    } };
+    const result = go(ctx, unhandled, { keepGoing: true, commands: [{ command: A }, { command: B }] });
+    assert.equal(result.code, 1);
+    const next = fixSpawnCwd(runner(), ctx.root);
+    go(ctx, next, { commands: [{ command: A }, { command: B }] });
+    assert.equal(next.ran.length, 1);
+    assert.match(next.ran[0], /src\/a\.test\.ts src\/b\.test\.ts$/, 'both members run again');
+  }));
+
+  const BUILD = 'pnpm docs-vault:build';
+  /** A played build that writes `content` into the git-ignored bundle, as the real one does. */
+  function building(root, content) {
+    const play = fixSpawnCwd(runner(), root);
+    const spawn = (command, args, options) => {
+      if (command === BUILD) {
+        mkdirSync(join(root, 'src/entities/docs-vault/data'), { recursive: true });
+        writeFileSync(join(root, 'src/entities/docs-vault/data/content.json'), content);
+      }
+      return play.spawn(command, args, options);
+    };
+    return { ...play, spawn };
+  }
+  const withBuild = { commands: [{ command: KNIP }, { command: B }, { command: BUILD }], scripts: { knip: 'node knip.mjs', 'docs-vault:build': 'node build.mjs' } };
+
+  it('runs a generator before every test and never skips it, even on the same tree', () => repository((ctx) => {
+    const first = building(ctx.root, '{"n":1}\n');
+    assert.equal(go(ctx, first, withBuild).code, 0);
+    assert.equal(first.ran[0], BUILD, 'the generator runs before any check reads its output');
+
+    rmSync(join(ctx.root, 'src/entities/docs-vault'), { recursive: true });
+    const fresh = building(ctx.root, '{"n":1}\n');
+    const again = go(ctx, fresh, withBuild);
+    assert.deepEqual(fresh.ran, [BUILD], 'a worktree without the output builds it; the rest passed on that output');
+    assert.match(again.output, /skip \(passed just now on the same inputs\): pnpm knip/);
+  }));
+
+  it('reruns a step that reads generated output when the output changes on the same tree', () => repository((ctx) => {
+    go(ctx, building(ctx.root, '{"n":1}\n'), withBuild);
+    const changed = building(ctx.root, '{"n":2}\n');
+    go(ctx, changed, withBuild);
+    assert.deepEqual(changed.ran, [BUILD, KNIP],
+      'knip is keyed on the tree and the generated output, read after the build wrote it');
   }));
 });
 

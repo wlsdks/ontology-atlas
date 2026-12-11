@@ -298,6 +298,22 @@ const forkedDomFiles = [
   'src/views/library/lib/rounds/use-rounds-runner.test.tsx',
   'src/views/library/ui/questions/LibraryQuestionDesk.test.tsx',
 ];
+/*
+ * `contract-node` shares one module graph per worker thread too. These replace a module, a global,
+ * the environment or the clock (or only name such a shape, as the gate's own test does) and run in
+ * `contract-node-isolated`, each in a fresh graph in a child process.
+ */
+const isolatedContractFiles = [
+  'tests/contract/agent-chat/agent-first-words-local.contract.test.ts',
+  'tests/contract/analysis/evidence-text-surfaces.contract.test.ts',
+  'tests/contract/ci-gates/e2e-change-scope.contract.test.ts',
+  'tests/contract/ci-gates/e2e-suite-split.contract.test.ts',
+  'tests/contract/ci-gates/unit-test-load-safety.contract.test.ts',
+  'tests/contract/ci-gates/vitest-shared-context.contract.test.ts',
+  'tests/contract/motion/gateway-fx-reduced-motion.contract.test.ts',
+  'tests/contract/motion/reduced-motion-equivalent.contract.test.ts',
+  'tests/contract/release/release-asset-paths.contract.test.ts',
+];
 // Vitest 4 does not forward CLI exclude options into inline projects.
 // Use its own parser and carry the exclusions into both project inventories.
 const cliExcludes = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknownOptions: true }).options.exclude ?? [];
@@ -391,14 +407,24 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
            * a contract reads files and starts children and keeps no module state another relies on.
            * 256 files: 20.0 s / 128 s CPU isolated in forks, 13.5 s / 82 s here, with every test's
            * verdict the same in three shuffled file orders. A contract that needs a fresh module or a
-           * `process.chdir` (refused in a worker thread) belongs in a project of its own.
+           * `process.chdir` (refused in a worker thread) is `isolatedContractFiles`.
            */
           isolate: false,
           pool: 'threads',
           // Builds a missing or stale MCP program before the contracts that start it; a no-op in CI.
           globalSetup: ['./tests/contract/support/mcp-program.global-setup.mjs'],
           include: ['tests/contract/**/*.test.ts'],
-          exclude: [...domContracts, ...cliExcludes],
+          exclude: [...domContracts, ...isolatedContractFiles, ...cliExcludes],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'contract-node-isolated',
+          environment: 'node',
+          setupFiles: [],
+          include: [...isolatedContractFiles],
+          exclude: [...cliExcludes],
         },
       },
       {

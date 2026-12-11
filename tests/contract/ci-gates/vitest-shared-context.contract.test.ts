@@ -9,15 +9,17 @@ import { SWEPT_VITEST_PROJECTS } from "../../../scripts/ci/run-ci-lane.mjs";
 import { boundModuleCache } from "../../../scripts/ci/vitest-module-cache.mjs";
 
 /**
- * Two Vitest projects trade isolation for speed (`vitest.config.ts`):
+ * Three Vitest projects trade isolation for speed (`vitest.config.ts`):
  *
  * | Project | Runs | Refuses |
  * |---|---|---|
  * | `unit-node` | every `src` `.ts` test in one module graph per worker thread (`isolate: false`) | a file that replaces a module or a global another file then reads, or moves the time zone |
+ * | `contract-node` | every contract in one module graph per worker thread (`isolate: false`) | the same files as `unit-node` |
  * | `jsdom` | the DOM tests in worker threads, each file still in a fresh module graph | a file that moves the time zone, which a worker thread cannot do |
  *
- * Such a file belongs in `isolatedUnitFiles` (project `unit-node-isolated`) or `forkedDomFiles`
- * (project `jsdom-forks`). The gate reads the test's text, so it is conservative: any `vi.spyOn`
+ * Such a file belongs in `isolatedUnitFiles` (project `unit-node-isolated`),
+ * `isolatedContractFiles` (project `contract-node-isolated`) or `forkedDomFiles` (project
+ * `jsdom-forks`). The gate reads the test's text, so it is conservative: any `vi.spyOn`
  * counts, though a spy on a local object is harmless, because telling the two apart needs types.
  * A file the text does not show to be unsafe may still be listed; a listed file must exist.
  */
@@ -90,6 +92,7 @@ function listProjects(): Map<string, string[]> {
 const projects = listProjects();
 const filesOf = (name: string) => projects.get(name) ?? [];
 const isolatedUnitFiles = configList("isolatedUnitFiles");
+const isolatedContractFiles = configList("isolatedContractFiles");
 const forkedDomFiles = configList("forkedDomFiles");
 
 function unsafe(files: string[], risks: ReadonlyArray<readonly [string, RegExp]>): string[] {
@@ -102,6 +105,7 @@ function unsafe(files: string[], risks: ReadonlyArray<readonly [string, RegExp]>
 describe("the Vitest projects that share a worker", () => {
   it("run no file that replaces what another file reads", () => {
     expect(unsafe(filesOf("unit-node"), SHARED_CONTEXT_RISKS)).toEqual([]);
+    expect(unsafe(filesOf("contract-node"), SHARED_CONTEXT_RISKS)).toEqual([]);
   });
 
   it("run no DOM file in a thread that moves the time zone", () => {
@@ -110,9 +114,12 @@ describe("the Vitest projects that share a worker", () => {
 
   it("list only files that exist, each in the project the list names", () => {
     expect(isolatedUnitFiles.length).toBeGreaterThan(0);
+    expect(isolatedContractFiles.length).toBeGreaterThan(0);
     expect(forkedDomFiles.length).toBeGreaterThan(0);
-    expect([...isolatedUnitFiles, ...forkedDomFiles].filter((file) => !existsSync(join(ROOT, file)))).toEqual([]);
+    const listed = [...isolatedUnitFiles, ...isolatedContractFiles, ...forkedDomFiles];
+    expect(listed.filter((file) => !existsSync(join(ROOT, file)))).toEqual([]);
     expect([...filesOf("unit-node-isolated")].sort()).toEqual([...isolatedUnitFiles].sort());
+    expect([...filesOf("contract-node-isolated")].sort()).toEqual([...isolatedContractFiles].sort());
     expect([...filesOf("jsdom-forks")].sort()).toEqual([...forkedDomFiles].sort());
   });
 

@@ -33,14 +33,17 @@ check its files select except the costly repo-wide lanes (`pnpm test:contracts`,
 `pnpm knip`, `pnpm typecheck`, `pnpm build`, the `test:mcp` suites), which the
 lead runs once on the integration tree before its pull request.
 
-`--run` orders the checks (the last run's failures, then fast static checks,
-then tests, then slow builds, Rust and browsers), runs Vitest files and
-`node --test` files of the same flags in one process each, and stops at the
-first failure; `--keep-going` runs everything and lists every failure at the
-end. A step that passed on the same inputs is skipped: its command, the Node
-version, the behaviour-changing environment, the root manifests, and either its
-unit test's import closure with Vitest's setup or the whole content tree. Failed
-steps, browsers, Rust, network and unclassified commands are never recorded.
+`--run` orders the checks (the generators `docs-vault:build` and
+`messages:build`, then the last run's failures, fast static checks, tests, and
+slow builds, Rust and browsers), runs Vitest files and `node --test` files of
+the same flags in one process each, and stops at the first failure;
+`--keep-going` runs everything and lists every failure at the end. A step that
+passed on the same inputs is skipped: its command, the Node version, the
+behaviour-changing environment, the root manifests, and either its unit test's
+import closure with Vitest's setup or the whole content tree plus the
+git-ignored generated output, hashed after the generators ran. Generators,
+failed steps, every member of a batch that exited non-zero, browsers, Rust,
+network and unclassified commands are never recorded.
 Records live in `atlas-check-passes/` under the Git common directory, shared by
 worktrees and pruned past 2,000; `--fresh` ignores them.
 
@@ -121,9 +124,11 @@ with `pnpm unit:durations`). `src` `.ts` tests run in the `unit-node` project
 without a DOM; one that needs `window` or `document` joins `domUnitFiles` in
 `vitest.config.ts`. `unit-node` shares one module graph per worker thread, so a
 file that mocks a module or changes a global, the environment or the clock
-joins `isolatedUnitFiles` (project `unit-node-isolated`); a DOM test that
-changes the time zone joins `forkedDomFiles` (project `jsdom-forks`), since the
-`jsdom` project runs in worker threads.
+joins `isolatedUnitFiles` (project `unit-node-isolated`); `contract-node`
+shares one the same way, and such a contract joins `isolatedContractFiles`
+(project `contract-node-isolated`); a DOM test that changes the time zone joins
+`forkedDomFiles` (project `jsdom-forks`), since the `jsdom` project runs in
+worker threads.
 `vitest-shared-context.contract.test.ts` finds a missing entry. The
 `contract-node` project builds a missing or stale MCP
 program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).

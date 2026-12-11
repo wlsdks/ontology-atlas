@@ -60,7 +60,7 @@ describe('batchSteps', () => {
 });
 
 describe('orderSteps', () => {
-  it('runs last failures, then fast static checks, tests and slow steps, stable inside a tier', () => {
+  it('runs generators, then last failures, fast static checks, tests and slow steps, stable inside a tier', () => {
     const input = rows(
       'pnpm exec playwright test tests/e2e/a.spec.ts',
       'pnpm exec vitest run src/a.test.ts',
@@ -72,13 +72,13 @@ describe('orderSteps', () => {
       'pnpm docs:meta && pnpm docs:move -- --check',
     );
     assert.deepEqual(orderSteps(input, { recentFailures: new Set(['pnpm test:records']) }).map((row) => row.command), [
+      'pnpm docs-vault:build',
       'pnpm test:records',
       'pnpm knip',
       'pnpm exec eslint --max-warnings 0 src/a.ts',
       'pnpm docs:meta && pnpm docs:move -- --check',
       'pnpm exec vitest run src/a.test.ts',
       'pnpm exec playwright test tests/e2e/a.spec.ts',
-      'pnpm docs-vault:build',
       'pnpm mcp:build-binary && cargo clippy --workspace',
     ]);
   });
@@ -86,5 +86,7 @@ describe('orderSteps', () => {
   it('keeps a build and the spec that needs it as one step in the slow tier', () => {
     assert.equal(stepTier('pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test a.spec.ts'), 3);
     assert.equal(stepTier('something unknown'), 2);
+    assert.equal(stepTier('pnpm messages:build', { recentFailures: new Set(['pnpm messages:build']) }), -1);
+    assert.equal(stepTier('pnpm messages:build-check'), 2, 'only the generator itself');
   });
 });

@@ -3,7 +3,9 @@
  *
  * A record's key is the exact command plus a hash of what it reads. A unit test whose import closure
  * touches no file system, process or environment API is keyed on that closure and Vitest's own
- * inputs; any other cacheable step is keyed on the whole content tree, so it reruns on any change.
+ * inputs; any other cacheable step is keyed on the whole content tree plus the git-ignored generated
+ * output tests read (`GENERATED_DIRECTORIES`), so it reruns on any change to either. Generators are
+ * never cached (`isGeneratorStep`): their output is what the tree cannot see.
  * Browsers, Rust, network and every command this file cannot classify are never cached. A failed
  * step is never recorded. The store lives in the Git common directory, shared by worktrees.
  */
@@ -15,7 +17,7 @@ import {
 import { join, posix, resolve } from 'node:path';
 
 import { rowProducerHash } from '../row-producer.mjs';
-import { parseStep } from './check-steps.mjs';
+import { isGeneratorStep, parseStep } from './check-steps.mjs';
 
 const MAX_PASS_RECORDS = 2000;
 const MAX_FAILURE_RECORDS = 50;
@@ -33,10 +35,16 @@ const ROOT_FILE_PATTERN = /^tsconfig(?:\.[a-z]+)?\.json$/;
 const VITEST_ROOTS = ['vitest.config.ts', 'vite.config.ts', 'vitest.setup.ts', 'index.html'];
 /** The root global setup composes the message catalogs from these parts before any test runs. */
 const VITEST_DIRECTORIES = ['messages'];
+/**
+ * Git-ignored output that tests read (`.gitignore`): the docs-vault bundle and the message
+ * composites. The content tree (`git add -A`) leaves them out, so a tree-scoped key hashes them.
+ */
+const GENERATED_DIRECTORIES = ['src/entities/docs-vault/data', 'public/docs-vault'];
+const GENERATED_MESSAGES = /^messages\/[^/]+\.json$/;
 
 const NEVER = /\bplaywright\b|\bcargo\b|\bcurl\b|\bwget\b|\bgh\b|\bdocker\b|\bnpm (?:view|info|publish)\b|\bpnpm (?:install|add|update|publish|dlx)\b|\bgit (?:fetch|pull|push|ls-remote)\b|\bnpx\b/;
 /** Package scripts known to read only the working tree; a name outside this list is not cached. */
-const LOCAL_SCRIPT = /^(?:knip|typecheck|lint|test:[a-z0-9:-]+|docs:[a-z0-9:-]+|docs-vault:build|messages:build|source:language|dev-checks:check|agents:check|vault:validate|package:check|licenses:check|records?:[a-z0-9:-]+)$/;
+const LOCAL_SCRIPT = /^(?:knip|typecheck|lint|test:[a-z0-9:-]+|docs:[a-z0-9:-]+|source:language|dev-checks:check|agents:check|vault:validate|package:check|licenses:check|records?:[a-z0-9:-]+)$/;
 /** Names that publish, fetch, walk a live server, or drive a browser or the desktop build. */
 const NETWORK_OR_DEVICE_SCRIPT = /registry|bundle|release|publish|walk|e2e|playwright|desktop|smoke|install/;
 const SCRIPT_STEP = /^pnpm ([a-z][a-z0-9:-]*)(?: -- (?:--?[A-Za-z0-9][A-Za-z0-9=._/-]*)(?: --?[A-Za-z0-9][A-Za-z0-9=._/-]*)*)?$/;
@@ -199,6 +207,7 @@ export function stepInputs(command, { root = process.cwd(), scripts = scriptsOf(
   // A runner step is judged by its runner and flags; a file name such as `run-playwright-ci.test.mjs` is no browser.
   const judged = step.kind === 'other' ? text : [step.prefix, ...step.flags].join(' ');
   if (NEVER.test(judged)) return { cache: false, reason: 'browser, Rust or network' };
+  if (isGeneratorStep(text)) return { cache: false, reason: 'writes generated output' };
   if (step.kind === 'vitest-run') {
     const unit = step.files.every((file) => UNIT_TEST.test(file)) && step.flags.length === 0;
     if (unit) {
@@ -249,18 +258,32 @@ function rootFiles(root) {
   return [...ROOT_FILES, ...names].sort();
 }
 
+/** One hash of every generated file's path and bytes; a missing folder hashes as empty. */
+export function generatedFingerprint(root = process.cwd()) {
+  const files = [
+    ...GENERATED_DIRECTORIES.flatMap((directory) => listDirectory(root, directory)),
+    ...listDirectory(root, 'messages').filter((path) => GENERATED_MESSAGES.test(path)),
+  ].sort();
+  const hash = createHash('sha256');
+  for (const path of files) hash.update(`${path}\0${fileDigest(root, path)}\0`);
+  return hash.digest('hex');
+}
+
 /**
- * The key of one step: command, environment, root manifests, and either the content tree or every
- * input file's bytes. `null` when the step is not cacheable or its tree is unknown.
+ * The key of one step: command, environment, root manifests, and either the content tree with the
+ * generated output (`generatedFingerprint`, computed when not given) or every input file's bytes.
+ * `null` when the step is not cacheable or its tree is unknown.
  */
-export function stepKey(command, inputs, { root = process.cwd(), tree = null, env = process.env, version = process.version } = {}) {
+export function stepKey(command, inputs, {
+  root = process.cwd(), tree = null, generated = null, env = process.env, version = process.version,
+} = {}) {
   if (!inputs?.cache) return null;
   const hash = createHash('sha256');
   hash.update(`command\0${command}\0${environmentFingerprint(env, version)}\0`);
   for (const path of rootFiles(root)) hash.update(`${path}\0${fileDigest(root, path)}\0`);
   if (inputs.scope === 'tree') {
     if (!tree) return null;
-    hash.update(`tree\0${tree}\0`);
+    hash.update(`tree\0${tree}\0generated\0${generated ?? generatedFingerprint(root)}\0`);
   } else {
     for (const path of inputs.files) hash.update(`${path}\0${fileDigest(root, path)}\0`);
     if (inputs.rowProducer) {

@@ -71,6 +71,17 @@ export function batchSteps(steps) {
   });
 }
 
+/**
+ * Commands that write the git-ignored output tests read (the docs-vault bundle, the message
+ * composites). They run before every other step and are never cached: the content tree cannot see
+ * what they write, and a fresh worktree with the same tree still lacks their output.
+ */
+const GENERATOR = /(?:^|&&\s*)pnpm (?:docs-vault:build|messages:build)(?:\s|$)/;
+
+export function isGeneratorStep(command) {
+  return GENERATOR.test(String(command ?? '').trim());
+}
+
 const FAST_STATIC = [
   /^pnpm exec eslint /,
   /^pnpm (?:knip|typecheck|lint|source:language|dev-checks:check|agents:check|vault:validate|licenses:check|package:check)(?:\s|$)/,
@@ -80,11 +91,12 @@ const FAST_STATIC = [
 const SLOW = [
   /\bplaywright\b/,
   /\bcargo\b/,
-  /^pnpm (?:docs-vault:build|build|build:[a-z0-9:-]+|mcp:build-binary|test:contracts|test:mcp:bundle|desktop:check|dogfood:walk)(?:\s|$)/,
+  /^pnpm (?:build|build:[a-z0-9:-]+|mcp:build-binary|test:contracts|test:mcp:bundle|desktop:check|dogfood:walk)(?:\s|$)/,
 ];
 
-/** 0: failed last time, 1: fast static, 2: tests, 3: slow builds, Rust and browsers. */
+/** -1: generators, 0: failed last time, 1: fast static, 2: tests, 3: slow builds, Rust and browsers. */
 export function stepTier(command, { recentFailures = new Set() } = {}) {
+  if (isGeneratorStep(command)) return -1;
   if (recentFailures.has(command)) return 0;
   if (FAST_STATIC.some((pattern) => pattern.test(command))) return 1;
   if (SLOW.some((pattern) => pattern.test(command))) return 3;
@@ -92,7 +104,8 @@ export function stepTier(command, { recentFailures = new Set() } = {}) {
 }
 
 /**
- * Cheapest and most likely to fail first; a stable sort keeps the list's own order inside a tier,
+ * Generators first, so no step reads output older than the tree; then cheapest and most likely to
+ * fail first. A stable sort keeps the list's own order inside a tier,
  * and a dependency the list encodes lives inside one command (`pnpm build:unless-built && ...`).
  */
 export function orderSteps(steps, options = {}) {
