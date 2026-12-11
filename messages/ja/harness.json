@@ -2,6 +2,10 @@
   "title": "ハーネス",
   "explainer": "エージェントがこのリポジトリで読むもの、実行前に止めるもの、実行後に確認するもの。",
   "viewsAria": "ハーネスの表示",
+  "tabs": {
+    "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案 #件}}",
+    "sectionAria": "{label}、{count} 件{problems, plural, =0 {} other {、直すもの # 件}}"
+  },
   "views": {
     "overview": "構成",
     "improve": "改善",

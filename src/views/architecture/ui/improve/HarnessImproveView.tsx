@@ -13,6 +13,7 @@ import {
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { Button, Disclosure } from '@/shared/ui';
 
+import { HARNESS_COLUMNS } from '../harness-frame';
 import { formatBytes, formatMilliseconds, formatShare, partialLines, repositoryName } from '../../lib/improve-format';
 import { ImproveBefore, ImproveLooksFor } from './ImproveBefore';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
@@ -22,13 +23,6 @@ import { ImproveRead } from './ImproveRead';
 import { ImproveSince, ImproveSinceBefore, type KeptUndoResult } from './ImproveSince';
 import { ImproveStatus } from './ImproveStatus';
 import type { ImproveT } from './improve-text';
-
-/**
- * Stand-in for `HARNESS_COLUMNS` in `../harness-frame.ts` until the shell exports it, with the
- * value its spec names: two columns from a 1040px window, the right one 360px and sticky.
- */
-const HARNESS_COLUMNS =
-  'grid grid-cols-1 items-start gap-x-8 gap-y-10 min-[1040px]:grid-cols-[minmax(0,1fr)_360px] min-[1040px]:[&>:last-child]:sticky min-[1040px]:[&>:last-child]:top-0';
 
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
 

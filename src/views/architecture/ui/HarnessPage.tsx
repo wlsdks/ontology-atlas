@@ -9,6 +9,7 @@ import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { RefreshCw } from 'lucide-react';
 
 import { Button, FeatureStage, InfoHint, PageHeaderBar, RouteLoadingFallback, Select, Surface, TabBar } from '@/shared/ui';
+import type { TabBarItem } from '@/shared/ui/controls/tab-bar';
 import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
@@ -22,6 +23,7 @@ import {
   HarnessScanProgressPanel,
   HarnessSectionView,
   sectionCount,
+  sectionProblemCount,
   useHarnessSetupModel,
   type HarnessSectionTab,
   type ToolFilter,
@@ -83,34 +85,6 @@ function readNothing(state: HarnessImproveState | null): boolean {
   );
 }
 
-/**
- * Until Improve reports its own notice (`onNoticeRendered`, docs/specs/2026-12-11-harness-four-tabs.md
- * Contract), the page draws the first-check notice above it; the call site then becomes
- * `<HarnessImproveView repoRoot improve onNoticeRendered />`.
- */
-function ImproveTab({
-  repoRoot,
-  improve,
-  showNotice,
-  onNoticeRendered,
-}: {
-  repoRoot: string;
-  improve: ReturnType<typeof useHarnessImprove>;
-  showNotice: boolean;
-  onNoticeRendered: (() => void) | null;
-}) {
-  return (
-    <>
-      {showNotice ? (
-        <div className="mb-4">
-          <ImproveFirstCheckNotice onRendered={onNoticeRendered} />
-        </div>
-      ) : null}
-      <HarnessImproveView repoRoot={repoRoot} improve={improve} />
-    </>
-  );
-}
-
 function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const t = useTranslations('harness');
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -167,7 +141,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     empty: readNothing(improveState),
   });
   const section: HarnessSectionTab | null = view === 'improve' ? null : view;
-  /* At the top of the section tabs, and above Improve until it draws the notice itself, until the first check ends. */
+  /* At the top of the section tabs until the first check ends; Improve draws it in its own not-checked block. */
   const showFirstNotice =
     improveState !== null &&
     improveState.status.checkedAtMs === null &&
@@ -207,9 +181,27 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     (reportState.status === 'failed' &&
       (reportState.code === 'source-root-not-granted' || reportState.code === 'harness-unsupported-platform'));
   const views = HARNESS_VIEWS.filter((id) => id !== 'improve' || improveRoot !== null);
-  const countOf = (id: HarnessView): number | undefined => {
-    if (id === 'improve') return improveState && improveState.badgeCount > 0 ? improveState.badgeCount : undefined;
-    return model ? sectionCount(model, id) : undefined;
+  /*
+   * Improve's count is the rail's, in the accent, only above zero; a section's is its items under
+   * the chip in tertiary ink, none while the scan reads or failed, with a dot where something is
+   * to fix.
+   */
+  const tabOf = (id: HarnessView): TabBarItem => {
+    const label = t(`views.${id}`);
+    if (id === 'improve') {
+      const count = improveState?.badgeCount ?? 0;
+      return {
+        key: id,
+        label,
+        count: count > 0 ? count : undefined,
+        countTone: 'accent',
+        ariaLabel: improveState ? t('tabs.improveAria', { label, count }) : undefined,
+      };
+    }
+    if (!model) return { key: id, label };
+    const count = sectionCount(model, id);
+    const problems = sectionProblemCount(model, id);
+    return { key: id, label, count, warning: problems > 0, ariaLabel: t('tabs.sectionAria', { label, count, problems }) };
   };
   const switcher = door ? null : (
     /* A tab set, not a radiogroup: the labels swap whole panels (APG), and specs assert no `radio` role on this route. */
@@ -222,7 +214,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         const next = HARNESS_VIEWS.find((candidate) => candidate === key);
         if (next) replaceSearch((previous) => withHarnessView(previous, next));
       }}
-      items={views.map((id) => ({ key: id, label: t(`views.${id}`), count: countOf(id) }))}
+      items={views.map(tabOf)}
     />
   );
 
@@ -372,13 +364,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           {door ? (
             doorBody
           ) : section === null && improveRoot !== null ? (
-            <ImproveTab
-              key={improveRoot}
-              repoRoot={improveRoot}
-              improve={improve}
-              showNotice={showFirstNotice}
-              onNoticeRendered={reportNotice}
-            />
+            <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} />
           ) : section !== null ? (
             <div className={cn('flex w-full flex-col gap-5', fills && 'min-h-0 flex-1')}>
               {showFirstNotice ? <ImproveFirstCheckNotice onRendered={reportNotice} /> : null}

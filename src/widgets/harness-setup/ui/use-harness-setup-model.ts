@@ -151,3 +151,13 @@ export const SECTION_OF_TAB: Readonly<Record<HarnessSectionTab, SetupSectionId>>
 export function sectionCount(model: HarnessSetupModel, tab: HarnessSectionTab): number {
   return model.areas.find((area) => area.id === SECTION_OF_TAB[tab])?.total ?? 0;
 }
+
+/**
+ * What a section tab holds to fix under the current tool filter: its flagged items, and on
+ * Guardrails a hook outside its scope, the same lines its problems block lists.
+ */
+export function sectionProblemCount(model: HarnessSetupModel, tab: HarnessSectionTab): number {
+  const flagged = model.areas.find((area) => area.id === SECTION_OF_TAB[tab])?.problems ?? 0;
+  const outside = tab === 'guardrails' && (model.findings?.lines.some((finding) => finding.kind === 'outside') ?? false);
+  return flagged + (outside ? 1 : 0);
+}

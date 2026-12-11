@@ -28,8 +28,9 @@ area: architecture
 │ │                          browser, map or first run   │
 │ │                          in the installed app        │
 │ ├─ /topology               map + contextual write     │
-│ ├─ /architecture           harness: setup ·           │
-│ │                          improve                     │
+│ ├─ /architecture           harness: improve ·         │
+│ │                          context · guardrails ·      │
+│ │                          checks                      │
 │ ├─ /docs                   map's Documents view:       │
 │ │                          concept documents + sets    │
 │ ├─ /library                wiki: sources + pages       │
@@ -491,26 +492,39 @@ space, without recursive backtracking or path-result caches. Profiles and
 conformance are read by agents through MCP only: the app's Architecture view, which drew them,
 was removed on 2026-12-11
 (`docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`),
-and `?view=architecture` now lands on Setup.
+and `?view=architecture` now lands on Context.
 
-In the installed app the default `?view=overview` (Setup, `docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`) lists the connected
-repository's harness in the order of the agent's loop: Context (instruction files, rules, skills by
-directory, subagents, MCP and config files, ignore files, context hooks), Guardrails (permission
-rules, blocking hooks) and Verification (hooks after an action, check scripts, Git hooks, CI
-workflows). `buildHarnessSetup` (`src/widgets/harness-setup/model/harness-setup.ts`) regroups the
+In the installed app Harness is four tabs on `?view=` (`docs/specs/2026-12-11-harness-four-tabs.md`):
+Improve (`improve`, below), then one tab per step of the agent's loop
+(`docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`):
+Context (`context`: instruction files, rules, skills by directory, subagents, MCP and config files,
+ignore files, context hooks), Guardrails (`guardrails`: permission rules, blocking hooks) and
+Checks (`checks`: hooks after an action, check scripts, Git hooks, CI workflows). A plain address
+arrives on Improve when it is drawn and its last check read something, on Context otherwise
+(`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
+`?view=` by replace. `?view=overview`, `?view=guides`, `?view=structure`, `?view=coverage`,
+`?view=sensors`, `?view=architecture` and an address with `?role=` or `?stage=` land on Context.
+With no connected repository, an ungranted one or an unsupported platform no tab bar is drawn and
+the connect door or stage fills the page. `HarnessPage` owns the header row (the tab bar with
+Improve's proposal count in the accent and each section's item count with a warning dot where
+something is to fix, the tool chip held across tabs, Where settings live and Read again) and the
+tab panel, `[data-testid="harness-scroll"]`, which is the page's one scroller; every tab lays out
+its body with `HARNESS_COLUMNS` (`src/views/architecture/ui/harness-frame.ts`): two columns from a
+1040px window, the right one 360px and sticky while it fits (`useStickyFit`).
+`buildHarnessSetup` (`src/widgets/harness-setup/model/harness-setup.ts`) regroups the
 scan and is the only place problems are decided: a missing hook script, or Codex's `AGENTS.md`
 over its default limit; `hookEventStep` in `entities/agent-files` is the one hook-event table.
-`HarnessSetupView` renders it as the loop strip (`HarnessLoopStrip`), the item list
-(`HarnessItemList`) and the detail beside it, with a tool filter; its layout, marks, cause chain
-and config preview are pure modules in `lib/`. They live in `src/widgets/harness-setup/` so the download page's harness film can play the
-same screen on an example repository; `reveal={false}` keeps that copy from scrolling or focusing
-its host page. `?view=guides`, `?view=structure`, `?view=coverage`, `?view=sensors` and
-`?view=architecture` are rewritten to it.
+`useHarnessSetupModel` applies the tool chip, and `HarnessSectionView` draws one section tab: its
+problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
+and Show all; marks, cause chain and config preview are pure modules in `lib/`. The download
+page's harness film still plays the earlier single Setup screen (`HarnessSetupView`) on an example
+repository; `reveal={false}` keeps that copy from scrolling or focusing its host page.
 It reads files only, through the installed app's read-only harness commands
 (`src-tauri/src/harness_source/`), which serve only the connected repository's allowlisted harness
 files, and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
-`/architecture/?view=overview`, keeping the other flags and adding no history entry. The measured/null availability contract, scanner, join, and write
+`/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
+Context. The measured/null availability contract, scanner, join, and write
 authority remain unchanged; declaration counts, discovered tests, and execution evidence are not merged.
 
 `?view=improve` (Improve, `docs/specs/2026-11-27-harness-self-improvement.md`, records `a5248290`
@@ -521,12 +535,15 @@ app data folder (`harness-improve/<SHA-256 of the repository's real path>/`) and
 `memory/` the memory folder and Keep and Undo, whose note text Rust builds from the message
 catalogue. The page reaches it through one bridge, `src/shared/lib/harness-improve/`, and one hook,
 `useHarnessImprove` in `src/entities/harness-improve/`, which reads again on each
-`harness-improve-changed` event, a re-read signal and never a notification. Three places outside
-the view read the same state: the rail's Harness item shows the proposal count and opens Improve
-while it is above zero (`src/widgets/app-nav-rail/model/use-harness-improve-count.ts`), Setup shows
-one line once something is kept (`HarnessImproveLine`), and Settings › Privacy · data › Stored on
-this computer holds the history's size, Delete, the background switch and the retention
-(`StoredHereSettingsHarness`).
+`harness-improve-changed` event, a re-read signal and never a notification. `HarnessPage` reads
+the hook once and passes it to `HarnessImproveView`, which draws no header and no scroller of its
+own and calls `onNoticeRendered` when its not-checked block has drawn the first-check notice; the
+section tabs draw that notice at their top until the first check ends. Three places outside the
+view read the same state: the Improve tab's count, the rail's Harness item, which shows the same
+count and opens Improve while it is above zero
+(`src/widgets/app-nav-rail/model/use-harness-improve-count.ts`), and Settings › Privacy · data ›
+Stored on this computer, which holds the history's size, Delete, the background switch and the
+retention (`StoredHereSettingsHarness`).
 
 ## Surface contract — the app and the website
 
@@ -1076,17 +1093,18 @@ app's route tree has no `/sample`, like `/download`.
                            "map" or "edit relation" points here, not at / (gate:
                            tests/contract/routes/map-destination-route.contract.test.ts)
 /architecture              the Harness destination (relabelled from Architecture since
-                           2026-09-13; route unchanged). Two views on ?view=:
-                           overview (Setup, the default) — the connected
-                           repository's context, guardrails and verification in
-                           the order of the agent's loop, each artefact by its real
-                           name with a filter per agent tool, problems only for a
-                           missing hook script or Codex's AGENTS.md over its
-                           default limit, and no score, grade or percentage;
-                           improve (app only, with a connected repository).
-                           ?view=guides, ?view=structure, ?view=coverage,
-                           ?view=sensors and ?view=architecture rewrite to
-                           overview. Never an ontology map
+                           2026-09-13; route unchanged). Four tabs on ?view=:
+                           improve (app only, with a connected repository; the
+                           arrival unless its last check read nothing), then
+                           context, guardrails and checks — the connected
+                           repository's harness in the order of the agent's loop,
+                           each artefact by its real name under a tool chip,
+                           problems only for a missing hook script or Codex's
+                           AGENTS.md over its default limit, and no score, grade
+                           or percentage. ?view=overview, ?view=guides,
+                           ?view=structure, ?view=coverage, ?view=sensors,
+                           ?view=architecture, ?role= and ?stage= land on
+                           context. Never an ontology map
 /docs                      the map's Documents view: concept documents (reader, editor,
                            unified palette) and concept sets, with a way back to the map; the
                            rail lights Map. /library/?tab=ontology and ?tab=collections land here
