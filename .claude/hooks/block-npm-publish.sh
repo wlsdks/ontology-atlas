@@ -7,6 +7,12 @@ set -euo pipefail
 
 INPUT="$(cat)"
 
+# A guard that cannot parse its input refuses instead of letting the call through.
+if ! python3 -c '' >/dev/null 2>&1; then
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s cannot check this call: python3 does not run here. Fix python3 (for example mise install) and retry."}}\n' "$(basename "$0")"
+  exit 0
+fi
+
 # Only shell tools: Claude `Bash` with `command`, Codex `exec_command` with `cmd`.
 TOOL_NAME=$(printf '%s' "$INPUT" | python3 -c '
 import json, sys

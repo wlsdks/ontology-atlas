@@ -222,6 +222,26 @@ describe('agent hooks', () => {
   });
 });
 
+describe('guards without a working python3', () => {
+  it('refuse every call instead of letting it through', async () => {
+    const bin = await mkdtemp(join(tmpdir(), 'atlas-nopy-'));
+    try {
+      await writeFile(join(bin, 'python3'), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
+      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+      for (const name of ['block-npm-publish', 'block-unsafe-git', 'block-manual-landing', 'block-generated-edit']) {
+        for (const hook of [`.claude/hooks/${name}.sh`, `.codex/hooks/${name}.sh`]) {
+          const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm publish' } });
+          const result = spawnSync('bash', [hook], { input, encoding: 'utf8', env });
+          assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+          assert.match(result.stdout, /"permissionDecision":"deny"/, `${hook} let a call through without python3`);
+        }
+      }
+    } finally {
+      await rm(bin, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('Git safety guard', () => {
   const GUARDS = ['.claude/hooks/block-unsafe-git.sh', '.codex/hooks/block-unsafe-git.sh'];
   const run = (hook, command) =>
