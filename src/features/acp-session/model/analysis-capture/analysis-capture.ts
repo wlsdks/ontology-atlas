@@ -1,6 +1,5 @@
 import {
   analysisDigest,
-  analysisTextDigest,
   analysisScopeKey,
   appendAnalysisRecord,
   compareAnalysisBasis,
@@ -12,7 +11,6 @@ import {
   type AnalysisScope,
 } from '@/entities/analysis-record';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { inspectTauriProjectSource } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { resolveNodeAgentTarget, type KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 
@@ -35,9 +33,14 @@ export function analysisGraphFromInsight(insight: KnowledgeProjectInsight | null
   };
 }
 
+/**
+ * The map dock is the one capture surface, and it records meaning turns only:
+ * `docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`.
+ * Stored architecture records stay readable through `@/entities/analysis-record`.
+ */
 export interface AnalysisCaptureContext {
-  mode: AnalysisRun['mode'];
-  surface: AnalysisRun['origin']['surface'];
+  mode: 'meaning';
+  surface: 'map';
   scope: AnalysisScope;
   handle: FileSystemDirectoryHandle | null;
   writable: boolean;
@@ -45,12 +48,6 @@ export interface AnalysisCaptureContext {
   graph: AnalysisGraphSnapshot;
   sourceFingerprint: string | null;
   profileHash: string | null;
-  /** Connected local source, used only to recheck the basis; never serialized. */
-  sourceRoot?: string | null;
-  profileDocumentSlug?: string | null;
-  roleIds?: ReadonlySet<string>;
-  parentRunId?: string | null;
-  parentRequestText?: string | null;
 }
 
 export type AnalysisSaveState = {
@@ -77,11 +74,9 @@ export async function analysisGraphDigest(graph: AnalysisGraphSnapshot): Promise
   });
 }
 
-export async function currentAnalysisBasis(context: AnalysisCaptureContext, slugs: readonly string[]): Promise<AnalysisBasis & { profileSnapshot: AnalysisRun['profileSnapshot'] }> {
+async function currentAnalysisBasis(context: AnalysisCaptureContext, slugs: readonly string[]): Promise<AnalysisBasis> {
   const documents: AnalysisBasis['documents'] = [];
-  let profileSnapshot: AnalysisRun['profileSnapshot'] = null;
-  const requested = [...new Set([...slugs, ...(context.profileDocumentSlug ? [context.profileDocumentSlug] : [])])].slice(0, MAX_EVIDENCE);
-  for (const slug of requested) {
+  for (const slug of [...new Set(slugs)].slice(0, MAX_EVIDENCE)) {
     const handle = context.fileHandles.get(slug);
     if (!handle) continue;
     try {
@@ -90,19 +85,10 @@ export async function currentAnalysisBasis(context: AnalysisCaptureContext, slug
       const markdown = await file.text();
       const parsed = parseFrontmatter(markdown);
       if (parsed.diagnostics?.length) continue;
-      if (slug === context.profileDocumentSlug) profileSnapshot = { slug, markdown, digest: await analysisTextDigest(markdown) };
       documents.push({ slug, digest: await analysisDigest({ frontmatter: parsed.frontmatter, body: parsed.body }) });
     } catch { }
   }
-  let sourceFingerprint = context.sourceFingerprint;
-  if (context.sourceRoot && context.mode === 'architecture') {
-    try {
-      const source = await inspectTauriProjectSource(context.sourceRoot, context.handle ? getTauriVaultRootPath(context.handle) : null);
-      sourceFingerprint = source && !source.truncated ? source.fingerprint : null;
-    } catch { sourceFingerprint = null; }
-  }
-  const profileHash = context.profileDocumentSlug ? profileSnapshot?.digest ?? null : context.profileHash;
-  return { graphHash: await analysisGraphDigest(context.graph), sourceFingerprint, profileHash, documents: documents.filter((item) => slugs.includes(item.slug)), profileSnapshot };
+  return { graphHash: await analysisGraphDigest(context.graph), sourceFingerprint: context.sourceFingerprint, profileHash: context.profileHash, documents };
 }
 
 function parseAnalysisFindings(answer: string): { findings: AnalysisFinding[]; reasons: string[] } {
@@ -149,14 +135,15 @@ function findingGroundingProblems(finding: AnalysisFinding, run: AnalysisRun, co
   if (finding.targetSlugs.some((slug) => !known.has(slug))) reasons.push('target_not_in_graph');
   if (context.scope.targetSlugs.length && finding.targetSlugs.some((slug) => !context.scope.targetSlugs.includes(slug))) reasons.push('target_outside_scope');
   if (finding.evidenceSlugs.length === 0 || finding.evidenceSlugs.some((slug) => !read.has(slug))) reasons.push('citation_not_read');
-  if (finding.roleIds.some((id) => !context.roleIds?.has(id))) reasons.push('role_not_in_profile');
+  /* A meaning capture carries no architecture profile, so no role it names can be in one. */
+  if (finding.roleIds.length) reasons.push('role_not_in_profile');
   if (finding.relation) {
     const kinds = new Map(context.graph.nodes.map((node) => [node.id, node.kind]));
     const relations = new Set(context.graph.edges.flatMap((edge) => presentationRelationKeysForGraphEdge({ ...edge, toKind: kinds.get(edge.to) ?? null })));
     if (!relations.has(presentationRelationKey(finding.relation.from, finding.relation.to, finding.relation.type))) reasons.push('relation_not_in_graph');
   }
   if (run.origin.outcome !== 'completed') reasons.push('turn_incomplete');
-  if (run.mode === 'meaning' && run.sourceAccess !== 'atlas-only') reasons.push('atlas_only_unproven');
+  if (run.sourceAccess !== 'atlas-only') reasons.push('atlas_only_unproven');
   return reasons;
 }
 
@@ -169,7 +156,7 @@ function bounded(value: string | undefined, max: number): string {
 export async function buildAnalysisRun(
   completion: AcpTurnCompletion,
   context: AnalysisCaptureContext,
-  { id, graphHash, profileSnapshot = null }: { id: string; graphHash: string; profileSnapshot?: AnalysisRun['profileSnapshot'] },
+  { id, graphHash }: { id: string; graphHash: string },
 ): Promise<AnalysisRun> {
   const answerEvent = [...completion.events].reverse().find((event) => event.kind === 'agent');
   const answer = answerEvent?.kind === 'agent' ? answerEvent.text : '';
@@ -194,7 +181,8 @@ export async function buildAnalysisRun(
       for (const result of measurements) {
         if (observations.length >= 20) { reasons.push('observation_budget_exceeded'); break; }
         if (object(result.profile)?.slug !== context.scope.profileSlug) reasons.push('observation_outside_profile');
-        if (!context.sourceRoot || call.input?.rootPath !== context.sourceRoot) reasons.push('observation_source_unproven');
+        /* A meaning capture records no source root to match the call's against. */
+        reasons.push('observation_source_unproven');
         observations.push({ toolCallId: event.id, name: 'inspect_architecture', digest: await analysisDigest(result), result });
       }
     }
@@ -217,19 +205,16 @@ export async function buildAnalysisRun(
   else if (completion.stopReason !== 'end_turn') reasons.push('turn_did_not_end_normally');
   if (!answer.trim()) reasons.push('no_answer');
   if (evidence.size === 0) reasons.push('no_full_body_evidence');
-  if (context.mode === 'meaning' && sourceAccess !== 'atlas-only') reasons.push('atlas_only_unproven');
-  if (context.mode === 'architecture' && !context.sourceFingerprint) reasons.push('sourceFingerprint_unrecorded');
-  if (context.mode === 'architecture' && !context.profileHash) reasons.push('profileHash_unrecorded');
-  if (context.mode === 'architecture' && observations.length === 0) reasons.push('no_architecture_observation');
+  if (sourceAccess !== 'atlas-only') reasons.push('atlas_only_unproven');
   const parsed = parseAnalysisFindings(answer);
   reasons.push(...parsed.reasons);
   const run: AnalysisRun = {
     schema: 'atlas-analysis/v1', recordType: 'run', id, createdAt: completion.endedAt, mode: context.mode,
     scope: structuredClone(context.scope),
-    request: { id: completion.userEventId, text: completion.text, parentRunId: context.parentRequestText === completion.text ? context.parentRunId ?? null : null },
+    request: { id: completion.userEventId, text: completion.text, parentRunId: null },
     origin: { surface: context.surface, runtimeId: completion.runtimeId, sessionId: completion.sessionId, userEventId: completion.userEventId, answerEventId: answerEvent?.id ?? null, startedAt: completion.startedAt, stopReason: completion.stopReason, outcome: completion.outcome },
     basis: { graphHash, sourceFingerprint: context.sourceFingerprint, profileHash: context.profileHash, documents: [...evidence.values()].map(({ slug, digest }) => ({ slug, digest })) },
-    evidence: [...evidence.values()], observations, profileSnapshot, toolReads, sourceAccess, findings: parsed.findings,
+    evidence: [...evidence.values()], observations, profileSnapshot: null, toolReads, sourceAccess, findings: parsed.findings,
     qualification: { status: 'unverified', reasons: [] }, answer,
   };
   for (const finding of run.findings) reasons.push(...findingGroundingProblems(finding, run, context).map((reason) => `${finding.id}:${reason}`));
@@ -243,7 +228,6 @@ export async function buildAnalysisRun(
     if (!(error instanceof Error) || !/byte budget|evidence body/i.test(error.message)) throw error;
     run.evidence = [];
     if (run.observations.length) { run.observations = []; reasons.push('observation_budget_exceeded'); }
-    if (run.profileSnapshot) { run.profileSnapshot = null; reasons.push('profile_snapshot_budget_exceeded'); }
     run.qualification = { status: 'unverified', reasons: [...new Set([...reasons, 'evidence_budget_exceeded'])] };
     serializeAnalysisRecord(run);
   }
@@ -265,7 +249,7 @@ export function createAnalysisTurnObserver(
       let record: AnalysisRun | null = null;
       try {
         const basis = await startingBasis;
-        record = await buildAnalysisRun(completion, { ...captured, sourceFingerprint: basis.sourceFingerprint, profileHash: basis.profileHash }, { id, graphHash: basis.graphHash!, profileSnapshot: basis.profileSnapshot });
+        record = await buildAnalysisRun(completion, captured, { id, graphHash: basis.graphHash! });
         const capturedRoot = captured.handle ? getTauriVaultRootPath(captured.handle) : null;
         if (!capturedRoot || start.vaultRoot !== capturedRoot
           || completion.vaultRoot !== start.vaultRoot || completion.sessionId !== start.sessionId

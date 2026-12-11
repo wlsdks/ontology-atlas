@@ -52,7 +52,7 @@ test('the open agent dock draws bounded directional relation captions on the map
 
 for (const locale of FIT_LOCALES) {
 for (const width of [1040, 2560]) {
-  test(`${locale}: meaning review and close remain reachable at ${width}px`, async ({ page }) => {
+  test(`${locale}: the dock conversation and its close remain reachable at ${width}px`, async ({ page }) => {
     const height = width <= 1040 ? 720 : 1080;
     await page.setViewportSize({ width, height });
     await openOnApp(page, `/${locale}/topology/?e2e=1&guides=off&index=collapsed`);
@@ -84,9 +84,9 @@ for (const width of [1040, 2560]) {
 }
 }
 
-test.describe('keyboard review at the app minimum window', () => {
+test.describe('the dock conversation by keyboard at the app minimum window', () => {
   test.use({ viewport: { width: 1040, height: 720 } });
-  test('an opening review answers Escape before its focus handoff finishes', async ({ page }) => {
+  test('an opening conversation answers Escape before its focus handoff finishes', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await openOnApp(page, '/en/topology/?e2e=1&guides=off&index=collapsed');
     await waitForMapSettled(page);
@@ -100,7 +100,7 @@ test.describe('keyboard review at the app minimum window', () => {
       await expect(opener).toBeFocused();
     }
   });
-  test('review takes visible focus and restores its opener', async ({ page }) => {
+  test('the conversation takes visible focus and restores its opener', async ({ page }) => {
     await openOnApp(page, '/en/topology/?e2e=1&guides=off&index=collapsed');
     const opener = page.getByTestId('topology-vault-agent-toggle');
     await expect(opener).toBeVisible();

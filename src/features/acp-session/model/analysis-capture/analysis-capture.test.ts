@@ -29,13 +29,6 @@ async function build(value: AcpTurnCompletion, ctx = context) {
 }
 
 describe('analysis evidence capture', () => {
-  it('links a parent version only to the exact explicit follow-up request', async () => {
-    const turn = completion([read()]);
-    const parent = '24e7bc39-013c-46e7-86b2-ff2f3aeab58c';
-    const ctx = { ...context, parentRunId: parent, parentRequestText: turn.text };
-    expect((await build(turn, ctx)).request.parentRunId).toBe(parent);
-    expect((await build({ ...turn, text: 'A separate question.' }, ctx)).request.parentRunId).toBeNull();
-  });
   it('converts real map identities to portable agent slugs before qualifying evidence', async () => {
     const insight = { nodes: [{ id: 'capability:refund', title: 'Refund', kind: 'capability', agentSlug: slug, hasOwnDocument: true, evidenceIds: [slug] }], edges: [{ from: 'capability:refund', to: 'capability:refund', type: 'related_to' }] } as unknown as KnowledgeProjectInsight;
     const graph = analysisGraphFromInsight(insight);
@@ -113,18 +106,18 @@ describe('analysis evidence capture', () => {
     expect(result.qualification.reasons).toContain('turn_incomplete');
     expect(result.qualification.reasons).toContain('atlas_only_unproven');
   });
-  it('retains measured architecture facts and unknown coverage, without machine roots', async () => {
+  it('retains measured architecture facts an agent read, without machine roots, as unproven source', async () => {
     const measurement = { contract: 'architectureBrief:v1', profile: { slug: 'refund-core' }, measured: { at: '2026-09-05T08:00:00.000Z', source: { kind: 'git', revision: 'abc1234', dirty: true } }, conformance: { status: 'unknown', violationCount: 2, source: { rootPath: '/private/source', filesScanned: 9 }, unknown: { unmappedEdges: 3 } } };
     const output = { content: [{ type: 'text', text: JSON.stringify(measurement) }] };
     const stripped = architectureResultRows(output)[0];
     expect(JSON.stringify(stripped)).not.toContain('/private/source');
     expect(stripped.conformance).toMatchObject({ violationCount: 2, unknown: { unmappedEdges: 3 } });
     const event: AcpEvent = { kind: 'tool', id: 'inspect-1', title: `mcp__${VAULT_MCP_SERVER_NAME}__inspect_architecture`, toolKind: 'read', status: 'completed', rawInput: { profileSlug: 'refund-core', rootPath: '/private/source' }, rawOutput: output };
-    const result = await build(completion([read(), event]), { ...context, mode: 'architecture', scope: { ...context.scope, profileSlug: 'refund-core' }, sourceRoot: '/private/source' });
+    const result = await build(completion([read(), event]));
     expect(result.observations[0].result).toEqual(stripped);
     expect(result.sourceAccess).toBe('source-included');
     expect(result.qualification.status).toBe('unverified');
-    expect(result.qualification.reasons).toContain('sourceFingerprint_unrecorded');
+    expect(result.qualification.reasons).toEqual(expect.arrayContaining(['observation_outside_profile', 'observation_source_unproven', 'atlas_only_unproven']));
   });
 
   it('hashes a graph with Hangul and Latin names to one digest whatever locale the app launched in', async () => {
