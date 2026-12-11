@@ -16,7 +16,7 @@
  *
  *   pnpm build
  *   node scripts/web/serve-built-folder.mjs --port=3198 &
- *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,git] [--locales=ko,en] [--out=public/gateway]
+ *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,hero-map] [--locales=ko,en] [--out=public/gateway]
  *
  * `--only=harness-film` shoots the download page's harness film stills instead
  * (`harness-film-still.mjs`), in ko, en, ja and zh; it needs no bridge.
@@ -30,7 +30,7 @@ import { REPO } from "./gateway-capture/capture-context.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
 import { buildOverlay } from "./gateway-capture/sample-library.mjs";
 import { captureHarnessFilm } from "./harness-film-still.mjs";
-import { MAP_SCREEN, NEURAL_SCREEN } from "./map-screen.mjs";
+import { MAP_SCREEN, NEURAL_SCREEN, selectOnRestingMap } from "./map-screen.mjs";
 import { writeWebp } from "./webp.mjs";
 
 const VIEWPORT = { width: 1336, height: 860 };
@@ -107,6 +107,15 @@ const SCREENS = [
       await page.evaluate(() => document.activeElement?.blur());
       await page.waitForTimeout(2500);
     },
+  },
+  {
+    // The Overview's first picture (`map.<locale>.webp`): the map with Meaning write safety open,
+    // a concept whose code changed after it was written, so the panel asks for a recheck. Named
+    // apart from the README's `--only=map`.
+    name: "hero-map",
+    file: "map",
+    route: "/topology/?e2e=1",
+    prepare: (page) => selectOnRestingMap(page, "capability:meaning-write-safety"),
   },
 ];
 
@@ -198,7 +207,7 @@ async function main() {
       await screen.prepare(page);
       // The pointer rests off the picture so no hover state is captured.
       await page.mouse.move(viewport.width - 2, viewport.height - 2);
-      const file = screen.out ? path.join(REPO, screen.out) : path.join(OUT_DIR, `${screen.name}.${locale}.webp`);
+      const file = screen.out ? path.join(REPO, screen.out) : path.join(OUT_DIR, `${screen.file ?? screen.name}.${locale}.webp`);
       if (screen.out) await page.screenshot({ path: file });
       else await writeWebp(browser, await page.screenshot(), file);
       console.log(`captured ${path.relative(REPO, file)}`);
