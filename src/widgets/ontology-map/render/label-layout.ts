@@ -161,20 +161,6 @@ export const CLUSTER_CHIP_LABEL_PRIORITY = 2;
  */
 export const NODE_DISC_LABEL_PRIORITY = 1;
 
-/**
- * Whether this bbox overlaps a reservation of a different label. Uses the same test as
- * `greedyPlaceLabels`, so the "blocked below, flip above" decision agrees with the placement.
- */
-export function overlapsForeignReserved(
-  bbox: LabelBBox,
-  ownerId: string | undefined,
-  priority: number,
-  reserved: readonly ReservedBox[] | undefined,
-): boolean {
-  if (!reserved) return false;
-  return reserved.some((box) => blocksForeign(box, bbox, ownerId, priority));
-}
-
 function blocksForeign(box: ReservedBox, bbox: LabelBBox, ownerId: string | undefined, priority: number): boolean {
   if (box.ownerId !== undefined && box.ownerId === ownerId) return false;
   return priority > box.priority && bboxesOverlap(box.bbox, bbox);

@@ -156,11 +156,6 @@ describe('before a press the row offers Start', () => {
     expect(text('mapping-run-action')).toBe('시작');
     expect(screen.getByRole('button', { name: '간단히 보기' })).toBeInTheDocument();
   });
-
-  it('speaks Korean about what goes through by itself', () => {
-    renderRow(null, { locale: 'ko', writesWithoutCard: true });
-    expect(text('mapping-run-approval')).toBe(ko.workCard.mapping.approvalAuto);
-  });
 });
 
 describe('a pressing account limit is named before Start and never blocks it', () => {

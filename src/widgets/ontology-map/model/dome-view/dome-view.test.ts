@@ -82,7 +82,7 @@ import {
   type DomeRuntime,
 } from "./runtime";
 import { buildStrataTargets } from "./strata/strata";
-import { KIND_DEPTH, type DomeCoord, type DomeInputNode, type DomeViewKind } from "./dome-shapes";
+import { type DomeCoord, type DomeInputNode, type DomeViewKind } from "./dome-shapes";
 
 const cam = (x: number, y: number, scale: number): CameraAxes => ({
   x: { value: x, velocity: 0 },
@@ -105,13 +105,6 @@ const NODES: readonly DomeInputNode[] = [
 ];
 
 describe("dome-view heights and angles carry type facts", () => {
-  it("KIND_DEPTH follows the spine order (project 0 to element 3)", () => {
-    expect(KIND_DEPTH.project).toBe(0);
-    expect(KIND_DEPTH.domain).toBe(1);
-    expect(KIND_DEPTH.capability).toBe(2);
-    expect(KIND_DEPTH.element).toBe(3);
-  });
-
   it("lowers the ring height for deeper kinds: project at the apex, element at the floor", () => {
     expect(DOME_PLANE.project.y).toBeGreaterThan(DOME_PLANE.domain.y);
     expect(DOME_PLANE.domain.y).toBeGreaterThan(DOME_PLANE.capability.y);

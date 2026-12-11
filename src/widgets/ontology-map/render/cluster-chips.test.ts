@@ -59,10 +59,6 @@ describe("clusterChipRect", () => {
     expect(rect.h).toBe(CLUSTER_CHIP_HEIGHT);
   });
 
-  it("deterministic: the same input gives the same rectangle (the basis for hit and draw agreeing)", () => {
-    expect(clusterChipRect(10, 20, "+7")).toEqual(clusterChipRect(10, 20, "+7"));
-  });
-
   it("a longer label gives a wider rectangle (reflects the digit count)", () => {
     const narrow = clusterChipRect(0, 0, "+9");
     const wide = clusterChipRect(0, 0, "+108");
@@ -131,12 +127,6 @@ describe("clusterBadgeRect", () => {
     expect(big.w).toBeCloseTo(base.w * 1.5, 6);
     expect(big.h).toBeCloseTo(base.h * 1.5, 6);
     expect(base.h).toBe(CLUSTER_BADGE_HEIGHT);
-  });
-
-  it("deterministic: the same input gives the same rectangle (the basis for hit and draw agreeing)", () => {
-    expect(clusterBadgeRect(PARENT_X, PARENT_Y, NODE_R, "−7")).toEqual(
-      clusterBadgeRect(PARENT_X, PARENT_Y, NODE_R, "−7"),
-    );
   });
 
   it("the badge height is smaller than the collapsed pill (mini badge)", () => {

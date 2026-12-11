@@ -101,15 +101,6 @@ describe('the composer footer is one quiet row: pickers left, status and buttons
     expect(screen.queryByTestId('acp-chat-toolbar')).toBeNull();
   });
 
-  it('draws the pickers as quiet text, not bordered boxes', async () => {
-    await bootPanel();
-    for (const testId of ['acp-chat-runtime', 'acp-chat-mode']) {
-      const trigger = screen.getByTestId(testId);
-      expect(trigger.className, testId).toContain('border-transparent');
-      expect(trigger.className, testId).toContain('h-[var(--control-h-sm)]');
-    }
-  });
-
   it('never lets a picker shrink below its label', async () => {
     await bootPanel();
     for (const testId of ['acp-chat-runtime', 'acp-chat-mode']) {

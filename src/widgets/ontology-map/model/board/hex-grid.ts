@@ -55,12 +55,6 @@ export function axialRound(q: number, r: number): [number, number] {
   return [rx + 0, rz + 0];
 }
 
-export function unitToAxial(x: number, y: number): [number, number] {
-  const q = x / 1.5;
-  const r = y / SQRT3 - q / 2;
-  return axialRound(q, r);
-}
-
 /**
  * Ring `k` starts at `(-k, k)` and walks six sides. The order never depends on `count`, so
  * a new domain takes the next slot without moving an earlier one.
@@ -97,10 +91,3 @@ export function hexHalfWidthAt(radius: number, dy: number): number {
   return radius - Math.abs(dy) / SQRT3;
 }
 
-export function insideHex(dx: number, dy: number, radius: number): boolean {
-  const ax = Math.abs(dx);
-  const ay = Math.abs(dy);
-  const apothem = (radius * SQRT3) / 2;
-  if (ay > apothem) return false;
-  return ax <= hexHalfWidthAt(radius, ay);
-}

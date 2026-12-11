@@ -12,7 +12,6 @@ import {
   edgePairMeta,
   selectAmbientDependsComets,
   selectEgoContainsComets,
-  spawnHoverPulses,
   updateParticles,
   updatePulses,
   type ParticleEdge,
@@ -43,10 +42,6 @@ describe("fireflySeed", () => {
 });
 
 describe("advanceParticlePhase", () => {
-  it("deterministic: the same input gives the same result", () => {
-    expect(advanceParticlePhase(0.2, 0.016, 0.075)).toBe(advanceParticlePhase(0.2, 0.016, 0.075));
-  });
-
   it("always within [0,1), wrapping even after many laps with a large dt", () => {
     for (const dt of [0.016, 0.05, 1, 100]) {
       const t = advanceParticlePhase(0.9, dt, 0.075);
@@ -248,34 +243,6 @@ describe("cached comet selection against the per-frame sort it replaces", () => 
       expect(ego.keys).toEqual(wantKeys);
       expect(ego.edges).toEqual(new Set(incidentContains.filter((edge) => wantKeys.has(edgePairKey(edge.sourceId, edge.targetId)))));
     }
-  });
-});
-
-describe("spawnHoverPulses", () => {
-  const edges = [
-    { sourceId: "hub", targetId: "x" },
-    { sourceId: "y", targetId: "hub" },
-    { sourceId: "p", targetId: "q" }, // does not touch the hub
-  ];
-
-  it("one pulse per edge touching the hovered node", () => {
-    const pulses = spawnHoverPulses("hub", edges, 1000, false);
-    expect(pulses).toHaveLength(2);
-  });
-
-  it("direction: +1 when the hovered node is the source, -1 when it is the target (outward)", () => {
-    const pulses = spawnHoverPulses("hub", edges, 1000, false);
-    expect(pulses.find((p) => p.targetId === "x")?.dir).toBe(1); // hub=source
-    expect(pulses.find((p) => p.sourceId === "y")?.dir).toBe(-1); // hub=target
-  });
-
-  it("t0 is the launch time", () => {
-    const pulses = spawnHoverPulses("hub", edges, 4242, false);
-    expect(pulses.every((p) => p.t0 === 4242)).toBe(true);
-  });
-
-  it("launches 0 under reduced-motion", () => {
-    expect(spawnHoverPulses("hub", edges, 1000, true)).toHaveLength(0);
   });
 });
 

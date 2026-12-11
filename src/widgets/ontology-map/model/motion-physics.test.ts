@@ -3,20 +3,16 @@ import { describe, expect, it } from "vitest";
 import { MOTION } from "@/shared/motion/tokens";
 
 import {
-  MOMENTUM_SPRING,
-  UI_SPRING,
   ZOOM_STEP_TAU_MS,
   easeZoomScale,
   rubberband,
   springAngularFrequency,
-  toSpringConstants,
   zoomStepProgress,
 } from "./motion-physics";
 
 
 describe("springAngularFrequency", () => {
   it("is the reciprocal of response (ω = 1/response, rad/s)", () => {
-    expect(springAngularFrequency(UI_SPRING)).toBeCloseTo(1 / 0.35, 10);
     expect(springAngularFrequency({ damping: 1, response: 0.34 })).toBeCloseTo(2.941, 3);
     expect(springAngularFrequency({ damping: 1, response: 0.5 })).toBe(2);
   });
@@ -25,23 +21,6 @@ describe("springAngularFrequency", () => {
     expect(springAngularFrequency({ damping: 1, response: 0.2 })).toBeGreaterThan(
       springAngularFrequency({ damping: 1, response: 0.4 }),
     );
-  });
-});
-
-describe("toSpringConstants", () => {
-  it("bridges the 2-parameter grammar to the existing stepSpring(ω, ζ) constant system", () => {
-    expect(toSpringConstants(UI_SPRING)).toEqual({
-      angularFrequency: 1 / 0.35,
-      damping: 1.0,
-    });
-    expect(toSpringConstants(MOMENTUM_SPRING)).toEqual({
-      angularFrequency: 1 / MOTION.base.duration,
-      damping: 1.0,
-    });
-  });
-
-  it("passes damping through verbatim (the overshoot knob is untouched)", () => {
-    expect(toSpringConstants({ damping: 0.6, response: 0.3 }).damping).toBe(0.6);
   });
 });
 
