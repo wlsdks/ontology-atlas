@@ -1,0 +1,791 @@
+//! The types every part of Harness Improve shares: the wire enums and payloads the page reads, the
+//! ledger rows a check keeps, and the one door every read under a config home goes through.
+//! Analysis, the runtime, memory writes and the page compile against this file alone; a change
+//! here is a contract change, not a part's own decision.
+
+use serde::{Deserialize, Serialize};
+use std::ffi::OsString;
+use std::fs;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+/// The event a change to a repository's state emits: a re-read signal only, never a notification.
+pub const CHANGED_EVENT: &str = "harness-improve-changed";
+/// Every stored file carries it; a reader refuses another value rather than guess.
+pub const SCHEMA: u32 = 1;
+/// At most this many proposals show at once; the rest are `more_count`.
+pub const MAX_PROPOSALS: usize = 3;
+/// After-sessions a kept change needs before it is judged without waiting for 28 days.
+pub const WATCH_SESSIONS: u32 = 15;
+
+/// A habit a check can raise. Its order is the tie-break when two net shares are equal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    LongSession,
+    BigOutput,
+    RepeatCommand,
+    WideSubagent,
+    LongCall,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 5] = [
+        Kind::LongSession,
+        Kind::BigOutput,
+        Kind::RepeatCommand,
+        Kind::WideSubagent,
+        Kind::LongCall,
+    ];
+
+    /// The `rules.<key>` entry of `harnessImprove.json` the kept note is built from.
+    pub fn rule_key(self) -> &'static str {
+        match self {
+            Kind::LongSession => "newSession",
+            Kind::BigOutput => "readParts",
+            Kind::RepeatCommand => "reuseOutput",
+            Kind::WideSubagent => "briefSubagents",
+            Kind::LongCall => "backgroundCalls",
+        }
+    }
+
+    /// The note Keep creates in the memory folder, `atlas-` and the kind in kebab case.
+    pub fn note_file(self) -> &'static str {
+        match self {
+            Kind::LongSession => "atlas-long-session.md",
+            Kind::BigOutput => "atlas-big-output.md",
+            Kind::RepeatCommand => "atlas-repeat-command.md",
+            Kind::WideSubagent => "atlas-wide-subagent.md",
+            Kind::LongCall => "atlas-long-call.md",
+        }
+    }
+}
+
+/// Why a file was not read, one to one with `reason.*`. It never carries the OS's text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Reason {
+    NotFound,
+    Denied,
+    NotRegular,
+    Unreadable,
+}
+
+impl Reason {
+    pub fn from_io(error: &io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::NotFound => Reason::NotFound,
+            io::ErrorKind::PermissionDenied => Reason::Denied,
+            _ if is_link_refusal(error) => Reason::NotRegular,
+            _ => Reason::Unreadable,
+        }
+    }
+}
+
+#[cfg(unix)]
+fn is_link_refusal(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(libc::ELOOP)
+}
+
+#[cfg(not(unix))]
+fn is_link_refusal(_error: &io::Error) -> bool {
+    false
+}
+
+/// Why Keep or Undo left the files as they were. `managed` and `held` refuse before any write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WriteError {
+    ChangedSince,
+    WriteFailed,
+    UndoChanged,
+    NoteEdited,
+    Managed,
+    Held,
+}
+
+/// How long ledger rows stay after their session file is gone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Retention {
+    D30,
+    #[default]
+    D120,
+    D365,
+    Off,
+}
+
+impl Retention {
+    /// `None` under Off: a row goes with its session file.
+    pub fn days(self) -> Option<u32> {
+        match self {
+            Retention::D30 => Some(30),
+            Retention::D120 => Some(120),
+            Retention::D365 => Some(365),
+            Retention::Off => None,
+        }
+    }
+}
+
+/// A kept change's single judgment, one to one with `verdict.*`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Verdict {
+    Helped,
+    Same,
+    Worse,
+    NoSpread,
+    NotEnough,
+}
+
+/// Where the background check stands, one to one with `status.*`; `unsupported` is Windows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Status {
+    #[default]
+    Never,
+    Checked,
+    Checking,
+    Paused,
+    Due,
+    Off,
+    Nothing,
+    Unsupported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DismissMode {
+    NotNow,
+    Never,
+}
+
+/// `done` of `total` files while checking or paused; `checked_at_ms` is the last check's end.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckStatus {
+    pub kind: Status,
+    pub done: u32,
+    pub total: u32,
+    pub checked_at_ms: Option<u64>,
+}
+
+/// A kind's cost over the last 7 days: tokens or minutes, never both; both `None` reads
+/// `proposal.costNone`. `share` is a fraction of the week's context tokens or turn time.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cost {
+    pub tokens: Option<u64>,
+    pub minutes: Option<f64>,
+    pub share: f64,
+}
+
+/// The arguments of `kinds.<kind>.problem`, raw: the page formats sizes, tokens and durations.
+/// A kind fills only the fields its sentence names.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProblemArgs {
+    pub count: Option<u32>,
+    pub total: Option<u32>,
+    pub sessions: Option<u32>,
+    pub messages: Option<u32>,
+    pub calls: Option<u32>,
+    pub context_tokens: Option<u64>,
+    pub size_chars: Option<u64>,
+    /// A tool name already reduced to `[A-Za-z0-9_.:-]{1,128}` or `other`.
+    pub tool: Option<String>,
+    pub minutes: Option<f64>,
+    pub longest_minutes: Option<f64>,
+}
+
+/// One instance behind a proposal; `agent` names the subagent when the instance is in one.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Evidence {
+    pub session8: String,
+    pub at_ms: u64,
+    pub agent: Option<String>,
+    pub figure: f64,
+}
+
+/// Present until 3 sessions follow the kind's trigger window: `count` of `total` so far.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Learning {
+    pub count: u32,
+    pub total: u32,
+    pub after_at_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Proposal {
+    pub kind: Kind,
+    pub net_share: f64,
+    pub cost: Cost,
+    pub problem: ProblemArgs,
+    pub evidence: Vec<Evidence>,
+    pub learning: Option<Learning>,
+    /// The note Keep would create, `Kind::note_file`.
+    pub file: String,
+    /// Bytes the index line adds at every session start.
+    pub bytes_added: u64,
+}
+
+/// Collapsed and uncounted: something seen that has nothing to keep.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Notice {
+    #[serde(rename_all = "camelCase")]
+    SlowHook {
+        hook: String,
+        average_ms: u64,
+        runs: u32,
+        share: f64,
+    },
+    #[serde(rename_all = "camelCase")]
+    OverLimit {
+        line_limit: u32,
+        byte_limit: u64,
+        line: u32,
+    },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WeekCell {
+    pub week_at_ms: u64,
+    /// The week's figure per session; `None` with no session that week.
+    pub value: Option<f64>,
+}
+
+/// Where a Keep of the row's kind fell.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tick {
+    pub at_ms: u64,
+    pub kind: Kind,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WeeklyRow {
+    pub kind: Kind,
+    /// The first check's backfilled week; `None` with no session in it.
+    pub starting_point: Option<f64>,
+    pub weeks: Vec<WeekCell>,
+    pub ticks: Vec<Tick>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Weekly {
+    pub rows: Vec<WeeklyRow>,
+}
+
+/// A kept change's judgment. `low` and `high` are the band, `None` when it could not be drawn
+/// (`notEnough`); `sessions` is the after-window count.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Judgment {
+    pub kind: Verdict,
+    pub low: Option<f64>,
+    pub high: Option<f64>,
+    pub sessions: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptRow {
+    pub keep_id: String,
+    pub at_ms: u64,
+    pub kind: Kind,
+    pub file: String,
+    /// The starting point's mean; `None` with no session before the Keep.
+    pub before: Option<f64>,
+    pub after: Option<f64>,
+    /// After-sessions so far while watching, of `WATCH_SESSIONS`; `None` once judged.
+    pub watching: Option<u32>,
+    pub verdict: Option<Judgment>,
+    /// The person changed the note after Atlas wrote it.
+    pub edited: bool,
+}
+
+/// Bytes Claude Code loads at every session start, from the last check.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionStartLoad {
+    pub index_bytes: u64,
+    pub index_lines: u32,
+    pub instruction_bytes: u64,
+    /// Only when Codex reads this repository.
+    pub codex_bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Dismissed {
+    pub kind: Kind,
+    pub mode: DismissMode,
+    pub at_ms: u64,
+    /// Not now's bar: the net share the kind must reach to show again; `None` under Never.
+    pub bar: Option<f64>,
+}
+
+/// What the last check read, for What this read.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadSummary {
+    pub sessions: u32,
+    pub subagents: u32,
+    pub from_at_ms: Option<u64>,
+    pub to_at_ms: Option<u64>,
+    /// Folders the sessions came from, as the person's own paths with `~` for the home folder.
+    pub folders: Vec<String>,
+    pub notes: u32,
+    pub memory_path: Option<String>,
+    pub enabled: bool,
+    pub retention: Retention,
+    pub dismissed: Vec<Dismissed>,
+}
+
+/// A Claude Code memory folder for this repository; with more than one, proposals wait for a
+/// choice.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryFolder {
+    pub id: String,
+    pub path: String,
+    pub notes: u32,
+    pub changed_at_ms: Option<u64>,
+    pub chosen: bool,
+}
+
+/// Everything Improve shows for one repository.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImproveState {
+    pub status: CheckStatus,
+    pub notice_shown: bool,
+    /// Organisation-managed settings: Copy replaces Keep.
+    pub managed: bool,
+    /// At most `MAX_PROPOSALS`, by net share.
+    pub proposals: Vec<Proposal>,
+    pub more_count: u32,
+    /// The rail count: how many proposals show.
+    pub badge_count: u32,
+    pub notices: Vec<Notice>,
+    pub weekly: Weekly,
+    pub kept: Vec<KeptRow>,
+    pub loaded_bytes: u64,
+    pub load: SessionStartLoad,
+    /// Total change since the first check; `Some` only when negative.
+    pub change_bytes: Option<i64>,
+    /// Sum of Keep rows' byte deltas; `Some` only when negative.
+    pub delta_bytes: Option<i64>,
+    pub read: ReadSummary,
+    pub memory_folders: Vec<MemoryFolder>,
+    /// One entry per file not read.
+    pub partial: Vec<Reason>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImproveSettings {
+    pub enabled: bool,
+    pub retention: Retention,
+    pub total_bytes: u64,
+    pub repo_count: u32,
+    /// Claude Code's own `cleanupPeriodDays`, read-only; `None` when it sets none.
+    pub claude_cleanup_days: Option<u32>,
+}
+
+/// The payload of `CHANGED_EVENT`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedEvent {
+    pub repo_key: String,
+}
+
+// ---- Ledger: what a check keeps, app data `harness-improve/<repo key>/` ----
+
+/// One session or subagent file as a check found it, before it is read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SessionFile {
+    pub path: PathBuf,
+    pub size: u64,
+    pub changed_at_ms: u64,
+    pub subagent: bool,
+}
+
+/// The per-check key Bash commands are hashed under: drawn from the OS per check, never stored.
+#[derive(Clone)]
+pub struct CommandKey(pub [u8; 32]);
+
+impl std::fmt::Debug for CommandKey {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("CommandKey(..)")
+    }
+}
+
+/// A kind's figure for one session; `None` when a needed key was missing, which raises nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KindFigure {
+    pub kind: Kind,
+    pub figure: Option<f64>,
+    /// Instances over the kind's threshold in this session.
+    pub count: u32,
+    /// The weekly-cost unit of `Cost`: tokens or minutes.
+    pub cost: f64,
+}
+
+/// One of a session's five largest instances.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Instance {
+    pub kind: Kind,
+    /// A tool, hook or subagent name reduced to `[A-Za-z0-9_.:-]{1,128}` or `other`.
+    pub name: String,
+    pub at_ms: u64,
+    pub figure: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HookTiming {
+    pub name: String,
+    pub runs: u32,
+    pub total_ms: u64,
+}
+
+/// A session file's numbers. No message, command, tool or error text, path or full session id.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionRow {
+    /// SHA-256 of the install salt, the full session id and the subagent file name, lower hex.
+    pub id_hash: String,
+    pub session8: String,
+    pub subagent: bool,
+    pub size: u64,
+    pub changed_at_ms: u64,
+    pub started_at_ms: u64,
+    pub day_at_ms: u64,
+    pub turns: u32,
+    pub typed_messages: u32,
+    pub tool_calls: u32,
+    pub context_tokens: u64,
+    pub turn_ms: u64,
+    /// Turns per 25K-token context bucket, index 0 for under 25K.
+    pub context_buckets: Vec<u32>,
+    pub figures: Vec<KindFigure>,
+    pub largest: Vec<Instance>,
+    pub hooks: Vec<HookTiming>,
+    pub skipped_lines: u32,
+    /// Session file gone; the row stays under the person's retention.
+    pub gone: bool,
+}
+
+/// What one check read and loaded.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckRow {
+    pub at_ms: u64,
+    pub files_read: u32,
+    pub load: SessionStartLoad,
+}
+
+/// The starting point a Keep freezes: mean, deviation and session count.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartingPoint {
+    pub mean: f64,
+    pub deviation: f64,
+    pub sessions: u32,
+}
+
+/// What Keep wrote, enough for Undo to reverse it and to tell an edited note.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeepWrite {
+    pub memory_folder: PathBuf,
+    pub note_file: String,
+    /// SHA-256 of the note's bytes as Atlas wrote them, lower hex.
+    pub note_sha256: String,
+    /// The line appended to the index, Atlas's own catalogue text.
+    pub index_line: String,
+    /// The index's earlier version in the versions folder.
+    pub index_version: String,
+    pub bytes_added: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LedgerKeep {
+    pub keep_id: String,
+    pub at_ms: u64,
+    pub kind: Kind,
+    pub starting_point: StartingPoint,
+    pub write: KeepWrite,
+    pub judgment: Option<Judgment>,
+    pub undone_at_ms: Option<u64>,
+}
+
+/// `ledger.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ledger {
+    pub schema: u32,
+    pub sessions: Vec<SessionRow>,
+    pub checks: Vec<CheckRow>,
+    pub keeps: Vec<LedgerKeep>,
+}
+
+impl Default for Ledger {
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA,
+            sessions: Vec::new(),
+            checks: Vec::new(),
+            keeps: Vec::new(),
+        }
+    }
+}
+
+/// What analysis judges from, assembled by the runtime.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FindingsInput {
+    pub now_ms: u64,
+    pub sessions: Vec<SessionRow>,
+    pub keeps: Vec<LedgerKeep>,
+    pub dismissed: Vec<Dismissed>,
+    pub load: SessionStartLoad,
+    pub previous: Option<Findings>,
+}
+
+/// A Keep's first judgment, for the runtime to freeze into its ledger row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeepJudgment {
+    pub keep_id: String,
+    pub judgment: Judgment,
+}
+
+/// `findings.json`, rebuilt by every check. Every raised kind, ranked; the page shows the first
+/// `MAX_PROPOSALS` not dismissed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Findings {
+    pub schema: u32,
+    pub checked_at_ms: u64,
+    pub proposals: Vec<Proposal>,
+    pub notices: Vec<Notice>,
+    pub weekly: Weekly,
+    pub judgments: Vec<KeepJudgment>,
+}
+
+impl Default for Findings {
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA,
+            checked_at_ms: 0,
+            proposals: Vec::new(),
+            notices: Vec::new(),
+            weekly: Weekly::default(),
+            judgments: Vec::new(),
+        }
+    }
+}
+
+// ---- The one door for reads under a config home ----
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryKind {
+    File,
+    Dir,
+    Link,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigEntry {
+    pub name: OsString,
+    pub kind: EntryKind,
+}
+
+/// A path's own metadata: a link is reported as a link, never followed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConfigMeta {
+    pub kind: EntryKind,
+    pub size: u64,
+    pub modified_at_ms: u64,
+}
+
+/// Every read under a config home (`~/.claude`, `~/.codex`) goes through this, so a test can
+/// prove no file was opened before the notice rendered or while checks are off.
+pub trait ConfigFs: Send + Sync {
+    /// A regular file, opened without following a final link.
+    fn open_read(&self, path: &Path) -> Result<Box<dyn Read + Send>, Reason>;
+    fn read_dir(&self, path: &Path) -> Result<Vec<ConfigEntry>, Reason>;
+    fn metadata(&self, path: &Path) -> Result<ConfigMeta, Reason>;
+}
+
+fn entry_kind(file_type: fs::FileType) -> EntryKind {
+    if file_type.is_symlink() {
+        EntryKind::Link
+    } else if file_type.is_file() {
+        EntryKind::File
+    } else if file_type.is_dir() {
+        EntryKind::Dir
+    } else {
+        EntryKind::Other
+    }
+}
+
+fn modified_ms(metadata: &fs::Metadata) -> u64 {
+    metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |elapsed| elapsed.as_millis() as u64)
+}
+
+/// The disk as it is.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SystemConfigFs;
+
+impl ConfigFs for SystemConfigFs {
+    fn open_read(&self, path: &Path) -> Result<Box<dyn Read + Send>, Reason> {
+        let mut options = fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+        }
+        let file = options
+            .open(path)
+            .map_err(|error| Reason::from_io(&error))?;
+        let metadata = file.metadata().map_err(|error| Reason::from_io(&error))?;
+        if !metadata.is_file() {
+            return Err(Reason::NotRegular);
+        }
+        Ok(Box::new(file))
+    }
+
+    fn read_dir(&self, path: &Path) -> Result<Vec<ConfigEntry>, Reason> {
+        let own = fs::symlink_metadata(path).map_err(|error| Reason::from_io(&error))?;
+        if !own.is_dir() {
+            return Err(Reason::NotRegular);
+        }
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(path).map_err(|error| Reason::from_io(&error))? {
+            let entry = entry.map_err(|error| Reason::from_io(&error))?;
+            let kind = entry
+                .file_type()
+                .map(entry_kind)
+                .map_err(|error| Reason::from_io(&error))?;
+            entries.push(ConfigEntry {
+                name: entry.file_name(),
+                kind,
+            });
+        }
+        entries.sort_by(|left, right| left.name.cmp(&right.name));
+        Ok(entries)
+    }
+
+    fn metadata(&self, path: &Path) -> Result<ConfigMeta, Reason> {
+        let metadata = fs::symlink_metadata(path).map_err(|error| Reason::from_io(&error))?;
+        Ok(ConfigMeta {
+            kind: entry_kind(metadata.file_type()),
+            size: metadata.len(),
+            modified_at_ms: modified_ms(&metadata),
+        })
+    }
+}
+
+#[cfg(test)]
+pub use recording::{FsCall, FsOp, RecordingConfigFs};
+
+#[cfg(test)]
+mod recording {
+    use super::{ConfigEntry, ConfigFs, ConfigMeta, Reason, SystemConfigFs};
+    use std::io::Read;
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum FsOp {
+        OpenRead,
+        ReadDir,
+        Metadata,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct FsCall {
+        pub op: FsOp,
+        pub path: PathBuf,
+    }
+
+    /// The disk, with a log of every call: the open-call log the acceptance criteria read.
+    #[derive(Debug, Default)]
+    pub struct RecordingConfigFs {
+        inner: SystemConfigFs,
+        calls: Mutex<Vec<FsCall>>,
+    }
+
+    impl RecordingConfigFs {
+        pub fn new() -> Self {
+            Self::default()
+        }
+
+        pub fn calls(&self) -> Vec<FsCall> {
+            self.calls
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone()
+        }
+
+        /// Paths `open_read` was asked for, in order.
+        pub fn opened(&self) -> Vec<PathBuf> {
+            self.calls()
+                .into_iter()
+                .filter(|call| call.op == FsOp::OpenRead)
+                .map(|call| call.path)
+                .collect()
+        }
+
+        /// Whether any call touched `root` or a path below it.
+        pub fn touched_below(&self, root: &Path) -> bool {
+            self.calls().iter().any(|call| call.path.starts_with(root))
+        }
+
+        fn record(&self, op: FsOp, path: &Path) {
+            self.calls
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .push(FsCall {
+                    op,
+                    path: path.to_path_buf(),
+                });
+        }
+    }
+
+    impl ConfigFs for RecordingConfigFs {
+        fn open_read(&self, path: &Path) -> Result<Box<dyn Read + Send>, Reason> {
+            self.record(FsOp::OpenRead, path);
+            self.inner.open_read(path)
+        }
+
+        fn read_dir(&self, path: &Path) -> Result<Vec<ConfigEntry>, Reason> {
+            self.record(FsOp::ReadDir, path);
+            self.inner.read_dir(path)
+        }
+
+        fn metadata(&self, path: &Path) -> Result<ConfigMeta, Reason> {
+            self.record(FsOp::Metadata, path);
+            self.inner.metadata(path)
+        }
+    }
+}

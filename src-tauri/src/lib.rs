@@ -20,6 +20,8 @@ mod connectors;
 mod directory_handles;
 mod git;
 mod gray_area;
+#[allow(dead_code)]
+mod harness_improve;
 mod harness_scopes;
 mod harness_source;
 mod jev;
