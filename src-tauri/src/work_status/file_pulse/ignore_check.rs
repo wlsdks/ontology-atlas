@@ -33,6 +33,16 @@ pub(crate) fn ignored_paths<'a>(
     folder: &Path,
     relative_paths: impl Iterator<Item = &'a str>,
 ) -> Option<Verdict> {
+    ignored_paths_within(folder, relative_paths, TIME_LIMIT)
+}
+
+/// [`ignored_paths`] with its time limit named, so a test of a Git that never answers waits for a
+/// short limit rather than the app's.
+pub(crate) fn ignored_paths_within<'a>(
+    folder: &Path,
+    relative_paths: impl Iterator<Item = &'a str>,
+    limit: Duration,
+) -> Option<Verdict> {
     let mut input = Vec::new();
     let mut asked = Vec::new();
     for path in relative_paths {
@@ -51,7 +61,7 @@ pub(crate) fn ignored_paths<'a>(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let child = command.spawn().ok()?;
-    let (code, printed, error) = run_capped(child, input)?;
+    let (code, printed, error) = run_capped(child, input, limit)?;
     let ignored: HashSet<String> = printed
         .split(|byte| *byte == 0)
         .filter_map(|path| {
@@ -78,9 +88,13 @@ pub(crate) fn ignored_paths<'a>(
     }
 }
 
-/// The exit code, output and error output of `child`, fed `input`; `None` past the time limit or
-/// a cap. Whatever the child started is killed with it on every way out.
-fn run_capped(mut child: Child, input: Vec<u8>) -> Option<(i32, Vec<u8>, Vec<u8>)> {
+/// The exit code, output and error output of `child`, fed `input`; `None` past `limit` or a cap.
+/// Whatever the child started is killed with it on every way out.
+fn run_capped(
+    mut child: Child,
+    input: Vec<u8>,
+    limit: Duration,
+) -> Option<(i32, Vec<u8>, Vec<u8>)> {
     let mut stdin = child.stdin.take()?;
     let stdout = child.stdout.take()?;
     let stderr = child.stderr.take()?;
@@ -100,7 +114,7 @@ fn run_capped(mut child: Child, input: Vec<u8>) -> Option<(i32, Vec<u8>, Vec<u8>
         let _ = stderr.take(ERROR_CAP_BYTES as u64).read_to_end(&mut bytes);
         let _ = error_to.send(bytes);
     });
-    let deadline = Instant::now() + TIME_LIMIT;
+    let deadline = Instant::now() + limit;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Some(status),
