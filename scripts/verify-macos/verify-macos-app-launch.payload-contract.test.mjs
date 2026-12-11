@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 
 import {
@@ -136,26 +136,53 @@ test("navigation probe reports the rail's map and Library links, whatever a link
   dom.window.close();
 });
 
-test("payload contract · topology route accepts the current map shell", () => {
+const MESSAGES_DIR = new URL("../../messages/", import.meta.url);
+const CATALOGUE_LOCALES = readdirSync(MESSAGES_DIR, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+const message = (locale, namespace, keyPath) =>
+  keyPath
+    .split(".")
+    .reduce((node, key) => node?.[key], JSON.parse(readFileSync(new URL(`${locale}/${namespace}.json`, MESSAGES_DIR), "utf8")));
+const translationKeys = (source, binding) =>
+  [...source.matchAll(new RegExp(`\\b${binding}\\('([\\w.]+)'`, "g"))].map((match) => match[1]);
+
+test("payload contract · topology markers match what the map's first screen draws in every catalogue locale", () => {
   const markers = webviewWorkbenchMarkersForPath("/en/topology/");
-  // Body samples are truncated; the route title already proves app identity.
-  const currentMapBody = "Map\nLibrary\nAutomations\nProjects\nAgents\nINDEX";
   assert.equal(markers.length, 2);
-  assert.equal(markers.every((marker) => marker.test(currentMapBody)), true);
-  assert.equal(markers.every((marker) => marker.test("지도\n자료실\n자동화\nINDEX")), true);
-  assert.equal(markers.every((marker) => marker.test("Map\nLibrary\nAutomations")), false);
-  assert.equal(markers.every((marker) => marker.test("INDEX")), false);
-  assert.equal(markers.every((marker) => marker.test("Atlas\nDocs\nWorkshop")), false);
+  assert.ok(CATALOGUE_LOCALES.length >= 4, `catalogue locales: ${CATALOGUE_LOCALES.join(", ")}`);
+  for (const locale of CATALOGUE_LOCALES) {
+    const hint = (key) => message(locale, "searchWidgets", `hint.${key}`);
+    const index = (key) => message(locale, "topology", `index.${key}`);
+    const rail = message(locale, "navRail", "map");
+    const viewTrigger = `${hint("viewLabel")} ${hint("view3dChoice.flat")}`;
+    const census = `85 ${index("censusConcepts")} · 194 ${index("censusRelations")} · 4 ${index("censusDomains")}`;
+    for (const body of [`${rail}\n${viewTrigger}\n${index("label")}`, `${rail}\n${index("label")}\n${census}`]) {
+      assert.equal(markers.every((marker) => marker.test(body)), true, `${locale}: ${JSON.stringify(body)}`);
+    }
+    assert.equal(
+      markers.every((marker) => marker.test(`${rail}\n${index("label")}`)),
+      false,
+      `${locale}: the rail and the index heading alone are not a drawn map`,
+    );
+  }
 });
 
-test("payload contract · topology route accepts the map controls the first 240 characters hold", () => {
-  const markers = webviewWorkbenchMarkersForPath("/en/topology/");
-  // The opening of the installed app's map screen as the probe read it: the navigation rail, then
-  // the map's own controls, with no INDEX or Relief words yet.
-  const firstScreen =
-    "Ontology AtlasSkip to main content\nontology\nMap\nHarness\nLibrary\nAutomations\nProjects\nAgents\nChanges\nGit\nWorkshop\nMap\n\nAuto-arrange\n\nFlat\nConcept sets\nSearch\n\n5% on the map";
-  assert.equal(markers.every((marker) => marker.test(firstScreen)), true);
-  assert.equal(markers.every((marker) => marker.test("Ontology Atlas\nMap\nHarness\nLibrary")), false);
+test("payload contract · no topology marker is met by a label only the closed View menu draws", () => {
+  const [, mapContent] = webviewWorkbenchMarkersForPath("/en/topology/");
+  const menuSource = readFileSync(new URL("../../src/widgets/search-hint/ui/View3dMenu.tsx", import.meta.url), "utf8");
+  const menuKeys = [
+    ...translationKeys(menuSource, "t").map((key) => ["searchWidgets", `hint.${key}`]),
+    ...translationKeys(menuSource, "tControls").map((key) => ["topology", `controls.${key}`]),
+  ];
+  assert.ok(menuKeys.length >= 5, `View menu keys read: ${menuKeys.length}`);
+  for (const locale of CATALOGUE_LOCALES) {
+    for (const [namespace, keyPath] of menuKeys) {
+      const label = message(locale, namespace, keyPath);
+      assert.equal(typeof label, "string", `messages/${locale}/${namespace}.json ${keyPath}`);
+      assert.equal(mapContent.test(label), false, `${locale} ${keyPath} (${JSON.stringify(label)}) is drawn only while the View menu is open`);
+    }
+  }
 });
 
 test("payload contract · a valid payload passes", () => {

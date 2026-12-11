@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+
 export const WEBVIEW_VERIFY_ENV = "ONTOLOGY_ATLAS_VERIFY_WEBVIEW";
 
 export const WEBVIEW_VERIFY_ROUTE_ENV = "ONTOLOGY_ATLAS_VERIFY_ROUTE";
@@ -68,13 +70,39 @@ const WEBVIEW_LIBRARY_WORKBENCH_MARKERS = [
   /In this folder|이 폴더 안|Sources|자료|Wiki|위키/i,
 ];
 
+const MESSAGES_DIR = new URL("../../../messages/", import.meta.url);
+
+const catalogueLocales = () =>
+  readdirSync(MESSAGES_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+
+const catalogueText = (locale, namespace, keyPath) => {
+  const catalogue = JSON.parse(readFileSync(new URL(`${locale}/${namespace}.json`, MESSAGES_DIR), "utf8"));
+  const value = keyPath.split(".").reduce((node, key) => node?.[key], catalogue);
+  if (typeof value !== "string") throw new Error(`messages/${locale}/${namespace}.json has no string at ${keyPath}`);
+  return value;
+};
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const anyLocale = (namespace, keyPath) =>
+  catalogueLocales().map((locale) => escapeRegExp(catalogueText(locale, namespace, keyPath))).join("|");
+
+/*
+ * Read from the catalogue the screen renders, so a reworded label moves the gate with it. The probe
+ * keeps the body's first 240 characters, so the second marker names what the map always draws there,
+ * outside any closed menu: the View menu's trigger (its label, a space, the current view's name) or
+ * the index's census line ("85 concepts · 194 relations · 4 domains").
+ */
 const WEBVIEW_TOPOLOGY_WORKBENCH_MARKERS = [
-  // App identity is checked in the document title. The truncated body need not
-  // repeat the brand; require both the destination and its rendered map content.
-  /Map|지도/,
-  // The map's own controls, which open the screen's first 240 characters (the probe's window) in every
-  // language: the re-layout button and the concept sets opener, beside the earlier words.
-  /Auto-arrange|자동 정렬|自動配置|自动排列|Concept sets|개념 묶음|概念セット|概念集|INDEX|Concept map|개념|Workspace|작업공간|Relief/,
+  new RegExp(anyLocale("navRail", "map")),
+  new RegExp(
+    `^(?:${anyLocale("searchWidgets", "hint.viewLabel")}) \\S` +
+      `|\\d+ (?:${anyLocale("topology", "index.censusConcepts")}) · \\d+ (?:${anyLocale("topology", "index.censusRelations")})`,
+    "m",
+  ),
 ];
 
 /**
