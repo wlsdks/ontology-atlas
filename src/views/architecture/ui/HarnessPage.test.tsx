@@ -85,28 +85,6 @@ vi.mock('@/entities/harness-improve', () => ({
 vi.mock('@/features/vault-ontology', () => ({
   useOntologyInsight: () => ({ insight: null, error: null }),
 }));
-/* The blueprint is a whole workbench with its own bridge reads; this file is about the shell. */
-vi.mock('./ArchitecturePage', () => ({
-  ArchitecturePage: ({
-    embedded,
-    harnessIdentity,
-    harnessSwitcher,
-  }: {
-    embedded?: boolean;
-    harnessIdentity?: React.ReactNode;
-    harnessSwitcher?: React.ReactNode;
-  }) => (
-    <div
-      data-testid="architecture-page"
-      data-embedded={String(embedded)}
-      data-has-identity={String(harnessIdentity != null)}
-      data-has-switcher={String(harnessSwitcher != null)}
-    >
-      {harnessIdentity}
-      {harnessSwitcher}
-    </div>
-  ),
-}));
 const { HarnessPage } = await import('./HarnessPage');
 const { harnessSearch } = await import('@/shared/lib/navigation/screen-searches');
 const { renderScreenInRouter } = await import('@/tests/helpers/app-router');
@@ -182,14 +160,12 @@ describe('the destination identity', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
-    expect(screen.queryByTestId('architecture-page')).toBeNull();
   });
 
   it('arrives on Setup before a repository is connected, where it is connected', async () => {
       state.report = { status: 'no-source' };
     await mount();
     expect(screen.getByTestId('harness-unread-stage')).toHaveAttribute('data-harness-unread', 'no-source');
-    expect(screen.queryByTestId('architecture-page')).toBeNull();
   });
 
   it('lets the rail through, which carries ?focus=main on every link', async () => {
@@ -200,48 +176,41 @@ describe('the destination identity', () => {
   });
 
   it('keeps one tab set above the panel, never inside it', async () => {
-    /* One tab set in the shell above every panel: a stacked header cost the canvas a role, and tabs inside the workbench vanish when it returns early. */
+    /* One tab set in the shell above every panel: a stacked header cost the canvas a role. */
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    window.history.replaceState(null, '', '/ko/architecture/?view=architecture');
     await mount();
-    expect(screen.getByTestId('architecture-page')).toHaveAttribute('data-embedded', 'true');
     expect(screen.getAllByRole('tablist')).toHaveLength(1);
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
-    expect(screen.getByTestId('architecture-page')).toHaveAttribute('data-has-identity', 'false');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
-  it('offers one harness tab beside the blueprint when no reading can exist', async () => {
-    // Before a source is connected the three harness views draw the same example, so they share one tab.
-    state.report = { status: 'no-source' };
-    window.history.replaceState(null, '', '/ko/architecture/?view=coverage');
-    await mount();
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(2);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-overview');
-  });
-
-  it('offers Setup and Architecture with a reading, and arrives on the first', async () => {
+  it('offers Setup alone without a connected repository in the app, and arrives on it', async () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.id)).toEqual(['harness-tab-overview', 'harness-tab-architecture']);
+    expect(tabs.map((tab) => tab.id)).toEqual(['harness-tab-overview']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('lands a link to the retired blueprint on Setup, and writes it back as Setup', async () => {
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    window.history.replaceState(null, '', '/ko/architecture/?view=architecture&role=views');
+    await mount();
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-overview');
+    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
+    expect(window.location.search).toBe('?view=overview&role=views');
   });
 });
 
 describe('Improve', () => {
   const NEVER_CHECKED = { kind: 'never', done: 0, total: 0, checkedAtMs: null } as const;
 
-  it('adds Improve after the blueprint for a connected repository in the app', async () => {
+  it('adds Improve after Setup for a connected repository in the app', async () => {
     state.app = true;
     state.improve = improveStateFixture();
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual([
       'harness-tab-overview',
-      'harness-tab-architecture',
       'harness-tab-improve',
     ]);
     expect(state.improveRoot).toBe('/repo');
@@ -250,12 +219,12 @@ describe('Improve', () => {
     expect(window.location.search).toBe('?view=improve');
   });
 
-  it('keeps one harness tab beside the blueprint before a repository is connected, and lands its address on Setup', async () => {
+  it('keeps Setup alone before a repository is connected, and lands its address on Setup', async () => {
     state.app = true;
     state.report = { status: 'no-source' };
     window.history.replaceState(null, '', '/ko/architecture/?view=improve');
     await mount();
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.getAllByRole('tab')).toHaveLength(1);
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-overview');
     expect(screen.getByTestId('harness-unread-stage')).toBeInTheDocument();
     expect(state.improveRoot).toBeNull();
@@ -266,7 +235,7 @@ describe('Improve', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     window.history.replaceState(null, '', '/ko/architecture/?view=improve');
     await mount();
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.getAllByRole('tab')).toHaveLength(1);
     expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
   });
 
@@ -282,24 +251,38 @@ describe('Improve', () => {
     expect(noticeShown).toHaveBeenCalledOnce();
   });
 
-  it('keeps the notice off the blueprint and away once the first check has ended', async () => {
+  it('reports the notice rendered only once, however often it is drawn', async () => {
     state.app = true;
     state.improve = improveStateFixture({ status: NEVER_CHECKED, noticeShown: true, proposals: [] });
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    window.history.replaceState(null, '', '/ko/architecture/?view=architecture');
+    await mount();
+    expect(screen.getByTestId('harness-improve-notice')).toBeInTheDocument();
+    expect(noticeShown).not.toHaveBeenCalled();
+  });
+
+  it('keeps the notice away once the first check has ended', async () => {
+    state.app = true;
+    state.improve = improveStateFixture({ noticeShown: false });
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     expect(screen.queryByTestId('harness-improve-notice')).toBeNull();
-    expect(noticeShown).not.toHaveBeenCalled();
   });
 });
 
 describe('the segmented control', () => {
-  it('moves between the two views and writes the view into the address', async () => {
+  /* Two views exist only for a connected repository in the app, where Improve joins Setup. */
+  const withImprove = () => {
+    state.app = true;
+    state.improve = improveStateFixture();
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+  };
+
+  it('moves between the two views and writes the view into the address', async () => {
+    withImprove();
     await mount();
-    fireEvent.click(document.querySelector('#harness-tab-architecture')!);
-    expect(await screen.findByTestId('architecture-page')).toBeInTheDocument();
-    expect(window.location.search).toBe('?view=architecture');
+    fireEvent.click(document.querySelector('#harness-tab-improve')!);
+    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
+    expect(window.location.search).toBe('?view=improve');
 
     fireEvent.click(document.querySelector('#harness-tab-overview')!);
     expect(await screen.findByTestId('harness-setup')).toBeInTheDocument();
@@ -308,24 +291,24 @@ describe('the segmented control', () => {
 
   it('selects the tab a key moves focus to in the same render', async () => {
     /* A tab focused before the router hands the screen its new query reads as unselected to a screen reader. */
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    withImprove();
     await mount();
     const overview = document.querySelector<HTMLElement>('#harness-tab-overview')!;
     overview.focus();
     fireEvent.keyDown(overview, { key: 'ArrowRight' });
-    expect(document.activeElement).toHaveAttribute('id', 'harness-tab-architecture');
+    expect(document.activeElement).toHaveAttribute('id', 'harness-tab-improve');
     expect(document.activeElement).toHaveAttribute('aria-selected', 'true');
   });
 
   it('follows the address when history moves under it', async () => {
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    withImprove();
     const { history } = await mount();
     expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
     act(() => {
-      history.replace('/ko/architecture/?view=architecture');
+      history.replace('/ko/architecture/?view=improve');
     });
     // The address and the screen must name the same view; that is what putting it in the URL is for.
-    expect(await screen.findByTestId('architecture-page')).toBeInTheDocument();
+    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
   });
 
   it('writes a retired view back as the view that replaced it, keeping the keys it does not own', async () => {
@@ -334,14 +317,6 @@ describe('the segmented control', () => {
     await mount();
     expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
     expect(window.location.search).toBe('?view=overview&guides=off');
-  });
-
-  it('opens the blueprint for an address that carries a role but names no view', async () => {
-    /* `?role=` exists only on the blueprint, so old deep links without `?view=` still open it. */
-    window.history.replaceState(null, '', '/ko/architecture/?role=views');
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    await mount();
-    expect(screen.getByTestId('architecture-page')).toBeInTheDocument();
   });
 
   it('shows the passes it is actually running rather than a word on a black screen', async () => {

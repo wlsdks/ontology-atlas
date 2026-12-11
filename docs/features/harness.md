@@ -8,24 +8,27 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Setup, Improve, architecture
+### `/architecture` — Harness: Setup and Improve
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
-(2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`). A tab set picks one of three views on
-`?view=`: **Setup** (`overview`, the arrival), **Improve** (`improve`, app only) and
-**Architecture** (`architecture`).
+(2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`). A tab set picks one of two views on
+`?view=`: **Setup** (`overview`, the arrival) and **Improve** (`improve`, app only, with a
+connected repository).
 
-**The layer ladder became its own tab on 2026-09-19** (owner). It is the product's
-**architecture** — one of the things a harness regulates rather than a part of the harness — so
-`?view=architecture` holds it under its own name. **Setup replaced At a glance and Guides on
+**The Architecture view was removed on 2026-12-11** (owner,
+`docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`).
+`?view=architecture` lands on Setup like the other retired views, and `?role=` and `?stage=` are
+no longer read. Architecture profiles (`architecture-profile/v1`, a non-kind Markdown document that
+never becomes a map node) and `inspect_architecture` remain for agents through MCP.
+**Setup replaced At a glance and Guides on
 2026-11-15** (owner, `docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`): a harness is what an agent
 reads, what stops it before it acts and what checks its work afterwards, and nobody files it by
 product domain. `?view=structure`, `?view=coverage`, `?view=sensors` and `?view=guides` are
-rewritten in place to `?view=overview`, so an old link and the tab a person presses agree.
+rewritten in place to `?view=overview`, as is `?view=architecture`, so an old link and the tab a person presses agree.
 
 **The arrival is Setup.** Almost the whole harness lives in dot directories, which only the
-installed app's read-only harness commands can read, so the app arrives on Setup. An address that names a view always wins; `?role=` or `?stage=` with no
-`?view=` opens Architecture, the only view with either.
+installed app's read-only harness commands can read, so the app arrives on Setup. An address that
+names a view always wins.
 
 Without a reading, Setup is one centred stage (`HarnessUnreadStage` over the shared `PreviewStage`,
 `specimen="harness"`): a plate labelled Sample lists a sample folder's harness files as a directory
@@ -245,111 +248,3 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   and `pnpm harness:improve-fixture` writes the largest measured session-folder shape for the
   performance figures (`docs/DEVELOPMENT-CHECKS.md`). On Windows Improve does not check, because
   it reads the Mac's load to stay out of the way.
-
-- Architecture is separate from the Ontology Map and from the public five-kind
-  ontology schema. A non-kind `architecture-profile/v1` Markdown document keeps
-  reviewed pattern axes, scopes, roles, paths, evidence, and allowed dependency
-  direction plus governed import usages in the same Git-backed folder without
-  becoming a map node.
-- The stable role blueprint is one reviewed contract. Pattern names are declared
-  summaries; Atlas does not infer Clean, Hexagonal, MVP, or Feature-Sliced Design
-  from folder names. The visible Understand → Plan → Verify stages were removed
-  on 2026-09-03; the table compares reviewed intent with observation directly.
-- **The verdict leads** (2026-11-15, owner). Above everything else, the number of imports the
-  last record counted against the rules is the screen's one large numeral, in the danger tone
-  when it is above zero, with the label "imports against the rules" and a success dot when it
-  is zero. Beside it stand three quiet figures: imports observed between layers, layers, and
-  modules. One line under them says when the record was taken and from what (commit, dirty
-  flag or folder fingerprint) and the dependency rule in one sentence. An `unknown` record
-  says why in plain words: imports no rule covers, imports from files in no layer, layers with
-  no file, or files in a language the check cannot read. Before a record exists the verdict
-  says the source has not been checked and that a check fills the table; the agent action in
-  the header runs or copies that check. The header line is the profile title with its pattern,
-  the profile switcher when several profiles exist, a live agent turn's state, "Findings &
-  history" (the profile's issues and records), and the agent action.
-- **The picture is one import table** (2026-11-15). Rows and columns are the profile's roles
-  in profile order; the cell at row A, column B counts the imports the last record observed
-  from A into B. A row header carries the role's number, name, path pattern in mono and module
-  count; a column header its name, or its number when cells are narrow. Cells are one size
-  on one grid with a 1px gap. An allowed pair with imports shows its count in tabular
-  mono on a neutral fill that steps up with the square root of its share of the busiest pair;
-  an allowed pair with none shows a faint dot, so the rule itself is on the picture; a
-  forbidden pair with none is empty; a pair the record counted against the rules is the only
-  coloured mark, a danger-toned outline and count. The diagonal is a dash: imports inside one
-  layer are not counted. A forbidden pair whose imports the check does not govern (such as
-  type-only) shows its count in quaternary ink. Under an `explicit` rule the allowed cells
-  follow each role's declared reach wherever they fall. Before a record the table shows the
-  rule alone. One caption line says how to read a cell and keys the dot and the red cell.
-  Pointing at or focusing a cell brightens its row and column headers and names the pair in a
-  fixed line above the table (`Views → Shared foundation · 61 imports · allowed by the
-  rules`), which is also each cell's accessible name; at rest that line names the violation,
-  else the busiest pair. Cells are buttons with one tab stop and arrow keys between them.
-- **One role is always in the pane.** On arrival it is the source role of the first violation,
-  else the first role that imports another, else the first role; `?role=` overrides it and a
-  role the profile lacks is declined in words. Choosing a row header or a cell selects that row's
-  role and writes `?role=`; a cell also marks its column's role in the pane. The pane shows the
-  role's number and name, its sentence, its path patterns, the layers it may import, the layers
-  it imports and the layers that import it (name, neutral bar and count; a violation in the
-  danger tone with the record's file paths under it), all of its modules with each one's
-  recorded-concept count, then its recorded concepts. Modules are the connected repository's
-  folder and file names under the role's paths, listed through the read-only harness commands
-  with no file opened; without a listing they are the modules the role's recorded concepts sit
-  in, and the pane says why. Nothing in the pane or table unfolds in place.
-- **At workbench width the screen does not scroll** (2026-08-30). From `xl` the pane is a 380px
-  column with a hairline on its left and scrolls inside itself; the table's cells widen to
-  fill the room left, from 34 to 176px, and are as tall as they are wide until the window or
-  96px stops them, so the table spans the column, seven roles stand whole at 1280×800 and
-  1512×945 and twelve roles fit at 1280×800. Below 52px of width a count of four digits
-  abbreviates (`1.2k`). Below `xl` the pane stacks under the table and choosing a role scrolls
-  it into view. Under 480px of table room a row header keeps only its number and name, so seven
-  roles fit a 390px phone; more roles may scroll sideways inside the table's own area, never
-  the page.
-- **A role's sentence can be written in the reader's language** (2026-09-03). Beside
-  `summary_<role>`, a profile may carry `summary_<role>_<locale>`, such as
-  `summary_views_ko`. The screen shows the locale line to a reader in that locale
-  and the canonical `summary_<role>` to everyone else, so a profile translated one
-  role at a time never leaves a blank where a sentence was. `summary_<role>` stays
-  the reviewed fact: it is the only sentence the agent handoff and
-  `inspect_architecture` print, and a locale line without it is refused, as is a
-  locale line for a role the profile does not declare. A document whose profile this
-  screen cannot read is now named in a notice above the table instead of replacing
-  every profile in the folder with an error.
-- **The agent task is the person's to choose** (2026-09-03). The button keeps its
-  derived default — inspect source, review delta, or plan change — and a chooser
-  beside it lists three tasks with one line each: inspect or re-inspect source,
-  plan change, and find improvements. The chosen task stays on the button and the
-  copy confirmation names it. Find improvements names where the reviewed
-  profile and the observed imports disagree, plus unmapped, unruled and empty
-  roles, with literal paths, and asks the person what the rule should be; it
-  proposes no rule, role name or pattern and writes nothing. A verified agent takes
-  the chosen task as its opening turn.
-- `inspect_architecture` scans supported source imports and
-  return `architectureBrief:v1` with `conforms`, `violated`, or `unknown`.
-  Observed role edges retain value/type-only/unknown usage counts and exact
-  receipts. Unsupported languages, unknown import usage, unmapped edges,
-  unruled edges, and empty roles fail closed; absence of evidence is never a
-  green result.
-- The short agent action sends a state-bound inspection or change request. Without
-  MCP the packet tells the agent to read the vault's Markdown, write nothing, and
-  say the Atlas connection is missing, instead of inventing a command.
-- At narrow widths the verdict and the table come first in document order; the role pane
-  follows and scrolls into view without covering the persistent bottom tabs, whose reserve
-  stays part of the workbench.
-
-**Before a profile exists, the tab shows what one gives** (2026-10-02, owner). The empty state is a
-hero on the Harness start line, top-aligned under the tabs: the sentence and its two actions, and
-beside them from 1216px of content (under them below that) an illustration of the draft path the
-2026-08-26 record sets. It plays three loops of 7.92s and then rests on its finished frame: the
-folders appear and one light reads them and carries the read to the foundation; an agent's proposed
-path groups rise as dashed faces under "Groups an agent proposed"; a person names and approves them;
-`architecture/web.md` settles with a check; only then do the person's dependency rules run down,
-marked as theirs; and the check catches one import that climbs from Shared foundation to Features in
-the receipt's own danger tone and sentence. When the installed app has one connected source folder,
-the folder column is that folder's real top-level folders, kept from the root listing the harness
-scan already reads (dot, build, ignored and in-checkout ontology folders left out; no new read), and
-the frame says only the folder names are real; otherwise every part is labelled an example. It
-pauses while hidden, off-screen or on request, holds its finished frame under reduced motion and
-while the agent dock is open, keeps running through a window resize, uses the house ease where the
-engine has no `linear()` easing, and shows the finished frame if an engine refuses an easing. It
-spends no script per frame: measured on the static export at 1512, one loop cost 0.27ms of style
-and 0.07ms of paint per frame and 0 frames after the third loop.

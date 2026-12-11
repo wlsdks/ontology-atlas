@@ -143,7 +143,7 @@
     "package:check": "node scripts/packaging/check-package-contracts.mjs && pnpm perf:graph:check && node --test scripts/packaging/check-package-contracts.test.mjs",
     "test:e2e:meaning-editor-built": "pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/contextual-meaning-editor.spec.ts",
     "test:contracts": "vitest run tests/contract",
-    "test:architecture": "vitest run src/entities/architecture-profile/model/architecture-profile.test.ts src/views/architecture/ui/ArchitectureWorkbench.test.tsx tests/contract/harness/architecture-profile.contract.test.ts && cargo test -q --manifest-path src-tauri/Cargo.toml -p mcp-server --test inspects_architecture",
+    "test:architecture": "cargo test -q --manifest-path src-tauri/Cargo.toml -p mcp-server --test inspects_architecture",
     "test:mcp:unit": "node --test mcp/src/index.test.mjs mcp/scripts/*.test.mjs scripts/mcp/server-build/*.test.mjs",
     "test:benchmark": "node --test scripts/benchmark/benchmark-lifecycle.test.mjs scripts/benchmark/benchmark-change-flow.test.mjs scripts/benchmark/benchmark-blind-set.test.mjs scripts/benchmark/benchmark-grade.test.mjs scripts/benchmark/benchmark-construction.test.mjs scripts/lib/benchmark/construction-prompts.test.mjs",
     "benchmark": "node scripts/benchmark/benchmark.mjs",

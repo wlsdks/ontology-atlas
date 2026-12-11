@@ -76,9 +76,6 @@ export const TYPOGRAPHY_RULES = {
 export const ACCEPTED = {
   '*': {
     residue: {
-      'architecture.patternLabels.feature-sliced-design': 'the name of a published architecture pattern',
-      'architecture.patternLabels.mvp': 'an acronym used as the pattern name',
-      'architecture.inspectorEscHint': 'the name of a keyboard key',
       'atlasGit.remotePush': 'a Git command name, shown as developers type it',
       'atlasGit.track.pullLabel': 'a Git command name, shown as developers type it',
       'workStatus.band.seam': 'a Git command name, shown as developers type it',

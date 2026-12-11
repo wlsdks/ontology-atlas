@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { atlasSampleFiles, installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { openLibraryWorkScenario } from "../library-work-harness";
 import { waitForAnimationsDone, waitForBoxStill, waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
@@ -27,8 +27,6 @@ interface Opener {
   readonly trigger: string;
   /** What **must be visible** after the press. If it is not, this gate measured nothing. */
   readonly surface: string;
-  /** The Atlas sample as the folder, needed before this route exposes its conditional surface. */
-  readonly dogfood?: boolean;
   /** Protocol-level installed-app work state needed before the receipt history exists. */
   readonly libraryWorkReceipt?: boolean;
 }
@@ -69,14 +67,6 @@ const OPENERS: readonly Opener[] = [
     surface: '[data-testid="docs-sidebar-order-menu"]',
   },
   {
-    name: "Architecture analysis history",
-    // The blueprint is a view of the Harness destination, not its default.
-    route: "/ko/architecture/?view=architecture",
-    trigger: "architecture-review-open",
-    surface: '[data-testid="analysis-workbench"]',
-    dogfood: true,
-  },
-  {
     name: "Library work receipt history",
     route: "/en/library/",
     trigger: "library-work-history-toggle",
@@ -113,7 +103,7 @@ async function openAndAudit(page: Page, o: Opener) {
     await expect(page.getByTestId("library-work-current")).toHaveAttribute("data-work-kind", "waiting");
   }
   if (!o.libraryWorkReceipt) {
-    await installDesktopRailRuntime(page, o.dogfood ? atlasSampleFiles() : {}, { fast: [READY_RUNTIME], probed: [READY_RUNTIME] }, o.dogfood ? { replaceFixture: true } : {});
+    await installDesktopRailRuntime(page, {}, { fast: [READY_RUNTIME], probed: [READY_RUNTIME] });
     await mountDesktopVault(page, o.route.startsWith("/en/") ? "en" : "ko");
   }
   /*

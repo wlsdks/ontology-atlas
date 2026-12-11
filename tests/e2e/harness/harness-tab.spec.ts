@@ -1,10 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import {
-  installHarnessRuntime,
-  installProfilelessHarnessRuntime,
-  mountHarnessVault,
-} from "../harness-tab-fixture";
+import { installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
 
@@ -142,43 +138,6 @@ test.describe("harness tab", () => {
     await page.goto("/ko/architecture/?view=guides&guides=off");
     await expect(page.getByTestId("harness-setup")).toBeVisible({ timeout: 30_000 });
     expect(new URL(page.url()).search).toBe("?view=overview&guides=off");
-  });
-
-  test("the way to other views never disappears on any screen", async ({ page }) => {
-    /* The tab set must not be a property of the panel it switches; the empty blueprint returns early. */
-    await installProfilelessHarnessRuntime(page);
-    await mountHarnessVault(page);
-    await page.goto("/ko/architecture/?view=architecture");
-    await expect(page.getByRole("tablist")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("tab")).toHaveCount(2);
-    const labelledBy = await page.locator('[role="tabpanel"]').first().getAttribute("aria-labelledby");
-    await expect(page.locator(`#${labelledBy}`)).toHaveCount(1);
-
-    await page.locator("#harness-tab-overview").click();
-    await expect(page.getByTestId("harness-setup")).toBeVisible({ timeout: 30_000 });
-  });
-
-  test("with no profile, the architecture preview draws the connected source's own folders", async ({ page }) => {
-    await installProfilelessHarnessRuntime(page);
-    await mountHarnessVault(page);
-    await page.goto("/ko/architecture/?view=architecture");
-    const preview = page.getByTestId("architecture-draft-preview");
-    await expect(preview).toHaveAttribute("data-preview-source", "connected");
-    await expect(page.getByTestId("architecture-draft-preview-label")).toContainText("storefront");
-    for (const folder of ["api", "docs", "scripts", "src"]) {
-      await expect(preview.getByText(folder, { exact: true })).toBeVisible();
-    }
-  });
-
-  test("under reduced motion the architecture preview is one still, finished picture", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await installProfilelessHarnessRuntime(page);
-    await mountHarnessVault(page);
-    await page.goto("/ko/architecture/?view=architecture");
-    const preview = page.getByTestId("architecture-draft-preview");
-    await expect(preview).toHaveAttribute("data-preview-state", "still");
-    expect(await preview.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
-    await expect(preview.getByTestId("architecture-draft-preview-violation")).toBeVisible();
   });
 
   test("focus stays on the tab when the view is moved by keyboard", async ({ page }) => {

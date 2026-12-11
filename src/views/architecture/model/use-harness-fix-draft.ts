@@ -3,9 +3,22 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
-import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
+import { isGuardedRuntime } from '@/features/acp-session';
+import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 
-import { selectArchitectureAgentRuntimes } from './architecture-agent';
+/**
+ * Only a present, verified runtime with an app-owned write checkpoint may take the draft.
+ * `login-needed` is a measured sign-out and is refused; `login-unknown` means the probe itself
+ * failed (as under load), so it is admitted rather than hiding a runtime that works.
+ */
+function canTakeDraft(runtimes: readonly AcpRuntimeStatus[] | null | undefined): boolean {
+  return (runtimes ?? []).some(
+    (runtime) =>
+      (runtime.state === 'ready' || runtime.state === 'login-unknown') &&
+      runtime.verified &&
+      isGuardedRuntime(runtime.id, runtime.isolated),
+  );
+}
 
 /**
  * Hands a Setup problem to the map's agent conversation as a draft in its input box: nothing is
@@ -19,7 +32,7 @@ export function useHarnessFixDraft(vaultRoot: string | null): ((prompt: string) 
     let cancelled = false;
     void detectAcpRuntimes()
       .then((list) => {
-        if (!cancelled) setAgentReady(selectArchitectureAgentRuntimes(list).length > 0);
+        if (!cancelled) setAgentReady(canTakeDraft(list));
       })
       .catch(() => {
         if (!cancelled) setAgentReady(false);

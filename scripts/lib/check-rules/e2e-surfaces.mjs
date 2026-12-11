@@ -20,13 +20,9 @@ export const rules = [
   },
   {
     order: 430,
-    command: 'pnpm exec playwright test tests/e2e/harness/architecture-workbench.spec.ts',
-    reason: 'Architecture workflow reachability, scroll anchoring, or mobile navigation changed',
-    matches: [
-      /^src\/views\/architecture\//,
-      /^src\/widgets\/bottom-tab-bar\/ui\/BottomTabBar\.tsx$/,
-      /^tests\/e2e\/harness\/architecture-workbench\.spec\.ts$/,
-    ],
+    command: 'pnpm exec playwright test tests/e2e/harness/harness-tab.spec.ts',
+    reason: 'the Harness screen, its views or their addresses changed',
+    matches: [/^src\/views\/architecture\//, /^tests\/e2e\/harness\/harness-tab\.spec\.ts$/],
   },
   {
     order: 760,
