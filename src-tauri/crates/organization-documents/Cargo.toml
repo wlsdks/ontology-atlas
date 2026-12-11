@@ -31,6 +31,11 @@ icu_properties = { version = "=2.2.0", default-features = false, features = ["co
 # Documents and sources are read on the caller's pool (the app's read pool). Already in the graph.
 rayon = "1"
 serde = { version = "1", features = ["derive"] }
+# The organization map's placement (`src/organization_map.rs`) lays the folder's graph out by unit
+# with the map's own layout, and Find ranks the map's titles with the app's name matcher, so the
+# map and its Find answer the same on every OS the crate is tested on.
+map-layout = { path = "../map-layout" }
+name-match = { path = "../name-match" }
 
 [dev-dependencies]
 serde_json = "1"
