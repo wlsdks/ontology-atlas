@@ -2,6 +2,7 @@
 //! the memory module, dismiss and restore a kind, choose a memory folder, and the Settings row.
 //! Each takes a repository's real path the caller already checked is granted.
 
+use super::super::analysis::verdict::starting_point_for_keep;
 use super::super::contract::{
     CheckInterval, DismissMode, Dismissed, ImproveSettings, Judgment, KeptRow, Kind, LedgerKeep,
     Reason, Retention, Status, Verdict, WriteError,
@@ -11,7 +12,7 @@ use super::check::{chosen_folder, prune, run_check, CheckEnd};
 use super::env::{hex, random_bytes};
 use super::schedule::Trigger;
 use super::store::{repo_key, RepoState};
-use super::view::{row_for, shown_proposals, starting_point};
+use super::view::{row_for, shown_proposals};
 use super::{clear_progress, progress, Runtime};
 use std::io;
 use std::path::Path;
@@ -98,9 +99,10 @@ pub(crate) fn keep(
         &store.dismissed(&key),
         &state.held,
     );
-    if !shown.iter().any(|proposal| proposal.kind == kind) {
-        return Err(WriteError::Held);
-    }
+    let proposal = shown
+        .iter()
+        .find(|proposal| proposal.kind == kind)
+        .ok_or(WriteError::Held)?;
     let mut folders = state.memory_folders.clone();
     if folders.is_empty() {
         return Err(WriteError::WriteFailed);
@@ -125,12 +127,7 @@ pub(crate) fn keep(
     )?;
 
     let now = runtime.env.clock.now_ms();
-    let raised_at = state
-        .raised
-        .iter()
-        .find(|raised| raised.kind == kind)
-        .map(|raised| raised.at_ms);
-    let point = starting_point(&ledger, kind, now, raised_at);
+    let point = starting_point_for_keep(&ledger.sessions, proposal, now);
     let judgment = (point.sessions < MIN_STARTING_SESSIONS).then_some(Judgment {
         kind: Verdict::NotEnough,
         low: None,

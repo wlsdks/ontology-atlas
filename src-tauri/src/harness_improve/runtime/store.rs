@@ -49,14 +49,6 @@ impl Settings {
     }
 }
 
-/// A kind and when a check first raised it; the 7 days before are its trigger window.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Raised {
-    pub(crate) kind: Kind,
-    pub(crate) at_ms: u64,
-}
-
 /// `state.json`: what the runtime remembers about one repository between checks.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -81,7 +73,6 @@ pub(crate) struct RepoState {
     pub(crate) partial: Vec<Reason>,
     /// Config-home folders the sessions came from, `~` for the home folder.
     pub(crate) folders: Vec<String>,
-    pub(crate) raised: Vec<Raised>,
     /// Keeps whose note the person changed after Atlas wrote it.
     pub(crate) edited: Vec<String>,
     pub(crate) managed: bool,
@@ -108,7 +99,6 @@ impl RepoState {
             memory_folders: Vec::new(),
             partial: Vec::new(),
             folders: Vec::new(),
-            raised: Vec::new(),
             edited: Vec::new(),
             managed: false,
             cleanup_days: None,
@@ -296,7 +286,6 @@ impl Store {
             state.due_at_ms = None;
             state.checked_at_ms = None;
             state.memory_changed_at_ms = None;
-            state.raised.clear();
             state.edited.clear();
             state.partial.clear();
             self.save_state(&key, &state)

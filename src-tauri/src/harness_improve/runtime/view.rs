@@ -3,7 +3,7 @@
 
 use super::super::contract::{
     CheckStatus, DismissMode, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, Proposal,
-    ReadSummary, StartingPoint, Status, MAX_PROPOSALS, WATCH_SESSIONS,
+    ReadSummary, Status, MAX_PROPOSALS, WATCH_SESSIONS,
 };
 use super::check::kept_kinds;
 use super::progress;
@@ -64,43 +64,6 @@ pub(crate) fn figures(ledger: &Ledger, kind: Kind) -> Vec<(u64, f64)> {
 
 fn mean(values: &[f64]) -> Option<f64> {
     (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
-}
-
-/// The starting point a Keep freezes: up to 20 sessions before it, within 30 days, outside the
-/// kind's trigger window (the 7 days before it was first raised).
-pub(crate) fn starting_point(
-    ledger: &Ledger,
-    kind: Kind,
-    keep_at_ms: u64,
-    raised_at_ms: Option<u64>,
-) -> StartingPoint {
-    const DAY_MS: u64 = 24 * 60 * 60 * 1000;
-    let window = raised_at_ms.map(|raised| (raised.saturating_sub(7 * DAY_MS), raised));
-    let mut before: Vec<(u64, f64)> = figures(ledger, kind)
-        .into_iter()
-        .filter(|(started, _)| {
-            *started < keep_at_ms
-                && keep_at_ms.saturating_sub(*started) <= 30 * DAY_MS
-                && !window.is_some_and(|(from, to)| *started >= from && *started <= to)
-        })
-        .collect();
-    before.sort_by_key(|entry| std::cmp::Reverse(entry.0));
-    before.truncate(20);
-    let values: Vec<f64> = before.into_iter().map(|(_, figure)| figure).collect();
-    let Some(average) = mean(&values) else {
-        return StartingPoint::default();
-    };
-    let deviation = if values.len() < 2 {
-        0.0
-    } else {
-        let squares: f64 = values.iter().map(|value| (value - average).powi(2)).sum();
-        (squares / (values.len() - 1) as f64).sqrt()
-    };
-    StartingPoint {
-        mean: average,
-        deviation,
-        sessions: u32::try_from(values.len()).unwrap_or(u32::MAX),
-    }
 }
 
 fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
@@ -265,7 +228,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::harness_improve::contract::{Cost, KindFigure, ProblemArgs, SessionRow};
+    use crate::harness_improve::contract::{Cost, ProblemArgs};
 
     fn proposal(kind: Kind, net_share: f64) -> Proposal {
         Proposal {
@@ -275,6 +238,7 @@ mod tests {
             problem: ProblemArgs::default(),
             evidence: Vec::new(),
             learning: None,
+            trigger_at_ms: 0,
             file: kind.note_file().into(),
             bytes_added: 0,
         }
@@ -317,43 +281,6 @@ mod tests {
                 .0
                 .len(),
             1
-        );
-    }
-
-    fn session(started_at_ms: u64, figure: f64) -> SessionRow {
-        SessionRow {
-            started_at_ms,
-            figures: vec![KindFigure {
-                kind: Kind::LongCall,
-                figure: Some(figure),
-                count: 0,
-                cost: 0.0,
-            }],
-            ..SessionRow::default()
-        }
-    }
-
-    #[test]
-    fn the_starting_point_leaves_out_the_trigger_window_and_older_than_30_days() {
-        const DAY: u64 = 24 * 60 * 60 * 1000;
-        let keep_at = 100 * DAY;
-        let ledger = Ledger {
-            sessions: vec![
-                session(keep_at - 40 * DAY, 100.0),
-                session(keep_at - 20 * DAY, 2.0),
-                session(keep_at - 15 * DAY, 4.0),
-                session(keep_at - 3 * DAY, 50.0),
-                session(keep_at + DAY, 1.0),
-            ],
-            ..Ledger::default()
-        };
-        let point = starting_point(&ledger, Kind::LongCall, keep_at, Some(keep_at - DAY));
-        assert_eq!(point.sessions, 2);
-        assert!((point.mean - 3.0).abs() < 1e-9);
-        assert!((point.deviation - 2.0_f64.sqrt()).abs() < 1e-9);
-        assert_eq!(
-            starting_point(&Ledger::default(), Kind::LongCall, keep_at, None),
-            StartingPoint::default()
         );
     }
 }

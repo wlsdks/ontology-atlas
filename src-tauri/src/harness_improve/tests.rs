@@ -808,6 +808,7 @@ mod runtime_criteria {
                     },
                     evidence,
                     learning: None,
+                    trigger_at_ms: 0,
                     file: Kind::BigOutput.note_file().into(),
                     bytes_added: 90,
                 }]

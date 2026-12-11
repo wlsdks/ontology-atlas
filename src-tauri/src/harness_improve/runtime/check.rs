@@ -11,7 +11,7 @@ use super::super::memory::folders::folder_path;
 use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
 use super::env::{random_bytes, sha256_hex, Env};
 use super::schedule::{running_holds, Trigger, PROBE_MS, SESSION_IDLE_MS};
-use super::store::{Raised, RepoState, Store, DAY_MS};
+use super::store::{RepoState, Store, DAY_MS};
 use super::{set_progress, Runtime};
 use std::collections::HashSet;
 use std::io::{self, Read};
@@ -716,18 +716,6 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
             if keep.judgment.is_none() {
                 keep.judgment = Some(judged.judgment.clone());
             }
-        }
-    }
-    for proposal in &findings.proposals {
-        if !state
-            .raised
-            .iter()
-            .any(|raised| raised.kind == proposal.kind)
-        {
-            state.raised.push(Raised {
-                kind: proposal.kind,
-                at_ms: now,
-            });
         }
     }
     ledger.checks.push(CheckRow {
