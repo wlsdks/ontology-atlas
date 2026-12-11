@@ -1,4 +1,5 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**

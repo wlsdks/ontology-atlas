@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { NodeExplanationEdit, type NodeExplanationEditLabels } from "./node-explanation-edit";
 
 const labels: NodeExplanationEditLabels = {

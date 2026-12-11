@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { InlineEditable } from './inline-editable';
 
 describe('InlineEditable — readonly', () => {
