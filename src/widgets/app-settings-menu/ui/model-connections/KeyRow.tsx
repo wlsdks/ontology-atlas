@@ -12,6 +12,7 @@ import {
 import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
 import { Chip } from '@/shared/ui/controls/controls';
 import { AI_PROVIDER_LABEL_KEY } from '../../model/ai-providers';
+import { hostPlatform, pasteSafetyKey } from '../../model/key-store-copy';
 import { ArmedChip } from '../settings-primitives';
 import { DraftFoot, KeyDraftForm } from './KeyDraftForm';
 import {
@@ -193,7 +194,7 @@ export function KeyRow({
             onError={setError}
           />
           <DraftFoot
-            note={t('pasteSafety', { provider: label })}
+            note={t(pasteSafetyKey(hostPlatform()), { provider: label })}
             clear={
               stored ? (
                 <ArmedChip

@@ -3,6 +3,7 @@
   "keychain-unavailable": "无法打开这台电脑的钥匙串。请解锁后重试。",
   "keychain-write-failed": "无法把密钥存入钥匙串。请解锁钥匙串后重新保存。",
   "keychain-clear-failed": "无法删除密钥，它可能还在。请解锁钥匙串后重试，或在“钥匙串访问”中自行删除“Ontology Atlas”项目。",
+  "keyring-unavailable": "无法连接这台电脑的密钥环，所以没有保存密钥。请启动或解锁桌面的密钥环（GNOME Keyring 或 KDE Wallet）后重新保存；你输入的密钥仍留在输入框中。",
   "secret-empty": "密钥框是空的。请粘贴密钥，或者想移除时点“移除”。",
   "secret-missing": "还没有为这个服务商保存密钥。请先到“智能体”的“模型”中添加。",
   "secret-has-newline": "已保存的密钥里带有换行。请去掉换行后重新保存。",

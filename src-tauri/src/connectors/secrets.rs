@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::secrets::{is_cleared, Step};
+use crate::secrets::{is_cleared, keyring_failure, Step};
 
 /// Distinct from the provider service so this group can be deleted alone.
 const SERVICE: &str = "Ontology Atlas Connectors";
@@ -44,7 +44,7 @@ fn is_name_char(ch: char) -> bool {
 
 fn entry(reference: &str) -> Result<Entry, String> {
     let account = validate_secret_ref(reference)?;
-    Entry::new(SERVICE, account).map_err(|err| coded("keychain-unavailable", err))
+    Entry::new(SERVICE, account).map_err(|err| keyring_failure("keychain-unavailable", &err))
 }
 
 /// Duplicated from `crate::secrets` so neither module can silently widen the other.
@@ -77,7 +77,7 @@ pub async fn connector_secret_set(
         validate_secret_ref(&secret_ref)?;
         entry(&secret_ref)?
             .set_password(trimmed)
-            .map_err(|err| coded("keychain-write-failed", err))?;
+            .map_err(|err| keyring_failure("keychain-write-failed", &err))?;
         Ok(ConnectorSecretStatus {
             secret_ref,
             stored: true,
@@ -231,6 +231,18 @@ fn substitute_entry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_keyring_failure_goes_through_the_shared_mapping() {
+        // A bare `coded` here would show the macOS Keychain words when no Secret Service answers.
+        let body = include_str!("secrets.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap();
+        assert!(!body.contains("coded(\"keychain-unavailable\""));
+        assert!(!body.contains("coded(\"keychain-write-failed\""));
+        assert_eq!(body.matches("keyring_failure(\"keychain-").count(), 2);
+    }
 
     fn reader<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         move |reference: &str| {

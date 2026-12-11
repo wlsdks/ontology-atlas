@@ -230,6 +230,14 @@ keyring = { version = "3", features = ["windows-native"] }
 # Work status reads one locked pid's creation time with `OpenProcess` and `GetProcessTimes`.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
 
+# The Secret Service over D-Bus (GNOME Keyring, KDE Wallet), the one store every desktop offers.
+# It has no per-app access: any program running as the person reads the key, and the key-box copy
+# says so (`docs/specs/2026-12-11-linux-release.md`, Decisions). zbus is already in the graph through
+# the notification plugin; `crypto-rust` encrypts the session without linking OpenSSL. Changing the
+# backend later loses every stored key.
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["async-secret-service", "tokio", "crypto-rust"] }
+
 # "Show in Explorer" and its Linux equivalent: the official opener plugin's Rust function
 # `reveal_item_in_dir`, called only from commands that have already resolved the path inside
 # a granted vault. The plugin is not registered, so the WebView gets none of its commands and
