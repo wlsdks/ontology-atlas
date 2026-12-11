@@ -161,9 +161,6 @@
     "keptOff": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 그 세션을 지울 때 함께 사라져요.",
     "settings": "숫자를 남길 기간과 지우기는 설정 › 개인정보·데이터에 있어요."
   },
-  "badge": {
-    "label": "Improve에서 살펴볼 변경 {count}개"
-  },
   "windows": {
     "body": "Improve는 방해가 되지 않도록 이 Mac의 부하를 읽기 때문에 macOS에서만 점검해요. Windows에서도 Setup과 Architecture는 이 저장소의 하네스를 읽어요."
   },

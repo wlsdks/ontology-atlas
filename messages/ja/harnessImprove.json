@@ -161,9 +161,6 @@
     "keptOff": "残さないもの：あなたやエージェントが書いた内容。数値は、Claude Codeがそのセッションを削除すると消えます。",
     "settings": "数値を残す期間と削除は、設定 › プライバシー・データにあります。"
   },
-  "badge": {
-    "label": "Improveで確認する変更{count}件"
-  },
   "windows": {
     "body": "Improveは作業の邪魔をしないようMacの負荷を読むため、macOSでのみ点検します。WindowsでもSetupとArchitectureはこのリポジトリのハーネスを読みます。"
   },

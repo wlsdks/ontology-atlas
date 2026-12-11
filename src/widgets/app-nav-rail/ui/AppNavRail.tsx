@@ -109,7 +109,6 @@ export function AppNavRail({
 }: AppNavRailProps) {
   const t = useTranslations("navRail");
   const tWork = useTranslations("workCard");
-  const tImprove = useTranslations("harnessImprove");
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const navigate = useNavigate({ from: '/$locale' });
   // The server snapshot is `null` (unknown), so prerendered HTML never asserts the app and the
@@ -150,7 +149,7 @@ export function AppNavRail({
         : DESTINATION_ADDRESS.architecture,
       label: t("architecture"),
       badgeCount: harnessImproveCount,
-      badgeLabel: harnessImproveCount > 0 ? tImprove("badge.label", { count: harnessImproveCount }) : undefined,
+      badgeLabel: harnessImproveCount > 0 ? t("harnessImproveBadge", { count: harnessImproveCount }) : undefined,
     },
     { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library") },
     { id: "unknowns", address: DESTINATION_ADDRESS.unknowns, label: t("unknowns"), badgeCount: unknownsCount },
