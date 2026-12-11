@@ -20,13 +20,21 @@ const MAIN_WINDOW_MIN_LOGICAL: (f64, f64) = (1040.0, 720.0);
 const MIN_ONSCREEN_TITLE_BAR_PT: f64 = 120.0;
 /// The plugin's `DEFAULT_FILENAME`, shared with the harness's `--reset-window-state`.
 const WINDOW_STATE_FILENAME: &str = ".window-state.json";
-/// The `source` `lib.rs` passes when neither a saved state nor the harness sized the window.
-const DEFAULT_GEOMETRY_SOURCE: &str = "default";
-/// The fixed size every window opened at before a first launch filled the screen, and
-/// still the config size. A saved state of exactly this size is a window nobody
-/// resized: the chance someone dragged an edge to exactly 1512x900 is negligible, so it
-/// is filled like a first launch. Any other size is a person's choice and is restored.
+/// The `source` values `lib.rs` passes: neither a saved state nor the harness sized the
+/// window, a saved state did, or the harness did.
+pub(crate) const GEOMETRY_SOURCE_DEFAULT: &str = "default";
+pub(crate) const GEOMETRY_SOURCE_RESTORED: &str = "restored";
+pub(crate) const GEOMETRY_SOURCE_HARNESS: &str = "harness";
+/// The fixed size every window opened at before a first launch filled the screen. A
+/// saved state of exactly this size is a window nobody resized: the chance someone
+/// dragged an edge to exactly 1512x900 is negligible, so it is filled like a first
+/// launch. Any other size is a person's choice and is restored. The create size in
+/// `tauri.conf.json` must differ, or leaving zoom would land on a size that refills;
+/// `check-desktop-readiness.mjs` asserts it.
 const UNCHOSEN_OLD_DEFAULT_LOGICAL: (f64, f64) = (1512.0, 900.0);
+/// Only macOS fills: on Windows the outer rect includes invisible resize borders, so a
+/// frame equal to the work area overflows it by about 16px. Windows keeps the clamp.
+const FILLS_VISIBLE_FRAME: bool = cfg!(target_os = "macos");
 /// The plugin stores whole physical pixels, so on a fractional scale the size divided
 /// back by it misses the logical figure by a fraction of a point. Below 1pt, so a
 /// size one point off is still a choice.
@@ -120,6 +128,76 @@ fn is_unchosen_old_default(width: f64, height: f64, maximized: bool) -> bool {
     !maximized
         && (width - UNCHOSEN_OLD_DEFAULT_LOGICAL.0).abs() <= UNCHOSEN_OLD_DEFAULT_TOLERANCE_PT
         && (height - UNCHOSEN_OLD_DEFAULT_LOGICAL.1).abs() <= UNCHOSEN_OLD_DEFAULT_TOLERANCE_PT
+}
+
+/// A saved state as the fit reads it: size in logical points, already divided by the
+/// scale of the monitor it was saved on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SavedSize {
+    width: f64,
+    height: f64,
+    maximized: bool,
+}
+
+/// The launch path: fill the visible frame, or restore or correct what is there. The
+/// harness sizes its own window and is never filled.
+fn should_fill(saved: Option<SavedSize>, source: &str) -> bool {
+    if source == GEOMETRY_SOURCE_HARNESS {
+        return false;
+    }
+    match saved {
+        None => source == GEOMETRY_SOURCE_DEFAULT,
+        Some(state) => is_unchosen_old_default(state.width, state.height, state.maximized),
+    }
+}
+
+/// A monitor as Tauri reports it: `rect` in physical pixels, each monitor's own logical
+/// rect multiplied by its own scale, so on mixed-scale setups the rects can overlap.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct PhysicalMonitor {
+    rect: MonitorRect,
+    scale: f64,
+}
+
+/// The monitor a saved state belongs to. The plugin saves the outer origin and inner
+/// size in physical pixels at the scale of the monitor the window was on, so the
+/// origin falls inside that monitor's physical rect, as the plugin's own restore checks.
+/// Where mixed scales make rects overlap, the monitor on which the saved size is a
+/// size the window can have (at least the minimum, at most the frame) is preferred;
+/// remaining ties keep the system's order, main display first.
+fn locate_saved_monitor(
+    saved: WindowGeometry,
+    monitors: &[PhysicalMonitor],
+    min: (f64, f64),
+) -> Option<usize> {
+    let mut best: Option<(usize, u8)> = None;
+    for (index, monitor) in monitors.iter().enumerate() {
+        let rect = monitor.rect;
+        let contains =
+            (rect.x..rect.right()).contains(&saved.x) && (rect.y..rect.bottom()).contains(&saved.y);
+        if !contains || monitor.scale <= 0.0 {
+            continue;
+        }
+        let width = saved.width / monitor.scale;
+        let height = saved.height / monitor.scale;
+        let frame_width = rect.width / monitor.scale;
+        let frame_height = rect.height / monitor.scale;
+        let score = u8::from(width >= min.0 && height >= min.1)
+            + u8::from(width <= frame_width && height <= frame_height);
+        if best.is_none_or(|(_, best_score)| score > best_score) {
+            best = Some((index, score));
+        }
+    }
+    best.map(|(index, _)| index)
+}
+
+/// The chrome outside the inner size, from the outer height. A reading that is missing
+/// or implausible (negative, or taller than two title bars) falls back to a title bar.
+fn measured_title_bar(outer_height: Option<f64>, inner_height: f64) -> f64 {
+    outer_height
+        .map(|outer| outer - inner_height)
+        .filter(|chrome| (0.0..=MACOS_TITLE_BAR_PT * 2.0).contains(chrome))
+        .unwrap_or(MACOS_TITLE_BAR_PT)
 }
 
 /// Runs on every restored launch: the plugin restores size in physical pixels and
@@ -226,11 +304,32 @@ pub(crate) fn fit_main_window_to_display(
     saved: Option<SavedWindowState>,
     source: &str,
 ) {
-    // Measured on the display it was saved on; `monitor_from_point` takes physical coordinates.
-    let monitor = match saved
-        .as_ref()
-        .and_then(|state| window.monitor_from_point(state.x, state.y).ok().flatten())
-    {
+    // Measured on the display it was saved on. Not `monitor_from_point`: on macOS it
+    // compares the saved physical pixels against display bounds in points.
+    let monitors = window.available_monitors().unwrap_or_default();
+    let placed = saved.as_ref().and_then(|state| {
+        let physical: Vec<PhysicalMonitor> = monitors
+            .iter()
+            .map(|monitor| PhysicalMonitor {
+                rect: MonitorRect {
+                    x: f64::from(monitor.position().x),
+                    y: f64::from(monitor.position().y),
+                    width: f64::from(monitor.size().width),
+                    height: f64::from(monitor.size().height),
+                },
+                scale: monitor.scale_factor(),
+            })
+            .collect();
+        let saved_physical = WindowGeometry {
+            x: state.x,
+            y: state.y,
+            width: state.width,
+            height: state.height,
+        };
+        locate_saved_monitor(saved_physical, &physical, MAIN_WINDOW_MIN_LOGICAL)
+            .and_then(|index| monitors.get(index).cloned())
+    });
+    let monitor = match placed {
         Some(monitor) => Some(monitor),
         None => match window.current_monitor() {
             Ok(Some(monitor)) => Some(monitor),
@@ -285,12 +384,13 @@ pub(crate) fn fit_main_window_to_display(
     };
     // Measured rather than assumed: the `Overlay` title bar draws inside the content,
     // so a fixed 28pt would leave a band of that height under a filled window.
-    let title_bar = window
-        .outer_size()
-        .map(|outer| outer.to_logical::<f64>(scale).height - current.height)
-        .ok()
-        .filter(|chrome| (0.0..=MACOS_TITLE_BAR_PT * 2.0).contains(chrome))
-        .unwrap_or(MACOS_TITLE_BAR_PT);
+    let title_bar = measured_title_bar(
+        window
+            .outer_size()
+            .ok()
+            .map(|outer| outer.to_logical::<f64>(scale).height),
+        current.height,
+    );
 
     // Sanitized before applying: `set_size` goes through the event loop, so a read right
     // after restore still shows the old geometry and the clamp would be a no-op.
@@ -304,10 +404,12 @@ pub(crate) fn fit_main_window_to_display(
         None => current,
     };
 
-    let filled = match saved.as_ref() {
-        None => source == DEFAULT_GEOMETRY_SOURCE,
-        Some(state) => is_unchosen_old_default(requested.width, requested.height, state.maximized),
-    };
+    let saved_size = saved.as_ref().map(|state| SavedSize {
+        width: requested.width,
+        height: requested.height,
+        maximized: state.maximized,
+    });
+    let filled = FILLS_VISIBLE_FRAME && should_fill(saved_size, source);
     if filled {
         let fill = fill_visible_frame(display, title_bar, MAIN_WINDOW_MIN_LOGICAL);
         let _ = window.set_size(tauri::LogicalSize::new(fill.width, fill.height));
@@ -384,9 +486,11 @@ pub(crate) fn disable_webview_frame_rate_cap(window: &tauri::WebviewWindow) {
 #[cfg(test)]
 mod window_geometry_tests {
     use super::{
-        fill_visible_frame, is_unchosen_old_default, sanitize_window_geometry, Display,
-        MonitorRect, WindowGeometry, MACOS_MENU_BAR_MIN_PT, MACOS_MENU_BAR_RESERVE_PT,
-        MACOS_TITLE_BAR_PT, MAIN_WINDOW_MIN_LOGICAL,
+        fill_visible_frame, is_unchosen_old_default, locate_saved_monitor, measured_title_bar,
+        sanitize_window_geometry, should_fill, Display, MonitorRect, PhysicalMonitor, SavedSize,
+        WindowGeometry, GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
+        MACOS_MENU_BAR_MIN_PT, MACOS_MENU_BAR_RESERVE_PT, MACOS_TITLE_BAR_PT,
+        MAIN_WINDOW_MIN_LOGICAL,
     };
 
     /// The shipped `Overlay` title bar draws inside the content: no chrome outside it.
@@ -773,5 +877,177 @@ mod window_geometry_tests {
                 <= REFERENCE_14_INCH.y + REFERENCE_14_INCH.height,
             "a recentred window must not hang off the bottom"
         );
+    }
+    fn saved(width: f64, height: f64, maximized: bool) -> Option<SavedSize> {
+        Some(SavedSize {
+            width,
+            height,
+            maximized,
+        })
+    }
+
+    #[test]
+    fn a_launch_with_no_saved_state_fills() {
+        assert!(should_fill(None, GEOMETRY_SOURCE_DEFAULT));
+    }
+
+    #[test]
+    fn the_harness_is_never_filled() {
+        // It sizes its own window; `--min-window-size` results must not depend on the display.
+        assert!(!should_fill(None, GEOMETRY_SOURCE_HARNESS));
+        assert!(!should_fill(
+            saved(1512.0, 900.0, false),
+            GEOMETRY_SOURCE_HARNESS
+        ));
+    }
+
+    #[test]
+    fn a_saved_old_default_fills() {
+        assert!(should_fill(
+            saved(1512.0, 900.0, false),
+            GEOMETRY_SOURCE_RESTORED
+        ));
+    }
+
+    #[test]
+    fn any_other_saved_size_is_kept() {
+        for (width, height) in [(1440.0, 900.0), (1511.0, 900.0), (1728.0, 1080.0)] {
+            assert!(
+                !should_fill(saved(width, height, false), GEOMETRY_SOURCE_RESTORED),
+                "{width}x{height} is a size the person has"
+            );
+        }
+        assert!(!should_fill(
+            saved(1512.0, 900.0, true),
+            GEOMETRY_SOURCE_RESTORED
+        ));
+    }
+
+    /// A 2x 14-inch laptop with a 1x 2560x1440 display on its right, as Tauri reports
+    /// them: each logical rect times its own scale, so the physical rects overlap.
+    fn laptop_and_external() -> [PhysicalMonitor; 2] {
+        [
+            PhysicalMonitor {
+                rect: rect(0.0, 0.0, 3024.0, 1964.0),
+                scale: 2.0,
+            },
+            PhysicalMonitor {
+                rect: rect(1512.0, 0.0, 2560.0, 1440.0),
+                scale: 1.0,
+            },
+        ]
+    }
+
+    /// The plugin's numbers for a window at logical `x`/`y`/`width`/`height` on a
+    /// monitor of `scale`.
+    fn saved_physical(x: f64, y: f64, width: f64, height: f64, scale: f64) -> WindowGeometry {
+        at(x * scale, y * scale, width * scale, height * scale)
+    }
+
+    #[test]
+    fn a_window_saved_on_the_external_display_is_found_there() {
+        // 1700,200 in pixels also lies inside the laptop's 3024-wide physical rect, and
+        // read in points it is the external: only the size settles it.
+        let monitors = laptop_and_external();
+        let state = saved_physical(1700.0, 200.0, 1400.0, 900.0, 1.0);
+        assert_eq!(
+            locate_saved_monitor(state, &monitors, MAIN_WINDOW_MIN_LOGICAL),
+            Some(1)
+        );
+        let reversed = [monitors[1], monitors[0]];
+        assert_eq!(
+            locate_saved_monitor(state, &reversed, MAIN_WINDOW_MIN_LOGICAL),
+            Some(0),
+            "the answer must not depend on the order monitors are listed in"
+        );
+    }
+
+    #[test]
+    fn a_window_saved_on_the_retina_laptop_is_found_there() {
+        let monitors = laptop_and_external();
+        // Right half of the laptop: its pixels land inside the external's rect too.
+        let state = saved_physical(900.0, 100.0, 1200.0, 800.0, 2.0);
+        assert_eq!(
+            locate_saved_monitor(state, &monitors, MAIN_WINDOW_MIN_LOGICAL),
+            Some(0)
+        );
+        let reversed = [monitors[1], monitors[0]];
+        assert_eq!(
+            locate_saved_monitor(state, &reversed, MAIN_WINDOW_MIN_LOGICAL),
+            Some(1)
+        );
+        let left = saved_physical(100.0, 100.0, 1100.0, 760.0, 2.0);
+        assert_eq!(
+            locate_saved_monitor(left, &monitors, MAIN_WINDOW_MIN_LOGICAL),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn a_window_saved_on_a_display_now_gone_finds_no_monitor() {
+        let state = saved_physical(5000.0, 200.0, 1400.0, 900.0, 1.0);
+        assert_eq!(
+            locate_saved_monitor(state, &laptop_and_external(), MAIN_WINDOW_MIN_LOGICAL),
+            None
+        );
+    }
+
+    #[test]
+    fn a_window_at_the_top_of_a_display_without_a_menu_bar_is_left_there() {
+        // An auto-hidden menu bar, or a display showing none, starts the work area at 0.
+        let display = Display::new(EXTERNAL_1080P, Some(EXTERNAL_1080P));
+        let saved = at(100.0, 0.0, 1400.0, 900.0);
+        let next =
+            sanitize_window_geometry(saved, display, OVERLAY_TITLE_BAR, MAIN_WINDOW_MIN_LOGICAL);
+        assert_eq!(next.geometry, saved);
+        assert!(!next.repositioned);
+        let fill = fill_visible_frame(display, OVERLAY_TITLE_BAR, MAIN_WINDOW_MIN_LOGICAL);
+        assert_eq!(fill, at(0.0, 0.0, 1920.0, 1080.0));
+        let refill =
+            sanitize_window_geometry(fill, display, OVERLAY_TITLE_BAR, MAIN_WINDOW_MIN_LOGICAL);
+        assert!(!refill.resized && !refill.repositioned);
+    }
+
+    #[test]
+    fn the_same_window_under_a_menu_bar_is_still_brought_down() {
+        let next = sanitize(at(100.0, 0.0, 1400.0, 900.0), EXTERNAL_1080P);
+        assert!(next.repositioned);
+        assert!(next.geometry.y >= MACOS_MENU_BAR_MIN_PT);
+    }
+
+    #[test]
+    fn a_dock_on_the_right_ends_the_fill_at_its_edge() {
+        let display = Display::new(
+            rect(0.0, 0.0, 2560.0, 1440.0),
+            Some(rect(0.0, 24.0, 2560.0 - DOCK_PT, 1440.0 - 24.0)),
+        );
+        let fill = fill_visible_frame(display, OVERLAY_TITLE_BAR, MAIN_WINDOW_MIN_LOGICAL);
+        assert_eq!(fill, at(0.0, 24.0, 2560.0 - DOCK_PT, 1416.0));
+        // A window a person pushed behind that Dock stays where they left it.
+        let behind = at(1200.0, 100.0, 1360.0, 900.0);
+        let next =
+            sanitize_window_geometry(behind, display, OVERLAY_TITLE_BAR, MAIN_WINDOW_MIN_LOGICAL);
+        assert_eq!(next.geometry, behind);
+    }
+
+    #[test]
+    fn the_measured_chrome_is_used_when_plausible() {
+        assert_eq!(measured_title_bar(Some(900.0), 900.0), 0.0);
+        assert_eq!(measured_title_bar(Some(928.0), 900.0), 28.0);
+    }
+
+    #[test]
+    fn an_implausible_or_missing_chrome_reading_falls_back_to_a_title_bar() {
+        for outer in [
+            None,
+            Some(899.0),
+            Some(900.0 + MACOS_TITLE_BAR_PT * 2.0 + 1.0),
+        ] {
+            assert_eq!(
+                measured_title_bar(outer, 900.0),
+                MACOS_TITLE_BAR_PT,
+                "{outer:?}"
+            );
+        }
     }
 }
