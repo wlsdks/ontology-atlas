@@ -200,7 +200,8 @@ export function splitTrain(numbers) {
  * What a red train does next. A train that has not spent its rerun and carries one pull request, or
  * whose failing contexts are all flaky, reruns only the failed jobs on the unchanged head: ejecting a
  * lone pull request costs its author a fix-and-requeue round. A run with jobs still going, only
- * cancelled contexts, or a refused rerun settles as red without one. For several components a bisect
+ * cancelled contexts, or a refused rerun settles as red without one; a job no runner took never
+ * reaches this plan until its own reruns run out (`cancelledRedVerdict`). For several components a bisect
  * over a flaky context costs `log2(n)` CI runs to learn nothing, so a named one reruns at every size.
  * More than one component: split into halves, run as successive trains. One component: eject it,
  * naming the contexts.
@@ -474,10 +475,10 @@ export function conflictComment({ ahead = [] }) {
   ].join('\n');
 }
 
-export function ejectComment({ reason, failed = [], trainNumber = null }) {
+export function ejectComment({ reason, failed = [], trainNumber = null, next = 'Fix it, push, then `pnpm pr:land <number>` again.' }) {
   const lines = [EJECTED_MARKER, `Taken out of the landing queue${trainNumber ? ` after train #${trainNumber}` : ''}: ${reason}`];
   for (const check of failed) lines.push(`- ${check.name} ${check.conclusion ?? ''} ${check.url ?? ''}`.trimEnd());
-  lines.push('', 'Fix it, push, then `pnpm pr:land <number>` again.');
+  lines.push('', next);
   return lines.join('\n');
 }
 

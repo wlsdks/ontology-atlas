@@ -36,8 +36,9 @@ export function component(number, extra = {}) {
  * - `onOwnCiRead(pr, reads)` may change a pull request while its own CI is awaited.
  * - `readOnly` makes every write throw, for `--plan`.
  * - `runs(numbers)` is the workflow runs listed for a train's head; `jobs(runId)` counts a run's jobs.
+ * - `runJobs(runId, attempt)` lists a run's jobs on its latest attempt; `null` reads as unreadable.
  */
-export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], jobs = () => 0 } = {}) {
+export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], jobs = () => 0, runJobs = () => null } = {}) {
   const calls = [];
   const events = [];
   let clock = Date.parse('2026-09-26T10:00:00Z');
@@ -169,6 +170,11 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
       return train ? runs(train.components) : [];
     },
     countRunJobs: (runId) => jobs(runId),
+    listRunJobs: (runId) => {
+      calls.push(['listRunJobs', runId]);
+      const attempt = gh.readRunAttempt(runId);
+      return attempt === null ? null : runJobs(Number(runId), attempt);
+    },
     readRunAttempt: (runId) => {
       const has = (rollup) => (rollup ?? []).some((r) => String(r.detailsUrl ?? '').includes(`/runs/${runId}/`));
       for (const train of trains.values()) if (has(train.rollup)) return 1 + train.reruns;
@@ -183,10 +189,10 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
         pr.ownCiPolls = 0;
       }
       for (const train of trains.values()) if (train.rollup?.some((r) => String(r.detailsUrl ?? '').includes(`/runs/${runId}/`))) {
-        // A rerun replaces the failed verdicts with runs in flight until the new verdict lands.
+        // A rerun replaces the failed and cancelled verdicts with runs in flight until the new verdict lands.
         train.reruns += 1;
         train.polls = 0;
-        train.rollup = train.rollup.map((run) => (run.conclusion === 'FAILURE' ? { ...run, status: 'IN_PROGRESS', conclusion: null, startedAt: '2026-09-26T11:00:00Z' } : run));
+        train.rollup = train.rollup.map((run) => (run.conclusion === 'FAILURE' || run.conclusion === 'CANCELLED' ? { ...run, status: 'IN_PROGRESS', conclusion: null, startedAt: '2026-09-26T11:00:00Z' } : run));
       }
       return true;
     }),
