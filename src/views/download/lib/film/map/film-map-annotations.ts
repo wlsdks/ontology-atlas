@@ -352,32 +352,76 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
       ...reach.relates.map((e) => ({ end: e, kind: 'relates' as const })),
     ].filter((row) => marks.has(row.end) && row.end !== pick);
     const endSet = new Set(endsFar.map((row) => row.end));
-    /* A lit end left without a free name spot bans the bow of the line passing nearest it, and routes again. */
-    const banned = new Map<string, number[]>();
-    let attempt: { lines: FilmLitLine[]; litLabels: FilmLabel[]; keys: FilmLit['keys']; leader: FilmLit['leader']; owners: string[]; pointer: Pt; pointerBox: Rect; unnamed: number } | null = null;
-    for (let round = 0; round < 8; round += 1) {
+    /* Where no lit line may run and nothing moves aside: a domain's name, the title, the caption, off the stage. */
+    const fixedRule = (p: Pt) => blocks.some((b) => inside(p, b)) || inside(p, captionBox) || inside(p, titleBox) || !inside(p, bounds);
+    /* The pick's block keeps 12 px from every lit line; it moves aside from lines that pass where it stands. */
+    const nearBlock = (p: Pt) => pickBlock !== null && inside(p, grow(pickBlock, 12));
+    const offLimits = (p: Pt) => fixedRule(p) || nearBlock(p);
+    /* A line keeps where it can out of the pick's block's 12 px and a domain name's 3 px of air. */
+    const strains = (p: Pt) => nearBlock(p) || blocks.some((b) => inside(p, grow(b, 3)));
+    type Route = { pts: Pt[]; broken: number; strained: number; cost: number; bow: number };
+    /* Fewer points that break a fixed rule or a claim, then fewer that strain, then the lower cost. */
+    const routeBeats = (a: Route, b: Route | null) =>
+      !b || (a.broken !== b.broken ? a.broken < b.broken : a.strained !== b.strained ? a.strained < b.strained : a.cost < b.cost - 1e-6);
+    /*
+     * Places a round claims for a name or the agent's tag it left out, where only lit lines stood: every later
+     * round keeps its lines off them and seats their names first. A claim is never withdrawn.
+     */
+    const claims: { owner: string; box: Rect; spot: { x: number; y: number; align: FilmLabel['align'] } | null }[] = [];
+    const claimed = (p: Pt) => claims.some((c) => inside(p, grow(c.box, LABEL_PAD)));
+    const litBows = [0.16, -0.16, 0.24, -0.24, 0.32, -0.32];
+    const wider = S.wide ? [0.42, -0.42, 0.52, -0.52, 0.64, -0.64, 0.08, -0.08, 0.8, -0.8] : [0.42, -0.42, 0.52, -0.52, 0.64, -0.64, 0.08, -0.08];
+    const bowPath = (E: FilmMark, bow: number) => trim(bowedPoints(pickMark, E, bow, 48), pickMark, agentR + 2, E, E.r + 5);
+    /* Rules are checked every 4 px, finer than a bow's own points, as the names placed after it check every 8 px. */
+    const ruleSamples = (pts: Pt[]) => resample(pts, 4);
+    const endFont = fontOf(510, S.fCap, sans);
+    const segmentsOf = (end: string) => [{ text: vault.byId.get(end)!.label, ink: 'strong' as const }];
+    /* The places the agent's tag may stand round the pick, in the order it tries them: 24 at most. */
+    const tagSans = fontOf(510, S.fTag, sans);
+    const tagMono = fontOf(400, S.fTag, mono);
+    const tagW = Math.max(measure(copy.agent, tagSans), measure(copy.tool, tagMono));
+    const tagRowH = S.fTag * 1.24;
+    const tagH = tagRowH * 2 + 3;
+    const tagSpots = [44, 70].flatMap((lead) =>
+      [-42, -138, -20, -160, 42, 138, 0, 180, -90, 90, -65, -115].map((deg) => {
+        const a = deg * DEG;
+        const to = { x: pickMark.x + Math.cos(a) * (agentR + lead), y: pickMark.y + Math.sin(a) * (agentR + lead) };
+        const toRight = Math.cos(a) >= -0.01;
+        const up = Math.sin(a) < -0.01;
+        const l = toRight ? to.x + 6 : to.x - 6 - tagW;
+        const t = up ? to.y - tagH : Math.abs(Math.sin(a)) < 0.02 ? to.y - tagH / 2 : to.y;
+        const from = { x: pickMark.x + Math.cos(a) * (agentR + 1), y: pickMark.y + Math.sin(a) * (agentR + 1) };
+        return { box: { l, t, r: l + tagW, b: t + tagH }, from, to, x: toRight ? l : l + tagW, align: toRight ? ('left' as const) : ('right' as const), leader: resample([from, to], 6) };
+      }),
+    );
+    const tagFits = (field: LabelField, spot: (typeof tagSpots)[number]) =>
+      field.free(spot.box) && !(pickBlock && overlaps(spot.box, grow(pickBlock, 12))) && !spot.leader.some((p) => field.boxes.some((b) => inside(p, b)));
+    let attempt: { lines: FilmLitLine[]; litLabels: FilmLabel[]; keys: FilmLit['keys']; leader: FilmLit['leader']; owners: string[]; pointer: Pt; pointerBox: Rect; faults: number } | null = null;
+    /* Every round lays the frame from the same start and differs only by its claims; the pick's block moves within a round. */
+    const startBlock = pickBlock;
+    const startLabels = pickLabels;
+    /* Each round past the first claims a place, and there is one to claim per end and one for the tag. */
+    for (let round = 0; round <= endsFar.length + 1; round += 1) {
       const lines: FilmLitLine[] = [];
-      const bowOf = new Map<string, number>();
-      const litBows = [0.16, -0.16, 0.24, -0.24, 0.32, -0.32];
-      const wider = S.wide ? [0.42, -0.42, 0.52, -0.52, 0.64, -0.64, 0.08, -0.08, 0.8, -0.8] : [0.42, -0.42, 0.52, -0.52, 0.64, -0.64, 0.08, -0.08];
       const usedBows = new Map<string, number[]>();
       for (const row of endsFar) {
         const E = marks.get(row.end)!;
         const endDomain = E.domain ?? '';
-        let best: { pts: Pt[]; cost: number; bow: number } | null = null;
-        /* Every relation is drawn: when its distinct bows are spent, it takes the cheapest one again. */
+        /* Rules rank before any cost, so no sum of preferences buys a crossing. */
+        // Declared wide: it is read in the call that decides whether to replace it.
+        let best = null as Route | null;
+        /* Every relation is drawn: when its distinct bows are spent, or break a rule, it takes the cheapest one again. */
         for (const [pool, anyBow] of [[litBows, false], [wider, false], [[...litBows, ...wider], true]] as const) {
-          if (anyBow && best) break;
+          if (anyBow && best && best.broken === 0) break;
           for (const bow of pool) {
             if (!anyBow && (usedBows.get(endDomain) ?? []).includes(bow)) continue;
-            if (!anyBow && banned.get(row.end)?.includes(bow)) continue;
-            const pts = trim(bowedPoints(pickMark, E, bow, 48), pickMark, agentR + 2, E, E.r + 5);
+            const pts = bowPath(E, bow);
             if (pts.length < 3) continue;
+            const samples = ruleSamples(pts);
+            const broken = samples.filter((p) => fixedRule(p) || claimed(p)).length;
+            const strained = samples.filter(strains).length;
             let cost = Math.abs(bow) * 20;
             for (const p of pts) {
-              if (blocks.some((b) => inside(p, grow(b, 3)))) cost += 2000;
-              if (inside(p, captionBox) || inside(p, titleBox) || !inside(p, bounds)) cost += 2000;
-              if (pickBlock && inside(p, grow(pickBlock, 12))) cost += 2000;
               if (projectLabel && inside(p, grow(projectLabel.box, LABEL_PAD))) cost += 300;
               for (const other of endSet) {
                 if (other === row.end) continue;
@@ -395,9 +439,10 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
                 if (line.pts.some((q) => dist(p, q) < 4)) cost += 60;
               }
             }
-            if (!best || cost < best.cost - 1e-6) best = { pts, cost, bow };
+            const route = { pts, broken, strained, cost, bow };
+            if (routeBeats(route, best)) best = route;
           }
-          if (best && best.cost < 300) break;
+          if (best && best.broken === 0 && best.strained === 0 && best.cost < 300) break;
         }
         if (!best) {
           /* Every relation is drawn: an end too close for a bow gets a straight line from the ring. */
@@ -407,12 +452,13 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
               { x: pickMark.x + Math.cos(a) * (agentR + 2), y: pickMark.y + Math.sin(a) * (agentR + 2) },
               { x: E.x - Math.cos(a) * (E.r + 3), y: E.y - Math.sin(a) * (E.r + 3) },
             ],
+            broken: Infinity,
+            strained: Infinity,
             cost: Infinity,
             bow: 0,
           };
         }
         usedBows.set(endDomain, [...(usedBows.get(endDomain) ?? []), best.bow]);
-        bowOf.set(row.end, best.bow);
         lines.push({
           end: row.end,
           kind: row.kind,
@@ -441,26 +487,10 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
       const pointerBox: Rect = { l: pointer.x - 1, t: pointer.y - 1, r: pointer.x + 15, b: pointer.y + 22 };
 
       let litLabels: FilmLabel[] = [];
-      const field = baseField(true);
-      /* Lit, the other domains' names and the project's are context: a lit line or the agent's leader never runs through one, it steps aside. */
-      const pickHome = vault.byId.get(pick)!.domain;
-      /* The pick's own domain is context too once a line must cross it: the pick's block or readout carries the content. */
-      const dimmed = (label: FilmLabel) => label.role === 'project' || label.role === 'domain' || label.role === 'units';
-      const hidden = new Set<string>();
-      const dimRects = new Set<Rect>(field.boxes.filter((_, k) => k < clusters.length && clusters[k]!.id !== pickHome));
-      if (projectLabel) dimRects.add(field.boxes[clusters.length]!);
-      field.marks.push({ x: pickMark.x, y: pickMark.y, r: pickClear });
-      for (const dot of ownDots.values()) field.marks.push({ x: dot.x, y: dot.y, r: S.elemR });
-      field.boxes.push(grow(pointerBox, 0));
-      field.samples = lines.flatMap((line) => resample(line.pts, 8));
-      const keys: FilmLit['keys'] = [];
-      let leader: FilmLit['leader'] = null;
-      const sunkPhone = (label: FilmLabel) => !S.wide && label.role === 'units' && label.id !== vault.byId.get(pick)!.domain;
-      litLabels.push(...blockLabels.filter((label) => !sunkPhone(label)));
-      if (projectLabel) litLabels.push(projectLabel);
+      const samples = lines.flatMap((line) => resample(line.pts, 8));
       if (S.wide) {
         /* The pick's block keeps 12 px from every lit line: lines that pass where it was put move it to the next free place. */
-        const near = (box: Rect) => field.samples.some((p) => inside(p, grow(box, 12)));
+        const near = (box: Rect) => samples.some((p) => inside(p, grow(box, 12)));
         if (pickBlock && near(pickBlock)) {
           const moved = pickSpots.find((spot) => !near(spot.box));
           if (moved) {
@@ -468,47 +498,61 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
             pickLabels = moved.labels;
           }
         }
-        if (pickBlock) {
-          litLabels.push(...pickLabels);
-          field.boxes.push(grow(pickBlock, 12 - LABEL_PAD));
-        }
-        const tagSans = fontOf(510, S.fTag, sans);
-        const tagMono = fontOf(400, S.fTag, mono);
-        const tagW = Math.max(measure(copy.agent, tagSans), measure(copy.tool, tagMono));
-        const rowH = S.fTag * 1.24;
-        const tagH = rowH * 2 + 3;
-        const tagField = field;
-        done: for (const lead of [44, 70]) {
-          for (const deg of [-42, -138, -20, -160, 42, 138, 0, 180, -90, 90, -65, -115]) {
-            const a = deg * DEG;
-            const q = { x: pickMark.x + Math.cos(a) * (agentR + lead), y: pickMark.y + Math.sin(a) * (agentR + lead) };
-            const toRight = Math.cos(a) >= -0.01;
-            const up = Math.sin(a) < -0.01;
-            const l = toRight ? q.x + 6 : q.x - 6 - tagW;
-            const t = up ? q.y - tagH : Math.abs(Math.sin(a)) < 0.02 ? q.y - tagH / 2 : q.y;
-            const box: Rect = { l, t, r: l + tagW, b: t + tagH };
-            const from = { x: pickMark.x + Math.cos(a) * (agentR + 1), y: pickMark.y + Math.sin(a) * (agentR + 1) };
-            const leaderPts = resample([from, q], 6);
-            if (!tagField.free(box)) continue;
-            if (pickBlock && overlaps(box, grow(pickBlock, 12))) continue;
-            if (leaderPts.some((p) => tagField.boxes.some((b) => inside(p, b)))) continue;
-            const x = toRight ? l : l + tagW;
-            const align = toRight ? ('left' as const) : ('right' as const);
-            litLabels.push(buildLabel(measure, 'agent', null, 'agent', [{ text: copy.agent, ink: 'agent' }], tagSans, S.fTag, x, t + rowH / 2, align));
-            litLabels.push(buildLabel(measure, 'tool', null, 'tool', [{ text: copy.tool, ink: 'secondary' }], tagMono, S.fTag, x, t + rowH + 3 + rowH / 2, align));
-            tagField.take(box);
-            leader = { from, to: q };
-            break done;
+      }
+      /* What stands before any lit name: every mark, the domains' and the project's names, the pointer and the pick's block. */
+      const seatField = () => {
+        const seats = baseField(true);
+        seats.marks.push({ x: pickMark.x, y: pickMark.y, r: pickClear });
+        for (const dot of ownDots.values()) seats.marks.push({ x: dot.x, y: dot.y, r: S.elemR });
+        seats.boxes.push(grow(pointerBox, 0));
+        if (S.wide && pickBlock) seats.boxes.push(grow(pickBlock, 12 - LABEL_PAD));
+        return seats;
+      };
+      const field = seatField();
+      /* Lit, the other domains' names and the project's are context: a lit line or the agent's leader never runs through one, it steps aside. */
+      const pickHome = vault.byId.get(pick)!.domain;
+      /* The pick's own domain is context too once a line must cross it: the pick's block or readout carries the content. */
+      const dimmed = (label: FilmLabel) => label.role === 'project' || label.role === 'domain' || label.role === 'units';
+      const hidden = new Set<string>();
+      const dimRects = new Set<Rect>(field.boxes.filter((_, k) => k < clusters.length && clusters[k]!.id !== pickHome));
+      if (projectLabel) dimRects.add(field.boxes[clusters.length]!);
+      field.samples = samples;
+      const keys: FilmLit['keys'] = [];
+      // Declared wide: `seatTag` sets it, which narrowing cannot follow.
+      let leader = null as FilmLit['leader'];
+      const sunkPhone = (label: FilmLabel) => !S.wide && label.role === 'units' && label.id !== vault.byId.get(pick)!.domain;
+      litLabels.push(...blockLabels.filter((label) => !sunkPhone(label)));
+      if (projectLabel) litLabels.push(projectLabel);
+      if (S.wide) {
+        if (pickBlock) litLabels.push(...pickLabels);
+        const seatTag = (tag: (typeof tagSpots)[number]) => {
+          litLabels.push(buildLabel(measure, 'agent', null, 'agent', [{ text: copy.agent, ink: 'agent' }], tagSans, S.fTag, tag.x, tag.box.t + tagRowH / 2, tag.align));
+          litLabels.push(buildLabel(measure, 'tool', null, 'tool', [{ text: copy.tool, ink: 'secondary' }], tagMono, S.fTag, tag.x, tag.box.t + tagRowH + 3 + tagRowH / 2, tag.align));
+          field.take(tag.box);
+          leader = { from: tag.from, to: tag.to };
+        };
+        /* Claimed places are seated first, in the order they were claimed. */
+        for (const claim of claims) {
+          if (claim.owner === 'agent') {
+            const spot = tagSpots.find((s) => s.box === claim.box)!;
+            if (tagFits(field, spot)) seatTag(spot);
+            continue;
           }
+          const label = tryPlace(field, `end:${claim.owner}`, claim.owner, 'end', segmentsOf(claim.owner), endFont, S.fCap, [claim.spot!]);
+          if (label) litLabels.push(label);
         }
-        const endFont = fontOf(510, S.fCap, sans);
+        if (!leader) {
+          const tag = tagSpots.find((spot) => tagFits(field, spot));
+          if (tag) seatTag(tag);
+        }
         const byWeight = endsFar.toSorted((p, q) => Number(marks.get(q.end)!.kind === 'element') - Number(marks.get(p.end)!.kind === 'element'));
         for (const row of byWeight) {
+          if (litLabels.some((l) => l.role === 'end' && l.id === row.end)) continue;
           const m = marks.get(row.end)!;
           const line = lines.find((l) => l.end === row.end);
           const arrive = line ? Math.atan2(m.y - line.pts.at(-1)!.y, m.x - line.pts.at(-1)!.x) : outwardOf(row.end);
           const spots = ringSpots(m, S.fCap, arrive, m.kind === 'element' ? [0, 6, 12, 18] : [0, 8, 18, 30, 44, 60]);
-          const segments = [{ text: vault.byId.get(row.end)!.label, ink: 'strong' as const }];
+          const segments = segmentsOf(row.end);
           let label = tryPlace(field, `end:${row.end}`, row.end, 'end', segments, endFont, S.fCap, spots);
           /* No free spot: the name may stand where only dimmed context names are, which then step aside. */
           if (!label) {
@@ -553,25 +597,58 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
       litLabels = litLabels.filter((label) => !hidden.has(label.key));
       const named = new Set(litLabels.filter((l) => l.role === 'end').map((l) => l.id));
       const unnamed = S.wide ? endsFar.filter((row) => !named.has(row.end)) : [];
-      if (!attempt || unnamed.length < attempt.unnamed) attempt = { lines, litLabels, keys, leader, owners, pointer, pointerBox, unnamed: unnamed.length };
-      if (unnamed.length === 0) break;
-      /* The spot that only lines block, by the fewest of them: those lines take another bow next round. */
-      const lostEnd = unnamed[0]!.end;
-      const lost = marks.get(lostEnd)!;
-      const samples = field.samples;
-      field.samples = [];
-      let ban: FilmLitLine[] | null = null;
-      for (const spot of ringSpots(lost, S.fCap, outwardOf(lostEnd), lost.kind === 'element' ? [0, 6, 12, 18] : [0, 8, 18, 30, 44, 60])) {
-        const box = buildLabel(measure, 'probe', lostEnd, 'end', [{ text: vault.byId.get(lostEnd)!.label, ink: 'strong' }], fontOf(510, S.fCap, sans), S.fCap, spot.x, spot.y, spot.align).box;
-        if (!field.free(box)) continue;
-        const pad = grow(box, LABEL_PAD);
-        const blockers = lines.filter((l) => resample(l.pts, 8).some((q) => inside(q, pad)));
-        if (blockers.some((l) => !bowOf.has(l.end))) continue;
-        if (!ban || blockers.length < ban.length) ban = blockers;
+      const tagless = S.wide && !leader;
+      /* Every rule a round breaks counts the same: an unnamed end, an agent with no tag, a line where no line may run. */
+      const faults = unnamed.length + (tagless ? 1 : 0) + lines.filter((line) => line.kind !== 'own' && resample(line.pts, 2).some(offLimits)).length;
+      if (!attempt || faults < attempt.faults) attempt = { lines, litLabels, keys, leader, owners, pointer, pointerBox, faults };
+      if (faults === 0) break;
+      /*
+       * For the tag and each unnamed end, the place only lit lines block, by the fewest of them, is claimed, if
+       * each of those lines keeps a bow that breaks no rule and runs through no claim once it is taken. A place
+       * is judged where the next round starts: the fixed field, the pick's block in its first place, earlier claims.
+       */
+      pickBlock = startBlock;
+      pickLabels = startLabels;
+      const claimField = seatField();
+      for (const claim of claims) claimField.take(claim.box);
+      const lawful = new Map(
+        lines
+          .filter((line) => line.kind !== 'own')
+          .map((line) => {
+            const paths = [...litBows, ...wider].map((bow) => bowPath(marks.get(line.end)!, bow)).filter((pts) => pts.length >= 3);
+            return [line.end, paths.map(ruleSamples).filter((samples) => !samples.some(fixedRule))] as const;
+          }),
+      );
+      const reroutes = (line: FilmLitLine, box: Rect) => {
+        const area = grow(box, LABEL_PAD);
+        return (lawful.get(line.end) ?? []).some((samples) => !samples.some((p) => inside(p, area) || claimed(p)));
+      };
+      const claimFirst = (owner: string, places: { box: Rect; spot: (typeof claims)[number]['spot'] }[]) => {
+        let best: { place: (typeof places)[number]; blockers: number } | null = null;
+        for (const place of places) {
+          const pad = grow(place.box, LABEL_PAD);
+          const blockers = lines.filter((l) => resample(l.pts, 8).some((q) => inside(q, pad)));
+          if (best && blockers.length >= best.blockers) continue;
+          if (blockers.some((l) => l.kind === 'own' || !reroutes(l, place.box))) continue;
+          best = { place, blockers: blockers.length };
+        }
+        if (!best) return false;
+        claims.push({ owner, ...best.place });
+        claimField.take(best.place.box);
+        return true;
+      };
+      let claimedAny = false;
+      if (tagless && !claims.some((c) => c.owner === 'agent'))
+        claimedAny = claimFirst('agent', tagSpots.filter((spot) => tagFits(claimField, spot)).map((spot) => ({ box: spot.box, spot: null }))) || claimedAny;
+      for (const row of unnamed) {
+        if (claims.some((c) => c.owner === row.end)) continue;
+        const lost = marks.get(row.end)!;
+        const places = ringSpots(lost, S.fCap, outwardOf(row.end), lost.kind === 'element' ? [0, 6, 12, 18] : [0, 8, 18, 30, 44, 60])
+          .map((spot) => ({ box: buildLabel(measure, 'probe', row.end, 'end', segmentsOf(row.end), endFont, S.fCap, spot.x, spot.y, spot.align).box, spot }))
+          .filter((place) => claimField.free(place.box));
+        claimedAny = claimFirst(row.end, places) || claimedAny;
       }
-      field.samples = samples;
-      if (!ban || ban.length === 0) break;
-      for (const l of ban) banned.set(l.end, [...(banned.get(l.end) ?? []), bowOf.get(l.end)!]);
+      if (!claimedAny) break;
     }
     const { lines, litLabels, keys, leader, owners, pointer, pointerBox } = attempt!;
     lit = {
