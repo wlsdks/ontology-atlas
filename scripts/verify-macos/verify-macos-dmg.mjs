@@ -4,7 +4,16 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseSha256Checksum } from "../lib/macos-artifact/macos-checksum.mjs";
-import { parseHdiutilMountDir, verifyApplicationsSymlink } from "../lib/macos-artifact/macos-dmg-layout.mjs";
+import {
+  DMG_APPLICATIONS_LINK,
+  DMG_BACKGROUND_FILE,
+  DMG_BACKGROUND_FOLDER,
+  DMG_LAYOUT_STORE,
+  parseHdiutilMountDir,
+  verifyApplicationsSymlink,
+  verifyDmgLayoutStore,
+  verifyDmgVolumeEntries,
+} from "../lib/macos-artifact/macos-dmg-layout.mjs";
 import { readMacosReleaseNames } from "../lib/macos-release-names.mjs";
 
 const root = process.cwd();
@@ -29,7 +38,8 @@ function printHelp() {
   console.log(`Usage: pnpm desktop:verify-dmg [path/to/app.dmg] [--require-signed] [--require-notarized]
 
 Verifies the named .sha256 checksum, hdiutil image integrity, mounted DMG
-layout, and optionally the contained app signature, stapled notarization ticket,
+layout (the app, the Applications link, and the hidden background picture and
+Finder store that style the install window), and optionally the contained app signature, stapled notarization ticket,
 and Gatekeeper assessment.
 `);
 }
@@ -120,11 +130,17 @@ let verificationError = null;
 
 try {
   const appPath = path.join(mountDir, appBundleName);
-  const applicationsLink = path.join(mountDir, "Applications");
+  const applicationsLink = path.join(mountDir, DMG_APPLICATIONS_LINK);
   if (!fs.existsSync(appPath)) {
     throw new Error(`mounted DMG is missing ${appBundleName}`);
   }
   verifyApplicationsSymlink(applicationsLink);
+  verifyDmgVolumeEntries(fs.readdirSync(mountDir), appBundleName);
+  const backgroundPath = path.join(mountDir, DMG_BACKGROUND_FOLDER, DMG_BACKGROUND_FILE);
+  if (!fs.existsSync(backgroundPath) || fs.statSync(backgroundPath).size === 0) {
+    throw new Error(`mounted DMG is missing its window background at ${DMG_BACKGROUND_FOLDER}/${DMG_BACKGROUND_FILE}`);
+  }
+  verifyDmgLayoutStore(fs.readFileSync(path.join(mountDir, DMG_LAYOUT_STORE)), appBundleName);
   if (requireSigned) {
     runCheck("codesign", ["--verify", "--deep", "--strict", "--verbose=2", appPath]);
   }

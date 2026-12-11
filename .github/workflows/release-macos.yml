@@ -454,6 +454,14 @@ jobs:
         with:
           node-version: 24
 
+      # The DMG step writes the install window's Finder layout with two hash-pinned Python
+      # packages (scripts/lib/macos-artifact/dmg-ds-store-requirements.txt), which need 3.11
+      # or later; the runner image's own python3 is not a version this workflow chose.
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
       - name: Enable Corepack pnpm
         run: |
           corepack enable
