@@ -1,8 +1,8 @@
 /**
  * The harness film's geometry and clock, as pure functions so tests can hold every frame to them.
- * The film plays the app's own Harness › Setup screen (`src/widgets/harness-setup/`) on the example
- * repository in `harness-example.ts`; this file decides where that window sits on the stage, how
- * large a lifted subject is drawn, and when each press lands.
+ * The film plays the app's own Harness page (`src/widgets/harness-setup/`, one section tab at a
+ * time) on the example repository in `harness-example.ts`; this file decides where that window sits
+ * on the stage, how large a lifted subject is drawn, and when each press lands.
  */
 
 export const EXAMPLE_REPO = 'my-app/';
@@ -13,7 +13,7 @@ export const TOTAL = 10800;
 
 /**
  * The window, in its own CSS pixels. The body's slot is the window less the app's 40px gutters,
- * 1024px, the width at which the Setup view lays out its three panes.
+ * 1024px, at which a section tab lays out its work and its 360px right column side by side.
  */
 export const WINDOW = { w: 1104, h: 560, radius: 14 } as const;
 
@@ -98,14 +98,20 @@ export function cosine(k: number): number {
 
 export const PRESS_LEAD = 100;
 
-export type PressTarget = 'skills' | 'codex' | 'all' | 'problem' | 'subagents' | 'reviewer';
+/**
+ * Each press, in order: the tool chip and Codex in its list (act 2); the Guardrails tab, Show all
+ * on the none-for-Codex line, and Show on the missing hook (act 3); the Context tab and the
+ * subagent whose two copies differ (act 4).
+ */
+export type PressTarget = 'chip' | 'codex' | 'guardrails' | 'showAll' | 'problem' | 'context' | 'reviewer';
 export const PRESSES: ReadonlyArray<{ at: number; target: PressTarget }> = [
-  { at: 3000, target: 'skills' },
-  { at: 4000, target: 'codex' },
-  { at: 5400, target: 'all' },
-  { at: 6300, target: 'problem' },
-  { at: 8350, target: 'subagents' },
-  { at: 8900, target: 'reviewer' },
+  { at: 3100, target: 'chip' },
+  { at: 3800, target: 'codex' },
+  { at: 5450, target: 'guardrails' },
+  { at: 6050, target: 'showAll' },
+  { at: 6650, target: 'problem' },
+  { at: 8300, target: 'context' },
+  { at: 9200, target: 'reviewer' },
 ];
 
 export const POINTER_IN = [2650, 2770] as const;
@@ -118,11 +124,10 @@ export function travelWindow(i: number, px: number, from: number): readonly [num
 
 export const SCAN_MS = 1100;
 export const SCAN_OUT = [1100, 1300] as const;
-export const ARRIVE = { lead: 1250, panes: [1250, 1330, 1410], fade: 200, rise: 360 } as const;
-export const PANE1_SCROLL = [1900, 2500] as const;
+export const ARRIVE = { lead: 1250, columns: [1250, 1330], fade: 200, rise: 360 } as const;
 export const LIFTS = [
-  { at: 6700, drop: 7650, tone: 'amber' as const },
-  { at: 9250, drop: 10250, tone: 'indigo' as const },
+  { at: 6950, drop: 7750, tone: 'amber' as const },
+  { at: 9500, drop: 10250, tone: 'indigo' as const },
 ];
 export const LIFT_UP_MS = 420;
 export const LIFT_DOWN_MS = 300;
