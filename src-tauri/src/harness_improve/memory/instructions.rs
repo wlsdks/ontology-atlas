@@ -1,16 +1,33 @@
 //! Claude Code's always-loaded instruction bytes for a repository, the rule `claudeSessionBytes`
 //! in `src/widgets/harness-setup/model/harness-setup.ts` applies: `CLAUDE.md`, every
 //! `.claude/rules/**/*.md` with no `paths:`, and root `AGENTS.md` when `CLAUDE.md` imports it;
-//! `None` without a `CLAUDE.md`. `fixtures/instruction-bytes.json` holds the cases both sides run.
+//! `None` without a `CLAUDE.md`. Files are listed and read as the Harness scan reads them
+//! (`repo-scan.ts` over `harness_source`). `fixtures/instruction-bytes.json` is run by this
+//! module's tests from disk and by `instruction-bytes.fixture.test.ts` through the scan.
 
 use super::super::contract::{ConfigFs, EntryKind};
+use crate::harness_source::scope::is_denied_name;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const RULES_FOLDER: &str = ".claude/rules";
-/// Rule files and folders looked at, and how deep, so a planted tree cannot stall a check.
-const RULES_CAP: usize = 2000;
-const RULES_DEPTH: usize = 8;
+/// `SCAN_MAX_DEPTH` of `repo-scan.ts`: files four folders below the rules folder are read.
+const RULES_DEPTH: usize = 4;
+/// `SKIPPED_DIRS` of `repo-scan.ts`.
+const SKIPPED_DIRS: [&str; 9] = [
+    "node_modules",
+    ".git",
+    ".next",
+    "dist",
+    "build",
+    "out",
+    "target",
+    "coverage",
+    ".turbo",
+];
+/// Entries one listing may hold, as `harness_source` lists them.
+const LISTING_MAX_ENTRIES: usize = 20_000;
+/// `HARNESS_TEXT_MAX_BYTES`: a larger file is not text the scan reads.
 const FILE_MAX_BYTES: u64 = 4 * 1024 * 1024;
 
 /// One repository file by its `/`-separated relative path.
@@ -209,7 +226,8 @@ pub fn instruction_bytes_of(files: &[InstructionFile]) -> Option<u64> {
     Some(claude.bytes + rules + imported)
 }
 
-/// `path` under `root`, a link followed only when its target stays inside `root`.
+/// `path` under `root`, a link followed only when its target stays inside `root`, as
+/// `harness_source` resolves a requested root file or folder.
 fn resolve(fs: &dyn ConfigFs, root: &Path, path: &Path) -> Option<(PathBuf, EntryKind)> {
     let meta = fs.metadata(path).ok()?;
     if meta.kind != EntryKind::Link {
@@ -223,50 +241,63 @@ fn resolve(fs: &dyn ConfigFs, root: &Path, path: &Path) -> Option<(PathBuf, Entr
     (inside && kind != EntryKind::Link).then_some((target, kind))
 }
 
-fn read_file(fs: &dyn ConfigFs, root: &Path, relative: &str) -> Option<InstructionFile> {
-    let (path, kind) = resolve(fs, root, &root.join(relative))?;
-    if kind != EntryKind::File {
-        return None;
-    }
+/// A file's text as the scan reads it: at most 4 MiB, UTF-8 and no NUL, else not read at all.
+fn read_text(fs: &dyn ConfigFs, path: &Path, relative: &str) -> Option<InstructionFile> {
     let mut bytes = Vec::new();
-    fs.open_read(&path)
+    fs.open_read(path)
         .ok()?
-        .take(FILE_MAX_BYTES)
+        .take(FILE_MAX_BYTES + 1)
         .read_to_end(&mut bytes)
         .ok()?;
+    if bytes.len() as u64 > FILE_MAX_BYTES || bytes.contains(&0) {
+        return None;
+    }
+    let bytes_read = bytes.len() as u64;
     Some(InstructionFile {
         path: relative.to_owned(),
-        bytes: bytes.len() as u64,
-        text: String::from_utf8_lossy(&bytes).into_owned(),
+        bytes: bytes_read,
+        text: String::from_utf8(bytes).ok()?,
     })
 }
 
+fn read_root_file(fs: &dyn ConfigFs, root: &Path, relative: &str) -> Option<InstructionFile> {
+    match resolve(fs, root, &root.join(relative))? {
+        (path, EntryKind::File) => read_text(fs, &path, relative),
+        _ => None,
+    }
+}
+
+/// `walk` of `repo-scan.ts` over the rules folder: real files and folders only (a link below the
+/// folder is dropped), no denied or non-UTF-8 name, no skipped folder, four folders deep.
 fn rule_files(fs: &dyn ConfigFs, root: &Path) -> Vec<InstructionFile> {
     let mut out = Vec::new();
-    let mut pending = vec![(RULES_FOLDER.to_owned(), 0_usize)];
-    let mut seen = 0_usize;
-    while let Some((relative, depth)) = pending.pop() {
-        let Some((folder, EntryKind::Dir)) = resolve(fs, root, &root.join(&relative)) else {
-            continue;
-        };
+    let Some((start, EntryKind::Dir)) = resolve(fs, root, &root.join(RULES_FOLDER)) else {
+        return out;
+    };
+    let mut pending = vec![(start, RULES_FOLDER.to_owned(), 0_usize)];
+    while let Some((folder, relative, depth)) = pending.pop() {
         let Ok(entries) = fs.read_dir(&folder) else {
             continue;
         };
+        if entries.len() > LISTING_MAX_ENTRIES {
+            continue;
+        }
         for entry in entries {
-            seen += 1;
-            if seen > RULES_CAP {
-                return out;
-            }
             let Some(name) = entry.name.to_str() else {
                 continue;
             };
+            if is_denied_name(name) {
+                continue;
+            }
+            let path = folder.join(name);
             let child = format!("{relative}/{name}");
             match entry.kind {
-                EntryKind::Dir if depth < RULES_DEPTH => pending.push((child, depth + 1)),
-                EntryKind::File | EntryKind::Link if name.ends_with(".md") => {
-                    out.extend(read_file(fs, root, &child));
+                EntryKind::Dir if depth < RULES_DEPTH && !SKIPPED_DIRS.contains(&name) => {
+                    pending.push((path, child, depth + 1));
                 }
-                EntryKind::Link if depth < RULES_DEPTH => pending.push((child, depth + 1)),
+                EntryKind::File if name.ends_with(".md") => {
+                    out.extend(read_text(fs, &path, &child));
+                }
                 _ => {}
             }
         }
@@ -276,9 +307,9 @@ fn rule_files(fs: &dyn ConfigFs, root: &Path) -> Vec<InstructionFile> {
 
 /// The always-loaded instruction bytes of the repository at `repo_root`.
 pub fn instruction_bytes(fs: &dyn ConfigFs, repo_root: &Path) -> Option<u64> {
-    let claude = read_file(fs, repo_root, "CLAUDE.md")?;
+    let claude = read_root_file(fs, repo_root, "CLAUDE.md")?;
     let mut files = vec![claude];
-    files.extend(read_file(fs, repo_root, "AGENTS.md"));
+    files.extend(read_root_file(fs, repo_root, "AGENTS.md"));
     files.extend(rule_files(fs, repo_root));
     instruction_bytes_of(&files)
 }

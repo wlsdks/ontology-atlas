@@ -29,6 +29,8 @@ const VERSION_NAME_TRIES: u64 = 64;
 pub(crate) trait Pause {
     /// After the note is created and before the index is written.
     fn between_note_and_index(&mut self) {}
+    /// After a note's bytes are found to be Atlas's and before it is moved into the versions folder.
+    fn between_hash_and_retire(&mut self) {}
 }
 
 pub(crate) struct NoPause;
@@ -126,8 +128,16 @@ enum Retired {
     Edited,
 }
 
-/// Moves `name` from `parent` into the versions folder only while its SHA-256 is `expected`.
-fn retire(parent: &File, name: &CStr, expected: &str, versions: &File) -> io::Result<Retired> {
+/// Moves `name` from `parent` into the versions folder only while its SHA-256 is `expected`. The
+/// moved file is hashed again, so a write that landed between the first hash and the rename sends
+/// the note back under its name.
+fn retire(
+    parent: &File,
+    name: &CStr,
+    expected: &str,
+    versions: &File,
+    pause: &mut dyn Pause,
+) -> io::Result<Retired> {
     let bytes = match read_entry(parent, name) {
         Ok(Some((bytes, _))) => bytes,
         Ok(None) => return Ok(Retired::Missing),
@@ -136,10 +146,24 @@ fn retire(parent: &File, name: &CStr, expected: &str, versions: &File) -> io::Re
     if index::sha256_hex(&bytes) != expected {
         return Ok(Retired::Edited);
     }
+    pause.between_hash_and_retire();
     let shown = name.to_string_lossy().into_owned();
     for version in version_names(now_ms(), &shown) {
         match rustix::fs::renameat_with(parent, name, versions, &version, RenameFlags::NOREPLACE) {
-            Ok(()) => return Ok(Retired::Moved),
+            Ok(()) => {
+                let moved = read_entry(versions, &version).ok().flatten();
+                if moved.is_some_and(|(now, _)| index::sha256_hex(&now) == expected) {
+                    return Ok(Retired::Moved);
+                }
+                rustix::fs::renameat_with(
+                    versions,
+                    &version,
+                    parent,
+                    name,
+                    RenameFlags::NOREPLACE,
+                )?;
+                return Ok(Retired::Edited);
+            }
             Err(rustix::io::Errno::EXIST) => continue,
             Err(rustix::io::Errno::XDEV) => {
                 // Another volume: copy, then remove the note only if it is still Atlas's.
@@ -243,6 +267,7 @@ pub(crate) fn keep_with(
     kind: Kind,
     locale: &str,
     managed: bool,
+    index_sha256: Option<&str>,
     pause: &mut dyn Pause,
 ) -> Result<KeepWrite, WriteError> {
     if managed {
@@ -256,6 +281,11 @@ pub(crate) fn keep_with(
     let note_name = c_name(kind.note_file())?;
 
     let before = read_entry(&folder, &index_name).map_err(failed)?;
+    // The index the check read, or its absence, is the only one a Keep may change.
+    let read_now = before.as_ref().map(|(bytes, _)| index::sha256_hex(bytes));
+    if read_now.as_deref() != index_sha256 {
+        return Err(WriteError::ChangedSince);
+    }
     if note_exists(&folder, kind)? {
         return Err(WriteError::Held);
     }
@@ -301,8 +331,14 @@ pub(crate) fn keep_with(
         Err(_) => Some(WriteError::WriteFailed),
     };
     if let Some(refusal) = refusal {
-        let _ = retire(&folder, &note_name, &note_sha256, &versions_folder);
-        return Err(refusal);
+        // Both files end as before only when the note went; otherwise say why it stayed.
+        return Err(
+            match retire(&folder, &note_name, &note_sha256, &versions_folder, pause) {
+                Ok(Retired::Moved | Retired::Missing) => refusal,
+                Ok(Retired::Edited) => WriteError::NoteEdited,
+                Err(_) => WriteError::WriteFailed,
+            },
+        );
     }
     Ok(KeepWrite {
         memory_folder: memory_folder.to_path_buf(),
@@ -337,8 +373,15 @@ fn without_line(current: &[u8], write: &KeepWrite, version: Option<&[u8]>) -> Op
     Some(out)
 }
 
-pub(crate) fn undo_with(write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
-    if write.index_line.is_empty() || write.note_file.contains('/') {
+pub(crate) fn undo_with(
+    write: &KeepWrite,
+    versions: &Path,
+    pause: &mut dyn Pause,
+) -> Result<(), WriteError> {
+    let atlas_note = Kind::ALL
+        .iter()
+        .any(|kind| kind.note_file() == write.note_file);
+    if write.index_line.is_empty() || !atlas_note {
         return Err(WriteError::WriteFailed);
     }
     let folder = open_folder(&write.memory_folder)?;
@@ -364,6 +407,7 @@ pub(crate) fn undo_with(write: &KeepWrite, versions: &Path) -> Result<(), WriteE
             &index_name,
             &index::sha256_hex(&current),
             &versions_folder,
+            pause,
         ) {
             Ok(Retired::Moved) => {}
             Ok(_) => return Err(WriteError::UndoChanged),
@@ -380,7 +424,13 @@ pub(crate) fn undo_with(write: &KeepWrite, versions: &Path) -> Result<(), WriteE
         }
     }
     prune_versions(versions, now_ms());
-    match retire(&folder, &note_name, &write.note_sha256, &versions_folder) {
+    match retire(
+        &folder,
+        &note_name,
+        &write.note_sha256,
+        &versions_folder,
+        pause,
+    ) {
         Ok(Retired::Moved | Retired::Missing) => Ok(()),
         Ok(Retired::Edited) => Err(WriteError::NoteEdited),
         Err(_) => Err(WriteError::WriteFailed),

@@ -3,9 +3,9 @@ use super::super::contract::{
 };
 use super::folders::{self, Machine};
 use super::index::{self, Hold, MEMORY_INDEX};
-use super::instructions::{self, InstructionFile};
+use super::instructions;
 use super::writes::{self, Pause};
-use super::{hangul, note};
+use super::{normal_form, note};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -59,12 +59,12 @@ const INDEX: &str = "- [Build](build.md) — how to build\n- [빌드](빌드.md)
 #[test]
 fn hangul_composes_and_decomposes_and_leaves_other_text() {
     let composed = "메모 각 é a/b";
-    let decomposed = hangul::decompose(composed);
+    let decomposed = normal_form::decompose(composed);
     assert_ne!(decomposed, composed);
     assert_eq!(decomposed.chars().count(), composed.chars().count() + 4);
-    assert_eq!(hangul::compose(&decomposed), composed);
-    assert_eq!(hangul::compose(composed), composed);
-    assert_eq!(hangul::compose("\u{1100}\u{1161}\u{11A8}"), "각");
+    assert_eq!(normal_form::compose(&decomposed), composed);
+    assert_eq!(normal_form::compose(composed), composed);
+    assert_eq!(normal_form::compose("\u{1100}\u{1161}\u{11A8}"), "각");
 }
 
 // ---- The note and its line ----
@@ -173,7 +173,7 @@ fn the_projects_folder_named_after_the_repository_is_found_with_its_notes() {
 fn a_korean_repository_path_is_found_in_either_form() {
     let home = home("hangul-path");
     let composed = "/Users/someone/문서/atlas";
-    let decomposed = hangul::decompose(composed);
+    let decomposed = normal_form::decompose(composed);
     assert_ne!(
         folders::folder_name(composed),
         folders::folder_name(&decomposed)
@@ -401,6 +401,71 @@ fn a_kind_is_held_by_its_note_in_any_form_or_the_load_limit() {
 
 // ---- Keep ----
 
+static INDEX_SHA: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| index::sha256_hex(INDEX.as_bytes()));
+
+/// The SHA-256 of `folder`'s index as it is now, as a check would have read it.
+fn index_sha(folder: &Path) -> Option<String> {
+    fs::read(folder.join(MEMORY_INDEX))
+        .ok()
+        .map(|bytes| index::sha256_hex(&bytes))
+}
+
+/// Keep over the index as it is now: the check read this very file.
+fn keep_now(
+    folder: &Path,
+    versions: &Path,
+    kind: Kind,
+    locale: &str,
+    managed: bool,
+) -> Result<KeepWrite, WriteError> {
+    super::keep(
+        folder,
+        versions,
+        kind,
+        locale,
+        managed,
+        index_sha(folder).as_deref(),
+    )
+}
+
+#[test]
+fn keep_refuses_an_index_other_than_the_one_the_check_read_before_any_write() {
+    let (folder, versions) = memory("keep-stale", Some(INDEX));
+    let stale = index::sha256_hex(b"what the check read\n");
+    let absent: Option<&str> = None;
+    for read in [Some(stale.as_str()), absent] {
+        assert_eq!(
+            super::keep(&folder, &versions, Kind::LongSession, "en", false, read),
+            Err(WriteError::ChangedSince)
+        );
+    }
+    let (empty, empty_versions) = memory("keep-appeared", None);
+    fs::write(empty.join(MEMORY_INDEX), "appeared\n").unwrap();
+    assert_eq!(
+        super::keep(
+            &empty,
+            &empty_versions,
+            Kind::LongSession,
+            "en",
+            false,
+            None
+        ),
+        Err(WriteError::ChangedSince)
+    );
+    for (folder, versions, index) in [
+        (&folder, &versions, INDEX),
+        (&empty, &empty_versions, "appeared\n"),
+    ] {
+        assert_eq!(
+            fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
+            index
+        );
+        assert_eq!(file_names(folder), vec!["MEMORY.md"]);
+        assert!(!versions.exists());
+    }
+}
+
 fn versions_list(versions: &Path) -> Vec<String> {
     file_names(versions)
 }
@@ -412,7 +477,7 @@ fn keep_creates_the_note_and_appends_one_index_line_in_english_and_korean() {
         ("ko", "필요한 부분만 읽기"),
     ] {
         let (folder, versions) = memory(&format!("keep-{locale}"), Some(INDEX));
-        let write = super::keep(&folder, &versions, Kind::BigOutput, locale, false).unwrap();
+        let write = keep_now(&folder, &versions, Kind::BigOutput, locale, false).unwrap();
 
         let text = note::note_text(Kind::BigOutput, locale).unwrap();
         let note_bytes = fs::read_to_string(folder.join("atlas-big-output.md")).unwrap();
@@ -447,7 +512,7 @@ fn keep_holds_an_existing_note_file_or_link_and_writes_nothing() {
     let before = sha(&folder.join(MEMORY_INDEX));
     for kind in [Kind::LongCall, Kind::BigOutput] {
         assert_eq!(
-            super::keep(&folder, &versions, kind, "en", false),
+            keep_now(&folder, &versions, kind, "en", false),
             Err(WriteError::Held)
         );
     }
@@ -464,12 +529,12 @@ fn keep_holds_an_index_at_199_lines_and_refuses_under_managed_settings() {
     let full = "- x\n".repeat(199);
     let (folder, versions) = memory("keep-full", Some(&full));
     assert_eq!(
-        super::keep(&folder, &versions, Kind::LongSession, "en", false),
+        keep_now(&folder, &versions, Kind::LongSession, "en", false),
         Err(WriteError::Held)
     );
     let (other, other_versions) = memory("keep-managed", Some(INDEX));
     assert_eq!(
-        super::keep(&other, &other_versions, Kind::LongSession, "en", true),
+        keep_now(&other, &other_versions, Kind::LongSession, "en", true),
         Err(WriteError::Managed)
     );
     for (folder, index) in [(&folder, full.as_str()), (&other, INDEX)] {
@@ -500,6 +565,7 @@ fn an_index_changed_between_the_note_and_the_line_ends_with_both_files_as_before
         Kind::WideSubagent,
         "en",
         false,
+        Some(INDEX_SHA.as_str()),
         &mut EditIndex(index_path.clone()),
     );
     assert_eq!(result, Err(WriteError::ChangedSince));
@@ -530,9 +596,10 @@ fn a_rollback_never_moves_a_note_the_person_edited() {
         Kind::WideSubagent,
         "en",
         false,
+        Some(INDEX_SHA.as_str()),
         &mut EditNoteAndIndex(folder.clone()),
     );
-    assert_eq!(result, Err(WriteError::ChangedSince));
+    assert_eq!(result, Err(WriteError::NoteEdited));
     assert_eq!(
         fs::read_to_string(folder.join("atlas-wide-subagent.md")).unwrap(),
         "edited at once"
@@ -549,7 +616,7 @@ fn keep_refuses_a_linked_memory_folder() {
     let link = folder.parent().unwrap().join("linked");
     symlink(&folder, &link).unwrap();
     assert_eq!(
-        super::keep(&link, &versions, Kind::LongSession, "en", false),
+        keep_now(&link, &versions, Kind::LongSession, "en", false),
         Err(WriteError::WriteFailed)
     );
     assert_eq!(file_names(&folder), vec!["MEMORY.md"]);
@@ -570,7 +637,7 @@ fn undo_leaves_both_files_byte_identical_also_after_a_restart() {
     ] {
         let (folder, versions) = memory(&format!("undo-{name}"), index);
         let before = file_names(&folder);
-        let write = super::keep(&folder, &versions, Kind::LongCall, "ko", false).unwrap();
+        let write = keep_now(&folder, &versions, Kind::LongCall, "ko", false).unwrap();
         super::undo(&restarted(&write), &versions).unwrap();
 
         assert_eq!(file_names(&folder), before, "{name}");
@@ -595,7 +662,7 @@ fn undo_leaves_both_files_byte_identical_also_after_a_restart() {
 #[test]
 fn undo_removes_only_atlass_line_when_others_were_added_after_it() {
     let (folder, versions) = memory("undo-later-lines", Some(INDEX));
-    let write = super::keep(&folder, &versions, Kind::LongSession, "en", false).unwrap();
+    let write = keep_now(&folder, &versions, Kind::LongSession, "en", false).unwrap();
     let index_path = folder.join(MEMORY_INDEX);
     let mut text = fs::read_to_string(&index_path).unwrap();
     text.push_str("- [Later](later.md) — added after\n");
@@ -611,22 +678,22 @@ fn undo_removes_only_atlass_line_when_others_were_added_after_it() {
 #[test]
 fn undo_finds_a_korean_line_saved_back_decomposed() {
     let (folder, versions) = memory("undo-nfd", Some(INDEX));
-    let write = super::keep(&folder, &versions, Kind::LongSession, "ko", false).unwrap();
+    let write = keep_now(&folder, &versions, Kind::LongSession, "ko", false).unwrap();
     let index_path = folder.join(MEMORY_INDEX);
-    let decomposed = hangul::decompose(&fs::read_to_string(&index_path).unwrap());
+    let decomposed = normal_form::decompose(&fs::read_to_string(&index_path).unwrap());
     fs::write(&index_path, &decomposed).unwrap();
 
     super::undo(&write, &versions).unwrap();
     assert_eq!(
         fs::read_to_string(&index_path).unwrap(),
-        hangul::decompose(INDEX)
+        normal_form::decompose(INDEX)
     );
 }
 
 #[test]
 fn undo_of_an_edited_note_removes_only_the_line_and_says_so() {
     let (folder, versions) = memory("undo-edited", Some(INDEX));
-    let write = super::keep(&folder, &versions, Kind::RepeatCommand, "en", false).unwrap();
+    let write = keep_now(&folder, &versions, Kind::RepeatCommand, "en", false).unwrap();
     let note_path = folder.join("atlas-repeat-command.md");
     fs::write(&note_path, "my own words now").unwrap();
     let edited = sha(&note_path);
@@ -642,7 +709,7 @@ fn undo_of_an_edited_note_removes_only_the_line_and_says_so() {
 #[test]
 fn undo_without_atlass_line_changes_nothing() {
     let (folder, versions) = memory("undo-line-gone", Some(INDEX));
-    let write = super::keep(&folder, &versions, Kind::LongSession, "en", false).unwrap();
+    let write = keep_now(&folder, &versions, Kind::LongSession, "en", false).unwrap();
     fs::write(folder.join(MEMORY_INDEX), "rewritten by hand\n").unwrap();
     let note = sha(&folder.join("atlas-long-session.md"));
 
@@ -683,32 +750,13 @@ struct Fixture {
 struct Case {
     name: String,
     files: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    links: std::collections::BTreeMap<String, String>,
     expected: Option<u64>,
 }
 
 fn fixture() -> Fixture {
     serde_json::from_str(include_str!("fixtures/instruction-bytes.json")).unwrap()
-}
-
-#[test]
-fn instruction_bytes_follow_the_shared_fixture() {
-    for case in fixture().cases {
-        let files: Vec<InstructionFile> = case
-            .files
-            .iter()
-            .map(|(path, text)| InstructionFile {
-                path: path.clone(),
-                text: text.clone(),
-                bytes: text.len() as u64,
-            })
-            .collect();
-        assert_eq!(
-            instructions::instruction_bytes_of(&files),
-            case.expected,
-            "{}",
-            case.name
-        );
-    }
 }
 
 #[test]
@@ -719,6 +767,11 @@ fn instruction_bytes_read_from_disk_match_the_shared_fixture() {
             let path = root.join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
+        }
+        for (path, target) in &case.links {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            symlink(root.join(target), path).unwrap();
         }
         assert_eq!(
             instructions::instruction_bytes(&SystemConfigFs, &root),
@@ -753,5 +806,183 @@ fn a_linked_claude_md_counts_only_when_its_target_is_inside_the_repository() {
             .unwrap()
             .kind,
         EntryKind::Link
+    );
+}
+
+#[test]
+fn a_rule_with_a_denied_name_or_text_that_is_not_utf8_is_not_read() {
+    let root = scratch("instructions-skipped");
+    fs::create_dir_all(root.join(".claude/rules")).unwrap();
+    fs::write(root.join("CLAUDE.md"), "x\n").unwrap();
+    fs::write(root.join(".claude/rules/credentials.md"), "secret\n").unwrap();
+    fs::write(root.join(".claude/rules/latin1.md"), b"caf\xe9\n").unwrap();
+    assert_eq!(
+        instructions::instruction_bytes(&SystemConfigFs, &root),
+        Some(2)
+    );
+}
+
+// ---- Real paths ----
+
+#[test]
+fn a_linked_config_home_is_found_and_kept_at_its_real_path() {
+    let home = home("linked-home");
+    let real = home.home.join("claude-real");
+    fs::rename(&home.config, &real).unwrap();
+    symlink(&real, &home.config).unwrap();
+    let repo = "/Users/someone/dev/atlas";
+    let memory_folder = real
+        .join("projects")
+        .join(folders::folder_name(repo))
+        .join("memory");
+    fs::create_dir_all(&memory_folder).unwrap();
+    fs::write(memory_folder.join(MEMORY_INDEX), INDEX).unwrap();
+
+    let found = folders::discover_in(
+        &SystemConfigFs,
+        &home.config,
+        Path::new(repo),
+        &home.machine,
+    )
+    .unwrap();
+    assert_eq!(found.len(), 1);
+    let path = folders::expand_shown(&found[0].path, Some(&home.home));
+    assert_eq!(path, memory_folder);
+    let versions = home.home.join("app/versions");
+    keep_now(&path, &versions, Kind::LongCall, "en", false).unwrap();
+    assert!(memory_folder.join("atlas-long-call.md").is_file());
+}
+
+#[test]
+fn a_linked_auto_memory_directory_is_kept_at_its_real_path() {
+    let home = home("linked-auto");
+    let real = home.home.join("memory-real");
+    fs::create_dir_all(&real).unwrap();
+    fs::write(real.join(MEMORY_INDEX), INDEX).unwrap();
+    symlink(&real, home.home.join("memory-link")).unwrap();
+    fs::write(
+        home.config.join("settings.json"),
+        "{\"autoMemoryDirectory\": \"~/memory-link\"}",
+    )
+    .unwrap();
+
+    let found = folders::discover_in(
+        &SystemConfigFs,
+        &home.config,
+        Path::new("/r"),
+        &home.machine,
+    )
+    .unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].path, "~/memory-real");
+    let versions = home.home.join("app/versions");
+    keep_now(&real, &versions, Kind::LongCall, "en", false).unwrap();
+}
+
+// ---- Races and refusals ----
+
+struct EditNoteBeforeRetire(PathBuf);
+impl Pause for EditNoteBeforeRetire {
+    fn between_hash_and_retire(&mut self) {
+        if self.0.exists() {
+            fs::write(&self.0, "edited in the gap").unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_note_edited_between_its_hash_and_its_move_is_sent_back_and_reported() {
+    let (folder, versions) = memory("undo-gap", Some(INDEX));
+    let write = keep_now(&folder, &versions, Kind::BigOutput, "en", false).unwrap();
+    let note = folder.join("atlas-big-output.md");
+
+    let result = writes::undo_with(&write, &versions, &mut EditNoteBeforeRetire(note.clone()));
+    assert_eq!(result, Err(WriteError::NoteEdited));
+    assert_eq!(fs::read_to_string(&note).unwrap(), "edited in the gap");
+    assert_eq!(
+        fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
+        INDEX
+    );
+    assert!(!versions_list(&versions)
+        .iter()
+        .any(|name| name.ends_with("-atlas-big-output.md")));
+}
+
+struct ChangeIndexAndLockVersions(PathBuf, PathBuf);
+impl Pause for ChangeIndexAndLockVersions {
+    fn between_note_and_index(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::write(self.0.join(MEMORY_INDEX), "changed\n").unwrap();
+        fs::set_permissions(&self.1, fs::Permissions::from_mode(0o500)).unwrap();
+    }
+}
+
+#[test]
+fn a_rollback_that_cannot_move_the_note_reports_a_failed_write() {
+    use std::os::unix::fs::PermissionsExt;
+    let (folder, versions) = memory("keep-stuck", Some(INDEX));
+    let result = writes::keep_with(
+        &folder,
+        &versions,
+        Kind::LongCall,
+        "en",
+        false,
+        Some(INDEX_SHA.as_str()),
+        &mut ChangeIndexAndLockVersions(folder.clone(), versions.clone()),
+    );
+    fs::set_permissions(&versions, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(result, Err(WriteError::WriteFailed));
+    assert!(folder.join("atlas-long-call.md").is_file());
+    assert_eq!(
+        fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
+        "changed\n"
+    );
+}
+
+#[test]
+fn undo_moves_only_one_of_the_five_note_names() {
+    let (folder, versions) = memory("undo-names", Some(INDEX));
+    let write = keep_now(&folder, &versions, Kind::LongSession, "en", false).unwrap();
+    fs::write(folder.join("notes.md"), "the person's").unwrap();
+    for note_file in [
+        "MEMORY.md",
+        "notes.md",
+        "../memory/atlas-long-session.md",
+        "",
+    ] {
+        let forged = KeepWrite {
+            note_file: note_file.into(),
+            ..write.clone()
+        };
+        assert_eq!(
+            super::undo(&forged, &versions),
+            Err(WriteError::WriteFailed)
+        );
+    }
+    assert_eq!(
+        fs::read_to_string(folder.join("notes.md")).unwrap(),
+        "the person's"
+    );
+    super::undo(&write, &versions).unwrap();
+    assert_eq!(
+        fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
+        INDEX
+    );
+}
+
+#[test]
+fn undo_finds_a_japanese_line_saved_back_decomposed() {
+    let (folder, versions) = memory("undo-ja-nfd", Some(INDEX));
+    let write = keep_now(&folder, &versions, Kind::WideSubagent, "ja", false).unwrap();
+    let index_path = folder.join(MEMORY_INDEX);
+    let written = fs::read_to_string(&index_path).unwrap();
+    let decomposed = normal_form::decompose(&written);
+    assert_ne!(decomposed, written);
+    fs::write(&index_path, &decomposed).unwrap();
+
+    super::undo(&write, &versions).unwrap();
+    assert_eq!(
+        fs::read_to_string(&index_path).unwrap(),
+        normal_form::decompose(INDEX)
     );
 }

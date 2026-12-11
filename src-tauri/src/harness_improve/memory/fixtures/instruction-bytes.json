@@ -1,5 +1,5 @@
 {
-  "description": "Claude Code's always-loaded instruction bytes (CLAUDE.md, rules without paths:, AGENTS.md when imported). Each file's bytes are its UTF-8 length. src-tauri/src/harness_improve/memory/instructions.rs and claudeSessionBytes in src/widgets/harness-setup/model/harness-setup.ts must both read `expected`.",
+  "description": "Claude Code's always-loaded instruction bytes (CLAUDE.md, rules without paths:, AGENTS.md when imported), as the Harness scan lists and reads files. `files` maps a path to its UTF-8 text; `links` maps a path to the file it links to. src-tauri/src/harness_improve/memory/tests.rs writes each case to disk; src/widgets/harness-setup/model/instruction-bytes.fixture.test.ts runs it through scanHarness and buildHarnessSetup. Both must read `expected`.",
   "cases": [
     {
       "name": "no CLAUDE.md reads null even with rules",
@@ -160,6 +160,79 @@
         ".claude/rules/ko.md": "# 프로젝트\n\n한국어 지침이에요.\n"
       },
       "expected": 86
+    },
+    {
+      "name": "an unclosed fence hides nothing, so the import counts",
+      "files": {
+        "CLAUDE.md": "```\n@AGENTS.md\n",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": 39
+    },
+    {
+      "name": "inline paths then an empty block: the block decides and the rule is always loaded",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "---\npaths: src/**\npaths:\n  -\n---\nx\n"
+      },
+      "expected": 61
+    },
+    {
+      "name": "a dash followed only by whitespace still scopes",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "---\npaths:\n  - \n---\nx\n",
+        ".claude/rules/b.md": "---\npaths:\n  -\t\n---\nx\n"
+      },
+      "expected": 26
+    },
+    {
+      "name": "a linked rule is not listed",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/real.md": "# Always\n\nNo frontmatter.\n"
+      },
+      "links": {
+        ".claude/rules/linked.md": ".claude/rules/real.md"
+      },
+      "expected": 52
+    },
+    {
+      "name": "rules four folders deep count, five do not",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/1/2/3/4/in.md": "# Always\n\nNo frontmatter.\n",
+        ".claude/rules/1/2/3/4/5/out.md": "# Always\n\nNo frontmatter.\n"
+      },
+      "expected": 52
+    },
+    {
+      "name": "a rule under build/ or node_modules/ is skipped",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/build/a.md": "# Always\n\nNo frontmatter.\n",
+        ".claude/rules/node_modules/b.md": "# Always\n\nNo frontmatter.\n",
+        ".claude/rules/kept/c.md": "# Always\n\nNo frontmatter.\n"
+      },
+      "expected": 52
+    },
+    {
+      "name": "a rule holding a NUL is not text and is not read",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/nul.md": "a\u0000b\n"
+      },
+      "expected": 26
+    },
+    {
+      "name": "a CLAUDE.md linked to AGENTS.md inside the repository is read through the link",
+      "files": {
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "links": {
+        "CLAUDE.md": "AGENTS.md"
+      },
+      "expected": 24
     }
   ]
 }

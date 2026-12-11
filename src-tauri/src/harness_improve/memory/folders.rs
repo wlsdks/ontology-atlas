@@ -1,11 +1,12 @@
 //! Where Claude Code keeps a repository's memory: config homes, the `projects/<name>/memory`
 //! folder named after the repository's path, `autoMemoryDirectory` from user or managed settings
 //! only (never project or local), and the managed settings file itself. Every read goes through
-//! `ConfigFs`; no link is followed below a config home.
+//! `ConfigFs`; the config home and `autoMemoryDirectory` are taken at their real paths, and no link
+//! is followed below them.
 
 use super::super::contract::{ConfigFs, EntryKind, MemoryFolder, Reason};
-use super::hangul;
 use super::index::{self, MEMORY_INDEX};
+use super::normal_form;
 use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -174,7 +175,10 @@ fn auto_memory_directory(
         (rest, Some(home)) if rest.starts_with("~/") => home.join(&rest[2..]),
         (path, _) => PathBuf::from(path),
     };
-    path.is_absolute().then_some(path)
+    // The real path, so a Keep writes where Claude Code reads even through a linked folder.
+    path.is_absolute()
+        .then(|| std::fs::canonicalize(&path).ok())
+        .flatten()
 }
 
 /// The folder name Claude Code gives a working folder: every UTF-16 unit outside `a-z`, `A-Z` and
@@ -197,8 +201,8 @@ fn folder_names(repo_root: &Path) -> Vec<String> {
     let spelled = repo_root.to_string_lossy();
     let mut names = vec![
         folder_name(&spelled),
-        folder_name(&hangul::compose(&spelled)),
-        folder_name(&hangul::decompose(&spelled)),
+        folder_name(&normal_form::compose(&spelled)),
+        folder_name(&normal_form::decompose(&spelled)),
     ];
     let mut seen = std::collections::HashSet::new();
     names.retain(|name| seen.insert(name.clone()));
@@ -313,9 +317,11 @@ pub(crate) fn discover_in(
     repo_root: &Path,
     machine: &Machine,
 ) -> Result<Vec<MemoryFolder>, Reason> {
-    let candidates = match auto_memory_directory(fs, config_home, machine) {
+    // A linked config home is read and written at its real path; below it no link is followed.
+    let config_home = std::fs::canonicalize(config_home).unwrap_or_else(|_| config_home.into());
+    let candidates = match auto_memory_directory(fs, &config_home, machine) {
         Some(folder) => vec![folder],
-        None => default_folders(fs, config_home, repo_root),
+        None => default_folders(fs, &config_home, repo_root),
     };
     let mut folders = Vec::new();
     let mut refused = None;

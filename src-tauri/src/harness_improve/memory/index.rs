@@ -2,7 +2,7 @@
 //! whether a kind's note already exists in any form.
 
 use super::super::contract::{ConfigFs, EntryKind, Kind, Reason};
-use super::hangul;
+use super::normal_form;
 use super::note;
 use sha2::{Digest, Sha256};
 use std::ffi::OsStr;
@@ -96,13 +96,14 @@ pub(crate) fn reaches_limit(lines: u32, bytes: u64, added: u64) -> bool {
 /// Whether `name` is `kind`'s note in any case or Hangul form.
 pub(crate) fn names_note(name: &OsStr, kind: Kind) -> bool {
     let name = name.to_string_lossy();
-    hangul::compose(&name).to_lowercase() == kind.note_file()
+    normal_form::compose(&name).to_lowercase() == kind.note_file()
 }
 
 /// Whether `line` is `wanted` once both are composed and a trailing `\r` is dropped.
 pub(crate) fn same_line(line: &[u8], wanted: &str) -> bool {
     let line = line.strip_suffix(b"\r").unwrap_or(line);
-    std::str::from_utf8(line).is_ok_and(|line| hangul::compose(line) == hangul::compose(wanted))
+    std::str::from_utf8(line)
+        .is_ok_and(|line| normal_form::compose(line) == normal_form::compose(wanted))
 }
 
 /// Why `kind` is held in `memory_folder`, read through `fs`; `None` when a Keep could go ahead.

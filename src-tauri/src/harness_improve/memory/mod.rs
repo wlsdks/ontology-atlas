@@ -2,9 +2,9 @@
 //! Undo of one `atlas-<kind>.md` note and its index line.
 
 pub mod folders;
-mod hangul;
 pub mod index;
 pub mod instructions;
+mod normal_form;
 pub mod note;
 #[cfg(test)]
 mod tests;
@@ -25,13 +25,16 @@ pub fn discover(
 }
 
 /// Creates `kind`'s note from `rules.<key>` in `locale` and appends its index line, index last,
-/// keeping the index's earlier version in `versions`. Refuses under `managed` before any write.
+/// keeping the index's earlier version in `versions`. `index_sha256` is the index the check read
+/// (`IndexFacts::sha256`, `None` when it had none); any other index refuses with `changedSince`.
+/// Refuses under `managed` before any write.
 pub fn keep(
     memory_folder: &Path,
     versions: &Path,
     kind: Kind,
     locale: &str,
     managed: bool,
+    index_sha256: Option<&str>,
 ) -> Result<KeepWrite, WriteError> {
     writes::keep_with(
         memory_folder,
@@ -39,11 +42,12 @@ pub fn keep(
         kind,
         locale,
         managed,
+        index_sha256,
         &mut writes::NoPause,
     )
 }
 
 /// Removes the index line, then moves the note into `versions` only if its bytes are Atlas's.
 pub fn undo(write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
-    writes::undo_with(write, versions)
+    writes::undo_with(write, versions, &mut writes::NoPause)
 }
