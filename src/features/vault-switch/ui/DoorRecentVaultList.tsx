@@ -92,19 +92,25 @@ export function DoorRecentVaultList({
     activePath: listed.find((row) => row.key === activeKey)?.path ?? null,
   });
 
-  /* A removed row hands focus to the row that took its place, or the one above. */
-  const refocusRowAt = useRef<number | null>(null);
+  /*
+   * A removed row hands focus to the row that took its place, or the one above, once that row has
+   * left the list. The removal lands after awaited writes, and the list can change first for another
+   * reason (a late answer, or the effect of an earlier draw still pending): focusing then would land
+   * on the row being removed, and its removal would drop focus to the page.
+   */
+  const refocusAfter = useRef<{ key: string; at: number } | null>(null);
   const listedKeys = listed.map((row) => row.key).join('\n');
   useEffect(() => {
-    const at = refocusRowAt.current;
-    if (at === null) return;
-    refocusRowAt.current = null;
+    const pending = refocusAfter.current;
+    if (pending === null || listedKeys.split('\n').includes(pending.key)) return;
+    refocusAfter.current = null;
     const buttons = listRef.current?.querySelectorAll<HTMLElement>('[data-testid="recent-vault-open"]:not([disabled])');
-    const next = buttons && buttons.length > 0 ? buttons[Math.min(at, buttons.length - 1)] : listRef.current?.querySelector<HTMLElement>('button:not([disabled])');
+    const next = buttons && buttons.length > 0 ? buttons[Math.min(pending.at, buttons.length - 1)] : listRef.current?.querySelector<HTMLElement>('button:not([disabled])');
     next?.focus({ preventScroll: true });
   }, [listedKeys]);
   const forgetListed = (record: LocalFsHandleRecord) => {
-    refocusRowAt.current = listed.findIndex((row) => row.record === record);
+    const at = listed.findIndex((row) => row.record === record);
+    refocusAfter.current = at === -1 ? null : { key: listed[at].key, at };
     onForget(record);
   };
 
