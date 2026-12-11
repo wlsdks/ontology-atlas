@@ -208,7 +208,7 @@ describe('ShortcutSheet context tabs', () => {
 // The scroll area must be genuinely constrained; jsdom has no layout, so the anchoring method is
 // pinned.
 describe('ShortcutSheet scroll area height contract', () => {
-  it('pins the scroll area absolutely to the wrapper instead of relying on h-full', () => {
+  it('constrains the scroll area by flex, never by h-full or absolute', () => {
     renderSheet();
     const scroll = screen.getByTestId("shortcut-sheet-scroll");
 
