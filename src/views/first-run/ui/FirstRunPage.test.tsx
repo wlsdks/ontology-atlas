@@ -155,6 +155,8 @@ function createEmpty(holds: 'map' | 'wiki' | 'both', place: 'just-start' | 'crea
 
 describe('FirstRunPage', () => {
   beforeEach(() => {
+    /* Calls, not implementations: a case reads its own calls whatever case ran before it. */
+    vi.clearAllMocks();
     mocks.vault = makeVault();
     tauriFsMocks.ensureDefaultVaultParentDir.mockResolvedValue(
       '/Users/me/Documents/Ontology Atlas',
@@ -165,13 +167,10 @@ describe('FirstRunPage', () => {
       kind: 'directory' as const,
       name: rootPath.split('/').pop() ?? rootPath,
     }));
-    toastMocks.show.mockClear();
     tauriFsMocks.pickTauriVaultDirectory.mockResolvedValue(null);
     tauriFsMocks.tauriVaultPathExists.mockResolvedValue(true);
     tauriFsMocks.getTauriVaultRootPath.mockReturnValue(null);
     agentMocks.detectAcpRuntimes.mockResolvedValue([]);
-    agentMocks.requestAgentChat.mockClear();
-    agentMocks.queueAgentChatIntent.mockClear();
   });
 
   describe('starting from a code project', () => {
@@ -644,6 +643,25 @@ describe('FirstRunPage', () => {
       fireEvent.focus(within(refused).getByTestId('recent-vault-open'));
       expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached');
       expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
+    });
+
+    it('a row focused as the list first draws stays the row the stage draws', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+      tauriFsMocks.tauriVaultPathExists.mockImplementation(async (path: string) => {
+        if (path.endsWith('atlas-old')) throw new Error('Operation not permitted');
+        return true;
+      });
+      const { rerender } = render(<FirstRunPage />);
+
+      // Focus lands in the task that first draws the rows, before the list's effects for that draw run.
+      await waitFor(() => screen.getAllByTestId('recent-vault-open')[1].focus());
+      // A render in act runs whatever React still holds from that draw.
+      rerender(<FirstRunPage />);
+
+      expect(screen.getAllByTestId('recent-vault-open')[1]).toHaveFocus();
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', '/Users/me/vaults/atlas-old');
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached');
     });
 
     it('a folder that answers late stops being unreached on the stage once it answers', async () => {
