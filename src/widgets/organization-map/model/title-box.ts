@@ -2,7 +2,7 @@ import { nodeRadius, type NodeSizeTokens } from './node-shape';
 import type { MapPoint, OrganizationMapDocument, OrganizationMapTitleSide } from './organization-map-input';
 
 /**
- * The room the layout kept for each mark and title (`src-tauri/src/organization/map.rs`: `mark_reach`,
+ * The room the layout kept for each mark and title (`src-tauri/crates/organization-documents/src/organization_map.rs`: `mark_reach`,
  * `title_size`; `map-layout`'s `title_bounds`), in world units. The painter draws a title in this box
  * and the lines are routed clear of it, so what the layout kept clear stays clear. A number here
  * changes only with its twin in Rust.
