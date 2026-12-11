@@ -1,0 +1,103 @@
+/**
+ * The shape of a focused check: what a command runs, how it may share one process with others,
+ * and where it belongs in the run's order. Pure functions; the runner and the pass store use them.
+ */
+
+const SHELL_META = /[|&;<>()$`'"\\*?[\]{}~!#]/;
+const PLAIN_TOKEN = /^[A-Za-z0-9_./@:=+,-]+$/;
+const RUNNERS = [
+  { kind: 'vitest-run', prefix: 'pnpm exec vitest run' },
+  { kind: 'node-test', prefix: 'pnpm exec node --test' },
+  { kind: 'node-test', prefix: 'node --test' },
+  { kind: 'eslint', prefix: 'pnpm exec eslint' },
+];
+/** Flags that would collide with the reporters a batch adds, or change what runs per file. */
+const UNBATCHABLE_FLAG = /^--(?:reporter|outputFile|test-reporter|test-reporter-destination|shard|changed|related|watch|project|config|root|dir|maxWorkers|test-concurrency|test-only|test-name-pattern|testNamePattern|update|coverage)\b|^-[A-Za-z]$/;
+const PERF_TEST = /\.perf\.test\.[cm]?[jt]sx?$/;
+
+/** Parses the few runner shapes the runner may batch or key by file; anything else is `other`. */
+export function parseStep(command) {
+  const text = String(command ?? '').trim();
+  for (const { kind, prefix } of RUNNERS) {
+    if (!text.startsWith(`${prefix} `)) continue;
+    const rest = text.slice(prefix.length).trim();
+    if (SHELL_META.test(rest)) return { kind: 'other', command: text };
+    const tokens = rest.split(/\s+/).filter(Boolean);
+    if (!tokens.every((token) => PLAIN_TOKEN.test(token))) return { kind: 'other', command: text };
+    const files = tokens.filter((token) => !token.startsWith('-'));
+    const flags = tokens.filter((token) => token.startsWith('-'));
+    if (files.length === 0) return { kind: 'other', command: text };
+    return { kind, prefix, files, flags, command: text };
+  }
+  return { kind: 'other', command: text };
+}
+
+function batchGroup(step) {
+  if (step.kind !== 'vitest-run' && step.kind !== 'node-test') return null;
+  if (step.flags.some((flag) => UNBATCHABLE_FLAG.test(flag))) return null;
+  // A performance file measures a ratio and must run without company (`vitest.config.ts`, `perf`).
+  if (step.kind === 'vitest-run' && step.files.some((file) => PERF_TEST.test(file))) return null;
+  if (step.files.some((file) => file.includes('..') || file.startsWith('/'))) return null;
+  return `${step.prefix}\0${[...step.flags].sort().join(' ')}`;
+}
+
+/**
+ * Merges steps of one runner with identical flags into one entry at the first member's position.
+ * The same files run with the same flags; only the startup is shared. A group of one stays as
+ * written. Returns `{ command, members, kind }` entries; `members` are the original steps.
+ */
+export function batchSteps(steps) {
+  const entries = [];
+  const groups = new Map();
+  for (const step of steps) {
+    const parsed = parseStep(step.command);
+    const group = batchGroup(parsed);
+    if (group === null) {
+      entries.push({ kind: 'single', command: step.command, members: [{ ...step, parsed }] });
+      continue;
+    }
+    if (!groups.has(group)) {
+      const entry = { kind: parsed.kind, prefix: parsed.prefix, flags: parsed.flags, members: [] };
+      groups.set(group, entry);
+      entries.push(entry);
+    }
+    groups.get(group).members.push({ ...step, parsed });
+  }
+  return entries.map((entry) => {
+    if (entry.kind === 'single') return entry;
+    if (entry.members.length === 1) return { kind: 'single', command: entry.members[0].command, members: entry.members };
+    const files = [...new Set(entry.members.flatMap((member) => member.parsed.files))];
+    return { ...entry, files, command: [entry.prefix, ...entry.flags, ...files].join(' ') };
+  });
+}
+
+const FAST_STATIC = [
+  /^pnpm exec eslint /,
+  /^pnpm (?:knip|typecheck|lint|source:language|dev-checks:check|agents:check|vault:validate|licenses:check|package:check)(?:\s|$)/,
+  /^pnpm docs:[a-z0-9:-]+(?:\s|$)/,
+  /^pnpm records?:[a-z0-9:-]+(?:\s|$)/,
+];
+const SLOW = [
+  /\bplaywright\b/,
+  /\bcargo\b/,
+  /^pnpm (?:docs-vault:build|build|build:[a-z0-9:-]+|mcp:build-binary|test:contracts|test:mcp:bundle|desktop:check|dogfood:walk)(?:\s|$)/,
+];
+
+/** 0: failed last time, 1: fast static, 2: tests, 3: slow builds, Rust and browsers. */
+export function stepTier(command, { recentFailures = new Set() } = {}) {
+  if (recentFailures.has(command)) return 0;
+  if (FAST_STATIC.some((pattern) => pattern.test(command))) return 1;
+  if (SLOW.some((pattern) => pattern.test(command))) return 3;
+  return 2;
+}
+
+/**
+ * Cheapest and most likely to fail first; a stable sort keeps the list's own order inside a tier,
+ * and a dependency the list encodes lives inside one command (`pnpm build:unless-built && ...`).
+ */
+export function orderSteps(steps, options = {}) {
+  return steps
+    .map((step, index) => ({ step, index, tier: stepTier(step.command, options) }))
+    .sort((a, b) => a.tier - b.tier || a.index - b.index)
+    .map(({ step }) => step);
+}
