@@ -28,13 +28,21 @@ pub(crate) fn lower_current_thread_to_background() -> i32 {
 
 /// Whether the calling thread runs in the background quality-of-service class.
 pub(crate) fn current_thread_is_background() -> bool {
-    let mut class = libc::qos_class_t::QOS_CLASS_UNSPECIFIED;
-    let mut relative = 0;
-    // SAFETY: `pthread_self` names the live calling thread; both out-pointers are locals of the
-    // types the call writes.
-    let status =
-        unsafe { libc::pthread_get_qos_class_np(libc::pthread_self(), &mut class, &mut relative) };
-    status == 0 && matches!(class, libc::qos_class_t::QOS_CLASS_BACKGROUND)
+    // The kernel may answer a class this `libc` enum does not name, so it lands in a plain
+    // integer of the enum's size rather than in the enum, where an unnamed value is undefined.
+    let mut class: u32 = 0;
+    let mut relative: libc::c_int = 0;
+    // SAFETY: `pthread_self` names the live calling thread. `class` is a local `u32`, the size
+    // and alignment of `qos_class_t` (`repr(u32)`), and only its bits are written; `relative` is
+    // a local `c_int`, the type the call writes.
+    let status = unsafe {
+        libc::pthread_get_qos_class_np(
+            libc::pthread_self(),
+            (&mut class as *mut u32).cast::<libc::qos_class_t>(),
+            &mut relative,
+        )
+    };
+    status == 0 && class == libc::qos_class_t::QOS_CLASS_BACKGROUND as u32
 }
 
 /// Fills `bytes` from the operating system's random source; false when it refuses. At most 256
