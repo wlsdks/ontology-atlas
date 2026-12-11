@@ -1,7 +1,6 @@
 {
   "stage": {
     "title": "改进智能体读取的文件",
-    "body": "Atlas 会在 Mac 不忙时自动检查 Claude Code 的记忆和此仓库最近的会话，每次最多提出三项更改。在你保留其中一项之前，什么都不会改变。",
     "folder": "{path} 中的 {count} 条笔记",
     "indexSize": "索引：{lines} / {lineLimit} 行 · {bytes} / {byteLimit}"
   },
@@ -149,20 +148,14 @@
     "overLimit": "Claude Code 只加载目录的前 {lineLimit} 行或 {byteLimit}；从第 {line} 行起不会加载。"
   },
   "read": {
-    "title": "本次检查读取了什么",
     "sessions": "{from} 至 {to} 的 {sessions} 个会话和 {subagents} 次子智能体运行，位于 {folders}",
     "memory": "{path} 中的 {notes} 条笔记",
     "git": "提交 {commit} 时的 Git 历史",
     "kept": "不保留：你或智能体写下的内容。即使 Claude Code 删除了会话，数字仍会在这台 Mac 上保留 {days} 天。",
-    "switch": "在后台检查",
-    "switchHint": "会话结束后、Mac 不忙时，每天最多一次；超期一天后，即使繁忙也会检查",
     "dismissed": "已忽略 {count} 项",
     "restore": "恢复",
     "keptOff": "不保留：你或智能体写下的内容。Claude Code 删除会话时，相应数字也随之删除。",
     "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。"
-  },
-  "badge": {
-    "label": "Improve 中有 {count} 项更改待查看"
   },
   "windows": {
     "body": "Improve 只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。在 Windows 上，Setup 和 Architecture 仍会读取此仓库的智能体配置。"
@@ -247,5 +240,30 @@
     "noSpread": "无法判断：之前的会话没有差异",
     "notEnough": "历史不足，无法判断",
     "band": "通常范围 {low} 至 {high} · 之后 {sessions} 个会话"
+  },
+  "interval": {
+    "trigger": "每 {hours} 小时检查一次",
+    "title": "检查频率",
+    "option": "每 {hours} 小时",
+    "hint": "只有在有新会话且 Mac 空闲时才会检查，几秒钟即可完成。",
+    "switch": "在后台检查",
+    "saved": "已保存"
+  },
+  "info": {
+    "label": "说明",
+    "howChecks": {
+      "title": "检查方式",
+      "body": "Atlas 会按你选择的间隔，在会话结束且 Mac 空闲时，在这台 Mac 上检查此仓库的 Claude Code 记忆和会话；检查到期一天后，即使繁忙也会检查。它只保留数字和名称，从不保留你或智能体写下的内容，不发送任何内容，在你保留某项提议之前不会更改任何文件。"
+    },
+    "startingPoint": {
+      "title": "起点"
+    },
+    "verdict": {
+      "title": "如何判断效果",
+      "body": "Atlas 会把保留更改之后的会话与之前最多 20 个会话进行比较，并排除提出该更改的那一周。它在累计 15 个会话或满 28 天时只判断一次，只有超出之前会话的通常范围时，才判定为有效或变差。"
+    },
+    "whatRead": {
+      "title": "上次检查读取的内容"
+    }
   }
 }

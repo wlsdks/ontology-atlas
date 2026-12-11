@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: harness
 date: 2026-11-27
-decisions: [d73dd377, 4919ff56, aa764ca0, d55c209e, a5248290]
+decisions: [d73dd377, 4919ff56, aa764ca0, d55c209e, a5248290, 4090ce40]
 ---
 
 # Self-improvement in Harness — a quiet background check, ranked proposals, and visible growth
@@ -15,7 +15,8 @@ decisions: [d73dd377, 4919ff56, aa764ca0, d55c209e, a5248290]
   change counts only when something outside the model judges it: Git, or the person's later
   session numbers.
 - **Nothing to set up or run.** Once a repository is connected, the app checks Claude Code's
-  sessions for it about once a day, after a session ends, while the Mac is not busy, and keeps
+  sessions for it every 6 hours or the interval they pick, after a session ends, while the Mac is
+  not busy, and keeps
   numbers and names only. A one-line notice says so before the first check.
 - **Quiet until worth acting on.** One count on the Harness rail item, which opens Improve. At most
   three proposals, the costliest first; findings with one cause are one proposal.
@@ -147,13 +148,14 @@ every 60 s and starts a check when all hold:
 |---|---|---|
 | Notice | rendered once for this repository | nothing is read before the person could see why |
 | App open | 2 minutes | start-up stays fast |
-| Since the last check began | 20 hours | about daily, without drifting later each morning |
+| Since the last check began | the person's interval: 1, 3, 6 (default), 9, 12 or 24 hours | how fresh proposals are is the person's call; a check that finds nothing new does not run, and one that does costs seconds, so a short interval adds little |
 | Something new | a main session last written 30 minutes ago or more, newer than the last check; or the memory folder changed; or never checked | a finished session is the unit of a habit |
 | Memory pressure | Normal | never compete for memory |
-| Load | 1- and 5-minute averages under half the logical cores; ignored once a check is 24 hours overdue | the 5-minute 27.00 measured today would hold it; the deadline keeps a busy Mac from never being checked |
+| Load | 1- and 5-minute averages under half the logical cores; ignored once a check has been due for 24 hours | the 5-minute 27.00 measured today would hold it; the deadline keeps a busy Mac from never being checked |
 
 Chosen over load-only-for-pausing: one sample showed long busy stretches, and a check started into
-one would pause and resume repeatedly; the deadline bounds the gap at 44 hours. Risk 3 measures it.
+one would pause and resume repeatedly; the deadline bounds the gap at the interval plus 24 hours.
+Risk 3 measures it. A changed interval applies from the next 60 s look.
 
 **Budget.** One thread at macOS background quality of service. Between files and every 5 s it
 rechecks pressure and, before the deadline, the 1-minute load, and pauses within 5 s when one
@@ -258,12 +260,29 @@ Replaces the earlier trend and "healthy" text. From the first check, in this ord
   session), a tick where a Keep fell (`since.tick`). Measured only; no cause is claimed.
 - **Kept changes** (`since.tableTitle`, `since.col*`): date, change, figure, `since.beforeAfter`
   (after `—` until judged), and `since.watching` or a `verdict.*` with `StateDot`.
-- `since.honesty` under the tables.
+- An (i) beside the kept table opens how a change is judged (below).
 - One small figure: `since.loaded` with today's bytes. `since.change` (the total change since the
   first check, from any cause) and `since.delta` (the sum of Keep rows' byte deltas) show only when
   negative, so never in slice 1, whose Keeps add bytes.
 
-Nothing else is summed; no score, points or streak. Harness Setup shows `setupLine.text` with
+Nothing else is summed; no score, points or streak.
+
+### Header, and explanations behind (i)
+
+The header holds `stage.title`, the `status.*` line and `interval.trigger`, a button that opens a
+popover: `interval.title`, the six `interval.option` choices, `interval.hint`, `interval.switch`
+and **Check now**; a choice saves at once (`interval.saved`). Inline text keeps only facts:
+proposals, figures and states. Explanations sit behind small (i) buttons named `info.label`, each
+opening a popover:
+
+| (i) beside | Popover title | Body |
+|---|---|---|
+| the status line | `info.howChecks.title` | `info.howChecks.body` |
+| `learning.line` | `info.startingPoint.title` | `learning.hint` |
+| the kept-changes table | `info.verdict.title` | `info.verdict.body`, `since.honesty` |
+| the status line, second | `info.whatRead.title` | `read.sessions`, `read.memory`, `read.git`, `read.kept` or `read.keptOff`, `read.settings`, dismissals with Restore |
+
+Harness Setup shows `setupLine.text` with
 `setupLine.open` once something is kept. The rail item opens `?view=improve` while its count is
 above zero, Setup otherwise.
 
@@ -301,6 +320,9 @@ above zero, Setup otherwise.
    proposes again. A kept note the person edited stays when Undo runs (`error.noteEdited`).
 8. When enough sessions follow a Keep, a check judges it and the kept table shows the verdict.
 9. When nothing is proposed, Improve shows `status.nothing` above Since you started.
+10. When they press `interval.trigger` and pick an interval, Atlas saves it (`interval.saved`), and
+    the next 60 s look uses it; **Check now** in the same popover starts one at once.
+11. When they press an (i), its popover opens; Escape or a press outside closes it.
 
 ## States
 
@@ -309,7 +331,9 @@ above zero, Setup otherwise.
 | Any | App-only page (`ce69837e`) | as below |
 | No repository connected | App-only page | `harness.noSourceBody`; no check, no count |
 | Never checked | App-only page | `notice.firstCheck`, `status.never` |
-| Waiting, checking, paused, off | App-only page | `status.due`, `status.checking`, `status.paused`, `status.off`; `action.checkNow` |
+| Waiting, checking, paused, off | App-only page | `status.due`, `status.checking`, `status.paused`, `status.off`; `interval.trigger` |
+| Interval popover | App-only page | `interval.title`, six `interval.option`, `interval.hint`, `interval.switch`, `action.checkNow`; `interval.saved` after a choice |
+| Explanation popovers | App-only page | (i) named `info.label`; `info.howChecks.*`, `info.startingPoint.title`, `info.verdict.*`, `info.whatRead.title` with the bodies in the table above |
 | Starting point short | App-only page | `learning.line`, `learning.hint` on the proposal, which is keepable and counted |
 | Proposals | App-only page | up to three `kinds.*` with `kinds.longSession.limit` on its own, `proposal.*`, `evidence.*`, `change.newNote`, `budget.adds`, `effect.habit`, `action.keep`, `action.dismiss`; `proposal.more`; rail `badge.label` |
 | Dismissing | App-only page | `action.notNow`, `action.notNowHint`, `action.never`, `action.neverHint` |
@@ -318,7 +342,7 @@ above zero, Setup otherwise.
 | Since you started | App-only page | `since.weeklyTitle`, `since.startingPoint`, `since.week`, `figures.*`, `since.tick`; `since.tableTitle`, `since.col*`, `since.beforeAfter`, `since.watching`; `since.empty` before any Keep; `since.loaded`; Setup `setupLine.*` |
 | Judged | App-only page | `verdict.helped`, `verdict.same`, `verdict.worse`, `verdict.noSpread`, `verdict.notEnough`, `verdict.band`; `since.edited` |
 | Notices | App-only page | `noticed.title`, `noticed.slowHook`, `noticed.overLimit` |
-| What this read | App-only page | `read.*` (`read.keptOff` when retention is Off), Restore |
+| What this read | App-only page | its (i) popover: `info.whatRead.title`, `read.*` (`read.keptOff` when retention is Off), Restore |
 | Settings › Stored on this computer | App-only page | `harnessLabel`, `harnessSwitch`, `harnessCaption`, `harnessSize`, `harnessRetention*`, `harnessOffCaption`, Delete, `harnessDeleted`, `harnessFailed`, `claudeRetention` or `claudeRetentionDefault` |
 | Several memory folders | App-only page | `folders.title`, `folders.row`; proposals wait for a choice |
 | Empty | App-only page | `empty.title`, `empty.body`; no count |
@@ -337,7 +361,7 @@ ICU `other` forms):
 | Key | Where | English |
 |---|---|---|
 | `notice.firstCheck` | Harness, before the first check | Harness checks Claude Code's memory and sessions for this repository on this Mac, in the background, and keeps numbers only. Nothing is sent. Settings › Privacy · data turns it off and sets how long numbers stay. |
-| `stage.title` / `stage.body` | header | Improve what your agent reads / Atlas checks Claude Code's memory and this repository's recent sessions on its own, while your Mac is not busy, and proposes at most three changes at a time. Nothing changes until you keep one. |
+| `stage.title` | header | Improve what your agent reads |
 | `status.never` / `.checked` / `.checking` / `.paused` / `.due` / `.off` / `.nothing` | header | Not checked yet. The first check starts once your Mac is not busy. / Checked {time} / Checking · {done} of {total} files / Paused while your Mac is busy · {done} of {total} files / A check is due and waits until your Mac is less busy. / Background checks are off. / Nothing to review. Checked {time}. |
 | `learning.line` / `learning.hint` | proposal | Measuring your starting point · {count} of {total} sessions / Atlas needs {n} more sessions after {date} to measure your starting point. Keep it now and it will read Not enough history to judge. |
 | `proposal.more` / `.scopePersonal` / `.costTokens` / `.costMinutes` | proposal | {count} more after these, ranked lower / Only you · Claude Code memory on this Mac, not committed / {share} of your context tokens in the last 7 days · {tokens} / {share} of turn time in the last 7 days · {minutes} |
@@ -359,9 +383,15 @@ ICU `other` forms):
 | `since.loaded` / `.change` / `.delta` | Since you started | Loaded at every session start: {bytes} / {change} since {from}, from any change / {delta} from {count} Keeps |
 | `setupLine.text` / `setupLine.open` | Harness Setup | {kept} kept · {watching} watching · checked {time} / Open Improve |
 | `noticed.title` / `.slowHook` / `.overLimit` | notices | Noticed, nothing to keep / {hook} took {average} on average over {runs} runs; all hooks took {share} of turn time. Setup shows the settings file that runs it. / Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded. |
-| `read.title` / `.sessions` / `.memory` / `.git` | What this read | What this read / {sessions} sessions and {subagents} subagent runs from {from} to {to}, in {folders} / {notes} notes in {path} / Git history at {commit} |
+| `read.sessions` / `.memory` / `.git` | What this read popover | {sessions} sessions and {subagents} subagent runs from {from} to {to}, in {folders} / {notes} notes in {path} / Git history at {commit} |
 | `read.kept` / `read.keptOff` | What this read | Not kept: what you or the agent wrote. Numbers stay {days} days on this Mac, also after Claude Code deletes a session. / Not kept: what you or the agent wrote. Numbers go when Claude Code deletes their session. |
-| `read.switch` / `.switchHint` / `.settings` / `.dismissed` / `.restore` | What this read | Check in the background / At most once a day, after a session ends, while your Mac is not busy; a day overdue, even when it is / How long numbers stay, and Delete, are in Settings › Privacy · data. / {count} dismissed / Restore |
+| `read.settings` / `.dismissed` / `.restore` | What this read popover | How long numbers stay, and Delete, are in Settings › Privacy · data. / {count} dismissed / Restore |
+| `interval.trigger` / `.title` / `.option` / `.hint` / `.switch` / `.saved` | header, interval popover | Checks every {hours} hours / How often to check / Every {hours} hours / A check runs only when there is a new session and the Mac is idle. It takes a few seconds. / Check in the background / Saved |
+| `info.label` | (i) buttons | About this |
+| `info.howChecks.title` / `.body` | popover | How a check works / Atlas checks this repository's Claude Code memory and sessions on this Mac at the interval you choose, when a session has ended and the Mac is idle, or within a day of a check falling due even when it is busy. It keeps numbers and names only, never what you or the agent wrote, sends nothing, and changes no file until you keep a proposal. |
+| `info.startingPoint.title` | popover | Your starting point |
+| `info.verdict.title` / `.body` | popover | How a change is judged / Atlas compares the sessions after you kept a change with up to 20 sessions before it, leaving out the week that raised it. It judges once, after 15 sessions or 28 days, and only outside the usual range of the sessions before. |
+| `info.whatRead.title` | popover | What the last check read |
 | `badge.label` | rail | {count} changes to review in Improve |
 | `reason.*` | in `{reason}` | not found / no permission / not a regular file / could not be read |
 | `empty.*` / `windows.body` | body | Nothing from Claude Code for this repository yet / Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here. / Improve checks on macOS only, because it reads this Mac's load to stay out of your way. On Windows, Setup and Architecture still read this repository's harness. |
@@ -371,7 +401,9 @@ ICU `other` forms):
 | `storedHere.harnessDeleted` / `harnessFailed` / `claudeRetention` / `claudeRetentionDefault` | Settings | Deleted Harness history. Proposals still come from the session files Claude Code keeps. / Could not delete Harness history. Try again. / Claude Code deletes its session files after {days} days. That is your Claude Code setting; Atlas does not change it. / Claude Code deletes its session files after 30 days, its default. Atlas does not change it. |
 | `rules.<kind>.name` / `.description` / `.body` | written on Keep | as in the catalogue: newSession, readParts, reuseOutput, briefSubagents, backgroundCalls |
 
-Slice 2 keys already in the catalogue: `kinds.movedPaths|index|unlisted|staleNote|removeRule.*`,
+Moved or removed in this revision: `stage.body` (now `info.howChecks.body`), `read.title` (now
+`info.whatRead.title`), `read.switch` (now `interval.switch`), `read.switchHint` (now
+`interval.hint`). Slice 2 keys already in the catalogue: `kinds.movedPaths|index|unlisted|staleNote|removeRule.*`,
 `change.lines|deleteNote`, `effect.memory|remove`, `budget.removes`, `proposal.costNone`,
 `evidence.rowNote`, `since.exact`, `noticed.gone|similar`. Removed: `web.*`, `trend.*`,
 `healthy.*`, `watch.*` (now `verdict.*`), `since.now`, `evidence.hint` (unverified), and the live
@@ -417,9 +449,11 @@ run's keys.
 2. **It runs only when it should.** Until a repository's notice has rendered once, no file under a
    config home is opened, including for a repository connected from the agent panel's
    `connectSource` and one connected before the update (open-call log). With a fake clock, load
-   source and file times: no check before
-   2 minutes, within 20 hours, with nothing new, at pressure Warning, or with either load at half
-   the cores or more until 24 hours overdue, then one starts; it pauses within 5 s of load rising
+   source and file times, for each interval of 1, 3, 6, 9, 12 and 24 hours (6 when unset): no
+   check before 2 minutes, within the interval, with nothing new, at pressure Warning, or with
+   either load at half the cores or more until the check has been due 24 hours, then one starts;
+   a changed interval applies from the next look, not to a check already running; it pauses
+   within 5 s of load rising
    before the deadline and of pressure rising after it, and resumes at the next file; switched off,
    no file under a config home is opened (open-call log); the thread's class reads background
    (`src-tauri/src/harness_improve/tests.rs`).
@@ -473,9 +507,11 @@ run's keys.
    by week figures show from the first check, `learning.hint` tells the person how many sessions
    make a Keep judgeable, and Not enough history is said plainly rather than guessed. If the owner
    cannot point at growth in criterion 1, Since you started is redesigned before slice 2.
-3. **The load gate rarely opens, or Claude Code's format changes.** Probe: the pull request logs
-   the gate each minute for two days on the owner's Mac; open under 10% of awake minutes switches
-   to load-for-pausing only. Format: an allow-list of record types and keys; unknown raises nothing.
+3. **The load gate rarely opens, a short interval adds load, or Claude Code's format changes.**
+   Probe: the pull request logs the gate each minute for two days on the owner's Mac; open under
+   10% of awake minutes switches to load-for-pausing only. A 1-hour interval runs only with a new
+   finished session and reads only changed files; criterion 3's later-check figure bounds each.
+   Format: an allow-list of record types and keys; unknown raises nothing.
 
 ## Later
 
@@ -526,3 +562,8 @@ None. Decided on the owner's words: on once a repository is connected, after a s
   negative; the Setup line names counts and the last check. Checks wait for the notice to render
   per repository; Undo and rollback never move a note the person edited; `pnpm harness:seed-ledger`
   makes the verdict moment recordable at review.
+- 2026-12-11: owner change: the person picks the check interval, every 1, 3, 6, 9, 12 or 24
+  hours, 6 by default, from a popover in Improve's header (record `4090ce40`, extending
+  `a5248290`'s 20 hours); the 24-hour load deadline counts from when a check fell due.
+  Explanations moved behind (i) popovers: how a check works, the starting point, how a change is
+  judged, and what the last check read; inline text keeps only facts.

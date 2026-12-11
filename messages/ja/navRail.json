@@ -36,5 +36,6 @@
   "deliverables": "成果物",
   "measures": "指標",
   "flow": "フロー",
-  "today": "今日"
+  "today": "今日",
+  "harnessImproveBadge": "Improveで確認する変更{count}件"
 }
