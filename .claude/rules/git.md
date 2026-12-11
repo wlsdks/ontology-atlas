@@ -35,8 +35,9 @@
 
 - Open every pull request as a draft (`gh pr create --draft`); drafts run no CI.
 - `pnpm pr:land <number>` is the only way to `main`: it marks a draft ready,
-  awaits its CI run and merges green; red returns. Merge `origin/main` before
-  the last push, or it falls back to its train code, a live fallback.
+  awaits its CI run and merges green; red returns. A head behind `main` still
+  merges directly when it shares no file with `main` and the tests reaching
+  both sides pass on the trial merge; otherwise it takes the train.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   Preserve original commits with merge commits; never squash or rebase during
   landing.

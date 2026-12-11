@@ -39,6 +39,8 @@ import {
   trainTitle,
   mergeCommitTitle,
   mergeCommitMessage,
+  needsSharedTests,
+  rootInputs,
   waiterOutcome,
   waiterPollSeconds,
 } from './landing-train.mjs';
@@ -202,7 +204,7 @@ describe('fast-path eligibility', () => {
   it('qualifies when every rule holds, and says why for each', () => {
     const verdict = fastPathEligibility(base);
     assert.equal(verdict.eligible, true);
-    assert.deepEqual(verdict.rules.map((row) => row.rule), ['ready-green', 'clean-merge', 'contains-main', 'disjoint-from-main', 'no-overlapping-train', 'not-full-plan']);
+    assert.deepEqual(verdict.rules.map((row) => row.rule), ['ready-green', 'clean-merge', 'disjoint-from-main', 'no-overlapping-train', 'not-full-plan', 'shared-tests-pass']);
     assert.ok(describeFastPath(verdict).every((line) => line.startsWith('pass ')));
   });
 
@@ -210,7 +212,7 @@ describe('fast-path eligibility', () => {
     assert.deepEqual(failing(fastPathEligibility({ ...base, checks: { state: 'waiting', pending: [], failed: [], unrun: ['MCP'] } })), ['ready-green']);
     assert.deepEqual(failing(fastPathEligibility({ ...base, other: { state: 'failed', failed: [{ name: 'Windows' }] } })), ['ready-green']);
     assert.deepEqual(failing(fastPathEligibility({ ...base, mergeClean: false })), ['clean-merge']);
-    assert.deepEqual(failing(fastPathEligibility({ ...base, containsMain: false })), ['contains-main']);
+    assert.deepEqual(failing(fastPathEligibility({ ...base, containsMain: false })), ['shared-tests-pass']);
     assert.deepEqual(failing(fastPathEligibility({ ...base, mainFiles: ['src/a.ts'] })), ['disjoint-from-main']);
     assert.deepEqual(failing(fastPathEligibility({ ...base, fullPlan: { full: true, reason: 'CI impact authority changed' } })), ['not-full-plan']);
   });
@@ -218,7 +220,66 @@ describe('fast-path eligibility', () => {
   it('fails a rule whose input could not be read, instead of guessing a pass', () => {
     const verdict = fastPathEligibility({ ...base, checks: null, mergeClean: null, containsMain: null, prFiles: null, fullPlan: null, lock: { state: 'unknown' } });
     assert.equal(verdict.eligible, false);
-    assert.deepEqual(failing(verdict), ['ready-green', 'clean-merge', 'contains-main', 'disjoint-from-main', 'no-overlapping-train', 'not-full-plan']);
+    assert.deepEqual(failing(verdict), ['ready-green', 'clean-merge', 'disjoint-from-main', 'no-overlapping-train', 'not-full-plan', 'shared-tests-pass']);
+    const behind = fastPathEligibility({ ...base, containsMain: false, mainRootInputs: null });
+    assert.match(behind.rules.find((r) => r.rule === 'not-full-plan').detail, /root inputs main changed could not be read/);
+  });
+
+  describe('a head behind main', () => {
+    const behind = { ...base, containsMain: false };
+    const shared = (sharedTests, patch = {}) => fastPathEligibility({ ...behind, ...patch, sharedTests });
+    const detail = (verdict) => verdict.rules.find((r) => r.rule === 'shared-tests-pass').detail;
+
+    it('defers its shared tests until every other rule passes, without blocking its own CI', () => {
+      const verdict = fastPathEligibility(behind);
+      assert.equal(verdict.eligible, false);
+      assert.equal(needsSharedTests(verdict), true);
+      assert.equal(needsSharedTests(fastPathEligibility({ ...behind, mergeClean: false })), false);
+      assert.equal(needsSharedTests(fastPathEligibility(base)), false, 'a head containing main needs no run');
+      const draft = { state: 'waiting', pending: [], failed: [], unrun: ['MCP'] };
+      assert.equal(landingRoute({ verdict: fastPathEligibility({ ...behind, checks: draft }), checks: draft, other: clear }).route, 'own-ci');
+    });
+
+    it('merges when the tests reaching both sides pass, or none does', () => {
+      const passed = shared({ state: 'passed', count: 2, command: 'pnpm exec vitest run a.test.ts b.test.ts' });
+      assert.equal(passed.eligible, true);
+      assert.match(detail(passed), /2 test file\(s\) reaching both sides pass on the trial merge: pnpm exec vitest run a\.test\.ts b\.test\.ts/);
+      const empty = shared({ state: 'empty', count: 0, command: null });
+      assert.equal(empty.eligible, true);
+      assert.match(detail(empty), /no test reaches both its files and main's: nothing to run/);
+      assert.match(detail(shared({ state: 'passed', count: 1, command: 'node --test x.test.mjs', since: 'abcdef1234' })), /for what main changed since abcdef123/);
+    });
+
+    it('takes the train when a shared test fails or cannot run', () => {
+      const failed = shared({ state: 'failed', count: 1, command: 'node --test x.test.mjs', detail: 'exit 1' });
+      assert.deepEqual(failing(failed), ['shared-tests-pass']);
+      assert.match(detail(failed), /fail on the trial merge: node --test x\.test\.mjs \(exit 1\)/);
+      assert.deepEqual(failing(shared({ state: 'error', detail: 'no worktree' })), ['shared-tests-pass']);
+      const verdict = shared({ state: 'failed', count: 1, command: 'c', detail: 'exit 1' });
+      assert.deepEqual(landingRoute({ verdict, checks: green, other: clear }), { route: 'train', blockers: ['shared-tests-pass'] });
+    });
+
+    it('takes the train when either side changed a root input', () => {
+      assert.deepEqual(failing(shared({ state: 'empty' }, { prFiles: ['src/a.ts', 'tsconfig.app.json'] })), ['not-full-plan']);
+      const mainSide = shared({ state: 'empty' }, { mainRootInputs: ['pnpm-lock.yaml'] });
+      assert.deepEqual(failing(mainSide), ['not-full-plan']);
+      assert.match(mainSide.rules.find((r) => r.rule === 'not-full-plan').detail, /pnpm-lock\.yaml changed, which every lane reads/);
+      // Containing main, its own CI already ran on main's root inputs.
+      assert.equal(fastPathEligibility({ ...base, prFiles: ['src/a.ts', 'tsconfig.app.json'], mainRootInputs: ['pnpm-lock.yaml'] }).eligible, true);
+    });
+
+    it('takes the train when both sides changed Rust, which the import graph does not follow', () => {
+      const rust = shared({ state: 'empty' }, { prFiles: ['src-tauri/crates/a/src/lib.rs'], mainFiles: ['src-tauri/src/main.rs'] });
+      assert.deepEqual(failing(rust), ['shared-tests-pass']);
+      assert.equal(shared({ state: 'empty' }, { prFiles: ['src-tauri/crates/a/src/lib.rs'] }).eligible, true);
+    });
+  });
+
+  it('names the root inputs every lane reads', () => {
+    assert.deepEqual(
+      rootInputs(['pnpm-lock.yaml', 'package.json', 'tsconfig.base.json', 'vitest.config.ts', 'eslint.config.mjs', '.github/workflows/ci.yml', 'src-tauri/Cargo.lock', 'src/a.ts', 'scripts/b.mjs']),
+      ['.github/workflows/ci.yml', 'eslint.config.mjs', 'package.json', 'pnpm-lock.yaml', 'src-tauri/Cargo.lock', 'tsconfig.base.json', 'vitest.config.ts'],
+    );
   });
 
   it('reads the train in flight from the lock payload', () => {
@@ -287,7 +348,7 @@ describe('where pr:land sends a pull request', () => {
   it('takes the train, without a run of its own, when any other rule fails', () => {
     for (const patch of [
       { mainFiles: ['src/a.ts'] },
-      { containsMain: false },
+      { containsMain: false, mainFiles: ['src/a.ts'] },
       { mergeClean: false },
       { mergeClean: null },
       { fullPlan: { full: true, reason: 'CI impact authority changed' } },

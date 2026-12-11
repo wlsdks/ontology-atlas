@@ -37,8 +37,13 @@ export function component(number, extra = {}) {
  * - `readOnly` makes every write throw, for `--plan`.
  * - `runs(numbers)` is the workflow runs listed for a train's head; `jobs(runId)` counts a run's jobs.
  * - `runJobs(runId, attempt)` lists a run's jobs on its latest attempt; `null` reads as unreadable.
+ * - `mainHead()` is `origin/main`'s sha now; a test moves `main` by returning another.
+ * - `mainConflicts` is the set of numbers whose trial merge onto `main` conflicts.
+ * - `sharedTests(input)` answers the shared-tests run of a head behind `main`; every call is in `calls`.
  */
-export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], jobs = () => 0, runJobs = () => null } = {}) {
+const MAIN = 'main'.padEnd(40, '0');
+
+export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = () => green(), onOwnCiRead = () => {}, conflicts = new Set(), mainDrift = () => [], mainMoves = () => [], behindMain = () => false, lock = null, readOnly = false, history = [], runs = () => [], jobs = () => 0, runJobs = () => null, mainHead = () => MAIN, mainConflicts = new Set(), sharedTests = () => ({ state: 'empty', count: 0, command: null, detail: 'no test reaches both sides' }) } = {}) {
   const calls = [];
   const events = [];
   let clock = Date.parse('2026-09-26T10:00:00Z');
@@ -203,15 +208,15 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
     fetch: () => true,
     prune: () => true,
     revParse: (ref) => {
-      if (ref === 'origin/main') return 'main'.padEnd(40, '0');
+      if (ref === 'origin/main') return mainHead();
       if (ref.startsWith('origin/train/')) return `head:${ref.slice('origin/'.length)}`;
       return byHead(ref)?.headRefOid ?? null;
     },
     hasCommit: () => true,
-    mergeTreeClean: () => true,
+    mergeTreeClean: (left, right) => !mainConflicts.has(byHead(right)?.number),
     mergeBase: () => 'base'.padEnd(40, '0'),
     diffNames: (from, to) => {
-      if (to === 'origin/main' || to === 'main'.padEnd(40, '0')) {
+      if (to === 'origin/main' || to === mainHead()) {
         // The drift under the open train cut from `from`: main's own sha, or a train head.
         const open = [...trains.values()].filter((t) => pulls.get(t.number).state === 'OPEN');
         const current = open.find((t) => t.base === from) ?? [...trains.values()].at(-1);
@@ -222,7 +227,7 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
     },
     diffNameStatus: (base, sha) => (byHead(sha)?.files ?? []).map((path) => ({ status: 'M', path })),
     isContained: () => false,
-    isAncestor: (ancestor, descendant) => ancestor !== 'main'.padEnd(40, '0') || !(behindMain(descendant) || mainMoves().length > 0),
+    isAncestor: (ancestor, descendant) => ancestor !== mainHead() || !(behindMain(descendant) || mainMoves().length > 0),
     coAuthorLog: (base, sha) => `Co-authored-by: Author ${byHead(sha)?.number} <a${byHead(sha)?.number}@example.com>\nfeat: something\n`,
     trialMerge: (base, shas) => shas.map((sha) => ({ sha, state: 'pending', conflicts: conflicts.has(byHead(sha)?.number) ? ['src/shared.ts'] : [] })),
   };
@@ -246,6 +251,10 @@ export function fakeWorld({ prs = [], queued = [], ci = () => green(), ownCi = (
     liveness: () => 'unknown',
     onExit: () => () => {},
     cleanupWorktree: () => {},
+    sharedTests: (input) => {
+      calls.push(['sharedTests', input]);
+      return sharedTests(input);
+    },
   };
   return { deps, calls, events, out, pulls, locks, trains, io: { log: (l) => out.push(l), error: (l) => out.push(`ERROR ${l}`) } };
 }
