@@ -158,9 +158,9 @@ function safeDecode(pathname: string): string {
 }
 
 /**
- * Where a lost web visitor most likely meant to go, at every width: the download page and the
- * guide, in the URL's locale. The changelog joins below `sm`, where the chrome folds it. The app
- * draws none of this: it must not offer its own download.
+ * Where a lost web visitor most likely meant to go: the download page and the guide at every width,
+ * and the changelog below `sm`, in the URL's locale. The site bar names all four pages at every
+ * width. The app draws none of this: it must not offer its own download.
  */
 function WebDestinations() {
   const params = { locale: appLocaleOf(useLocale()) };

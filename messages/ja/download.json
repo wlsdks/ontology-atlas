@@ -303,5 +303,59 @@
     "legendPower": "マグネット{magnet}秒・スロー{slow}秒",
     "reduced": "端末で動きを減らす設定がオンなので、揺れや点滅なしで落ち着いて遊べます。",
     "paused": "このページの動きを止めているので、ゲームはお休みです。動きを戻すと遊べます。"
+  },
+  "tabs": {
+    "overview": "概要",
+    "download": "ダウンロード",
+    "label": "サイトのページ"
+  },
+  "heroAllFiles": "すべてのファイルとチェックサム",
+  "heroLinuxCta": "Linux x64 版を入手",
+  "files": {
+    "title": "Ontology Atlas をダウンロード",
+    "release": "{tag} · {date} 公開",
+    "releaseChanges": "{tag} の変更点: {title}",
+    "lead": "無料のオープンソースで、アカウントは不要です。お使いのコンピューターに合うファイルを選んでください。開く前に、下で各ファイルを確認できます。",
+    "overviewLink": "Atlas でできること",
+    "thisComputer": "このコンピューター",
+    "statusRelease": "正式版",
+    "statusBeta": "ベータ",
+    "macRequires": "Apple Silicon(M1 以降) · {min} 以降",
+    "windowsRequires": "x64 · {min} 以降",
+    "linuxRequires": "glibc 2.35 以降の Linux x64: Ubuntu 22.04、Debian 12、Fedora",
+    "filesCtaDmg": ".dmg をダウンロード",
+    "filesCtaExe": ".exe をダウンロード",
+    "linuxDebCta": ".deb をダウンロード",
+    "linuxDebHint": "Ubuntu、Debian 向け",
+    "linuxRpmCta": ".rpm をダウンロード",
+    "linuxRpmHint": "Fedora 向け",
+    "linuxAppImageCta": "AppImage をダウンロード",
+    "linuxAppImageHint": "その他のディストリビューション",
+    "linuxAppImageNote": "AppImage には libfuse2(Ubuntu 24.04 では libfuse2t64)が必要で、メニュー項目は追加されず、Atlas のリリースごとに更新される独自の WebKitGTK を同梱しています。",
+    "windowsUnsignedNote": "このベータ版はまだ署名されていないため、SmartScreen の警告が出ることがあります。「詳細情報」を押してから「実行」を選んでください。",
+    "notInRelease": "{tag} には {platform} 用のファイルがありません。公開されるまでは、<sample>サンプルマップを見る</sample>か、<guide>ソースコードから MCP サーバーを実行してください</guide>。",
+    "handheld": "アプリはこの端末ではなくコンピューターにインストールします。ここでは<sample>サンプルマップを見られます</sample>。下のファイルはコンピューター用です。",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーできませんでした。コマンドを選択して手動でコピーしてください。",
+    "check": {
+      "title": "ダウンロードしたファイルを確認する",
+      "lead": "どちらの確認も任意です。チェックサムは、ファイルが変更されずに届いたことを示します。ビルド記録は、GitHub がこのリポジトリのリリースワークフローでファイルを作ったことを示します。",
+      "columns": {
+        "file": "ファイル",
+        "size": "サイズ",
+        "record": "ビルド記録"
+      },
+      "recordYes": "あり",
+      "recordNone": "なし",
+      "recordUnknown": "不明",
+      "checksumStep": "1. {shell}で実行し、結果を上にあるファイルの SHA-256 と比べてください。",
+      "shell": {
+        "mac": "ターミナル",
+        "linux": "ターミナル"
+      },
+      "recordStep": "2. GitHub CLI がインストールされていれば、これを実行してください。ファイルを作ったワークフローの実行とコミットを表示し、ビルド後に変更されたファイルなら失敗します。",
+      "recordMissing": "{tag} はファイルごとのビルド記録が始まる前に公開されたため、確認できるのはチェックサムだけです。"
+    }
   }
 }

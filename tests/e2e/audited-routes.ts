@@ -32,6 +32,7 @@ export const AUDITED_ROUTES = [
   "/ko/today/",
   "/ko/deliverables/",
   "/ko/automations/",
+  "/ko/overview/",
   "/ko/download/",
   "/ko/sample/",
   "/ko/guide/",
@@ -44,11 +45,11 @@ export const AUDITED_ROUTES = [
 ] as const;
 
 /**
- * The pages only the website serves. The app's route tree has neither (`docs/ARCHITECTURE.md`), so the
+ * The pages only the website serves. The app's route tree has none of them (`docs/ARCHITECTURE.md`), so the
  * app answers both with its not-found screen, which `/ko/this-route-does-not-exist/` already measures;
  * the specs that measure the app's screens leave them out.
  */
-export const WEBSITE_ONLY_ROUTES: readonly string[] = ["/ko/download/", "/ko/sample/"];
+export const WEBSITE_ONLY_ROUTES: readonly string[] = ["/ko/overview/", "/ko/download/", "/ko/sample/"];
 
 /** `AUDITED_ROUTES` as the app opens them: every one but the website's own pages. */
 export const APP_AUDITED_ROUTES = AUDITED_ROUTES.filter((route) => !WEBSITE_ONLY_ROUTES.includes(route));

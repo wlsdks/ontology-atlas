@@ -34,7 +34,7 @@ test.describe("website page crossing", () => {
   test("download, sample map and guide each load their own document without a missing message", async ({ page }) => {
     const problems = watchConsole(page);
 
-    await page.goto("/ko/download/");
+    await page.goto("/ko/overview/");
     await expect(page.getByTestId("gateway-hero").locator("h1")).toBeVisible();
     await markDocument(page);
 
@@ -53,7 +53,7 @@ test.describe("website page crossing", () => {
     await expect(page).toHaveURL(/\/ko\/sample\/?$/);
     await expect(page.getByTestId("ontology-map-canvas")).toBeVisible({ timeout: 20_000 });
     await page.goBack();
-    await expect(page).toHaveURL(/\/ko\/download\/?$/);
+    await expect(page).toHaveURL(/\/ko\/overview\/?$/);
     await expect(page.getByTestId("gateway-hero").locator("h1")).toBeVisible();
 
     expect(problems).toEqual([]);

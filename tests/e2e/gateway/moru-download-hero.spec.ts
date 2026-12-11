@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 /** Moru on the website's download hero, its one playable home. */
 test('paints the still companion on the download hero before any interaction', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/en/download/?guides=off', { waitUntil: 'networkidle' });
+  await page.goto('/en/overview/?guides=off', { waitUntil: 'networkidle' });
   const stage = page.locator('[data-moru-playground]');
   await stage.locator('img').first().evaluate(image => (image as HTMLImageElement).decode());
   const clip = await stage.boundingBox();
@@ -20,7 +20,7 @@ test('paints the still companion on the download hero before any interaction', a
 });
 
 test('hover lets an airborne hop land before holding the character', async ({ page }) => {
-  await page.goto('/en/download/?guides=off');
+  await page.goto('/en/overview/?guides=off');
   const pet = page.getByRole('button', { name: 'Pet Moru' });
   await pet.scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
@@ -47,7 +47,7 @@ test('hover lets an airborne hop land before holding the character', async ({ pa
 test('petting has no pressed backdrop and returns to ambient play after a finite response', async ({ page }) => {
   // One full pass now covers eighteen finite responses, including longer encounters.
   test.setTimeout(120_000);
-  await page.goto('/en/download/?guides=off');
+  await page.goto('/en/overview/?guides=off');
   const pet = page.locator('[data-moru-companion]');
   await expect(page.locator('[data-moru-playground]')).toHaveAttribute('data-moru-context', 'welcome');
   await pet.hover();
@@ -88,7 +88,7 @@ test('petting has no pressed backdrop and returns to ambient play after a finite
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`the download hero's source link takes its own press beside Moru at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/en/download/?guides=off');
+    await page.goto('/en/overview/?guides=off');
     const link = page.getByTestId('gateway-hero-source');
     await expect(link).toHaveAttribute('href', 'https://github.com/wlsdks/ontology-atlas');
     await expect(page.getByRole('button', { name: 'Pet Moru' })).toBeVisible();
@@ -113,7 +113,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 }
 
 test('keyboard petting and its context menu preserve focus and an explicit pause', async ({ page }) => {
-  await page.goto('/en/download/?guides=off');
+  await page.goto('/en/overview/?guides=off');
   const pet = page.getByRole('button', { name: 'Pet Moru' });
   await pet.scrollIntoViewIfNeeded();
   await pet.focus();
@@ -136,7 +136,7 @@ test('keyboard petting and its context menu preserve focus and an explicit pause
 
 test('reduced motion offers still feedback without starting any animation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/en/download/?guides=off');
+  await page.goto('/en/overview/?guides=off');
   const pet = page.getByRole('button', { name: 'Pet Moru' });
   await pet.scrollIntoViewIfNeeded();
   await pet.click();

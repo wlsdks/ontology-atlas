@@ -4,7 +4,7 @@ import { routing } from '@/i18n/routing';
 import { SITE_URL } from '@/shared/config';
 import { CHANGELOG_CONTENT_LOCALES, GUIDE_ENTRY_PAGE, GUIDE_PAGES } from '@/views/gateway-doc';
 
-import { sitemapEntries } from '../../../../scripts/web/site/sitemap';
+import { sitemapEntries, sitemapXml } from '../../../../scripts/web/site/sitemap';
 
 const FOUR = vi.hoisted(() => ({ active: false }));
 
@@ -40,6 +40,7 @@ vi.mock('@/i18n/locales', async (importOriginal) => {
 });
 
 const PUBLIC_STATIC_PATHS = [
+  'overview',
   'download',
   'sample',
   'guide',
@@ -69,6 +70,14 @@ describe('public sitemap', () => {
       expect(actual).not.toContain(`${SITE_URL}/${locale}/ontology/studio/`);
       expect(actual).not.toContain(`${SITE_URL}/${locale}/ontology/edit/`);
     }
+  });
+
+  it('gives the overview, the canonical home, priority 1 and leaves every other page at the default', () => {
+    const entries = sitemapEntries();
+    const ranked = entries.filter((entry) => entry.priority !== undefined);
+    expect(ranked.map((entry) => entry.url).sort()).toEqual(routing.locales.map((locale) => `${SITE_URL}/${locale}/overview/`).sort());
+    expect(new Set(ranked.map((entry) => entry.priority))).toEqual(new Set([1]));
+    expect(sitemapXml(ranked.slice(0, 1))).toContain('<priority>1.0</priority>');
   });
 
   it('lists the sample map and no address that is a screen of the installed app', () => {

@@ -15,6 +15,7 @@ export function ClosingSection({
   primaryAsset,
   windowsInstaller,
   windowsPrimary,
+  linuxPrimary,
   fileWins,
   handheld,
 }: {
@@ -23,6 +24,7 @@ export function ClosingSection({
   primaryAsset: MacosReleaseAsset | null;
   windowsInstaller: WindowsReleaseAsset | null;
   windowsPrimary: boolean;
+  linuxPrimary: boolean;
   fileWins: boolean;
   handheld: boolean;
 }) {
@@ -49,6 +51,7 @@ export function ClosingSection({
               primaryAsset={primaryAsset}
               windowsInstaller={windowsInstaller}
               windowsPrimary={windowsPrimary}
+              linuxPrimary={linuxPrimary}
             />
             <TrustLine
               testId="gateway-closing-trust"

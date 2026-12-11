@@ -49,6 +49,7 @@ const ROUTES = [
   "/en/ontology/",
   "/en/architecture/?view=overview&guides=off",
   MAP_DOCUMENTS_ROUTE,
+  "/en/overview/",
   "/en/download/",
 ];
 
