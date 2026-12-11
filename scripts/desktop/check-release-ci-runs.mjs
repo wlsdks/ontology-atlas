@@ -24,7 +24,8 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
   Object.freeze({
     file: "windows-beta-check.yml",
     label: "Windows x64 Beta Check",
-    events: new Set(["push", "schedule", "workflow_dispatch"]),
+    // A push tests only the crates its change selects; nightly and manual runs select every crate.
+    events: new Set(["schedule", "workflow_dispatch"]),
   }),
 ]);
 

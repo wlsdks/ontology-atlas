@@ -310,6 +310,8 @@ export function rustTextOf(root) {
 }
 
 /** The packages a changed file selects: `{ every: reason }`, `{ crates: [...] }`, or `{ crates: [] }`. */
+const BOUNDARY_PACKAGE = 'confined-files';
+
 export function cratesOfPath(file, graph) {
   if (EVERY_CRATE.some((pattern) => pattern.test(file))) return { every: `${file} changed` };
   if (file.startsWith('src-tauri/')) {
@@ -318,6 +320,10 @@ export function cratesOfPath(file, graph) {
       .sort((a, b) => b.dir.length - a.dir.length)[0];
     if (!owner || (owner.name === APP_PACKAGE && file.startsWith('src-tauri/crates/'))) {
       return { every: `${file} is in no workspace crate` };
+    }
+    // The boundary test holds every crate's manifest and clippy ban list against its family.
+    if (/^src-tauri\/crates\/[^/]+\/(?:Cargo|clippy)\.toml$/.test(file)) {
+      return { crates: [...new Set([owner.name, BOUNDARY_PACKAGE])] };
     }
     return { crates: [owner.name] };
   }

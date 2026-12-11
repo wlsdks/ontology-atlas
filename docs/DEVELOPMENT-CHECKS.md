@@ -74,8 +74,8 @@ builds and smokes its own installer.
 A release does not rerun the code's tests. Its `require-green-ci` job
 (`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
 `Checks` run and a full-set run (nightly, or a dispatch with no `compare_to`,
-`scripts/desktop-release/check-release-full-checks.mjs`) and `Windows x64 Beta Check` run (push, nightly
-or manual) on the tag's commit to be green, waits up to 35 minutes for one still
+`scripts/desktop-release/check-release-full-checks.mjs`) and `Windows x64 Beta Check` run (nightly or
+manual, which select every crate) on the tag's commit to be green, waits up to 35 minutes for one still
 going, and prints the next step: a rerun of a red run's failed jobs, or a
 manual Beta Check run where none exists. The release still builds, signs,
 notarizes, scans, installs and verifies what it ships, and checks the shipped
