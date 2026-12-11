@@ -21,7 +21,7 @@
   "failedTitle": "アップデートに失敗しました",
   "failedBody": "しばらくしてからもう一度お試しください。",
   "failedBodyLinuxPackage": "新しい{format}ファイルをダウンロードまたは確認できなかったため、何も保存していません。もう一度試すか、ダウンロードページから{version}を入手してください。",
-  "failedBodyAppImage": "{path}のAppImageファイルを置き換えられませんでした。~/Applicationsなど書き込めるフォルダにファイルを移してもう一度試すか、ダウンロードページから{version}を入手してください。",
+  "failedBodyAppImage": "{path}のAppImageファイルを置き換えられませんでした。~/Applicationsなど書き込めるフォルダにファイルを移し、そこから開いてもう一度試すか、ダウンロードページから{version}を入手してください。",
   "retry": "再試行",
   "close": "閉じる",
   "dismiss": "後で",

@@ -116,17 +116,21 @@ export function isLinuxPlatform(platformOrUserAgent: string): boolean {
   return gitHostPlatformFrom(platformOrUserAgent) === 'linux';
 }
 
-/** Rust's answer, read defensively: anything it does not recognise replaces itself in place. */
-export function installTargetFrom(value: unknown): InstallTarget {
-  if (!value || typeof value !== 'object') return IN_PLACE_TARGET;
+/**
+ * Rust's answer, or `null` for one it does not recognise. A Linux build must never fall back to the
+ * in-place install, which on a deb or rpm would ask for root.
+ */
+export function installTargetFrom(value: unknown): InstallTarget | null {
+  if (!value || typeof value !== 'object') return null;
   const answer = value as Record<string, unknown>;
+  if (answer.kind === 'inPlace') return IN_PLACE_TARGET;
   if (answer.kind === 'package' && (answer.format === 'deb' || answer.format === 'rpm')) {
     return { kind: 'package', format: answer.format };
   }
   if (answer.kind === 'appImage' && typeof answer.path === 'string' && typeof answer.writable === 'boolean') {
     return { kind: 'appImage', path: answer.path, writable: answer.writable };
   }
-  return IN_PLACE_TARGET;
+  return null;
 }
 
 export function packageFormatOf(target: InstallTarget): PackageFormat | undefined {
@@ -143,20 +147,20 @@ const UNWRITABLE_FILE = /permission denied|read-only file system|os error (?:13|
 
 /**
  * The failed phase an install moves to. A package names its format; an AppImage that could not be
- * replaced, known before the download or told by the updater's error, names its own path. The
- * running version keeps working either way: nothing was installed.
+ * replaced, known before the download or told by the updater's error, names its own path. An
+ * unknown target names nothing. The running version keeps working either way: nothing was installed.
  */
 export function phaseAfterFailedInstall({
   target,
   version,
   message,
 }: {
-  target: InstallTarget;
+  target: InstallTarget | null;
   version: string | null;
   message: string;
 }): UpdatePhase {
   const failed = { kind: 'failed', operation: 'install', message } as const;
-  if (version === null) return failed;
+  if (version === null || target === null) return failed;
   if (target.kind === 'package') return { ...failed, recovery: { kind: 'package', format: target.format, version } };
   if (target.kind === 'appImage' && (!target.writable || UNWRITABLE_FILE.test(message))) {
     return { ...failed, recovery: { kind: 'appImage', path: target.path, version } };
@@ -172,7 +176,9 @@ export interface SavedPackage {
   readonly command: string;
 }
 
-export function phaseAfterSavedPackage(saved: SavedPackage): UpdatePhase {
+export type PackageReadyPhase = Extract<UpdatePhase, { kind: 'packageReady' }>;
+
+export function phaseAfterSavedPackage(saved: SavedPackage): PackageReadyPhase {
   return {
     kind: 'packageReady',
     version: releaseVersion(saved.version),
@@ -251,6 +257,8 @@ export interface CheckResultInput {
   readonly manual: boolean;
   readonly phase: UpdatePhase;
   readonly readyVersion: string | null;
+  /** The package saved in this session, which the person installs themselves. */
+  readonly savedPackage?: PackageReadyPhase | null;
   readonly dismissedVersion: string | null;
   readonly dismissedAt: number | null;
   readonly now: number;
@@ -258,14 +266,15 @@ export interface CheckResultInput {
 
 /**
  * The phase a finished check moves to, or `null` to leave the screen alone. A version already
- * installed in this session is never offered for download again: asked for, it shows the
- * restart; unasked, it stays silent.
+ * installed or saved as a package in this session is never offered for download again: asked
+ * for, it shows the restart or the install command; unasked, it stays silent.
  */
 export function phaseAfterCheck({
   found,
   manual,
   phase,
   readyVersion,
+  savedPackage = null,
   dismissedVersion,
   dismissedAt,
   now,
@@ -277,6 +286,7 @@ export function phaseAfterCheck({
   if (!manual && !canAutomaticResultReplace(phase) && !newerOnScreen) return null;
   if (!found) return manual ? { kind: 'current' } : null;
   if (found.version === readyVersion) return manual ? { kind: 'ready', version: found.version } : null;
+  if (found.version === savedPackage?.version) return manual ? savedPackage : null;
   if (!manual && !shouldSurfaceVersion(found.version, dismissedVersion, dismissedAt, now)) return null;
   if (found.requiredSystemVersion) {
     return { kind: 'unsupported', version: found.version, requiredSystemVersion: found.requiredSystemVersion };

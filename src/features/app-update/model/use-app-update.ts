@@ -21,6 +21,7 @@ import {
   shouldCheckForUpdate,
   type InstallTarget,
   type PackageFormat,
+  type PackageReadyPhase,
   type SavedPackage,
   type UpdatePhase,
 } from './update-state';
@@ -49,6 +50,8 @@ export interface UpdateSessionState {
   readonly noticeHidden: boolean;
   readonly pendingVersion: string | null;
   readonly readyVersion: string | null;
+  /** A package saved this session: a later check stays silent about its version. */
+  readonly savedPackage: PackageReadyPhase | null;
   readonly lastCheckedAt: number | null;
   readonly dismissedVersion: string | null;
   readonly dismissedAt: number | null;
@@ -59,6 +62,7 @@ const SERVER_STATE: UpdateSessionState = {
   noticeHidden: false,
   pendingVersion: null,
   readyVersion: null,
+  savedPackage: null,
   lastCheckedAt: null,
   dismissedVersion: null,
   dismissedAt: null,
@@ -128,17 +132,23 @@ async function readRequiredSystemVersion(release: Record<string, unknown>): Prom
   return invoke ? invoke<string | null>('update_required_system_version', { release }) : null;
 }
 
-let installTarget: Promise<InstallTarget> | null = null;
+/** A Linux build's format, which never changes while it runs; an AppImage's folder can. */
+let buildTarget: InstallTarget | null = null;
 
-/** Asked of Rust once per process, and only on Linux: the build's format never changes while it runs. */
-function readInstallTarget(): Promise<InstallTarget> {
-  if (!installTarget) {
-    const invoke = isLinuxPlatform(readPlatform()) ? nativeInvoke() : null;
-    installTarget = invoke
-      ? invoke<unknown>('update_install_target').then(installTargetFrom, () => IN_PLACE_TARGET)
-      : Promise.resolve(IN_PLACE_TARGET);
-  }
-  return installTarget;
+/** Only a Linux build asks Rust. An answer that fails or is not understood throws, never installs in place. */
+async function readInstallTarget(): Promise<InstallTarget> {
+  if (!isLinuxPlatform(readPlatform())) return IN_PLACE_TARGET;
+  const invoke = nativeInvoke();
+  if (!invoke) throw new Error('update-target-unreadable');
+  const target = installTargetFrom(await invoke<unknown>('update_install_target'));
+  if (!target) throw new Error('update-target-unreadable');
+  buildTarget = target;
+  return target;
+}
+
+/** For a check, which needs only the format. */
+async function readBuildTarget(): Promise<InstallTarget> {
+  return buildTarget ?? readInstallTarget();
 }
 
 async function requestCheck(manual: boolean): Promise<void> {
@@ -147,7 +157,7 @@ async function requestCheck(manual: boolean): Promise<void> {
     const update = await fetchUpdate();
     const version = update ? releaseVersion(update.version) : null;
     const requiredSystemVersion = update ? await readRequiredSystemVersion(update.rawJson) : null;
-    const packageFormat = update ? packageFormatOf(await readInstallTarget()) : undefined;
+    const packageFormat = update ? packageFormatOf(await readBuildTarget()) : undefined;
     const now = Date.now();
     consecutiveFailures = 0;
     writeStored(LAST_CHECK_KEY, String(now));
@@ -157,6 +167,7 @@ async function requestCheck(manual: boolean): Promise<void> {
       manual,
       phase: state.phase,
       readyVersion: state.readyVersion,
+      savedPackage: state.savedPackage,
       dismissedVersion: state.dismissedVersion,
       dismissedAt: state.dismissedAt,
       now,
@@ -243,7 +254,12 @@ async function downloadPackage(version: string, format: PackageFormat): Promise<
     patchSession({ phase: { kind: 'downloading', version, received, total, packageFormat: format } });
   patchSession({ phase: { kind: 'downloading', version, received: 0, total: null, packageFormat: format } });
   const saved = await invoke<SavedPackage | null>('update_download_package', { progress });
-  patchSession({ noticeHidden: false, phase: saved ? phaseAfterSavedPackage(saved) : { kind: 'idle' } });
+  if (!saved) {
+    patchSession({ noticeHidden: false, phase: { kind: 'idle' } });
+    return;
+  }
+  const ready = phaseAfterSavedPackage(saved);
+  patchSession({ noticeHidden: false, savedPackage: ready, phase: ready });
 }
 
 async function install(): Promise<void> {
@@ -251,7 +267,7 @@ async function install(): Promise<void> {
   if (installing) return;
   installing = true;
   patchSession({ noticeHidden: false });
-  let target: InstallTarget = IN_PLACE_TARGET;
+  let target: InstallTarget | null = null;
   let version: string | null = null;
   try {
     target = await readInstallTarget();
@@ -272,6 +288,11 @@ async function install(): Promise<void> {
     patchSession({ pendingVersion: version });
     if (version === readSession().readyVersion) {
       patchSession({ phase: { kind: 'ready', version } });
+      return;
+    }
+    const { savedPackage } = readSession();
+    if (version === savedPackage?.version) {
+      patchSession({ phase: savedPackage });
       return;
     }
     if (target.kind === 'package') {

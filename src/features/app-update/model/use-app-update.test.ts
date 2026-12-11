@@ -650,4 +650,74 @@ describe('a Linux build', () => {
     expect(calls).not.toContain('update_download_package');
     expect(result.current.phase).toEqual({ kind: 'ready', version: '2.11.0' });
   });
+
+  it('installs nothing in place when Rust cannot say what kind of build this is', async () => {
+    platform = 'Linux x86_64';
+    nativeCommand = async (command) => {
+      if (command === 'update_install_target') throw new Error('bridge closed');
+      return null;
+    };
+    const downloadAndInstall = vi.fn();
+    check.mockResolvedValue(found('2.11.0', downloadAndInstall));
+    const { result } = mount();
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(downloadAndInstall, 'a deb or rpm would install as root').not.toHaveBeenCalled();
+    expect(result.current.phase).toMatchObject({ kind: 'failed', operation: 'install' });
+  });
+
+  it('installs nothing in place for an answer it does not understand', async () => {
+    linux({ kind: 'snap' });
+    const downloadAndInstall = vi.fn();
+    check.mockResolvedValue(found('2.11.0', downloadAndInstall));
+    const { result } = mount();
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(downloadAndInstall).not.toHaveBeenCalled();
+    expect(result.current.phase).toMatchObject({ kind: 'failed', operation: 'install' });
+  });
+
+  it('keeps a saved package quiet on the next automatic check, and a press shows its command', async () => {
+    const calls = linux({ kind: 'package', format: 'deb' });
+    check.mockResolvedValue(found('2.11.0+0123456789ab'));
+    const { result } = mount();
+    await act(async () => {
+      await result.current.install();
+    });
+    act(() => result.current.dismiss());
+    expect(result.current.phase).toEqual({ kind: 'idle' });
+    await advance(FIRST_CHECK_MS + HOUR_MS + TICK_MS);
+    expect(check.mock.calls.length, 'the automatic check ran').toBeGreaterThan(1);
+    expect(result.current.phase, 'an hour later the saved version is not offered again').toEqual({ kind: 'idle' });
+    await act(async () => {
+      await result.current.check(true);
+    });
+    expect(result.current.phase).toMatchObject({ kind: 'packageReady', version: '2.11.0', command: SAVED.command });
+    expect(calls.filter((command) => command === 'update_download_package')).toHaveLength(1);
+  });
+
+  it('asks again whether an AppImage folder is writable at each install', async () => {
+    let writable = false;
+    const calls: string[] = [];
+    platform = 'Linux x86_64';
+    nativeCommand = async (command) => {
+      calls.push(command);
+      return command === 'update_install_target' ? { kind: 'appImage', path: '/home/a/Atlas.AppImage', writable } : null;
+    };
+    const downloadAndInstall = vi.fn().mockResolvedValue(undefined);
+    check.mockResolvedValue(found('2.11.0', downloadAndInstall));
+    const { result } = mount();
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(result.current.phase).toMatchObject({ kind: 'failed', recovery: { kind: 'appImage' } });
+    writable = true;
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(downloadAndInstall).toHaveBeenCalledTimes(1);
+    expect(result.current.phase).toEqual({ kind: 'ready', version: '2.11.0' });
+  });
 });

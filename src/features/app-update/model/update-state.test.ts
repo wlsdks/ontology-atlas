@@ -288,9 +288,9 @@ describe('installTargetFrom', () => {
     expect(installTargetFrom({ kind: 'inPlace' })).toEqual({ kind: 'inPlace' });
   });
 
-  it('replaces in place for anything it does not recognise', () => {
-    for (const answer of [null, undefined, 'deb', { kind: 'package', format: 'snap' }, { kind: 'appImage', path: 1 }]) {
-      expect(installTargetFrom(answer)).toEqual({ kind: 'inPlace' });
+  it('gives no target for anything it does not recognise, so nothing installs in place by default', () => {
+    for (const answer of [null, undefined, 'deb', {}, { kind: 'package', format: 'snap' }, { kind: 'appImage', path: 1 }]) {
+      expect(installTargetFrom(answer)).toBeNull();
     }
   });
 });
@@ -308,6 +308,34 @@ describe('phaseAfterCheck for a package build', () => {
         now: 0,
       }),
     ).toEqual({ kind: 'available', version: '2.11.0', notes: 'Notes.', packageFormat: 'deb' });
+  });
+
+  const savedPackage = {
+    kind: 'packageReady',
+    version: '2.11.0',
+    format: 'deb',
+    path: '/d/x.deb',
+    command: "sudo apt install '/d/x.deb'",
+  } as const;
+  const sameVersion = {
+    found: { version: '2.11.0', notes: null, packageFormat: 'deb' },
+    phase: { kind: 'idle' },
+    readyVersion: null,
+    savedPackage,
+    dismissedVersion: null,
+    dismissedAt: null,
+    now: 0,
+  } as const;
+
+  it('stays silent about a version already saved, and a press shows its command again', () => {
+    expect(phaseAfterCheck({ ...sameVersion, manual: false })).toBeNull();
+    expect(phaseAfterCheck({ ...sameVersion, manual: true })).toEqual(savedPackage);
+  });
+
+  it('offers a newer version than the one saved', () => {
+    expect(
+      phaseAfterCheck({ ...sameVersion, found: { ...sameVersion.found, version: '2.12.0' }, manual: false }),
+    ).toMatchObject({ kind: 'available', version: '2.12.0', packageFormat: 'deb' });
   });
 });
 
@@ -344,6 +372,7 @@ describe('phaseAfterFailedInstall', () => {
     expect(phaseAfterFailedInstall({ target: appImage, version: '2.11.0', message: 'error sending request' })).not.toHaveProperty('recovery');
     expect(phaseAfterFailedInstall({ target: { kind: 'inPlace' }, version: '2.11.0', message: 'Permission denied' })).not.toHaveProperty('recovery');
     expect(phaseAfterFailedInstall({ target: { kind: 'package', format: 'deb' }, version: null, message: 'x' })).not.toHaveProperty('recovery');
+    expect(phaseAfterFailedInstall({ target: null, version: '2.11.0', message: 'update-target-unreadable' })).not.toHaveProperty('recovery');
   });
 });
 

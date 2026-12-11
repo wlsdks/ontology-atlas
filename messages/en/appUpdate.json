@@ -21,7 +21,7 @@
   "failedTitle": "The update could not be installed",
   "failedBody": "Please try again in a moment.",
   "failedBodyLinuxPackage": "Atlas could not download or check the new {format} file, so nothing was saved. Try again, or download {version} from the download page.",
-  "failedBodyAppImage": "Atlas could not replace its AppImage file at {path}. Move the file to a folder you can write to, such as ~/Applications, and try again, or download {version} from the download page.",
+  "failedBodyAppImage": "Atlas could not replace its AppImage file at {path}. Move the file to a folder you can write to, such as ~/Applications, open it from there and try again, or download {version} from the download page.",
   "retry": "Try again",
   "close": "Close",
   "dismiss": "Not now",

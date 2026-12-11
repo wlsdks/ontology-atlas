@@ -21,7 +21,7 @@
   "failedTitle": "无法安装更新",
   "failedBody": "请稍后再试。",
   "failedBodyLinuxPackage": "Atlas 无法下载或检查新的 {format} 文件，因此没有保存任何内容。请重试，或从下载页面获取 {version}。",
-  "failedBodyAppImage": "Atlas 无法替换位于 {path} 的 AppImage 文件。请把文件移到你可以写入的文件夹（例如 ~/Applications）后重试，或从下载页面获取 {version}。",
+  "failedBodyAppImage": "Atlas 无法替换位于 {path} 的 AppImage 文件。请把文件移到你可以写入的文件夹（例如 ~/Applications），从那里打开后重试，或从下载页面获取 {version}。",
   "retry": "重试",
   "close": "关闭",
   "dismiss": "暂不",
