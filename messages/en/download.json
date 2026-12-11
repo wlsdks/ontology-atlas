@@ -18,7 +18,7 @@
   "demoExpand": "Watch full screen",
   "heroTitleLine1": "A Markdown map of your codebase,",
   "heroTitleLine2": "kept by you and your coding agents.",
-  "heroLead": "Each concept is one Markdown file in your repository: what a part of the code does, why, and what it depends on. The app draws those files as a map on your computer, and Claude Code or Codex reads the same folder over MCP. Atlas has no account and no server.",
+  "heroLead": "Each concept is one Markdown file in your repository: what a part of the code does, why, and what it depends on. The app draws those files as a map on your computer, and Claude Code or Codex reads the same folder over MCP. Atlas has no account and no backend of its own.",
   "loop": {
     "label": "How the map stays current",
     "read": {
