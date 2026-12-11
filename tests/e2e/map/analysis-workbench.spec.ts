@@ -1,14 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import en from '../../../messages/en.json' with { type: 'json' };
 import { FIT_LOCALES } from '../locales';
-import { atlasSampleFiles, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
+import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { openMapOnApp, READY_AGENT } from './open-map-on-app';
 import { storefrontSampleFiles } from './storefront-sample-files';
 import { waitForMapSettled } from '../settle';
 
 async function openOnApp(page: Page, address: string) {
-  const sample = address.includes('/architecture/') ? atlasSampleFiles() : storefrontSampleFiles();
-  await installDesktopRailRuntime(page, sample, READY_AGENT, { replaceFixture: true });
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
   await openMapOnApp(page, address);
 }
 
@@ -86,15 +84,6 @@ for (const width of [1040, 2560]) {
 }
 }
 
-test('Architecture exposes version history without requiring an agent process', async ({ page }) => {
-  await page.setViewportSize({ width: 1040, height: 720 });
-  await openOnApp(page, '/en/architecture/?view=architecture&guides=off');
-  await page.getByTestId('architecture-review-open').click();
-  await expect(page.getByTestId('analysis-workbench')).toBeVisible();
-  await expect(page.getByRole('tab', { name: en.analysisWorkbench.history })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('architecture-inspector')).toBeHidden();
-});
-
 test.describe('keyboard review at the app minimum window', () => {
   test.use({ viewport: { width: 1040, height: 720 } });
   test('an opening review answers Escape before its focus handoff finishes', async ({ page }) => {
@@ -111,30 +100,28 @@ test.describe('keyboard review at the app minimum window', () => {
       await expect(opener).toBeFocused();
     }
   });
-  for (const route of ['topology', 'architecture']) {
-    test(`${route}: review takes visible focus and restores its opener`, async ({ page }) => {
-      await openOnApp(page, `/en/${route}/?${route === 'architecture' ? 'view=architecture&' : ''}e2e=1&guides=off&index=collapsed`);
-      const opener = page.getByTestId(route === 'topology' ? 'topology-vault-agent-toggle' : 'architecture-review-open');
-      await expect(opener).toBeVisible();
-      await opener.focus();
-      await expect(opener).toBeFocused();
-      await page.keyboard.press('Enter');
-      const panel = page.getByTestId('analysis-workbench');
-      await expect(page.getByTestId('analysis-workbench-close')).toBeFocused();
-      for (let i = 0; i < 5; i++) {
-        await page.keyboard.press('Tab');
-        expect(await page.evaluate(() => {
-          const focused = document.activeElement;
-          if (!(focused instanceof HTMLElement) || focused === document.body) return true;
-          const rect = focused.getBoundingClientRect();
-          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-          return !!hit && focused.contains(hit) && !focused.closest('[inert]');
-        })).toBe(true);
-      }
-      await page.getByTestId('analysis-workbench-close').focus();
-      await page.keyboard.press('Escape');
-      await expect(panel).toBeHidden();
-      await expect(opener).toBeFocused();
-    });
-  }
+  test('review takes visible focus and restores its opener', async ({ page }) => {
+    await openOnApp(page, '/en/topology/?e2e=1&guides=off&index=collapsed');
+    const opener = page.getByTestId('topology-vault-agent-toggle');
+    await expect(opener).toBeVisible();
+    await opener.focus();
+    await expect(opener).toBeFocused();
+    await page.keyboard.press('Enter');
+    const panel = page.getByTestId('analysis-workbench');
+    await expect(page.getByTestId('analysis-workbench-close')).toBeFocused();
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => {
+        const focused = document.activeElement;
+        if (!(focused instanceof HTMLElement) || focused === document.body) return true;
+        const rect = focused.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return !!hit && focused.contains(hit) && !focused.closest('[inert]');
+      })).toBe(true);
+    }
+    await page.getByTestId('analysis-workbench-close').focus();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
 });

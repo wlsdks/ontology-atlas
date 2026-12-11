@@ -26,7 +26,6 @@ import {
 } from '@/widgets/harness-scopes';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
-import { ArchitecturePage } from './ArchitecturePage';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
 import { HarnessImproveView } from './improve/HarnessImproveView';
@@ -99,15 +98,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const scopes = scopesRead.state.status === 'ready' ? scopesRead.state.scopes : null;
   const askAgent = useHarnessFixDraft(localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null);
   const [whereRequest, setWhereRequest] = useState<WhereSettingsRequest | null>(null);
-  const draftSource = useMemo(() => {
-    if (reportState.status !== 'ready' || reportState.report.topLevelFolders.length === 0) return null;
-    const name = reportState.sourceRoot.split(/[\\/]+/).filter(Boolean).pop();
-    return name ? { name, folders: reportState.report.topLevelFolders } : null;
-  }, [reportState]);
   /*
-   * Improve exists only for a connected repository in the app (decision 8e69bcb5 keeps one harness
-   * tab beside the blueprint before that). The last known answer is held while a re-read resolves the
-   * binding again; a render-time update, so no effect cascades.
+   * Improve exists only for a connected repository in the app (decision 8e69bcb5); before that,
+   * Setup is the only tab. The last known answer is held while a re-read resolves the binding again;
+   * a render-time update, so no effect cascades.
    */
   const readRoot = harnessImproveAvailable() ? connectedRoot(reportState) : null;
   const [improveRoot, setImproveRoot] = useState<string | null>(null);
@@ -123,8 +117,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const showFirstNotice =
     improveState !== null &&
     improveState.status.checkedAtMs === null &&
-    improveState.status.kind !== 'unsupported' &&
-    view !== 'architecture';
+    improveState.status.kind !== 'unsupported';
   const noticeReported = useRef<string | null>(null);
   const noticeActions = improve.actions;
   const reportNotice = useMemo(
@@ -199,105 +192,95 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         }
       />
 
-      {view === 'architecture' ? (
-        <ArchitecturePage
-          embedded
-          search={search}
-          draftSource={draftSource}
-          harnessPanelId="harness-tabpanel-architecture"
-          harnessPanelLabelledBy="harness-tab-architecture"
-        />
-      ) : (
-        /*
-          * The panel is the `main` landmark (the skip link and sweeps wait on it). `role="tabpanel"`
-          * overrides the implicit landmark role, so the landmark is outside and the tabpanel inside.
-          */
-        <main
-          id="main"
-          className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
-        >
-        <div
-          role="tabpanel"
-          id={`harness-tabpanel-${view}`}
-          aria-labelledby={`harness-tab-${view}`}
-          tabIndex={-1}
-          ref={tabpanelRef}
-          /* Tab-bar reserve plus breath, the calc `globals.css` uses for the download band below `lg`. */
-          /* The header row ends in a rule, not padding, so the body brings its own top inset. */
-          className={cn('min-h-0 flex-1 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)] max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
-            view === 'overview' ? HARNESS_SETUP_GUTTER_X : HARNESS_GUTTER_X,
-            overviewFills ? 'flex flex-col overflow-hidden pt-6' : 'overflow-y-auto pt-4',
-            (staged || overviewLoading) && 'flex flex-col')}
-        >
-          <div className={cn('w-full', (overviewFills || staged || overviewLoading) && 'flex min-h-0 flex-1 flex-col')}>
-            {showFirstNotice ? (
-              <div className="mb-4 flex-none">
-                <ImproveFirstCheckNotice onRendered={reportNotice} />
-              </div>
-            ) : null}
-            {view === 'improve' && improveRoot !== null ? (
-              <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} />
-            ) : reportState.status === 'ready' ? (
-              <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
-                <HarnessSetupView
-                  key={reloadNonce}
-                  report={reportState.report}
-                  sourceRoot={reportState.sourceRoot}
-                  scopes={scopes}
-                  scopesReading={scopesRead.state.status === 'reading'}
-                  onExplainScope={(tool, row) => setWhereRequest({ tool, kind: 'hooks', row })}
-                  onAskAgent={askAgent}
-                />
-              </div>
-            ) : reportState.status === 'loading' ? (
-              /*
-                Entrance only: the ternary unmounts the branch as the read finishes. An `overlay`, not a
-                `chrome`, surface: the `globals.css` note records why a large surface moves on brightness alone.
-              */
-              <Surface
-                open={waitedPastThreshold}
-                motion="overlay"
-                className="flex min-h-0 flex-1 flex-col justify-center"
-              >
-                <HarnessScanProgressPanel progress={reportState.progress} />
-              </Surface>
-            ) : reportState.status === 'no-source' && localVault.handle ? (
-              <HarnessConnectSource
-                vaultHandle={localVault.handle}
-                projectSlug={projectSlugs[0] ?? null}
-                docs={localVault.manifest?.docs}
-                onConnected={rereadHarness}
-              />
-            ) : reportState.status === 'failed' && reportState.code === 'source-root-not-granted' ? (
-              <HarnessGrantSource
+      {/*
+        * The panel is the `main` landmark (the skip link and sweeps wait on it). `role="tabpanel"`
+        * overrides the implicit landmark role, so the landmark is outside and the tabpanel inside.
+        */}
+      <main
+        id="main"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+      <div
+        role="tabpanel"
+        id={`harness-tabpanel-${view}`}
+        aria-labelledby={`harness-tab-${view}`}
+        tabIndex={-1}
+        ref={tabpanelRef}
+        /* Tab-bar reserve plus breath, the calc `globals.css` uses for the download band below `lg`. */
+        /* The header row ends in a rule, not padding, so the body brings its own top inset. */
+        className={cn('min-h-0 flex-1 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)] max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
+          view === 'overview' ? HARNESS_SETUP_GUTTER_X : HARNESS_GUTTER_X,
+          overviewFills ? 'flex flex-col overflow-hidden pt-6' : 'overflow-y-auto pt-4',
+          (staged || overviewLoading) && 'flex flex-col')}
+      >
+        <div className={cn('w-full', (overviewFills || staged || overviewLoading) && 'flex min-h-0 flex-1 flex-col')}>
+          {showFirstNotice ? (
+            <div className="mb-4 flex-none">
+              <ImproveFirstCheckNotice onRendered={reportNotice} />
+            </div>
+          ) : null}
+          {view === 'improve' && improveRoot !== null ? (
+            <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} />
+          ) : reportState.status === 'ready' ? (
+            <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
+              <HarnessSetupView
+                key={reloadNonce}
+                report={reportState.report}
                 sourceRoot={reportState.sourceRoot}
-                lastPick={grantPick}
-                onPicked={(path) => {
-                  setGrantPick(path);
-                  rereadHarness();
-                }}
+                scopes={scopes}
+                scopesReading={scopesRead.state.status === 'reading'}
+                onExplainScope={(tool, row) => setWhereRequest({ tool, kind: 'hooks', row })}
+                onAskAgent={askAgent}
               />
-            ) : reportState.status === 'failed' ? (
-              <FeatureStage
-                data-testid="harness-failed-stage"
-                art={() => <div className="flex justify-center"><BrandPortrait expression="curious" /></div>}
-                title={t('failed')}
-                body={
-                  <span className="break-words" data-testid="harness-failed-reason" data-failure-code={reportState.code ?? ''} data-failure-detail={reportState.message}>
-                    {t(failedReasonKey(reportState.code), { path: reportState.sourceRoot })}
-                  </span>
-                }
-                action={
-                  <Button variant="outline" size="lg" data-testid="harness-retry" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => setReloadNonce((n) => n + 1)}>
-                    {t('retry')}
-                  </Button>
-                }
-              />
-            ) : null}
-          </div>
+            </div>
+          ) : reportState.status === 'loading' ? (
+            /*
+              Entrance only: the ternary unmounts the branch as the read finishes. An `overlay`, not a
+              `chrome`, surface: the `globals.css` note records why a large surface moves on brightness alone.
+            */
+            <Surface
+              open={waitedPastThreshold}
+              motion="overlay"
+              className="flex min-h-0 flex-1 flex-col justify-center"
+            >
+              <HarnessScanProgressPanel progress={reportState.progress} />
+            </Surface>
+          ) : reportState.status === 'no-source' && localVault.handle ? (
+            <HarnessConnectSource
+              vaultHandle={localVault.handle}
+              projectSlug={projectSlugs[0] ?? null}
+              docs={localVault.manifest?.docs}
+              onConnected={rereadHarness}
+            />
+          ) : reportState.status === 'failed' && reportState.code === 'source-root-not-granted' ? (
+            <HarnessGrantSource
+              sourceRoot={reportState.sourceRoot}
+              lastPick={grantPick}
+              onPicked={(path) => {
+                setGrantPick(path);
+                rereadHarness();
+              }}
+            />
+          ) : reportState.status === 'failed' ? (
+            <FeatureStage
+              data-testid="harness-failed-stage"
+              art={() => <div className="flex justify-center"><BrandPortrait expression="curious" /></div>}
+              title={t('failed')}
+              body={
+                <span className="break-words" data-testid="harness-failed-reason" data-failure-code={reportState.code ?? ''} data-failure-detail={reportState.message}>
+                  {t(failedReasonKey(reportState.code), { path: reportState.sourceRoot })}
+                </span>
+              }
+              action={
+                <Button variant="outline" size="lg" data-testid="harness-retry" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => setReloadNonce((n) => n + 1)}>
+                  {t('retry')}
+                </Button>
+              }
+            />
+          ) : null}
         </div>
-        </main>
-      )}
+      </div>
+      </main>
       <WhereSettingsDialog
         request={whereRequest}
         onClose={() => setWhereRequest(null)}

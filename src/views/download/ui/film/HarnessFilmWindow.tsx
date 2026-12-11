@@ -18,7 +18,7 @@ export { readExample } from '../../lib/harness-film/harness-example';
 
 const OPENS_ON = 'context:instructions';
 
-const VIEWS = ['overview', 'architecture'] as const;
+const VIEWS = ['overview', 'improve'] as const;
 
 const noop = () => {};
 

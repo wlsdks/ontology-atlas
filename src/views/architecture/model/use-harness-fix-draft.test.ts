@@ -42,4 +42,21 @@ describe('useHarnessFixDraft', () => {
     await act(() => Promise.resolve());
     expect(result.current).toBeNull();
   });
+
+  it.each([
+    ['unverified', { verified: false }],
+    ['signed out', { state: 'login-needed' }],
+    ['without a write checkpoint', { isolated: false }],
+  ])('offers nothing when the only agent is %s', async (_, over) => {
+    mocks.detect.mockResolvedValue([{ ...ready, ...over }]);
+    const { result } = renderHook(() => useHarnessFixDraft('/work/app/atlas'));
+    await act(() => Promise.resolve());
+    expect(result.current).toBeNull();
+  });
+
+  it('admits an agent whose sign-in check failed rather than hiding one that works', async () => {
+    mocks.detect.mockResolvedValue([{ ...ready, state: 'login-unknown' }]);
+    const { result } = renderHook(() => useHarnessFixDraft('/work/app/atlas'));
+    await waitFor(() => expect(result.current).not.toBeNull());
+  });
 });

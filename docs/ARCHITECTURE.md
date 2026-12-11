@@ -29,7 +29,7 @@ area: architecture
 │ │                          in the installed app        │
 │ ├─ /topology               map + contextual write     │
 │ ├─ /architecture           harness: setup ·           │
-│ │                          improve · architecture      │
+│ │                          improve                     │
 │ ├─ /docs                   map's Documents view:       │
 │ │                          concept documents + sets    │
 │ ├─ /library                wiki: sources + pages       │
@@ -487,12 +487,11 @@ text or the glob dialect. Patterns with overlapping unbounded wildcards use
 a UTF-16 state program with one reusable byte buffer per compiled pattern;
 ordinary patterns retain the regex path. State-program matching takes
 O(path length × program length) work and O(program length) retained working
-space, without recursive backtracking or path-result caches. The
-`/architecture?view=architecture` Living Blueprint
-renders the declared model and copies the typed pre/post agent plan, while source
-analysis remains in MCP rather than being duplicated into Markdown. It moved off the default
-address on 2026-09-19: the layer ladder is the product's architecture, which a harness *regulates*
-(maintainability · architecture fitness · behaviour), and not a part of the harness itself.
+space, without recursive backtracking or path-result caches. Profiles and
+conformance are read by agents through MCP only: the app's Architecture view, which drew them,
+was removed on 2026-12-11
+(`docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`),
+and `?view=architecture` now lands on Setup.
 
 In the installed app the default `?view=overview` (Setup, `docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`) lists the connected
 repository's harness in the order of the agent's loop: Context (instruction files, rules, skills by
@@ -505,7 +504,8 @@ over its default limit; `hookEventStep` in `entities/agent-files` is the one hoo
 (`HarnessItemList`) and the detail beside it, with a tool filter; its layout, marks, cause chain
 and config preview are pure modules in `lib/`. They live in `src/widgets/harness-setup/` so the download page's harness film can play the
 same screen on an example repository; `reveal={false}` keeps that copy from scrolling or focusing
-its host page. `?view=guides`, `?view=structure`, `?view=coverage` and `?view=sensors` are rewritten to it.
+its host page. `?view=guides`, `?view=structure`, `?view=coverage`, `?view=sensors` and
+`?view=architecture` are rewritten to it.
 It reads files only, through the installed app's read-only harness commands
 (`src-tauri/src/harness_source/`), which serve only the connected repository's allowlisted harness
 files, and a refused read is named instead of drawing a shorter list.
@@ -712,7 +712,7 @@ results and architecture measurements; `widgets/analysis-workbench` renders
 meaning, immutable history, and the still-mounted conversation. The native
 `analysis_archive` module exclusively appends inside the captured vault's
 `.ontology-atlas/analyses/`. MCP reads the same format without compiling it
-into ontology nodes. The Architecture view may reconstruct a dated observation
+into ontology nodes. A dated architecture observation is reconstructed
 only against its matching profile snapshot. [Contract and boundaries](contracts/analysis-records.md).
 
 History page selection shares a pure bounded filename collector from
@@ -1083,11 +1083,10 @@ app's route tree has no `/sample`, like `/download`.
                            name with a filter per agent tool, problems only for a
                            missing hook script or Codex's AGENTS.md over its
                            default limit, and no score, grade or percentage;
-                           architecture — reviewed architecture profiles, the
-                           stable role blueprint, and the typed MCP handoff,
-                           where every ?role= deep link still lands. ?view=guides,
-                           ?view=structure, ?view=coverage and ?view=sensors
-                           rewrite to overview. Never an ontology map
+                           improve (app only, with a connected repository).
+                           ?view=guides, ?view=structure, ?view=coverage,
+                           ?view=sensors and ?view=architecture rewrite to
+                           overview. Never an ontology map
 /docs                      the map's Documents view: concept documents (reader, editor,
                            unified palette) and concept sets, with a way back to the map; the
                            rail lights Map. /library/?tab=ontology and ?tab=collections land here
