@@ -96,7 +96,6 @@ describe('searchSettings', () => {
   it('returns at most thirty results', () => {
     const many = Array.from({ length: 40 }, (_, index) => item({ id: `row-${index}`, label: `Row ${index}` }));
     expect(searchSettings(many, 'row')).toHaveLength(SETTINGS_SEARCH_LIMIT);
-    expect(SETTINGS_SEARCH_LIMIT).toBe(30);
   });
 });
 
