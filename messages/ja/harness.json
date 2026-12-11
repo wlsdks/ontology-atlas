@@ -3,8 +3,8 @@
   "explainer": "エージェントがこのリポジトリで読むもの、実行前に止めるもの、実行後に確認するもの。",
   "viewsAria": "ハーネスの表示",
   "tabs": {
-    "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案 #件}}",
-    "sectionAria": "{label}、{count} 件{problems, plural, =0 {} other {、直すもの # 件}}"
+    "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案#件}}",
+    "sectionAria": "{label}、{count}件{problems, plural, =0 {} other {、直すもの#件}}"
   },
   "views": {
     "improve": "改善",
@@ -366,15 +366,15 @@
   "connectOtherFolder": "別のフォルダを接続",
   "chip": {
     "label": "表示するツール",
-    "improveOnly": "Claude Code の記録のみ読みます",
-    "improveOnlyInfo": "改善は、この Mac にあるこのリポジトリの Claude Code のセッションとメモリだけを読みます。Codex やほかのツールはまだ読みません。ほかのタブではすべてのツールを表示します。",
-    "noneForTool": "ここには {tool} に当てはまるものがありません。",
+    "improveOnly": "Claude Codeの記録のみ読みます",
+    "improveOnlyInfo": "改善は、このMacにあるこのリポジトリのClaude Codeのセッションとメモリだけを読みます。Codexやほかのツールはまだ読みません。ほかのタブではすべてのツールを表示します。",
+    "noneForTool": "ここには{tool}に当てはまるものがありません。",
     "showAll": "すべてのツールを表示"
   },
   "context": {
     "title": "このリポジトリでエージェントが読むもの",
     "lead": "グループごとに大きいファイルから表示します。バーはセッション開始のたびに読む量です。",
-    "limitInfo": "Codex は既定で AGENTS.md ファイルを合わせて 32 KiB まで読みます。それ以降は読みません。"
+    "limitInfo": "Codexは既定でAGENTS.mdファイルを合わせて32 KiBまで読みます。それ以降は読みません。"
   },
   "guardrails": {
     "title": "実行前に止めたり確認したりするもの",
@@ -386,10 +386,10 @@
   },
   "checks": {
     "title": "エージェントが作業した後に結果を検査するもの",
-    "lead": "変更の後に実行される順に、フック、スクリプト、Git フック、CI ワークフローを表示します。",
+    "lead": "変更の後に実行される順に、フック、スクリプト、Gitフック、CIワークフローを表示します。",
     "empty": {
       "title": "ここには結果を検査するものがありません",
-      "body": "ツールの後のフック、検査スクリプト、Git フック、CI ワークフローが見つかりませんでした。誰かが手で検査を実行したときだけ変更が検査されます。"
+      "body": "ツールの後のフック、検査スクリプト、Gitフック、CIワークフローが見つかりませんでした。誰かが手で検査を実行したときだけ変更が検査されます。"
     },
     "everyTool": "すべてのツール",
     "showAll": "すべて表示 ({count})",
@@ -405,12 +405,12 @@
     "size": "サイズ"
   },
   "problems": {
-    "title": "直すもの {count} 件",
+    "title": "直すもの{count}件",
     "show": "表示"
   },
   "preview": {
-    "firstLines": "最初の {shown} 行 · 全 {total} 行",
-    "allLines": "{total} 行",
+    "firstLines": "最初の{shown}行 · 全{total}行",
+    "allLines": "{total}行",
     "showAll": "すべて表示"
   }
 }

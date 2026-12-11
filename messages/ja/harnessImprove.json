@@ -3,7 +3,7 @@
     "title": "エージェントが読むファイルを改善",
     "folder": "{path}のメモ{count}件",
     "indexSize": "目次：{lines} / {lineLimit}行 · {bytes} / {byteLimit}",
-    "proposals": "確認する提案 {count}件",
+    "proposals": "確認する提案{count}件",
     "nothing": "確認するものはありません",
     "lead": "一つずつ開いて変わる内容を確かめ、適用するか見送ってください。適用するまで何も変わりません。"
   },

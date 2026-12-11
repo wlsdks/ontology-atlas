@@ -38,3 +38,4 @@ src/shared/lib/open-vault/snapshot-fixture.json text eol=lf
 src-tauri/crates/map-layout/tests/goldens/*.txt text eol=lf
 tests/e2e/organization/fixture-map.json text eol=lf
 src/widgets/organization-map/ui/most-documents-without-a-unit.map.json text eol=lf
+messages/*/harnessImprove.json text eol=lf
