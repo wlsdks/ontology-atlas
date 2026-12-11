@@ -106,7 +106,6 @@ fn install_target_of(bundle: Option<BundleType>, appimage: Option<PathBuf>) -> I
 /// The AppImage this process runs from, as Tauri checked it against the running executable.
 #[cfg(target_os = "linux")]
 fn running_appimage(app: &AppHandle) -> Option<PathBuf> {
-    use tauri::Manager as _;
     app.env().appimage.map(PathBuf::from)
 }
 
