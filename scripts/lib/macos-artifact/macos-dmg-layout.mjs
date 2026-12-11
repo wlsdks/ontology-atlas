@@ -29,6 +29,15 @@ export function parseHdiutilMountDir(output) {
   return mountLine.slice(mountLine.indexOf("/Volumes/")).trim() || null;
 }
 
+/** The whole disk (`/dev/diskN`) `hdiutil attach` reports first; detaching it detaches its volumes. */
+export function parseHdiutilDevice(output) {
+  for (const line of output.split("\n")) {
+    const match = /^(\/dev\/disk\d+)\b/.exec(line.trim());
+    if (match) return match[1];
+  }
+  return null;
+}
+
 export function verifyApplicationsSymlink(linkPath, fsLike = fs) {
   if (!fsLike.lstatSync(linkPath).isSymbolicLink()) {
     throw new Error("mounted DMG is missing Applications symlink");

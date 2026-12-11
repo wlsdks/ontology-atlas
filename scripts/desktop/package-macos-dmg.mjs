@@ -16,6 +16,7 @@ import {
   dmgFinderLayout,
   dmgImageSizeMiB,
   parseDuKiB,
+  parseHdiutilDevice,
   parseHdiutilMountDir,
   parsePythonVersion,
   pythonCanWriteLayout,
@@ -31,7 +32,7 @@ const dmgDir = path.join(bundleRoot, "dmg");
 const stagingDir = path.join(dmgDir, ".staging");
 const dmgPath = path.join(dmgDir, `${releaseAssetName}_${version}_${arch}.dmg`);
 const checksumPath = `${dmgPath}.sha256`;
-/** Working files of the layout step: the background renders, the writable image, the writer's settings. */
+/** Working files of the layout step: the writable image and the writer's settings. */
 const layoutWorkDir = path.join(dmgDir, ".layout");
 const writableImagePath = path.join(layoutWorkDir, "writable.dmg");
 const backgroundSourcePath = path.join(root, "src-tauri", "dmg", "background.svg");
@@ -93,7 +94,7 @@ function run(command, args) {
  * obtain a message: a rerun costs another pass and could just as easily succeed, turning a real failure
  * into a confusing one.
  */
-function hdiutilRetryingBusy(args, { attempts, beforeRetry = () => {} }) {
+function hdiutilRetryingBusy(args, { attempts, delaySeconds = (attemptNumber) => attemptNumber * 3, beforeRetry = () => {} }) {
   for (let attemptNumber = 1; ; attemptNumber += 1) {
     const result = attempt("hdiutil", args);
     if (!result.error && result.status === 0) return result;
@@ -104,34 +105,41 @@ function hdiutilRetryingBusy(args, { attempts, beforeRetry = () => {} }) {
     }
     console.warn(`[desktop-dmg] hdiutil ${args[0]} attempt ${attemptNumber}/${attempts} hit a busy resource; retrying`);
     beforeRetry();
-    attempt("sleep", [String(attemptNumber * 3)], { stdio: "ignore" });
+    attempt("sleep", [delaySeconds(attemptNumber).toFixed(1)], { stdio: "ignore" });
   }
 }
 
 /**
  * The layout writer runs in its own virtual environment under `src-tauri/target/`, holding only the
- * hash-pinned wheels of `dmg-ds-store-requirements.txt`. The folder is named by the requirements and
- * the Python version, so a changed pin or a new Python builds a fresh one and a rerun reuses it.
+ * hash-pinned wheels of `dmg-ds-store-requirements.txt`. The folder is named by the requirements and by
+ * the real path and version of the interpreter that made it, so a changed pin, a new Python or a moved
+ * one builds a fresh environment; a rerun reuses it only while its own interpreter is still there.
  */
 function ensureLayoutTool() {
-  const probe = attempt("python3", ["--version"]);
-  const version = probe.error ? null : parsePythonVersion(`${probe.stdout}\n${probe.stderr}`);
+  const probe = attempt("python3", [
+    "-I",
+    "-c",
+    "import os, sys; print('Python %d.%d' % sys.version_info[:2]); print(os.path.realpath(sys.executable))",
+  ]);
+  const probeOutput = probe.error ? "" : `${probe.stdout}`;
+  const version = parsePythonVersion(probeOutput);
   if (!pythonCanWriteLayout(version)) {
     fail(
       "writing the DMG window's layout needs Python 3.11 or later as python3 on PATH " +
         `(found ${version ? `${version.major}.${version.minor}` : "none"}).`,
     );
   }
+  const interpreter = probeOutput.split("\n")[1]?.trim() ?? "";
   const key = crypto
     .createHash("sha256")
     .update(fs.readFileSync(layoutRequirementsPath))
-    .update(`python ${version.major}.${version.minor}`)
+    .update(`python ${version.major}.${version.minor} at ${interpreter}`)
     .digest("hex")
     .slice(0, 16);
   const environmentDir = path.join(layoutToolDir, key);
   const python = path.join(environmentDir, "bin", "python");
   const installedMarker = path.join(environmentDir, ".installed");
-  if (fs.existsSync(installedMarker)) return python;
+  if (fs.existsSync(installedMarker) && fs.existsSync(python)) return python;
 
   fs.rmSync(environmentDir, { recursive: true, force: true });
   run("python3", ["-m", "venv", environmentDir]);
@@ -152,19 +160,36 @@ function ensureLayoutTool() {
   return python;
 }
 
-/** Renders the background at 1x and 2x and joins them, so Finder picks the sharp one per screen. */
-async function renderBackground(destination) {
+/**
+ * Renders the background at 1x and 2x and joins them into one TIFF, so Finder picks the sharp one per
+ * screen. The TIFF is kept under `src-tauri/target/`, named by the source picture, so `--prepare` can
+ * make it before the signing identity is on the machine and the packaging run only copies it.
+ */
+async function preparedBackground() {
   const svg = fs.readFileSync(backgroundSourcePath);
-  const renders = [];
-  for (const { scale, fileName } of DMG_BACKGROUND_RENDERS) {
-    const renderPath = path.join(layoutWorkDir, fileName);
-    const { width, height } = await sharp(svg, { density: 72 * scale }).png().toFile(renderPath);
-    if (width !== DMG_WINDOW.width * scale || height !== DMG_WINDOW.height * scale) {
-      fail(`${backgroundSourcePath} rendered at ${width}x${height} for ${scale}x; it must be ${DMG_WINDOW.width}x${DMG_WINDOW.height} points`);
+  const key = crypto.createHash("sha256").update(svg).update(JSON.stringify(DMG_BACKGROUND_RENDERS)).digest("hex").slice(0, 16);
+  const tiffPath = path.join(layoutToolDir, `background-${key}.tiff`);
+  if (fs.existsSync(tiffPath)) return tiffPath;
+
+  fs.mkdirSync(layoutToolDir, { recursive: true });
+  const renderDir = fs.mkdtempSync(path.join(layoutToolDir, "render-"));
+  try {
+    const renders = [];
+    for (const { scale, fileName } of DMG_BACKGROUND_RENDERS) {
+      const renderPath = path.join(renderDir, fileName);
+      const { width, height } = await sharp(svg, { density: 72 * scale }).png().toFile(renderPath);
+      if (width !== DMG_WINDOW.width * scale || height !== DMG_WINDOW.height * scale) {
+        fail(`${backgroundSourcePath} rendered at ${width}x${height} for ${scale}x; it must be ${DMG_WINDOW.width}x${DMG_WINDOW.height} points`);
+      }
+      renders.push(renderPath);
     }
-    renders.push(renderPath);
+    const joinedPath = path.join(renderDir, DMG_BACKGROUND_FILE);
+    run("tiffutil", ["-cathidpicheck", ...renders, "-out", joinedPath]);
+    fs.renameSync(joinedPath, tiffPath);
+  } finally {
+    fs.rmSync(renderDir, { recursive: true, force: true });
   }
-  run("tiffutil", ["-cathidpicheck", ...renders, "-out", destination]);
+  return tiffPath;
 }
 
 function removeExistingDmgArtifacts() {
@@ -182,6 +207,18 @@ function removeExistingDmgArtifacts() {
 
 if (process.platform !== "darwin") {
   fail("DMG packaging requires macOS because it uses hdiutil.");
+}
+
+/*
+ * `--prepare` fetches the pinned wheels and renders the background, then stops. The release workflow
+ * runs it before it imports the signing certificate, so the packaging run after the import installs
+ * nothing and renders nothing; only the pinned layout writer runs there, on the mounted image.
+ */
+if (process.argv.includes("--prepare")) {
+  ensureLayoutTool();
+  await preparedBackground();
+  console.log(`[desktop-dmg] prepared the DMG layout tool and background in ${layoutToolDir}`);
+  process.exit(0);
 }
 
 if (!fs.existsSync(appPath)) {
@@ -203,7 +240,7 @@ const stagedAppPath = path.join(stagingDir, appBundleName);
 run("ditto", [appPath, stagedAppPath]);
 fs.symlinkSync("/Applications", path.join(stagingDir, DMG_APPLICATIONS_LINK));
 fs.mkdirSync(path.join(stagingDir, DMG_BACKGROUND_FOLDER));
-await renderBackground(path.join(stagingDir, DMG_BACKGROUND_FOLDER, DMG_BACKGROUND_FILE));
+fs.copyFileSync(await preparedBackground(), path.join(stagingDir, DMG_BACKGROUND_FOLDER, DMG_BACKGROUND_FILE));
 
 const stagedKiB = parseDuKiB(run("du", ["-sk", stagingDir]).stdout);
 if (stagedKiB === null) fail(`could not read the staged folder's size from du -sk ${stagingDir}`);
@@ -217,6 +254,13 @@ const imageSizeMiB = dmgImageSizeMiB(stagedKiB);
  * the file system other headless layout writers create by default.
  */
 const HDIUTIL_ATTEMPTS = 3;
+/*
+ * Detaching right after writing waits on whatever still holds the fresh volume (Spotlight, fseventsd),
+ * which can take longer than a create or a convert does to come free. Twelve tries with a 1.5x
+ * backoff from 1.5 seconds wait about four minutes in all before the step fails.
+ */
+const DETACH_ATTEMPTS = 12;
+const DETACH_BACKOFF = 1.5;
 try {
   hdiutilRetryingBusy(
     [
@@ -248,14 +292,20 @@ try {
   fail(error.message);
 }
 
-let mountDir = null;
+/*
+ * What to detach if a step fails while the image is attached: the mount point, or the whole disk when
+ * the attach output named no mount point (a volume may still be mounted somewhere else).
+ */
+let attachedTarget = null;
 try {
   const attach = hdiutilRetryingBusy(
     ["attach", "-readwrite", "-nobrowse", "-noautoopen", "-noverify", "-owners", "off", writableImagePath],
     { attempts: HDIUTIL_ATTEMPTS },
   );
-  mountDir = parseHdiutilMountDir(attach.stdout);
+  attachedTarget = parseHdiutilDevice(attach.stdout);
+  const mountDir = parseHdiutilMountDir(attach.stdout);
   if (!mountDir) throw new Error(`could not find the mounted writable volume in hdiutil output:\n${attach.stdout}`);
+  attachedTarget = mountDir;
 
   const settingsPath = path.join(layoutWorkDir, "layout.json");
   fs.writeFileSync(settingsPath, `${JSON.stringify(dmgFinderLayout({ appBundleName, mountDir }), null, 2)}\n`);
@@ -264,14 +314,21 @@ try {
   fs.rmSync(path.join(mountDir, ".Trashes"), { recursive: true, force: true });
   runOrThrow("sync", []);
 
-  hdiutilRetryingBusy(["detach", mountDir], { attempts: HDIUTIL_ATTEMPTS });
-  mountDir = null;
+  hdiutilRetryingBusy(["detach", mountDir], {
+    attempts: DETACH_ATTEMPTS,
+    delaySeconds: (attemptNumber) => DETACH_BACKOFF ** attemptNumber,
+  });
+  attachedTarget = null;
+
+  /* `-ov` replaces a partial output, so a busy convert is safe to run again. */
+  hdiutilRetryingBusy(["convert", writableImagePath, "-format", "UDZO", "-ov", "-o", dmgPath], {
+    attempts: HDIUTIL_ATTEMPTS,
+  });
 } catch (error) {
-  if (mountDir) attempt("hdiutil", ["detach", "-force", mountDir], { stdio: "ignore" });
+  if (attachedTarget) attempt("hdiutil", ["detach", "-force", attachedTarget], { stdio: "ignore" });
   fail(error.message);
 }
 
-run("hdiutil", ["convert", writableImagePath, "-format", "UDZO", "-ov", "-o", dmgPath]);
 run("hdiutil", ["verify", dmgPath]);
 
 fs.rmSync(stagingDir, { recursive: true, force: true });

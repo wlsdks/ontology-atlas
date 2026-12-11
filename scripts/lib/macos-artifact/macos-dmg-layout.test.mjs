@@ -11,6 +11,7 @@ import {
   dmgFinderLayout,
   dmgImageSizeMiB,
   parseDuKiB,
+  parseHdiutilDevice,
   parseHdiutilMountDir,
   parsePythonVersion,
   pythonCanWriteLayout,
@@ -57,6 +58,22 @@ describe("parseHdiutilMountDir", () => {
 
   it("returns null when hdiutil does not report a mounted volume", () => {
     assert.equal(parseHdiutilMountDir("/dev/disk4 Apple_partition_scheme\n"), null);
+  });
+});
+
+describe("parseHdiutilDevice", () => {
+  it("names the whole disk, not a partition, so a detach takes every volume on it", () => {
+    const output = [
+      "/dev/disk4          \tGUID_partition_scheme          \t",
+      "/dev/disk4s1        \tApple_HFS                      \t/Volumes/Ontology Atlas",
+      "",
+    ].join("\n");
+    assert.equal(parseHdiutilDevice(output), "/dev/disk4");
+  });
+
+  it("still names the disk when no line carries a mount point", () => {
+    assert.equal(parseHdiutilDevice("/dev/disk7\tGUID_partition_scheme\n/dev/disk7s1\tApple_HFS\n"), "/dev/disk7");
+    assert.equal(parseHdiutilDevice("hdiutil: attach failed\n"), null);
   });
 });
 

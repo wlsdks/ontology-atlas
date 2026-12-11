@@ -512,6 +512,12 @@ jobs:
           rm -f "$ARCHIVE"
           [[ -d src-tauri/target/release/ontology-atlas.dSYM/Contents ]] || { echo "the archive carried no dSYM directory" >&2; exit 1; }
 
+      # Fetches the DMG layout writer's hash-pinned wheels and renders the window background
+      # before the signing identity is on this runner, so the packaging run after the import
+      # installs and renders nothing; only the pinned writer runs there, on the mounted image.
+      - name: Prepare the DMG layout tool before the certificate import
+        run: node scripts/desktop/package-macos-dmg.mjs --prepare
+
       # Without `-A`, only codesign may use the key unprompted; exporting it needs this step's
       # random keychain password. `-x` was ignored for PKCS#12 on macOS 27 (2026-09-27).
       - name: Import Apple Developer ID certificate
