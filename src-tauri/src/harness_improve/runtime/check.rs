@@ -373,6 +373,7 @@ pub(crate) fn run_check(runtime: &Runtime, key: &str, trigger: Trigger) -> Check
     };
     let started_at_ms = env.clock.now_ms();
     state.check_started_at_ms = Some(started_at_ms);
+    state.due_at_ms = None;
     if store.save_state(key, &state).is_err() {
         return CheckEnd::Skipped;
     }

@@ -1,6 +1,7 @@
 //! When a check may start and when a running one must pause, as the spec's table says. Pure
 //! functions of times and one gauge reading, so a test drives them with a fake clock and load.
 
+use super::super::contract::CheckInterval;
 use super::env::{Gauge, Pressure};
 
 pub(crate) const MINUTE_MS: u64 = 60 * 1000;
@@ -9,8 +10,6 @@ pub(crate) const HOUR_MS: u64 = 60 * MINUTE_MS;
 pub(crate) const LOOK_MS: u64 = MINUTE_MS;
 /// Start-up stays fast.
 pub(crate) const APP_OPEN_MS: u64 = 2 * MINUTE_MS;
-/// About daily, counted from the last check's start.
-pub(crate) const SINCE_LAST_MS: u64 = 20 * HOUR_MS;
 /// Past due by this much, load no longer holds a check.
 pub(crate) const OVERDUE_MS: u64 = 24 * HOUR_MS;
 /// A session written more recently than this is still going.
@@ -34,16 +33,27 @@ impl Trigger {
     }
 }
 
-/// The time conditions: the app open 2 minutes, and 20 hours since the last check began.
-pub(crate) fn time_holds(now_ms: u64, opened_at_ms: u64, started_at_ms: Option<u64>) -> bool {
-    now_ms.saturating_sub(opened_at_ms) >= APP_OPEN_MS
-        && started_at_ms.is_none_or(|started| now_ms.saturating_sub(started) >= SINCE_LAST_MS)
+/// The person's interval in milliseconds.
+pub(crate) fn interval_ms(interval: CheckInterval) -> u64 {
+    u64::from(interval.hours()) * HOUR_MS
 }
 
-/// Whether the check is 24 hours past due. A repository never checked is due from its notice.
-pub(crate) fn overdue(now_ms: u64, started_at_ms: Option<u64>, notice_at_ms: u64) -> bool {
-    let due_at = started_at_ms.map_or(notice_at_ms, |started| started + SINCE_LAST_MS);
-    now_ms >= due_at.saturating_add(OVERDUE_MS)
+/// The time conditions: the app open 2 minutes, and the person's interval since the last check
+/// began.
+pub(crate) fn time_holds(
+    now_ms: u64,
+    opened_at_ms: u64,
+    started_at_ms: Option<u64>,
+    interval: CheckInterval,
+) -> bool {
+    now_ms.saturating_sub(opened_at_ms) >= APP_OPEN_MS
+        && started_at_ms
+            .is_none_or(|started| now_ms.saturating_sub(started) >= interval_ms(interval))
+}
+
+/// Whether a check is 24 hours past the moment it first became due.
+pub(crate) fn overdue(now_ms: u64, due_at_ms: u64) -> bool {
+    now_ms >= due_at_ms.saturating_add(OVERDUE_MS)
 }
 
 /// Memory pressure is Normal. A level macOS names outside its three reads as Normal, as Work
@@ -97,20 +107,21 @@ mod tests {
     }
 
     #[test]
-    fn time_waits_two_minutes_after_opening_and_twenty_hours_after_the_last_start() {
-        assert!(!time_holds(APP_OPEN_MS - 1, 0, None));
-        assert!(time_holds(APP_OPEN_MS, 0, None));
+    fn time_waits_two_minutes_after_opening_and_each_interval_after_the_last_start() {
+        assert!(!time_holds(APP_OPEN_MS - 1, 0, None, CheckInterval::H6));
+        assert!(time_holds(APP_OPEN_MS, 0, None, CheckInterval::H24));
         let started = 10 * HOUR_MS;
-        assert!(!time_holds(started + SINCE_LAST_MS - 1, 0, Some(started)));
-        assert!(time_holds(started + SINCE_LAST_MS, 0, Some(started)));
+        for interval in CheckInterval::ALL {
+            let wait = u64::from(interval.hours()) * HOUR_MS;
+            assert!(!time_holds(started + wait - 1, 0, Some(started), interval));
+            assert!(time_holds(started + wait, 0, Some(started), interval));
+        }
     }
 
     #[test]
-    fn overdue_counts_from_due_and_from_the_notice_before_any_check() {
-        assert!(!overdue(SINCE_LAST_MS + OVERDUE_MS - 1, Some(0), 0));
-        assert!(overdue(SINCE_LAST_MS + OVERDUE_MS, Some(0), 0));
-        assert!(!overdue(OVERDUE_MS - 1, None, 0));
-        assert!(overdue(OVERDUE_MS, None, 0));
+    fn overdue_counts_a_day_from_first_due() {
+        assert!(!overdue(5 * HOUR_MS + OVERDUE_MS - 1, 5 * HOUR_MS));
+        assert!(overdue(5 * HOUR_MS + OVERDUE_MS, 5 * HOUR_MS));
     }
 
     #[test]

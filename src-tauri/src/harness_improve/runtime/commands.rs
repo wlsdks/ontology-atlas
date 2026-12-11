@@ -2,8 +2,8 @@
 //! path, resolves the real path and refuses one the person has not granted.
 
 use super::super::contract::{
-    ChangedEvent, ConfigFs, DismissMode, ImproveSettings, ImproveState, KeptRow, Kind, Reason,
-    Retention, SystemConfigFs, WriteError, CHANGED_EVENT,
+    ChangedEvent, CheckInterval, ConfigFs, DismissMode, ImproveSettings, ImproveState, KeptRow,
+    Kind, Reason, Retention, SystemConfigFs, WriteError, CHANGED_EVENT,
 };
 use super::env::{system_homes, Clock, ContractParts, Env, Gauge, SystemClock};
 use super::{actions, installed, start, view, Runtime};
@@ -165,6 +165,11 @@ pub(crate) fn harness_improve_settings() -> Result<ImproveSettings, String> {
 #[tauri::command(async)]
 pub(crate) fn harness_improve_set_enabled(enabled: bool) -> Result<(), String> {
     actions::set_enabled(&*runtime()?, enabled).map_err(|_| NOT_WRITTEN.to_string())
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_set_interval(interval: CheckInterval) -> Result<(), String> {
+    actions::set_interval(&*runtime()?, interval).map_err(|_| NOT_WRITTEN.to_string())
 }
 
 #[tauri::command(async)]

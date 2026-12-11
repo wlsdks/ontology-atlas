@@ -32,6 +32,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_choose_memory_folder', because: 'writes and syncs the state file of a repository' },
   { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_settings', because: 'sizes every file of the store' },
   { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_set_enabled', because: 'writes and syncs the settings file' },
+  { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_set_interval', because: 'writes and syncs the settings file' },
   { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_set_retention', because: 'rewrites every ledger it shortens' },
   { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_delete_history', because: 'deletes the ledger, findings and versions of every repository' },
   { file: 'harness_scopes/mod.rs', fn: 'read_harness_scopes', because: 'reads up to 11 settings files and runs git' },

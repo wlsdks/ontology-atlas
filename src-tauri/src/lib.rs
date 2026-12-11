@@ -332,6 +332,7 @@ pub fn run() {
             harness_improve::runtime::commands::harness_improve_choose_memory_folder,
             harness_improve::runtime::commands::harness_improve_settings,
             harness_improve::runtime::commands::harness_improve_set_enabled,
+            harness_improve::runtime::commands::harness_improve_set_interval,
             harness_improve::runtime::commands::harness_improve_set_retention,
             harness_improve::runtime::commands::harness_improve_delete_history,
             harness_scopes::read_harness_scopes,

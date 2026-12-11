@@ -5,7 +5,7 @@
 //! another value, or one that does not parse, reads as absent and the next check rebuilds it.
 
 use super::super::contract::{
-    Dismissed, Findings, Kind, Ledger, MemoryFolder, Reason, Retention, SCHEMA,
+    CheckInterval, Dismissed, Findings, Kind, Ledger, MemoryFolder, Reason, Retention, SCHEMA,
 };
 use super::env::{hex, random_bytes, sha256_hex};
 use serde::de::DeserializeOwned;
@@ -29,6 +29,9 @@ pub(crate) struct Settings {
     pub(crate) schema: u32,
     pub(crate) enabled: bool,
     pub(crate) retention: Retention,
+    /// How often a check may start; settings written before it existed read the default.
+    #[serde(default)]
+    pub(crate) interval: CheckInterval,
     /// Keys every ledger row's id hash; drawn once per install, never shown.
     pub(crate) salt: String,
 }
@@ -39,6 +42,7 @@ impl Settings {
             schema: SCHEMA,
             enabled: true,
             retention: Retention::default(),
+            interval: CheckInterval::default(),
             salt: hex(&random_bytes::<32>()),
         }
     }
@@ -61,8 +65,12 @@ pub(crate) struct RepoState {
     pub(crate) root: String,
     /// When `notice.firstCheck` first rendered for it; no check before.
     pub(crate) notice_shown_at_ms: Option<u64>,
-    /// When the last check began; the 20 hours count from here.
+    /// When the last check began; the person's interval counts from here.
     pub(crate) check_started_at_ms: Option<u64>,
+    /// When a look first found the interval passed and something new; the 24 hours after which
+    /// load no longer holds a check count from here. Cleared when a check begins.
+    #[serde(default)]
+    pub(crate) due_at_ms: Option<u64>,
     /// When the last check ended.
     pub(crate) checked_at_ms: Option<u64>,
     /// The newest memory folder change the last check saw.
@@ -86,6 +94,7 @@ impl RepoState {
             root: root.to_string_lossy().into_owned(),
             notice_shown_at_ms: None,
             check_started_at_ms: None,
+            due_at_ms: None,
             checked_at_ms: None,
             memory_changed_at_ms: None,
             chosen_folder: None,
@@ -275,6 +284,7 @@ impl Store {
                 _ => {}
             }
             state.check_started_at_ms = None;
+            state.due_at_ms = None;
             state.checked_at_ms = None;
             state.memory_changed_at_ms = None;
             state.raised.clear();

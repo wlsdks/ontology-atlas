@@ -240,7 +240,7 @@ pub(crate) fn settings(runtime: &Runtime) -> ImproveSettings {
     ImproveSettings {
         enabled: settings.enabled,
         retention: settings.retention,
-        interval: CheckInterval::default(),
+        interval: settings.interval,
         total_bytes,
         repo_count,
         claude_cleanup_days: runtime
@@ -269,6 +269,15 @@ pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
             }
         }
     }
+    changed_every_repo(runtime);
+    Ok(())
+}
+
+/// Sets how often a check may start; the next 60 s look applies it.
+pub(crate) fn set_interval(runtime: &Runtime, interval: CheckInterval) -> io::Result<()> {
+    let mut settings = runtime.store.settings_or_create()?;
+    settings.interval = interval;
+    runtime.store.save_settings(&settings)?;
     changed_every_repo(runtime);
     Ok(())
 }

@@ -1091,9 +1091,9 @@ mod runtime_criteria {
         assert_eq!(world.rows(), 2);
         assert_eq!(world.state().status.kind, Status::Checked);
 
-        world.clock.set(check_start + 19 * HOUR_MS);
-        assert!(runtime.look().is_empty(), "within 20 hours");
-        world.clock.set(check_start + 20 * HOUR_MS);
+        world.clock.set(check_start + 5 * HOUR_MS);
+        assert!(runtime.look().is_empty(), "within the 6-hour default");
+        world.clock.set(check_start + 6 * HOUR_MS);
         let opened = world.fs.opened().len();
         assert!(runtime.look().is_empty(), "nothing new");
         assert_eq!(world.fs.opened().len(), opened, "the look opened no file");
@@ -1106,14 +1106,18 @@ mod runtime_criteria {
         );
 
         world.clock.advance(25 * MINUTE_MS);
+        let due_at = world.clock.now_ms();
         world
             .gauge
             .set((Some(Pressure::Normal), Some((12.0, 27.0))));
         assert!(runtime.look().is_empty(), "busy before the deadline");
         assert_eq!(world.state().status.kind, Status::Due);
-        world.clock.set(check_start + 44 * HOUR_MS - MINUTE_MS);
-        assert!(runtime.look().is_empty(), "still under 24 hours overdue");
-        world.clock.set(check_start + 44 * HOUR_MS);
+        world.clock.set(due_at + 24 * HOUR_MS - MINUTE_MS);
+        assert!(
+            runtime.look().is_empty(),
+            "still under 24 hours since it first became due"
+        );
+        world.clock.set(due_at + 24 * HOUR_MS);
         world
             .gauge
             .set((Some(Pressure::Warning), Some((12.0, 27.0))));
@@ -1126,6 +1130,53 @@ mod runtime_criteria {
             "24 hours overdue, load no longer holds it"
         );
         assert_eq!(world.rows(), 3);
+    }
+
+    #[test]
+    fn each_interval_holds_the_next_check_for_its_hours() {
+        for interval in CheckInterval::ALL {
+            let world = World::new(&format!("interval-{}", interval.hours()));
+            world.session(&id(1), T0 - 2 * HOUR_MS);
+            let runtime = world.runtime();
+            actions::set_interval(&runtime, interval).expect("interval");
+            assert_eq!(actions::settings(&runtime).interval, interval);
+            actions::notice_shown(&runtime, &world.repo).expect("notice");
+            world.clock.set(T0 + 3 * MINUTE_MS);
+            let check_start = world.clock.now_ms();
+            assert!(started(&runtime.look()));
+            assert_eq!(world.state().read.interval, interval);
+
+            let wait = u64::from(interval.hours()) * HOUR_MS;
+            world.session(&id(2), check_start + MINUTE_MS);
+            world.clock.set(check_start + wait - MINUTE_MS);
+            assert!(runtime.look().is_empty(), "{interval:?} not yet");
+            world.clock.set(check_start + wait);
+            assert!(started(&runtime.look()), "{interval:?} passed");
+            assert_eq!(world.rows(), 2);
+        }
+    }
+
+    #[test]
+    fn switching_from_a_day_to_an_hour_lets_the_next_look_start_a_due_check() {
+        let world = World::new("interval-switch");
+        world.session(&id(1), T0 - 2 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::set_interval(&runtime, CheckInterval::H24).expect("a day");
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        world.clock.set(T0 + 3 * MINUTE_MS);
+        let check_start = world.clock.now_ms();
+        assert!(started(&runtime.look()));
+        world.session(&id(2), check_start + MINUTE_MS);
+        world.clock.set(check_start + 2 * HOUR_MS);
+        assert!(runtime.look().is_empty(), "a day has not passed");
+        actions::set_interval(&runtime, CheckInterval::H1).expect("an hour");
+        assert!(started(&runtime.look()), "the next look applies the hour");
+        assert_eq!(world.rows(), 2);
+        let settings: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(world.data.join(FOLDER).join("settings.json")).expect("settings"),
+        )
+        .expect("json");
+        assert_eq!(settings["interval"], "h1");
     }
 
     /// The clock time of the first changed signal that reported `Paused`.
@@ -1180,11 +1231,13 @@ mod runtime_criteria {
         world.session_of(&world.repo.clone(), &id(2), &body, T0 - 2 * HOUR_MS);
         let runtime = world.runtime();
         actions::notice_shown(&runtime, &world.repo).expect("notice");
-        world.clock.set(T0 + 25 * HOUR_MS);
-        let busy_at = T0 + 25 * HOUR_MS + 7 * SECOND;
+        world.clock.set(T0 + 3 * MINUTE_MS);
         world
             .gauge
             .set((Some(Pressure::Normal), Some((12.0, 27.0))));
+        assert!(runtime.look().is_empty(), "first due, held by load");
+        world.clock.set(T0 + 3 * MINUTE_MS + 24 * HOUR_MS);
+        let busy_at = world.clock.now_ms() + 7 * SECOND;
         world
             .gauge
             .at(busy_at, (Some(Pressure::Warning), Some((12.0, 27.0))));
@@ -1417,6 +1470,7 @@ mod runtime_criteria {
                 .expect("json");
         assert_eq!(settings["salt"].as_str().map(str::len), Some(64));
         assert_eq!(settings["retention"], "d120");
+        assert_eq!(settings["interval"], "h6");
         assert_eq!(settings["schema"], 1);
     }
 

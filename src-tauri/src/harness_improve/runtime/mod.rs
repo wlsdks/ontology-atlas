@@ -115,16 +115,22 @@ impl Runtime {
     pub(crate) fn look(&self) -> Vec<(String, CheckEnd)> {
         let env = &self.env;
         let now = env.clock.now_ms();
-        if !env.supported || !self.store.settings().enabled {
+        let settings = self.store.settings();
+        if !env.supported || !settings.enabled {
             return Vec::new();
         }
         let mut ended = Vec::new();
-        for (key, repo) in self.store.repos() {
-            let Some(notice_at) = repo.notice_shown_at_ms else {
+        for (key, mut repo) in self.store.repos() {
+            if repo.notice_shown_at_ms.is_none() {
                 continue;
-            };
+            }
             if !(env.granted)(Path::new(&repo.root))
-                || !schedule::time_holds(now, env.opened_at_ms, repo.check_started_at_ms)
+                || !schedule::time_holds(
+                    now,
+                    env.opened_at_ms,
+                    repo.check_started_at_ms,
+                    settings.interval,
+                )
             {
                 continue;
             }
@@ -135,7 +141,17 @@ impl Runtime {
                 }
                 continue;
             }
-            let overdue = schedule::overdue(now, repo.check_started_at_ms, notice_at);
+            let due_at = match repo.due_at_ms {
+                Some(due_at) => due_at,
+                None => {
+                    repo.due_at_ms = Some(now);
+                    if self.store.save_state(&key, &repo).is_err() {
+                        continue;
+                    }
+                    now
+                }
+            };
+            let overdue = schedule::overdue(now, due_at);
             if !schedule::busy_holds(&*env.gauge, overdue) {
                 if progress(&key).is_none() {
                     set_progress(&key, Status::Due, 0, 0);
