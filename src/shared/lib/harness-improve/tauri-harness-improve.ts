@@ -1,0 +1,329 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+
+import { codedFailure } from '@/shared/lib/failures/failure-code';
+
+/**
+ * The installed app's Harness Improve (`src-tauri/src/harness_improve/contract.rs`): every type
+ * mirrors a Rust payload field for field. The web has none: each command throws
+ * `harness-bridge-unavailable`, and `subscribeHarnessImproveChanged` never fires. In the app a
+ * command may also reject with Rust's error: a `HarnessImproveWriteError` from Keep and Undo, a
+ * `HarnessImproveReason` from Delete, or a coded string when the repository is not granted.
+ */
+
+export const HARNESS_IMPROVE_KINDS = [
+  'longSession',
+  'bigOutput',
+  'repeatCommand',
+  'wideSubagent',
+  'longCall',
+] as const;
+export type HarnessImproveKind = (typeof HARNESS_IMPROVE_KINDS)[number];
+
+/** One to one with `reason.*`. */
+export type HarnessImproveReason = 'notFound' | 'denied' | 'notRegular' | 'unreadable';
+
+export const HARNESS_IMPROVE_WRITE_ERRORS = [
+  'changedSince',
+  'writeFailed',
+  'undoChanged',
+  'noteEdited',
+  'managed',
+  'held',
+] as const;
+/** Why Keep or Undo left the files as they were; `managed` and `held` refuse before any write. */
+export type HarnessImproveWriteError = (typeof HARNESS_IMPROVE_WRITE_ERRORS)[number];
+
+export type HarnessImproveRetention = 'd30' | 'd120' | 'd365' | 'off';
+
+export type HarnessImproveVerdict = 'helped' | 'same' | 'worse' | 'noSpread' | 'notEnough';
+
+/** One to one with `status.*`; `unsupported` is Windows. */
+export type HarnessImproveStatus =
+  | 'never'
+  | 'checked'
+  | 'checking'
+  | 'paused'
+  | 'due'
+  | 'off'
+  | 'nothing'
+  | 'unsupported';
+
+export type HarnessImproveDismissMode = 'notNow' | 'never';
+
+export interface HarnessImproveCheckStatus {
+  kind: HarnessImproveStatus;
+  done: number;
+  total: number;
+  checkedAtMs: number | null;
+}
+
+/** Tokens or minutes, never both; both null reads `proposal.costNone`. `share` is a fraction. */
+export interface HarnessImproveCost {
+  tokens: number | null;
+  minutes: number | null;
+  share: number;
+}
+
+/** The raw arguments of `kinds.<kind>.problem`; a kind fills only those its sentence names. */
+export interface HarnessImproveProblemArgs {
+  count: number | null;
+  total: number | null;
+  sessions: number | null;
+  messages: number | null;
+  calls: number | null;
+  contextTokens: number | null;
+  sizeChars: number | null;
+  tool: string | null;
+  minutes: number | null;
+  longestMinutes: number | null;
+}
+
+export interface HarnessImproveEvidence {
+  session8: string;
+  atMs: number;
+  agent: string | null;
+  figure: number;
+}
+
+export interface HarnessImproveLearning {
+  count: number;
+  total: number;
+  afterAtMs: number;
+}
+
+export interface HarnessImproveProposal {
+  kind: HarnessImproveKind;
+  netShare: number;
+  cost: HarnessImproveCost;
+  problem: HarnessImproveProblemArgs;
+  evidence: HarnessImproveEvidence[];
+  learning: HarnessImproveLearning | null;
+  file: string;
+  bytesAdded: number;
+}
+
+export type HarnessImproveNotice =
+  | { kind: 'slowHook'; hook: string; averageMs: number; runs: number; share: number }
+  | { kind: 'overLimit'; lineLimit: number; byteLimit: number; line: number };
+
+export interface HarnessImproveWeekCell {
+  weekAtMs: number;
+  value: number | null;
+}
+
+export interface HarnessImproveTick {
+  atMs: number;
+  kind: HarnessImproveKind;
+}
+
+export interface HarnessImproveWeeklyRow {
+  kind: HarnessImproveKind;
+  startingPoint: number | null;
+  weeks: HarnessImproveWeekCell[];
+  ticks: HarnessImproveTick[];
+}
+
+export interface HarnessImproveWeekly {
+  rows: HarnessImproveWeeklyRow[];
+}
+
+/** `low` and `high` are null when no band could be drawn; `sessions` is the after-window count. */
+export interface HarnessImproveJudgment {
+  kind: HarnessImproveVerdict;
+  low: number | null;
+  high: number | null;
+  sessions: number;
+}
+
+export interface HarnessImproveKeptRow {
+  keepId: string;
+  atMs: number;
+  kind: HarnessImproveKind;
+  file: string;
+  before: number | null;
+  after: number | null;
+  /** After-sessions so far, of 15; null once judged. */
+  watching: number | null;
+  verdict: HarnessImproveJudgment | null;
+  edited: boolean;
+}
+
+export interface HarnessImproveSessionStartLoad {
+  indexBytes: number;
+  indexLines: number;
+  instructionBytes: number;
+  codexBytes: number | null;
+}
+
+export interface HarnessImproveDismissed {
+  kind: HarnessImproveKind;
+  mode: HarnessImproveDismissMode;
+  atMs: number;
+  bar: number | null;
+}
+
+export interface HarnessImproveReadSummary {
+  sessions: number;
+  subagents: number;
+  fromAtMs: number | null;
+  toAtMs: number | null;
+  folders: string[];
+  notes: number;
+  memoryPath: string | null;
+  enabled: boolean;
+  retention: HarnessImproveRetention;
+  dismissed: HarnessImproveDismissed[];
+}
+
+export interface HarnessImproveMemoryFolder {
+  id: string;
+  path: string;
+  notes: number;
+  changedAtMs: number | null;
+  chosen: boolean;
+}
+
+export interface HarnessImproveState {
+  status: HarnessImproveCheckStatus;
+  noticeShown: boolean;
+  managed: boolean;
+  proposals: HarnessImproveProposal[];
+  moreCount: number;
+  badgeCount: number;
+  notices: HarnessImproveNotice[];
+  weekly: HarnessImproveWeekly;
+  kept: HarnessImproveKeptRow[];
+  loadedBytes: number;
+  load: HarnessImproveSessionStartLoad;
+  /** Non-null only when negative. */
+  changeBytes: number | null;
+  /** Non-null only when negative. */
+  deltaBytes: number | null;
+  read: HarnessImproveReadSummary;
+  memoryFolders: HarnessImproveMemoryFolder[];
+  partial: HarnessImproveReason[];
+}
+
+export interface HarnessImproveSettings {
+  enabled: boolean;
+  retention: HarnessImproveRetention;
+  totalBytes: number;
+  repoCount: number;
+  claudeCleanupDays: number | null;
+}
+
+export interface HarnessImproveChangedEvent {
+  repoKey: string;
+}
+
+export const HARNESS_IMPROVE_CHANGED_EVENT = 'harness-improve-changed';
+
+/** False on the web, where every command throws and no event fires. */
+export function harnessImproveAvailable(): boolean {
+  return isTauri();
+}
+
+function requireBridge(): void {
+  if (!isTauri()) throw codedFailure('harness-bridge-unavailable');
+}
+
+/** Keep's and Undo's refusal, or null for any other failure. */
+export function harnessImproveWriteError(error: unknown): HarnessImproveWriteError | null {
+  return HARNESS_IMPROVE_WRITE_ERRORS.find((code) => code === error) ?? null;
+}
+
+export async function readHarnessImproveState(repoRoot: string): Promise<HarnessImproveState> {
+  requireBridge();
+  return invoke<HarnessImproveState>('harness_improve_state', { repoRoot });
+}
+
+/** The first-check notice rendered once; no check of the repository starts before this. */
+export async function markHarnessImproveNoticeShown(repoRoot: string): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_notice_shown', { repoRoot });
+}
+
+export async function checkHarnessImproveNow(repoRoot: string): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_check_now', { repoRoot });
+}
+
+/** `locale` picks the catalogue the note is built from in Rust; the page sends no text. */
+export async function keepHarnessImprove(
+  repoRoot: string,
+  kind: HarnessImproveKind,
+  locale: string,
+): Promise<HarnessImproveKeptRow> {
+  requireBridge();
+  return invoke<HarnessImproveKeptRow>('harness_improve_keep', { repoRoot, kind, locale });
+}
+
+export async function undoHarnessImprove(repoRoot: string, keepId: string): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_undo', { repoRoot, keepId });
+}
+
+export async function dismissHarnessImprove(
+  repoRoot: string,
+  kind: HarnessImproveKind,
+  mode: HarnessImproveDismissMode,
+): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_dismiss', { repoRoot, kind, mode });
+}
+
+export async function restoreHarnessImprove(repoRoot: string, kind: HarnessImproveKind): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_restore', { repoRoot, kind });
+}
+
+export async function chooseHarnessImproveMemoryFolder(repoRoot: string, folderId: string): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_choose_memory_folder', { repoRoot, folderId });
+}
+
+export async function readHarnessImproveSettings(): Promise<HarnessImproveSettings> {
+  requireBridge();
+  return invoke<HarnessImproveSettings>('harness_improve_settings');
+}
+
+export async function setHarnessImproveEnabled(enabled: boolean): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_set_enabled', { enabled });
+}
+
+export async function setHarnessImproveRetention(retention: HarnessImproveRetention): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_set_retention', { retention });
+}
+
+/** Removes the stored rows and Keep history; rejects with a `HarnessImproveReason`. */
+export async function deleteHarnessImproveHistory(): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_delete_history');
+}
+
+/**
+ * A re-read signal only, never a notification. Returns the unsubscribe; on the web nothing fires.
+ */
+export function subscribeHarnessImproveChanged(
+  listener: (event: HarnessImproveChangedEvent) => void,
+): () => void {
+  if (!isTauri()) return () => undefined;
+  let unsubscribed = false;
+  let unlisten: (() => void) | null = null;
+  listen<HarnessImproveChangedEvent>(HARNESS_IMPROVE_CHANGED_EVENT, (event) => {
+    if (!unsubscribed) listener(event.payload);
+  })
+    .then((stop) => {
+      if (unsubscribed) stop();
+      else unlisten = stop;
+    })
+    .catch(() => undefined);
+  return () => {
+    unsubscribed = true;
+    unlisten?.();
+    unlisten = null;
+  };
+}
