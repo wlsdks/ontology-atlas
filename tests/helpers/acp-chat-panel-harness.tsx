@@ -7,7 +7,6 @@
  * we answer the agent together: the permission card is a checkpoint only when those two interlock.
  */
 import { cleanup, fireEvent, render, screen, waitFor as domWaitFor } from '@testing-library/react';
-import { waitFor } from '@/tests/helpers/wait-for';
 import type { ComponentProps } from 'react';
 import { expect, vi } from 'vitest';
 
