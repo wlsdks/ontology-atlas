@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS, type AgentTool, type HarnessReport } from '@/entities/agent-files';
-import { scopeHookKey } from '@/entities/agent-scopes';
+import { outsideHooks } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { cn } from '@/shared/lib/cn';
 import { Button, EmptyState, InfoHint } from '@/shared/ui';
@@ -138,13 +138,9 @@ export function HarnessSectionView({
   const sectionProblems = setup.problems.filter((problem) =>
     categories.some((entry) => entry.items.some((item) => itemHolds(item, problem.itemKey))),
   );
-  const outside = tab === 'guardrails' ? (findings?.lines.find((finding) => finding.kind === 'outside') ?? null) : null;
-  const outsideKey =
-    outside?.kind === 'outside'
-      ? (scopeOptions.find(
-          (option) => option.file.id === outside.first.fileId && scopeHookKey(option.file.id, option.hook) === outside.first.hookKey,
-        )?.key ?? null)
-      : null;
+  /* Counted over the hook lists this tab draws, under the tool chip, so it equals their outside scope tabs. */
+  const outside = outsideHooks(categories.flatMap((entry) => scopeGroupOf(entry)?.headings ?? []));
+  const outsideKey = outside.first ? scopeOptionKey(outside.first.file, outside.first.hook) : null;
 
   const largest = itemOptions.reduce<(typeof itemOptions)[number] | null>(
     (best, option) => (best === null || (option.item.bytes ?? -1) > (best.item.bytes ?? -1) ? option : best),
@@ -221,9 +217,9 @@ export function HarnessSectionView({
 
   /* Hooks in this computer's own settings are normal, so they are a quiet line, not a problem. */
   const outsideLine =
-    outside?.kind === 'outside' ? (
+    outside.count > 0 ? (
       <p data-testid="harness-outside-hooks" className="-my-1.5 flex min-w-0 flex-wrap items-center gap-x-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span className="min-w-0">{say('guardrails.outside', { count: outside.count })}</span>
+        <span className="min-w-0">{say('scopes.outsideHooks', { count: outside.count })}</span>
         {outsideKey ? (
           <Button variant="ghost" size="sm" data-testid="harness-outside-show" onClick={() => show(outsideKey)} className="shrink-0">
             {t('problems.show')}

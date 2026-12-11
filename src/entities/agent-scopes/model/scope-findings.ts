@@ -5,8 +5,6 @@ import type {
   ScopeTool,
 } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
-import { scopeHeadings } from './scope-headings';
-
 /**
  * The program Work status adds to an agent's hooks. It must match the helper's file name once
  * Work status ships it.
@@ -15,7 +13,6 @@ export const WORK_STATUS_HELPER_NAME = 'ontology-atlas-agent-state';
 
 /** Facts drawn as a line; each holds only when the files show it. */
 export type ScopeFinding =
-  | { kind: 'outside'; count: number; first: { fileId: string; hookKey: string } }
   | { kind: 'tool-gap'; blocking: ScopeTool; unblocked: ScopeTool }
   | { kind: 'all-off'; fileId: string; path: string }
   | { kind: 'managed-only'; skippedCount: number }
@@ -38,7 +35,6 @@ export function scopeHookKey(fileId: string, hook: Pick<ScopeHook, 'event' | 'gr
   return `${fileId}:${hook.event}:${hook.group}:${hook.handler}`;
 }
 
-const OUTSIDE_SCOPES = new Set(['user', 'managed', 'system']);
 /** Claude Code takes `disableAllHooks` from the highest of these that sets it. */
 const DISABLE_ALL_ORDER = ['claude-managed', 'claude-local', 'claude-project', 'claude-user'];
 
@@ -54,18 +50,6 @@ function programName(command: string): string {
 
 export function isWorkStatusHook(hook: ScopeHook): boolean {
   return hook.kind === 'command' && hook.command !== null && programName(hook.command) === WORK_STATUS_HELPER_NAME;
-}
-
-function outsideFinding(scopes: HarnessScopes): ScopeFinding | null {
-  const outside = scopeHeadings(scopes, (_hook, file) => OUTSIDE_SCOPES.has(file.scope));
-  const count = outside.reduce((total, heading) => total + heading.hooks.length, 0);
-  const first = outside.find((heading) => heading.hooks.length > 0);
-  if (count === 0 || !first) return null;
-  return {
-    kind: 'outside',
-    count,
-    first: { fileId: first.file.id, hookKey: scopeHookKey(first.file.id, first.hooks[0]!) },
-  };
 }
 
 function toolGapFinding(
@@ -152,7 +136,6 @@ export function scopeFindings(
   isGuardrailEvent: (event: string) => boolean,
 ): ScopeFindings {
   const lines = [
-    outsideFinding(scopes),
     toolGapFinding(scopes, isGuardrailEvent),
     allOffFinding(scopes.files),
     managedOnlyFinding(scopes.files),

@@ -318,7 +318,8 @@
         "lead": "위에서 아래로 이어 붙여 읽어요.",
         "body": "Codex는 ~/.codex/AGENTS.md 다음에 저장소 루트부터 각 AGENTS.md를 읽고, 합쳐서 32 KiB까지예요. 한 폴더 안에서는 AGENTS.override.md가 AGENTS.md를 대신해요."
       }
-    }
+    },
+    "outsideHooks": "{count, plural, other {내 컴퓨터 설정의 훅 #개도 이 저장소에서 실행돼요}}"
   },
   "loop": {
     "consequenceMissing": "설정은 이 스크립트를 부르지만 파일이 없어요. 오류 없이, 아무것도 막지 않아요.",
@@ -378,7 +379,6 @@
   "guardrails": {
     "title": "실행하기 전에 막거나 묻는 것",
     "lead": "권한 규칙 파일이나 훅을 고르면 그 일을 하는 줄을 볼 수 있어요.",
-    "outside": "{count, plural, other {내 컴퓨터 설정의 훅 #개도 이 저장소에서 실행돼요}}",
     "empty": {
       "title": "여기에는 먼저 막거나 묻는 것이 없어요",
       "body": "권한 규칙도, 도구를 쓰기 전에 실행되는 훅도 찾지 못했어요. 에이전트 도구마다 자기 기본값을 따라요."
