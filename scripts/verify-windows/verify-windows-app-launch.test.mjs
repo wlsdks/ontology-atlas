@@ -10,7 +10,7 @@ const payloadLine = ({ markers, ...overrides } = {}) => {
     href: `http://tauri.localhost${ROUTE}`,
     readyState: "complete",
     title: "Map · Ontology Atlas",
-    bodyText: "Map Concept map INDEX",
+    bodyText: "Map\nView Flat\nConcepts\n85 concepts · 194 relations · 4 domains",
     width: 1280,
     height: 800,
     markers: {

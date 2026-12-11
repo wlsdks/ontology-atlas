@@ -64,7 +64,7 @@ test("WebView verification waits for the latest snapshot that passes route gates
   const pendingPayload = {
     href: "tauri://localhost/en/topology/",
     title: "Map · ontology-atlas",
-    bodyText: "Workspace\nOntology\nMap\nConcept map",
+    bodyText: "Map\nView Flat\nConcepts",
     bodyChildren: 19,
     readyState: "complete",
     markers: {
