@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { boundedClosure, createPassStore, environmentFingerprint, stepInputs, stepKey } from './check-passes.mjs';
+import {
+  boundedClosure, createPassStore, environmentFingerprint, generatedFingerprint, stepInputs, stepKey,
+} from './check-passes.mjs';
 
 function fixture(files, run) {
   const root = mkdtempSync(join(tmpdir(), 'check-passes-'));
@@ -53,6 +55,13 @@ describe('stepInputs', () => {
     assert.equal(stepInputs('node --test scripts/ci/run-playwright-ci.test.mjs', { root }).cache, true,
       'a file name is not a browser');
   }));
+
+  it('never caches a generator, alone or chained, so a fresh worktree on the same tree still builds', () => fixture(BASE, (root) => {
+    const scripts = { 'docs-vault:build': 'node build.mjs', 'messages:build': 'node messages.mjs', knip: 'node knip.mjs' };
+    for (const command of ['pnpm docs-vault:build', 'pnpm messages:build', 'pnpm knip && pnpm docs-vault:build']) {
+      assert.equal(stepInputs(command, { root, scripts }).cache, false, command);
+    }
+  }));
 });
 
 describe('stepKey', () => {
@@ -74,6 +83,25 @@ describe('stepKey', () => {
     assert.equal(stepKey('pnpm knip', tree, { root, tree: null }), null);
     assert.notEqual(stepKey('pnpm knip', tree, { root, tree: 'a' }), stepKey('pnpm knip', tree, { root, tree: 'b' }));
     assert.equal(stepKey('echo', { cache: false }, { root, tree: 'a' }), null);
+  }));
+
+  it('keys a tree-scoped step on the git-ignored generated output the tree cannot see', () => fixture(BASE, (root) => {
+    const tree = { cache: true, scope: 'tree' };
+    const key = () => stepKey('pnpm knip', tree, { root, tree: 'a' });
+    const absent = key();
+    mkdirSync(join(root, 'src/entities/docs-vault/data'), { recursive: true });
+    writeFileSync(join(root, 'src/entities/docs-vault/data/content.json'), '{"n":1}\n');
+    const built = key();
+    assert.notEqual(built, absent, 'output appearing changes the key');
+    writeFileSync(join(root, 'src/entities/docs-vault/data/content.json'), '{"n":2}\n');
+    assert.notEqual(key(), built, 'changed output changes the key');
+    const composite = generatedFingerprint(root);
+    writeFileSync(join(root, 'messages/en.json'), '{}\n');
+    assert.notEqual(generatedFingerprint(root), composite, 'a message composite counts');
+    writeFileSync(join(root, 'messages/en/other.json'), '{}\n');
+    assert.equal(generatedFingerprint(root), generatedFingerprint(root));
+    assert.equal(stepKey('pnpm knip', tree, { root, tree: 'a', generated: 'g' }),
+      stepKey('pnpm knip', tree, { root, tree: 'a', generated: 'g' }));
   }));
 
   it('lists only allowlisted variables in the fingerprint', () => {
