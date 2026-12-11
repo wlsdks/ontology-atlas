@@ -143,7 +143,7 @@ describe('checks on main', () => {
       failingSpecs: ['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'],
     });
     const listed = calls[0].join(' ');
-    assert.match(listed, /--workflow e2e\.yml --limit 20 --json \S*headBranch/);
+    assert.match(listed, /--workflow e2e\.yml --limit 100 --json \S*headBranch/);
     assert.ok(!calls.some((args) => /\/runs\/7\//.test(args[1] ?? '')), 'a run of another event is never read');
     assert.ok(calls.some((args) => args.includes('.[] | select(.title == "failing spec") | .path')));
     assert.equal(createGithub('owner/repo', () => undefined).readMainRun('e2e.yml', ['schedule', 'workflow_dispatch'], { fullBrowser: true }), null);
@@ -157,6 +157,7 @@ describe('checks on main', () => {
       if (args[0] === 'run') {
         return JSON.stringify([
           { conclusion: 'failure', createdAt: '2026-12-11T09:00:00Z', url: 'feature', databaseId: 4, event: 'workflow_dispatch', headBranch: 'fix/a', displayTitle: 'Browser suite: whole run' },
+          { conclusion: 'failure', createdAt: '2026-12-11T08:00:00Z', url: 'tag-like-branch', databaseId: 5, event: 'workflow_dispatch', headBranch: 'v2.11.0-experiment', displayTitle: 'Browser suite: whole run' },
           { conclusion: 'success', createdAt: '2026-12-10T21:23:00Z', updatedAt: '2026-12-10T21:40:00Z', url: 'https://x/tag', databaseId: 3, event: 'workflow_dispatch', headBranch: 'v2.10.14', displayTitle: 'Browser suite: whole run' },
           { conclusion: 'failure', createdAt: '2026-12-10T16:44:00Z', url: 'https://x/old-red', databaseId: 2, event: 'workflow_dispatch', headBranch: 'main', displayTitle: 'Browser suite: whole run' },
         ]);

@@ -199,13 +199,14 @@ export function createGithub(slug, run = ghRun) {
       // browser read keeps main and release-tag runs; every other check reads main alone.
       const branchFilter = fullBrowser ? [] : ['--branch', 'main'];
       const out = run(['run', 'list', '--workflow', workflow, ...eventFilter, ...branchFilter,
-        '--limit', fullBrowser ? '20' : '5',
+        // Other branches' dispatches share the browser page now that it is filtered here, not by GitHub.
+        '--limit', fullBrowser ? '100' : '5',
         '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,url,event'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
         rows = JSON.parse(out).filter((row) => events.includes(row.event)
-          && (!fullBrowser || row.headBranch === 'main' || /^v\d+\.\d+\.\d+/.test(row.headBranch ?? '')));
+          && (!fullBrowser || row.headBranch === 'main' || /^v\d+\.\d+\.\d+(-beta\.\d+)?$/.test(row.headBranch ?? '')));
       } catch {
         return null;
       }
