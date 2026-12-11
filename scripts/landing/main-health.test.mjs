@@ -16,9 +16,9 @@ describe('main health at session start', () => {
   });
 
   it('lists every warning under one heading', () => {
-    const text = sessionStartText(['the nightly browser run on main failed', 'the post-merge full Checks run on main failed']);
+    const text = sessionStartText(['the whole browser run on main failed', 'the post-merge full Checks run on main failed']);
     assert.match(text, /^## main's health/);
-    assert.match(text, /^- the nightly browser run on main failed$/m);
+    assert.match(text, /^- the whole browser run on main failed$/m);
     assert.match(text, /^- the post-merge full Checks run on main failed$/m);
   });
 

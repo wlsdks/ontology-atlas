@@ -1,8 +1,11 @@
 name: ACP Registry
 
+# Every merge to main rechecks the bundled registry against upstream, so an adapter that moved
+# shows on main's next push rather than at release admission. A newer push cancels the older run.
 on:
-  schedule:
-    - cron: "41 3 * * *"
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:

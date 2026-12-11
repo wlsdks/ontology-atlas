@@ -39,8 +39,8 @@ export const MACOS_ONLY_GATE_COMMANDS = Object.freeze(['pnpm test:desktop:bridge
 const QUARANTINE_LANES = Object.freeze(['unit', 'perf']);
 
 /**
- * A Vitest sweep with every quarantined file excluded, so none of them blocks a merge; the
- * nightly runs them through `node scripts/ci/quarantine.mjs run-unit`. Package scripts that
+ * A Vitest sweep with every quarantined file excluded, so none of them blocks a merge; each
+ * push to main runs them through `node scripts/ci/quarantine.mjs run-unit`. Package scripts that
  * name their own files are left as written.
  */
 function withoutQuarantined(command, quarantinedVitest) {

@@ -276,7 +276,7 @@ test('a quarantined spec leaves every gating run, also when a plan names it, and
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
-test('the nightly runs the quarantined specs without failing on their result, only on a missing one', () => {
+test('a whole run runs the quarantined specs without failing on their result, only on a missing one', () => {
   const entry = { file: 'tests/e2e/b/flaky.spec.ts', owner: 'octocat', expires: '2026-12-06', issue: 'https://github.com/example/atlas/issues/7' };
   const lines = [];
   const log = (line) => lines.push(line);

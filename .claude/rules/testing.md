@@ -31,7 +31,7 @@ pnpm test:run -t "specific case"     # one test block
 pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test <spec>   # e2e as CI runs it
 ```
 
-No browser spec runs before merge; the suite runs nightly on macOS. A rendered
+No browser spec runs before merge; the suite runs on macOS at release. A rendered
 change runs the specs `checks:changed` maps, locally, before its pull request.
 
 Without `PLAYWRIGHT_STATIC=1` the config starts `pnpm dev`, which renders

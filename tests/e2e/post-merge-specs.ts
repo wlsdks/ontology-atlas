@@ -1,10 +1,10 @@
 /**
  * The measurement specs: frame, motion and performance samples, scale, pixel placement and
  * geometry, and width, locale and text-size sweeps. They measure in Chromium what the Mac app
- * draws in WebKit, so the nightly whole run leaves them out (`runsJourneysOnly` in
+ * draws in WebKit, so a whole run leaves them out (`runsJourneysOnly` in
  * `playwright.config.ts`). They run when a change maps to them (`pnpm checks:changed` before merge,
- * a dispatch with `plan_from` after it), and every one runs in the weekly measured run. Contrast
- * is no drawing measurement and stays in the nightly with the journeys.
+ * a dispatch with `plan_from` after it), and every one runs in a whole run dispatched with
+ * `measure`. Contrast is no drawing measurement and stays in the whole run with the journeys.
  *
  * `POST_MERGE_SPECS` is the `post-merge` Playwright project. A spec here needs a check rule mapping
  * it to the code it measures, or nothing would ever run it; `e2e-suite-split.contract.test.ts`

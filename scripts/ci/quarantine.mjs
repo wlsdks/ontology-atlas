@@ -4,7 +4,7 @@
  *
  *   run-browser          run the quarantined Playwright specs and print passed or failed per file
  *   run-unit             the same for the quarantined Vitest files
- *   check-expiry         fail when an entry is past its last day; only the nightly browser run asks
+ *   check-expiry         fail when an entry is past its last day; only a whole browser run asks
  *   prove <file>         repeat a file in batches of 5, 10 and 50, stopping at the first failure
  *
  * `run-browser` and `run-unit` exit 0 whatever the tests do, and 1 only when a file produced no

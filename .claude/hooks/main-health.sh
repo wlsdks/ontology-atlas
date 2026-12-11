@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # SessionStart hook: puts main's health in front of the agent before it starts work.
 #
-# The nightly whole browser run, the daily ACP registry check and the post-merge Checks run report
-# only on GitHub, and their warnings reached nothing but a landing log and a train body. A red night
-# on 2026-11-29 went unread until the 2.8.0 release needed a green whole run, and a day of failures
+# The newest whole browser run, the post-merge ACP registry check and the post-merge Checks run report
+# only on GitHub, and their warnings reached nothing but a landing log and a train body. A red whole
+# run on 2026-11-29 went unread until the 2.8.0 release needed a green whole run, and a day of failures
 # had piled up behind it. `scripts/landing/main-health.mjs --session-start` keeps the answer for an
 # hour, so parallel sessions ask GitHub once, and prints nothing while main is green. Like the
 # vault census, it runs for every source, `compact` included, so the warning survives compaction.
