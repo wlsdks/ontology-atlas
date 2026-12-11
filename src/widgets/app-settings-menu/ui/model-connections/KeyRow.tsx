@@ -10,6 +10,7 @@ import {
   type SecretStatus,
 } from '@/shared/lib/llm-connection/tauri-secrets';
 import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import { Chip } from '@/shared/ui/controls/controls';
 import { AI_PROVIDER_LABEL_KEY } from '../../model/ai-providers';
 import { ArmedChip } from '../settings-primitives';
@@ -193,7 +194,7 @@ export function KeyRow({
             onError={setError}
           />
           <DraftFoot
-            note={t('pasteSafety', { provider: label })}
+            note={t(storesKeysInSharedKeyring(hostPlatform()) ? 'pasteSafetyLinux' : 'pasteSafety', { provider: label })}
             clear={
               stored ? (
                 <ArmedChip

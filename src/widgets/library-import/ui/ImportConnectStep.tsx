@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { Button, Chip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
+import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import { controlClass } from '@/shared/ui/control-class';
 import type { CatalogueEntry } from '@/shared/config/mcp/mcp-catalogue';
 import type { SetupInspection } from '@/shared/lib/connectors/connector-setup';
@@ -71,7 +72,9 @@ export function ImportConnectStep({
       </p>
       {/* Says before the press who holds what comes back: the sign-in belongs to the coding agent, and removing the row revokes nothing. */}
       <p className="mt-2 max-w-prose break-keep border-l border-[color:var(--color-border-strong)] pl-2.5 text-label leading-prose text-[color:var(--color-text-quaternary)]">
-        {ask.kind === 'browser' ? t('connectBrowserWho') : t('connectTokenWho')}
+        {ask.kind === 'browser'
+          ? t('connectBrowserWho')
+          : t(storesKeysInSharedKeyring(hostPlatform()) ? 'connectTokenWhoLinux' : 'connectTokenWho')}
         {entry ? (
           <>
             {' '}

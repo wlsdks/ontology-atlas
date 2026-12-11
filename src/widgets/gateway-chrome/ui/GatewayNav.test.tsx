@@ -5,11 +5,14 @@ import enMessages from "../../../../messages/en.json";
 import { GatewayNav } from "./GatewayNav";
 
 /**
- * The gateway chrome at `/`, `/download`, `/guide` and `/changelog`: the brand travels with it, and
- * it offers a reading link only where the page does not already carry one.
+ * The site's chrome: the brand and the four site tabs on every page, the current one marked; in the
+ * installed app only Guide and Changelog, since the app offers no download of itself.
  */
 
 let pathname = "/";
+let inApp = false;
+
+vi.mock("@/shared/lib/desktop-shell/desktop-shell", () => ({ isDesktopShell: () => inApp }));
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
@@ -21,8 +24,9 @@ vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) 
   useCommittedAddress: () => ({ pathname: pathname, searchString: "" }),
 }));
 
-function renderAt(path: string) {
+function renderAt(path: string, { app = false } = {}) {
   pathname = path;
+  inApp = app;
   return rtlRender(
     <IntlProvider locale="en" messages={enMessages}>
       <GatewayNav />
@@ -30,35 +34,41 @@ function renderAt(path: string) {
   );
 }
 
+/** Each tab once: the bar's row and the narrow row render the same links, one of them hidden by CSS. */
+function tabNames(view: ReturnType<typeof renderAt>): string[] {
+  const row = view.getByTestId("site-tabs-bar");
+  return [...row.querySelectorAll("a")].map((link) => link.textContent ?? "");
+}
+
 describe("GatewayNav", () => {
-  it("carries the gateway brand identity at every gateway address", () => {
-    for (const path of ["/", "/download", "/guide", "/changelog"]) {
+  it("carries the brand and the four site tabs on every site page", () => {
+    for (const path of ["/overview", "/download", "/guide", "/changelog", "/sample"]) {
       const view = renderAt(path);
       expect(screen.getByTestId("gateway-brand-mark")).toBeInTheDocument();
       expect(screen.getByText("Ontology Atlas")).toBeInTheDocument();
+      expect(tabNames(view)).toEqual(["Overview", "Download", "Changelog", "Guide"]);
       view.unmount();
     }
   });
 
-  it("names the current page in the breadcrumb everywhere except the gateway root", () => {
-    const atRoot = renderAt("/");
-    expect(screen.queryByText("Guide", { selector: '[aria-current="page"]' })).toBeNull();
-    atRoot.unmount();
-
-    renderAt("/guide");
-    expect(screen.getByText("Guide", { selector: 'span[aria-current="page"]' })).toBeInTheDocument();
+  it("marks the current page's tab, a guide chapter included, and none on a page outside the four", () => {
+    for (const [path, current] of [
+      ["/overview", "Overview"],
+      ["/download", "Download"],
+      ["/changelog", "Changelog"],
+      ["/guide/connect-agent", "Guide"],
+    ] as const) {
+      const view = renderAt(path);
+      const marked = [...view.getByTestId("site-tabs-bar").querySelectorAll('[aria-current="page"]')];
+      expect(marked.map((link) => link.textContent)).toEqual([current]);
+      view.unmount();
+    }
+    const sample = renderAt("/sample");
+    expect(sample.getByTestId("site-tabs-bar").querySelector('[aria-current="page"]')).toBeNull();
   });
 
-  it("offers the changelog chip only where the page does not already carry the changelog", () => {
-    const atRoot = renderAt("/");
-    expect(screen.queryByTestId("gateway-nav-changelog")).toBeNull();
-    atRoot.unmount();
-
-    const atDownload = renderAt("/download");
-    expect(screen.queryByTestId("gateway-nav-changelog")).toBeNull();
-    atDownload.unmount();
-
-    renderAt("/guide");
-    expect(screen.getByTestId("gateway-nav-changelog")).toBeInTheDocument();
+  it("shows only Guide and Changelog in the installed app", () => {
+    const view = renderAt("/guide", { app: true });
+    expect(tabNames(view)).toEqual(["Changelog", "Guide"]);
   });
 });

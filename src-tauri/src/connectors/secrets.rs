@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::secrets::{is_cleared, Step};
+use crate::secrets::{is_cleared, keyring_failure, Step, CLEAR_FAILED};
 
 /// Distinct from the provider service so this group can be deleted alone.
 const SERVICE: &str = "Ontology Atlas Connectors";
@@ -44,7 +44,7 @@ fn is_name_char(ch: char) -> bool {
 
 fn entry(reference: &str) -> Result<Entry, String> {
     let account = validate_secret_ref(reference)?;
-    Entry::new(SERVICE, account).map_err(|err| coded("keychain-unavailable", err))
+    Entry::new(SERVICE, account).map_err(|err| keyring_failure("keychain-unavailable", &err))
 }
 
 /// Duplicated from `crate::secrets` so neither module can silently widen the other.
@@ -77,7 +77,7 @@ pub async fn connector_secret_set(
         validate_secret_ref(&secret_ref)?;
         entry(&secret_ref)?
             .set_password(trimmed)
-            .map_err(|err| coded("keychain-write-failed", err))?;
+            .map_err(|err| keyring_failure("keychain-write-failed", &err))?;
         Ok(ConnectorSecretStatus {
             secret_ref,
             stored: true,
@@ -137,7 +137,7 @@ pub async fn connector_secret_delete(secret_ref: String) -> Result<ConnectorSecr
                 last4: None,
             })
         } else {
-            Err(coded("keychain-clear-failed", ""))
+            Err(coded(CLEAR_FAILED, ""))
         }
     })
     .await

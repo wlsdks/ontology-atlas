@@ -143,7 +143,7 @@
   "desktopWelcome": {
     "eyebrow": "Local folder",
     "title": "Open or create a local folder",
-    "body": "Choose a Markdown folder. Ontology Atlas keeps the files on this Mac, remembers recent folders, and turns the info block at the top of each file into a graph of concepts and relations.",
+    "body": "Choose a Markdown folder. Ontology Atlas keeps the files on this computer, remembers recent folders, and turns the info block at the top of each file into a graph of concepts and relations.",
     "dogfoodTitle": "Open the folder the Ontology Atlas team uses",
     "dogfoodBody": "To see the ontology the Ontology Atlas team actually keeps while building it, pick the docs/ontology folder inside your checkout of the repository.",
     "copyDogfoodPath": "Copy path",

@@ -21,6 +21,7 @@ test.describe("minimum target contract (pointer: fine, WCAG 2.5.8 AA)", () => {
   const ROUTES: ReadonlyArray<readonly [route: string, leastTargets: number]> = [
     ["/ko/topology/?guides=off", 3],
     ["/ko/sample/?guides=off", 6],
+    ["/ko/overview/?guides=off", 6],
     ["/ko/download/?guides=off", 6],
     ["/ko/guide/?guides=off", 6],
   ];

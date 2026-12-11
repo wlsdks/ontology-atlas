@@ -22,7 +22,8 @@ export function llmsTxt(): string {
 
 ## Start
 
-- [Download](${SITE_URL}/en/download/): the desktop app and what it does
+- [Overview](${SITE_URL}/en/overview/): what Atlas does
+- [Download](${SITE_URL}/en/download/): each file of the latest release, its SHA-256 and how to check it
 - [Sample map](${SITE_URL}/en/sample/): a read-only map of a sample online store
 - [Changelog](${SITE_URL}/en/changelog/)
 

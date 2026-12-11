@@ -3,8 +3,9 @@
 // Source of truth: the published GitHub Release for the tag below. The
 // generator reads each desktop asset's real byte size and download URL, and
 // its real SHA-256 from the sibling `.sha256` asset that the release workflow
-// uploads. Nothing here is hand-typed, so `/download` can state a size and a
-// checksum without inventing either.
+// uploads, and whether GitHub holds a build record for that digest. Nothing
+// here is hand-typed, so `/download` can state a size, a checksum and a
+// build record without inventing any of them.
 //
 // `published: false` is the honest pre-release state: the page then says the
 // build is not out yet instead of rendering placeholder facts. Re-run the
@@ -16,6 +17,8 @@ export interface MacosReleaseAsset {
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly downloadUrl: string;
+  /** Whether GitHub holds a build record for this digest; absent when the lookup failed. */
+  readonly attested?: boolean;
 }
 
 export interface MacosRelease {
@@ -39,6 +42,8 @@ export interface WindowsReleaseAsset {
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly downloadUrl: string;
+  /** Whether GitHub holds a build record for this digest; absent when the lookup failed. */
+  readonly attested?: boolean;
   /** Authenticode status verified by the Windows release job. */
   readonly signed: false;
 }
@@ -65,6 +70,7 @@ export const MACOS_RELEASE: MacosRelease = {
       sizeBytes: 31310790,
       sha256: "3637477e82f77f6d5890a4565bb10d254853469f4f5e029aed0d66a5f387cc0c",
       downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.14/ontology-atlas_2.10.14_aarch64.dmg",
+      attested: false,
     },
   ],
 };
@@ -82,6 +88,7 @@ export const WINDOWS_RELEASE: WindowsRelease = {
       sizeBytes: 23058248,
       sha256: "03ecaa1dee909c8bd1be5db6d5bacb0925f23667e6243616bb277c72c1c9e167",
       downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.10.14/ontology-atlas_2.10.14_windows_x64-setup.exe",
+      attested: false,
       signed: false,
     },
   ],

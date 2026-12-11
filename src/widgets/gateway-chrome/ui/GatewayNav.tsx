@@ -10,34 +10,47 @@ import { GITHUB_REPO_URL, MAKER_LINKEDIN_URL, xProfileUrl } from '@/shared/confi
 import { GithubMark, LinkedInMark, XMark } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { AtlasSymbol } from '@/shared/ui/marks/brand-mark';
+import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
+
+type SitePage = 'overview' | 'download' | 'changelog' | 'guide';
+
+const SITE_PAGES: readonly { page: SitePage; to: '/$locale/overview/' | '/$locale/download/' | '/$locale/changelog/' | '/$locale/guide/' }[] = [
+  { page: 'overview', to: '/$locale/overview/' },
+  { page: 'download', to: '/$locale/download/' },
+  { page: 'changelog', to: '/$locale/changelog/' },
+  { page: 'guide', to: '/$locale/guide/' },
+];
+
+/** The page an address belongs to, from its first segment; the 404 and `/sample` belong to none. */
+function sitePageOf(path: string): SitePage | null {
+  return SITE_PAGES.find(({ page }) => path === `/${page}` || path.startsWith(`/${page}/`))?.page ?? null;
+}
 
 /**
- * Top chrome for the gateway surfaces (`/`, `/download`, `/guide`, `/changelog`). At the root it
- * drops the breadcrumb node; the page itself offers the route to the map, and the same link in
- * chrome and page makes one a dead promise.
+ * Top chrome for the website's pages and for `/guide` and `/changelog` in the installed app. On the
+ * website it holds the four site tabs; the app offers no download of itself, so there only Guide and
+ * Changelog show. Below `md` the tabs take a second row of their own.
  */
 export function GatewayNav() {
-  const t = useTranslations('download');
   const tNav = useTranslations('gatewayNav');
+  const tTabs = useTranslations('download.tabs');
   const path = stripLocalePrefix(useCommittedAddress().pathname);
   // Named, not inherited: the chrome also stands on the not-found page, outside any language's routes.
   const params = { locale: appLocaleOf(useLocale()) };
-  const atRoot = path === '/';
+  const current = sitePageOf(path);
+  const inApp = isDesktopShell();
+  const pages = inApp ? SITE_PAGES.filter(({ page }) => page === 'guide' || page === 'changelog') : SITE_PAGES;
+  const labelOf = (page: SitePage) => (page === 'guide' || page === 'changelog' ? tNav(page) : tTabs(page));
 
-  /** The current node's name, derived from the address so it has one source; absent at the root. */
-  /*
-   * The crumb names only this chrome's three routes; the 404 wears it too and must not claim to be
-   * the download page.
-   */
-  const crumb = atRoot
-    ? null
-    : path.startsWith('/guide')
-      ? tNav('guide')
-      : path.startsWith('/changelog')
-        ? tNav('changelog')
-        : path.startsWith('/download')
-          ? t('downloadSectionLabel')
-          : null;
+  const tabs = (row: 'bar' | 'own') => (
+    <SiteTabs
+      row={row}
+      label={tTabs('label')}
+      items={pages.map(({ page, to }) => ({ page, to, label: labelOf(page) }))}
+      current={current}
+      params={params}
+    />
+  );
 
   const xHref = xProfileUrl();
 
@@ -50,19 +63,20 @@ export function GatewayNav() {
       )}
     >
       {/*
-       * No `flex-wrap`: the breadcrumb and section links collapse instead, while the logo and
-       * locale switch survive at any width.
+       * Three columns from `md`, so the tabs sit on the page's centre whatever the two sides hold.
+       * No `flex-wrap`: the brand name collapses instead, while the mark and language switch survive.
        */}
       <div
         className={cn(
           PAGE_COLUMN,
-          'flex min-h-14 items-center gap-3 py-2.5 md:min-h-16 md:py-3',
+          'flex min-h-14 items-center gap-3 md:grid md:min-h-16 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
         )}
       >
         <Link
-          to="/$locale/"
+          // The website's home is the overview; `/` there only redirects to it. In the app `/` is the map.
+          to={inApp ? '/$locale/' : '/$locale/overview/'}
           params={params}
-          className={controlClass({ hoverInk: 'strong', shape: "link", className: "touch-hit-expand gap-2" })}
+          className={controlClass({ hoverInk: 'strong', shape: "link", className: "touch-hit-expand w-fit gap-2" })}
         >
           <AtlasSymbol
             size={32}
@@ -72,27 +86,12 @@ export function GatewayNav() {
             data-testid="gateway-brand-mark"
             className="size-8 shrink-0"
           />
-          <span className="sr-only whitespace-nowrap sm:not-sr-only text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
+          <span className="sr-only whitespace-nowrap lg:not-sr-only text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
             Ontology Atlas
           </span>
         </Link>
-        {crumb ? (
-          <>
-            {/*
-             * The breadcrumb waits for `lg`; from `sm` the column cannot hold it with the other
-             * controls.
-             */}
-            <span aria-hidden className="hidden text-body text-[color:var(--color-text-quaternary)] lg:inline">
-              /
-            </span>
-            <span
-              aria-current="page"
-              className="hidden text-body leading-body text-[color:var(--color-text-tertiary)] lg:inline"
-            >
-              {crumb}
-            </span>
-          </>
-        ) : null}
+
+        <div className="hidden h-full md:flex">{tabs('bar')}</div>
 
         {/*
          * The right edge mirrors the origin (`vw - origin`) so the bar shares the band's frame; the
@@ -100,23 +99,8 @@ export function GatewayNav() {
          */}
         <span
           data-testid="download-gnb-actions"
-          className="ml-auto flex shrink-0 items-center gap-3"
+          className="ml-auto flex shrink-0 items-center gap-3 md:justify-self-end"
         >
-          <span className="hidden items-center gap-3 sm:flex">
-            <GatewayNavLink page="guide" params={params} active={path.startsWith('/guide')}>
-              {tNav('guide')}
-            </GatewayNavLink>
-            {/*
-             * On `/` and `/download` the page carries the changelog link, so the chrome does not
-             * repeat it; `/guide` and `/changelog` keep the chip.
-             */}
-            {atRoot || path.startsWith('/download') ? null : (
-              <GatewayNavLink page="changelog" params={params} active={path.startsWith('/changelog')}>
-                {tNav('changelog')}
-              </GatewayNavLink>
-            )}
-          </span>
-
           <span className="flex items-center gap-1 pointer-coarse:gap-3">
           <a
             href={GITHUB_REPO_URL}
@@ -180,14 +164,67 @@ export function GatewayNav() {
           <LocaleSwitch />
         </span>
       </div>
+      <div className="border-t border-[color:var(--color-divider)] md:hidden">{tabs('own')}</div>
     </nav>
   );
 }
 
 /**
- * Reading links as chips, matching the locale switch beside them (`design.md`): affordance is
- * relative to neighbours. The current page has a filled surface; others gain it on hover.
+ * The site's pages as links, the current one underlined. The underline is named for the view
+ * transition (`app/styles/site.css`), so between two pages it travels instead of blinking.
  */
+function SiteTabs({
+  row,
+  label,
+  items,
+  current,
+  params,
+}: {
+  row: 'bar' | 'own';
+  label: string;
+  items: readonly { page: SitePage; to: (typeof SITE_PAGES)[number]['to']; label: string }[];
+  current: SitePage | null;
+  params: { locale: AppLocale };
+}) {
+  return (
+    <ul data-testid={`site-tabs-${row}`} aria-label={label} className={cn('flex items-stretch', row === 'own' ? 'w-full' : 'h-full gap-1')}>
+      {items.map((item) => {
+        const active = item.page === current;
+        return (
+          <li key={item.page} className={cn('flex', row === 'own' && 'flex-[1_1_auto] justify-center')}>
+            <Link
+              to={item.to}
+              params={params}
+              // One test id per row: both rows are in the document, one hidden by width.
+              data-testid={row === 'bar' ? `gateway-nav-${item.page}` : `gateway-tab-${item.page}`}
+              aria-current={active ? 'page' : undefined}
+              className={controlClass({
+                shape: 'link',
+                tone: active ? 'strong' : 'secondary',
+                hoverInk: 'strong',
+                className: cn(
+                  'relative min-h-11 items-center whitespace-nowrap px-1.5 text-body leading-body md:px-3',
+                  active && 'font-[var(--font-weight-emphasis)]',
+                ),
+              })}
+            >
+              {item.label}
+              {active ? (
+                <span
+                  aria-hidden
+                  data-site-tab-indicator
+                  className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-micro bg-[color:var(--color-text-primary)] md:inset-x-3"
+                />
+              ) : null}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The social links, at the locale switch's size (`design.md`: affordance is relative to neighbours). */
 const GATEWAY_ICON_LINK = controlClass({
   shape: 'icon',
   size: 'lg',
@@ -195,35 +232,3 @@ const GATEWAY_ICON_LINK = controlClass({
   hoverInk: 'strong',
   hoverSurface: 'lift',
 });
-
-function GatewayNavLink({
-  page,
-  params,
-  active,
-  children,
-}: {
-  page: 'guide' | 'changelog';
-  params: { locale: AppLocale };
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      to={page === 'guide' ? '/$locale/guide/' : '/$locale/changelog/'}
-      params={params}
-      data-testid={`gateway-nav-${page}`}
-      aria-current={active ? 'page' : undefined}
-      className={controlClass({ shape: 'chip', size: 'md', className: cn(
-        // `touch-hit-expand` widens the hit area to 44px on coarse pointers without moving the
-        // visible box.
-        'touch-hit-expand whitespace-nowrap',
-        // The border shows at rest so the chip reads as a control before the hand arrives.
-        active
-          ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]'
-          : 'border-[color:var(--color-border-strong)] text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-elevated)] hover:text-[color:var(--color-text-primary)]',
-      ) })}
-    >
-      {children}
-    </Link>
-  );
-}

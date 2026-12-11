@@ -6,8 +6,8 @@ import { expect, test } from '@playwright/test';
  */
 
 const CASES = [
-  { path: '/ko/download/?guides=off', tag: 'ko' },
-  { path: '/en/download/?guides=off', tag: 'en' },
+  { path: '/ko/overview/?guides=off', tag: 'ko' },
+  { path: '/en/overview/?guides=off', tag: 'en' },
 ] as const;
 
 for (const { path, tag } of CASES) {

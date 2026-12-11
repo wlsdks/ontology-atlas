@@ -24,7 +24,7 @@ test.describe("download — still", () => {
         true,
       );
     });
-    await page.goto("/en/download/?guides=off", { waitUntil: "load" });
+    await page.goto("/en/overview/?guides=off", { waitUntil: "load" });
     await expect(page.getByTestId("gateway-hero")).toBeVisible();
 
     const animationsSeen: string[] = [];
@@ -58,7 +58,7 @@ test.describe("download — still", () => {
 
     test("the headline and every section's text are visible", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto("/en/download/", { waitUntil: "load" });
+      await page.goto("/en/overview/", { waitUntil: "load" });
       const h1 = page.locator("h1");
       await expect(h1).toBeVisible();
       const hidden = await h1.evaluate(

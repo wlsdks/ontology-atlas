@@ -46,7 +46,7 @@
   "githubAccount": "GitHub CLI 계정",
   "privateTransfer": "GitHub CLI가 github.com의 {account} 계정으로 {repository}의 PR을 요청해요. 계정에 이미 있는 권한이 적용돼요. Atlas는 비공개 PR 설명을 앱을 닫기 전까지만 보관하며, 에이전트에게 보내면 다른 곳에 복사될 수 있어요.",
   "privateUnavailable": "선택한 GitHub CLI 계정으로 이 저장소를 읽지 못했어요. 저장소 접근 권한과 PR 읽기 권한을 확인하고 다시 시도하세요.",
-  "githubNotReady": "이 Mac에서 GitHub CLI를 사용할 수 없거나 로그인되어 있지 않아요. 공개 PR을 읽거나 GitHub CLI를 설정한 뒤 다시 시도하세요.",
+  "githubNotReady": "이 컴퓨터에서 GitHub CLI를 사용할 수 없거나 로그인되어 있지 않아요. 공개 PR을 읽거나 GitHub CLI를 설정한 뒤 다시 시도하세요.",
   "commitPrepare": "커밋 요약 준비",
   "commitNone": "요약을 준비하려면 완전한 커밋을 하나 이상 고르세요.",
   "commitOriginal": "커밋 열기",

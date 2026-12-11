@@ -46,7 +46,7 @@
   "githubAccount": "GitHub CLI 账户",
   "privateTransfer": "GitHub CLI 将使用 github.com 上的 {account} 账号请求 {repository} 的 PR。该账号已有的权限会生效。Atlas 只在关闭应用前保留私有 PR 描述；发送给智能体后可能会被复制到其他地方。",
   "privateUnavailable": "无法用所选 GitHub CLI 账号读取此仓库。请检查仓库访问权限和 PR 读取权限，然后重试。",
-  "githubNotReady": "此 Mac 上无法使用 GitHub CLI，或尚未登录。请读取公开 PR，或设置 GitHub CLI 后重试。",
+  "githubNotReady": "这台电脑上无法使用 GitHub CLI，或尚未登录。请读取公开 PR，或设置 GitHub CLI 后重试。",
   "commitPrepare": "准备提交摘要",
   "commitNone": "请至少选择一个完整的提交来准备摘要。",
   "commitOriginal": "打开提交",

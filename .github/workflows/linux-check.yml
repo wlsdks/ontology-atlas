@@ -1,0 +1,108 @@
+name: Linux App Check
+
+# The Linux app compiles code no other job sees: every `cfg(target_os = "linux")` branch (the
+# Secret Service keyring, the AppImage MCP copy, the NVIDIA guard) and the GTK/WebKitGTK half of
+# Tauri. The Windows and macOS jobs in `windows-beta-check.yml` cannot lint it, because the hosted
+# Linux runner lacks the GTK/WebKitGTK headers, so this lane installs them, checks and lints the app
+# crate, and runs the app tests whose Linux branch differs.
+#
+# It runs in `ubuntu:22.04` (glibc 2.35), the floor the Linux release promises, so a dependency that
+# needs a newer system library fails here before a tag. The image is pinned by digest so a verdict
+# depends only on the tree; bump it deliberately.
+#
+# Path-filtered like `windows-beta-check.yml`, and for the same reason it carries no `merge_group`
+# trigger: it produces no required context. `scripts/desktop/check-release-ci-runs.mjs` reads its
+# verdict on the release commit, so `require-green-ci` refuses a tag without a green run; a release
+# commit this filter skipped asks for a manual run.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - ".github/workflows/linux-check.yml"
+      - "src-tauri/**"
+      - "rust-toolchain.toml"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/linux-check.yml"
+      - "src-tauri/**"
+      - "rust-toolchain.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Each push to main keeps a group of its own, so the run a release reads is never cancelled by the
+# next merge; pull requests still cancel their superseded runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  check-rust-linux:
+    name: Check and lint the app on Linux
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+    # budget: 1500s (estimated: apt about 2 min; a cold check of the app crate took 1m17s on a
+    # 17-core arm64 machine on 2026-12-11, so about 8 min on the 4-core runner; clippy reuses it, and
+    # the Linux tests' debug build about as long again)
+    timeout-minutes: 40
+    steps:
+      # Tauri's documented Linux build dependencies, plus D-Bus for the keyring and single-instance
+      # crates. apt has no wait of its own, so each fetch is bounded and retried.
+      - name: Install the Tauri build dependencies
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
+          apt-get "${apt_options[@]}" update
+          apt-get "${apt_options[@]}" install -y --no-install-recommends \
+            build-essential ca-certificates curl file git pkg-config \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
+            libssl-dev libxdo-dev libdbus-1-dev
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+          components: clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          shared-key: linux-app-check
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Tauri's build script requires the `externalBin` file to exist; check and clippy never run it,
+      # so an empty stand-in saves building the MCP program.
+      - name: Place a stand-in MCP sidecar for cargo
+        run: install -D -m 0755 /dev/null src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+
+      - name: Check the app crate on Linux
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets
+
+      - name: Lint the app crate on Linux with clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets -- -D warnings
+
+      # A compile cannot see a runtime failure: a keyring that starts its own runtime on Tauri's
+      # worker compiles and then panics. These are the app tests whose Linux branch differs: the
+      # keyring readers, the AppImage MCP copy and the NVIDIA guard. No Secret Service runs here;
+      # the readers must return an error, never panic.
+      - name: Run the app's Linux-only tests
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --lib --
+          on_a_runtime_worker keyring agent_setup:: graphics_tests::
