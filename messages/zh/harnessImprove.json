@@ -50,7 +50,7 @@
   },
   "status": {
     "never": "尚未检查。Mac 不忙时将开始第一次检查。",
-    "checked": "{time}检查",
+    "checked": "{time} 检查",
     "checking": "正在检查 · {total} 个文件中的 {done} 个",
     "paused": "Mac 繁忙，已暂停 · {total} 个文件中的 {done} 个",
     "due": "该检查了，正在等待 Mac 不那么忙。",
@@ -282,7 +282,7 @@
     "switch": "在后台检查"
   },
   "info": {
-    "label": "{topic}说明",
+    "label": "{topic} 说明",
     "howChecks": {
       "title": "检查方式",
       "body": "Atlas 会按你选择的间隔，在会话结束且 Mac 空闲时，在这台 Mac 上检查此仓库的 Claude Code 记忆和会话；检查到期一天后，即使繁忙也会检查。它只保留数字和名称，从不保留你或智能体写下的内容，不发送任何内容，在你保留某项提议之前不会更改任何文件。"
