@@ -3,10 +3,8 @@ import { join } from "node:path";
 
 import { expect, it } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
-import type { VaultManifest } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
 import { buildDialModel } from "../../dial/dial-model";
 import { circularDomainOrder } from "../../dial/order";
@@ -27,7 +25,7 @@ import { zoomStep } from "./zoom-step";
 const KINDS = new Set(["project", "domain", "capability", "element"]);
 
 function dogfoodModel(): DialModel {
-  const d = deriveOntologyFromVault(dogfoodManifest as unknown as VaultManifest);
+  const d = frozenVaultDerivation();
   const treeNodes: TreeInputNode[] = (d.nodes as { id: string; kind: string; title?: string }[])
     .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
   const treeEdges: TreeInputEdge[] = (d.edges as { from: string; to: string; type: string }[])

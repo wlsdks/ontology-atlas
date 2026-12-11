@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import type { VaultManifest } from "@/entities/docs-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import {
   readContainmentTree,
   rollDirectedDomainFlows,
@@ -128,7 +128,7 @@ function denseGraph(domains: number): Graph {
 }
 
 const cases = [
-  { name: "dogfood", graph: () => deriveOntologyFromVault(dogfoodManifest as unknown as VaultManifest) as unknown as Graph, domains: 4, crossings: 2, names: 0 },
+  { name: "dogfood", graph: () => frozenVaultDerivation() as unknown as Graph, domains: 4, crossings: 2, names: 0 },
   { name: "storefront", graph: () => deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as Graph, domains: 9, crossings: 10, names: 3 },
   { name: "dense 15", graph: () => denseGraph(15), domains: 15, crossings: 40, names: 2 },
   { name: "dense 33", graph: () => denseGraph(33), domains: 33, crossings: 15, names: 3 },
@@ -153,7 +153,7 @@ const RECOVERY_POSES = [
 
 describe("production branch flow congestion", () => {
   for (const width of [976, 1018]) it(`keeps domain cards separated with the conversation open at ${width}px of map space`, () => {
-    const vault = load(deriveOntologyFromVault(dogfoodManifest as unknown as VaultManifest) as unknown as Graph);
+    const vault = load(frozenVaultDerivation() as unknown as Graph);
     const painted = frame(vault, { width, indexOpen: false });
     const cards = painted.marks.blocks!.filter((block) => block.alpha > 0.5);
     expect(cards).toHaveLength(4);
@@ -166,8 +166,8 @@ describe("production branch flow congestion", () => {
   });
 
   for (const recorded of RECOVERY_POSES) it(`${recorded.vault} ${recorded.width} ${recorded.domain}: recovers omitted selected pairs with actual painted stubs`, () => {
-    const manifest = recorded.vault === "storefront" ? storefrontManifest : dogfoodManifest;
-    const vault = load(deriveOntologyFromVault(manifest as unknown as VaultManifest) as unknown as Graph);
+    const derivation = recorded.vault === "storefront" ? deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) : frozenVaultDerivation();
+    const vault = load(derivation as unknown as Graph);
     const painted = frame(vault, { width: recorded.width, indexOpen: false, focusDomain: recorded.domain, pose: recorded.pose });
     for (const key of recorded.missing) {
       expect(painted.flows.drawn, key).toContain(key);

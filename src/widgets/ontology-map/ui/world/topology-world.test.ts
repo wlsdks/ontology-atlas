@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 
 import { computeConcentricLayout } from "../../model/layout/layout";
@@ -276,8 +276,7 @@ describe("buildTopologyWorld with the Flat graph", () => {
         measureText: (text, font) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6,
     });
     type Read = { nodes: OntologyMapNode[]; edges: OntologyMapEdge[] };
-    const readOf = (manifest: unknown, keep: (kind: string, at: number) => boolean = () => true): Read => {
-        const derived = deriveOntologyFromVault(manifest as VaultManifest);
+    const readOf = (derived: VaultOntologyDerivation, keep: (kind: string, at: number) => boolean = () => true): Read => {
         const nodes = (derived.nodes as { id: string; kind: string; title?: string }[])
             .filter((n, at) => ["project", "domain", "capability", "element"].includes(n.kind) && keep(n.kind, at))
             .map((n): OntologyMapNode => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as OntologyMapNode["kind"], size: 1, x: 0, y: 0, isHub: false, ownerKey: null, recentlyUpdated: false, fullDegree: 0, descendantCount: 0 }));
@@ -287,8 +286,8 @@ describe("buildTopologyWorld with the Flat graph", () => {
             .map((e): OntologyMapEdge => ({ source: e.from, target: e.to, relationType: e.type, relationQuality: null, evidenceCount: 0, kind: isContainmentRelation(e.type) ? "contains" : "depends", declaredBySlug: null }));
         return { nodes, edges };
     };
-    const folder = readOf(dogfoodManifest);
-    const partOf = (every: number) => readOf(dogfoodManifest, (kind, at) => (kind !== "capability" && kind !== "element") || at % every === 0);
+    const folder = readOf(frozenVaultDerivation());
+    const partOf = (every: number) => readOf(frozenVaultDerivation(), (kind, at) => (kind !== "capability" && kind !== "element") || at % every === 0);
 
     /**
      * One page session, with fresh module memory, as the map lifecycle drives it: whatever showed
@@ -401,7 +400,7 @@ describe("buildTopologyWorld with the Flat graph", () => {
 
     it("draws one folder as one picture however it was opened: after the bundled sample, streamed, or reopened", async () => {
         const oneShot = await open(null, [folder], null);
-        const afterSample = await open(readOf(storefrontManifest), [folder], null);
+        const afterSample = await open(readOf(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)), [folder], null);
         const streamed = await open(null, [partOf(4), partOf(2), folder], null);
         const reopened = await open(null, [folder], afterSample.memory);
         for (const [how, scene] of Object.entries({ afterSample, streamed, reopened })) {
