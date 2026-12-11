@@ -20,7 +20,7 @@ function card(
   vaultPath: string | null = null,
 ) {
   return (
-    <IntlProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
       <AcpPermissionCard
         pending={{
           request: {
@@ -143,7 +143,7 @@ describe('always allow: states only the scope the adapter reported', () => {
 describe('ontology write review: offers only one exact decision', () => {
   it('shows the typed change and hides always-allow', () => {
     render(
-      <IntlProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
         <AcpPermissionCard
           pending={{
             request: {
@@ -190,7 +190,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     return {
       resolve,
       view: (
-        <IntlProvider locale="ko" messages={koMessages}>
+        <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
           <AcpPermissionCard
             taskReview={taskReview}
             vaultPath="/vault"
@@ -445,7 +445,7 @@ describe('when the vault server asks for itself, the card shows its sentence as 
 
   function consentCard() {
     return (
-      <IntlProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
         <AcpPermissionCard
           pending={{
             request: {
@@ -511,7 +511,7 @@ describe('permission card: speaks differently inside my project and somewhere en
   });
 
   const statedCard = (statedPaths: string[]) => (
-    <IntlProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
       <AcpPermissionCard
         pending={{
           request: {
@@ -593,7 +593,7 @@ describe('permission card: each of the three buttons returns its own answer', ()
   function withResolve() {
     const resolve = vi.fn();
     render(
-      <IntlProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
         <AcpPermissionCard
           pending={{
             request: {
@@ -650,7 +650,7 @@ describe('ontology write: a card a person reads in eight sentences', () => {
 
   function writeCard() {
     return (
-      <IntlProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
         <AcpPermissionCard
           pending={{
             request: {
@@ -734,7 +734,7 @@ describe('permission card: shows the document verdict before writing', () => {
     } | null,
   ) {
     return (
-      <IntlProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
         <AcpPermissionCard
           pending={{
             request: {
@@ -1050,7 +1050,7 @@ describe('permission card: one answer per ask', () => {
   it('sends only the first answer when a second button is pressed before the card leaves', () => {
     const resolve = vi.fn();
     render(
-      <IntlProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
         <AcpPermissionCard
           pending={{
             request: {
