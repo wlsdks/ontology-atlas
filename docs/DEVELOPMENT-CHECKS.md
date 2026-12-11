@@ -124,9 +124,11 @@ with `pnpm unit:durations`). `src` `.ts` tests run in the `unit-node` project
 without a DOM; one that needs `window` or `document` joins `domUnitFiles` in
 `vitest.config.ts`. `unit-node` shares one module graph per worker thread, so a
 file that mocks a module or changes a global, the environment or the clock
-joins `isolatedUnitFiles` (project `unit-node-isolated`); a DOM test that
-changes the time zone joins `forkedDomFiles` (project `jsdom-forks`), since the
-`jsdom` project runs in worker threads.
+joins `isolatedUnitFiles` (project `unit-node-isolated`); `contract-node`
+shares one the same way, and such a contract joins `isolatedContractFiles`
+(project `contract-node-isolated`); a DOM test that changes the time zone joins
+`forkedDomFiles` (project `jsdom-forks`), since the `jsdom` project runs in
+worker threads.
 `vitest-shared-context.contract.test.ts` finds a missing entry. The
 `contract-node` project builds a missing or stale MCP
 program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).

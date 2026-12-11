@@ -15,7 +15,7 @@ import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../li
  * alone. A project left out of this list runs in no sweep at all, so
  * `vitest-shared-context.contract.test.ts` holds it to `vitest.config.ts`.
  */
-export const SWEPT_VITEST_PROJECTS = Object.freeze(['contract-node', 'unit-node', 'unit-node-isolated', 'jsdom', 'jsdom-forks']);
+export const SWEPT_VITEST_PROJECTS = Object.freeze(['contract-node', 'contract-node-isolated', 'unit-node', 'unit-node-isolated', 'jsdom', 'jsdom-forks']);
 const MEASURED_LANES_EXCLUDED = SWEPT_VITEST_PROJECTS.map((name) => `--project=${name}`).join(' ');
 
 function unique(values) {
