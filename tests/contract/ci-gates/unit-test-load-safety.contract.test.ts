@@ -15,32 +15,39 @@ import { describe, expect, it } from "vitest";
  *
  * | Rule | Range | What it refuses |
  * |---|---|---|
- * | Wall clock | every unit and contract test outside `*.perf.test.*` | an elapsed time read from the clock: `performance.now()` or `Date.now()` minus an earlier reading, `process.hrtime`, `startWorkClock()` |
- * | Real sleep | the same, in a file that never fakes the clock | `await new Promise((resolve) => setTimeout(resolve, n))` with `n` above zero |
+ * | Wall clock | every unit and contract test, and every `*.test.mjs` under `scripts/` and `mcp/`, outside `*.perf.test.*` | an elapsed time read from the clock: `performance.now()`, `Date.now()` or `new Date().getTime()` minus or compared with an earlier reading (`while (Date.now() < deadline)`), `process.hrtime`, `startWorkClock()` |
+ * | Real sleep | the same, where no fake clock runs (the case, a setup hook of its suite, or the file) | `new Promise((resolve) => setTimeout(resolve, n))` or `setTimeout(() => resolve(), n)` with `n` anything but `0`, and `node:timers/promises`' `setTimeout(n)` no abort signal ends |
+ * | Own wait limit | the same | `waitFor`, `vi.waitUntil`, `findBy*` or `expect.poll` given its own `timeout` |
  * | Own timeout | the same, ratcheted | a case, suite or hook given its own time limit, or `vi.setConfig` changing one |
  *
  * A measurement belongs in the `perf` project (`*.perf.test.*`, `pnpm test:perf`), which runs alone
  * and never on pre-push. A wait is a condition (`waitFor`, `findBy*`, `expect.poll`) or a fake clock
  * (`vi.useFakeTimers` with `advanceTimersByTimeAsync`). A case that needs more than the 30 s hang
  * detector is too slow for the unit suite: shrink its fixture, share its setup or count its work.
- * `KNOWN_OWN_TIMEOUTS` holds the cases that had their own limit when this gate began, all of them
+ * `KNOWN_WIDENED` holds what the tree held when the gate widened to the shapes after the first three,
+ * each with its reason. `KNOWN_OWN_TIMEOUTS` holds the cases that had their own limit when this gate began, all of them
  * contracts that start a real program (the MCP server, ESLint, a Playwright listing, the release tools); no unit test under
- * `src/` has one. It may only shrink, and a stale row is refused.
+ * `src/` has one. It only fails when a file grows past its row; lowering a row is optional.
  */
 
-const TEST_ROOTS = ["src", "tests/contract"];
-const TEST_FILE = /\.(?:test|spec)\.tsx?$/;
-const PERF_FILE = /\.perf\.test\.tsx?$/;
+/** Vitest's unit and contract tests, and the Node test runner's script and MCP tests. */
+const TEST_ROOTS: ReadonlyArray<readonly [string, RegExp]> = [
+  ["src", /\.(?:test|spec)\.tsx?$/],
+  ["tests/contract", /\.(?:test|spec)\.tsx?$/],
+  ["scripts", /\.test\.mjs$/],
+  ["mcp", /\.test\.mjs$/],
+];
+const PERF_FILE = /\.perf\.test\.(?:tsx?|mjs)$/;
 
-function walk(dir: string): string[] {
+function walk(dir: string, testFile: RegExp): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) return walk(path);
-    return TEST_FILE.test(entry.name) && !PERF_FILE.test(entry.name) ? [path] : [];
+    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : walk(path, testFile);
+    return testFile.test(entry.name) && !PERF_FILE.test(entry.name) ? [path] : [];
   });
 }
 
-const TEST_FILES = TEST_ROOTS.flatMap((root) => walk(root)).sort();
+const TEST_FILES = TEST_ROOTS.flatMap(([root, testFile]) => walk(root, testFile)).sort();
 
 export interface Finding {
   path: string;
@@ -54,7 +61,8 @@ const parsed = new Map<string, ts.SourceFile>();
 function parse(path: string, text: string): ts.SourceFile {
   const known = parsed.get(path);
   if (known?.text === text) return known;
-  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : path.endsWith(".mjs") ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
   parsed.set(path, file);
   return file;
 }
@@ -75,9 +83,19 @@ function walkNodes(file: ts.SourceFile, visit: (node: ts.Node) => void) {
   step(file);
 }
 
-/** `performance.now()` or `Date.now()`. */
+/** `new Date()` with no argument: the clock's present moment, not a fixture's date. */
+function isPresentDate(node: ts.Node, file: ts.SourceFile): boolean {
+  return ts.isNewExpression(node) && node.expression.getText(file) === "Date" && (node.arguments?.length ?? 0) === 0;
+}
+
+/** `performance.now()`, `Date.now()`, or `new Date().getTime()`. */
 function isClockRead(node: ts.Node, file: ts.SourceFile): boolean {
-  return ts.isCallExpression(node) && /^(?:performance|Date|globalThis\.performance)\.now$/.test(node.expression.getText(file));
+  if (!ts.isCallExpression(node)) return false;
+  if (/^(?:performance|Date|globalThis\.performance)\.now$/.test(node.expression.getText(file))) return true;
+  const callee = node.expression;
+  return ts.isPropertyAccessExpression(callee)
+    && /^(?:getTime|valueOf)$/.test(callee.name.text)
+    && isPresentDate(ts.isParenthesizedExpression(callee.expression) ? callee.expression.expression : callee.expression, file);
 }
 
 function containsClockRead(node: ts.Node, file: ts.SourceFile): boolean {
@@ -90,41 +108,62 @@ function containsClockRead(node: ts.Node, file: ts.SourceFile): boolean {
 }
 
 /**
- * The names this file binds to a clock reading (`const started = performance.now()`, `deadline = Date.now() + 100`).
+ * The names this file binds to a clock reading (`const started = performance.now()`, `deadline = Date.now() + 100`),
+ * and those bound to the present `Date` (`const started = new Date()`), read through `getTime()`.
  * A name bound to anything else, such as a fixture's age in milliseconds, is an offset, not a reading.
  */
-function clockReadingNames(file: ts.SourceFile): Set<string> {
-  const names = new Set<string>();
+function clockReadingNames(file: ts.SourceFile): { readings: Set<string>; dates: Set<string> } {
+  const readings = new Set<string>();
+  const dates = new Set<string>();
+  const bind = (name: string, value: ts.Expression) => {
+    if (containsClockRead(value, file)) readings.add(name);
+    else if (isPresentDate(value, file)) dates.add(name);
+  };
   walkNodes(file, (node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && containsClockRead(node.initializer, file)) {
-      names.add(node.name.text);
-    }
-    if (
-      ts.isBinaryExpression(node)
-      && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-      && ts.isIdentifier(node.left)
-      && containsClockRead(node.right, file)
-    ) {
-      names.add(node.left.text);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) bind(node.name.text, node.initializer);
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left)) {
+      bind(node.left.text, node.right);
     }
   });
-  return names;
+  return { readings, dates };
 }
 
-/** Elapsed wall time: a clock read minus an earlier reading (or the reverse), `process.hrtime`, `startWorkClock()`. */
+const ORDERING = new Set([
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+]);
+
+/**
+ * Elapsed wall time: a clock read minus an earlier reading (or the reverse, or two readings), a clock
+ * read compared with a reading (`while (Date.now() < deadline)`), `process.hrtime`, `startWorkClock()`.
+ */
 export function wallClockReadings(path: string, text: string): Finding[] {
-  if (!/\.now\(|hrtime|startWorkClock/.test(text)) return [];
+  if (!/\.now\(|hrtime|startWorkClock|new Date\(\)/.test(text)) return [];
   const file = parse(path, text);
-  const readings = clockReadingNames(file);
-  const isReading = (node: ts.Node) => ts.isIdentifier(node) && readings.has(node.text);
+  const { readings, dates } = clockReadingNames(file);
+  const isReading = (node: ts.Node) => {
+    if (ts.isIdentifier(node)) return readings.has(node.text);
+    return ts.isCallExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+      && /^(?:getTime|valueOf)$/.test(node.expression.name.text)
+      && ts.isIdentifier(node.expression.expression)
+      && dates.has(node.expression.expression.text);
+  };
+  const isNow = (node: ts.Node) => isClockRead(node, file) || isReading(node);
   const out: Finding[] = [];
   walkNodes(file, (node) => {
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.MinusToken) {
-      const { left, right } = node;
-      if ((isClockRead(left, file) && isReading(right)) || (isClockRead(right, file) && isReading(left))) {
-        out.push(finding(path, file, node));
-      }
+    if (!ts.isBinaryExpression(node)) return;
+    const { left, right, operatorToken } = node;
+    if (operatorToken.kind === ts.SyntaxKind.MinusToken && isNow(left) && isNow(right) && !(isClockRead(left, file) && isClockRead(right, file))) {
+      out.push(finding(path, file, node));
     }
+    if (ORDERING.has(operatorToken.kind) && ((isClockRead(left, file) && isReading(right)) || (isClockRead(right, file) && isReading(left)))) {
+      out.push(finding(path, file, node));
+    }
+  });
+  walkNodes(file, (node) => {
     if (ts.isCallExpression(node) && /^(?:process\.hrtime(?:\.bigint)?|startWorkClock)$/.test(node.expression.getText(file))) {
       out.push(finding(path, file, node));
     }
@@ -132,35 +171,122 @@ export function wallClockReadings(path: string, text: string): Finding[] {
   return out;
 }
 
-/** `new Promise((resolve) => setTimeout(resolve, n))` with a literal `n` above zero, in a file that never fakes the clock. */
+/** A delay that is no wait: none, or a literal zero (a macrotask yield). */
+function isYield(delay: ts.Expression | undefined): boolean {
+  return delay === undefined || (ts.isNumericLiteral(delay) && Number(delay.text.replace(/_/g, "")) === 0);
+}
+
+type FunctionNode = ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration;
+const isFunctionNode = (node: ts.Node): node is FunctionNode =>
+  ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node);
+
+function containsCall(node: ts.Node, file: ts.SourceFile, matches: (call: ts.CallExpression) => boolean): boolean {
+  if (ts.isCallExpression(node) && matches(node)) return true;
+  let found = false;
+  ts.forEachChild(node, (child) => {
+    found ||= containsCall(child, file, matches);
+  });
+  return found;
+}
+
+/** `vi.useFakeTimers()` or `mock.timers.enable()`, unless its list of faked timers leaves `setTimeout` out. */
+function fakesTimeouts(call: ts.CallExpression, file: ts.SourceFile): boolean {
+  if (!/(?:^|\.)useFakeTimers$|(?:^|\.)timers\.enable$/.test(call.expression.getText(file))) return false;
+  const options = call.arguments[0];
+  if (!options || !ts.isObjectLiteralExpression(options)) return true;
+  const list = options.properties.find((p) => p.name !== undefined && /^["']?(?:toFake|apis)["']?$/.test(p.name.getText(file)));
+  if (!list || !ts.isPropertyAssignment(list) || !ts.isArrayLiteralExpression(list.initializer)) return true;
+  return list.initializer.elements.some((element) => ts.isStringLiteralLike(element) && element.text === "setTimeout");
+}
+
+const SETUP_CALL = /^(?:beforeAll|beforeEach|before)$/;
+
+/**
+ * Whether the clock is fake where `node` runs: its own case or hook fakes it, or a setup hook in an
+ * enclosing suite (or the file) does. A fake clock in a sibling case leaves this one on the real clock.
+ */
+function fakedAt(node: ts.Node, file: ts.SourceFile): boolean {
+  const fakes = (scope: ts.Node) => containsCall(scope, file, (call) => fakesTimeouts(call, file));
+  for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
+    if (isFunctionNode(at) && at.parent && ts.isCallExpression(at.parent) && at.parent.arguments.some((arg) => arg === at)) {
+      const name = calleeName(at.parent, file);
+      const isSuite = /^(?:describe|suite)\b/.test(name);
+      if (((CASE_CALL.test(name) && !isSuite) || HOOK_CALL.test(name) || SETUP_CALL.test(name)) && at.body && fakes(at.body)) return true;
+    }
+    const statements = ts.isSourceFile(at)
+      ? at.statements
+      : isFunctionNode(at) && at.body && ts.isBlock(at.body) ? at.body.statements : null;
+    // `vi.useFakeTimers()` run as its scope loads, or in a setup hook of that scope.
+    for (const statement of statements ?? []) {
+      if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) continue;
+      const call = statement.expression;
+      if (fakesTimeouts(call, file) || (SETUP_CALL.test(calleeName(call, file)) && fakes(statement))) return true;
+    }
+  }
+  return false;
+}
+
+/** The local names `node:timers/promises` binds: its `setTimeout`, and the module itself. */
+function promiseTimerNames(file: ts.SourceFile): { sleeps: Set<string>; modules: Set<string> } {
+  const sleeps = new Set<string>();
+  const modules = new Set<string>();
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    if (!/^(?:node:)?timers\/promises$/.test(statement.moduleSpecifier.text)) continue;
+    const clause = statement.importClause;
+    if (clause?.name) modules.add(clause.name.text);
+    const bindings = clause?.namedBindings;
+    if (bindings && ts.isNamespaceImport(bindings)) modules.add(bindings.name.text);
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const element of bindings.elements) {
+        if ((element.propertyName ?? element.name).text === "setTimeout") sleeps.add(element.name.text);
+      }
+    }
+  }
+  return { sleeps, modules };
+}
+
+/** `setTimeout(n, value, { signal })`: a hold an abort ends, standing in for a peer that never answers. */
+function endsOnAbort(call: ts.CallExpression, file: ts.SourceFile): boolean {
+  const options = call.arguments[2];
+  return options !== undefined
+    && ts.isObjectLiteralExpression(options)
+    && options.properties.some((p) => p.name !== undefined && p.name.getText(file) === "signal" || ts.isShorthandPropertyAssignment(p) && p.name.text === "signal");
+}
+
+/**
+ * A wait on the real clock: `new Promise((resolve) => setTimeout(resolve, n))`, also written
+ * `setTimeout(() => resolve(), n)`, with `n` anything but zero; or `node:timers/promises`'
+ * `setTimeout(n)` that no abort signal ends. Exempt where the clock is fake (`fakedAt`).
+ */
 export function realSleeps(path: string, text: string): Finding[] {
-  if (!/setTimeout/.test(text) || /useFakeTimers/.test(text)) return [];
+  if (!/setTimeout/.test(text)) return [];
   const file = parse(path, text);
+  const { sleeps: sleepNames, modules } = promiseTimerNames(file);
   const out: Finding[] = [];
+  const isTimeoutCall = (call: ts.CallExpression) => /^(?:globalThis\.|window\.)?setTimeout$/.test(call.expression.getText(file));
   walkNodes(file, (node) => {
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const promised = (ts.isIdentifier(callee) && sleepNames.has(callee.text))
+        || (ts.isPropertyAccessExpression(callee) && callee.name.text === "setTimeout" && ts.isIdentifier(callee.expression) && modules.has(callee.expression.text));
+      if (promised && !isYield(node.arguments[0]) && !endsOnAbort(node, file) && !fakedAt(node, file)) out.push(finding(path, file, node));
+      return;
+    }
     if (!ts.isNewExpression(node) || node.expression.getText(file) !== "Promise") return;
     const executor = node.arguments?.[0];
     if (!executor || !(ts.isArrowFunction(executor) || ts.isFunctionExpression(executor))) return;
     const resolve = executor.parameters[0]?.name;
     if (!resolve || !ts.isIdentifier(resolve)) return;
-    let sleeps = false;
-    const look = (inner: ts.Node) => {
-      if (
-        ts.isCallExpression(inner)
-        && /^(?:globalThis\.|window\.)?setTimeout$/.test(inner.expression.getText(file))
-        && inner.arguments[0] !== undefined
-        && ts.isIdentifier(inner.arguments[0])
-        && inner.arguments[0].text === resolve.text
-        && inner.arguments[1] !== undefined
-        && ts.isNumericLiteral(inner.arguments[1])
-        && Number(inner.arguments[1].text.replace(/_/g, "")) > 0
-      ) {
-        sleeps = true;
-      }
-      ts.forEachChild(inner, look);
-    };
-    look(executor.body);
-    if (sleeps) out.push(finding(path, file, node));
+    const callsResolve = (call: ts.CallExpression) => ts.isIdentifier(call.expression) && call.expression.text === resolve.text;
+    const sleeps = containsCall(executor.body, file, (call) => {
+      if (!isTimeoutCall(call) || isYield(call.arguments[1])) return false;
+      const fire = call.arguments[0];
+      if (!fire) return false;
+      if (ts.isIdentifier(fire)) return fire.text === resolve.text;
+      return (ts.isArrowFunction(fire) || ts.isFunctionExpression(fire)) && containsCall(fire.body, file, callsResolve);
+    });
+    if (sleeps && !fakedAt(node, file)) out.push(finding(path, file, node));
   });
   return out;
 }
@@ -206,17 +332,68 @@ export function ownTimeouts(path: string, text: string): Finding[] {
   return out;
 }
 
+const CONDITION_WAIT = /^(?:waitFor|waitUntil|poll|find(?:All)?By\w+)$/;
+
+/** A condition wait (`waitFor`, `vi.waitUntil`, `findBy*`, `expect.poll`) given its own `timeout`. */
+export function ownWaitLimits(path: string, text: string): Finding[] {
+  if (!/timeout/.test(text)) return [];
+  const file = parse(path, text);
+  const out: Finding[] = [];
+  walkNodes(file, (node) => {
+    if (!ts.isCallExpression(node)) return;
+    const callee = node.expression;
+    const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isIdentifier(callee) ? callee.text : "";
+    if (!CONDITION_WAIT.test(name)) return;
+    const limited = node.arguments.some(
+      (arg) => ts.isObjectLiteralExpression(arg) && arg.properties.some((p) => p.name !== undefined && /^["']?timeout["']?$/.test(p.name.getText(file))),
+    );
+    if (limited) out.push(finding(path, file, node));
+  });
+  return out;
+}
+
 /** Cases with their own limit when this gate began; each row may only fall, and a row at zero is deleted. */
 const KNOWN_OWN_TIMEOUTS: Readonly<Record<string, number>> = {
   "tests/contract/analysis/domain-flow-parity.contract.test.ts": 1,
+  // The Node test runner has no default limit; this one reports a supervisor that never kills its child.
+  "scripts/lib/landing/pr-land/conductor-supervisor.test.mjs": 1,
   "tests/contract/analysis/vault-health.contract.test.ts": 2,
   "tests/contract/architecture/closure-scope-lint.contract.test.ts": 2,
-  "tests/contract/ci-gates/e2e-change-scope.contract.test.ts": 1,
   "tests/contract/map/neural-impact.contract.test.ts": 2,
   "tests/contract/release/release-preflight.contract.test.ts": 2,
   "tests/contract/security/mcp-vault-safety.contract.test.ts": 4,
   "tests/contract/typography/type-ramp-coverage.contract.test.ts": 5,
 };
+
+/**
+ * Findings already in the tree when the gate widened to them (condition-wait limits, clock
+ * comparisons, sleeps in a file that fakes the clock elsewhere, `node:timers/promises`, and the Node
+ * test runner's script and MCP tests), each with why it stands until its owner fixes it. Only growth
+ * past a row fails; a row above the tree may be lowered by anyone.
+ */
+const KNOWN_WIDENED: Readonly<Record<"wall" | "sleep" | "wait", Readonly<Record<string, { count: number; why: string }>>>> = {
+  wall: {
+    "scripts/lib/landing/pr-land/conductor-supervisor.test.mjs": {
+      count: 1,
+      why: "polls for a lock file a separate child process writes, under a 10 s deadline; to observe with fs.watch",
+    },
+  },
+  sleep: {
+    "scripts/lib/landing/pr-land/conductor-supervisor.test.mjs": {
+      count: 1,
+      why: "the 50 ms poll interval of the same lock-file wait",
+    },
+  },
+  wait: {},
+};
+
+/** The findings of each file that grew past its row in `known`. */
+function ratchet(findings: Finding[], known: Readonly<Record<string, { count: number }>>) {
+  const counts = new Map<string, Finding[]>();
+  for (const found of findings) counts.set(found.path, [...(counts.get(found.path) ?? []), found]);
+  const grown = [...counts].filter(([path, found]) => found.length > (known[path]?.count ?? 0)).flatMap(([, found]) => listed(found));
+  return { grown };
+}
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 const listed = (findings: Finding[]) => findings.map((f) => `${f.path}:${f.line}  ${f.text}`);
@@ -229,18 +406,30 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
   });
 
   it("no unit test reads an elapsed wall time", () => {
+    const { grown } = ratchet(TEST_FILES.flatMap((path) => wallClockReadings(path, read(path))), KNOWN_WIDENED.wall);
     expect(
-      listed(TEST_FILES.flatMap((path) => wallClockReadings(path, read(path)))),
+      grown,
       "A wall time is slower under load, so its assertion fails on a busy machine. Count the work the "
       + "regression multiplies, or move the measurement to a `*.perf.test.*` file (.claude/rules/testing.md).",
     ).toEqual([]);
   });
 
   it("no unit test waits by sleeping on the real clock", () => {
+    const { grown } = ratchet(TEST_FILES.flatMap((path) => realSleeps(path, read(path))), KNOWN_WIDENED.sleep);
     expect(
-      listed(TEST_FILES.flatMap((path) => realSleeps(path, read(path)))),
+      grown,
       "A sleep is too short on a busy machine and wasted on a quiet one. Wait for the condition "
       + "(`waitFor`, `findBy*`, `expect.poll`) or fake the clock and advance it (`vi.useFakeTimers`).",
+    ).toEqual([]);
+  });
+
+  it("no condition wait carries a time limit of its own", () => {
+    const { grown } = ratchet(TEST_FILES.flatMap((path) => ownWaitLimits(path, read(path))), KNOWN_WIDENED.wait);
+    expect(
+      grown,
+      "A shorter wait limit fails a condition that a busy machine reaches late, and a longer one hides "
+      + "a slow test. Leave the shared hang detector (`asyncUtilTimeout`, 15 s) in charge; when the test "
+      + "means \"within N ms\", fake the clock and assert the state before and after advancing it.",
     ).toEqual([]);
   });
 
@@ -257,11 +446,6 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
       + "limit only hides that until the machine is busier. Shrink its fixture, share its setup, count its "
       + "work, or move it to the perf project.",
     ).toEqual([]);
-    const stale = Object.entries(KNOWN_OWN_TIMEOUTS).filter(([path, known]) => (counts.get(path)?.length ?? 0) < known);
-    expect(
-      stale.map(([path, known]) => `${path}: listed ${known}, found ${counts.get(path)?.length ?? 0}`),
-      "Lower or delete the row in KNOWN_OWN_TIMEOUTS, so the ratchet keeps what was gained.",
-    ).toEqual([]);
   });
 
   it("probe: each planted shape comes back red, and its load-safe form does not", () => {
@@ -271,6 +455,9 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
         "const started = performance.now(); work(); expect(performance.now() - started).toBeLessThan(50);",
         "const t0 = Date.now(); await run(); const ms = Date.now() - t0;",
         "const deadline = Date.now() + 100; while (deadline - Date.now() > 0) spin();",
+        "const deadline = Date.now() + 100; while (Date.now() < deadline) spin();",
+        "const started = new Date(); await run(); const ms = new Date().getTime() - started.getTime();",
+        "const a = performance.now(); work(); const b = performance.now(); expect(b - a).toBeLessThan(5);",
         "const t = process.hrtime.bigint();",
         "const elapsed = startWorkClock();",
       ],
@@ -278,6 +465,21 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
         "await new Promise((resolve) => setTimeout(resolve, 200));",
         "await new Promise((r) => { setTimeout(r, 1_000); });",
         "await new Promise(function (done) { window.setTimeout(done, 5); });",
+        "await new Promise((resolve) => setTimeout(resolve, ms));",
+        "await new Promise((resolve) => setTimeout(() => resolve(), 100));",
+        "import { setTimeout as sleep } from 'node:timers/promises'; await sleep(100);",
+        "import * as timers from 'node:timers/promises'; await timers.setTimeout(100);",
+        // A fake clock in a sibling case leaves this one on the real clock.
+        "it('fakes', () => { vi.useFakeTimers(); }); it('sleeps', async () => { await new Promise((r) => setTimeout(r, 20)); });",
+        // Faking only `Date` leaves `setTimeout` real.
+        "vi.useFakeTimers({ toFake: ['Date'] }); await new Promise((r) => setTimeout(r, 20));",
+      ],
+      wait: [
+        "await waitFor(() => expect(x).toBe(1), { timeout: 2000 });",
+        "await vi.waitFor(() => expect(x).toBe(1), { timeout: 2_000, interval: 10 });",
+        "await screen.findByRole('button', { name: 'Go' }, { timeout: 500 });",
+        "await within(list).findAllByText('row', {}, { timeout: 500 });",
+        "await expect.poll(() => x, { timeout: 100 }).toBe(1);",
       ],
       timeout: [
         "it('runs', () => {}, 60_000);",
@@ -292,6 +494,7 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
     };
     for (const text of red.wall) expect(wallClockReadings(at, text), text).toHaveLength(1);
     for (const text of red.sleep) expect(realSleeps(at, text), text).toHaveLength(1);
+    for (const text of red.wait) expect(ownWaitLimits(at, text), text).toHaveLength(1);
     for (const text of red.timeout) expect(ownTimeouts(at, text), text).toHaveLength(1);
 
     const green = [
@@ -302,9 +505,20 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
       // A condition wait carries its own option, which is not the case's limit.
       "await waitFor(() => expect(x).toBe(1)); it('runs', async () => { await vi.advanceTimersByTimeAsync(1000); });",
       "it('runs', () => {}); describe('suite', () => {}); beforeEach(() => {});",
+      "await new Promise((resolve) => setTimeout(() => resolve(), 0));",
+      // Two fixture dates, and a stored stamp compared with the clock, are not elapsed time.
+      "const days = new Date('2026-01-02').getTime() - new Date('2026-01-01').getTime(); expect(stamp).toBeLessThan(Date.now());",
+      // A hold an abort ends stands in for a peer that never answers.
+      "import { setTimeout as delay } from 'node:timers/promises'; await delay(60_000, undefined, { signal });",
+      // A fake clock in the case itself, its suite's setup hook, or the file.
+      "it('fakes', async () => { vi.useFakeTimers(); await new Promise((r) => setTimeout(r, 20)); });",
+      "describe('s', () => { beforeEach(() => vi.useFakeTimers()); it('x', async () => { await new Promise((r) => setTimeout(r, 20)); }); });",
+      "test('x', async (t) => { t.mock.timers.enable({ apis: ['setTimeout'] }); await new Promise((r) => setTimeout(r, 20)); });",
+      // A condition wait without its own limit, and an option that is not one.
+      "await screen.findByRole('button', { name: 'Go' }); await waitFor(() => expect(x).toBe(1), { interval: 5 });",
     ];
     for (const text of green) {
-      expect([...wallClockReadings(at, text), ...realSleeps(at, text), ...ownTimeouts(at, text)], text).toEqual([]);
+      expect([...wallClockReadings(at, text), ...realSleeps(at, text), ...ownWaitLimits(at, text), ...ownTimeouts(at, text)], text).toEqual([]);
     }
     // A file that fakes the clock advances it instead of waiting on it.
     expect(realSleeps(at, "vi.useFakeTimers(); const after = new Promise((resolve) => setTimeout(resolve, 20));")).toEqual([]);

@@ -6,6 +6,7 @@ import { hostname } from 'node:os';
 import { isContained, makeGit, planBundle } from '../../../landing/bundle-branches.mjs';
 import { createGithub, ghRun } from './github-cli.mjs';
 import { classifyHolderLiveness } from './landing-lock.mjs';
+import { runSharedTests } from './shared-tests.mjs';
 
 /** The worktree a landing removes: `--cleanup`'s path only. `--worktree` removes nothing. */
 export function worktreeToRemove(args) {
@@ -54,6 +55,11 @@ function createGit(cwd) {
         const [status, path] = line.split('\t');
         return { status: status.charAt(0), path };
       });
+    },
+    /** A file's text at `ref`, or `null` when it is absent there. */
+    showFile: (ref, path) => {
+      const result = git.try('show', `${ref}:${path}`);
+      return result.status === 0 ? result.stdout : null;
     },
     isContained: (base, sha) => isContained(git, base, sha),
     isAncestor: (ancestor, descendant) => git.try('merge-base', '--is-ancestor', ancestor, descendant).status === 0,
@@ -136,5 +142,6 @@ export function defaultDeps(io = console) {
       return () => exits.delete(handler);
     },
     cleanupWorktree: (path) => cleanupWorktree(path, (line) => io.log(`[pr-land] ${line}`)),
+    sharedTests: (input) => runSharedTests({ repo: process.cwd(), ...input, log: (line) => io.log(`[pr-land] ${line}`) }),
   };
 }

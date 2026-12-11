@@ -356,11 +356,10 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
     const fixedRule = (p: Pt) => blocks.some((b) => inside(p, b)) || inside(p, captionBox) || inside(p, titleBox) || !inside(p, bounds);
     /* The pick's block keeps 12 px from every lit line; it moves aside from lines that pass where it stands. */
     const nearBlock = (p: Pt) => pickBlock !== null && inside(p, grow(pickBlock, 12));
-    const offLimits = (p: Pt) => fixedRule(p) || nearBlock(p);
     /* A line keeps where it can out of the pick's block's 12 px and a domain name's 3 px of air. */
     const strains = (p: Pt) => nearBlock(p) || blocks.some((b) => inside(p, grow(b, 3)));
     type Route = { pts: Pt[]; broken: number; strained: number; cost: number; bow: number };
-    /* Fewer points that break a fixed rule or a claim, then fewer that strain, then the lower cost. */
+    /* Fewer points that break a fixed rule, a claim or another end's disc, then fewer that strain, then the lower cost. */
     const routeBeats = (a: Route, b: Route | null) =>
       !b || (a.broken !== b.broken ? a.broken < b.broken : a.strained !== b.strained ? a.strained < b.strained : a.cost < b.cost - 1e-6);
     /*
@@ -372,7 +371,7 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
     const litBows = [0.16, -0.16, 0.24, -0.24, 0.32, -0.32];
     const wider = S.wide ? [0.42, -0.42, 0.52, -0.52, 0.64, -0.64, 0.08, -0.08, 0.8, -0.8] : [0.42, -0.42, 0.52, -0.52, 0.64, -0.64, 0.08, -0.08];
     const bowPath = (E: FilmMark, bow: number) => trim(bowedPoints(pickMark, E, bow, 48), pickMark, agentR + 2, E, E.r + 5);
-    /* Rules are checked every 4 px, finer than a bow's own points, as the names placed after it check every 8 px. */
+    /* Rules are checked every 4 px: a long bow's own 48 points stand far enough apart to step over a name. */
     const ruleSamples = (pts: Pt[]) => resample(pts, 4);
     const endFont = fontOf(510, S.fCap, sans);
     const segmentsOf = (end: string) => [{ text: vault.byId.get(end)!.label, ink: 'strong' as const }];
@@ -397,9 +396,6 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
     const tagFits = (field: LabelField, spot: (typeof tagSpots)[number]) =>
       field.free(spot.box) && !(pickBlock && overlaps(spot.box, grow(pickBlock, 12))) && !spot.leader.some((p) => field.boxes.some((b) => inside(p, b)));
     let attempt: { lines: FilmLitLine[]; litLabels: FilmLabel[]; keys: FilmLit['keys']; leader: FilmLit['leader']; owners: string[]; pointer: Pt; pointerBox: Rect; faults: number } | null = null;
-    /* Every round lays the frame from the same start and differs only by its claims; the pick's block moves within a round. */
-    const startBlock = pickBlock;
-    const startLabels = pickLabels;
     /* Each round past the first claims a place, and there is one to claim per end and one for the tag. */
     for (let round = 0; round <= endsFar.length + 1; round += 1) {
       const lines: FilmLitLine[] = [];
@@ -407,6 +403,9 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
       for (const row of endsFar) {
         const E = marks.get(row.end)!;
         const endDomain = E.domain ?? '';
+        const otherEnds = endsFar.filter((other) => other.end !== row.end).map((other) => marks.get(other.end)!);
+        /* A lit line keeps off every other lit end's disc, with a pixel to spare between its samples. */
+        const touchesEnd = (p: Pt) => otherEnds.some((o) => dist(p, o) < o.r + 1);
         /* Rules rank before any cost, so no sum of preferences buys a crossing. */
         // Declared wide: it is read in the call that decides whether to replace it.
         let best = null as Route | null;
@@ -418,7 +417,7 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
             const pts = bowPath(E, bow);
             if (pts.length < 3) continue;
             const samples = ruleSamples(pts);
-            const broken = samples.filter((p) => fixedRule(p) || claimed(p)).length;
+            const broken = samples.filter((p) => fixedRule(p) || claimed(p) || touchesEnd(p)).length;
             const strained = samples.filter(strains).length;
             let cost = Math.abs(bow) * 20;
             for (const p of pts) {
@@ -598,17 +597,15 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
       const named = new Set(litLabels.filter((l) => l.role === 'end').map((l) => l.id));
       const unnamed = S.wide ? endsFar.filter((row) => !named.has(row.end)) : [];
       const tagless = S.wide && !leader;
-      /* Every rule a round breaks counts the same: an unnamed end, an agent with no tag, a line where no line may run. */
-      const faults = unnamed.length + (tagless ? 1 : 0) + lines.filter((line) => line.kind !== 'own' && resample(line.pts, 2).some(offLimits)).length;
+      /* A round is judged by the names it leaves out: each unnamed end, and the tag. */
+      const faults = unnamed.length + (tagless ? 1 : 0);
       if (!attempt || faults < attempt.faults) attempt = { lines, litLabels, keys, leader, owners, pointer, pointerBox, faults };
       if (faults === 0) break;
       /*
        * For the tag and each unnamed end, the place only lit lines block, by the fewest of them, is claimed, if
        * each of those lines keeps a bow that breaks no rule and runs through no claim once it is taken. A place
-       * is judged where the next round starts: the fixed field, the pick's block in its first place, earlier claims.
+       * is judged against the field the next round starts from and the earlier claims.
        */
-      pickBlock = startBlock;
-      pickLabels = startLabels;
       const claimField = seatField();
       for (const claim of claims) claimField.take(claim.box);
       const lawful = new Map(

@@ -24,8 +24,8 @@ import { buildStageGraph } from '../../stage-graph';
  *
  * Each vault is a fixture frozen from `deriveOntologyFromVault`'s reading of `docs/ontology/`, so these
  * verdicts move with the film's code only, never with an edit to the vault the page bundles. The
- * second drops the dependencies no import witnesses: its pick lights nine lines, the most a pick may,
- * six of them into one domain.
+ * second drops the eleven dependencies no import witnesses and adds the one that does: its pick
+ * lights nine lines, the most a pick may, six of them into one domain.
  */
 
 const css = readFileSync(path.join(process.cwd(), 'app/styles/map-graph-tokens.css'), 'utf8');
@@ -171,7 +171,7 @@ function derivationOf(graph: FrozenGraph): VaultOntologyDerivation {
 
 const SHAPES: { name: string; graph: FrozenGraph }[] = [
   { name: "the frozen copy of the repository's own vault", graph: frozenVault },
-  { name: 'the same vault with its unwitnessed dependencies dropped', graph: witnessedVault },
+  { name: 'the same vault with eleven unwitnessed dependencies dropped and one added', graph: witnessedVault },
 ];
 
 const vaults = new Map<string, FilmVault>();
@@ -309,6 +309,21 @@ function geometryFaults(map: FilmMapLayout, frame: Frame, label: string): string
   return [...new Set(faults)];
 }
 
+/** Where a lit line runs over a domain's name, the caption or a lit end other than its own. */
+function litLineCrossings(map: FilmMapLayout, frame: Frame): string[] {
+  const lit = map.lit!;
+  const litEnds = frame.marks.filter((m) => lit.lines.some((l) => l.kind !== 'own' && l.end === m.id));
+  const faults: string[] = [];
+  for (const line of lit.lines) {
+    for (const p of resample(line.pts, 2)) {
+      for (const c of map.clusters) if (inside(p, c.nameBlock)) faults.push(`${line.end} line crosses ${c.id}'s name`);
+      if (inside(p, map.captionBox)) faults.push(`${line.end} line enters the caption`);
+      for (const m of litEnds) if (m.id !== line.end && Math.hypot(p.x - m.x, p.y - m.y) < m.r) faults.push(`${line.end} line crosses ${m.id}`);
+    }
+  }
+  return [...new Set(faults)];
+}
+
 for (const { name: shape, graph } of SHAPES) {
   describe(`the film map on ${shape}`, () => {
     const vault = vaultFor(graph, 'en');
@@ -337,6 +352,8 @@ for (const { name: shape, graph } of SHAPES) {
           const lit = litFrame(map);
           /* Every rule is asserted where the film meets it; elsewhere the data rules only. */
           const geo = stage.geometry ? it : () => undefined;
+          /* A wide stage whose text widths are estimated may leave an end unnamed, never a line over a name or an end. */
+          const estimated = map.sizes.wide && !stage.geometry ? it : () => undefined;
 
           geo('draws the rest frame with no name over a name, a mark or the caption', () => {
             expect(geometryFaults(map, rest, `rest ${name}`)).toEqual([]);
@@ -387,17 +404,21 @@ for (const { name: shape, graph } of SHAPES) {
             expect(litMap.lines.filter((l) => l.kind === 'neededBy')).toHaveLength(litMap.reach.neededBy.length);
           });
 
-          geo('keeps lit lines off every name, the caption and the pick\'s own name', () => {
+          geo('keeps lit lines off every name, every other lit end, the caption and the pick\'s own name', () => {
             const litMap = map.lit!;
             const pickBlock = litMap.labels.filter((l) => l.role === 'pick' || l.role === 'reach').map((l) => l.box);
+            expect(litLineCrossings(map, lit)).toEqual([]);
             for (const line of litMap.lines) {
               for (const p of resample(line.pts, 2)) {
                 for (const box of lit.boxes) expect(inside(p, box.rect), `${line.end} line crosses ${box.key}`).toBe(false);
-                for (const c of map.clusters) expect(inside(p, c.nameBlock), `${line.end} line crosses ${c.id}'s name`).toBe(false);
-                expect(inside(p, map.captionBox)).toBe(false);
                 for (const b of pickBlock) expect(distanceToRect(p, b), `${line.end} line near the pick's name`).toBeGreaterThanOrEqual(12);
               }
             }
+          });
+
+          estimated('keeps the agent\'s tag, and every lit line off the domains\' names, every other lit end and the caption', () => {
+            expect(litLineCrossings(map, lit)).toEqual([]);
+            expect(map.lit!.labels.some((l) => l.role === 'agent')).toBe(true);
           });
 
           geo(map.sizes.wide ? 'names every lit end' : 'docks the two-row readout', () => {

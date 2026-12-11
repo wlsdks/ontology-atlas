@@ -6,7 +6,7 @@ export const CONFLICT_INSTRUCTION =
   'conflicts with main, and only its author can resolve that:\n'
   + '    git fetch origin && git merge origin/main\n'
   + '    # resolve the conflict, commit, then push the branch\n'
-  + '  If only generated docs-vault JSON, the changelog or the ledger conflict, do not\n'
+  + '  If only the changelog or the ledger conflict, do not\n'
   + '  resolve those by hand: `pnpm docs-vault:resolve-conflicts -- --dry-run`, then the\n'
   + '  write command. Then run `pnpm pr:land <number>` again. It was not queued, so\n'
   + '  nothing waits on it meanwhile.';

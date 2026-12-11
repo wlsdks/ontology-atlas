@@ -7,8 +7,10 @@ import type { FilmLayoutInput, FilmMapLayout } from './film-map-shapes';
  * placed so that no name, mark or line runs over another. Deterministic and seedless: the same
  * vault and stage give the same picture. Cost: the slot order tries every order of up to six
  * domains (d! orders, greedy beyond); label admission is O(n^2) over at most about sixty boxes. The
- * lit frame takes at most E + 2 rounds for E lit ends (E <= 9): each routes E lines over 16 bows
- * sampled every 4 px against the domains' names and at most E + 1 claimed places.
+ * lit frame takes at most E + 2 rounds for E lit ends (E <= 9). A round routes E lines; a line tries
+ * up to 32 bows (its 16, then all 16 again when the best breaks a rule), each sampled every 4 px
+ * against the domains' names, the other ends and at most E + 1 claims, and priced against its
+ * domain's other lines in O(E * 48 * 48).
  */
 export function layoutFilmMap(input: FilmLayoutInput): FilmMapLayout {
   const placement = placeFilmClusters(input);

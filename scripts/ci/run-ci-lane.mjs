@@ -13,7 +13,7 @@ import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../li
  * Measurement files never ride a shard: a ratio's result depends on which files land beside it.
  * The sweeps skip them here and the `perf` job (`checks.yml`) runs them alone.
  */
-const MEASURED_LANES_EXCLUDED = "--project=contract-node --project=jsdom";
+const MEASURED_LANES_EXCLUDED = "--project=contract-node --project=unit-node --project=jsdom";
 
 function unique(values) {
   return [...new Set(values)];

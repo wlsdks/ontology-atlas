@@ -54,10 +54,12 @@ fn header_names(head: &str) -> Vec<String> {
     names
 }
 
+/// Plain HTTP to a loopback server. Its connect and read limits are hang detectors, the 10 s the
+/// other transport tests use: Windows alone retries a refused connect for about two seconds.
 const LOCAL_HTTP: HttpFetch = HttpFetch {
     https_only: false,
-    connect_timeout: Duration::from_secs(2),
-    idle: Duration::from_secs(2),
+    connect_timeout: Duration::from_secs(10),
+    idle: Duration::from_secs(10),
     slowest: Rate {
         bytes: 1,
         window: Duration::from_secs(60),
@@ -335,19 +337,15 @@ fn a_trickle_that_never_falls_silent_still_ends() {
         },
         ..LOCAL_HTTP
     };
-    let started = Instant::now();
     let result = strict.get(
         &format!("http://{addr}/file"),
         0,
         &never(),
         &mut following(),
     );
+    // A byte arrives every 50 ms, well inside `LOCAL_HTTP`'s read limit, and the whole body in
+    // two seconds: only the rate rule can end it with `TimedOut`.
     assert!(matches!(result, Err(EmbedError::TimedOut)), "{result:?}");
-    assert!(
-        started.elapsed() < Duration::from_millis(1_500),
-        "{:?}",
-        started.elapsed()
-    );
 }
 
 #[test]
@@ -357,21 +355,14 @@ fn a_refused_connection_is_a_failed_download_unless_a_proxy_is_named() {
         .local_addr()
         .unwrap();
     let url = format!("http://{addr}/file");
-    // Windows retries a refused connect for about two seconds before the client hears of it,
-    // which `LOCAL_HTTP`'s two-second limits, the read limit included, would report as a timeout.
-    let patient = HttpFetch {
-        connect_timeout: Duration::from_secs(20),
-        idle: Duration::from_secs(20),
-        ..LOCAL_HTTP
-    };
-    let offline = patient.get(&url, 0, &never(), &mut following());
+    let offline = LOCAL_HTTP.get(&url, 0, &never(), &mut following());
     assert!(
         matches!(&offline, Err(EmbedError::Request(detail)) if detail == "connect-failed"),
         "{offline:?}"
     );
     let behind_a_proxy = HttpFetch {
         proxy_named: || true,
-        ..patient
+        ..LOCAL_HTTP
     };
     let refused = behind_a_proxy.get(&url, 0, &never(), &mut following());
     assert!(

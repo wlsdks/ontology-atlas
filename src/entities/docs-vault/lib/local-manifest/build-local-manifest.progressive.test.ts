@@ -22,6 +22,11 @@ async function turns(count: number) {
   for (let i = 0; i < count; i += 1) await Promise.resolve();
 }
 
+/** Yields whole event-loop turns until `ready()`; unlike `vi.waitFor`, it leaves a fake clock where it is. */
+async function until(ready: () => boolean) {
+  while (!ready()) await new Promise<void>((resolve) => setImmediate(resolve));
+}
+
 function makeRoot(files: Files, opens: string[] = [], rootPath?: string): FileSystemDirectoryHandle {
   interface Dir {
     dirs: Map<string, Dir>;
@@ -144,23 +149,40 @@ describe('progressive manifest build', () => {
   });
 
   it('publishes what was read once the delay passes, even while every later read stalls', async () => {
-    const files = makeVault();
-    const held = Promise.withResolvers<void>();
-    readTauriVaultTextFiles.mockImplementation(async (_root: string, paths: string[]) => {
-      if (paths.some((path) => path.startsWith('elements/') || path.startsWith('notes/'))) await held.promise;
-      return paths.map((relativePath) => ({ relativePath, text: files.get(relativePath)!, lastModified: 1_700_000_000_000, error: null }));
-    });
-    const partials: string[][] = [];
-    const built = buildLocalManifestWithEntries(makeRoot(files, [], '/vault'), {
-      partialAfterMs: 150,
-      onPartial: (partial) => partials.push(partial.manifest.docs.map((entry) => entry.path)),
-    });
-    await vi.waitFor(() => expect(partials.length).toBeGreaterThan(0), { timeout: 2_000, interval: 10 });
-    expect(partials[0]!.filter((path) => path.startsWith('capabilities/'))).toHaveLength(40);
-    expect(partials[0]!.some((path) => path.startsWith('elements/'))).toBe(false);
-    held.resolve();
-    const { build } = await built;
-    expect(build.manifest.docs).toHaveLength(675);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const files = makeVault();
+      const held = Promise.withResolvers<void>();
+      let unsettled = 0;
+      let stalled = 0;
+      readTauriVaultTextFiles.mockImplementation(async (_root: string, paths: string[]) => {
+        unsettled += 1;
+        if (paths.some((path) => path.startsWith('elements/') || path.startsWith('notes/'))) {
+          stalled += 1;
+          await held.promise;
+        }
+        unsettled -= 1;
+        return paths.map((relativePath) => ({ relativePath, text: files.get(relativePath)!, lastModified: 1_700_000_000_000, error: null }));
+      });
+      const partials: string[][] = [];
+      const built = buildLocalManifestWithEntries(makeRoot(files, [], '/vault'), {
+        partialAfterMs: 150,
+        onPartial: (partial) => partials.push(partial.manifest.docs.map((entry) => entry.path)),
+      });
+      // Every read that can finish has finished; the rest wait on `held`.
+      await until(() => stalled > 0 && unsettled === stalled);
+      await vi.advanceTimersByTimeAsync(149);
+      expect(partials, 'nothing is shown before the delay').toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(partials).toHaveLength(1);
+      expect(partials[0]!.filter((path) => path.startsWith('capabilities/'))).toHaveLength(40);
+      expect(partials[0]!.some((path) => path.startsWith('elements/'))).toBe(false);
+      held.resolve();
+      const { build } = await built;
+      expect(build.manifest.docs).toHaveLength(675);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('publishes nothing when the read is over before the delay', async () => {

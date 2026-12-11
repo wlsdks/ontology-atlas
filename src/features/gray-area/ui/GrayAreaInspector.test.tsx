@@ -25,7 +25,7 @@ it.each(['en','ko'])('offers the actual bound path and native recovery in %s', a
   runtime.invoke.mockRejectedValue(access);
   render(inspector(locale));
   const copy = locale === 'ko' ? korean : messages;
-  expect(await screen.findByRole('button', {name:copy.selectSourceFolder}, {timeout:500})).toBeVisible();
+  expect(await screen.findByRole('button', {name:copy.selectSourceFolder})).toBeVisible();
   expect(screen.getByText(copy.sourceAccessHint.replace('{path}',access.sourcePath))).toBeVisible();
   expect(runtime.invoke.mock.calls.every(([command])=>command === 'preview_gray_area_scope')).toBe(true);
 });
