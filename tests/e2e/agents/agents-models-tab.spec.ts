@@ -88,9 +88,9 @@ for (const width of [1280, 1512]) {
   test.describe(`agents → models at ${width}`, () => {
     test.use({ viewport: { width, height: width === 1512 ? 982 : 800 } });
 
-    test("the tab row lists the agent and model tabs and holds its address", async ({ page }) => {
+    test("the tab row lists the chat, MCP and model tabs and holds its address", async ({ page }) => {
       await openModelsTab(page);
-      await expect(page.getByRole("tab")).toHaveText(["에이전트", "모델"]);
+      await expect(page.getByRole("tab")).toHaveText(["대화 에이전트", "MCP 연결", "모델"]);
       await expect(page.getByTestId("agents-tab-models")).toHaveAttribute("aria-selected", "true");
       // Nothing was probed on arrival: the only line is the one the folder already had.
       await expect.poll(() => auditCount(page)).toBe(1);

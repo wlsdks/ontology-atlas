@@ -1625,9 +1625,9 @@ if (
 
 // Content alone stays green for a component mounted nowhere, so this checks the
 // chain: the panel derives an absolute path, AgentSetupSection renders the panel,
-// and the Agents board's folder card (FolderSide) renders AgentSetupSection.
+// and the MCP tab's folder server band (FolderServer) renders AgentSetupSection.
 const agentSetupSection = readText("src/widgets/app-settings-menu/ui/agent-setup/AgentSetupSection.tsx");
-const mcpPage = readText("src/views/agents/ui/FolderSide.tsx");
+const mcpPage = readText("src/views/agents/ui/mcp/FolderServer.tsx");
 
 if (
   vaultAgentSetupPanel.includes("getTauriVaultRootPath") &&

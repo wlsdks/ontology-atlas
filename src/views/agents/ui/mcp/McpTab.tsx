@@ -1,0 +1,131 @@
+import { useState } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { AgentClientId } from '@/entities/vault-session';
+import type { VaultConnectorsState } from '@/features/mcp-connectors';
+import { cn } from '@/shared/lib/cn';
+import { RowButton } from '@/shared/ui';
+import { TermHint } from '@/shared/ui/hints/term-hint';
+import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
+
+import type { AgentRow } from '../../model/agent-paths';
+import type { ConnectFeedback } from '../../model/use-folder-mcp';
+import { markOf, McpLaneLabel, PathMark } from '../agent-actions';
+import { ConnectorsSection, FolderServerBand, SECTION_HEADING, type ServerFacts } from './FolderServer';
+import { McpClientDetail } from './McpClientDetail';
+
+/**
+ * The MCP tab: the folder's own server, the agents whose terminal can reach it through one config
+ * file each (a list and the chosen one's detail), and the outside servers the in-app chat uses.
+ */
+export function McpTab({
+  rows,
+  handle,
+  connectors,
+  lastReadAt,
+  server,
+  feedback,
+  initialClient,
+  onConnect,
+  onCopyFix,
+  onCopyConfig,
+  configTextOf,
+}: {
+  /** One row per MCP config target, in `AGENT_CLIENTS` order. */
+  rows: readonly AgentRow[];
+  handle: FileSystemDirectoryHandle | null;
+  connectors: VaultConnectorsState;
+  lastReadAt: number | null;
+  server: ServerFacts;
+  feedback: Partial<Record<AgentClientId, ConnectFeedback>>;
+  initialClient: AgentClientId | null;
+  onConnect: (client: AgentClientId) => void;
+  onCopyFix: (client: AgentClientId) => void;
+  onCopyConfig: (client: AgentClientId) => void;
+  /** The entry Connect writes or a copy hands over; null until the app's server is found. */
+  configTextOf: (client: AgentClientId) => string | null;
+}) {
+  const t = useTranslations('agents');
+  const [selectedId, setSelectedId] = useState<string | null>(initialClient);
+  const selected = rows.find((row) => row.id === selectedId) ?? rows[0] ?? null;
+  const connected = rows.filter((row) => row.mcp.state === 'open').length;
+  return (
+    <div className="grid min-w-0 content-start gap-8">
+      <div className="grid min-w-0 gap-4">
+        <p data-testid="agents-lede" className={cn(PAGE_LEDE, 'flex items-center gap-1.5')}>
+          {t('mcp.lede')} <TermHint term="mcp" />
+        </p>
+        <FolderServerBand handle={handle} connectedCount={connected} lastReadAt={lastReadAt} server={server} />
+      </div>
+
+      <section aria-labelledby="agents-mcp-clients-heading" className="grid min-w-0 gap-3">
+        <h2 id="agents-mcp-clients-heading" className={SECTION_HEADING}>
+          {t('mcp.clientsTitle')}
+          <span className="text-label leading-label font-normal tabular-nums text-[color:var(--color-text-quaternary)]">
+            {t('mcp.clientsCount', { count: connected, total: rows.length })}
+          </span>
+        </h2>
+        <div
+          data-testid="agents-mcp"
+          className="grid min-w-0 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] lg:grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)]"
+        >
+          <div className="flex min-w-0 flex-col border-[color:var(--color-border-soft)] lg:border-r">
+            <ul aria-label={t('mcp.clientsTitle')} className="grid content-start gap-px p-2">
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <ClientRow row={row} selected={row.id === selected?.id} onSelect={() => setSelectedId(row.id)} />
+                </li>
+              ))}
+            </ul>
+            <p className="mx-2 hidden border-t border-[color:var(--color-border-soft)] px-2.5 pt-4 pb-4 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)] lg:block">
+              {t('mcp.othersNote')}
+            </p>
+          </div>
+          {selected?.client ? (
+            <McpClientDetail
+              key={selected.id}
+              row={selected}
+              client={selected.client}
+              feedback={feedback[selected.client.id] ?? 'idle'}
+              onConnect={() => selected.client && onConnect(selected.client.id)}
+              onCopyFix={() => selected.client && onCopyFix(selected.client.id)}
+              onCopyConfig={() => selected.client && onCopyConfig(selected.client.id)}
+              configText={configTextOf(selected.client.id)}
+            />
+          ) : null}
+        </div>
+      </section>
+
+      <ConnectorsSection handle={handle} connectors={connectors} />
+    </div>
+  );
+}
+
+function ClientRow({ row, selected, onSelect }: { row: AgentRow; selected: boolean; onSelect: () => void }) {
+  const mark = markOf(row.runtime, row.client);
+  return (
+    <RowButton
+      size="lg"
+      active={selected}
+      hoverSurface="lift"
+      hoverInk="strong"
+      aria-current={selected || undefined}
+      data-testid={`agents-row-${row.id}`}
+      data-agent-row={row.id}
+      data-path-state={row.mcp.state}
+      onClick={onSelect}
+      className="w-full justify-start gap-3 text-left"
+    >
+      <VendorMark src={mark.icon} ink={mark.ink} />
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{row.label}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]"
+        >
+          <PathMark state={row.mcp.state} />
+          <McpLaneLabel lane={row.mcp} />
+        </span>
+      </span>
+    </RowButton>
+  );
+}

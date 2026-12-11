@@ -61,6 +61,7 @@ vi.mock('../model/use-folder-mcp', () => ({
     connect: vi.fn(),
     copyFix: vi.fn(),
     copyConfig: vi.fn(),
+    configTextOf: () => "{}",
     folderName: 'atlas-vault',
     handle: { name: 'atlas-vault' },
     lastReadAt: null,
@@ -100,130 +101,156 @@ beforeEach(() => {
   doctor.scan.mockClear();
 });
 
-describe('agents board', () => {
-  it('draws one row per agent that can reach the folder and shelves the rest', async () => {
+async function openMcpTab() {
+  fireEvent.click(await screen.findByRole('tab', { name: ko.agents.workspace.mcp }));
+  return screen.findByTestId('agents-mcp');
+}
+
+describe('chat agents tab', () => {
+  it('lists the agents on this computer first, then the ones to install, with the MCP targets leading each group', async () => {
     await renderPage();
-    const board = await screen.findByTestId('agents-board');
-    expect(within(board).getAllByRole('listitem').map((row) => row.getAttribute('data-testid'))).toEqual([
-      'agents-row-claude-code',
-      'agents-row-codex',
-      'agents-row-cursor',
-      'agents-row-antigravity',
+    const here = await screen.findByTestId('agents-chat-here');
+    expect(within(here).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual([
+      'agents-chat-row-claude-acp',
+      'agents-chat-row-codex-acp',
     ]);
-    const shelf = screen.getByTestId('agents-shelf');
-    expect(within(board).queryByText('Gemini CLI')).toBeNull();
-    // The shelf is one search: its agents show only as the results of a name typed.
-    expect(within(shelf).queryByTestId('agents-shelf-chip-gemini')).toBeNull();
-    fireEvent.change(within(shelf).getByTestId('agents-shelf-search'), { target: { value: 'gem' } });
-    expect(within(shelf).getByTestId('agents-shelf-chip-gemini')).toBeInTheDocument();
-    expect(within(shelf).queryByTestId('agents-shelf-chip-goose')).toBeNull();
+    const available = screen.getByTestId('agents-shelf');
+    expect(within(available).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual([
+      'agents-chat-row-cursor',
+      'agents-chat-row-gemini',
+      'agents-chat-row-goose',
+    ]);
+    // A product wears its own name: Claude Agent's adapter is listed as Claude Code.
+    expect(within(here).getByText('Claude Code')).toBeInTheDocument();
   });
 
-  it('counts only solid wires as reaching the folder, so an agent that must be installed never reads as connected', async () => {
+  it('narrows both groups to a name typed', async () => {
     await renderPage();
-    const reach = await screen.findByTestId('agents-folder-reach');
-    expect(reach).toHaveAttribute('data-count', '2');
-    expect(screen.getByTestId('agents-lane-chat-cursor')).toHaveAttribute('data-path-state', 'install');
-    expect(screen.getByTestId('agents-lane-mcp-codex')).toHaveAttribute('data-path-state', 'open');
+    fireEvent.change(await screen.findByTestId('agents-shelf-search'), { target: { value: 'gem' } });
+    expect(screen.getByTestId('agents-chat-row-gemini')).toBeInTheDocument();
+    expect(screen.queryByTestId('agents-chat-row-goose')).toBeNull();
+    expect(screen.queryByTestId('agents-chat-row-claude-acp')).toBeNull();
   });
 
-  it('never counts an uninstalled agent whose config file holds the entry as reaching the folder', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'cli-missing')];
-    folder.file = { codex: 'ready', 'claude-code': 'ready' };
+  it('opens on the first agent on this computer and gives its detail one primary press', async () => {
     await renderPage();
-    const reach = await screen.findByTestId('agents-folder-reach');
-    await screen.findByText(ko.agents.board.chat.install, { selector: '[data-testid="agents-lane-chat-codex"] span' });
-    expect(reach).toHaveAttribute('data-count', '0');
-    for (const id of ['claude-code', 'codex']) {
-      expect(screen.getByTestId(`agents-lane-mcp-${id}`)).toHaveAttribute('data-path-state', 'ready');
-      expect(screen.getByTestId(`agents-lane-mcp-${id}`)).toHaveTextContent(ko.agents.board.mcp.written);
-    }
-    expect(screen.getByTestId('agents-lane-mcp-codex')).not.toHaveTextContent(ko.agents.board.mcp.connected);
+    const detail = await screen.findByTestId('app-settings-runtime-claude-acp');
+    expect(within(detail).getByRole('heading', { level: 2 })).toHaveTextContent('Claude Code');
+    expect(detail.querySelectorAll('[data-primary-action]')).toHaveLength(1);
+    expect(within(detail).getByRole('button', { name: ko.agents.board.chatAction.chatName.replace('{agent}', 'Claude Code') })).toBeInTheDocument();
+    expect(screen.getByTestId('agents-chat-row-claude-acp')).toHaveAttribute('aria-current', 'true');
   });
 
-  it('hands Cursor and Antigravity a config to copy and never a Connect press', async () => {
+  it('draws the steps to a chat and where the agent stands on them', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-needed')];
     await renderPage();
-    for (const id of ['cursor', 'antigravity']) {
-      const lane = await screen.findByTestId(`agents-lane-mcp-${id}`);
-      expect(lane).toHaveAttribute('data-path-state', 'ready');
-      expect(within(lane).getByRole('button')).toHaveTextContent(ko.agents.board.mcpAction.copyConfig);
-    }
+    const steps = await screen.findByTestId('agents-chat-steps');
+    expect([...steps.querySelectorAll('[data-step]')].map((step) => step.getAttribute('data-step-state'))).toEqual(['done', 'current', 'todo']);
+    expect(steps.querySelector('[aria-current="step"]')).toHaveAttribute('data-step', 'signIn');
   });
 
-  it('offers the connection check on rows the app launches itself, and sends a missing Node.js to it', async () => {
+  it('offers the connection check on an agent the app launches itself, and sends a missing Node.js to it', async () => {
     detection.list = [runtime('claude-acp', 'Claude Agent', 'ready'), runtime('codex-acp', 'Codex', 'node-missing')];
     await renderPage();
     expect(await screen.findByTestId('doctor-scan-claude-acp')).toBeInTheDocument();
-    const codex = screen.getByTestId('agents-lane-chat-codex');
+    fireEvent.click(screen.getByTestId('agents-chat-row-codex-acp'));
+    const codex = await screen.findByTestId('app-settings-runtime-codex-acp');
     expect(codex).toHaveTextContent(ko.agents.board.chat.needsNode);
     expect(codex.querySelector('a[href*="nodejs.org"]')).toBeNull();
     fireEvent.click(within(codex).getByRole('button', { name: ko.agents.board.chatAction.check }));
     expect(doctor.scan).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('doctor-scan-cursor')).toBeNull();
   });
 
-  it('names the press by its agent and the file it writes', async () => {
+  it('gives a ready but unguarded runtime its reason, no chat press, and the way to MCP', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'ready', { isolated: false })];
     await renderPage();
-    expect(await screen.findByRole('button', { name: ko.agents.board.chatAction.chatName.replace('{agent}', 'Claude Code') })).toBeInTheDocument();
+    const detail = await screen.findByTestId('app-settings-runtime-claude-acp');
+    expect(detail).toHaveTextContent(ko.agents.board.chat.noInAppChat);
+    expect(screen.queryByTestId('app-settings-runtime-chat-claude-acp')).toBeNull();
+    expect(screen.queryByTestId('agents-chat-steps')).toBeNull();
+    fireEvent.click(within(detail).getByTestId('agents-chat-to-mcp-claude-code'));
+    expect(await screen.findByTestId('agents-mcp')).toBeInTheDocument();
+    expect(screen.getByTestId('agents-row-claude-code')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('says what starting a chat makes on disk only where a chat can start', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing')];
+    await renderPage();
+    await screen.findByTestId('agents-chat-row-claude-acp');
+    expect(screen.queryByTestId('app-settings-runtimes-disk-note')).toBeNull();
+  });
+});
+
+describe('MCP tab', () => {
+  it('lists every MCP config target in order', async () => {
+    await renderPage();
+    const mcp = await openMcpTab();
+    expect([...mcp.querySelectorAll('[data-agent-row]')].map((row) => row.getAttribute('data-agent-row'))).toEqual([
+      'claude-code',
+      'codex',
+      'cursor',
+      'antigravity',
+    ]);
+    expect(screen.getByTestId('agents-row-codex')).toHaveAttribute('data-path-state', 'open');
+  });
+
+  it('never reads an uninstalled agent whose config file holds the entry as connected', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'cli-missing')];
+    folder.file = { codex: 'ready', 'claude-code': 'ready' };
+    await renderPage();
+    await openMcpTab();
+    for (const id of ['claude-code', 'codex']) {
+      fireEvent.click(screen.getByTestId(`agents-row-${id}`));
+      const lane = await screen.findByTestId(`agents-lane-mcp-${id}`);
+      expect(lane).toHaveAttribute('data-path-state', 'ready');
+      expect(lane).toHaveTextContent(ko.agents.board.mcp.written);
+    }
+  });
+
+  it('hands Cursor and Antigravity a config to copy and never a Connect press', async () => {
+    await renderPage();
+    await openMcpTab();
+    for (const id of ['cursor', 'antigravity']) {
+      fireEvent.click(screen.getByTestId(`agents-row-${id}`));
+      const lane = await screen.findByTestId(`agents-lane-mcp-${id}`);
+      expect(lane).toHaveAttribute('data-path-state', 'ready');
+      expect(within(lane).getByTestId(`agents-lane-mcp-${id}-copy-config`)).toHaveTextContent(ko.agents.board.mcpAction.copyConfig);
+      expect(within(lane).queryByRole('button', { name: new RegExp(ko.agents.board.mcpAction.connect) })).toBeNull();
+    }
+  });
+
+  it('names the connect press by its agent and the file it writes', async () => {
+    await renderPage();
+    await openMcpTab();
     expect(
       screen.getByRole('button', {
         name: ko.agents.board.mcpAction.connectName.replace('{agent}', 'Claude Code').replace('{path}', '.mcp.json'),
       }),
-    ).toBeInTheDocument();
+    ).toHaveAttribute('data-primary-action');
   });
 
-  it('says beside the MCP column what the server does and does not do', async () => {
+  it('says beside the server what it does and does not do', async () => {
     await renderPage();
-    expect(await screen.findByTestId('agent-connect-server-line')).toHaveTextContent(ko.agentConnect.serverLine);
-  });
-
-  it('gives each row one primary button at most, its main action, and keeps the rest quiet', async () => {
-    await renderPage();
-    const board = await screen.findByTestId('agents-board');
-    for (const row of within(board).getAllByRole('listitem')) {
-      expect(row.querySelectorAll('[data-primary-action]').length).toBeLessThanOrEqual(1);
-    }
-    const claude = screen.getByTestId('agents-row-claude-code');
-    expect(claude.querySelector('[data-primary-action]')).toHaveAttribute('data-testid', 'app-settings-runtime-chat-claude-acp');
-    const connect = within(claude).getByRole('button', {
-      name: ko.agents.board.mcpAction.connectName.replace('{agent}', 'Claude Code').replace('{path}', '.mcp.json'),
-    });
-    expect(connect).not.toHaveAttribute('data-primary-action');
-    expect(connect.className).toContain('border-transparent');
-  });
-
-  it('gives a ready but unguarded runtime the bar and its reason, and no chat button', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'ready', { isolated: false })];
-    await renderPage();
-    const lane = await screen.findByTestId('agents-lane-chat-claude-code');
-    expect(lane).toHaveAttribute('data-path-state', 'none');
-    expect(lane).toHaveTextContent(ko.agents.board.chat.noInAppChat);
-    expect(screen.queryByTestId('app-settings-runtime-chat-claude-acp')).toBeNull();
-  });
-
-  it('names each row with both of its states for assistive tech', async () => {
-    await renderPage();
-    const row = await screen.findByTestId('agents-row-claude-code');
-    expect(row).toHaveAccessibleName(
-      ko.agents.board.rowName
-        .replace('{name}', 'Claude Code')
-        .replace('{chat}', ko.agents.board.chat.ready)
-        .replace('{mcp}', `.mcp.json ${ko.agents.board.mcp.missing}`),
-    );
+    await openMcpTab();
+    expect(screen.getByTestId('agent-connect-server-line')).toHaveTextContent(ko.agentConnect.serverLine);
   });
 });
 
-describe('two tabs, one at a time', () => {
-  it('orders the tabs agents, models', async () => {
+describe('three tabs, one at a time', () => {
+  it('orders the tabs chat agents, MCP, models', async () => {
     await renderPage();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([ko.agents.workspace.agents, ko.agents.workspace.models]);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      ko.agents.workspace.agents,
+      ko.agents.workspace.mcp,
+      ko.agents.workspace.models,
+    ]);
   });
 
-  it('opens the board for an old ?tab=mcp link', async () => {
+  it('opens the MCP tab for a ?tab=mcp link', async () => {
     window.history.replaceState(null, '', '/ko/agents/?tab=mcp');
     await renderPage();
-    expect(screen.getByRole('tab', { name: ko.agents.workspace.agents })).toHaveAttribute('aria-selected', 'true');
-    expect(await screen.findByTestId('agents-board')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: ko.agents.workspace.mcp })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByTestId('agents-mcp')).toBeInTheDocument();
   });
 
   it('asks detection nothing while the models tab is open', async () => {
@@ -240,7 +267,7 @@ describe('two tabs, one at a time', () => {
     expect(await screen.findByTestId('model-connections')).toBeInTheDocument();
     expect(window.location.search).toBe('?tab=models');
     expect(screen.getByText(ko.agents.models.lede)).toBeInTheDocument();
-    expect(screen.queryByTestId('agents-board')).toBeNull();
+    expect(screen.queryByTestId('agents-mcp')).toBeNull();
   });
 
   it('owns the <main> landmark with the lede as the body first line', async () => {
@@ -249,6 +276,6 @@ describe('two tabs, one at a time', () => {
     expect(main).toHaveAttribute('id', 'main');
     expect(main).toHaveAttribute('tabindex', '-1');
     const heading = screen.getByRole('heading', { level: 1 });
-    expect(heading.closest('[data-page-header-row]')!.contains(screen.getByText(ko.agents.lede))).toBe(false);
+    expect(heading.closest('[data-page-header-row]')!.contains(screen.getByText(ko.agents.chat.lede))).toBe(false);
   });
 });

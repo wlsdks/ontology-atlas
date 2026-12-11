@@ -1,20 +1,14 @@
 {
   "workspace": {
     "aria": "Agents and models views",
-    "agents": "Agents",
+    "agents": "Chat agents",
+    "mcp": "MCP",
     "models": "Models"
   },
   "title": "Agents",
-  "lede": "Agents reach this folder two ways: a chat inside the app, or MCP from the agent's own terminal.",
   "board": {
     "findAgain": "Find agents again",
     "finding": "Finding…",
-    "boardLabel": "Agents that reach this folder",
-    "heads": {
-      "agents": "Agents that can reach this folder {count}",
-      "chat": "In-app chat",
-      "mcp": "MCP from a terminal"
-    },
     "chat": {
       "ready": "Ready",
       "loginUnconfirmed": "Sign-in not confirmed",
@@ -47,7 +41,8 @@
       "noServer": "MCP server not found",
       "checking": "Checking",
       "notOffered": "No config Atlas writes",
-      "written": "written · restart the agent"
+      "written": "written · restart the agent",
+      "byHand": "paste by hand"
     },
     "mcpAction": {
       "connect": "Connect",
@@ -73,12 +68,6 @@
       "detecting": "Looking on this computer",
       "terminalOnly": "Use it in its own terminal"
     },
-    "rowName": "{name}, in-app chat {chat}, MCP {mcp}",
-    "folder": {
-      "caption": "Reaching it now",
-      "none": "No folder open",
-      "count": "{count} of {total} agents reach this folder now"
-    },
     "server": {
       "title": "This folder's MCP server",
       "badge": "Built into Atlas",
@@ -97,7 +86,6 @@
       "title": "MCP servers in-app chats also use"
     },
     "shelf": {
-      "title": "Agents you can install",
       "search": "Find by name",
       "none": "No agent matches “{query}”"
     }
@@ -218,5 +206,121 @@
       "advisory": "Advice only. It does not change or approve the ontology.",
       "experimentalNote": "The quality of these answers is not yet verified."
     }
+  },
+  "chat": {
+    "lede": "Choose the agent you talk to over ACP beside the map, and get it ready.",
+    "listLabel": "Agents the app can talk to",
+    "here": "On this computer",
+    "available": "Available to install",
+    "hereEmpty": "No agent found on this computer yet",
+    "detecting": "Looking for agents on this computer…",
+    "website": "Website",
+    "stepsTitle": "Getting ready to chat",
+    "steps": {
+      "install": "Install",
+      "signIn": "Sign in",
+      "chat": "Chat"
+    },
+    "stepState": {
+      "done": "done",
+      "current": "you are here",
+      "todo": "still to come"
+    },
+    "signedIn": "Signed in",
+    "mcpTitle": "In its own terminal",
+    "toMcp": "Open MCP connection",
+    "nextEyebrow": "Next",
+    "next": {
+      "chat": {
+        "title": "Ready to chat",
+        "body": "Open the chat panel beside the map and work on this folder."
+      },
+      "loginUnconfirmed": {
+        "title": "Sign-in not confirmed",
+        "body": "Opening a chat shows at once whether you are signed in. If it stalls, Check connection finds the cause."
+      },
+      "checking": {
+        "title": "Checking the sign-in",
+        "body": "The next step shows here in a moment."
+      },
+      "signInApp": {
+        "title": "Sign in",
+        "body": "Sign in in your browser; the sign-in stays in the {agent} folder the app uses."
+      },
+      "signInTerminal": {
+        "title": "Sign in from the terminal",
+        "body": "{agent} uses the terminal's sign-in. Run the command below, then press Find agents again."
+      },
+      "signInGuide": {
+        "title": "Sign in",
+        "body": "Sign in as {agent}'s guide says, then press Find agents again."
+      },
+      "installHere": {
+        "title": "Install into the app's folder",
+        "body": "The pinned command shows before anything runs. Nothing else on this computer changes."
+      },
+      "installGuide": {
+        "title": "Install",
+        "body": "Install as {agent}'s guide says, then press Find agents again."
+      },
+      "cantDetect": {
+        "title": "Could not tell whether it runs",
+        "body": "Read the install guide, or press Find agents again if it is already installed."
+      },
+      "needsNode": {
+        "title": "Needs Node.js",
+        "body": "Check and fix installs Node.js into the app's folder and checks the download's hash."
+      },
+      "needsUv": {
+        "title": "Needs uv",
+        "body": "Check and fix shows what is missing and fixes what the app can, in place."
+      },
+      "detecting": {
+        "title": "Looking on this computer",
+        "body": "The next step shows here in a moment."
+      },
+      "noChat": {
+        "title": "No in-app chat yet",
+        "body": "This agent runs outside the app's permission check, so the app opens no chat with it. Connect it over MCP to use this folder from its own terminal."
+      }
+    },
+    "command": "Command to run in the terminal",
+    "copyCommand": "Copy",
+    "copyCommandName": "Copy command: {command}",
+    "factsTitle": "This agent",
+    "facts": {
+      "launch": "Runs as",
+      "program": "Program",
+      "adapter": "Adapter",
+      "guard": "Write check",
+      "license": "License",
+      "verified": "Verified in Atlas",
+      "npx": "npm package (npx)",
+      "uvx": "Python package (uvx)",
+      "binary": "Executable",
+      "notFound": "Not found on this computer",
+      "guardOn": "Goes through the app's permission check",
+      "guardOff": "Runs outside the app's permission check",
+      "verifiedYes": "Verified",
+      "verifiedNo": "Not verified yet",
+      "none": "None"
+    },
+    "mcpBody": "The agent reads and writes this folder's concepts from its own terminal, separately from the in-app chat.",
+    "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says."
+  },
+  "mcp": {
+    "lede": "Connect this folder's MCP server so agents can read and write it from their own terminal.",
+    "clientsTitle": "Agents that can use this folder",
+    "clientsCount": "{count} of {total} connected",
+    "file": "Config file",
+    "fileWritable": "Atlas writes this folder's MCP server into this file and reads it back to confirm.",
+    "fileByHand": "Atlas does not write this file. Copy the config and paste it in.",
+    "docs": "MCP setup guide",
+    "restartNote": "Restart {agent} and this folder's tools show up in it.",
+    "absentNote": "{agent} was not found on this computer. Once it is installed, it reaches this folder.",
+    "notConnected": "Not connected yet",
+    "entryToWrite": "The entry Atlas writes into this file",
+    "entryToPaste": "The entry to copy and paste · it carries this folder's full path",
+    "othersNote": "An agent not listed here that speaks MCP reaches this folder too: put the entry Cursor's Copy config gives into that agent's MCP settings."
   }
 }

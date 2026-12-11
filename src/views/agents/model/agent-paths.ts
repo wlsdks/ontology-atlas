@@ -277,7 +277,7 @@ export function rowLineOf(chat: ChatReason): RowLine {
  * The agents people ask for by name, in this order, first on the shelf so a known name is never
  * buried among forty. Data, not a ranking of quality.
  */
-const FEATURED_RUNTIME_IDS = [
+export const FEATURED_RUNTIME_IDS: readonly string[] = [
   'gemini',
   'github-copilot-cli',
   'grok-build',

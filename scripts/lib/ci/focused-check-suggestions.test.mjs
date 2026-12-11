@@ -660,7 +660,7 @@ describe('focused check suggestions', () => {
       'tests/e2e/agents/agent-connect-panel-census.spec.ts tests/e2e/web-surface-smoke.spec.ts';
     for (const path of [
       'src/views/agents/ui/AgentsPage.tsx',
-      'src/views/agents/ui/FolderSide.tsx',
+      'src/views/agents/ui/mcp/FolderServer.tsx',
       'src/app/agents-workspace/index.tsx',
       'src/features/mcp-connectors/ui/ConnectorsPanel.tsx',
       'src/widgets/app-settings-menu/ui/agent-setup/AgentSetupSection.tsx',
