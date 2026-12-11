@@ -1,24 +1,12 @@
-# PR checks are impact-planned before any dependency install. `main` requires one context,
-# `Required checks`, which this file defines; inactive lanes start, explain the skip, and
-# finish in seconds. A missing plan is RED. Scheduled/manual runs and planner changes run
-# every command registered in `scripts/ci/classify-change.mjs`. No browser spec runs here or
-# before merge: `e2e.yml` runs the browser suite nightly.
-#
-# Before merge a train runs what its change can affect plus a fixed core (the security
-# and vault-format contracts); after the merge every push to main runs the full set
-# (`--main-push=full`), so a suite the plan left out turns main red, not the train.
-# A manual run given `compare_to` plans like a pull request against that branch, which
-# is how a planned run is measured without opening one.
-#
-# A pull request is opened as a **draft** and runs nothing. `pnpm pr:land` puts
-# it on a landing train built from today's main, and the train's pull request
-# fires this workflow **once**, on exactly the tree that is about to land. Owner's shape, 2026-09-12: most
-# changes overlap, so CI on a branch that is not yet the thing being merged is a
-# round paid twice.
-#
-# `merge_group` is wired for the day this repository belongs to an organization
-# and GitHub's own merge queue becomes available. Until then no merge group is
-# ever created, so the trigger is inert rather than wrong.
+# Every run is impact-planned before any install; `main` requires one context, `Required checks`.
+# A lane the plan leaves idle still reports `success` with its reason, and a missing plan is red.
+# Nightly and manual runs without `compare_to` run every command in `scripts/ci/classify-change.mjs`.
+
+# A push to `main` whose tree an earlier Checks run passed in every job reuses that verdict; any
+# other push plans like a pull request against `github.event.before`. Drafts and queued pull
+# requests run nothing; a landing train runs once, on the tree that lands.
+
+# `merge_group` waits for this repository to belong to an organization; until then it never fires.
 name: Checks
 
 on:
@@ -41,10 +29,8 @@ on:
 permissions:
   contents: read
 
-# A push to main runs the full set behind the trains' affected checks, so every one must finish.
-# GitHub keeps only one waiting run per group and replaces it, so a push gets a group of its own
-# (its run id) and is never cancelled or dropped. Pull requests and trains still cancel a
-# superseded run.
+# GitHub keeps one waiting run per group, so each push to main gets its own group and finishes;
+# pull requests and trains cancel a superseded run.
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || github.event_name == 'push' && format('push-{0}', github.run_id) || 'change' }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
@@ -57,15 +43,17 @@ jobs:
   plan:
     name: Check impact plan
     permissions:
+      actions: read
       contents: read
       checks: read
       pull-requests: read
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: ubuntu-latest
-    # budget: 25s
-    timeout-minutes: 2
+    timeout-minutes: 3
     outputs:
       plan: ${{ steps.impact.outputs.plan }}
+      mcp_program: ${{ steps.impact.outputs.mcp_program }}
+      reused: ${{ steps.impact.outputs.reused }}
       gates: ${{ steps.impact.outputs.gates }}
       gates_needs_mcp: ${{ steps.impact.outputs.gates_needs_mcp }}
       gates_compiles_rust: ${{ steps.impact.outputs.gates_compiles_rust }}
@@ -81,11 +69,21 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-          # History without old file contents: the planner reads commits and trees only, and a
-          # full clone spent 22 s of this job's 27 s (22 trains, 2026-11-17/18). Lanes that
-          # install keep the full clone: `prepare` builds the docs vault, whose rename-aware
-          # history pass would fetch old contents one by one (15 s measured).
+          # The planner reads commits and trees only. Lanes keep the full clone: `prepare` builds
+          # the docs vault, whose rename-aware history pass would fetch old contents one by one.
           filter: blob:none
+
+      # A pull request's run skips the canary job, so that job alone is exempt from "every job passed".
+      - name: Find a passing run of this tree
+        id: tree
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/desktop/find-passing-run-of-tree.mjs
+          --repo="$GITHUB_REPOSITORY" --workflow=checks.yml
+          --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
+          --exempt-job="Windows install canary"
 
       - name: Build impact plan
         id: impact
@@ -94,24 +92,99 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}
-          # A merge group has no base branch ref, and its two SHAs are minted by
-          # GitHub, so they are data rather than a string anyone can choose.
+          # A merge group has no base branch ref; its SHAs are minted by GitHub, not chosen by anyone.
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           COMPARE_TO: ${{ inputs.compare_to }}
-        run: node scripts/ci/classify-change.mjs --event="$EVENT_NAME" --base="${MERGE_GROUP_BASE_SHA:-origin/$BASE_REF}" --main-push=full --compare-to="$COMPARE_TO"
+          REUSED_RUN: ${{ steps.tree.outputs.run }}
+        run: node scripts/ci/classify-change.mjs --event="$EVENT_NAME" --base="${MERGE_GROUP_BASE_SHA:-origin/$BASE_REF}" --compare-to="$COMPARE_TO" --reused-run="$REUSED_RUN"
 
-  gates:
-    name: Types · Lint · Docs
+  # The one job that builds the MCP program the gates, unit and MCP lanes start; they download it.
+  # Its cache key hashes every build input, so an exact hit is the program these sources build.
+  mcp-program:
+    name: MCP program
     needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
-    # budget: 600s (260 s before the MCP program was built here; the cold build is not timed yet)
+    timeout-minutes: 15
+    env:
+      USED: ${{ needs.plan.outputs.mcp_program == 'true' }}
+      # Only main saves caches: a pull request's entries are visible to that pull request alone.
+      SAVE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
+    steps:
+      - name: Require impact plan
+        if: needs.plan.result != 'success'
+        run: |
+          echo "::error::CI impact planning failed; refusing to turn a missing verdict into green"
+          exit 1
+
+      - name: Checkout
+        if: env.USED == 'true' || env.SAVE == 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Restore the built MCP program
+        id: mcp-program
+        if: env.USED == 'true' || env.SAVE == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          key: mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ hashFiles('src-tauri/crates/**', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'rust-toolchain.toml', 'scripts/mcp/server-build/**', 'scripts/packaging/build-mcp-binary.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/packaging/replace-placed-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs') }}
+          lookup-only: ${{ env.USED != 'true' }}
+
+      - name: Setup Node.js
+        if: (env.USED == 'true' || env.SAVE == 'true') && steps.mcp-program.outputs.cache-hit != 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Cache Rust build
+        if: (env.USED == 'true' || env.SAVE == 'true') && steps.mcp-program.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          shared-key: mcp-program-linux
+          save-if: ${{ env.SAVE == 'true' }}
+
+      # Tests ask this program questions and none measures it: no LTO and sixteen codegen units. The
+      # size check builds the true release profile itself.
+      - name: Build the MCP program
+        if: (env.USED == 'true' || env.SAVE == 'true') && steps.mcp-program.outputs.cache-hit != 'true'
+        run: node scripts/packaging/build-mcp-binary.mjs --skip-verify
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+      - name: Save the built MCP program
+        if: env.SAVE == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          key: ${{ steps.mcp-program.outputs.cache-primary-key }}
+
+      - name: Hand the MCP program to the lanes
+        if: env.USED == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: mcp-program
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Skip the MCP program
+        if: env.USED != 'true' && env.SAVE != 'true' && needs.plan.result == 'success'
+        run: echo "No planned lane starts the MCP program"
+
+  gates:
+    name: Types · Lint · Docs
+    needs: [plan, mcp-program]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.gates }}
       NEED_MCP: ${{ needs.plan.outputs.gates_needs_mcp }}
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
+      REUSED_RUN: ${{ needs.plan.outputs.reused }}
     steps:
       - name: Require impact plan
         if: needs.plan.result != 'success'
@@ -142,53 +215,25 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program. The
-      # placed program is cached under a hash of every file it is built from, one key for the gates,
-      # unit and MCP jobs; an exact match only, so a restored program is always the one these sources
-      # build. `main` saves it, and a pull request reads `main`'s entries.
-      - name: Restore the built MCP program
-        id: mcp-program
+      - name: Download the MCP program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
-          key: mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ hashFiles('src-tauri/crates/**', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'rust-toolchain.toml', 'scripts/mcp/server-build/**', 'scripts/packaging/build-mcp-binary.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/packaging/replace-placed-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs') }}
+          name: mcp-program
+          path: src-tauri/binaries
 
-      # The launcher refuses a program older than the newest file it is built from, and the checkout
-      # just wrote every source. The key above is the hash of those sources, so the restored program is
-      # current and takes the checkout's time.
-      - name: Date the restored MCP program after the checkout
-        if: steps.mcp-program.outputs.cache-hit == 'true'
-        run: touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+      # An artifact keeps no file mode, and the launcher refuses a program older than its sources.
+      - name: Make the MCP program runnable after the checkout
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        run: chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
       - name: Cache Rust build
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && (steps.mcp-program.outputs.cache-hit != 'true' || needs.plan.outputs.gates_compiles_rust == 'true')
+        if: env.ACTIVE == 'true' && needs.plan.outputs.gates_compiles_rust == 'true'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
-          # The five Linux jobs that build the program build the same one, so they share one entry.
           shared-key: mcp-program-linux
-
-      - name: Build the MCP program
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
-        run: pnpm mcp:build-binary -- --skip-verify
-        # Tests ask this program questions; none measures it, so it is built with the release optimisation
-        # but sixteen codegen units and no LTO, which the shipped program needs and a test does not. The
-        # size check (`PROGRAM_SIZE_COMMAND`) builds the true release profile itself. Step-level, so the
-        # cache key and every later cargo call keep the real profile. Rebuilding the workspace crates over
-        # cached dependencies took 18 s against 35 s on an M-series laptop (2026-11-29); in CI the step
-        # took 102-114 s median per job.
-        env:
-          CARGO_PROFILE_RELEASE_LTO: "false"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-
-      # Saved at once, not at the job's end, so a red test after the build still leaves the program.
-      - name: Save the built MCP program
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
-          key: ${{ steps.mcp-program.outputs.cache-primary-key }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # `licenses:check` and `notice:check` run `cargo metadata` side by side; without this step both
       # auto-install the `rust-toolchain.toml` channel at once and one fails renaming the other's download.
@@ -212,7 +257,9 @@ jobs:
 
       - name: Skip unaffected gate setup
         if: env.ACTIVE != 'true' && needs.plan.result == 'success'
-        run: echo "No affected type, lint, or documentation gate"
+        run: |
+          if [ -n "$REUSED_RUN" ]; then echo "Checks run $REUSED_RUN passed every job on this tree; nothing runs again"
+          else echo "No affected type, lint, or documentation gate"; fi
 
       - name: Upload lane report
         continue-on-error: true
@@ -224,34 +271,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-  # The slowest job in PR CI and the only unsharded one: 437 s average and 705 s at
-  # the tail over the last 20 runs (measured 2026-09-12), against an 8-minute budget
-  # for the whole pull request. None of that was wasted work — the impact plan
-  # already selects it — it was one runner doing all of it. Both Vitest invocations
-  # take `--shard`, and `run-ci-lane.mjs` keeps whole-graph commands (`pnpm knip`)
-  # on shard 1, where a third of the files would otherwise call two thirds of the
-  # exports unused.
-  #
-  # Measured on the first real sharded run (34696960152): **179 s, 206 s and >244 s**
-  # against the 437 s average it replaces. The third number is the correction — shard 1
-  # carries `pnpm knip` on top of its share of the files, so it is not one third of the
-  # job, and a budget of 180 s cancelled it at the 4-minute timeout. 260 s is the
-  # measured cost of the widest shard, which is what a matrix's shared ceiling has to
-  # cover. The aggregating job below refused to go green for the cancelled shard, which
-  # is the whole reason it exists.
-  #
-  # Since 2026-11-18 `--shard` splits by measured seconds (`vitest-shard-sequencer.mjs`), not
-  # file count: the full sweep had measured 271 s, 222 s and 186 s on the three runners.
-  # Every run appends per-file costs to `vitest-timings.jsonl`; `pnpm unit:durations` folds a
-  # full run's files into the weights. `pnpm knip` runs here only in full runs (after a merge,
-  # nightly) or when the analyzer's own scope changed.
+  # Both Vitest invocations take `--shard`, split by measured seconds (`vitest-shard-sequencer.mjs`);
+  # whole-graph commands (`pnpm knip`) stay on shard 1. Each run appends per-file costs to
+  # `vitest-timings.jsonl`, which `pnpm unit:durations` folds into the weights.
   unit:
     name: Unit · Contract ${{ matrix.shard }}/3
-    needs: plan
+    needs: [plan, mcp-program]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
-    # budget: 600s (310 s before the MCP program was built here; a full run's shard 1 also carries the
-    # whole-graph commands; the cold build is not timed yet)
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -262,6 +289,7 @@ jobs:
       ACTIVE: ${{ needs.plan.outputs.unit != 'skip' && (needs.plan.outputs.unit_sharded != 'false' || matrix.shard == 1) }}
       NEED_MCP: ${{ needs.plan.outputs.unit_needs_mcp }}
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
+      REUSED_RUN: ${{ needs.plan.outputs.reused }}
       VITEST_TIMINGS_FILE: ${{ github.workspace }}/vitest-timings.jsonl
       # Ratchets compare with this commit. On a push to main the merge base with origin/main is
       # HEAD itself, which would let any count pass, so a push compares with the previous tip.
@@ -296,53 +324,17 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program. The
-      # placed program is cached under a hash of every file it is built from, one key for the gates,
-      # unit and MCP jobs; an exact match only, so a restored program is always the one these sources
-      # build. `main` saves it, and a pull request reads `main`'s entries.
-      - name: Restore the built MCP program
-        id: mcp-program
+      - name: Download the MCP program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
-          key: mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ hashFiles('src-tauri/crates/**', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'rust-toolchain.toml', 'scripts/mcp/server-build/**', 'scripts/packaging/build-mcp-binary.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/packaging/replace-placed-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs') }}
+          name: mcp-program
+          path: src-tauri/binaries
 
-      # The launcher refuses a program older than the newest file it is built from, and the checkout
-      # just wrote every source. The key above is the hash of those sources, so the restored program is
-      # current and takes the checkout's time.
-      - name: Date the restored MCP program after the checkout
-        if: steps.mcp-program.outputs.cache-hit == 'true'
-        run: touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
-
-      - name: Cache Rust build
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-        with:
-          workspaces: src-tauri
-          # The five Linux jobs that build the program build the same one, so they share one entry.
-          shared-key: mcp-program-linux
-
-      - name: Build the MCP program
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
-        run: pnpm mcp:build-binary -- --skip-verify
-        # Tests ask this program questions; none measures it, so it is built with the release optimisation
-        # but sixteen codegen units and no LTO, which the shipped program needs and a test does not. The
-        # size check (`PROGRAM_SIZE_COMMAND`) builds the true release profile itself. Step-level, so the
-        # cache key and every later cargo call keep the real profile. Rebuilding the workspace crates over
-        # cached dependencies took 18 s against 35 s on an M-series laptop (2026-11-29); in CI the step
-        # took 102-114 s median per job.
-        env:
-          CARGO_PROFILE_RELEASE_LTO: "false"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-
-      # Saved at once, not at the job's end, so a red test after the build still leaves the program.
-      - name: Save the built MCP program
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
-          key: ${{ steps.mcp-program.outputs.cache-primary-key }}
+      # An artifact keeps no file mode, and the launcher refuses a program older than its sources.
+      - name: Make the MCP program runnable after the checkout
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        run: chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
       - name: Run affected unit and contract evidence (shard ${{ matrix.shard }}/3)
         if: env.ACTIVE == 'true'
@@ -353,7 +345,9 @@ jobs:
 
       - name: Skip unaffected unit setup
         if: env.ACTIVE != 'true' && needs.plan.result == 'success'
-        run: echo "No affected unit or contract evidence"
+        run: |
+          if [ -n "$REUSED_RUN" ]; then echo "Checks run $REUSED_RUN passed every job on this tree; nothing runs again"
+          else echo "No affected unit or contract evidence"; fi
 
       # The Vitest files in tests/quarantine.json, which the lane above leaves out, run each night
       # and print passed or failed per file without failing the night.
@@ -382,30 +376,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # The measurement files (the Vitest `perf` project), alone on a runner of
-  # their own. Their verdicts are cached-against-naive ratios, and only the cached side pays for
-  # company. Train #1928 (2026-09-26) read 9.25 against a bar of 10 on
-  # the node-name-match ratio while the command sat last on Unit · Contract shard 1, after
-  # `pnpm knip` and a third of the sweep, on a change that touched no matcher code; the defect
-  # that gate guards reads 2.7-5.3. Its header says to move the lane, not the number, so the bar
-  # stays at 10 and this job is the lane.
-  #
-  # It stays a gate without a context of its own: `Unit · Contract` below waits for it and fails
-  # when it fails, and `Required checks` waits for that.
-  #
-  # Measured on that run: 25 s from runner start to the first lane command (checkout, Node,
-  # install at 7.6 s) and 9.7 s for `pnpm test:perf`, so about 35 s alone.
+  # The Vitest `perf` project alone on a runner: its cached-against-naive ratios pay for company.
+  # No context of its own: `Unit · Contract` fails when it fails.
   perf:
     name: Perf · Ratios
     needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
-    # budget: 120s
     timeout-minutes: 3
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.perf != 'skip' }}
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
+      REUSED_RUN: ${{ needs.plan.outputs.reused }}
     steps:
       - name: Require impact plan
         if: needs.plan.result != 'success'
@@ -445,7 +428,9 @@ jobs:
 
       - name: Skip unaffected performance setup
         if: env.ACTIVE != 'true' && needs.plan.result == 'success'
-        run: echo "No changed module can reach a performance ratio"
+        run: |
+          if [ -n "$REUSED_RUN" ]; then echo "Checks run $REUSED_RUN passed every job on this tree; nothing runs again"
+          else echo "No changed module can reach a performance ratio"; fi
 
       - name: Upload lane report
         continue-on-error: true
@@ -457,23 +442,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-  # `Unit · Contract` was a required status context on `main` before `Required checks`, and
-  # stays one until branch protection names that job alone. Sharding renamed it to three, and a
-  # required context that never reports again blocks every merge forever, so the name stays
-  # and this job carries it: it passes only if every shard did, and
-  # `tests/contract/ci-gates/workflow-budgets.contract.test.ts` asserts each required name still
-  # resolves to a real job.
-  #
-  # The sharded job keeps the key `unit`, not the name, because
-  # `dead-code-gate-wiring` and `mcp-source-ci-deps` locate the job that installs and
-  # executes by that key. Both would otherwise have read this aggregator's empty step
-  # list as "the unit lane lost its MCP install".
+  # Carries the `Unit · Contract` context branch protection still names: green only when every shard
+  # and Perf · Ratios passed. Contract tests find the sharded lane by its key, `unit`.
   unit-required:
     name: Unit · Contract
     needs: [plan, unit, perf]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
-    # budget: 10s
     timeout-minutes: 2
     steps:
       - name: Require every shard
@@ -499,15 +474,13 @@ jobs:
           fi
           echo "all three Unit · Contract shards and Perf · Ratios passed"
 
-  # The one context `main` requires. Branch protection names this job, so a lane added, split or
-  # renamed here needs no settings edit. It needs `success` from each lane, not "not failed": a
-  # skipped or cancelled lane is not a pass.
+  # The one context `main` requires. It needs `success` from each lane, not "not failed": a skipped
+  # or cancelled lane is not a pass.
   required:
     name: Required checks
     needs: [plan, gates, unit-required, mcp]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
-    # budget: 10s
     timeout-minutes: 2
     steps:
       - name: Require every lane
@@ -529,15 +502,17 @@ jobs:
 
   mcp:
     name: MCP
-    needs: plan
+    needs: [plan, mcp-program]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
-    # budget: 700s (390 s before the MCP program was built here; the cold build is not timed yet)
     timeout-minutes: 14
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.mcp != 'skip' }}
+      # Every MCP lane command starts the program.
+      NEED_MCP: true
       CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
+      REUSED_RUN: ${{ needs.plan.outputs.reused }}
     steps:
       - name: Require impact plan
         if: needs.plan.result != 'success'
@@ -566,53 +541,25 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program. The
-      # placed program is cached under a hash of every file it is built from, one key for the gates,
-      # unit and MCP jobs; an exact match only, so a restored program is always the one these sources
-      # build. `main` saves it, and a pull request reads `main`'s entries.
-      - name: Restore the built MCP program
-        id: mcp-program
-        if: env.ACTIVE == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      - name: Download the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
-          key: mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ hashFiles('src-tauri/crates/**', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'rust-toolchain.toml', 'scripts/mcp/server-build/**', 'scripts/packaging/build-mcp-binary.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/packaging/replace-placed-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs') }}
+          name: mcp-program
+          path: src-tauri/binaries
 
-      # The launcher refuses a program older than the newest file it is built from, and the checkout
-      # just wrote every source. The key above is the hash of those sources, so the restored program is
-      # current and takes the checkout's time.
-      - name: Date the restored MCP program after the checkout
-        if: steps.mcp-program.outputs.cache-hit == 'true'
-        run: touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+      # An artifact keeps no file mode, and the launcher refuses a program older than its sources.
+      - name: Make the MCP program runnable after the checkout
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        run: chmod +x src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
       - name: Cache Rust build
-        if: env.ACTIVE == 'true' && (steps.mcp-program.outputs.cache-hit != 'true' || needs.plan.outputs.mcp_compiles_rust == 'true')
+        if: env.ACTIVE == 'true' && needs.plan.outputs.mcp_compiles_rust == 'true'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
-          # The five Linux jobs that build the program build the same one, so they share one entry.
           shared-key: mcp-program-linux
-
-      - name: Build the MCP program
-        if: env.ACTIVE == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
-        run: pnpm mcp:build-binary -- --skip-verify
-        # Tests ask this program questions; none measures it, so it is built with the release optimisation
-        # but sixteen codegen units and no LTO, which the shipped program needs and a test does not. The
-        # size check (`PROGRAM_SIZE_COMMAND`) builds the true release profile itself. Step-level, so the
-        # cache key and every later cargo call keep the real profile. Rebuilding the workspace crates over
-        # cached dependencies took 18 s against 35 s on an M-series laptop (2026-11-29); in CI the step
-        # took 102-114 s median per job.
-        env:
-          CARGO_PROFILE_RELEASE_LTO: "false"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-
-      # Saved at once, not at the job's end, so a red test after the build still leaves the program.
-      - name: Save the built MCP program
-        if: env.ACTIVE == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
-          key: ${{ steps.mcp-program.outputs.cache-primary-key }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run affected MCP boundary evidence
         if: env.ACTIVE == 'true'
@@ -620,7 +567,9 @@ jobs:
 
       - name: Skip unaffected MCP setup
         if: env.ACTIVE != 'true' && needs.plan.result == 'success'
-        run: echo "MCP boundaries are untouched — skipped the dependency tree and tests"
+        run: |
+          if [ -n "$REUSED_RUN" ]; then echo "Checks run $REUSED_RUN passed every job on this tree; nothing runs again"
+          else echo "MCP boundaries are untouched — skipped the dependency tree and tests"; fi
 
       - name: Upload lane report
         continue-on-error: true
@@ -632,48 +581,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-  # ── The Windows install canary ────────────────────────────────────────────────
-  #
-  # **Why it lives here and not in `windows-beta-check.yml`** (2026-09-13). A trigger is
-  # workflow-scoped and `paths` is a trigger-level filter: GitHub offers no per-job path
-  # condition. Putting an unfiltered job in that file would mean deleting its `push` paths
-  # list, which would run its 17-minute native build on every merge — exactly what #834's
-  # measurement forbids (that PR fired the 12-minute job five times, 60 minutes, for a
-  # one-line `package.json` change). This workflow already carries an unfiltered
-  # `push: main`, so the canary costs no new trigger and that file stays untouched.
-  #
-  # **What it is the canary for: any change can break `pnpm install`.** That is why it
-  # carries no path filter. `windows-beta-check.yml` is path-filtered by design and
-  # deliberately excludes `package.json` and `pnpm-lock.yaml`, so it is blind to this
-  # class. Measured: the records migration froze three ledgers and hashed their raw bytes,
-  # a Windows checkout hands them back as CRLF, and `prepare` failed inside
-  # `pnpm install` — reached only on release day, twice, because no cheap Windows lane
-  # spoke after a merge.
-  #
-  # It runs after a merge, not on a pull request, because it is a canary rather than a
-  # gate: `pnpm pr:land` now refuses on any failing check, required or not, so a red
-  # canary on `main` stops the next landing without spending Windows minutes per PR.
-  # It stays non-required, so no merge-group build waits on it.
-  #
-  # The `draft == false` clause is vacuous for `push` and `workflow_dispatch` — neither
-  # event carries a pull request — and is written because
-  # `tests/contract/security/workflow-security.contract.test.ts` holds that every job in a
-  # workflow with a `pull_request` trigger names the draft guard.
+  # Any change can break `pnpm install` on Windows (a CRLF checkout of hashed ledgers once did), so
+  # this non-required canary runs on every push without a path filter. The draft clause is vacuous
+  # here and satisfies the every-job draft guard of `workflow-security.contract.test.ts`.
   install-windows-canary:
     name: Windows install canary
     if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.event.pull_request.draft == false }}
     runs-on: windows-2022
-    # budget: 60s
-    # Measured, replacing the 100 s that was derived before this job had run. Its three
-    # successful runs on `main` took 47 s, 48 s and 50 s; `pnpm install --frozen-lockfile`
-    # is 17 s of that. Three samples is not a p95 and is not called one — 60 s is the
-    # observed 50 s maximum plus room for a slower runner, and the next few runs should
-    # tighten or widen it. The earlier 100 s was wrong in a specific way worth keeping:
-    # it assumed a 22 s checkout from the release workflow's Windows job, and this job's
-    # checkout is 8 s, because that job checks out submodules and build inputs this one
-    # does not need. A derived budget inherits the shape of whatever it was derived from.
-    # `timeout-minutes` stays 2: GitHub's granularity is whole minutes, and
-    # `workflow-budgets.contract.test.ts` allows up to max(1.5x budget, 120 s).
     timeout-minutes: 2
     steps:
       - name: Checkout
@@ -695,8 +609,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # These readers parse authored Markdown, which is what a CRLF checkout changes.
-      # They need no dependency tree of their own, so they cost seconds.
+      # These readers parse authored Markdown, which a CRLF checkout changes; they need no install.
       - name: Ledger readers on a native CRLF checkout
         run: node --test scripts/lib/records/record-ledgers.test.mjs scripts/lib/records/changelog-entry-template.test.mjs scripts/records/decisions-find.test.mjs scripts/lib/records/po-pilot-records.test.mjs
 
