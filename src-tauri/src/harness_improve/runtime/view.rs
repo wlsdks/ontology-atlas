@@ -26,11 +26,16 @@ pub(crate) fn shown_proposals(
     proposals: &[Proposal],
     ledger: &Ledger,
     dismissed: &[Dismissed],
+    held: &[Kind],
 ) -> (Vec<Proposal>, u32) {
     let kept = kept_kinds(ledger);
     let open: Vec<&Proposal> = proposals
         .iter()
-        .filter(|proposal| !kept.contains(&proposal.kind) && !hidden(proposal, dismissed))
+        .filter(|proposal| {
+            !kept.contains(&proposal.kind)
+                && !held.contains(&proposal.kind)
+                && !hidden(proposal, dismissed)
+        })
         .collect();
     let more = open.len().saturating_sub(MAX_PROPOSALS);
     (
@@ -139,7 +144,11 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
     let ledger = store.ledger(&key);
     let findings = store.findings(&key).unwrap_or_default();
     let dismissed = store.dismissed(&key);
-    let (proposals, more_count) = shown_proposals(&findings.proposals, &ledger, &dismissed);
+    let held = repo
+        .as_ref()
+        .map(|state| state.held.clone())
+        .unwrap_or_default();
+    let (proposals, more_count) = shown_proposals(&findings.proposals, &ledger, &dismissed, &held);
     let checked_at_ms = repo.as_ref().and_then(|state| state.checked_at_ms);
 
     let status = if !supported {
@@ -278,7 +287,7 @@ mod tests {
             .enumerate()
             .map(|(rank, kind)| proposal(*kind, 0.1 - rank as f64 * 0.01))
             .collect();
-        let (shown, more) = shown_proposals(&all, &Ledger::default(), &[]);
+        let (shown, more) = shown_proposals(&all, &Ledger::default(), &[], &[]);
         assert_eq!(shown.len(), 3);
         assert_eq!(more, 2);
 
@@ -296,7 +305,7 @@ mod tests {
                 bar: Some(0.2),
             },
         ];
-        let (shown, more) = shown_proposals(&all, &Ledger::default(), &dismissed);
+        let (shown, more) = shown_proposals(&all, &Ledger::default(), &dismissed, &[]);
         assert_eq!(
             shown.iter().map(|p| p.kind).collect::<Vec<_>>(),
             vec![Kind::RepeatCommand, Kind::WideSubagent, Kind::LongCall]
@@ -304,7 +313,7 @@ mod tests {
         assert_eq!(more, 0);
         let grown = vec![proposal(Kind::BigOutput, 0.2)];
         assert_eq!(
-            shown_proposals(&grown, &Ledger::default(), &dismissed)
+            shown_proposals(&grown, &Ledger::default(), &dismissed, &[])
                 .0
                 .len(),
             1

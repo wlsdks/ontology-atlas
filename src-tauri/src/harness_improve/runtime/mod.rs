@@ -64,6 +64,11 @@ pub(crate) struct Runtime {
     pub(crate) store: Store,
     requests: Mutex<VecDeque<String>>,
     wake: Condvar,
+    /// Held around every read-modify-write of the store: a command's and a check's end.
+    store_lock: Mutex<()>,
+    /// Per repository, bumped when its history is deleted, forgotten or pruned; a running check
+    /// that began under another generation discards what it read.
+    generations: Mutex<HashMap<String, u64>>,
 }
 
 impl Runtime {
@@ -74,7 +79,31 @@ impl Runtime {
             store,
             requests: Mutex::new(VecDeque::new()),
             wake: Condvar::new(),
+            store_lock: Mutex::new(()),
+            generations: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// The store's lock: hold it across a read-modify-write of any store file.
+    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.store_lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn generation_map(&self) -> std::sync::MutexGuard<'_, HashMap<String, u64>> {
+        self.generations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(crate) fn generation(&self, key: &str) -> u64 {
+        self.generation_map().get(key).copied().unwrap_or(0)
+    }
+
+    /// Makes a check of `key` that is running now discard its result.
+    pub(crate) fn bump(&self, key: &str) {
+        *self.generation_map().entry(key.to_string()).or_insert(0) += 1;
     }
 
     fn queue(&self) -> std::sync::MutexGuard<'_, VecDeque<String>> {
@@ -120,7 +149,7 @@ impl Runtime {
             return Vec::new();
         }
         let mut ended = Vec::new();
-        for (key, mut repo) in self.store.repos() {
+        for (key, repo) in self.store.repos() {
             if repo.notice_shown_at_ms.is_none() {
                 continue;
             }
@@ -135,6 +164,9 @@ impl Runtime {
                 continue;
             }
             if !check::something_new(env, &repo, now) {
+                if repo.due_at_ms.is_some() {
+                    self.set_due_at(&key, None);
+                }
                 if progress(&key).is_some_and(|running| running.kind == Status::Due) {
                     clear_progress(&key);
                     (env.changed)(&key);
@@ -144,8 +176,7 @@ impl Runtime {
             let due_at = match repo.due_at_ms {
                 Some(due_at) => due_at,
                 None => {
-                    repo.due_at_ms = Some(now);
-                    if self.store.save_state(&key, &repo).is_err() {
+                    if !self.set_due_at(&key, Some(now)) {
                         continue;
                     }
                     now
@@ -164,6 +195,16 @@ impl Runtime {
             ended.push((key, end));
         }
         ended
+    }
+
+    /// Records when `key` first became due, or that it is not; false when the store refused.
+    fn set_due_at(&self, key: &str, due_at_ms: Option<u64>) -> bool {
+        let _guard = self.lock();
+        let Some(mut state) = self.store.state(key) else {
+            return false;
+        };
+        state.due_at_ms = due_at_ms;
+        self.store.save_state(key, &state).is_ok()
     }
 
     /// Runs every queued Check now on the calling thread, as the thread would.
@@ -240,10 +281,22 @@ pub(crate) fn start(env: Env) -> Arc<Runtime> {
 /// A folder left the app's list: deletes the history of every repository at it, inside it or
 /// holding it. Reads and writes nothing but the store.
 pub(crate) fn forget(folder: &Path) {
-    let Some(runtime) = installed() else {
-        return;
+    if let Some(runtime) = installed() {
+        forget_with(&runtime, folder);
+    }
+}
+
+/// `forget` for one runtime: a check of a forgotten repository that is running discards its read.
+pub(crate) fn forget_with(runtime: &Runtime, folder: &Path) {
+    let forgotten = {
+        let _guard = runtime.lock();
+        let forgotten = runtime.store.forget(folder);
+        for key in &forgotten {
+            runtime.bump(key);
+        }
+        forgotten
     };
-    for key in runtime.store.forget(folder) {
+    for key in forgotten {
         clear_progress(&key);
         (runtime.env.changed)(&key);
     }

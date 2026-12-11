@@ -4,8 +4,9 @@
 
 use super::super::contract::{
     CommandKey, ConfigFs, Findings, FindingsInput, KeepWrite, Kind, MemoryFolder, Reason,
-    SessionFile, SessionRow, SessionStartLoad, WriteError,
+    SessionFile, SessionRow, WriteError,
 };
+use super::super::memory::index::{Hold, IndexFacts};
 use super::super::{analysis, memory};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -81,9 +82,8 @@ impl Gauge for MacGauge {
     }
 }
 
-/// The analysis and memory functions a check and a Keep call, through the contract's signatures.
-/// The three reads below the first five have no contract function yet; each answers nothing
-/// until the memory module offers one.
+/// The analysis and memory functions a check and a Keep call, through their signatures. The
+/// defaults read nothing, for a test that needs no memory folder.
 pub(crate) trait Parts: Send + Sync {
     fn read_session(
         &self,
@@ -106,24 +106,41 @@ pub(crate) trait Parts: Send + Sync {
         kind: Kind,
         locale: &str,
         managed: bool,
+        index_sha256: Option<&str>,
     ) -> Result<KeepWrite, WriteError>;
     fn undo(&self, write: &KeepWrite, versions: &Path) -> Result<(), WriteError>;
-    /// Bytes Claude Code loads at session start for `repo_root` with `memory_folder`.
-    fn session_start(
+    /// The index's lines, bytes and SHA-256; `None` without an index.
+    fn index_facts(
         &self,
         _fs: &dyn ConfigFs,
-        _homes: &[PathBuf],
-        _repo_root: &Path,
-        _memory_folder: Option<&Path>,
-    ) -> SessionStartLoad {
-        SessionStartLoad::default()
+        _memory_folder: &Path,
+    ) -> Result<Option<IndexFacts>, Reason> {
+        Ok(None)
+    }
+    /// Why `kind` is held in `memory_folder`; `None` when a Keep could go ahead.
+    fn hold(
+        &self,
+        _fs: &dyn ConfigFs,
+        _memory_folder: &Path,
+        _kind: Kind,
+        _locale: &str,
+    ) -> Result<Option<Hold>, Reason> {
+        Ok(None)
+    }
+    /// Claude Code's always-loaded instruction bytes for `repo_root`.
+    fn instruction_bytes(&self, _fs: &dyn ConfigFs, _repo_root: &Path) -> Option<u64> {
+        None
+    }
+    /// Bytes a Keep of `kind` adds to the index.
+    fn bytes_added(&self, _kind: Kind, _locale: &str) -> Option<u64> {
+        None
     }
     /// Whether organisation-managed settings are in force, so Copy replaces Keep.
-    fn managed(&self, _fs: &dyn ConfigFs, _homes: &[PathBuf]) -> bool {
+    fn managed(&self, _fs: &dyn ConfigFs) -> bool {
         false
     }
-    /// Claude Code's own `cleanupPeriodDays`, `None` when it sets none.
-    fn cleanup_days(&self, _fs: &dyn ConfigFs, _homes: &[PathBuf]) -> Option<u32> {
+    /// Claude Code's own `cleanupPeriodDays` under `config_home`.
+    fn cleanup_days(&self, _fs: &dyn ConfigFs, _config_home: &Path) -> Option<u32> {
         None
     }
 }
@@ -162,16 +179,51 @@ impl Parts for ContractParts {
         kind: Kind,
         locale: &str,
         managed: bool,
+        index_sha256: Option<&str>,
     ) -> Result<KeepWrite, WriteError> {
-        memory::keep(memory_folder, versions, kind, locale, managed)
+        memory::keep(memory_folder, versions, kind, locale, managed, index_sha256)
     }
 
     fn undo(&self, write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
         memory::undo(write, versions)
     }
+
+    fn index_facts(
+        &self,
+        fs: &dyn ConfigFs,
+        memory_folder: &Path,
+    ) -> Result<Option<IndexFacts>, Reason> {
+        memory::index::index_facts(fs, memory_folder)
+    }
+
+    fn hold(
+        &self,
+        fs: &dyn ConfigFs,
+        memory_folder: &Path,
+        kind: Kind,
+        locale: &str,
+    ) -> Result<Option<Hold>, Reason> {
+        memory::index::hold(fs, memory_folder, kind, locale)
+    }
+
+    fn instruction_bytes(&self, fs: &dyn ConfigFs, repo_root: &Path) -> Option<u64> {
+        memory::instructions::instruction_bytes(fs, repo_root)
+    }
+
+    fn bytes_added(&self, kind: Kind, locale: &str) -> Option<u64> {
+        memory::note::bytes_added(kind, locale)
+    }
+
+    fn managed(&self, fs: &dyn ConfigFs) -> bool {
+        memory::folders::managed(fs)
+    }
+
+    fn cleanup_days(&self, fs: &dyn ConfigFs, config_home: &Path) -> Option<u32> {
+        memory::folders::claude_cleanup_days(fs, config_home)
+    }
 }
 
-type Homes = dyn Fn() -> Vec<PathBuf> + Send + Sync;
+type Homes = dyn Fn(&dyn ConfigFs) -> Vec<PathBuf> + Send + Sync;
 type Granted = dyn Fn(&Path) -> bool + Send + Sync;
 type Signal = dyn Fn(&str) + Send + Sync;
 
@@ -179,7 +231,8 @@ type Signal = dyn Fn(&str) + Send + Sync;
 pub(crate) struct Env {
     /// The app's data folder; the store is `harness-improve/` in it.
     pub(crate) data: PathBuf,
-    /// The config homes, asked for only when a check or a look of a noticed repository runs.
+    /// The config homes, listed through the door only when a check or a look of a noticed
+    /// repository runs.
     pub(crate) homes: Arc<Homes>,
     pub(crate) fs: Arc<dyn ConfigFs>,
     pub(crate) clock: Arc<dyn Clock>,
@@ -195,23 +248,6 @@ pub(crate) struct Env {
     pub(crate) opened_at_ms: u64,
     /// False off macOS, where the load gate has no reading.
     pub(crate) supported: bool,
-}
-
-/// `~/.claude`, `CLAUDE_CONFIG_DIR` when absolute, and each terminal profile's `home`, each once.
-pub(crate) fn system_homes() -> Vec<PathBuf> {
-    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
-        return Vec::new();
-    };
-    let mut homes = vec![home.join(".claude")];
-    if let Some(configured) = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from) {
-        if configured.is_absolute() {
-            homes.push(configured);
-        }
-    }
-    homes.extend(crate::terminal_profiles::terminal_profile_homes(&home));
-    let mut seen = std::collections::HashSet::new();
-    homes.retain(|path| seen.insert(path.clone()));
-    homes
 }
 
 /// Fills `bytes` from the operating system's random source.

@@ -6,7 +6,8 @@ use super::super::contract::{
     CheckInterval, DismissMode, Dismissed, ImproveSettings, Judgment, KeptRow, Kind, LedgerKeep,
     Reason, Retention, Status, Verdict, WriteError,
 };
-use super::check::{chosen_folder, prune, run_check, untilde, CheckEnd};
+use super::super::memory::folders::folder_path;
+use super::check::{chosen_folder, prune, run_check, CheckEnd};
 use super::env::{hex, random_bytes};
 use super::schedule::Trigger;
 use super::store::{repo_key, RepoState};
@@ -24,6 +25,7 @@ const MIN_STARTING_SESSIONS: u32 = 3;
 
 /// `notice.firstCheck` rendered for `root`: from now on the thread may check it.
 pub(crate) fn notice_shown(runtime: &Runtime, root: &Path) -> io::Result<()> {
+    let _guard = runtime.lock();
     let key = repo_key(root);
     let mut state = runtime
         .store
@@ -64,22 +66,38 @@ pub(crate) fn run_requested(runtime: &Runtime, key: &str) -> CheckEnd {
     run_check(runtime, key, Trigger::Now)
 }
 
-/// Keep: writes `kind`'s note through the memory module and freezes its starting point.
+/// The languages the note catalogue holds; Keep writes in no other.
+const LOCALES: [&str; 4] = ["en", "ko", "ja", "zh"];
+
+/// Keep: writes `kind`'s note through the memory module, over the index the last check read
+/// only, and freezes its starting point.
 pub(crate) fn keep(
     runtime: &Runtime,
     root: &Path,
     kind: Kind,
     locale: &str,
 ) -> Result<KeptRow, WriteError> {
+    if !LOCALES.contains(&locale) {
+        return Err(WriteError::WriteFailed);
+    }
+    let _guard = runtime.lock();
     let store = &runtime.store;
     let key = repo_key(root);
     let state = store.state(&key).ok_or(WriteError::WriteFailed)?;
     if state.managed {
         return Err(WriteError::Managed);
     }
+    if state.held.contains(&kind) {
+        return Err(WriteError::Held);
+    }
     let mut ledger = store.ledger(&key);
     let findings = store.findings(&key).unwrap_or_default();
-    let (shown, _) = shown_proposals(&findings.proposals, &ledger, &store.dismissed(&key));
+    let (shown, _) = shown_proposals(
+        &findings.proposals,
+        &ledger,
+        &store.dismissed(&key),
+        &state.held,
+    );
     if !shown.iter().any(|proposal| proposal.kind == kind) {
         return Err(WriteError::Held);
     }
@@ -91,12 +109,20 @@ pub(crate) fn keep(
     let folder = chosen_folder(&mut folders, state.chosen_folder.as_deref())
         .and_then(|index| folders.get(index))
         .ok_or(WriteError::Held)?;
-    let folder_path = untilde(&folder.path);
+    let index_sha256 = state
+        .folder_indexes
+        .iter()
+        .find(|index| index.id == folder.id)
+        .and_then(|index| index.sha256.as_deref());
     let versions = store.versions(&key).map_err(|_| WriteError::WriteFailed)?;
-    let write = runtime
-        .env
-        .parts
-        .keep(&folder_path, &versions, kind, locale, state.managed)?;
+    let write = runtime.env.parts.keep(
+        &folder_path(folder),
+        &versions,
+        kind,
+        locale,
+        state.managed,
+        index_sha256,
+    )?;
 
     let now = runtime.env.clock.now_ms();
     let raised_at = state
@@ -132,6 +158,7 @@ pub(crate) fn keep(
 
 /// Undo of a Keep. A note the person edited stays; only its index line goes (`noteEdited`).
 pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), WriteError> {
+    let _guard = runtime.lock();
     let store = &runtime.store;
     let key = repo_key(root);
     let mut ledger = store.ledger(&key);
@@ -167,6 +194,7 @@ pub(crate) fn dismiss(
     kind: Kind,
     mode: DismissMode,
 ) -> io::Result<()> {
+    let _guard = runtime.lock();
     let store = &runtime.store;
     let key = repo_key(root);
     let share = store
@@ -202,6 +230,7 @@ pub(crate) fn dismiss(
 
 /// Restore: `kind` shows again as the next check raises it.
 pub(crate) fn restore(runtime: &Runtime, root: &Path, kind: Kind) -> io::Result<()> {
+    let _guard = runtime.lock();
     let key = repo_key(root);
     let mut dismissed = runtime.store.dismissed(&key);
     dismissed.retain(|entry| entry.kind != kind);
@@ -212,6 +241,7 @@ pub(crate) fn restore(runtime: &Runtime, root: &Path, kind: Kind) -> io::Result<
 
 /// The person's memory folder among several the last check found.
 pub(crate) fn choose_memory_folder(runtime: &Runtime, root: &Path, folder_id: &str) -> bool {
+    let _guard = runtime.lock();
     let key = repo_key(root);
     let Some(mut state) = runtime.store.state(&key) else {
         return false;
@@ -259,13 +289,17 @@ fn changed_every_repo(runtime: &Runtime) {
 }
 
 pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
+    let _guard = runtime.lock();
     let mut settings = runtime.store.settings_or_create()?;
     settings.enabled = enabled;
     runtime.store.save_settings(&settings)?;
     if !enabled {
-        for (key, _) in runtime.store.repos() {
+        for (key, mut state) in runtime.store.repos() {
             if progress(&key).is_some_and(|running| running.kind == Status::Due) {
                 clear_progress(&key);
+            }
+            if state.due_at_ms.take().is_some() {
+                runtime.store.save_state(&key, &state)?;
             }
         }
     }
@@ -275,6 +309,7 @@ pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
 
 /// Sets how often a check may start; the next 60 s look applies it.
 pub(crate) fn set_interval(runtime: &Runtime, interval: CheckInterval) -> io::Result<()> {
+    let _guard = runtime.lock();
     let mut settings = runtime.store.settings_or_create()?;
     settings.interval = interval;
     runtime.store.save_settings(&settings)?;
@@ -283,12 +318,15 @@ pub(crate) fn set_interval(runtime: &Runtime, interval: CheckInterval) -> io::Re
 }
 
 /// Sets how long rows stay after their session file is gone, and applies it at once.
+/// A running check discards its read, which the new retention may not have pruned.
 pub(crate) fn set_retention(runtime: &Runtime, retention: Retention) -> io::Result<()> {
+    let _guard = runtime.lock();
     let mut settings = runtime.store.settings_or_create()?;
     settings.retention = retention;
     runtime.store.save_settings(&settings)?;
     let now = runtime.env.clock.now_ms();
     for (key, _) in runtime.store.repos() {
+        runtime.bump(&key);
         let mut ledger = runtime.store.ledger(&key);
         let before = ledger.sessions.len();
         prune(&mut ledger, retention, now);
@@ -302,6 +340,10 @@ pub(crate) fn set_retention(runtime: &Runtime, retention: Retention) -> io::Resu
 
 /// Settings' Delete.
 pub(crate) fn delete_history(runtime: &Runtime) -> Result<(), Reason> {
+    let _guard = runtime.lock();
+    for (key, _) in runtime.store.repos() {
+        runtime.bump(&key);
+    }
     runtime.store.delete_history()?;
     changed_every_repo(runtime);
     Ok(())

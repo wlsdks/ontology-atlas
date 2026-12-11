@@ -5,7 +5,7 @@ use super::super::contract::{
     ChangedEvent, CheckInterval, ConfigFs, DismissMode, ImproveSettings, ImproveState, KeptRow,
     Kind, Reason, Retention, SystemConfigFs, WriteError, CHANGED_EVENT,
 };
-use super::env::{system_homes, Clock, ContractParts, Env, Gauge, SystemClock};
+use super::env::{Clock, ContractParts, Env, Gauge, SystemClock};
 use super::{actions, installed, start, view, Runtime};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -48,7 +48,7 @@ pub(crate) fn install(app: &AppHandle, data: PathBuf) {
     let fs: Arc<dyn ConfigFs> = Arc::new(SystemConfigFs);
     start(Env {
         data,
-        homes: Arc::new(system_homes),
+        homes: Arc::new(crate::harness_improve::memory::folders::config_homes),
         fs,
         clock: Arc::new(SystemClock),
         gauge: gauge(),

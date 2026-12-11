@@ -7,6 +7,7 @@
 use super::super::contract::{
     CheckInterval, Dismissed, Findings, Kind, Ledger, MemoryFolder, Reason, Retention, SCHEMA,
 };
+use super::check::FolderIndex;
 use super::env::{hex, random_bytes, sha256_hex};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -85,6 +86,12 @@ pub(crate) struct RepoState {
     pub(crate) edited: Vec<String>,
     pub(crate) managed: bool,
     pub(crate) cleanup_days: Option<u32>,
+    /// The index SHA-256 the last check read in each memory folder; Keep writes over no other.
+    #[serde(default)]
+    pub(crate) folder_indexes: Vec<FolderIndex>,
+    /// Kinds held in the chosen memory folder: their note exists or the index is at its limit.
+    #[serde(default)]
+    pub(crate) held: Vec<Kind>,
 }
 
 impl RepoState {
@@ -105,6 +112,8 @@ impl RepoState {
             edited: Vec::new(),
             managed: false,
             cleanup_days: None,
+            folder_indexes: Vec::new(),
+            held: Vec::new(),
         }
     }
 }

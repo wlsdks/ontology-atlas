@@ -4,8 +4,11 @@
 
 use super::super::contract::{
     CheckRow, CommandKey, ConfigEntry, ConfigFs, ConfigMeta, EntryKind, FindingsInput, Kind,
-    Ledger, MemoryFolder, Reason, Retention, SessionFile, Status,
+    Ledger, MemoryFolder, Notice, Reason, Retention, SessionFile, SessionRow, SessionStartLoad,
+    Status,
 };
+use super::super::memory::folders::folder_path;
+use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
 use super::env::{random_bytes, sha256_hex, Env};
 use super::schedule::{running_holds, Trigger, PROBE_MS, SESSION_IDLE_MS};
 use super::store::{Raised, RepoState, Store, DAY_MS};
@@ -191,14 +194,6 @@ pub(crate) fn tilde(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// `tilde` reversed.
-pub(crate) fn untilde(path: &str) -> PathBuf {
-    match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
-        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
-        _ => PathBuf::from(path),
-    }
-}
-
 /// Drops rows whose session file is gone and whose session is older than the retention; under
 /// Off, every gone row.
 pub(crate) fn prune(ledger: &mut Ledger, retention: Retention, now_ms: u64) {
@@ -313,14 +308,33 @@ impl ConfigFs for GatedFs {
     }
 }
 
-/// Waits in 5 s steps until the gate holds again. False when the check was switched off.
-fn pause(runtime: &Runtime, key: &str, gate: &Gate, done: u32, total: u32) -> bool {
+/// How a pause ended.
+enum Paused {
+    Resume,
+    /// Checks were switched off.
+    Off,
+    /// The repository's history was deleted, forgotten or pruned meanwhile.
+    Stale,
+}
+
+/// Waits in 5 s steps until the gate holds again.
+fn pause(
+    runtime: &Runtime,
+    key: &str,
+    gate: &Gate,
+    generation: u64,
+    done: u32,
+    total: u32,
+) -> Paused {
     set_progress(key, Status::Paused, done, total);
     (runtime.env.changed)(key);
     loop {
         runtime.env.clock.sleep_ms(PROBE_MS);
         if !gate.enabled() {
-            return false;
+            return Paused::Off;
+        }
+        if runtime.generation(key) != generation {
+            return Paused::Stale;
         }
         if runtime.take_request(key) {
             gate.promote_to_now();
@@ -332,7 +346,7 @@ fn pause(runtime: &Runtime, key: &str, gate: &Gate, done: u32, total: u32) -> bo
     gate.tripped.store(false, Ordering::SeqCst);
     set_progress(key, Status::Checking, done, total);
     (runtime.env.changed)(key);
-    true
+    Paused::Resume
 }
 
 /// The chosen memory folder: the person's choice while it still exists, else the only one.
@@ -348,73 +362,166 @@ pub(crate) fn chosen_folder(folders: &mut [MemoryFolder], chosen: Option<&str>) 
     index
 }
 
+/// Bytes of a session file read to find its first `cwd`.
+const FIRST_CWD_MAX_BYTES: u64 = 4 * 1024 * 1024;
+/// Records looked at to find it.
+const FIRST_CWD_MAX_LINES: usize = 64;
+
+/// The first `cwd` a session file records, read through `fs` and dropped once compared.
+fn first_cwd(fs: &dyn ConfigFs, path: &Path) -> Option<String> {
+    use std::io::BufRead;
+    let reader = fs.open_read(path).ok()?;
+    let reader = io::BufReader::new(reader.take(FIRST_CWD_MAX_BYTES));
+    for line in reader.split(b'\n').take(FIRST_CWD_MAX_LINES) {
+        let line = line.ok()?;
+        let Ok(record) = serde_json::from_slice::<serde_json::Value>(&line) else {
+            continue;
+        };
+        if let Some(cwd) = record.get("cwd").and_then(serde_json::Value::as_str) {
+            return Some(cwd.to_string());
+        }
+    }
+    None
+}
+
+/// Which sessions are this repository's: a session counts when its main file's first `cwd` is
+/// the checkout or a path under it; a subagent file follows its session's main file, or its own
+/// first `cwd` when the main file is gone. A folder name alone decides nothing, since two working
+/// folders can share one.
+struct Boundary<'a> {
+    fs: &'a dyn ConfigFs,
+    root: &'a Path,
+    mains: std::collections::HashMap<&'a str, &'a SessionFile>,
+    verdicts: std::collections::HashMap<String, bool>,
+}
+
+impl<'a> Boundary<'a> {
+    fn new(fs: &'a dyn ConfigFs, root: &'a Path, found: &'a Found) -> Self {
+        let mains = found
+            .files
+            .iter()
+            .filter(|found| !found.file.subagent)
+            .map(|found| (found.session_id.as_str(), &found.file))
+            .collect();
+        Self {
+            fs,
+            root,
+            mains,
+            verdicts: std::collections::HashMap::new(),
+        }
+    }
+
+    fn inside(&self, path: &Path) -> bool {
+        first_cwd(self.fs, path).is_some_and(|cwd| Path::new(&cwd).starts_with(self.root))
+    }
+
+    fn belongs(&mut self, found: &FoundFile) -> bool {
+        if let Some(verdict) = self.verdicts.get(&found.session_id) {
+            return *verdict;
+        }
+        let verdict = match self.mains.get(found.session_id.as_str()) {
+            Some(main) => self.inside(&main.path),
+            None => self.inside(&found.file.path),
+        };
+        self.verdicts.insert(found.session_id.clone(), verdict);
+        verdict
+    }
+}
+
+/// The SHA-256 of each memory folder's index a check read, so Keep writes only over that index.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FolderIndex {
+    pub(crate) id: String,
+    pub(crate) sha256: Option<String>,
+}
+
+/// What a check read, held until it is merged into the store under the lock.
+struct CheckRead {
+    rows: Vec<SessionRow>,
+    present: HashSet<String>,
+    partial: Vec<Reason>,
+    folders: Vec<String>,
+    memory_folders: Vec<MemoryFolder>,
+    indexes: Vec<FolderIndex>,
+    held: Vec<Kind>,
+    over_limit: bool,
+    managed: bool,
+    cleanup_days: Option<u32>,
+    edited: Vec<String>,
+    load: SessionStartLoad,
+    files_read: u32,
+}
+
 /// Runs one check of the repository `key`. Reads only after its notice rendered, and only while
-/// it is granted and checks are on.
+/// it is granted and checks are on. A command's write during the check is never overwritten: the
+/// check merges only its own part, under the store's lock, and discards its read when the
+/// repository's history was deleted, forgotten or pruned meanwhile.
 pub(crate) fn run_check(runtime: &Runtime, key: &str, trigger: Trigger) -> CheckEnd {
     let env = &runtime.env;
     let store = &runtime.store;
-    let Some(mut state) = store.state(key) else {
-        return CheckEnd::Skipped;
-    };
-    let root = PathBuf::from(&state.root);
-    if state.notice_shown_at_ms.is_none() || !(env.granted)(&root) {
-        return CheckEnd::Skipped;
-    }
-    let settings = match store.settings_or_create() {
-        Ok(settings) if settings.enabled => settings,
-        Ok(_) => return CheckEnd::Off,
-        Err(error) => {
-            (env.log)(&format!(
-                "harness improve: settings not written ({:?})",
-                Reason::from_io(&error)
-            ));
+    let (state, settings, generation) = {
+        let _guard = runtime.lock();
+        let Some(mut state) = store.state(key) else {
+            return CheckEnd::Skipped;
+        };
+        if state.notice_shown_at_ms.is_none() || !(env.granted)(Path::new(&state.root)) {
             return CheckEnd::Skipped;
         }
+        let settings = match store.settings_or_create() {
+            Ok(settings) if settings.enabled => settings,
+            Ok(_) => return CheckEnd::Off,
+            Err(error) => {
+                (env.log)(&format!(
+                    "harness improve: settings not written ({:?})",
+                    Reason::from_io(&error)
+                ));
+                return CheckEnd::Skipped;
+            }
+        };
+        state.check_started_at_ms = Some(env.clock.now_ms());
+        state.due_at_ms = None;
+        if store.save_state(key, &state).is_err() {
+            return CheckEnd::Skipped;
+        }
+        (state, settings, runtime.generation(key))
     };
-    let started_at_ms = env.clock.now_ms();
-    state.check_started_at_ms = Some(started_at_ms);
-    state.due_at_ms = None;
-    if store.save_state(key, &state).is_err() {
-        return CheckEnd::Skipped;
-    }
     set_progress(key, Status::Checking, 0, 0);
     (env.changed)(key);
 
-    let ended = read_and_rebuild(
-        runtime,
-        key,
-        &mut state,
-        &settings.salt,
-        settings.retention,
-        trigger,
-    );
+    let ended = match read(runtime, key, &state, &settings.salt, generation, trigger) {
+        Ok(read) => commit(runtime, key, generation, read),
+        Err(end) => end,
+    };
     super::clear_progress(key);
     (env.changed)(key);
     ended
 }
 
-fn read_and_rebuild(
+/// Reads the repository's changed session files and its memory folder; writes nothing.
+fn read(
     runtime: &Runtime,
     key: &str,
-    state: &mut RepoState,
+    state: &RepoState,
     salt: &str,
-    retention: Retention,
+    generation: u64,
     trigger: Trigger,
-) -> CheckEnd {
+) -> Result<CheckRead, CheckEnd> {
     let env = Arc::clone(&runtime.env);
     let store = &runtime.store;
     let root = PathBuf::from(&state.root);
     let now = env.clock.now_ms();
-    let homes = (env.homes)();
+    let homes = (env.homes)(&*env.fs);
     let found = find_sessions(&*env.fs, &homes, &root);
     let mut partial = found.partial.clone();
-    let mut ledger = store.ledger(key);
+    let ledger = store.ledger(key);
 
     let present: Vec<(String, &FoundFile)> = found
         .files
         .iter()
         .map(|file| (row_id(salt, file), file))
         .collect();
+    let mut boundary = Boundary::new(&*env.fs, &root, &found);
     let mut to_read: Vec<&(String, &FoundFile)> = present
         .iter()
         .filter(|(id, found)| {
@@ -428,6 +535,7 @@ fn read_and_rebuild(
         })
         .collect();
     to_read.sort_by_key(|entry| std::cmp::Reverse(entry.1.file.changed_at_ms));
+    to_read.retain(|(_, found)| boundary.belongs(found));
 
     let total = u32::try_from(to_read.len()).unwrap_or(u32::MAX);
     set_progress(key, Status::Checking, 0, total);
@@ -436,80 +544,169 @@ fn read_and_rebuild(
         inner: Arc::clone(&env.fs),
         gate: Arc::clone(&gate),
     };
+    let stopped = |paused: Paused| match paused {
+        Paused::Resume => None,
+        Paused::Off => Some(CheckEnd::Off),
+        Paused::Stale => Some(CheckEnd::Skipped),
+    };
     let command_key = CommandKey(random_bytes::<32>());
-    let mut files_read = 0_u32;
+    let mut rows = Vec::new();
     for (index, (id, found)) in to_read.into_iter().enumerate() {
         let done = u32::try_from(index).unwrap_or(u32::MAX);
         loop {
-            if !gate.holds() && !pause(runtime, key, &gate, done, total) {
-                return CheckEnd::Off;
+            if runtime.generation(key) != generation {
+                return Err(CheckEnd::Skipped);
             }
-            match env
+            if !gate.holds() {
+                if let Some(end) = stopped(pause(runtime, key, &gate, generation, done, total)) {
+                    return Err(end);
+                }
+            }
+            let result = env
                 .parts
-                .read_session(&gated, &found.file, &command_key, salt.as_bytes())
-            {
+                .read_session(&gated, &found.file, &command_key, salt.as_bytes());
+            // A read the gate cut is never kept, even when the reader returned what it had.
+            if gate.tripped.load(Ordering::SeqCst) {
+                if let Some(end) = stopped(pause(runtime, key, &gate, generation, done, total)) {
+                    return Err(end);
+                }
+                continue;
+            }
+            match result {
                 Ok(mut row) => {
                     row.id_hash = id.clone();
                     row.subagent = found.file.subagent;
                     row.size = found.file.size;
                     row.changed_at_ms = found.file.changed_at_ms;
                     row.gone = false;
-                    ledger.sessions.retain(|old| &old.id_hash != id);
-                    ledger.sessions.push(row);
-                    files_read += 1;
-                    break;
+                    rows.push(row);
                 }
-                Err(_) if gate.tripped.load(Ordering::SeqCst) => {
-                    if !pause(runtime, key, &gate, done, total) {
-                        return CheckEnd::Off;
-                    }
-                }
-                Err(reason) => {
-                    partial.push(reason);
-                    break;
-                }
+                Err(reason) => partial.push(reason),
             }
+            break;
         }
         set_progress(key, Status::Checking, done + 1, total);
     }
 
-    let present_ids: HashSet<&str> = present.iter().map(|(id, _)| id.as_str()).collect();
-    for row in &mut ledger.sessions {
-        row.gone = !present_ids.contains(row.id_hash.as_str());
-    }
-    prune(&mut ledger, retention, now);
-
-    let mut folders = Vec::new();
+    let mut memory_folders = Vec::new();
     for home in &homes {
         match env.parts.discover(&*env.fs, home, &root) {
-            Ok(found_folders) => folders.extend(found_folders),
+            Ok(found_folders) => memory_folders.extend(found_folders),
             Err(Reason::NotFound) => {}
             Err(reason) => partial.push(reason),
         }
     }
-    let chosen = chosen_folder(&mut folders, state.chosen_folder.as_deref());
-    let chosen_path = chosen
-        .and_then(|index| folders.get(index))
-        .map(|folder| untilde(&folder.path));
-    state.memory_changed_at_ms = folders
-        .iter()
-        .filter_map(|folder| folder.changed_at_ms)
-        .max();
-    state.managed = env.parts.managed(&*env.fs, &homes);
-    state.cleanup_days = env.parts.cleanup_days(&*env.fs, &homes);
-    let load = env
-        .parts
-        .session_start(&*env.fs, &homes, &root, chosen_path.as_deref());
-    state.edited = edited_keeps(&*env.fs, &ledger);
+    let mut indexes = Vec::new();
+    for folder in &memory_folders {
+        match env.parts.index_facts(&*env.fs, &folder_path(folder)) {
+            Ok(facts) => indexes.push(FolderIndex {
+                id: folder.id.clone(),
+                sha256: facts.map(|facts| facts.sha256),
+            }),
+            Err(reason) => partial.push(reason),
+        }
+    }
+    let chosen = chosen_folder(&mut memory_folders, state.chosen_folder.as_deref())
+        .and_then(|index| memory_folders.get(index))
+        .map(folder_path);
+    let mut load = SessionStartLoad {
+        instruction_bytes: env.parts.instruction_bytes(&*env.fs, &root).unwrap_or(0),
+        ..SessionStartLoad::default()
+    };
+    let (mut held, mut over_limit) = (Vec::new(), false);
+    if let Some(folder) = chosen.as_deref() {
+        if let Ok(Some(facts)) = env.parts.index_facts(&*env.fs, folder) {
+            load.index_bytes = facts.bytes;
+            load.index_lines = facts.lines;
+        }
+        for kind in Kind::ALL {
+            match env.parts.hold(&*env.fs, folder, kind, HOLD_LOCALE) {
+                Ok(Some(hold)) => {
+                    over_limit |= matches!(hold, Hold::OverLimit { .. });
+                    held.push(kind);
+                }
+                Ok(None) => {}
+                Err(reason) => partial.push(reason),
+            }
+        }
+    }
+    Ok(CheckRead {
+        rows,
+        present: present.iter().map(|(id, _)| id.clone()).collect(),
+        partial,
+        folders: found.folders.iter().map(|folder| tilde(folder)).collect(),
+        memory_folders,
+        indexes,
+        held,
+        over_limit,
+        managed: env.parts.managed(&*env.fs),
+        cleanup_days: homes
+            .iter()
+            .find_map(|home| env.parts.cleanup_days(&*env.fs, home)),
+        edited: edited_keeps(&*env.fs, &ledger),
+        load,
+        files_read: total,
+    })
+}
 
-    let findings = env.parts.findings(&FindingsInput {
+/// The locale a hold is measured in: the English line, the shortest the catalogue writes.
+const HOLD_LOCALE: &str = "en";
+
+/// Merges a check's read into the store under the lock: the ledger's rows and checks, the check's
+/// own state fields and the rebuilt findings. Keeps, choices and dismissals stay as the commands
+/// left them.
+fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> CheckEnd {
+    let env = &runtime.env;
+    let store = &runtime.store;
+    let _guard = runtime.lock();
+    if runtime.generation(key) != generation {
+        return CheckEnd::Skipped;
+    }
+    let Some(mut state) = store.state(key) else {
+        return CheckEnd::Skipped;
+    };
+    let now = env.clock.now_ms();
+    let settings = store.settings();
+    let mut ledger = store.ledger(key);
+    for row in read.rows {
+        ledger.sessions.retain(|old| old.id_hash != row.id_hash);
+        ledger.sessions.push(row);
+    }
+    for row in &mut ledger.sessions {
+        row.gone = !read.present.contains(&row.id_hash);
+    }
+    prune(&mut ledger, settings.retention, now);
+
+    let mut memory_folders = read.memory_folders;
+    chosen_folder(&mut memory_folders, state.chosen_folder.as_deref());
+    let mut findings = env.parts.findings(&FindingsInput {
         now_ms: now,
         sessions: ledger.sessions.clone(),
         keeps: ledger.keeps.clone(),
         dismissed: store.dismissed(key),
-        load: load.clone(),
+        load: read.load.clone(),
         previous: store.findings(key),
     });
+    for proposal in &mut findings.proposals {
+        if proposal.bytes_added == 0 {
+            proposal.bytes_added = env
+                .parts
+                .bytes_added(proposal.kind, HOLD_LOCALE)
+                .unwrap_or(0);
+        }
+    }
+    if read.over_limit
+        && !findings
+            .notices
+            .iter()
+            .any(|notice| matches!(notice, Notice::OverLimit { .. }))
+    {
+        findings.notices.push(Notice::OverLimit {
+            line_limit: INDEX_LINE_LIMIT,
+            byte_limit: INDEX_BYTE_LIMIT,
+            line: INDEX_LINE_LIMIT + 1,
+        });
+    }
     for judged in &findings.judgments {
         if let Some(keep) = ledger
             .keeps
@@ -535,18 +732,27 @@ fn read_and_rebuild(
     }
     ledger.checks.push(CheckRow {
         at_ms: now,
-        files_read,
-        load,
+        files_read: read.files_read,
+        load: read.load,
     });
 
-    state.memory_folders = folders;
-    state.folders = found.folders.iter().map(|folder| tilde(folder)).collect();
-    state.partial = partial;
-    state.checked_at_ms = Some(env.clock.now_ms());
+    state.memory_changed_at_ms = memory_folders
+        .iter()
+        .filter_map(|folder| folder.changed_at_ms)
+        .max();
+    state.memory_folders = memory_folders;
+    state.folder_indexes = read.indexes;
+    state.held = read.held;
+    state.managed = read.managed;
+    state.cleanup_days = read.cleanup_days;
+    state.edited = read.edited;
+    state.folders = read.folders;
+    state.partial = read.partial;
+    state.checked_at_ms = Some(now);
     let saved = store
         .save_ledger(key, &ledger)
         .and_then(|()| store.save_findings(key, &findings))
-        .and_then(|()| store.save_state(key, state));
+        .and_then(|()| store.save_state(key, &state));
     if let Err(error) = saved {
         (env.log)(&format!(
             "harness improve: check not saved ({:?})",
@@ -555,10 +761,13 @@ fn read_and_rebuild(
         return CheckEnd::Skipped;
     }
     (env.log)(&format!(
-        "harness improve: check read {files_read} file(s), {} not read",
+        "harness improve: check read {} file(s), {} not read",
+        read.files_read,
         state.partial.len()
     ));
-    CheckEnd::Done { files_read }
+    CheckEnd::Done {
+        files_read: read.files_read,
+    }
 }
 
 /// Keeps whose note no longer holds the bytes Atlas wrote. A note that cannot be read is not
@@ -580,19 +789,22 @@ fn edited_keeps(fs: &dyn ConfigFs, ledger: &Ledger) -> Vec<String> {
         .collect()
 }
 
-/// Whether a main session settled since the last check began, or the memory folder changed, or
-/// the repository was never checked. Lists folders and asks metadata; opens no session file.
+/// Whether a main session of this repository settled since the last check began, or the memory
+/// folder changed, or the repository was never checked. Lists folders and asks metadata; opens a
+/// settled session file only to read its first `cwd`.
 pub(crate) fn something_new(env: &Env, state: &RepoState, now_ms: u64) -> bool {
     let (Some(started), Some(_)) = (state.check_started_at_ms, state.checked_at_ms) else {
         return true;
     };
     let root = PathBuf::from(&state.root);
-    let homes = (env.homes)();
+    let homes = (env.homes)(&*env.fs);
     let found = find_sessions(&*env.fs, &homes, &root);
+    let mut boundary = Boundary::new(&*env.fs, &root, &found);
     let settled = found.files.iter().any(|found| {
         !found.file.subagent
             && found.file.changed_at_ms > started
             && found.file.changed_at_ms.saturating_add(SESSION_IDLE_MS) <= now_ms
+            && boundary.belongs(found)
     });
     if settled {
         return true;

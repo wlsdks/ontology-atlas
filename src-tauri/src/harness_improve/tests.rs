@@ -631,6 +631,7 @@ fn the_check_interval_defaults_to_six_hours_and_names_its_hours() {
 /// logged: criteria 2, 5, 7 and 8 of the spec.
 mod runtime_criteria {
     use super::super::contract::*;
+    use super::super::memory::index::{Hold, IndexFacts};
     use super::super::runtime::check::{folder_name, CheckEnd};
     use super::super::runtime::env::{
         sha256_hex, Clock, ContractParts, Env, Gauge, Parts, Pressure,
@@ -642,7 +643,7 @@ mod runtime_criteria {
     use std::collections::{BTreeMap, HashSet};
     use std::io::Read;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -727,6 +728,15 @@ mod runtime_criteria {
         clock: Arc<FakeClock>,
         keys: Mutex<Vec<[u8; 32]>>,
         folders: Mutex<Vec<MemoryFolder>>,
+        /// Runs once, inside the next session read: a command arriving mid-check.
+        during_read: Mutex<Option<OnSleep>>,
+        /// A reader that returns what it read when the door refuses, as a careless one might.
+        swallow_refusal: AtomicBool,
+        /// The index SHA-256 `index_facts` reports for every folder.
+        index_sha: Mutex<Option<String>>,
+        /// The index SHA-256 each Keep was given.
+        kept_over: Mutex<Vec<Option<String>>>,
+        held: Mutex<Vec<Kind>>,
     }
 
     impl Parts for StepParts {
@@ -738,6 +748,10 @@ mod runtime_criteria {
             _salt: &[u8],
         ) -> Result<SessionRow, Reason> {
             self.keys.lock().unwrap().push(key.0);
+            let during = self.during_read.lock().unwrap().take();
+            if let Some(during) = during {
+                during();
+            }
             let mut reader = fs.open_read(&file.path)?;
             let mut buffer = [0_u8; 8];
             let mut bytes = 0;
@@ -746,6 +760,7 @@ mod runtime_criteria {
                 match reader.read(&mut buffer) {
                     Ok(0) => break,
                     Ok(read) => bytes += read,
+                    Err(_) if self.swallow_refusal.load(Ordering::SeqCst) => break,
                     Err(_) => return Err(Reason::Unreadable),
                 }
             }
@@ -820,7 +835,12 @@ mod runtime_criteria {
             kind: Kind,
             _locale: &str,
             _managed: bool,
+            index_sha256: Option<&str>,
         ) -> Result<KeepWrite, WriteError> {
+            self.kept_over
+                .lock()
+                .unwrap()
+                .push(index_sha256.map(str::to_string));
             Ok(KeepWrite {
                 memory_folder: memory_folder.to_path_buf(),
                 note_file: kind.note_file().into(),
@@ -831,6 +851,37 @@ mod runtime_criteria {
 
         fn undo(&self, _write: &KeepWrite, _versions: &Path) -> Result<(), WriteError> {
             Ok(())
+        }
+
+        fn index_facts(
+            &self,
+            _fs: &dyn ConfigFs,
+            _memory_folder: &Path,
+        ) -> Result<Option<IndexFacts>, Reason> {
+            Ok(self
+                .index_sha
+                .lock()
+                .unwrap()
+                .clone()
+                .map(|sha256| IndexFacts {
+                    sha256,
+                    ..IndexFacts::default()
+                }))
+        }
+
+        fn hold(
+            &self,
+            _fs: &dyn ConfigFs,
+            _memory_folder: &Path,
+            kind: Kind,
+            _locale: &str,
+        ) -> Result<Option<Hold>, Reason> {
+            Ok(self
+                .held
+                .lock()
+                .unwrap()
+                .contains(&kind)
+                .then_some(Hold::NoteExists))
         }
     }
 
@@ -868,11 +919,40 @@ mod runtime_criteria {
             kind: Kind,
             locale: &str,
             managed: bool,
+            index_sha256: Option<&str>,
         ) -> Result<KeepWrite, WriteError> {
-            ContractParts.keep(memory_folder, versions, kind, locale, managed)
+            ContractParts.keep(memory_folder, versions, kind, locale, managed, index_sha256)
         }
         fn undo(&self, write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
             ContractParts.undo(write, versions)
+        }
+        fn index_facts(
+            &self,
+            fs: &dyn ConfigFs,
+            memory_folder: &Path,
+        ) -> Result<Option<IndexFacts>, Reason> {
+            ContractParts.index_facts(fs, memory_folder)
+        }
+        fn hold(
+            &self,
+            fs: &dyn ConfigFs,
+            memory_folder: &Path,
+            kind: Kind,
+            locale: &str,
+        ) -> Result<Option<Hold>, Reason> {
+            ContractParts.hold(fs, memory_folder, kind, locale)
+        }
+        fn instruction_bytes(&self, fs: &dyn ConfigFs, repo_root: &Path) -> Option<u64> {
+            ContractParts.instruction_bytes(fs, repo_root)
+        }
+        fn bytes_added(&self, kind: Kind, locale: &str) -> Option<u64> {
+            ContractParts.bytes_added(kind, locale)
+        }
+        fn managed(&self, fs: &dyn ConfigFs) -> bool {
+            ContractParts.managed(fs)
+        }
+        fn cleanup_days(&self, fs: &dyn ConfigFs, config_home: &Path) -> Option<u32> {
+            ContractParts.cleanup_days(fs, config_home)
         }
     }
 
@@ -912,6 +992,11 @@ mod runtime_criteria {
                     clock: Arc::clone(&clock),
                     keys: Mutex::new(Vec::new()),
                     folders: Mutex::new(Vec::new()),
+                    during_read: Mutex::new(None),
+                    swallow_refusal: AtomicBool::new(false),
+                    index_sha: Mutex::new(None),
+                    kept_over: Mutex::new(Vec::new()),
+                    held: Mutex::new(Vec::new()),
                 }),
                 clock,
                 granted: Arc::new(Mutex::new(HashSet::from([repo]))),
@@ -929,7 +1014,7 @@ mod runtime_criteria {
             let home = self.home.clone();
             Runtime::new(Env {
                 data: self.data.clone(),
-                homes: Arc::new(move || vec![home.clone()]),
+                homes: Arc::new(move |_: &dyn ConfigFs| vec![home.clone()]),
                 fs: Arc::clone(&self.fs) as Arc<dyn ConfigFs>,
                 clock: Arc::clone(&self.clock) as Arc<dyn Clock>,
                 gauge: Arc::clone(&self.gauge) as Arc<dyn Gauge>,
@@ -959,11 +1044,24 @@ mod runtime_criteria {
         }
 
         /// A main session file of `repo` last written at `changed_at_ms`.
+        /// A main session file of `repo`, its first record naming `repo` as its `cwd`.
         fn session_of(&self, repo: &Path, id: &str, body: &str, changed_at_ms: u64) -> PathBuf {
-            let folder = self.project_folder(repo);
-            std::fs::create_dir_all(&folder).expect("project folder");
+            self.session_in(&self.project_folder(repo), repo, id, body, changed_at_ms)
+        }
+
+        /// A main session file in `folder` whose first `cwd` is `cwd`.
+        fn session_in(
+            &self,
+            folder: &Path,
+            cwd: &Path,
+            id: &str,
+            body: &str,
+            changed_at_ms: u64,
+        ) -> PathBuf {
+            std::fs::create_dir_all(folder).expect("project folder");
             let path = folder.join(format!("{id}.jsonl"));
-            std::fs::write(&path, body).expect("session");
+            let first = serde_json::json!({ "type": "system", "cwd": cwd.to_string_lossy() });
+            std::fs::write(&path, format!("{first}\n{body}")).expect("session");
             set_changed(&path, changed_at_ms);
             path
         }
@@ -1200,8 +1298,11 @@ mod runtime_criteria {
         let runtime = world.runtime();
         actions::notice_shown(&runtime, &world.repo).expect("notice");
         world.clock.set(T0 + 3 * MINUTE_MS);
-        // Each file takes 21 s of the fake clock; the load rises 7 s into the second.
-        let busy_at = T0 + 3 * MINUTE_MS + 28 * SECOND;
+        // A file takes one second of the fake clock per 8 bytes and one for its end; the load
+        // rises 7 s into the second file.
+        let size = std::fs::metadata(&newest).expect("size").len();
+        let per_file = (size.div_ceil(8) + 1) * SECOND;
+        let busy_at = T0 + 3 * MINUTE_MS + per_file + 7 * SECOND;
         world
             .gauge
             .at(busy_at, (Some(Pressure::Normal), Some((12.0, 1.0))));
@@ -1216,8 +1317,16 @@ mod runtime_criteria {
         );
         assert_eq!(
             world.fs.opened(),
-            vec![newest, middle.clone(), middle, oldest],
-            "newest first; the file the pause cut is read again, then the next"
+            vec![
+                newest.clone(),
+                middle.clone(),
+                oldest.clone(),
+                newest,
+                middle.clone(),
+                middle,
+                oldest
+            ],
+            "each first cwd, then newest first; the file the pause cut is read again"
         );
         assert_eq!(world.rows(), 3);
         assert!(progress(&world.key()).is_none());
@@ -1649,5 +1758,286 @@ mod runtime_criteria {
         assert_eq!(forgotten, vec![world.key()]);
         assert!(world.store().state(&world.key()).is_none());
         assert!(world.store().state(&repo_key(&other)).is_some());
+    }
+
+    // ---- Review round: commands during a check, the session boundary, the memory wiring ----
+
+    /// A world with two checked sessions, a proposal and one memory folder, and a third session
+    /// for the next check to read.
+    fn checked_world(name: &str) -> (World, Arc<Runtime>) {
+        let world = World::new(name);
+        for n in 1..=2 {
+            world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+        }
+        *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+            id: "m1".into(),
+            path: world.base.join("memory").to_string_lossy().into_owned(),
+            notes: 2,
+            changed_at_ms: Some(T0 - DAY),
+            chosen: false,
+        }];
+        let runtime = Arc::new(world.runtime());
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        assert_eq!(world.rows(), 2);
+        world.clock.advance(HOUR_MS);
+        world.session(&id(3), world.clock.now_ms() - HOUR_MS);
+        (world, runtime)
+    }
+
+    fn during_next_read(world: &World, during: impl Fn() + Send + Sync + 'static) {
+        *world.parts.during_read.lock().unwrap() = Some(Box::new(during));
+    }
+
+    fn check_now_ends(world: &World, runtime: &Runtime) -> Vec<(String, CheckEnd)> {
+        assert!(actions::check_now(runtime, &world.repo));
+        runtime.run_pending()
+    }
+
+    #[test]
+    fn delete_during_a_check_stays_deleted() {
+        let (world, runtime) = checked_world("race-delete");
+        let during = Arc::clone(&runtime);
+        during_next_read(&world, move || {
+            actions::delete_history(&during).expect("Delete");
+        });
+        assert_eq!(
+            check_now_ends(&world, &runtime),
+            vec![(world.key(), CheckEnd::Skipped)]
+        );
+        assert_eq!(world.rows(), 0);
+        assert_eq!(world.state().status.kind, Status::Never);
+        assert!(world.store().findings(&world.key()).is_none());
+    }
+
+    #[test]
+    fn forget_during_a_check_stays_forgotten() {
+        let (world, runtime) = checked_world("race-forget");
+        let during = Arc::clone(&runtime);
+        let repo = world.repo.clone();
+        during_next_read(&world, move || {
+            super::super::runtime::forget_with(&during, &repo);
+        });
+        assert_eq!(
+            check_now_ends(&world, &runtime),
+            vec![(world.key(), CheckEnd::Skipped)]
+        );
+        assert!(!world.data.join(FOLDER).join(world.key()).exists());
+    }
+
+    #[test]
+    fn retention_set_during_a_check_discards_the_check() {
+        let (world, runtime) = checked_world("race-retention");
+        let during = Arc::clone(&runtime);
+        during_next_read(&world, move || {
+            actions::set_retention(&during, Retention::Off).expect("Off");
+        });
+        assert_eq!(
+            check_now_ends(&world, &runtime),
+            vec![(world.key(), CheckEnd::Skipped)]
+        );
+        assert_eq!(world.rows(), 2, "the check's third row is not kept");
+        assert_eq!(actions::settings(&runtime).retention, Retention::Off);
+    }
+
+    #[test]
+    fn keep_and_undo_during_a_check_both_persist() {
+        let (world, runtime) = checked_world("race-keep");
+        let during = Arc::clone(&runtime);
+        let repo = world.repo.clone();
+        during_next_read(&world, move || {
+            actions::keep(&during, &repo, Kind::BigOutput, "en").expect("keep");
+        });
+        assert!(started(&check_now_ends(&world, &runtime)));
+        let ledger = world.store().ledger(&world.key());
+        assert_eq!(ledger.keeps.len(), 1, "the Keep survives the check's end");
+        assert_eq!(ledger.sessions.len(), 3, "and so does the check's read");
+        assert_eq!(ledger.checks.len(), 2);
+
+        let keep_id = ledger.keeps[0].keep_id.clone();
+        world.clock.advance(HOUR_MS);
+        world.session(&id(4), world.clock.now_ms() - HOUR_MS);
+        let during = Arc::clone(&runtime);
+        let repo = world.repo.clone();
+        during_next_read(&world, move || {
+            actions::undo(&during, &repo, &keep_id).expect("undo");
+        });
+        assert!(started(&check_now_ends(&world, &runtime)));
+        let ledger = world.store().ledger(&world.key());
+        assert!(ledger.keeps[0].undone_at_ms.is_some(), "the Undo survives");
+        assert_eq!(ledger.sessions.len(), 4);
+    }
+
+    #[test]
+    fn concurrent_commands_draw_one_salt() {
+        let world = World::new("one-salt");
+        let runtime = Arc::new(world.runtime());
+        let salts: Vec<String> = (0..8)
+            .map(|n| {
+                let runtime = Arc::clone(&runtime);
+                std::thread::spawn(move || {
+                    let interval = CheckInterval::ALL[n % CheckInterval::ALL.len()];
+                    actions::set_interval(&runtime, interval).expect("interval");
+                    runtime.store.settings().salt
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|thread| thread.join().expect("thread"))
+            .collect();
+        assert_eq!(salts[0].len(), 64);
+        assert!(salts.iter().all(|salt| salt == &salts[0]), "{salts:?}");
+    }
+
+    #[test]
+    fn a_read_the_gate_cut_is_never_kept_even_when_the_reader_returns_ok() {
+        let world = World::new("cut-ok");
+        world.parts.swallow_refusal.store(true, Ordering::SeqCst);
+        let body = "x".repeat(160);
+        let first = world.session_of(&world.repo.clone(), &id(1), &body, T0 - HOUR_MS);
+        world.session_of(&world.repo.clone(), &id(2), &body, T0 - 2 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        world.clock.set(T0 + 3 * MINUTE_MS);
+        let size = std::fs::metadata(&first).expect("size").len();
+        let busy_at = T0 + 3 * MINUTE_MS + (size.div_ceil(8) + 1) * SECOND + 7 * SECOND;
+        world
+            .gauge
+            .at(busy_at, (Some(Pressure::Normal), Some((12.0, 1.0))));
+        world.gauge.at(busy_at + 60 * SECOND, QUIET);
+        assert!(started(&runtime.look()));
+        assert!(paused_at(&world).is_some());
+        let ledger = world.store().ledger(&world.key());
+        assert_eq!(ledger.sessions.len(), 2);
+        for row in &ledger.sessions {
+            assert_eq!(
+                row.figures[0].figure,
+                Some(size as f64),
+                "a whole file, never the part before the pause"
+            );
+        }
+    }
+
+    #[test]
+    fn a_session_counts_by_its_first_cwd_not_its_folder_name() {
+        let world = World::new("boundary");
+        // `a-b` and `a_b` encode to one folder name.
+        let mine = world.base.join("a-b");
+        let other = world.base.join("a_b");
+        std::fs::create_dir_all(&mine).expect("mine");
+        std::fs::create_dir_all(&other).expect("other");
+        let folder = world.project_folder(&mine);
+        assert_eq!(folder, world.project_folder(&other));
+        world.granted.lock().unwrap().insert(mine.clone());
+        let my_session = world.session_in(&folder, &mine.join("src"), &id(1), "{}\n", T0 - HOUR_MS);
+        let their_session = world.session_in(&folder, &other, &id(2), "{}\n", T0 - HOUR_MS);
+        for (session, n) in [(id(1), 1), (id(2), 2)] {
+            let subagents = folder.join(&session).join("subagents");
+            std::fs::create_dir_all(&subagents).expect("subagents");
+            let agent = subagents.join(format!("agent-{n}.jsonl"));
+            std::fs::write(&agent, "{\"type\":\"user\"}\n").expect("agent");
+            set_changed(&agent, T0 - HOUR_MS);
+        }
+
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &mine).expect("notice");
+        world.clock.set(T0 + 3 * MINUTE_MS);
+        assert!(started(&runtime.look()));
+        let ledger = world.store().ledger(&repo_key(&mine));
+        assert_eq!(ledger.sessions.len(), 2, "my session and its subagent run");
+        assert_eq!(ledger.sessions.iter().filter(|row| row.subagent).count(), 1);
+        let opened = world.fs.opened();
+        let count = |path: &Path| opened.iter().filter(|opened| *opened == path).count();
+        assert_eq!(count(&my_session), 2, "its first cwd, then the read");
+        assert_eq!(count(&their_session), 1, "closed at its first cwd");
+        assert!(!opened.iter().any(|path| path.ends_with("agent-2.jsonl")));
+    }
+
+    #[test]
+    fn due_clears_when_switched_off_and_when_nothing_is_new() {
+        let world = World::new("due-clears");
+        world.session(&id(1), T0 - 2 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        world.clock.set(T0 + 3 * MINUTE_MS);
+        world
+            .gauge
+            .set((Some(Pressure::Normal), Some((12.0, 12.0))));
+        let due = || {
+            world
+                .store()
+                .state(&world.key())
+                .and_then(|state| state.due_at_ms)
+        };
+        assert!(runtime.look().is_empty());
+        assert!(due().is_some());
+        actions::set_enabled(&runtime, false).expect("off");
+        assert_eq!(due(), None);
+        actions::set_enabled(&runtime, true).expect("on");
+
+        world.gauge.set(QUIET);
+        assert!(started(&runtime.look()));
+        world.clock.advance(7 * HOUR_MS);
+        let late = world.session(&id(2), world.clock.now_ms() - HOUR_MS);
+        world
+            .gauge
+            .set((Some(Pressure::Normal), Some((12.0, 12.0))));
+        assert!(runtime.look().is_empty());
+        assert!(due().is_some());
+        std::fs::remove_file(late).expect("the new session goes");
+        assert!(runtime.look().is_empty());
+        assert_eq!(due(), None, "nothing new is not due");
+    }
+
+    #[test]
+    fn keep_writes_over_the_index_the_check_read_in_a_catalogue_language_only() {
+        let world = World::new("keep-wiring");
+        for n in 1..=2 {
+            world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+        }
+        *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+            id: "m1".into(),
+            path: world.base.join("memory").to_string_lossy().into_owned(),
+            notes: 2,
+            changed_at_ms: Some(T0 - DAY),
+            chosen: false,
+        }];
+        *world.parts.index_sha.lock().unwrap() = Some("ab".repeat(32));
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+
+        assert_eq!(
+            actions::keep(&runtime, &world.repo, Kind::BigOutput, "fr"),
+            Err(WriteError::WriteFailed)
+        );
+        assert!(world.parts.kept_over.lock().unwrap().is_empty());
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "ja").expect("keep");
+        assert_eq!(
+            *world.parts.kept_over.lock().unwrap(),
+            vec![Some("ab".repeat(32))]
+        );
+    }
+
+    #[test]
+    fn a_held_kind_neither_shows_nor_keeps() {
+        let world = World::new("held");
+        for n in 1..=2 {
+            world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+        }
+        *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+            id: "m1".into(),
+            path: world.base.join("memory").to_string_lossy().into_owned(),
+            ..MemoryFolder::default()
+        }];
+        *world.parts.held.lock().unwrap() = vec![Kind::BigOutput];
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        assert_eq!(world.state().badge_count, 0);
+        assert_eq!(
+            actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
+            Err(WriteError::Held)
+        );
     }
 }
