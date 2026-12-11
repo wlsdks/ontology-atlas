@@ -651,8 +651,22 @@ mod on_this_mac {
                     .find(|candidate| candidate.is_file())
             })
             .expect("Node is installed, as for every pnpm command");
-        let agent = base.join("claude");
+        // A Node built against a shared libnode finds it at `@loader_path/../lib`; the copy keeps
+        // that layout by linking `lib` beside its own folder.
+        let node = std::fs::canonicalize(&node).expect("canonical node");
+        let agent = base.join("bin/claude");
+        std::fs::create_dir_all(base.join("bin")).expect("stand-in folder");
         std::fs::copy(&node, &agent).expect("stand-in agent");
+        if let Some(lib) = node
+            .parent()
+            .and_then(|bin| bin.parent())
+            .map(|root| root.join("lib"))
+        {
+            if lib.is_dir() {
+                std::os::unix::fs::symlink(lib, base.join("lib"))
+                    .expect("the stand-in's libraries");
+            }
+        }
 
         let child_script = format!(
             "const b = Buffer.alloc(200 * 1024 * 1024, 1); \
