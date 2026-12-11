@@ -154,6 +154,11 @@ function noteSelectedName(x: number, y: number, box: { minX: number; minY: numbe
   b.maxY = Math.max(b.maxY, y + box.maxY);
 }
 
+/** Whether `row` begins to rise this frame: the frame before did not draw it, or drew it on its way out. */
+function beginsToRise(row: DrawnName | undefined): boolean {
+  return row === undefined || row.frame !== F.frame - 1 || row.leaving === F.frame - 1;
+}
+
 /** Whether the frame before drew `row` on its plate. */
 function drewPlated(row: DrawnName): boolean {
   return row.plated === F.frame - 1 && row.frame === F.frame - 1;
@@ -203,7 +208,7 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
     const fromX = at.x + row.dx - n.dx;
     const fromY = at.y + row.dy - n.dy;
     if (!held && !backed) backed = platedOverDots(row, fromX, fromY);
-    room = nameClear(n, at, fromX, fromY, held, row.frame !== F.frame - 1, backed) ? 1 : 0;
+    room = nameClear(n, at, fromX, fromY, held, beginsToRise(row), backed) ? 1 : 0;
     // The selection's name stays put while its star's dots move out past it, so it draws on its plate while one crosses it.
     if (held && !backed) backed = onGrownDot(n, fromX, fromY);
     target *= room;
@@ -251,8 +256,13 @@ function holdsPlace(n: PlacedName): boolean {
 
 export const NAME_RANKS = 5;
 export const nameRanks: number[] = [];
-/** This frame's admitted names, each on the side it draws: an open star's member may trade its side for one clear of chrome. */
+/**
+ * This frame's admitted names, each on the side it draws: an open star's member may trade its side for
+ * one inside the free map, clear of chrome and of every other name drawn now or the frame before.
+ */
 export const plannedNames: PlacedName[] = [];
+/** Whether each of `plannedNames` draws this frame. */
+export const plannedShows: boolean[] = [];
 
 /** Which names win where two would cross: places held, then names the lit picture asks for, capabilities, elements, and captions last. */
 export function nameRank(n: PlacedName): number {
@@ -415,7 +425,7 @@ function planFallback(sides: readonly PlacedName[], k: number, at: Point, alphas
     if (!plated) backedSides.set(side, (plated = { ...side, backed: true }));
     side = plated;
   }
-  if (!nameClear(side, at, at.x, at.y, false, sideRow(side)?.frame !== F.frame - 1)) return false;
+  if (!nameClear(side, at, at.x, at.y, false, beginsToRise(sideRow(side)))) return false;
   planName(side, alphas, 1, false);
   return true;
 }

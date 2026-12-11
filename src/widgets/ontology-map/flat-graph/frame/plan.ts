@@ -17,8 +17,8 @@ import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { planFanPushes } from "./fan-push";
-import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, nameRank, blockShows, memberBlockShows, planNameFallbacks } from "./name-plan";
-import { grownMarks, collectGrownMarks, collectLeavingNames } from "./name-room";
+import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, planNameFallbacks } from "./name-plan";
+import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
 import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
 import { disc, light, arcMark, addGlow, discAt, planCluster, markExpandedItems, focusLinks } from "./plan-marks";
@@ -382,32 +382,42 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const ranked = grownMarks.size > 0;
   const ranks = nameRanks;
   const planned = plannedNames;
+  const shows = plannedShows;
   ranks.length = admission.names.length;
   planned.length = admission.names.length;
+  shows.length = admission.names.length;
   const starId = F.starNow && input.focusedNodeId !== null && model.domainById.has(input.focusedNodeId) ? input.focusedNodeId : null;
+  const memberOfStar = (id: string) => starId !== null && model.capabilityById.has(id) && model.domainOf.get(id) === starId;
   underChrome.clear();
   for (let nIndex = 0; nIndex < admission.names.length;) {
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
-    const member = starId !== null && model.capabilityById.has(id) && model.domainOf.get(id) === starId;
     const under = attention.named.has(id) ? chrome : tagged;
-    let show = member ? memberBlockShows(admission.names, nIndex, end, under) : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId);
-    planned[nIndex] = admission.names[nIndex]!;
-    // An open star's member whose side runs under chrome or out of the free map takes the best of its other sides that clears it.
-    const alternates = show ? undefined : admission.alternates.get(id);
-    if (alternates !== undefined && end === nIndex + 1) {
-      for (let k = 0; k < alternates.length && !show; k += 1) {
-        if (memberBlockShows(alternates, k, k + 1, chrome)) {
-          planned[nIndex] = alternates[k]!;
-          show = true;
-        }
+    const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under) : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId);
+    for (let i = nIndex; i < end; i += 1) {
+      planned[i] = admission.names[i]!;
+      shows[i] = show;
+    }
+    nIndex = end;
+  }
+  // An open star's member whose side runs under chrome or out of the free map takes the best of its other
+  // sides that clears it and every other name drawn now or the frame before, members in admission's order.
+  // O(members off their side × other sides × (names + names drawn before)).
+  for (let nIndex = 0; nIndex < admission.names.length;) {
+    const end = nameBlockEnd(admission.names, nIndex);
+    const id = planned[nIndex]!.id;
+    const alternates = shows[nIndex] || end !== nIndex + 1 ? undefined : admission.alternates.get(id);
+    for (let k = 0; alternates !== undefined && k < alternates.length && !shows[nIndex]; k += 1) {
+      if (memberBlockShows(alternates, k, k + 1, chrome) && sideClearOfNames(alternates[k]!, planned, shows)) {
+        planned[nIndex] = alternates[k]!;
+        shows[nIndex] = true;
       }
     }
-    if (!show && !member && end === nIndex + 1) underChrome.add(id);
+    if (!shows[nIndex] && !memberOfStar(id) && end === nIndex + 1) underChrome.add(id);
     for (let i = nIndex; i < end; i += 1) {
-      const n = i === nIndex ? planned[i]! : (planned[i] = admission.names[i]!);
-      if (!ranked && show) planName(n, alphas, n.id === leaving ? mix : 1, false);
-      ranks[i] = ranked && show ? nameRank(n) : -1;
+      const n = planned[i]!;
+      if (!ranked && shows[i]) planName(n, alphas, n.id === leaving ? mix : 1, false);
+      ranks[i] = ranked && shows[i] ? nameRank(n) : -1;
     }
     nIndex = end;
   }
