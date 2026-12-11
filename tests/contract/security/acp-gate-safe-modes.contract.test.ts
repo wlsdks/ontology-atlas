@@ -33,7 +33,7 @@ describe('current adapter mode transcription', () => {
   });
 
   it('keeps the manual and plan modes in the current non-AIR Claude list', () => {
-    // v0.117.0 `buildAvailableModes` (same bytes as 0.110.0): all options enabled, no AIR kinds.
+    // v0.117.1 `buildAvailableModes` (same bytes as 0.110.0): all options enabled, no AIR kinds.
     const modes = [
       choice('default', 'Manual'),
       choice('acceptEdits', 'Accept edits'),
@@ -161,11 +161,11 @@ describe('work mode list: nothing that removes the gate is offered', () => {
  */
 const TRANSCRIBED_FROM = {
   /**
-   * 0.117.0 (`buildAvailableModes` identical to 0.108.0, last checked 2026-12-11) builds the
+   * 0.117.1 (`buildAvailableModes` identical to 0.108.0, last checked 2026-12-12) builds the
    * same five ids; `_meta.kind` goes only to the AIR client, so `mode-safety.ts` judges by id.
    * Ultracode is a config option Atlas never reads.
    */
-  claude: '@agentclientprotocol/claude-agent-acp@0.117.0',
+  claude: '@agentclientprotocol/claude-agent-acp@0.117.1',
   /**
    * 2.14.0 src/AgentMode.ts (2.13.0 plus managed-requirement filtering, last checked 2026-12-12)
    * keeps readOnly and workspace-write; Atlas excludes the latter because its workspaceWrite
