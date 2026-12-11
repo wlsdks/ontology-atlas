@@ -13,6 +13,7 @@ mod order_judgement;
 pub mod organization_chart;
 mod organization_document;
 mod organization_graph;
+pub mod organization_map;
 pub mod organization_report;
 mod overview;
 mod process_flow;

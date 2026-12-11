@@ -29,6 +29,7 @@ through the vault's own write path. The clock is never read here: `today` is pas
 | `src/meeting_brief.rs` | Before a meeting: the seats, and for the seats in the room what to ask, what they could settle, their promises, what others said about them, their last word |
 | `src/organization_chart.rs` | The org chart: rooms, seats, what each holds, the goals with tension and the tray of what no one holds |
 | `src/organization_graph.rs` | The organization map's graph: a node per document with its home, its stubs and whether it is past due; a line per standing answer naming another document, with its bases and whether accounts differ |
+| `src/organization_map.rs` | The organization map placed: the graph laid out by unit with the positions the screen holds kept, each unit's caption, the room a mark and a title take, and Find over the map's titles |
 | `src/organization_report.rs` | The report for the customer: where paper and practice differ, more than one answer, what no one holds, goals that pull, not known yet, promises past due, and what it leaves out; no speaker and no spoken words |
 | `src/deliverable_file.rs` | One deliverable read: frontmatter, sections by order, lines, citations, `## Mine`, its numbers |
 | `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
@@ -46,8 +47,9 @@ meeting of its claims team lead and finance lead on the same day (`tests/fixture
 `tests/fixtures/organization-report.json` is the folder's report on the same day
 (`tests/fixture_organization_report.rs`, which also holds that no quote of a spoken or seen claim,
 nor a source only such claims cite, is in it).
-`tests/fixtures/organization-map.json` is the folder's map graph on the same day
-(`tests/fixture_organization_map.rs`).
+`tests/fixtures/organization-map.json` is the folder's map graph on the same day, and
+`tests/e2e/organization/fixture-map.json` at the checkout's root its placed map, the end-to-end
+bridge stub's answer (`tests/fixture_organization_map.rs`).
 `tests/fixtures/folder/deliverables/` holds a weekly and a scope that between them carry every mark
 and both flags, a field note with too few sections, and furniture; `tests/fixtures/deliverables.json`
 and `tests/fixtures/deliverable-*.json` are the list and each document on the same day
