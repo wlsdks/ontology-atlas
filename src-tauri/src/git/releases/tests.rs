@@ -3,23 +3,17 @@ use crate::git::briefing::measure_span;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-static NEXT: AtomicU64 = AtomicU64::new(0);
 const START: i64 = 1_767_225_600;
 
 struct Fixture {
-    root: PathBuf,
+    _root: crate::test_folder::TestFolder,
     source: PathBuf,
     clock: std::cell::Cell<i64>,
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "atlas-releases-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
+        let root = crate::test_folder::TestFolder::canonical("releases");
         let source = root.join("source");
         fs::create_dir_all(&source).unwrap();
         git(&source, &["init", "-q", "-b", "main"]);
@@ -31,7 +25,7 @@ impl Fixture {
         git(&source, &["config", "commit.gpgsign", "false"]);
         git(&source, &["config", "tag.gpgsign", "false"]);
         let f = Self {
-            root: fs::canonicalize(&root).unwrap(),
+            _root: root,
             source: fs::canonicalize(&source).unwrap(),
             clock: std::cell::Cell::new(START),
         };
@@ -101,11 +95,6 @@ impl Fixture {
             git(&self.source, &["for-each-ref"]),
             git(&self.source, &["status", "--porcelain", "--ignored"]),
         )
-    }
-}
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 fn git(root: &Path, args: &[&str]) -> String {

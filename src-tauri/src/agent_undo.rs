@@ -231,8 +231,8 @@ mod tests {
     /// folder again and delete the file the turn created.
     #[test]
     fn the_person_s_writer_puts_back_a_file_whose_folder_the_turn_removed() {
-        let base = std::env::temp_dir().join(format!("atlas-agent-undo-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo");
         let stores = base.join("stores");
         std::fs::create_dir_all(base.join("vault/notes")).unwrap();
         let vault = std::fs::canonicalize(base.join("vault")).unwrap();
@@ -254,7 +254,6 @@ mod tests {
             "before\n"
         );
         assert!(!vault.join("a.md").exists());
-        std::fs::remove_dir_all(base).ok();
     }
 
     /// Bytes that are not UTF-8 and a `0600` mode come back as they were, through the confined
@@ -263,9 +262,8 @@ mod tests {
     #[test]
     fn the_person_s_writer_puts_back_exact_bytes_with_their_mode() {
         use std::os::unix::fs::PermissionsExt;
-        let base =
-            std::env::temp_dir().join(format!("atlas-agent-undo-bytes-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo-bytes");
         std::fs::create_dir_all(base.join("vault")).unwrap();
         let vault = std::fs::canonicalize(base.join("vault")).unwrap();
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
@@ -288,15 +286,13 @@ mod tests {
             std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600
         );
-        std::fs::remove_dir_all(base).ok();
     }
 
     /// A person's save through the app's command during an open turn stays after undo.
     #[test]
     fn a_save_through_the_person_s_command_is_left_out_of_the_turn() {
-        let base =
-            std::env::temp_dir().join(format!("atlas-agent-undo-person-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo-person");
         std::fs::create_dir_all(base.join("vault")).unwrap();
         let vault = std::fs::canonicalize(base.join("vault")).unwrap();
         std::fs::write(vault.join("a.md"), "before\n").unwrap();
@@ -324,7 +320,6 @@ mod tests {
             "the person's\n"
         );
         assert!(!vault.join("b.md").exists());
-        std::fs::remove_dir_all(base).ok();
     }
 
     #[test]

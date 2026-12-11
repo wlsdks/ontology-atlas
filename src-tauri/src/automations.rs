@@ -82,22 +82,20 @@ mod tests {
 
     /// A granted empty folder, removed when dropped.
     struct Folder {
-        base: PathBuf,
+        _base: crate::test_folder::TestFolder,
         vault: PathBuf,
         _scope: EnforcedScope,
     }
 
     impl Folder {
         fn plant(name: &str) -> Self {
-            let base = std::env::temp_dir()
-                .join(format!("atlas-automations-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&base);
+            let base = crate::test_folder::TestFolder::new(&format!("automations-{name}"));
             let vault = base.join("vault");
             std::fs::create_dir_all(&vault).unwrap();
             let vault = std::fs::canonicalize(vault).unwrap();
             Self {
                 _scope: EnforcedScope::granting(std::slice::from_ref(&vault)),
-                base,
+                _base: base,
                 vault,
             }
         }
@@ -108,12 +106,6 @@ mod tests {
 
         fn text(&self, path: &str) -> Option<String> {
             std::fs::read_to_string(self.vault.join(path)).ok()
-        }
-    }
-
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.base);
         }
     }
 

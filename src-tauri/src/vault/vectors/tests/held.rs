@@ -7,7 +7,6 @@ use super::super::models::Sources;
 use super::*;
 use crate::llm::embed::builtin::Stage as ModelStage;
 use crate::vault::grants::EnforcedScope;
-use std::path::PathBuf;
 
 pub(super) fn shown(root: &Path) -> String {
     root.to_string_lossy().into_owned()
@@ -126,7 +125,7 @@ fn a_stop_that_lands_between_two_queued_passes_starts_neither_again() {
 }
 
 /// A folder stopped half way in an earlier launch: its store on disk, nothing in memory.
-pub(super) fn stopped_in_an_earlier_launch(label: &str) -> PathBuf {
+pub(super) fn stopped_in_an_earlier_launch(label: &str) -> crate::test_folder::TestFolder {
     let earlier = Harness::new();
     let root = vault(label, 70);
     let entry = entry(&earlier, &root);

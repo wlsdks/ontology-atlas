@@ -206,7 +206,8 @@ fn a_failed_query_is_still_one_closed_line() {
 #[test]
 fn a_symlinked_audit_log_means_nothing_is_sent() {
     let vault = temp_vault("symlink");
-    let elsewhere = temp_vault("symlink-target").join("captured.jsonl");
+    let target = temp_vault("symlink-target");
+    let elsewhere = target.join("captured.jsonl");
     std::fs::write(&elsewhere, "").unwrap();
     std::fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
     std::os::unix::fs::symlink(&elsewhere, crate::llm_audit::audit_log_path(&vault)).unwrap();

@@ -312,14 +312,9 @@ mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
-    fn scratch(label: &str) -> std::path::PathBuf {
-        let base = std::env::temp_dir().join(format!(
-            "oatlas-directory-handles-{label}-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&base);
-        std::fs::create_dir_all(&base).unwrap();
-        std::fs::canonicalize(base).unwrap()
+    fn scratch(label: &str) -> crate::test_folder::TestFolder {
+        let base = crate::test_folder::TestFolder::canonical(&format!("directory-handles-{label}"));
+        base
     }
 
     #[test]

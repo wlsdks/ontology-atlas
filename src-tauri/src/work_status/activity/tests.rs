@@ -114,8 +114,8 @@ impl Drop for Fixture {
 
 #[test]
 fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file() {
-    let dir = std::env::temp_dir().join(format!("atlas-activity-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-activity");
     let main = dir.join("main");
     fs::create_dir_all(&main).unwrap();
     let fixture = Fixture {
