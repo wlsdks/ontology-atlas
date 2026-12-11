@@ -97,15 +97,13 @@ fn notification(id: &str, status: &str) -> String {
     format!("<task-notification>\n<task-id>{id}</task-id>\n<status>{status}</status>\n<summary>{PLANTED}</summary>\n</task-notification>")
 }
 
-struct Scratch(PathBuf);
+struct Scratch(crate::test_folder::TestFolder);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("atlas-session-files-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("scratch folder");
-        Self(fs::canonicalize(&dir).expect("scratch path"))
+        Self(crate::test_folder::TestFolder::canonical(&format!(
+            "session-files-{name}"
+        )))
     }
 
     fn write(&self, path: &Path, text: &str) {
@@ -119,12 +117,6 @@ impl Scratch {
             .open(path)
             .expect("file to append to");
         file.write_all(text.as_bytes()).expect("appended");
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -868,60 +860,4 @@ fn tool_uses_count_per_20_seconds_for_the_last_hour() {
         ])
     );
     assert_eq!(steps.read(now + 61 * MINUTE_MS), vec![]);
-}
-
-/// A hand probe of this Mac's own session files for the checkout this test is built in, or the one
-/// `ATLAS_PROBE_CHECKOUT` names, printing counts only:
-/// `cargo test real_session_files -- --ignored --nocapture`.
-#[test]
-#[ignore = "reads the person's own Claude Code session files"]
-fn real_session_files_are_read_and_understood() {
-    let checkout = std::env::var_os("ATLAS_PROBE_CHECKOUT").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join(".."),
-        PathBuf::from,
-    );
-    let repo = fs::canonicalize(checkout).expect("checkout");
-    let homes = super::config_homes();
-    let worktrees = [(repo.clone(), "main".to_string())];
-    let mut keys = vec![];
-    for folder in super::homes::project_folders(&homes, &repo.to_string_lossy()) {
-        for entry in fs::read_dir(folder).expect("project folder").flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if let Some(key) = name
-                .strip_suffix(".jsonl")
-                .and_then(super::SessionKey::from_listed)
-            {
-                keys.push(key);
-            }
-        }
-    }
-    let targets: Vec<super::Target> = keys
-        .iter()
-        .map(|key| super::Target {
-            key,
-            cwd: &repo,
-            worktree_id: "main",
-        })
-        .collect();
-    let mut follower = Follower::default();
-    let started = std::time::Instant::now();
-    follower.read(&targets, &homes, &worktrees, now_ms());
-    let facts: Vec<_> = keys.iter().filter_map(|key| follower.facts(key)).collect();
-    let count = |kind: super::SubagentsStatus| {
-        facts
-            .iter()
-            .filter(|each| each.subagents.status == kind)
-            .count()
-    };
-    println!(
-        "{} sessions in {:?}: {} read, {} unknown; {} with a model, {} with tool uses; {} subagents running, {} unknown",
-        facts.len(),
-        started.elapsed(),
-        count(super::SubagentsStatus::Read),
-        count(super::SubagentsStatus::Unknown),
-        facts.iter().filter(|each| each.model.is_some()).count(),
-        facts.iter().filter(|each| !each.tool_uses.is_empty()).count(),
-        facts.iter().map(|each| each.subagents.running.len()).sum::<usize>(),
-        facts.iter().map(|each| each.subagents.unknown).sum::<usize>(),
-    );
 }

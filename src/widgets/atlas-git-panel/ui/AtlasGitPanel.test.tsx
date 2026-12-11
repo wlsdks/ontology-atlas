@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
@@ -45,7 +46,7 @@ afterEach(() => {
 
 function renderPanel(ui: React.ReactElement) {
   return render(
-    <IntlProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
       {ui}
     </IntlProvider>,
   );

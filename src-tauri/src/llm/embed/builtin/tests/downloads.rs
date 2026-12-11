@@ -311,7 +311,8 @@ fn a_run_left_without_its_close_line_is_closed_before_anything_is_asked() {
 #[test]
 fn a_link_planted_as_the_partial_file_is_replaced_not_followed() {
     let (vault, dir) = (temp_dir("link-vault"), temp_dir("link-model"));
-    let outside = temp_dir("link-outside").join("precious");
+    let outside_folder = temp_dir("link-outside");
+    let outside = outside_folder.join("precious");
     fs::write(&outside, b"keep me").unwrap();
     let f = files();
     std::os::unix::fs::symlink(&outside, part_path(&dir, &f.weights.0)).unwrap();

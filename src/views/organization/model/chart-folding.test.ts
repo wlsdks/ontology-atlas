@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ChartSeat, ChartUnit } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { firstOpenRoom, FOLD_ABOVE_SEATS, isFolded, seatCellState } from './chart-folding';
+import { firstOpenRoom, isFolded, seatCellState } from './chart-folding';
 import { chartFloor } from './chart-rooms';
 
 const unit = (slug: string, partOf: string | null, counts: Partial<Pick<ChartUnit, 'differ' | 'pastDue'>> = {}): ChartUnit => ({
@@ -14,7 +14,6 @@ const seat = (slug: string, unitSlug: string | null, fields: Partial<ChartSeat> 
 
 describe('folding', () => {
   it('folds from the forty-first seat', () => {
-    expect(FOLD_ABOVE_SEATS).toBe(40);
     expect(isFolded(40)).toBe(false);
     expect(isFolded(41)).toBe(true);
   });

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { OntologyChangeItem, OntologyChangeSet } from '@/entities/knowledge-graph';

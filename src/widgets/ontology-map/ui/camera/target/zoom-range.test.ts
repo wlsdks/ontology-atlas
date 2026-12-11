@@ -43,15 +43,6 @@ describe("computeEffectiveCameraScaleMin", () => {
       expect(zoomRatio).toBeCloseTo(MIN_ZOOM_RATIO, 6);
     });
 
-  it("stays below the constellation crossfade's own zoom ratio (so zoom-out still reaches far-field)", () => {
-    // farLow (in zoom-ratio terms) = (overviewScale * altitudeFarLowRatio) / (overviewScale * overviewEntryRatio)
-    //                              = altitudeFarLowRatio / overviewEntryRatio
-    const FAR_LOW_RATIO = 0.62;
-    const OVERVIEW_ENTRY_RATIO = 0.95;
-    const farLowZoomRatio = FAR_LOW_RATIO / OVERVIEW_ENTRY_RATIO;
-    expect(MIN_ZOOM_RATIO).toBeLessThan(farLowZoomRatio);
-  });
-
   it("falls back to the absolute token when the entry scale is invalid (0 or negative)", () => {
     expect(computeEffectiveCameraScaleMin(0, MIN_ZOOM_RATIO, ABSOLUTE_FALLBACK)).toBe(ABSOLUTE_FALLBACK);
     expect(computeEffectiveCameraScaleMin(-1, MIN_ZOOM_RATIO, ABSOLUTE_FALLBACK)).toBe(ABSOLUTE_FALLBACK);

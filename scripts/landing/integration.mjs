@@ -192,7 +192,7 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
       return 1;
     }
     io.log(`merged ${args[0]} @ ${result.head.slice(0, 9)} with --no-ff in ${result.merge.slice(0, 9)}; running its slice checks`);
-    const checks = checksChangedCommand(cwd, result.paths, ' --slice');
+    const checks = checksChangedCommand(cwd, result.paths, ' --slice --keep-going');
     if (checks && exec(checks, cwd) !== 0) {
       io.log(`slice checks failed on the merged tree; fix it here, commit, and run pnpm integration:add ${args[0]} again`);
       return 1;
@@ -215,13 +215,17 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
       }
     }
     const changed = lines(git.out('-c', 'core.quotePath=false', 'diff', '--name-only', `${BASE}...HEAD`));
-    const checks = checksChangedCommand(cwd, changed, '');
-    for (const lane of checks ? [checks, ...REPO_WIDE_LANES] : REPO_WIDE_LANES) {
+    // One run reports every failure, and a lane the plan already holds runs once, not twice.
+    const lanes = REPO_WIDE_LANES.map((lane) => shellQuote(`--also=${lane}`)).join(' ');
+    const checks = checksChangedCommand(cwd, changed, ` --keep-going ${lanes}`);
+    const failed = [];
+    for (const lane of checks ? [checks] : REPO_WIDE_LANES) {
       io.log(`\n[integration] ${lane}`);
-      if (exec(lane, cwd) !== 0) {
-        io.log(`[integration] ${lane} failed; fix it on this branch, commit, and run pnpm integration:pr again`);
-        return 1;
-      }
+      if (exec(lane, cwd) !== 0) failed.push(lane);
+    }
+    if (failed.length > 0) {
+      io.log(`[integration] failed: ${failed.join('; ')}. Fix them on this branch, commit, and run pnpm integration:pr again; steps that passed on the same inputs are skipped.`);
+      return 1;
     }
     git.out('push', '--quiet', 'origin', 'HEAD');
     const notesFile = argValue(args, 'notes');

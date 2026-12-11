@@ -61,7 +61,8 @@ fn concurrent_begins_never_exceed_the_aggregate_cap() {
 #[cfg(unix)]
 #[test]
 fn generation_rejects_same_size_edits_and_replacement() {
-    let path = std::env::temp_dir().join(format!("atlas-audit-generation-{}", std::process::id()));
+    let path_temp = tempfile::tempdir().expect("a temporary folder");
+    let path = path_temp.path().join("atlas-audit-generation");
     fs::write(&path, b"before").unwrap();
     let file = fs::File::open(&path).unwrap();
     let before = stamp(&file.metadata().unwrap()).unwrap();
@@ -74,18 +75,13 @@ fn generation_rejects_same_size_edits_and_replacement() {
 }
 
 #[cfg(any(unix, windows))]
-struct Vault(PathBuf);
+struct Vault(crate::test_folder::TestFolder);
 #[cfg(any(unix, windows))]
 impl Vault {
     fn new() -> Self {
-        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let path = std::env::temp_dir().join(format!(
-            "atlas-audit-read-{}-{}",
-            std::process::id(),
-            SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-        ));
+        let path = crate::test_folder::TestFolder::canonical("audit-read");
         fs::create_dir_all(path.join(".ontology-atlas")).unwrap();
-        Self(fs::canonicalize(path).unwrap())
+        Self(path)
     }
     fn log(&self) -> PathBuf {
         // Joined part by part: a Windows verbatim path keeps `/` literally.
@@ -93,12 +89,6 @@ impl Vault {
     }
     fn root(&self) -> &str {
         self.0.to_str().unwrap()
-    }
-}
-#[cfg(any(unix, windows))]
-impl Drop for Vault {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 #[cfg(any(unix, windows))]

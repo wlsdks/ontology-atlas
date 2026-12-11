@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BrandCompanion } from './brand-companion';
 import { companionMotion } from './moru-companion-motion';

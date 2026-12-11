@@ -889,10 +889,8 @@ mod tests {
 
     #[test]
     fn a_folder_holding_only_its_template_and_log_answers_an_empty_map() {
-        let root = std::env::temp_dir().join(format!(
-            "atlas-organization-map-empty-{}",
-            std::process::id()
-        ));
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-organization-map-empty");
         let organization = root.join("organization");
         std::fs::create_dir_all(&organization).expect("folder made");
         std::fs::write(

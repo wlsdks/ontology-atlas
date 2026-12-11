@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
-import { buildMessages, composeAll, composeLocale, splitComposite } from './build-messages.mjs';
+import { buildMessages, composeAll, composeIfStale, composeLocale, splitComposite } from './build-messages.mjs';
 
 // Under a Git hook, GIT_DIR and friends point at the real repository, so fixture commands would
 // rewrite it instead of the temp repository. The fixtures own their repositories.
@@ -213,6 +213,60 @@ test('--adopt carries a pre-split branch edit onto the parts after merging the s
     assert.equal(existsSync(join(repo, 'messages/en/.beta.adopt.mine')), false);
   } finally {
     rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('the test-run setup skips a current catalogue and recomposes after any change to it', () => {
+  const root = fixture();
+  // Every file under messages/ a minute old, as a catalogue is when a later run starts.
+  const settle = () => {
+    const past = new Date(Date.now() - 60_000);
+    for (const locale of ['en', 'ko']) {
+      utimesSync(join(root, `messages/${locale}.json`), past, past);
+      for (const file of readdirSync(join(root, 'messages', locale))) utimesSync(join(root, 'messages', locale, file), past, past);
+    }
+  };
+  const composite = (locale) => readFileSync(join(root, `messages/${locale}.json`), 'utf8');
+  try {
+    assert.equal(composeIfStale({ root }), 'composed');
+    // The composite was written just now, inside a modification-time tick: no stamp yet.
+    assert.equal(composeIfStale({ root }), 'composed');
+    settle();
+    assert.equal(composeIfStale({ root }), 'composed');
+    assert.equal(composeIfStale({ root }), 'current');
+
+    // An edit of the same size still moves the modification time.
+    put(root, 'messages/en/beta.json', '{\n  "title": "EN beta"\n}\n');
+    assert.equal(composeIfStale({ root }), 'composed');
+    assert.match(composite('en'), /"EN beta"/);
+
+    settle();
+    composeIfStale({ root });
+    put(root, 'messages/en/gamma.json', '{ "title": "en gamma" }\n');
+    put(root, 'messages/ko/gamma.json', '{ "title": "ko gamma" }\n');
+    assert.equal(composeIfStale({ root }), 'composed');
+    assert.match(composite('ko'), /"ko gamma"/);
+
+    settle();
+    composeIfStale({ root });
+    rmSync(join(root, 'messages/ko/gamma.json'));
+    rmSync(join(root, 'messages/en/gamma.json'));
+    assert.equal(composeIfStale({ root }), 'composed');
+    assert.doesNotMatch(composite('ko'), /gamma/);
+
+    settle();
+    composeIfStale({ root });
+    rmSync(join(root, 'messages/ko.json'));
+    assert.equal(composeIfStale({ root }), 'composed');
+    assert.match(composite('ko'), /"ko beta"/);
+
+    settle();
+    composeIfStale({ root });
+    writeFileSync(join(root, 'messages/en.json'), composite('en').replace('"en alpha"', '"en alpha, by hand"'));
+    assert.equal(composeIfStale({ root }), 'composed');
+    assert.equal(JSON.parse(readFileSync(join(root, 'messages/en/alpha.json'), 'utf8')).title, 'en alpha, by hand');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

@@ -6,7 +6,8 @@ use std::time::UNIX_EPOCH;
 
 #[test]
 fn inspect_project_source_returns_a_deterministic_bounded_folder_inventory() {
-    let root = std::env::temp_dir().join(format!(
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join(format!(
         "ontology-atlas-project-source-folder-{}",
         std::time::SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -37,13 +38,12 @@ fn inspect_project_source_returns_a_deterministic_bounded_folder_inventory() {
     assert_eq!(first.files, ["README.md", "src/index.ts"]);
     assert_eq!(first.fingerprint, second.fingerprint);
     assert_eq!(first.source_id, second.source_id);
-
-    fs::remove_dir_all(root).ok();
 }
 
 #[test]
 fn inspect_project_source_promotes_a_selected_subfolder_to_its_git_worktree() {
-    let root = std::env::temp_dir().join(format!(
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join(format!(
         "ontology-atlas-project-source-git-{}",
         std::time::SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -125,13 +125,12 @@ fn inspect_project_source_promotes_a_selected_subfolder_to_its_git_worktree() {
         .any(|path| path.starts_with(".git/")));
     assert!(!inspection.source_id.contains("example.invalid"));
     assert!(!inspection.fingerprint.contains("example.invalid"));
-
-    fs::remove_dir_all(root).ok();
 }
 
 #[test]
 fn meaning_transition_continuity_excludes_only_target_and_archive() {
-    let root = std::env::temp_dir().join(format!(
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join(format!(
         "ontology-atlas-continuity-{}",
         std::time::SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -199,14 +198,14 @@ fn meaning_transition_continuity_excludes_only_target_and_archive() {
 
     fs::write(root.join("src/index.ts"), "export const value = 2;\n").unwrap();
     assert_ne!(observe().source.fingerprint, baseline.source.fingerprint);
-    fs::remove_dir_all(root).ok();
 }
 
 #[cfg(unix)]
 #[test]
 fn meaning_transition_continuity_rejects_traversal_and_symlink_targets() {
     use std::os::unix::fs::symlink;
-    let root = std::env::temp_dir().join(format!(
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join(format!(
         "ontology-atlas-continuity-link-{}",
         std::time::SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -233,12 +232,12 @@ fn meaning_transition_continuity_rejects_traversal_and_symlink_targets() {
         inspect_project_source_continuity(source, vault_text, "capabilities/refund".into())
             .is_err()
     );
-    fs::remove_dir_all(root).ok();
 }
 
 #[test]
 fn inspect_project_source_uses_git_visible_files_instead_of_ignored_inventory_noise() {
-    let root = std::env::temp_dir().join(format!(
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join(format!(
         "ontology-atlas-project-source-git-ignore-{}",
         std::time::SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -280,8 +279,6 @@ fn inspect_project_source_uses_git_visible_files_instead_of_ignored_inventory_no
         .files
         .iter()
         .any(|path| path.starts_with("generated/")));
-
-    fs::remove_dir_all(root).ok();
 }
 
 #[test]
@@ -298,7 +295,8 @@ fn inspect_project_source_is_registered_with_the_tauri_invoke_handler() {
 
 #[test]
 fn a_vault_inside_the_repository_does_not_change_its_own_source_probe() {
-    let root = std::env::temp_dir().join(format!(
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join(format!(
         "ontology-atlas-project-source-vault-inside-{}",
         std::time::SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -349,13 +347,12 @@ fn a_vault_inside_the_repository_does_not_change_its_own_source_probe() {
     let after_source_edit = inspect_project_source(source, vault).unwrap();
     assert_ne!(after_source_edit.fingerprint, clean.fingerprint);
     assert_eq!(after_source_edit.dirty, Some(true));
-
-    fs::remove_dir_all(root).ok();
 }
 
 #[test]
 fn a_vault_path_typed_in_another_case_is_still_the_bound_folder_on_a_case_insensitive_disk() {
-    let parent = std::env::temp_dir().join(format!(
+    let parent_temp = tempfile::tempdir().expect("a temporary folder");
+    let parent = parent_temp.path().join(format!(
         "ontology-atlas-project-source-case-{}",
         std::time::SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -392,6 +389,4 @@ fn a_vault_path_typed_in_another_case_is_still_the_bound_folder_on_a_case_insens
     .unwrap();
     assert_eq!(inspection.dirty, Some(false));
     assert_eq!(inspection.files, ["src/main.go"]);
-
-    fs::remove_dir_all(parent).ok();
 }

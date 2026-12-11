@@ -155,6 +155,8 @@ function createEmpty(holds: 'map' | 'wiki' | 'both', place: 'just-start' | 'crea
 
 describe('FirstRunPage', () => {
   beforeEach(() => {
+    /* Calls, not implementations: a case reads its own calls whatever case ran before it. */
+    vi.clearAllMocks();
     mocks.vault = makeVault();
     tauriFsMocks.ensureDefaultVaultParentDir.mockResolvedValue(
       '/Users/me/Documents/Ontology Atlas',
@@ -165,13 +167,10 @@ describe('FirstRunPage', () => {
       kind: 'directory' as const,
       name: rootPath.split('/').pop() ?? rootPath,
     }));
-    toastMocks.show.mockClear();
     tauriFsMocks.pickTauriVaultDirectory.mockResolvedValue(null);
     tauriFsMocks.tauriVaultPathExists.mockResolvedValue(true);
     tauriFsMocks.getTauriVaultRootPath.mockReturnValue(null);
     agentMocks.detectAcpRuntimes.mockResolvedValue([]);
-    agentMocks.requestAgentChat.mockClear();
-    agentMocks.queueAgentChatIntent.mockClear();
   });
 
   describe('starting from a code project', () => {
@@ -646,6 +645,25 @@ describe('FirstRunPage', () => {
       expect(screen.getByTestId('door-stage')).not.toHaveTextContent('stage.lastMap');
     });
 
+    it('a row focused as the list first draws stays the row the stage draws', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
+      mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
+      tauriFsMocks.tauriVaultPathExists.mockImplementation(async (path: string) => {
+        if (path.endsWith('atlas-old')) throw new Error('Operation not permitted');
+        return true;
+      });
+      const { rerender } = render(<FirstRunPage />);
+
+      // Focus lands in the task that first draws the rows, before the list's effects for that draw run.
+      await waitFor(() => screen.getAllByTestId('recent-vault-open')[1].focus());
+      // A render in act runs whatever React still holds from that draw.
+      rerender(<FirstRunPage />);
+
+      expect(screen.getAllByTestId('recent-vault-open')[1]).toHaveFocus();
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-folder', '/Users/me/vaults/atlas-old');
+      expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'unreached');
+    });
+
     it('a folder that answers late stops being unreached on the stage once it answers', async () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
       mocks.vault.storedVaultRecord = mocks.vault.recentVaults[0];
@@ -698,6 +716,35 @@ describe('FirstRunPage', () => {
 
       await forgetRow(0);
       await waitFor(() => expect(screen.getByTestId('first-run-open')).toHaveFocus());
+    });
+
+    it('a row removed while the list changes for another reason still hands focus to the row after it', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old'), folder('atlas-new'), folder('atlas-far')];
+      let answerFar: (exists: boolean) => void = () => undefined;
+      tauriFsMocks.tauriVaultPathExists.mockImplementation((path: string) =>
+        path.endsWith('/atlas-far') ? new Promise<boolean>((resolve) => { answerFar = resolve; }) : Promise.resolve(true),
+      );
+      // The removal is still being written when the other change lands, as the store's own awaits allow.
+      let finishForget: () => void = () => undefined;
+      mocks.vault.forgetRecent = vi.fn((record: { name: string }) => new Promise<void>((resolve) => {
+        finishForget = () => {
+          mocks.vault.recentVaults = mocks.vault.recentVaults.filter((known) => (known as { name: string }).name !== record.name);
+          resolve();
+        };
+      }));
+      const { rerender } = render(<FirstRunPage />);
+
+      fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[1]);
+      await waitFor(() => expect(mocks.vault.forgetRecent).toHaveBeenCalled());
+      // A slow folder answers that it is gone and leaves the listed rows before the removal lands.
+      answerFar(false);
+      await waitFor(() => expect(screen.getByTestId('recent-vault-missing-group')).toHaveAttribute('data-count', '1'));
+      finishForget();
+      rerender(<FirstRunPage />);
+
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-open')).toHaveLength(2));
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-open')[1]).toHaveFocus());
+      expect(screen.getAllByTestId('recent-vault-name')[1]).toHaveTextContent('atlas-new');
     });
 
     it('shows no folder list on a genuine first run', () => {

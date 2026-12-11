@@ -38,7 +38,9 @@ function useLocalVaultStore(): LocalVaultStore {
  */
 export function useLocalVaultState<Key extends keyof LocalVaultState>(...keys: Key[]): Pick<LocalVaultState, Key> {
   const store = useLocalVaultStore();
-  const read = () => store.pick(keys);
+  const signature = keys.join("\u0000");
+  // The reader lives with this screen, so its last answer goes when the screen does.
+  const read = useMemo(() => store.reader((signature === "" ? [] : signature.split("\u0000")) as Key[]), [store, signature]);
   return useSyncExternalStore(store.subscribe, read, read);
 }
 

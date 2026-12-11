@@ -9,6 +9,7 @@ struct Project {
     root: PathBuf,
     vault: PathBuf,
     _scope: EnforcedScope,
+    _base: crate::test_folder::TestFolder,
 }
 
 impl Project {
@@ -17,11 +18,7 @@ impl Project {
     }
 
     fn with_vault(label: &str, vault_below_root: &[&str]) -> Self {
-        let base = std::env::temp_dir().join(format!(
-            "atlas-enclosing-{label}-{}-{}",
-            std::process::id(),
-            uuid::Uuid::new_v4()
-        ));
+        let base = crate::test_folder::TestFolder::new(&format!("enclosing-{label}"));
         let root = base.join("project");
         let vault = vault_below_root
             .iter()
@@ -41,6 +38,7 @@ impl Project {
             root,
             vault,
             _scope: scope,
+            _base: base,
         }
     }
 

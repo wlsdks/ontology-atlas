@@ -372,8 +372,8 @@ mod tests {
     /// No fix button on a collapsed prerequisite.
     #[test]
     fn nothing_downstream_is_offered_as_fixable_when_the_tool_is_missing() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-l-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-l");
         let home = base.join("home");
         std::fs::create_dir_all(&home).unwrap();
 
@@ -396,13 +396,12 @@ mod tests {
             assert!(check.blocked, "{} is not marked blocked", check.id);
             assert!(!check.fixable, "{} offers a fix that cannot work", check.id);
         }
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn downstream_repairs_survive_when_prerequisites_are_fine() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-m-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-m");
         let home = base.join("home");
         std::fs::create_dir_all(&home).unwrap();
         let tool = base.join("fake-claude");
@@ -421,14 +420,14 @@ mod tests {
         assert_eq!(cfg.state, "problem");
         assert!(!cfg.blocked);
         assert!(cfg.fixable, "repair is blocked although prerequisites hold");
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     /// Codex is gated only by the measured combination the app owns: adapter pin,
     /// isolated config, forced session mode and consent in `crates/mcp-server/src/consent/mod.rs`.
     fn a_gate_is_the_measured_combination_the_app_owns() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-h-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-h");
 
         let claude = diagnose(&ctx(&base, None));
         let gate = claude.iter().find(|c| c.id == "gate").unwrap();
@@ -461,7 +460,8 @@ mod tests {
 
     #[test]
     fn a_runtime_with_no_gate_at_all_is_a_problem_we_cannot_fix() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-i-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-i");
         let mut c = ctx(&base, None);
         c.runtime_id = "gemini-acp";
         let gate = diagnose(&c).into_iter().find(|c| c.id == "gate").unwrap();
@@ -471,8 +471,8 @@ mod tests {
 
     #[test]
     fn reset_wipes_what_the_app_made_and_builds_it_again() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-j-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-j");
         let app_data = base.join("appdata");
         let home = base.join("home");
         std::fs::create_dir_all(home.join(".claude")).unwrap();
@@ -499,12 +499,12 @@ mod tests {
             dir.join(".credentials.json").exists(),
             "the link was not recreated"
         );
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn reset_is_a_no_op_for_a_runtime_the_app_did_not_configure() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-k-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-k");
         let mut c = ctx(&base, None);
         c.runtime_id = "codex-acp";
         assert!(reset_connection(&c).is_ok());
@@ -522,7 +522,8 @@ mod tests {
 
     #[test]
     fn repair_refuses_ids_it_cannot_handle() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-a-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-a");
         let c = ctx(&base, None);
         assert!(repair(&c, "login")
             .unwrap_err()
@@ -535,7 +536,8 @@ mod tests {
 
     #[test]
     fn a_signed_out_claude_folder_offers_its_sign_in_and_codex_does_not() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-s-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-s");
         let cli = Path::new("/usr/bin/true");
         let login = |runtime_id: &'static str| {
             let c = DoctorContext {
@@ -556,7 +558,8 @@ mod tests {
 
     #[test]
     fn unknown_is_never_reported_as_ok() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-b-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-b");
         let checks = diagnose(&ctx(&base, None));
         let by_id = |id: &str| checks.iter().find(|c| c.id == id).map(|c| c.state);
         assert_eq!(by_id("login"), Some("unknown"));
@@ -577,7 +580,8 @@ mod tests {
             !acp::registry::chat_eligible("amp-acp"),
             "an unmeasured runtime must never be eligible by default"
         );
-        let base = std::env::temp_dir().join(format!("atlas-doctor-e-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-e");
         let mut c = ctx(&base, None);
         c.runtime_id = "amp-acp";
         let gate = diagnose(&c)
@@ -590,7 +594,8 @@ mod tests {
     #[test]
     fn a_runtime_without_isolation_gets_no_isolation_checks() {
         // `amp-acp` is a runtime the app does not isolate.
-        let base = std::env::temp_dir().join(format!("atlas-doctor-g-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-g");
         let mut c = ctx(&base, None);
         c.runtime_id = "amp-acp";
         let ids: Vec<&str> = diagnose(&c).iter().map(|check| check.id).collect();
@@ -607,7 +612,8 @@ mod tests {
 
     #[test]
     fn missing_cli_and_launcher_are_problems_but_not_fixable_by_us() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-c-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-c");
         let checks = diagnose(&ctx(&base, None));
         for id in ["cli", "launcher"] {
             let check = checks.iter().find(|c| c.id == id).unwrap();
@@ -619,8 +625,8 @@ mod tests {
 
     #[test]
     fn config_dir_problem_is_fixable_and_the_repair_actually_fixes_it() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-d-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-d");
         let app_data = base.join("appdata");
         let home = base.join("home");
         std::fs::create_dir_all(&home).unwrap();
@@ -648,13 +654,12 @@ mod tests {
             "ok",
             "the fix reported success but a recheck shows no change"
         );
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn credentials_link_is_unknown_when_there_is_nothing_to_link() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-e-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-e");
         let home = base.join("home");
         std::fs::create_dir_all(&home).unwrap();
         let app_data = base.join("appdata");
@@ -667,13 +672,12 @@ mod tests {
                 .state,
             "unknown"
         );
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn credentials_link_becomes_ok_after_repair() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-f-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-f");
         let home = base.join("home");
         std::fs::create_dir_all(home.join(".claude")).unwrap();
         std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
@@ -697,7 +701,6 @@ mod tests {
                 .state,
             "ok"
         );
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// A download in flight leaves `node_modules` with an empty `.bin`, the shape of a broken
@@ -706,8 +709,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_entry_being_downloaded_is_not_offered_as_broken() {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-npx-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-doctor-npx");
         let home = base.join("home");
         let package =
             npx_package(&ctx(&base, Some(&home))).expect("claude-acp launches through npx");
@@ -733,16 +736,14 @@ mod tests {
         let fetching = npx_check(true);
         assert_eq!((fetching.state, fetching.fixable), ("ok", false));
         assert_eq!(fetching.detail.as_deref(), Some("downloading"));
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     fn state_of<'a>(checks: &'a [AcpCheck], id: &str) -> Option<&'a AcpCheck> {
         checks.iter().find(|c| c.id == id)
     }
 
-    fn fresh_dirs(tag: &str) -> (PathBuf, PathBuf, PathBuf) {
-        let base = std::env::temp_dir().join(format!("atlas-doctor-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+    fn fresh_dirs(tag: &str) -> (crate::test_folder::TestFolder, PathBuf, PathBuf) {
+        let base = crate::test_folder::TestFolder::new(&format!("doctor-{tag}"));
         let home = base.join("home");
         let app = base.join("app");
         std::fs::create_dir_all(&home).unwrap();

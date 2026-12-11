@@ -76,7 +76,7 @@ fn a_build_loads_its_worker_before_it_sends_and_answers_within_the_batch_caps() 
 }
 
 /// A folder whose `.ontology-atlas` cannot hold anything: a plain file stands in its place.
-fn unwritable_atlas_folder(tag: &str) -> PathBuf {
+fn unwritable_atlas_folder(tag: &str) -> crate::test_folder::TestFolder {
     let vault = temp_dir(tag);
     fs::write(vault.join(".ontology-atlas"), b"").unwrap();
     vault

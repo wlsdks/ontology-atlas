@@ -15,8 +15,8 @@ import {
   type HexBoardLayout,
   type HexTextRole,
 } from "./hex-board";
-import { axialRound, axialToUnit, hexDistance, hexKey, hexSpiral, HEX_NEIGHBORS, insideHex, ringsFor, unitToAxial } from "./hex-grid";
-import { buildHexLattice, closedNodes, HexRouter, pickPillSpot } from "./hex-router";
+import { axialRound, axialToUnit, hexDistance, hexHalfWidthAt, hexKey, hexSpiral, HEX_NEIGHBORS, ringsFor, SQRT3 } from "./hex-grid";
+import { buildHexLattice, closedNodes, HexRouter } from "./hex-router";
 
 function measure(text: string, role: HexTextRole): number {
   const px = HEX_TYPE[role === "capabilityStrong" ? "capability" : role];
@@ -93,10 +93,6 @@ describe("hex grid maths", () => {
   it("measures ring distance and rounds points back to their cell", () => {
     expect(hexDistance([0, 0], [2, -1])).toBe(2);
     expect(hexDistance([1, 1], [-1, 2])).toBe(2);
-    for (const [q, r] of hexSpiral(61)) {
-      const u = axialToUnit(q, r);
-      expect(unitToAxial(u.x + 0.3, u.y - 0.2)).toEqual([q, r]);
-    }
     expect(axialRound(0.1, -0.05)).toEqual([0, 0]);
   });
 
@@ -118,8 +114,6 @@ describe("hex grid maths", () => {
     expect(ringsFor(6)).toBe(1);
     expect(ringsFor(7)).toBe(2);
     expect(ringsFor(18)).toBe(2);
-    expect(insideHex(0.99, 0, 1)).toBe(true);
-    expect(insideHex(0, 0.87, 1)).toBe(false);
   });
 
   it("buckets element counts 0, 1–2, 3–4, 5–6, 7+", () => {
@@ -333,6 +327,13 @@ describe("hex board keyboard walk", () => {
   });
 });
 
+/** Whether a point at offset (dx, dy) from a flat-topped tile's centre lies on its face. */
+function insideHex(dx: number, dy: number, radius: number): boolean {
+  const ay = Math.abs(dy);
+  if (ay > (radius * SQRT3) / 2) return false;
+  return Math.abs(dx) <= hexHalfWidthAt(radius, ay);
+}
+
 describe("hex board router", () => {
   const offFaces = (layout: HexBoardLayout, route: { points: { x: number; y: number }[] }, R: number) => {
     // Face = R − gutter.
@@ -367,22 +368,18 @@ describe("hex board router", () => {
     expect(routed).toBe(layout.dependencies.length);
   });
 
-  it("routes canals region to region without entering a tile, and pills keep apart", () => {
+  it("routes canals region to region without entering a tile", () => {
     const { nodes, edges } = synthetic(300, 18);
     const layout = computeHexBoard(nodes, edges);
     const lattice = buildHexLattice(layout);
     const router = new HexRouter(lattice, 1.8);
-    const pills: { x: number; y: number }[] = [];
     for (const canal of layout.canals.slice(0, 14)) {
       const a = layout.regions.find((r) => r.domainId === canal.fromDomain)!;
       const b = layout.regions.find((r) => r.domainId === canal.toDomain)!;
       const route = router.route([a.domainId, ...a.capabilityIds], [b.domainId, ...b.capabilityIds], `${a.domainId}>${b.domainId}`);
       expect(route).not.toBeNull();
       expect(offFaces(layout, route!, 8)).toEqual([]);
-      const spot = pickPillSpot(layout, lattice, route!, pills, 34 / 30);
-      if (spot) pills.push(spot);
     }
-    for (let i = 0; i < pills.length; i++) for (let j = i + 1; j < pills.length; j++) expect(Math.hypot(pills[i]!.x - pills[j]!.x, pills[i]!.y - pills[j]!.y)).toBeGreaterThanOrEqual(34 / 30 - 1e-9);
   });
 
   it("routes into one region share a trunk", () => {

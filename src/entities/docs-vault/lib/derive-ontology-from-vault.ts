@@ -514,6 +514,8 @@ interface DerivationRun {
  * Each run, filed under the documents at a few fixed positions. A later list holding one of them in
  * the same place continues that vault, so it patches from that run; another vault derived in
  * between (a bundled sample beside the user's folder) shares no document and never displaces it.
+ * A folder's documents keep only its latest run: the WeakMap holds a run while any document it is
+ * filed under lives, and those documents live on in every later list of the same folder.
  */
 const runByDocument = new WeakMap<VaultDoc, DerivationRun>();
 
@@ -521,7 +523,26 @@ function probePositions(length: number): number[] {
   return length === 0 ? [] : [0, length >> 1, length - 1];
 }
 
-function rememberRun(run: DerivationRun): void {
+/**
+ * Files `run`, first unfiling the runs it replaces: `continued`, the run it patched, or, for an assembled
+ * run, every run filed under one of its documents (the same folder before a structural change, or
+ * while it was still arriving). Left filed, such a run (all its nodes and edges) would live as long
+ * as the folder stays open.
+ */
+function rememberRun(run: DerivationRun, continued: DerivationRun | null): void {
+  const replaced = new Set<DerivationRun>();
+  if (continued) replaced.add(continued);
+  else {
+    for (const doc of run.docs) {
+      const earlier = runByDocument.get(doc);
+      if (earlier) replaced.add(earlier);
+    }
+  }
+  for (const earlier of replaced) {
+    for (const at of probePositions(earlier.docs.length)) {
+      if (runByDocument.get(earlier.docs[at]) === earlier) runByDocument.delete(earlier.docs[at]);
+    }
+  }
   for (const at of probePositions(run.docs.length)) runByDocument.set(run.docs[at], run);
 }
 
@@ -537,9 +558,7 @@ function previousRunOf(docs: readonly VaultDoc[]): DerivationRun | null {
  * O(changed) when the new document list differs from its vault's previous one only by documents of
  * the same shape (an edited body, title or summary): copy the node list, swap those nodes, keep the rest.
  */
-function patchedFromPreviousRun(docs: readonly VaultDoc[]): DerivationRun | null {
-  const run = previousRunOf(docs);
-  if (!run) return null;
+function patchedFrom(run: DerivationRun, docs: readonly VaultDoc[]): DerivationRun | null {
   const changed: number[] = [];
   for (let at = 0; at < docs.length; at += 1) {
     if (docs[at] === run.docs[at]) continue;
@@ -563,8 +582,10 @@ function patchedFromPreviousRun(docs: readonly VaultDoc[]): DerivationRun | null
 }
 
 function deriveOntologyFromVaultUncached(manifest: VaultManifest): VaultOntologyDerivation {
-  const run = patchedFromPreviousRun(manifest.docs) ?? assembleOntology(manifest.docs);
-  rememberRun(run);
+  const previous = previousRunOf(manifest.docs);
+  const patched = previous ? patchedFrom(previous, manifest.docs) : null;
+  const run = patched ?? assembleOntology(manifest.docs);
+  rememberRun(run, patched ? previous : null);
   return run.derivation;
 }
 

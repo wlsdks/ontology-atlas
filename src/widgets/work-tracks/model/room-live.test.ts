@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { SessionLine } from '@/shared/lib/work-status/signals/session-lines';
 import type { WorkStatusSnapshot, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { buildWorkTracks, planRooms, type RoomEntry } from '@/shared/lib/work-status/work-tracks';
-import { NO_LIVE, listRowsBeside, roomLiveOf, screenSessionLines, type BuildingLive } from './room-live';
+import { listRowsBeside, roomLiveOf, screenSessionLines, type BuildingLive } from './room-live';
 
 const NOW_MS = 1_795_260_000_000;
+
+const NO_LIVE: BuildingLive = {
+  sessions: { sessionsByPid: new Map(), listedIn: new Map(), since: new Map() },
+  namesByPid: new Map(),
+  pulse: { status: 'unsupported', worktrees: new Map(), flashes: new Map(), nowMs: 0 },
+  load: { status: 'unsupported', sample: null },
+};
 
 function room(): RoomEntry {
   const worktree: WorktreeRow = {

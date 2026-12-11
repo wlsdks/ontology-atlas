@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 
 const runTurn = vi.hoisted(() => vi.fn());
 vi.mock('@/features/vault-agent', async (importOriginal) => {

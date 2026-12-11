@@ -36,7 +36,7 @@ import {
   titleSize,
   type WorldBox,
 } from '../model/title-box';
-import type { CaptionSignal } from '../model/unit-places';
+import { isFaintLine, type CaptionSignal } from '../model/unit-places';
 import { lightStrength, travelled, wayLinkLit, type WayLight } from '../model/way-light';
 import type { OrganizationMapTokens } from './read-organization-map-tokens';
 
@@ -541,7 +541,7 @@ function paintLink(paint: OrganizationMapPaint, scratch: PaintScratch, link: Org
   const alpha = Math.min(paint.emphasisOf(link.from), paint.emphasisOf(link.to)) * shown;
   const stroke = linkStroke(link.bases);
   const litShare = lit < LIT_EPSILON ? 0 : lit > 1 - LIT_EPSILON ? 1 : lit;
-  const faint = !link.differs && isFaintAtRest(paint, link);
+  const faint = paint.familyOf ? isFaintLine(link, paint.familyOf) : false;
   if (litShare < 1) {
     ctx.globalAlpha = alpha * (1 - litShare);
     ctx.strokeStyle = link.differs ? tokens.ink.differs : faint ? tokens.ink.linkFaint : tokens.ink.link;
@@ -629,13 +629,6 @@ function answerFacts(paint: OrganizationMapPaint, scratch: PaintScratch): Answer
   const hidden = between.length > BETWEEN_GROUP_LINES_AT_REST_MAX ? new Set(between.filter((link) => !link.differs)) : null;
   scratch.answer = { documents: paint.documents, links: paint.links, hidden, homes, seats };
   return scratch.answer;
-}
-
-function isFaintAtRest(paint: OrganizationMapPaint, link: OrganizationMapLink): boolean {
-  const familyOf = paint.familyOf;
-  if (!familyOf) return false;
-  const from = familyOf(link.from);
-  return !from || from !== familyOf(link.to);
 }
 
 /** Traces a node's outline at radius `r` around `at`: a rounded square, a disc or a rounded diamond. */

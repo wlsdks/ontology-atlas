@@ -216,7 +216,8 @@ mod tests {
     /// A path delta compares these stamps with the last build instead of reading the file.
     #[test]
     fn a_stamped_listing_carries_each_file_s_mtime_and_length_and_nothing_for_folders() {
-        let root = std::env::temp_dir().join(format!("atlas-list-stamps-{}", std::process::id()));
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-list-stamps");
         std::fs::create_dir_all(root.join("sources/deck")).unwrap();
         std::fs::write(root.join("sources/brief.pdf"), "four").unwrap();
         let root_path = root.to_string_lossy().to_string();
@@ -239,8 +240,6 @@ mod tests {
         assert!(plain
             .iter()
             .all(|entry| entry.size.is_none() && entry.last_modified.is_none()));
-
-        std::fs::remove_dir_all(root).ok();
     }
 
     /// The falsifier of the one walk rule: a note one of the three walks lists and another does
@@ -248,8 +247,8 @@ mod tests {
     /// check are asked about the same planted vault.
     #[test]
     fn the_app_the_agent_and_undo_see_the_same_notes() {
-        let root = std::env::temp_dir().join(format!("atlas-one-walk-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-one-walk");
         let deep = (0..super::VAULT_WALK_MAX_DEPTH)
             .map(|level| format!("d{level}"))
             .collect::<Vec<_>>()
@@ -331,15 +330,14 @@ mod tests {
         assert_eq!(app_sorted, expected, "the app's walk");
         assert_eq!(agent, expected, "the agent's walk");
         assert_eq!(undo, expected, "undo's tracked check");
-        std::fs::remove_dir_all(&root).ok();
     }
 
     /// A file from before 1970 has a negative time, and a file gone between the listing and its
     /// stamp is left out; neither fails the fingerprint.
     #[test]
     fn a_file_from_before_1970_is_stamped_and_the_walk_goes_on() {
-        let root = std::env::temp_dir().join(format!("atlas-walk-1960-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-walk-1960");
         std::fs::create_dir_all(root.join("notes")).unwrap();
         std::fs::write(root.join("notes/a.md"), "# A").unwrap();
         std::fs::write(root.join("b.md"), "# B").unwrap();
@@ -367,14 +365,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(listed[0].last_modified, Some(-315_619_200_001));
-        std::fs::remove_dir_all(&root).ok();
     }
 
     #[cfg(unix)]
     #[test]
     fn a_file_gone_between_the_listing_and_its_stamp_is_left_out() {
-        let root = std::env::temp_dir().join(format!("atlas-walk-gone-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-walk-gone");
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("a.md"), "# A").unwrap();
         std::fs::write(root.join("b.md"), "# B").unwrap();
@@ -389,13 +386,12 @@ mod tests {
         })
         .unwrap();
         assert_eq!(entries, [("a.md".to_string(), 3)]);
-        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]
     fn the_watcher_reports_what_a_refresh_reads_and_nothing_under_git() {
-        let root = std::env::temp_dir().join(format!("atlas-watch-filter-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-watch-filter");
         for dir in [
             "notes/sources",
             "features",
@@ -447,7 +443,6 @@ mod tests {
         ] {
             assert!(!visible(path), "{path} changes nothing on screen");
         }
-        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[cfg(unix)]
@@ -459,9 +454,14 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("ontology-atlas-list-links-{nonce}"));
-        let outside =
-            std::env::temp_dir().join(format!("ontology-atlas-list-links-outside-{nonce}"));
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp
+            .path()
+            .join(format!("ontology-atlas-list-links-{nonce}"));
+        let outside_temp = tempfile::tempdir().expect("a temporary folder");
+        let outside = outside_temp
+            .path()
+            .join(format!("ontology-atlas-list-links-outside-{nonce}"));
         fs::create_dir_all(root.join("wiki/team")).unwrap();
         fs::create_dir_all(&outside).unwrap();
         fs::write(root.join("wiki/plan.md"), "plan").unwrap();
@@ -493,6 +493,5 @@ mod tests {
         );
 
         fs::remove_dir_all(root).ok();
-        fs::remove_dir_all(outside).ok();
     }
 }

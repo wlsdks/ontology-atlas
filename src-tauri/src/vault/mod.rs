@@ -27,8 +27,8 @@ mod vault_scope_tests {
 
     #[test]
     fn every_vault_door_refuses_an_ungranted_root_and_opens_a_granted_one() {
-        let base = std::env::temp_dir().join(format!("atlas-scope-doors-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-scope-doors");
         let home = base.join("home");
         std::fs::create_dir_all(base.join("vault/nested")).unwrap();
         std::fs::create_dir_all(home.join(".ssh")).unwrap();
@@ -85,7 +85,6 @@ mod vault_scope_tests {
         assert_eq!(report.unreadable_roots, vec!["home".to_string()]);
 
         drop(scope);
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     // The grant gate is permissive here (production `initialize` never runs in unit
@@ -95,8 +94,8 @@ mod vault_scope_tests {
     #[test]
     fn a_symlink_that_escapes_the_root_is_refused() {
         use std::os::unix::fs::symlink;
-        let base = std::env::temp_dir().join(format!("atlas-scope-symlink-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-scope-symlink");
         let vault = base.join("vault");
         let outside = base.join("outside");
         std::fs::create_dir_all(&vault).unwrap();
@@ -111,16 +110,14 @@ mod vault_scope_tests {
         // and is refused, so a tracked symlink cannot read another directory.
         let err = resolve_existing_inside(&root, "escape/secret.txt").unwrap_err();
         assert!(err.contains("stay inside"), "{err}");
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn canonical_root_resolves_a_real_directory_and_rejects_a_missing_one() {
-        let base = std::env::temp_dir().join(format!("atlas-scope-canon-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-scope-canon");
         std::fs::create_dir_all(&base).unwrap();
         assert!(canonical_root(&base.to_string_lossy()).is_ok());
         assert!(canonical_root(&base.join("missing").to_string_lossy()).is_err());
-        let _ = std::fs::remove_dir_all(&base);
     }
 }
