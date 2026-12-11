@@ -39,6 +39,7 @@
       "send": "Send your request",
       "sendWaiting": "Sent as soon as the agent is ready"
     },
+    "requestCaption": "Request to send",
     "takeBack": "Edit",
     "takeBackLabel": "Move this request back to the box to edit it; it is not sent"
   },
