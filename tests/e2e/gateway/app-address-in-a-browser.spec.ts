@@ -12,7 +12,7 @@ import { readOldStore, seedOldStore } from "../old-browser-folder-store";
 /** One address per kind of screen: the map, a document room, a form and a settings-bearing route. */
 const APP_ADDRESSES = ["/ko/topology/", "/ko/library/", "/ko/project/new/", "/ko/agents/?tab=models", "/en/work-status/"] as const;
 
-const WEBSITE_ROUTES = /^\/(?:download|guide|changelog|sample)(?:\/|$)/;
+const WEBSITE_ROUTES = /^\/(?:overview|download|guide|changelog|sample)(?:\/|$)/;
 
 /** Every page of the route list that is a screen of the app: not the website's, not the entry, not dynamic. */
 const APP_ROUTES = architectureRoutes(process.cwd()).filter(

@@ -69,13 +69,22 @@ test.describe("the download page", () => {
     await expect(page).toHaveURL(/\/en\/overview\/#faq$/);
   });
 
-  test("names the tab underline for the view transition only while motion is allowed", async ({ browser }) => {
-    for (const [reducedMotion, name] of [["no-preference", "site-tab-indicator"], ["reduce", "none"]] as const) {
+  test("crosses to another tab with a view transition only while motion is allowed", async ({ browser }) => {
+    for (const reducedMotion of ["no-preference", "reduce"] as const) {
       const context = await browser.newContext({ reducedMotion, viewport: { width: 1440, height: 900 } });
       const page = await context.newPage();
+      // The arriving page's `pagereveal` carries the cross-document transition, or none when it was skipped.
+      await page.addInitScript(() => {
+        addEventListener("pagereveal", (event) => {
+          (window as unknown as { revealedWith?: boolean }).revealedWith = Boolean((event as Event & { viewTransition?: unknown }).viewTransition);
+        });
+      });
       await page.goto("/en/download/", { waitUntil: "load" });
-      const indicator = page.getByTestId("site-tabs-bar").locator("[data-site-tab-indicator]");
-      expect(await indicator.evaluate((el) => getComputedStyle(el).viewTransitionName)).toBe(name);
+      await page.getByTestId("gateway-nav-changelog").click();
+      await expect(page).toHaveURL(/\/en\/changelog\/$/);
+      await page.waitForFunction(() => "revealedWith" in window);
+      const revealedWith = await page.evaluate(() => (window as unknown as { revealedWith: boolean }).revealedWith);
+      expect(revealedWith, reducedMotion).toBe(reducedMotion === "no-preference");
       await context.close();
     }
   });

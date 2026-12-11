@@ -192,7 +192,8 @@ function SiteTabs({
             <Link
               to={item.to}
               params={params}
-              data-testid={`gateway-nav-${item.page}`}
+              // One test id per row: both rows are in the document, one hidden by width.
+              data-testid={row === 'bar' ? `gateway-nav-${item.page}` : `gateway-tab-${item.page}`}
               aria-current={active ? 'page' : undefined}
               className={controlClass({
                 shape: 'link',
