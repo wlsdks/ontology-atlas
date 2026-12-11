@@ -22,6 +22,15 @@ const MIN_ONSCREEN_TITLE_BAR_PT: f64 = 120.0;
 const WINDOW_STATE_FILENAME: &str = ".window-state.json";
 /// The `source` `lib.rs` passes when neither a saved state nor the harness sized the window.
 const DEFAULT_GEOMETRY_SOURCE: &str = "default";
+/// The fixed size every window opened at before a first launch filled the screen, and
+/// still the config size. A saved state of exactly this size is a window nobody
+/// resized: the chance someone dragged an edge to exactly 1512x900 is negligible, so it
+/// is filled like a first launch. Any other size is a person's choice and is restored.
+const UNCHOSEN_OLD_DEFAULT_LOGICAL: (f64, f64) = (1512.0, 900.0);
+/// The plugin stores whole physical pixels, so on a fractional scale the size divided
+/// back by it misses the logical figure by a fraction of a point. Below 1pt, so a
+/// size one point off is still a choice.
+const UNCHOSEN_OLD_DEFAULT_TOLERANCE_PT: f64 = 0.5;
 
 /// `x`/`y` are the outer frame origin (`set_position`); `width`/`height` the inner
 /// content size (`set_size`, `tauri.conf.json`).
@@ -103,6 +112,14 @@ fn fill_visible_frame(display: Display, title_bar: f64, min: (f64, f64)) -> Wind
         width: visible.width.max(min.0),
         height: (visible.height - title_bar).max(min.1),
     }
+}
+
+/// Whether a saved state is the old fixed default nobody resized, so it is filled as a
+/// first launch would be. A maximized state is a choice: macOS restores its zoom.
+fn is_unchosen_old_default(width: f64, height: f64, maximized: bool) -> bool {
+    !maximized
+        && (width - UNCHOSEN_OLD_DEFAULT_LOGICAL.0).abs() <= UNCHOSEN_OLD_DEFAULT_TOLERANCE_PT
+        && (height - UNCHOSEN_OLD_DEFAULT_LOGICAL.1).abs() <= UNCHOSEN_OLD_DEFAULT_TOLERANCE_PT
 }
 
 /// Runs on every restored launch: the plugin restores size in physical pixels and
@@ -201,9 +218,9 @@ pub(crate) fn read_saved_window_state(app: &AppHandle) -> Option<SavedWindowStat
 /// harness. Written to `log::info!` for installed builds and to the harness line.
 ///
 /// With no saved state (a first launch, or after the harness's `--reset-window-state`)
-/// the window fills the visible frame. A saved state always wins on later launches,
-/// including one saved under the old fixed 1512x900 default: the file cannot tell a
-/// size a person kept on purpose from one they never touched.
+/// the window fills the visible frame. A saved state wins on later launches, except one
+/// still at the old fixed default (`UNCHOSEN_OLD_DEFAULT_LOGICAL`), which nobody chose
+/// and which is filled the same way.
 pub(crate) fn fit_main_window_to_display(
     window: &tauri::WebviewWindow,
     saved: Option<SavedWindowState>,
@@ -275,15 +292,30 @@ pub(crate) fn fit_main_window_to_display(
         .filter(|chrome| (0.0..=MACOS_TITLE_BAR_PT * 2.0).contains(chrome))
         .unwrap_or(MACOS_TITLE_BAR_PT);
 
-    let filled = saved.is_none() && source == DEFAULT_GEOMETRY_SOURCE;
+    // Sanitized before applying: `set_size` goes through the event loop, so a read right
+    // after restore still shows the old geometry and the clamp would be a no-op.
+    let requested = match saved.as_ref() {
+        Some(state) => WindowGeometry {
+            x: state.x / scale,
+            y: state.y / scale,
+            width: state.width / scale,
+            height: state.height / scale,
+        },
+        None => current,
+    };
+
+    let filled = match saved.as_ref() {
+        None => source == DEFAULT_GEOMETRY_SOURCE,
+        Some(state) => is_unchosen_old_default(requested.width, requested.height, state.maximized),
+    };
     if filled {
         let fill = fill_visible_frame(display, title_bar, MAIN_WINDOW_MIN_LOGICAL);
         let _ = window.set_size(tauri::LogicalSize::new(fill.width, fill.height));
         let _ = window.set_position(tauri::LogicalPosition::new(fill.x, fill.y));
         let line = format!(
             "[ontology-atlas-window-verify] fit source={source} requested={:.0}x{:.0} applied={:.0}x{:.0} recentered=true filled=true visible={:.0}x{:.0}+{:.0}+{:.0} title_bar={:.0}",
-            current.width,
-            current.height,
+            requested.width,
+            requested.height,
             fill.width,
             fill.height,
             display.visible.width,
@@ -296,18 +328,6 @@ pub(crate) fn fit_main_window_to_display(
         write_verify_line(line);
         return;
     }
-
-    // Sanitized before applying: `set_size` goes through the event loop, so a read right
-    // after restore still shows the old geometry and the clamp would be a no-op.
-    let requested = match saved.as_ref() {
-        Some(state) => WindowGeometry {
-            x: state.x / scale,
-            y: state.y / scale,
-            width: state.width / scale,
-            height: state.height / scale,
-        },
-        None => current,
-    };
 
     let sanitized =
         sanitize_window_geometry(requested, display, title_bar, MAIN_WINDOW_MIN_LOGICAL);
@@ -364,9 +384,9 @@ pub(crate) fn disable_webview_frame_rate_cap(window: &tauri::WebviewWindow) {
 #[cfg(test)]
 mod window_geometry_tests {
     use super::{
-        fill_visible_frame, sanitize_window_geometry, Display, MonitorRect, WindowGeometry,
-        MACOS_MENU_BAR_MIN_PT, MACOS_MENU_BAR_RESERVE_PT, MACOS_TITLE_BAR_PT,
-        MAIN_WINDOW_MIN_LOGICAL,
+        fill_visible_frame, is_unchosen_old_default, sanitize_window_geometry, Display,
+        MonitorRect, WindowGeometry, MACOS_MENU_BAR_MIN_PT, MACOS_MENU_BAR_RESERVE_PT,
+        MACOS_TITLE_BAR_PT, MAIN_WINDOW_MIN_LOGICAL,
     };
 
     /// The shipped `Overlay` title bar draws inside the content: no chrome outside it.
@@ -552,14 +572,36 @@ mod window_geometry_tests {
     }
 
     #[test]
-    fn a_size_saved_under_the_old_fixed_default_is_left_as_the_person_has_it() {
-        // 1512x900 may be the old default or a size someone kept; the file cannot say which.
+    fn a_saved_size_of_exactly_the_old_default_counts_as_never_chosen() {
+        assert!(is_unchosen_old_default(1512.0, 900.0, false));
+    }
+
+    #[test]
+    fn the_old_default_read_back_through_a_fractional_scale_still_counts() {
+        // At 1.33 the plugin stores 2011 whole pixels, which reads back as 1512.03pt.
+        let scale = 1.33;
+        let width = (1512.0_f64 * scale).round() / scale;
+        let height = (900.0_f64 * scale).round() / scale;
+        assert_ne!(width, 1512.0, "the fixture must exercise the rounding");
+        assert!(is_unchosen_old_default(width, height, false));
+    }
+
+    #[test]
+    fn a_size_one_point_off_the_old_default_is_a_choice_and_is_kept() {
+        assert!(!is_unchosen_old_default(1511.0, 900.0, false));
+        assert!(!is_unchosen_old_default(1512.0, 901.0, false));
         let display = named_displays()[1].1;
-        let saved = at(108.0, 145.0, 1512.0, 900.0);
+        let saved = at(108.0, 145.0, 1511.0, 900.0);
         let next =
             sanitize_window_geometry(saved, display, OVERLAY_TITLE_BAR, MAIN_WINDOW_MIN_LOGICAL);
         assert_eq!(next.geometry, saved);
         assert!(!next.resized && !next.repositioned);
+    }
+
+    #[test]
+    fn a_maximized_saved_state_is_restored_by_zoom_not_filled_as_unchosen() {
+        // The plugin keeps the pre-zoom size beside `maximized`; the zoom is the choice.
+        assert!(!is_unchosen_old_default(1512.0, 900.0, true));
     }
 
     #[test]
