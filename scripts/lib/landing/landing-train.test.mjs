@@ -246,7 +246,7 @@ describe('fast-path eligibility', () => {
       assert.match(detail(passed), /2 test file\(s\) reaching both sides pass on the trial merge: pnpm exec vitest run a\.test\.ts b\.test\.ts/);
       const empty = shared({ state: 'empty', count: 0, command: null });
       assert.equal(empty.eligible, true);
-      assert.match(detail(empty), /no test reaches both its files and main's: nothing to run/);
+      assert.match(detail(empty), /no test reaches both its files and main's and no changed TypeScript imports the other side: nothing to run/);
       assert.match(detail(shared({ state: 'passed', count: 1, command: 'node --test x.test.mjs', since: 'abcdef1234' })), /for what main changed since abcdef123/);
     });
 
@@ -272,6 +272,27 @@ describe('fast-path eligibility', () => {
       const rust = shared({ state: 'empty' }, { prFiles: ['src-tauri/crates/a/src/lib.rs'], mainFiles: ['src-tauri/src/main.rs'] });
       assert.deepEqual(failing(rust), ['shared-tests-pass']);
       assert.equal(shared({ state: 'empty' }, { prFiles: ['src-tauri/crates/a/src/lib.rs'] }).eligible, true);
+    });
+
+    it('takes the train when one side changed Rust and the other what Rust or its MCP program reaches', () => {
+      const mcp = shared({ state: 'empty' }, { prFiles: ['tests/contract/mcp/tool-output.contract.test.ts'], mainFiles: ['src-tauri/crates/mcp-server/src/tools.rs'] });
+      assert.deepEqual(failing(mcp), ['shared-tests-pass']);
+      assert.match(detail(mcp), /main changed src-tauri\/crates\/mcp-server\/src\/tools\.rs and it changed tests\/contract\/mcp\/tool-output\.contract\.test\.ts, which Rust or the MCP program it builds reaches/);
+      for (const reached of ['mcp/src/index.js', 'templates/organization/en/a.md', 'docs/ontology/capabilities/x.md', 'scripts/mcp/server-build/a.mjs', 'scripts/lib/mcp-test-rpc.mjs']) {
+        assert.deepEqual(failing(shared({ state: 'empty' }, { prFiles: ['src-tauri/src/lib.rs'], mainFiles: [reached] })), ['shared-tests-pass'], reached);
+      }
+      assert.equal(shared({ state: 'empty' }, { prFiles: ['src-tauri/src/lib.rs'], mainFiles: ['src/b.ts', 'scripts/b.mjs'] }).eligible, true);
+    });
+
+    it('names the type check it ran beside the shared tests, and takes the train when it fails', () => {
+      const typecheck = "its TypeScript imports main's src/a.ts";
+      const failed = shared({ state: 'failed', count: 0, typecheck, command: 'pnpm exec tsc -p tsconfig.app.json --incremental false', detail: 'pnpm exec tsc -p tsconfig.app.json: exit 2' });
+      assert.deepEqual(failing(failed), ['shared-tests-pass']);
+      assert.match(detail(failed), /^the type check \(its TypeScript imports main's src\/a\.ts\) fail on the trial merge: pnpm exec tsc/);
+      assert.deepEqual(landingRoute({ verdict: failed, checks: green, other: clear }), { route: 'train', blockers: ['shared-tests-pass'] });
+      const passed = shared({ state: 'passed', count: 2, typecheck, command: 'c', detail: 'every command exited 0' });
+      assert.equal(passed.eligible, true);
+      assert.match(detail(passed), /^2 test file\(s\) reaching both sides and the type check \(its TypeScript imports main's src\/a\.ts\) pass on the trial merge: c$/);
     });
   });
 
