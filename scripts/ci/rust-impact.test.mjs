@@ -1,0 +1,358 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+import {
+  ALWAYS_EXEMPT_JOBS,
+  APP_PACKAGE,
+  JOB_OF_OUTPUT,
+  cratesOfPath,
+  gitattributesSelection,
+  idleJobs,
+  isVersionOnlyChange,
+  lockfileOwnEntries,
+  manifestSections,
+  parsePatch,
+  planChanges,
+  planOutputs,
+  repositoryPathOf,
+  reusedOutputs,
+  rustTextOf,
+  withDependents,
+  withSourceReads,
+  workspaceGraph,
+} from './rust-impact.mjs';
+import { rustTestCrates, workspaceMembers } from './rust-test-crates.mjs';
+
+/**
+ * `git diff -U3 --no-renames 43d14430df^1 43d14430df -- src-tauri mcp package.json`: the merge of the
+ * v2.10.14 release pull request (#4331), whose four runs of the Windows workflow each tested every crate.
+ */
+const RELEASE_4331 = `diff --git a/mcp/package.json b/mcp/package.json
+index 86b9a4d523..09ba66f98b 100644
+--- a/mcp/package.json
++++ b/mcp/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "ontology-atlas-mcp",
+-  "version": "2.10.13",
++  "version": "2.10.14",
+   "description": "Gives your AI agent 24 tools (13 read + 11 write) to read and update your codebase's ontology: what the code builds, why it is structured that way, and what a change affects. It is kept as Markdown on your computer; nothing is uploaded.",
+   "keywords": [
+     "mcp",
+diff --git a/package.json b/package.json
+index a4ad5a6614..01043e1d36 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "ontology-atlas",
+-  "version": "2.10.13",
++  "version": "2.10.14",
+   "private": true,
+   "packageManager": "pnpm@10.34.9",
+   "license": "MIT",
+diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock
+index 7b72d5f866..5b51e4b6c2 100644
+--- a/src-tauri/Cargo.lock
++++ b/src-tauri/Cargo.lock
+@@ -3676,7 +3676,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+ 
+ [[package]]
+ name = "ontology-atlas"
+-version = "2.10.13"
++version = "2.10.14"
+ dependencies = [
+  "agent-undo",
+  "analysis-archive-format",
+diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml
+index ee0df28ef0..b0a7db66c5 100644
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "ontology-atlas"
+-version = "2.10.13"
++version = "2.10.14"
+ description = "Local-first codebase ontology workbench"
+ authors = ["ontology-atlas contributors"]
+ edition = "2021"
+diff --git a/src-tauri/crates/mcp-server/surface/registry.json b/src-tauri/crates/mcp-server/surface/registry.json
+index 8f734d53b1..cb61b2c42f 100644
+--- a/src-tauri/crates/mcp-server/surface/registry.json
++++ b/src-tauri/crates/mcp-server/surface/registry.json
+@@ -1,6 +1,6 @@
+ {
+   "serverName": "ontology-atlas-mcp",
+-  "serverVersion": "2.10.13",
++  "serverVersion": "2.10.14",
+   "readTools": [
+     "connection_info",
+     "list_concepts",
+diff --git a/src-tauri/src/acp-registry.json b/src-tauri/src/acp-registry.json
+index 41f5d84f2b..79471a1828 100644
+--- a/src-tauri/src/acp-registry.json
++++ b/src-tauri/src/acp-registry.json
+@@ -1,7 +1,7 @@
+ {
+   "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
+   "registryVersion": "1.0.0",
+-  "npmDependencyCutoff": "2026-12-10T16:25:40.828Z",
++  "npmDependencyCutoff": "2026-12-10T19:01:55.372Z",
+   "agents": [
+     {
+       "id": "claude-acp",
+@@ -15,7 +15,7 @@
+       "cli": "claude",
+       "launch": {
+         "kind": "npx",
+-        "package": "@agentclientprotocol/claude-agent-acp@0.116.0",
++        "package": "@agentclientprotocol/claude-agent-acp@0.117.0",
+         "args": []
+       }
+     },
+diff --git a/src-tauri/tauri.conf.json b/src-tauri/tauri.conf.json
+index 8682c0b734..5445feeb35 100644
+--- a/src-tauri/tauri.conf.json
++++ b/src-tauri/tauri.conf.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://schema.tauri.app/config/2",
+   "productName": "Ontology Atlas",
+-  "version": "2.10.13",
++  "version": "2.10.14",
+   "identifier": "dev.jinan.ontology-atlas",
+   "build": {
+     "beforeDevCommand": "pnpm dev",
+`;
+const RELEASE_4331_OTHER_FILES = [
+  'docs/records/decisions/2026-12-11-runtimes-2-10-13-a56bc41e-bc7e-4000-b063-6ecae28b8e3d.md',
+  'docs/records/releases/v2.10.14.md',
+  'tests/contract/security/acp-gate-safe-modes.contract.test.ts',
+  'tests/contract/security/acp-permission-option-choice.contract.test.ts',
+];
+
+/** The v2.10.13 release (#4326) also moved the pinned CLI versions in the app's Rust source. */
+const RELEASE_4326_CLI = `diff --git a/src-tauri/src/acp/install/cli.rs b/src-tauri/src/acp/install/cli.rs
+index 2c20607e8f..ae3920e550 100644
+--- a/src-tauri/src/acp/install/cli.rs
++++ b/src-tauri/src/acp/install/cli.rs
+@@ -9,9 +9,9 @@ const INSTALLABLE_CLI: &[(&str, &str)] = &[
+     ("claude-acp", "@anthropic-ai/claude-code@2.1.237"),
+     ("codex-acp", "@openai/codex@0.148.0"),
+     ("gemini", "@google/gemini-cli@0.73.0"),
+-    ("github-copilot-cli", "@github/copilot@1.0.123"),
+-    ("grok-build", "@xai-official/grok@1.0.108"),
+-    ("qwen-code", "@qwen-code/qwen-code@0.29.7"),
++    ("github-copilot-cli", "@github/copilot@1.0.124"),
++    ("grok-build", "@xai-official/grok@1.0.110"),
++    ("qwen-code", "@qwen-code/qwen-code@0.29.8"),
+ ];
+`;
+
+const pkg = (name, dir, deps = []) => ({
+  id: `path+file:///repo/${dir}#${name}`,
+  name,
+  manifest_path: `/repo/${dir}/Cargo.toml`,
+  dependencies: [
+    ...deps.map((dep) => ({ name: dep, path: `/repo/src-tauri/crates/${dep}` })),
+    { name: 'serde', path: undefined },
+  ],
+});
+
+/** A small workspace: the app on `files` and `store`; `server` on `store`; `layout` alone. */
+const METADATA = {
+  workspace_members: [
+    'path+file:///repo/src-tauri#ontology-atlas',
+    'path+file:///repo/src-tauri/crates/files#files',
+    'path+file:///repo/src-tauri/crates/store#store',
+    'path+file:///repo/src-tauri/crates/mcp-server#mcp-server',
+    'path+file:///repo/src-tauri/crates/layout#layout',
+  ],
+  packages: [
+    pkg(APP_PACKAGE, 'src-tauri', ['files', 'store']),
+    pkg('files', 'src-tauri/crates/files'),
+    pkg('store', 'src-tauri/crates/store', ['files']),
+    pkg('mcp-server', 'src-tauri/crates/mcp-server', ['store']),
+    pkg('layout', 'src-tauri/crates/layout'),
+  ],
+};
+const SOURCES = {
+  [APP_PACKAGE]: 'const REGISTRY: &str = include_str!("../crates/mcp-server/surface/registry.json");\nconst TOKENS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/styles/tokens.css");',
+  files: 'fn f() { reject("../../etc/passwd"); }',
+  store: 'const FONT: &str = "../../../node_modules/pretendard/x.ttf";',
+  'mcp-server': 'fn root() -> PathBuf { here.join("tests/differential/corpus/graph") }',
+  layout: 'const CASES: &str = include_str!("../../../../tests/fixtures/layout-cases.json");',
+};
+const GRAPH = withSourceReads(workspaceGraph(METADATA, '/repo'), (entry) => SOURCES[entry.name]);
+const SETS = { portable: ['layout', 'store'], platform: [APP_PACKAGE, 'files', 'mcp-server'], installed: [] };
+
+test('the v2.10.14 release changed only version fields, so it runs no Rust job', () => {
+  const diffs = parsePatch(RELEASE_4331);
+  assert.deepEqual([...diffs.keys()].sort(), [
+    'mcp/package.json',
+    'package.json',
+    'src-tauri/Cargo.lock',
+    'src-tauri/Cargo.toml',
+    'src-tauri/crates/mcp-server/surface/registry.json',
+    'src-tauri/src/acp-registry.json',
+    'src-tauri/tauri.conf.json',
+  ]);
+  const own = new Set([APP_PACKAGE, 'mcp-server']);
+  const changes = [
+    ...[...diffs].map(([file, diff]) => ({ path: file, versionOnly: isVersionOnlyChange(file, diff, own) })),
+    ...RELEASE_4331_OTHER_FILES.map((file) => ({ path: file, versionOnly: false })),
+  ];
+  for (const change of changes.slice(0, diffs.size)) assert.ok(change.versionOnly, `${change.path} is a version bump`);
+  const plan = planChanges(changes, GRAPH);
+  assert.equal(plan.mode, 'version-only');
+  assert.match(plan.reason, /^only version fields changed \(mcp\/package\.json, /);
+  const outputs = planOutputs(plan, SETS);
+  for (const output of Object.keys(JOB_OF_OUTPUT)) assert.equal(outputs[output], false, `${output} stays idle`);
+  assert.deepEqual(idleJobs(outputs), [...ALWAYS_EXEMPT_JOBS, ...Object.values(JOB_OF_OUTPUT)]);
+});
+
+test('the v2.10.13 release moved pinned versions in Rust source too, so the app alone runs', () => {
+  const diffs = parsePatch(RELEASE_4326_CLI);
+  const file = 'src-tauri/src/acp/install/cli.rs';
+  assert.equal(isVersionOnlyChange(file, diffs.get(file), new Set([APP_PACKAGE])), false);
+  const outputs = planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), SETS);
+  assert.equal(outputs.crates, APP_PACKAGE);
+  assert.deepEqual(
+    [outputs.portable, outputs.platform, outputs.windows, outputs.lint, outputs.goldens, outputs.full],
+    [false, true, true, true, false, false],
+  );
+});
+
+test('a version-shaped line outside a version field is a change', () => {
+  const own = new Set([APP_PACKAGE]);
+  const judge = (file, patch) => isVersionOnlyChange(file, parsePatch(patch).get(file), own);
+  const diff = (file, hunk) => `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n${hunk}`;
+  assert.equal(judge('src-tauri/Cargo.toml', diff('src-tauri/Cargo.toml', '@@ -1,3 +1,3 @@\n [dependencies.serde]\n-version = "1.0.1"\n+version = "1.0.2"\n')), false);
+  assert.equal(judge('src-tauri/Cargo.toml', diff('src-tauri/Cargo.toml', '@@ -9,2 +9,2 @@\n-version = "1"\n+version = "2"\n')), false, 'no header in reach');
+  assert.equal(judge('src-tauri/Cargo.lock', diff('src-tauri/Cargo.lock', '@@ -1,4 +1,4 @@\n [[package]]\n name = "serde"\n-version = "1.0.1"\n+version = "1.0.2"\n')), false);
+  assert.equal(judge('src-tauri/tauri.conf.json', diff('src-tauri/tauri.conf.json', '@@ -1,2 +1,2 @@\n-  "identifier": "a",\n+  "identifier": "b",\n')), false);
+  assert.equal(judge('src-tauri/src/acp-registry.json', diff('src-tauri/src/acp-registry.json', '@@ -1,2 +1,1 @@\n-        "package": "droid@1.30.0",\n-        "package": "gone@1.0.0",\n+        "package": "droid@1.31.0",\n')), false, 'an agent left the registry');
+  assert.equal(judge('src-tauri/crates/x/Cargo.toml', 'diff --git a/src-tauri/crates/x/Cargo.toml b/src-tauri/crates/x/Cargo.toml\n--- /dev/null\n+++ b/src-tauri/crates/x/Cargo.toml\n@@ -0,0 +1,2 @@\n+[package]\n+version = "1"\n'), false, 'a new file');
+  assert.equal(judge('src-tauri/src/lib.rs', diff('src-tauri/src/lib.rs', '@@ -1 +1 @@\n-  "version": "1",\n+  "version": "2",\n')), false, 'not a version file');
+});
+
+test('a lockfile change inside workspace entries selects those crates; one elsewhere selects none', () => {
+  const own = new Set([APP_PACKAGE, 'layout']);
+  const before = '[[package]]\nname = "ontology-atlas"\nversion = "1.0.0"\ndependencies = [\n "files",\n "serde",\n]\n\n[[package]]\nname = "serde"\nversion = "1.0.1"';
+  const after = before.replace(' "files",\n', ' "files",\n "layout",\n');
+  const added = parsePatch('diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock\n--- a/src-tauri/Cargo.lock\n+++ b/src-tauri/Cargo.lock\n@@ -5,2 +5,3 @@ dependencies = [\n  "files",\n+ "layout",\n  "serde",\n').get('src-tauri/Cargo.lock');
+  assert.deepEqual([...lockfileOwnEntries(added, own, { old: before, new: after })], [APP_PACKAGE]);
+  assert.equal(lockfileOwnEntries(added, own), null, 'without the file the entry is unknown');
+  const external = parsePatch('diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock\n--- a/src-tauri/Cargo.lock\n+++ b/src-tauri/Cargo.lock\n@@ -11 +11 @@\n-version = "1.0.1"\n+version = "1.0.2"\n').get('src-tauri/Cargo.lock');
+  assert.equal(lockfileOwnEntries(external, own, { old: before, new: before.replace('1.0.1', '1.0.2') }), null);
+});
+
+test('a root manifest line is placed under its section, from the hunk or the whole file', () => {
+  const text = '[package]\nname = "ontology-atlas"\n\n[dependencies]\na = "1"\nb = "1"\nc = "1"\nd = "1"\n\n[workspace.lints.clippy]\nunwrap_used = "warn"';
+  const patch = (hunk) => parsePatch(`diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml\n--- a/src-tauri/Cargo.toml\n+++ b/src-tauri/Cargo.toml\n${hunk}`).get('src-tauri/Cargo.toml');
+  assert.deepEqual([...manifestSections(patch('@@ -8,1 +8,2 @@\n d = "1"\n+e = "1"\n'), { old: text, new: text })], ['[dependencies]']);
+  assert.deepEqual([...manifestSections(patch('@@ -11 +11 @@\n-unwrap_used = "warn"\n+unwrap_used = "deny"\n'), { old: text, new: text })], ['[workspace.lints.clippy]']);
+  assert.equal(manifestSections(patch('@@ -11 +11 @@\n-x = 1\n+x = 2\n')), null);
+});
+
+test('a string literal names a repository path once its leading slashes and parent steps go', () => {
+  assert.equal(repositoryPathOf('../../../../templates/organization/automations/handover.md'), 'templates/organization/automations/handover.md');
+  assert.equal(repositoryPathOf('/../app/styles/tokens.css'), 'app/styles/tokens.css');
+  assert.equal(repositoryPathOf('docs/'), null, 'one segment names too much');
+  assert.equal(repositoryPathOf('a {} b/c'), null);
+  assert.equal(repositoryPathOf('src-tauri/crates/x'), null, 'inside the workspace, folders decide');
+});
+
+test('a changed file selects its crate, the crates that read it, or every crate', () => {
+  assert.deepEqual(cratesOfPath('src-tauri/crates/store/src/lib.rs', GRAPH), { crates: ['store'] });
+  assert.deepEqual(cratesOfPath('src-tauri/src/main.rs', GRAPH), { crates: [APP_PACKAGE] });
+  assert.deepEqual(cratesOfPath('src-tauri/tauri.conf.json', GRAPH), { crates: [APP_PACKAGE] });
+  assert.ok(cratesOfPath('src-tauri/crates/retired/src/lib.rs', GRAPH).every);
+  assert.deepEqual(cratesOfPath('app/styles/tokens.css', GRAPH), { crates: [APP_PACKAGE] });
+  assert.deepEqual(cratesOfPath('tests/differential/corpus/graph/a.md', GRAPH), { crates: ['mcp-server'] });
+  assert.deepEqual(cratesOfPath('pnpm-lock.yaml', GRAPH), { crates: ['store'] });
+  assert.deepEqual(cratesOfPath('src/widgets/map/Map.tsx', GRAPH), { crates: [] });
+  assert.deepEqual(cratesOfPath('etc/passwd', GRAPH), { crates: ['files'] }, 'a fixture literal over-selects, never under-selects');
+  for (const file of ['rust-toolchain.toml', '.cargo/config.toml', 'src-tauri/clippy.toml', '.github/workflows/windows-beta-check.yml', 'scripts/ci/rust-impact.mjs', 'scripts/ci/rust-test-crates.test.mjs']) {
+    assert.ok(cratesOfPath(file, GRAPH).every, `${file} selects every crate`);
+  }
+});
+
+test('a crate that names another member folder depends on it, and dependents follow transitively', () => {
+  assert.deepEqual(GRAPH.packages.find((entry) => entry.name === APP_PACKAGE).deps.sort(), ['files', 'mcp-server', 'store']);
+  assert.deepEqual([...withDependents(['files'], GRAPH)].sort(), ['files', 'mcp-server', APP_PACKAGE, 'store']);
+  assert.deepEqual([...withDependents(['layout'], GRAPH)], ['layout']);
+  assert.deepEqual([...withDependents(['mcp-server'], GRAPH)].sort(), ['mcp-server', APP_PACKAGE]);
+});
+
+test('the plan splits the selection by OS set and starts only the jobs it needs', () => {
+  const layout = planOutputs(planChanges([{ path: 'src-tauri/crates/layout/src/lib.rs', versionOnly: false }], GRAPH), SETS);
+  assert.deepEqual(
+    [layout.crates, layout.portable, layout.platform, layout.windows, layout.lint, layout.goldens, layout.app, layout.full],
+    ['layout', true, false, false, true, false, false, false],
+  );
+  const store = planOutputs(planChanges([{ path: 'src-tauri/crates/store/src/lib.rs', versionOnly: false }], GRAPH), SETS);
+  assert.equal(store.crates, `mcp-server ${APP_PACKAGE} store`.split(' ').sort().join(' '));
+  assert.deepEqual([store.portable, store.platform, store.goldens, store.full], [true, true, true, false]);
+  const script = planOutputs(planChanges([{ path: 'scripts/verify-windows/verify-windows-app-launch.mjs', versionOnly: false }], GRAPH), SETS);
+  assert.deepEqual([script.mode, script.windows, script.platform, script.lint], ['none', true, false, false]);
+  const every = planOutputs(planChanges([{ path: 'rust-toolchain.toml', versionOnly: false }], GRAPH), SETS);
+  assert.deepEqual([every.mode, every.full, every.goldens, every.windows], ['all', true, true, true]);
+  assert.deepEqual(idleJobs(every), ALWAYS_EXEMPT_JOBS);
+  const reused = reusedOutputs(every, 42);
+  assert.deepEqual([reused.mode, reused.run, reused.full, reused.windows], ['reused', '42', false, false]);
+});
+
+test('a .gitattributes pattern selects the crates under or reading its folder', () => {
+  const diff = (line) => parsePatch(`diff --git a/.gitattributes b/.gitattributes\n--- a/.gitattributes\n+++ b/.gitattributes\n@@ -1 +1,2 @@\n x\n+${line}\n`).get('.gitattributes');
+  assert.deepEqual(gitattributesSelection(diff('tests/fixtures/*.json text eol=lf'), GRAPH), { crates: ['layout'] });
+  assert.deepEqual(gitattributesSelection(diff('src-tauri/crates/store/** text eol=lf'), GRAPH), { crates: ['store'] });
+  assert.ok(gitattributesSelection(diff('*.rs text eol=lf'), GRAPH).every);
+});
+
+test('this workspace: literals and member folders the crates read are found', () => {
+  const root = process.cwd();
+  const graph = {
+    packages: [APP_PACKAGE, ...workspaceMembers(readFileSync(path.join(root, 'src-tauri', 'Cargo.toml'), 'utf8'))].map((member) => {
+      const dir = member === APP_PACKAGE ? 'src-tauri' : `src-tauri/${member}`;
+      const name = /^name\s*=\s*"([^"]+)"/m.exec(readFileSync(path.join(root, dir, 'Cargo.toml'), 'utf8'))[1];
+      return { name, dir, deps: [] };
+    }),
+  };
+  const read = withSourceReads(graph, rustTextOf(root));
+  const of = (name) => read.packages.find((entry) => entry.name === name);
+  assert.ok(of('automation-flow').reads.includes('templates/organization'));
+  assert.ok(of(APP_PACKAGE).reads.includes('app/styles/tokens.css'));
+  assert.ok(of(APP_PACKAGE).deps.includes('mcp-server'), 'the app includes the MCP surface registry');
+  assert.ok(of(APP_PACKAGE).deps.includes('organization-documents'), 'the app reads its fixture folder');
+  assert.ok(of('site-data').reads.includes('pnpm-lock.yaml'), 'site-data measures a font from node_modules');
+  assert.deepEqual(new Set(read.packages.map((entry) => entry.name)), new Set(Object.values(rustTestCrates(path.join(root, 'src-tauri'))).flat()));
+});
+
+/** Each job of a workflow file, by its id. */
+function workflowJobs(workflow) {
+  const jobs = new Map();
+  const starts = [...workflow.matchAll(/^ {2}([A-Za-z][\w-]*):\n/gm)];
+  starts.forEach((match, index) => {
+    jobs.set(match[1], workflow.slice(match.index, starts[index + 1]?.index ?? workflow.length));
+  });
+  return jobs;
+}
+
+test('each plan output starts the workflow job named for it, and nothing else starts that job', () => {
+  const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
+  const jobs = [...workflowJobs(workflow).values()];
+  for (const [output, name] of Object.entries(JOB_OF_OUTPUT)) {
+    const job = jobs.find((block) => block.includes(`\n    name: ${name}\n`));
+    assert.ok(job, `no job is named ${name}`);
+    assert.match(job, /\n    needs: plan\n/, `${name} waits for the plan`);
+    assert.match(job.split('\n').find((line) => line.startsWith('    if: ')) ?? '', new RegExp(`^    if: \\$\\{\\{ needs\\.plan\\.outputs\\.${output} == 'true' && `), `${name} runs on its plan output`);
+  }
+  for (const name of ALWAYS_EXEMPT_JOBS) assert.ok(workflow.includes(`\n    name: ${name}\n`), `no job is named ${name}`);
+  const plan = workflowJobs(workflow).get('plan');
+  for (const output of [...Object.keys(JOB_OF_OUTPUT), 'installed', 'app', 'crates', 'run']) {
+    assert.ok(plan.includes(`      ${output}: \${{ steps.impact.outputs.${output} }}`), `the plan job exports ${output}`);
+  }
+});
