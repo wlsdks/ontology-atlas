@@ -96,7 +96,7 @@
     "modelFailed": "Could not delete the model. Try again.",
     "harnessLabel": "Harness history",
     "harnessSwitch": "Check connected repositories in the background",
-    "harnessCaption": "Numbers from Claude Code's sessions and memory for each connected repository: counts, sizes, times, short session ids, and tool and hook names, never what you or the agent wrote. Harness uses them to propose changes and to show under Improve what your kept changes did. They stay in the app's data folder, where anyone who can read your user account's files can read them. Delete removes the history; proposals still come from the session files Claude Code keeps.",
+    "harnessCaption": "Numbers from Claude Code's sessions and memory for each connected repository: counts, sizes, times, short session ids, and tool and hook names, never what you or the agent wrote. Harness uses them to propose changes and to show in the Improve tab what your kept changes did. They stay in the app's data folder, where anyone who can read your user account's files can read them. Delete removes the history; proposals still come from the session files Claude Code keeps.",
     "harnessSize": "{size} for {count, plural, one {# repository} other {# repositories}}",
     "harnessRetention": "Keep numbers for",
     "harnessRetention30": "30 days",
