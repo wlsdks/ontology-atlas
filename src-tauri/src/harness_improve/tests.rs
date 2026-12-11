@@ -317,6 +317,8 @@ fn improve_state_round_trips_with_camel_case_names() {
         read: ReadSummary {
             sessions: 12,
             subagents: 4,
+            waiting_sessions: 3,
+            waiting_subagents: 1,
             from_at_ms: Some(100),
             to_at_ms: Some(900),
             folders: vec!["~/.claude/projects/x".into()],
@@ -358,7 +360,8 @@ fn improve_state_round_trips_with_camel_case_names() {
             "changeBytes": -120,
             "deltaBytes": null,
             "read": {
-                "sessions": 12, "subagents": 4, "fromAtMs": 100, "toAtMs": 900,
+                "sessions": 12, "subagents": 4, "waitingSessions": 3, "waitingSubagents": 1,
+                "fromAtMs": 100, "toAtMs": 900,
                 "folders": ["~/.claude/projects/x"], "notes": 7,
                 "memoryPath": "~/.claude/projects/x/memory", "enabled": true, "retention": "d120", "interval": "h6",
                 "dismissed": [{ "kind": "repeatCommand", "mode": "notNow", "atMs": 600, "bar": 0.06 }]
@@ -638,7 +641,7 @@ mod runtime_criteria {
     use super::super::runtime::env::{
         sha256_hex, Clock, ContractParts, Env, Gauge, Parts, Pressure,
     };
-    use super::super::runtime::schedule::{HOUR_MS, MINUTE_MS};
+    use super::super::runtime::schedule::{HOUR_MS, MINUTE_MS, SESSION_IDLE_MS};
     use super::super::runtime::store::{repo_key, RepoState, Store, FOLDER};
     use super::super::runtime::{actions, progress, view, Runtime};
     use super::scratch;
@@ -1954,6 +1957,50 @@ mod runtime_criteria {
         assert_eq!(count(&my_session), 2, "its first cwd, then the read");
         assert_eq!(count(&their_session), 1, "closed at its first cwd");
         assert!(!opened.iter().any(|path| path.ends_with("agent-2.jsonl")));
+    }
+
+    #[test]
+    fn a_session_still_being_written_waits_and_counts_only_inside_the_repository() {
+        let world = World::new("waiting");
+        let elsewhere = world.base.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).expect("elsewhere");
+        let folder = world.project_folder(&world.repo);
+        world.session(&id(1), T0 - HOUR_MS);
+        world.session(&id(2), T0 - MINUTE_MS);
+        let subagents = folder.join(id(2)).join("subagents");
+        std::fs::create_dir_all(&subagents).expect("subagents");
+        let agent = subagents.join("agent-1.jsonl");
+        std::fs::write(&agent, "{\"type\":\"user\"}\n").expect("agent");
+        set_changed(&agent, T0 - MINUTE_MS);
+        let theirs = world.session_in(&folder, &elsewhere, &id(3), "{}\n", T0 - MINUTE_MS);
+
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        world.clock.set(T0 + 3 * MINUTE_MS);
+        assert!(started(&runtime.look()));
+        let read = world.state().read;
+        assert_eq!(
+            (read.sessions, read.subagents),
+            (1, 0),
+            "only the idle session"
+        );
+        assert_eq!(
+            (read.waiting_sessions, read.waiting_subagents),
+            (1, 1),
+            "the active session and its subagent run wait; the one outside is not counted"
+        );
+        let opened = world.fs.opened();
+        assert_eq!(
+            opened.iter().filter(|path| **path == theirs).count(),
+            1,
+            "closed at its first cwd"
+        );
+
+        world.clock.set(T0 + 3 * MINUTE_MS + SESSION_IDLE_MS);
+        assert_eq!(check_now_ends(&world, &runtime).len(), 1);
+        let read = world.state().read;
+        assert_eq!((read.sessions, read.subagents), (2, 1), "idle now, so read");
+        assert_eq!((read.waiting_sessions, read.waiting_subagents), (0, 0));
     }
 
     /// `repo` as a Git checkout whose `.git/worktrees/<name>/gitdir` names `<worktree>/.git`; the

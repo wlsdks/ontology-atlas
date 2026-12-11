@@ -84,6 +84,8 @@ function stateWith(overrides: Partial<HarnessImproveState> = {}): HarnessImprove
     read: {
       sessions: 42,
       subagents: 17,
+      waitingSessions: 0,
+      waitingSubagents: 0,
       fromAtMs: NOW - 28 * DAY_MS,
       toAtMs: NOW - 3_600_000,
       folders: ["~/.claude/projects/-Users-probe-storefront"],
@@ -246,6 +248,28 @@ test.describe("harness improve", () => {
     const status = page.getByTestId("harness-improve-status");
     await expect(status).toContainText("방금 점검");
     await expect(status).not.toContainText("후");
+  });
+
+  test("sessions still running are named on the status line, which stays one line at 1512", async ({ page }) => {
+    await installHarnessRuntime(page);
+    await openImprove(page, { state: stateWith() });
+    const now = await page.evaluate(() => Date.now());
+    const base = stateWith();
+    await page.evaluate(
+      (next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next),
+      stateWith({
+        status: { kind: "checked", done: 0, total: 0, checkedAtMs: now },
+        read: { ...base.read, sessions: 3, subagents: 87, waitingSessions: 3 },
+      }),
+    );
+    const status = page.getByTestId("harness-improve-status");
+    await expect(status).toHaveText("방금 점검 · 세션 3개 · 하위 에이전트 실행 87개를 읽었어요 · 진행 중인 세션 3개는 30분 쉬면 읽어요");
+    const words = status.locator("[data-state-dot] > span").last();
+    const lines = await words.evaluate((element) => {
+      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+      return Math.round(element.getBoundingClientRect().height / lineHeight);
+    });
+    expect(lines).toBe(1);
   });
 
   test("Keep writes in the app's language, the kept table follows, and Undo puts it back", async ({ page }) => {

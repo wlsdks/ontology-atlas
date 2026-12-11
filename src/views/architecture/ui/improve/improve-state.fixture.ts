@@ -105,6 +105,8 @@ export function improveStateFixture(overrides: Partial<HarnessImproveState> = {}
     read: {
       sessions: 42,
       subagents: 17,
+      waitingSessions: 0,
+      waitingSubagents: 0,
       fromAtMs: FIXTURE_WEEK_MS - 23 * DAY_MS,
       toAtMs: FIXTURE_WEEK_MS + 5 * DAY_MS,
       folders: ['~/.claude/projects/-Users-probe-storefront'],

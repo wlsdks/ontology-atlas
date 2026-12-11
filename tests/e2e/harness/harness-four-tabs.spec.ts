@@ -32,6 +32,8 @@ function improveState(overrides: Partial<HarnessImproveState> = {}): HarnessImpr
     read: {
       sessions: 42,
       subagents: 17,
+      waitingSessions: 0,
+      waitingSubagents: 0,
       fromAtMs: NOW - 28 * 86_400_000,
       toAtMs: NOW - 3_600_000,
       folders: ["~/.claude/projects/-Users-probe-storefront"],

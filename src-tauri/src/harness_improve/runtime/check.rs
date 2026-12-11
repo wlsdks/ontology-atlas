@@ -12,7 +12,7 @@ use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
 use super::env::{random_bytes, sha256_hex, Env};
 use super::roots::repo_roots;
 use super::schedule::{running_holds, Trigger, PROBE_MS, SESSION_IDLE_MS};
-use super::store::{RepoState, Store, DAY_MS};
+use super::store::{RepoState, Store, Waiting, DAY_MS};
 use super::{set_progress, Runtime};
 use std::collections::HashSet;
 use std::io::{self, Read};
@@ -468,6 +468,7 @@ struct CheckRead {
     edited: Vec<String>,
     load: SessionStartLoad,
     files_read: u32,
+    waiting: Waiting,
 }
 
 /// Runs one check of the repository `key`. Reads only after its notice rendered, and only while
@@ -553,6 +554,18 @@ fn read(
         .collect();
     to_read.sort_by_key(|entry| std::cmp::Reverse(entry.1.file.changed_at_ms));
     to_read.retain(|(_, found)| boundary.belongs(found));
+    let mut waiting = Waiting::default();
+    for (_, found) in &present {
+        let going = found.file.changed_at_ms.saturating_add(SESSION_IDLE_MS) > now;
+        if going && boundary.belongs(found) {
+            let count = if found.file.subagent {
+                &mut waiting.subagents
+            } else {
+                &mut waiting.sessions
+            };
+            *count = count.saturating_add(1);
+        }
+    }
 
     let total = u32::try_from(to_read.len()).unwrap_or(u32::MAX);
     set_progress(key, Status::Checking, 0, total);
@@ -663,6 +676,7 @@ fn read(
         edited: edited_keeps(&*env.fs, &ledger),
         load,
         files_read: total,
+        waiting,
     })
 }
 
@@ -753,6 +767,7 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
     state.edited = read.edited;
     state.folders = read.folders;
     state.partial = read.partial;
+    state.waiting = read.waiting;
     state.checked_at_ms = Some(now);
     let saved = store
         .save_ledger(key, &ledger)

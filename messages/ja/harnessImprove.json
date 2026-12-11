@@ -13,7 +13,9 @@
   },
   "empty": {
     "title": "このリポジトリにはまだClaude Codeの記録がありません",
-    "body": "Atlasは{paths}を確認しましたが、メモリメモも直近30日のセッションもありません。ここで作業すると、Claude Codeが両方をそこに書き込みます。"
+    "body": "Atlasは{paths}を確認しましたが、メモリメモも直近30日のセッションもありません。ここで作業すると、Claude Codeが両方をそこに書き込みます。",
+    "waitingTitle": "Claude Codeはこのリポジトリでまだ作業中です",
+    "waitingBody": "Atlasは{paths}で実行中のセッションだけを見つけました。セッションが30分止まったあとの最初の点検で読みます。"
   },
   "partial": {
     "notFound": "ファイル{count}件は読む前になくなっていたため、読みませんでした。",
@@ -56,6 +58,9 @@
     "checkedJustNow": "たった今点検",
     "read": "{count}セッションを読みました",
     "readWithSubagents": "{sessions}セッション · サブエージェント実行{subagents}件を読みました",
+    "waitingSessions": "実行中の{count}セッションは30分止まると読みます",
+    "waitingSubagents": "実行中のサブエージェント実行{count}件は30分止まると読みます",
+    "waitingBoth": "実行中の{sessions}セッション · サブエージェント実行{subagents}件は30分止まると読みます",
     "next": "次の点検は約{hours}時間後に始められます。"
   },
   "before": {
