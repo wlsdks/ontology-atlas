@@ -196,9 +196,11 @@ function ImproveBody({
 
   const needsFolder = state.memoryFolders.length > 1 && !state.memoryFolders.some((folder) => folder.chosen);
   const empty = state.read.sessions + state.read.subagents === 0 && state.read.notes === 0 && state.proposals.length === 0;
+  /* Nothing read yet only because every session found is still being written. */
+  const onlyRunning = empty && state.read.waitingSessions + state.read.waitingSubagents > 0;
   const looked = [...state.read.folders, ...(state.read.memoryPath ? [state.read.memoryPath] : [])];
   const nothing = !empty && !needsFolder && waiting.length === 0;
-  const title = empty ? t('empty.title') : waiting.length > 0 ? t('stage.proposals', { count: waiting.length }) : t('stage.nothing');
+  const title = onlyRunning ? t('empty.waitingTitle') : empty ? t('empty.title') : waiting.length > 0 ? t('stage.proposals', { count: waiting.length }) : t('stage.nothing');
 
   return (
     <>
@@ -220,7 +222,9 @@ function ImproveBody({
 
         {empty ? (
           <p className={PROSE} data-testid="harness-improve-empty">
-            {t('empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
+            {t(onlyRunning ? 'empty.waitingBody' : 'empty.body', {
+              paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked),
+            })}
           </p>
         ) : needsFolder ? (
           <ImproveMemoryFolders folders={state.memoryFolders} busy={busy} onChoose={chooseFolder} />

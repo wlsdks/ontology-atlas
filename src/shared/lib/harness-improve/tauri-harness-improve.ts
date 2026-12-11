@@ -171,6 +171,10 @@ export interface HarnessImproveDismissed {
 export interface HarnessImproveReadSummary {
   sessions: number;
   subagents: number;
+  /** Main sessions the last check left unread because they were still being written. */
+  waitingSessions: number;
+  /** Subagent runs the last check left unread because they were still being written. */
+  waitingSubagents: number;
   fromAtMs: number | null;
   toAtMs: number | null;
   folders: string[];

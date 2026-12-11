@@ -13,7 +13,9 @@
   },
   "empty": {
     "title": "Nothing from Claude Code for this repository yet",
-    "body": "Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here."
+    "body": "Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here.",
+    "waitingTitle": "Claude Code is still working in this repository",
+    "waitingBody": "Atlas found only sessions still running in {paths}. It reads each one at the first check after it has been idle for 30 minutes."
   },
   "partial": {
     "notFound": "{count, plural, one {# file was gone before it was read.} other {# files were gone before they were read.}}",
@@ -56,6 +58,9 @@
     "checkedJustNow": "Checked just now",
     "read": "read {count, plural, one {# session} other {# sessions}}",
     "readWithSubagents": "read {sessions, plural, one {# session} other {# sessions}} · {subagents, plural, one {# subagent run} other {# subagent runs}}",
+    "waitingSessions": "{count, plural, one {# session still running is} other {# sessions still running are}} read after 30 idle minutes",
+    "waitingSubagents": "{count, plural, one {# subagent run still running is} other {# subagent runs still running are}} read after 30 idle minutes",
+    "waitingBoth": "{sessions, plural, one {# session} other {# sessions}} and {subagents, plural, one {# subagent run} other {# subagent runs}} still running are read after 30 idle minutes",
     "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}."
   },
   "before": {

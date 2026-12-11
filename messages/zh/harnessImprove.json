@@ -13,7 +13,9 @@
   },
   "empty": {
     "title": "此仓库还没有来自 Claude Code 的内容",
-    "body": "Atlas 查看了 {paths}，没有找到记忆笔记，也没有过去 30 天的会话。你在这里工作时，Claude Code 会把两者写到那里。"
+    "body": "Atlas 查看了 {paths}，没有找到记忆笔记，也没有过去 30 天的会话。你在这里工作时，Claude Code 会把两者写到那里。",
+    "waitingTitle": "Claude Code 仍在此仓库中工作",
+    "waitingBody": "Atlas 在 {paths} 中只找到了进行中的会话。会话空闲 30 分钟后，之后的第一次检查会读取它。"
   },
   "partial": {
     "notFound": "有 {count} 个文件在读取前已不存在，未读取。",
@@ -56,6 +58,9 @@
     "checkedJustNow": "刚刚检查",
     "read": "读取了 {count} 个会话",
     "readWithSubagents": "读取了 {sessions} 个会话 · {subagents} 次子智能体运行",
+    "waitingSessions": "{count} 个进行中的会话空闲 30 分钟后读取",
+    "waitingSubagents": "{count} 次进行中的子智能体运行空闲 30 分钟后读取",
+    "waitingBoth": "{sessions} 个进行中的会话 · {subagents} 次子智能体运行空闲 30 分钟后读取",
     "next": "下一次检查约 {hours} 小时后可以开始。"
   },
   "before": {

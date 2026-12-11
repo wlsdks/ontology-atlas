@@ -378,6 +378,11 @@ pub struct Dismissed {
 pub struct ReadSummary {
     pub sessions: u32,
     pub subagents: u32,
+    /// This repository's main sessions the last check left unread because they were written
+    /// within `SESSION_IDLE_MS` of it: still going.
+    pub waiting_sessions: u32,
+    /// The same for subagent runs.
+    pub waiting_subagents: u32,
     pub from_at_ms: Option<u64>,
     pub to_at_ms: Option<u64>,
     /// Folders the sessions came from, as the person's own paths with `~` for the home folder.

@@ -13,7 +13,9 @@
   },
   "empty": {
     "title": "이 저장소에 Claude Code가 남긴 것이 아직 없어요",
-    "body": "Atlas가 {paths}를 확인했지만 메모리 메모도, 최근 30일 세션도 없어요. 여기서 작업하면 Claude Code가 둘 다 그곳에 써요."
+    "body": "Atlas가 {paths}를 확인했지만 메모리 메모도, 최근 30일 세션도 없어요. 여기서 작업하면 Claude Code가 둘 다 그곳에 써요.",
+    "waitingTitle": "Claude Code가 이 저장소에서 아직 작업 중이에요",
+    "waitingBody": "Atlas가 {paths}에서 진행 중인 세션만 찾았어요. 세션이 30분 쉬고 나면 다음 점검에서 읽어요."
   },
   "partial": {
     "notFound": "파일 {count}개는 읽기 전에 사라져서 읽지 않았어요.",
@@ -56,6 +58,9 @@
     "checkedJustNow": "방금 점검",
     "read": "세션 {count}개를 읽었어요",
     "readWithSubagents": "세션 {sessions}개 · 하위 에이전트 실행 {subagents}개를 읽었어요",
+    "waitingSessions": "진행 중인 세션 {count}개는 30분 쉬면 읽어요",
+    "waitingSubagents": "진행 중인 하위 에이전트 실행 {count}개는 30분 쉬면 읽어요",
+    "waitingBoth": "진행 중인 세션 {sessions}개 · 하위 에이전트 실행 {subagents}개는 30분 쉬면 읽어요",
     "next": "다음 점검은 약 {hours}시간 뒤에 시작될 수 있어요."
   },
   "before": {

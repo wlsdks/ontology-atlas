@@ -183,9 +183,12 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             .find(|folder| folder.chosen)
             .cloned()
     });
+    let waiting = repo.as_ref().map(|state| state.waiting).unwrap_or_default();
     let read = ReadSummary {
         sessions: u32::try_from(sessions.len()).unwrap_or(u32::MAX),
         subagents: u32::try_from(subagents).unwrap_or(u32::MAX),
+        waiting_sessions: waiting.sessions,
+        waiting_subagents: waiting.subagents,
         from_at_ms: ledger.sessions.iter().map(|row| row.started_at_ms).min(),
         to_at_ms: ledger.sessions.iter().map(|row| row.started_at_ms).max(),
         folders: repo

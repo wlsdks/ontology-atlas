@@ -28,6 +28,18 @@ const STATUS_TONE: Readonly<Record<HarnessImproveState['status']['kind'], StateT
 };
 
 /**
+ * The files of this repository the last check left for later because they were still being
+ * written, or nothing when there were none.
+ */
+function waitingText(read: HarnessImproveState['read'], t: ImproveT): string | null {
+  const { waitingSessions: sessions, waitingSubagents: subagents } = read;
+  if (sessions > 0 && subagents > 0) return t('status.waitingBoth', { sessions, subagents });
+  if (sessions > 0) return t('status.waitingSessions', { count: sessions });
+  if (subagents > 0) return t('status.waitingSubagents', { count: subagents });
+  return null;
+}
+
+/**
  * The status line's words. A finished check names when it ended against a clock that ticks once a
  * minute; `checkedAgoMs` reads anything under a minute, or past that clock, as just now.
  */
@@ -39,13 +51,16 @@ function statusText(state: HarnessImproveState, t: ImproveT, format: ReturnType<
       if (checkedAtMs === null) return t('status.never');
       const ago = checkedAgoMs(checkedAtMs, now.getTime());
       const checked = ago === null ? t('status.checkedJustNow') : t('status.checked', { time: format.relativeTime(new Date(checkedAtMs), now) });
-      const after =
-        kind === 'nothing'
-          ? t('status.next', { hours: nextCheckHours(checkedAtMs, now.getTime(), intervalHours(state.read.interval)) })
-          : state.read.subagents > 0
-            ? t('status.readWithSubagents', { sessions: state.read.sessions, subagents: state.read.subagents })
-            : t('status.read', { count: state.read.sessions });
-      return `${checked} · ${after}`;
+      const waiting = waitingText(state.read, t);
+      if (kind === 'nothing') {
+        const next = t('status.next', { hours: nextCheckHours(checkedAtMs, now.getTime(), intervalHours(state.read.interval)) });
+        return [checked, waiting, next].filter(Boolean).join(' · ');
+      }
+      const read =
+        state.read.subagents > 0
+          ? t('status.readWithSubagents', { sessions: state.read.sessions, subagents: state.read.subagents })
+          : t('status.read', { count: state.read.sessions });
+      return [checked, read, waiting].filter(Boolean).join(' · ');
     }
     case 'checking':
     case 'paused':

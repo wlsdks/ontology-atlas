@@ -308,6 +308,20 @@ describe('states', () => {
     expect(screen.queryByTestId('harness-improve-since')).toBeNull();
   });
 
+  it('says the sessions are still running when those are all it found', () => {
+    mount(
+      improveStateFixture({
+        proposals: [],
+        read: { ...improveStateFixture().read, sessions: 0, subagents: 0, notes: 0, waitingSessions: 3 },
+      }),
+    );
+    expect(screen.getByTestId('harness-improve-title')).toHaveTextContent('Claude Code is still working in this repository');
+    expect(screen.getByTestId('harness-improve-empty')).toHaveTextContent(
+      'Atlas found only sessions still running in ~/.claude/projects/-Users-probe-storefront and',
+    );
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('3 sessions still running are read after 30 idle minutes');
+  });
+
   it('names each reason files were not read, with how many', () => {
     mount(improveStateFixture({ partial: ['denied', 'denied', 'unreadable'] }));
     const partial = screen.getByTestId('harness-improve-partial');
@@ -473,6 +487,34 @@ describe('the status time', () => {
     const fixture = improveStateFixture();
     mount({ ...fixture, read: { ...fixture.read, subagents: 0 } }, { now: checkedAtMs - 20_000 });
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(/· read 42 sessions$/);
+  });
+
+  it('adds the sessions still being written, apart from what it read', () => {
+    const fixture = improveStateFixture();
+    mount(
+      { ...fixture, read: { ...fixture.read, sessions: 3, subagents: 87, waitingSessions: 3 } },
+      { now: checkedAtMs - 20_000, locale: 'ko' },
+    );
+    expect(screen.getByTestId('harness-improve-status').textContent).toBe(
+      '방금 점검 · 세션 3개 · 하위 에이전트 실행 87개를 읽었어요 · 진행 중인 세션 3개는 30분 쉬면 읽어요',
+    );
+  });
+
+  it('names running subagent runs alone, and both together', () => {
+    const fixture = improveStateFixture();
+    const { rerender } = mount({ ...fixture, read: { ...fixture.read, waitingSubagents: 1 } }, { now: checkedAtMs - 20_000 });
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(
+      /· 17 subagent runs · 1 subagent run still running is read after 30 idle minutes$/,
+    );
+    rerender({ ...fixture, read: { ...fixture.read, waitingSessions: 2, waitingSubagents: 4 } });
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(
+      /· 2 sessions and 4 subagent runs still running are read after 30 idle minutes$/,
+    );
+  });
+
+  it('says nothing of running sessions when there are none', () => {
+    mount(improveStateFixture(), { now: checkedAtMs - 20_000 });
+    expect(screen.getByTestId('harness-improve-status')).not.toHaveTextContent('still running');
   });
 
   it('names minutes ago once a minute has passed', () => {

@@ -83,6 +83,19 @@ pub(crate) struct RepoState {
     /// Kinds held in the chosen memory folder: their note exists or the index is at its limit.
     #[serde(default)]
     pub(crate) held: Vec<Kind>,
+    /// This repository's main sessions and subagent runs the last check left unread because
+    /// they were still being written.
+    #[serde(default)]
+    pub(crate) waiting: Waiting,
+}
+
+/// Session files of a repository a check found still being written, main sessions and subagent
+/// runs apart.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Waiting {
+    pub(crate) sessions: u32,
+    pub(crate) subagents: u32,
 }
 
 impl RepoState {
@@ -104,6 +117,7 @@ impl RepoState {
             cleanup_days: None,
             folder_indexes: Vec::new(),
             held: Vec::new(),
+            waiting: Waiting::default(),
         }
     }
 }
