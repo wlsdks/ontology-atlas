@@ -16,7 +16,10 @@
     "body": "Atlas 查看了 {paths}，没有找到记忆笔记，也没有过去 30 天的会话。你在这里工作时，Claude Code 会把两者写到那里。"
   },
   "partial": {
-    "body": "有 {count} 个文件未能读取：{reason}。其中的内容不在列表中。"
+    "notFound": "有 {count} 个文件在读取前已不存在，未读取。",
+    "denied": "有 {count} 个文件没有打开权限，未能读取。",
+    "notRegular": "有 {count} 个文件不是普通文件，未读取。",
+    "unreadable": "有 {count} 个文件无法读取。"
   },
   "error": {
     "git": "无法读取本仓库的 Git 历史，因此没有判断任何路径：{reason}",
@@ -52,6 +55,7 @@
     "off": "后台检查已关闭。",
     "checkedJustNow": "刚刚检查",
     "read": "读取了 {count} 个会话",
+    "readWithSubagents": "读取了 {sessions} 个会话 · {subagents} 次子智能体运行",
     "next": "下一次检查约 {hours} 小时后可以开始。"
   },
   "before": {

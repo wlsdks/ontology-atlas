@@ -190,6 +190,14 @@ describe('Since you started', () => {
     expect(screen.getByTestId('harness-improve-kept-empty')).toHaveTextContent('Nothing kept yet.');
   });
 
+  it('shows a change with no figure yet as watching, never as dashes', () => {
+    mount(improveStateFixture({ kept: [keptFixture({ before: null, watching: 0 })] }));
+    const row = screen.getByTestId('harness-improve-kept-row');
+    expect(within(row).queryByTestId('harness-improve-before-after')).toBeNull();
+    expect(within(row).getByTestId('harness-improve-watching')).toHaveTextContent('Watching · 0 of 15 sessions');
+    expect(row).not.toHaveTextContent('—');
+  });
+
   it('shows Watching with pips until judged, then the verdict with its band, and the honesty line under both', () => {
     mount(
       improveStateFixture({
@@ -303,8 +311,13 @@ describe('states', () => {
   it('names each reason files were not read, with how many', () => {
     mount(improveStateFixture({ partial: ['denied', 'denied', 'unreadable'] }));
     const partial = screen.getByTestId('harness-improve-partial');
-    expect(partial).toHaveTextContent('2 files were not read: no permission.');
-    expect(partial).toHaveTextContent('1 file was not read: could not be read.');
+    expect(partial).toHaveTextContent('2 files were not read: no permission to open them.');
+    expect(partial).toHaveTextContent('1 file could not be read.');
+  });
+
+  it('says in Korean why a file was skipped, as one sentence', () => {
+    mount(improveStateFixture({ partial: ['notRegular'] }), { locale: 'ko' });
+    expect(screen.getByTestId('harness-improve-partial')).toHaveTextContent('파일 1개는 일반 파일이 아니라 읽지 않았어요.');
   });
 
   it('asks which memory folder to check before proposing from any', () => {
@@ -445,15 +458,21 @@ describe('the status time', () => {
 
   it('reads a check that ended after the component clock last ticked as just now, never as a future time', () => {
     mount(improveStateFixture(), { now: checkedAtMs - 20_000 });
-    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Checked just now · read 42 sessions');
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Checked just now · read 42 sessions · 17 subagent runs');
     expect(screen.getByTestId('harness-improve-status')).not.toHaveTextContent(/in \d+ seconds/);
   });
 
   it('reads the same in Korean: just now, with no time ahead of now', () => {
     mount(improveStateFixture(), { now: checkedAtMs - 20_000, locale: 'ko' });
     const status = screen.getByTestId('harness-improve-status');
-    expect(status).toHaveTextContent('방금 점검 · 세션 42개를 읽었어요');
+    expect(status).toHaveTextContent('방금 점검 · 세션 42개 · 하위 에이전트 실행 17개를 읽었어요');
     expect(status).not.toHaveTextContent('후');
+  });
+
+  it('counts sessions alone when no subagent ran', () => {
+    const fixture = improveStateFixture();
+    mount({ ...fixture, read: { ...fixture.read, subagents: 0 } }, { now: checkedAtMs - 20_000 });
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(/· read 42 sessions$/);
   });
 
   it('names minutes ago once a minute has passed', () => {

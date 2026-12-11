@@ -16,7 +16,10 @@
     "body": "Atlas가 {paths}를 확인했지만 메모리 메모도, 최근 30일 세션도 없어요. 여기서 작업하면 Claude Code가 둘 다 그곳에 써요."
   },
   "partial": {
-    "body": "파일 {count}개를 읽지 못했어요: {reason}. 그 안의 내용은 목록에 없어요."
+    "notFound": "파일 {count}개는 읽기 전에 사라져서 읽지 않았어요.",
+    "denied": "파일 {count}개는 열 권한이 없어서 읽지 못했어요.",
+    "notRegular": "파일 {count}개는 일반 파일이 아니라 읽지 않았어요.",
+    "unreadable": "파일 {count}개를 읽지 못했어요."
   },
   "error": {
     "git": "이 저장소의 Git 기록을 읽지 못해서 어떤 경로도 판단하지 않았어요: {reason}",
@@ -52,6 +55,7 @@
     "off": "백그라운드 점검이 꺼져 있어요.",
     "checkedJustNow": "방금 점검",
     "read": "세션 {count}개를 읽었어요",
+    "readWithSubagents": "세션 {sessions}개 · 하위 에이전트 실행 {subagents}개를 읽었어요",
     "next": "다음 점검은 약 {hours}시간 뒤에 시작될 수 있어요."
   },
   "before": {

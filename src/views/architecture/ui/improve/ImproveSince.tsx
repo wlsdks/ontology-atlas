@@ -219,15 +219,19 @@ function KeptList({
         <ul className="flex flex-col">
           {state.kept.map((row) => {
             const failed = undoResult?.keepId === row.keepId ? undoResult : null;
-            const after = row.after === null || row.verdict === null ? DASH : formatFigure(row.kind, row.after, locale);
+            const after = row.after === null || row.verdict === null ? null : formatFigure(row.kind, row.after, locale);
+            /* A change with no figure yet has nothing to compare; its watching state below says where it stands. */
+            const figures = row.before !== null || after !== null;
             return (
               <li key={row.keepId} data-testid="harness-improve-kept-row" data-kind={row.kind}
                 className="flex flex-col gap-1 border-b border-[color:var(--color-divider)] py-2.5 last:border-b-0">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-body text-[color:var(--color-text-primary)]">{kindTitle(t, row.kind)}</span>
-                  <span className="flex-none text-label tabular-nums text-[color:var(--color-text-secondary)]" data-testid="harness-improve-before-after">
-                    {t('since.beforeAfter', { before: row.before === null ? DASH : formatFigure(row.kind, row.before, locale), after })}
-                  </span>
+                  {figures ? (
+                    <span className="flex-none text-label tabular-nums text-[color:var(--color-text-secondary)]" data-testid="harness-improve-before-after">
+                      {t('since.beforeAfter', { before: row.before === null ? DASH : formatFigure(row.kind, row.before, locale), after: after ?? DASH })}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="text-label">
                   <KeptStatus row={row} t={t} />
