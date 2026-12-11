@@ -352,7 +352,7 @@ test.describe("harness improve", () => {
     await mountHarnessVault(page);
     await page.goto("/ko/architecture/?view=improve");
     await expect(page.getByTestId("harness-connect-found")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("tab")).toHaveCount(2);
+    await expect(page.getByRole("tab")).toHaveCount(1);
     await expect(page.locator("#harness-tab-improve")).toHaveCount(0);
     expect(await improveCalls(page, "state")).toEqual([]);
   });
