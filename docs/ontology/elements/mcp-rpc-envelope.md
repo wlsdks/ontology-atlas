@@ -8,8 +8,6 @@ display_ko: MCP 응답 봉투
 domain: domains/agent-access
 path: src-tauri/crates/mcp-server/src/answer.rs
 created_by: "agent:claude-code"
-dependencies: [capabilities/mcp-tool-server]
-relation_notes: { capabilities/mcp-tool-server: "The JavaScript envelope imported the tool table from server/registry.mjs to shape a result; the Rust answer.rs and error.rs read no tool table. The Rust server has no such import, so this edge has no witness there yet and is kept until a person decides whether it still holds." }
 ---
 
 Turns a handler's return value into the shape an agent reads, and a thrown error into a typed code with a readable message and the nearest-value hint the agent can recover from.

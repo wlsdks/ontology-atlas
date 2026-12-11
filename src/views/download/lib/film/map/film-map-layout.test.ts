@@ -3,8 +3,10 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { deriveOntologyFromVault, dogfoodManifest, DOGFOOD_AGENT_SLUG_PREFIX } from '@/entities/docs-vault';
+import { DOGFOOD_AGENT_SLUG_PREFIX, type VaultOntologyDerivation } from '@/entities/docs-vault';
 import { derivationToInsight } from '@/features/vault-ontology/model/use-ontology-insight';
+
+import frozenVault from '../../../../../../tests/fixtures/map-vault/dogfood-graph.json';
 
 import { crossings, distanceToRect, grow, inside, overlaps, resample, circleIntoRect, type Pt, type Rect } from '../film-geometry';
 import type { FilmLabel } from './film-map-labels';
@@ -15,9 +17,12 @@ import { MAX_LEAVING_LINES, domainFlows, pickFilmConcept, readFilmVault, reachOf
 import { buildStageGraph } from '../../stage-graph';
 
 /**
- * The film's map on the bundled vault at the five stage sizes the spec names: the geometry checks
- * a rendered frame cannot answer cheaply. Text widths come from an estimate calibrated on the
+ * The film's map on the repository's own vault at the five stage sizes the spec names: the geometry
+ * checks a rendered frame cannot answer cheaply. Text widths come from an estimate calibrated on the
  * page's font (a CJK glyph 0.95 em, a Latin one half an em, slightly wider than measured).
+ *
+ * The vault is a fixture frozen from `deriveOntologyFromVault`'s reading of `docs/ontology/`, so these
+ * verdicts move with the film's code only, never with an edit to the vault the page bundles.
  */
 
 const css = readFileSync(path.join(process.cwd(), 'app/styles/map-graph-tokens.css'), 'utf8');
@@ -143,11 +148,25 @@ const STAGES: { w: number; h: number; title: Rect; caption: Record<string, Rect>
   },
 ];
 
+const derivation: VaultOntologyDerivation = {
+  nodes: frozenVault.nodes.map((n) => ({ ...n, source: 'frontmatter' })),
+  edges: frozenVault.edges.map((e) => ({
+    ...e,
+    id: `${e.from}--${e.type}-->|${e.to}`,
+    type: e.type as VaultOntologyDerivation['edges'][number]['type'],
+    source: 'frontmatter',
+    sourceSlug: '',
+  })),
+  sourceConceptCount: frozenVault.nodes.length,
+  sourceKindCounts: {},
+  warnings: [],
+};
+
 const vaults = new Map<string, FilmVault>();
 function vaultFor(locale: string): FilmVault {
   let vault = vaults.get(locale);
   if (!vault) {
-    const insight = derivationToInsight(deriveOntologyFromVault(dogfoodManifest), locale, { agentSlugPrefix: DOGFOOD_AGENT_SLUG_PREFIX });
+    const insight = derivationToInsight(derivation, locale, { agentSlugPrefix: DOGFOOD_AGENT_SLUG_PREFIX });
     vault = readFilmVault(buildStageGraph(insight.nodes, insight.edges));
     vaults.set(locale, vault);
   }
@@ -277,7 +296,7 @@ function geometryFaults(map: FilmMapLayout, frame: Frame, label: string): string
   return [...new Set(faults)];
 }
 
-describe('the film map on the bundled vault', () => {
+describe('the film map on the frozen copy of the repository\'s own vault', () => {
   const vault = vaultFor('en');
   const pick = pickFilmConcept(vault)!;
 
