@@ -707,9 +707,9 @@ ACP turn observers capture start/completion identity before a later selection
 can change the context. The framework-free `src/entities/analysis-record/model/analysis-record.mts` codec
 owns diagnostic Markdown for the app, and the server's Rust reader reads the same format
 (`src-tauri/crates/analysis-archive-format` holds what both agree on);
-`features/acp-session` captures actual full-body
-results and architecture measurements; `widgets/analysis-workbench` renders
-meaning, immutable history, and the still-mounted conversation. The native
+`features/acp-session` captures the map conversation's actual full-body
+results; `widgets/analysis-workbench` renders the map dock's conversation only,
+with the save state of a recorded turn. The native
 `analysis_archive` module exclusively appends inside the captured vault's
 `.ontology-atlas/analyses/`. MCP reads the same format without compiling it
 into ontology nodes. A dated architecture observation is reconstructed

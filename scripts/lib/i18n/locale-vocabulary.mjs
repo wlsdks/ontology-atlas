@@ -139,7 +139,6 @@ export const VOCABULARY = {
         'acpChat.checkAnswerFull': "the agent's report quoted verbatim",
         'acpChat.permission.taskReview.detailsPointer': 'the request exactly as sent',
         'acpChat.permission.taskReview.reason.source_basis_unavailable': "the task's starting code basis, not a Library file",
-        'analysisWorkbench.definitionMissing': "a concept document's own text",
         'gatewayNav.bodyLanguageNote': 'the English original of a translated page',
         'gatewayNav.emptyBody': 'the original document in the repository',
         'topology.createNode.primaryLocaleRequired': 'the untranslated title',

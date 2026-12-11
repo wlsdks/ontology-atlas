@@ -31,8 +31,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   conversationLabel?: string | null;
   contextKind?: string | null;
   open: boolean;
-  /** Still passed by the map dock; with one section a new request has nothing to switch to. */
-  requestNonce?: number;
   conversation?: ReactNode;
   capture?: { state: AnalysisSaveState | null; setState: (state: AnalysisSaveState) => void };
   onClose: () => void;

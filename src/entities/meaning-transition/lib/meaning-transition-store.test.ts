@@ -3,7 +3,7 @@ import { prepareMeaningTransition, serializeMeaningTransition, type MeaningTrans
 import { meaningTransitionV2DecisionArtifact, prepareMeaningTransitionV2, serializeMeaningTransitionV2, type MeaningTransitionV2Input } from '@/shared/lib/meaning-transition/meaning-transition-v2';
 
 const native = vi.hoisted(() => ({
-  append: vi.fn(), observe: vi.fn(), readArtifact: vi.fn(), readRecord: vi.fn(), list: vi.fn(),
+  append: vi.fn(), observe: vi.fn(), readArtifact: vi.fn(), readRecord: vi.fn(),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({ getTauriVaultRootPath: (value: { root?: string }) => value.root ?? '/vault' }));
 vi.mock('@/shared/lib/meaning-transition/tauri-meaning-transition-archive', () => ({
@@ -12,10 +12,9 @@ vi.mock('@/shared/lib/meaning-transition/tauri-meaning-transition-archive', () =
   appendTauriMeaningTransitionBundle: native.append,
   readTauriMeaningTransitionArtifact: native.readArtifact,
   readTauriMeaningTransitionRecord: native.readRecord,
-  listTauriMeaningTransitionHistory: native.list,
 }));
 
-import { appendMeaningTransition, appendMeaningTransitionV2, meaningTransitionArtifactRef, readMeaningTransitionHistory } from './meaning-transition-store';
+import { appendMeaningTransition, appendMeaningTransitionV2, meaningTransitionArtifactRef } from './meaning-transition-store';
 
 const A = `sha256:${'a'.repeat(64)}` as const;
 const identity = { vaultId: '/vault', sessionGeneration: 1, userEventId: 'event', requestId: 1, toolCallId: 'tool' };
@@ -95,20 +94,6 @@ describe('meaning transition archive store', () => {
     await expect(appendMeaningTransition({ capturedHandle: handle, preparation, artifacts: [artifact], writable: true, isCurrent: () => false })).rejects.toThrow(/context changed/);
   });
 
-  it('reports malformed members and record integrity failures without hiding valid history', async () => {
-    const { preparation } = await fixture();
-    native.list.mockResolvedValue({ entries: [
-      { fileName: 'bad.md', kind: 'malformed', problem: 'invalid generated name' },
-      { fileName: '2026-09-14T08-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md', kind: 'record', problem: null },
-    ], totalMembers: 2, nextOffset: null });
-    native.readRecord.mockResolvedValue('tampered');
-    const page = await readMeaningTransitionHistory({ capturedHandle: handle, isCurrent: () => true });
-    expect(page).toMatchObject({ records: [], totalMembers: 2, scanned: 2, problems: [
-      { fileName: 'bad.md', reason: 'invalid generated name' }, expect.objectContaining({ fileName: expect.stringContaining('95f4ba81') }),
-    ] });
-    expect(preparation.status).toBe('candidate');
-  });
-
   it('captures mutable entry inputs before the first asynchronous validation', async () => {
     const { preparation, artifact } = await fixture();
     native.observe.mockImplementation(async (rootPath) => ({ canonicalPath: rootPath, device: 1, inode: 2 }));
@@ -123,20 +108,6 @@ describe('meaning transition archive store', () => {
     await pending;
     expect(native.observe).toHaveBeenCalledWith('/vault');
     expect(native.append).toHaveBeenCalledWith(expect.objectContaining({ rootPath: '/vault', artifacts: [artifact] }));
-  });
-
-  it('rejects generated filename mismatch and propagates context invalidation', async () => {
-    const { preparation, artifact } = await fixture();
-    const markdown = serializeMeaningTransition(preparation.record);
-    const originalName = '2026-09-14T08-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md';
-    native.list.mockResolvedValue({ entries: [{ fileName: originalName.replace('08-00', '09-00'), kind: 'record', problem: null }], totalMembers: 1, nextOffset: null });
-    native.readRecord.mockResolvedValue(markdown); native.readArtifact.mockResolvedValue(artifact.content);
-    await expect(readMeaningTransitionHistory({ capturedHandle: handle, isCurrent: () => true })).resolves.toMatchObject({ records: [], problems: [expect.objectContaining({ reason: expect.stringMatching(/identity/) })] });
-
-    let current = true;
-    native.list.mockResolvedValue({ entries: [{ fileName: originalName, kind: 'record', problem: null }], totalMembers: 1, nextOffset: null });
-    native.readRecord.mockImplementation(async () => { current = false; return markdown; });
-    await expect(readMeaningTransitionHistory({ capturedHandle: handle, isCurrent: () => current })).rejects.toThrow(/context changed/);
   });
 
   it('does not publish when context changes after early root observation during validation', async () => {
@@ -173,8 +144,6 @@ describe('meaning transition v2 linked archive', () => {
     expect(archived).toMatchObject({ status: 'archived' });
     expect(terminal.meaningDecision.action).toBe('accept_meaning');
     expect(terminal.rowEvidence[0].execution).toBe('not_run');
-    native.list.mockResolvedValue({ entries: [{ fileName: archived.fileName, kind: 'record', problem: null }], totalMembers: 1, nextOffset: null });
-    await expect(readMeaningTransitionHistory({ capturedHandle: handle, isCurrent: () => true })).resolves.toMatchObject({ records: [expect.objectContaining({ schema: 'atlas-meaning-transition/v2', eventId: terminal.eventId })], problems: [] });
   });
 
   it('rejects a missing or changed previous decision instead of publishing a terminal snapshot', async () => {

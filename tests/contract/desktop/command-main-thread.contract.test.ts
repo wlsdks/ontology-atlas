@@ -102,7 +102,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'analysis_archive.rs', fn: 'read_analysis_record_text', because: 'reads a vault file' },
   { file: 'meaning_transition_archive/read.rs', fn: 'read_meaning_transition_record_text', because: 'reads a vault file' },
   { file: 'meaning_transition_archive/read.rs', fn: 'read_meaning_transition_artifact_text', because: 'reads and digests a vault file' },
-  { file: 'meaning_transition_archive/history.rs', fn: 'list_meaning_transition_history', because: 'lists and reads the archive' },
   { file: 'vault/write.rs', fn: 'write_vault_text_file', because: 'syncs a file to disk before the rename' },
   { file: 'vault/write.rs', fn: 'remove_vault_entry', because: 'may remove a whole folder' },
   { file: 'vault/write.rs', fn: 'ensure_vault_directory', because: 'creates and syncs folders' },

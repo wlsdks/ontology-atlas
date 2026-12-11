@@ -412,7 +412,6 @@ pub fn run() {
             meaning_transition_archive::append::append_meaning_transition_bundle,
             meaning_transition_archive::read::read_meaning_transition_record_text,
             meaning_transition_archive::read::read_meaning_transition_artifact_text,
-            meaning_transition_archive::history::list_meaning_transition_history,
             vault::write::remove_vault_entry,
             vault::write::ensure_vault_directory,
             vault::write::vault_path_exists,
