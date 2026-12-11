@@ -58,21 +58,23 @@ native inputs. `node scripts/ci/rust-test-crates.mjs` splits the workspace: a
 crate with no OS branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`,
 `cfg(target_family)`, `std::os::*`) and no file system or process in its
 sources tests once, on Linux; the app and every other crate test on macOS and on
-Windows. Clippy runs per OS, because it lints only the `cfg` branches its host
+Windows. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
+selects (changed crates and their dependents; version fields alone select none;
+nightly and manual runs select every crate). Clippy runs per OS, because it lints only the `cfg` branches its host
 compiles: macOS lints the whole workspace and checks formatting, Windows lints
 the platform crates. The goldens comparison runs on Windows in two shards. Test
 and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
-does not ship. A push to `main` reuses the verdict of an earlier run that passed
-every test and lint job on the same tree (the train's or the pull request's,
+does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
 `scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing
-has tested. The nightly run does the same, then builds the installer, scans and
+has tested. The nightly reuses only a run that selected every crate, then builds the installer, scans and
 installs it, and saves the Rust caches pull requests restore; the release tag
 builds and smokes its own installer.
 
 A release does not rerun the code's tests. Its `require-green-ci` job
 (`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
-`Checks` run (push or nightly) and `Windows x64 Beta Check` run (push, nightly
+`Checks` run and a full-set run (nightly, or a dispatch with no `compare_to`,
+`scripts/desktop-release/check-release-full-checks.mjs`) and `Windows x64 Beta Check` run (push, nightly
 or manual) on the tag's commit to be green, waits up to 35 minutes for one still
 going, and prints the next step: a rerun of a red run's failed jobs, or a
 manual Beta Check run where none exists. The release still builds, signs,
@@ -225,7 +227,8 @@ What each contributor command answers, sorted by command.
 | `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary` | Rewrites the register of crates and routes in `docs/ARCHITECTURE.md` from `cargo metadata` and the route trees. Without the variable the same test fails on a hand edit of the register, a crate whose manifest states no `kind` or `domain` under `[package.metadata.atlas]`, an edge from a crate to a later kind (foundation, rule, service, program), a service crate depending on another, a rule-to-rule edge not on `RULE_EDGES`, or a listed edge that is gone |
 | `node scripts/ci/quarantine.mjs run-browser` · `run-unit` · `check-expiry [--today=YYYY-MM-DD]` · `prove <file>` | Run the quarantined Playwright specs or Vitest files and print passed or failed per file; fail when an entry in `tests/quarantine.json` is past its `expires` day; repeat one file 65 times in batches of 5, 10 and 50, stopping at the first failure, as the evidence that a fix holds |
 | `node scripts/ci/run-playwright-ci.mjs --help` | Browser shard options, including `--only` for a named set of spec files, without discovering or running tests; unknown options fail before execution |
-| `node scripts/ci/rust-test-crates.mjs --set=portable` · `--set=platform` · `--set=installed` | The `-p <crate>` arguments for the Rust crates that test once on Linux (no OS branch, no file system or process in their sources), for the app and the crates that test on macOS and Windows, and for the crates whose tests read the checkout's `node_modules`, which test on Windows, the one Rust test job that runs `pnpm install` |
+| `node scripts/ci/rust-impact.mjs --base=origin/main [--head=<rev>]` | The Rust crates the changed files select (changed crates and their dependents) and why each was selected; version fields alone select none |
+| `node scripts/ci/rust-test-crates.mjs --set=portable` · `--set=platform` · `--set=installed` | The `-p <crate>` arguments for the Rust crates that test once on Linux (no OS branch, no file system or process in their sources), for the app and the crates that test on macOS and Windows, and for the crates whose tests read the checkout's `node_modules`, which test on Windows, the one Rust test job that runs `pnpm install`; `--set=all`; `RUST_CRATES` cuts each set to a selection |
 | `node scripts/packaging/build-site-data.mjs` | Builds the `site-data` program to `src-tauri/target/release/site-data`: it answers a Flat layout request and measures title widths for the site build and the tests. `tests/helpers/native-flat-layout.ts` refuses a program older than a file it is built from and names this command |
 | `pnpm agents:check` | Each harness's instruction files are valid; Codex and Claude files need not match |
 | `pnpm brand:cast` | Redraw the Work status rows for each Moru cast character (body palette and head piece) into `public/brand/mascot-<row>-row-128-<character>.png`; run after `pnpm brand:sprites` |

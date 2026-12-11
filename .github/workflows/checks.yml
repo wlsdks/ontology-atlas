@@ -8,6 +8,7 @@
 
 # `merge_group` waits for this repository to belong to an organization; until then it never fires.
 name: Checks
+run-name: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.compare_to == '')) && 'Checks: full set' || '' }}"
 
 on:
   pull_request:
