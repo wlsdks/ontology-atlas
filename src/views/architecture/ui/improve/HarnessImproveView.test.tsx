@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
-import type { HarnessImprove, HarnessImproveLoad } from '@/entities/harness-improve';
+import type { HarnessImprove } from '@/entities/harness-improve';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
+
+import { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture } from './improve-state.fixture';
 
 const bridge = vi.hoisted(() => ({ setEnabled: vi.fn(() => Promise.resolve()), setInterval: vi.fn(() => Promise.resolve()) }));
 vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOriginal) => ({
@@ -15,11 +17,10 @@ vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOrigi
 }));
 
 const { HarnessImproveView } = await import('./HarnessImproveView');
-const { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture } = await import('./improve-state.fixture');
 
 const REPO = '/Users/probe/storefront';
 
-function improveWith(load: HarnessImproveLoad): HarnessImprove {
+function improveWith(load: HarnessImprove['load']): HarnessImprove {
   return {
     load,
     actions: {

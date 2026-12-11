@@ -2,6 +2,10 @@
   "title": "하네스",
   "explainer": "에이전트가 이 저장소에서 읽는 것, 실행 전에 막히는 것, 끝나고 검사받는 것.",
   "viewsAria": "하네스 보기",
+  "tabs": {
+    "improveAria": "{label}, {count, plural, =0 {검토할 제안 없음} other {검토할 제안 #개}}",
+    "sectionAria": "{label}, 항목 {count}개{problems, plural, =0 {} other {, 고칠 것 #개}}"
+  },
   "views": {
     "overview": "구성",
     "improve": "개선",

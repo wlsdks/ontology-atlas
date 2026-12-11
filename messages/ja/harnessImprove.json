@@ -158,7 +158,7 @@
   },
   "noticed": {
     "title": "見つかったが適用するものはない",
-    "slowHook": "{hook}は{runs}回の実行で平均{average}かかりました。hook全体でターン時間の{share}です。どの設定ファイルが実行しているかはガードレールまたはチェックのタブに表示されます。",
+    "slowHook": "{hook}は{runs}回の実行で平均{average}かかりました。hook全体でターン時間の{share}です。どの設定ファイルが実行しているかはガードレールまたは検証のタブに表示されます。",
     "gone": "{note}の{old}はコミット{commit}で削除され、Gitに新しい場所の記録はありません。その行はご自身で直してください。",
     "similar": "{first}と{second}はほぼ同じ内容です。同じなら、ご自身でまとめてください。",
     "overLimit": "Claude Codeは目次の最初の{lineLimit}行または{byteLimit}までを読み込みます。{line}行目以降は読み込まれません。"

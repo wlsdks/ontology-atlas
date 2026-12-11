@@ -121,6 +121,8 @@ test.describe("harness four tabs", () => {
   test("arrives on Improve and scrolls each section tab as one page at 1512 and 1040", async ({ page }) => {
     await open(page, improveState({ badgeCount: 2 }));
     await expect(tab(page, "improve")).toHaveAttribute("aria-selected", "true");
+    // Arrival names no view: only a pressed tab writes one.
+    expect(new URL(page.url()).searchParams.has("view")).toBe(false);
     await shot(page, "improve-1512");
     for (const width of [1512, 1040]) {
       await page.setViewportSize({ width, height: 948 });
@@ -135,6 +137,10 @@ test.describe("harness four tabs", () => {
         await expect(section(page, id).locator("[role=option]").last()).toBeInViewport();
       }
     }
+    await tab(page, "improve").click();
+    await expect(page.getByTestId("harness-improve")).toHaveAttribute("data-load", "ready");
+    expect(await innerScrollers(page), "improve at 1040").toEqual([]);
+    await shot(page, "improve-1040");
   });
 
   test("retired addresses land on Context, an empty check arrives on Context, and arrow keys move between tabs", async ({ page }) => {
@@ -149,14 +155,13 @@ test.describe("harness four tabs", () => {
     await page.goto("/ko/architecture/");
     await expect(tab(page, "improve")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
     await tab(page, "improve").focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(tab(page, "context")).toBeFocused();
-    await expect(tab(page, "context")).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("End");
-    await expect(tab(page, "checks")).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("ArrowLeft");
-    await expect(tab(page, "guardrails")).toHaveAttribute("aria-selected", "true");
-    expect(new URL(page.url()).searchParams.get("view")).toBe("guardrails");
+    /* One `TabBar` instance: a second one unmounted the focused tab and focus fell to `<body>`. */
+    for (const [key, id] of [["ArrowRight", "context"], ["End", "checks"], ["ArrowLeft", "guardrails"], ["Home", "improve"], ["ArrowLeft", "checks"]] as const) {
+      await page.keyboard.press(key);
+      await expect(tab(page, id), `after ${key}`).toBeFocused();
+      await expect(tab(page, id)).toHaveAttribute("aria-selected", "true");
+      expect(new URL(page.url()).searchParams.get("view")).toBe(id);
+    }
   });
 
   test("a check that read nothing sends the plain address to Context", async ({ page }) => {
@@ -182,17 +187,34 @@ test.describe("harness four tabs", () => {
     await expect(page.getByTestId("harness-tool-chip")).toHaveText(/Claude Code 기록만 읽어요/);
 
     await tab(page, "context").click();
-    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 15");
+    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 항목 15개");
+    await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일, 항목 6개, 고칠 것 1개");
+    await expect(tab(page, "guardrails").locator("[data-tab-warning]")).toBeVisible();
     await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
     await page.getByRole("option", { name: "Codex", exact: true }).click();
-    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 7");
-    await expect(tab(page, "checks")).toHaveAttribute("aria-label", "검증, 5");
+    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 항목 7개");
+    await expect(tab(page, "checks")).toHaveAttribute("aria-label", "검증, 항목 5개");
+    // The missing hook is Claude Code's: under Codex the dot goes with it.
+    await expect(page.locator("[data-tab-warning]")).toHaveCount(0);
     await shot(page, "context-codex-1512");
 
     await tab(page, "improve").click();
     await expect(page.getByTestId("harness-tool-chip")).toHaveText(/Claude Code 기록만 읽어요/);
     await tab(page, "context").click();
-    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 7");
+    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 항목 7개");
+  });
+
+  test("Context selects the largest file without moving the page, and the keyboard reaches it where it stands", async ({ page }) => {
+    await open(page, improveState(), "/ko/architecture/?view=context");
+    const selected = section(page, "context").locator('[role=option][aria-selected="true"]');
+    await expect(selected).toHaveAttribute("data-harness-item", "file:.codex/hooks.json", { timeout: 30_000 });
+    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", "file:.codex/hooks.json");
+    expect(await page.getByTestId("harness-scroll").evaluate((node) => node.scrollTop), "arrival scrolled the page").toBe(0);
+    // The list's one tab stop is the selected row, so Tab lands on it and the browser brings it into view.
+    await expect(section(page, "context").locator('[role=option][tabindex="0"]')).toHaveAttribute("data-harness-item", "file:.codex/hooks.json");
+    await page.setViewportSize({ width: 1512, height: 600 });
+    await selected.focus();
+    await expect(selected).toBeInViewport({ ratio: 1 });
   });
 
   test("a tool with nothing on a tab says so and offers every tool", async ({ page }) => {
@@ -248,7 +270,8 @@ test.describe("harness four tabs", () => {
     await open(page, improveState({ badgeCount: 2 }), "/ko/architecture/?view=checks", { failScan: true });
     await expect(page.getByTestId("harness-failed-stage")).toBeVisible({ timeout: 30_000 });
     await expect(tab(page, "checks")).toHaveText("검증");
-    await expect(tab(page, "improve")).toHaveAttribute("aria-label", "개선, 2");
+    await expect(tab(page, "improve")).toHaveAttribute("aria-label", "개선, 검토할 제안 2개");
+    await expect(tab(page, "improve").locator('[data-tone="accent"]')).toHaveText("2");
     await shot(page, "checks-failed-1512");
 
     await page.evaluate(() => {
@@ -257,6 +280,6 @@ test.describe("harness four tabs", () => {
     await page.getByTestId("harness-retry").click();
     await expect(section(page, "checks")).toBeVisible({ timeout: 30_000 });
     await expect(tab(page, "checks")).toHaveAttribute("aria-selected", "true");
-    await expect(tab(page, "checks")).toHaveAttribute("aria-label", "검증, 5");
+    await expect(tab(page, "checks")).toHaveAttribute("aria-label", "검증, 항목 5개");
   });
 });

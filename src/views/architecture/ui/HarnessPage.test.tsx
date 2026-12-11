@@ -6,6 +6,8 @@ import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
+import { improveStateFixture } from './improve/improve-state.fixture';
+
 // No router mounts here; the link is an anchor whose href names the address it opens.
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
@@ -88,7 +90,6 @@ vi.mock('@/features/vault-ontology', () => ({
 const { HarnessPage } = await import('./HarnessPage');
 const { harnessSearch } = await import('@/shared/lib/navigation/screen-searches');
 const { renderScreenInRouter } = await import('@/tests/helpers/app-router');
-const { improveStateFixture } = await import('./improve/improve-state.fixture');
 
 /** Walks past the threshold that holds the wait screen back, so the read is genuinely slow. */
 function waitPastProgressThreshold() {

@@ -5,10 +5,10 @@ import type {
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 /** 2026-12-07, a Monday: the fixtures' weeks and times count from it. */
-export const FIXTURE_WEEK_MS = Date.UTC(2026, 11, 7);
+const FIXTURE_WEEK_MS = Date.UTC(2026, 11, 7);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function proposalFixture(overrides: Partial<HarnessImproveProposal> = {}): HarnessImproveProposal {
+function proposalFixture(overrides: Partial<HarnessImproveProposal> = {}): HarnessImproveProposal {
   return {
     kind: 'longSession',
     triggerAtMs: FIXTURE_WEEK_MS + 3 * DAY_MS,

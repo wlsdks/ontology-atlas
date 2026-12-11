@@ -223,7 +223,9 @@ test.describe("harness improve", () => {
     });
     const improve = page.getByTestId("harness-improve");
     await expect(improve.getByTestId("harness-improve-before")).toBeVisible();
-    await expect(improve.getByTestId("harness-improve-notice")).toHaveCount(1);
+    // Drawn once, inside the not-checked block: the page draws no second copy above it.
+    await expect(page.getByTestId("harness-improve-notice")).toHaveCount(1);
+    await expect(improve.getByTestId("harness-improve-before").getByTestId("harness-improve-notice")).toBeVisible();
     await expect(improve.getByTestId("harness-improve-looks-for").locator("li")).toHaveCount(5);
     await expect(improve.getByTestId("harness-improve-since")).toHaveAttribute("data-state", "before");
     await expect.poll(async () => (await improveCalls(page, "notice_shown")).length).toBe(1);
@@ -372,13 +374,14 @@ test.describe("harness improve", () => {
     }
   });
 
-  test("before a repository is connected the Improve address draws no Improve tab and reads nothing", async ({ page }) => {
+  test("before a repository is connected the Improve address draws no tab bar and reads nothing", async ({ page }) => {
     await installUnboundHarnessRuntime(page);
     await installImproveBridge(page, { state: stateWith() });
     await mountHarnessVault(page);
     await page.goto("/ko/architecture/?view=improve");
     await expect(page.getByTestId("harness-connect-found")).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator("#harness-tab-improve")).toHaveCount(0);
+    await expect(page.getByTestId("harness-views")).toHaveCount(0);
+    await expect(page.getByRole("tab")).toHaveCount(0);
     expect(await improveCalls(page, "state")).toEqual([]);
   });
 });

@@ -2,6 +2,10 @@
   "title": "Harness",
   "explainer": "What an agent reads in this repository, what stops it before it acts, and what checks its work afterwards.",
   "viewsAria": "Harness views",
+  "tabs": {
+    "improveAria": "{label}, {count, plural, =0 {nothing to review} other {# proposals to review}}",
+    "sectionAria": "{label}, {count} items{problems, plural, =0 {} other {, # to fix}}"
+  },
   "views": {
     "overview": "Setup",
     "improve": "Improve",
