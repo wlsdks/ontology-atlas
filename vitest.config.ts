@@ -1,6 +1,7 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 import { parseCLI, type VitestPluginContext } from 'vitest/node';
 
+import { boundModuleCache } from './scripts/ci/vitest-module-cache.mjs';
 import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
 import { rowProducerHash } from './scripts/lib/row-producer.mjs';
 import viteConfig from './vite.config.ts';
@@ -303,6 +304,12 @@ const forkedDomFiles = [
 // Use its own parser and carry the exclusions into both project inventories.
 const cliExcludes = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknownOptions: true }).options.exclude ?? [];
 
+/*
+ * The transformed-module cache below grows with every edit and Vitest clears it only on a lockfile
+ * change. A Vitest a test starts (a worker sets `VITEST_WORKER_ID`) leaves it to the run around it.
+ */
+if (!process.env.VITEST_WORKER_ID) boundModuleCache();
+
 /** Measurement files, owned by the `perf` project below and kept out of every sharded sweep. */
 const PERF_FILES = ['src/**/*.perf.test.{ts,tsx}'];
 
@@ -328,7 +335,8 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
      * Transformed modules are kept in `node_modules/.experimental-vitest-cache` between starts, so a
      * run that starts Vitest again (a focused check starts it per file) reads them instead of
      * transforming again. Twenty mixed files, warm: transform 1.2-3.0 s to 0.3-0.5 s summed, wall
-     * about a quarter less; a cold cache costs what no cache does. Cleared when the lockfile changes.
+     * about a quarter less; a cold cache costs what no cache does. Cleared when the lockfile changes,
+     * and by `boundModuleCache` above when a start finds it past 400 MB.
      */
     experimental: { fsModuleCache: true },
     /*

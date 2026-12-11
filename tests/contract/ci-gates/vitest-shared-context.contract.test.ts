@@ -1,10 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { SWEPT_VITEST_PROJECTS } from "../../../scripts/ci/run-ci-lane.mjs";
+import { boundModuleCache } from "../../../scripts/ci/vitest-module-cache.mjs";
 
 /**
  * Two Vitest projects trade isolation for speed (`vitest.config.ts`):
@@ -139,5 +141,38 @@ describe("the CI sweeps", () => {
       ...walk("tests/contract", /\.test\.ts$/),
     ];
     expect([...swept].sort()).toEqual(expected.sort());
+  });
+});
+
+describe("the transformed-module cache", () => {
+  function cacheWith(bytes: number): string {
+    const dir = mkdtempSync(join(tmpdir(), "vitest-module-cache-"));
+    writeFileSync(join(dir, "module"), Buffer.alloc(bytes));
+    return dir;
+  }
+
+  it("keeps a folder within the limit", () => {
+    const dir = cacheWith(10);
+    try {
+      expect(boundModuleCache(dir, 10)).toEqual({ bytes: 10, cleared: false });
+      expect(readdirSync(dir)).toEqual(["module"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("empties a folder past the limit and leaves it in place", () => {
+    const dir = cacheWith(11);
+    try {
+      expect(boundModuleCache(dir, 10)).toEqual({ bytes: 11, cleared: true });
+      expect(readdirSync(dir)).toEqual([]);
+      expect(readdirSync(join(dir, "..")).filter((name) => name.startsWith(`${dir.split("/").pop()}.cleared-`))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("weighs a missing folder as empty", () => {
+    expect(boundModuleCache(join(tmpdir(), "vitest-module-cache-absent"), 0)).toEqual({ bytes: 0, cleared: false });
   });
 });
