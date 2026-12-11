@@ -654,18 +654,10 @@ mod tests {
     use super::*;
     use crate::vault::grants::EnforcedScope;
 
-    fn temp_vault(label: &str) -> PathBuf {
-        static INDEX_DIR: Once = Once::new();
-        INDEX_DIR.call_once(|| {
-            let dir =
-                std::env::temp_dir().join(format!("atlas-index-bridge-{}", std::process::id()));
-            std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, dir);
-        });
-        let dir = std::env::temp_dir().join(format!("atlas-index-{label}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+    fn temp_vault(label: &str) -> crate::test_folder::TestFolder {
+        let dir = crate::test_folder::TestFolder::indexed(&format!("index-{label}"));
         std::fs::write(dir.join("a.md"), "quillwort").unwrap();
-        std::fs::canonicalize(&dir).unwrap()
+        dir
     }
 
     /// Before, a full pass stamped every note twice: the walk's `stat`, then the index's own on up to

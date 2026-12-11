@@ -47,16 +47,7 @@ pub(super) fn test_path_env() -> OsString {
     std::env::join_paths([test_bin_dir()]).unwrap()
 }
 
-pub(super) fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "atlas-acp-npx-{tag}-{}-{}",
-        std::process::id(),
-        ACP_SESSION_TEST_NONCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+pub(super) fn scratch(tag: &str) -> crate::test_folder::TestFolder {
+    let dir = crate::test_folder::TestFolder::new(&format!("acp-npx-{tag}"));
     dir
 }
-
-pub(super) static ACP_SESSION_TEST_NONCE: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);

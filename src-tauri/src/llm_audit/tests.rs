@@ -11,14 +11,8 @@ fn names_stay_in_step() {
     assert_eq!(AUDIT_FILE_C.to_str(), Ok(AUDIT_FILE));
 }
 
-fn temp_vault(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "atlas-llm-audit-{tag}-{}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+fn temp_vault(tag: &str) -> crate::test_folder::TestFolder {
+    let dir = crate::test_folder::TestFolder::new(&format!("llm-audit-{tag}"));
     fs::create_dir_all(&dir).unwrap();
     dir
 }

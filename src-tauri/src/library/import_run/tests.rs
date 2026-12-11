@@ -13,8 +13,8 @@ use std::path::PathBuf;
 
 #[test]
 fn the_same_offered_file_ticked_twice_reports_one_add_and_one_duplicate() {
-    let root = std::env::temp_dir().join(format!("atlas-twice-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("atlas-twice");
     fs::create_dir_all(&root).unwrap();
     let root_path = fs::canonicalize(&root)
         .unwrap()
@@ -31,13 +31,12 @@ fn the_same_offered_file_ticked_twice_reports_one_add_and_one_duplicate() {
         results[1].relative_path.as_deref(),
         Some("sources/once.pdf")
     );
-    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
 fn an_offered_file_that_has_since_gone_missing_says_so() {
-    let root = std::env::temp_dir().join(format!("atlas-gone-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("atlas-gone");
     fs::create_dir_all(&root).unwrap();
     let root_path = fs::canonicalize(&root)
         .unwrap()
@@ -51,7 +50,6 @@ fn an_offered_file_that_has_since_gone_missing_says_so() {
     let results = import_source_files(root_path, vec![offered]).unwrap();
     assert_eq!(results[0].status, "failed");
     assert_eq!(results[0].reason.as_deref(), Some("source-missing"));
-    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -61,7 +59,8 @@ fn exhausted_source_names_preserve_originals_and_the_last_free_slot_still_works(
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let fixture = std::env::temp_dir().join(format!(
+        let fixture_temp = tempfile::tempdir().expect("a temporary folder");
+        let fixture = fixture_temp.path().join(format!(
             "atlas-source-name-limit-{}-{nonce}-{occupied}",
             std::process::id()
         ));

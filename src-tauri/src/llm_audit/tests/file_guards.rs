@@ -18,7 +18,8 @@ fn ok_outcome() -> AuditOutcome {
 #[cfg(windows)]
 #[test]
 fn windows_refuses_a_log_reached_through_an_ancestor_junction() {
-    let parent = fs::canonicalize(temp_vault("win-ancestor")).unwrap();
+    let ancestor = temp_vault("win-ancestor");
+    let parent = fs::canonicalize(&ancestor).unwrap();
     let real = parent.join("real");
     fs::create_dir(&real).unwrap();
     let through = parent.join("through");
@@ -86,7 +87,7 @@ fn assert_link_refused(vault: &Path, outside: &Path) {
 }
 
 #[cfg(windows)]
-fn outside_with_sentinel(tag: &str) -> PathBuf {
+fn outside_with_sentinel(tag: &str) -> crate::test_folder::TestFolder {
     let outside = temp_vault(tag);
     fs::write(outside.join(AUDIT_FILE), b"outside-sentinel\n").unwrap();
     outside

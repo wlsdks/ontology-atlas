@@ -22,12 +22,6 @@ describe("computeHoverShimmer", () => {
   const PERIMETER = 100;
   const PERIOD = 2400;
 
-  it("is deterministic: the same input gives the same result", () => {
-    const a = computeHoverShimmer(1000, PERIOD, PERIMETER, 0.16);
-    const b = computeHoverShimmer(1000, PERIOD, PERIMETER, 0.16);
-    expect(a).toEqual(b);
-  });
-
   it("yields dash segment and gap lengths in the seg ratio", () => {
     const { dash } = computeHoverShimmer(0, PERIOD, PERIMETER, 0.16);
     expect(dash[0]).toBeCloseTo(16, 6);

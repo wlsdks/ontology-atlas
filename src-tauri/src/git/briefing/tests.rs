@@ -1,21 +1,15 @@
 use super::*;
 use serde_json::json;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-static NEXT: AtomicU64 = AtomicU64::new(0);
 struct Fixture {
-    root: PathBuf,
+    root: crate::test_folder::TestFolder,
     vault: PathBuf,
     source: PathBuf,
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "atlas-briefing-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
+        let root = crate::test_folder::TestFolder::canonical("briefing");
         let vault = root.join("vault");
         let source = root.join("source");
         fs::create_dir_all(&vault).unwrap();
@@ -28,7 +22,7 @@ impl Fixture {
         );
         git(&source, &["config", "commit.gpgsign", "false"]);
         let f = Self {
-            root: fs::canonicalize(root).unwrap(),
+            root,
             vault: fs::canonicalize(vault).unwrap(),
             source: fs::canonicalize(source).unwrap(),
         };
@@ -90,11 +84,6 @@ impl Fixture {
             crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&self.vault));
         crate::vault::grants::grant_source_root(&self.source);
         scope
-    }
-}
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 fn git(root: &Path, args: &[&str]) -> String {

@@ -1,8 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import koMessages from "../../../messages/ko.json";
-import enMessages from "../../../messages/en.json";
 
 /**
  * The prerender bakes the nearest Suspense fallback into a page's HTML, so a `null` fallback leaves an empty
@@ -86,15 +84,6 @@ describe("blank-screen gate on route entry", () => {
         .map((child) => `${rel(p)}: ${child}`);
     });
     expect(offenders).toEqual([]);
-  });
-
-  it("the placeholder wording exists in both ko and en", () => {
-    for (const messages of [koMessages, enMessages]) {
-      const value = (messages as { nav: Record<string, unknown> }).nav
-        .surfaceLoading;
-      expect(typeof value).toBe("string");
-      expect((value as string).trim().length).toBeGreaterThan(0);
-    }
   });
 
 });

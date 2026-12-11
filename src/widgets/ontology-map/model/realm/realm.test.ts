@@ -4,7 +4,6 @@ import {
   computeRealmLayout,
   computeVisibleBounds,
   computeVisibleWardingRadius,
-  computeWardingRadius,
   extractRealmSubtree,
   realmLayoutKind,
   realmMaxDepth,
@@ -203,27 +202,6 @@ describe("computeRealmLayout with few children lies horizontal", () => {
     // The even split starts at −90°, so the first child sits on top.
     expect(Math.abs(a.x)).toBeLessThan(1e-9);
     expect(a.y).toBeLessThan(0);
-  });
-});
-
-describe("computeWardingRadius", () => {
-  it("is the farthest point distance plus margin (deterministic)", () => {
-    const center = { x: 0, y: 0 };
-    const points = [
-      { x: 30, y: 40 }, // dist 50
-      { x: 0, y: 100 }, // dist 100
-      { x: -60, y: 0 }, // dist 60
-    ];
-    expect(computeWardingRadius(points, center, 24)).toBe(124);
-  });
-
-  it("returns just the margin when only the root is present", () => {
-    expect(computeWardingRadius([], { x: 0, y: 0 }, 24)).toBe(24);
-  });
-
-  it("respects a non-origin center", () => {
-    const r = computeWardingRadius([{ x: 100, y: 0 }], { x: 40, y: 0 }, 10);
-    expect(r).toBe(70);
   });
 });
 

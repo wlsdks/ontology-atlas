@@ -3,7 +3,8 @@ use super::*;
 #[test]
 fn permission_policy_reads_the_path_not_the_title() {
     // Judged by path, not title text, which varies.
-    let base = std::env::temp_dir().join(format!("atlas-acp-perm-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-perm");
     let vault = base.join("vault");
     let outside = base.join("outside");
     std::fs::create_dir_all(&vault).unwrap();
@@ -35,13 +36,12 @@ fn permission_policy_reads_the_path_not_the_title() {
         PermissionVerdict::Ask,
         "an unknown path must ask"
     );
-
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn permission_policy_rejects_invalid_vault_roots_instead_of_allowing_everything() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-invalid-root-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-invalid-root");
     let outside = base.join("outside.md");
     let not_a_directory = base.join("not-a-directory");
     std::fs::create_dir_all(&base).unwrap();
@@ -61,14 +61,13 @@ fn permission_policy_rejects_invalid_vault_roots_instead_of_allowing_everything(
             "invalid vault root {invalid_root:?} must not auto-allow any path"
         );
     }
-
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[cfg(unix)]
 #[test]
 fn permission_policy_rejects_a_session_root_replaced_by_an_outside_symlink() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-replaced-root-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-replaced-root");
     let vault = base.join("vault");
     let outside = base.join("outside");
     std::fs::create_dir_all(&vault).unwrap();
@@ -85,14 +84,13 @@ fn permission_policy_rejects_a_session_root_replaced_by_an_outside_symlink() {
         PermissionVerdict::Ask,
         "a root replaced by an outside link after session start must not be accepted"
     );
-
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[cfg(unix)]
 #[test]
 fn a_symlink_inside_the_vault_pointing_out_is_not_inside() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-link-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-link");
     let vault = base.join("vault");
     let outside = base.join("outside");
     std::fs::create_dir_all(&vault).unwrap();
@@ -108,12 +106,12 @@ fn a_symlink_inside_the_vault_pointing_out_is_not_inside() {
         PermissionVerdict::Ask,
         "a link inside the vault that points outside is outside"
     );
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_parent_step_below_a_missing_directory_is_not_inside() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-parent-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-parent");
     let vault = base.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
     std::fs::create_dir_all(base.join("outside")).unwrap();
@@ -128,13 +126,13 @@ fn a_parent_step_below_a_missing_directory_is_not_inside() {
         PermissionVerdict::Ask,
         "a path whose `..` climbs out from under a missing directory is outside"
     );
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[cfg(unix)]
 #[test]
 fn a_link_inside_the_vault_that_lands_in_a_dot_folder_is_hidden() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-hidden-link-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-hidden-link");
     let vault = base.join("vault");
     std::fs::create_dir_all(vault.join(".git/hooks")).unwrap();
     std::fs::create_dir_all(vault.join(".claude")).unwrap();
@@ -156,12 +154,12 @@ fn a_link_inside_the_vault_that_lands_in_a_dot_folder_is_hidden() {
             "{edited} resolves into a dot folder"
         );
     }
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_plain_dot_path_is_hidden_and_an_ordinary_one_is_not() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-hidden-plain-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-hidden-plain");
     let vault = base.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
     let root = std::fs::canonicalize(&vault).unwrap();
@@ -174,12 +172,12 @@ fn a_plain_dot_path_is_hidden_and_an_ordinary_one_is_not() {
         permission_verdict(&root, Some(root.join("notes/a.md").to_str().unwrap())),
         PermissionVerdict::AllowInsideVault
     );
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_file_or_folder_inside_the_code_folder_passes_even_a_dot_one_never_git_or_a_secret() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-code-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-code");
     let code = base.join("code");
     let outside = base.join("outside");
     std::fs::create_dir_all(code.join("src")).unwrap();
@@ -258,13 +256,12 @@ fn a_file_or_folder_inside_the_code_folder_passes_even_a_dot_one_never_git_or_a_
         "a relative path asks"
     );
     assert!(!inside_code_folder(&root, None), "no path asks");
-
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_code_folder_file_whose_name_marks_a_key_or_setting_still_asks() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-code-secret-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-code-secret");
     let code = base.join("code");
     for folder in ["src", "deploy", "repo.git", "tokens", "secrets"] {
         std::fs::create_dir_all(code.join(folder)).unwrap();
@@ -321,13 +318,12 @@ fn a_code_folder_file_whose_name_marks_a_key_or_setting_still_asks() {
             "a link inside that lands on an env file asks"
         );
     }
-
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_padded_or_invisible_character_path_asks_since_the_tool_reads_another_file() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-code-pad-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-code-pad");
     let code = base.join("code").join("src");
     std::fs::create_dir_all(&code).unwrap();
     let decoy = code.join("main.rs ");
@@ -344,6 +340,4 @@ fn a_padded_or_invisible_character_path_asks_since_the_tool_reads_another_file()
         !inside_code_folder(&root, Some(&invisible)),
         "a zero-width character asks"
     );
-
-    let _ = std::fs::remove_dir_all(&base);
 }

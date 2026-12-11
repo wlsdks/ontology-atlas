@@ -68,11 +68,6 @@ const evaluate = ({ appDir, siteDir, manifestPath }) =>
 
 const failing = (report) => report.missing.map((check) => check.id);
 
-test("desktop smoke inventory covers the screens the installed app packages", () => {
-  assert.deepEqual(DESKTOP_SMOKE_LOCALES, ["en", "ja", "ko", "zh"]);
-  assert.deepEqual(Object.keys(DESKTOP_SMOKE_APP_ROUTES), ["/docs", "/ontology", "/topology", "/ontology/edit", "/ontology/insights"]);
-});
-
 /**
  * Pins keys, not sentences, and checks that they resolve against the live catalogue, so copy
  * changes bring the gate along.

@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 #[test]
 fn an_import_streams_the_copy_and_refuses_the_same_bytes_twice() {
-    let root = std::env::temp_dir().join(format!("atlas-import-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("atlas-import");
     fs::create_dir_all(&root).unwrap();
     let root_path = fs::canonicalize(&root)
         .unwrap()
@@ -31,13 +31,12 @@ fn an_import_streams_the_copy_and_refuses_the_same_bytes_twice() {
     let second = import_source_files(root_path, vec![vended]).unwrap();
     assert_eq!(second[0].status, "duplicate");
     assert_eq!(second[0].relative_path.as_deref(), Some("sources/scan.pdf"));
-    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
 fn import_refuses_a_source_the_app_never_offered() {
-    let root = std::env::temp_dir().join(format!("atlas-vended-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("atlas-vended");
     fs::create_dir_all(&root).unwrap();
     let root_path = fs::canonicalize(&root)
         .unwrap()
@@ -72,7 +71,6 @@ fn import_refuses_a_source_the_app_never_offered() {
     let replay = import_source_files(root_path, vec![offered]).unwrap();
     assert_eq!(replay[0].status, "failed");
     assert_eq!(replay[0].reason.as_deref(), Some("source-not-offered"));
-    let _ = fs::remove_dir_all(&root);
 }
 
 /// The page can send any string; one Rust never offered is refused and never opened.

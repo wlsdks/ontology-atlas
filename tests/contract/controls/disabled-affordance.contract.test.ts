@@ -38,14 +38,18 @@ const PRESSABLE_PRIMITIVES = [
   'src/shared/ui/control-class.ts',
 ] as const;
 
+/** The file that declares the constant names it too, so it is read for the literal it declares. */
+const VALUE_LAYER = 'src/shared/ui/control-class.ts';
+
 /** Composing the constant brings all four treatments at once: dimming, cursor, shadow, and hover suppression. */
-const composesConstant = (source: string) => source.includes('CONTROL_DISABLED_CLASS');
+const composesConstant = (path: string, source: string) =>
+  path !== VALUE_LAYER && source.includes('CONTROL_DISABLED_CLASS');
 
 describe('disabled affordance — value layer', () => {
 
   it.each(PRESSABLE_PRIMITIVES)('%s — takes the disabled treatment from the value layer or its own literal', (path) => {
     const source = read(path);
-    if (composesConstant(source)) return; // Receives the whole value-layer set
+    if (composesConstant(path, source)) return; // Receives the whole value-layer set
     expect(source, `${path}: no disabled dimming treatment`).toMatch(/disabled:opacity-/);
     expect(source, `${path}: no disabled cursor treatment`).toContain('disabled:cursor-not-allowed');
     expect(source, `${path}: no disabled hover neutralisation`).toMatch(/disabled:hover:/);

@@ -138,11 +138,6 @@ export function realmTransitionReducer(
   }
 }
 
-/** Only then is the subtree drawn alone inside a ward. */
-export function isRealmEngaged(phase: RealmPhase): boolean {
-  return phase !== "idle";
-}
-
 /** Once the fling has finished. */
 export function isRealmOutsideCulled(state: RealmTransitionState, now: number): boolean {
   if (state.phase === "active") return true;

@@ -24,19 +24,15 @@ fn git_arg(path: &Path) -> String {
 }
 
 struct Repo {
-    dir: PathBuf,
+    dir: crate::test_folder::TestFolder,
     main: PathBuf,
 }
 
 impl Repo {
     fn new(name: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("atlas-work-status-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = crate::test_folder::TestFolder::canonical(&format!("work-status-{name}"));
         let main = dir.join("main");
         fs::create_dir_all(&main).unwrap();
-        let dir = fs::canonicalize(&dir).unwrap();
-        let main = dir.join("main");
         let repo = Repo { dir, main };
         repo.git(&repo.main, &["init", "-q", "-b", "main"]);
         repo.git(
@@ -92,12 +88,6 @@ impl Repo {
         read_repository(&self.main, &[], &[])
             .expect("repository reads")
             .rows
-    }
-}
-
-impl Drop for Repo {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.dir);
     }
 }
 

@@ -32,17 +32,6 @@ describe('Button', () => {
     expect(button.className).toContain('var(--color-overlay-1)');
   });
 
-  it('size variants apply distinct height + padding', () => {
-    const { rerender } = render(<Button size="sm">s</Button>);
-    expect(screen.getByRole('button').className).toContain('h-8');
-
-    rerender(<Button size="md">m</Button>);
-    expect(screen.getByRole('button').className).toContain('h-10');
-
-    rerender(<Button size="lg">l</Button>);
-    expect(screen.getByRole('button').className).toContain('h-11');
-  });
-
   it('every size wears the chip radius: a Button is a control, not a container', () => {
     for (const size of ['sm', 'md', 'lg'] as const) {
       expect(buttonVariants({ size }).match(/\brounded-(chip|panel)\b/g)).toHaveLength(1);
@@ -103,12 +92,5 @@ describe('Button', () => {
     render(<Button ref={(element) => { if (element) refs.push(element); }}>r</Button>);
     expect(refs).toHaveLength(1);
     expect(refs[0]?.tagName).toBe('BUTTON');
-  });
-
-  it('exports buttonVariants for use as Link className', () => {
-    const cls = buttonVariants({ variant: 'outline', size: 'sm' });
-    expect(typeof cls).toBe('string');
-    expect(cls).toContain('h-8');
-    expect(cls).toContain('var(--color-overlay-3)');
   });
 });

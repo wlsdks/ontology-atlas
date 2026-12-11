@@ -119,21 +119,19 @@ fn file_sha(root: &Path, relative: &str) -> Option<Sha> {
 mod tests {
     use super::*;
 
-    struct Vault(std::path::PathBuf);
+    /// A canonical vault folder, removed with the `TempDir` it is held beside.
+    struct Vault(
+        std::path::PathBuf,
+        #[allow(dead_code, reason = "held to be dropped")] tempfile::TempDir,
+    );
 
     impl Vault {
         fn new(name: &str) -> Vault {
-            let dir =
-                std::env::temp_dir().join(format!("vault-index-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
-            Vault(std::fs::canonicalize(&dir).unwrap())
-        }
-    }
-
-    impl Drop for Vault {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
+            let dir = tempfile::Builder::new()
+                .prefix(&format!("vault-index-{name}-"))
+                .tempdir()
+                .unwrap();
+            Vault(std::fs::canonicalize(dir.path()).unwrap(), dir)
         }
     }
 

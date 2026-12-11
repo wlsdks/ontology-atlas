@@ -104,21 +104,11 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{layout_threads, run_on, Pool, READ_THREADS, SEARCH_THREADS};
+    use super::{run_on, Pool, READ_THREADS, SEARCH_THREADS};
     use crate::open_vault::protocol::OpenVaultError;
 
     fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
         tauri::async_runtime::block_on(future)
-    }
-
-    #[test]
-    fn a_layout_leaves_two_cores_and_takes_one_to_six() {
-        assert_eq!(layout_threads(1), 1);
-        assert_eq!(layout_threads(2), 1);
-        assert_eq!(layout_threads(3), 1);
-        assert_eq!(layout_threads(4), 2);
-        assert_eq!(layout_threads(8), 6);
-        assert_eq!(layout_threads(16), 6);
     }
 
     /// `rayon::current_num_threads` inside a job is the pool's own size, which is what

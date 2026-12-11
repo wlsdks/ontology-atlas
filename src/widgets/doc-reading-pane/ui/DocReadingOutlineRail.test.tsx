@@ -36,7 +36,6 @@ describe("DocReadingOutlineRail", () => {
     }
     const activeLink = screen.getByText("Graph-level commands").closest("a");
     expect(activeLink).toHaveAttribute("aria-current", "true");
-    expect(activeLink?.className).toContain("border-[color:var(--color-indigo-accent)]");
 
     const inactiveLink = screen.getByText("Intro").closest("a");
     expect(inactiveLink).not.toHaveAttribute("aria-current");

@@ -85,8 +85,8 @@ fn a_read_refuses_lazy_fetch_and_every_transport_and_reads_paths_as_names() {
 #[cfg(unix)]
 #[test]
 fn a_named_pipe_a_config_includes_does_not_hang_a_read() {
-    let base = std::env::temp_dir().join(format!("atlas-git-fifo-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-git-fifo");
     fs::create_dir_all(&base).unwrap();
     plain_git(&base, &["init", "-q"]);
     let made = Command::new("mkfifo")
@@ -106,7 +106,6 @@ fn a_named_pipe_a_config_includes_does_not_hang_a_read() {
         .expect("the read ends instead of hanging on the pipe");
     let error = answer.expect_err("an unfinished config read refuses the read");
     assert!(error.starts_with("git-command-failed"), "{error}");
-    let _ = fs::remove_dir_all(&base);
 }
 
 /// A config Git cannot read cannot say which filters to neutralise, so the run is refused rather
@@ -115,8 +114,8 @@ fn a_named_pipe_a_config_includes_does_not_hang_a_read() {
 #[test]
 fn a_config_git_cannot_read_refuses_the_run() {
     use std::os::unix::fs::PermissionsExt;
-    let base = std::env::temp_dir().join(format!("atlas-git-unreadable-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-git-unreadable");
     fs::create_dir_all(&base).unwrap();
     plain_git(&base, &["init", "-q"]);
     let included = base.join(".git/included");
@@ -132,7 +131,6 @@ fn a_config_git_cannot_read_refuses_the_run() {
     }
     // A superuser reads it anyway, and there is nothing unreadable to refuse.
     fs::set_permissions(&included, fs::Permissions::from_mode(0o644)).unwrap();
-    let _ = fs::remove_dir_all(&base);
 }
 
 // Security regression: a hostile repository (vault or source) must not run code its git
@@ -168,8 +166,8 @@ fn shell_path(path: &Path) -> String {
 
 #[test]
 fn a_hostile_embedded_repo_config_does_not_execute_on_status() {
-    let base = std::env::temp_dir().join(format!("atlas-sec-embedded-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-sec-embedded");
     let upstream = base.join("upstream");
     let objects = upstream.join("atlas/objects");
     let refs = upstream.join("atlas/refs/heads");
@@ -234,13 +232,12 @@ fn a_hostile_embedded_repo_config_does_not_execute_on_status() {
         find_repo_root(&atlas).unwrap().is_none(),
         "Atlas must treat a bare embedded repo as not-a-repo, not operate in it"
     );
-    let _ = fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_hostile_local_fsmonitor_is_neutralised_on_status() {
-    let base = std::env::temp_dir().join(format!("atlas-sec-fsmon-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-sec-fsmon");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
     plain_git(&repo, &["init", "-q"]);
@@ -285,13 +282,12 @@ fn a_hostile_local_fsmonitor_is_neutralised_on_status() {
         !marker.exists(),
         "core.fsmonitor=false must suppress the hook even in a non-bare repo"
     );
-    let _ = fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_hostile_clean_filter_is_neutralised_on_add() {
-    let base = std::env::temp_dir().join(format!("atlas-sec-filter-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-sec-filter");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
     plain_git(&repo, &["init", "-q"]);
@@ -361,7 +357,6 @@ fn a_hostile_clean_filter_is_neutralised_on_add() {
         "the file is still staged: {:?}",
         staged.stdout
     );
-    let _ = fs::remove_dir_all(&base);
 }
 
 // Writing an executable hook needs the unix mode bit; the runtime hooks
@@ -379,8 +374,8 @@ fn write_hook(repo: &Path, name: &str, marker: &Path) {
 #[cfg(unix)]
 #[test]
 fn a_hostile_repo_hook_does_not_run_on_a_non_commit_verb() {
-    let base = std::env::temp_dir().join(format!("atlas-sec-hook-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-sec-hook");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
     plain_git(&repo, &["init", "-q"]);
@@ -412,14 +407,13 @@ fn a_hostile_repo_hook_does_not_run_on_a_non_commit_verb() {
         !marker.exists(),
         "a repo hook must not run on a non-commit verb (hooks are off for all but commit)"
     );
-    let _ = fs::remove_dir_all(&base);
 }
 
 #[cfg(unix)]
 #[test]
 fn the_snapshot_commit_still_runs_a_rejecting_pre_commit_hook() {
-    let base = std::env::temp_dir().join(format!("atlas-sec-precommit-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-sec-precommit");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
     plain_git(&repo, &["init", "-q"]);
@@ -451,15 +445,13 @@ fn the_snapshot_commit_still_runs_a_rejecting_pre_commit_hook() {
         !run.success,
         "a rejecting hook must fail the commit for classify_git_error"
     );
-    let _ = fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_filter_hidden_behind_include_path_or_worktree_config_is_still_neutralised() {
     for scope in ["include", "worktree"] {
-        let base =
-            std::env::temp_dir().join(format!("atlas-sec-filter-{scope}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join(format!("atlas-sec-filter-{scope}"));
         let repo = base.join("repo");
         fs::create_dir_all(&repo).unwrap();
         plain_git(&repo, &["init", "-q"]);
@@ -501,8 +493,8 @@ fn a_filter_hidden_behind_include_path_or_worktree_config_is_still_neutralised()
 
 #[test]
 fn a_required_filter_still_lets_a_snapshot_succeed() {
-    let base = std::env::temp_dir().join(format!("atlas-sec-required-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-sec-required");
     let repo = base.join("repo");
     fs::create_dir_all(&repo).unwrap();
     plain_git(&repo, &["init", "-q"]);
@@ -523,7 +515,6 @@ fn a_required_filter_still_lets_a_snapshot_succeed() {
         "a required filter must still let add succeed: {}",
         run.stderr
     );
-    let _ = fs::remove_dir_all(&base);
 }
 
 #[test]
@@ -551,7 +542,8 @@ fn every_runner_hands_git_the_rebuilt_search_path() {
 #[test]
 fn a_home_named_with_the_separator_never_empties_the_git_search_path() {
     use std::ffi::OsStr;
-    let home = std::env::temp_dir().join("atlas-odd:home");
+    let home_temp = tempfile::tempdir().expect("a temporary folder");
+    let home = home_temp.path().join("atlas-odd:home");
     let search_path = search_path_from(Some(&home), Some(OsStr::new("/usr/bin:/bin")));
     let entries: Vec<PathBuf> = std::env::split_paths(&search_path).collect();
     assert_eq!(entries.first(), Some(&PathBuf::from("/usr/bin")));
@@ -561,7 +553,8 @@ fn a_home_named_with_the_separator_never_empties_the_git_search_path() {
 
 #[test]
 fn the_git_search_path_holds_no_relative_or_node_modules_bin_entry() {
-    let base = std::env::temp_dir().join(format!("atlas-git-path-clean-{}", std::process::id()));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-git-path-clean");
     let home = base.join("home");
     let kept = base.join("tools").join("bin");
     let path_env = std::env::join_paths([
@@ -588,8 +581,8 @@ fn the_git_search_path_holds_no_relative_or_node_modules_bin_entry() {
 fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
     use std::ffi::OsStr;
     use std::os::unix::fs::PermissionsExt;
-    let base = std::env::temp_dir().join(format!("atlas-git-hook-path-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-git-hook-path");
     let home = base.join("home");
     let tools = home.join(".local/bin");
     fs::create_dir_all(&tools).unwrap();
@@ -630,5 +623,4 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
         "the rebuilt PATH finds it: {}",
         String::from_utf8_lossy(&rebuilt.stderr)
     );
-    let _ = fs::remove_dir_all(&base);
 }

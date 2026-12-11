@@ -52,3 +52,5 @@ test = false
 [dev-dependencies]
 vault-index = { path = ".", features = ["test-hooks"] }
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "cache"] }
+# Test folders the operating system names and removes when a test ends; already in the graph.
+tempfile = "3"

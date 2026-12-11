@@ -17,18 +17,18 @@ const NS: &str = "test-entry/1";
 
 /// A disk image formatted as `format`, attached without Finder at `mount`, or a scratch folder.
 struct Image {
-    base: PathBuf,
+    _base: tempfile::TempDir,
     mount: PathBuf,
 }
 
 impl Image {
     fn attach(name: &str, format: &str, mount: Option<PathBuf>) -> Image {
-        let base =
-            std::env::temp_dir().join(format!("vault-index-image-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        std::fs::create_dir_all(&base).unwrap();
-        let disk = base.join("disk.dmg");
-        let mount = mount.unwrap_or_else(|| base.join("mount"));
+        let base = tempfile::Builder::new()
+            .prefix(&format!("vault-index-image-{name}-"))
+            .tempdir()
+            .unwrap();
+        let disk = base.path().join("disk.dmg");
+        let mount = mount.unwrap_or_else(|| base.path().join("mount"));
         let created = Command::new("hdiutil")
             .args(["create", "-quiet", "-size", "64m", "-fs", format])
             .args(["-volname", "VAULTTEST", "-o"])
@@ -49,7 +49,7 @@ impl Image {
             .status()
             .unwrap();
         assert!(attached.success(), "hdiutil attach {format}");
-        Image { base, mount }
+        Image { _base: base, mount }
     }
 }
 
@@ -59,7 +59,7 @@ impl Drop for Image {
             .args(["detach", "-quiet", "-force"])
             .arg(&self.mount)
             .status();
-        let _ = std::fs::remove_dir_all(&self.base);
+        // `_base` is removed after this, once the image is detached.
     }
 }
 

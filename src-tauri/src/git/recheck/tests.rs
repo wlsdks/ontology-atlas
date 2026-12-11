@@ -119,11 +119,11 @@ fn a_detached_head_or_an_operation_in_progress_holds_the_run() {
 
 #[test]
 fn a_folder_outside_git_reads_as_no_repository() {
-    let dir = std::env::temp_dir().join(format!("atlas-recheck-no-git-{}", std::process::id()));
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-recheck-no-git");
     fs::create_dir_all(&dir).unwrap();
     let state = git_recheck_state(dir.to_string_lossy().into_owned()).unwrap();
     assert!(!state.repository);
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -783,7 +783,15 @@ fn a_hook_that_rewrites_a_document_is_named_and_its_commit_left_to_undo() {
 fn a_commit_past_its_deadline_is_stopped_and_put_back() {
     let (scratch, vault) = vault_in_repository("recheck-deadline");
     let marker = scratch.work.join("../hook-finished");
-    hook(&scratch, &format!("sleep 5\ntouch '{}'", marker.display()));
+    let hook_pid = scratch.work.join("../hook-pid");
+    hook(
+        &scratch,
+        &format!(
+            "echo $$ > '{}'\nsleep 5\ntouch '{}'",
+            hook_pid.display(),
+            marker.display()
+        ),
+    );
     let head = scratch.git(&["rev-parse", "HEAD"]);
     let mut opened = journaled(&scratch, &vault);
     opened.commit_deadline = Duration::from_millis(500);
@@ -797,7 +805,22 @@ fn a_commit_past_its_deadline_is_stopped_and_put_back() {
     assert!(result.detail.unwrap().contains("did not finish"));
     assert_eq!(result.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
-    std::thread::sleep(Duration::from_secs(6));
+    // Only the hook's shell can touch the marker, after its sleep: once that shell is gone, the
+    // marker never appears. A pid file that is missing or empty means the shell was stopped before
+    // its first line.
+    let shell = fs::read_to_string(&hook_pid)
+        .ok()
+        .and_then(|text| text.trim().parse::<u32>().ok());
+    if let Some(shell) = shell {
+        let deadline = std::time::Instant::now() + Duration::from_secs(4);
+        while crate::child_process::signal::process_is_signallable(shell) {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the hook outlived its commit"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
     assert!(!marker.exists(), "the hook was stopped with the commit");
 }
 
