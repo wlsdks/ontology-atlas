@@ -345,3 +345,19 @@ Reversing to C changes only the bar; to B, it drops the `/overview` route.
 
 - 2026-12-11: first draft. It takes over the website part of the Linux spec's
   slice B (criterion B3 and its website States rows).
+- 2026-12-11: the owner chose option A. Mockups measured the corrections that
+  follow, and they override the text above:
+  - Tabs are content-width segments sharing the row (`flex: 1 1 auto`, 6px
+    side padding), not equal ones. English overflows an equal segment at 320
+    and Japanese already at 390.
+  - Each Linux button puts its distribution hint on a second `text-label` line,
+    at least `--touch-target-min` tall, so all three stay equal and none clips.
+  - The Linux card sets the row height; the Mac and Windows cards keep the
+    space below their button.
+  - Below `sm`, commands wrap (`pre-wrap`, `overflow-wrap: anywhere`) instead
+    of scrolling, because the varying part is the file name at the end.
+  - Linux shows one checksum line and one build-record line per file, each
+    with its own Copy.
+  - The release line prints the GitHub release's `publishedAt` day in UTC. The
+    bar's star count reuses `repo-facts.generated.ts`. A platform card shows
+    no status chip when the release has no file for it.
