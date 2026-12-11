@@ -162,6 +162,6 @@ differ. Change the shared table only for an intentional change.
   imported constant with a literal, pins prose or source text, restates the
   implementation, or is contained in a stronger test of the same subject.
   Deleting a gate, a regression test a record names, or a cross-package table
-  row needs a `code-reviewer`.
+  row follows `design-gates.md`, "Ratchets and removal".
 - Renaming a title matched by a `--test-name-pattern` keeps the matched set
   identical, or changes the pattern in the same commit.
