@@ -66,23 +66,15 @@ function declarations(prefix: 'text' | 'leading'): Declaration[] {
  * `docs/DECISIONS.md` record — the list is short on purpose.
  */
 const NOT_ROOT_RELATIVE = new Map<string, string>([
-  [
-    '--text-monument',
-    'clamp(2.5rem, 4.8cqw, 96px) — a three-armed size, so no single unit describes it. Its ' +
-      'floor IS root-relative (the reader\'s guarantee, and `2.5rem` is the same 40px it was); ' +
-      'the `4.8cqw` term answers to its own container, which text zoom cannot reach at all; ' +
-      'the `96px` ceiling is the layout\'s limit, not the reader\'s',
-  ],
   ['--leading-display-tight', 'a ratio — it already follows the size it is applied to'],
   ['--leading-prose', 'a ratio — it already follows the size it is applied to'],
-  ['--leading-monument', 'a ratio — it already follows the size it is applied to'],
 ]);
 
 describe('the type ramp follows the root font size', () => {
   it('the detector really reads the ramp, so an empty scan is a defect rather than a pass', () => {
     // If the path or the pattern drifts, every assertion below goes green over an empty set.
     expect(declarations('text').length).toBeGreaterThanOrEqual(9);
-    expect(declarations('leading').length).toBeGreaterThanOrEqual(11);
+    expect(declarations('leading').length).toBeGreaterThanOrEqual(10);
   });
 
   it.each(['text', 'leading'] as const)(
