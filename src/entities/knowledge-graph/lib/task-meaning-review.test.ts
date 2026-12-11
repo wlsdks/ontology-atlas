@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildMeaningDiff, buildProposalBinding, canReuseMeaningDecision, createUnknownAuthority, resolveTrustedBeforeSnapshot, type MeaningClaimInput, type TaskReviewIdentity, type TaskReviewRequest, type TrustedBeforeSnapshot } from './task-meaning-review';
+import {
+  buildMeaningDiff,
+  buildProposalBinding,
+  type MeaningClaimInput,
+  type TaskReviewIdentity,
+  type TaskReviewRequest,
+  type TrustedBeforeSnapshot,
+} from './task-meaning-review';
 import { underDefaultLocale } from '../../../../tests/helpers/under-collation';
 
 const identity: TaskReviewIdentity = { vaultId: 'vault:a', sessionGeneration: 3, userEventId: 'event:7', requestId: 'request:9', toolCallId: 'tool:11' };
@@ -151,83 +158,11 @@ describe('task meaning review model', () => {
     expect(new Set([numericZero.digest, stringZero.digest, emptyString.digest]).size).toBe(3);
   });
 
-  it('discards a late trusted read after the originating identity changes', async () => {
-    let current: TaskReviewIdentity | null = identity;
-    let release!: (value: TrustedBeforeSnapshot) => void;
-    const pending = resolveTrustedBeforeSnapshot({
-      identity,
-      target: 'capabilities/refund',
-      expectedBefore,
-      read: () => new Promise((resolve) => { release = resolve; }),
-      currentIdentity: () => current,
-    });
-    current = { ...identity, requestId: 'request:later' };
-    release(snapshot());
-    await expect(pending).resolves.toEqual({ status: 'identity-changed', snapshot: null });
-  });
-
-  it('does not call an incomplete or digest-mismatched vault read available', async () => {
-    await expect(resolveTrustedBeforeSnapshot({
-      identity, target: 'capabilities/refund', expectedBefore,
-      read: async () => snapshot({ completeRead: false }), currentIdentity: () => identity,
-    })).resolves.toEqual({ status: 'untrusted', snapshot: null });
-    await expect(resolveTrustedBeforeSnapshot({
-      identity, target: 'capabilities/refund', expectedBefore,
-      read: async () => snapshot({ contentDigest: `sha256:${'b'.repeat(64)}` }), currentIdentity: () => identity,
-    })).resolves.toEqual({ status: 'stale', snapshot: null });
-  });
-
-  it('snapshots identity and expected basis before an asynchronous vault read', async () => {
-    for (const mutate of [
-      (value: TaskReviewIdentity) => { value.requestId = 'request:mutated'; },
-      (value: TaskReviewIdentity) => { value.sessionGeneration += 1; },
-      (value: TaskReviewIdentity) => { value.vaultId = 'vault:mutated'; },
-    ]) {
-      const mutableIdentity = { ...identity };
-      let release!: (value: TrustedBeforeSnapshot) => void;
-      const pending = resolveTrustedBeforeSnapshot({
-        identity: mutableIdentity, target: 'capabilities/refund', expectedBefore,
-        read: () => new Promise((resolve) => { release = resolve; }), currentIdentity: () => mutableIdentity,
-      });
-      mutate(mutableIdentity);
-      release(snapshot());
-      await expect(pending).resolves.toEqual({ status: 'identity-changed', snapshot: null });
-    }
-
-    const mutableBasis = { ...expectedBefore };
-    let releaseBasis!: (value: TrustedBeforeSnapshot) => void;
-    const pendingBasis = resolveTrustedBeforeSnapshot({
-      identity, target: 'capabilities/refund', expectedBefore: mutableBasis,
-      read: () => new Promise((resolve) => { releaseBasis = resolve; }), currentIdentity: () => identity,
-    });
-    mutableBasis.contentDigest = `sha256:${'b'.repeat(64)}`;
-    releaseBasis(snapshot({ contentDigest: mutableBasis.contentDigest }));
-    await expect(pendingBasis).resolves.toEqual({ status: 'stale', snapshot: null });
-  });
-
-  it('rejects meaning-decision reuse across task, proposal, source, or meaning changes', async () => {
-    const basis = { sourceRevision: 'source:a', meaningRevision: 'meaning:a', contentDigest };
-    const binding = await buildProposalBinding({ identity, request, ...basis, rawInput: { slug: 'capabilities/refund', expected_mtime: 100 } });
-    const decision = { proposalDigest: binding.digest, identity, ...basis };
-    expect(canReuseMeaningDecision({ decision, proposalDigest: binding.digest, identity, ...basis })).toBe(true);
-    expect(canReuseMeaningDecision({ decision, proposalDigest: `${binding.digest}:changed`, identity, ...basis })).toBe(false);
-    expect(canReuseMeaningDecision({ decision, proposalDigest: binding.digest, identity: { ...identity, toolCallId: 'tool:other' }, ...basis })).toBe(false);
-    expect(canReuseMeaningDecision({ decision, proposalDigest: binding.digest, identity, ...basis, sourceRevision: 'source:b' })).toBe(false);
-    expect(canReuseMeaningDecision({ decision, proposalDigest: binding.digest, identity, ...basis, meaningRevision: 'meaning:b' })).toBe(false);
-    expect(canReuseMeaningDecision({ decision: { ...decision, sourceRevision: null }, proposalDigest: binding.digest, identity, sourceRevision: null, meaningRevision: null, contentDigest: null })).toBe(false);
-    expect(canReuseMeaningDecision({ decision: { ...decision, contentDigest: 'not-a-digest' }, proposalDigest: binding.digest, identity, sourceRevision: 'source:a', meaningRevision: 'meaning:a', contentDigest: 'not-a-digest' })).toBe(false);
-    expect(canReuseMeaningDecision({ decision: { ...decision, proposalDigest: 'same-invalid' }, proposalDigest: 'same-invalid', identity, ...basis })).toBe(false);
-  });
-
-  it('starts four independent authority rows without inferred receipts', () => {
-    expect(createUnknownAuthority()).toEqual({
-      meaning: { state: 'unknown', basisIds: [], scope: 'exact proposal meaning not assessed' },
-      codeVerification: { state: 'unknown', basisIds: [], scope: 'no code-check receipt supplied' },
-      merge: { state: 'unknown', basisIds: [], scope: 'no merge receipt supplied' },
-      deployment: { state: 'unknown', basisIds: [], scope: 'no deployment receipt supplied' },
-    });
-  });
-
+  
+  
+  
+  
+  
   it('binds a proposal to one digest whatever locale the app launched in', async () => {
     expect(await underDefaultLocale('ko', async () => 'a'.localeCompare('가'))).toBeGreaterThan(0);
     expect(await underDefaultLocale('en', async () => 'a'.localeCompare('가'))).toBeLessThan(0);

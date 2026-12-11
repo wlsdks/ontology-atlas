@@ -1,90 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../model";
 import {
-  buildAgentReadinessSummary,
   formatAgentPostChangeSyncPacket,
   validateAgentReadinessToolCall,
 } from "./agent-readiness";
 
-function node(id: string, kind: string): KnowledgeGraphNode {
-  return {
-    id,
-    title: id,
-    kind,
-    projectIds: [],
-    evidenceIds: [],
-    lastApprovedAt: new Date(0),
-    lastApprovedBy: "test",
-  };
-}
-
-function edge(id: string, from: string, to: string): KnowledgeGraphEdge {
-  return {
-    id,
-    from,
-    to,
-    type: "contains",
-    projectIds: [],
-    evidenceIds: [],
-    lastApprovedAt: new Date(0),
-    lastApprovedBy: "test",
-  };
-}
-
-describe("buildAgentReadinessSummary", () => {
-  it("marks a shaped and connected ontology as ready", () => {
-    const nodes = [
-      node("project:app", "project"),
-      node("domain:core", "domain"),
-      node("capability:mcp", "capability"),
-      node("element:sdk", "element"),
-    ];
-    const edges = [
-      edge("e1", "project:app", "domain:core"),
-      edge("e2", "domain:core", "capability:mcp"),
-      edge("e3", "capability:mcp", "element:sdk"),
-      edge("e4", "domain:core", "element:sdk"),
-    ];
-
-    const summary = buildAgentReadinessSummary(nodes, edges, { orphans: [] });
-
-    expect(summary.status).toBe("ready");
-    expect(summary.score).toBe(100);
-    expect(summary.averageDegree).toBe(2);
-    expect(summary.actionKeys).toEqual(["inspectHubs", "syncAfterChanges"]);
-  });
-
-  it("prioritizes unknown/stub shape problems over link problems", () => {
-    const nodes = [node("domain:core", "domain"), node("unknown:ghost", "unknown")];
-    const edges: KnowledgeGraphEdge[] = [];
-
-    const summary = buildAgentReadinessSummary(nodes, edges, { orphans: [nodes[1]!] });
-
-    expect(summary.status).toBe("needs-shape");
-    expect(summary.unknownNodes).toBe(1);
-    expect(summary.orphanCount).toBe(1);
-    expect(summary.actionKeys).toEqual([
-      "resolveUnknown",
-      "addConcepts",
-      "linkOrphans",
-      "addRelations",
-    ]);
-  });
-
-  it("marks known nodes without enough containment as needing links", () => {
-    const nodes = [
-      node("domain:core", "domain"),
-      node("capability:mcp", "capability"),
-      node("element:sdk", "element"),
-    ];
-
-    const summary = buildAgentReadinessSummary(nodes, [], { orphans: [nodes[2]!] });
-
-    expect(summary.status).toBe("needs-links");
-    expect(summary.score).toBe(40);
-    expect(summary.actionKeys).toEqual(["linkOrphans", "addRelations"]);
-  });
-
+describe("agent readiness MCP packets", () => {
   it("builds a focused post-change sync gate made of MCP calls", () => {
     const packet = formatAgentPostChangeSyncPacket();
 

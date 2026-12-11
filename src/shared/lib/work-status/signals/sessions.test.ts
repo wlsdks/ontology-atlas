@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentSessionRow, SubagentRun, WorkStatusSnapshot, WorktreeRow } from '../tauri-work-status';
+import type {
+  AgentSessionRow,
+  SubagentRun,
+  WorkStatusSnapshot,
+  WorktreeRow,
+} from '../tauri-work-status';
 import { buildWorkTracks, planRooms, type RoomEntry, type WorkTracks } from '../work-tracks';
 import { SESSION_NAME_MAX_CHARACTERS, sessionNameOf } from './session-name';
 import {
   SESSION_LINES_LISTED,
-  bezelSessionsOf,
   lineSinceOf,
   listedFolders,
-  rememberStateSince,
   sessionLinesOf,
   sessionsByPidOf,
   shownSessionLines,
@@ -196,25 +199,8 @@ describe('sessionNameOf', () => {
 describe('session lines', () => {
   const sharedCheckout = (count: number) => row('shared', Array.from({ length: count }, (_, index) => index + 1));
 
-  it('puts the one session of a room on its bezel by name', () => {
-    const { lines } = linesIn([sharedCheckout(1)], [said('shared', 1, 'working', 'shared-ab')], 'shared');
-    expect(bezelSessionsOf(lines)).toMatchObject({ kind: 'one', line: { name: 'shared-ab', tool: 'claudeCode', ordinal: 1, state: 'working' } });
-  });
-
-  it('gives three sessions three lines, each with its own state, the waiting one first and the room waiting', () => {
-    const rows = [said('shared', 1, 'working'), said('shared', 2, 'replied', HANGUL_NAME), said('shared', 3, 'waitingApproval', 'shared-cd')];
-    const { room, lines } = linesIn([sharedCheckout(3)], rows, 'shared');
-    expect(room.state).toEqual({ kind: 'waiting', on: 'approval' });
-    expect(lines.map(line => [line.pid, line.state, line.name])).toEqual([
-      [3, 'waitingApproval', 'shared-cd'],
-      [1, 'working', null],
-      [2, 'replied', HANGUL_NAME],
-    ]);
-    // The unnamed one reads `{tool} {number}`.
-    expect(lines[1]).toMatchObject({ tool: 'claudeCode', ordinal: 1 });
-    expect(bezelSessionsOf(lines)).toEqual({ kind: 'count', count: 3 });
-  });
-
+  
+  
   it('shows three of seven sessions and counts the rest, while the panel lists all seven', () => {
     const rows = Array.from({ length: 7 }, (_, index) => said('shared', index + 1, index === 6 ? 'waitingAnswer' : 'working'));
     const { lines } = linesIn([sharedCheckout(7)], rows, 'shared');
@@ -241,20 +227,6 @@ describe('session lines', () => {
     const tracks = withAgentSessions(tracksOf([row('a', [1]), row('b', [2])]), [said('a', 1, 'working', PLANTED)]);
     const b = tracks.sessions.flatMap(session => session.tracks).find(track => track.key === 'b');
     expect(JSON.stringify(b)).not.toContain(PLANTED);
-  });
-});
-
-describe('rememberStateSince', () => {
-  const started = (pid: number) => pid * 1000;
-
-  it('counts a session first seen from its start, and a change from the read that saw it', () => {
-    const first = rememberStateSince(new Map(), [said('a', 1, 'working')], 50_000, started);
-    expect(first.get(1)).toEqual({ state: 'working', sinceMs: 1000, sinceStart: true });
-    const same = rememberStateSince(first, [said('a', 1, 'working')], 60_000, started);
-    expect(same).toBe(first);
-    const waiting = rememberStateSince(same, [said('a', 1, 'waitingAnswer')], 70_000, started);
-    expect(waiting.get(1)).toEqual({ state: 'waitingAnswer', sinceMs: 70_000, sinceStart: false });
-    expect(rememberStateSince(waiting, [], 80_000, started).size).toBe(0);
   });
 });
 

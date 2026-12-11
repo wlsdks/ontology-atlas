@@ -167,42 +167,6 @@ export function buildMeaningDiff(input: {
   };
 }
 
-function sameIdentity(left: TaskReviewIdentity, right: TaskReviewIdentity): boolean {
-  return left.vaultId === right.vaultId
-    && left.sessionGeneration === right.sessionGeneration
-    && left.userEventId === right.userEventId
-    && left.requestId === right.requestId
-    && left.toolCallId === right.toolCallId;
-}
-
-export async function resolveTrustedBeforeSnapshot(input: {
-  identity: TaskReviewIdentity;
-  target: string;
-  expectedBefore: ComparisonBasis;
-  read: () => Promise<TrustedBeforeSnapshot | null>;
-  currentIdentity: () => TaskReviewIdentity | null;
-}): Promise<{ status: 'available' | 'missing' | 'untrusted' | 'stale' | 'identity-changed'; snapshot: TrustedBeforeSnapshot | null }> {
-  const expectedIdentity = structuredClone(input.identity);
-  const expectedBefore = structuredClone(input.expectedBefore);
-  const expectedTarget = input.target;
-  const snapshot = await input.read();
-  const current = input.currentIdentity();
-  if (!current || !sameIdentity(expectedIdentity, current)) return { status: 'identity-changed', snapshot: null };
-  if (!snapshot) return { status: 'missing', snapshot: null };
-  if (snapshot.trust !== 'vault_read' || snapshot.vaultId !== expectedIdentity.vaultId || snapshot.target !== expectedTarget) {
-    return { status: 'untrusted', snapshot: null };
-  }
-  const availability = availabilityFor({
-    identity: expectedIdentity,
-    target: expectedTarget,
-    expectedBefore,
-    snapshot,
-  });
-  if (availability === 'stale-before') return { status: 'stale', snapshot: null };
-  if (availability !== 'comparable') return { status: 'untrusted', snapshot: null };
-  return { status: 'available', snapshot };
-}
-
 export async function buildProposalBinding(input: {
   identity: TaskReviewIdentity;
   request: TaskReviewRequest;
@@ -225,40 +189,3 @@ export async function buildProposalBinding(input: {
   return deepFreeze({ ...frozen, digest: `sha256:${hex}` });
 }
 
-interface AuthorityState<State extends string> { state: State; basisIds: string[]; scope: string; observedAt?: string }
-export interface TaskReviewAuthority {
-  meaning: AuthorityState<'unknown' | 'pending' | 'accepted' | 'rejected'>;
-  codeVerification: AuthorityState<'unknown' | 'not-run' | 'passed' | 'failed'>;
-  merge: AuthorityState<'unknown' | 'not-applicable' | 'pending' | 'merged'>;
-  deployment: AuthorityState<'unknown' | 'not-applicable' | 'pending' | 'deployed' | 'failed'>;
-}
-
-export function canReuseMeaningDecision(input: {
-  decision: { proposalDigest: string; identity: TaskReviewIdentity; sourceRevision: string | null; meaningRevision: string | null; contentDigest: string | null };
-  proposalDigest: string;
-  identity: TaskReviewIdentity;
-  sourceRevision: string | null;
-  meaningRevision: string | null;
-  contentDigest: string | null;
-}): boolean {
-  const known = (value: string | null): value is string => typeof value === 'string' && value.trim().length > 0;
-  const knownDigest = (value: string | null): value is string => typeof value === 'string' && /^sha256:[a-f0-9]{64}$/.test(value);
-  return knownDigest(input.decision.proposalDigest) && knownDigest(input.proposalDigest)
-    && input.decision.proposalDigest === input.proposalDigest
-    && sameIdentity(input.decision.identity, input.identity)
-    && known(input.decision.sourceRevision) && known(input.sourceRevision)
-    && known(input.decision.meaningRevision) && known(input.meaningRevision)
-    && knownDigest(input.decision.contentDigest) && knownDigest(input.contentDigest)
-    && input.decision.sourceRevision === input.sourceRevision
-    && input.decision.meaningRevision === input.meaningRevision
-    && input.decision.contentDigest === input.contentDigest;
-}
-
-export function createUnknownAuthority(): TaskReviewAuthority {
-  return {
-    meaning: { state: 'unknown', basisIds: [], scope: 'exact proposal meaning not assessed' },
-    codeVerification: { state: 'unknown', basisIds: [], scope: 'no code-check receipt supplied' },
-    merge: { state: 'unknown', basisIds: [], scope: 'no merge receipt supplied' },
-    deployment: { state: 'unknown', basisIds: [], scope: 'no deployment receipt supplied' },
-  };
-}

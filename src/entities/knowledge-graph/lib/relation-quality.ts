@@ -26,26 +26,3 @@ export function classifyRelationQuality(
   return "supported";
 }
 
-/**
- * `blocked` adds documents failing validation to unevidenced relations: both are unusable by an
- * agent. The units differ, so screens show the breakdown beside the total.
- */
-export function summarizeAgentReadiness(
-  counts: RelationQualityBreakdown,
-  blockedDocuments = 0,
-): {
-  ready: number;
-  preflight: number;
-  review: number;
-  blocked: number;
-  blockedDocuments: number;
-} {
-  const documents = Math.max(0, blockedDocuments);
-  return {
-    ready: counts.strong + counts.supported,
-    preflight: counts.weak,
-    review: counts.review,
-    blocked: counts.review + documents,
-    blockedDocuments: documents,
-  };
-}
