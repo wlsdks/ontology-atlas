@@ -700,6 +700,35 @@ describe('FirstRunPage', () => {
       await waitFor(() => expect(screen.getByTestId('first-run-open')).toHaveFocus());
     });
 
+    it('a row removed while the list changes for another reason still hands focus to the row after it', async () => {
+      mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old'), folder('atlas-new'), folder('atlas-far')];
+      let answerFar: (exists: boolean) => void = () => undefined;
+      tauriFsMocks.tauriVaultPathExists.mockImplementation((path: string) =>
+        path.endsWith('/atlas-far') ? new Promise<boolean>((resolve) => { answerFar = resolve; }) : Promise.resolve(true),
+      );
+      // The removal is still being written when the other change lands, as the store's own awaits allow.
+      let finishForget: () => void = () => undefined;
+      mocks.vault.forgetRecent = vi.fn((record: { name: string }) => new Promise<void>((resolve) => {
+        finishForget = () => {
+          mocks.vault.recentVaults = mocks.vault.recentVaults.filter((known) => (known as { name: string }).name !== record.name);
+          resolve();
+        };
+      }));
+      const { rerender } = render(<FirstRunPage />);
+
+      fireEvent.click((await screen.findAllByTestId('recent-vault-forget'))[1]);
+      await waitFor(() => expect(mocks.vault.forgetRecent).toHaveBeenCalled());
+      // A slow folder answers that it is gone and leaves the listed rows before the removal lands.
+      answerFar(false);
+      await waitFor(() => expect(screen.getByTestId('recent-vault-missing-group')).toHaveAttribute('data-count', '1'));
+      finishForget();
+      rerender(<FirstRunPage />);
+
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-open')).toHaveLength(2));
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-open')[1]).toHaveFocus());
+      expect(screen.getAllByTestId('recent-vault-name')[1]).toHaveTextContent('atlas-new');
+    });
+
     it('shows no folder list on a genuine first run', () => {
       mocks.vault.recentVaults = [];
 
