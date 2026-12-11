@@ -29,7 +29,7 @@ vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', () => ({
   },
 }));
 
-const BASE: HarnessImproveSettings = { enabled: true, retention: 'd120', totalBytes: 3 * 1024 * 1024, repoCount: 2, claudeCleanupDays: 7 };
+const BASE: HarnessImproveSettings = { enabled: true, retention: 'd120', interval: 'h6', totalBytes: 3 * 1024 * 1024, repoCount: 2, claudeCleanupDays: 7 };
 
 function renderRows() {
   return render(

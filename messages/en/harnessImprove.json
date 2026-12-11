@@ -250,7 +250,7 @@
     "saved": "Saved"
   },
   "info": {
-    "label": "About this",
+    "label": "About {topic}",
     "howChecks": {
       "title": "How a check works",
       "body": "Atlas checks this repository's Claude Code memory and sessions on this Mac at the interval you choose, when a session has ended and the Mac is idle, or within a day of a check falling due even when it is busy. It keeps numbers and names only, never what you or the agent wrote, sends nothing, and changes no file until you keep a proposal."
