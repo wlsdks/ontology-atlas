@@ -9,8 +9,15 @@
   "trustLineWindows": "Free · No sign-up · Unsigned beta: SmartScreen may warn",
   "trustLineHandheld": "Free · No sign-up · Nothing to install",
   "heroWindowsCta": "Windows x64 beta",
+  "primaryCtaLinux": "Download AppImage for Linux x64",
+  "linuxDebCta": "Download .deb (Ubuntu, Debian)",
+  "linuxRpmCta": "Download .rpm (Fedora)",
+  "heroLinuxCta": "Linux x64",
+  "trustLineLinux": "Free · No sign-up · Each file has a checksum and a build record GitHub signed",
+  "factMinLinux": "Linux x64 with glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora",
   "sampleCta": "See a sample map",
   "otherComputers": "The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.",
+  "otherComputersWithLinux": "The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac, an Arm Linux computer or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.",
   "githubCta": "View the source on GitHub",
   "windowsUnsignedShort": "unsigned",
   "demoHeading": "The app, recorded on this repository's folder",
@@ -263,6 +270,10 @@
       "difference": {
         "q": "How is it different from a code graph or a code search index?",
         "a": "Those are computed from the code. Atlas records what the code is for and why, which the code alone cannot say, and you review every change to that record as a Markdown diff. A line on the map is a declared relationship, not proof of runtime impact."
+      },
+      "linux": {
+        "q": "Which Linux file should I download?",
+        "a": "The AppImage runs on any x64 distribution with glibc 2.35 or later and updates itself without a password. The .deb (Ubuntu 22.04 or later, Debian 12 or later) and the .rpm (Fedora) install through your package manager; Atlas updates them too and asks for your administrator password each time. Every file has a .sha256 checksum and a build record you can check with gh attestation verify."
       }
     },
     "diagram": {

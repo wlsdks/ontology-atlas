@@ -1,6 +1,7 @@
 {
   "availableTitle": "{version} 버전이 나왔어요",
   "availableBody": "지금 받거나, 하던 일을 마치고 받아도 돼요.",
+  "availableBodyLinuxPackage": "지금 받거나, 하던 일을 마치고 받아도 돼요. 이 패키지는 이 컴퓨터의 모든 계정에 설치되어 있어서, 설치할 때 관리자 비밀번호를 물어요.",
   "unsupportedTitle": "{version} 버전은 macOS {system} 이상이 필요해요",
   "unsupportedBody": "지금 쓰는 버전은 그대로 계속 쓸 수 있어요.",
   "install": "업데이트 설치",
@@ -14,6 +15,8 @@
   "restart": "지금 다시 시작",
   "failedTitle": "업데이트를 설치하지 못했어요",
   "failedBody": "잠시 뒤 다시 시도해 주세요.",
+  "failedBodyLinuxPackage": "Atlas가 새 {format} 패키지를 설치하지 못했어요. 다운로드 페이지에서 {version}의 {format} 파일을 받아, 지금 버전을 설치했던 방법으로 설치해 주세요. 폴더와 설정은 그대로 남아요.",
+  "failedBodyAppImage": "Atlas가 {path}에 있는 AppImage 파일을 바꾸지 못했어요. 파일을 ~/Applications처럼 쓸 수 있는 폴더로 옮긴 뒤 다시 시도하거나, 다운로드 페이지에서 {version}을 받아 주세요.",
   "retry": "다시 시도",
   "close": "닫기",
   "dismiss": "나중에",

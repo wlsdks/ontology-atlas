@@ -1,6 +1,7 @@
 {
   "availableTitle": "Version {version} is available",
   "availableBody": "Get it now, or finish what you are doing first.",
+  "availableBodyLinuxPackage": "Get it now, or finish what you are doing first. Installing asks for your administrator password, because this package is installed for every account on this computer.",
   "unsupportedTitle": "{version} needs macOS {system} or later",
   "unsupportedBody": "The version you have keeps working.",
   "install": "Install update",
@@ -14,6 +15,8 @@
   "restart": "Restart now",
   "failedTitle": "The update could not be installed",
   "failedBody": "Please try again in a moment.",
+  "failedBodyLinuxPackage": "Atlas could not install the new {format} package. Download the {format} file for {version} from the download page and install it the way you installed this one. Your folders and settings stay as they are.",
+  "failedBodyAppImage": "Atlas could not replace its AppImage file at {path}. Move the file to a folder you can write to, such as ~/Applications, and try again, or download {version} from the download page.",
   "retry": "Try again",
   "close": "Close",
   "dismiss": "Not now",
