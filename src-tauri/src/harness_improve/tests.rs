@@ -2096,6 +2096,106 @@ mod runtime_criteria {
         std::fs::remove_dir_all(base).ok();
     }
 
+    /// What `repo_roots` finds from `granted` under `base`.
+    fn roots_from(base: &Path, granted: &Path) -> Vec<PathBuf> {
+        super::super::runtime::roots::repo_roots(&SystemConfigFs, &base.join(granted))
+    }
+
+    /// `name` as a linked worktree of `repo`, its record carrying `commondir` as Git writes it.
+    fn link_worktree(repo: &Path, name: &str, worktree: &Path) {
+        std::fs::create_dir_all(worktree).expect("worktree");
+        list_worktree(repo, name, worktree);
+        let record = repo.join(".git").join("worktrees").join(name);
+        std::fs::write(record.join("commondir"), "../..\n").expect("commondir");
+    }
+
+    #[test]
+    fn a_granted_submodule_does_not_reach_its_superproject() {
+        let base = std::fs::canonicalize(scratch("roots-submodule")).expect("scratch");
+        let sub = base.join("super").join("sub");
+        std::fs::create_dir_all(base.join("super/.git/modules/sub")).expect("modules");
+        std::fs::create_dir_all(&sub).expect("sub");
+        std::fs::write(sub.join(".git"), "gitdir: ../.git/modules/sub\n").expect(".git");
+        assert_eq!(roots_from(&base, Path::new("super/sub")), vec![sub]);
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
+    fn a_planted_git_file_reaches_no_other_folder() {
+        let base = std::fs::canonicalize(scratch("roots-planted")).expect("scratch");
+        let any = base.join("any");
+        std::fs::create_dir_all(any.join(".git/worktrees/none")).expect("any");
+        let plain = base.join("plain");
+        std::fs::create_dir_all(&plain).expect("plain");
+        std::fs::write(
+            plain.join(".git"),
+            format!("gitdir: {}\n", any.join(".git/worktrees/none").display()),
+        )
+        .expect(".git");
+        assert_eq!(roots_from(&base, Path::new("plain")), vec![plain.clone()]);
+
+        // Another checkout's own `.git` named straight: its worktrees are not this folder's.
+        let sibling = base.join("any-wt");
+        link_worktree(&any, "any-wt", &sibling);
+        std::fs::write(
+            plain.join(".git"),
+            format!("gitdir: {}\n", any.join(".git").display()),
+        )
+        .expect(".git");
+        assert_eq!(roots_from(&base, Path::new("plain")), vec![plain]);
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
+    fn a_planted_git_file_with_commondir_reaches_no_other_checkout() {
+        let base = std::fs::canonicalize(scratch("roots-commondir")).expect("scratch");
+        let other = base.join("other");
+        std::fs::create_dir_all(other.join(".git")).expect("other");
+        link_worktree(&other, "other-wt", &base.join("other-wt"));
+        let crafted = base.join("crafted");
+        std::fs::create_dir_all(crafted.join("adm")).expect("adm");
+        std::fs::write(crafted.join(".git"), "gitdir: adm\n").expect(".git");
+        std::fs::write(
+            crafted.join("adm/commondir"),
+            format!("{}\n", other.join(".git").display()),
+        )
+        .expect("commondir");
+        assert_eq!(
+            roots_from(&base, Path::new("crafted")),
+            vec![crafted.clone()]
+        );
+
+        // A record of the other checkout's named as this folder's: it does not name it back.
+        std::fs::write(
+            crafted.join(".git"),
+            format!(
+                "gitdir: {}\n",
+                other.join(".git/worktrees/other-wt").display()
+            ),
+        )
+        .expect(".git");
+        assert_eq!(roots_from(&base, Path::new("crafted")), vec![crafted]);
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
+    fn a_granted_linked_worktree_finds_its_checkout_and_siblings() {
+        let base = std::fs::canonicalize(scratch("roots-linked")).expect("scratch");
+        let main = base.join("main");
+        std::fs::create_dir_all(main.join(".git")).expect("main");
+        link_worktree(&main, "a-wt", &base.join("a-wt"));
+        link_worktree(&main, "b-wt", &base.join("b-wt"));
+        assert_eq!(
+            roots_from(&base, Path::new("a-wt")),
+            vec![base.join("a-wt"), main.clone(), base.join("b-wt")]
+        );
+        assert_eq!(
+            roots_from(&base, Path::new("main")),
+            vec![main, base.join("a-wt"), base.join("b-wt")]
+        );
+        std::fs::remove_dir_all(base).ok();
+    }
+
     #[test]
     fn due_clears_when_switched_off_and_when_nothing_is_new() {
         let world = World::new("due-clears");
