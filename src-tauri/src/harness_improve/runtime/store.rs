@@ -80,6 +80,10 @@ pub(crate) struct RepoState {
     /// The index SHA-256 the last check read in each memory folder; Keep writes over no other.
     #[serde(default)]
     pub(crate) folder_indexes: Vec<FolderIndex>,
+    /// Counts Atlas's own Keeps and Undos that set an index hash, so a check that began before
+    /// one does not put back the hash it read.
+    #[serde(default)]
+    pub(crate) index_writes: u64,
     /// Kinds held in the chosen memory folder: their note exists or the index is at its limit.
     #[serde(default)]
     pub(crate) held: Vec<Kind>,
@@ -116,6 +120,7 @@ impl RepoState {
             managed: false,
             cleanup_days: None,
             folder_indexes: Vec::new(),
+            index_writes: 0,
             held: Vec::new(),
             waiting: Waiting::default(),
         }

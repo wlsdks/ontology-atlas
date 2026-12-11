@@ -564,6 +564,9 @@ pub struct KeepWrite {
     /// The index's earlier version in the versions folder.
     pub index_version: String,
     pub bytes_added: u64,
+    /// SHA-256 of the index as Keep left it, lower hex; empty in a ledger from before it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub index_sha256: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

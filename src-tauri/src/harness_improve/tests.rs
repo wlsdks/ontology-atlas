@@ -468,6 +468,7 @@ fn ledger_round_trips_with_camel_case_names() {
                 index_line: "- [x](atlas-long-call.md) — y".into(),
                 index_version: "MEMORY.md.1".into(),
                 bytes_added: 30,
+                index_sha256: "bb".into(),
             },
             judgment: Some(judgment()),
             undone_at_ms: None,
@@ -494,7 +495,8 @@ fn ledger_round_trips_with_camel_case_names() {
                 "write": {
                     "memoryFolder": "/m", "noteFile": "atlas-long-call.md", "noteSha256": "aa",
                     "indexLine": "- [x](atlas-long-call.md) — y", "indexVersion": "MEMORY.md.1",
-                    "bytesAdded": 30
+                    "bytesAdded": 30,
+                    "indexSha256": "bb"
                 },
                 "judgment": { "kind": "same", "low": 1.5, "high": 3.5, "sessions": 15 },
                 "undoneAtMs": null
@@ -637,6 +639,7 @@ fn the_check_interval_defaults_to_six_hours_and_names_its_hours() {
 mod runtime_criteria {
     use super::super::contract::*;
     use super::super::memory::index::{Hold, IndexFacts};
+    use super::super::memory::writes::Undone;
     use super::super::runtime::check::{folder_name, CheckEnd};
     use super::super::runtime::env::{
         sha256_hex, Clock, ContractParts, Env, Gauge, Parts, Pressure,
@@ -863,8 +866,11 @@ mod runtime_criteria {
             })
         }
 
-        fn undo(&self, _write: &KeepWrite, _versions: &Path) -> Result<(), WriteError> {
-            Ok(())
+        fn undo(&self, _write: &KeepWrite, _versions: &Path) -> Undone {
+            Undone {
+                result: Ok(()),
+                index_left: None,
+            }
         }
 
         fn index_facts(
@@ -941,7 +947,7 @@ mod runtime_criteria {
         ) -> Result<KeepWrite, WriteError> {
             ContractParts.keep(memory_folder, versions, kind, locale, managed, index_sha256)
         }
-        fn undo(&self, write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
+        fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone {
             ContractParts.undo(write, versions)
         }
         fn index_facts(
@@ -971,6 +977,82 @@ mod runtime_criteria {
         }
         fn cleanup_days(&self, fs: &dyn ConfigFs, config_home: &Path) -> Option<u32> {
             ContractParts.cleanup_days(fs, config_home)
+        }
+    }
+
+    /// `StepParts`' sessions and memory folders with the real memory writes, and a second kind
+    /// proposed beside its one, so two Keeps can land in one folder.
+    struct RealWrites {
+        step: Arc<StepParts>,
+        /// Runs once, inside the check's next hold read: after it hashed the index.
+        during_hold: Mutex<Option<OnSleep>>,
+    }
+
+    impl Parts for RealWrites {
+        fn read_session(
+            &self,
+            fs: &dyn ConfigFs,
+            file: &SessionFile,
+            key: &CommandKey,
+            salt: &[u8],
+        ) -> Result<SessionRow, Reason> {
+            self.step.read_session(fs, file, key, salt)
+        }
+        fn findings(&self, input: &FindingsInput) -> Findings {
+            let mut findings = self.step.findings(input);
+            if let Some(first) = findings.proposals.first().cloned() {
+                findings.proposals.push(Proposal {
+                    kind: Kind::LongCall,
+                    file: Kind::LongCall.note_file().into(),
+                    ..first
+                });
+            }
+            findings
+        }
+        fn discover(
+            &self,
+            fs: &dyn ConfigFs,
+            config_home: &Path,
+            repo_root: &Path,
+        ) -> Result<Vec<MemoryFolder>, Reason> {
+            self.step.discover(fs, config_home, repo_root)
+        }
+        fn keep(
+            &self,
+            memory_folder: &Path,
+            versions: &Path,
+            kind: Kind,
+            locale: &str,
+            managed: bool,
+            index_sha256: Option<&str>,
+        ) -> Result<KeepWrite, WriteError> {
+            ContractParts.keep(memory_folder, versions, kind, locale, managed, index_sha256)
+        }
+        fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone {
+            ContractParts.undo(write, versions)
+        }
+        fn index_facts(
+            &self,
+            fs: &dyn ConfigFs,
+            memory_folder: &Path,
+        ) -> Result<Option<IndexFacts>, Reason> {
+            ContractParts.index_facts(fs, memory_folder)
+        }
+        fn hold(
+            &self,
+            fs: &dyn ConfigFs,
+            memory_folder: &Path,
+            kind: Kind,
+            locale: &str,
+        ) -> Result<Option<Hold>, Reason> {
+            let during = self.during_hold.lock().unwrap().take();
+            if let Some(during) = during {
+                during();
+            }
+            ContractParts.hold(fs, memory_folder, kind, locale)
+        }
+        fn managed(&self, fs: &dyn ConfigFs) -> bool {
+            self.step.managed(fs)
         }
     }
 
@@ -2307,6 +2389,72 @@ mod runtime_criteria {
         );
         assert!(world.parts.kept_over.lock().unwrap().is_empty());
         assert!(world.state().managed, "the page offers Copy from now on");
+    }
+
+    /// Two proposals, checked, over a real memory folder whose index the person wrote.
+    fn real_write_world(name: &str) -> (World, Arc<Runtime>, Arc<RealWrites>, PathBuf) {
+        let world = World::new(name);
+        for n in 1..=2 {
+            world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+        }
+        let memory = world.base.join("memory");
+        std::fs::create_dir_all(&memory).expect("memory");
+        std::fs::write(
+            memory.join("MEMORY.md"),
+            "- [Mine](mine.md) — the person's\n",
+        )
+        .expect("index");
+        *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+            id: "m1".into(),
+            path: memory.to_string_lossy().into_owned(),
+            ..MemoryFolder::default()
+        }];
+        let parts = Arc::new(RealWrites {
+            step: Arc::clone(&world.parts),
+            during_hold: Mutex::new(None),
+        });
+        let runtime = Arc::new(world.runtime_with(Arc::clone(&parts) as Arc<dyn Parts>));
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        assert_eq!(world.state().badge_count, 2);
+        (world, runtime, parts, memory)
+    }
+
+    #[test]
+    fn a_second_keep_writes_over_the_index_atlass_first_left() {
+        let (world, runtime, _, _) = real_write_world("keep-twice");
+        let first = actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A");
+        actions::keep(&runtime, &world.repo, Kind::LongCall, "en").expect("B over A's index");
+        actions::undo(&runtime, &world.repo, &first.keep_id).expect("undo A");
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A over Undo's index");
+    }
+
+    #[test]
+    fn a_person_s_edit_between_two_keeps_still_refuses_the_second() {
+        let (world, runtime, _, memory) = real_write_world("keep-edit-between");
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A");
+        let index = memory.join("MEMORY.md");
+        let mut text = std::fs::read_to_string(&index).expect("index");
+        text.push_str("- [Later](later.md) — written by hand\n");
+        std::fs::write(&index, text).expect("edit");
+        assert_eq!(
+            actions::keep(&runtime, &world.repo, Kind::LongCall, "en"),
+            Err(WriteError::ChangedSince)
+        );
+    }
+
+    #[test]
+    fn a_check_that_read_the_index_before_a_keep_does_not_put_its_hash_back() {
+        let (world, runtime, parts, _) = real_write_world("keep-during-hash");
+        world.clock.advance(HOUR_MS);
+        world.session(&id(3), world.clock.now_ms() - HOUR_MS);
+        let during = Arc::clone(&runtime);
+        let repo = world.repo.clone();
+        *parts.during_hold.lock().unwrap() = Some(Box::new(move || {
+            actions::keep(&during, &repo, Kind::BigOutput, "en").expect("A");
+        }));
+        assert!(started(&check_now_ends(&world, &runtime)));
+        actions::keep(&runtime, &world.repo, Kind::LongCall, "en").expect("B after the check");
     }
 
     #[test]

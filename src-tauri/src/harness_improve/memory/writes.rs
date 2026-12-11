@@ -310,6 +310,10 @@ pub(crate) fn keep_with(
     let note_sha256 = index::sha256_hex(contents.as_bytes());
     pause.between_note_and_index();
 
+    let new = match &before {
+        None => added.clone(),
+        Some((bytes, _)) => [bytes.as_slice(), &added].concat(),
+    };
     let written = match &before {
         None => create_entry_atomically(
             &folder,
@@ -319,11 +323,7 @@ pub(crate) fn keep_with(
         )
         .map(|created| if created { Swap::Done } else { Swap::Changed })
         .map_err(io::Error::other),
-        Some((bytes, mode)) => {
-            let mut new = bytes.clone();
-            new.extend_from_slice(&added);
-            swap_index(&folder, bytes, *mode, &new)
-        }
+        Some((bytes, mode)) => swap_index(&folder, bytes, *mode, &new),
     };
     let refusal = match written {
         Ok(Swap::Done) => None,
@@ -347,6 +347,7 @@ pub(crate) fn keep_with(
         index_line: line,
         index_version,
         bytes_added: added.len() as u64,
+        index_sha256: index::sha256_hex(&new),
     })
 }
 
@@ -373,10 +374,38 @@ fn without_line(current: &[u8], write: &KeepWrite, version: Option<&[u8]>) -> Op
     Some(out)
 }
 
+/// What an Undo did: its answer, and the index it left when it changed the index, `Some(None)`
+/// when Keep had made the index and Undo took it away. An edited note (`noteEdited`) still leaves
+/// the index restored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Undone {
+    pub result: Result<(), WriteError>,
+    pub index_left: Option<Option<String>>,
+}
+
 pub(crate) fn undo_with(
     write: &KeepWrite,
     versions: &Path,
     pause: &mut dyn Pause,
+) -> Result<(), WriteError> {
+    undo_reporting_with(write, versions, pause).result
+}
+
+pub(crate) fn undo_reporting_with(
+    write: &KeepWrite,
+    versions: &Path,
+    pause: &mut dyn Pause,
+) -> Undone {
+    let mut index_left = None;
+    let result = undo_steps(write, versions, pause, &mut index_left);
+    Undone { result, index_left }
+}
+
+fn undo_steps(
+    write: &KeepWrite,
+    versions: &Path,
+    pause: &mut dyn Pause,
+    index_left: &mut Option<Option<String>>,
 ) -> Result<(), WriteError> {
     let atlas_note = Kind::ALL
         .iter()
@@ -409,7 +438,7 @@ pub(crate) fn undo_with(
             &versions_folder,
             pause,
         ) {
-            Ok(Retired::Moved) => {}
+            Ok(Retired::Moved) => *index_left = Some(None),
             Ok(_) => return Err(WriteError::UndoChanged),
             Err(_) => return Err(WriteError::WriteFailed),
         }
@@ -418,7 +447,7 @@ pub(crate) fn undo_with(
             without_line(&current, write, version.as_deref()).ok_or(WriteError::UndoChanged)?;
         save_version(&versions_folder, MEMORY_INDEX, &current)?;
         match swap_index(&folder, &current, mode, &restored) {
-            Ok(Swap::Done) => {}
+            Ok(Swap::Done) => *index_left = Some(Some(index::sha256_hex(&restored))),
             Ok(Swap::Changed) => return Err(WriteError::UndoChanged),
             Err(_) => return Err(WriteError::WriteFailed),
         }

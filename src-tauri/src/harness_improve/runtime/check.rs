@@ -445,12 +445,20 @@ impl<'a> Boundary<'a> {
     }
 }
 
-/// The SHA-256 of each memory folder's index a check read, so Keep writes only over that index.
+/// The SHA-256 of each memory folder's index a check read, or Atlas's own Keep or Undo left, so
+/// Keep writes only over that index.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FolderIndex {
     pub(crate) id: String,
     pub(crate) sha256: Option<String>,
+    /// `RepoState::index_writes` when a Keep or Undo set this hash; 0 when a check read it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(crate) written: u64,
+}
+
+fn is_zero(count: &u64) -> bool {
+    *count == 0
 }
 
 /// What a check read, held until it is merged into the store under the lock.
@@ -469,6 +477,8 @@ struct CheckRead {
     load: SessionStartLoad,
     files_read: u32,
     waiting: Waiting,
+    /// `RepoState::index_writes` as the check began.
+    index_writes: u64,
 }
 
 /// Runs one check of the repository `key`. Reads only after its notice rendered, and only while
@@ -632,6 +642,7 @@ fn read(
             Ok(facts) => indexes.push(FolderIndex {
                 id: folder.id.clone(),
                 sha256: facts.map(|facts| facts.sha256),
+                written: 0,
             }),
             Err(reason) => partial.push(reason),
         }
@@ -677,6 +688,7 @@ fn read(
         load,
         files_read: total,
         waiting,
+        index_writes: state.index_writes,
     })
 }
 
@@ -763,7 +775,18 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         .filter_map(|folder| folder.changed_at_ms)
         .max();
     state.memory_folders = memory_folders;
-    state.folder_indexes = read.indexes;
+    // A Keep or Undo during the check left an index the check may have read before it.
+    let mut indexes = read.indexes;
+    for index in &mut indexes {
+        if let Some(own) = state
+            .folder_indexes
+            .iter()
+            .find(|own| own.id == index.id && own.written > read.index_writes)
+        {
+            index.clone_from(own);
+        }
+    }
+    state.folder_indexes = indexes;
     state.held = read.held;
     state.managed = read.managed;
     state.cleanup_days = read.cleanup_days;

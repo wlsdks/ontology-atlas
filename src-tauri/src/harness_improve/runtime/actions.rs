@@ -8,7 +8,8 @@ use super::super::contract::{
     Reason, Retention, Status, Verdict, WriteError,
 };
 use super::super::memory::folders::folder_path;
-use super::check::{chosen_folder, prune, run_check, CheckEnd};
+use super::super::memory::writes::Undone;
+use super::check::{chosen_folder, prune, run_check, CheckEnd, FolderIndex};
 use super::env::{hex, random_bytes};
 use super::schedule::Trigger;
 use super::store::{repo_key, RepoState};
@@ -157,6 +158,16 @@ pub(crate) fn keep(
         let _ = runtime.env.parts.undo(&kept.write, &versions);
         return Err(WriteError::WriteFailed);
     }
+    if !kept.write.index_sha256.is_empty() {
+        let folder_id = folder.id.clone();
+        own_index(
+            runtime,
+            &key,
+            &mut state,
+            &folder_id,
+            Some(kept.write.index_sha256.clone()),
+        );
+    }
     (runtime.env.changed)(&key);
     Ok(row_for(store, &key, &kept))
 }
@@ -178,7 +189,20 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
         .get(index)
         .map(|keep| keep.write.clone())
         .ok_or(WriteError::UndoChanged)?;
-    let undone = runtime.env.parts.undo(&write, &versions);
+    let Undone {
+        result: undone,
+        index_left,
+    } = runtime.env.parts.undo(&write, &versions);
+    if let (Some(left), Some(mut state)) = (index_left, store.state(&key)) {
+        let folder_id = state
+            .memory_folders
+            .iter()
+            .find(|folder| folder_path(folder) == write.memory_folder)
+            .map(|folder| folder.id.clone());
+        if let Some(folder_id) = folder_id {
+            own_index(runtime, &key, &mut state, &folder_id, left);
+        }
+    }
     if matches!(undone, Ok(()) | Err(WriteError::NoteEdited)) {
         if let Some(keep) = ledger.keeps.get_mut(index) {
             keep.undone_at_ms = Some(runtime.env.clock.now_ms());
@@ -189,6 +213,37 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
         (runtime.env.changed)(&key);
     }
     undone
+}
+
+/// Records the index Atlas's own write left in `folder_id`, so the next Keep writes over it rather
+/// than refuse it as the person's change. Called under the store's lock.
+fn own_index(
+    runtime: &Runtime,
+    key: &str,
+    state: &mut RepoState,
+    folder_id: &str,
+    sha256: Option<String>,
+) {
+    state.index_writes = state.index_writes.saturating_add(1);
+    let own = FolderIndex {
+        id: folder_id.to_string(),
+        sha256,
+        written: state.index_writes,
+    };
+    match state
+        .folder_indexes
+        .iter_mut()
+        .find(|index| index.id == folder_id)
+    {
+        Some(index) => *index = own,
+        None => state.folder_indexes.push(own),
+    }
+    if let Err(error) = runtime.store.save_state(key, state) {
+        (runtime.env.log)(&format!(
+            "harness improve: index hash not saved ({:?})",
+            Reason::from_io(&error)
+        ));
+    }
 }
 
 /// Dismiss: Not now hides `kind` until its net share grows by half (a second Not now, to at

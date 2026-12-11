@@ -51,3 +51,8 @@ pub fn keep(
 pub fn undo(write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
     writes::undo_with(write, versions, &mut writes::NoPause)
 }
+
+/// `undo`, with the index it left when it changed the index.
+pub fn undo_reporting(write: &KeepWrite, versions: &Path) -> writes::Undone {
+    writes::undo_reporting_with(write, versions, &mut writes::NoPause)
+}
