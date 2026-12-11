@@ -155,8 +155,9 @@ test.describe("harness tab body", () => {
     await page.setViewportSize({ width: 1512, height: 948 });
     await open(page, "guardrails", { scopes: true });
     const line = page.getByTestId("harness-outside-hooks");
-    await expect(line).toContainText("내 컴퓨터 설정의 훅 2개도 이 저장소에서 실행돼요");
-    await expect(page.getByTestId("harness-problems")).not.toContainText("훅 2개");
+    // Guardrails lists the user file's PreToolUse hook; its Stop hook belongs to Checks.
+    await expect(line).toContainText("내 컴퓨터 설정의 훅 1개도 이 저장소에서 실행돼요");
+    await expect(page.getByTestId("harness-problems")).not.toContainText("훅 1개");
     await expect(page.locator("#harness-tab-guardrails")).not.toHaveAttribute("aria-label", /고칠 것 2개/);
     await shot(page, "guardrails-1512");
     await page.getByTestId("harness-outside-show").click();

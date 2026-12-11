@@ -322,6 +322,7 @@ export function ScopeHookList({
           <button
             key={name}
             type="button"
+            data-scope-tab={name}
             aria-current={name === activeName ? 'true' : undefined}
             onClick={() => jump(name)}
             className={cn(

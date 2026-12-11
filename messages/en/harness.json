@@ -318,7 +318,8 @@
         "lead": "Read from the top down, joined end to end.",
         "body": "Codex reads ~/.codex/AGENTS.md, then each AGENTS.md from the repository root down, up to 32 KiB in all. In one folder, AGENTS.override.md replaces AGENTS.md."
       }
-    }
+    },
+    "outsideHooks": "{count, plural, one {# hook in this computer's settings also runs in this repository} other {# hooks in this computer's settings also run in this repository}}"
   },
   "loop": {
     "consequenceMissing": "The config calls this script, but the file is missing. Nothing errors, and nothing is blocked.",
@@ -378,7 +379,6 @@
   "guardrails": {
     "title": "What stops or asks before an action runs",
     "lead": "Select a rule file or hook to see the line that does it.",
-    "outside": "{count, plural, one {# hook in this computer's settings also runs in this repository} other {# hooks in this computer's settings also run in this repository}}",
     "empty": {
       "title": "Nothing here stops or asks first",
       "body": "No permission rules and no hooks that run before a tool were found. Each agent tool follows its own defaults."

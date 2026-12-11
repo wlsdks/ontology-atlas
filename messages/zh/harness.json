@@ -318,7 +318,8 @@
         "lead": "从上到下依次拼接读取。",
         "body": "Codex 先读 ~/.codex/AGENTS.md，再从仓库根目录往下读每个 AGENTS.md，总共最多 32 KiB。在同一个文件夹中，AGENTS.override.md 会取代 AGENTS.md。"
       }
-    }
+    },
+    "outsideHooks": "{count, plural, other {本机设置中的 # 个钩子也会在此仓库中运行}}"
   },
   "loop": {
     "consequenceMissing": "配置调用了这个脚本，但文件不存在。不会报错，也不会拦截任何操作。",
@@ -378,7 +379,6 @@
   "guardrails": {
     "title": "在操作运行前阻止或询问的内容",
     "lead": "选择一个规则文件或钩子，查看执行它的那一行。",
-    "outside": "{count, plural, other {本机设置中的 # 个钩子也会在此仓库中运行}}",
     "empty": {
       "title": "这里没有先阻止或询问的内容",
       "body": "没有找到权限规则，也没有在工具运行前执行的钩子。每个智能体工具都遵循自己的默认设置。"
