@@ -111,6 +111,15 @@ pub(crate) trait Parts: Send + Sync {
     ) -> Result<KeepWrite, WriteError>;
     /// Undo, with the index it left when it changed the index.
     fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone;
+    /// A Keep of `kind` the app ended inside: what it wrote when the index holds its line, else
+    /// `None` once its note is gone or is no longer Atlas's.
+    fn settle(
+        &self,
+        memory_folder: &Path,
+        versions: &Path,
+        kind: Kind,
+        locale: &str,
+    ) -> Result<Option<KeepWrite>, WriteError>;
     /// The index's lines, bytes and SHA-256; `None` without an index.
     fn index_facts(
         &self,
@@ -188,6 +197,16 @@ impl Parts for ContractParts {
 
     fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone {
         memory::undo_reporting(write, versions)
+    }
+
+    fn settle(
+        &self,
+        memory_folder: &Path,
+        versions: &Path,
+        kind: Kind,
+        locale: &str,
+    ) -> Result<Option<KeepWrite>, WriteError> {
+        memory::settle(memory_folder, versions, kind, locale)
     }
 
     fn index_facts(

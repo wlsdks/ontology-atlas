@@ -873,6 +873,16 @@ mod runtime_criteria {
             }
         }
 
+        fn settle(
+            &self,
+            _memory_folder: &Path,
+            _versions: &Path,
+            _kind: Kind,
+            _locale: &str,
+        ) -> Result<Option<KeepWrite>, WriteError> {
+            Ok(None)
+        }
+
         fn index_facts(
             &self,
             _fs: &dyn ConfigFs,
@@ -950,6 +960,15 @@ mod runtime_criteria {
         fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone {
             ContractParts.undo(write, versions)
         }
+        fn settle(
+            &self,
+            memory_folder: &Path,
+            versions: &Path,
+            kind: Kind,
+            locale: &str,
+        ) -> Result<Option<KeepWrite>, WriteError> {
+            ContractParts.settle(memory_folder, versions, kind, locale)
+        }
         fn index_facts(
             &self,
             fs: &dyn ConfigFs,
@@ -986,6 +1005,24 @@ mod runtime_criteria {
         step: Arc<StepParts>,
         /// Runs once, inside the check's next hold read: after it hashed the index.
         during_hold: Mutex<Option<OnSleep>>,
+        /// Where the next Keep stops as if the app ended there.
+        crash: Mutex<Option<Crash>>,
+    }
+
+    #[derive(Clone, Copy)]
+    enum Crash {
+        /// The note is written, the index line is not.
+        AfterNote,
+        /// Note and index line are written, the ledger row is not.
+        AfterIndex,
+    }
+
+    struct EndBetweenNoteAndIndex;
+
+    impl super::super::memory::writes::Pause for EndBetweenNoteAndIndex {
+        fn between_note_and_index(&mut self) {
+            panic!("the app ends after the note");
+        }
     }
 
     impl Parts for RealWrites {
@@ -1026,10 +1063,47 @@ mod runtime_criteria {
             managed: bool,
             index_sha256: Option<&str>,
         ) -> Result<KeepWrite, WriteError> {
-            ContractParts.keep(memory_folder, versions, kind, locale, managed, index_sha256)
+            let crash = self.crash.lock().unwrap().take();
+            match crash {
+                Some(Crash::AfterNote) => {
+                    let _ = super::super::memory::writes::keep_with(
+                        memory_folder,
+                        versions,
+                        kind,
+                        locale,
+                        managed,
+                        index_sha256,
+                        &mut EndBetweenNoteAndIndex,
+                    );
+                    panic!("the app ended before the index line");
+                }
+                Some(Crash::AfterIndex) => {
+                    let _ = ContractParts.keep(
+                        memory_folder,
+                        versions,
+                        kind,
+                        locale,
+                        managed,
+                        index_sha256,
+                    );
+                    panic!("the app ends before the ledger row");
+                }
+                None => {
+                    ContractParts.keep(memory_folder, versions, kind, locale, managed, index_sha256)
+                }
+            }
         }
         fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone {
             ContractParts.undo(write, versions)
+        }
+        fn settle(
+            &self,
+            memory_folder: &Path,
+            versions: &Path,
+            kind: Kind,
+            locale: &str,
+        ) -> Result<Option<KeepWrite>, WriteError> {
+            ContractParts.settle(memory_folder, versions, kind, locale)
         }
         fn index_facts(
             &self,
@@ -2412,6 +2486,7 @@ mod runtime_criteria {
         let parts = Arc::new(RealWrites {
             step: Arc::clone(&world.parts),
             during_hold: Mutex::new(None),
+            crash: Mutex::new(None),
         });
         let runtime = Arc::new(world.runtime_with(Arc::clone(&parts) as Arc<dyn Parts>));
         actions::notice_shown(&runtime, &world.repo).expect("notice");
@@ -2455,6 +2530,62 @@ mod runtime_criteria {
         }));
         assert!(started(&check_now_ends(&world, &runtime)));
         actions::keep(&runtime, &world.repo, Kind::LongCall, "en").expect("B after the check");
+    }
+
+    /// A Keep the app ends inside at `crash`.
+    fn keep_ending_at(world: &World, runtime: &Runtime, parts: &RealWrites, crash: Crash) {
+        *parts.crash.lock().unwrap() = Some(crash);
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            actions::keep(runtime, &world.repo, Kind::BigOutput, "en")
+        }));
+        assert!(ended.is_err(), "the app ended inside the Keep");
+    }
+
+    const PERSONS_INDEX: &str = "- [Mine](mine.md) — the person's\n";
+
+    #[test]
+    fn a_keep_the_app_ended_before_its_index_line_leaves_no_note_behind() {
+        let (world, runtime, parts, memory) = real_write_world("crash-after-note");
+        keep_ending_at(&world, &runtime, &parts, Crash::AfterNote);
+        let note = memory.join(Kind::BigOutput.note_file());
+        assert!(note.exists(), "the note was written");
+        assert!(world.store().ledger(&world.key()).keeps.is_empty());
+
+        world.clock.advance(MINUTE_MS);
+        runtime.look();
+        assert!(!note.exists(), "the next look takes the note away");
+        assert_eq!(
+            std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+            PERSONS_INDEX
+        );
+        let state = world.store().state(&world.key()).expect("state");
+        assert!(state.pending_keep.is_none());
+        assert!(world.store().ledger(&world.key()).keeps.is_empty());
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("Keep again");
+    }
+
+    #[test]
+    fn a_keep_the_app_ended_before_its_ledger_row_can_still_be_undone() {
+        let (world, runtime, parts, memory) = real_write_world("crash-after-index");
+        keep_ending_at(&world, &runtime, &parts, Crash::AfterIndex);
+        let note = memory.join(Kind::BigOutput.note_file());
+        assert!(note.exists());
+        assert!(world.store().ledger(&world.key()).keeps.is_empty());
+
+        check_now_ends(&world, &runtime);
+        let ledger = world.store().ledger(&world.key());
+        assert_eq!(ledger.keeps.len(), 1, "the next check completes the row");
+        assert_eq!(ledger.keeps[0].kind, Kind::BigOutput);
+        assert!(world
+            .store()
+            .state(&world.key())
+            .is_some_and(|state| state.pending_keep.is_none()));
+        actions::undo(&runtime, &world.repo, &ledger.keeps[0].keep_id).expect("undo");
+        assert!(!note.exists());
+        assert_eq!(
+            std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+            PERSONS_INDEX
+        );
     }
 
     #[test]

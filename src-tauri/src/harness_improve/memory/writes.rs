@@ -351,6 +351,51 @@ pub(crate) fn keep_with(
     })
 }
 
+/// A Keep the app ended inside, between its note, its index line and the ledger: `Some` with what
+/// it wrote when the index holds Atlas's line, else its note retired while its bytes are still
+/// Atlas's (an edited note is the person's and stays) and `None`.
+pub(crate) fn settle_with(
+    memory_folder: &Path,
+    versions: &Path,
+    kind: Kind,
+    locale: &str,
+    pause: &mut dyn Pause,
+) -> Result<Option<KeepWrite>, WriteError> {
+    let text = note::note_text(kind, locale).ok_or(WriteError::WriteFailed)?;
+    let contents = note::note_contents(&text);
+    let line = note::index_line(kind, &text);
+    let note_sha256 = index::sha256_hex(contents.as_bytes());
+    let folder = match open_folder(memory_folder) {
+        Ok(folder) => folder,
+        // A folder gone holds no note to reverse.
+        Err(_) if std::fs::symlink_metadata(memory_folder).is_err() => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let index_name = c_name(MEMORY_INDEX)?;
+    let note_name = c_name(kind.note_file())?;
+    if let Some((bytes, _)) = read_entry(&folder, &index_name).map_err(failed)? {
+        if bytes
+            .split(|byte| *byte == b'\n')
+            .any(|current| index::same_line(current, &line))
+        {
+            return Ok(Some(KeepWrite {
+                memory_folder: memory_folder.to_path_buf(),
+                note_file: kind.note_file().to_owned(),
+                note_sha256,
+                bytes_added: note::appended(&[], &line).len() as u64,
+                index_line: line,
+                index_version: String::new(),
+                index_sha256: index::sha256_hex(&bytes),
+            }));
+        }
+    }
+    let versions_folder = open_versions(versions)?;
+    match retire(&folder, &note_name, &note_sha256, &versions_folder, pause) {
+        Ok(Retired::Moved | Retired::Missing | Retired::Edited) => Ok(None),
+        Err(_) => Err(WriteError::WriteFailed),
+    }
+}
+
 /// The index with Atlas's line removed: the saved version when the index is exactly what Keep
 /// left, else the index less the last line equal to Atlas's. `None` when that line is gone.
 fn without_line(current: &[u8], write: &KeepWrite, version: Option<&[u8]>) -> Option<Vec<u8>> {

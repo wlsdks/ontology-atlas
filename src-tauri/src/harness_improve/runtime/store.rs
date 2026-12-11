@@ -5,7 +5,8 @@
 //! another value, or one that does not parse, reads as absent and the next check rebuilds it.
 
 use super::super::contract::{
-    CheckInterval, Dismissed, Findings, Kind, Ledger, MemoryFolder, Reason, Retention, SCHEMA,
+    CheckInterval, Dismissed, Findings, Kind, Ledger, LedgerKeep, MemoryFolder, Reason, Retention,
+    SCHEMA,
 };
 use super::check::FolderIndex;
 use super::env::{hex, random_bytes, sha256_hex};
@@ -84,6 +85,10 @@ pub(crate) struct RepoState {
     /// one does not put back the hash it read.
     #[serde(default)]
     pub(crate) index_writes: u64,
+    /// A Keep saved before it writes and cleared once the ledger holds it; one still here after
+    /// the app ended is settled by the next look, check or command (`actions::settle_pending`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) pending_keep: Option<PendingKeep>,
     /// Kinds held in the chosen memory folder: their note exists or the index is at its limit.
     #[serde(default)]
     pub(crate) held: Vec<Kind>,
@@ -91,6 +96,15 @@ pub(crate) struct RepoState {
     /// they were still being written.
     #[serde(default)]
     pub(crate) waiting: Waiting,
+}
+
+/// A Keep under way: the ledger row it becomes, its `write` naming only the memory folder and the
+/// note, and the language its note is written in.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PendingKeep {
+    pub(crate) keep: LedgerKeep,
+    pub(crate) locale: String,
 }
 
 /// Session files of a repository a check found still being written, main sessions and subagent
@@ -121,6 +135,7 @@ impl RepoState {
             cleanup_days: None,
             folder_indexes: Vec::new(),
             index_writes: 0,
+            pending_keep: None,
             held: Vec::new(),
             waiting: Waiting::default(),
         }

@@ -490,6 +490,12 @@ pub(crate) fn run_check(runtime: &Runtime, key: &str, trigger: Trigger) -> Check
     let store = &runtime.store;
     let (state, settings, generation) = {
         let _guard = runtime.lock();
+        if store
+            .state(key)
+            .is_some_and(|state| state.pending_keep.is_some())
+        {
+            super::actions::settle_pending_locked(runtime, key);
+        }
         let Some(mut state) = store.state(key) else {
             return CheckEnd::Skipped;
         };

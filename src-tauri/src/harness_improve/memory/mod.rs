@@ -52,6 +52,17 @@ pub fn undo(write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
     writes::undo_with(write, versions, &mut writes::NoPause)
 }
 
+/// A Keep the app ended inside: what it wrote when the index holds its line, so the ledger can
+/// take it; otherwise its note moves into `versions` while its bytes are Atlas's, and `None`.
+pub fn settle(
+    memory_folder: &Path,
+    versions: &Path,
+    kind: Kind,
+    locale: &str,
+) -> Result<Option<KeepWrite>, WriteError> {
+    writes::settle_with(memory_folder, versions, kind, locale, &mut writes::NoPause)
+}
+
 /// `undo`, with the index it left when it changed the index.
 pub fn undo_reporting(write: &KeepWrite, versions: &Path) -> writes::Undone {
     writes::undo_reporting_with(write, versions, &mut writes::NoPause)
