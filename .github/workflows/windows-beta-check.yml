@@ -100,8 +100,12 @@ on:
 permissions:
   contents: read
 
+# Each push to main keeps a group of its own, so the next merge never cancels the run that saves
+# main's Rust caches (run 48770872567 was cancelled by the push after it), and a push never cancels
+# a manual run on main (the scheduled run 48753989708 was cancelled by a push); pull requests and
+# manual runs still cancel their superseded runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.ref }}
   cancel-in-progress: true
 
 env:
