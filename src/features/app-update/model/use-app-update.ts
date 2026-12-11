@@ -8,11 +8,20 @@ import {
   DISMISSED_VERSION_KEY,
   LAST_CHECK_KEY,
   feedServesPlatform,
+  IN_PLACE_TARGET,
+  installTargetFrom,
+  isLinuxPlatform,
+  packageFormatOf,
   phaseAfterCheck,
   phaseAfterFailedCheck,
+  phaseAfterFailedInstall,
+  phaseAfterSavedPackage,
   readUpdateAutoCheck,
   releaseVersion,
   shouldCheckForUpdate,
+  type InstallTarget,
+  type PackageFormat,
+  type SavedPackage,
   type UpdatePhase,
 } from './update-state';
 
@@ -119,18 +128,32 @@ async function readRequiredSystemVersion(release: Record<string, unknown>): Prom
   return invoke ? invoke<string | null>('update_required_system_version', { release }) : null;
 }
 
+let installTarget: Promise<InstallTarget> | null = null;
+
+/** Asked of Rust once per process, and only on Linux: the build's format never changes while it runs. */
+function readInstallTarget(): Promise<InstallTarget> {
+  if (!installTarget) {
+    const invoke = isLinuxPlatform(readPlatform()) ? nativeInvoke() : null;
+    installTarget = invoke
+      ? invoke<unknown>('update_install_target').then(installTargetFrom, () => IN_PLACE_TARGET)
+      : Promise.resolve(IN_PLACE_TARGET);
+  }
+  return installTarget;
+}
+
 async function requestCheck(manual: boolean): Promise<void> {
   lastAttemptAt = Date.now();
   try {
     const update = await fetchUpdate();
     const version = update ? releaseVersion(update.version) : null;
     const requiredSystemVersion = update ? await readRequiredSystemVersion(update.rawJson) : null;
+    const packageFormat = update ? packageFormatOf(await readInstallTarget()) : undefined;
     const now = Date.now();
     consecutiveFailures = 0;
     writeStored(LAST_CHECK_KEY, String(now));
     const state = readSession();
     const next = phaseAfterCheck({
-      found: update && version ? { version, notes: update.body ?? null, requiredSystemVersion } : null,
+      found: update && version ? { version, notes: update.body ?? null, requiredSystemVersion, packageFormat } : null,
       manual,
       phase: state.phase,
       readyVersion: state.readyVersion,
@@ -202,18 +225,42 @@ async function checkForUpdates(manual = false): Promise<void> {
   }
 }
 
+interface PackageProgress {
+  readonly received: number;
+  readonly total: number | null;
+}
+
+/**
+ * A deb or rpm is never installed here: Rust asks the feed itself, downloads the package, checks
+ * its signature, keeps it in the Downloads folder and returns the command the person runs.
+ */
+async function downloadPackage(version: string, format: PackageFormat): Promise<void> {
+  const invoke = nativeInvoke();
+  if (!invoke) throw new Error('no app runtime');
+  const { Channel } = await import('@tauri-apps/api/core');
+  const progress = new Channel<PackageProgress>();
+  progress.onmessage = ({ received, total }) =>
+    patchSession({ phase: { kind: 'downloading', version, received, total, packageFormat: format } });
+  patchSession({ phase: { kind: 'downloading', version, received: 0, total: null, packageFormat: format } });
+  const saved = await invoke<SavedPackage | null>('update_download_package', { progress });
+  patchSession({ noticeHidden: false, phase: saved ? phaseAfterSavedPackage(saved) : { kind: 'idle' } });
+}
+
 async function install(): Promise<void> {
   // Install once only. Pressing twice, or again after a remount, would download twice.
   if (installing) return;
   installing = true;
   patchSession({ noticeHidden: false });
+  let target: InstallTarget = IN_PLACE_TARGET;
+  let version: string | null = null;
   try {
+    target = await readInstallTarget();
     const update = await fetchUpdate();
     if (!update) {
       patchSession({ phase: { kind: 'idle' }, pendingVersion: readSession().readyVersion });
       return;
     }
-    const version = releaseVersion(update.version);
+    version = releaseVersion(update.version);
     const requiredSystemVersion = await readRequiredSystemVersion(update.rawJson);
     if (requiredSystemVersion) {
       patchSession({
@@ -227,25 +274,35 @@ async function install(): Promise<void> {
       patchSession({ phase: { kind: 'ready', version } });
       return;
     }
+    if (target.kind === 'package') {
+      await downloadPackage(version, target.format);
+      return;
+    }
+    if (target.kind === 'appImage' && !target.writable) {
+      // Nothing is downloaded that could not replace the file; the running version keeps working.
+      patchSession({ phase: phaseAfterFailedInstall({ target, version, message: 'appimage-folder-unwritable' }) });
+      return;
+    }
 
     let received = 0;
     let total: number | null = null;
-    patchSession({ phase: { kind: 'downloading', version, received, total } });
+    const downloading = version;
+    patchSession({ phase: { kind: 'downloading', version: downloading, received, total } });
 
     await update.downloadAndInstall((event) => {
       if (event.event === 'Started') {
         total = event.data.contentLength ?? null;
       } else if (event.event === 'Progress') {
         received += event.data.chunkLength;
-        patchSession({ phase: { kind: 'downloading', version, received, total } });
+        patchSession({ phase: { kind: 'downloading', version: downloading, received, total } });
       }
     });
 
-    patchSession({ readyVersion: version, noticeHidden: false, phase: { kind: 'ready', version } });
+    patchSession({ readyVersion: downloading, noticeHidden: false, phase: { kind: 'ready', version: downloading } });
   } catch (error) {
     patchSession({
       noticeHidden: false,
-      phase: { kind: 'failed', operation: 'install', message: error instanceof Error ? error.message : String(error) },
+      phase: phaseAfterFailedInstall({ target, version, message: error instanceof Error ? error.message : String(error) }),
     });
   } finally {
     installing = false;

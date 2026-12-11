@@ -5,8 +5,11 @@ import {
   feedServesPlatform,
   formatMegabytes,
   isAutomaticCheckDue,
+  installTargetFrom,
   phaseAfterCheck,
   phaseAfterFailedCheck,
+  phaseAfterFailedInstall,
+  phaseAfterSavedPackage,
   shouldCheckForUpdate,
   type UpdatePhase,
   shouldSurfaceVersion,
@@ -233,7 +236,7 @@ describe('feedServesPlatform', () => {
   it.each([
     ['MacIntel', true],
     ['Win32', false],
-    ['Linux x86_64', false],
+    ['Linux x86_64', true],
   ])('answers %s with %s', (platform, expected) => {
     expect(feedServesPlatform(platform)).toBe(expected);
   });
@@ -271,5 +274,83 @@ describe('phaseAfterFailedCheck', () => {
   it('reports a failed press and stays silent for an automatic failure', () => {
     expect(phaseAfterFailedCheck({ manual: true, readyVersion: null, message: 'x' })).toMatchObject({ kind: 'failed', operation: 'check' });
     expect(phaseAfterFailedCheck({ manual: false, readyVersion: null, message: 'x' })).toBeNull();
+  });
+});
+
+describe('installTargetFrom', () => {
+  it('reads the three answers Rust gives', () => {
+    expect(installTargetFrom({ kind: 'package', format: 'rpm' })).toEqual({ kind: 'package', format: 'rpm' });
+    expect(installTargetFrom({ kind: 'appImage', path: '/a.AppImage', writable: false })).toEqual({
+      kind: 'appImage',
+      path: '/a.AppImage',
+      writable: false,
+    });
+    expect(installTargetFrom({ kind: 'inPlace' })).toEqual({ kind: 'inPlace' });
+  });
+
+  it('replaces in place for anything it does not recognise', () => {
+    for (const answer of [null, undefined, 'deb', { kind: 'package', format: 'snap' }, { kind: 'appImage', path: 1 }]) {
+      expect(installTargetFrom(answer)).toEqual({ kind: 'inPlace' });
+    }
+  });
+});
+
+describe('phaseAfterCheck for a package build', () => {
+  it('offers the package download with its format', () => {
+    expect(
+      phaseAfterCheck({
+        found: { version: '2.11.0', notes: 'Notes.', packageFormat: 'deb' },
+        manual: true,
+        phase: { kind: 'idle' },
+        readyVersion: null,
+        dismissedVersion: null,
+        dismissedAt: null,
+        now: 0,
+      }),
+    ).toEqual({ kind: 'available', version: '2.11.0', notes: 'Notes.', packageFormat: 'deb' });
+  });
+});
+
+describe('phaseAfterFailedInstall', () => {
+  const appImage = { kind: 'appImage', path: '/home/a/Atlas.AppImage', writable: true } as const;
+
+  it('names the package and version for any failed package download', () => {
+    expect(
+      phaseAfterFailedInstall({ target: { kind: 'package', format: 'rpm' }, version: '2.11.0', message: 'package-download-failed' }),
+    ).toEqual({
+      kind: 'failed',
+      operation: 'install',
+      message: 'package-download-failed',
+      recovery: { kind: 'package', format: 'rpm', version: '2.11.0' },
+    });
+  });
+
+  it.each([
+    'Permission denied (os error 13)',
+    'Read-only file system (os error 30)',
+  ])('names the AppImage path when the updater could not replace it: %s', (message) => {
+    expect(phaseAfterFailedInstall({ target: appImage, version: '2.11.0', message })).toMatchObject({
+      recovery: { kind: 'appImage', path: '/home/a/Atlas.AppImage', version: '2.11.0' },
+    });
+  });
+
+  it('names the AppImage path when its folder was known to be unwritable', () => {
+    expect(
+      phaseAfterFailedInstall({ target: { ...appImage, writable: false }, version: '2.11.0', message: 'x' }),
+    ).toMatchObject({ recovery: { kind: 'appImage' } });
+  });
+
+  it('offers only a retry for a network failure, on the macOS app, or before the version is known', () => {
+    expect(phaseAfterFailedInstall({ target: appImage, version: '2.11.0', message: 'error sending request' })).not.toHaveProperty('recovery');
+    expect(phaseAfterFailedInstall({ target: { kind: 'inPlace' }, version: '2.11.0', message: 'Permission denied' })).not.toHaveProperty('recovery');
+    expect(phaseAfterFailedInstall({ target: { kind: 'package', format: 'deb' }, version: null, message: 'x' })).not.toHaveProperty('recovery');
+  });
+});
+
+describe('phaseAfterSavedPackage', () => {
+  it('shows the version a person reads, the path and the command', () => {
+    expect(
+      phaseAfterSavedPackage({ version: '2.11.0+0123456789ab', format: 'deb', path: '/d/x.deb', command: "sudo apt install '/d/x.deb'" }),
+    ).toEqual({ kind: 'packageReady', version: '2.11.0', format: 'deb', path: '/d/x.deb', command: "sudo apt install '/d/x.deb'" });
   });
 });

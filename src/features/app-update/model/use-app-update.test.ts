@@ -28,6 +28,13 @@ vi.mock('@tauri-apps/plugin-process', () => ({
   relaunch: vi.fn(),
 }));
 
+/** Rust's progress channel: the test reads what the page would hear. */
+vi.mock('@tauri-apps/api/core', () => ({
+  Channel: class {
+    onmessage: (message: unknown) => void = () => {};
+  },
+}));
+
 const HOUR_MS = 60 * 60 * 1000;
 const TICK_MS = 30 * 60 * 1000;
 const FIRST_CHECK_MS = 4_000;
@@ -526,5 +533,121 @@ describe('usePendingUpdate', () => {
     for (let i = 0; i < 10; i += 1) act(() => onEvent({ event: 'Progress', data: { chunkLength: 10 } }));
     expect(result.current.phase).toMatchObject({ kind: 'downloading', received: 100 });
     expect(renders, 'progress chunks re-rendered the settings trigger').toBe(afterPending);
+  });
+});
+
+describe('a Linux build', () => {
+  const SAVED = {
+    version: '2.11.0+0123456789ab',
+    format: 'deb',
+    path: '/home/a/Downloads/ontology-atlas_2.11.0_amd64.deb',
+    command: "sudo apt install '/home/a/Downloads/ontology-atlas_2.11.0_amd64.deb'",
+  };
+
+  function linux(target: unknown, download: (args?: Record<string, unknown>) => Promise<unknown> = async () => SAVED) {
+    platform = 'Linux x86_64';
+    const calls: string[] = [];
+    nativeCommand = async (command, args) => {
+      calls.push(command);
+      if (command === 'update_install_target') return target;
+      if (command === 'update_download_package') return download(args);
+      return null;
+    };
+    return calls;
+  }
+
+  it('checks automatically, as on macOS', async () => {
+    linux({ kind: 'appImage', path: '/home/a/Atlas.AppImage', writable: true });
+    check.mockResolvedValue(null);
+    mount();
+    await advance(FIRST_CHECK_MS);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a deb build the package download, never the in-place install', async () => {
+    linux({ kind: 'package', format: 'deb' });
+    const downloadAndInstall = vi.fn();
+    check.mockResolvedValue(found('2.11.0+0123456789ab', downloadAndInstall));
+    const { result } = mount();
+    await act(async () => {
+      await result.current.check(true);
+    });
+    expect(result.current.phase).toMatchObject({ kind: 'available', version: '2.11.0', packageFormat: 'deb' });
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(downloadAndInstall, 'the updater would install the package as root').not.toHaveBeenCalled();
+    expect(result.current.phase).toEqual({
+      kind: 'packageReady',
+      version: '2.11.0',
+      format: 'deb',
+      path: SAVED.path,
+      command: SAVED.command,
+    });
+    expect(result.current.readyVersion, 'a saved package is not a restart').toBeNull();
+  });
+
+  it('shows the package download progress Rust reports', async () => {
+    let report: (message: unknown) => void = () => {};
+    linux({ kind: 'package', format: 'rpm' }, (args) => {
+      report = (args?.progress as { onmessage: (message: unknown) => void }).onmessage;
+      return hang();
+    });
+    check.mockResolvedValue(found('2.11.0'));
+    const { result } = mount();
+    await act(async () => {
+      void result.current.install();
+    });
+    await advance(0);
+    act(() => report({ received: 40, total: 100 }));
+    expect(result.current.phase).toEqual({
+      kind: 'downloading',
+      version: '2.11.0',
+      received: 40,
+      total: 100,
+      packageFormat: 'rpm',
+    });
+  });
+
+  it('names the package and version when a download fails its check', async () => {
+    linux({ kind: 'package', format: 'deb' }, async () => {
+      throw 'package-signature-invalid: Invalid signature';
+    });
+    check.mockResolvedValue(found('2.11.0'));
+    const { result } = mount();
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(result.current.phase).toMatchObject({
+      kind: 'failed',
+      operation: 'install',
+      recovery: { kind: 'package', format: 'deb', version: '2.11.0' },
+    });
+  });
+
+  it('downloads nothing for an AppImage in a folder it cannot write and names its path', async () => {
+    linux({ kind: 'appImage', path: '/opt/Atlas.AppImage', writable: false });
+    const downloadAndInstall = vi.fn();
+    check.mockResolvedValue(found('2.11.0', downloadAndInstall));
+    const { result } = mount();
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(downloadAndInstall).not.toHaveBeenCalled();
+    expect(result.current.phase).toMatchObject({
+      kind: 'failed',
+      recovery: { kind: 'appImage', path: '/opt/Atlas.AppImage', version: '2.11.0' },
+    });
+  });
+
+  it('replaces a writable AppImage in place', async () => {
+    const calls = linux({ kind: 'appImage', path: '/home/a/Atlas.AppImage', writable: true });
+    check.mockResolvedValue(found('2.11.0'));
+    const { result } = mount();
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(calls).not.toContain('update_download_package');
+    expect(result.current.phase).toEqual({ kind: 'ready', version: '2.11.0' });
   });
 });

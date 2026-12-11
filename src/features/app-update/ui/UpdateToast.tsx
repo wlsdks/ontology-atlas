@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -9,6 +10,7 @@ import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import {
   formatDownloadProgress,
   formatMegabytes,
+  packageLabel,
   summarizeNotes,
   type UpdatePhase,
 } from '../model/update-state';
@@ -25,7 +27,10 @@ export interface UpdateToastProps {
   readonly onReturnFocus?: () => void;
 }
 
-type DrawnPhase = Extract<UpdatePhase, { kind: 'available' | 'unsupported' | 'downloading' | 'ready' | 'failed' }>;
+type DrawnPhase = Extract<
+  UpdatePhase,
+  { kind: 'available' | 'unsupported' | 'downloading' | 'ready' | 'packageReady' | 'failed' }
+>;
 
 type MoruClip = 'greeting' | 'waiting' | 'success' | 'flipper-groove' | 'pondering';
 
@@ -34,6 +39,7 @@ const MORU_CLIPS: Record<DrawnPhase['kind'], { intro: MoruClip | null; loop: Mor
   unsupported: { intro: null, loop: 'waiting' },
   downloading: { intro: null, loop: 'flipper-groove' },
   ready: { intro: 'success', loop: 'waiting' },
+  packageReady: { intro: 'success', loop: 'waiting' },
   failed: { intro: null, loop: 'pondering' },
 };
 
@@ -45,8 +51,30 @@ const FADE_OUT_MS = Math.round(MOTION.base.duration * 1_000);
 function isDrawn(phase: UpdatePhase): phase is DrawnPhase {
   if (phase.kind === 'failed') return phase.operation === 'install';
   return (
-    phase.kind === 'available' || phase.kind === 'unsupported' || phase.kind === 'downloading' || phase.kind === 'ready'
+    phase.kind === 'available' ||
+    phase.kind === 'unsupported' ||
+    phase.kind === 'downloading' ||
+    phase.kind === 'ready' ||
+    phase.kind === 'packageReady'
   );
+}
+
+/**
+ * A Linux package's card explains a download and a command, and a failure that names a recovery
+ * says what to move or fetch: both need more lines than the card's usual two.
+ */
+function needsRoomForInstructions(phase: DrawnPhase): boolean {
+  switch (phase.kind) {
+    case 'available':
+    case 'downloading':
+      return phase.packageFormat !== undefined;
+    case 'packageReady':
+      return true;
+    case 'failed':
+      return phase.recovery !== undefined;
+    default:
+      return false;
+  }
 }
 
 interface Layers {
@@ -126,7 +154,8 @@ function UpdateCard({
       data-state={open ? 'open' : 'closed'}
       inert={!open}
       className={cn(
-        'app-update-card pointer-events-auto fixed z-50 h-36 w-[min(25rem,calc(100vw-2rem))] overflow-clip max-sm:h-30',
+        'app-update-card pointer-events-auto fixed z-50 w-[min(25rem,calc(100vw-2rem))] overflow-clip',
+        needsRoomForInstructions(layers.current) ? 'h-60' : 'h-36 max-sm:h-30',
         'right-[var(--app-toast-right-offset,16px)] bottom-[var(--app-toast-bottom-offset,calc(var(--app-toast-bottom-reserve,0px)_+_16px))]',
         'rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] shadow-[var(--shadow-elevation-2)]',
       )}
@@ -166,6 +195,11 @@ function PhaseLayer({
 }: Omit<UpdateToastProps, 'phase'> & { phase: DrawnPhase; landed: boolean; motion: 'in' | 'out' | 'none' }) {
   const t = useTranslations('appUpdate');
   const leaving = motion === 'out';
+  const roomy = needsRoomForInstructions(phase);
+  const [copied, setCopied] = useState(false);
+  const copyCommand = (command: string) => () => {
+    void copyText(command).then(setCopied);
+  };
 
   const title = (() => {
     switch (phase.kind) {
@@ -177,6 +211,8 @@ function PhaseLayer({
         return t('downloadingTitle', { version: phase.version });
       case 'ready':
         return t('readyTitle', { version: phase.version });
+      case 'packageReady':
+        return t('packageReadyTitle', { version: phase.version });
       case 'failed':
         return t('failedTitle');
     }
@@ -185,27 +221,48 @@ function PhaseLayer({
   const detail = (() => {
     switch (phase.kind) {
       case 'available':
-        return summarizeNotes(phase.notes) ?? t('availableBody');
+        // The package's card says how it installs; release notes would push that out.
+        return phase.packageFormat
+          ? t('availableBodyLinuxPackage', { format: packageLabel(phase.packageFormat) })
+          : (summarizeNotes(phase.notes) ?? t('availableBody'));
       case 'unsupported':
         return t('unsupportedBody');
       case 'downloading':
         return <DownloadFigures phase={phase} />;
       case 'ready':
         return t('readyBody');
+      case 'packageReady':
+        return t('packageReadyBody');
       case 'failed':
         // Never show the updater library's English diagnosis as product copy.
+        if (phase.recovery?.kind === 'package') {
+          return t('failedBodyLinuxPackage', {
+            format: packageLabel(phase.recovery.format),
+            version: phase.recovery.version,
+          });
+        }
+        if (phase.recovery?.kind === 'appImage') {
+          return t('failedBodyAppImage', { path: phase.recovery.path, version: phase.recovery.version });
+        }
         return t('failedBody');
     }
   })();
 
   const primary =
     phase.kind === 'available'
-      ? { label: t('install'), onClick: onInstall }
+      ? {
+          label: phase.packageFormat
+            ? t('downloadPackage', { format: packageLabel(phase.packageFormat) })
+            : t('install'),
+          onClick: onInstall,
+        }
       : phase.kind === 'ready'
         ? { label: t('restart'), onClick: onRestart }
-        : phase.kind === 'failed'
-          ? { label: t('retry'), onClick: onInstall }
-          : null;
+        : phase.kind === 'packageReady'
+          ? { label: copied ? t('commandCopied') : t('copyCommand'), onClick: copyCommand(phase.command) }
+          : phase.kind === 'failed'
+            ? { label: t('retry'), onClick: onInstall }
+            : null;
   const quiet =
     phase.kind === 'downloading'
       ? { label: t('hide'), onClick: onHide }
@@ -226,7 +283,10 @@ function PhaseLayer({
       <div className="ml-[8.25rem] grid min-w-0 flex-1 gap-1 max-sm:ml-[4.5rem]">
         <p
           data-testid={leaving ? undefined : 'app-update-title'}
-          className="truncate text-body-lg leading-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
+          className={cn(
+            'text-body-lg leading-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]',
+            roomy ? 'line-clamp-2' : 'truncate',
+          )}
         >
           {title}
         </p>
@@ -234,10 +294,23 @@ function PhaseLayer({
           data-testid={leaving ? undefined : 'app-update-detail'}
           // The progressbar carries the value; the polite region must not re-read every chunk.
           aria-live={phase.kind === 'downloading' ? 'off' : undefined}
-          className="line-clamp-2 min-h-[calc(var(--leading-label)*2)] break-keep text-label leading-label text-[color:var(--color-text-secondary)]"
+          className={cn(
+            'min-h-[calc(var(--leading-label)*2)] break-keep text-label leading-label text-[color:var(--color-text-secondary)]',
+            // A path in the copy has no space to break at.
+            roomy ? 'line-clamp-6 [overflow-wrap:anywhere]' : 'line-clamp-2',
+          )}
         >
           {detail}
         </p>
+        {phase.kind === 'packageReady' ? (
+          <code
+            data-testid={leaving ? undefined : 'app-update-command'}
+            title={phase.command}
+            className="line-clamp-4 font-mono text-label leading-label break-all text-[color:var(--color-text-primary)] select-all"
+          >
+            {phase.command}
+          </code>
+        ) : null}
         <div className="mt-1 flex h-8 min-w-0 items-center gap-2">
           {phase.kind === 'downloading' ? <DownloadBar phase={phase} label={t('progressLabel')} /> : null}
           {primary ? (
