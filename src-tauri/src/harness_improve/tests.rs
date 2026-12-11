@@ -744,6 +744,8 @@ mod runtime_criteria {
         /// The index SHA-256 each Keep was given.
         kept_over: Mutex<Vec<Option<String>>>,
         held: Mutex<Vec<Kind>>,
+        /// Whether organisation-managed settings are in force now.
+        managed: AtomicBool,
     }
 
     impl Parts for StepParts {
@@ -895,6 +897,10 @@ mod runtime_criteria {
                 .contains(&kind)
                 .then_some(Hold::NoteExists))
         }
+
+        fn managed(&self, _fs: &dyn ConfigFs) -> bool {
+            self.managed.load(Ordering::SeqCst)
+        }
     }
 
     /// The real analysis and memory parts, with each command key they are given recorded.
@@ -1010,6 +1016,7 @@ mod runtime_criteria {
                     index_sha: Mutex::new(None),
                     kept_over: Mutex::new(Vec::new()),
                     held: Mutex::new(Vec::new()),
+                    managed: AtomicBool::new(false),
                 }),
                 clock,
                 granted: Arc::new(Mutex::new(HashSet::from([repo]))),
@@ -2287,6 +2294,19 @@ mod runtime_criteria {
             *world.parts.kept_over.lock().unwrap(),
             vec![Some("ab".repeat(32))]
         );
+    }
+
+    #[test]
+    fn keep_refuses_under_managed_settings_that_arrived_after_the_check() {
+        let (world, runtime) = checked_world("managed-late");
+        assert!(!world.state().managed);
+        world.parts.managed.store(true, Ordering::SeqCst);
+        assert_eq!(
+            actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
+            Err(WriteError::Managed)
+        );
+        assert!(world.parts.kept_over.lock().unwrap().is_empty());
+        assert!(world.state().managed, "the page offers Copy from now on");
     }
 
     #[test]

@@ -84,8 +84,16 @@ pub(crate) fn keep(
     let _guard = runtime.lock();
     let store = &runtime.store;
     let key = repo_key(root);
-    let state = store.state(&key).ok_or(WriteError::WriteFailed)?;
-    if state.managed {
+    let mut state = store.state(&key).ok_or(WriteError::WriteFailed)?;
+    // Managed settings can arrive after the last check: Keep asks again, and the page follows.
+    let managed = runtime.env.parts.managed(&*runtime.env.fs);
+    if managed != state.managed {
+        state.managed = managed;
+        if store.save_state(&key, &state).is_ok() {
+            (runtime.env.changed)(&key);
+        }
+    }
+    if managed {
         return Err(WriteError::Managed);
     }
     if state.held.contains(&kind) {
@@ -122,7 +130,7 @@ pub(crate) fn keep(
         &versions,
         kind,
         locale,
-        state.managed,
+        managed,
         index_sha256,
     )?;
 
