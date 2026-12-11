@@ -2,7 +2,6 @@
   "stage": {
     "title": "에이전트가 읽는 파일 개선",
     "folder": "{path}의 메모 {count}개",
-    "indexSize": "목차: {lines} / {lineLimit}줄 · {bytes} / {byteLimit}",
     "proposals": "검토할 제안 {count}개",
     "nothing": "검토할 것이 없어요",
     "lead": "하나씩 열어 바뀌는 것을 보고 적용하거나 넘기세요. 적용하기 전에는 아무것도 바뀌지 않아요."
@@ -37,16 +36,12 @@
   "agent": {
     "switch": "내 에이전트로 반복된 정정도 찾기",
     "what": "Atlas가 이 컴퓨터에 있는 이 저장소의 최근 30일 Claude Code 세션을 읽고, 에이전트가 작업한 직후 내가 입력한 메시지를 골라요. 보내기 전에 모두 보여 드려요. 그다음 글만 {agent}에 가고, {agent}는 Atlas에서 쓰는 계정으로 {provider}에 보내요. 그 계정은 그 세션들에서 쓴 계정과 다를 수 있어요.",
-    "logNote": "보낼 때마다 이 컴퓨터의 {logPath}에 기록해요. {agent}가 직접 {provider}에 보내는 내용은 이 기록에 없어요.",
-    "sendTitle": "세션 {sessions}개의 메시지 {count}개, {size}를 보낼 준비가 됐어요. 아래 글만 {agent}에 가요.",
     "send": "메시지 {count}개를 {agent}에 보내기",
     "skip": "건너뛰기",
     "none": "에이전트 탭에서 에이전트를 연결하면 반복해서 한 정정을 규칙 제안으로 바꿀 수 있어요.",
     "openAgents": "에이전트 열기",
     "failed": "{agent}가 끝내지 못했어요: {reason}. 다른 제안에는 영향이 없어요.",
-    "cleanupFailed": "{agent}가 이번 실행 기록을 남긴 {path}를 Atlas가 지우지 못했어요. 직접 지워 주세요.",
-    "dropped": "제안 {count}개를 버렸어요: 내 글을 그대로 옮겼거나, 명령·링크·숨은 문자가 들어 있었거나, 세션이 두 개 미만이었어요.",
-    "noRepeat": "최근 30일 동안 두 번 나온 정정이 없어요."
+    "dropped": "제안 {count}개를 버렸어요: 내 글을 그대로 옮겼거나, 명령·링크·숨은 문자가 들어 있었거나, 세션이 두 개 미만이었어요."
   },
   "status": {
     "never": "아직 점검하지 않았어요. Mac이 바쁘지 않을 때 첫 점검을 시작해요.",
@@ -126,18 +121,12 @@
     "staleNote": {
       "title": "사라진 파일에 관한 메모",
       "problem": "{note}가 가리키는 파일이 모두 사라졌어요: {paths}."
-    },
-    "removeRule": {
-      "title": "효과가 없었던 규칙",
-      "problem": "{date}에 {rule}을 적용한 뒤 세션 {sessions}개에서 이 수치가 세션당 평균 {after}로, 전의 {before}와 비교해 평소 범위 {low}~{high} 안에 있어요.",
-      "problemWorse": "{date}에 {rule}을 적용한 뒤 세션 {sessions}개에서 이 수치가 세션당 평균 {after}로, 전의 {before}보다 평소 범위를 넘었어요."
     }
   },
   "evidence": {
     "title": "어디서 일어났나",
     "row": "세션 {session} · {time} · {figure}",
-    "rowSubagent": "세션 {session}의 {agent} · {time} · {figure}",
-    "rowNote": "{note} · {line}번째 줄"
+    "rowSubagent": "세션 {session}의 {agent} · {time} · {figure}"
   },
   "change": {
     "title": "바뀌는 내용",
@@ -232,11 +221,7 @@
     "delta": "적용 {count}번으로 {delta}",
     "tick": "{date}에 {title} 적용",
     "tableTitle": "적용한 변경",
-    "colDate": "적용한 날",
-    "colChange": "변경",
     "colFigure": "수치",
-    "colBefore": "전 → 후",
-    "colStatus": "상태",
     "watching": "지켜보는 중 · 세션 15개 중 {count}개",
     "exact": "적용됨 · 정확한 값",
     "edited": "내가 고침",
@@ -255,10 +240,6 @@
       "watching": "지켜보는 중"
     },
     "allWeeks": "주별 전체 보기"
-  },
-  "setupLine": {
-    "text": "적용 {kept}개 · 지켜보는 중 {watching}개 · {time}에 점검",
-    "open": "Improve 열기"
   },
   "reason": {
     "notFound": "찾을 수 없음",

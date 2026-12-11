@@ -2,7 +2,6 @@
   "stage": {
     "title": "改进智能体读取的文件",
     "folder": "{path} 中的 {count} 条笔记",
-    "indexSize": "索引：{lines} / {lineLimit} 行 · {bytes} / {byteLimit}",
     "proposals": "待查看的提案 {count} 个",
     "nothing": "没有需要查看的内容",
     "lead": "逐个打开，看看会改变什么，然后保留或忽略。保留之前什么都不会改变。"
@@ -37,16 +36,12 @@
   "agent": {
     "switch": "同时用我的智能体查找重复的纠正",
     "what": "Atlas 会读取本机上本仓库最近 30 天的 Claude Code 会话，挑出你在智能体操作后立即输入的消息。发送前会全部展示给你。之后只有文本会交给 {agent}，{agent} 会用它在 Atlas 中使用的账号发送给 {provider}，该账号可能与你在那些会话中使用的不同。",
-    "logNote": "每次发送都会记录在本机的 {logPath} 中。{agent} 自己发送给 {provider} 的内容不在此记录中。",
-    "sendTitle": "来自 {sessions} 个会话的 {count} 条消息，{size}，已准备好发送。只有下方文本会交给 {agent}。",
     "send": "把 {count} 条消息发送给 {agent}",
     "skip": "跳过",
     "none": "在智能体页面连接一个智能体，即可把你重复的纠正变成规则提议。",
     "openAgents": "打开智能体",
     "failed": "{agent} 没有完成：{reason}。其他提议不受影响。",
-    "cleanupFailed": "Atlas 无法删除 {path}，{agent} 在那里保存了本次运行的记录。请手动删除。",
-    "dropped": "已丢弃 {count} 条提议：它们照抄了你的文字、含有命令、链接或隐藏字符，或依据的会话少于两个。",
-    "noRepeat": "最近 30 天内没有出现两次的纠正。"
+    "dropped": "已丢弃 {count} 条提议：它们照抄了你的文字、含有命令、链接或隐藏字符，或依据的会话少于两个。"
   },
   "status": {
     "never": "尚未检查。Mac 不忙时将开始第一次检查。",
@@ -126,18 +121,12 @@
     "staleNote": {
       "title": "关于已删除文件的笔记",
       "problem": "{note} 引用的文件都已不存在：{paths}。"
-    },
-    "removeRule": {
-      "title": "没有效果的规则",
-      "problem": "自 {date} 保留 {rule} 以来，在 {sessions} 个会话中该数值平均每个会话 {after}，之前为 {before}，处于通常范围 {low} 至 {high} 之内。",
-      "problemWorse": "自 {date} 保留 {rule} 以来，在 {sessions} 个会话中该数值平均每个会话 {after}，之前为 {before}，高于通常范围。"
     }
   },
   "evidence": {
     "title": "发生的位置",
     "row": "会话 {session} · {time} · {figure}",
-    "rowSubagent": "会话 {session} 中的 {agent} · {time} · {figure}",
-    "rowNote": "{note} · 第 {line} 行"
+    "rowSubagent": "会话 {session} 中的 {agent} · {time} · {figure}"
   },
   "change": {
     "title": "更改内容",
@@ -232,11 +221,7 @@
     "delta": "{count} 次保留，{delta}",
     "tick": "{date} 保留了 {title}",
     "tableTitle": "已保留的更改",
-    "colDate": "保留日期",
-    "colChange": "更改",
     "colFigure": "数值",
-    "colBefore": "之前 → 之后",
-    "colStatus": "状态",
     "watching": "观察中 · 15 个会话中的 {count} 个",
     "exact": "已应用 · 精确值",
     "edited": "已由你编辑",
@@ -255,10 +240,6 @@
       "watching": "观察中"
     },
     "allWeeks": "每一周"
-  },
-  "setupLine": {
-    "text": "已保留 {kept} 项 · 观察中 {watching} 项 · 检查于 {time}",
-    "open": "打开 Improve"
   },
   "reason": {
     "notFound": "未找到",

@@ -76,11 +76,10 @@ const OPENERS: readonly Opener[] = [
 ];
 
 /*
- * Measured Guidance needs the installed-app-like harness fixture, so it is intentionally not a
- * generic OPENERS row. `harness-tab.spec.ts` owns both real opening paths (desktop anchored dialog
- * and narrow modal), waits for their finite motion, and applies this file's same nonempty axe floor
- * with zero allowed WCAG violations. Keeping that proof beside its fixture avoids a fake opener
- * that can only reach the unavailable example.
+ * The Harness tabs need the installed-app-like harness fixture, so they are intentionally not a
+ * generic OPENERS row. `harness/harness-tab.spec.ts` opens each tab through its fixture and applies
+ * this file's same nonempty axe floor with zero allowed WCAG violations. Keeping that proof beside
+ * its fixture avoids a fake opener that can only reach the unavailable example.
  */
 
 /**

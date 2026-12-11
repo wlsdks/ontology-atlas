@@ -2,7 +2,6 @@
   "stage": {
     "title": "Improve what your agent reads",
     "folder": "{count, plural, one {# note} other {# notes}} in {path}",
-    "indexSize": "Index: {lines} of {lineLimit} lines · {bytes} of {byteLimit}",
     "proposals": "{count, plural, one {# proposal to review} other {# proposals to review}}",
     "nothing": "Nothing to review",
     "lead": "Open one, see what changes, then keep it or skip it. Nothing changes until you keep it."
@@ -37,16 +36,12 @@
   "agent": {
     "switch": "Also find repeated corrections with my agent",
     "what": "Atlas reads the last 30 days of this repository's Claude Code sessions on this computer and picks the messages you typed right after the agent acted. You see them before anything is sent. Then only their text goes to {agent}, which sends it to {provider} under the account it uses in Atlas, which may not be the one you used in those sessions.",
-    "logNote": "Each send is recorded on this computer in {logPath}. What {agent} itself sends to {provider} is not in that record.",
-    "sendTitle": "{count, plural, one {# message} other {# messages}}, {size}, from {sessions, plural, one {# session} other {# sessions}}, ready to send. Only the text below goes to {agent}.",
     "send": "Send {count, plural, one {# message} other {# messages}} to {agent}",
     "skip": "Skip",
     "none": "Connect an agent in Agents to also turn corrections you repeat into proposed rules.",
     "openAgents": "Open Agents",
     "failed": "{agent} did not finish: {reason}. Other proposals are not affected.",
-    "cleanupFailed": "Atlas could not delete {path}, where {agent} kept this run's transcript. Delete it yourself.",
-    "dropped": "{count, plural, one {# proposal was dropped} other {# proposals were dropped}}: each copied your words, held a command, a link or a hidden character, or rested on fewer than two sessions.",
-    "noRepeat": "No correction came up twice in the last 30 days."
+    "dropped": "{count, plural, one {# proposal was dropped} other {# proposals were dropped}}: each copied your words, held a command, a link or a hidden character, or rested on fewer than two sessions."
   },
   "status": {
     "never": "Not checked yet. The first check starts once your Mac is not busy.",
@@ -126,18 +121,12 @@
     "staleNote": {
       "title": "A note about files that are gone",
       "problem": "Every file {note} cites is gone: {paths}."
-    },
-    "removeRule": {
-      "title": "A kept rule that did not help",
-      "problem": "Since you kept {rule} on {date}, its figure averaged {after} per session against {before} before, inside the usual range of {low} to {high}, over {sessions, plural, one {# session} other {# sessions}}.",
-      "problemWorse": "Since you kept {rule} on {date}, its figure averaged {after} per session against {before} before, above the usual range, over {sessions, plural, one {# session} other {# sessions}}."
     }
   },
   "evidence": {
     "title": "Where it happened",
     "row": "Session {session} · {time} · {figure}",
-    "rowSubagent": "{agent} in session {session} · {time} · {figure}",
-    "rowNote": "{note} · line {line}"
+    "rowSubagent": "{agent} in session {session} · {time} · {figure}"
   },
   "change": {
     "title": "The change",
@@ -232,11 +221,7 @@
     "delta": "{delta} from {count, plural, one {# Keep} other {# Keeps}}",
     "tick": "Kept {title} on {date}",
     "tableTitle": "Kept changes",
-    "colDate": "Kept",
-    "colChange": "Change",
     "colFigure": "Figure",
-    "colBefore": "Before → after",
-    "colStatus": "Status",
     "watching": "Watching · {count} of 15 sessions",
     "exact": "Applied · exact",
     "edited": "edited by you",
@@ -255,10 +240,6 @@
       "watching": "watching"
     },
     "allWeeks": "Every week"
-  },
-  "setupLine": {
-    "text": "{kept} kept · {watching} watching · checked {time}",
-    "open": "Open Improve"
   },
   "reason": {
     "notFound": "not found",

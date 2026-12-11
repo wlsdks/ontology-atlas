@@ -2,7 +2,6 @@
   "stage": {
     "title": "エージェントが読むファイルを改善",
     "folder": "{path}のメモ{count}件",
-    "indexSize": "目次：{lines} / {lineLimit}行 · {bytes} / {byteLimit}",
     "proposals": "確認する提案{count}件",
     "nothing": "確認するものはありません",
     "lead": "一つずつ開いて変わる内容を確かめ、適用するか見送ってください。適用するまで何も変わりません。"
@@ -37,16 +36,12 @@
   "agent": {
     "switch": "自分のエージェントで繰り返された訂正も探す",
     "what": "Atlasはこのコンピューター上の、このリポジトリの直近30日間のClaude Codeセッションを読み、エージェントが作業した直後にあなたが入力したメッセージを選びます。送信の前にすべて表示します。その後、本文だけが{agent}へ渡り、{agent}はAtlasで使っているアカウントで{provider}へ送ります。そのアカウントは、それらのセッションで使ったものと異なる場合があります。",
-    "logNote": "送信のたびに、このコンピューターの{logPath}に記録します。{agent}自身が{provider}へ送る内容はこの記録に含まれません。",
-    "sendTitle": "セッション{sessions}件のメッセージ{count}件、{size}を送信できます。{agent}へ渡るのは下の本文だけです。",
     "send": "メッセージ{count}件を{agent}へ送信",
     "skip": "スキップ",
     "none": "エージェント画面でエージェントを接続すると、繰り返した訂正をルールの提案に変えられます。",
     "openAgents": "エージェントを開く",
     "failed": "{agent}は完了しませんでした：{reason}。ほかの提案には影響しません。",
-    "cleanupFailed": "{agent}が今回の実行記録を残した{path}をAtlasは削除できませんでした。手動で削除してください。",
-    "dropped": "提案{count}件を破棄しました：あなたの文章をそのまま写した、コマンド・リンク・見えない文字を含んでいた、またはセッションが二件未満でした。",
-    "noRepeat": "直近30日間に二度出た訂正はありません。"
+    "dropped": "提案{count}件を破棄しました：あなたの文章をそのまま写した、コマンド・リンク・見えない文字を含んでいた、またはセッションが二件未満でした。"
   },
   "status": {
     "never": "まだ点検していません。Macが忙しくないときに最初の点検を始めます。",
@@ -126,18 +121,12 @@
     "staleNote": {
       "title": "なくなったファイルについてのメモ",
       "problem": "{note}が参照するファイルはすべてなくなりました：{paths}。"
-    },
-    "removeRule": {
-      "title": "効果のなかったルール",
-      "problem": "{date}に{rule}を適用して以来、{sessions}件のセッションでこの値はセッションあたり平均{after}、以前は{before}で、通常の範囲{low}〜{high}の中です。",
-      "problemWorse": "{date}に{rule}を適用して以来、{sessions}件のセッションでこの値はセッションあたり平均{after}、以前は{before}で、通常の範囲を上回っています。"
     }
   },
   "evidence": {
     "title": "起きた場所",
     "row": "セッション{session} · {time} · {figure}",
-    "rowSubagent": "セッション{session}の{agent} · {time} · {figure}",
-    "rowNote": "{note} · {line}行目"
+    "rowSubagent": "セッション{session}の{agent} · {time} · {figure}"
   },
   "change": {
     "title": "変更内容",
@@ -232,11 +221,7 @@
     "delta": "{count}回の適用で{delta}",
     "tick": "{date}に{title}を適用",
     "tableTitle": "適用した変更",
-    "colDate": "適用日",
-    "colChange": "変更",
     "colFigure": "数値",
-    "colBefore": "前 → 後",
-    "colStatus": "状態",
     "watching": "観察中 · 15セッション中{count}",
     "exact": "適用済み · 正確な値",
     "edited": "自分で編集",
@@ -255,10 +240,6 @@
       "watching": "観察中"
     },
     "allWeeks": "すべての週"
-  },
-  "setupLine": {
-    "text": "適用{kept}件 · 観察中{watching}件 · {time}に点検",
-    "open": "Improveを開く"
   },
   "reason": {
     "notFound": "見つからない",
