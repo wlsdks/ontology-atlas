@@ -89,6 +89,16 @@ test.describe("an app address in a plain browser", () => {
     });
   });
 
+  test("Harness's Improve address is the app-only page, with no Improve command sent", async ({ page }) => {
+    // Improve reads this Mac's Claude Code sessions, so its address in a browser must be the same page as any other.
+    await page.goto("/en/architecture/?view=improve");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("app-only-page")).toBeVisible();
+    await expect(page.getByTestId("app-nav-rail")).toBeHidden();
+    await expect(page.getByTestId("harness-improve")).toHaveCount(0);
+    await expect(page.getByTestId("harness-improve-notice")).toHaveCount(0);
+  });
+
   test("offers the download and the sample map, and the sample map opens", async ({ page }) => {
     await page.goto("/ko/topology/");
     await expect(page.getByTestId("app-only-download")).toHaveAttribute("href", /\/download\/?$/);
