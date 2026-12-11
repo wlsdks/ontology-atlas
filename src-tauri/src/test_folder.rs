@@ -52,6 +52,12 @@ impl Deref for TestFolder {
     }
 }
 
+impl AsRef<std::ffi::OsStr> for TestFolder {
+    fn as_ref(&self) -> &std::ffi::OsStr {
+        self.path.as_os_str()
+    }
+}
+
 impl AsRef<Path> for TestFolder {
     fn as_ref(&self) -> &Path {
         &self.path

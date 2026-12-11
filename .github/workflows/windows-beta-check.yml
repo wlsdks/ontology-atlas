@@ -276,8 +276,9 @@ jobs:
       - name: Check which crates are portable and which a change selects
         run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
 
-      # Pinned and checked like cargo-audit; unpacked into Cargo's own bin folder, already on PATH, from
-      # standard input, since GNU tar reads a `D:` in a path given to it as a remote host.
+      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
+      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
+      # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
         shell: bash
         env:
@@ -285,7 +286,9 @@ jobs:
           NEXTEST_ASSET: x86_64-unknown-linux-gnu.tar.gz
           NEXTEST_SHA256: d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
         run: |
-          cd "${CARGO_HOME:-$HOME/.cargo}/bin"
+          bin="$RUNNER_TEMP/nextest-bin"
+          mkdir -p "$bin"
+          cd "$bin"
           curl -fsSLo cargo-nextest.tgz \
             "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
           # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
@@ -293,7 +296,8 @@ jobs:
           echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
           tar xzf - < cargo-nextest.tgz
           rm cargo-nextest.tgz
-          cargo nextest --version
+          echo "$bin" >> "$GITHUB_PATH"
+          ./cargo-nextest --version
 
       - name: Rust tests of the portable crates
         env:
@@ -447,8 +451,9 @@ jobs:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
-      # Pinned and checked like cargo-audit; unpacked into Cargo's own bin folder, already on PATH, from
-      # standard input, since GNU tar reads a `D:` in a path given to it as a remote host.
+      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
+      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
+      # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
         if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'
         shell: bash
@@ -457,7 +462,9 @@ jobs:
           NEXTEST_ASSET: x86_64-pc-windows-msvc.tar.gz
           NEXTEST_SHA256: 0384fc89a5a547d4fd5e183fcc101d31dba2837feafd8e64d5ea003a0ddb1941
         run: |
-          cd "${CARGO_HOME:-$HOME/.cargo}/bin"
+          bin="$RUNNER_TEMP/nextest-bin"
+          mkdir -p "$bin"
+          cd "$bin"
           curl -fsSLo cargo-nextest.tgz \
             "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
           # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
@@ -465,7 +472,8 @@ jobs:
           echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
           tar xzf - < cargo-nextest.tgz
           rm cargo-nextest.tgz
-          cargo nextest --version
+          echo "$bin" >> "$GITHUB_PATH"
+          ./cargo-nextest --version
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
@@ -695,8 +703,9 @@ jobs:
 
       # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set
       # includes vault-index's FAT32 and exFAT test, which mounts images with `hdiutil`.
-      # Pinned and checked like cargo-audit; unpacked into Cargo's own bin folder, already on PATH, from
-      # standard input, since GNU tar reads a `D:` in a path given to it as a remote host.
+      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
+      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
+      # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
         shell: bash
         env:
@@ -704,7 +713,9 @@ jobs:
           NEXTEST_ASSET: universal-apple-darwin.tar.gz
           NEXTEST_SHA256: 2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76
         run: |
-          cd "${CARGO_HOME:-$HOME/.cargo}/bin"
+          bin="$RUNNER_TEMP/nextest-bin"
+          mkdir -p "$bin"
+          cd "$bin"
           curl -fsSLo cargo-nextest.tgz \
             "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
           # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
@@ -712,7 +723,8 @@ jobs:
           echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
           tar xzf - < cargo-nextest.tgz
           rm cargo-nextest.tgz
-          cargo nextest --version
+          echo "$bin" >> "$GITHUB_PATH"
+          ./cargo-nextest --version
 
       - name: Rust tests of the app and platform crates on macOS
         env:

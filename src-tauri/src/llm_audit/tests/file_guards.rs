@@ -87,7 +87,7 @@ fn assert_link_refused(vault: &Path, outside: &Path) {
 }
 
 #[cfg(windows)]
-fn outside_with_sentinel(tag: &str) -> PathBuf {
+fn outside_with_sentinel(tag: &str) -> crate::test_folder::TestFolder {
     let outside = temp_vault(tag);
     fs::write(outside.join(AUDIT_FILE), b"outside-sentinel\n").unwrap();
     outside
