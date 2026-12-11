@@ -109,6 +109,8 @@ function hdiutilRetryingBusy(args, { attempts, delaySeconds = (attemptNumber) =>
   }
 }
 
+const preparing = process.argv.includes("--prepare");
+
 /**
  * The layout writer runs in its own virtual environment under `src-tauri/target/`, holding only the
  * hash-pinned wheels of `dmg-ds-store-requirements.txt`. The folder is named by the requirements and by
@@ -140,6 +142,13 @@ function ensureLayoutTool() {
   const python = path.join(environmentDir, "bin", "python");
   const installedMarker = path.join(environmentDir, ".installed");
   if (fs.existsSync(installedMarker) && fs.existsSync(python)) return python;
+  /* In CI only `--prepare`, which runs before the signing identity is imported, may fetch. */
+  if (process.env.CI === "true" && !preparing) {
+    fail(
+      "the DMG layout tool was not prepared before signing: run this script with --prepare before " +
+        "the certificate import, under the same python3.",
+    );
+  }
 
   fs.rmSync(environmentDir, { recursive: true, force: true });
   run("python3", ["-m", "venv", environmentDir]);
@@ -214,7 +223,7 @@ if (process.platform !== "darwin") {
  * runs it before it imports the signing certificate, so the packaging run after the import installs
  * nothing and renders nothing; only the pinned layout writer runs there, on the mounted image.
  */
-if (process.argv.includes("--prepare")) {
+if (preparing) {
   ensureLayoutTool();
   await preparedBackground();
   console.log(`[desktop-dmg] prepared the DMG layout tool and background in ${layoutToolDir}`);

@@ -42,7 +42,7 @@ export function ChatAgentsTab({
   const chatCanStart = list.here.some((entry) => entry.lane.action === 'chat');
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <p data-testid="agents-lede" className={cn(PAGE_LEDE, 'flex items-center gap-1.5')}>
+      <div data-testid="agents-lede" className={cn(PAGE_LEDE, 'flex items-center gap-1.5')}>
         {t('chat.lede')} <TermHint term="acp" />
         {chatCanStart ? (
           <InfoHint label={tRuntimes('hintLabel')} align="left">
@@ -51,7 +51,7 @@ export function ChatAgentsTab({
             </p>
           </InfoHint>
         ) : null}
-      </p>
+      </div>
       <div
         data-testid="agents-chat"
         className="grid min-h-0 flex-1 overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] lg:grid-cols-[minmax(17.5rem,22.5rem)_minmax(0,1fr)]"
