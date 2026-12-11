@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: release
 date: 2026-12-11
-decisions: []
+decisions: [1e60c9fb-8124-496b-afd4-6a44b6d5a295]
 ---
 
 # Linux Release
