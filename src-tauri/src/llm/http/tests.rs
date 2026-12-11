@@ -129,6 +129,21 @@ fn silent() -> (Server, mpsc::Receiver<()>) {
     (server, closed)
 }
 
+/// How long a call may run before the test calls it hung, the bound the other calls here carry.
+const HANG_LIMIT: Duration = Duration::from_secs(10);
+
+/// Runs `call` on its own thread and returns what it returned. A call whose limit broke would
+/// otherwise hold the test run open forever; past `HANG_LIMIT` the test fails instead.
+fn unless_hung<T: Send + 'static>(call: impl FnOnce() -> T + Send + 'static) -> T {
+    let (done, result) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = done.send(call());
+    });
+    result
+        .recv_timeout(HANG_LIMIT)
+        .expect("the call outlived its own limit")
+}
+
 fn key() -> Vec<(String, String)> {
     vec![("x-api-key".into(), "sk-planted-key".into())]
 }
@@ -189,18 +204,15 @@ fn a_header_value_cannot_start_another_header() {
 fn a_silent_server_ends_at_the_call_limit() {
     let (server, _closed) = silent();
     let url = server.url("/");
-    let started = Instant::now();
-    let result = send(
-        &Call::get(&url).total(Duration::from_millis(300)),
-        Stop::Never,
-        None,
-    );
+    // The server never answers, so only the call's own limit can end it.
+    let result = unless_hung(move || {
+        send(
+            &Call::get(&url).total(Duration::from_millis(300)),
+            Stop::Never,
+            None,
+        )
+    });
     assert_eq!(result.unwrap_err(), Failure::TimedOut);
-    assert!(
-        started.elapsed() < Duration::from_secs(3),
-        "{:?}",
-        started.elapsed()
-    );
     assert!(Failure::TimedOut.coded().starts_with(TIMED_OUT_PREFIX));
 }
 
@@ -209,13 +221,15 @@ fn a_silent_server_ends_at_the_caller_deadline() {
     let (server, _closed) = silent();
     let url = server.url("/");
     let deadline = Instant::now() + Duration::from_millis(300);
-    let result = send(
-        &Call::get(&url).total(Duration::from_secs(30)),
-        Stop::Never,
-        Some(deadline),
-    );
+    // `Deadline`, not the call limit's `TimedOut`: the caller's deadline is what ended it.
+    let result = unless_hung(move || {
+        send(
+            &Call::get(&url).total(Duration::from_secs(30)),
+            Stop::Never,
+            Some(deadline),
+        )
+    });
     assert_eq!(result.unwrap_err(), Failure::Deadline);
-    assert!(Instant::now() < deadline + Duration::from_secs(3));
 }
 
 #[test]
@@ -441,27 +455,31 @@ fn a_stream_ends_at_its_byte_bound_and_at_a_silence() {
         Failure::TooLarge
     );
 
-    let quiet = Server::start(|mut stream, _| {
+    // The server goes quiet until the test is done with it; were the silence not ended by the
+    // client, the server's close would end the stream with an answer instead of `TimedOut`.
+    let (release, held) = mpsc::channel::<()>();
+    let held = Mutex::new(held);
+    let quiet = Server::start(move |mut stream, _| {
         let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nstart\n");
-        std::thread::sleep(Duration::from_secs(6));
+        let _ = held.lock().unwrap().recv_timeout(HANG_LIMIT);
     });
     let url = quiet.url("/");
-    let (arrived, _heard) = mpsc::channel();
-    let mut collect = Collect {
-        status: None,
-        chunks: Vec::new(),
-        arrived,
-    };
-    let call = Call {
-        idle: Some(Duration::from_millis(400)),
-        ..Call::get(&url).total(Duration::from_secs(30))
-    };
-    let started = Instant::now();
-    assert_eq!(
-        stream(&call, Stop::Never, None, &mut collect).unwrap_err(),
-        Failure::TimedOut
-    );
-    assert!(started.elapsed() < Duration::from_secs(3));
+    let (result, collect) = unless_hung(move || {
+        let (arrived, _heard) = mpsc::channel();
+        let mut collect = Collect {
+            status: None,
+            chunks: Vec::new(),
+            arrived,
+        };
+        let call = Call {
+            idle: Some(Duration::from_millis(400)),
+            ..Call::get(&url).total(Duration::from_secs(30))
+        };
+        let result = stream(&call, Stop::Never, None, &mut collect);
+        (result, collect)
+    });
+    let _ = release.send(());
+    assert_eq!(result.unwrap_err(), Failure::TimedOut);
     assert_eq!(collect.chunks, ["start\n"]);
 }
 

@@ -777,6 +777,28 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     expect(job).toContain('if [ "$red" -ne 0 ]; then exit 1; fi');
   });
 
+  /**
+   * A push to `main` skips every lane when an earlier run passed every job on its tree, so the lookup
+   * must be unable to write anything and must never decide a pull request's or a nightly run.
+   */
+  it("reuses a passing run's verdict only on a push, through a read-only token", () => {
+    const checks = all.find((w) => w.name === "checks.yml")!.source;
+    expect(checks).toMatch(/^permissions:\n  contents: read\n/m);
+    const permissions = /^    permissions:\n((?:      .*\n?)*)/m.exec(jobHeader(checks, "plan"))?.[1] ?? "";
+    expect(permissions.trim().split("\n").map((line) => line.trim()).sort()).toEqual([
+      "actions: read",
+      "checks: read",
+      "contents: read",
+      "pull-requests: read",
+    ]);
+    expect(checks.match(/^    permissions:/gm), "only the plan job widens the token").toHaveLength(1);
+    const plan = jobBlock(checks, "plan");
+    const find = plan.slice(plan.indexOf("      - name: Find a passing run of this tree\n"), plan.indexOf("      - name: Build impact plan\n"));
+    expect(find).toContain("        if: github.event_name == 'push'\n");
+    expect(find).toContain("node scripts/desktop/find-passing-run-of-tree.mjs");
+    expect(checks.match(/find-passing-run-of-tree\.mjs/g), "a second lookup could skip lanes on its own").toHaveLength(1);
+  });
+
   it("runs a required context on the merge group, and runs nothing else there", () => {
     for (const workflow of all) {
       expect(

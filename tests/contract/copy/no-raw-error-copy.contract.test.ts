@@ -4,90 +4,8 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
- * **A failure a person can see is a sentence in their language, never a machine's token.**
- *
- * ## The measured defect
- *
- * Installed-app inspection before v1.2.2, finding B2. On a Korean screen, pressing the answer
- * page's redraft button (`library.answers.refresh`) printed
- *
- * > The retained question or its history cannot be read.
- *
- * into the page body, in brighter ink than the Korean around it. The sentence is the argument of a
- * `throw new Error(...)` in `answer-revision-store.ts` — written for whoever reads a stack trace,
- * in a module that cannot know which language the reader chose.
- *
- * It was not one string. The inspection found **eight sites across six files**, every one of them
- * the same shape:
- *
- * ```ts
- * err instanceof Error && err.message ? err.message : t('wiki.newPageFailed')
- * ```
- *
- * Read it aloud: *prefer the developer's English; fall back to the sentence we wrote for this
- * press.* That is backwards, and it is backwards in a way no type checker and no existing lint
- * rule can see — both arms are `string`.
- *
- * ## What the re-inspection then found about this gate itself
- *
- * The first version of this file shipped green while **the first-run screen still leaked**, which
- * is the more important defect: a gate that cannot see the thing it was written for teaches the
- * next person that the thing is fixed. Three separate holes (re-inspection before v1.2.2, R3, S20
- * and S21):
- *
- * 1. **One spelling.** R1 required `.message` inside the *condition*. The tree's actual spelling
- *    is `err instanceof Error ? err.message : t('…')` — the condition never says `.message`.
- *    Dropping that single clause surfaced **eight live sites** repo-wide.
- * 2. **One operator.** A code preferred over copy is written `build.errorText || t('…')` and
- *    `vault.errorMessage ?? t('…')`, not as a `?:`. `BuildFromCodeDoor` painted the literal token
- *    `permission-denied` on a Korean first-run card through the first of those, and `FirstRunPage`
- *    put the vault layer's English on the same screen through the second — both while this file
- *    was green, and one of them from *inside* the list of files R3 claims to have repaired.
- * 3. **One property name.** The leaked value is not always spelled `.message`. `errorMessage` and
- *    `errorText` are this repository's own names for the same raw text, and a rule that knows only
- *    `.message` is blind to the producer that hands over a bare code.
- *
- * A source comment in `FirstRunPage.tsx` also asserted that `vault.errorMessage` "is deliberately
- * blank so the raw cause is not leaked". That was false — `vault-state.ts` documents the
- * opposite for `access-failed` ("`errorMessage` carries the cause string, including a Tauri
- * command's `Err(String)`") — and the false comment is what made the leak beneath it look
- * deliberate. It has been corrected at the source.
- *
- * ## The three rules, and why three
- *
- * | Rule | Range | What it catches |
- * |---|---|---|
- * | **R1** | every non-test file under `src/`, four justified sites aside | a raw failure value *preferred over* copy, in any of the three spellings a fallback is written in |
- * | **R2** | every non-test file under `src/`, no allowlist | a raw failure value spliced into hand-written prose or into a translated sentence's own text |
- * | **R3** | the files this repair owns | any *other* shape that would leak one, in the exact modules that leaked |
- *
- * R1 and R2 generalise. R3 exists because neither knows every shape — a regression written as
- * `toast.show(err.message)` passes both — and it is a ratchet: these modules are clean now and
- * may not slide back. Making R3 repository-wide would need an allowlist of roughly thirty
- * pre-existing `setError(err.message)` sites in surfaces this repair does not own, and an
- * allowlist that long is a gate that says nothing.
- *
- * ## What is permitted, and why each is not the defect
- *
- * These four positions are where a **developer** reads, and a reader does not. They are the whole
- * allowlist of *positions*; `PERMITTED_SITES` below is the whole allowlist of *places*, and every
- * row there names why a person never sees that one.
- *
- * - **An argument to `t(...)`** — `t('wiki.compileFailed', { reason })` renders a Korean sentence
- *   with a machine fact inside it. That is the shape `native-error.ts` already settled on for
- *   Tauri rejections (sentence, then detail in parentheses); the reader gets a sentence in their
- *   language either way. R2 still refuses the inverse — a raw value carrying the *sentence* while
- *   the copy is reduced to a prefix.
- * - **The receiver of a string test** — `err.message.includes('already exists')` reads the message
- *   to decide something. Nothing is rendered.
- * - **Inside `console.*`** — the developer's console is where the developer's English belongs.
- * - **A `data-*` or `aria-hidden` attribute** — likewise a place a person reads only when they are
- *   debugging. `useFailureSentence` returns `detail` for exactly this, and every screen repaired
- *   here puts it on `data-failure-detail`.
- *
- * Anything else in front of a reader is a leak, and the fix is the one this repair applied: mint a
- * code at the throw site (`codedFailure`) and let the screen own the sentence
- * (`useFailureSentence`).
+ * A failure a person sees is a sentence in their language, never a thrown message or a code: R1 no
+ * raw value preferred over copy, R2 none spliced into prose, R3 none shown from the repaired files.
  */
 
 function walk(dir: string): string[] {
@@ -101,6 +19,10 @@ function walk(dir: string): string[] {
 }
 
 const SOURCES = walk('src');
+const TEXT = new Map(SOURCES.map((path) => [path, readFileSync(path, 'utf8')]));
+const source = (path: string) => TEXT.get(path) ?? readFileSync(path, 'utf8');
+/** R1 and R2 need a property access by one of these names, so a file without the word cannot leak. */
+const MAY_CARRY_RAW = SOURCES.filter((path) => /\b(?:message|errorMessage|errorText|errorDetail)\b/.test(source(path)));
 
 /* R1 and R2 each read the whole tree; one parse per file serves both, and a probe's own text parses fresh. */
 const parsed = new Map<string, ts.SourceFile>();
@@ -189,7 +111,7 @@ function isCopy(node: ts.Node, file: ts.SourceFile, names: Set<string>): boolean
   );
 }
 
-/** The four positions only a developer reads. See the header table. */
+/** Where only a developer reads: a translator argument, a string test's receiver, `console.*`, a `data-*` or `aria-hidden` attribute. */
 function inDeveloperPosition(node: ts.Node, file: ts.SourceFile, names: Set<string>): boolean {
   let cursor: ts.Node | undefined = node.parent;
   while (cursor) {
@@ -518,8 +440,8 @@ describe('no raw error copy — a failure speaks the reader\'s language', () => 
   });
 
   it('R1 — no site ranks a raw failure value above the copy written for that press', () => {
-    const leaks = SOURCES.flatMap((path) => {
-      const found = rawFailurePreferredOverCopy(path, readFileSync(path, 'utf8'));
+    const leaks = MAY_CARRY_RAW.flatMap((path) => {
+      const found = rawFailurePreferredOverCopy(path, source(path));
       return found.length <= permittedCount(path) ? [] : found;
     });
     expect(
@@ -533,7 +455,7 @@ describe('no raw error copy — a failure speaks the reader\'s language', () => 
   });
 
   it('R2 — no raw failure value is spliced into prose the reader was meant to get whole', () => {
-    const leaks = SOURCES.flatMap((path) => rawFailureSplicedIntoProse(path, readFileSync(path, 'utf8')));
+    const leaks = MAY_CARRY_RAW.flatMap((path) => rawFailureSplicedIntoProse(path, source(path)));
     expect(
       leaks.map((leak) => `${leak.path}:${leak.line}  ${leak.text}`),
       'Half a sentence in the reader\'s language and half in the developer\'s is not a sentence. '
@@ -543,7 +465,7 @@ describe('no raw error copy — a failure speaks the reader\'s language', () => 
   });
 
   it.each(REPAIRED)('R3 — %s keeps a thrown message out of everything a reader sees', (path) => {
-    const leaks = thrownMessageOutsideDeveloperReach(path, readFileSync(path, 'utf8'));
+    const leaks = thrownMessageOutsideDeveloperReach(path, source(path));
     expect(
       leaks.map((leak) => `${leak.path}:${leak.line}  ${leak.text}`),
       'In this file a thrown message may only be read by a string test, passed to `t(...)` as a '
@@ -565,7 +487,7 @@ describe('no raw error copy — a failure speaks the reader\'s language', () => 
   it.each(PERMITTED_SITES)('the allowlist row for $path is still earned', ({ path, count }) => {
     expect(SOURCES.includes(path), `${path} is gone; drop the allowlist row`).toBe(true);
     expect(
-      rawFailurePreferredOverCopy(path, readFileSync(path, 'utf8')).length,
+      rawFailurePreferredOverCopy(path, source(path)).length,
       `${path} no longer has exactly ${count} permitted site(s); update or drop the row`,
     ).toBe(count);
   });

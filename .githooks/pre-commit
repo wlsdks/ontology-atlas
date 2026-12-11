@@ -1,33 +1,10 @@
 #!/bin/sh
-# Staged Docs Vault source validation.
-#
-# This repo caused failures by fixing vault docs and omitting `pnpm docs-vault:build`
-# three times in two days (#826 · #828 · #831). None were tool issues —
-# `pnpm checks:changed` always precisely pointed to `pnpm docs-vault:check`,
-# and nobody ran it. **Discipline relying on memory, if repeated more than three times,
-# is not discipline but an incident queue.**
-#
-# Generated mirrors are local build products. The hook expands the staged index into
-# a temporary tree and proves those exact authored inputs can generate successfully;
-# it never changes or stages the working tree.
-#
-# ⚠️ **Measure the index, not the working tree.** The first version of this hook ran
-# `--check` on the working tree, so **it passed a PR containing itself**: regeneration
-# happened but the output wasn't staged, and since the working tree was clean, the hook
-# saw green. CI sees the committed tree, so it turned red. What a commit leaves is
-# the index, so measuring the index is correct — `git checkout-index` expands the index
-# as-is and inspects there (measured 0.65s).
-#
-# Bypassing is `--no-verify`, which `.claude/rules/git.md` prohibits.
+# Validates the staged index, which is what a commit records, not the working tree: message parts
+# must compose and Docs Vault inputs must generate. It never changes or stages the working tree.
 
 set -e
 
-# Deletions included (D): removing a vault doc changes the manifest, tree,
-# backlinks, and public copies just as surely as editing one — with ACMR only,
-# a deletion-only commit skipped this gate entirely and committed stale
-# generated output, deferring the catch from this hook's half-second to the
-# pre-push lane's minutes (bug sweep 2026-09-01). The checkout-index snapshot
-# below expands the index as-is, so a deleted file is simply absent from it.
+# Deletions included: removing a vault doc changes the generated output as much as editing one.
 staged=$(git diff --cached --name-only --diff-filter=ACMRD)
 [ -n "$staged" ] || exit 0
 

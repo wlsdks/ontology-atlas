@@ -7,8 +7,11 @@ area: harness
 
 # Agent model and effort routing
 
-Owner rule (2026-11-27): every agent runs on Opus, including specs, slice
-plans, reviews, research and design verdicts. Fable runs only with the owner's
+Owner rule (2026-11-27, amended 2026-12-11): every agent that judges or
+builds runs on Opus: specs, slice plans, builds, reviews, research and design
+verdicts. Lookups that only locate or fetch run on a cheaper model, set on the
+call: Explore with `model: sonnet`, web-fetch with `model: haiku`; a lookup
+that needs judgment goes to a judging agent instead. Fable runs only with the owner's
 yes for one task: when the lead or an agent judges a task too complex for Opus,
 it asks the owner first, naming the task and why Opus is not enough, and waits.
 This replaces the 2026-11-12 split (Opus builds, Fable judges). Owner rule
@@ -32,6 +35,14 @@ more than the run; no comparison has been made for either yet.
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |
 | one research question from public sources, each claim cited, ranked short answer; never edits | `researcher` | Opus · high | 150 |
+| a read-only audit or inventory of the repository, ranked findings; never edits | `auditor` | Opus · high | 150 |
+| locate files or symbols | Explore | Sonnet (`model: sonnet` on the call) | none |
+| read one public page and answer about it | web-fetch | Haiku (`model: haiku` on the call) | none |
+
+A mechanical slice (a fixture swap, a deletion, a move, a rename, a test
+split with the assertions kept) runs at `medium`: the lead passes
+`effort: medium` on the Agent call (owner approval, 2026-12-11). Judgment
+work keeps the agent's own level.
 
 The correction the owner picks after a design verdict goes to `implementer`.
 Sealed-probe grading and five-second tests stay on `general-purpose`.
@@ -69,6 +80,24 @@ The four costliest investigator runs that week (565 to 684 turns each) were
 feature and redesign missions, not failures. Those go to `slice-planner`, then
 `implementer` slices.
 
+## Where the tokens go
+
+Measured 2026-12-11 over 20 local runs, weighting cache writes 1.25, cache
+reads 0.1 and output 5: the lead session was 56% of the cost, 70% of that
+cache reads, because every turn re-reads the whole context; one 222-turn lead
+(peak 355K) was about 30% alone. `general-purpose` started at 35K tokens and
+`implementer` at 19K (the tools allowlist). Cache rebuilds were 14 of 1,017
+turns, none after an idle gap, so cache expiry is not a cost here.
+
+- Keep the lead small: delegate wide reads, filter command output to the lines
+  needed (`grep`, `tail`, `jq`), never print whole workflows, logs or files,
+  and start a new session for a new task instead of extending a long one.
+- Use a typed agent with a tools allowlist (`auditor` for read-only audits),
+  not `general-purpose`, which carries every tool and skill into every turn.
+- One agent per independent question; fold small lookups that read the same
+  files into one brief, since each agent pays its start context every turn.
+- Do not fork a large lead: a fork starts with the lead's whole context.
+
 ## Steps
 
 1. The lead starts at `high` from the project's `.claude/settings.json`
@@ -76,8 +105,9 @@ feature and redesign missions, not failures. Those go to `slice-planner`, then
    session with `/effort` when a task warrants it.
 2. Do not export `CLAUDE_CODE_EFFORT_LEVEL`. It outranks every agent's
    `effort:` line, so implementers would run at max as well.
-3. Delegate by agent type. The Agent tool has no per-call effort, so the type
-   is the dial; in a Workflow script pass `effort` to `agent()`.
+3. Delegate by agent type; the type sets the default effort. The Agent tool's
+   `effort` argument lowers it for one call (mechanical slices, above); in a
+   Workflow script pass `effort` to `agent()`.
 4. `/tasks` shows each running agent's model and effort. Afterwards, each
    subagent's transcript under `~/.claude/projects/<project>/<session>/subagents/`
    records the `effort` every request ran at; the session header shows the

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { sourceUnits } from '@/shared/lib/library/source-units';
@@ -261,17 +261,23 @@ describe('question desk evidence', () => {
     expect(markdown).toContain(report.limits);
     expect(markdown).not.toContain(report.secret);
     expect(markdown).not.toContain(report.jevAdvice);
-    expect(questionDeskReportFilename(report)).toBe('atlas-question-report-who-approved-refunds-20260927.md');
+    // The file is dated by the local day, and 12:00 UTC is already the next day east of UTC+12.
+    vi.stubEnv('TZ', 'UTC');
+    try {
+      expect(questionDeskReportFilename(report)).toBe('atlas-question-report-who-approved-refunds-20260927.md');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('dates the report file by the local day, so 08:00 in Seoul is not filed under yesterday', () => {
-    const originalTz = process.env.TZ;
-    process.env.TZ = 'Asia/Seoul';
+    // `process.env.TZ = undefined` would leave the string "undefined" (UTC) for every later test.
+    vi.stubEnv('TZ', 'Asia/Seoul');
     try {
       const report = { question: 'Who approved?', text: '', coverage: '', limits: '', generatedAt: '2026-11-28T23:00:00.000Z' };
       expect(questionDeskReportFilename(report)).toBe('atlas-question-report-who-approved-20261129.md');
     } finally {
-      process.env.TZ = originalTz;
+      vi.unstubAllEnvs();
     }
   });
 

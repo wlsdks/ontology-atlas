@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { buildDialModel } from "@/widgets/ontology-map/dial/dial-model";
 import { layoutDial } from "@/widgets/ontology-map/dial/layout";
@@ -58,8 +58,7 @@ function lay(model: DialModel, memory: DialMemory | null): DialScene {
   return layoutDial(model, circularDomainOrder(model, memory?.order ?? null).order, tokens, memory);
 }
 
-function vault(manifest: unknown) {
-  const d = deriveOntologyFromVault(manifest as VaultManifest);
+function vault(d: VaultOntologyDerivation) {
   return { nodes: d.nodes as Node[], edges: d.edges as Edge[] };
 }
 
@@ -142,8 +141,8 @@ const report = (label: string, r: Replay) =>
 
 describe("progressive dial placement replay", () => {
   it("real vaults: nothing moves after the capability tier", () => {
-    for (const [label, manifest] of [["storefront", storefrontManifest], ["dogfood", dogfoodManifest]] as const) {
-      const v = vault(manifest);
+    for (const [label, derivation] of [["storefront", deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)], ["dogfood", frozenVaultDerivation()]] as const) {
+      const v = vault(derivation);
       const r = replay(v.nodes, v.edges, true);
       report(label, r);
       expect(r.driftPx).toBe(0);

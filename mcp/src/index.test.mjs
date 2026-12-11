@@ -78,7 +78,10 @@ function makeCheckout(t, { builtAtMs = null, sourcesAtMs = Date.now() - 2 * hour
   if (builtAtMs !== null) {
     const program = path.join(workspace, 'binaries', programName);
     mkdirSync(path.dirname(program), { recursive: true });
-    copyFileSync(process.execPath, program, constants.COPYFILE_FICLONE);
+    // A copied node binary that links its library by @rpath (Homebrew) cannot start, so off
+    // Windows the stand-in program is a script that execs the running node.
+    if (process.platform === 'win32') copyFileSync(process.execPath, program, constants.COPYFILE_FICLONE);
+    else writeFileSync(program, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} "$@"\n`, { mode: 0o755 });
     touch(program, builtAtMs);
   }
   return { root, workspace, crates, launcher: path.join(root, 'mcp', 'src', 'index.js') };

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { isPortableCrate, needsInstalledDependencies, rustTestCrates, workspaceMembers } from './rust-test-crates.mjs';
+import { cratesOfSet, isPortableCrate, needsInstalledDependencies, rustTestCrates, workspaceMembers } from './rust-test-crates.mjs';
 
 function crate(files) {
   const directory = mkdtempSync(path.join(tmpdir(), 'rust-test-crates-'));
@@ -62,6 +62,16 @@ test('every workspace crate lands in exactly one set and the app runs where it s
   assert.ok(portable.length > 0, 'no crate runs on Linux');
   assert.ok(platform.includes('vault-index'), 'the index branches on the OS and must run on macOS and Windows');
   assert.ok(installed.includes('site-data'), 'site-data measures the font in node_modules');
+});
+
+test('a selection keeps only the crates it names, and all is every set', () => {
+  const sets = { portable: ['map-layout'], platform: ['ontology-atlas', 'vault-index'], installed: ['site-data'] };
+  assert.deepEqual(cratesOfSet(sets, 'platform'), ['ontology-atlas', 'vault-index']);
+  assert.deepEqual(cratesOfSet(sets, 'all'), ['ontology-atlas', 'vault-index', 'map-layout', 'site-data']);
+  assert.deepEqual(cratesOfSet(sets, 'platform', 'vault-index map-layout'), ['vault-index']);
+  assert.deepEqual(cratesOfSet(sets, 'all', ' site-data  map-layout '), ['map-layout', 'site-data']);
+  assert.deepEqual(cratesOfSet(sets, 'portable', ''), [], 'an empty selection selects nothing');
+  assert.throws(() => cratesOfSet(sets, 'other'));
 });
 
 /** Each job of a workflow file, by its id. */

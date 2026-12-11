@@ -6,7 +6,8 @@
  * reads their verdict instead of running them again (`docs/records/decisions/2026-11-30-release-reads-ci-verdicts-2b2600a6-f317-4dc5-9291-04ad46bb220e.md`).
  *
  * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` counts its
- * push runs, which run the full set; a manual run may plan a subset, so it does not count.
+ * push runs; a push runs only its affected lanes, so `check-release-full-checks.mjs` separately
+ * requires a full-set run on the commit.
  * While a counted run is still going the gate waits for it, up to `--wait-minutes`.
  */
 import { spawnSync } from "node:child_process";
@@ -23,7 +24,8 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
   Object.freeze({
     file: "windows-beta-check.yml",
     label: "Windows x64 Beta Check",
-    events: new Set(["push", "workflow_dispatch"]),
+    // A push tests only the crates its change selects; a manual run selects every crate.
+    events: new Set(["workflow_dispatch"]),
   }),
 ]);
 

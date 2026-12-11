@@ -66,9 +66,11 @@ a composition.
   primary, hue-free selection and hover, one calm blue for links and focus. The
   `indigo` token names are historical; the map canvas keeps its indigo.
 - Gradients, glass, glow, neon, bloom, animated backgrounds, scale hover,
-  overshoot, bounce and further hues are allowed everywhere (2026-09-08).
-  Values ride tokens: a missing one is minted with its first consumer, never a
-  reason to skip the effect. Only a new hue names the fact it carries.
+  overshoot, bounce and further hues are allowed everywhere (`docs/DECISIONS.md`,
+  "The expression bans are lifted"). Values ride tokens and their ramps: a
+  missing one is minted with its first consumer, never a reason to skip the
+  effect. Contrast floors and the reduced-motion equivalent still hold, and
+  only a new hue names the fact it carries.
 - The pixel mascot's raster colours never
   become CSS tokens or UI colours (`docs/design/brand.md`).
 - Signal tones are warning amber, error red and success emerald; success marks
