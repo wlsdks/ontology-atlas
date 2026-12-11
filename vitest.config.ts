@@ -118,7 +118,6 @@ const domUnitFiles = [
   'src/views/docs-vault/lib/persistence.test.ts',
   'src/views/docs-vault/lib/vault-source/use-docs-vault-persistence.test.ts',
   'src/views/download/lib/moru-play/moru-play-hud.test.ts',
-  'src/views/download/lib/page-motion/use-section-pull.test.ts',
   'src/views/home/lib/keyboard/topology-focus-return.test.ts',
   'src/views/home/model/agent/use-agent-connect-model.test.ts',
   'src/views/home/model/inspector/use-full-detail-model.test.ts',
@@ -255,7 +254,6 @@ const isolatedUnitFiles = [
   'src/views/architecture/model/role-concepts.test.ts',
   'src/views/change-briefing/model/briefing-model.test.ts',
   'src/views/docs-vault/lib/vault-source/dogfood-vault-path.test.ts',
-  'src/views/download/ui/film/film-ribbon.test.ts',
   'src/views/home/lib/inspector/format-updated-ago.test.ts',
   'src/views/library/lib/rounds/headless-turn.test.ts',
   'src/widgets/acp-chat-panel/ui/group-events.test.ts',
@@ -309,7 +307,6 @@ const isolatedContractFiles = [
   'tests/contract/ci-gates/e2e-suite-split.contract.test.ts',
   'tests/contract/ci-gates/unit-test-load-safety.contract.test.ts',
   'tests/contract/ci-gates/vitest-shared-context.contract.test.ts',
-  'tests/contract/motion/gateway-fx-reduced-motion.contract.test.ts',
   'tests/contract/motion/reduced-motion-equivalent.contract.test.ts',
   'tests/contract/release/release-asset-paths.contract.test.ts',
 ];

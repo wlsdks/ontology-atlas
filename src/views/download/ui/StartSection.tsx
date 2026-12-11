@@ -105,7 +105,7 @@ export function StartSection({ graph }: { graph: StageGraph }) {
   return (
     <section id="start" data-testid="gateway-start-section" className={SECTION}>
       <div className={cn(PAGE_COLUMN, '@container min-w-0')}>
-        <SectionIntro eyebrow={t('eyebrow')} title={t('title')} />
+        <SectionIntro title={t('title')} />
 
         <ol
           ref={steps}

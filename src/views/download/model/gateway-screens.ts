@@ -2,6 +2,7 @@
  * Captured once per locale (`public/gateway/<file>.<locale>.webp`), or a visitor sees the app in a
  * language it will not speak to them. `scripts/download/capture-gateway-screens.mjs` shoots both, and the
  * contract `tests/contract/brand/gateway-screen-assets.contract.test.ts` checks they are not one file twice.
+ * `map`, the Overview's first screen, is that script's `--only=hero-map`.
  */
 export const GATEWAY_SCREEN_LOCALES = ['ko', 'en'] as const;
 
@@ -12,6 +13,7 @@ export const GATEWAY_SCREEN_FILES = [
   'projects',
   'changes',
   'git',
+  'map',
 ] as const;
 export type GatewayScreenFile = (typeof GATEWAY_SCREEN_FILES)[number];
 

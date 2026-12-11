@@ -41,7 +41,7 @@
 2. **打开文件夹**：Atlas 会原地读取其中的 Markdown，或在你的仓库中新建 `atlas/` 文件夹，并且在写入任何内容之前先显示路径。
 3. **连接智能体**：在 **智能体** 中，点击你所用工具 MCP 栏里的 **连接**，重启智能体，然后问问它你的下一个任务。
 
-macOS（Apple Silicon）版已签名并通过公证，应用内置 MCP 服务器。Windows x64 是未签名的测试版。Linux 和 Intel Mac 没有对应的应用：请查看[示例地图](https://ontologyatlas.com/zh/sample/)，或在[源码克隆](mcp/README.md#1-register-with-an-agent)中运行 MCP 服务器来连接编码智能体。[Releases](https://github.com/wlsdks/ontology-atlas/releases) 列出了每个版本的文件和校验和。在 GitHub 上标为 **Pre-release** 的版本是测试版：已安装的应用只会更新到正式版本，所以只有手动安装的人才会用到测试版。
+macOS（Apple Silicon）版已签名并通过公证，应用内置 MCP 服务器。Linux x64 版提供 `.deb`、`.rpm` 和 AppImage，适用于 glibc 2.35 及以上（Ubuntu 22.04、Debian 12、Fedora）。Windows x64 是未签名的测试版。Intel Mac 和 Arm Linux 没有对应的应用：请查看[示例地图](https://ontologyatlas.com/zh/sample/)，或在[源码克隆](mcp/README.md#1-register-with-an-agent)中运行 MCP 服务器来连接编码智能体。[Releases](https://github.com/wlsdks/ontology-atlas/releases) 列出了每个版本的文件和校验和。在 GitHub 上标为 **Pre-release** 的版本是测试版：已安装的应用只会更新到正式版本，所以只有手动安装的人才会用到测试版。
 
 ## 界面一览
 
@@ -134,7 +134,7 @@ without opening every file.
 ## 局限
 
 - **在应用内的对话中，智能体会直接写入文件夹中的 Markdown，这些改动可以撤销。** shell 命令、提交、文件夹外的路径、隐藏文件、智能体指令文件、其他类型的文件、撤销不会复制的文件、一轮中超过五次的删除，以及对话的撤销尚未就绪时的每一次写入，仍会先询问。在设置中开启**每次写入前询问**后，每次写入都会询问。通过 MCP 连接的智能体按其自身工具的权限规则写入。[智能体](docs/features/agents.md)
-- **Atlas 只能在已安装的应用中使用。** 应用提供 Apple Silicon Mac 版和测试版的 Windows x64 版。浏览器无法打开文件夹，网站只提供只读的示例地图。[下载](docs/features/download.md)
+- **Atlas 只能在已安装的应用中使用。** 应用提供 Apple Silicon Mac 版、Linux x64 版和测试版的 Windows x64 版。浏览器无法打开文件夹，网站只提供只读的示例地图。[下载](docs/features/download.md)
 - **变更只读取公开的 GitHub 拉取请求，** 需要你明确操作，列表可能不完整；不会读取私有拉取请求。[变更简报](docs/features/change-briefing.md)
 - **Git 的拉取可能更改仓库中任何位置的文件，** 而不只是已打开的文件夹。[Git](docs/features/git.md)
 

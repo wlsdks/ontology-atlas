@@ -305,3 +305,57 @@ test("verify compares the draft's digests with the beta's again before publicati
     assert.match(result.stderr, /asset ontology-atlas_1\.2\.3_aarch64\.dmg has SHA-256 [0-9a-f]{64}, not the beta's/);
   });
 });
+
+/** The first Linux beta as `release-macos.yml` stages it: three packages, each with its checksum and signature. */
+function linuxBetaFiles() {
+  const files = betaFiles();
+  for (const name of ["ontology-atlas_1.2.3_amd64.deb", "ontology-atlas-1.2.3-1.x86_64.rpm", "ontology-atlas_1.2.3_amd64.AppImage"]) {
+    files[name] = `package bytes of ${name}`;
+    files[`${name}.sha256`] = `${sha(files[name])}  ${name}\n`;
+    files[`${name}.sig`] = `signature of ${name}`;
+  }
+  return files;
+}
+
+test("stage promotes a Linux beta with the same package bytes and feeds each installer", () => {
+  const files = linuxBetaFiles();
+  withSetup({ files, recorded: files, downloaded: files }, ({ run, created, dir }) => {
+    const result = run([`--from=${BETA}`, "--mode=stage", `--dir=${dir}`]);
+    assert.equal(result.status, 0, result.stderr);
+    const release = created();
+    for (const [name, body] of Object.entries(files)) assert.equal(release.files[name], body, `${name} changed`);
+    assert.equal(Object.keys(release.files).length, Object.keys(files).length + 1);
+
+    const { platforms } = JSON.parse(release.files["latest.json"]);
+    assert.deepEqual(Object.keys(platforms).sort(), ["darwin-aarch64", "linux-x86_64-appimage", "linux-x86_64-deb", "linux-x86_64-rpm"]);
+    for (const [platform, name] of [
+      ["linux-x86_64-appimage", "ontology-atlas_1.2.3_amd64.AppImage"],
+      ["linux-x86_64-deb", "ontology-atlas_1.2.3_amd64.deb"],
+      ["linux-x86_64-rpm", "ontology-atlas-1.2.3-1.x86_64.rpm"],
+    ]) {
+      assert.deepEqual(platforms[platform], {
+        signature: `signature of ${name}`,
+        url: `https://github.com/wlsdks/ontology-atlas/releases/download/${STABLE}/${name}`,
+      });
+    }
+    assert.equal(run([`--from=${BETA}`, "--mode=verify"]).status, 0, "the draft holds the beta's package digests");
+  });
+});
+
+test("stage refuses a Linux beta whose package changed a byte or lost its signature", () => {
+  const files = linuxBetaFiles();
+  const tampered = { ...files, "ontology-atlas_1.2.3_amd64.deb": "package byteS" };
+  withSetup({ files, recorded: files, downloaded: tampered }, ({ run, created, dir }) => {
+    const result = run([`--from=${BETA}`, "--mode=stage", `--dir=${dir}`]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /ontology-atlas_1\.2\.3_amd64\.deb SHA-256 [0-9a-f]{64} differs/);
+    assert.equal(created(), null);
+  });
+  const { "ontology-atlas-1.2.3-1.x86_64.rpm.sig": _dropped, ...unsigned } = files;
+  withSetup({ files: unsigned, recorded: unsigned, downloaded: unsigned }, ({ run, created, dir }) => {
+    const result = run([`--from=${BETA}`, "--mode=stage", `--dir=${dir}`]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /no ontology-atlas-1\.2\.3-1\.x86_64\.rpm\.sig/);
+    assert.equal(created(), null);
+  });
+});

@@ -3,6 +3,11 @@ import crypto from "node:crypto";
 import http from "node:http";
 import https from "node:https";
 
+import {
+  LINUX_UPDATER_PACKAGES,
+  LINUX_UPDATER_PLATFORMS,
+  releaseCarriesLinuxPackages,
+} from "../desktop-release/build-updater-manifest.mjs";
 import { LAST_INTEL_VERSION, isAfterLastIntel } from "../lib/last-intel-release.mjs";
 import {
   UPDATER_COMMIT_LENGTH,
@@ -17,8 +22,8 @@ const DEFAULT_API_BASE = "https://api.github.com";
 const REQUIRED_MACOS_ARCHES = ["aarch64"];
 const DMG_NAME_PATTERN = /^ontology-atlas_([^/]+)_(aarch64|x64)\.dmg$/;
 const WINDOWS_NAME_PATTERN = /^ontology-atlas_([^/]+)_windows_(x64)-setup\.exe$/;
-/** The key an installed app uses to find its own slot in `latest.json`. A Rust target name. */
-const REQUIRED_UPDATER_PLATFORMS = ["darwin-aarch64"];
+/** The key an installed Mac app uses to find its own slot in `latest.json`. A Rust target name. */
+const MACOS_UPDATER_PLATFORMS = ["darwin-aarch64"];
 const MAX_DOWNLOAD_HASH_BYTES = 2 * 1024 * 1024 * 1024;
 
 function printHelp() {
@@ -27,10 +32,14 @@ function printHelp() {
 
 Verifies that a public GitHub Release exposes a reachable Apple Silicon
 (aarch64) macOS DMG, exactly one per architecture, and
-one Windows x64 setup executable, all with matching .sha256 checksums. With
+one Windows x64 setup executable, all with matching .sha256 checksums. A
+release that carries any Linux package (.deb, .rpm or .AppImage) must carry
+all three for its version, each with a matching .sha256 and a .sig. With
 --require-updater it also opens latest.json and
 checks that every platform URL points at an archive (and .sig) that actually
-exists in this release, and that its version is the release's X.Y.Z, with
+exists in this release, that the platforms are exactly darwin-aarch64 plus,
+for a release with the Linux packages, linux-x86_64-appimage,
+linux-x86_64-deb and linux-x86_64-rpm, and that its version is the release's X.Y.Z, with
 --commit also that it ends +<the commit's first ${UPDATER_COMMIT_LENGTH} hex digits>. Draft releases are never accepted because the
 hosted landing page cannot serve them as a real user download unless
 --allow-draft is explicitly passed for the pre-publish CI gate.
@@ -573,6 +582,34 @@ if (parsedWindowsInstaller.version !== releaseVersion) {
   );
 }
 
+/**
+ * A release carries all three Linux packages or none; whichever it carries decides the feed's
+ * platform set. Each package is named for the release version and has its checksum and signature.
+ */
+const carriesLinux = releaseCarriesLinuxPackages(assets.map((asset) => asset?.name));
+const linuxPackages = [];
+if (carriesLinux) {
+  const expected = LINUX_UPDATER_PLATFORMS.map((platform) => LINUX_UPDATER_PACKAGES[platform].nameFor(releaseVersion));
+  const present = assets
+    .map((asset) => asset?.name)
+    .filter((name) => typeof name === "string" && /\.(?:deb|rpm|AppImage)$/.test(name))
+    .sort();
+  if (present.join(",") !== [...expected].sort().join(",")) {
+    fail(
+      `release ${release.tag_name} must carry exactly the three Linux packages ${expected.join(", ")}, or none; found ${present.join(", ")}.`,
+    );
+  }
+  for (const name of expected) {
+    const linuxPackage = assets.find((asset) => asset?.name === name);
+    const checksum = assets.find((asset) => isChecksumFor(asset, name));
+    if (!checksum) fail(`release ${release.tag_name} is missing ${name}.sha256.`);
+    if (!assets.some((asset) => asset?.name === `${name}.sig`)) {
+      fail(`release ${release.tag_name} is missing ${name}.sig; every installed Linux app refuses an unsigned package.`);
+    }
+    linuxPackages.push({ asset: linuxPackage, checksum });
+  }
+}
+
 try {
   for (const dmg of dmgs) {
     const checksum = assets.find((asset) => isChecksumFor(asset, dmg.name));
@@ -596,6 +633,11 @@ try {
     release,
   );
   await verifyArtifactHash(windowsInstaller, expectedWindowsDigest, release);
+  for (const { asset, checksum } of linuxPackages) {
+    await verifyReachableAsset(asset, "Linux package", release);
+    await verifyReachableAsset(checksum, "checksum", release);
+    await verifyArtifactHash(asset, await verifyChecksumAsset(checksum, asset.name, release), release);
+  }
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
 }
@@ -603,7 +645,8 @@ try {
 /**
  * Checks that a file exists where `latest.json` points: a URL off by one character raises no error
  * in the app, the user just sees "up to date" (GitHub replaces spaces in asset names with dots).
- * The platform keys must be exactly the required ones: an extra key is an entry nothing verified.
+ * The platform keys must be exactly the required ones: an extra key is an entry nothing verified,
+ * and a bare `linux-x86_64` would hand one Linux format's bytes to another's install.
  */
 async function verifyUpdaterManifest() {
   const manifestAsset = assets.find((asset) => asset?.name === "latest.json");
@@ -641,19 +684,23 @@ async function verifyUpdaterManifest() {
   }
 
   const assetNames = new Set(assets.map((asset) => asset?.name).filter(Boolean));
+  const requiredPlatforms = [...MACOS_UPDATER_PLATFORMS, ...(carriesLinux ? LINUX_UPDATER_PLATFORMS : [])];
   const platformKeys = Object.keys(manifest?.platforms ?? {}).sort();
-  if (platformKeys.join(",") !== [...REQUIRED_UPDATER_PLATFORMS].sort().join(",")) {
+  if (platformKeys.join(",") !== [...requiredPlatforms].sort().join(",")) {
     fail(
-      `latest.json platforms must be exactly ${REQUIRED_UPDATER_PLATFORMS.join(", ")}; found ${platformKeys.join(", ") || "none"}.`,
+      `latest.json platforms must be exactly ${requiredPlatforms.join(", ")}; found ${platformKeys.join(", ") || "none"}.`,
     );
   }
   const archives = [];
-  for (const platform of REQUIRED_UPDATER_PLATFORMS) {
+  for (const platform of requiredPlatforms) {
     const entry = manifest?.platforms?.[platform];
     if (!entry?.url || !entry?.signature) {
       fail(`latest.json is missing a url/signature pair for ${platform}.`);
     }
-    const archiveName = updaterArchiveName(releaseVersion, platform.replace(/^darwin-/, ""));
+    const archiveName =
+      platform in LINUX_UPDATER_PACKAGES
+        ? LINUX_UPDATER_PACKAGES[platform].nameFor(releaseVersion)
+        : updaterArchiveName(releaseVersion, platform.replace(/^darwin-/, ""));
     const expectedUrl = `https://github.com/${options.repo}/releases/download/${release.tag_name}/${archiveName}`;
     if (entry.url !== expectedUrl) {
       fail(`latest.json ${platform} url is not pinned to ${release.tag_name} as ${expectedUrl}: ${entry.url}`);
@@ -682,10 +729,11 @@ if (options.requireUpdater) {
 
 console.log(
   [
-    `[desktop-download-verify] ${options.repo} ${release.tag_name} exposes reachable ${release.draft ? "draft" : "public"} ${options.beta ? "beta " : ""}macOS download assets and Windows installer`,
+    `[desktop-download-verify] ${options.repo} ${release.tag_name} exposes reachable ${release.draft ? "draft" : "public"} ${options.beta ? "beta " : ""}macOS download assets and Windows installer${carriesLinux ? " and Linux packages" : ""}`,
     ...(options.beta ? ["Beta: GitHub pre-release with no latest.json"] : []),
     `DMGs: ${dmgs.map((dmg) => dmg.browser_download_url).join(", ")}`,
     `Windows: ${windowsInstaller.browser_download_url}`,
+    ...(carriesLinux ? [`Linux: ${linuxPackages.map(({ asset }) => asset.browser_download_url).join(", ")}`] : []),
     ...(options.requireUpdater ? [`Updater: latest.json → ${updaterArchives.join(", ")}`] : []),
   ].join("\n"),
 );

@@ -38,6 +38,7 @@ mod system_calls;
 mod terminal_profiles;
 #[cfg(test)]
 mod test_folder;
+mod update_install;
 mod update_offer;
 mod vault;
 mod vault_agent_tools;
@@ -252,6 +253,11 @@ pub fn run() {
                 agent_undo::initialize(store.join("agent-undo"));
             }
 
+            update_install::grant_in_place_install(
+                app.handle(),
+                tauri::utils::platform::bundle_type(),
+            )?;
+
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Regular);
 
@@ -328,6 +334,8 @@ pub fn run() {
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
             update_offer::update_required_system_version,
+            update_install::update_install_target,
+            update_install::update_download_package,
             acp::runtime::acp_node_plan,
             acp::runtime::acp_install_node,
             acp::runtime::acp_install_plan,

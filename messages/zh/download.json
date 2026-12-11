@@ -16,9 +16,28 @@
   "demoHeading": "打开本仓库文件夹的应用录屏",
   "demoPlay": "播放",
   "demoExpand": "全屏观看",
-  "heroTitleLine1": "AI 改过的代码，",
-  "heroTitleLine2": "在地图上一目了然。",
-  "heroLead": "Ontology Atlas 是一款开源应用，把代码构建了什么、为什么这样组织，以 Markdown 的形式留在你的仓库里。Claude Code 和 Codex 通过 MCP 读取同一个文件夹，提交之后，地图会标出需要重新确认的概念。",
+  "heroTitleLine1": "一张代码库的 Markdown 地图，",
+  "heroTitleLine2": "由你和编码智能体共同维护。",
+  "heroLead": "每个概念都是仓库里的一个 Markdown 文件：写明代码的某一部分做什么、为什么、依赖什么。应用在你的电脑上把这些文件画成地图，Claude Code 或 Codex 通过 MCP 读取同一个文件夹。Atlas 没有账号，也没有自己运营的后端。",
+  "loop": {
+    "label": "地图如何保持最新",
+    "read": {
+      "title": "智能体读取地图。",
+      "body": "工作时，它会查找某个文件属于哪个概念，以及哪些概念依赖它。"
+    },
+    "mark": {
+      "title": "提交会标出要复查的地方。",
+      "body": "概念指向的代码在概念写成之后发生变化时，地图会用琥珀色标出这个概念。"
+    },
+    "decide": {
+      "title": "含义由你决定。",
+      "body": "确认或修改这个概念。改动是一份普通的 Markdown diff，和代码一起提交。"
+    }
+  },
+  "heroCapture": {
+    "alt": "打开本仓库的 Atlas 地图，Meaning write safety 概念已展开，显示它的定义、代码文件，以及概念写成后该文件发生变化的提示。",
+    "caption": "Atlas 打开它自己的仓库。Meaning write safety 概念写成之后，write_checkpoint.rs 发生了变化，所以地图提示需要复查。"
+  },
   "factUnpublished": "尚未发布",
   "factVersionLabel": "版本",
   "factRequiresLabel": "系统要求",
@@ -28,7 +47,6 @@
   "demoProvisionalNote": "一次录下应用窗口的 {seconds} 秒。没有剪辑，没有加速，也没有声音。",
   "acpUserLabel": "你",
   "start": {
-    "eyebrow": "安装之后",
     "title": "三步得到你自己的地图",
     "step1": {
       "title": "打开你的项目文件夹",
@@ -44,7 +62,6 @@
     }
   },
   "screens": {
-    "eyebrow": "界面",
     "title": "一个文件夹，每个界面一种读法",
     "sub": "同一个 Markdown 文件夹在应用里会按用途打开成不同界面。点一下名称就能看到对应界面，地图会在此浏览器中打开一张示例地图。",
     "listLabel": "应用的各个界面",
@@ -62,7 +79,6 @@
     }
   },
   "source": {
-    "eyebrow": "开源",
     "title": "全部源码都是公开的",
     "sub": "应用、MCP 服务器和 CLI 都在同一个仓库里。可以阅读、自己构建，改好了再发回来。",
     "caption": "问题和建议请提 Issue，修好的内容请发 Pull Request。",
@@ -89,32 +105,7 @@
     "releases": "发布版本"
   },
   "closingTitle": "选一个文件夹，马上就能开始。",
-  "news": "{tag} 已发布 · 更新内容",
-  "film": {
-    "label": "Markdown 如何变成地图",
-    "actsLabel": "跳到某一幕",
-    "acts": {
-      "1": {
-        "title": "一个概念就是一个 .md 文件",
-        "body": "本体就是仓库里普通的 Markdown 文件。"
-      },
-      "2": {
-        "title": "开头几行画出地图的一部分",
-        "body": "每个文件开头写下的几行，就成了地图上的点和线。"
-      },
-      "3": {
-        "title": "{count} 个文件变成一张地图",
-        "body": "每个概念都落在包含它的概念旁边，文件里写下的 {relations} 条关系变成连线。"
-      },
-      "4": {
-        "title": "你和智能体读同一张地图",
-        "caption": "{concepts} 个概念 · {relations} 条关系",
-        "body": "这是本仓库的真实地图：{concepts} 个概念，{relations} 条关系。"
-      }
-    }
-  },
   "build": {
-    "eyebrow": "动手试试",
     "title": "和 Moru 一起做地图",
     "sub": "一个示例仓库，一分钟多一点。Claude Code 读完仓库写出第一张地图，你修改 Atlas 找到的地方，再看看一次提交改了什么。",
     "repo": "示例仓库",
@@ -253,7 +244,6 @@
     "play": "恢复动效"
   },
   "faq": {
-    "eyebrow": "问题",
     "title": "安装之前",
     "items": {
       "privacy": {

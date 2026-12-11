@@ -41,9 +41,6 @@ const OPTION_ID = {
   exitPlanAuto: 'exit-plan-auto',
   exitPlanAcceptEdits: 'exit-plan-accept-edits',
   exitPlanDefault: 'exit-plan-default',
-  exitPlanClearAuto: 'exit-plan-clear-auto',
-  exitPlanClearBypass: 'exit-plan-clear-bypass',
-  exitPlanClearAcceptEdits: 'exit-plan-clear-accept-edits',
   reject: 'reject',
 } as const;
 
@@ -124,31 +121,9 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
     expected: OPTION_ID.allowOnce,
   },
   {
-    // tools.js `buildExitPlanModePermissionOptions` in an app session: plan present, `auto` and
-    // `bypassPermissions` both advertised, plan mode entered from `default`.
-    tool: 'ExitPlanMode (plan, auto and bypass available)',
-    options: [
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanClearAuto, name: 'Yes, clear context (42% used) and use auto mode', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    tool: 'ExitPlanMode (no plan, auto and bypass available)',
-    options: [
-      { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
-      { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
-      reject('No, keep planning'),
-    ],
-    expected: OPTION_ID.exitPlanDefault,
-  },
-  {
-    // v0.95.0 suppresses clear-context grants when allowContextReset is false.
-    tool: 'ExitPlanMode (plan present, context reset unavailable)',
+    // tools.js `buildExitPlanModePermissionOptions` in an app session: `auto` and
+    // `bypassPermissions` both advertised, plan mode entered from `default`; the plan is not read.
+    tool: 'ExitPlanMode (auto and bypass available)',
     options: [
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
       { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
@@ -159,10 +134,9 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
   },
   {
     // Plan mode entered from `bypassPermissions`: bypass leads the elevated entries.
-    tool: 'ExitPlanMode (plan, entered from bypass)',
+    tool: 'ExitPlanMode (entered from bypass)',
     options: [
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanClearBypass, name: 'Yes, clear context (42% used) and bypass permissions', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
       reject('No, keep planning'),
@@ -171,17 +145,16 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
   },
   {
     // `auto` without `bypassPermissions` (root outside a sandbox, or bypass disabled in settings).
-    tool: 'ExitPlanMode (plan, auto without bypass)',
+    tool: 'ExitPlanMode (auto without bypass)',
     options: [
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanClearAuto, name: 'Yes, clear context (42% used) and use auto mode', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
       reject('No, keep planning'),
     ],
     expected: OPTION_ID.exitPlanDefault,
   },
   {
-    tool: 'ExitPlanMode (no plan, bypass without auto)',
+    tool: 'ExitPlanMode (bypass without auto)',
     options: [
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
       { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
@@ -191,10 +164,9 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
   },
   {
     // Same builder when neither elevated mode is available — the `acceptEdits` branch.
-    tool: 'ExitPlanMode (plan, acceptEdits fallback)',
+    tool: 'ExitPlanMode (acceptEdits fallback)',
     options: [
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
-      { optionId: OPTION_ID.exitPlanClearAcceptEdits, name: 'Yes, clear context and auto-accept edits', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanAcceptEdits, name: 'Yes, auto-accept edits', kind: 'allow_always' },
       reject('No, keep planning'),
     ],
@@ -211,7 +183,6 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
      */
     tool: 'ExitPlanMode (builder order, before the sort)',
     options: [
-      { optionId: OPTION_ID.exitPlanClearAuto, name: 'Yes, clear context (42% used) and use auto mode', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
       reject('No, keep planning'),
@@ -221,7 +192,6 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
   {
     tool: 'ExitPlanMode (builder order, auto and bypass)',
     options: [
-      { optionId: OPTION_ID.exitPlanClearAuto, name: 'Yes, clear context (42% used) and use auto mode', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanAuto, name: 'Yes, and use auto mode', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
@@ -233,7 +203,6 @@ const CASES: Array<{ tool: string; options: Option[]; expected: string }> = [
     // The same shape from the `bypassPermissions` branch, also pre-sort.
     tool: 'ExitPlanMode (builder order, bypass branch)',
     options: [
-      { optionId: OPTION_ID.exitPlanClearBypass, name: 'Yes, clear context and bypass permissions', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanBypass, name: 'Yes, and bypass permissions', kind: 'allow_always' },
       { optionId: OPTION_ID.exitPlanDefault, name: 'Yes, manually approve edits', kind: 'allow_once' },
       reject('No, keep planning'),
@@ -266,9 +235,6 @@ const ELEVATING_IDS = [
   OPTION_ID.exitPlanAuto,
   OPTION_ID.exitPlanBypass,
   OPTION_ID.exitPlanAcceptEdits,
-  OPTION_ID.exitPlanClearAuto,
-  OPTION_ID.exitPlanClearBypass,
-  OPTION_ID.exitPlanClearAcceptEdits,
 ];
 
 function fakeTransport() {
@@ -398,14 +364,14 @@ describe('permission options — the app picks the one that ends with this call'
      * elevating ids are genuinely present to be picked by mistake.
      */
     const optionsOf = (tool: string) => CASES.find((entry) => entry.tool === tool)?.options ?? [];
-    const launched = optionsOf('ExitPlanMode (plan, auto and bypass available)');
+    const launched = optionsOf('ExitPlanMode (auto and bypass available)');
     expect(launched.map((option) => option.optionId)).toEqual(
       expect.arrayContaining([OPTION_ID.exitPlanAuto, OPTION_ID.exitPlanBypass]),
     );
-    expect(launched.filter((option) => option.kind === 'allow_always')).toHaveLength(3);
-    const autoOnly = optionsOf('ExitPlanMode (plan, auto without bypass)');
+    expect(launched.filter((option) => option.kind === 'allow_always')).toHaveLength(2);
+    const autoOnly = optionsOf('ExitPlanMode (auto without bypass)');
     expect(autoOnly.map((option) => option.optionId)).toContain(OPTION_ID.exitPlanAuto);
-    expect(autoOnly.filter((option) => option.kind === 'allow_always')).toHaveLength(2);
+    expect(autoOnly.filter((option) => option.kind === 'allow_always')).toHaveLength(1);
   });
 });
 
@@ -435,14 +401,13 @@ describe('auto-approve — the same one option, and never one the array lacks', 
 /**
  * The registry version must match the re-read `src/permissions/options/*.ts` builders;
  * otherwise these arrays could pass while describing an adapter nobody runs.
- * v0.95.0 (ebfbfbdaa9c2) added allowContextReset to ExitPlanMode; 0.108.0 also gates the clear
- * entries on showClearContextOnPlanAccept, which only removes rows the arrays above already omit.
- * 0.109.0 through 0.116.0 ship dist/permissions/ byte-identical to 0.108.0. 0.117.0 keeps the option
- * builders and presentation byte-identical and only adds AUTO_MODE_ASKS to modes.js: auto mode's
- * unchecked actions reach the client through these builders, last checked 2026-12-11.
+ * v0.95.0 (ebfbfbdaa9c2) added clear-context entries to ExitPlanMode and 0.108.0 gated them on
+ * showClearContextOnPlanAccept; 0.109.0 through 0.117.0 keep those builders (0.117.0 adds only
+ * AUTO_MODE_ASKS to modes.js). 0.117.1 removes the clear entries, their ids and their
+ * fresh-context deny, and leaves the rest of dist/permissions/ unchanged, last checked 2026-12-12.
  */
 // options.ts retains allow_once ordering and the defaultToNo decline-first variant.
-const TRANSCRIBED_FROM = '@agentclientprotocol/claude-agent-acp@0.117.0';
+const TRANSCRIBED_FROM = '@agentclientprotocol/claude-agent-acp@0.117.1';
 
 describe('transcribed adapter version', () => {
   it('reads the option builders from the version the app actually launches', () => {

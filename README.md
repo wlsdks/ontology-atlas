@@ -46,7 +46,7 @@ How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? See
 2. **Open a folder.** Atlas reads its Markdown in place, or starts an `atlas/` folder in your repository, and shows the path before it writes anything.
 3. **Connect your agent.** In **Agents**, press **Connect** in your tool's MCP column, restart the agent, and ask about your next task.
 
-macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Windows x64 is an unsigned beta. There is no app for Linux or an Intel Mac: look at the [sample map](https://ontologyatlas.com/en/sample/), or run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent; it is a Rust program that the Git hooks build after each pull. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: installed apps update only to stable releases, so a beta reaches only someone who installs it by hand.
+macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Linux x64 comes as a `.deb`, an `.rpm` and an AppImage, for glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). Windows x64 is an unsigned beta. There is no app for an Intel Mac or Arm Linux: look at the [sample map](https://ontologyatlas.com/en/sample/), or run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent; it is a Rust program that the Git hooks build after each pull. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: installed apps update only to stable releases, so a beta reaches only someone who installs it by hand.
 
 ## See it
 
@@ -146,7 +146,7 @@ Your agent reaches the folder two ways:
 ## Limits
 
 - **In the app's chat, agents write the folder's Markdown directly, and you can undo it.** Shell commands, commits, paths outside the folder, hidden files, agent instruction files, other kinds of file, files undo does not copy, more than five removals in one turn and every write while the conversation's undo is not ready still ask; turn on **Ask before every write** in Settings to be asked for every write. An agent connected over MCP writes under its own tool's permission rules. [Agents](docs/features/agents.md)
-- **Atlas works only in the installed app,** which exists for Apple Silicon Macs and, as a beta, Windows x64. A browser opens no folder; the website shows a read-only sample map. [Download](docs/features/download.md)
+- **Atlas works only in the installed app,** which exists for Apple Silicon Macs, Linux x64 and, as a beta, Windows x64. A browser opens no folder; the website shows a read-only sample map. [Download](docs/features/download.md)
 - **Changes reads public GitHub pull requests only,** after you ask, and the list may be incomplete; private pull requests are not read. [Change briefing](docs/features/change-briefing.md)
 - **Git's Pull can change files anywhere in the repository,** not only in the open folder. [Git](docs/features/git.md)
 

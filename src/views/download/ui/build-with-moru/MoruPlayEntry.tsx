@@ -28,7 +28,7 @@ const VIEW = { left: 6, top: 20, width: 56, height: 32 };
 const cellShift = (cell: number) => `translateX(${-cell * ENTRY_CELL}px)`;
 
 /**
- * The hero's way into the game: a very small Moru beside a speech bubble saying who it is. Moru
+ * The way into the game, beside the build section: a very small Moru beside a speech bubble saying who it is. Moru
  * waves, then blinks, through the page's gated frame loop, so it holds under the page's pause, off
  * screen and in a background tab; a pointer or focus asks for one dance, which starts on the next
  * neutral pose. Under reduced motion Moru stands on the neutral cell.
@@ -70,7 +70,7 @@ export function MoruPlayEntry({ className }: { className?: string }) {
     <>
       <button
         type="button"
-        data-testid="gateway-hero-play"
+        data-testid="gateway-moru-play"
         aria-haspopup="dialog"
         onPointerEnter={react}
         onFocus={react}

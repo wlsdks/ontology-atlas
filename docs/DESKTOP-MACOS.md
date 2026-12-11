@@ -155,7 +155,7 @@ only when the commits differ (`src-tauri/src/update_offer.rs`), so someone on
 an earlier beta of that version is offered the stable. The update card shows
 `X.Y.Z` alone.
 
-Each platform entry in `latest.json` also names `minimum_system_version`, the
+Each macOS entry in `latest.json` also names `minimum_system_version`, the
 oldest macOS its build opens on. Both stable paths copy it from
 `bundle.macOS.minimumSystemVersion` in `src-tauri/tauri.conf.json`
 (`scripts/desktop-release/build-updater-manifest.mjs`), which refuses a config
@@ -528,8 +528,34 @@ checksums, verifies each `.sig` against the updater public key in
 so a release signed with the wrong secret fails before any app is offered it,
 requires the `.mcpb`'s linux-x64 program to be the one the packages
 embed, uploads each package with its `.sha256` and `.sig`, and hands the three
-packages to `attest-release`. The stable update feed stays macOS-only until the
-Linux feed keys land.
+packages to `attest-release`.
+
+A stable release with the Linux packages feeds each installer under its own
+key, `linux-x86_64-appimage`, `linux-x86_64-deb` and `linux-x86_64-rpm`, with
+the `.sig` `sign-linux` wrote; never a bare `linux-x86_64`, which
+tauri-plugin-updater 2.10.1 falls back to for every installer, so it would hand
+one format's bytes to another. `build-updater-manifest.mjs` writes them after
+staging has verified the signatures. `desktop:verify-download` and the hosted
+updater stager decide from the release's assets: one with any `.deb`, `.rpm` or
+`.AppImage` must carry all three and a feed of exactly `darwin-aarch64` plus the
+three keys, and one without them, as every release before Linux, keeps
+`darwin-aarch64` alone. Promotion carries the beta's packages, checksums and
+signatures over byte for byte and adds the three keys.
+
+On Linux the app reads how it was installed from the bundler's mark
+(`src-tauri/src/update_install.rs`). An AppImage updates in place; in a folder
+it cannot write, asked again at each install, it downloads nothing and names
+the folder. A `.deb` or `.rpm` is never installed by the app, which asks for no
+password and runs nothing elevated: `capabilities/default.json` lets the page
+only check, and Rust grants the plugin's download-and-install at start only to
+a build that replaces its own file, so a page that cannot tell its build fails
+rather than installs. Rust asks the feed again, downloads one package at a
+time, only from this project's release files and GitHub's file hosts, into the
+Downloads folder (the home folder when there is none), checks it through its
+open file against the updater key in `tauri.conf.json`, deletes it if the
+check fails, and returns the `sudo apt install` or `sudo dnf install` command
+the update card shows. A later check in the same session stays silent about
+that version; a press shows the command again.
 
 ## If it fails
 
