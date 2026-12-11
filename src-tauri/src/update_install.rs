@@ -7,16 +7,17 @@
 use base64::Engine as _;
 use serde::Serialize;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
-use tauri::ipc::Channel;
+use tauri::ipc::{CapabilityBuilder, Channel};
 use tauri::utils::config::BundleType;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::coded_error::coded;
-use crate::llm::http::{self, Call, Flow, Receive, Redirects, Stop};
+use crate::llm::http::{self, Call, Flow, Receive, Stop};
 
 /// Larger than any package a release ships, so a runaway answer stops instead of filling the disk.
 const MAX_PACKAGE_BYTES: u64 = 1024 * 1024 * 1024;
@@ -24,6 +25,14 @@ const DOWNLOAD_LIMIT: Duration = Duration::from_secs(30 * 60);
 const DOWNLOAD_IDLE: Duration = Duration::from_secs(60);
 /// GitHub answers a release download with a redirect to its file host.
 const DOWNLOAD_REDIRECTS: usize = 5;
+/// The only address a package download may start from: this project's own release files.
+const RELEASE_DOWNLOADS: &str = "https://github.com/wlsdks/ontology-atlas/releases/download/";
+/// Where GitHub sends a release download (one hop to `release-assets` as of 2026-12).
+const DOWNLOAD_HOSTS: [&str; 3] = [
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+];
 const PROGRESS_EVERY: Duration = Duration::from_millis(150);
 /// A name taken this many times over is a folder to clean, not a reason to keep counting.
 const MAX_NUMBERED_NAMES: usize = 100;
@@ -122,6 +131,28 @@ fn folder_is_writable(folder: &Path) -> bool {
     }
 }
 
+/// Whether this build replaces its own file. A deb or rpm build never does: the plugin would ask
+/// for a password and install as root, which Atlas does not do.
+fn installs_in_place(bundle: Option<BundleType>) -> bool {
+    !matches!(bundle, Some(BundleType::Deb | BundleType::Rpm))
+}
+
+/// `capabilities/default.json` lets the page only check. The plugin's download-and-install is
+/// granted here, at start, to a build that replaces its own file, and never to a deb or rpm.
+pub(crate) fn grant_in_place_install<R: Runtime>(
+    app: &AppHandle<R>,
+    bundle: Option<BundleType>,
+) -> tauri::Result<()> {
+    if !installs_in_place(bundle) {
+        return Ok(());
+    }
+    app.add_capability(
+        CapabilityBuilder::new("in-place-update")
+            .window("main")
+            .permission("updater:allow-download-and-install"),
+    )
+}
+
 #[tauri::command]
 pub(crate) fn update_install_target(app: AppHandle) -> InstallTarget {
     install_target_of(
@@ -130,32 +161,83 @@ pub(crate) fn update_install_target(app: AppHandle) -> InstallTarget {
     )
 }
 
-/// A download in progress inside the destination folder, removed when dropped unless kept.
+/// One package download at a time in this process: a second waits for nothing and is refused.
+static PACKAGE_DOWNLOAD: AtomicBool = AtomicBool::new(false);
+/// Numbers each staged file, so no two calls ever share one.
+static STAGED_NUMBER: AtomicU64 = AtomicU64::new(0);
+
+struct OneDownload<'a>(&'a AtomicBool);
+
+impl<'a> OneDownload<'a> {
+    fn begin(running: &'a AtomicBool) -> Result<Self, String> {
+        if running.swap(true, Ordering::AcqRel) {
+            return Err(coded("package-download-busy", ""));
+        }
+        Ok(Self(running))
+    }
+}
+
+impl Drop for OneDownload<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// A download in progress inside the destination folder, under a name of its own, removed when
+/// dropped. Its open handle is what gets checked, so no other file can stand in for it.
 struct StagedPackage {
     path: PathBuf,
-    file: Option<File>,
+    file: File,
 }
 
 impl StagedPackage {
     fn create(folder: &Path, file_name: &str) -> io::Result<Self> {
-        let path = folder.join(format!(".{file_name}.part"));
-        // Only a download of this same file, cut off earlier, carries this name.
-        let _ = fs::remove_file(&path);
-        let file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)?;
-        Ok(Self {
-            path,
-            file: Some(file),
-        })
+        loop {
+            let number = STAGED_NUMBER.fetch_add(1, Ordering::Relaxed);
+            let path = folder.join(format!(".{file_name}.{}-{number}.part", std::process::id()));
+            match OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(file) => return Ok(Self { path, file }),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error),
+            }
+        }
     }
 }
 
 impl Drop for StagedPackage {
     fn drop(&mut self) {
-        self.file.take();
         let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Whether `name` is a staged download this code made, for this format: `.<package>.<n>.part`,
+/// or `.<package>.part` from earlier builds.
+fn is_staged_name(name: &str, format: PackageFormat) -> bool {
+    let Some(inner) = name
+        .strip_prefix(".ontology-atlas")
+        .and_then(|rest| rest.strip_suffix(".part"))
+    else {
+        return false;
+    };
+    let extension = format!(".{}", format.extension());
+    inner.ends_with(&extension) || inner.contains(&format!("{extension}."))
+}
+
+/// Downloads a crash or a closed app cut off. Runs while this process holds the one download.
+fn remove_stale_staged(folder: &Path, format: PackageFormat) {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let is_file = entry.file_type().is_ok_and(|kind| kind.is_file());
+        if is_file && is_staged_name(&entry.file_name().to_string_lossy(), format) {
+            let _ = fs::remove_file(entry.path());
+        }
     }
 }
 
@@ -190,8 +272,9 @@ fn numbered_name(file_name: &str, number: usize) -> String {
     }
 }
 
-/// Checks the staged download and keeps it under `file_name` in its folder, or deletes it. A file
-/// that fails the signature or is not a package of `format` never takes the name.
+/// Checks the staged download through its own open handle and keeps it under `file_name` in its
+/// folder, or deletes it. A file that fails the signature or is not a package of `format` never
+/// takes the name.
 fn keep_verified_package(
     mut staged: StagedPackage,
     file_name: &str,
@@ -199,21 +282,42 @@ fn keep_verified_package(
     signature: &str,
     pubkey: &str,
 ) -> Result<PathBuf, String> {
-    if let Some(file) = staged.file.take() {
-        file.sync_all()
-            .map_err(|error| coded("package-save-failed", error))?;
-    }
-    let bytes = fs::read(&staged.path).map_err(|error| coded("package-save-failed", error))?;
+    let saving = |error: io::Error| coded("package-save-failed", error);
+    staged.file.sync_all().map_err(saving)?;
+    staged.file.rewind().map_err(saving)?;
+    let mut bytes = Vec::new();
+    staged.file.read_to_end(&mut bytes).map_err(saving)?;
     verify_package(&bytes, signature, pubkey)?;
     if !format.opens_as_package(&bytes) {
         return Err(coded("package-not-a-package", format.extension()));
     }
-    set_readable_by_everyone(&staged.path)?;
+    set_readable_by_everyone(&staged.file)?;
+    place_package(&staged, &bytes, file_name, |from, to| {
+        fs::hard_link(from, to)
+    })
+}
+
+/// Gives the checked file the first free numbered name: a hard link to the staged file, or, on a
+/// file system without hard links (vfat, exFAT), a new copy of the checked bytes.
+fn place_package(
+    staged: &StagedPackage,
+    bytes: &[u8],
+    file_name: &str,
+    link: impl Fn(&Path, &Path) -> io::Result<()>,
+) -> Result<PathBuf, String> {
     let folder = staged.path.parent().unwrap_or(Path::new("."));
+    let mut linking = true;
     for number in 0..MAX_NUMBERED_NAMES {
         let candidate = folder.join(numbered_name(file_name, number));
-        // A hard link takes the name only if no file holds it; the staged name then goes.
-        match fs::hard_link(&staged.path, &candidate) {
+        if linking {
+            // A hard link takes the name only if no file holds it; the staged name then goes.
+            match link(&staged.path, &candidate) {
+                Ok(()) => return confirm_linked(&staged.file, candidate),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(_) => linking = false,
+            }
+        }
+        match write_new_copy(&candidate, bytes) {
             Ok(()) => return Ok(candidate),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(coded("package-save-failed", error)),
@@ -222,16 +326,52 @@ fn keep_verified_package(
     Err(coded("package-save-failed", "every numbered name is taken"))
 }
 
-/// The package manager reads the file as another account.
+/// The linked name must be the file that was checked, not one put in the staged file's place.
 #[cfg(unix)]
-fn set_readable_by_everyone(path: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o644))
-        .map_err(|error| coded("package-save-failed", error))
+fn confirm_linked(checked: &File, linked: PathBuf) -> Result<PathBuf, String> {
+    use std::os::unix::fs::MetadataExt;
+    let same = match (checked.metadata(), fs::symlink_metadata(&linked)) {
+        (Ok(checked), Ok(named)) => checked.dev() == named.dev() && checked.ino() == named.ino(),
+        _ => false,
+    };
+    if same {
+        return Ok(linked);
+    }
+    let _ = fs::remove_file(&linked);
+    Err(coded("package-save-failed", "the staged file changed"))
 }
 
 #[cfg(not(unix))]
-fn set_readable_by_everyone(_path: &Path) -> Result<(), String> {
+fn confirm_linked(_checked: &File, linked: PathBuf) -> Result<PathBuf, String> {
+    Ok(linked)
+}
+
+fn write_new_copy(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    let written = file
+        .write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .and_then(|()| set_file_readable_by_everyone(&file));
+    if written.is_err() {
+        drop(file);
+        let _ = fs::remove_file(path);
+    }
+    written
+}
+
+fn set_readable_by_everyone(file: &File) -> Result<(), String> {
+    set_file_readable_by_everyone(file).map_err(|error| coded("package-save-failed", error))
+}
+
+/// The package manager reads the file as another account.
+#[cfg(unix)]
+fn set_file_readable_by_everyone(file: &File) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    file.set_permissions(fs::Permissions::from_mode(0o644))
+}
+
+#[cfg(not(unix))]
+fn set_file_readable_by_everyone(_file: &File) -> io::Result<()> {
     Ok(())
 }
 
@@ -273,13 +413,14 @@ struct PackageWriter<'a> {
     received: u64,
     total: Option<u64>,
     reported: Instant,
-    progress: &'a Channel<PackageProgress>,
+    progress: &'a dyn Fn(PackageProgress),
+    redirect: Option<String>,
     failure: Option<String>,
 }
 
 impl PackageWriter<'_> {
     fn report(&self) {
-        let _ = self.progress.send(PackageProgress {
+        (self.progress)(PackageProgress {
             received: self.received,
             total: self.total,
         });
@@ -288,6 +429,16 @@ impl PackageWriter<'_> {
 
 impl Receive for PackageWriter<'_> {
     fn head(&mut self, status: u16, headers: &reqwest::header::HeaderMap) -> Flow {
+        if matches!(status, 301 | 302 | 303 | 307 | 308) {
+            self.redirect = headers
+                .get(reqwest::header::LOCATION)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            if self.redirect.is_none() {
+                self.failure = Some(coded("package-download-failed", status));
+            }
+            return Flow::Done;
+        }
         if status != 200 {
             self.failure = Some(coded("package-download-failed", status));
             return Flow::Done;
@@ -314,42 +465,86 @@ impl Receive for PackageWriter<'_> {
     }
 }
 
+/// The feed's address, when it is one of this project's release files.
+fn release_download(url: &str) -> Result<tauri::Url, String> {
+    tauri::Url::parse(url)
+        .ok()
+        .filter(|parsed| parsed.as_str().starts_with(RELEASE_DOWNLOADS))
+        .ok_or_else(|| coded("package-download-refused", ""))
+}
+
+/// Where a redirect may lead: https on the default port to a GitHub file host. A loopback or
+/// private address is no such host, so the download never reaches this computer's own services.
+fn download_hop(from: &tauri::Url, location: &str) -> Result<tauri::Url, String> {
+    from.join(location)
+        .ok()
+        .filter(|next| {
+            next.scheme() == "https"
+                && next.port().is_none()
+                && next.username().is_empty()
+                && next.password().is_none()
+                && matches!(next.host(), Some(url::Host::Domain(host)) if DOWNLOAD_HOSTS.contains(&host))
+        })
+        .ok_or_else(|| coded("package-download-refused", ""))
+}
+
+/// Streams the release file at `url` into `file`, following GitHub's redirects one hop at a time
+/// so each hop is judged before it is asked.
 fn download_into(
-    staged: &mut StagedPackage,
+    file: &mut File,
     url: &str,
-    progress: &Channel<PackageProgress>,
+    progress: &dyn Fn(PackageProgress),
 ) -> Result<(), String> {
-    let file = staged
-        .file
-        .as_mut()
-        .ok_or_else(|| coded("package-save-failed", ""))?;
-    let mut writer = PackageWriter {
-        file,
-        received: 0,
-        total: None,
-        reported: Instant::now(),
-        progress,
-        failure: None,
-    };
-    let call = Call {
-        https_only: true,
-        redirects: Redirects::FollowHttps(DOWNLOAD_REDIRECTS),
-        idle: Some(DOWNLOAD_IDLE),
-        max_body: MAX_PACKAGE_BYTES,
-        ..Call::get(url)
-    };
-    let streamed = http::stream(
-        &call,
-        Stop::Never,
-        Some(Instant::now() + DOWNLOAD_LIMIT),
-        &mut writer,
-    );
-    if let Some(failure) = writer.failure.take() {
-        return Err(failure);
+    let deadline = Instant::now() + DOWNLOAD_LIMIT;
+    let mut address = release_download(url)?;
+    for _ in 0..=DOWNLOAD_REDIRECTS {
+        let mut writer = PackageWriter {
+            file: &mut *file,
+            received: 0,
+            total: None,
+            reported: Instant::now(),
+            progress,
+            redirect: None,
+            failure: None,
+        };
+        let call = Call {
+            https_only: true,
+            idle: Some(DOWNLOAD_IDLE),
+            max_body: MAX_PACKAGE_BYTES,
+            ..Call::get(address.as_str())
+        };
+        let streamed = http::stream(&call, Stop::Never, Some(deadline), &mut writer);
+        if let Some(failure) = writer.failure.take() {
+            return Err(failure);
+        }
+        if let Some(location) = writer.redirect.take() {
+            address = download_hop(&address, &location)?;
+            continue;
+        }
+        streamed.map_err(|failure| coded("package-download-failed", failure.coded()))?;
+        writer.report();
+        return Ok(());
     }
-    streamed.map_err(|failure| coded("package-download-failed", failure.coded()))?;
-    writer.report();
-    Ok(())
+    Err(coded("package-download-failed", "too-many-redirects"))
+}
+
+/// Downloads, checks and keeps one package in `folder`, refusing a second call while one runs.
+/// Staged files earlier runs left behind go first.
+fn save_package(
+    running: &AtomicBool,
+    folder: &Path,
+    file_name: &str,
+    format: PackageFormat,
+    signature: &str,
+    pubkey: &str,
+    download: impl FnOnce(&mut File) -> Result<(), String>,
+) -> Result<PathBuf, String> {
+    let _one = OneDownload::begin(running)?;
+    remove_stale_staged(folder, format);
+    let mut staged = StagedPackage::create(folder, file_name)
+        .map_err(|error| coded("package-save-failed", error))?;
+    download(&mut staged.file)?;
+    keep_verified_package(staged, file_name, format, signature, pubkey)
 }
 
 fn updater_pubkey(app: &AppHandle) -> Option<String> {
@@ -389,10 +584,18 @@ pub(crate) async fn update_download_package(
     let url = update.download_url.to_string();
     let signature = update.signature.clone();
     let path = tauri::async_runtime::spawn_blocking(move || {
-        let mut staged = StagedPackage::create(&folder, &file_name)
-            .map_err(|error| coded("package-save-failed", error))?;
-        download_into(&mut staged, &url, &progress)?;
-        keep_verified_package(staged, &file_name, format, &signature, &pubkey)
+        let report = |sent: PackageProgress| {
+            let _ = progress.send(sent);
+        };
+        save_package(
+            &PACKAGE_DOWNLOAD,
+            &folder,
+            &file_name,
+            format,
+            &signature,
+            &pubkey,
+            |file| download_into(file, &url, &report),
+        )
     })
     .await
     .map_err(|error| coded("package-download-failed", error))??;
@@ -418,7 +621,7 @@ mod tests {
 
     fn staged_with(folder: &Path, bytes: &[u8]) -> StagedPackage {
         let mut staged = StagedPackage::create(folder, FILE_NAME).unwrap();
-        staged.file.as_mut().unwrap().write_all(bytes).unwrap();
+        staged.file.write_all(bytes).unwrap();
         staged
     }
 
@@ -643,5 +846,216 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn a_second_download_is_refused_while_one_runs_and_neither_touches_the_other() {
+        let folder = TestFolder::new("package-update");
+        let running = AtomicBool::new(false);
+        let (started, wait_started) = std::sync::mpsc::channel();
+        let (finish, wait_finish) = std::sync::mpsc::channel::<()>();
+        let (running, folder_path) = (&running, folder.to_path_buf());
+        std::thread::scope(|scope| {
+            let first = scope.spawn(move || {
+                save_package(
+                    running,
+                    &folder_path,
+                    FILE_NAME,
+                    PackageFormat::Deb,
+                    PACKAGE_SIGNATURE,
+                    TEST_PUBKEY,
+                    |file| {
+                        started.send(()).unwrap();
+                        wait_finish.recv().unwrap();
+                        file.write_all(PACKAGE).map_err(|error| error.to_string())
+                    },
+                )
+            });
+            wait_started.recv().unwrap();
+            let second = save_package(
+                running,
+                &folder,
+                FILE_NAME,
+                PackageFormat::Deb,
+                PACKAGE_SIGNATURE,
+                TEST_PUBKEY,
+                |file| {
+                    file.write_all(b"other bytes")
+                        .map_err(|error| error.to_string())
+                },
+            )
+            .unwrap_err();
+            assert!(second.starts_with("package-download-busy"), "{second}");
+            finish.send(()).unwrap();
+            let saved = first.join().unwrap().unwrap();
+            assert_eq!(fs::read(saved).unwrap(), PACKAGE);
+        });
+        assert_eq!(entries(&folder), vec![FILE_NAME.to_owned()]);
+        assert!(!running.load(Ordering::Acquire), "the guard is released");
+    }
+
+    #[test]
+    fn each_staged_download_has_a_name_of_its_own() {
+        let folder = TestFolder::new("package-update");
+        let first = StagedPackage::create(&folder, FILE_NAME).unwrap();
+        let second = StagedPackage::create(&folder, FILE_NAME).unwrap();
+        assert_ne!(first.path, second.path);
+        drop(second);
+        assert!(first.path.exists(), "dropping one leaves the other");
+    }
+
+    #[test]
+    fn staged_files_an_earlier_run_left_are_removed_and_nothing_else() {
+        let folder = TestFolder::new("package-update");
+        for left in [
+            ".ontology-atlas_2.10.0_amd64.deb.part",
+            ".ontology-atlas_2.10.0_amd64.deb.311-4.part",
+        ] {
+            fs::write(folder.join(left), b"cut off").unwrap();
+        }
+        let kept = [
+            ".ontology-atlas-2.10.0-1.x86_64.rpm.311-4.part",
+            ".other.deb.part",
+            "ontology-atlas_2.10.0_amd64.deb",
+            "notes.part",
+        ];
+        for name in kept {
+            fs::write(folder.join(name), b"the person's").unwrap();
+        }
+        remove_stale_staged(&folder, PackageFormat::Deb);
+        let mut expected: Vec<String> = kept.iter().map(|name| (*name).to_owned()).collect();
+        expected.sort();
+        assert_eq!(entries(&folder), expected);
+    }
+
+    #[test]
+    fn a_folder_without_hard_links_gets_a_checked_copy() {
+        let folder = TestFolder::new("package-update");
+        fs::write(folder.join(FILE_NAME), b"the person's own file").unwrap();
+        let staged = staged_with(&folder, PACKAGE);
+        let no_links = |_: &Path, _: &Path| Err(io::Error::from(io::ErrorKind::Unsupported));
+        let saved = place_package(&staged, PACKAGE, FILE_NAME, no_links).unwrap();
+        assert_eq!(saved, folder.join("ontology-atlas_2.11.0_amd64-1.deb"));
+        assert_eq!(fs::read(&saved).unwrap(), PACKAGE);
+        drop(staged);
+        assert_eq!(
+            entries(&folder),
+            vec![
+                "ontology-atlas_2.11.0_amd64-1.deb".to_owned(),
+                FILE_NAME.to_owned()
+            ]
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(&saved).unwrap().permissions().mode() & 0o777,
+                0o644
+            );
+        }
+    }
+
+    #[test]
+    fn a_download_starts_only_at_this_projects_release_files() {
+        let release = format!("{RELEASE_DOWNLOADS}v2.11.0/{FILE_NAME}");
+        assert!(release_download(&release).is_ok());
+        for refused in [
+            format!("http://github.com/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+            format!("https://github.com/other/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+            format!("https://github.com/wlsdks/ontology-atlas/releases/download/../../../other/{FILE_NAME}"),
+            format!("https://user@github.com/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+            format!("https://github.com:8443/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+            format!("https://github.com.example/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+            format!("https://release-assets.githubusercontent.com/{FILE_NAME}"),
+            format!("https://127.0.0.1/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+            format!("https://localhost/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+        ] {
+            assert!(release_download(&refused).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_redirect_may_lead_only_to_a_github_file_host() {
+        let from = tauri::Url::parse(&format!("{RELEASE_DOWNLOADS}v2.11.0/{FILE_NAME}")).unwrap();
+        for allowed in [
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1/2",
+            "https://objects.githubusercontent.com/github-production-release-asset-2e65be/1",
+            "/wlsdks/ontology-atlas/releases/download/v2.11.0/other.deb",
+        ] {
+            assert!(download_hop(&from, allowed).is_ok(), "{allowed}");
+        }
+        for refused in [
+            "http://release-assets.githubusercontent.com/asset",
+            "https://release-assets.githubusercontent.com:444/asset",
+            "https://evil.example/asset",
+            "https://githubusercontent.com.evil.example/asset",
+            "https://127.0.0.1/asset",
+            "https://[::1]/asset",
+            "https://localhost/asset",
+            "https://169.254.169.254/latest",
+            "file:///etc/passwd",
+        ] {
+            assert!(download_hop(&from, refused).is_err(), "{refused}");
+        }
+    }
+
+    /// Arguments the command cannot use, so only the permission check and the command's own
+    /// refusal answer: nothing is downloaded and nothing asks the network.
+    fn invoke_updater(
+        window: &tauri::WebviewWindow<tauri::test::MockRuntime>,
+        command: &str,
+        body: serde_json::Value,
+    ) -> String {
+        let answer = tauri::test::get_ipc_response(
+            window,
+            tauri::webview::InvokeRequest {
+                cmd: format!("plugin:updater|{command}"),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: if cfg!(windows) {
+                    "http://tauri.localhost"
+                } else {
+                    "tauri://localhost"
+                }
+                .parse()
+                .unwrap(),
+                body: body.into(),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.to_string(),
+            },
+        );
+        format!("{answer:?}")
+    }
+
+    /// Through Tauri's own permission check with the app's real capability files: every build may
+    /// check, and only one that replaces its own file may reach the plugin's install.
+    #[test]
+    fn a_deb_or_rpm_build_cannot_reach_the_plugins_install() {
+        for (bundle, reaches_install) in [
+            (Some(BundleType::App), true),
+            (Some(BundleType::AppImage), true),
+            (None, true),
+            (Some(BundleType::Deb), false),
+            (Some(BundleType::Rpm), false),
+        ] {
+            let app = tauri::test::mock_builder()
+                .plugin(tauri_plugin_updater::Builder::new().build())
+                .build(tauri::generate_context!(test = true))
+                .unwrap();
+            grant_in_place_install(app.handle(), bundle.clone()).unwrap();
+            let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+                .build()
+                .unwrap();
+            let check = invoke_updater(&window, "check", serde_json::json!({ "timeout": "never" }));
+            assert!(!check.contains("not allowed"), "{bundle:?}: {check}");
+            let answer = invoke_updater(
+                &window,
+                "download_and_install",
+                serde_json::json!({ "rid": 4242, "onEvent": "__CHANNEL__:7" }),
+            );
+            let refused = answer.contains("not allowed");
+            assert!(refused || answer.contains("resource id"), "{answer}");
+            assert_eq!(refused, !reaches_install, "{bundle:?}: {answer}");
+        }
     }
 }

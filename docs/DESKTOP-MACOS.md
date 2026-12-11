@@ -544,12 +544,18 @@ signatures over byte for byte and adds the three keys.
 
 On Linux the app reads how it was installed from the bundler's mark
 (`src-tauri/src/update_install.rs`). An AppImage updates in place; in a folder
-it cannot write it downloads nothing and names the folder. A `.deb` or `.rpm`
-is never installed by the app, which asks for no password and runs nothing
-elevated: Rust asks the feed again, downloads the package into the Downloads
-folder (the home folder when there is none), checks it against the updater key
-in `tauri.conf.json`, deletes it if the check fails, and returns the
-`sudo apt install` or `sudo dnf install` command the update card shows.
+it cannot write, asked again at each install, it downloads nothing and names
+the folder. A `.deb` or `.rpm` is never installed by the app, which asks for no
+password and runs nothing elevated: `capabilities/default.json` lets the page
+only check, and Rust grants the plugin's download-and-install at start only to
+a build that replaces its own file, so a page that cannot tell its build fails
+rather than installs. Rust asks the feed again, downloads one package at a
+time, only from this project's release files and GitHub's file hosts, into the
+Downloads folder (the home folder when there is none), checks it through its
+open file against the updater key in `tauri.conf.json`, deletes it if the
+check fails, and returns the `sudo apt install` or `sudo dnf install` command
+the update card shows. A later check in the same session stays silent about
+that version; a press shows the command again.
 
 ## If it fails
 

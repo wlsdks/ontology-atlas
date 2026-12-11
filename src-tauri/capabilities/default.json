@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the main ontology workbench window: event listening, app version, and explicit Question Desk printing. Printing uses only core:webview:allow-print, not the broader core:webview:default grant. The title bar's drag region (data-tauri-drag-region) moves the window and zooms it on a double click, so the window grants exactly those two commands, not core:window:default. Other frontend work goes through app-defined commands, which capabilities do not gate; Rust window sizing needs no further core:window grant.",
+  "description": "Permissions for the main ontology workbench window: event listening, app version, and explicit Question Desk printing. Printing uses only core:webview:allow-print, not the broader core:webview:default grant. The title bar's drag region (data-tauri-drag-region) moves the window and zooms it on a double click, so the window grants exactly those two commands, not core:window:default. Other frontend work goes through app-defined commands, which capabilities do not gate; Rust window sizing needs no further core:window grant. The updater may only check here: Rust grants its download-and-install at start to a build that replaces its own file, never to a deb or rpm build, which Atlas does not install.",
   "windows": [
     "main"
   ],
@@ -11,7 +11,7 @@
     "core:webview:allow-print",
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
-    "updater:default",
+    "updater:allow-check",
     "process:allow-restart"
   ]
 }

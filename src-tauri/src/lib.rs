@@ -253,6 +253,11 @@ pub fn run() {
                 agent_undo::initialize(store.join("agent-undo"));
             }
 
+            update_install::grant_in_place_install(
+                app.handle(),
+                tauri::utils::platform::bundle_type(),
+            )?;
+
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Regular);
 
