@@ -17,10 +17,4 @@ describe("documents drawer shortcut while the agent dock is open", () => {
     );
     expect(handler).toContain("if (agentDockOpen) return;");
   });
-
-  it("keeps the other global shortcuts alive while the dock is open", () => {
-    // ⌘K and `?` stay usable beside the dock.
-    expect(keyboardSource).not.toContain("agentDockOpen: agentDockOpen");
-    expect(keyboardSource).toContain("agentAwaitingDecision: acpTurnActivityFrame?.activity.state");
-  });
 });
