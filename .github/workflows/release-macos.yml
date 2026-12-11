@@ -83,7 +83,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       # A stale ACP registry snapshot must not ship. Upstream turns it red without a commit, so
-      # it gates releases, not pull requests; `acp-registry.yml` runs it daily and `pr:land`
+      # it gates releases, not pull requests; `acp-registry.yml` runs it on every push to main and `pr:land`
       # warns while that run is red. It blocks only on the runtimes Rust's `ISOLATION` table
       # runs. A compatibility-pinned runtime changes only after the installed permission matrix
       # passes. **When blocked**: follow the diagnostic; refresh drift with `pnpm acp:registry`.

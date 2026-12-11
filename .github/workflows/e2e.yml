@@ -10,7 +10,7 @@
 #   mapped specs plus the merge smoke set (`scripts/ci/merge-smoke-specs.mjs`). That is the opt-in
 #   for a change whose screens should be measured before it merges.
 # - `pnpm pr:land`, every train body and every agent session's start (`pnpm main:health`) name the
-#   newest whole run's failing specs on main while it is red (`scripts/lib/landing/pr-land/main-health.mjs`).
+#   failing specs of the newest whole run on main or a release tag while it is red (`scripts/lib/landing/pr-land/main-health.mjs`).
 #
 # The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red run
 # reproduces locally. The built folders are built once on Linux and downloaded. A free account runs
@@ -33,7 +33,7 @@ on:
         required: false
         default: ""
       measure:
-        description: "Also run every measurement spec (adds about 8 minutes to each shard)"
+        description: "On a whole run (empty plan_from), also run every measurement spec (about 8 more minutes per shard)"
         required: false
         type: boolean
         default: false

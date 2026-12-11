@@ -122,13 +122,13 @@ describe('checks on main', () => {
       calls.push(args);
       if (args[0] === 'run') {
         return JSON.stringify([
-          { conclusion: '', createdAt: '2026-10-09T11:00:00Z', url: 'running', databaseId: 11, event: 'workflow_dispatch' },
-          { conclusion: 'cancelled', createdAt: '2026-10-09T10:30:00Z', url: 'cancelled', databaseId: 10, event: 'workflow_dispatch' },
-          { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'partial', databaseId: 9, event: 'workflow_dispatch' },
-          { conclusion: 'failure', createdAt: '2026-10-09T09:30:00Z', url: 'pull-request', databaseId: 7, event: 'pull_request' },
-          { conclusion: 'success', createdAt: '2026-10-09T09:00:00Z', updatedAt: '2026-10-09T09:10:00Z', url: 'empty', databaseId: 8, event: 'workflow_dispatch' },
-          { conclusion: 'success', createdAt: '2026-10-09T08:50:00Z', updatedAt: '2026-10-09T08:50:45Z', url: 'reused', databaseId: 5, event: 'schedule' },
-          { conclusion: 'failure', createdAt: '2026-10-09T08:00:00Z', url: 'https://x/6', databaseId: 6, event: 'schedule' },
+          { conclusion: '', createdAt: '2026-10-09T11:00:00Z', url: 'running', databaseId: 11, event: 'workflow_dispatch', headBranch: 'main' },
+          { conclusion: 'cancelled', createdAt: '2026-10-09T10:30:00Z', url: 'cancelled', databaseId: 10, event: 'workflow_dispatch', headBranch: 'main' },
+          { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'partial', databaseId: 9, event: 'workflow_dispatch', headBranch: 'main' },
+          { conclusion: 'failure', createdAt: '2026-10-09T09:30:00Z', url: 'pull-request', databaseId: 7, event: 'pull_request', headBranch: 'main' },
+          { conclusion: 'success', createdAt: '2026-10-09T09:00:00Z', updatedAt: '2026-10-09T09:10:00Z', url: 'empty', databaseId: 8, event: 'workflow_dispatch', headBranch: 'main' },
+          { conclusion: 'success', createdAt: '2026-10-09T08:50:00Z', updatedAt: '2026-10-09T08:50:45Z', url: 'reused', databaseId: 5, event: 'schedule', headBranch: 'main' },
+          { conclusion: 'failure', createdAt: '2026-10-09T08:00:00Z', url: 'https://x/6', databaseId: 6, event: 'schedule', headBranch: 'main' },
         ]);
       }
       const artifact = /\/actions\/runs\/(\d+)\/artifacts/.exec(args[1]);
@@ -143,20 +143,40 @@ describe('checks on main', () => {
       failingSpecs: ['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'],
     });
     const listed = calls[0].join(' ');
-    assert.match(listed, /--workflow e2e\.yml --branch main/);
+    assert.match(listed, /--workflow e2e\.yml --limit 20 --json \S*headBranch/);
     assert.ok(!calls.some((args) => /\/runs\/7\//.test(args[1] ?? '')), 'a run of another event is never read');
     assert.ok(calls.some((args) => args.includes('.[] | select(.title == "failing spec") | .path')));
     assert.equal(createGithub('owner/repo', () => undefined).readMainRun('e2e.yml', ['schedule', 'workflow_dispatch'], { fullBrowser: true }), null);
     assert.ok(!calls.some((args) => /\/runs\/5\//.test(args[1] ?? '')), 'a 45-second reused push costs no artifact read');
   });
 
+  it('trusts a release-tag whole run by its title after its artifacts expired, over an older red run', () => {
+    const calls = [];
+    const github = createGithub('owner/repo', (args) => {
+      calls.push(args);
+      if (args[0] === 'run') {
+        return JSON.stringify([
+          { conclusion: 'failure', createdAt: '2026-12-11T09:00:00Z', url: 'feature', databaseId: 4, event: 'workflow_dispatch', headBranch: 'fix/a', displayTitle: 'Browser suite: whole run' },
+          { conclusion: 'success', createdAt: '2026-12-10T21:23:00Z', updatedAt: '2026-12-10T21:40:00Z', url: 'https://x/tag', databaseId: 3, event: 'workflow_dispatch', headBranch: 'v2.10.14', displayTitle: 'Browser suite: whole run' },
+          { conclusion: 'failure', createdAt: '2026-12-10T16:44:00Z', url: 'https://x/old-red', databaseId: 2, event: 'workflow_dispatch', headBranch: 'main', displayTitle: 'Browser suite: whole run' },
+        ]);
+      }
+      if (/\/artifacts/.test(args[1] ?? '')) return '';
+      return undefined;
+    });
+    assert.deepEqual(github.readMainRun('e2e.yml', ['workflow_dispatch'], { fullBrowser: true }), {
+      conclusion: 'success', createdAt: '2026-12-10T21:23:00Z', url: 'https://x/tag',
+    });
+    assert.ok(!calls.some((args) => /\/artifacts/.test(args[1] ?? '')), 'a titled whole run needs no artifact read');
+  });
+
   it('says so when main has browser runs but none of them ran the whole suite, instead of looking green', () => {
     const github = createGithub('owner/repo', (args) => {
       if (args[0] === 'run') {
         return JSON.stringify([
-          { conclusion: 'cancelled', createdAt: '2026-10-09T10:30:00Z', url: 'cancelled', databaseId: 10, event: 'workflow_dispatch' },
-          { conclusion: 'success', createdAt: '2026-10-09T10:00:00Z', updatedAt: '2026-10-09T10:00:45Z', url: 'https://x/reused', databaseId: 9, event: 'workflow_dispatch' },
-          { conclusion: 'success', createdAt: '2026-10-09T09:00:00Z', updatedAt: '2026-10-09T09:06:00Z', url: 'https://x/partial', databaseId: 8, event: 'workflow_dispatch' },
+          { conclusion: 'cancelled', createdAt: '2026-10-09T10:30:00Z', url: 'cancelled', databaseId: 10, event: 'workflow_dispatch', headBranch: 'main' },
+          { conclusion: 'success', createdAt: '2026-10-09T10:00:00Z', updatedAt: '2026-10-09T10:00:45Z', url: 'https://x/reused', databaseId: 9, event: 'workflow_dispatch', headBranch: 'main' },
+          { conclusion: 'success', createdAt: '2026-10-09T09:00:00Z', updatedAt: '2026-10-09T09:06:00Z', url: 'https://x/partial', databaseId: 8, event: 'workflow_dispatch', headBranch: 'main' },
         ]);
       }
       if (/\/actions\/runs\/8\/artifacts/.test(args[1])) return 'playwright-timings-smoke-1\n';

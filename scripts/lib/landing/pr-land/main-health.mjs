@@ -59,6 +59,9 @@ export function describeMainRun(check, run, nowMs = Date.now()) {
   return null;
 }
 
+/** The `run-name` `e2e.yml` gives a dispatch with no `plan_from`: a run of every journey spec. */
+export const WHOLE_RUN_TITLE = 'Browser suite: whole run';
+
 /**
  * What a finished run on main proves about the browser suite, from its timing artifacts, which
  * carry the plan's mode (`playwright-timings-<mode>-<shard>`). `full`: the whole suite ran.

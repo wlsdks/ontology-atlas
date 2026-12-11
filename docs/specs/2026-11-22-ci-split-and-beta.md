@@ -325,4 +325,4 @@ quarantine exists.
   and the update card shows `X.Y.Z`.
 - 2026-12-11: the browser suite no longer runs nightly. GitHub's schedules stopped for six weeks, so a whole run is
   dispatched by a release or by hand, the measurements run only when dispatched with `measure=true`, and
-  `main-health.mjs` reads main's newest whole run, scheduled or dispatched (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
+  `main-health.mjs` reads the newest whole run on main or a release tag, known by its title (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).

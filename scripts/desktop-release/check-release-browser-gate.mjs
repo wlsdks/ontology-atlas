@@ -13,14 +13,14 @@
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-import { fullBrowserRunKind } from "../lib/landing/pr-land/main-health.mjs";
+import { WHOLE_RUN_TITLE, fullBrowserRunKind } from "../lib/landing/pr-land/main-health.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const WORKFLOW = "e2e.yml";
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 export const RUN_LIMIT = 30;
 /** The `run-name` `e2e.yml` gives a dispatch with no `plan_from`. */
-export const WHOLE_RUN_TITLE = "Browser suite: whole run";
+export { WHOLE_RUN_TITLE };
 /** Runs this repository started; a pull-request or merge-group run never counts. */
 export const COUNTED_EVENTS = new Set(["push", "workflow_dispatch"]);
 
