@@ -6,6 +6,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use semver::Version;
 
@@ -13,6 +14,8 @@ const EXECUTABLE_MODE: u32 = 0o755;
 const MARKER_MODE: u32 = 0o644;
 /// Beside the copy: the version of the bundle the copy came from.
 const VERSION_MARKER_SUFFIX: &str = ".version";
+/// Gives each write in this process its own temp name, so two installs never share one.
+static TEMP_SERIAL: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum CopyStep {
@@ -95,7 +98,8 @@ fn write_then_rename(
         .file_name()
         .ok_or(io::ErrorKind::InvalidInput)?
         .to_string_lossy();
-    let temp = dir.join(format!(".{file_name}.{}.tmp", std::process::id()));
+    let serial = TEMP_SERIAL.fetch_add(1, Ordering::Relaxed);
+    let temp = dir.join(format!(".{file_name}.{}.{serial}.tmp", std::process::id()));
     let written = fill_temp(&temp, mode, fill).and_then(|()| fs::rename(&temp, target));
     if written.is_err() {
         // Best effort: the error that matters is the one returned below.
@@ -110,10 +114,15 @@ fn fill_temp(
     mode: u32,
     fill: impl FnOnce(&mut File) -> io::Result<()>,
 ) -> io::Result<()> {
+    // A leftover of an earlier run goes first; `create_new` then refuses anything planted at the
+    // name, a symbolic link included, instead of writing through it.
+    match fs::remove_file(temp) {
+        Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+        _ => {}
+    }
     let mut file = OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(mode)
         .open(temp)?;
     fill(&mut file)?;
@@ -275,6 +284,46 @@ mod tests {
             copy_step(Some(&version("2.1.0")), &version("2.1.0"), || true),
             CopyStep::Keep
         );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn two_installs_at_once_both_succeed_and_leave_one_whole_copy() {
+        let root = temp_dir("parallel");
+        let bin = root.join("bin");
+        let bundled = bundle(&root, "2.1.0");
+        for round in 0..20 {
+            let installs: Vec<_> = (0..2)
+                .map(|_| {
+                    let (bundled, bin) = (bundled.clone(), bin.clone());
+                    std::thread::spawn(move || {
+                        install_stable_copy(&bundled, &bin, NAME, &version("2.1.0"))
+                    })
+                })
+                .collect();
+            for install in installs {
+                assert!(install.join().unwrap().is_ok(), "round {round} failed");
+            }
+            assert_eq!(ask(&bin.join(NAME)), "2.1.0 ping");
+            fs::remove_dir_all(&bin).unwrap();
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_link_planted_at_a_temp_name_is_never_written_through() {
+        let root = temp_dir("planted");
+        let victim = root.join("victim");
+        fs::write(&victim, "untouched").unwrap();
+        let temp = root.join("planted.tmp");
+        std::os::unix::fs::symlink(&victim, &temp).unwrap();
+        fill_temp(&temp, MARKER_MODE, |file| file.write_all(b"written")).unwrap();
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "untouched");
+        assert_eq!(fs::read_to_string(&temp).unwrap(), "written");
+        assert!(!fs::symlink_metadata(&temp)
+            .unwrap()
+            .file_type()
+            .is_symlink());
         fs::remove_dir_all(root).unwrap();
     }
 
