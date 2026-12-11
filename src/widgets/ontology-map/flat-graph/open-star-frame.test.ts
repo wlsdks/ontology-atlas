@@ -921,18 +921,22 @@ function paintedInks(): Map<string, number> {
   return new Map([...probe.texts, ...probe.fadingTexts].map((t) => [`${t.role} ${t.id} ${t.side}`, t.alpha]));
 }
 
-/** Paints a press's path, the camera travelling from the overview's middle to `domainId` at `zoomTo`, and calls `visit` after each of its frames. */
-function pressPath(domainId: string, zoomTo: number, visit: (frame: number) => void): void {
+/**
+ * Paints a press's path, the camera travelling from the overview's middle to `domainId` at `zoomTo`
+ * in the free map `free`, and calls `visit` after each of its frames.
+ */
+function pressPath(domainId: string, zoomTo: number, visit: (frame: number) => void, free = { minX: 0, minY: 0, maxX: W, maxY: H }): void {
   const e = layout.extent;
-  const fit = Math.min(W / (e.maxX - e.minX), H / (e.maxY - e.minY));
+  const fit = Math.min((free.maxX - free.minX) / (e.maxX - e.minX), (free.maxY - free.minY) / (e.maxY - e.minY));
+  const middle = { x: (free.minX + free.maxX) / 2, y: (free.minY + free.maxY) / 2 };
   const from = { x: (e.minX + e.maxX) / 2, y: (e.minY + e.maxY) / 2 };
   const to = layout.positions.get(domainId)!;
   const worldKey = {};
   const ctx = silentContext();
   const frame = (zoomRatio: number, centre: Point, over: Partial<DialFrameInput>) => {
     const scale = fit * zoomRatio;
-    const toScreen = (x: number, y: number): Point => ({ x: W / 2 + (x - centre.x) * scale, y: H / 2 + (y - centre.y) * scale });
-    return cameraOn(null, worldKey)(zoomRatio, { ctx, toScreen, scale, nodeScreen: (id) => { const p = layout.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, ...over });
+    const toScreen = (x: number, y: number): Point => ({ x: middle.x + (x - centre.x) * scale, y: middle.y + (y - centre.y) * scale });
+    return cameraOn(null, worldKey, { model, scene }, free)(zoomRatio, { ctx, toScreen, scale, nodeScreen: (id) => { const p = layout.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, ...over });
   };
   let now = 0;
   for (let i = 0; i < 30; i += 1, now += FRAME_MS) paintFlatGraphFrame(frame(1, from, { now }), TOKENS);
@@ -996,6 +1000,40 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
     expect(arrivalBreachesOnTheWay(domainId, 3).slice(0, 6)).toEqual([]);
   },
 );
+
+/** Ink at which a name stands: it has risen, or has only begun to fall. */
+const STANDING_INK = 0.85;
+
+/**
+ * Each frame on a press's path to `domainId` at `zoomTo` in the free map `free` in which a member's
+ * name begins to rise over a place another member's name stood on at full ink the frame before.
+ */
+function risesOverStandingNames(domainId: string, zoomTo: number, free: DialFrameInput["freeRect"]): string[] {
+  const members = new Set(domainStarIds(model, domainId).capabilities);
+  const breaches: string[] = [];
+  let before: { id: string; side: number; alpha: number; box: Probe["texts"][number]["box"] }[] = [];
+  pressPath(domainId, zoomTo, (i) => {
+    const probe = describeLastDialFrame(W, H)!;
+    const names = [...probe.texts, ...probe.fadingTexts]
+      .filter((t) => t.role === "capability" && t.id !== null && members.has(t.id))
+      .map((t) => ({ id: t.id!, side: t.side, alpha: t.alpha, box: { ...t.box } }));
+    for (const t of names) {
+      if (before.some((o) => o.id === t.id && o.side === t.side)) continue;
+      for (const o of before) {
+        if (o.id === t.id || o.alpha < STANDING_INK) continue;
+        if (Math.min(t.box.maxX, o.box.maxX) - Math.max(t.box.minX, o.box.minX) > 1 && Math.min(t.box.maxY, o.box.maxY) - Math.max(t.box.minY, o.box.minY) > 1) {
+          breaches.push(`frame ${i}: ${t.id} rises to ${t.alpha.toFixed(2)} over ${o.id} at ${o.alpha.toFixed(2)}`);
+        }
+      }
+    }
+    before = names;
+  }, free);
+  return breaches;
+}
+
+it("lets no member's name rise where another member's name stands while the domain:code-evidence star opens into the narrow free map", () => {
+  expect(risesOverStandingNames("domain:code-evidence", 2.6, NARROW_FREE)).toEqual([]);
+});
 
 describe("a name's drawn ink across frames", () => {
   it.each(["domain:human-workbench", "domain:code-evidence", "domain:agent-access"])(

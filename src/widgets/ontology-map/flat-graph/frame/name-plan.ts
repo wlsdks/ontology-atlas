@@ -256,7 +256,10 @@ function holdsPlace(n: PlacedName): boolean {
 
 export const NAME_RANKS = 5;
 export const nameRanks: number[] = [];
-/** This frame's admitted names, each on the side it draws: an open star's member may trade its side for one clear of chrome. */
+/**
+ * This frame's admitted names, each on the side it draws: an open star's member may trade its side for
+ * one inside the free map, clear of chrome and of every other name drawn now or the frame before.
+ */
 export const plannedNames: PlacedName[] = [];
 /** Whether each of `plannedNames` draws this frame. */
 export const plannedShows: boolean[] = [];
