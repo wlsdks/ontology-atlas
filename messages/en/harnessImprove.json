@@ -101,7 +101,7 @@
     "undoChanged": "{file} changed after Atlas wrote it and Atlas's change is no longer there, so nothing was put back."
   },
   "managed": {
-    "body": "Your organisation manages Claude Code on this Mac, so Atlas changes no file here. Copy each change instead."
+    "body": "Your organisation manages Claude Code on this computer, so Atlas changes no file here. Copy each change instead."
   },
   "agent": {
     "switch": "Also find repeated corrections with my agent",

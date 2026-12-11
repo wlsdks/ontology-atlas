@@ -35,7 +35,7 @@
   "connectBrowser": "Connect {service}. A sign-in window opens; press Allow there, and choose what {service} may share.",
   "connectBrowserWho": "Your coding agent opens that window and keeps what comes back. Atlas never sees it, and removing this connection later does not take the access away.",
   "connectToken": "Save settings for {service}. Paste an access token issued by the service.",
-  "connectTokenWho": "The token is stored in this Mac’s keychain, never in your folder’s files. Saving allows these settings for agent conversations on this Mac; it does not check access to the service.",
+  "connectTokenWho": "The token is stored in this computer’s keychain, never in your folder’s files. Saving allows these settings for agent conversations on this computer; it does not check access to the service.",
   "connectAction": "Save setup",
   "connectFailed": "Atlas could not confirm that the settings were saved to this folder. Check that the folder is writable, then retry. Your input is still here.",
   "tokenLabel": "Access token",
@@ -48,7 +48,7 @@
   "resumeSetup": "Resume setup",
   "retrySave": "Retry save",
   "inspectSetup": "Review saved settings",
-  "secretSaveFailed": "Atlas could not confirm the token in this Mac’s keychain. Retry, or review the saved settings.",
+  "secretSaveFailed": "Atlas could not confirm the token in this computer’s keychain. Retry, or review the saved settings.",
   "activationFailed": "The token is stored, but setup is not confirmed. Retry to check this folder and finish, or review the saved settings.",
   "setupConflict": "These settings changed, were removed, or match more than one saved entry. Review the current settings before continuing.",
   "setupStopped": "Setup stopped. A save already started may finish. Review the saved settings before continuing.",
@@ -61,6 +61,6 @@
   "whatRuntime": "This works in a Claude conversation. Codex has not been checked for it yet, so a Codex conversation can use only this folder.",
   "revokeWhere": "Where to take it back in {service}",
   "noAgentTitle": "Bringing documents in needs a coding agent the app can start",
-  "noAgentBodyRuntime": "No coding agent is ready on this Mac yet. The service setup is saved, but access has not been checked. Set up a coding agent, then return here to choose documents.",
+  "noAgentBodyRuntime": "No coding agent is ready on this computer yet. The service setup is saved, but access has not been checked. Set up a coding agent, then return here to choose documents.",
   "noAgentSeeRuntimes": "See agents"
 }

@@ -24,7 +24,7 @@
     "arrangeSession": "세션별",
     "arrangeKeywords": "보기 기준 정렬 폴더 세션 방 건물 작업실 workshop",
     "readsGroup": "작업실이 읽는 것",
-    "readsCaption": "모두 이 Mac 안에서만 읽어요. 저장하거나 밖으로 보내지 않아요.",
+    "readsCaption": "모두 이 컴퓨터 안에서만 읽어요. 저장하거나 밖으로 보내지 않아요.",
     "sessions": {
       "label": "세션 상태",
       "caption": "어느 세션이 내 답을 기다리는지 방에 표시해요.",

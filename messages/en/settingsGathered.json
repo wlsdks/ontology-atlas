@@ -24,7 +24,7 @@
     "arrangeSession": "By session",
     "arrangeKeywords": "arrange layout folder session rooms building workshop",
     "readsGroup": "What the Workshop reads",
-    "readsCaption": "Read on this Mac only; nothing is saved or sent.",
+    "readsCaption": "Read on this computer only; nothing is saved or sent.",
     "sessions": {
       "label": "Session status",
       "caption": "Shows which session waits for your answer.",

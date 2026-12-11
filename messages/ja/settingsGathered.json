@@ -24,7 +24,7 @@
     "arrangeSession": "セッション別",
     "arrangeKeywords": "並べ方 フォルダ セッション 部屋 作業室　workshop",
     "readsGroup": "作業室が読むもの",
-    "readsCaption": "すべてこのMacの中だけで読みます。保存も外部への送信もしません。",
+    "readsCaption": "すべてこのコンピュータの中だけで読みます。保存も外部への送信もしません。",
     "sessions": {
       "label": "セッションの状態",
       "caption": "どのセッションがあなたの返事を待っているかを部屋に表示します。",

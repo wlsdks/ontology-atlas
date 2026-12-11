@@ -13,7 +13,7 @@
   "errorGrantNeeded": "After this update, choose your ontology folder once to confirm access. Your documents are still there.",
   "errorPermissionDenied": "macOS is protecting the folder “{folder}”. Allow Ontology Atlas in System Settings under Privacy & Security, then Files and Folders, and open it again.",
   "errorPermissionDeniedThisFolder": "this one",
-  "trustSentence": "Your files stay on this Mac and Atlas uploads nothing. A coding agent you connect may send questions to its own provider.",
+  "trustSentence": "Your files stay on this computer and Atlas uploads nothing. A coding agent you connect may send questions to its own provider.",
   "recentNote": "Folders you open gather here; pick one to see its map on the right.",
   "stage": {
     "lastMap": "last map · {when}",

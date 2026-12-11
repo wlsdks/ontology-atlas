@@ -1,6 +1,6 @@
 {
   "title": "작업실",
-  "repoLine": "{repo} · 이 Mac의 워크트리 {count}개",
+  "repoLine": "{repo} · 이 컴퓨터의 워크트리 {count}개",
   "band": {
     "seam": "push"
   },
@@ -48,7 +48,7 @@
   "reads": {
     "title": "이 화면이 읽는 것",
     "open": "이 화면이 읽는 것",
-    "promise": "모두 이 Mac 안에서만 읽어요. 저장하거나 밖으로 보내지 않아요.",
+    "promise": "모두 이 컴퓨터 안에서만 읽어요. 저장하거나 밖으로 보내지 않아요.",
     "details": "어떻게 읽는지 자세히",
     "list": {
       "label": "세션 상태",
@@ -490,7 +490,7 @@
   "preview": {
     "title": "에이전트가 일하는 곳을 한눈에 봐요",
     "chooseBody": "에이전트가 작업하는 Git 저장소를 고르면 워크트리마다 어느 에이전트가 무엇을 바꾸는지 보여 줘요.",
-    "ungrantedBody": "이 Mac에서 {name} 폴더를 한 번 고르면 워크트리마다 어느 에이전트가 무엇을 바꾸는지 바로 보여 줘요.",
+    "ungrantedBody": "이 컴퓨터에서 {name} 폴더를 한 번 고르면 워크트리마다 어느 에이전트가 무엇을 바꾸는지 바로 보여 줘요.",
     "chooseNamed": "{name} 고르기",
     "chooseOther": "다른 저장소 고르기"
   }

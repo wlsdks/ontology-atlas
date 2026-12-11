@@ -24,7 +24,7 @@
     "arrangeSession": "按会话",
     "arrangeKeywords": "排列 文件夹 会话 房间 工作室 workshop",
     "readsGroup": "工作室读取的内容",
-    "readsCaption": "所有内容只在这台 Mac 上读取，不保存，也不发送到任何地方。",
+    "readsCaption": "所有内容只在这台电脑上读取，不保存，也不发送到任何地方。",
     "sessions": {
       "label": "会话状态",
       "caption": "在房间中显示哪个会话正在等待你的回复。",

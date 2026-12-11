@@ -101,7 +101,7 @@
     "undoChanged": "Atlas가 쓴 뒤에 {file}가 바뀌어 Atlas가 바꾼 부분이 더 이상 없어서 아무것도 되돌리지 않았어요."
   },
   "managed": {
-    "body": "이 Mac의 Claude Code는 조직이 관리해서 Atlas는 여기서 파일을 바꾸지 않아요. 대신 변경을 하나씩 복사해 주세요."
+    "body": "이 컴퓨터의 Claude Code는 조직이 관리해서 Atlas는 여기서 파일을 바꾸지 않아요. 대신 변경을 하나씩 복사해 주세요."
   },
   "agent": {
     "switch": "내 에이전트로 반복된 정정도 찾기",

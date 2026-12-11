@@ -222,7 +222,7 @@
   "previewCancel": "キャンセル",
   "startTitle": "マージされた変更を概念ごとに見る",
   "startBody": "Gitリポジトリを接続すると、いつ何がマージされ、地図のどの概念に触れたかを表示します。",
-  "startUngrantedBody": "このMacで{name}フォルダを一度選ぶと、次からは開くたびにすぐ描きます。",
+  "startUngrantedBody": "このコンピュータで{name}フォルダを一度選ぶと、次からは開くたびにすぐ描きます。",
   "chooseNamed": "{name}を選ぶ",
   "connectRepository": "Gitリポジトリを接続",
   "connectOtherRepository": "別のリポジトリを接続",

@@ -195,7 +195,7 @@ test('a pass that had no agent says so on its row in one line, and every row kee
   await openFolderThen(page, '/en/automations/?guides=off&kind=documents');
   await expect(page.getByTestId('automation-r-consistency').getByTestId('automation-summary')).toHaveText('Checked 4 documents.');
   // The Library ledger's own sentence for the same stored fact.
-  await expect(page.getByTestId('round-ledger-pass-p-no-agent')).toContainText('No coding agent was ready on this Mac, so nothing was redrafted.');
+  await expect(page.getByTestId('round-ledger-pass-p-no-agent')).toContainText('No coding agent was ready on this computer, so nothing was redrafted.');
 
   for (const width of [1280, 1040, 390]) {
     await page.setViewportSize({ width, height: 800 });
@@ -255,7 +255,7 @@ for (const lane of ['documents', 'ontology'] as const) {
   });
 }
 
-test('a round and a connector a cloned folder switched on wait for this Mac, and one press allows each', async ({ page }) => {
+test('a round and a connector a cloned folder switched on wait for this computer, and one press allows each', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: true, allowedHere: false });
   await page.goto('/en/');
   await page.getByTestId('first-run-open').click();
@@ -264,11 +264,11 @@ test('a round and a connector a cloned folder switched on wait for this Mac, and
   const row = page.getByTestId('automation-r-confluence');
   // The strip is the grid row right after the schedule's own row.
   const item = row.locator('xpath=following-sibling::*[@role="row"][1]');
-  await expect(row).toContainText('Off on this Mac');
+  await expect(row).toContainText('Off on this computer');
   // A consent step, so it stands open under its row with no press first.
   const strip = item.getByTestId('automation-allow-here');
   await expect(strip).toBeVisible();
-  await expect(strip).toContainText('Switched on in this folder but not allowed on this Mac');
+  await expect(strip).toContainText('Switched on in this folder but not allowed on this computer');
   const [rowBox, stripRow] = await Promise.all([row.boundingBox(), item.boundingBox()]);
   if (!rowBox || !stripRow) throw new Error('the row or its strip was not drawn');
   expect(Math.abs(stripRow.y - (rowBox.y + rowBox.height)), 'the strip starts where the row ends').toBeLessThanOrEqual(1);
@@ -279,7 +279,7 @@ test('a round and a connector a cloned folder switched on wait for this Mac, and
   await item.getByTestId('automation-allow-here-button').click();
   await expect(item.getByTestId('automation-allow-here')).toHaveCount(0);
   await expect(row).toContainText('Scheduled');
-  await expect(page.getByTestId('automation-r-consistency')).toContainText('Off on this Mac');
+  await expect(page.getByTestId('automation-r-consistency')).toContainText('Off on this computer');
   const after = await page.evaluate(() => (window as unknown as { __roundsStubFiles: Record<string, string> }).__roundsStubFiles['.ontology-atlas/rounds.json']);
   expect(after).toBe(before);
 

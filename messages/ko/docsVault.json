@@ -143,7 +143,7 @@
   "desktopWelcome": {
     "eyebrow": "로컬 폴더",
     "title": "로컬 폴더를 열거나 만드세요",
-    "body": "마크다운 폴더 하나를 고르세요. Ontology Atlas는 파일을 이 Mac에 그대로 두고, 최근 폴더를 기억하며, 파일 맨 위 정보칸을 개념과 관계 그래프로 바꿔요.",
+    "body": "마크다운 폴더 하나를 고르세요. Ontology Atlas는 파일을 이 컴퓨터에 그대로 두고, 최근 폴더를 기억하며, 파일 맨 위 정보칸을 개념과 관계 그래프로 바꿔요.",
     "dogfoodTitle": "Ontology Atlas 팀이 쓰는 예시 폴더 열기",
     "dogfoodBody": "Ontology Atlas를 만들면서 팀이 실제로 쓰는 온톨로지를 그대로 보려면, 내려받은 저장소 안의 docs/ontology 폴더를 고르세요.",
     "copyDogfoodPath": "경로 복사",
