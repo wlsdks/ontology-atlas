@@ -1,0 +1,161 @@
+import { useState } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { cn } from '@/shared/lib/cn';
+import { RowButton } from '@/shared/ui';
+import { Input } from '@/shared/ui/fields/input';
+import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+
+import { matchesShelfQuery } from '../../model/agent-paths';
+import type { ChatAgentEntry, ChatAgentList as ChatAgentListModel } from '../../model/chat-agents';
+import { markOf, PathMark } from '../agent-actions';
+
+/**
+ * Every agent the app can talk to, in two groups: the ones on this computer, then the ones to
+ * install. One press selects; the detail beside it holds every action.
+ */
+export function ChatAgentList({
+  list,
+  detecting,
+  selectedId,
+  onSelect,
+}: {
+  list: ChatAgentListModel;
+  detecting: boolean;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const t = useTranslations('agents');
+  const [query, setQuery] = useState('');
+  const matches = (entry: ChatAgentEntry) => matchesShelfQuery({ ...entry.runtime, label: `${entry.label} ${entry.runtime.label}` }, query);
+  const here = list.here.filter(matches);
+  const available = list.available.filter(matches);
+  const searching = query.trim().length > 0;
+  return (
+    <nav
+      aria-label={t('chat.listLabel')}
+      data-testid="agents-chat-list"
+      className="flex min-h-0 min-w-0 flex-col border-[color:var(--color-border-soft)] lg:border-r"
+    >
+      <div className="px-3 pt-3 pb-2">
+        <Input
+          aria-label={t('board.shelf.search')}
+          size="md"
+          type="search"
+          autoComplete="off"
+          spellCheck={false}
+          value={query}
+          placeholder={t('board.shelf.search')}
+          data-testid="agents-shelf-search"
+          onChange={(event) => setQuery(event.target.value)}
+          className="w-full"
+        />
+      </div>
+      <div className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        {detecting ? (
+          <p className="px-2.5 py-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('chat.detecting')}</p>
+        ) : (
+          <>
+            <Group
+              title={t('chat.here')}
+              count={here.length}
+              testId="agents-chat-here"
+              empty={searching ? null : t('chat.hereEmpty')}
+              entries={here}
+              selectedId={selectedId}
+              onSelect={onSelect}
+            />
+            <Group
+              title={t('chat.available')}
+              count={available.length}
+              testId="agents-shelf"
+              empty={null}
+              entries={available}
+              selectedId={selectedId}
+              onSelect={onSelect}
+            />
+            {searching && here.length + available.length === 0 ? (
+              <p className="px-2.5 py-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                {t('board.shelf.none', { query: query.trim() })}
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+function Group({
+  title,
+  count,
+  testId,
+  empty,
+  entries,
+  selectedId,
+  onSelect,
+}: {
+  title: string;
+  count: number;
+  testId: string;
+  empty: string | null;
+  entries: readonly ChatAgentEntry[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  if (entries.length === 0 && empty === null) return null;
+  return (
+    <section data-testid={testId} aria-label={title} className="pt-2 first:pt-0">
+      <h3 className="flex items-baseline gap-1.5 px-2.5 pt-2 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+        {title}
+        <span className="tabular-nums text-[color:var(--color-text-quaternary)]">{count}</span>
+      </h3>
+      {entries.length === 0 ? (
+        <p className="px-2.5 pb-2 text-label leading-label text-[color:var(--color-text-quaternary)]">{empty}</p>
+      ) : (
+        <ul className="grid gap-px">
+          {entries.map((entry) => (
+            <li key={entry.id}>
+              <AgentRow entry={entry} selected={entry.id === selectedId} onSelect={() => onSelect(entry.id)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function AgentRow({ entry, selected, onSelect }: { entry: ChatAgentEntry; selected: boolean; onSelect: () => void }) {
+  const t = useTranslations('agents.board');
+  const mark = markOf(entry.runtime, entry.client);
+  const absent = entry.lane.state === 'install';
+  return (
+    <RowButton
+      size="lg"
+      active={selected}
+      hoverSurface="lift"
+      hoverInk="strong"
+      aria-current={selected || undefined}
+      data-testid={`agents-chat-row-${entry.id}`}
+      data-runtime-row-state={entry.runtime.state}
+      onClick={onSelect}
+      className="w-full justify-start gap-3 text-left"
+    >
+      <span className={cn('flex transition-opacity', absent && !selected && 'opacity-55 grayscale')}>
+        <VendorMark src={mark.icon} ink={mark.ink} />
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{entry.label}</span>
+        {/* An agent to install says what it is; one on this computer, where it stands. */}
+        {absent && entry.runtime.description ? (
+          <span className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{entry.runtime.description}</span>
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+            <PathMark state={entry.lane.state} />
+            <span className="truncate">{t(`chat.${entry.lane.reason}`)}</span>
+          </span>
+        )}
+      </span>
+    </RowButton>
+  );
+}

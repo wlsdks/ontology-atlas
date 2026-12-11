@@ -27,21 +27,28 @@ const STEP_INK_CLASS: Record<StartStepState, string> = {
   ahead: 'text-[color:var(--color-text-tertiary)]',
 };
 
-function StartStep({ state, label, testId, children }: {
+/**
+ * One step of the start. Every step but the last draws the line down to the next dot, so the steps
+ * read as one sequence; the line spans the list's row gap (`gap-3` on the list).
+ */
+function StartStep({ state, label, testId, last = false, children }: {
   state: StartStepState;
   label: string;
   testId: string;
+  last?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <li data-testid={testId} data-step-state={state} aria-current={state === 'current' ? 'step' : undefined} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2">
-      <span aria-hidden className={cn('size-2.5 translate-y-px self-center rounded-full border', STEP_DOT_CLASS[state])} />
+    <li data-testid={testId} data-step-state={state} aria-current={state === 'current' ? 'step' : undefined} className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
+      <span aria-hidden className={cn('size-2.5 rounded-full border', STEP_DOT_CLASS[state])} />
+      {last ? null : <span aria-hidden className="absolute bottom-[-0.8125rem] left-[0.3125rem] top-[0.9375rem] w-px -translate-x-1/2 bg-[color:var(--color-border-strong)]" />}
       <span className={cn('min-w-0 truncate text-label leading-label', STEP_INK_CLASS[state])}>{label}</span>
-      {children ? <div className="col-start-2 grid min-w-0 gap-1.5">{children}</div> : null}
+      {children ? <div className="col-start-2 mt-2.5 grid min-w-0 gap-2">{children}</div> : null}
     </li>
   );
 }
 
+/** A request that waits for the session: named as such, so it never reads as a stray field. */
 function WaitingRequest({ t, lead, testId, onTakeBack }: {
   t: ChatT;
   lead: string;
@@ -49,8 +56,11 @@ function WaitingRequest({ t, lead, testId, onTakeBack }: {
   onTakeBack?: () => void;
 }) {
   return (
-    <div data-testid={testId} className="flex min-h-[var(--control-h-md)] min-w-0 items-center gap-2 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] py-1 pl-2.5 pr-1">
-      <span className="min-w-0 flex-1 truncate text-body leading-body text-[color:var(--color-text-primary)]">{lead}</span>
+    <div data-testid={testId} className="flex min-w-0 items-center gap-3 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)] py-2.5 pl-3.5 pr-2.5">
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('starting.requestCaption')}</span>
+        <span className="min-w-0 truncate text-body leading-body text-[color:var(--color-text-primary)]">{lead}</span>
+      </span>
       {onTakeBack ? (
         <Chip size="sm" tone="secondary" data-testid="acp-starting-take-back" aria-label={t('starting.takeBackLabel')} onClick={onTakeBack} className="shrink-0">
           <Undo2 size={ICON_SIZE.sm} aria-hidden />
@@ -105,10 +115,10 @@ export function StartingState({ t, download, suggestions, seatedRequestWaiting, 
         </p>
       </div>
 
-      <ol aria-label={t('starting.stepsLabel')} className="mt-5 grid w-full gap-2.5 text-left">
+      <ol aria-label={t('starting.stepsLabel')} className="mt-6 grid w-full gap-3 text-left">
         {downloading ? <StartStep testId="acp-starting-step-download" state="current" label={t('starting.step.download')} /> : null}
         <StartStep testId="acp-starting-step-connect" state={downloading ? 'ahead' : 'current'} label={t('starting.step.connect')} />
-        <StartStep testId="acp-starting-step-send" state="ahead" label={t(requestWaiting ? 'starting.step.sendWaiting' : 'starting.step.send')}>
+        <StartStep testId="acp-starting-step-send" state="ahead" last label={t(requestWaiting ? 'starting.step.sendWaiting' : 'starting.step.send')}>
           {openingLead !== null ? <WaitingRequest t={t} lead={openingLead} testId="acp-starting-opening" /> : null}
           {heldLead !== null ? <WaitingRequest t={t} lead={heldLead} testId="acp-starting-held" onTakeBack={onTakeBack} /> : null}
         </StartStep>

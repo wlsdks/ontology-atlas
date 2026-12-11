@@ -73,8 +73,18 @@ pnpm desktop:release-preflight            # local pre-tag gate; its steps are th
   Add `--require-accessibility-text="..."` for expected WebView copy,
   `--require-frontmost` for foreground proof, and `--print-window-diagnostics`
   for CoreGraphics, capture, and AX rows on failure.
+- `desktop:build` and the release's DMG step write the install window's
+  Finder layout without Finder, so they need Python 3.11 or later as `python3`.
+  The first run fetches two hash-pinned wheels (`ds_store`, `mac_alias`;
+  `scripts/lib/macos-artifact/dmg-ds-store-requirements.txt`) with pip into
+  `src-tauri/target/dmg-layout-tool/`, so it needs the network once.
+  `desktop:doctor` warns when `python3` is missing or older.
 - `desktop:verify-dmg` checks the `.sha256`, runs `hdiutil verify`, mounts
   read-only, and requires `Ontology Atlas.app` plus the `/Applications` symlink.
+  It also requires the styled install window: the hidden
+  `.background/background.tiff`, a `.DS_Store` holding the window (`bwsp`),
+  view (`icvp`, naming the background) and both icon positions (`Iloc`), and
+  no other visible entry.
 - `desktop:verify-install` copies the app from the mounted DMG to a temporary
   folder, launches it through LaunchServices, runs the bundled
   `ontology-atlas-mcp` against `docs/ontology`, then detaches and cleans up.
@@ -98,7 +108,12 @@ pnpm desktop:release-preflight            # local pre-tag gate; its steps are th
   and the install smoke). A signing or notarization failure reruns only that
   job. The second job waits for a second macOS runner (5 m 06 s in v2.2.3,
   against 2 m 28 s of work); that wait is the price of keeping third-party
-  build code off the runner that holds the signing identity.
+  build code off the runner that holds the signing identity. One exception
+  runs there: the DMG layout. Before the certificate import,
+  `package-macos-dmg.mjs --prepare` fetches the two hash-pinned
+  `ds_store`/`mac_alias` wheels and renders the window background with
+  `sharp`; after it, the packaging run executes only those pinned wheels, to
+  write the mounted image's `.DS_Store`.
 
 ## Installed-app log
 

@@ -39,6 +39,7 @@
       "send": "요청 보내기",
       "sendWaiting": "에이전트가 준비되는 대로 보내요"
     },
+    "requestCaption": "보낼 요청",
     "takeBack": "고치기",
     "takeBackLabel": "이 요청을 입력창으로 돌려놓고 고쳐요. 보내지 않아요"
   },

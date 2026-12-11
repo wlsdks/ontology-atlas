@@ -1,0 +1,159 @@
+import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+
+import { chatLaneOf, FEATURED_RUNTIME_IDS, RUNTIME_OF_CLIENT, type AgentClient, type ChatLane, type ChatReason } from './agent-paths';
+
+/**
+ * The chat tab's list: every registry agent, split by whether it is on this computer, each with
+ * the chat lane its detail draws. Pure; O(runtimes + clients).
+ */
+export interface ChatAgentEntry {
+  /** The registry id: the key the chat, the doctor and the test ids share. */
+  id: string;
+  /** The product's name: an MCP target's name for its adapter, so one product wears one name. */
+  label: string;
+  runtime: AcpRuntimeStatus;
+  client: AgentClient | null;
+  lane: ChatLane;
+}
+
+export interface ChatAgentList {
+  here: ChatAgentEntry[];
+  available: ChatAgentEntry[];
+}
+
+/** Found on this computer: the program answers, though it may still need a sign-in or a runtime. */
+const ON_THIS_COMPUTER: ReadonlySet<AcpRuntimeStatus['state']> = new Set([
+  'ready',
+  'login-needed',
+  'login-unknown',
+  'node-missing',
+  'uvx-missing',
+]);
+
+/**
+ * On this computer first, then the rest; in each group the MCP targets' agents lead in their own
+ * order, then the agents people ask for by name, then the registry's order.
+ */
+export function chatAgentListOf(
+  runtimes: readonly AcpRuntimeStatus[],
+  clients: readonly AgentClient[],
+  loginChecked: boolean,
+): ChatAgentList {
+  const clientOf = new Map(clients.map((client) => [RUNTIME_OF_CLIENT[client.id], client]));
+  const leading = [...clients.map((client) => RUNTIME_OF_CLIENT[client.id]), ...FEATURED_RUNTIME_IDS];
+  const rankOf = (id: string) => {
+    const rank = leading.indexOf(id);
+    return rank === -1 ? leading.length : rank;
+  };
+  const entries = runtimes
+    .map((runtime, order) => ({ runtime, order, rank: rankOf(runtime.id) }))
+    .sort((left, right) => left.rank - right.rank || left.order - right.order)
+    .map(({ runtime }): ChatAgentEntry => {
+      const client = clientOf.get(runtime.id) ?? null;
+      return {
+        id: runtime.id,
+        label: client?.name ?? runtime.label,
+        runtime,
+        client,
+        lane: chatLaneOf(runtime, loginChecked, client !== null),
+      };
+    });
+  return {
+    here: entries.filter((entry) => ON_THIS_COMPUTER.has(entry.runtime.state)),
+    available: entries.filter((entry) => !ON_THIS_COMPUTER.has(entry.runtime.state)),
+  };
+}
+
+/** The selection that survives a new detection: the same agent, else the first on this computer, else the first. */
+export function selectedEntryOf(list: ChatAgentList, selectedId: string | null): ChatAgentEntry | null {
+  const all = [...list.here, ...list.available];
+  return all.find((entry) => entry.id === selectedId) ?? all[0] ?? null;
+}
+
+export type StepKey = 'install' | 'signIn' | 'chat';
+export type StepState = 'done' | 'current' | 'todo';
+
+export interface ChatStep {
+  key: StepKey;
+  state: StepState;
+  /** What stands at this step, in the lane's words; null where nothing needs saying. */
+  note: ChatReason | 'found' | 'signedIn' | null;
+}
+
+/**
+ * Install, sign in, chat: where this agent stands on the way to a chat in the app. Only a lane
+ * that can open a chat has steps; one the app does not offer a chat for points to MCP instead.
+ */
+export function chatStepsOf(lane: ChatLane): ChatStep[] | null {
+  const steps = (install: ChatStep['note'], signIn: ChatStep['note'], at: StepKey): ChatStep[] => {
+    const order: StepKey[] = ['install', 'signIn', 'chat'];
+    const reached = order.indexOf(at);
+    const notes = { install, signIn, chat: null };
+    return order.map((key, index) => ({
+      key,
+      state: index < reached ? 'done' : index === reached ? 'current' : 'todo',
+      note: index <= reached ? notes[key] : null,
+    }));
+  };
+  switch (lane.reason) {
+    case 'ready':
+      return steps('found', 'signedIn', 'chat');
+    case 'loginUnconfirmed':
+    case 'signIn':
+    case 'checking':
+      return steps('found', lane.reason, 'signIn');
+    case 'install':
+    case 'cantDetect':
+    case 'needsNode':
+    case 'needsUv':
+    case 'detecting':
+      return steps(lane.reason, null, 'install');
+    case 'noInAppChat':
+    case 'noInAppChatYet':
+    case 'noAcp':
+      return null;
+  }
+}
+
+/** What the detail's next-step card says, one key per thing standing between the agent and a chat. */
+export type NextStepKey =
+  | 'chat'
+  | 'loginUnconfirmed'
+  | 'checking'
+  | 'signInApp'
+  | 'signInTerminal'
+  | 'signInGuide'
+  | 'installHere'
+  | 'installGuide'
+  | 'cantDetect'
+  | 'needsNode'
+  | 'needsUv'
+  | 'detecting'
+  | 'noChat';
+
+/**
+ * The one thing to do next. A sign-in splits three ways: the app signs in itself, the terminal
+ * holds the sign-in and a known command repairs it, or only the agent's own guide can say how.
+ */
+export function nextStepOf(lane: ChatLane, signsInFromTerminal: boolean): NextStepKey {
+  switch (lane.reason) {
+    case 'ready':
+      return 'chat';
+    case 'signIn':
+      if (lane.action === 'signIn') return 'signInApp';
+      return signsInFromTerminal ? 'signInTerminal' : 'signInGuide';
+    case 'install':
+      return lane.action === 'install' ? 'installHere' : 'installGuide';
+    case 'loginUnconfirmed':
+    case 'checking':
+    case 'cantDetect':
+    case 'needsNode':
+    case 'needsUv':
+    case 'detecting':
+      return lane.reason;
+    case 'noInAppChat':
+    case 'noInAppChatYet':
+    case 'noAcp':
+      return 'noChat';
+  }
+}

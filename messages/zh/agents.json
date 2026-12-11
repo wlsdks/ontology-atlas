@@ -1,20 +1,14 @@
 {
   "workspace": {
     "aria": "智能体和模型视图",
-    "agents": "智能体",
+    "agents": "对话智能体",
+    "mcp": "MCP 连接",
     "models": "模型"
   },
   "title": "智能体",
-  "lede": "智能体通过两条路径到达这个文件夹：应用内对话，以及智能体终端里的 MCP。",
   "board": {
     "findAgain": "重新查找智能体",
     "finding": "正在查找…",
-    "boardLabel": "到达这个文件夹的智能体",
-    "heads": {
-      "agents": "可到达这个文件夹的智能体 {count}",
-      "chat": "应用内对话",
-      "mcp": "终端中的 MCP"
-    },
     "chat": {
       "ready": "就绪",
       "loginUnconfirmed": "登录未确认",
@@ -47,7 +41,8 @@
       "noServer": "未找到 MCP 服务器",
       "checking": "正在检查",
       "notOffered": "没有 Atlas 写入的配置",
-      "written": "已写入 · 请重启智能体"
+      "written": "已写入 · 请重启智能体",
+      "byHand": "手动粘贴"
     },
     "mcpAction": {
       "connect": "连接",
@@ -73,12 +68,6 @@
       "detecting": "正在这台电脑上查找",
       "terminalOnly": "在它自己的终端里使用"
     },
-    "rowName": "{name}，应用内对话 {chat}，MCP {mcp}",
-    "folder": {
-      "caption": "当前可到达的智能体",
-      "none": "未打开文件夹",
-      "count": "{total} 个智能体中有 {count} 个现在可到达这个文件夹"
-    },
     "server": {
       "title": "这个文件夹的 MCP 服务器",
       "badge": "Atlas 内置",
@@ -97,7 +86,6 @@
       "title": "应用内对话共用的 MCP 服务器"
     },
     "shelf": {
-      "title": "安装后即可使用的智能体",
       "search": "按名称查找",
       "none": "没有与“{query}”匹配的智能体"
     }
@@ -218,5 +206,121 @@
       "advisory": "仅供参考，不会更改或批准本体。",
       "experimentalNote": "这些回答的质量尚未经过验证。"
     }
+  },
+  "chat": {
+    "lede": "选择在地图旁通过 ACP 对话的智能体，并做好准备。",
+    "listLabel": "可在应用中对话的智能体",
+    "here": "在这台电脑上",
+    "available": "安装后可用",
+    "hereEmpty": "还没有在这台电脑上找到智能体",
+    "detecting": "正在这台电脑上查找智能体…",
+    "website": "网站",
+    "stepsTitle": "准备对话",
+    "steps": {
+      "install": "安装",
+      "signIn": "登录",
+      "chat": "对话"
+    },
+    "stepState": {
+      "done": "已完成",
+      "current": "当前步骤",
+      "todo": "待完成"
+    },
+    "signedIn": "已登录",
+    "mcpTitle": "在智能体的终端中",
+    "toMcp": "打开 MCP 连接",
+    "nextEyebrow": "下一步",
+    "next": {
+      "chat": {
+        "title": "可以开始对话",
+        "body": "在地图旁的对话面板中，直接围绕这个文件夹工作。"
+      },
+      "loginUnconfirmed": {
+        "title": "无法确认登录状态",
+        "body": "打开对话即可知道是否已登录。如果卡住，连接检查会找出原因。"
+      },
+      "checking": {
+        "title": "正在确认登录状态",
+        "body": "下一步稍后会显示在这里。"
+      },
+      "signInApp": {
+        "title": "登录",
+        "body": "在浏览器中登录后，登录会保留在应用使用的 {agent} 文件夹中。"
+      },
+      "signInTerminal": {
+        "title": "在终端中登录",
+        "body": "{agent} 直接使用终端的登录。用下面的命令登录后，点击“重新查找智能体”。"
+      },
+      "signInGuide": {
+        "title": "登录",
+        "body": "按照 {agent} 的说明登录后，点击“重新查找智能体”。"
+      },
+      "installHere": {
+        "title": "安装到应用文件夹",
+        "body": "运行前会先显示固定的命令。不会改动这台电脑的其他位置。"
+      },
+      "installGuide": {
+        "title": "安装",
+        "body": "按照 {agent} 的说明安装后，点击“重新查找智能体”。"
+      },
+      "cantDetect": {
+        "title": "无法确认能否运行",
+        "body": "查看安装说明；如果已经安装，点击“重新查找智能体”。"
+      },
+      "needsNode": {
+        "title": "需要 Node.js",
+        "body": "“检查并修复”会把 Node.js 安装到应用文件夹，并校验下载文件的哈希。"
+      },
+      "needsUv": {
+        "title": "需要 uv",
+        "body": "“检查并修复”会显示缺少什么，并当场修复应用能修复的部分。"
+      },
+      "detecting": {
+        "title": "正在这台电脑上查找",
+        "body": "下一步稍后会显示在这里。"
+      },
+      "noChat": {
+        "title": "暂无应用内对话",
+        "body": "这个智能体不经过应用的权限确认，因此应用不会与它开启对话。要在它自己的终端中使用这个文件夹，请通过 MCP 连接。"
+      }
+    },
+    "command": "在终端中运行的命令",
+    "copyCommand": "复制",
+    "copyCommandName": "复制命令：{command}",
+    "factsTitle": "这个智能体",
+    "facts": {
+      "launch": "运行方式",
+      "program": "程序",
+      "adapter": "适配器",
+      "guard": "写入确认",
+      "license": "许可证",
+      "verified": "Atlas 验证",
+      "npx": "npm 包 (npx)",
+      "uvx": "Python 包 (uvx)",
+      "binary": "可执行文件",
+      "notFound": "在这台电脑上未找到",
+      "guardOn": "经过应用的权限确认",
+      "guardOff": "在应用的权限确认之外运行",
+      "verifiedYes": "已验证",
+      "verifiedNo": "尚未验证",
+      "none": "无"
+    },
+    "mcpBody": "智能体在自己的终端中读写这个文件夹的概念，与应用内对话分开连接。",
+    "mcpNone": "Atlas 不写入这个智能体的 MCP 配置文件。请按照智能体的说明添加这个文件夹的 MCP 服务器。"
+  },
+  "mcp": {
+    "lede": "连接 MCP 服务器，让智能体在自己的终端中读写这个文件夹。",
+    "clientsTitle": "使用这个文件夹的智能体",
+    "clientsCount": "已连接 {count}/{total}",
+    "file": "配置文件",
+    "fileWritable": "Atlas 会把这个文件夹的 MCP 服务器写入此文件，并读回确认。",
+    "fileByHand": "Atlas 不会写入此文件。请复制配置并粘贴进去。",
+    "docs": "MCP 设置指南",
+    "restartNote": "重启 {agent} 后，就能看到这个文件夹的工具。",
+    "absentNote": "在这台电脑上没有找到 {agent}。安装后即可连接到这个文件夹。",
+    "notConnected": "尚未连接",
+    "entryToWrite": "Atlas 写入这个文件的条目",
+    "entryToPaste": "要复制粘贴的条目 · 包含这个文件夹的完整路径",
+    "othersNote": "列表之外的智能体只要支持 MCP，把 Cursor 的“复制配置”得到的条目放进它的 MCP 设置，也能连到这个文件夹。"
   }
 }
