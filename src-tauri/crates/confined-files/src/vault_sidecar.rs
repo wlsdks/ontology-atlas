@@ -12,7 +12,7 @@
 //!
 //! # What an append promises
 //!
-//! An append is one `write` on a handle opened for appending, and no lock is taken.
+//! An append is one `write` on a handle opened for appending, under a lock only appenders take.
 //!
 //! - POSIX (macOS, Linux): with `O_APPEND`, "the file offset shall be set to the end of the file prior
 //!   to each write and no intervening file modification operation shall occur between changing the
@@ -26,9 +26,12 @@
 //!
 //! So lines from several local writers arrive whole and in some order. A writer killed mid-write can
 //! leave a last line with no newline; the next append ends it first, so that line is never glued to
-//! a new one and lost. Locks are not used: a Windows byte-range lock is mandatory, so it would make
-//! the app's own read of a log fail while an append is in flight, and no other writer of these files
-//! takes one.
+//! a new one and lost. Telling the two apart means reading the size while no other append is in
+//! flight: Linux grows the size page by page during one write, so a size read beside it can stop
+//! mid-line. Appenders therefore take a lock around the size, the last byte and the write: `flock`
+//! on Unix, which is advisory; on Windows the one byte at a fixed offset far past any real file,
+//! because a Windows byte-range lock is mandatory and a lock on the content would fail the app's
+//! own read of a log. A writer of these files outside this crate takes neither.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -372,7 +375,7 @@ impl VaultSidecar {
         let folder = self.create_folder()?;
         let path = folder.join(filename);
         let mut attempt = 0;
-        let mut file = loop {
+        let file = loop {
             attempt += 1;
             // An existing file first; a name that is absent is created, never followed.
             let opened = match plain_file::open_append(&path) {
@@ -393,17 +396,21 @@ impl VaultSidecar {
                 Err(error) => return Err(open_error(error)),
             }
         };
-        let facts = plain_facts(&file)?;
+        plain_facts(&file)?;
         self.still_inside()?;
+        // The size is read only under the lock: read beside another appender's write, it can
+        // stop mid-line, and the newline put first to end that line would leave a blank one.
+        let _appending = plain_file::lock_appends(&file)?;
+        let size = plain_facts(&file)?.size;
         let mut bytes = Vec::with_capacity(line.len() + 2);
-        if facts.size > 0 && !last_byte_is_newline(&mut file, facts.size)? {
+        if size > 0 && !last_byte_is_newline(&file, size)? {
             bytes.push(b'\n');
         }
         bytes.extend_from_slice(line.as_bytes());
         if !line.ends_with('\n') {
             bytes.push(b'\n');
         }
-        file.write_all(&bytes)?;
+        (&file).write_all(&bytes)?;
         Ok(())
     }
 
@@ -507,7 +514,7 @@ fn flush_folder(folder: &Path) {
     let _ = folder;
 }
 
-fn last_byte_is_newline(file: &mut File, length: u64) -> io::Result<bool> {
+fn last_byte_is_newline(mut file: &File, length: u64) -> io::Result<bool> {
     file.seek(SeekFrom::Start(length - 1))?;
     let mut last = [0_u8; 1];
     file.read_exact(&mut last)?;
