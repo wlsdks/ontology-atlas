@@ -7,6 +7,7 @@ use super::super::contract::{
     SessionFile, SessionRow, WriteError,
 };
 use super::super::memory::index::{Hold, IndexFacts};
+use super::super::memory::writes::Undone;
 use super::super::{analysis, memory};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -108,7 +109,17 @@ pub(crate) trait Parts: Send + Sync {
         managed: bool,
         index_sha256: Option<&str>,
     ) -> Result<KeepWrite, WriteError>;
-    fn undo(&self, write: &KeepWrite, versions: &Path) -> Result<(), WriteError>;
+    /// Undo, with the index it left when it changed the index.
+    fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone;
+    /// A Keep of `kind` the app ended inside: what it wrote when the index holds its line, else
+    /// `None` once its note is gone or is no longer Atlas's.
+    fn settle(
+        &self,
+        memory_folder: &Path,
+        versions: &Path,
+        kind: Kind,
+        locale: &str,
+    ) -> Result<Option<KeepWrite>, WriteError>;
     /// The index's lines, bytes and SHA-256; `None` without an index.
     fn index_facts(
         &self,
@@ -184,8 +195,18 @@ impl Parts for ContractParts {
         memory::keep(memory_folder, versions, kind, locale, managed, index_sha256)
     }
 
-    fn undo(&self, write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
-        memory::undo(write, versions)
+    fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone {
+        memory::undo_reporting(write, versions)
+    }
+
+    fn settle(
+        &self,
+        memory_folder: &Path,
+        versions: &Path,
+        kind: Kind,
+        locale: &str,
+    ) -> Result<Option<KeepWrite>, WriteError> {
+        memory::settle(memory_folder, versions, kind, locale)
     }
 
     fn index_facts(

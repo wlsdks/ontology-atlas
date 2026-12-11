@@ -154,6 +154,9 @@ impl Runtime {
             if repo.notice_shown_at_ms.is_none() {
                 continue;
             }
+            if repo.pending_keep.is_some() && (env.granted)(Path::new(&repo.root)) {
+                actions::settle_pending(self, &key);
+            }
             if !(env.granted)(Path::new(&repo.root))
                 || !schedule::time_holds(
                     now,

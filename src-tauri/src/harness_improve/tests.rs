@@ -468,6 +468,7 @@ fn ledger_round_trips_with_camel_case_names() {
                 index_line: "- [x](atlas-long-call.md) — y".into(),
                 index_version: "MEMORY.md.1".into(),
                 bytes_added: 30,
+                index_sha256: "bb".into(),
             },
             judgment: Some(judgment()),
             undone_at_ms: None,
@@ -494,7 +495,8 @@ fn ledger_round_trips_with_camel_case_names() {
                 "write": {
                     "memoryFolder": "/m", "noteFile": "atlas-long-call.md", "noteSha256": "aa",
                     "indexLine": "- [x](atlas-long-call.md) — y", "indexVersion": "MEMORY.md.1",
-                    "bytesAdded": 30
+                    "bytesAdded": 30,
+                    "indexSha256": "bb"
                 },
                 "judgment": { "kind": "same", "low": 1.5, "high": 3.5, "sessions": 15 },
                 "undoneAtMs": null
@@ -637,6 +639,7 @@ fn the_check_interval_defaults_to_six_hours_and_names_its_hours() {
 mod runtime_criteria {
     use super::super::contract::*;
     use super::super::memory::index::{Hold, IndexFacts};
+    use super::super::memory::writes::Undone;
     use super::super::runtime::check::{folder_name, CheckEnd};
     use super::super::runtime::env::{
         sha256_hex, Clock, ContractParts, Env, Gauge, Parts, Pressure,
@@ -735,6 +738,8 @@ mod runtime_criteria {
         folders: Mutex<Vec<MemoryFolder>>,
         /// Runs once, inside the next session read: a command arriving mid-check.
         during_read: Mutex<Option<OnSleep>>,
+        /// Runs once, inside the next memory folder discovery: after every session file is read.
+        during_discover: Mutex<Option<OnSleep>>,
         /// A reader that returns what it read when the door refuses, as a careless one might.
         swallow_refusal: AtomicBool,
         /// The index SHA-256 `index_facts` reports for every folder.
@@ -742,6 +747,8 @@ mod runtime_criteria {
         /// The index SHA-256 each Keep was given.
         kept_over: Mutex<Vec<Option<String>>>,
         held: Mutex<Vec<Kind>>,
+        /// Whether organisation-managed settings are in force now.
+        managed: AtomicBool,
     }
 
     impl Parts for StepParts {
@@ -831,6 +838,10 @@ mod runtime_criteria {
             _config_home: &Path,
             _repo_root: &Path,
         ) -> Result<Vec<MemoryFolder>, Reason> {
+            let during = self.during_discover.lock().unwrap().take();
+            if let Some(during) = during {
+                during();
+            }
             Ok(self.folders.lock().unwrap().clone())
         }
 
@@ -855,8 +866,21 @@ mod runtime_criteria {
             })
         }
 
-        fn undo(&self, _write: &KeepWrite, _versions: &Path) -> Result<(), WriteError> {
-            Ok(())
+        fn undo(&self, _write: &KeepWrite, _versions: &Path) -> Undone {
+            Undone {
+                result: Ok(()),
+                index_left: None,
+            }
+        }
+
+        fn settle(
+            &self,
+            _memory_folder: &Path,
+            _versions: &Path,
+            _kind: Kind,
+            _locale: &str,
+        ) -> Result<Option<KeepWrite>, WriteError> {
+            Ok(None)
         }
 
         fn index_facts(
@@ -888,6 +912,10 @@ mod runtime_criteria {
                 .unwrap()
                 .contains(&kind)
                 .then_some(Hold::NoteExists))
+        }
+
+        fn managed(&self, _fs: &dyn ConfigFs) -> bool {
+            self.managed.load(Ordering::SeqCst)
         }
     }
 
@@ -929,8 +957,17 @@ mod runtime_criteria {
         ) -> Result<KeepWrite, WriteError> {
             ContractParts.keep(memory_folder, versions, kind, locale, managed, index_sha256)
         }
-        fn undo(&self, write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
+        fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone {
             ContractParts.undo(write, versions)
+        }
+        fn settle(
+            &self,
+            memory_folder: &Path,
+            versions: &Path,
+            kind: Kind,
+            locale: &str,
+        ) -> Result<Option<KeepWrite>, WriteError> {
+            ContractParts.settle(memory_folder, versions, kind, locale)
         }
         fn index_facts(
             &self,
@@ -959,6 +996,137 @@ mod runtime_criteria {
         }
         fn cleanup_days(&self, fs: &dyn ConfigFs, config_home: &Path) -> Option<u32> {
             ContractParts.cleanup_days(fs, config_home)
+        }
+    }
+
+    /// `StepParts`' sessions and memory folders with the real memory writes, and a second kind
+    /// proposed beside its one, so two Keeps can land in one folder.
+    struct RealWrites {
+        step: Arc<StepParts>,
+        /// Runs once, inside the check's next hold read: after it hashed the index.
+        during_hold: Mutex<Option<OnSleep>>,
+        /// Where the next Keep stops as if the app ended there.
+        crash: Mutex<Option<Crash>>,
+    }
+
+    #[derive(Clone, Copy)]
+    enum Crash {
+        /// The note is written, the index line is not.
+        AfterNote,
+        /// Note and index line are written, the ledger row is not.
+        AfterIndex,
+    }
+
+    struct EndBetweenNoteAndIndex;
+
+    impl super::super::memory::writes::Pause for EndBetweenNoteAndIndex {
+        fn between_note_and_index(&mut self) {
+            panic!("the app ends after the note");
+        }
+    }
+
+    impl Parts for RealWrites {
+        fn read_session(
+            &self,
+            fs: &dyn ConfigFs,
+            file: &SessionFile,
+            key: &CommandKey,
+            salt: &[u8],
+        ) -> Result<SessionRow, Reason> {
+            self.step.read_session(fs, file, key, salt)
+        }
+        fn findings(&self, input: &FindingsInput) -> Findings {
+            let mut findings = self.step.findings(input);
+            if let Some(first) = findings.proposals.first().cloned() {
+                findings.proposals.push(Proposal {
+                    kind: Kind::LongCall,
+                    file: Kind::LongCall.note_file().into(),
+                    ..first
+                });
+            }
+            findings
+        }
+        fn discover(
+            &self,
+            fs: &dyn ConfigFs,
+            config_home: &Path,
+            repo_root: &Path,
+        ) -> Result<Vec<MemoryFolder>, Reason> {
+            self.step.discover(fs, config_home, repo_root)
+        }
+        fn keep(
+            &self,
+            memory_folder: &Path,
+            versions: &Path,
+            kind: Kind,
+            locale: &str,
+            managed: bool,
+            index_sha256: Option<&str>,
+        ) -> Result<KeepWrite, WriteError> {
+            let crash = self.crash.lock().unwrap().take();
+            match crash {
+                Some(Crash::AfterNote) => {
+                    let _ = super::super::memory::writes::keep_with(
+                        memory_folder,
+                        versions,
+                        kind,
+                        locale,
+                        managed,
+                        index_sha256,
+                        &mut EndBetweenNoteAndIndex,
+                    );
+                    panic!("the app ended before the index line");
+                }
+                Some(Crash::AfterIndex) => {
+                    let _ = ContractParts.keep(
+                        memory_folder,
+                        versions,
+                        kind,
+                        locale,
+                        managed,
+                        index_sha256,
+                    );
+                    panic!("the app ends before the ledger row");
+                }
+                None => {
+                    ContractParts.keep(memory_folder, versions, kind, locale, managed, index_sha256)
+                }
+            }
+        }
+        fn undo(&self, write: &KeepWrite, versions: &Path) -> Undone {
+            ContractParts.undo(write, versions)
+        }
+        fn settle(
+            &self,
+            memory_folder: &Path,
+            versions: &Path,
+            kind: Kind,
+            locale: &str,
+        ) -> Result<Option<KeepWrite>, WriteError> {
+            ContractParts.settle(memory_folder, versions, kind, locale)
+        }
+        fn index_facts(
+            &self,
+            fs: &dyn ConfigFs,
+            memory_folder: &Path,
+        ) -> Result<Option<IndexFacts>, Reason> {
+            ContractParts.index_facts(fs, memory_folder)
+        }
+        fn hold(
+            &self,
+            fs: &dyn ConfigFs,
+            memory_folder: &Path,
+            kind: Kind,
+            locale: &str,
+        ) -> Result<Option<Hold>, Reason> {
+            let during = self.during_hold.lock().unwrap().take();
+            if let Some(during) = during {
+                during();
+            }
+            ContractParts.hold(fs, memory_folder, kind, locale)
+        }
+        fn managed(&self, fs: &dyn ConfigFs) -> bool {
+            self.step.managed(fs)
         }
     }
 
@@ -999,10 +1167,12 @@ mod runtime_criteria {
                     keys: Mutex::new(Vec::new()),
                     folders: Mutex::new(Vec::new()),
                     during_read: Mutex::new(None),
+                    during_discover: Mutex::new(None),
                     swallow_refusal: AtomicBool::new(false),
                     index_sha: Mutex::new(None),
                     kept_over: Mutex::new(Vec::new()),
                     held: Mutex::new(Vec::new()),
+                    managed: AtomicBool::new(false),
                 }),
                 clock,
                 granted: Arc::new(Mutex::new(HashSet::from([repo]))),
@@ -1847,6 +2017,26 @@ mod runtime_criteria {
     }
 
     #[test]
+    fn switching_off_during_a_check_keeps_nothing_it_read() {
+        let (world, runtime) = checked_world("race-off");
+        let before = world.store().state(&world.key()).expect("state");
+        // After the last session file: the memory folders, index and managed reads follow.
+        let during = Arc::clone(&runtime);
+        *world.parts.during_discover.lock().unwrap() = Some(Box::new(move || {
+            actions::set_enabled(&during, false).expect("Off");
+        }));
+        *world.parts.index_sha.lock().unwrap() = Some("cd".repeat(32));
+        let ended = check_now_ends(&world, &runtime);
+        assert!(!started(&ended), "{ended:?}");
+        let ledger = world.store().ledger(&world.key());
+        assert_eq!(ledger.sessions.len(), 2, "the third row is not kept");
+        assert_eq!(ledger.checks.len(), 1, "nor the check");
+        let after = world.store().state(&world.key()).expect("state");
+        assert_eq!(after.checked_at_ms, before.checked_at_ms);
+        assert_eq!(after.folder_indexes, before.folder_indexes);
+    }
+
+    #[test]
     fn keep_and_undo_during_a_check_both_persist() {
         let (world, runtime) = checked_world("race-keep");
         let during = Arc::clone(&runtime);
@@ -2096,6 +2286,106 @@ mod runtime_criteria {
         std::fs::remove_dir_all(base).ok();
     }
 
+    /// What `repo_roots` finds from `granted` under `base`.
+    fn roots_from(base: &Path, granted: &Path) -> Vec<PathBuf> {
+        super::super::runtime::roots::repo_roots(&SystemConfigFs, &base.join(granted))
+    }
+
+    /// `name` as a linked worktree of `repo`, its record carrying `commondir` as Git writes it.
+    fn link_worktree(repo: &Path, name: &str, worktree: &Path) {
+        std::fs::create_dir_all(worktree).expect("worktree");
+        list_worktree(repo, name, worktree);
+        let record = repo.join(".git").join("worktrees").join(name);
+        std::fs::write(record.join("commondir"), "../..\n").expect("commondir");
+    }
+
+    #[test]
+    fn a_granted_submodule_does_not_reach_its_superproject() {
+        let base = std::fs::canonicalize(scratch("roots-submodule")).expect("scratch");
+        let sub = base.join("super").join("sub");
+        std::fs::create_dir_all(base.join("super/.git/modules/sub")).expect("modules");
+        std::fs::create_dir_all(&sub).expect("sub");
+        std::fs::write(sub.join(".git"), "gitdir: ../.git/modules/sub\n").expect(".git");
+        assert_eq!(roots_from(&base, Path::new("super/sub")), vec![sub]);
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
+    fn a_planted_git_file_reaches_no_other_folder() {
+        let base = std::fs::canonicalize(scratch("roots-planted")).expect("scratch");
+        let any = base.join("any");
+        std::fs::create_dir_all(any.join(".git/worktrees/none")).expect("any");
+        let plain = base.join("plain");
+        std::fs::create_dir_all(&plain).expect("plain");
+        std::fs::write(
+            plain.join(".git"),
+            format!("gitdir: {}\n", any.join(".git/worktrees/none").display()),
+        )
+        .expect(".git");
+        assert_eq!(roots_from(&base, Path::new("plain")), vec![plain.clone()]);
+
+        // Another checkout's own `.git` named straight: its worktrees are not this folder's.
+        let sibling = base.join("any-wt");
+        link_worktree(&any, "any-wt", &sibling);
+        std::fs::write(
+            plain.join(".git"),
+            format!("gitdir: {}\n", any.join(".git").display()),
+        )
+        .expect(".git");
+        assert_eq!(roots_from(&base, Path::new("plain")), vec![plain]);
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
+    fn a_planted_git_file_with_commondir_reaches_no_other_checkout() {
+        let base = std::fs::canonicalize(scratch("roots-commondir")).expect("scratch");
+        let other = base.join("other");
+        std::fs::create_dir_all(other.join(".git")).expect("other");
+        link_worktree(&other, "other-wt", &base.join("other-wt"));
+        let crafted = base.join("crafted");
+        std::fs::create_dir_all(crafted.join("adm")).expect("adm");
+        std::fs::write(crafted.join(".git"), "gitdir: adm\n").expect(".git");
+        std::fs::write(
+            crafted.join("adm/commondir"),
+            format!("{}\n", other.join(".git").display()),
+        )
+        .expect("commondir");
+        assert_eq!(
+            roots_from(&base, Path::new("crafted")),
+            vec![crafted.clone()]
+        );
+
+        // A record of the other checkout's named as this folder's: it does not name it back.
+        std::fs::write(
+            crafted.join(".git"),
+            format!(
+                "gitdir: {}\n",
+                other.join(".git/worktrees/other-wt").display()
+            ),
+        )
+        .expect(".git");
+        assert_eq!(roots_from(&base, Path::new("crafted")), vec![crafted]);
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
+    fn a_granted_linked_worktree_finds_its_checkout_and_siblings() {
+        let base = std::fs::canonicalize(scratch("roots-linked")).expect("scratch");
+        let main = base.join("main");
+        std::fs::create_dir_all(main.join(".git")).expect("main");
+        link_worktree(&main, "a-wt", &base.join("a-wt"));
+        link_worktree(&main, "b-wt", &base.join("b-wt"));
+        assert_eq!(
+            roots_from(&base, Path::new("a-wt")),
+            vec![base.join("a-wt"), main.clone(), base.join("b-wt")]
+        );
+        assert_eq!(
+            roots_from(&base, Path::new("main")),
+            vec![main, base.join("a-wt"), base.join("b-wt")]
+        );
+        std::fs::remove_dir_all(base).ok();
+    }
+
     #[test]
     fn due_clears_when_switched_off_and_when_nothing_is_new() {
         let world = World::new("due-clears");
@@ -2159,6 +2449,142 @@ mod runtime_criteria {
         assert_eq!(
             *world.parts.kept_over.lock().unwrap(),
             vec![Some("ab".repeat(32))]
+        );
+    }
+
+    #[test]
+    fn keep_refuses_under_managed_settings_that_arrived_after_the_check() {
+        let (world, runtime) = checked_world("managed-late");
+        assert!(!world.state().managed);
+        world.parts.managed.store(true, Ordering::SeqCst);
+        assert_eq!(
+            actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
+            Err(WriteError::Managed)
+        );
+        assert!(world.parts.kept_over.lock().unwrap().is_empty());
+        assert!(world.state().managed, "the page offers Copy from now on");
+    }
+
+    /// Two proposals, checked, over a real memory folder whose index the person wrote.
+    fn real_write_world(name: &str) -> (World, Arc<Runtime>, Arc<RealWrites>, PathBuf) {
+        let world = World::new(name);
+        for n in 1..=2 {
+            world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+        }
+        let memory = world.base.join("memory");
+        std::fs::create_dir_all(&memory).expect("memory");
+        std::fs::write(
+            memory.join("MEMORY.md"),
+            "- [Mine](mine.md) — the person's\n",
+        )
+        .expect("index");
+        *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+            id: "m1".into(),
+            path: memory.to_string_lossy().into_owned(),
+            ..MemoryFolder::default()
+        }];
+        let parts = Arc::new(RealWrites {
+            step: Arc::clone(&world.parts),
+            during_hold: Mutex::new(None),
+            crash: Mutex::new(None),
+        });
+        let runtime = Arc::new(world.runtime_with(Arc::clone(&parts) as Arc<dyn Parts>));
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        assert_eq!(world.state().badge_count, 2);
+        (world, runtime, parts, memory)
+    }
+
+    #[test]
+    fn a_second_keep_writes_over_the_index_atlass_first_left() {
+        let (world, runtime, _, _) = real_write_world("keep-twice");
+        let first = actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A");
+        actions::keep(&runtime, &world.repo, Kind::LongCall, "en").expect("B over A's index");
+        actions::undo(&runtime, &world.repo, &first.keep_id).expect("undo A");
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A over Undo's index");
+    }
+
+    #[test]
+    fn a_person_s_edit_between_two_keeps_still_refuses_the_second() {
+        let (world, runtime, _, memory) = real_write_world("keep-edit-between");
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A");
+        let index = memory.join("MEMORY.md");
+        let mut text = std::fs::read_to_string(&index).expect("index");
+        text.push_str("- [Later](later.md) — written by hand\n");
+        std::fs::write(&index, text).expect("edit");
+        assert_eq!(
+            actions::keep(&runtime, &world.repo, Kind::LongCall, "en"),
+            Err(WriteError::ChangedSince)
+        );
+    }
+
+    #[test]
+    fn a_check_that_read_the_index_before_a_keep_does_not_put_its_hash_back() {
+        let (world, runtime, parts, _) = real_write_world("keep-during-hash");
+        world.clock.advance(HOUR_MS);
+        world.session(&id(3), world.clock.now_ms() - HOUR_MS);
+        let during = Arc::clone(&runtime);
+        let repo = world.repo.clone();
+        *parts.during_hold.lock().unwrap() = Some(Box::new(move || {
+            actions::keep(&during, &repo, Kind::BigOutput, "en").expect("A");
+        }));
+        assert!(started(&check_now_ends(&world, &runtime)));
+        actions::keep(&runtime, &world.repo, Kind::LongCall, "en").expect("B after the check");
+    }
+
+    /// A Keep the app ends inside at `crash`.
+    fn keep_ending_at(world: &World, runtime: &Runtime, parts: &RealWrites, crash: Crash) {
+        *parts.crash.lock().unwrap() = Some(crash);
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            actions::keep(runtime, &world.repo, Kind::BigOutput, "en")
+        }));
+        assert!(ended.is_err(), "the app ended inside the Keep");
+    }
+
+    const PERSONS_INDEX: &str = "- [Mine](mine.md) — the person's\n";
+
+    #[test]
+    fn a_keep_the_app_ended_before_its_index_line_leaves_no_note_behind() {
+        let (world, runtime, parts, memory) = real_write_world("crash-after-note");
+        keep_ending_at(&world, &runtime, &parts, Crash::AfterNote);
+        let note = memory.join(Kind::BigOutput.note_file());
+        assert!(note.exists(), "the note was written");
+        assert!(world.store().ledger(&world.key()).keeps.is_empty());
+
+        world.clock.advance(MINUTE_MS);
+        runtime.look();
+        assert!(!note.exists(), "the next look takes the note away");
+        assert_eq!(
+            std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+            PERSONS_INDEX
+        );
+        let state = world.store().state(&world.key()).expect("state");
+        assert!(state.pending_keep.is_none());
+        assert!(world.store().ledger(&world.key()).keeps.is_empty());
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("Keep again");
+    }
+
+    #[test]
+    fn a_keep_the_app_ended_before_its_ledger_row_can_still_be_undone() {
+        let (world, runtime, parts, memory) = real_write_world("crash-after-index");
+        keep_ending_at(&world, &runtime, &parts, Crash::AfterIndex);
+        let note = memory.join(Kind::BigOutput.note_file());
+        assert!(note.exists());
+        assert!(world.store().ledger(&world.key()).keeps.is_empty());
+
+        check_now_ends(&world, &runtime);
+        let ledger = world.store().ledger(&world.key());
+        assert_eq!(ledger.keeps.len(), 1, "the next check completes the row");
+        assert_eq!(ledger.keeps[0].kind, Kind::BigOutput);
+        assert!(world
+            .store()
+            .state(&world.key())
+            .is_some_and(|state| state.pending_keep.is_none()));
+        actions::undo(&runtime, &world.repo, &ledger.keeps[0].keep_id).expect("undo");
+        assert!(!note.exists());
+        assert_eq!(
+            std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+            PERSONS_INDEX
         );
     }
 

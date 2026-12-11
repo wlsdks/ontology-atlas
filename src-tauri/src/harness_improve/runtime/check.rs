@@ -445,12 +445,20 @@ impl<'a> Boundary<'a> {
     }
 }
 
-/// The SHA-256 of each memory folder's index a check read, so Keep writes only over that index.
+/// The SHA-256 of each memory folder's index a check read, or Atlas's own Keep or Undo left, so
+/// Keep writes only over that index.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FolderIndex {
     pub(crate) id: String,
     pub(crate) sha256: Option<String>,
+    /// `RepoState::index_writes` when a Keep or Undo set this hash; 0 when a check read it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(crate) written: u64,
+}
+
+fn is_zero(count: &u64) -> bool {
+    *count == 0
 }
 
 /// What a check read, held until it is merged into the store under the lock.
@@ -469,6 +477,8 @@ struct CheckRead {
     load: SessionStartLoad,
     files_read: u32,
     waiting: Waiting,
+    /// `RepoState::index_writes` as the check began.
+    index_writes: u64,
 }
 
 /// Runs one check of the repository `key`. Reads only after its notice rendered, and only while
@@ -480,6 +490,12 @@ pub(crate) fn run_check(runtime: &Runtime, key: &str, trigger: Trigger) -> Check
     let store = &runtime.store;
     let (state, settings, generation) = {
         let _guard = runtime.lock();
+        if store
+            .state(key)
+            .is_some_and(|state| state.pending_keep.is_some())
+        {
+            super::actions::settle_pending_locked(runtime, key);
+        }
         let Some(mut state) = store.state(key) else {
             return CheckEnd::Skipped;
         };
@@ -632,6 +648,7 @@ fn read(
             Ok(facts) => indexes.push(FolderIndex {
                 id: folder.id.clone(),
                 sha256: facts.map(|facts| facts.sha256),
+                written: 0,
             }),
             Err(reason) => partial.push(reason),
         }
@@ -677,6 +694,7 @@ fn read(
         load,
         files_read: total,
         waiting,
+        index_writes: state.index_writes,
     })
 }
 
@@ -685,11 +703,15 @@ const HOLD_LOCALE: &str = "en";
 
 /// Merges a check's read into the store under the lock: the ledger's rows and checks, the check's
 /// own state fields and the rebuilt findings. Keeps, choices and dismissals stay as the commands
-/// left them.
+/// left them. Checks switched off meanwhile keep nothing.
 fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> CheckEnd {
     let env = &runtime.env;
     let store = &runtime.store;
     let _guard = runtime.lock();
+    let settings = store.settings();
+    if !settings.enabled {
+        return CheckEnd::Off;
+    }
     if runtime.generation(key) != generation {
         return CheckEnd::Skipped;
     }
@@ -697,7 +719,6 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         return CheckEnd::Skipped;
     };
     let now = env.clock.now_ms();
-    let settings = store.settings();
     let mut ledger = store.ledger(key);
     for row in read.rows {
         ledger.sessions.retain(|old| old.id_hash != row.id_hash);
@@ -760,7 +781,18 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         .filter_map(|folder| folder.changed_at_ms)
         .max();
     state.memory_folders = memory_folders;
-    state.folder_indexes = read.indexes;
+    // A Keep or Undo during the check left an index the check may have read before it.
+    let mut indexes = read.indexes;
+    for index in &mut indexes {
+        if let Some(own) = state
+            .folder_indexes
+            .iter()
+            .find(|own| own.id == index.id && own.written > read.index_writes)
+        {
+            index.clone_from(own);
+        }
+    }
+    state.folder_indexes = indexes;
     state.held = read.held;
     state.managed = read.managed;
     state.cleanup_days = read.cleanup_days;

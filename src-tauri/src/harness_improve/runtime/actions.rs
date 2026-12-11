@@ -4,14 +4,15 @@
 
 use super::super::analysis::verdict::starting_point_for_keep;
 use super::super::contract::{
-    CheckInterval, DismissMode, Dismissed, ImproveSettings, Judgment, KeptRow, Kind, LedgerKeep,
-    Reason, Retention, Status, Verdict, WriteError,
+    CheckInterval, DismissMode, Dismissed, ImproveSettings, Judgment, KeepWrite, KeptRow, Kind,
+    LedgerKeep, Reason, Retention, Status, Verdict, WriteError,
 };
 use super::super::memory::folders::folder_path;
-use super::check::{chosen_folder, prune, run_check, CheckEnd};
+use super::super::memory::writes::Undone;
+use super::check::{chosen_folder, prune, run_check, CheckEnd, FolderIndex};
 use super::env::{hex, random_bytes};
 use super::schedule::Trigger;
-use super::store::{repo_key, RepoState};
+use super::store::{repo_key, PendingKeep, RepoState};
 use super::view::{row_for, shown_proposals};
 use super::{clear_progress, progress, Runtime};
 use std::io;
@@ -84,8 +85,17 @@ pub(crate) fn keep(
     let _guard = runtime.lock();
     let store = &runtime.store;
     let key = repo_key(root);
-    let state = store.state(&key).ok_or(WriteError::WriteFailed)?;
-    if state.managed {
+    settle_pending_locked(runtime, &key);
+    let mut state = store.state(&key).ok_or(WriteError::WriteFailed)?;
+    // Managed settings can arrive after the last check: Keep asks again, and the page follows.
+    let managed = runtime.env.parts.managed(&*runtime.env.fs);
+    if managed != state.managed {
+        state.managed = managed;
+        if store.save_state(&key, &state).is_ok() {
+            (runtime.env.changed)(&key);
+        }
+    }
+    if managed {
         return Err(WriteError::Managed);
     }
     if state.held.contains(&kind) {
@@ -115,16 +125,8 @@ pub(crate) fn keep(
         .folder_indexes
         .iter()
         .find(|index| index.id == folder.id)
-        .and_then(|index| index.sha256.as_deref());
+        .and_then(|index| index.sha256.clone());
     let versions = store.versions(&key).map_err(|_| WriteError::WriteFailed)?;
-    let write = runtime.env.parts.keep(
-        &folder_path(folder),
-        &versions,
-        kind,
-        locale,
-        state.managed,
-        index_sha256,
-    )?;
 
     let now = runtime.env.clock.now_ms();
     let point = starting_point_for_keep(&ledger.sessions, proposal, now);
@@ -134,23 +136,124 @@ pub(crate) fn keep(
         high: None,
         sessions: 0,
     });
-    let kept = LedgerKeep {
+    let planned = LedgerKeep {
         keep_id: hex(&random_bytes::<8>()),
         at_ms: now,
         kind,
         starting_point: point,
-        write,
+        write: KeepWrite {
+            memory_folder: folder_path(folder),
+            note_file: kind.note_file().to_owned(),
+            ..KeepWrite::default()
+        },
         judgment,
         undone_at_ms: None,
     };
+    // Saved before the first byte reaches the memory folder: an app that ends inside the write
+    // leaves this row for the next look or check to complete or reverse.
+    state.pending_keep = Some(PendingKeep {
+        keep: planned.clone(),
+        locale: locale.to_owned(),
+    });
+    store
+        .save_state(&key, &state)
+        .map_err(|_| WriteError::WriteFailed)?;
+    let written = runtime.env.parts.keep(
+        &folder_path(folder),
+        &versions,
+        kind,
+        locale,
+        managed,
+        index_sha256.as_deref(),
+    );
+    state.pending_keep = None;
+    let write = match written {
+        Ok(write) => write,
+        Err(error) => {
+            save_or_log(runtime, &key, &state);
+            return Err(error);
+        }
+    };
+    let kept = LedgerKeep { write, ..planned };
     ledger.keeps.push(kept.clone());
     if store.save_ledger(&key, &ledger).is_err() {
         // A Keep the ledger cannot hold could never be undone from the page: reverse it now.
         let _ = runtime.env.parts.undo(&kept.write, &versions);
+        save_or_log(runtime, &key, &state);
         return Err(WriteError::WriteFailed);
     }
+    if !kept.write.index_sha256.is_empty() {
+        own_index(
+            &mut state,
+            &folder.id,
+            Some(kept.write.index_sha256.clone()),
+        );
+    }
+    save_or_log(runtime, &key, &state);
     (runtime.env.changed)(&key);
     Ok(row_for(store, &key, &kept))
+}
+
+/// Completes or reverses a Keep the app ended inside, as the next look, check or command finds
+/// it: the ledger takes it when the index holds Atlas's line; otherwise its note goes while its
+/// bytes are still Atlas's. Either way no note is left that Undo cannot reach.
+pub(crate) fn settle_pending(runtime: &Runtime, key: &str) {
+    let _guard = runtime.lock();
+    settle_pending_locked(runtime, key);
+}
+
+/// `settle_pending` for a caller that holds the store's lock.
+pub(crate) fn settle_pending_locked(runtime: &Runtime, key: &str) {
+    let store = &runtime.store;
+    let Some(mut state) = store.state(key) else {
+        return;
+    };
+    let Some(pending) = state.pending_keep.clone() else {
+        return;
+    };
+    let mut ledger = store.ledger(key);
+    if !ledger
+        .keeps
+        .iter()
+        .any(|keep| keep.keep_id == pending.keep.keep_id)
+    {
+        let Ok(versions) = store.versions(key) else {
+            return;
+        };
+        let settled = runtime.env.parts.settle(
+            &pending.keep.write.memory_folder,
+            &versions,
+            pending.keep.kind,
+            &pending.locale,
+        );
+        match settled {
+            Ok(Some(write)) => {
+                ledger.keeps.push(LedgerKeep {
+                    write,
+                    ..pending.keep
+                });
+                if store.save_ledger(key, &ledger).is_err() {
+                    return;
+                }
+            }
+            Ok(None) => {}
+            // The folder could not be read now: the row waits for the next look.
+            Err(_) => return,
+        }
+    }
+    state.pending_keep = None;
+    if store.save_state(key, &state).is_ok() {
+        (runtime.env.changed)(key);
+    }
+}
+
+fn save_or_log(runtime: &Runtime, key: &str, state: &RepoState) {
+    if let Err(error) = runtime.store.save_state(key, state) {
+        (runtime.env.log)(&format!(
+            "harness improve: state not saved ({:?})",
+            Reason::from_io(&error)
+        ));
+    }
 }
 
 /// Undo of a Keep. A note the person edited stays; only its index line goes (`noteEdited`).
@@ -158,6 +261,7 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
     let _guard = runtime.lock();
     let store = &runtime.store;
     let key = repo_key(root);
+    settle_pending_locked(runtime, &key);
     let mut ledger = store.ledger(&key);
     let index = ledger
         .keeps
@@ -170,7 +274,21 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
         .get(index)
         .map(|keep| keep.write.clone())
         .ok_or(WriteError::UndoChanged)?;
-    let undone = runtime.env.parts.undo(&write, &versions);
+    let Undone {
+        result: undone,
+        index_left,
+    } = runtime.env.parts.undo(&write, &versions);
+    if let (Some(left), Some(mut state)) = (index_left, store.state(&key)) {
+        let folder_id = state
+            .memory_folders
+            .iter()
+            .find(|folder| folder_path(folder) == write.memory_folder)
+            .map(|folder| folder.id.clone());
+        if let Some(folder_id) = folder_id {
+            own_index(&mut state, &folder_id, left);
+            save_or_log(runtime, &key, &state);
+        }
+    }
     if matches!(undone, Ok(()) | Err(WriteError::NoteEdited)) {
         if let Some(keep) = ledger.keeps.get_mut(index) {
             keep.undone_at_ms = Some(runtime.env.clock.now_ms());
@@ -181,6 +299,25 @@ pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), 
         (runtime.env.changed)(&key);
     }
     undone
+}
+
+/// Records the index Atlas's own write left in `folder_id`, so the next Keep writes over it rather
+/// than refuse it as the person's change. The caller saves `state` under the store's lock.
+fn own_index(state: &mut RepoState, folder_id: &str, sha256: Option<String>) {
+    state.index_writes = state.index_writes.saturating_add(1);
+    let own = FolderIndex {
+        id: folder_id.to_string(),
+        sha256,
+        written: state.index_writes,
+    };
+    match state
+        .folder_indexes
+        .iter_mut()
+        .find(|index| index.id == folder_id)
+    {
+        Some(index) => *index = own,
+        None => state.folder_indexes.push(own),
+    }
 }
 
 /// Dismiss: Not now hides `kind` until its net share grows by half (a second Not now, to at
@@ -292,6 +429,8 @@ pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
     runtime.store.save_settings(&settings)?;
     if !enabled {
         for (key, mut state) in runtime.store.repos() {
+            // A check running now keeps nothing it read.
+            runtime.bump(&key);
             if progress(&key).is_some_and(|running| running.kind == Status::Due) {
                 clear_progress(&key);
             }

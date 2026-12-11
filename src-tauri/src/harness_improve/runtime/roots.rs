@@ -43,21 +43,41 @@ fn gitdir_line(fs: &dyn ConfigFs, dot_git: &Path) -> Option<PathBuf> {
     Some(against(dot_git.parent()?, target))
 }
 
-/// The repository's common Git folder: `<root>/.git` itself, or, when the root is a worktree,
-/// the folder its record's `commondir` names.
-fn common_dir(fs: &dyn ConfigFs, root: &Path) -> Option<PathBuf> {
+/// The repository's common Git folder, canonical, and whether the root is a linked worktree of
+/// it. A `.git` folder is its own. A `.git` file leads to an admin folder: without `commondir`
+/// that folder is the common one, as Git reads it (a submodule's `.git/modules/<name>`); with
+/// `commondir` the root is a linked worktree only when the admin folder sits in that folder's
+/// `worktrees/` and its `gitdir` names the root back, so a planted record widens nothing.
+fn common_dir(fs: &dyn ConfigFs, root: &Path) -> Option<(PathBuf, bool)> {
     let dot_git = root.join(".git");
     match fs.metadata(&dot_git).ok()?.kind {
-        EntryKind::Dir => Some(dot_git),
+        EntryKind::Dir => Some((std::fs::canonicalize(dot_git).ok()?, false)),
         EntryKind::File => {
-            let admin = gitdir_line(fs, &dot_git)?;
-            match record(fs, &admin.join("commondir")) {
-                Some(common) => Some(against(&admin, &common)),
-                None => Some(admin.parent()?.parent()?.to_path_buf()),
-            }
+            let admin = std::fs::canonicalize(gitdir_line(fs, &dot_git)?).ok()?;
+            let Some(common) = record(fs, &admin.join("commondir")) else {
+                // Another checkout's own `.git` folder is not this folder's to share.
+                return (!is_checkout_git(fs, &admin)).then_some((admin, false));
+            };
+            let common = std::fs::canonicalize(against(&admin, &common)).ok()?;
+            let root = std::fs::canonicalize(root).ok()?;
+            let listed = admin.parent() == Some(common.join("worktrees").as_path())
+                && listed_worktree(fs, &admin).is_some_and(|worktree| worktree == root);
+            listed.then_some((common, true))
         }
         EntryKind::Link | EntryKind::Other => None,
     }
+}
+
+/// Whether canonical `common` is the `.git` folder of the folder above it: a real folder there,
+/// not a link or a file, whose own canonical path is `common`.
+fn is_checkout_git(fs: &dyn ConfigFs, common: &Path) -> bool {
+    let Some(parent) = common.parent() else {
+        return false;
+    };
+    let dot_git = parent.join(".git");
+    fs.metadata(&dot_git)
+        .is_ok_and(|meta| meta.kind == EntryKind::Dir)
+        && std::fs::canonicalize(&dot_git).is_ok_and(|real| real == common)
 }
 
 /// The worktree a record names, when it exists and its own `.git` file names that record back,
@@ -77,15 +97,14 @@ pub(crate) fn repo_roots(fs: &dyn ConfigFs, root: &Path) -> Vec<PathBuf> {
     if let Ok(canonical) = std::fs::canonicalize(root) {
         add(&mut roots, canonical);
     }
-    let Some(common) = common_dir(fs, root) else {
+    let Some((common, linked)) = common_dir(fs, root) else {
         return roots;
     };
-    if common.file_name().is_some_and(|name| name == ".git") {
-        if let Some(main) = common
-            .parent()
-            .and_then(|main| std::fs::canonicalize(main).ok())
-        {
-            add(&mut roots, main);
+    // The main checkout joins only from a linked worktree it lists, and only when its `.git` is
+    // a real folder that is this common folder.
+    if linked && is_checkout_git(fs, &common) {
+        if let Some(main) = common.parent() {
+            add(&mut roots, main.to_path_buf());
         }
     }
     let records = common.join("worktrees");
