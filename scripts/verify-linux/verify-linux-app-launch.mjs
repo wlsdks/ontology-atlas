@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { launchProblems } from "../verify-windows/verify-windows-app-launch.mjs";
 import {
   WEBVIEW_VERIFY_ENV,
+  WEBVIEW_VERIFY_PREFIX,
   WEBVIEW_VERIFY_ROUTE_ENV,
   WEBVIEW_VERIFY_VAULT_ENV,
 } from "../lib/verify-macos/webview-env.mjs";
@@ -130,6 +131,9 @@ if (isEntryPoint()) {
     const result = await verifyLinuxAppLaunch({ app: argument(argv, "app"), vault: argument(argv, "vault"), route, timeoutMs });
     if (result.ok) {
       console.log(successLine(route));
+      // The app takes a bounded number of snapshots; the log keeps how close a pass came to the end.
+      const snapshots = result.stdout.split("\n").filter((line) => line.startsWith(WEBVIEW_VERIFY_PREFIX)).length;
+      console.error(`[verify-linux] the map passed by snapshot ${snapshots} of the app's reports`);
     } else {
       console.error(`[verify-linux] ${route} did not render in the installed app:`);
       for (const problem of result.problems) console.error(`  - ${problem}`);
