@@ -8,37 +8,39 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Setup and Improve
+### `/architecture` — Harness: Improve, Context, Guardrails, Checks
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
-(2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`). A tab set picks one of two views on
-`?view=`: **Setup** (`overview`, the arrival) and **Improve** (`improve`, app only, with a
-connected repository).
+(2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`).
+Since 2026-12-11 it is four tabs on `?view=` (`docs/specs/2026-12-11-harness-four-tabs.md`):
+**Improve** (`improve`, app only, with a connected repository), **Context** (`context`),
+**Guardrails** (`guardrails`) and **Checks** (`checks`), one step of the agent's loop each: what it
+reads, what stops it before it acts, what checks its work afterwards.
 
 **The Architecture view was removed on 2026-12-11** (owner,
 `docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`).
-`?view=architecture` lands on Setup like the other retired views, and `?role=` and `?stage=` are
-no longer read. Architecture profiles (`architecture-profile/v1`, a non-kind Markdown document that
+Architecture profiles (`architecture-profile/v1`, a non-kind Markdown document that
 never becomes a map node) and `inspect_architecture` remain for agents through MCP.
-**Setup replaced At a glance and Guides on
+**The loop replaced At a glance and Guides on
 2026-11-15** (owner, `docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`): a harness is what an agent
 reads, what stops it before it acts and what checks its work afterwards, and nobody files it by
-product domain. `?view=structure`, `?view=coverage`, `?view=sensors` and `?view=guides` are
-rewritten in place to `?view=overview`, as is `?view=architecture`, so an old link and the tab a person presses agree.
+product domain. Every retired view (`overview`, `architecture`, `structure`, `coverage`,
+`sensors`, `guides`) and an address with `?role=` or `?stage=` lands on Context, so an old link
+and the tab a person presses agree.
 
-**The arrival is Setup.** Almost the whole harness lives in dot directories, which only the
-installed app's read-only harness commands can read, so the app arrives on Setup. An address that
-names a view always wins.
+**The arrival is Improve** when it is drawn, unless its last check read nothing; then Context.
+Almost the whole harness lives in dot directories, which only the installed app's read-only harness
+commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
 
-Without a reading, Setup is one centred stage (`HarnessUnreadStage` over the shared `PreviewStage`,
+Without a reading, the page is one centred stage (`HarnessUnreadStage` over the shared `PreviewStage`,
 `specimen="harness"`): a plate labelled Sample lists a sample folder's harness files as a directory
-walk returns them, then sorts them into the three sections (Context, Guardrails, Verification), then
+walk returns them, then sorts them into the three sections (Context, Guardrails, Checks), then
 the reason in one sentence and the one way forward. A folder with no connected
-repository still arrives on Setup, and the stage connects it in place (`HarnessConnectSource`): it
+repository gets the stage, which connects it in place (`HarnessConnectSource`): it
 names the Git repository that holds the opened folder and connects it in one press, with "Choose
 another folder" beside it; with no such repository the one button opens the folder picker. The
-binding is written to `.ontology-atlas/project-sources.json` and Setup fills in without leaving the
-tab. A failed measurement or write says so on the stage and keeps both buttons. Only a folder that
+binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
+the page. A failed measurement or write says so on the stage and keeps both buttons. Only a folder that
 records no project, or a binding this stage cannot make, links to Projects. A recorded code
 folder the app may not read yet (`source-root-not-granted`, as after copying or moving the
 ontology folder) gets the same stage (`HarnessGrantSource`, `data-harness-unread="not-granted"`):
@@ -47,73 +49,53 @@ grants the read, then reads again;
 a pick of another folder names the one this ontology folder reads, with Projects beside it. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
-**Setup** (`harness.views.overview`) draws the harness as the loop an agent walks (2026-12-09):
-read, stopped before it acts, checked afterwards. It opens with one sentence, `harness.loop.lede`,
-the path the files were read from in quiet mono beside it, and a filter of the agent tools the scan
-found (All · Claude Code · Codex · …), hidden when one tool or none is found. Below about 72rem of
-content the tools past the first two fold under one menu (`harness.loop.filterMore`), the page's one
-transient surface. The filter narrows every list to the files that tool reads; scripts, Git hooks
-and CI workflows stay under every filter because they run whichever agent worked, while an ignore
-file no listed tool reads (`.codeiumignore`, `.aiexclude`, `.aiignore`) shows only under All. Every
-count follows the filter; a category the filter empties keeps its place, dashed and not selectable,
-with 0, so the strip never reflows, and a selection the filter hides moves to the arrival choice
-below.
+**The header** holds the tab bar, the tool chip and, on the three section tabs, Where settings
+live and Read files again. Each section tab shows its item count under the chip and a warning dot
+when it holds a problem. The chip (All · Claude Code · Codex · …, hidden when one tool or none is
+found) narrows every section to the files that tool reads; scripts, Git hooks and CI workflows stay
+under every filter because they run whichever agent worked, and their groups say so
+(`harness.checks.everyTool`). A tool with nothing on a tab says so and offers every tool.
 
-**The loop strip** (`HarnessLoopStrip`, `data-testid="harness-loop"`) is three stage panels joined
-by two order arrows, sized by how many categories each holds; the arrows alone carry the order. A
-stage has its name and caption (`harness.sections.*`, wrapped, never cut), its total as the stage's
-numeral, and its categories as cells in
-`SECTION_GROUPS` order: Context's eight in two rows of four, Guardrails' two stacked, Verification's
-four in two columns. A kind of file the repository has none of under any filter is not drawn as
-a cell: the stage names those once, in one quiet line in its cells' free slots ("None: MCP config · Hooks",
-2026-12-09, a row of zero cells read as clutter), so a missing kind still reads as a fact; a
-category only the filter empties stays a dashed cell in its place. A cell carries one 8px mark per item
-(`lib/file-marks.ts`): filled for a file with content, a hollow ring for an empty file, a half-filled
-dot for a skill or subagent whose Claude and Codex copies differ (`e47518a9`: information, not a
-problem), and an amber diamond ring for a problem; past twelve marks it writes `+n`, problems first
-so the cap never hides one. Permission rules draw their allow, ask and deny counts as one bar of
-three parts with a legend. Directly under the Context heading, as the stage's figure, one meter per
-tool shows what it reads at session start on Codex's 32 KiB scale, the cap tick ending Codex's
-track; a tool the filter leaves out keeps its row, dimmed.
+**The page body is the only scroller** (`harness-scroll`); nothing in it scrolls on its own and
+code wraps. From a 1040px window each tab is two columns (`HARNESS_COLUMNS`): the work on the left,
+a 360px column on the right. The right column is sticky: at the top while it fits the window, and
+when it is taller it scrolls with the page until its bottom is in view and then stays
+(`useStickyAside`), with the detail's title held at the top of the window, so a row selected far
+down still shows its detail. Nothing animates. Under 1040px the right column follows the left.
+
+**A section tab** (`HarnessSectionView`) is its title with an (i) listing its groups
+(`harness.loop.groupLine.*`), its lead, its problems, a summary (Context: what each tool reads at
+session start, on Codex's 32 KiB scale; Guardrails: each tool's permission rules as one bar of
+deny, ask and allow), and one table grouped by kind (`{group} · {count}`). A row is a mark
+(`lib/file-marks.ts`: filled for a file with content, a hollow ring for an empty file, a
+half-filled dot for a skill or subagent whose Claude and Codex copies differ, an amber diamond for
+a problem), the name (long names lose their folder first and keep their end), its neutral
+statuses, one 14px mark per tool that reads it (`harness.table.readBy`; each mark carries the
+tool's name, and where the host shows no logos two letters stand in), and the size or the warning.
+Context lists each group's largest file first and selects the largest on arrival without moving
+the page. Checks folds a scripts group longer than eight to its first eight, with
+`harness.checks.showAll` opening it in place. The right column is the selected row's evidence;
+arrow keys, Home and End move the selection, and the right column follows.
 
 **Problems are decided only by the model** (`buildHarnessSetup`). Two kinds count: a hook script a
 config names and the disk does not have (`harness.problemHookMissing`), one per config file and
 script however many events name it; and the root plus largest nested `AGENTS.md` Codex reads over
-its default 32 KiB `project_doc_max_bytes` (`harness.problemCodexCap`). A stage holding one settles
-its border to amber once on arrival and carries a badge, `◇ n`, that selects its first problem
-(`harness.loop.showProblem`). With none, nothing is drawn: no "all good" banner.
-
-**Below the strip, the selected category and the selected item, nothing folded and nothing over the
-page.** The list pane (`harness-items`) is headed by the category, its count and one line of what it
-does (`harness.loop.groupLine.*`), and lists its items: a mark, the name (long names lose their
-beginning and keep their end), the warning or the size, and under it the event, the tools that read
-it as 14px plates and the other statuses. It ends at its content and scrolls inside itself. The detail pane
-(`harness-detail-pane`) beside it is the selected item's evidence. On arrival the first category
-holding a problem is selected, otherwise the first non-empty one; in the list the first problem
-item, otherwise the first. The strip's cells are one keyboard pane and the list another: arrow keys,
-Home and End move the selection, and Tab moves between panes. A skill counts once per directory, and
-its files are listed under it, each selectable on its own. List and detail swap with both frames
-for one exit window, the leaving one inert and stripped of its ids; entering rows stagger; under
-reduced motion every change is an immediate swap.
-
-**The composition follows the Setup slot's width** (`lib/loop-layout.ts`, in rem so zoomed text
-drops a step). Under 45rem the stages stack with downward arrows and the list and detail follow in
-one scrolling column. From 45rem (the 1040px window) the strip stands above a 300px list and the
-detail, both inline, and the document does not scroll; stage captions and numbers give way to the
-names. From 72rem the list is 300 to 400px wide. From 115rem (a 2000px window) the Setup tab drops
-the 1600px column cap, every item stands under its own stage (Context's categories in two columns),
-no list pane is drawn, and the detail is a 740px column right of the loop that ends at its content.
+its default 32 KiB `project_doc_max_bytes` (`harness.problemCodexCap`). A tab holding one lists it
+in its problems block (`harness.problems.title`) with `harness.problems.show`, which selects its
+row, and carries the warning dot. With none, nothing is drawn: no "all good" banner. Hooks in this
+computer's own settings (User, Managed, System) are normal, not a problem: Guardrails names them in
+one quiet line under its lead (`harness.guardrails.outside`) whose Show selects the first.
 
 | Section | Groups |
 |---|---|
 | Context — files the agent reads | Instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, nested `AGENTS.md`, `copilot-instructions.md`); Rules, each tagged Always or By path from its `paths:`, list or inline; Skills; Subagents; MCP config; Config files (`.codex/*`, a settings file with no permission rules); Ignore files; Hooks on `SessionStart` or `UserPromptSubmit` |
 | Guardrails — what stops an action before it runs | Permission rules (each settings file with its deny, ask and allow counts, only the lists that hold a rule); Blocking hooks on `PreToolUse`, `PermissionRequest` or `PreCompact` |
-| Verification — what checks the work afterwards | Hooks on `PostToolUse`, `Stop` or `SubagentStop`; Scripts (`package.json` lint, typecheck and test scripts); Git hooks (`.githooks/` files with a name Git runs, not their helper modules); CI workflows (`.github/workflows/`) |
+| Checks — what checks the work afterwards | Hooks on `PostToolUse`, `Stop` or `SubagentStop`; Scripts (`package.json` lint, typecheck and test scripts); Git hooks (`.githooks/` files with a name Git runs, not their helper modules); CI workflows (`.github/workflows/`) |
 
 One table in `entities/agent-files` (`hookEventStep`) sorts hook events, for this screen and for the
-coverage the Analysis brief counts. An event it does not name is listed under Verification as Other
+coverage the Analysis brief counts. An event it does not name is listed under Checks as Other
 events, and a hook script on disk no config names as Unwired hooks with `harness.hookUnwired`; neither
-counts toward Verification's total.
+counts toward Checks' total.
 
 A hook row shows its event as the config writes it (`PreToolUse`), the tools that read its config,
 and its status: `harness.hookWired` means only that the script exists on disk, never that it runs;
@@ -134,9 +116,9 @@ scope, the reach in words and the path. The repository's files come first, then 
 Managed and System. A row names the script the command runs, with its event and matcher; Codex rows
 carry `harness.scopes.tag.needsReview`, and a hook two files define carries
 `harness.scopes.tag.twoFilesClaude` or `harness.scopes.tag.twoFilesCodex`. A file that is not valid
-JSON or cannot be opened keeps its heading with the reason. Under the lede, one line counts the
-hooks set outside the repository (`harness.scopes.finding.outside`) with a chip that selects the
-first. The detail for such a hook says where it lives, who it reaches (with the same grid as the popup),
+JSON or cannot be opened keeps its heading with the reason. Under the lead, one quiet line counts
+the hooks in this computer's own settings (`harness.guardrails.outside`) with Show, which selects
+the first. The detail for such a hook says where it lives, who it reaches (with the same grid as the popup),
 whether Git commits its file, its event, its command, and that every file's hooks run together.
 Until the first read answers, the repository's rows stay and the list ends in `harness.scopes.reading`.
 
@@ -178,7 +160,7 @@ calling line (or the file and the size Codex reads) into the map conversation's 
 the map: a `draft` chat intent (`queueAgentChatIntent(…, 'draft')`) only fills the box, and nothing
 leaves until the person presses send. The row also copies the path a fix starts from
 (`harness.loop.copyConfigPath` for a hook, `harness.loop.copyPath` otherwise) and names the tools
-that read a hook. Setup writes nothing: the harness source stays read-only. In the list an
+that read a hook. Harness writes nothing: the harness source stays read-only. In the list an
 `AGENTS.md` over Codex's cap carries `harness.capOver` as its warning, and a cell says in words what
 its marks show (problems, copies that differ, empty files).
 
@@ -235,10 +217,9 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   against a usual range, or Not enough history to judge; until then it reads Watching with how
   many of 15 sessions followed. Nothing else is summed: no score, points or streak.
 - **Around the view.** The rail's Harness item shows the number of proposals waiting, a number
-  only, and opens Improve while it is above zero, Setup otherwise. Setup shows one line,
-  `harnessImprove.setupLine.text` ("2 kept · 1 watching · checked 2 hours ago") with Open Improve,
-  once something is kept. Settings › Privacy · data › Stored on this computer holds Harness
-  history: its size across repositories and Delete, the background switch, how long numbers stay
+  only, and opens Improve while it is above zero, Context otherwise. The Improve tab carries the
+  same count. Settings › Privacy · data › Stored on this computer holds Harness
+  history: its size across repositories (kB under a megabyte) and Delete, the background switch, how long numbers stay
   (30 days, 120 days by default, 1 year, or Off, which keeps no number once Claude Code deletes
   its session file), and Claude Code's own `cleanupPeriodDays`, read only. Delete empties the
   history; proposals still come from the session files Claude Code keeps.
