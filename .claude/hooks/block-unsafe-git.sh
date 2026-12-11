@@ -1,24 +1,7 @@
 #!/usr/bin/env bash
-# PreToolUse hook — Blocks irreversible git commands.
-#
-# **Why a hook instead of prose.** `.claude/rules/git.md` already prohibited these three.
-# However, rule files are *context*, not enforcement — Claude Code official
-# documentation: *"Claude treats them as context, not enforced configuration. To block an
-# action regardless of what Claude decides, use a PreToolUse hook instead."*
-# The commonality among these three commands is that they are **irreversible**, so "generally don't do it" is
-# insufficient. (2026-07-31 Hanes audit prescription)
-#
-# What is blocked:
-# - `--no-verify` / `-n` (commit·push) — Hook bypass. If it can be bypassed, it's not a gate.
-# - `git push --force` / `-f` / `--force-with-lease`
-# - Direct push to `main`/`master`
-# - `git reset --hard`
-#
-# What is passed: Everything else. Exits 0 with no output.
-#
-# **If the user explicitly instructed**, the user runs it themselves in the terminal
-# (via `! <command>` for this session) or temporarily disables this hook
-# (`mv block-unsafe-git.sh block-unsafe-git.sh.off`).
+# PreToolUse, both hosts: refuses `--no-verify`/`-n`, any force push, a push to main or master, and
+# `git reset --hard`, because none can be undone and a rule file alone does not stop them.
+# Heredoc bodies are data. Codex entry: `.codex/hooks/block-unsafe-git.sh`.
 
 set -euo pipefail
 
@@ -48,8 +31,7 @@ except Exception:
 
 [[ -z "$COMMAND" ]] && exit 0
 
-# Removes heredoc body — to avoid misinterpreting **quotes** like `--no-verify` inside commit messages as commands.
-# The npm publish guard handles this for the same reason (R11 #28).
+# A heredoc body is data: a commit message may quote `--no-verify`.
 COMMAND_FOR_MATCH=$(COMMAND="$COMMAND" python3 - <<'PY'
 import os
 import re
@@ -83,8 +65,7 @@ if echo "$COMMAND_FOR_MATCH" | grep -Eq -- '--no-verify'; then
 elif echo "$COMMAND_FOR_MATCH" | grep -Eq "${START}${GIT}[[:space:]]+(commit|push)([[:space:]]+[^;|&]*)?[[:space:]]-n([[:space:]]|$)"; then
   REASON="\`git commit -n\` / \`git push -n\` is shorthand for \`--no-verify\`."
 
-# ② Force push — including lease. While lease is safer, it still has the nature of deleting others' commits,
-#    and this repo allows both only after explicit user instruction.
+# ② Force push, lease included: both can delete others' commits.
 elif echo "$COMMAND_FOR_MATCH" | grep -Eq "${START}${GIT}[[:space:]]+push([[:space:]]+[^;|&]*)?[[:space:]](--force|--force-with-lease|-f)([[:space:]]|=|$)"; then
   REASON="A force push deletes other people's commits. Run it only when the user explicitly asked, and never on main."
 
@@ -103,7 +84,7 @@ if [[ -n "$REASON" ]]; then
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "git safety guard: ${REASON}\n\nBasis: .claude/rules/git.md, section \"Do not\".\n\nIf the user explicitly asked for this, have them run it themselves in the terminal (\`! <command>\`), or disable .claude/hooks/block-unsafe-git.sh for that one run."
+    "permissionDecisionReason": "git safety guard: ${REASON}\n\nBasis: .claude/rules/git.md, section \"Do not\".\n\nIf the user explicitly asked for this, have them run it themselves in the terminal, or disable ${ATLAS_HOOK_ENTRY:-.claude/hooks/block-unsafe-git.sh} for that one run."
   }
 }
 JSON

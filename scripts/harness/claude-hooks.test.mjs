@@ -78,6 +78,21 @@ describe('agent hooks', () => {
     }
   });
 
+  it('keeps one implementation per shared hook: each Codex entry only runs the Claude script', async () => {
+    const { readdir } = await import('node:fs/promises');
+    const codexOnly = new Set(['block-secret-read.sh']);
+    const entries = (await readdir('.codex/hooks')).filter((name) => name.endsWith('.sh') && !codexOnly.has(name));
+    assert.ok(entries.length >= 5, 'no Codex entries found; this sweep would pass vacuously');
+    for (const name of entries) {
+      const code = (await readFile(`.codex/hooks/${name}`, 'utf8'))
+        .split('\n')
+        .filter((line) => line.trim() && !line.startsWith('#'));
+      assert.ok(code.length <= 3, `.codex/hooks/${name} carries its own logic; put it in .claude/hooks/${name}`);
+      assert.ok(code.some((line) => line.includes(`.claude/hooks/${name}`)), `.codex/hooks/${name} does not run .claude/hooks/${name}`);
+      await access(`.claude/hooks/${name}`, constants.R_OK);
+    }
+  });
+
   it('blocks publish commands at shell command boundaries', () => {
     for (const config of HOOK_CONFIGS) {
       for (const command of [
