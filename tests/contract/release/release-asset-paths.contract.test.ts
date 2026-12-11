@@ -232,6 +232,17 @@ describe("release asset path contract", () => {
     expect(matched.sort(), "Every release asset must be uploaded exactly once").toEqual(
       [...expected].sort(),
     );
+
+    // Provenance covers every file a person runs or a host installs: all assets but checksums,
+    // the updater signature, debug symbols and the updater manifest. A new installer kind joins
+    // `expected` above, so leaving it out of the attestation hand-off fails here.
+    const subjects = yamlValues(step(stageJob, "Hand the installers and bundle to provenance attestation"), "path");
+    for (const glob of subjects) expect(globs, `${glob} is attested but never uploaded`).toContain(glob);
+    const attested = subjects.flatMap((glob) => globSync(glob, { cwd }).map((hit) => hit.split("\\").join("/")));
+    const runnable = [...expected].filter(
+      (file) => !/(\.sha256|\.sig|\.dSYM\.zip)$/.test(file) && !file.endsWith("/latest.json"),
+    );
+    expect(attested.sort(), "Every installer and bundle must be attested exactly once").toEqual(runnable.sort());
   });
 
   it("the sole macOS artifact downloads into its explicit architecture folder", () => {
