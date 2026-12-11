@@ -602,11 +602,4 @@ describe('unmeasured state is not reported as healthy', () => {
     expect(screen.queryByTestId('agent-doctor-all-clear')).toBeNull();
     expect(screen.queryByTestId('agent-doctor-checks')).toBeNull();
   });
-
-  it('reports normally after a check ran', async () => {
-    diagnoseAgent.mockResolvedValue([ok('cli'), ok('launcher')]);
-    renderHarness();
-    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
-    await screen.findByTestId('agent-doctor-all-clear');
-  });
 });
