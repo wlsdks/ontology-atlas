@@ -765,7 +765,7 @@ function linuxBuildProblems(release: string): string[] {
   check(JSON.stringify(usesOf(block)) === JSON.stringify(["actions/checkout", "actions/setup-node", "dtolnay/rust-toolchain", "actions/download-artifact", "actions/upload-artifact"]), `build-linux uses ${usesOf(block).join(", ")}`);
   check(stepNamed(block, "Build the Linux packages").includes("        run: pnpm tauri build --bundles appimage,deb,rpm\n"), "the Linux build command changed");
   check(!/createUpdaterArtifacts|--config/.test(stepNamed(block, "Build the Linux packages")), "the Linux build overrides the config");
-  check(inOrder(block, ["Embed the static MCP program as the sidecar", "Seed the AppImage tools pinned by SHA-256", "Build the Linux packages", "Stage the Linux packages under their public names", "Refuse a program that needs a glibc newer than 2.35", "Upload the unsigned Linux packages"]), "build-linux steps are out of order or missing");
+  check(inOrder(block, ["Embed the static MCP program as the sidecar", "Seed the AppImage tools pinned by SHA-256", "Build the Linux packages", "Repack the AppImage to use the host's libwayland", "Stage the Linux packages under their public names", "Refuse a program that needs a glibc newer than 2.35", "Upload the unsigned Linux packages"]), "build-linux steps are out of order or missing");
 
   const sidecar = stepNamed(block, "Embed the static MCP program as the sidecar");
   check(block.includes("name: ontology-atlas-mcp-program-linux-x64\n"), "build-linux does not read the static MCP program artifact");
@@ -784,6 +784,12 @@ function linuxBuildProblems(release: string): string[] {
     check(pin !== undefined && SHA256.test(pin), `${file} is not seeded with a SHA-256 pin`);
   }
   check(!/\/(?:master|main|continuous)\//.test(seed), "a tool comes from a moving address");
+
+  const repack = commentless(stepNamed(block, "Repack the AppImage to use the host's libwayland"));
+  check(repack.includes("host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)") && repack.includes('rm "${appdirs[0]}/usr/lib/$library"'), "the repack does not remove the bundled libwayland client libraries");
+  check(repack.includes('"${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage.AppImage" --appdir'), "the repack does not use the pinned AppImage plugin");
+  check(repack.includes('LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64"'), "the repack does not use the pinned runtime");
+  check(repack.includes('[[ ! -e "$listing/squashfs-root/usr/lib/$library" ]]'), "the repacked AppImage is not checked for libwayland");
 
   const floor = stepNamed(block, "Refuse a program that needs a glibc newer than 2.35");
   check(floor.includes("node scripts/verify-linux/check-glibc-floor.mjs --max=2.35 "), "the glibc floor is not 2.35");
@@ -938,6 +944,10 @@ describe("Linux release jobs", () => {
     ["the glibc floor rises", linuxBuildProblems, (s) => plant(s, "check-glibc-floor.mjs --max=2.35", "check-glibc-floor.mjs --max=2.39")],
     ["the AppImage is not unpacked for the glibc check", linuxBuildProblems, (s) => plant(s, /--appimage-extract >\/dev\/null\)\n {10}node scripts\/verify-linux/, ">/dev/null)\n          node scripts/verify-linux")],
     ["the sidecar is built in place of the static program", linuxBuildProblems, (s) => plant(s, "install -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu", "pnpm mcp:build-binary")],
+    ["the AppImage keeps its bundled libwayland", linuxBuildProblems, (s) => plant(s, 'rm "${appdirs[0]}/usr/lib/$library" ||', 'true ||')],
+    ["the repack drops the pinned runtime", linuxBuildProblems, (s) => plant(s, 'LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \\\n', "\\\n")],
+    ["the repack step is removed", linuxBuildProblems, (s) => plant(s, /      # linuxdeploy copies the build system's libwayland[\s\S]*?(      - name: Stage the Linux packages)/, "$1")],
+    ["the AppImage Fedora cell is dropped", linuxSmokeProblems, (s) => plant(s, /          - format: AppImage\n            system: Fedora 45\n.*\n/, "")],
     ["the Fedora rpm cell is dropped", linuxSmokeProblems, (s) => plant(s, /          - format: rpm\n.*\n.*\n/, "")],
     ["a smoke image is not pinned", linuxSmokeProblems, (s) => plant(s, /(- format: AppImage\n\s+system: Debian 12\n\s+image: debian:12)@sha256:[0-9a-f]{64}/, "$1")],
     ["the smoke sleeps", linuxSmokeProblems, (s) => plant(s, '          report="$(node scripts/verify-linux', '          sleep 30\n          report="$(node scripts/verify-linux')],

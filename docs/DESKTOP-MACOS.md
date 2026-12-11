@@ -495,7 +495,11 @@ split like the macOS build and signature (records (63), (64) and (65) in
   program the `.mcpb` carries, seeds Tauri's AppImage tool cache with
   linuxdeploy, AppRun, the gtk, gstreamer and appimage plugins and the AppImage
   runtime, each pinned by SHA-256 (the bundler would fetch them from moving
-  addresses), runs `pnpm tauri build --bundles appimage,deb,rpm`, renames the
+  addresses), runs `pnpm tauri build --bundles appimage,deb,rpm`, then packs
+  the AppImage again with the same pinned plugin and runtime without
+  libwayland's client, cursor and egl libraries: bundled, they stop a host with
+  a newer Mesa from creating an EGL display (Fedora 45 aborts with
+  `EGL_BAD_PARAMETER`), and every desktop's GTK brings them. It renames the
   files (`scripts/release/stage-linux-release-assets.mjs`), and refuses any ELF
   file in the three packages that needs a symbol newer than `GLIBC_2.35`
   (`scripts/verify-linux/check-glibc-floor.mjs`). Its job outputs carry each

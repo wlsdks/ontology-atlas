@@ -873,6 +873,37 @@ jobs:
           XDG_CACHE_HOME: /opt/appimage-tools
           LDAI_RUNTIME_FILE: /opt/appimage-tools/runtime-x86_64
 
+      # linuxdeploy copies the build system's libwayland client libraries into the AppImage, and with a
+      # newer Mesa on the host the WebView cannot create an EGL display and aborts (Fedora 45:
+      # EGL_BAD_PARAMETER). GTK on every desktop brings them, so the AppImage uses the host's: this
+      # removes them from the AppDir the bundler left and packs it again with the pins above.
+      # libwayland-server stays bundled: WebKit links it, and a desktop need not have it.
+      - name: Repack the AppImage to use the host's libwayland
+        env:
+          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+          bundle=src-tauri/target/release/bundle/appimage
+          appdirs=("$bundle"/*.AppDir)
+          images=("$bundle"/*.AppImage)
+          [[ ${#appdirs[@]} == 1 && -d "${appdirs[0]}" && ${#images[@]} == 1 && -f "${images[0]}" ]] || { echo "expected one AppDir and one AppImage in $bundle" >&2; exit 1; }
+          host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)
+          for library in "${host_libraries[@]}"; do
+            rm "${appdirs[0]}/usr/lib/$library" || { echo "the AppDir carries no $library; revisit this step" >&2; exit 1; }
+          done
+          image="$(realpath "${images[0]}")"
+          rm "$image"
+          OUTPUT="$image" ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \
+            SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$RELEASE_SHA")" \
+            "${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage.AppImage" --appdir "${appdirs[0]}"
+          listing="$RUNNER_TEMP/appimage-repacked"
+          mkdir -p "$listing"
+          (cd "$listing" && "$image" --appimage-extract >/dev/null)
+          [[ -x "$listing/squashfs-root/usr/bin/ontology-atlas" ]] || { echo "the repacked AppImage lost the app" >&2; exit 1; }
+          for library in "${host_libraries[@]}"; do
+            [[ ! -e "$listing/squashfs-root/usr/lib/$library" ]] || { echo "the repacked AppImage still carries $library" >&2; exit 1; }
+          done
+
       - name: Stage the Linux packages under their public names
         id: stage
         run: |
@@ -948,17 +979,17 @@ jobs:
       FORMAT: ${{ matrix.format }}
     steps:
       # What a desktop already has and a container lacks: a display server, a session bus, Mesa,
-      # fonts, and the text-shaping libraries the AppImage leaves to the host (linuxdeploy's
-      # exclude list). The .deb and .rpm bring their own dependencies through the package manager.
+      # fonts, and the libraries the AppImage leaves to the host: text shaping (linuxdeploy's exclude
+      # list) and libwayland's client side (build-linux). The .deb and .rpm bring their own dependencies.
       - name: Install the display and session packages
         run: |
           if command -v apt-get >/dev/null; then
             apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
             apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y \
-              ca-certificates tar gzip xz-utils xvfb dbus libgl1 libegl1 libgles2 libgbm1 fontconfig fonts-dejavu-core libfribidi0 libharfbuzz0b
+              ca-certificates tar gzip xz-utils xvfb dbus libgl1 libegl1 libgles2 libgbm1 libwayland-client0 libwayland-cursor0 libwayland-egl1 fontconfig fonts-dejavu-core libfribidi0 libharfbuzz0b
           else
             dnf install -y --setopt=install_weak_deps=False \
-              tar gzip xz findutils xorg-x11-server-Xvfb dbus-daemon mesa-libGL mesa-libEGL libglvnd-gles mesa-libgbm mesa-dri-drivers fontconfig dejavu-sans-fonts fribidi harfbuzz
+              tar gzip xz findutils xorg-x11-server-Xvfb dbus-daemon mesa-libGL mesa-libEGL libglvnd-gles mesa-libgbm libwayland-client libwayland-cursor libwayland-egl mesa-dri-drivers fontconfig dejavu-sans-fonts fribidi harfbuzz
           fi
 
       - name: Checkout
