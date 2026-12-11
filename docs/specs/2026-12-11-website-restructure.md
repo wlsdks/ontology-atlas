@@ -361,3 +361,19 @@ Reversing to C changes only the bar; to B, it drops the `/overview` route.
   - The release line prints the GitHub release's `publishedAt` day in UTC. The
     bar's star count reuses `repo-facts.generated.ts`. A platform card shows
     no status chip when the release has no file for it.
+- 2026-12-11: the owner asked that the site read less machine-generated. This
+  overrides the motion and decoration above:
+  - No travelling light and no glow. The visitor's card is marked by a plain
+    1px `--color-border-strong` outline and the "This computer" label; no
+    `--site-ring-*` tokens are added. Criterion 7 drops its ring clause.
+  - No ambient gradient behind the hero or the page; flat surface colours only.
+  - Show the real product, not abstractions: the Overview hero uses a real
+    capture of the app's map on Atlas's own vault, with crisp text, and no
+    decorative icon grid.
+  - Copy states specific facts (file names, sizes, versions, what Atlas reads
+    and writes) and avoids generic claims ("powerful", "seamless", "supercharge").
+  - Hierarchy comes from type, spacing and alignment. Not every block is a
+    card: the release line, the verify table and the other-ways line sit on the
+    page surface.
+  - Motion is limited to what carries state: the tab underline, the OS
+    control's indicator and Copy → Copied.
