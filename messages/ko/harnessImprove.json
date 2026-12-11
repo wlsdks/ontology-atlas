@@ -2,7 +2,10 @@
   "stage": {
     "title": "에이전트가 읽는 파일 개선",
     "folder": "{path}의 메모 {count}개",
-    "indexSize": "목차: {lines} / {lineLimit}줄 · {bytes} / {byteLimit}"
+    "indexSize": "목차: {lines} / {lineLimit}줄 · {bytes} / {byteLimit}",
+    "proposals": "검토할 제안 {count}개",
+    "nothing": "검토할 것이 없어요",
+    "lead": "하나씩 열어 바뀌는 것을 보고 적용하거나 넘기세요. 적용하기 전에는 아무것도 바뀌지 않아요."
   },
   "folders": {
     "title": "Claude Code가 이 저장소의 메모리를 {count}개 폴더에 두고 있어요. 점검할 폴더를 골라 주세요.",
@@ -42,12 +45,20 @@
   },
   "status": {
     "never": "아직 점검하지 않았어요. Mac이 바쁘지 않을 때 첫 점검을 시작해요.",
-    "checked": "{time}에 점검함",
+    "checked": "{time} 점검",
     "checking": "점검 중 · 파일 {total}개 중 {done}개",
     "paused": "Mac이 바빠서 잠시 멈춤 · 파일 {total}개 중 {done}개",
     "due": "점검할 때가 됐지만 Mac이 덜 바빠질 때까지 기다리고 있어요.",
     "off": "백그라운드 점검이 꺼져 있어요.",
-    "nothing": "살펴볼 것이 없어요. {time}에 점검했어요."
+    "checkedJustNow": "방금 점검",
+    "read": "세션 {count}개를 읽었어요",
+    "next": "다음 점검은 약 {hours}시간 뒤에 시작될 수 있어요."
+  },
+  "before": {
+    "title": "아직 점검하지 않았어요",
+    "body": "Mac이 한가해지면 첫 점검이 저절로 시작되고, 그 점검이 내 출발점이 돼요.",
+    "looksFor": "점검이 찾는 것",
+    "looksForNote": "한 주에 세션 2개 이상에서 보이고 그 주의 2% 이상을 차지하면 제안이 돼요."
   },
   "budget": {
     "title": "세션을 시작할 때마다 읽는 양",
@@ -68,23 +79,28 @@
     "longSession": {
       "title": "새 작업은 새 세션에서",
       "problem": "세션 {total}개 중 {count}개가 맥락 150K 토큰이나 내 메시지 15개를 넘었어요. 가장 큰 세션은 메시지 {messages}개에 걸쳐 {context}까지 커졌어요. 답할 때마다 맥락 전체를 다시 읽기 때문에 긴 세션에서 새 작업을 할수록 비용이 커져요.",
-      "limit": "메모는 에이전트가 새 세션을 권하게 할 수 있을 뿐이에요. 새 세션을 여는 건 내 몫이에요."
+      "limit": "메모는 에이전트가 새 세션을 권하게 할 수 있을 뿐이에요. 새 세션을 여는 건 내 몫이에요.",
+      "trigger": "맥락이 15만 토큰을 넘거나 내 메시지가 15개를 넘은 세션"
     },
     "bigOutput": {
       "title": "필요한 부분만 읽기",
-      "problem": "세션 {sessions}개에서 15,000자가 넘는 도구 결과 {count}개를 통째로 읽었어요. 가장 큰 것은 {tool}의 {size}였어요. 이 결과는 이후 모든 답에서 맥락에 남아요."
+      "problem": "세션 {sessions}개에서 15,000자가 넘는 도구 결과 {count}개를 통째로 읽었어요. 가장 큰 것은 {tool}의 {size}였어요. 이 결과는 이후 모든 답에서 맥락에 남아요.",
+      "trigger": "15,000자를 넘는 도구 결과를 통째로 읽은 경우"
     },
     "repeatCommand": {
       "title": "명령 결과 다시 쓰기",
-      "problem": "세션 {sessions}개에서 같은 명령을 세 번 이상 실행했고, 두 번째 이후 실행에 {minutes}가 걸렸어요. Atlas는 명령을 보관하지 않고 비교만 해서, 어떤 명령인지는 세션을 열어 확인해 주세요."
+      "problem": "세션 {sessions}개에서 같은 명령을 세 번 이상 실행했고, 두 번째 이후 실행에 {minutes}가 걸렸어요. Atlas는 명령을 보관하지 않고 비교만 해서, 어떤 명령인지는 세션을 열어 확인해 주세요.",
+      "trigger": "한 세션에서 같은 명령을 세 번 이상 실행한 경우"
     },
     "wideSubagent": {
       "title": "하위 에이전트에게 좁게 맡기기",
-      "problem": "하위 에이전트 {count}개가 도구를 80번 넘게 호출했어요. 가장 많은 것은 {calls}번 호출하고 맥락이 {context}까지 커졌어요."
+      "problem": "하위 에이전트 {count}개가 도구를 80번 넘게 호출했어요. 가장 많은 것은 {calls}번 호출하고 맥락이 {context}까지 커졌어요.",
+      "trigger": "도구를 80번 넘게 호출한 하위 에이전트"
     },
     "longCall": {
       "title": "오래 걸리는 명령은 백그라운드로",
-      "problem": "Bash나 Agent 호출 {count}개가 세션을 3분 넘게 붙잡았고, 모두 {minutes}였어요. 가장 긴 것은 {longest} 걸렸어요. 이미 백그라운드로 실행한 호출은 세지 않아요. 호출 시간에는 내 허락을 기다린 시간도 들어 있는데, Claude Code가 이를 따로 기록하지 않아요."
+      "problem": "Bash나 Agent 호출 {count}개가 세션을 3분 넘게 붙잡았고, 모두 {minutes}였어요. 가장 긴 것은 {longest} 걸렸어요. 이미 백그라운드로 실행한 호출은 세지 않아요. 호출 시간에는 내 허락을 기다린 시간도 들어 있는데, Claude Code가 이를 따로 기록하지 않아요.",
+      "trigger": "세션을 3분 넘게 붙잡은 명령"
     },
     "movedPaths": {
       "title": "옮겨진 경로",
@@ -142,7 +158,7 @@
   },
   "noticed": {
     "title": "발견했지만 바꿀 것은 없음",
-    "slowHook": "{hook}가 {runs}번 실행에 평균 {average} 걸렸어요. 전체 hook은 턴 시간의 {share}를 썼어요. 어느 설정 파일이 실행하는지는 Setup에 있어요.",
+    "slowHook": "{hook}가 {runs}번 실행에 평균 {average} 걸렸어요. 전체 hook은 턴 시간의 {share}를 썼어요. 어느 설정 파일이 실행하는지는 가드레일이나 검증 탭에 있어요.",
     "gone": "{note}의 {old}는 커밋 {commit}에서 삭제됐고 Git에 새 위치가 없어요. 그 줄은 직접 고쳐 주세요.",
     "similar": "{first}와 {second}는 거의 같은 내용이에요. 같다면 직접 합쳐 주세요.",
     "overLimit": "Claude Code는 목차의 처음 {lineLimit}줄 또는 {byteLimit}까지만 읽어요. {line}번째 줄부터는 읽히지 않아요."
@@ -158,7 +174,7 @@
     "settings": "숫자를 남길 기간과 지우기는 설정 › 개인정보·데이터에 있어요."
   },
   "windows": {
-    "body": "Improve는 방해가 되지 않도록 이 Mac의 부하를 읽기 때문에 macOS에서만 점검해요. Windows에서도 Setup과 Architecture는 이 저장소의 하네스를 읽어요."
+    "body": "개선은 방해가 되지 않도록 이 Mac의 부하를 읽기 때문에 macOS에서만 점검해요."
   },
   "rules": {
     "newSession": {
@@ -202,11 +218,11 @@
     "longCall": "세션당 Bash·Agent 호출에서 3분을 넘은 시간"
   },
   "since": {
-    "title": "시작한 뒤로 · {from}부터 {to}까지",
+    "title": "시작한 뒤",
     "loaded": "세션을 시작할 때마다 읽는 양: {bytes}",
     "delta": "적용 {count}번으로 {delta}",
     "tick": "{date}에 {title} 적용",
-    "tableTitle": "적용한 것",
+    "tableTitle": "적용한 변경",
     "colDate": "적용한 날",
     "colChange": "변경",
     "colFigure": "수치",
@@ -217,11 +233,19 @@
     "edited": "내가 고침",
     "honesty": "전과 후는 내 세션끼리 비교한 것이지 통제된 실험이 아니에요. 작업의 다른 변화도 이 수치를 움직여요. 정확한 값은 세션 시작 때 읽는 바이트뿐이에요.",
     "empty": "아직 적용한 것이 없어요. 적용한 변경은 이곳에 전의 수치와 함께, 세션이 충분히 쌓이면 후의 수치와 함께 나타나요.",
-    "weeklyTitle": "주별 내 수치",
+    "weeklyTitle": "주별 내 수치 · 세션당",
     "startingPoint": "출발점",
     "week": "{date} 주",
     "beforeAfter": "{before} → {after}",
-    "change": "{from} 이후 {change}, 모든 변화 포함"
+    "change": "{from} 이후 {change}, 모든 변화 포함",
+    "from": "{date}부터 · {weeks}주",
+    "beforeFirst": "첫 점검 뒤부터 내 세션으로 주마다 한 칸씩 쌓여요.",
+    "tally": {
+      "kept": "적용",
+      "helped": "도움됨",
+      "watching": "지켜보는 중"
+    },
+    "allWeeks": "주별 전체 보기"
   },
   "setupLine": {
     "text": "적용 {kept}개 · 지켜보는 중 {watching}개 · {time}에 점검",
@@ -246,8 +270,7 @@
     "title": "점검 주기",
     "option": "{hours}시간마다",
     "hint": "새 세션이 있고 Mac이 한가할 때만 점검해요. 몇 초면 끝나요.",
-    "switch": "백그라운드에서 점검",
-    "saved": "저장했어요"
+    "switch": "백그라운드에서 점검"
   },
   "info": {
     "label": "{topic} 설명 보기",

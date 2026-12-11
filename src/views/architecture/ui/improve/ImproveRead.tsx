@@ -10,19 +10,17 @@ import { kindTitle, shortDate } from './improve-text';
 
 /**
  * What the last check read, behind its named (i), then the dismissed kinds with Restore and the
- * memory folder when there are several. Which sessions and notes the last check counted, what is kept and for how
- * long, and the first-check notice once the header no longer shows it sit behind its (i).
+ * memory folder when there are several. Which sessions and notes the last check counted, what is
+ * kept and for how long, and the first-check notice once the first check has ended sit behind its (i).
  */
 export function ImproveRead({
   state,
   busy,
-  showNotice,
   onRestore,
   onChooseFolder,
 }: {
   state: HarnessImproveState;
   busy: boolean;
-  showNotice: boolean;
   onRestore: (kind: HarnessImproveKind) => void;
   onChooseFolder: (folderId: string) => void;
 }) {
@@ -51,7 +49,7 @@ export function ImproveRead({
             <p data-testid="harness-improve-read-memory">{t('read.memory', { notes: read.notes, path: read.memoryPath })}</p>
           ) : null}
           <p>{days === null ? t('read.keptOff') : t('read.kept', { days })}</p>
-          {showNotice ? <p data-testid="harness-improve-read-notice">{t('notice.firstCheck')}</p> : null}
+          <p data-testid="harness-improve-read-notice">{t('notice.firstCheck')}</p>
           <p className="text-label text-[color:var(--color-text-tertiary)]">{t('read.settings')}</p>
         </ImproveInfo>
       </div>

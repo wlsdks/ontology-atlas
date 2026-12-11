@@ -21,7 +21,12 @@ export const MEMORY_INDEX_FILE = 'MEMORY.md';
 /** The after-sessions a kept change waits for before it is judged. */
 export const WATCH_SESSIONS = 15;
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const WEEK_MS = 7 * 24 * HOUR_MS;
+
+/** Lines an excerpt shows before Show all; a file this long or shorter shows whole. */
+export const PREVIEW_LINES = 8;
 
 export interface ImproveRuleText {
   name: string;
@@ -122,4 +127,24 @@ export function weekIndexOf(weeks: readonly HarnessImproveWeekCell[], atMs: numb
 /** The last path segment of a repository root, as `action.neverHint` names it. */
 export function repositoryName(root: string): string {
   return root.split(/[\\/]+/).filter(Boolean).pop() ?? root;
+}
+
+/**
+ * How long ago a check ended, against a clock that ticks once a minute, or `null` for "just now":
+ * under a minute, and any end the clock has not caught up with yet, so a past check never reads as
+ * a future one.
+ */
+export function checkedAgoMs(checkedAtMs: number, nowMs: number): number | null {
+  const ago = nowMs - checkedAtMs;
+  return ago < MINUTE_MS ? null : ago;
+}
+
+/** Whole hours until the interval since the last check has passed again, at least one. */
+export function nextCheckHours(checkedAtMs: number, nowMs: number, intervalHours: number): number {
+  return Math.max(1, Math.round((checkedAtMs + intervalHours * HOUR_MS - nowMs) / HOUR_MS));
+}
+
+/** The weeks `since.from` names: from the first week's start to the last check, at least one. */
+export function weeksBetween(fromMs: number, toMs: number): number {
+  return Math.max(1, Math.ceil((toMs - fromMs) / WEEK_MS));
 }
