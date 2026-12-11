@@ -11,361 +11,379 @@ decisions: [1e60c9fb-8124-496b-afd4-6a44b6d5a295]
 
 ## Person and moment
 
-A developer who runs Claude Code or Codex on a Linux x64 workstation opens
-`/download`, wants the app that shows what the agent understood, and today is
-told there is none (`messages/en/download.json:19`). Next comes someone learning
-coding agents on Linux, then someone who wants the ontology without an agent.
-Both meet the same page and the same missing app.
+A developer runs Claude Code or Codex on a Linux x64 workstation and opens
+`/download`. They want the app that shows what the agent understood. Today the
+main button downloads the Apple Silicon DMG, and a sentence says there is no
+Linux app (`messages/en/download.json:20`). Next comes someone learning coding
+agents on Linux, then someone who wants the ontology without an agent.
 
-Observed: the owner, 2026-12-11, "just ship Linux outright" (translated): Linux as a whole app,
-not a beta. Record `ce69837e`'s dissent says Linux visitors keep only the sample
-map and the MCP server from source, and its falsifier names "a request for
-Linux". Nothing observed exists of a Linux person installing or using Atlas: no
-capture, walkthrough or installed Linux build. Capturing that moment is
-criterion 1.
+Observed: the owner, 2026-12-11, "just ship Linux outright" (translated): the
+whole app, not a beta. Record `ce69837e`'s falsifier names "a request for Linux".
+No Linux person has been captured installing Atlas; criterion A1 captures one.
 
 ## Today
 
-- **No Linux app.** The bundle targets only `app` (`src-tauri/tauri.conf.json:46-48`);
-  the release builds macOS (`.github/workflows/release-macos.yml:288`) and an
-  unsigned Windows beta (`:595-599`). README says "There is no app for Linux"
-  (`README.md:49`, also `:149`), and so do `README.{ko,ja,zh}.md` (`:49`, `:44`, `:44`).
-- **The app crate does not compile for Linux yet.** `keyring` is declared only
-  for macOS and Windows (`src-tauri/Cargo.toml:219`, `:226`), while
-  `src-tauri/src/secrets.rs:5` and `src-tauri/src/jev.rs:9` use it ungated.
-  Linux-gated app code "is compiled by neither" CI runner, since Linux would need
-  GTK/WebKitGTK headers (`.github/workflows/windows-beta-check.yml:317`,
-  `scripts/ci/run-ci-lane.mjs:32-33`). Some Linux arms already exist: single
-  instance and deep link (`Cargo.toml:195-201`), reveal in file manager
-  (`src-tauri/src/app_shell/mod.rs:88-98`), the managed Node runtime for
-  linux-x64 only (`src-tauri/src/acp/install/node.rs:46-60`).
-- **Linux MCP programs already ship.** Static musl x86_64 and aarch64 programs
-  are built on native runners (`release-macos.yml:140-153`) and packed into the
-  `.mcpb` (`:877-903`).
+- **No Linux release.** The bundle targets only `app` (`src-tauri/tauri.conf.json:46-48`),
+  and the release builds macOS and an unsigned Windows beta (`.github/workflows/release-macos.yml:288`, `:595`).
+  `README.md:49` and `:149` say there is no Linux app, and so do the localized
+  READMEs.
+- **Measured by the lead, 2026-12-11, on main `ada198c1c4`.** The machine was an
+  OrbStack Ubuntu 24.04 arm64 machine, not x64 22.04.
+  - `cargo check -p ontology-atlas` fails with exactly 16 errors, all from
+    `keyring` in `src/jev.rs`, `src/secrets.rs` and `src/connectors/secrets.rs`.
+    `keyring` is declared only for macOS and Windows (`src-tauri/Cargo.toml:219`, `:226`).
+  - With a Linux `keyring = { version = "3", features = ["async-secret-service", "tokio", "crypto-rust"] }`,
+    the crate compiles cleanly.
+  - The build script needs `binaries/ontology-atlas-mcp-<triple>` to exist.
+  - `tauri build --bundles deb,appimage` produced a `.deb`. The AppImage step
+    failed until `xdg-utils` was installed, because `xdg-mime` was missing.
+  - On arm64, `gemm-f16` (through `candle-core`) does not compile without
+    `-C target-feature=+fp16`.
+  - The debug app, under Xvfb and `dbus-run-session`, rendered the first-run
+    screen and the example map canvas correctly on WebKitGTK. Capture:
+    `/private/tmp/claude-501/s/441250401776/scratchpad/linux-first-run.png`.
+  - That screen's footer said "Your files stay on this Mac"
+    (`firstRun.trustSentence`). "this Mac" appears on 39 lines of `messages/en`.
+- **No CI compiles Linux app code** ("compiled by neither": `.github/workflows/windows-beta-check.yml:317`).
+  The release reads only Checks and Windows verdicts (`release-macos.yml:129`).
+- **Linux MCP programs already ship** in the `.mcpb`: static musl x86_64 and
+  aarch64 builds (`release-macos.yml:140-153`, `:877-903`).
 - **Connect writes the sibling of the running executable** (`src-tauri/src/agent_setup.rs:29-36`).
-  An AppImage runs from a mount point that changes with each launch, so that path
-  would stop working when Atlas quits (inference; the AppImage mount behaviour is
-  not yet observed on Atlas).
-- **Updates.** One feed, `latest.json` (`tauri.conf.json:81-86`), lists exactly
-  `darwin-aarch64` (`scripts/desktop-release/build-updater-manifest.mjs:24-27`).
-  Automatic checks run on macOS only (`src/features/app-update/model/update-state.ts:88-91`).
-  The pinned updater, tauri-plugin-updater 2.10.1 (`src-tauri/Cargo.lock:5739-5740`),
-  tries the key `linux-<arch>-<installer>` before `linux-<arch>` and installs a
-  `.deb` with `dpkg -i` or an `.rpm` with `rpm -U` through `pkexec`, then a
-  graphical `sudo`
-  ([source](https://docs.rs/crate/tauri-plugin-updater/2.10.1/source/src/updater.rs)).
-- **Proof of origin.** `attest-release` signs Sigstore build provenance for the
-  DMG, the updater archive, the Windows `.exe` and the `.mcpb`
-  (`release-macos.yml:975-1000`), and the contract fails when an installer kind
-  is uploaded without being attested
-  (`tests/contract/release/release-asset-paths.contract.test.ts:237-245`).
-- **The website treats Linux as a Mac.** `detectVisitorDesktopPlatform` returns
-  `mac` for every non-Windows desktop (`src/views/download/lib/release/visitor-platform.ts:6-9`),
-  so a Linux visitor's main button downloads the Apple Silicon DMG.
-- **Renderers already degrade.** The light layer returns no layer without
-  WebGL2 or on a software renderer (`src/widgets/ontology-map/light/light-layer.ts:131-136`).
-  Neural stays on canvas 2D when the renderer is `unaccelerated` (`neural-gl-stage.ts:160`).
-  `llvmpipe` counts as software (`src/shared/lib/map-canvas/webgl-probe.ts:1`).
-- **Vault.** The census holds 87 nodes, and none of them mentions desktop release
-  (`list_concepts`, 2026-12-11).
-- **Peer, measured 2026-12-11** (`gh api repos/stablyai/orca/releases`, v1.4.305):
-  Linux x64 AppImage 2,761, `.deb` 2,382, `.rpm` 2,118 downloads (7,261 in total);
-  Linux arm64 339 across all three formats; Windows x64 `.exe` 7,111.
+  An AppImage runs from a mount point that changes with each launch.
+- **Signing is split from building.** Build jobs reference no secret
+  (`release-macos.yml:284-286`). The credentials check holds every secret and
+  runs no install or build (`:395-404`). `sign-macos` signs in `release-signing`
+  after the build (`:429-433`). This follows records (63), (64) and (65)
+  (`docs/DECISIONS.md:2417-2443`). The updater key is repository-scope and
+  irreplaceable (65).
+- **The update feed is macOS-only in three places.**
+  - `build-updater-manifest.mjs:24-27` builds the feed for macOS alone.
+  - `scripts/download/check-macos-download-release.mjs:21` and `:645-651`
+    require exactly `darwin-aarch64`.
+  - `scripts/download/stage-hosted-updater-manifest.mjs:76-80` throws on any
+    other key. `deploy-pages.yml:78-79` runs it.
+  - Automatic checks run on macOS only (`src/features/app-update/model/update-state.ts:88-91`).
+- **The pinned updater can install a package with root.** tauri-plugin-updater
+  2.10.1 tries `linux-<arch>-<installer>` before `linux-<arch>`. For a `.deb`
+  or `.rpm` it falls back from `pkexec` to collecting the password inside the
+  app, and installs from a user-writable temp path after verifying
+  (`updater.rs:1106-1202`).
+- **AppImage tools are fetched unpinned.** tauri-bundler 2.11.4 downloads
+  linuxdeploy, AppRun and plugins at bundle time, and skips a file already in
+  its tool cache (`linuxdeploy.rs:222-262`).
+- **Deep link.** The handler registers in `setup` (`src-tauri/src/lib.rs:233-243`),
+  after the single-instance and deep-link plugins (`:136-140`).
+- **The installed-app check exists.** `ONTOLOGY_ATLAS_VERIFY_WEBVIEW`
+  (`src-tauri/src/webview_verify/mod.rs:9-20`) reports route arrival and map
+  pixels. `validateWebviewVerifyPayload` judges that report
+  (`scripts/lib/verify-macos/payload-contract.mjs:120-145`). The Windows smoke
+  sleeps 10 s instead (`release-macos.yml:723`).
+- **The website treats Linux and Android tablets as Macs** (`src/views/download/lib/release/visitor-platform.ts:6-9`).
+- **Peer, measured 2026-12-11.** stablyai/orca v1.4.305 had these downloads:
+  Linux x64 AppImage 2,761, `.deb` 2,382, `.rpm` 2,118; Linux arm64 339 in all;
+  Windows x64 7,111.
 
 ## Patterns that already worked
 
-| Pattern | Mechanism and why it worked | How it fails | Atlas borrows | New in Atlas |
+| Pattern | Mechanism | How it fails | Atlas borrows | New in Atlas |
 |---|---|---|---|---|
-| Orca's three Linux formats (measured above) | each format meets one install habit, and none dominates: AppImage 38%, deb 33%, rpm 29% of x64 | arm64 builds carry 4.5% of Linux downloads for a doubled matrix | AppImage, deb and rpm from one build | one Tauri build, with WebKitGTK in place of a bundled Chromium |
-| Tauri's installer-keyed update targets ([source](https://docs.rs/crate/tauri-plugin-updater/2.10.1/source/src/updater.rs)) | one feed serves each install type its own bytes | a bare `linux-x86_64` key hands AppImage bytes to a deb install, and `dpkg` refuses them | one key per installer and no bare key | the feed refuses to build without all three |
-| Tauri's Linux graphics guidance ([source](https://v2.tauri.app/develop/debug/linux-graphics/)) | `WEBKIT_DISABLE_DMABUF_RENDERER=1` cures the blank window on NVIDIA's driver | it gives up the faster path, and some CSS effects degrade | set it only on NVIDIA's proprietary driver, and only when the person has not set it | the map's canvas fallbacks already cover the slower path |
-| Build provenance instead of a signing key (Atlas's own `attest-release`) | anyone verifies with `gh attestation verify`, and Atlas guards no long-lived key | people may not know the command | `.sha256` plus attestation for each Linux file | the download page's FAQ names the command |
+| Orca's three Linux formats (above) | each format meets one install habit; none dominates | arm64 doubles the matrix for 4.5% | AppImage, deb, rpm | one Tauri build on system WebKitGTK |
+| Tauri installer-keyed feed ([source](https://docs.rs/crate/tauri-plugin-updater/2.10.1/source/src/updater.rs)) | each install type gets its own bytes | a bare `linux-x86_64` key hands AppImage bytes to a deb | one key per installer | the deb and rpm entries feed a download, not an install |
+| Browsers' downloaded installers | the browser verifies the file and the person runs the installer | people skip the step | download, verify, show one command | the command is exact and copyable |
+| Tauri's Linux graphics guidance ([source](https://v2.tauri.app/develop/debug/linux-graphics/)) | `WEBKIT_DISABLE_DMABUF_RENDERER=1` fixes NVIDIA's blank window | slower path, some CSS effects lost | set only on NVIDIA's proprietary driver, only if the variable is unset | map fallbacks already cover it |
 
-Flatpak lost (assumption, from Flatpak's documented sandbox): Atlas runs Git,
-agent CLIs and the person's shell, and reads folders it is granted. Under
-Flatpak that needs host filesystem access and `flatpak-spawn --host`, which
-removes the sandbox Flatpak is chosen for, and adds a review cycle that Atlas
-does not control.
+Flatpak lost on an assumption from its documented sandbox. Atlas runs Git, agent
+CLIs and the person's shell, so it would need host access and
+`flatpak-spawn --host`, which removes the sandbox Flatpak is chosen for.
 
 ## Problem and alternatives
 
-The cause is that no Linux build exists, so the gap is not a copy problem. The
-problems the owner and records name, ranked by value to the person against cost:
+The cause is a missing build, not missing copy. Ranked by value to the person
+against cost:
 
-1. **No x64 app** (this slice). This is the whole ability. Its cost is
-   compiling the crate, three formats and their gates.
-2. **arm64 app** (Later 1). 4.5% of Orca's Linux downloads. It needs a managed
-   Node entry (`node.rs:46-60`) and its own smoke.
-3. **Package repositories with GPG** (Later 2). They give `apt upgrade`, but add
-   a key to guard and a repository to host.
+1. An x64 app: slices A and B.
+2. arm64: Later 1.
+3. An apt or dnf repository: Later 2.
 
-| Option | Value | Usability | Feasibility | Local-first fit | Verdict |
-|---|---|---|---|---|---|
-| Status quo: sample map plus MCP from source | none for using Atlas | the visitor leaves | free | fine | loses: the owner overturned it |
-| AppImage only | one file, updates without a password | deb and rpm users (62% at Orca) must change habit | smallest | fine | loses: drops the majority habit for small savings, since the same build emits all three |
-| **AppImage + deb + rpm, x64** | the whole app for three habits | each installs the usual way | one more runner job, plus a smoke for each format | fine: nothing leaves without an action | **chosen** |
-| Flatpak on Flathub | store discovery | sandbox prompts | host escape needed | weak | loses (above) |
-
-**Decisions.**
-
-- **Formats.** AppImage, `.deb` and `.rpm`, x64 only. File names are
-  `ontology-atlas_<version>_amd64.AppImage`, `ontology-atlas_<version>_amd64.deb`
-  and `ontology-atlas-<version>-1.x86_64.rpm`.
-- **Updates.** Every format updates in the app. `latest.json` lists
-  `linux-x86_64-appimage`, `linux-x86_64-deb` and `linux-x86_64-rpm`, each signed
-  with the existing updater key, and never a bare `linux-x86_64`.
-  - A deb or rpm install asks for the administrator password through the
-    system's prompt.
-  - A failed install names its own recovery (Copy).
-  - Automatic checks run on Linux.
-- **MCP.**
-  - The app carries the static musl x86_64 program, the same bytes the
-    `.mcpb` carries. One Linux program is built and verified, and it starts on
-    any glibc.
-  - deb and rpm install it beside the app in `/usr/bin`.
-  - The AppImage copies it at launch to `<app data>/bin/ontology-atlas-mcp`,
-    replacing the copy when its SHA-256 differs, and Connect writes that path.
-    The app data folder is the app-owned location of local-first promise 3.
-  - The `.mcpb` is unchanged.
-- **Desktop integration.**
-  - deb and rpm install a `.desktop` entry: name "Ontology Atlas", category
-    Development, the icons already in `src-tauri/icons`, and the
-    `ontology-atlas://` scheme as `x-scheme-handler`, the one scheme
-    `tauri.conf.json:74-80` declares.
-  - The AppImage registers nothing outside itself.
-  - No file associations: Atlas opens folders, and macOS declares none either.
-- **Renderers.**
-  - On NVIDIA's proprietary driver (`/proc/driver/nvidia/version` exists), and
-    when the variable is unset, Atlas sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`
-    before the webview starts.
-  - A software GL keeps today's fallbacks: no light layer, Neural on canvas 2D.
-- **Floor.** glibc 2.35 and WebKitGTK 4.1: Ubuntu 22.04 or later, Debian 12 or
-  later, and the Fedora releases Fedora supports on the release date. The build
-  runs on an Ubuntu 22.04 base.
-- **Signing.** No GPG. Each Linux file gets a `.sha256` and build provenance;
-  the updater files also get a minisign `.sig`.
-- **Channel.** Linux rides decision `6a7d0dc1`. Its first build ships inside a
-  `vX.Y.Z-beta.N`, the owner walks it (criterion 1), and promotion publishes the
-  same bytes as stable. Linux carries no "beta" label after that.
+| Choice | Options weighed | Chosen and why |
+|---|---|---|
+| Formats | status quo; AppImage only; three formats; Flatpak | three formats: the same build emits all three, and deb plus rpm were 62% of Orca's Linux x64 |
+| deb/rpm updates | (a) download, verify, show the command; (b) the plugin's privileged install | (a): (b) collects a root password inside a WebView app and installs from a user-writable path; (a) keeps root out of Atlas |
+| Signing | GPG; `.sha256` plus attestation, with the updater key in a separate job | the second: no new key to guard; the updater key stays out of every job that runs third-party build code, as on macOS |
+| Linux buttons | AppImage first; deb first; three equal | three equal, ordered deb, rpm, AppImage. A user agent cannot name the distribution. Tauri's AppImage carries its own WebKitGTK, which is only as new as the last Atlas release, needs libfuse2 on 22.04 and 24.04, and registers no menu entry or URL. A single primary would guess wrong for most visitors |
+| Keyring | Secret Service; a file in app data | Secret Service (measured to compile). It has no per-app access control: any process running as the person, an agent Atlas starts included, reads the key without a prompt. The copy says so. Changing the backend later loses stored keys, so this is one-way |
 
 ## Flow
 
-1. When a Linux visitor opens `/download`, Atlas shows the Linux section first.
-   It holds `download.primaryCtaLinux` with size and checksum, then
-   `download.linuxDebCta` and `download.linuxRpmCta`, under
-   `download.trustLineLinux`.
-2. When they install the `.deb` with `apt install ./…` or the `.rpm` with
-   `dnf install ./…`, the package manager pulls WebKitGTK 4.1, and Atlas appears
-   in the application menu.
-3. When they start it, Atlas shows the first-run screen. On NVIDIA's driver the
-   window paints because the DMABUF variable is set.
-4. When they open a folder, the map draws with canvas 2D. Light and Neural GL
-   appear only on a hardware renderer.
-5. When they press Connect in Agents, Atlas writes `/usr/bin/ontology-atlas-mcp`
-   (deb, rpm) or the app-data copy (AppImage). The agent still starts it after
-   Atlas quits.
-6. When they save an API key and no keyring answers, Atlas shows
-   `nativeErrors.keyring-unavailable`. The key stays in the box and nothing is
-   stored.
-7. When a newer stable exists, Atlas shows `appUpdate.availableTitle` with
-   `appUpdate.availableBody` (AppImage) or `appUpdate.availableBodyLinuxPackage`
-   (deb, rpm). Install then asks for the password through the system's prompt.
-8. When an install fails (a cancelled password prompt, `pkexec` missing, an
-   AppImage in a read-only folder), Atlas shows `appUpdate.failedTitle` with
-   `appUpdate.failedBodyLinuxPackage` or `appUpdate.failedBodyAppImage`. The
-   running version keeps working.
-9. When the release CI's smoke for any format fails, Atlas publishes no Linux
-   file, and the macOS and Windows files of that tag do not publish either.
+1. When a Linux x64 visitor opens `/download` before Linux is stable, Atlas
+   leads with the sample map, as for a phone. The Mac and Windows buttons sit
+   below, with today's `otherComputers` sentence.
+2. Once Linux is stable, the visitor sees three equal buttons: `linuxDebCta`,
+   `linuxRpmCta` and `linuxAppImageCta`. Under them come `linuxAppImageNote`,
+   `trustLineLinux` and `factMinLinux`.
+3. When they install with `apt install ./…` or `dnf install ./…` and start
+   Atlas, the first-run screen says "this computer".
+4. When they open a folder, the map draws on canvas 2D. Light and Neural GL
+   appear only on a hardware renderer. On NVIDIA's driver the DMABUF variable
+   is set.
+5. When they press Connect, Atlas writes `/usr/bin/ontology-atlas-mcp` for deb
+   and rpm, or `<app data>/bin/ontology-atlas-mcp` for the AppImage. The agent
+   still starts it after Atlas quits.
+6. When they save an API key, the box shows `models.pasteSafetyLinux`. If no
+   keyring answers, Atlas shows `nativeErrors.keyring-unavailable`, the key stays
+   typed, and nothing is stored.
+7. When a stable update exists, a deb or rpm install shows
+   `availableBodyLinuxPackage` with `downloadPackage`. Atlas saves the verified
+   file to the Downloads folder and shows `packageReadyTitle`, `packageReadyBody`
+   and the command with `copyCommand`. An AppImage shows the macOS card and
+   replaces its own file.
+8. When the agent is wrong or the evidence is missing, the release refuses. A
+   download whose signature fails is deleted and shows `failedBodyLinuxPackage`.
+   An unwritable AppImage shows `failedBodyAppImage`. A failed smoke publishes no
+   file for that tag.
 
 ## States
 
 | State | Web | macOS app | Linux app |
 |---|---|---|---|
-| Linux visitor, Linux published | Linux section leads: `primaryCtaLinux`, `linuxDebCta`, `linuxRpmCta`, `trustLineLinux`, `factMinLinux`, `otherComputersWithLinux`; next: download | Out of scope — the app never offers its own download | Out of scope — same |
-| Linux not in the newest stable | today's page and `otherComputers`; no Linux button | unchanged | Out of scope — no build exists |
-| App address in a browser | `appOnly.otherComputersWithLinux` once Linux is published | Out of scope — never paints in the app | Out of scope — same |
-| First launch | Out of scope — website opens no folder | unchanged | first-run screen; next: open a folder |
-| Software GL (llvmpipe) | Out of scope | unchanged | map on canvas 2D, Neural `unaccelerated`, no light; next: use the map |
-| Connect | Out of scope | unchanged | the path written is stable across launches; next: restart the agent |
-| Keyring unavailable | Out of scope | unchanged (`keychain-unavailable`) | `nativeErrors.keyring-unavailable`, key kept; next: start the keyring, save again |
-| Update available | Out of scope | unchanged | `availableBody` (AppImage) or `availableBodyLinuxPackage`; next: Install or Not now |
-| Update failed | Out of scope | unchanged | `failedBodyLinuxPackage` or `failedBodyAppImage`; next: Try again or download |
+| Linux x64 visitor, Linux not stable | sample map leads; Mac and Windows buttons outline; `otherComputers` | Out of scope — no download in the app | Out of scope — same |
+| Linux x64 visitor, Linux stable | three equal buttons, `linuxAppImageNote`, `trustLineLinux`, `factMinLinux`, `otherComputersWithLinux`, FAQ `linux` | Out of scope | Out of scope |
+| Android or arm64 Linux user agent | handheld or other-computer path: sample first | Out of scope | Out of scope |
+| App address in a browser | `appOnly.otherComputersWithLinux` once stable, else today's | Out of scope — never paints | Out of scope — never paints |
+| First run | Out of scope | "this computer" wording | "this computer" wording; next: open a folder |
+| Software GL | Out of scope | unchanged | canvas 2D, Neural `unaccelerated`, no light |
+| Key save | Out of scope | `models.pasteSafety` | `models.pasteSafetyLinux`; on failure `keyring-unavailable`, key kept |
+| Update available | Out of scope | unchanged | AppImage: `availableBody`; deb/rpm: `availableBodyLinuxPackage`, `downloadPackage` |
+| Package downloaded | Out of scope | Out of scope — macOS installs in place | `packageReadyTitle`, `packageReadyBody`, command, `copyCommand` |
+| Update failed | Out of scope | unchanged | `failedBodyLinuxPackage` or `failedBodyAppImage`; next: Try again |
 
 ## Copy
 
-Written to `messages/{en,ko}/download.json`, `appOnly.json`, `appUpdate.json`
-and `nativeErrors.json`. `download.faq.items.linux` also needs `'linux'` in
-`FAQ_KEYS` (`src/views/download/model/faq.ts:1`).
+Written to `messages/{en,ko}/` in `download.json`, `appOnly.json`,
+`appUpdate.json`, `agents.json` and `nativeErrors.json`.
 
-| Key | Where it appears | English |
+| Key | Where | English |
 |---|---|---|
-| `download.primaryCtaLinux` | main button, Linux visitor | Download AppImage for Linux x64 |
-| `download.linuxDebCta` | second button | Download .deb (Ubuntu, Debian) |
-| `download.linuxRpmCta` | third button | Download .rpm (Fedora) |
-| `download.heroLinuxCta` | hero row, other visitors | Linux x64 |
-| `download.trustLineLinux` | under the Linux buttons | Free · No sign-up · Each file has a checksum and a build record GitHub signed |
-| `download.factMinLinux` | Requires fact, Linux | Linux x64 with glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora |
-| `download.otherComputersWithLinux` | under the buttons once Linux is published | The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac, an Arm Linux computer or a phone, `<sample>`see a sample map`</sample>`, or `<guide>`run the MCP server from the source code`</guide>` to connect a coding agent. |
-| `appOnly.otherComputersWithLinux` | app-only page | same as above |
-| `download.faq.items.linux.q` | FAQ | Which Linux file should I download? |
-| `download.faq.items.linux.a` | FAQ | The AppImage runs on any x64 distribution with glibc 2.35 or later and updates itself without a password. The .deb (Ubuntu 22.04 or later, Debian 12 or later) and the .rpm (Fedora) install through your package manager; Atlas updates them too and asks for your administrator password each time. Every file has a .sha256 checksum and a build record you can check with gh attestation verify. |
-| `appUpdate.availableBodyLinuxPackage` | update card, deb or rpm | Get it now, or finish what you are doing first. Installing asks for your administrator password, because this package is installed for every account on this computer. |
-| `appUpdate.failedBodyLinuxPackage` | update card | Atlas could not install the new {format} package. Download the {format} file for {version} from the download page and install it the way you installed this one. Your folders and settings stay as they are. |
-| `appUpdate.failedBodyAppImage` | update card | Atlas could not replace its AppImage file at {path}. Move the file to a folder you can write to, such as ~/Applications, and try again, or download {version} from the download page. |
-| `nativeErrors.keyring-unavailable` | key save, Linux | Could not reach a keyring on this computer, so the key was not saved. Start or unlock your desktop's keyring (GNOME Keyring or KDE Wallet) and save again; the key you typed stays in the box. |
+| `download.linuxDebCta` / `linuxRpmCta` / `linuxAppImageCta` | three equal buttons | Download .deb (Ubuntu, Debian) / Download .rpm (Fedora) / Download AppImage (other distributions) |
+| `download.linuxAppImageNote` | under the buttons | The AppImage needs libfuse2 (on Ubuntu 24.04, libfuse2t64), adds no menu entry, and carries its own WebKitGTK, updated with each Atlas release. |
+| `download.heroLinuxCta` | hero row | Linux x64 |
+| `download.trustLineLinux` | trust line | Free · No sign-up · Each file has a checksum and a build record GitHub signed |
+| `download.factMinLinux` | Requires fact | Linux x64 with glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora |
+| `download.otherComputersWithLinux`, `appOnly.otherComputersWithLinux` | under the buttons, app-only page | The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac, an Arm Linux computer or a phone, … (links as today) |
+| `download.faq.items.linux` | FAQ, only when a Linux asset exists | Which Linux file should I download? / Pick the .deb on Ubuntu 22.04 or later and Debian 12 or later, the .rpm on Fedora, and the AppImage elsewhere with glibc 2.35 or later. … |
+| `appUpdate.availableBodyLinuxPackage` | update card | Atlas downloads the new {format} file to your Downloads folder and checks its signature. You then install it with one command, because a package installed for every account needs your administrator password. |
+| `appUpdate.downloadPackage` | button | Download {format} |
+| `appUpdate.packageReadyTitle` / `packageReadyBody` | card | {version} is in your Downloads folder / Install it in a terminal with the command below. The new version starts the next time you open Atlas; your folders and settings stay as they are. |
+| command (not translated) | card, monospace | `sudo apt install '<path>'` or `sudo dnf install '<path>'` |
+| `appUpdate.copyCommand` | button | Copy command |
+| `appUpdate.failedBodyLinuxPackage` | card | Atlas could not download or check the new {format} file, so nothing was saved. Try again, or download {version} from the download page. |
+| `appUpdate.failedBodyAppImage` | card | Atlas could not replace its AppImage file at {path}. Move the file to a folder you can write to, such as ~/Applications, and try again, or download {version} from the download page. |
+| `agents.models.pasteSafetyLinux` | key box, Linux | Your key is stored in this computer's keyring. Any program running under your account can read it there without asking, including agents Atlas starts. … |
+| `agents.models.jev.pasteSafetyLinux` | Jev key box, Linux | Your key is stored in this computer's keyring, where any program running under your account can read it without asking. Atlas sends it to {host} only when you send a check. |
+| `nativeErrors.keyring-unavailable` | key save | Could not reach a keyring on this computer, so the key was not saved. Start or unlock your desktop's keyring (GNOME Keyring or KDE Wallet) and save again; the key you typed stays in the box. |
 
-The documents change in the same slice:
+**"this Mac" (slice A).** Slice A rewords 32 keys on every platform, which
+also corrects Windows:
 
-- `README.md:49` and `:149`, and the matching sentence of each
-  `README.{ko,ja,zh}.md` in the same section, say that the app runs on Linux x64
-  (AppImage, deb, rpm).
-- `docs/FEATURES.md:109` and `:223` read "macOS; Linux x64; Windows x64 beta".
-- `docs/features/download.md:26` gains the Linux section.
+- In English, "this Mac" becomes "this computer" and "This Mac" becomes
+  "This computer".
+- In Korean, the same keys replace the Mac phrase with the word for "this
+  computer"; every particle that follows is unchanged.
+
+The keys by namespace:
+
+- `automations`: `allowHere.{waiting,changed,paused,state,button}`,
+  `unrecorded.schedule`, `editWidens`, `noAgentReview`,
+  `recheck.{noAgent,offHere}`, `builder.{noAgent,kindChanges}`.
+- `connectors`: `waitingHere`, `waitingChanged`, `allowHere`.
+- `docsVault.desktopWelcome.body`, `firstRun.trustSentence`,
+  `firstRunStarter.codeExplainTrust`, `gitBriefing.startUngrantedBody`,
+  `harness.grantBody` and `harnessImprove.managed.body`.
+- `library`: `questionDesk.jev.noKey`, `rounds.ledger.noAgent`.
+- `libraryImport`: `connectTokenWho`, `secretSaveFailed`, `noAgentBodyRuntime`.
+- `nav.settingsMenu.sectionPurpose.workshop`, `prBriefing.githubNotReady` and
+  `settingsGathered.workshop.readsCaption`.
+- `workStatus`: `repoLine`, `reads.promise`, `preview.ungrantedBody`.
+
+Surfaces that render only on macOS keep "this Mac": `hostedSessions.*`,
+`openIn.*` and `workStatus.load.{status,mac,macNoGpu,gpuMissing}`.
+
+The catalogues are not changed in this draft.
+`tests/e2e/harness/automations-workspace.spec.ts:198`, `:267`, `:271` and `:282`
+pin the old automation strings, so the builder changes the copy and those
+assertions in one commit.
+
+The documents change in slice B:
+
+- `README.md:49` and `:149`, and the matching sentences of the localized
+  READMEs, section for section.
+- `docs/FEATURES.md:109` and `:223`.
+- `docs/features/download.md:26`.
 
 ## Edge cases
 
-- **Counts.** There are zero, one or three Linux files on a release. Zero (a
-  release before Linux) shows today's page. Fewer than three refuses the release.
-  The largest measured Linux vault is none: the walk opens this repository's
-  87-node vault, and the 5,000-node generated vault (`scripts/perf/gen-scale-vault.mjs`)
-  is recorded under software GL but gates nothing.
-- **First run.** No keyring is a normal state, not a crash. On Wayland, WebKitGTK
-  picks its backend itself; Atlas sets nothing.
-- **Hangul.** A Hangul folder name and Hangul input in the editor are typed in
-  the walk through IBus. The `.desktop` name stays English.
-- **Moved, renamed or unreadable things.**
-  - An AppImage moved after Connect: the app-data copy still runs.
-  - A deleted app-data copy is restored at the next launch.
-  - A read-only AppImage folder fails the update with `failedBodyAppImage`.
-- **Two edits at once.** Single instance already holds on Linux (`Cargo.toml:195`).
-  A second launch focuses the first.
-- **Offline.** Everything except the update check works. The check fails quietly,
-  as on macOS.
-- **Android.** An Android tablet's user agent contains "Linux" and stays
-  `handheld`.
-- **macOS-only lines.** Abilities that run on macOS only (hosted terminals,
-  editors, harness reads) show their existing "macOS only" lines. A line that
-  names Windows on Linux is a defect that the walk records.
+- **Counts.** A release carries zero Linux files (before slice A) or three.
+  Fewer than three refuses the release. The largest measured Linux vault is none:
+  the walk opens the 87-node `docs/ontology`.
+- **First run without a keyring.** The save fails with `keyring-unavailable`;
+  it is not a crash.
+- **Hangul.** Typed through IBus in the walk.
+- **Moved or replaced program.**
+  - A moved AppImage still has its app-data MCP copy.
+  - The copy is written as a temp file in the same folder, set to mode 0755,
+    fsynced, then renamed over the old one.
+  - A copy of a newer version is never replaced by an older bundle.
+  - A rename while an agent runs the old copy leaves that process running.
+- **Downloads.** A missing Downloads folder falls back to the home folder. An
+  existing file of the same name gets a numbered name.
+- **Two instances.** Single instance holds (`Cargo.toml:195`).
+- **Offline.** All work continues except the update check.
+- **Visitors.** Chrome's reduced user agent says `x86_64` on arm64, so such a
+  visitor sees x64 buttons. The buttons and `factMinLinux` say x64. Android
+  tablets become handheld: that is a new rule, since today they count as a Mac.
 
 ## Out of scope
 
-- **arm64 Linux.** 4.5% of Orca's Linux downloads. It has no managed Node entry
-  yet (Later 1).
-- **apt and dnf repositories with GPG.** They need a guarded key and a hosted
-  repository (Later 2).
-- **Flatpak and Snap.** The sandbox conflicts with Git, agent CLIs and the shell
-  (Patterns).
-- **AppImage menu and URL registration.** It writes outside the app's own files
-  (Later 3).
-- **"Keychain" wording in `agents.json`.** Windows already shows it; one wording
-  pass covers both (Later 4).
-- **Intel Mac.** Record `d7a8ee52` stands, and its falsifier has not fired.
-- **openSUSE and Arch.** Their WebKitGTK package names differ and nobody tests
-  them; the AppImage serves them.
+- **arm64.** 4.5% at Orca, no managed Node entry (`src-tauri/src/acp/install/node.rs:46-60`),
+  and `gemm-f16` needs `+fp16` (Later 1).
+- **GPG repositories** (Later 2). **Flatpak and Snap** (see Patterns).
+- **The AppImage menu entry and URL registration** (Later 3).
+- **Intel Mac.** Record `d7a8ee52` stands.
 
 ## Acceptance criteria
 
-1. **The moment, captured first.** Given the first Linux beta, when the owner
-   walks it, then the pull request carries the captures. The walk runs in an
-   OrbStack Ubuntu 22.04 machine through Xvfb and VNC bound to `127.0.0.1`, once
-   with the `.deb` and once with the AppImage. Each frame is one step:
-   - `/download` with a Linux user agent
-   - install, then first run
-   - open `docs/ontology`, then the map
-   - Connect for Claude Code, then `tools/list` from the written path
-   - quit and relaunch, then `tools/list` again
-   - an API key save showing `nativeErrors.keyring-unavailable` with the key
-     still typed
-   - Hangul typed in the editor
+### Slice A: build, gates, beta
 
-   Checked by the installed-app walk.
-2. **Release gate.** Given a tag, when the Linux build runs, then nothing
-   publishes unless each of these holds:
-   - every binary needs at most `GLIBC_2.35`;
-   - the `.deb` installs with `apt` on `ubuntu:22.04` and `debian:12`, the
-     `.rpm` with `dnf` on `fedora:latest`, and the AppImage runs extracted on
-     `ubuntu:22.04`;
-   - each install launches under Xvfb, lives 20 s, and its window capture holds
-     more than one colour;
-   - the installed MCP program passes `scripts/packaging/verify-mcp-binary.mjs`
-     against `docs/ontology` and matches the `.mcpb`'s linux-x64 program by
-     SHA-256.
+The slice holds the keyring fix, the Linux check lane, the three formats, the
+smoke, `sign-linux`, attestation and a beta release.
 
-   A planted failure in any one of these stops `stage-macos`. Checked by the
-   release workflow and its script tests. This gate cannot prove a hardware
-   GPU, Wayland, a desktop keyring, the polkit prompt or the application menu;
-   criterion 1 and risk 1 own those.
-3. **Feed.** Given a stable stage, when `latest.json` is built, then it holds
-   `linux-x86_64-appimage`, `linux-x86_64-deb` and `linux-x86_64-rpm`, each URL
-   equal to an uploaded asset, each `.sig` verifying with the `tauri.conf.json`
-   key, and no `linux-x86_64`. A missing one refuses. Checked by
-   `scripts/desktop-release/build-updater-manifest.test.mjs`.
-4. **Provenance.** Given the staged layout, then each `.AppImage`, `.deb` and
-   `.rpm` is uploaded with its `.sha256` and attested exactly once, and
-   promotion republishes them with equal SHA-256. Leaving one out fails. Checked
-   by `tests/contract/release/release-asset-paths.contract.test.ts` and
-   `scripts/desktop-release/promote-beta-release.test.mjs`.
-5. **Website.** Given a Linux x86_64 Firefox user agent and published Linux
-   facts, when `/download` renders, then the Linux section leads with three
-   buttons, real sizes and checksums. An Android tablet user agent stays
-   handheld. With no Linux facts, the page shows no Linux button and today's
-   `otherComputers` sentence. Checked by `visitor-platform.test.ts`,
-   `download-choice.test.ts` and `tests/e2e/web-surface-smoke.spec.ts`.
-6. **Connect survives.** Given an AppImage launch, when Connect runs, then the
-   path written is `<app data>/bin/ontology-atlas-mcp`, never under the AppImage
-   mount, and a changed bundled program replaces the copy. Checked by an
-   `agent_setup.rs` unit test and criterion 1.
-7. **Update and its recovery.** Given Linux, then automatic checks run, and an
-   install failure shows `failedBodyLinuxPackage` (deb, rpm) or
-   `failedBodyAppImage`, with the running version unchanged and Try again
-   offered. Checked by `update-state.test.ts`. On the second Linux stable
-   release, an OrbStack walk updates a `.deb` install from the first one.
-8. **NVIDIA guard.** Given `/proc/driver/nvidia/version` exists and
-   `WEBKIT_DISABLE_DMABUF_RENDERER` is unset, then Atlas sets it to `1` before
-   the webview starts. A value the person already set stays as it is. Checked by
-   a Rust unit test over an injected file probe and environment.
+1. **The moment, at beta.** Given the first `vX.Y.Z-beta.N`, the owner installs
+   it by hand from its GitHub pre-release page in OrbStack Ubuntu 22.04, through
+   Xvfb and VNC bound to `127.0.0.1`. The walk runs once with the `.deb` and once
+   with the AppImage. Each step is captured on the pull request:
+   - the release page, install, and the first run saying "this computer";
+   - open `docs/ontology`, then the map;
+   - Connect for Claude Code, then `tools/list`, quit and relaunch, then
+     `tools/list` again;
+   - one in-app agent (ACP) turn answered beside the map;
+   - a key save without a keyring showing `keyring-unavailable` with the key
+     kept, then a save that works with `gnome-keyring-daemon`;
+   - Hangul typed in the editor;
+   - `xdg-open 'ontology-atlas://…'` with Atlas closed, then again with it open.
+
+   If the closed case fails, the `.desktop` files ship without the scheme and
+   this spec gains a Revisions line. Checked by the installed-app walk.
+2. **Compiles, with a lane.** Given a change under `src-tauri/**`, then
+   `cargo check` and clippy run in `container: ubuntu:22.04`, and
+   `require-green-ci` refuses a tag without a green verdict. Checked by
+   `scripts/desktop/check-release-ci-runs.test.mjs`.
+3. **Build floor and pinned tools.** Given a tag, the build runs in
+   `container: ubuntu:22.04` and has no updater key. Each linuxdeploy, AppRun and
+   plugin file is pre-seeded into Tauri's tool cache and pinned by SHA-256, with
+   the reason written in the workflow. A changed pin fails, and so does any
+   binary that needs more than `GLIBC_2.35`. Checked by the release workflow and
+   a workflow contract test.
+4. **Smoke.** Each file runs on containers pinned by digest: the `.deb` on
+   `ubuntu:22.04` and `debian:12`, the `.rpm` on Fedora, and the AppImage on
+   Ubuntu 22.04 and 24.04, Debian 12 and Fedora. Each launch, under Xvfb and
+   `dbus-run-session`, passes `validateWebviewVerifyPayload`: the route arrives,
+   and the map canvas reports pixels. The installed MCP program passes
+   `verify-mcp-binary.mjs` and equals the `.mcpb`'s linux-x64 program by SHA-256.
+   A planted failure stops staging. Checked by the release workflow and
+   `verify-macos-app-launch.payload-contract.test.mjs`.
+5. **Sign after smoke.** Given passing smoke, then `sign-linux` runs in
+   `release-signing`, receives `TAURI_SIGNING_PRIVATE_KEY`, and signs only the
+   AppImage, `.deb` and `.rpm` that passed. It runs no install and no build.
+   Checked by `tests/contract/security/workflow-security.contract.test.ts`.
+6. **Provenance.** Each Linux file is uploaded with its `.sha256` and `.sig`
+   and attested exactly once; promotion keeps equal SHA-256. Checked by
+   `release-asset-paths.contract.test.ts` and `promote-beta-release.test.mjs`.
+7. **Stable MCP path and NVIDIA guard.** On an AppImage, Connect writes
+   `<app data>/bin/ontology-atlas-mcp`. Replacing that copy while the old one
+   runs leaves the old process answering and the new copy at the new version,
+   and an older bundle never replaces a newer copy. Separately, with
+   `/proc/driver/nvidia/version` present and the variable unset, Atlas sets
+   `WEBKIT_DISABLE_DMABUF_RENDERER=1`. Checked by Rust unit tests.
+
+8. **Neutral wording.** After slice A, the 32 keys listed under Copy say "this
+   computer" on every platform. The three macOS-only surfaces keep "this Mac".
+   Checked by criterion A1's first-run frame and the updated
+   `automations-workspace.spec.ts`.
+
+### Slice B: feed, updates, website, promotion
+
+1. **Feed and validators.** A stable `latest.json` holds `darwin-aarch64`,
+   `linux-x86_64-appimage`, `linux-x86_64-deb` and `linux-x86_64-rpm`, and never
+   a bare `linux-x86_64`.
+   - `check-macos-download-release.mjs` and `stage-hosted-updater-manifest.mjs`
+     accept exactly that set and refuse a missing or extra key.
+   - `deploy-pages.yml` stages it.
+
+   Checked by their tests and `build-updater-manifest.test.mjs`.
+2. **Updates and recovery.** On Linux, automatic checks run.
+   - A deb or rpm install downloads, verifies and saves the file and shows the
+     exact command; it never asks for a password.
+   - A tampered file is deleted and shows `failedBodyLinuxPackage`.
+   - An AppImage in a read-only folder shows `failedBodyAppImage`, and the
+     running version keeps working.
+
+   Checked by `update-state.test.ts` and a Rust test that verifies, saves and
+   deletes. On the second stable Linux release, a walk updates a `.deb` with the
+   copied command.
+3. **Website.**
+   - A Linux x86_64 user agent sees the sample map first while Linux is not
+     stable, and the three equal buttons once it is.
+   - Android and arm64 Linux user agents take the sample path.
+   - FAQ `linux` appears only with a Linux asset.
+
+   Checked by `visitor-platform.test.ts`, `download-choice.test.ts` and
+   `tests/e2e/web-surface-smoke.spec.ts`.
+4. **Promotion.** The first Linux beta becomes stable with the same bytes, and
+   the README and feature documents name Linux x64. Checked by
+   `promote-beta-release.test.mjs` and `pnpm docs:links`.
 
 ## Risks
 
-1. **A blank window or crash on real GPUs.** Proprietary NVIDIA, Wayland
-   compositors and fractional scaling: CI and OrbStack prove only llvmpipe.
-   - Answer: the guard in criterion 8.
-   - Probe: the first ten Linux issues are labelled by GPU and session type.
-   - Retreat: three blank-window reports with the guard active widen the guard
-     to every GPU, at the cost of speed.
-2. **deb and rpm updates fail silently in practice.** Causes: no polkit agent,
-   a cancelled prompt, a dependency change. People stay on old versions.
-   - Answer: installer-keyed feed entries, recovery copy that names the download
-     page, and criterion 7's second-release walk.
-   - Probe: compare GitHub download counts of the previous `.deb` against the
-     current one a week after a release.
-3. **First contact breaks before the map.** The AppImage needs FUSE that Ubuntu
-   24.04 lacks by default, or the musl program behaves differently from the
-   macOS one.
-   - Answer: the walk starts the AppImage without `--appimage-extract-and-run`
-     on an Ubuntu 24.04 machine. If it fails, the FAQ answer adds the package
-     name before stable.
-   - The MCP smoke reuses the goldens' program checks.
+1. **Real GPUs blank or crash.** CI and OrbStack render only with llvmpipe, so
+   proprietary NVIDIA, Wayland and fractional scaling are unseen.
+   - Answer: the NVIDIA guard.
+   - Probe: label the first ten Linux issues by GPU and session type.
+   - Retreat: three reports with the guard active widen it to every GPU.
+2. **deb and rpm users never run the command** and stay on old versions.
+   - Probe: compare previous and current `.deb` downloads a week after each
+     release.
+   - Answer: the command is one copy away. Later 2 gives `apt upgrade`.
+3. **First contact breaks.** An AppImage without libfuse2, or a cold-start
+   deep link lost before the handler registers (`lib.rs:233-243`).
+   - Answer: `linuxAppImageNote` states libfuse2 and lists the deb first.
+   - Criterion A1 tests the cold link and drops the scheme if it fails.
 
 ## Later
 
-1. arm64 AppImage, deb and rpm. Next when one request names Linux arm64, or
-   Orca's arm64 share passes 10%.
-2. An apt and dnf repository on GitHub Pages with a GPG key. Next when an issue
-   asks for `apt upgrade`, or deb and rpm update failures pass 5% of Linux issues.
-3. AppImage desktop entry and `ontology-atlas://` registration on a press. Next
-   when an "Add to Atlas" link fails for an AppImage user.
-4. Platform-true key-store wording ("keyring" on Linux, "Credential Manager" on
-   Windows). Next with the first wording report.
-5. A Linux GPU lane, such as a self-hosted runner. Next when risk 1's retreat
-   fires.
+1. **arm64.** Next when one request names Linux arm64. It first needs `+fp16`
+   for `gemm-f16` or a `candle` build without it, and a linux-arm64 Node entry.
+2. **apt and dnf repositories with GPG.** Next when an issue asks for
+   `apt upgrade`, or risk 2's probe shows half of deb users a release behind.
+3. **AppImage menu and URL registration on a press.** Next when an "Add to
+   Atlas" link fails for an AppImage user.
+4. **A Linux GPU lane.** Next when risk 1's retreat fires.
 
 ## Owner question
 
-None. arm64 is deferred on Orca's measured 4.5% share and the missing Node
-entry. Reversing it adds a matrix row and a Node hash once Later 1's trigger
-fires, or at the owner's word.
+None. arm64 is deferred on measured cost: `gemm-f16`, the Node entry, and a 4.5%
+share. Reversing it is Later 1.
 
 ## Revisions
 
 - 2026-12-11: first draft.
+- 2026-12-11: applied the code-reviewer's "fix the spec first".
+  - deb and rpm update by download and an exact command, never a privileged
+    install.
+  - `sign-linux` is split from the build, and AppImage tools are pinned.
+  - The keyring backend was measured; its shared access is stated as one-way.
+  - The macOS-only feed validators are in scope.
+  - A Linux CI lane was added.
+  - The smoke reuses the webview verify payload.
+  - Buttons are three equal; "this Mac" rewording is specified for slice A; the lead's
+    OrbStack measurements are recorded.
+  - Split into slices A and B.

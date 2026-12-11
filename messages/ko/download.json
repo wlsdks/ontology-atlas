@@ -9,9 +9,10 @@
   "trustLineWindows": "무료 · 가입 없이 바로 · 미서명 베타라 SmartScreen 경고가 뜰 수 있어요",
   "trustLineHandheld": "무료 · 가입 없이 바로 · 설치 없음",
   "heroWindowsCta": "Windows x64 베타",
-  "primaryCtaLinux": "Linux x64용 AppImage 받기",
   "linuxDebCta": ".deb 받기 (Ubuntu, Debian)",
   "linuxRpmCta": ".rpm 받기 (Fedora)",
+  "linuxAppImageCta": "AppImage 받기 (그 밖의 배포판)",
+  "linuxAppImageNote": "AppImage에는 libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 필요하고, 메뉴 항목을 만들지 않으며, Atlas 릴리스마다 새로 담기는 자체 WebKitGTK를 써요.",
   "heroLinuxCta": "Linux x64",
   "trustLineLinux": "무료 · 가입 없이 바로 · 파일마다 체크섬과 GitHub가 서명한 빌드 기록이 있어요",
   "factMinLinux": "glibc 2.35 이상인 Linux x64: Ubuntu 22.04, Debian 12, Fedora",
@@ -273,7 +274,7 @@
       },
       "linux": {
         "q": "Linux에서는 어떤 파일을 받아야 하나요?",
-        "a": "AppImage는 glibc 2.35 이상인 x64 배포판이면 어디서나 실행되고, 비밀번호 없이 스스로 업데이트해요. .deb(Ubuntu 22.04 이상, Debian 12 이상)와 .rpm(Fedora)은 패키지 관리자로 설치돼요. Atlas가 이것들도 업데이트하는데, 그때마다 관리자 비밀번호를 물어요. 모든 파일에 .sha256 체크섬과, gh attestation verify로 확인할 수 있는 빌드 기록이 있어요."
+        "a": "Ubuntu 22.04 이상과 Debian 12 이상에서는 .deb, Fedora에서는 .rpm, 그 밖에 glibc 2.35 이상인 배포판에서는 AppImage를 고르세요. AppImage는 앱 안에서 스스로 업데이트해요. .deb와 .rpm은 Atlas가 새 파일을 다운로드 폴더에 받아 서명을 확인한 뒤, 설치하는 명령 한 줄을 보여 줘요. 모든 파일에 .sha256 체크섬과, gh attestation verify로 확인할 수 있는 빌드 기록이 있어요."
       }
     },
     "diagram": {

@@ -9,9 +9,10 @@
   "trustLineWindows": "Free · No sign-up · Unsigned beta: SmartScreen may warn",
   "trustLineHandheld": "Free · No sign-up · Nothing to install",
   "heroWindowsCta": "Windows x64 beta",
-  "primaryCtaLinux": "Download AppImage for Linux x64",
   "linuxDebCta": "Download .deb (Ubuntu, Debian)",
   "linuxRpmCta": "Download .rpm (Fedora)",
+  "linuxAppImageCta": "Download AppImage (other distributions)",
+  "linuxAppImageNote": "The AppImage needs libfuse2 (on Ubuntu 24.04, libfuse2t64), adds no menu entry, and carries its own WebKitGTK, updated with each Atlas release.",
   "heroLinuxCta": "Linux x64",
   "trustLineLinux": "Free · No sign-up · Each file has a checksum and a build record GitHub signed",
   "factMinLinux": "Linux x64 with glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora",
@@ -273,7 +274,7 @@
       },
       "linux": {
         "q": "Which Linux file should I download?",
-        "a": "The AppImage runs on any x64 distribution with glibc 2.35 or later and updates itself without a password. The .deb (Ubuntu 22.04 or later, Debian 12 or later) and the .rpm (Fedora) install through your package manager; Atlas updates them too and asks for your administrator password each time. Every file has a .sha256 checksum and a build record you can check with gh attestation verify."
+        "a": "Pick the .deb on Ubuntu 22.04 or later and Debian 12 or later, the .rpm on Fedora, and the AppImage elsewhere with glibc 2.35 or later. The AppImage updates itself inside the app. For the .deb and .rpm, Atlas downloads the new file to your Downloads folder, checks its signature, and shows the one command that installs it. Every file has a .sha256 checksum and a build record you can check with gh attestation verify."
       }
     },
     "diagram": {
