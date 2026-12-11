@@ -237,6 +237,8 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
           name: 'contract-node',
           environment: 'node',
           setupFiles: [],
+          // Builds a missing or stale MCP program before the contracts that start it; a no-op in CI.
+          globalSetup: ['./tests/contract/support/mcp-program.global-setup.mjs'],
           include: ['tests/contract/**/*.test.ts'],
           exclude: [...domContracts, ...cliExcludes],
         },

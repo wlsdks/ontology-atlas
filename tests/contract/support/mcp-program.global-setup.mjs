@@ -1,0 +1,40 @@
+/**
+ * `contract-node` global setup. Several contracts start the MCP program through `mcp/src/index.js`,
+ * which refuses while `src-tauri/binaries/` lacks a program as new as its sources; those children
+ * write nothing the test keeps, so each case failed only with "MCP child exited before response".
+ * Like the `pre-push` hook, this waits for a build after a pull, then builds a missing or stale
+ * program with the same command and heavy-job lock, and stops the run once, naming the fix.
+ *
+ * CI places a current program before the sweep, so there this returns before touching the disk.
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { buildStaleServer } from '../../../scripts/mcp/server-build/build-stale-server.mjs';
+import { waitForServerBuild } from '../../../scripts/mcp/server-build/wait-for-server-build.mjs';
+
+const checkout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const ADVICE = 'run `pnpm mcp:build-binary`, then the tests again';
+
+/** The shared scripts speak as the push hook; here they speak for the test run. */
+function sayFor(lines) {
+  return (line) => {
+    const text = String(line).replace(/^\[pre-push\] /, '[contract-node] ').replace(/ and push again/, '');
+    lines.push(text);
+    console.error(text);
+  };
+}
+
+export default async function setup() {
+  if (process.env.CI) return;
+  const lines = [];
+  await waitForServerBuild(checkout, { say: sayFor(lines) });
+  const state = buildStaleServer(checkout, { say: sayFor(lines) });
+  if (state === 'failed') {
+    const log = lines.join(' ').match(/log: ([^)]+)\)/)?.[1];
+    throw new Error(`The MCP program could not be built, so the contracts that start it would fail; ${ADVICE}${log ? ` (log: ${log})` : ''}.`);
+  }
+  if (state === 'building elsewhere') {
+    throw new Error(`The MCP program is still being built after a pull, so the contracts that start it would fail; wait for it or ${ADVICE}.`);
+  }
+}
