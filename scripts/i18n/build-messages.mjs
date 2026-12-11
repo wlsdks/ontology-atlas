@@ -224,12 +224,61 @@ export function buildMessages({ root = ROOT, check = false, validate = false, lo
   return { locales, problems, stale, written };
 }
 
+const stampPath = (root) => path.join(messagesDir(root), '.composed-stamp.json');
+
+/**
+ * Name, size and modification time of every file a composition reads or writes, and of this
+ * script. Equal stamps mean nothing a composition looks at has been touched since the last one.
+ */
+function inputStamp(root) {
+  let newestMs = 0;
+  const entry = (file) => {
+    const stats = statSync(file, { bigint: true, throwIfNoEntry: false });
+    if (!stats) return 'missing';
+    newestMs = Math.max(newestMs, Number(stats.mtimeMs));
+    return `${stats.size}:${stats.mtimeNs}`;
+  };
+  const stamp = { script: entry(fileURLToPath(import.meta.url)) };
+  for (const locale of listLocales(root)) {
+    stamp[`${locale}.json`] = entry(compositePath(locale, root));
+    const directory = path.join(messagesDir(root), locale);
+    for (const file of readdirSync(directory).sort(codeUnitCompare)) stamp[`${locale}/${file}`] = entry(path.join(directory, file));
+  }
+  return { text: JSON.stringify(stamp), newestMs };
+}
+
+/**
+ * A file system may keep modification times in ticks of up to two seconds (FAT; some Linux
+ * kernels in milliseconds), so a same-size edit in the tick a stamp was taken would keep the
+ * stamp. As Git does for its index, a stamp is only kept when every input is older than that.
+ */
+const SETTLED_MS = 2_000;
+
+/**
+ * `buildMessages` unless every part, composite and this script is as the last composition left
+ * it. Vitest starts the global setup once per project on every run, and a focused check starts
+ * Vitest once per file; reading and composing every part each time costs about 55 ms, a stat of
+ * each about 2 ms. A part edited, added or removed, a composite edited or deleted, or a stamp
+ * that is missing or unreadable, takes the full path.
+ */
+export function composeIfStale({ root = ROOT, log = () => {}, now = Date.now() } = {}) {
+  if (existsSync(stampPath(root)) && readFileSync(stampPath(root), 'utf8') === inputStamp(root).text) return 'current';
+  buildMessages({ root, log });
+  const after = inputStamp(root);
+  if (after.newestMs < now - SETTLED_MS) {
+    writeIfChanged(stampPath(root), after.text);
+  } else {
+    rmSync(stampPath(root), { force: true });
+  }
+  return 'composed';
+}
+
 /**
  * Vitest global setup (`vitest.config.ts`). Tests import the composite, and a part
  * edited since the last install or checkout would otherwise be tested stale.
  */
 export function setup() {
-  buildMessages();
+  composeIfStale();
 }
 
 function gitText(root, args) {
