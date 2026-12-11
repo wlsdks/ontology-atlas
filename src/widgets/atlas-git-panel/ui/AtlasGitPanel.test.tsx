@@ -45,7 +45,7 @@ afterEach(() => {
 
 function renderPanel(ui: React.ReactElement) {
   return render(
-    <IntlProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages} timeZone="UTC">
       {ui}
     </IntlProvider>,
   );
