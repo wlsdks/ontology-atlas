@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import net from 'node:net';
 import { test } from 'node:test';
 
 import { freePort, main, suggestedChecks } from './brief-new.mjs';
@@ -17,21 +16,25 @@ async function run(argv, extra = {}) {
   return { code, out, err: error };
 }
 
-test('port selection skips a port held open', async () => {
-  const first = await freePort();
-  const server = net.createServer();
-  await new Promise((done) => server.listen({ port: first, host: '127.0.0.1' }, done));
-  try {
-    const next = await freePort({ from: first, to: 3299 });
-    assert.notEqual(next, first);
-    assert.ok(next > first);
-    const { out } = await run(['--slug=feat/x', '--owns=a.mjs', '--port'], { findPort: () => freePort({ from: first, to: 3299 }) });
-    assert.match(out, new RegExp(`1\\. Port: Use port ${next} only: set \`PLAYWRIGHT_BASE_URL=http://localhost:${next}\``));
-    assert.match(out, /add `PLAYWRIGHT_STATIC=1` when proof must cover the exported build/);
-    assert.match(out, /pass the same environment to `pnpm checks:changed`\. Run one spec at a time\./);
-  } finally {
-    await new Promise((done) => server.close(done));
-  }
+test('port selection skips a port with a listener and a port it cannot bind', async () => {
+  const held = new Set([3200, 3201]);
+  const unbindable = new Set([3202]);
+  const asked = [];
+  const ports = {
+    hasListener: async (port) => { asked.push(port); return held.has(port); },
+    canListen: async (port) => !unbindable.has(port),
+  };
+  assert.equal(await freePort({ from: 3200, to: 3299, ...ports }), 3203);
+  assert.deepEqual(asked, [3200, 3201, 3202, 3203], 'the scan stops at the first usable port');
+  const { out } = await run(['--slug=feat/x', '--owns=a.mjs', '--port'], { findPort: () => freePort(ports) });
+  assert.match(out, /1\. Port: Use port 3203 only: set `PLAYWRIGHT_BASE_URL=http:\/\/localhost:3203`/);
+  assert.match(out, /add `PLAYWRIGHT_STATIC=1` when proof must cover the exported build/);
+  assert.match(out, /pass the same environment to `pnpm checks:changed`\. Run one spec at a time\./);
+});
+
+test('port selection returns null when every port in the band is taken', async () => {
+  assert.equal(await freePort({ from: 3200, to: 3203, hasListener: async () => true, canListen: async () => true }), null);
+  assert.equal(await freePort({ from: 3200, to: 3203, hasListener: async () => false, canListen: async () => false }), null);
 });
 
 test('--no-server says no server may run', async () => {
