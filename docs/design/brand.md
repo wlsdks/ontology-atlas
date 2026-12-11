@@ -315,7 +315,7 @@ accompanies no operation: its 7200ms cycle holds neutral, tilts once and returns
 A character's gesture may repeat for as long as it is visible
 ([Design system](../DESIGN-SYSTEM.md), "Motion"). Reduced motion is its stop
 control, and no screen adds a pause button for it.
-The decorative companion keeps native 128px cells and authored jump headroom; the download hero shows them at exactly twice that size, so each drawn pixel stays a square.
+The decorative companion keeps native 128px cells and authored jump headroom, and the Overview shows them at that native size, so each drawn pixel stays a square.
 Its ambient and reaction sheets use 32 columns with explicit row/column addressing
 (maximum width 4096px), so adding motions does not create oversized textures.
 Horizontal travel is capped at 32px and occurs only in airborne hop poses.
@@ -358,7 +358,7 @@ floor is on screen in a visible window, and reduced motion holds the neutral pos
 | Surface | Asset |
 |---|---|
 | Gateway header | `AtlasSymbol` → `public/brand/atlas-symbol.png` |
-| Download hero | Playful `BrandCompanion` at twice its native cell on whole pixels: on the app window's top edge from 80rem, above the headline when narrower |
+| Overview, beside *Build a map with Moru* | Playful `BrandCompanion` at its native cell, with the small Moru that opens the mini game under it (`MoruGreeting`); the first screen draws no Moru |
 | Character marks | `BrandMark` → `public/brand/mascot-{full,compact,micro}.png` |
 | First run / missing page, route error, startup failure, missing project and an unread harness, schedule or Git status | Playful companion / curious `BrandPortrait` → `public/brand/mascot-curious-row-128.png` |
 | Browser / Apple Touch | `public/icon.png`, `public/favicon.ico`, `public/apple-icon.png` |
