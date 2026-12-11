@@ -1,7 +1,6 @@
 {
   "unsupported-provider": "That is not an AI provider this app knows. Pick Anthropic, OpenAI, or Gemini, or connect a local runner by its address.",
   "keychain-unavailable": "Could not open this computer's keychain. Unlock it and try again.",
-  "keyring-unavailable": "Could not reach a keyring on this computer, so the key was not saved. Start or unlock your desktop's keyring (GNOME Keyring or KDE Wallet) and save again; the key you typed stays in the box.",
   "keychain-write-failed": "Could not save the key into the keychain. Unlock the keychain and save again.",
   "keychain-clear-failed": "Could not delete the key, so it may still be there. Unlock the keychain and try again, or delete the \"Ontology Atlas\" item yourself in Keychain Access.",
   "secret-empty": "The key box is empty. Paste the key, or press Clear if you meant to remove it.",

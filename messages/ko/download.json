@@ -9,16 +9,8 @@
   "trustLineWindows": "무료 · 가입 없이 바로 · 미서명 베타라 SmartScreen 경고가 뜰 수 있어요",
   "trustLineHandheld": "무료 · 가입 없이 바로 · 설치 없음",
   "heroWindowsCta": "Windows x64 베타",
-  "linuxDebCta": ".deb 받기 (Ubuntu, Debian)",
-  "linuxRpmCta": ".rpm 받기 (Fedora)",
-  "linuxAppImageCta": "AppImage 받기 (그 밖의 배포판)",
-  "linuxAppImageNote": "AppImage에는 libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 필요하고, 메뉴 항목을 만들지 않으며, Atlas 릴리스마다 새로 담기는 자체 WebKitGTK를 써요.",
-  "heroLinuxCta": "Linux x64",
-  "trustLineLinux": "무료 · 가입 없이 바로 · 파일마다 체크섬과 GitHub가 서명한 빌드 기록이 있어요",
-  "factMinLinux": "glibc 2.35 이상인 Linux x64: Ubuntu 22.04, Debian 12, Fedora",
   "sampleCta": "예시 지도 보기",
   "otherComputers": "앱은 Apple Silicon Mac과 Windows x64 베타에서 실행돼요. Intel Mac, Linux, 휴대폰에서는 <sample>예시 지도</sample>를 보거나, <guide>소스 코드에서 MCP 서버를 실행</guide>해 코딩 에이전트를 연결할 수 있어요.",
-  "otherComputersWithLinux": "앱은 Apple Silicon Mac, Linux x64, 그리고 베타로 Windows x64에서 실행돼요. Intel Mac, Arm Linux 컴퓨터, 휴대폰에서는 <sample>예시 지도</sample>를 보거나, <guide>소스 코드에서 MCP 서버를 실행</guide>해 코딩 에이전트를 연결할 수 있어요.",
   "githubCta": "GitHub에서 소스 보기",
   "windowsUnsignedShort": "미서명",
   "demoHeading": "이 저장소의 폴더를 연 앱을 녹화한 영상",
@@ -271,10 +263,6 @@
       "difference": {
         "q": "코드 그래프나 코드 검색 도구와 무엇이 다른가요?",
         "a": "그런 도구는 코드에서 계산해 낸 것을 보여 줘요. Atlas는 코드만으로는 알 수 없는 목적과 이유를 적어 두고, 그 기록이 바뀔 때마다 마크다운 변경으로 하나씩 검토해요. 지도의 선은 적어 둔 관계이지, 실행 중에 영향을 준다는 증거는 아니에요."
-      },
-      "linux": {
-        "q": "Linux에서는 어떤 파일을 받아야 하나요?",
-        "a": "Ubuntu 22.04 이상과 Debian 12 이상에서는 .deb, Fedora에서는 .rpm, 그 밖에 glibc 2.35 이상인 배포판에서는 AppImage를 고르세요. AppImage는 앱 안에서 스스로 업데이트해요. .deb와 .rpm은 Atlas가 새 파일을 다운로드 폴더에 받아 서명을 확인한 뒤, 설치하는 명령 한 줄을 보여 줘요. 모든 파일에 .sha256 체크섬과, gh attestation verify로 확인할 수 있는 빌드 기록이 있어요."
       }
     },
     "diagram": {

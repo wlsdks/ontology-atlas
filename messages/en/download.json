@@ -9,16 +9,8 @@
   "trustLineWindows": "Free · No sign-up · Unsigned beta: SmartScreen may warn",
   "trustLineHandheld": "Free · No sign-up · Nothing to install",
   "heroWindowsCta": "Windows x64 beta",
-  "linuxDebCta": "Download .deb (Ubuntu, Debian)",
-  "linuxRpmCta": "Download .rpm (Fedora)",
-  "linuxAppImageCta": "Download AppImage (other distributions)",
-  "linuxAppImageNote": "The AppImage needs libfuse2 (on Ubuntu 24.04, libfuse2t64), adds no menu entry, and carries its own WebKitGTK, updated with each Atlas release.",
-  "heroLinuxCta": "Linux x64",
-  "trustLineLinux": "Free · No sign-up · Each file has a checksum and a build record GitHub signed",
-  "factMinLinux": "Linux x64 with glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora",
   "sampleCta": "See a sample map",
   "otherComputers": "The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.",
-  "otherComputersWithLinux": "The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac, an Arm Linux computer or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.",
   "githubCta": "View the source on GitHub",
   "windowsUnsignedShort": "unsigned",
   "demoHeading": "The app, recorded on this repository's folder",
@@ -271,10 +263,6 @@
       "difference": {
         "q": "How is it different from a code graph or a code search index?",
         "a": "Those are computed from the code. Atlas records what the code is for and why, which the code alone cannot say, and you review every change to that record as a Markdown diff. A line on the map is a declared relationship, not proof of runtime impact."
-      },
-      "linux": {
-        "q": "Which Linux file should I download?",
-        "a": "Pick the .deb on Ubuntu 22.04 or later and Debian 12 or later, the .rpm on Fedora, and the AppImage elsewhere with glibc 2.35 or later. The AppImage updates itself inside the app. For the .deb and .rpm, Atlas downloads the new file to your Downloads folder, checks its signature, and shows the one command that installs it. Every file has a .sha256 checksum and a build record you can check with gh attestation verify."
       }
     },
     "diagram": {
