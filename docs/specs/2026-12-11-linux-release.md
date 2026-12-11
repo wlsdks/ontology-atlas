@@ -330,14 +330,11 @@ smoke, `sign-linux`, attestation and a beta release.
    Checked by `update-state.test.ts` and a Rust test that verifies, saves and
    deletes. On the second stable Linux release, a walk updates a `.deb` with the
    copied command.
-3. **Website.**
-   - A Linux x86_64 user agent sees the sample map first while Linux is not
-     stable, and the three equal buttons once it is.
-   - Android and arm64 Linux user agents take the sample path.
-   - FAQ `linux` appears only with a Linux asset.
-
-   Checked by `visitor-platform.test.ts`, `download-choice.test.ts` and
-   `tests/e2e/web-surface-smoke.spec.ts`.
+3. **Website.** Moved to `docs/specs/2026-12-11-website-restructure.md`,
+   criterion 4, which keeps these facts: a Linux x86_64 user agent sees the
+   sample map first until a Linux asset exists and three equal buttons (deb,
+   rpm, AppImage) once it does, never the DMG as primary; Android and arm64
+   Linux take the sample path; FAQ `linux` appears only with a Linux asset.
 4. **Promotion.** The first Linux beta becomes stable with the same bytes, and
    the README and feature documents name Linux x64. Checked by
    `promote-beta-release.test.mjs` and `pnpm docs:links`.
@@ -387,3 +384,7 @@ share. Reversing it is Later 1.
   - Buttons are three equal; "this Mac" rewording is specified for slice A; the lead's
     OrbStack measurements are recorded.
   - Split into slices A and B.
+- 2026-12-11: the website part of slice B (criterion B3, the "Linux x64 visitor"
+  and "Android or arm64" States rows, and the `download.*` and `appOnly.*` Linux
+  copy) moved to `docs/specs/2026-12-11-website-restructure.md`, which owns the
+  website; its facts are unchanged.
