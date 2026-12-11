@@ -1,20 +1,12 @@
 use super::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-static NEXT: AtomicU64 = AtomicU64::new(0);
-
-struct Repository(PathBuf);
+struct Repository(crate::test_folder::TestFolder);
 
 impl Repository {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "atlas-base-line-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&root).unwrap();
+        let root = crate::test_folder::TestFolder::new("base-line");
         let repository = Self(root);
         repository.git(&["init", "-q", "-b", "main"]);
         repository.git(&["config", "user.name", "fixture"]);
@@ -62,12 +54,6 @@ impl Repository {
         merged_line(&read)
             .unwrap()
             .map(|line| (line.branch, line.reference))
-    }
-}
-
-impl Drop for Repository {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 

@@ -1,4 +1,5 @@
-import { fireEvent, render as renderUi, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as renderUi, screen } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import type React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

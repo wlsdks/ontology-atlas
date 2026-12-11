@@ -5,41 +5,74 @@ pub mod walk;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::Once;
+use std::sync::{Mutex, OnceLock};
 use vault_index::{canonical_vault_root, index_dir, Searcher};
 
-/// Every test in this binary shares one index root; each vault gets its own folder under it.
-pub fn setup() {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| {
-        let root = std::env::temp_dir().join(format!("vault-index-tests-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
+/// Every test in this binary shares one index root; each vault gets its own folder under it. The
+/// root is made with the first live vault and removed with the last, so a run leaves no folder
+/// behind whether each test has a process of its own (nextest) or all share one (`cargo test`).
+/// Its name is drawn once and the environment variable set once, before any vault reads it.
+fn index_root() -> &'static Path {
+    static ROOT: OnceLock<PathBuf> = OnceLock::new();
+    ROOT.get_or_init(|| {
+        let root = tempfile::Builder::new()
+            .prefix("vault-index-tests-")
+            .tempdir()
+            .unwrap()
+            .keep();
         std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, &root);
-    });
+        root
+    })
+}
+
+/// How many vaults use the index root now.
+static LIVE_VAULTS: Mutex<usize> = Mutex::new(0);
+
+fn hold_index_root() {
+    let root = index_root();
+    let mut live = LIVE_VAULTS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    std::fs::create_dir_all(root).unwrap();
+    *live += 1;
+}
+
+fn release_index_root() {
+    let mut live = LIVE_VAULTS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *live -= 1;
+    if *live == 0 {
+        let _ = std::fs::remove_dir_all(index_root());
+    }
 }
 
 pub struct TempVault {
     pub root: PathBuf,
+    /// The folder `new` made; `at` is handed a path its caller owns.
+    _folder: Option<tempfile::TempDir>,
 }
 
 impl TempVault {
     pub fn new(name: &str) -> TempVault {
-        setup();
-        let dir = std::env::temp_dir().join(format!("vault-index-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        hold_index_root();
+        let folder = tempfile::Builder::new()
+            .prefix(&format!("vault-index-{name}-"))
+            .tempdir()
+            .unwrap();
         TempVault {
-            root: canonical_vault_root(&dir).unwrap(),
+            root: canonical_vault_root(folder.path()).unwrap(),
+            _folder: Some(folder),
         }
     }
 
     pub fn at(dir: PathBuf) -> TempVault {
-        setup();
+        hold_index_root();
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         TempVault {
             root: canonical_vault_root(&dir).unwrap(),
+            _folder: None,
         }
     }
 
@@ -56,6 +89,7 @@ impl Drop for TempVault {
     fn drop(&mut self) {
         let _ = vault_index::delete(Some(&self.root));
         let _ = std::fs::remove_dir_all(&self.root);
+        release_index_root();
     }
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { Select, type SelectOption } from "./select";
 import { Dialog } from "../surfaces/dialog";
 

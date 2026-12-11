@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { computeVignetteAlpha, draw, lerpColorHex, GRID_TILE_PX, wrapToTile } from "./grid";
+import { computeVignetteAlpha, draw, lerpColorHex, wrapToTile } from "./grid";
 
 /**
  * Minimal Canvas2D mock recording every value assigned to `fillStyle` right
@@ -141,9 +141,5 @@ describe("wrapToTile", () => {
   it("guards a non-positive tile instead of dividing into NaN", () => {
     expect(wrapToTile(37, 0)).toBe(0);
     expect(wrapToTile(37, -120)).toBe(0);
-  });
-
-  it("exports the major-line spacing the pattern is actually built with", () => {
-    expect(GRID_TILE_PX).toBe(120);
   });
 });

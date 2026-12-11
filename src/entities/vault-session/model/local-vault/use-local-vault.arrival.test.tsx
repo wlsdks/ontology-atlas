@@ -1,4 +1,5 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import type { VaultBuildObserver } from '@/entities/docs-vault';
@@ -190,8 +191,11 @@ describe('opening a folder whose documents arrive over time', () => {
     act(() => {
       void hook.result.current.openRecent(folder('b'));
     });
-    await waitFor(() => expect(hook.result.current.arrivalStore.get()).toBe(partial.build.manifest));
-    expect(hook.result.current.partialTotal).toBe(900);
+    // The store takes the partial manifest before React renders its count, so the wait reads both.
+    await waitFor(() => {
+      expect(hook.result.current.arrivalStore.get()).toBe(partial.build.manifest);
+      expect(hook.result.current.partialTotal).toBe(900);
+    });
     expect(hook.result.current.manifest).toBeNull();
     expect(hook.result.current.fileHandles.size).toBe(0);
     expect(hook.result.current.imageHandles.size).toBe(0);

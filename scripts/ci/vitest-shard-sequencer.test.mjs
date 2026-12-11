@@ -53,8 +53,8 @@ test('the committed weights cover the sweep they balance', () => {
   const { files } = JSON.parse(readFileSync(DURATIONS, 'utf8'));
   const keys = Object.keys(files);
   assert.ok(keys.length > 1000, `only ${keys.length} files are weighed`);
-  assert.ok(keys.every((key) => /^(?:jsdom|unit-node|contract-node):/.test(key)), 'a weight names an unknown project');
-  assert.ok(keys.filter((key) => key.startsWith('unit-node:')).every((key) => /^unit-node:src\/.+\.test\.ts$/.test(key)),
+  assert.ok(keys.every((key) => /^(?:jsdom|jsdom-forks|unit-node|unit-node-isolated|contract-node|contract-node-isolated):/.test(key)), 'a weight names an unknown project');
+  assert.ok(keys.filter((key) => key.startsWith('unit-node')).every((key) => /^unit-node(?:-isolated)?:src\/.+\.test\.ts$/.test(key)),
     'only `src` `.ts` tests run without a DOM');
   const paths = keys.map((key) => key.slice(key.indexOf(':') + 1));
   assert.equal(new Set(paths).size, paths.length, 'a file is weighed under one project only');

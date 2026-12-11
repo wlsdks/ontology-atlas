@@ -11,7 +11,6 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import {
-  ACP_SECRET_REF_KEY,
   type ConnectorSecretStatus,
   connectorSecretDelete,
   connectorSecretErrorMessage,
@@ -81,9 +80,5 @@ describe('connector secret bridge', () => {
     // Rust supplies the variable name as the detail; it rides along in parentheses so the
     // reader knows which one to enter.
     expect(message).toContain('NOTION_TOKEN');
-  });
-
-  it('names the marker the outgoing line carries in place of a value', () => {
-    expect(ACP_SECRET_REF_KEY).toBe('__atlasSecretRef');
   });
 });

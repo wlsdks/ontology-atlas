@@ -4,7 +4,6 @@ use super::picked::{PickRefusal, PickedFile};
 use super::*;
 use serde_json::{json, Value};
 use std::fs;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 const SECRET: &str = "sk-planted-7f3a";
 /// Shaped like an identifier, so a check that admits any plain name lets it through.
@@ -14,23 +13,14 @@ fn leaks(text: &str) -> bool {
     text.contains(SECRET) || text.contains(IDENT)
 }
 
-static NEXT: AtomicUsize = AtomicUsize::new(0);
-
 struct Scratch {
-    base: PathBuf,
+    base: crate::test_folder::TestFolder,
 }
 
 impl Scratch {
     fn new() -> Self {
-        let base = std::env::temp_dir().join(format!(
-            "ontology-atlas-harness-scopes-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::SeqCst)
-        ));
-        let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(&base).unwrap();
         Self {
-            base: fs::canonicalize(base).unwrap(),
+            base: crate::test_folder::TestFolder::canonical("harness-scopes"),
         }
     }
 
@@ -54,12 +44,6 @@ impl Scratch {
             claude_managed: Some(self.folder("system/managed")),
             codex_system: Some(self.folder("system/etc")),
         }
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.base);
     }
 }
 

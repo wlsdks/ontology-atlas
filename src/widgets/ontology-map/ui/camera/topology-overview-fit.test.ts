@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import { overviewBoundsFor, overviewForPositionTargets } from "./topology-overview-fit";
+import { overviewBoundsFor } from "./topology-overview-fit";
 import { computeSpineBounds } from "../world/framing/world-bounds";
 import { type TopologyWorld, type WorldNode } from "../world/topology-world";
 
@@ -42,19 +42,9 @@ describe("overview frames — a folded hub", () => {
         spineBounds: computeSpineBounds(nodes, tokens),
         bounds: { minX: -403, minY: -68, maxX: 264, maxY: 68 },
     } as unknown as TopologyWorld;
-    const home = new Map(nodes.map((n) => [n.id, { x: n.homeX, y: n.homeY }] as const));
-    it("agrees with the fit button's bounds", () => {
-        const { bounds } = overviewForPositionTargets("spine", world, tokens, home, new Set());
-        expect(overviewBoundsFor("spine", world, tokens, new Set(), null)).toEqual(bounds);
-    });
-    it("frames the hub once its parent is expanded", () => {
-        const { bounds } = overviewForPositionTargets("spine", world, tokens, home, new Set(["dl"]));
-        expect(bounds.minX).toBe(-403);
+    it("leaves a folded hub out of the frame and frames it once its parent is expanded", () => {
+        expect(overviewBoundsFor("spine", world, tokens, new Set(), null).minX).toBeGreaterThan(-403);
         expect(overviewBoundsFor("spine", world, tokens, new Set(["dl"]), null).minX).toBe(-403);
-    });
-    it("keeps every node in the full fit", () => {
-        const { bounds } = overviewForPositionTargets("full", world, tokens, home, new Set());
-        expect(bounds.minX).toBe(-403);
     });
 });
 

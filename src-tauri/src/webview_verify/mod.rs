@@ -607,8 +607,8 @@ mod tests {
     /// A planted but ungranted fixture restores as "grant needed", so `/ko/topology/` falls back to first run.
     #[test]
     fn every_fixture_folder_planted_in_the_webview_is_granted_for_the_launch() {
-        let base = std::env::temp_dir().join(format!("atlas-verify-grant-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-verify-grant");
         let map = base.join("atlas-map");
         let wiki = base.join("atlas-wiki");
         std::fs::create_dir_all(&map).unwrap();
@@ -632,7 +632,6 @@ mod tests {
             crate::canonical_root(&wiki_path).is_ok(),
             "the chooser's other folder"
         );
-        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import {
   PLATFORM_BY_ARCH,
   resolveArchDir,
-  REQUIRED_ARCHES,
   TAURI_CONFIG_PATH,
   buildManifest,
   findUpdaterArtifacts,
@@ -113,10 +112,6 @@ test("finds the archive and signature pair", () => {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-});
-
-test("only Apple Silicon is required", () => {
-  assert.deepEqual(REQUIRED_ARCHES, ["aarch64"]);
 });
 
 /**

@@ -57,7 +57,8 @@ fn log_records_reads_fields_by_count_and_entries_by_pair() {
 
 #[test]
 fn history_rows_of_one_path_reuse_the_first_read() {
-    let dir = std::env::temp_dir().join(format!("atlas-git-rows-{}", std::process::id()));
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-git-rows");
     let _ = fs::create_dir_all(dir.join("docs"));
     fs::write(dir.join("docs/a.md"), "---\nkind: capability\n---\n").unwrap();
     let vault = dir.join("docs");
@@ -70,7 +71,6 @@ fn history_rows_of_one_path_reuse_the_first_read() {
         second.kind, first.kind,
         "the second row must not open the file again"
     );
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -175,7 +175,8 @@ fn a_document_history_lists_what_a_merge_brought_to_it() {
 #[test]
 fn planted_subject_never_reaches_argv() {
     let scratch = Scratch::new("planted-subject");
-    let marker = std::env::temp_dir().join(format!("planted-write-{}", std::process::id()));
+    let marker_temp = tempfile::tempdir().expect("a temporary folder");
+    let marker = marker_temp.path().join("planted-write");
     let _ = fs::remove_file(&marker);
     let subject = format!(
         "innocent\x1eX\x1f--pretty=format:echo planted\x1fs\x1fr\x1fi\x1fa b\x1eZ\x1f-s\x1fs\x1fr\x1fi\x1fa b\x1eY\x1f--output={}\x1fs\x1fr\x1fi\x1fa b",
@@ -306,7 +307,8 @@ fn a_hangul_document_name_reads_as_written() {
 #[test]
 fn the_merge_read_refuses_an_option_shaped_hash() {
     let scratch = Scratch::new("option-hash");
-    let marker = std::env::temp_dir().join(format!("option-hash-{}", std::process::id()));
+    let marker_temp = tempfile::tempdir().expect("a temporary folder");
+    let marker = marker_temp.path().join("option-hash");
     let _ = fs::remove_file(&marker);
     let output = format!("--output={}", marker.display());
     let root = scratch.work.clone();

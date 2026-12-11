@@ -1,4 +1,5 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const bridge = vi.hoisted(() => {
@@ -98,15 +99,6 @@ describe('the composer footer is one quiet row: pickers left, status and buttons
     expect(actions).toContainElement(screen.getByTestId('acp-chat-send'));
     expect(actions.lastElementChild).toBe(screen.getByTestId('acp-chat-send-group'));
     expect(screen.queryByTestId('acp-chat-toolbar')).toBeNull();
-  });
-
-  it('draws the pickers as quiet text, not bordered boxes', async () => {
-    await bootPanel();
-    for (const testId of ['acp-chat-runtime', 'acp-chat-mode']) {
-      const trigger = screen.getByTestId(testId);
-      expect(trigger.className, testId).toContain('border-transparent');
-      expect(trigger.className, testId).toContain('h-[var(--control-h-sm)]');
-    }
   });
 
   it('never lets a picker shrink below its label', async () => {

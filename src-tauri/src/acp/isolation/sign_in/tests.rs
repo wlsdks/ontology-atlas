@@ -18,8 +18,8 @@ fn wait_until_running() {
 /// One test, because every attempt shares the one in-flight slot.
 #[test]
 fn a_sign_in_runs_alone_in_a_cleared_environment_and_marks_only_a_success() {
-    let base = std::env::temp_dir().join(format!("atlas-sign-in-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-sign-in");
     let config = base.join("agent-config").join("claude-acp");
     std::fs::create_dir_all(&config).expect("config folder");
 
@@ -62,5 +62,4 @@ fn a_sign_in_runs_alone_in_a_cleared_environment_and_marks_only_a_success() {
     let mut sleeper = Command::new("/bin/sleep");
     sleeper.arg("30");
     assert!(sign_in_with(sleeper, Duration::from_millis(300)).is_err());
-    let _ = std::fs::remove_dir_all(&base);
 }

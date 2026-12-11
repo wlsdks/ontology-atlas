@@ -1,0 +1,296 @@
+/**
+ * Which focused checks already passed on the same inputs, so a rerun resumes instead of restarting.
+ *
+ * A record's key is the exact command plus a hash of what it reads. A unit test whose import closure
+ * touches no file system, process or environment API is keyed on that closure and Vitest's own
+ * inputs; any other cacheable step is keyed on the whole content tree plus the git-ignored generated
+ * output tests read (`GENERATED_DIRECTORIES`), so it reruns on any change to either. Generators are
+ * never cached (`isGeneratorStep`): their output is what the tree cannot see.
+ * Browsers, Rust, network and every command this file cannot classify are never cached. A failed
+ * step is never recorded. The store lives in the Git common directory, shared by worktrees.
+ */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
+import { join, posix, resolve } from 'node:path';
+
+import { rowProducerHash } from '../row-producer.mjs';
+import { isGeneratorStep, parseStep } from './check-steps.mjs';
+
+const MAX_PASS_RECORDS = 2000;
+const MAX_FAILURE_RECORDS = 50;
+const STORE_DIRECTORY = 'atlas-check-passes';
+
+/** Variables that change what a test or tool does; anything else in the environment is not read. */
+const ENV_NAMES = ['CI', 'TZ', 'LANG', 'LC_ALL', 'NODE_OPTIONS', 'NODE_ENV'];
+const ENV_PREFIXES = ['OATLAS_', 'ATLAS_', 'VITEST_', 'PLAYWRIGHT_'];
+const ROOT_FILES = [
+  'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.nvmrc', '.node-version', '.tool-versions',
+  'mise.toml', '.npmrc',
+];
+const ROOT_FILE_PATTERN = /^tsconfig(?:\.[a-z]+)?\.json$/;
+/** Vitest's configuration, setup and global setup: they shape every unit test, whatever it imports. */
+const VITEST_ROOTS = ['vitest.config.ts', 'vite.config.ts', 'vitest.setup.ts', 'index.html'];
+/** The root global setup composes the message catalogs from these parts before any test runs. */
+const VITEST_DIRECTORIES = ['messages'];
+/**
+ * Git-ignored output that tests read (`.gitignore`): the docs-vault bundle and the message
+ * composites. The content tree (`git add -A`) leaves them out, so a tree-scoped key hashes them.
+ */
+const GENERATED_DIRECTORIES = ['src/entities/docs-vault/data', 'public/docs-vault'];
+const GENERATED_MESSAGES = /^messages\/[^/]+\.json$/;
+
+const NEVER = /\bplaywright\b|\bcargo\b|\bcurl\b|\bwget\b|\bgh\b|\bdocker\b|\bnpm (?:view|info|publish)\b|\bpnpm (?:install|add|update|publish|dlx)\b|\bgit (?:fetch|pull|push|ls-remote)\b|\bnpx\b/;
+/** Package scripts known to read only the working tree; a name outside this list is not cached. */
+const LOCAL_SCRIPT = /^(?:knip|typecheck|lint|test:[a-z0-9:-]+|docs:[a-z0-9:-]+|source:language|dev-checks:check|agents:check|vault:validate|package:check|licenses:check|records?:[a-z0-9:-]+)$/;
+/** Names that publish, fetch, walk a live server, or drive a browser or the desktop build. */
+const NETWORK_OR_DEVICE_SCRIPT = /registry|bundle|release|publish|walk|e2e|playwright|desktop|smoke|install/;
+const SCRIPT_STEP = /^pnpm ([a-z][a-z0-9:-]*)(?: -- (?:--?[A-Za-z0-9][A-Za-z0-9=._/-]*)(?: --?[A-Za-z0-9][A-Za-z0-9=._/-]*)*)?$/;
+const UNIT_TEST = /^src\/.+\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const NODE_TEST = /^(?:scripts|mcp|cli|\.agents)\/.+\.test\.mjs$/;
+
+/**
+ * A source that reaches outside its imports: files, processes, the environment, globbing,
+ * dynamic imports. Its closure no longer bounds what the test reads.
+ */
+const ESCAPE = /\bnode:(?:fs|child_process|worker_threads|net|http|https|dns|os)\b|from\s+['"](?:fs|fs\/promises|child_process|os)['"]|\bimport\.meta\.(?:glob|url|dirname|filename)\b|\b__dirname\b|\b__filename\b|\bprocess\.(?:cwd|env|argv)\b|\bimport\(\s*[^'"\s)]|\brequire\(/;
+const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
+const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx', '.json'];
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bvi\.(?:mock|doMock|importActual|importMock)\(\s*|\bexport\s*\*\s*from\s*)(['"])([^'"\s]+)\1|^\s*import\s*(['"])([^'"\s]+)\3/gm;
+/** Whole comment lines only: a comment that names an API keeps the closure unbounded, never the reverse. */
+const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*).*$/gm;
+
+export function passStoreDirectory({ cwd = process.cwd(), spawn = spawnSync } = {}) {
+  const result = spawn('git', ['rev-parse', '--git-common-dir'], { cwd, encoding: 'utf-8' });
+  const dir = result.status === 0 && typeof result.stdout === 'string' ? result.stdout.trim() : '';
+  return dir ? join(resolve(cwd, dir), STORE_DIRECTORY) : null;
+}
+
+function readJson(file, fallback) {
+  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+
+function writeAtomic(file, text) {
+  const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(temporary, text);
+  renameSync(temporary, file);
+}
+
+/**
+ * Pass records are one small file per key, so worktrees writing at once never interleave; the
+ * last-failure list is advisory ordering only, so a lost update costs nothing but order.
+ */
+export function createPassStore(directory, { now = () => new Date(), max = MAX_PASS_RECORDS } = {}) {
+  if (!directory) return null;
+  const passes = join(directory, 'passes');
+  const failuresFile = join(directory, 'failures.json');
+  const ensure = () => mkdirSync(passes, { recursive: true });
+  return {
+    find(key) {
+      const record = readJson(join(passes, `${key}.json`), null);
+      return record && typeof record.at === 'string' ? record : null;
+    },
+    record(key, command) {
+      ensure();
+      writeAtomic(join(passes, `${key}.json`), `${JSON.stringify({ command, at: now().toISOString() })}\n`);
+    },
+    prune() {
+      let names;
+      try { names = readdirSync(passes).filter((name) => name.endsWith('.json')); } catch { return 0; }
+      if (names.length <= max) return 0;
+      const aged = names
+        .map((name) => ({ name, time: statSync(join(passes, name), { throwIfNoEntry: false })?.mtimeMs ?? 0 }))
+        .sort((a, b) => a.time - b.time);
+      const doomed = aged.slice(0, names.length - max);
+      for (const { name } of doomed) rmSync(join(passes, name), { force: true });
+      return doomed.length;
+    },
+    recentFailures() {
+      const list = readJson(failuresFile, []);
+      return new Set(Array.isArray(list) ? list.map((entry) => entry?.command).filter(Boolean) : []);
+    },
+    noteOutcome(command, passed) {
+      mkdirSync(directory, { recursive: true });
+      const list = readJson(failuresFile, []);
+      const kept = (Array.isArray(list) ? list : []).filter((entry) => entry?.command !== command);
+      if (!passed) kept.push({ command, at: now().toISOString() });
+      writeAtomic(failuresFile, `${JSON.stringify(kept.slice(-MAX_FAILURE_RECORDS))}\n`);
+    },
+  };
+}
+
+function readAliases(root) {
+  const paths = readJson(join(root, 'tsconfig.base.json'), {})?.compilerOptions?.paths ?? {};
+  return Object.entries(paths)
+    .filter(([pattern, [target] = []]) => pattern.endsWith('/*') && target?.endsWith('/*'))
+    .map(([pattern, [target]]) => [pattern.slice(0, -1), posix.normalize(target.slice(0, -1))])
+    .sort((a, b) => b[0].length - a[0].length);
+}
+
+function isFile(root, path) {
+  return statSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
+}
+
+function resolveSpecifier(root, from, specifier, aliases) {
+  const path = specifier.replace(/[?#].*$/, '');
+  let base;
+  if (path.startsWith('.')) base = posix.join(posix.dirname(from), path);
+  else {
+    const alias = aliases.find(([prefix]) => path.startsWith(prefix));
+    if (!alias) return { bare: true };
+    base = posix.join(alias[1], path.slice(alias[0].length));
+  }
+  if (base.startsWith('../')) return { target: null };
+  const twins = /\.[cm]?js$/.test(base) ? ['.ts', '.tsx'].map((extension) => base.replace(/\.[cm]?js$/, extension)) : [];
+  const candidates = [
+    base, ...EXTENSIONS.map((extension) => `${base}${extension}`), ...twins,
+    ...EXTENSIONS.map((extension) => posix.join(base, `index${extension}`)),
+  ];
+  return { target: candidates.find((candidate) => isFile(root, candidate)) ?? null };
+}
+
+/**
+ * Every repository file `files` load through relative and aliased imports. `bounded` is false when
+ * an import does not resolve or a source reaches outside its imports (`ESCAPE`).
+ */
+export function boundedClosure(files, { root = process.cwd(), checkEscapes = true } = {}) {
+  const aliases = readAliases(root);
+  const reached = new Set();
+  const queue = [];
+  for (const file of files) {
+    if (!isFile(root, file)) return { bounded: false, files: [] };
+    reached.add(file);
+    queue.push(file);
+  }
+  while (queue.length > 0) {
+    const from = queue.pop();
+    if (!CODE_FILE.test(from)) continue;
+    const source = readFileSync(join(root, from), 'utf8').replace(COMMENT_LINE, ' ');
+    if (checkEscapes && ESCAPE.test(source)) return { bounded: false, files: [] };
+    for (const match of source.matchAll(SPECIFIER)) {
+      const specifier = match[2] ?? match[4];
+      const { bare, target } = resolveSpecifier(root, from, specifier, aliases);
+      if (bare) continue;
+      if (!target) return { bounded: false, files: [] };
+      if (!reached.has(target)) {
+        reached.add(target);
+        queue.push(target);
+      }
+    }
+  }
+  return { bounded: true, files: [...reached].sort() };
+}
+
+function listDirectory(root, directory) {
+  let entries;
+  try { entries = readdirSync(join(root, directory), { withFileTypes: true }); } catch { return []; }
+  return entries.flatMap((entry) => {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') return [];
+    const path = `${directory}/${entry.name}`;
+    return entry.isDirectory() ? listDirectory(root, path) : [path];
+  });
+}
+
+function scriptsOf(root) {
+  return readJson(join(root, 'package.json'), {})?.scripts ?? {};
+}
+
+/**
+ * `{ cache: false }`, `{ cache: true, scope: 'tree' }` or `{ cache: true, scope: 'files', files }`.
+ * Fails closed: what this cannot classify is never cached, and what it cannot bound uses the tree.
+ */
+export function stepInputs(command, { root = process.cwd(), scripts = scriptsOf(root) } = {}) {
+  const text = String(command ?? '').trim();
+  const step = parseStep(text);
+  // A runner step is judged by its runner and flags; a file name such as `run-playwright-ci.test.mjs` is no browser.
+  const judged = step.kind === 'other' ? text : [step.prefix, ...step.flags].join(' ');
+  if (NEVER.test(judged)) return { cache: false, reason: 'browser, Rust or network' };
+  if (isGeneratorStep(text)) return { cache: false, reason: 'writes generated output' };
+  if (step.kind === 'vitest-run') {
+    const unit = step.files.every((file) => UNIT_TEST.test(file)) && step.flags.length === 0;
+    if (unit) {
+      const own = boundedClosure(step.files, { root });
+      if (own.bounded) {
+        const config = boundedClosure(VITEST_ROOTS.filter((file) => isFile(root, file)), { root, checkEscapes: false });
+        const extra = VITEST_DIRECTORIES.flatMap((directory) => listDirectory(root, directory));
+        if (config.bounded) {
+          return { cache: true, scope: 'files', files: [...new Set([...own.files, ...config.files, ...extra])].sort(), rowProducer: isFile(root, 'vitest.config.ts') };
+        }
+      }
+    }
+    return { cache: true, scope: 'tree' };
+  }
+  if (step.kind === 'node-test') {
+    if (step.files.every((file) => NODE_TEST.test(file))) {
+      const own = boundedClosure(step.files, { root });
+      if (own.bounded) return { cache: true, scope: 'files', files: own.files };
+    }
+    return { cache: true, scope: 'tree' };
+  }
+  if (step.kind === 'eslint') return { cache: true, scope: 'tree' };
+  if (/^pnpm exec vitest related /.test(text) && !/[;|`$<>]/.test(text)) return { cache: true, scope: 'tree' };
+  const parts = text.split(' && ');
+  const local = parts.every((part) => {
+    const name = SCRIPT_STEP.exec(part)?.[1];
+    if (!name || !LOCAL_SCRIPT.test(name) || NETWORK_OR_DEVICE_SCRIPT.test(name)) return false;
+    const body = scripts[name];
+    return typeof body === 'string' && !NEVER.test(body) && !scripts[`pre${name}`] && !scripts[`post${name}`];
+  });
+  return local ? { cache: true, scope: 'tree' } : { cache: false, reason: 'unclassified' };
+}
+
+export function environmentFingerprint(env = process.env, version = process.version) {
+  const names = Object.keys(env)
+    .filter((name) => ENV_NAMES.includes(name) || ENV_PREFIXES.some((prefix) => name.startsWith(prefix)))
+    .sort();
+  return [`node=${version}`, ...names.map((name) => `${name}=${env[name]}`)].join('\n');
+}
+
+function fileDigest(root, path) {
+  try { return createHash('sha256').update(readFileSync(join(root, path))).digest('hex'); } catch { return 'missing'; }
+}
+
+function rootFiles(root) {
+  let names = [];
+  try { names = readdirSync(root).filter((name) => ROOT_FILE_PATTERN.test(name)); } catch { names = []; }
+  return [...ROOT_FILES, ...names].sort();
+}
+
+/** One hash of every generated file's path and bytes; a missing folder hashes as empty. */
+export function generatedFingerprint(root = process.cwd()) {
+  const files = [
+    ...GENERATED_DIRECTORIES.flatMap((directory) => listDirectory(root, directory)),
+    ...listDirectory(root, 'messages').filter((path) => GENERATED_MESSAGES.test(path)),
+  ].sort();
+  const hash = createHash('sha256');
+  for (const path of files) hash.update(`${path}\0${fileDigest(root, path)}\0`);
+  return hash.digest('hex');
+}
+
+/**
+ * The key of one step: command, environment, root manifests, and either the content tree with the
+ * generated output (`generatedFingerprint`, computed when not given) or every input file's bytes.
+ * `null` when the step is not cacheable or its tree is unknown.
+ */
+export function stepKey(command, inputs, {
+  root = process.cwd(), tree = null, generated = null, env = process.env, version = process.version,
+} = {}) {
+  if (!inputs?.cache) return null;
+  const hash = createHash('sha256');
+  hash.update(`command\0${command}\0${environmentFingerprint(env, version)}\0`);
+  for (const path of rootFiles(root)) hash.update(`${path}\0${fileDigest(root, path)}\0`);
+  if (inputs.scope === 'tree') {
+    if (!tree) return null;
+    hash.update(`tree\0${tree}\0generated\0${generated ?? generatedFingerprint(root)}\0`);
+  } else {
+    for (const path of inputs.files) hash.update(`${path}\0${fileDigest(root, path)}\0`);
+    if (inputs.rowProducer) {
+      let producer;
+      try { producer = rowProducerHash(root); } catch { return null; }
+      hash.update(`row-producer\0${producer}\0`);
+    }
+  }
+  return hash.digest('hex');
+}

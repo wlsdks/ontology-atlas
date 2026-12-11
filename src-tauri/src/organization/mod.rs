@@ -399,16 +399,14 @@ mod tests {
     /// A granted folder holding one decision and two sources, removed when dropped. Every file
     /// is dated long ago, so a write made during the test always moves its modification time.
     struct Folder {
-        base: PathBuf,
+        base: crate::test_folder::TestFolder,
         vault: PathBuf,
         _scope: EnforcedScope,
     }
 
     impl Folder {
         fn plant(name: &str) -> Self {
-            let base = std::env::temp_dir()
-                .join(format!("atlas-organization-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&base);
+            let base = crate::test_folder::TestFolder::new(&format!("organization-{name}"));
             let vault = base.join("vault");
             std::fs::create_dir_all(vault.join("organization/decisions")).unwrap();
             std::fs::create_dir_all(vault.join("sources")).unwrap();
@@ -448,12 +446,6 @@ mod tests {
         let file = std::fs::File::options().write(true).open(path).unwrap();
         file.set_modified(UNIX_EPOCH + Duration::from_secs(1_000_000_000))
             .unwrap();
-    }
-
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.base);
-        }
     }
 
     fn rule_on(folder: &Folder, slug: &str, answer: &str, today: &str) -> Result<Ruling, String> {

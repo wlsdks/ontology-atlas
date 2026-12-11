@@ -1,4 +1,5 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { expect, it, vi } from 'vitest';
 const bridge = vi.hoisted(() => ({ secretStatus: vi.fn(), jevSecretStatus: vi.fn(), providers: ['openai'] }));
 vi.mock('@/shared/lib/llm-connection/tauri-secrets', () => ({ SECRET_PROVIDERS: bridge.providers, secretStatus: bridge.secretStatus }));

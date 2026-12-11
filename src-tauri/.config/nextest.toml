@@ -1,0 +1,10 @@
+# cargo-nextest, which the Rust test jobs of `.github/workflows/windows-beta-check.yml` run: every
+# test in a process of its own, as many at once as the runner has cores, across all test binaries.
+# `cargo test` runs one binary after another, so the app's library and each slow integration file
+# waited for the one before. Doc-tests are not nextest's; those jobs run `cargo test --doc` after.
+[profile.ci]
+# Every failure in one run, as `cargo test --no-fail-fast` gave.
+fail-fast = false
+# Name a test still running after a minute; the job's timeout ends one that hangs.
+slow-timeout = { period = "60s" }
+failure-output = "immediate-final"

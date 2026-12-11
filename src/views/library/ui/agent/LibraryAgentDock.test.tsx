@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import type { ComponentProps, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -99,15 +100,6 @@ describe("a dock mounted while already open", () => {
    * not wait on `transitionend`.
    */
   it("enables the session when opened with no request at all — the Conversation chip", async () => {
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      callback(0);
-      return 1;
-    });
-    const { getByTestId } = mount("wide");
-    await act(async () => {});
-    expect(getByTestId("chat-panel").getAttribute("data-session-enabled")).toBe("true");
-  });
-  it("enables the session at xl without waiting for a width transition", async () => {
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
       callback(0);
       return 1;

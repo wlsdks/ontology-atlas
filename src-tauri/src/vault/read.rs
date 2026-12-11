@@ -281,7 +281,8 @@ fn read_stamped_bytes(path: &Path) -> Result<Vec<u8>, String> {
 mod tests {
     #[test]
     fn a_binary_read_is_the_mtime_then_the_raw_bytes() {
-        let dir = std::env::temp_dir().join(format!("atlas-binary-read-{}", std::process::id()));
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join("atlas-binary-read");
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("figure.png");
         let body: Vec<u8> = (0..=255).collect();
@@ -293,15 +294,14 @@ mod tests {
         assert_eq!(bytes, body.as_slice());
         let expected = crate::vault::walk::metadata_mtime_ms(&file).unwrap() as i64;
         assert_eq!(i64::from_le_bytes(stamp.try_into().unwrap()), expected);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A save is checked against the time a read returned, so a read must never pair the text of
     /// one version with the time of a later one: the save would then overwrite the later text.
     #[test]
     fn a_write_between_the_read_and_its_stamp_is_never_paired_with_the_old_text() {
-        let dir = std::env::temp_dir().join(format!("atlas-stable-read-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join("atlas-stable-read");
         std::fs::create_dir_all(&dir).unwrap();
         let note = dir.join("note.md");
         std::fs::write(&note, "old").unwrap();
@@ -328,15 +328,14 @@ mod tests {
             read.last_modified,
             crate::vault::walk::metadata_mtime_ms(&note).unwrap() as i128
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A note last changed before 1970 (`touch -t 196001010000`) has a negative time; every read
     /// returns it, rounded down to the millisecond, and a save checked against it goes through.
     #[test]
     fn a_file_changed_before_1970_is_read_with_its_negative_time() {
-        let dir = std::env::temp_dir().join(format!("atlas-pre-epoch-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join("atlas-pre-epoch");
         std::fs::create_dir_all(&dir).unwrap();
         let note = dir.join("old.md");
         std::fs::write(&note, "# 1960").unwrap();
@@ -370,12 +369,12 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_tail_read_returns_only_the_last_whole_lines() {
-        let dir = std::env::temp_dir().join(format!("atlas-tail-read-{}", std::process::id()));
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join("atlas-tail-read");
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("activity.jsonl");
         let lines: Vec<String> = (0..1000)
@@ -398,7 +397,6 @@ mod tests {
             super::read_text_tail(&log, 50, super::MAX_TEXT_TAIL_BYTES).unwrap(),
             "one\ntwo"
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
@@ -561,10 +559,8 @@ mod vault_text_batch_tests {
         assert!(decoded[2].text.is_none() && decoded[2].last_modified.is_none());
     }
 
-    fn vault(name: &str) -> std::path::PathBuf {
-        let base =
-            std::env::temp_dir().join(format!("atlas-text-batch-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+    fn vault(name: &str) -> crate::test_folder::TestFolder {
+        let base = crate::test_folder::TestFolder::new(&format!("text-batch-{name}"));
         std::fs::create_dir_all(base.join("vault/domains")).unwrap();
         std::fs::create_dir_all(base.join("vault/.claude")).unwrap();
         std::fs::write(base.join("vault/project.md"), "# project").unwrap();

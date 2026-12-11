@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clearPublicPullLedger } from '@/shared/lib/git/public-pull-ledger';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';

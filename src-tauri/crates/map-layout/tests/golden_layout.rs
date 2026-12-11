@@ -12,7 +12,6 @@
 )]
 
 use std::collections::{HashMap, HashSet};
-use std::time::Instant;
 
 use map_layout::{layout_flat_graph, FlatLayout, Point, Title};
 
@@ -707,28 +706,5 @@ fn the_same_input_gives_the_same_bytes_every_run_and_on_one_or_six_threads() {
             .map(|c| c.footprint.to_bits())
             .collect();
         assert_eq!(footprints, again, "{name}: cluster footprints");
-    }
-}
-
-/// Release-build timings beside the TypeScript layout's: `cargo test --release -p map-layout --
-/// --ignored --nocapture`.
-#[test]
-#[ignore = "a measurement, run in a release build"]
-fn reports_the_layout_time_per_golden() {
-    for name in CASES {
-        let case = read_case(name);
-        let mut times: Vec<f64> = (0..3)
-            .map(|_| {
-                let started = Instant::now();
-                std::hint::black_box(run_on(&case, POOL_THREADS));
-                started.elapsed().as_secs_f64() * 1000.0
-            })
-            .collect();
-        times.sort_by(f64::total_cmp);
-        println!(
-            "{name}: {} concepts, {:.1} ms median of 3 on {POOL_THREADS} threads",
-            case.golden.len(),
-            times[1]
-        );
     }
 }

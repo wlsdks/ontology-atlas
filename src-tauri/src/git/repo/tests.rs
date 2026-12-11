@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn a_redirected_or_dangerous_toplevel_is_not_a_trustworthy_repo_root() {
-    let base = std::env::temp_dir().join(format!("atlas-toplevel-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-toplevel");
     let repo = base.join("repo");
     fs::create_dir_all(repo.join(".git")).unwrap();
     let plain = base.join("redirect-target");
@@ -20,7 +20,6 @@ fn a_redirected_or_dangerous_toplevel_is_not_a_trustworthy_repo_root() {
         !repo_toplevel_is_trustworthy(Path::new("/")),
         "the filesystem root is refused even if it held a .git"
     );
-    let _ = fs::remove_dir_all(&base);
 }
 
 #[test]

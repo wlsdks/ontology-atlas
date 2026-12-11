@@ -42,18 +42,12 @@ fn a_path_written_as_pathspec_magic_hides_no_other_path() {
 /// the repository, and the commit hash of each step label.
 pub(super) struct DatingCase {
     pub(super) name: String,
-    pub(super) root: std::path::PathBuf,
+    pub(super) root: crate::test_folder::TestFolder,
     pub(super) labels: std::collections::HashMap<String, String>,
     pub(super) document: String,
     pub(super) code: String,
     pub(super) document_label: String,
     pub(super) code_label: String,
-}
-
-impl Drop for DatingCase {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
-    }
 }
 
 fn case_git(root: &std::path::Path, minute: usize, args: &[&str]) -> String {
@@ -82,11 +76,7 @@ pub(super) fn dating_cases(tag: &str) -> Vec<DatingCase> {
     let code = table["code"].as_str().unwrap().to_string();
     let mut out = Vec::new();
     for (index, case) in table["cases"].as_array().unwrap().iter().enumerate() {
-        let root =
-            std::env::temp_dir().join(format!("atlas-dating-{tag}-{index}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
-        let root = std::fs::canonicalize(root).unwrap();
+        let root = crate::test_folder::TestFolder::canonical(&format!("dating-{tag}-{index}"));
         for setting in [
             ["init", "-q", "-b", "main"].as_slice(),
             &["config", "user.email", "test@example.invalid"],
