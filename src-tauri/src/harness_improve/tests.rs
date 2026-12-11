@@ -735,6 +735,8 @@ mod runtime_criteria {
         folders: Mutex<Vec<MemoryFolder>>,
         /// Runs once, inside the next session read: a command arriving mid-check.
         during_read: Mutex<Option<OnSleep>>,
+        /// Runs once, inside the next memory folder discovery: after every session file is read.
+        during_discover: Mutex<Option<OnSleep>>,
         /// A reader that returns what it read when the door refuses, as a careless one might.
         swallow_refusal: AtomicBool,
         /// The index SHA-256 `index_facts` reports for every folder.
@@ -831,6 +833,10 @@ mod runtime_criteria {
             _config_home: &Path,
             _repo_root: &Path,
         ) -> Result<Vec<MemoryFolder>, Reason> {
+            let during = self.during_discover.lock().unwrap().take();
+            if let Some(during) = during {
+                during();
+            }
             Ok(self.folders.lock().unwrap().clone())
         }
 
@@ -999,6 +1005,7 @@ mod runtime_criteria {
                     keys: Mutex::new(Vec::new()),
                     folders: Mutex::new(Vec::new()),
                     during_read: Mutex::new(None),
+                    during_discover: Mutex::new(None),
                     swallow_refusal: AtomicBool::new(false),
                     index_sha: Mutex::new(None),
                     kept_over: Mutex::new(Vec::new()),
@@ -1844,6 +1851,26 @@ mod runtime_criteria {
         );
         assert_eq!(world.rows(), 2, "the check's third row is not kept");
         assert_eq!(actions::settings(&runtime).retention, Retention::Off);
+    }
+
+    #[test]
+    fn switching_off_during_a_check_keeps_nothing_it_read() {
+        let (world, runtime) = checked_world("race-off");
+        let before = world.store().state(&world.key()).expect("state");
+        // After the last session file: the memory folders, index and managed reads follow.
+        let during = Arc::clone(&runtime);
+        *world.parts.during_discover.lock().unwrap() = Some(Box::new(move || {
+            actions::set_enabled(&during, false).expect("Off");
+        }));
+        *world.parts.index_sha.lock().unwrap() = Some("cd".repeat(32));
+        let ended = check_now_ends(&world, &runtime);
+        assert!(!started(&ended), "{ended:?}");
+        let ledger = world.store().ledger(&world.key());
+        assert_eq!(ledger.sessions.len(), 2, "the third row is not kept");
+        assert_eq!(ledger.checks.len(), 1, "nor the check");
+        let after = world.store().state(&world.key()).expect("state");
+        assert_eq!(after.checked_at_ms, before.checked_at_ms);
+        assert_eq!(after.folder_indexes, before.folder_indexes);
     }
 
     #[test]

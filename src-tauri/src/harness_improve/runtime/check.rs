@@ -685,11 +685,15 @@ const HOLD_LOCALE: &str = "en";
 
 /// Merges a check's read into the store under the lock: the ledger's rows and checks, the check's
 /// own state fields and the rebuilt findings. Keeps, choices and dismissals stay as the commands
-/// left them.
+/// left them. Checks switched off meanwhile keep nothing.
 fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> CheckEnd {
     let env = &runtime.env;
     let store = &runtime.store;
     let _guard = runtime.lock();
+    let settings = store.settings();
+    if !settings.enabled {
+        return CheckEnd::Off;
+    }
     if runtime.generation(key) != generation {
         return CheckEnd::Skipped;
     }
@@ -697,7 +701,6 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         return CheckEnd::Skipped;
     };
     let now = env.clock.now_ms();
-    let settings = store.settings();
     let mut ledger = store.ledger(key);
     for row in read.rows {
         ledger.sessions.retain(|old| old.id_hash != row.id_hash);

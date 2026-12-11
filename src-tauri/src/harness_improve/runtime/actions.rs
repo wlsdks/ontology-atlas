@@ -292,6 +292,8 @@ pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
     runtime.store.save_settings(&settings)?;
     if !enabled {
         for (key, mut state) in runtime.store.repos() {
+            // A check running now keeps nothing it read.
+            runtime.bump(&key);
             if progress(&key).is_some_and(|running| running.kind == Status::Due) {
                 clear_progress(&key);
             }
