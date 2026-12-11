@@ -9,6 +9,8 @@ import { AcpPermissionCard } from './AcpPermissionCard';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
 
 const KO = koMessages.acpChat.permission;
+// Noon UTC in mid-2026 is the same calendar year in every time zone; epoch 100 ms read 1969 west of UTC.
+const MID_YEAR_MTIME = Date.UTC(2026, 5, 15, 12);
 
 function card(
   toolKind: string | null,
@@ -204,7 +206,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
                 reviewKind: 'ontology-write',
                 rawInput: {
                   slug: 'capabilities/refund',
-                  expected_mtime: 100,
+                  expected_mtime: MID_YEAR_MTIME,
                   frontmatter: {
                     title: 'Refund eligibility',
                     description: 'Review a bounded refund policy.',
@@ -315,11 +317,11 @@ describe('task-bound meaning review: execution permission and meaning judgment a
 
     const row = within(details).getByText('expected_mtime').nextElementSibling!;
 
-    expect(row.textContent).not.toBe('100');
+    expect(row.textContent).not.toBe(String(MID_YEAR_MTIME));
 
-    expect(row.textContent).toContain('1970');
+    expect(row.textContent).toContain('2026');
 
-    expect(row.getAttribute('title')).toBe('100');
+    expect(row.getAttribute('title')).toBe(String(MID_YEAR_MTIME));
   });
 
   it('draws only the line whose state is moving, and the sentence keeps naming the other three', () => {

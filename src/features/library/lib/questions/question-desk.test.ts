@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { sourceUnits } from '@/shared/lib/library/source-units';
@@ -261,7 +261,13 @@ describe('question desk evidence', () => {
     expect(markdown).toContain(report.limits);
     expect(markdown).not.toContain(report.secret);
     expect(markdown).not.toContain(report.jevAdvice);
-    expect(questionDeskReportFilename(report)).toBe('atlas-question-report-who-approved-refunds-20260927.md');
+    // The file is dated by the local day, and 12:00 UTC is already the next day east of UTC+12.
+    vi.stubEnv('TZ', 'UTC');
+    try {
+      expect(questionDeskReportFilename(report)).toBe('atlas-question-report-who-approved-refunds-20260927.md');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('dates the report file by the local day, so 08:00 in Seoul is not filed under yesterday', () => {
