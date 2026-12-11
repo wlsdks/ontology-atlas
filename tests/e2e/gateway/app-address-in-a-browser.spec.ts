@@ -97,15 +97,15 @@ test.describe("an app address in a plain browser", () => {
     await expect(page.getByTestId("ontology-map-canvas")).toBeVisible({ timeout: 20_000 });
   });
 
-  test("`/ko/` goes to the download page from the document head, with no app address fetched on the way", async ({ page }) => {
+  test("`/ko/` goes to the overview page from the document head, with no app address fetched on the way", async ({ page }) => {
     const documents: string[] = [];
     page.on("request", (request) => {
       if (request.resourceType() === "document") documents.push(new URL(request.url()).pathname);
     });
     await page.goto("/ko/");
-    await expect(page).toHaveURL(/\/ko\/download\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/ko\/overview\/?$/, { timeout: 15_000 });
     await expect(page.getByTestId("app-only-page")).toHaveCount(0);
     await expect(page.locator('[data-tabbar="primary"]')).toBeHidden();
-    expect(documents).toEqual(["/ko/", "/ko/download/"]);
+    expect(documents).toEqual(["/ko/", "/ko/overview/"]);
   });
 });

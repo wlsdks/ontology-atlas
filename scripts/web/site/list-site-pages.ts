@@ -9,7 +9,7 @@ export type SitePage =
   | { kind: 'router'; path: string; locale: (typeof routing.locales)[number] }
   /** An address that is a screen of the installed app: the two faces, no screen. */
   | { kind: 'app-address'; path: string; locale: (typeof routing.locales)[number]; head: ScreenHead }
-  /** `/<language>/`: the website's entry, which a script sends on to the download page. */
+  /** `/<language>/`: the website's entry, which a script sends on to the overview page. */
   | { kind: 'locale-entry'; path: string; locale: (typeof routing.locales)[number]; head: ScreenHead };
 
 type Router = ReturnType<typeof createAtlasRouter>;

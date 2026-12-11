@@ -1,7 +1,7 @@
 /**
  * The script `index.html` runs before first paint: it picks the language of the window from the path,
  * else the stored choice, else the system list (the order `detectLocale` answers in), marks the
- * installed app and the text size, and sends a plain browser at a language's root on to the download
+ * installed app and the text size, and sends a plain browser at a language's root on to the overview
  * page. It is written as text because it must run before any bundle loads, and the document's policy
  * allows it inline by its hash (`script-src 'self'` plus the hash the build computes from this text,
  * `web-content-security-policy.ts`): the root's redirect script is the only other inline script.
@@ -30,7 +30,7 @@ export function buildBootScript({ htmlLang, defaultLocale, storageKey }: BootScr
     `d.lang=m[c===null?${JSON.stringify(defaultLocale)}:c];`,
     'try{var z=localStorage.getItem("atlas.appearance.text-size");if(z==="large"||z==="larger")d.setAttribute("data-text-size",z);}catch(e){}',
     'if(window.isTauri){d.setAttribute("data-shell","desktop");}',
-    `else{var r=/\\/(${codes.join('|')})\\/?$/.exec(location.pathname);if(r)location.replace(location.pathname.slice(0,r.index).replace(/^\\/+/,"/")+"/"+r[1]+"/download/");}`,
+    `else{var r=/\\/(${codes.join('|')})\\/?$/.exec(location.pathname);if(r)location.replace(location.pathname.slice(0,r.index).replace(/^\\/+/,"/")+"/"+r[1]+"/overview/");}`,
     '}catch(e){}',
   ].join('');
 }

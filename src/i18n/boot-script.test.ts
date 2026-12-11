@@ -60,15 +60,15 @@ describe('boot script', () => {
     expect(run({ pathname: '/zh/', stored: 'ko' }).lang).toBe('zh-Hans');
   });
 
-  it('marks the installed app and sends a plain browser at a language root to the download page', () => {
+  it('marks the installed app and sends a plain browser at a language root to the overview page', () => {
     expect(run({ pathname: '/ko/', isTauri: true })).toMatchObject({ attributes: { 'data-shell': 'desktop' }, replaced: [] });
-    expect(run({ pathname: '/ko/' }).replaced).toEqual(['/ko/download/']);
+    expect(run({ pathname: '/ko/' }).replaced).toEqual(['/ko/overview/']);
     expect(run({ pathname: '/ko/topology/' }).replaced).toEqual([]);
   });
 
   it('keeps the redirect on this site when the path begins with two slashes', () => {
     // `//host/ko/` followed as written would leave for `host`; the address stays a path of this site.
-    expect(run({ pathname: '//evil.example/ko/' }).replaced).toEqual(['/evil.example/ko/download/']);
-    expect(run({ pathname: '///evil.example/sub/ko' }).replaced).toEqual(['/evil.example/sub/ko/download/']);
+    expect(run({ pathname: '//evil.example/ko/' }).replaced).toEqual(['/evil.example/ko/overview/']);
+    expect(run({ pathname: '///evil.example/sub/ko' }).replaced).toEqual(['/evil.example/sub/ko/overview/']);
   });
 });
