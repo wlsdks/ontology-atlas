@@ -288,8 +288,9 @@ jobs:
           cd "${CARGO_HOME:-$HOME/.cargo}/bin"
           curl -fsSLo cargo-nextest.tgz \
             "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
-          # `-c -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both read.
-          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c -
+          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
+          # read; without `--strict`, BSD exits 0 on a malformed hash line.
+          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
           tar xzf - < cargo-nextest.tgz
           rm cargo-nextest.tgz
           cargo nextest --version
@@ -459,8 +460,9 @@ jobs:
           cd "${CARGO_HOME:-$HOME/.cargo}/bin"
           curl -fsSLo cargo-nextest.tgz \
             "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
-          # `-c -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both read.
-          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c -
+          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
+          # read; without `--strict`, BSD exits 0 on a malformed hash line.
+          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
           tar xzf - < cargo-nextest.tgz
           rm cargo-nextest.tgz
           cargo nextest --version
@@ -705,8 +707,9 @@ jobs:
           cd "${CARGO_HOME:-$HOME/.cargo}/bin"
           curl -fsSLo cargo-nextest.tgz \
             "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
-          # `-c -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both read.
-          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c -
+          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
+          # read; without `--strict`, BSD exits 0 on a malformed hash line.
+          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
           tar xzf - < cargo-nextest.tgz
           rm cargo-nextest.tgz
           cargo nextest --version
