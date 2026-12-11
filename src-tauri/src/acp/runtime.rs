@@ -628,8 +628,19 @@ mod acp_install_progress_tests {
         assert!(object["note"].is_null());
     }
 
+    /// The screens subscribe by this name in TypeScript; a renamed constant would leave them
+    /// listening to nothing, with no error on either side.
     #[test]
     fn progress_event_name_matches_the_listener() {
-        assert_eq!(ACP_INSTALL_PROGRESS_EVENT, "acp-install://progress");
+        let listen = format!("listen<AcpInstallProgress>('{ACP_INSTALL_PROGRESS_EVENT}'");
+        assert!(
+            include_str!("../../../src/features/acp-doctor/model/acp-doctor.ts").contains(&listen),
+            "the doctor listens for {ACP_INSTALL_PROGRESS_EVENT}"
+        );
+        let listen = format!("listen<AdapterFetchProgress>('{ACP_INSTALL_PROGRESS_EVENT}'");
+        assert!(
+            include_str!("../../../src/shared/lib/agent-chat/tauri-acp.ts").contains(&listen),
+            "the chat listens for {ACP_INSTALL_PROGRESS_EVENT}"
+        );
     }
 }
