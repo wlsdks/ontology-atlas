@@ -295,7 +295,7 @@ describe('states', () => {
 });
 
 describe('What this read', () => {
-  it('lists dismissed kinds with Restore, and turns the background check off', async () => {
+  it('lists dismissed kinds with Restore, and what the last check read behind its (i)', async () => {
     const base = improveStateFixture();
     const { improve } = mount(
       improveStateFixture({ read: { ...base.read, dismissed: [{ kind: 'repeatCommand', mode: 'notNow', atMs: base.read.toAtMs!, bar: 0.03 }] } }),
@@ -307,9 +307,7 @@ describe('What this read', () => {
     expect(read).toHaveTextContent('1 dismissed');
     fireEvent.click(within(read).getByTestId('harness-improve-restore'));
     await waitFor(() => expect(improve.actions.restore).toHaveBeenCalledWith('repeatCommand'));
-    fireEvent.click(within(read).getByTestId('harness-improve-switch'));
-    await waitFor(() => expect(bridge.setEnabled).toHaveBeenCalledWith(false));
-    await waitFor(() => expect(improve.actions.reload).toHaveBeenCalled());
+    expect(screen.getByTestId('harness-improve-info-read')).toHaveTextContent('What the last check read');
   });
 
   it('keeps the first-check notice once the header no longer shows it', () => {
@@ -363,7 +361,24 @@ describe('popovers', () => {
 
   it('says how a check works behind the header’s (i), not in the header', () => {
     mount(improveStateFixture());
-    expect(screen.queryByText(/proposes at most three changes at a time/)).toBeNull();
-    expect(openPopover('harness-improve-info-checks')).toHaveTextContent('proposes at most three changes at a time');
+    expect(screen.queryByText(/sends nothing/)).toBeNull();
+    expect(openPopover('harness-improve-info-checks')).toHaveTextContent('sends nothing, and changes no file until you keep a proposal');
+  });
+
+  it('turns the background check off from the interval popover, says it saved, and reads again', async () => {
+    const { improve } = mount(improveStateFixture());
+    const panel = openPopover('harness-improve-interval');
+    expect(panel).toHaveTextContent('How often to check');
+    expect(screen.getByTestId('harness-improve-interval')).toHaveTextContent('Checks every 6 hours');
+    fireEvent.click(within(panel).getByTestId('harness-improve-switch'));
+    await waitFor(() => expect(bridge.setEnabled).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(improve.actions.reload).toHaveBeenCalled());
+    expect(await within(panel).findByTestId('harness-improve-interval-saved')).toHaveTextContent('Saved');
+  });
+
+  it('explains the starting point and the verdict in their own popovers', () => {
+    mount(improveStateFixture({ proposals: [BIG_OUTPUT_PROPOSAL] }));
+    expect(openPopover('harness-improve-info-learning')).toHaveTextContent('Your starting point');
+    expect(openPopover('harness-improve-info-verdict')).toHaveTextContent('It judges once, after 15 sessions or 28 days');
   });
 });

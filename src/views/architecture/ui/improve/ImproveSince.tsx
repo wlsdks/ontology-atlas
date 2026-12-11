@@ -141,6 +141,7 @@ function KeptTable({
       <div className="flex items-center gap-1.5">
         <h3 id="harness-improve-kept-title" className={TABLE_TITLE}>{t('since.tableTitle')}</h3>
         <ImproveInfo title={t('info.verdict.title')} testId="harness-improve-info-verdict">
+          <p>{t('info.verdict.body')}</p>
           <p>{t('since.honesty')}</p>
         </ImproveInfo>
       </div>

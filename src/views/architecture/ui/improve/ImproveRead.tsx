@@ -1,7 +1,7 @@
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import type { HarnessImproveKind, HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
-import { Button, Checkbox } from '@/shared/ui';
+import { Button } from '@/shared/ui';
 
 import { retentionDays } from '../../lib/improve-format';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
@@ -9,22 +9,20 @@ import { ImproveInfo } from './ImprovePopover';
 import { kindTitle, shortDate } from './improve-text';
 
 /**
- * What this read: the background switch, the dismissed kinds with Restore, and the memory folder
- * when there are several. Which sessions and notes the last check counted, what is kept and for how
+ * What the last check read, behind its named (i), then the dismissed kinds with Restore and the
+ * memory folder when there are several. Which sessions and notes the last check counted, what is kept and for how
  * long, and the first-check notice once the header no longer shows it sit behind its (i).
  */
 export function ImproveRead({
   state,
   busy,
   showNotice,
-  onSwitch,
   onRestore,
   onChooseFolder,
 }: {
   state: HarnessImproveState;
   busy: boolean;
   showNotice: boolean;
-  onSwitch: (enabled: boolean) => void;
   onRestore: (kind: HarnessImproveKind) => void;
   onChooseFolder: (folderId: string) => void;
 }) {
@@ -35,12 +33,9 @@ export function ImproveRead({
   const days = retentionDays(read.retention);
   const folders = new Intl.ListFormat(locale, { type: 'conjunction' }).format(read.folders);
   return (
-    <section aria-labelledby="harness-improve-read-title" data-testid="harness-improve-read" className="flex flex-col gap-3">
-      <div className="flex items-center gap-1.5">
-        <h2 id="harness-improve-read-title" className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-          {t('read.title')}
-        </h2>
-        <ImproveInfo title={t('info.read.title')} testId="harness-improve-info-read">
+    <section aria-label={t('info.whatRead.title')} data-testid="harness-improve-read" className="flex flex-col items-start gap-3">
+      <div>
+        <ImproveInfo title={t('info.whatRead.title')} testId="harness-improve-info-read" side="above" named>
           {read.fromAtMs !== null && read.toAtMs !== null && read.sessions + read.subagents > 0 ? (
             <p data-testid="harness-improve-read-sessions">
               {t('read.sessions', {
@@ -61,20 +56,8 @@ export function ImproveRead({
         </ImproveInfo>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <Checkbox
-          label={t('read.switch')}
-          checked={read.enabled}
-          disabled={busy}
-          data-testid="harness-improve-switch"
-          aria-describedby="harness-improve-switch-hint"
-          onChange={(event) => onSwitch(event.target.checked)}
-        />
-        <p id="harness-improve-switch-hint" className="pl-6 text-label text-[color:var(--color-text-tertiary)]">{t('read.switchHint')}</p>
-      </div>
-
       {read.dismissed.length > 0 ? (
-        <div className="flex flex-col gap-1" data-testid="harness-improve-dismissed">
+        <div className="flex w-full flex-col gap-1" data-testid="harness-improve-dismissed">
           <p className="text-body text-[color:var(--color-text-secondary)]">{t('read.dismissed', { count: read.dismissed.length })}</p>
           <ul className="flex flex-col">
             {read.dismissed.map((entry) => (

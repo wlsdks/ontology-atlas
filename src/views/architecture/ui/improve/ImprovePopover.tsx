@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
+import { controlClass } from '@/shared/ui/control-class';
 import { IconButton } from '@/shared/ui/controls/controls';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
@@ -18,6 +19,8 @@ export interface PopoverTriggerProps {
 }
 
 const ALIGN = { left: 'left-0', right: 'right-0' } as const;
+/** `above` for a trigger at the page's end, where a panel below would open under the tab bar. */
+const SIDE = { below: 'top-full mt-2', above: 'bottom-full mb-2' } as const;
 
 /**
  * An anchored popover beside the control that opened it (`transient-surface.ts`, `anchored`): it
@@ -30,6 +33,7 @@ export function ImprovePopover({
   children,
   testId,
   align = 'left',
+  side = 'below',
   className,
 }: {
   trigger: (props: PopoverTriggerProps) => ReactNode;
@@ -37,6 +41,7 @@ export function ImprovePopover({
   children: ReactNode;
   testId: string;
   align?: keyof typeof ALIGN;
+  side?: keyof typeof SIDE;
   className?: string;
 }) {
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
@@ -76,8 +81,9 @@ export function ImprovePopover({
         data-testid={testId}
         {...transientSurface('anchored')}
         className={cn(
-          'absolute top-full z-[var(--z-dialog)] mt-2 flex max-h-[calc(100vh-8rem)] w-[min(24rem,calc(100vw-2.5rem))] flex-col gap-2 overflow-y-auto rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 pb-3 pt-3.5 text-left shadow-[var(--shadow-elevation-2)] focus-visible:outline-hidden',
+          'absolute z-[var(--z-dialog)] flex max-h-[calc(100vh-8rem)] w-[min(24rem,calc(100vw-2.5rem))] flex-col gap-2 overflow-y-auto rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] px-4 pb-3 pt-3.5 text-left shadow-[var(--shadow-elevation-2)] focus-visible:outline-hidden',
           ALIGN[align],
+          SIDE[side],
         )}
       >
         <h3 id={`${panelId}-title`} className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
@@ -89,16 +95,23 @@ export function ImprovePopover({
   );
 }
 
-/** A small (i) that opens one explanation, so the page itself keeps only facts. */
+/**
+ * A small (i) that opens one explanation, so the page itself keeps only facts. `named` shows the
+ * explanation's title beside the (i), for a section whose whole content is the explanation.
+ */
 export function ImproveInfo({
   title,
   testId,
   align,
+  side,
+  named = false,
   children,
 }: {
   title: string;
   testId: string;
   align?: keyof typeof ALIGN;
+  side?: keyof typeof SIDE;
+  named?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('harnessImprove');
@@ -107,12 +120,26 @@ export function ImproveInfo({
       testId={`${testId}-panel`}
       title={title}
       align={align}
+      side={side}
       className="align-middle"
-      trigger={({ ref, ...props }) => (
+      trigger={({ ref, ...props }) =>
+        named ? (
+          <button
+            ref={ref}
+            type="button"
+            data-testid={testId}
+            className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'gap-1.5' })}
+            {...props}
+          >
+            <Info size={ICON_SIZE.sm} aria-hidden />
+            {title}
+          </button>
+        ) : (
         <IconButton ref={ref} label={t('info.label', { topic: title })} size="sm" tone="muted" hoverInk="strong" data-testid={testId} {...props}>
           <Info size={ICON_SIZE.sm} aria-hidden />
         </IconButton>
-      )}
+        )
+      }
     >
       <div className="flex flex-col gap-2 text-body text-[color:var(--color-text-secondary)]">{children}</div>
     </ImprovePopover>

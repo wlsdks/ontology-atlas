@@ -221,7 +221,6 @@ function ImproveBody({ repoRoot, state, improve }: { repoRoot: string; state: Ha
         state={state}
         busy={busy}
         showNotice={checked}
-        onSwitch={(enabled) => void run(() => setHarnessImproveEnabled(enabled).catch(() => undefined)).then(actions.reload)}
         onRestore={(kind) => void run(() => actions.restore(kind).catch(() => undefined))}
         onChooseFolder={(id) => void run(() => actions.chooseMemoryFolder(id).catch(() => undefined))}
       />
@@ -247,7 +246,6 @@ export function HarnessImproveView({ repoRoot, improve }: { repoRoot: string; im
         <div className="flex items-center gap-1.5">
           <h2 className="text-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('stage.title')}</h2>
           <ImproveInfo title={t('info.howChecks.title')} testId="harness-improve-info-checks">
-            <p>{t('stage.body')}</p>
             <p>{t('info.howChecks.body')}</p>
           </ImproveInfo>
         </div>
@@ -257,7 +255,15 @@ export function HarnessImproveView({ repoRoot, improve }: { repoRoot: string; im
             {unsupported ? null : (
               <ImproveInterval
                 interval={state.read.interval}
+                enabled={state.read.enabled}
                 canCheck={canCheck}
+                onSwitch={async (enabled) => {
+                  try {
+                    await setHarnessImproveEnabled(enabled);
+                  } finally {
+                    actions.reload();
+                  }
+                }}
                 onChoose={async (interval) => {
                   try {
                     await setHarnessImproveInterval(interval);

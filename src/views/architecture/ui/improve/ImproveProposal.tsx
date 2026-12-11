@@ -79,7 +79,7 @@ function ProposalBody({ proposal, t }: { proposal: HarnessImproveProposal; t: Im
           <p className="text-body tabular-nums text-[color:var(--color-text-secondary)]">
             {t('learning.line', { count: proposal.learning.count, total: proposal.learning.total })}
           </p>
-          <ImproveInfo title={t('info.learning.title')} testId="harness-improve-info-learning">
+          <ImproveInfo title={t('info.startingPoint.title')} testId="harness-improve-info-learning">
             <p>
               {t('learning.hint', {
                 n: Math.max(0, proposal.learning.total - proposal.learning.count),

@@ -8,7 +8,7 @@ import {
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
-import { Button, controlClass } from '@/shared/ui';
+import { Button, Checkbox, controlClass } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { ImprovePopover } from './ImprovePopover';
@@ -20,29 +20,36 @@ export function intervalHours(interval: HarnessImproveCheckInterval): number {
 
 /**
  * How often the background check runs, chosen in a popover from Improve's header: the six
- * intervals as one single-select list, the hint on what holds a check back, and Check now.
+ * intervals as one single-select list, the background switch with the hint on what holds a check
+ * back, and Check now.
  */
 export function ImproveInterval({
   interval,
+  enabled,
   canCheck,
   onChoose,
+  onSwitch,
   onCheckNow,
 }: {
   interval: HarnessImproveCheckInterval;
+  enabled: boolean;
   canCheck: boolean;
   onChoose: (interval: HarnessImproveCheckInterval) => Promise<void>;
+  onSwitch: (enabled: boolean) => Promise<void>;
   onCheckNow: () => void;
 }) {
   const t = useTranslations('harnessImprove');
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState<HarnessImproveCheckInterval | null>(null);
-  const choose = (next: HarnessImproveCheckInterval) => {
+  const [saved, setSaved] = useState(false);
+  const save = (write: Promise<void>) => {
     setBusy(true);
-    onChoose(next).then(
-      () => setSaved(next),
-      () => setSaved(null),
+    setSaved(false);
+    write.then(
+      () => setSaved(true),
+      () => setSaved(false),
     ).finally(() => setBusy(false));
   };
+  const choose = (next: HarnessImproveCheckInterval) => save(onChoose(next));
   const group = useRovingRadioGroup({ value: interval, values: HARNESS_IMPROVE_CHECK_INTERVALS, onChange: choose, busy });
   return (
     <ImprovePopover
@@ -81,19 +88,27 @@ export function ImproveInterval({
           );
         })}
       </div>
-      <p className="text-label text-[color:var(--color-text-tertiary)]">{t('interval.hint')}</p>
-      {saved === interval ? (
-        <p role="status" data-testid="harness-improve-interval-saved" className="text-label text-[color:var(--color-text-secondary)]">
-          {t('interval.saved', { hours: intervalHours(interval) })}
-        </p>
-      ) : null}
-      {canCheck ? (
-        <div className="flex border-t border-[color:var(--color-divider)] pt-2.5">
+      <div className="flex flex-col gap-1 border-t border-[color:var(--color-divider)] pt-2.5">
+        <Checkbox
+          label={t('interval.switch')}
+          checked={enabled}
+          disabled={busy}
+          data-testid="harness-improve-switch"
+          aria-describedby="harness-improve-interval-hint"
+          onChange={(event) => save(onSwitch(event.target.checked))}
+        />
+        <p id="harness-improve-interval-hint" className="pl-6 text-label text-[color:var(--color-text-tertiary)]">{t('interval.hint')}</p>
+      </div>
+      <div className="flex min-h-8 items-center gap-3 border-t border-[color:var(--color-divider)] pt-2.5">
+        {canCheck ? (
           <Button variant="outline" size="sm" data-testid="harness-improve-check-now" onClick={onCheckNow}>
             {t('action.checkNow')}
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+        <p role="status" data-testid="harness-improve-interval-saved" className="text-label text-[color:var(--color-text-secondary)]">
+          {saved ? t('interval.saved') : ''}
+        </p>
+      </div>
     </ImprovePopover>
   );
 }

@@ -185,6 +185,9 @@ async function installImproveBridge(page: Page, options: BridgeOptions): Promise
         case "harness_improve_set_enabled":
           state.read.enabled = Boolean(args.enabled);
           return Promise.resolve(null);
+        case "harness_improve_set_interval":
+          state.read.interval = args.interval as typeof state.read.interval;
+          return Promise.resolve(null);
         default:
           return Promise.reject(new Error(`unstubbed command: ${command}`));
       }
@@ -312,6 +315,34 @@ test.describe("harness improve", () => {
     await expect(page.getByTestId("harness-improve-status")).toHaveAttribute("data-status", "unsupported");
     await expect(proposals(page)).toHaveCount(0);
     await expect(page.getByTestId("harness-improve-check-now")).toHaveCount(0);
+  });
+
+  test("the interval and each explanation open from the keyboard, and Escape hands focus back", async ({ page }) => {
+    await installHarnessRuntime(page);
+    await openImprove(page, { state: stateWith() });
+
+    const trigger = page.getByTestId("harness-improve-interval");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const panel = page.getByTestId("harness-improve-interval-panel");
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('[data-interval="h6"]')).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(async () => (await improveCalls(page, "set_interval")).map((call) => call.args.interval)).toEqual(["h9"]);
+    await expect(trigger).toHaveAttribute("data-interval", "h9");
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    for (const id of ["harness-improve-info-checks", "harness-improve-info-verdict", "harness-improve-info-read"]) {
+      const info = page.getByTestId(id);
+      await info.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId(`${id}-panel`)).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId(`${id}-panel`)).toBeHidden();
+      await expect(info).toBeFocused();
+    }
   });
 
   test("before a repository is connected the Improve address lands on Setup with one harness tab", async ({ page }) => {
