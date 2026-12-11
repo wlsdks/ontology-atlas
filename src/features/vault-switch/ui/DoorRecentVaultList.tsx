@@ -79,7 +79,7 @@ export function DoorRecentVaultList({
   const listRef = useRef<HTMLDivElement>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
-  const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingCount: missing.length, onForget, onForgetAll });
+  const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
   const fallback = defaultActiveRow(listed);
   const activeListed = listed.some((row) => row.key === activeKey);
 
