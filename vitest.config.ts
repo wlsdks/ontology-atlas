@@ -1,5 +1,5 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
-import { parseCLI } from 'vitest/node';
+import { parseCLI, type VitestPluginContext } from 'vitest/node';
 
 import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
 import { rowProducerHash } from './scripts/lib/row-producer.mjs';
@@ -205,8 +205,27 @@ const PERF_FILES = ['src/**/*.perf.test.{ts,tsx}'];
 export default defineConfig((env) => mergeConfig(viteConfig(env), {
   // Only a build names the code that made the derived index's rows; the unit tests assert on that name.
   define: { 'import.meta.env.ATLAS_PUBLIC_ROW_PRODUCER': JSON.stringify(rowProducerHash()) },
+  /*
+   * The transform cache below keys a module by its text, the plugins and the config files, not by
+   * `define`, whose row-producer name changes when the parser does while this file stays the same.
+   */
+  plugins: [
+    {
+      name: 'atlas-test-cache-key',
+      configureVitest({ experimental_defineCacheKeyGenerator }: VitestPluginContext) {
+        experimental_defineCacheKeyGenerator(({ environment }) => JSON.stringify(environment.config.define ?? {}));
+      },
+    },
+  ],
   test: {
     globals: true,
+    /*
+     * Transformed modules are kept in `node_modules/.experimental-vitest-cache` between starts, so a
+     * run that starts Vitest again (a focused check starts it per file) reads them instead of
+     * transforming again. Twenty mixed files, warm: transform 1.2-3.0 s to 0.3-0.5 s summed, wall
+     * about a quarter less; a cold cache costs what no cache does. Cleared when the lockfile changes.
+     */
+    experimental: { fsModuleCache: true },
     /*
      * A hang detector, not a budget: the 5,000 ms default has no headroom on starved runners. One value
      * for every invocation including CI; no test narrows it, and product timing claims belong in a
