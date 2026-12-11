@@ -13,8 +13,9 @@ const script = buildBootScript({
   storageKey: STORAGE_KEY,
 });
 
-function run({ pathname = '/', stored = null, languages = [], isTauri = false }: {
+function run({ pathname = '/', hash = '', stored = null, languages = [], isTauri = false }: {
   pathname?: string;
+  hash?: string;
   stored?: string | null;
   languages?: string[];
   isTauri?: boolean;
@@ -24,7 +25,7 @@ function run({ pathname = '/', stored = null, languages = [], isTauri = false }:
   const documentElement = { lang: '', setAttribute: (name: string, value: string) => (attributes[name] = value) };
   vm.runInNewContext(script, {
     document: { documentElement },
-    location: { pathname, replace: (to: string) => replaced.push(to) },
+    location: { pathname, hash, replace: (to: string) => replaced.push(to) },
     localStorage: { getItem: (key: string) => (key === STORAGE_KEY ? stored : null) },
     navigator: { languages, language: languages[0] ?? '' },
     window: isTauri ? { isTauri: true } : {},
@@ -64,6 +65,14 @@ describe('boot script', () => {
     expect(run({ pathname: '/ko/', isTauri: true })).toMatchObject({ attributes: { 'data-shell': 'desktop' }, replaced: [] });
     expect(run({ pathname: '/ko/' }).replaced).toEqual(['/ko/overview/']);
     expect(run({ pathname: '/ko/topology/' }).replaced).toEqual([]);
+  });
+
+  it('sends an old landing section link on the download page to that section of the overview, before paint', () => {
+    expect(run({ pathname: '/ja/download/', hash: '#faq' }).replaced).toEqual(['/ja/overview/#faq']);
+    expect(run({ pathname: '/ja/download', hash: '#screens' }).replaced).toEqual(['/ja/overview/#screens']);
+    expect(run({ pathname: '/ja/download/', hash: '#linux' }).replaced).toEqual([]);
+    expect(run({ pathname: '/ja/download/' }).replaced).toEqual([]);
+    expect(run({ pathname: '/ja/download/', hash: '#faq', isTauri: true }).replaced).toEqual([]);
   });
 
   it('keeps the redirect on this site when the path begins with two slashes', () => {

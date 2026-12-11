@@ -348,7 +348,8 @@
       },
       "recordYes": "Recorded",
       "recordNone": "None",
-      "checksumStep": "1. Run this in {shell} and compare the result with the SHA-256 in the table.",
+      "recordUnknown": "Unknown",
+      "checksumStep": "1. Run this in {shell} and compare the result with the file's SHA-256 above.",
       "shell": {
         "mac": "Terminal",
         "linux": "a terminal"

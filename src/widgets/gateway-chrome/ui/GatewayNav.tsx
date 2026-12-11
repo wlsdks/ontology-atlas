@@ -45,6 +45,7 @@ export function GatewayNav() {
   const tabs = (row: 'bar' | 'own') => (
     <SiteTabs
       row={row}
+      label={tTabs('label')}
       items={pages.map(({ page, to }) => ({ page, to, label: labelOf(page) }))}
       current={current}
       params={params}
@@ -56,7 +57,6 @@ export function GatewayNav() {
   return (
     <nav
       data-testid="download-gnb"
-      aria-label={tTabs('label')}
       className={cn(
         PAGE_GUTTER,
         'sticky top-0 z-30 w-full shrink-0 border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
@@ -73,7 +73,8 @@ export function GatewayNav() {
         )}
       >
         <Link
-          to="/$locale/"
+          // The website's home is the overview; `/` there only redirects to it. In the app `/` is the map.
+          to={inApp ? '/$locale/' : '/$locale/overview/'}
           params={params}
           className={controlClass({ hoverInk: 'strong', shape: "link", className: "touch-hit-expand w-fit gap-2" })}
         >
@@ -174,17 +175,19 @@ export function GatewayNav() {
  */
 function SiteTabs({
   row,
+  label,
   items,
   current,
   params,
 }: {
   row: 'bar' | 'own';
+  label: string;
   items: readonly { page: SitePage; to: (typeof SITE_PAGES)[number]['to']; label: string }[];
   current: SitePage | null;
   params: { locale: AppLocale };
 }) {
   return (
-    <ul data-testid={`site-tabs-${row}`} className={cn('flex items-stretch', row === 'own' ? 'w-full' : 'h-full gap-1')}>
+    <ul data-testid={`site-tabs-${row}`} aria-label={label} className={cn('flex items-stretch', row === 'own' ? 'w-full' : 'h-full gap-1')}>
       {items.map((item) => {
         const active = item.page === current;
         return (

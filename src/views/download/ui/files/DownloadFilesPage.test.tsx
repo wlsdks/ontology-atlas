@@ -70,6 +70,7 @@ describe('DownloadFilesPage', () => {
   it('marks no card for Arm Linux and leads a tablet with the handheld note, keeping every card', () => {
     const arm = renderAs('linuxArm');
     expect(markedCards()).toEqual([]);
+    expect(screen.getByTestId('download-shell-linux')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getAllByTestId(/^download-card-(mac|windows|linux)$/)).toHaveLength(3);
     arm.unmount();
     renderAs('androidTablet');
@@ -77,12 +78,33 @@ describe('DownloadFilesPage', () => {
     expect(markedCards()).toEqual([]);
   });
 
-  it('shows every full hash of the release facts and says the release predates build records', () => {
+  it('says an unpublished release is not out yet, on the release line and every card, with no file to check', () => {
+    const unpublished = releaseFilesOf({ ...LINUX_RELEASE_SOURCES, macos: { ...LINUX_RELEASE_SOURCES.macos, published: false, publishedAt: null } });
+    renderAs('mac', unpublished);
+    expect(screen.getByTestId('download-release')).toHaveTextContent(/^v9\.0\.0 · not published yet$/);
+    expect(screen.getAllByText('not published yet')).toHaveLength(3);
+    expect(screen.queryByTestId('download-check')).toBeNull();
+  });
+
+  it('shows every full hash of the release facts', () => {
     renderAs('mac');
     const hashes = within(screen.getByTestId('download-file-table')).getAllByTestId('download-file-sha256');
     expect(hashes.map((cell) => cell.textContent)).toEqual(RELEASE_FILES.files.map((file) => file.sha256));
-    expect(screen.getByTestId('download-record-missing')).toHaveTextContent(`${RELEASE_FILES.tag} was published before`);
+  });
+
+  it('says the release predates build records only when GitHub answered none for every file', () => {
+    const withRecords = (attested: boolean | undefined) => ({
+      ...LINUX_RELEASE_SOURCES,
+      macos: { ...LINUX_RELEASE_SOURCES.macos, assets: LINUX_RELEASE_SOURCES.macos.assets.map((asset) => ({ ...asset, attested })) },
+    });
+    const none = renderAs('mac', releaseFilesOf(withRecords(false)));
+    expect(screen.getByTestId('download-record-missing')).toHaveTextContent('v9.0.0 was published before');
     expect(screen.queryByText(/gh attestation verify/)).toBeNull();
+    none.unmount();
+    renderAs('mac', releaseFilesOf(withRecords(undefined)));
+    expect(screen.queryByTestId('download-record-missing')).toBeNull();
+    expect(screen.queryByText(/gh attestation verify/)).toBeNull();
+    expect(within(screen.getByTestId('download-file-row-dmg')).getByText('Unknown')).toBeInTheDocument();
   });
 
   it('shows the build-record command only for the recorded files of the chosen system', () => {

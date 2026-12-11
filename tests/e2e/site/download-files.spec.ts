@@ -64,9 +64,24 @@ test.describe("the download page", () => {
     await context.close();
   });
 
-  test("forwards an old landing section link to the overview", async ({ page }) => {
+  test("forwards an old landing section link to the overview before the files page paints", async ({ page }) => {
+    // Each document on /download records its first paint; the forward must leave before one.
+    await page.addInitScript(() => {
+      if (!location.pathname.endsWith("/download/")) return;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) sessionStorage.setItem("download-painted", entry.name);
+      }).observe({ type: "paint", buffered: true });
+    });
+    await page.goto("/en/download/");
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("download-painted")), { message: "the probe saw no paint on a plain load" }).not.toBeNull();
+    await page.evaluate(() => sessionStorage.removeItem("download-painted"));
+
+    // A link from elsewhere loads the page; from /download itself `#faq` would only scroll.
+    await page.goto("about:blank");
     await page.goto("/en/download/#faq");
     await expect(page).toHaveURL(/\/en\/overview\/#faq$/);
+    await page.waitForLoadState("load");
+    expect(await page.evaluate(() => sessionStorage.getItem("download-painted"))).toBeNull();
   });
 
   test("crosses to another tab with a view transition only while motion is allowed", async ({ browser }) => {

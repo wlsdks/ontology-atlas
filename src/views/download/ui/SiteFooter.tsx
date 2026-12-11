@@ -21,7 +21,7 @@ export function SiteFooter({ motionLabels }: { motionLabels?: { pause: string; p
       )}
     >
       <div className={cn(PAGE_COLUMN, '@container')}>
-        <footer className="border-t border-[color:var(--color-divider)] pt-8 text-label leading-label text-[color:var(--color-text-quaternary)]">
+        <footer className="border-t border-[color:var(--color-divider)] pt-8 text-label leading-label text-[color:var(--color-text-secondary)]">
           <GatewayReadingLinks className="mb-6" />
           <div className="grid min-w-0 gap-x-12 gap-y-6 @min-[52rem]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <div className="min-w-0">
@@ -34,7 +34,7 @@ export function SiteFooter({ motionLabels }: { motionLabels?: { pause: string; p
             </div>
             <div className="flex min-w-0 flex-col items-start gap-3">
               <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[color:var(--color-text-tertiary)]">
-                <span className="font-mono uppercase tracking-[var(--tracking-caps-14)]">{tFooter('license')}</span>
+                <span>{tFooter('license')}</span>
                 <span aria-hidden className="text-[color:var(--color-text-quaternary)]">
                   ·
                 </span>
@@ -46,7 +46,7 @@ export function SiteFooter({ motionLabels }: { motionLabels?: { pause: string; p
                   {tFooter('thirdPartyLicenses')}
                 </a>
               </p>
-              <p className="font-mono">{tFooter('stack')}</p>
+              <p>{tFooter('stack')}</p>
               {motionLabels ? (
                 <MotionToggle labels={motionLabels} testId="gateway-footer-motion-toggle" className="touch-hit-expand gap-1.5" />
               ) : null}

@@ -348,7 +348,8 @@
       },
       "recordYes": "있음",
       "recordNone": "없음",
-      "checksumStep": "1. {shell}에서 실행하고 결과를 표의 SHA-256과 비교하세요.",
+      "recordUnknown": "알 수 없음",
+      "checksumStep": "1. {shell}에서 실행하고 결과를 위에 있는 파일의 SHA-256과 비교하세요.",
       "shell": {
         "mac": "터미널",
         "linux": "터미널"

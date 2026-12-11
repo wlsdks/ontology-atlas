@@ -11,7 +11,7 @@ export const PLATFORM_NAME: Record<SitePlatform, string> = { mac: 'macOS', windo
 
 export type InstallerFormat = 'dmg' | 'exe' | 'deb' | 'rpm' | 'appimage';
 
-/** The fields a generated asset carries; `attested` is present once the generator reads build records. */
+/** The fields a generated asset carries; `attested` is absent when the generator could not read a build record. */
 interface GeneratedAsset {
   readonly fileName: string;
   readonly sizeBytes: number;
@@ -39,9 +39,11 @@ export interface ReleaseFile {
   sizeBytes: number;
   sha256: string;
   downloadUrl: string;
-  /** Whether GitHub holds a build record (artifact attestation) for this file's digest. */
-  recorded: boolean;
+  /** GitHub's build record (artifact attestation) for this file's digest, or `unknown` when unread. */
+  record: BuildRecord;
 }
+
+export type BuildRecord = 'recorded' | 'none' | 'unknown';
 
 export interface ReleaseFiles {
   published: boolean;
@@ -59,6 +61,13 @@ export interface ReleaseSources {
 }
 
 const FORMAT_ORDER: readonly InstallerFormat[] = ['dmg', 'exe', 'deb', 'rpm', 'appimage'];
+/** A file name goes unquoted into the shell commands the page prints, so it may hold nothing a shell expands. */
+const COMMAND_SAFE_FILE_NAME = /^[A-Za-z0-9._-]+$/;
+
+function buildRecordOf(attested: boolean | undefined): BuildRecord {
+  if (attested === undefined) return 'unknown';
+  return attested ? 'recorded' : 'none';
+}
 
 function filesOf<Asset extends GeneratedAsset>(
   release: GeneratedPlatformRelease<Asset> | undefined,
@@ -66,15 +75,20 @@ function filesOf<Asset extends GeneratedAsset>(
   formatOf: (asset: Asset) => InstallerFormat,
 ): ReleaseFile[] {
   if (!release?.published) return [];
-  return release.assets.map((asset) => ({
-    platform,
-    format: formatOf(asset),
-    fileName: asset.fileName,
-    sizeBytes: asset.sizeBytes,
-    sha256: asset.sha256,
-    downloadUrl: asset.downloadUrl,
-    recorded: asset.attested === true,
-  }));
+  return release.assets.map((asset) => {
+    if (!COMMAND_SAFE_FILE_NAME.test(asset.fileName)) {
+      throw new Error(`release file name ${JSON.stringify(asset.fileName)} holds a character a shell would expand`);
+    }
+    return {
+      platform,
+      format: formatOf(asset),
+      fileName: asset.fileName,
+      sizeBytes: asset.sizeBytes,
+      sha256: asset.sha256,
+      downloadUrl: asset.downloadUrl,
+      record: buildRecordOf(asset.attested),
+    };
+  });
 }
 
 /** The release the page names is the macOS one; a platform published under another tag is left out. */

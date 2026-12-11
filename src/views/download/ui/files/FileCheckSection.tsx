@@ -7,6 +7,7 @@ import {
   checksumCommand,
   filesFor,
   PLATFORM_NAME,
+  type BuildRecord,
   type ChecksumShell,
   type ReleaseFile,
   type ReleaseFiles,
@@ -21,11 +22,15 @@ const HASH_HALF = 32;
 /** An algorithm's and a program's names, the same in every language. */
 const SHA256_LABEL = 'SHA-256';
 const WINDOWS_SHELL = 'PowerShell';
+const RECORD_LABEL = { recorded: 'recordYes', none: 'recordNone', unknown: 'recordUnknown' } as const satisfies Record<
+  BuildRecord,
+  string
+>;
 
 /**
  * "Check your download": every file's full SHA-256 from the release facts, then the commands for the
  * chosen system. A build-record command is shown only for a file GitHub recorded, since it fails for
- * any other.
+ * any other; the release is said to predate build records only when GitHub answered "none" for every file.
  */
 export function FileCheckSection({ release, visitorShell }: { release: ReleaseFiles; visitorShell: ChecksumShell }) {
   const t = useTranslations('download.files.check');
@@ -60,7 +65,7 @@ export function FileCheckSection({ release, visitorShell }: { release: ReleaseFi
 
 function FileTable({ files }: { files: readonly ReleaseFile[] }) {
   const t = useTranslations('download.files.check');
-  const record = (file: ReleaseFile) => (file.recorded ? t('recordYes') : t('recordNone'));
+  const record = (file: ReleaseFile) => t(RECORD_LABEL[file.record]);
   const cell = 'border-b border-[color:var(--color-divider)] py-3 pr-4 align-middle';
   return (
     <>
@@ -120,7 +125,8 @@ function FileTable({ files }: { files: readonly ReleaseFile[] }) {
 function ShellCommands({ release, shell }: { release: ReleaseFiles; shell: ChecksumShell }) {
   const t = useTranslations('download.files.check');
   const files = filesFor(release, shell);
-  const recorded = files.filter((file) => file.recorded);
+  const recorded = files.filter((file) => file.record === 'recorded');
+  const noneRecorded = files.every((file) => file.record === 'none');
   const step = 'mt-6 text-body leading-body text-[color:var(--color-text-primary)] [text-wrap:pretty]';
 
   if (files.length === 0) {
@@ -138,11 +144,11 @@ function ShellCommands({ release, shell }: { release: ReleaseFiles; shell: Check
           <p className={step}>{t('recordStep')}</p>
           <CommandBlock lines={recorded.map((file) => ({ command: buildRecordCommand(shell, file.fileName), subject: file.fileName }))} />
         </>
-      ) : (
+      ) : noneRecorded ? (
         <p data-testid="download-record-missing" className={cn(step, 'text-[color:var(--color-text-secondary)]')}>
           {t('recordMissing', { tag: release.tag })}
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

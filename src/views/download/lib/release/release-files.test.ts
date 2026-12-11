@@ -4,20 +4,31 @@ import { checksumCommand, filesFor, RELEASE_FILES, releaseFilesOf } from './rele
 import { LINUX_RELEASE_SOURCES } from './release-files.fixture';
 
 describe('releaseFilesOf', () => {
-  it('lists the generated release facts in full, with no build record and no Linux file today', () => {
+  it('lists the generated release facts in full, with no Linux file today', () => {
     expect(RELEASE_FILES.tag).toBe(MACOS_RELEASE.tag);
     expect(RELEASE_FILES.files.map((file) => file.sha256)).toEqual([
       ...MACOS_RELEASE.assets.map((asset) => asset.sha256),
       ...(WINDOWS_RELEASE.published && WINDOWS_RELEASE.tag === MACOS_RELEASE.tag ? WINDOWS_RELEASE.assets.map((asset) => asset.sha256) : []),
     ]);
-    expect(RELEASE_FILES.files.every((file) => !file.recorded)).toBe(true);
     expect(filesFor(RELEASE_FILES, 'linux')).toEqual([]);
   });
 
   it('orders Linux files deb, rpm, AppImage after the DMG and EXE, and keeps each record', () => {
     const release = releaseFilesOf(LINUX_RELEASE_SOURCES);
     expect(release.files.map((file) => file.format)).toEqual(['dmg', 'exe', 'deb', 'rpm', 'appimage']);
-    expect(filesFor(release, 'linux').map((file) => file.recorded)).toEqual([true, false, true]);
+    expect(filesFor(release, 'linux').map((file) => file.record)).toEqual(['recorded', 'none', 'recorded']);
+  });
+
+  it('keeps a build record the facts do not state as unknown, never as none', () => {
+    const { attested: _unread, ...unread } = LINUX_RELEASE_SOURCES.windows.assets[0]!;
+    const release = releaseFilesOf({ ...LINUX_RELEASE_SOURCES, windows: { ...LINUX_RELEASE_SOURCES.windows, assets: [unread] } });
+    expect(filesFor(release, 'windows').map((file) => file.record)).toEqual(['unknown']);
+  });
+
+  it('refuses a file name a shell would expand inside the printed commands', () => {
+    const linux = LINUX_RELEASE_SOURCES.linux!;
+    const planted = { ...linux.assets[1]!, fileName: 'ontology-atlas_$(id)_amd64.deb' };
+    expect(() => releaseFilesOf({ ...LINUX_RELEASE_SOURCES, linux: { ...linux, assets: [planted] } })).toThrow(/\$\(id\)/);
   });
 
   it('leaves out a platform published under another tag than the one the page names', () => {

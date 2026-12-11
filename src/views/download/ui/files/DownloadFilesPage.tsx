@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
@@ -14,9 +13,6 @@ import { PlatformCard } from './PlatformCard';
 
 const CARD_ORDER: readonly SitePlatform[] = ['mac', 'windows', 'linux'];
 
-/** Sections of the landing that old `/download#…` links name; they now live on `/overview`. */
-const OVERVIEW_SECTIONS = new Set(['faq', 'screens', 'demo', 'source', 'start', 'build']);
-
 /** The release record's title and its entry's anchor on `/changelog`, when the build found the record. */
 export interface ReleaseNote {
   title: string;
@@ -29,22 +25,16 @@ export interface ReleaseNote {
  */
 export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { releaseNote: ReleaseNote | null; release?: ReleaseFiles }) {
   const t = useTranslations('download.files');
+  const tDownload = useTranslations('download');
   const format = useFormatter();
-  const locale = useLocale();
   const visitor = useVisitorDesktopPlatform();
   const thisComputer = visitorCardPlatform(visitor);
   const publishedDay = publishedDayUtc(release.publishedAt);
   /** The tag is a link and a fact in mono, so the translated line is split around it. */
-  const [before = '', after = ''] = t('release', {
-    tag: release.tag,
-    date: publishedDay ? format.dateTime(publishedDay, { dateStyle: 'medium', timeZone: 'UTC' }) : '',
-  }).split(release.tag);
+  const [before = '', after = ''] = publishedDay
+    ? t('release', { tag: release.tag, date: format.dateTime(publishedDay, { dateStyle: 'medium', timeZone: 'UTC' }) }).split(release.tag)
+    : ['', ` · ${tDownload('factUnpublished')}`];
   const releaseLine = { before, after };
-
-  useEffect(() => {
-    const section = window.location.hash.slice(1);
-    if (OVERVIEW_SECTIONS.has(section)) window.location.replace(`/${locale}/overview/#${section}`);
-  }, [locale]);
 
   return (
     <div className="relative flex min-h-full w-full flex-col">
@@ -61,7 +51,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
                 {release.tag}
               </a>
               {releaseLine.after}
-              {releaseNote ? (
+              {releaseNote && release.published ? (
                 <>
                   {' · '}
                   <Link to="/$locale/changelog/" hash={releaseNote.anchor} data-testid="download-release-changes" className={INLINE_LINK_CLASS}>
@@ -105,7 +95,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
             </div>
             <OtherComputers className="mt-6 max-w-prose" />
 
-            <FileCheckSection release={release} visitorShell={thisComputer ?? 'mac'} />
+            <FileCheckSection release={release} visitorShell={visitor === 'linux-arm' ? 'linux' : (thisComputer ?? 'mac')} />
           </div>
         </div>
         <SiteFooter />

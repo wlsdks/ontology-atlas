@@ -348,7 +348,8 @@
       },
       "recordYes": "あり",
       "recordNone": "なし",
-      "checksumStep": "1. {shell}で実行し、結果を表の SHA-256 と比べてください。",
+      "recordUnknown": "不明",
+      "checksumStep": "1. {shell}で実行し、結果を上にあるファイルの SHA-256 と比べてください。",
       "shell": {
         "mac": "ターミナル",
         "linux": "ターミナル"

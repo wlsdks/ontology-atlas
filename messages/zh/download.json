@@ -348,7 +348,8 @@
       },
       "recordYes": "有",
       "recordNone": "无",
-      "checksumStep": "1. 在{shell}中运行,并把结果与表中的 SHA-256 比较。",
+      "recordUnknown": "未知",
+      "checksumStep": "1. 在{shell}中运行,并把结果与上方该文件的 SHA-256 比较。",
       "shell": {
         "mac": "终端",
         "linux": "终端"
