@@ -11,9 +11,12 @@ import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../li
 
 /*
  * Measurement files never ride a shard: a ratio's result depends on which files land beside it.
- * The sweeps skip them here and the `perf` job (`checks.yml`) runs them alone.
+ * The sweeps name every other Vitest project here and the `perf` job (`checks.yml`) runs that one
+ * alone. A project left out of this list runs in no sweep at all, so
+ * `vitest-shared-context.contract.test.ts` holds it to `vitest.config.ts`.
  */
-const MEASURED_LANES_EXCLUDED = "--project=contract-node --project=unit-node --project=jsdom";
+export const SWEPT_VITEST_PROJECTS = Object.freeze(['contract-node', 'unit-node', 'unit-node-isolated', 'jsdom', 'jsdom-forks']);
+const MEASURED_LANES_EXCLUDED = SWEPT_VITEST_PROJECTS.map((name) => `--project=${name}`).join(' ');
 
 function unique(values) {
   return [...new Set(values)];
