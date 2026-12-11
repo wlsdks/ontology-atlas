@@ -73,7 +73,9 @@ decision record.
 
 ## Harness › Improve: agent memory and session files
 
-The seventh, eighth and sixteenth, specified, not built
+The sixteenth and the seventh's slice 1 write (a new note and one index line)
+are built in `src-tauri/src/harness_improve/`; the seventh's other writes and
+the eighth are specified, not built
 (`docs/specs/2026-11-27-harness-self-improvement.md`):
 
 | | |

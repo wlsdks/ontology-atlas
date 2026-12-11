@@ -157,9 +157,6 @@
     "keptOff": "Not kept: what you or the agent wrote. Numbers go when Claude Code deletes their session.",
     "settings": "How long numbers stay, and Delete, are in Settings › Privacy · data."
   },
-  "badge": {
-    "label": "{count, plural, one {# change to review in Improve} other {# changes to review in Improve}}"
-  },
   "windows": {
     "body": "Improve checks on macOS only, because it reads this Mac's load to stay out of your way. On Windows, Setup and Architecture still read this repository's harness."
   },

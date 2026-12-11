@@ -157,9 +157,6 @@
     "keptOff": "不保留：你或智能体写下的内容。Claude Code 删除会话时，相应数字也随之删除。",
     "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。"
   },
-  "badge": {
-    "label": "Improve 中有 {count} 项更改待查看"
-  },
   "windows": {
     "body": "Improve 只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。在 Windows 上，Setup 和 Architecture 仍会读取此仓库的智能体配置。"
   },

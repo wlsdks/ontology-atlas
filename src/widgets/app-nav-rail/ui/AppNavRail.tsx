@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
@@ -30,7 +30,8 @@ const getServerRuntimeSnapshot = (): boolean | null => null;
 import type { NavRailContextAddresses } from "../model/shell-slot-context";
 import { AgentUsageTile } from "./AgentUsageTile";
 import { controlClass } from '@/shared/ui/control-class';
-import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
+import { screenPathOf, withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
+import { useHarnessImproveCount } from "../model/use-harness-improve-count";
 
 export interface AppNavRailProps {
   settingsSlot?: ReactNode;
@@ -70,6 +71,8 @@ interface RailDestination {
   address: AppAddress;
   label: string;
   badgeCount?: number;
+  /** Read out after the label in place of the bare digit, for a count whose meaning the digit does not say. */
+  badgeLabel?: string;
 }
 
 function rememberRailRouteFocus(
@@ -115,6 +118,8 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
+  // Improve's proposals exist only in the app, so only the app reads them.
+  const [harnessImproveCount, setHarnessImproveCount] = useState(0);
 
   const activeId = resolveActiveNavRailItem(pathname);
   const mapEntryPending = useMapNavigationPending() !== null;
@@ -136,7 +141,16 @@ export function AppNavRail({
     { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures") },
     { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
     { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
-    { id: "architecture", address: DESTINATION_ADDRESS.architecture, label: t("architecture") },
+    {
+      id: "architecture",
+      // With proposals waiting the item lands on them; with none, on Setup.
+      address: harnessImproveCount > 0
+        ? withSearch(DESTINATION_ADDRESS.architecture, { view: "improve" })
+        : DESTINATION_ADDRESS.architecture,
+      label: t("architecture"),
+      badgeCount: harnessImproveCount,
+      badgeLabel: harnessImproveCount > 0 ? t("harnessImproveBadge", { count: harnessImproveCount }) : undefined,
+    },
     { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library") },
     { id: "unknowns", address: DESTINATION_ADDRESS.unknowns, label: t("unknowns"), badgeCount: unknownsCount },
     { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations") },
@@ -198,10 +212,11 @@ export function AppNavRail({
             className="motion-indicator z-0 rounded-card bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
             style={indicatorStyle ?? { opacity: 0 }}
           />
-          {destinations.map(({ id, address, label, badgeCount: ownBadge }) => {
+          {destinations.map(({ id, address, label, badgeCount: ownBadge, badgeLabel }) => {
             const isActive = activeId === id;
             const run = workRuns.find((candidate) => candidate.destination === id) ?? null;
             const badgeCount = run?.state === "finished" ? run.count : ownBadge;
+            const badgeSpoken = run ? undefined : badgeLabel;
             const runName = run?.state === "running"
               ? run.fraction === undefined
                 ? tWork("railRunning", { destination: label })
@@ -288,6 +303,7 @@ export function AppNavRail({
                       // geometry.
                       <span
                         data-testid={`app-nav-rail-badge-${id}`}
+                        aria-hidden={badgeSpoken ? true : undefined}
                         className="absolute -right-1 -top-0.5 grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:var(--color-amber-source-a14)] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]"
                       >
                         {badgeCount > 9 ? "9+" : badgeCount}
@@ -306,6 +322,7 @@ export function AppNavRail({
                   >
                     {label}
                   </span>
+                  {badgeCount && badgeSpoken ? <span className="sr-only">{`, ${badgeSpoken}`}</span> : null}
                 </Link>
               </li>
             );
@@ -319,6 +336,7 @@ export function AppNavRail({
       >
         {/* Only the app runs an agent inside Atlas, so only the app has usage to show. */}
         {desktopRuntime === true ? <AgentUsageTile /> : null}
+        {desktopRuntime === true ? <HarnessImproveCount onCount={setHarnessImproveCount} /> : null}
         {settingsSlot}
       </div>
       </div>
@@ -383,4 +401,11 @@ function RunRing({ id, fraction, still = false }: { id: AppNavRailItemId; fracti
       ) : null}
     </svg>
   );
+}
+
+/** Reads Improve's count where the app's vault session exists, and hands it to the rail. */
+function HarnessImproveCount({ onCount }: { onCount: (count: number) => void }) {
+  const count = useHarnessImproveCount();
+  useEffect(() => onCount(count), [count, onCount]);
+  return null;
 }

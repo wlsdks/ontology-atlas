@@ -36,5 +36,6 @@
   "deliverables": "交付物",
   "measures": "指标",
   "flow": "流程",
-  "today": "今天"
+  "today": "今天",
+  "harnessImproveBadge": "Improve 中有 {count} 项更改待查看"
 }

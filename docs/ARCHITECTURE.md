@@ -29,7 +29,7 @@ area: architecture
 │ │                          in the installed app        │
 │ ├─ /topology               map + contextual write     │
 │ ├─ /architecture           harness: setup ·           │
-│ │                          architecture                │
+│ │                          improve · architecture      │
 │ ├─ /docs                   map's Documents view:       │
 │ │                          concept documents + sets    │
 │ ├─ /library                wiki: sources + pages       │
@@ -513,6 +513,21 @@ The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry. The measured/null availability contract, scanner, join, and write
 authority remain unchanged; declaration counts, discovered tests, and execution evidence are not merged.
 
+`?view=improve` (Improve, `docs/specs/2026-11-27-harness-self-improvement.md`, records `a5248290`
+and `d73dd377`) is app only. `src-tauri/src/harness_improve/` owns all of it: `contract.rs` the
+shared types and the one `ConfigFs` door every read under a config home goes through, `analysis/`
+session files to ledger rows and findings, `runtime/` the background schedule, the store in the
+app data folder (`harness-improve/<SHA-256 of the repository's real path>/`) and the commands,
+`memory/` the memory folder and Keep and Undo, whose note text Rust builds from the message
+catalogue. The page reaches it through one bridge, `src/shared/lib/harness-improve/`, and one hook,
+`useHarnessImprove` in `src/entities/harness-improve/`, which reads again on each
+`harness-improve-changed` event, a re-read signal and never a notification. Three places outside
+the view read the same state: the rail's Harness item shows the proposal count and opens Improve
+while it is above zero (`src/widgets/app-nav-rail/model/use-harness-improve-count.ts`), Setup shows
+one line once something is kept (`HarnessImproveLine`), and Settings › Privacy · data › Stored on
+this computer holds the history's size, Delete, the background switch and the retention
+(`StoredHereSettingsHarness`).
+
 ## Surface contract — the app and the website
 
 Decided 2026-07-27 and narrowed 2026-11-27 (`docs/DECISIONS.md`: Atlas opens a
@@ -599,6 +614,7 @@ desktop-only ability. The canonical roster is the bridge table in
 | Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the vault's history and snapshots |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | Inspects the bound code root |
 | Harness source read | `src/shared/lib/project-source/tauri-harness-source.ts`, `src-tauri/src/harness_source/` | Reads the dot directories where a harness lives |
+| Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | Keeps API keys in the OS credential store |
 | LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts` | Sends a call from Rust, after the audit line is written |
 | In-app agent runtime (ACP) | `src/shared/lib/agent-chat/tauri-acp.ts` | Spawns the agent process |
