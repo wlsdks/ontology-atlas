@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { prepareMeaningTransition, serializeMeaningTransition, type MeaningTransitionInput } from '@/shared/lib/meaning-transition/meaning-transition';
+import { prepareMeaningTransition, type MeaningTransitionInput } from '@/shared/lib/meaning-transition/meaning-transition';
 import { meaningTransitionV2DecisionArtifact, prepareMeaningTransitionV2, serializeMeaningTransitionV2, type MeaningTransitionV2Input } from '@/shared/lib/meaning-transition/meaning-transition-v2';
 
 const native = vi.hoisted(() => ({
