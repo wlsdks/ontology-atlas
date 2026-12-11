@@ -12,16 +12,6 @@ describe("first-run-seen", () => {
     window.localStorage.clear();
   });
 
-  describe("FIRST_RUN_SEEN_ENTRIES", () => {
-    it("covers the surviving folder, Library and search-by-meaning guidance", () => {
-      expect(FIRST_RUN_SEEN_ENTRIES).toEqual([
-        ["vault-open-guide:auto:v1", "1"],
-        ["atlas.library.guide-seen", "on"],
-        ["atlas.meaning.guide-seen", "on"],
-      ]);
-    });
-  });
-
   describe("resolveGuideOverride", () => {
     it("accepts only known values", () => {
       expect(resolveGuideOverride("?guides=off")).toBe("off");

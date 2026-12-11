@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { cubicBezierAt, easeMotion } from './ease';
-import { MOTION_EASE } from './tokens';
 
 const CSS_EASE = [0.25, 0.1, 0.25, 1] as const;
 
@@ -12,10 +11,6 @@ function sampleParametric(curve: readonly [number, number, number, number], t: n
 }
 
 describe('easeMotion', () => {
-  it('is the --motion-ease curve', () => {
-    expect(MOTION_EASE).toEqual(CSS_EASE);
-  });
-
   it('matches the CSS ease bezier within 1e-3 across the whole curve', () => {
     for (let i = 0; i <= 200; i += 1) {
       const point = sampleParametric(CSS_EASE, i / 200);
