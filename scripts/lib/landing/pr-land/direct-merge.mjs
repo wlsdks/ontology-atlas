@@ -22,7 +22,7 @@ import { RUNNER_RERUNS, cancelledRedVerdict } from './workflow-runs.mjs';
 const OWN_CI_POLL_SECONDS = 20;
 
 /** Rechecks after `main` moves under a decided fast path, before it takes the train instead. */
-export const MAIN_RECHECKS = 3;
+const MAIN_RECHECKS = 3;
 
 /** The root inputs `main` changed since `base`; a `package.json` whose `scripts` alone changed is not one. */
 function mainRootInputs(deps, base, mainFiles) {

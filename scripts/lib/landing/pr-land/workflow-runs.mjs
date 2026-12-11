@@ -46,7 +46,7 @@ export const RUNNER_RERUNS = 2;
  * GitHub cancels a job no runner acquires in time: it ends with no runner name and no step, and
  * its annotation reads "not acquired by Runner". Nothing in the code ran, so nothing was judged.
  */
-export function neverAcquiredRunner(job) {
+function neverAcquiredRunner(job) {
   return job?.status === 'completed' && job.conclusion === 'cancelled' && !job.runner_name && Number(job.steps ?? 0) === 0;
 }
 
