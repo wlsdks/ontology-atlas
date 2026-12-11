@@ -63,9 +63,8 @@ mod tests {
         let name = format!(
             "{module}::started_from_the_dock_the_app_watches_twenty_two_deep_roots_and_hears_the_last"
         );
-        let base =
-            std::env::temp_dir().join(format!("atlas-open-file-limit-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-open-file-limit");
         let status = Command::new("/bin/sh")
             .args([
                 "-c",
@@ -75,7 +74,6 @@ mod tests {
             .arg(name)
             .env(BASE, &base)
             .status();
-        let _ = std::fs::remove_dir_all(&base);
         let status = status.unwrap();
         assert!(status.success(), "the watching copy ended with {status}");
     }

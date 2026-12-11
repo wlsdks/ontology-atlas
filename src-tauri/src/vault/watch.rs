@@ -266,11 +266,8 @@ mod tests {
     use notify_debouncer_full::notify::{event::Flag, Event, EventKind};
     use std::time::Instant;
 
-    fn vault(name: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("atlas-watch-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        fs::canonicalize(&root).unwrap()
+    fn vault(name: &str) -> crate::test_folder::TestFolder {
+        crate::test_folder::TestFolder::canonical(&format!("watch-{name}"))
     }
 
     fn batch(root: &Path, relatives: &[&str]) -> Option<VaultChangeBatch> {

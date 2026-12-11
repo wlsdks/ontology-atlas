@@ -636,8 +636,8 @@ mod on_this_mac {
     /// grandchild in a temporary folder; the planted text rides in arguments and environment.
     #[test]
     fn an_agent_tree_is_measured_and_no_argument_or_environment_value_is_read() {
-        let base = std::env::temp_dir().join(format!("atlas-load-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-load");
         let worktree = base.join("repo/.worktrees/a");
         let scratch = base.join("scratch");
         std::fs::create_dir_all(&worktree).expect("worktree folder");

@@ -30,7 +30,8 @@ mod tests {
 
     #[test]
     fn a_source_selection_grants_reading_without_vault_writes_or_parent_access() {
-        let root = std::env::temp_dir().join(format!("atlas-source-access-{}", std::process::id()));
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join("atlas-source-access");
         let source = root.join("source");
         std::fs::create_dir_all(&source).unwrap();
         let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
@@ -44,6 +45,5 @@ mod tests {
             crate::canonical_source_root(root.to_str().unwrap()).unwrap_err(),
             "source-root-not-granted"
         );
-        std::fs::remove_dir_all(root).unwrap();
     }
 }

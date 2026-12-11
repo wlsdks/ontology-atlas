@@ -171,21 +171,13 @@ mod tests {
     use super::{sweep_stale_temporaries, STALE_AFTER};
     use ::confined_files::{atomic_temporary_name, create_temporary_name};
     use std::fs;
-    use std::path::PathBuf;
+
     use std::time::{Duration, SystemTime};
 
-    fn vault(label: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!(
-            "oatlas-sweep-{label}-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&root).unwrap();
+    fn vault(label: &str) -> crate::test_folder::TestFolder {
+        let root = crate::test_folder::TestFolder::canonical(&format!("sweep-{label}"));
         // The app hands over a canonical root; `/var` on macOS is itself a link.
-        fs::canonicalize(root).unwrap()
+        root
     }
 
     fn an_hour_later() -> SystemTime {

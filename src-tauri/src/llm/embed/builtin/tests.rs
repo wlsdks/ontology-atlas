@@ -19,11 +19,8 @@ mod serving;
 mod tiny;
 mod transport;
 
-fn temp_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "atlas-builtin-{tag}-{}",
-        uuid::Uuid::new_v4().simple()
-    ));
+fn temp_dir(tag: &str) -> crate::test_folder::TestFolder {
+    let dir = crate::test_folder::TestFolder::new(&format!("builtin-{tag}"));
     fs::create_dir_all(&dir).unwrap();
     dir
 }

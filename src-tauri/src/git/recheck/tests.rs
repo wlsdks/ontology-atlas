@@ -119,11 +119,11 @@ fn a_detached_head_or_an_operation_in_progress_holds_the_run() {
 
 #[test]
 fn a_folder_outside_git_reads_as_no_repository() {
-    let dir = std::env::temp_dir().join(format!("atlas-recheck-no-git-{}", std::process::id()));
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-recheck-no-git");
     fs::create_dir_all(&dir).unwrap();
     let state = git_recheck_state(dir.to_string_lossy().into_owned()).unwrap();
     assert!(!state.repository);
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[test]

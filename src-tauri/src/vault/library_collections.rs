@@ -138,13 +138,8 @@ mod library_collections_write_tests {
         read_library_collections, write_library_collections_blocking as write_library_collections,
     };
 
-    fn vault(label: &str) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(format!(
-            "ontology-atlas-library-collections-{label}-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+    fn vault(label: &str) -> crate::test_folder::TestFolder {
+        let path = crate::test_folder::TestFolder::new(&format!("library-collections-{label}"));
         path
     }
 

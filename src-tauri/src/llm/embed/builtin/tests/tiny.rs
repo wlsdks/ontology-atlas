@@ -207,7 +207,7 @@ pub(super) fn write_checkpoint(path: &Path, entries: &[Entry]) -> HashMap<String
 }
 
 pub(super) struct Tiny {
-    pub dir: PathBuf,
+    pub dir: crate::test_folder::TestFolder,
     pub checkpoint: PathBuf,
     pub tokenizer: PathBuf,
     pub tensors: HashMap<String, Tensor>,

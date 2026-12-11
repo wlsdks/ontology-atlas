@@ -353,8 +353,8 @@ mod tests {
     fn an_open_config_parent_cannot_be_redirected_by_a_later_symlink_swap() {
         use std::os::unix::fs::symlink;
 
-        let base =
-            std::env::temp_dir().join(format!("oa-agent-setup-parent-race-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("oa-agent-setup-parent-race");
         let vault = base.join("vault");
         let original_parent = vault.join(".codex-original");
         let outside = base.join("outside");
@@ -376,13 +376,12 @@ mod tests {
             fs::read_to_string(original_parent.join("config.toml")).unwrap(),
             "inside"
         );
-        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
     fn a_linked_config_temporary_is_not_eligible_for_commit() {
-        let base =
-            std::env::temp_dir().join(format!("oa-agent-setup-temp-link-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("oa-agent-setup-temp-link");
         let temporary = base.join("temporary");
         let outside_link = base.join("outside-link");
         let _ = fs::remove_dir_all(&base);
@@ -393,6 +392,5 @@ mod tests {
         let file = fs::File::open(&temporary).unwrap();
         let error = ensure_private_temporary(&file, "before commit").unwrap_err();
         assert!(error.to_string().contains("linked before commit"));
-        let _ = fs::remove_dir_all(&base);
     }
 }

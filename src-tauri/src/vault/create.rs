@@ -126,19 +126,9 @@ mod create_only_tests {
         create_vault_text_file_after_validation,
     };
     use std::fs;
-    use std::path::PathBuf;
 
-    fn fixture() -> PathBuf {
-        static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let sequence = SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "oatlas-create-only-{}-{}-{sequence}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+    fn fixture() -> crate::test_folder::TestFolder {
+        let root = crate::test_folder::TestFolder::new("create-only");
         fs::create_dir_all(root.join("vault/wiki/answers")).unwrap();
         root
     }

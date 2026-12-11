@@ -3721,6 +3721,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "tempfile",
  "time",
  "tokenizers",
  "tokio",

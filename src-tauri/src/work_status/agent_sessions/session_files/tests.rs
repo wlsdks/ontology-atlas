@@ -97,15 +97,13 @@ fn notification(id: &str, status: &str) -> String {
     format!("<task-notification>\n<task-id>{id}</task-id>\n<status>{status}</status>\n<summary>{PLANTED}</summary>\n</task-notification>")
 }
 
-struct Scratch(PathBuf);
+struct Scratch(crate::test_folder::TestFolder);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("atlas-session-files-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("scratch folder");
-        Self(fs::canonicalize(&dir).expect("scratch path"))
+        Self(crate::test_folder::TestFolder::canonical(&format!(
+            "session-files-{name}"
+        )))
     }
 
     fn write(&self, path: &Path, text: &str) {
@@ -119,12 +117,6 @@ impl Scratch {
             .open(path)
             .expect("file to append to");
         file.write_all(text.as_bytes()).expect("appended");
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

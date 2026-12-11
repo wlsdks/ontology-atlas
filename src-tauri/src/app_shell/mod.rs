@@ -193,7 +193,8 @@ mod tests {
     /// Explorer's own failure is invisible to the plugin, so a vanished entry must fail here.
     #[test]
     fn a_reveal_target_that_vanished_is_a_visible_error() {
-        let missing = std::env::temp_dir().join(format!(
+        let missing_temp = tempfile::tempdir().expect("a temporary folder");
+        let missing = missing_temp.path().join(format!(
             "atlas-reveal-missing-{}/note.md",
             std::process::id()
         ));
