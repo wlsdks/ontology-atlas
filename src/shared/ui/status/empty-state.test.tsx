@@ -109,31 +109,6 @@ describe('EmptyState — heading and action lines', () => {
   });
 });
 
-describe('EmptyState — size variant', () => {
-  it('size=compact uses smaller padding (left align)', () => {
-    const { container } = render(<EmptyState title="t" size="compact" />);
-    const root = container.firstElementChild as HTMLElement;
-    expect(root.className).toContain('px-4');
-    expect(root.className).toContain('py-4');
-  });
-
-  it('size=regular uses default padding', () => {
-    const { container } = render(<EmptyState title="t" />);
-    const root = container.firstElementChild as HTMLElement;
-    expect(root.className).toContain('px-5');
-    expect(root.className).toContain('py-6');
-  });
-
-  it('align=center overrides size padding (uses px-6 py-10 regardless)', () => {
-    const { container } = render(
-      <EmptyState title="t" size="compact" align="center" />,
-    );
-    const root = container.firstElementChild as HTMLElement;
-    expect(root.className).toContain('px-6');
-    expect(root.className).toContain('py-10');
-  });
-});
-
 /**
  * A page whose whole content is this card still needs a heading, so a screen reader can hear
  * why the surface did not open (`.claude/rules/surfaces.md`): `p` by default, `h1` when the

@@ -13,7 +13,8 @@ describe("first-run-seen", () => {
   });
 
   describe("FIRST_RUN_SEEN_ENTRIES", () => {
-    it("covers the surviving folder, Library and search-by-meaning guidance", () => {
+    // These keys already sit in people's storage: renaming one shows a guide they dismissed again.
+    it("keeps the stored keys a returning person already has", () => {
       expect(FIRST_RUN_SEEN_ENTRIES).toEqual([
         ["vault-open-guide:auto:v1", "1"],
         ["atlas.library.guide-seen", "on"],
