@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { globSync } from "node:fs";
 import { join } from "node:path";
 
@@ -147,12 +148,16 @@ describe("`.claude/rules` path scoping contract", () => {
   /**
    * Claude Code reads `AGENTS.md` only when no `CLAUDE.md` (beside it or in `.claude/`)
    * or `CLAUDE.local.md` sits in the working directory or above it. A committed one,
-   * even an empty one, silently replaces every rule `AGENTS.md` alone states.
+   * even an empty one, silently replaces every rule `AGENTS.md` alone states. Only files Git
+   * would commit count: a gitignored personal `CLAUDE.local.md` is its owner's choice.
    */
   it("keeps AGENTS.md the only root instruction file Claude reads", () => {
-    const shadows = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"].filter((file) =>
-      existsSync(join(process.cwd(), file)),
-    );
+    const candidates = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
+    const shadows = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...candidates], {
+      encoding: "utf8",
+    })
+      .split("\n")
+      .filter(Boolean);
     expect(
       shadows,
       `these files make Claude Code skip AGENTS.md:\n${shadows.join("\n")}\n`
@@ -227,31 +232,22 @@ describe("`.claude/rules` path scoping contract", () => {
     return Buffer.byteLength(readFileSync(join(process.cwd(), file), "utf8"), "utf8");
   }
 
-  it("keeps the whole resident context at or under 20,000 bytes", () => {
-    const files = ["AGENTS.md", ...ALWAYS_LOADED.map((f) => join(".claude/rules", f))];
+  /** What every turn loads before the task is read: `AGENTS.md` and every rule without `paths:`. */
+  const alwaysLoaded = () => [
+    "AGENTS.md",
+    ...rules.filter((rule) => rule.paths === null).map((rule) => join(".claude/rules", rule.file)),
+  ];
+
+  it("keeps the always-loaded set at or under 20,000 bytes", () => {
+    const files = alwaysLoaded();
     const total = files.reduce((sum, file) => sum + authoredBytes(file), 0);
     const detail = files.map((file) => `  ${authoredBytes(file)} ${file}`).join("\n");
 
     expect(
       total,
-      `the resident context is ${total} bytes:\n${detail}\n`
+      `the always-loaded set is ${total} bytes:\n${detail}\n`
         + "Every turn pays this before the task is read. Move detail to a path-loaded "
         + "rule or a skill.",
     ).toBeLessThanOrEqual(20_000);
-  });
-
-  /**
-   * A path-scoped rule arrives on top of `AGENTS.md` in the same turn, and 32 KiB is the cap the
-   * nested pointers already keep for Codex. When a rule outgrows it, split it by subject into
-   * another path-scoped rule, as `surface-exceptions.md` was split from `surfaces.md`.
-   */
-  it("keeps AGENTS.md plus any one path-scoped rule at or under 32 KiB", () => {
-    const agents = authoredBytes("AGENTS.md");
-    const over = rules
-      .filter((rule) => rule.paths !== null)
-      .map((rule) => ({ file: rule.file, total: agents + authoredBytes(join(".claude/rules", rule.file)) }))
-      .filter(({ total }) => total > 32_768)
-      .map(({ file, total }) => `  ${total} AGENTS.md + ${file}`);
-    expect(over, `over 32,768 bytes:\n${over.join("\n")}\n`).toEqual([]);
   });
 });

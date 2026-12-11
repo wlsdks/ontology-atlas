@@ -149,8 +149,9 @@ never a train or a pull request per slice: unpushed slices run
 returns, and repo-wide lanes and CI run once. Never squash, rebase or
 cherry-pick a slice; delete a branch only once `origin/main` holds its head.
 
-Keep root plus the largest nested instruction file below 32 KiB; nested
-`AGENTS.md` files only point to the `.claude/rules/` relevant to their paths.
+Keep the always-loaded set (this file plus rules without `paths:`) within
+20,000 bytes (`rules-path-scope.contract.test.ts`); nested `AGENTS.md` files
+only point to the `.claude/rules/` relevant to their paths.
 Keep host-specific skill metadata and agent briefs separate. Shared procedures
 may have one owner; byte identity is not required. Codex briefs inherit the
 caller's model, effort and tools; `access` defines scope, not a grant. Run
