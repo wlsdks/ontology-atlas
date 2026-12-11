@@ -43,8 +43,9 @@ export function HarnessToolGlyphs({ tools, showMarks }: { tools: readonly AgentT
           <span
             key={tool}
             title={name}
-            data-vendor-mark={mark ? 'glyph' : 'monogram'}
             data-tool={tool}
+            data-vendor-mark={mark ? 'glyph' : undefined}
+            data-tool-monogram={mark ? undefined : ''}
             className={
               mark
                 ? 'flex size-3.5 shrink-0 items-center justify-center rounded-micro bg-[color:var(--color-vendor-plate)]'

@@ -132,11 +132,11 @@ test.describe("harness tab body", () => {
       const cells = await section(page, "context").locator("[role=option]").evaluateAll((rows) =>
         rows.map((row) => {
           const cell = row.children[2] as HTMLElement;
-          const marks = [...cell.querySelectorAll<HTMLElement>("[data-vendor-mark]")];
+          const marks = [...cell.querySelectorAll<HTMLElement>("[data-tool]")];
           return {
             overflows: cell.scrollWidth > cell.clientWidth + 1,
             marks: marks.map((mark) => ({ title: mark.title, name: mark.textContent?.trim() ?? "" })),
-            text: [...cell.querySelectorAll<HTMLElement>("span:not([aria-hidden]):not(.sr-only):not([data-vendor-mark])")]
+            text: [...cell.querySelectorAll<HTMLElement>("span:not([aria-hidden]):not(.sr-only):not([data-tool])")]
               .filter((node) => node.children.length === 0)
               .map((node) => node.textContent ?? "")
               .join(""),
