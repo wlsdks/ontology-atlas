@@ -3,10 +3,9 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
-import type { VaultManifest } from "@/entities/docs-vault";
-import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+
+import frozenVault from "../../../../tests/fixtures/map-vault/dogfood-graph.json";
 
 import { buildDialModel } from "../dial/dial-model";
 import { clearDialFrame, describeLastDialFrame } from "../dial/frame/frame";
@@ -31,11 +30,14 @@ const W = 1410;
 const H = 840;
 const FRAME_MS = 1000 / 60;
 
-function dogfoodModel(): DialModel {
-  const d = deriveOntologyFromVault(dogfoodManifest as unknown as VaultManifest);
-  const treeNodes: TreeInputNode[] = (d.nodes as { id: string; kind: string; title?: string }[])
-    .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title ?? n.id, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = (d.edges as { from: string; to: string; type: string }[])
+/**
+ * The repository's own vault as `deriveOntologyFromVault` once read it, frozen in a fixture: these
+ * verdicts move with the map's code only, never with an edit to `docs/ontology/`.
+ */
+function frozenVaultModel(): DialModel {
+  const treeNodes: TreeInputNode[] = frozenVault.nodes
+    .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title, kind: n.kind as TreeInputNode["kind"] }));
+  const treeEdges: TreeInputEdge[] = frozenVault.edges
     .map((e) => ({ source: e.from, target: e.to, kind: isContainmentRelation(e.type) ? "contains" : "depends", relationType: e.type }));
   const tree = readContainmentTree(treeNodes, treeEdges);
   const dependencies = rollDomainDependencies(tree, treeEdges);
@@ -78,7 +80,7 @@ function silentContext(measure = (text: string, _font: string) => text.length * 
   }) as unknown as CanvasRenderingContext2D;
 }
 
-const model = dogfoodModel();
+const model = frozenVaultModel();
 const scene = buildFlatGraphScene(model, TOKENS.layout, null);
 const layout = scene.graph!;
 
