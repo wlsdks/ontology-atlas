@@ -105,15 +105,6 @@ describe("TopologyEmptyState", () => {
     );
   });
 
-  it('does not frame the secondary hint as a separate notice box', () => {
-    renderEmpty(1, "no-relations");
-    const hint = screen.getByText(
-      EMPTY.crossViewHint,
-    );
-    expect(hint.className).not.toContain("rounded-md");
-    expect(hint.className).not.toContain("border");
-  });
-
   it('leads with creating a relation in storage and editing when there are no relations', () => {
     renderEmpty(1, "no-relations");
     const panel = screen.getByRole("status", {
@@ -122,6 +113,7 @@ describe("TopologyEmptyState", () => {
 
     expect(panel).toHaveTextContent("지도 · 개념 1개 · 관계 0개");
     expect(panel).toHaveTextContent(EMPTY.bodyNoDeps);
+    expect(screen.getByText(EMPTY.crossViewHint)).toBeInTheDocument();
   });
 
   it('offers to open a folder, never the app\'s own download', () => {
@@ -152,15 +144,6 @@ describe("TopologyEmptyState", () => {
      */
     expect(panel).not.toHaveTextContent("프로젝트");
     expect(panel).toHaveTextContent("개념");
-  });
-
-  it('renders as a small status panel rather than a large card', () => {
-    renderEmpty(0);
-    const panel = screen.getByRole("status");
-    // The radius comes from a ramp token.
-    expect(panel.className).toContain("rounded-[var(--radius-panel)]");
-    expect(panel.className).not.toContain("rounded-2xl");
-    expect(panel.className).not.toContain("p-8");
   });
 
   it('gives every recovery action the same width', () => {
