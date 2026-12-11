@@ -93,6 +93,20 @@
     "modelSize": "{size} · bge-m3 (BAAI, MIT). 지우면 의미 검색을 다시 쓸 때 다시 받아요.",
     "modelPartial": "다운로드가 끝나지 않음 · {size}",
     "modelDeleted": "모델을 지웠어요.",
-    "modelFailed": "모델을 지우지 못했어요. 다시 시도해 주세요."
+    "modelFailed": "모델을 지우지 못했어요. 다시 시도해 주세요.",
+    "harnessLabel": "하네스 기록",
+    "harnessSwitch": "연결한 저장소를 백그라운드에서 점검",
+    "harnessCaption": "연결한 저장소마다 Claude Code의 세션과 메모리에서 얻은 숫자예요. 개수, 크기, 시간, 짧은 세션 id, 도구와 hook 이름이고, 나나 에이전트가 쓴 내용은 없어요. Harness는 이 숫자로 변경을 제안하고, 바꾼 변경이 무엇을 했는지 Improve에서 보여 줘요. 앱의 데이터 폴더에 있어서 내 사용자 계정의 파일을 읽을 수 있는 사람은 읽을 수 있어요. 지우면 기록만 사라지고, 제안은 Claude Code가 남겨 둔 세션 파일로 계속 나와요.",
+    "harnessSize": "저장소 {count}개에 {size}",
+    "harnessRetention": "숫자를 남길 기간",
+    "harnessRetention30": "30일",
+    "harnessRetention120": "120일",
+    "harnessRetention365": "1년",
+    "harnessRetentionOff": "끄기",
+    "harnessOffCaption": "끄면 Claude Code가 세션 파일을 지울 때 그 숫자도 남기지 않아요.",
+    "harnessDeleted": "하네스 기록을 지웠어요. 제안은 Claude Code가 남겨 둔 세션 파일로 계속 나와요.",
+    "harnessFailed": "하네스 기록을 지우지 못했어요. 다시 시도해 주세요.",
+    "claudeRetention": "Claude Code는 세션 파일을 {days}일 뒤에 지워요. Claude Code 설정이고, Atlas는 바꾸지 않아요.",
+    "claudeRetentionDefault": "Claude Code는 기본값대로 세션 파일을 30일 뒤에 지워요. Atlas는 바꾸지 않아요."
   }
 }

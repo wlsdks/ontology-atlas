@@ -1,94 +1,17 @@
 {
   "stage": {
     "title": "에이전트가 읽는 파일 개선",
-    "body": "한 번 실행하면 Claude Code 메모리를 이 저장소의 Git 기록과 대조하고, 바꿀 내용을 한 줄씩 제안해요. 바꾸기로 하기 전에는 아무것도 바뀌지 않아요.",
+    "body": "Atlas가 Mac이 바쁘지 않을 때 Claude Code 메모리와 이 저장소의 최근 세션을 알아서 점검하고, 바꿀 것을 한 번에 최대 세 개까지 제안해요. 하나를 적용하기 전에는 아무것도 바뀌지 않아요.",
     "folder": "{path}의 메모 {count}개",
-    "indexSize": "목차: {lines} / {lineLimit}줄 · {bytes} / {byteLimit}",
-    "start": "메모리 점검",
-    "startWithAgent": "메모리와 세션 점검",
-    "local": "이 컴퓨터의 파일만 읽어요. 아무것도 보내지 않고, 바꾸기로 하기 전에는 아무것도 바뀌지 않아요."
+    "indexSize": "목차: {lines} / {lineLimit}줄 · {bytes} / {byteLimit}"
   },
   "folders": {
     "title": "Claude Code가 이 저장소의 메모리를 {count}개 폴더에 두고 있어요. 점검할 폴더를 골라 주세요.",
     "row": "{path} · 메모 {count}개 · {date} 변경"
   },
-  "lanes": {
-    "paths": "경로",
-    "index": "목차",
-    "notes": "낡은 메모",
-    "corrections": "반복된 정정",
-    "count": "{total}개 중 {done}개"
-  },
-  "run": {
-    "checkingNote": "{note} 확인 중",
-    "askingGit": "Git 기록에서 {path} 찾는 중",
-    "readingSessions": "세션 {total}개 중 {done}개 읽는 중",
-    "sending": "{agent} 응답 기다리는 중",
-    "stop": "멈추기",
-    "stopped": "멈췄어요. 지금까지 찾은 것은 목록에 남아 있어요."
-  },
-  "groups": {
-    "moved": "옮겨짐, 새 위치 알려짐",
-    "gone": "이 저장소에서 사라짐",
-    "notJudged": "경로 {count}개는 이 저장소 밖의 파일을 가리켜서 확인하지 않았어요",
-    "duplicate": "목차에 두 번 있음",
-    "dangling": "목차가 없는 메모를 가리킴",
-    "unlisted": "목차에 없는 메모",
-    "similar": "거의 같은 내용의 메모",
-    "overLimit": "읽히지 않음: 한도를 넘음",
-    "stale": "가리키는 파일이 모두 사라짐",
-    "rules": "제안된 규칙"
-  },
-  "detail": {
-    "line": "{note} {line}번째 줄",
-    "now": "지금",
-    "afterKeep": "바꾸면",
-    "moved": "{old}는 {date}에 커밋 {commit}에서 {new}로 옮겨졌어요: {subject}",
-    "gone": "{old}는 {date}에 커밋 {commit}에서 삭제됐어요: {subject}. Git에 새 위치가 없어서 Atlas는 바꿀 내용을 제안하지 않아요. 이 줄은 직접 고쳐 주세요.",
-    "duplicate": "{note}가 {first}번째 줄과 {line}번째 줄에 두 번 있어요. 바꾸면 두 번째 링크를 지워요.",
-    "dangling": "{line}번째 줄이 폴더에 없는 {note}를 가리켜요. 바꾸면 그 링크를 지워요.",
-    "unlisted": "{note}는 {date}에 마지막으로 바뀌었고 폴더에 있지만 목차에 없어서 Claude Code가 세션 시작 때 보지 못해요. 아래에서 읽어 보세요. 바꾸면 목차 끝에 {name}이라는 링크를 더해요.",
-    "similar": "{first}와 {second}는 거의 같은 내용이에요. Atlas는 바꿀 내용을 제안하지 않아요. 같다면 직접 합쳐 주세요.",
-    "overLimit": "Claude Code는 목차의 처음 {lineLimit}줄 또는 {byteLimit}까지만 읽어요. {line}번째 줄부터는 읽히지 않아요.",
-    "stale": "이 메모가 가리키는 파일이 모두 사라졌어요: {paths}. 바꾸면 {note}와 목차 링크를 지워요. 되돌리기로 둘 다 되살릴 수 있어요.",
-    "rule": "{agent}가 세션 {sessions}개에서 내 메시지 {count}개를 이 규칙으로 묶었어요.",
-    "ruleEvidence": "{date} · {file}에 {tool} 실행 뒤",
-    "ruleTarget": "추가할 곳",
-    "ruleTargetMemory": "Claude Code 메모리, 새 메모로",
-    "hiddenLine": "이 줄에는 키나 토큰이 있는 것 같아서 보여 주지 않아요. 편집기에서 {note}를 열어 주세요."
-  },
-  "action": {
-    "keep": "바꾸기",
-    "leave": "그대로 두기",
-    "copy": "복사",
-    "keepAll": "{count}개 모두 바꾸기",
-    "checkAgain": "다시 점검"
-  },
-  "keepAll": {
-    "title": "파일 {files}개에서 {count}곳 바꾸기",
-    "body": "모두 Git 기록을 따르거나, 목차에서 겹치거나 깨진 링크를 지워요. 목차에 메모 더하기, 메모 삭제, 규칙 추가는 이 목록에 들어가지 않아요. 되돌리기 한 번으로 모두 원래대로 돌아가요.",
-    "confirm": "{count}개 모두 바꾸기",
-    "cancel": "취소"
-  },
-  "toast": {
-    "kept": "{note} {line}번째 줄을 바꿨어요.",
-    "keptAll": "파일 {files}개에서 {count}곳을 바꿨어요.",
-    "deleted": "{note}와 목차 링크를 지웠어요.",
-    "ruleAdded": "{file}에 규칙을 더했어요.",
-    "undo": "되돌리기",
-    "undone": "{file}를 원래대로 돌렸어요."
-  },
-  "kept": {
-    "tag": "바꿈"
-  },
-  "done": {
-    "cleanTitle": "바꿀 것이 없어요",
-    "cleanBody": "경로 {paths}개, 목차, 메모 {notes}개를 커밋 {commit} 기준 Git과 대조했어요.",
-    "foundTitle": "살펴볼 변경 {count}개"
-  },
   "empty": {
-    "title": "이 저장소의 Claude Code 메모리가 없어요",
-    "body": "Atlas가 {paths}를 확인했지만 메모가 없어요. Claude Code는 자동 메모리(auto memory)를 켜면 이곳에 메모를 써요."
+    "title": "이 저장소에 Claude Code가 남긴 것이 아직 없어요",
+    "body": "Atlas가 {paths}를 확인했지만 메모리 메모도, 최근 30일 세션도 없어요. 여기서 작업하면 Claude Code가 둘 다 그곳에 써요."
   },
   "partial": {
     "body": "파일 {count}개를 읽지 못했어요: {reason}. 그 안의 내용은 목록에 없어요."
@@ -96,9 +19,10 @@
   "error": {
     "git": "이 저장소의 Git 기록을 읽지 못해서 어떤 경로도 판단하지 않았어요: {reason}",
     "folder": "{path}를 열지 못했어요: {reason}. 바뀐 것은 없어요.",
-    "changedSince": "점검 뒤에 {file}가 바뀌어서 Atlas는 바꾸지 않았어요. 다시 점검하면 지금 줄을 볼 수 있어요.",
+    "changedSince": "점검 뒤에 {file}가 바뀌어서 Atlas는 바꾸지 않았어요. 다음 점검이 지금 줄을 기준으로 다시 제안해요.",
     "writeFailed": "{file}에 쓰지 못했어요: {reason}. 파일은 그대로예요.",
-    "undoChanged": "Atlas가 쓴 뒤에 {file}가 바뀌어 Atlas가 바꾼 부분이 더 이상 없어서 아무것도 되돌리지 않았어요."
+    "undoChanged": "Atlas가 쓴 뒤에 {file}가 바뀌어 Atlas가 바꾼 부분이 더 이상 없어서 아무것도 되돌리지 않았어요.",
+    "noteEdited": "Atlas가 쓴 뒤에 {note} 파일을 고치셔서, Atlas는 그 파일을 그대로 두고 목차 줄만 지웠어요."
   },
   "managed": {
     "body": "이 Mac의 Claude Code는 조직이 관리해서 Atlas는 여기서 파일을 바꾸지 않아요. 대신 변경을 하나씩 복사해 주세요."
@@ -112,14 +36,216 @@
     "skip": "건너뛰기",
     "none": "에이전트 탭에서 에이전트를 연결하면 반복해서 한 정정을 규칙 제안으로 바꿀 수 있어요.",
     "openAgents": "에이전트 열기",
-    "failed": "{agent}가 끝내지 못했어요: {reason}. 다른 줄은 모두 끝났어요.",
+    "failed": "{agent}가 끝내지 못했어요: {reason}. 다른 제안에는 영향이 없어요.",
     "cleanupFailed": "{agent}가 이번 실행 기록을 남긴 {path}를 Atlas가 지우지 못했어요. 직접 지워 주세요.",
     "dropped": "제안 {count}개를 버렸어요: 내 글을 그대로 옮겼거나, 명령·링크·숨은 문자가 들어 있었거나, 세션이 두 개 미만이었어요.",
     "noRepeat": "최근 30일 동안 두 번 나온 정정이 없어요."
   },
-  "card": {
-    "running": "에이전트 메모리 개선 중 · {total}개 중 {done}개",
-    "found": "Claude Code 메모리에서 살펴볼 변경 {count}개",
-    "open": "열기"
+  "status": {
+    "never": "아직 점검하지 않았어요. Mac이 바쁘지 않을 때 첫 점검을 시작해요.",
+    "checked": "{time}에 점검함",
+    "checking": "점검 중 · 파일 {total}개 중 {done}개",
+    "paused": "Mac이 바빠서 잠시 멈춤 · 파일 {total}개 중 {done}개",
+    "due": "점검할 때가 됐지만 Mac이 덜 바빠질 때까지 기다리고 있어요.",
+    "off": "백그라운드 점검이 꺼져 있어요.",
+    "nothing": "살펴볼 것이 없어요. {time}에 점검했어요."
+  },
+  "budget": {
+    "title": "세션을 시작할 때마다 읽는 양",
+    "memory": "메모리 목차 · {limit} 중 {bytes}",
+    "instructions": "Claude Code 지침 · {bytes}",
+    "codex": "Codex 지침 · {limit} 중 {bytes}",
+    "adds": "세션을 시작할 때마다 +{bytes}",
+    "removes": "세션을 시작할 때마다 −{bytes}"
+  },
+  "proposal": {
+    "more": "이 뒤로 순위가 낮은 제안 {count}개",
+    "scopePersonal": "나에게만 · 이 Mac의 Claude Code 메모리, 커밋되지 않음",
+    "costTokens": "최근 7일 맥락 토큰의 {share} · {tokens}",
+    "costMinutes": "최근 7일 턴 시간의 {share} · {minutes}",
+    "costNone": "Atlas가 잴 수 있는 주간 비용이 없어요"
+  },
+  "kinds": {
+    "longSession": {
+      "title": "새 작업은 새 세션에서",
+      "problem": "세션 {total}개 중 {count}개가 맥락 150K 토큰이나 내 메시지 15개를 넘었어요. 가장 큰 세션은 메시지 {messages}개에 걸쳐 {context}까지 커졌어요. 답할 때마다 맥락 전체를 다시 읽기 때문에 긴 세션에서 새 작업을 할수록 비용이 커져요.",
+      "limit": "메모는 에이전트가 새 세션을 권하게 할 수 있을 뿐이에요. 새 세션을 여는 건 내 몫이에요."
+    },
+    "bigOutput": {
+      "title": "필요한 부분만 읽기",
+      "problem": "세션 {sessions}개에서 15,000자가 넘는 도구 결과 {count}개를 통째로 읽었어요. 가장 큰 것은 {tool}의 {size}였어요. 이 결과는 이후 모든 답에서 맥락에 남아요."
+    },
+    "repeatCommand": {
+      "title": "명령 결과 다시 쓰기",
+      "problem": "세션 {sessions}개에서 같은 명령을 세 번 이상 실행했고, 두 번째 이후 실행에 {minutes}가 걸렸어요. Atlas는 명령을 보관하지 않고 비교만 해서, 어떤 명령인지는 세션을 열어 확인해 주세요."
+    },
+    "wideSubagent": {
+      "title": "하위 에이전트에게 좁게 맡기기",
+      "problem": "하위 에이전트 {count}개가 도구를 80번 넘게 호출했어요. 가장 많은 것은 {calls}번 호출하고 맥락이 {context}까지 커졌어요."
+    },
+    "longCall": {
+      "title": "오래 걸리는 명령은 백그라운드로",
+      "problem": "Bash나 Agent 호출 {count}개가 세션을 3분 넘게 붙잡았고, 모두 {minutes}였어요. 가장 긴 것은 {longest} 걸렸어요. 이미 백그라운드로 실행한 호출은 세지 않아요. 호출 시간에는 내 허락을 기다린 시간도 들어 있는데, Claude Code가 이를 따로 기록하지 않아요."
+    },
+    "movedPaths": {
+      "title": "옮겨진 경로",
+      "problem": "메모 {notes}개의 경로 {count}개가 Git에서 옮겨진 파일을 가리켜서, 에이전트가 옛 위치를 찾다가 아무것도 찾지 못해요."
+    },
+    "index": {
+      "title": "목차 고치기",
+      "problem": "메모리 목차의 링크 {count}개가 다른 링크와 겹치거나 폴더에 없는 메모를 가리켜요."
+    },
+    "unlisted": {
+      "title": "목차에 없는 메모",
+      "problem": "{note}는 {date}에 마지막으로 바뀌었고 목차에 없어서 Claude Code가 세션 시작 때 보지 못해요. 적용하기 전에 아래에서 읽어 보세요."
+    },
+    "staleNote": {
+      "title": "사라진 파일에 관한 메모",
+      "problem": "{note}가 가리키는 파일이 모두 사라졌어요: {paths}."
+    },
+    "removeRule": {
+      "title": "효과가 없었던 규칙",
+      "problem": "{date}에 {rule}을 적용한 뒤 세션 {sessions}개에서 이 수치가 세션당 평균 {after}로, 전의 {before}와 비교해 평소 범위 {low}~{high} 안에 있어요.",
+      "problemWorse": "{date}에 {rule}을 적용한 뒤 세션 {sessions}개에서 이 수치가 세션당 평균 {after}로, 전의 {before}보다 평소 범위를 넘었어요."
+    }
+  },
+  "evidence": {
+    "title": "어디서 일어났나",
+    "row": "세션 {session} · {time} · {figure}",
+    "rowSubagent": "세션 {session}의 {agent} · {time} · {figure}",
+    "rowNote": "{note} · {line}번째 줄"
+  },
+  "change": {
+    "title": "바뀌는 내용",
+    "newNote": "새 메모 {file}과 목차 끝의 한 줄",
+    "lines": "메모 {files}개의 {count}줄",
+    "deleteNote": "{note}와 목차의 그 줄 삭제"
+  },
+  "effect": {
+    "habit": "적용하면 Atlas가 다음 세션들의 같은 수치를 전과 비교해서 효과가 있었는지 알려 줘요.",
+    "memory": "에이전트가 더 이상 없는 파일을 찾으러 가지 않아요.",
+    "remove": "목차가 짧아져요. 같은 패턴이 다시 보이면 Atlas가 규칙을 다시 제안해요."
+  },
+  "action": {
+    "keep": "적용",
+    "dismiss": "넘기기",
+    "notNow": "지금은 말고",
+    "notNowHint": "절반 이상 커질 때만 다시 보여 줘요",
+    "never": "다시 제안하지 않기",
+    "neverHint": "{target}에 대해 다시 제안하지 않아요",
+    "undo": "되돌리기",
+    "checkNow": "지금 점검",
+    "copy": "복사"
+  },
+  "kept": {
+    "line": "{time}에 적용했어요. Atlas가 {file}에 쓰고 이전 버전을 저장했어요.",
+    "undone": "{file} 파일을 원래대로 돌렸어요."
+  },
+  "noticed": {
+    "title": "발견했지만 바꿀 것은 없음",
+    "slowHook": "{hook}가 {runs}번 실행에 평균 {average} 걸렸어요. 전체 hook은 턴 시간의 {share}를 썼어요. 어느 설정 파일이 실행하는지는 Setup에 있어요.",
+    "gone": "{note}의 {old}는 커밋 {commit}에서 삭제됐고 Git에 새 위치가 없어요. 그 줄은 직접 고쳐 주세요.",
+    "similar": "{first}와 {second}는 거의 같은 내용이에요. 같다면 직접 합쳐 주세요.",
+    "overLimit": "Claude Code는 목차의 처음 {lineLimit}줄 또는 {byteLimit}까지만 읽어요. {line}번째 줄부터는 읽히지 않아요."
+  },
+  "read": {
+    "title": "이번 점검이 읽은 것",
+    "sessions": "{from}부터 {to}까지 세션 {sessions}개와 하위 에이전트 실행 {subagents}개, {folders}에서",
+    "memory": "{path}의 메모 {notes}개",
+    "git": "커밋 {commit} 기준 Git 기록",
+    "kept": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 세션을 지운 뒤에도 이 Mac에 {days}일 동안 남아요.",
+    "switch": "백그라운드에서 점검",
+    "switchHint": "세션이 끝난 뒤, Mac이 바쁘지 않을 때, 하루에 한 번까지. 하루가 넘게 밀리면 바빠도 점검해요",
+    "dismissed": "넘긴 제안 {count}개",
+    "restore": "되살리기",
+    "keptOff": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 그 세션을 지울 때 함께 사라져요.",
+    "settings": "숫자를 남길 기간과 지우기는 설정 › 개인정보·데이터에 있어요."
+  },
+  "badge": {
+    "label": "Improve에서 살펴볼 변경 {count}개"
+  },
+  "windows": {
+    "body": "Improve는 방해가 되지 않도록 이 Mac의 부하를 읽기 때문에 macOS에서만 점검해요. Windows에서도 Setup과 Architecture는 이 저장소의 하네스를 읽어요."
+  },
+  "rules": {
+    "newSession": {
+      "name": "새 작업은 새 세션에서",
+      "description": "긴 세션에서 새 작업을 시작하면 새 세션이나 /clear를 권하기",
+      "body": "사용자가 앞의 작업과 관계없는 작업을 시작하고 이 세션의 맥락이 약 150K 토큰을 넘었다면, 그 사실을 말하고 시작하기 전에 새 세션이나 /clear를 권해요. 답할 때마다 맥락 전체를 다시 읽어요."
+    },
+    "readParts": {
+      "name": "필요한 부분만 읽기",
+      "description": "먼저 검색하고, 긴 파일·로그·페이지는 나눠 읽기",
+      "body": "긴 파일, 로그, 웹 페이지를 읽기 전에 필요한 것을 먼저 찾고 그 부분만 읽어요. Grep을 먼저 쓰고, Read는 offset과 limit으로, WebFetch에는 한 부분만 요청해요. 약 15,000자가 넘는 결과는 이후 모든 답에서 맥락에 남아요."
+    },
+    "reuseOutput": {
+      "name": "명령 결과 다시 쓰기",
+      "description": "이유 없이 같은 명령을 세 번째로 실행하지 않기",
+      "body": "한 세션에서 같은 명령을 세 번째로 실행하기 전에 앞의 출력을 다시 쓰거나, 무엇이 바뀌었는지 말해요. 무언가를 기다릴 때는 확인을 반복하지 말고 기다리는 명령 하나를 실행해요."
+    },
+    "briefSubagents": {
+      "name": "하위 에이전트에게 좁게 맡기기",
+      "description": "하위 에이전트에게 필요한 파일과 질문을 지정하기",
+      "body": "하위 에이전트를 시작할 때 필요한 파일과 질문을 지정하고, 모든 규칙과 스킬 파일을 읽지 말고 먼저 검색하라고 알려요. 도구 호출이 80번쯤을 넘는 하위 에이전트는 맡긴 범위가 너무 넓어요."
+    },
+    "backgroundCalls": {
+      "name": "오래 걸리는 명령은 백그라운드로",
+      "description": "몇 분 걸리는 명령은 run_in_background로 실행하기",
+      "body": "3분 넘게 걸릴 것 같은 명령은 run_in_background로 실행하고, 세션을 붙잡아 두지 말고 끝날 때까지 다른 일을 해요."
+    }
+  },
+  "notice": {
+    "firstCheck": "Harness가 이 Mac에서 이 저장소의 Claude Code 메모리와 세션을 백그라운드로 점검하고 숫자만 남겨요. 보내는 것은 없어요. 설정 › 개인정보·데이터에서 끄거나 숫자를 남길 기간을 정할 수 있어요."
+  },
+  "learning": {
+    "line": "출발점 측정 중 · 세션 {total}개 중 {count}개",
+    "hint": "출발점을 재려면 {date} 이후 세션이 {n}개 더 필요해요. 지금 적용하면 '판단할 기록이 부족해요'로 남아요."
+  },
+  "figures": {
+    "longSession": "턴당 150K를 넘은 맥락",
+    "bigOutput": "세션당 15,000자가 넘는 도구 결과",
+    "repeatCommand": "세션당 세 번째 이상 실행한 명령",
+    "wideSubagent": "하위 에이전트 실행당 도구 호출",
+    "longCall": "세션당 Bash·Agent 호출에서 3분을 넘은 시간"
+  },
+  "since": {
+    "title": "시작한 뒤로 · {from}부터 {to}까지",
+    "loaded": "세션을 시작할 때마다 읽는 양: {bytes}",
+    "delta": "적용 {count}번으로 {delta}",
+    "tick": "{date}에 {title} 적용",
+    "tableTitle": "적용한 것",
+    "colDate": "적용한 날",
+    "colChange": "변경",
+    "colFigure": "수치",
+    "colBefore": "전 → 후",
+    "colStatus": "상태",
+    "watching": "지켜보는 중 · 세션 15개 중 {count}개",
+    "exact": "적용됨 · 정확한 값",
+    "edited": "내가 고침",
+    "honesty": "전과 후는 내 세션끼리 비교한 것이지 통제된 실험이 아니에요. 작업의 다른 변화도 이 수치를 움직여요. 정확한 값은 세션 시작 때 읽는 바이트뿐이에요.",
+    "empty": "아직 적용한 것이 없어요. 적용한 변경은 이곳에 전의 수치와 함께, 세션이 충분히 쌓이면 후의 수치와 함께 나타나요.",
+    "weeklyTitle": "주별 내 수치",
+    "startingPoint": "출발점",
+    "week": "{date} 주",
+    "beforeAfter": "{before} → {after}",
+    "change": "{from} 이후 {change}, 모든 변화 포함"
+  },
+  "setupLine": {
+    "text": "적용 {kept}개 · 지켜보는 중 {watching}개 · {time}에 점검",
+    "open": "Improve 열기"
+  },
+  "reason": {
+    "notFound": "찾을 수 없음",
+    "denied": "권한 없음",
+    "notRegular": "일반 파일이 아님",
+    "unreadable": "읽을 수 없음"
+  },
+  "verdict": {
+    "helped": "효과 있음",
+    "same": "변화 없음",
+    "worse": "나빠짐",
+    "noSpread": "판단할 수 없음: 전의 세션들이 거의 같았어요",
+    "notEnough": "판단할 기록이 부족해요",
+    "band": "평소 범위 {low}~{high} · 이후 세션 {sessions}개"
   }
 }
