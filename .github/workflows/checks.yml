@@ -84,7 +84,7 @@ jobs:
           node scripts/desktop/find-passing-run-of-tree.mjs
           --repo="$GITHUB_REPOSITORY" --workflow=checks.yml
           --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
-          --exempt-job="Windows install canary"
+          --exempt-job="Windows install canary" --dispatch-title="Checks: full set"
 
       - name: Build impact plan
         id: impact

@@ -236,6 +236,10 @@ describe('guards without a working python3', () => {
           assert.match(result.stdout, /"permissionDecision":"deny"/, `${hook} let a call through without python3`);
         }
       }
+      const secret = spawnSync('bash', ['.codex/hooks/block-secret-read.sh'], {
+        input: JSON.stringify({ tool_name: 'exec_command', tool_input: { cmd: 'cat .env' } }), encoding: 'utf8', env,
+      });
+      assert.match(secret.stdout, /"permissionDecision":"deny"/, 'block-secret-read let a call through without python3');
     } finally {
       await rm(bin, { recursive: true, force: true });
     }
