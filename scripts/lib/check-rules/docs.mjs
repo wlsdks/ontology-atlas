@@ -55,7 +55,7 @@ export const rules = [
     matches: [
       /^docs\/ARCHITECTURE\.md$/,
       /^src-tauri\/Cargo\.toml$/,
-      /^src-tauri\/crates\/[^/]+\/Cargo\.toml$/,
+      /^src-tauri\/crates\/[^/]+\/(?:Cargo|clippy)\.toml$/,
       /^src-tauri\/crates\/confined-files\/tests\/family_boundary\.rs$/,
       /^src\/app\/(?:app-)?route-tree\.gen\.ts$/,
     ],

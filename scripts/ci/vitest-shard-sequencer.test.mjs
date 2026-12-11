@@ -42,10 +42,21 @@ test('timing lines fold into weights, keeping the slower of two runs and droppin
   assert.deepEqual(merged, { version: 1, files: { 'jsdom:a': 3, 'jsdom:b': 1 } });
 });
 
+test('a file that moved project keeps only its new key, from history and from older timing lines', () => {
+  const live = new Set(['unit-node:a', 'jsdom:b']);
+  const measured = measureLines('{"key":"jsdom:a","ms":4000}\n{"key":"unit-node:a","ms":300}\n');
+  const merged = mergeDurations({ files: { 'jsdom:a': 4, 'jsdom:b': 1 } }, measured, (key) => live.has(key));
+  assert.deepEqual(merged, { version: 1, files: { 'jsdom:b': 1, 'unit-node:a': 0.3 } });
+});
+
 test('the committed weights cover the sweep they balance', () => {
   const { files } = JSON.parse(readFileSync(DURATIONS, 'utf8'));
   const keys = Object.keys(files);
   assert.ok(keys.length > 1000, `only ${keys.length} files are weighed`);
-  assert.ok(keys.every((key) => /^(?:jsdom|contract-node):/.test(key)), 'a weight names an unknown project');
+  assert.ok(keys.every((key) => /^(?:jsdom|unit-node|contract-node):/.test(key)), 'a weight names an unknown project');
+  assert.ok(keys.filter((key) => key.startsWith('unit-node:')).every((key) => /^unit-node:src\/.+\.test\.ts$/.test(key)),
+    'only `src` `.ts` tests run without a DOM');
+  const paths = keys.map((key) => key.slice(key.indexOf(':') + 1));
+  assert.equal(new Set(paths).size, paths.length, 'a file is weighed under one project only');
   assert.ok(!keys.some((key) => key.startsWith('perf:')), 'the measurement project never rides a shard');
 });

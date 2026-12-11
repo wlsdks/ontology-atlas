@@ -15,8 +15,9 @@ import { join } from "node:path";
 
 /**
  * Judge a change against its own merge base, not a literal: a stored baseline is a shared write
- * target. A deliberate raise is a file `tests/contract/ratchet-raises/<gate>/<slug>.json` added by
- * the change. Without a merge base the recorded absolute ceiling plus all raise records apply.
+ * target. Only growth fails; a lower count always passes. A deliberate raise is a file
+ * `tests/contract/ratchet-raises/<gate>/<slug>.json` added by the change. Without a merge base the
+ * recorded absolute ceiling plus all raise records apply.
  */
 
 export const RAISES_DIR = "tests/contract/ratchet-raises";
@@ -171,7 +172,7 @@ export type RatchetSpec = {
   measure: (root: string) => number;
   /** What `measure` reads, relative to the repository root; only these are extracted at the base. */
   reads: readonly string[];
-  /** The value when the gate was converted. Never edited; used without a base and as a floor. */
+  /** Absolute ceiling, used without a base and as a cap. Anyone may lower it; raising it needs a raise record. */
   fallback: number;
   cwd?: string;
   /** Injected in probes; defaults to {@link resolveRatchetBase}. */

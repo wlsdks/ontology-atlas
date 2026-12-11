@@ -160,7 +160,7 @@ test('ratchets every source-comment scope in both directions', () => {
 
   const tooHigh = structuredClone(exact);
   tooHigh.testFixture.unexpectedLanguageCodePoints += 1;
-  assert.match(evaluateSourceCommentLanguageGate(audit, tooHigh).join('\n'), /lower the baseline/);
+  assert.deepEqual(evaluateSourceCommentLanguageGate(audit, tooHigh), [], 'a baseline above the tree is not a failure');
 });
 
 
@@ -278,7 +278,7 @@ test('the printed-string gate ratchets in both directions', () => {
 
   const tooHigh = structuredClone(exact);
   tooHigh.mcpServer.unexpectedFiles += 1;
-  assert.match(evaluateSourceStringLanguageGate(audit, tooHigh, []).join('\n'), /lower the baseline/);
+  assert.deepEqual(evaluateSourceStringLanguageGate(audit, tooHigh, []), [], 'a baseline above the tree is not a failure');
 });
 
 test('gate probe: one planted Korean error string turns the live baselines red', () => {

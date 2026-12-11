@@ -21,7 +21,7 @@
  * its input closes, so an agent that dies without signalling this file still ends it.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,8 +39,16 @@ const TRIPLES = {
   'linux arm64': 'aarch64-unknown-linux-gnu',
 };
 
+/**
+ * One synchronous write: every refusal exits right after, and on macOS a piped `process.stderr` is
+ * asynchronous, so a queued write could be lost and a harness would see only the exit code.
+ */
 function say(...lines) {
-  for (const line of lines) process.stderr.write(`[${PROGRAM}] ${line}\n`);
+  try {
+    writeSync(2, lines.map((line) => `[${PROGRAM}] ${line}\n`).join(''));
+  } catch {
+    // A closed stderr still leaves the exit code to say the program did not start.
+  }
 }
 
 const BUILD_ADVICE = 'Run `pnpm mcp:build-binary` in the checkout, then restart your agent.';

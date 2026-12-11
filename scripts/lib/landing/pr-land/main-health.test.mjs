@@ -18,7 +18,7 @@ describe('checks on main', () => {
     ['a green whole run older than two days says screen defects since then are unknown', browser, { conclusion: 'success', createdAt: '2026-10-07T10:00:00Z', url: 'u' }, /the last whole browser run on main is from 2026-10-07; .*stable release cannot publish without a green whole run/],
     ['a green whole run inside two days says nothing', browser, { conclusion: 'success', createdAt: '2026-10-07T13:00:00Z', url: 'u' }, null],
     ['an unreadable run says nothing', browser, null, null],
-    ['a red post-merge Checks run says main inherited the red', postMerge, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/3' }, /post-merge full Checks run on main failed on 2026-10-09 \(https:\/\/x\/3\)/],
+    ['a red post-merge Checks run says main inherited the red', postMerge, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/3' }, /post-merge Checks run on main failed on 2026-10-09 \(https:\/\/x\/3\)/],
     ['an old green post-merge run is not a stall', postMerge, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
     ['a red Windows check says a release of that commit is refused', windows, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/4' }, /post-merge Windows x64 Beta Check on main failed on 2026-10-09 \(https:\/\/x\/4\); .*release of that commit is refused/],
     ['an old green Windows check is not a stall: it runs only for a Windows-relevant merge', windows, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],

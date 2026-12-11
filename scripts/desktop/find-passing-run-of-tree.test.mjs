@@ -55,3 +55,11 @@ test("prints an empty run, so the jobs run, when GitHub cannot be read", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("reuses a manual run only when it carries the full-set title", () => {
+  const withTitle = (runs) =>
+    passingRunOfTree({ runs, tree, treeOf: (sha) => trees[sha], jobsOf: (id) => jobs[id], exemptJobs: ["Verify unsigned Windows x64 beta"], dispatchTitle: "Checks: full set" });
+  assert.equal(withTitle([{ databaseId: 1, headSha: "head1", event: "workflow_dispatch", displayTitle: "Checks" }]), null);
+  assert.equal(withTitle([{ databaseId: 1, headSha: "head1", event: "workflow_dispatch", displayTitle: "Checks: full set" }]), 1);
+  assert.equal(withTitle([{ databaseId: 1, headSha: "head1", event: "pull_request", displayTitle: "feat: x" }]), 1);
+});

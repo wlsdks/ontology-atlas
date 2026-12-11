@@ -6,6 +6,10 @@
  *   node scripts/ci/rust-test-crates.mjs --set=portable    # Linux: crates whose code is the same on every OS
  *   node scripts/ci/rust-test-crates.mjs --set=platform    # macOS and Windows: the app and every other crate
  *   node scripts/ci/rust-test-crates.mjs --set=installed   # Windows only: crates whose tests read node_modules
+ *   node scripts/ci/rust-test-crates.mjs --set=all         # every crate, for clippy over a selection
+ *
+ * When `RUST_CRATES` is set (a space-separated list from `scripts/ci/rust-impact.mjs`), each set keeps
+ * only the crates it names; an empty list prints nothing, so the caller must skip the cargo call.
  *
  * A crate is portable when no source or test file branches on the operating system (`cfg(windows)`,
  * `cfg(unix)`, `cfg(target_os)`, `cfg(target_family)`, `std::os::unix`, `std::os::windows`) and its
@@ -31,7 +35,7 @@ const OS_GATE = /\bcfg(?:!|_attr)?\s*\([^\n]*?\b(?:windows|unix|target_os|target
 const SYSTEM_ACCESS = /\bstd::(?:fs|process)\b|\buse\s+std::\{[^}]*\b(?:fs|process)\b/;
 const NEEDS_INSTALL = /\.\.\/node_modules\//;
 const APP_PACKAGE = 'ontology-atlas';
-const SETS = ['portable', 'platform', 'installed'];
+const SETS = ['portable', 'platform', 'installed', 'all'];
 
 function rustFiles(directory) {
   if (!existsSync(directory)) return [];
@@ -98,6 +102,18 @@ export function rustTestCrates(workspace) {
   };
 }
 
+/**
+ * The crates of `set` in `sets`, or of every set for `all`, keeping only the names in `selected` when
+ * a selection is given.
+ */
+export function cratesOfSet(sets, set, selected) {
+  const crates = set === 'all' ? [...sets.platform, ...sets.portable, ...sets.installed] : sets[set];
+  if (!crates) throw new Error(`unknown set ${set}`);
+  if (selected === undefined) return crates;
+  const keep = new Set(selected.split(/\s+/).filter(Boolean));
+  return crates.filter((name) => keep.has(name));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const set = process.argv.slice(2).find((argument) => argument.startsWith('--set='))?.slice('--set='.length);
   if (!SETS.includes(set)) {
@@ -105,6 +121,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(2);
   }
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const crates = rustTestCrates(path.join(root, 'src-tauri'))[set];
+  const crates = cratesOfSet(rustTestCrates(path.join(root, 'src-tauri')), set, process.env.RUST_CRATES);
   console.log(crates.map((name) => `-p ${name}`).join(' '));
 }

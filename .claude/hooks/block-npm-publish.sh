@@ -1,26 +1,19 @@
 #!/usr/bin/env bash
-# PreToolUse hook — Blocks npm/pnpm/yarn/bun publish commands in Bash.
-#
-# Called by Claude Code as a PreToolUse hook. Receives tool_input JSON via stdin,
-# and outputs a deny JSON if the command publishes (exit 0).
-#
-# For passing through, exits 0 with no output — Claude Code proceeds as is.
-#
-# Blocking rules:
-# - A `publish` argument to npm, pnpm, yarn, bun, lerna or changeset, wherever the
-#   options sit (`pnpm --dir mcp publish`, `npm --prefix mcp publish`) and behind
-#   env assignments, `env`, `sudo`, `npx`, subshells, `sh -c`, `eval` and `$(...)`
-# - `npm pack` without `--dry-run`
-# - Read-only commands like `npm whoami`, `npm view`, `npm pack --dry-run` pass
-#
-# To execute publish with explicit user approval, temporarily disable this file (`mv block-npm-publish.sh block-npm-publish.sh.off`) or run it directly in the terminal.
+# PreToolUse, both hosts: refuses a registry publish (npm, pnpm, yarn, bun, lerna, changeset) behind
+# any wrapper, option or substitution, and `npm pack` without `--dry-run`; read-only npm passes.
+# Heredoc bodies are data. Codex entry: `.codex/hooks/block-npm-publish.sh`.
 
 set -euo pipefail
 
 INPUT="$(cat)"
 
-# Passes if tool_name is not a shell execution surface. Codex desktop
-# uses functions.exec_command + tool_input.cmd format.
+# A guard that cannot parse its input refuses instead of letting the call through.
+if ! python3 -c '' >/dev/null 2>&1; then
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s cannot check this call: python3 does not run here. Fix python3 (for example mise install) and retry."}}\n' "$(basename "$0")"
+  exit 0
+fi
+
+# Only shell tools: Claude `Bash` with `command`, Codex `exec_command` with `cmd`.
 TOOL_NAME=$(printf '%s' "$INPUT" | python3 -c '
 import json, sys
 try:
@@ -155,13 +148,12 @@ elif [[ "$VERDICT" == "pack" ]]; then
 fi
 
 if [[ -n "$REASON" ]]; then
-  # PreToolUse deny format (Claude Code 1.x): Passes reason via JSON
   cat <<JSON
 {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "npm publish guard: ${REASON}\n\nRun it only when the user explicitly asked to publish.\nBasis: .claude/rules/forbidden.md, section \"npm publishing requires explicit user approval\".\n\nHave the user run it themselves in the terminal, or disable .claude/hooks/block-npm-publish.sh first."
+    "permissionDecisionReason": "npm publish guard: ${REASON}\n\nRun it only when the user explicitly asked to publish.\nBasis: .claude/rules/forbidden.md, section \"npm publishing\".\n\nHave the user run it themselves in the terminal, or disable ${ATLAS_HOOK_ENTRY:-.claude/hooks/block-npm-publish.sh} first."
   }
 }
 JSON

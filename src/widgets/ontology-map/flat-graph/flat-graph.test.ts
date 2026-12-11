@@ -4,11 +4,11 @@ import { join } from "node:path";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import { describe, expect, it, vi } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { buildConnections, groupConnectionsByRole, isContainmentRelation } from "@/entities/knowledge-graph";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
 import {
   readContainmentTree,
@@ -67,8 +67,11 @@ function modelOf(nodes: readonly Node[], edges: readonly Edge[]): DialModel {
   });
 }
 
-function vaultModel(manifest: unknown): DialModel {
-  const d = deriveOntologyFromVault(manifest as VaultManifest);
+/** The repository's own vault, frozen so these verdicts move with the map's code only, and the bundled storefront sample. */
+const DOGFOOD = frozenVaultDerivation();
+const STOREFRONT = deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest);
+
+function vaultModel(d: VaultOntologyDerivation): DialModel {
   return modelOf(d.nodes as Node[], d.edges as Edge[]);
 }
 
@@ -83,12 +86,12 @@ function cssValues(): Map<string, string> {
 
 const TOKENS = resolveFlatGraphTokens((v) => cssValues().get(v) ?? "");
 const VAULTS = [
-  ["dogfood", vaultModel(dogfoodManifest)],
-  ["storefront", vaultModel(storefrontManifest)],
+  ["dogfood", vaultModel(DOGFOOD)],
+  ["storefront", vaultModel(STOREFRONT)],
 ] as const;
 
 /** Each vault's concept titles, as the map names them. */
-const TITLES = new Map([dogfoodManifest, storefrontManifest].flatMap((manifest) => (deriveOntologyFromVault(manifest as unknown as VaultManifest).nodes as Node[]).flatMap((n) => (n.title ? [[n.id, n.title] as const] : []))));
+const TITLES = new Map([DOGFOOD, STOREFRONT].flatMap((d) => (d.nodes as Node[]).flatMap((n) => (n.title ? [[n.id, n.title] as const] : []))));
 
 function layoutOf(model: DialModel): FlatGraphLayout {
   return layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
@@ -751,8 +754,7 @@ describe("selection reach", () => {
     const panel = panelOf("a", nodes, edges);
     expect({ needs: panel.needs, neededBy: panel.neededBy }).toEqual({ needs: 1, neededBy: 4 });
     expect(reachOf(model, "a"), "a broader concept is drawn but counted by neither side").toEqual({ needs: 1, neededBy: 4, ids: new Set(["b", "c", "e", "f", "g", "y"]) });
-    for (const manifest of [dogfoodManifest, storefrontManifest]) {
-      const d = deriveOntologyFromVault(manifest as unknown as VaultManifest);
+    for (const d of [DOGFOOD, STOREFRONT]) {
       const vault = modelOf(d.nodes as Node[], d.edges as Edge[]);
       for (const id of vault.capabilityById.keys()) {
         const shown = panelOf(id, d.nodes as Node[], d.edges as Edge[]);
@@ -970,8 +972,7 @@ describe("domain reach", () => {
   });
 
   it("counts exactly the partner domains the detail panel lists, on every bundled vault", () => {
-    for (const manifest of [dogfoodManifest, storefrontManifest]) {
-      const d = deriveOntologyFromVault(manifest as unknown as VaultManifest);
+    for (const d of [DOGFOOD, STOREFRONT]) {
       const { treeNodes, treeEdges } = treeInputOf(d.nodes as Node[], d.edges as Edge[]);
       const vault = modelOf(d.nodes as Node[], d.edges as Edge[]);
       let partnered = 0;
@@ -1244,7 +1245,7 @@ describe("cluster iteration budget", () => {
 
 describe("flat graph layout reuse", () => {
   it("draws a capability's new title after a retitle that moves no concept", () => {
-    const derived = deriveOntologyFromVault(dogfoodManifest as unknown as VaultManifest);
+    const derived = frozenVaultDerivation();
     const nodes = derived.nodes as Node[];
     const edges = derived.edges as Edge[];
     const before = modelOf(nodes, edges);

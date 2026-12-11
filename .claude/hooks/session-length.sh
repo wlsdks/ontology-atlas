@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# UserPromptSubmit, Claude only (it reads Claude's transcript): tells the owner once a session
+# passes SESSION_LENGTH_TURNS (300) turns or SESSION_LENGTH_HOURS (8), since every turn re-reads it.
 exec node -e '
 const fs = require("fs");
 const path = require("path");

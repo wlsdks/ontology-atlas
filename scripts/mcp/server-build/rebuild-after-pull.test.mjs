@@ -2,8 +2,8 @@
 // build scripts and the launcher, with the build command replaced by a stub that records it ran and
 // whether the launcher's marker was there while it ran.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -65,44 +65,56 @@ function makeCheckout(t) {
   return { root, env, git, quiet };
 }
 
-/** Commits `files` on a side branch, returns to `main` without the hook, then merges with it. */
+/** Commits `files` on a side branch, returns to `main` without the hook, then merges with it; returns the merge's stderr. */
 function mergeChange({ root, env, git, quiet }, files) {
   git(['checkout', '-q', '-b', 'side'], quiet);
   for (const [relative, text] of Object.entries(files)) write(root, relative, text);
   git(['add', '.'], quiet);
   git(['commit', '-q', '-m', 'change'], quiet);
   git(['checkout', '-q', 'main'], quiet);
-  return execFileSync('git', ['merge', '-q', 'side'], { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const merge = spawnSync('git', ['merge', '-q', 'side'], { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  assert.equal(merge.status, 0, merge.stderr);
+  return merge.stderr;
 }
 
-async function waitFor(check, ms) {
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
-    if (check()) return true;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  return check();
+/** The hook's one line when it starts a build; it prints it before Git returns, so its absence is final. */
+const STARTED = /\[mcp\] The MCP server's sources changed; building it in the background/;
+
+/** Resolves once `check()` holds, rechecking whenever a file under `folder` changes. */
+function whenTrue(check, folder) {
+  return new Promise((resolve) => {
+    const watcher = watch(folder, { recursive: true }, () => {
+      if (!check()) return;
+      watcher.close();
+      resolve();
+    });
+    if (check()) {
+      watcher.close();
+      resolve();
+    }
+  });
 }
 
 test('a merge that changes a crate the server is built from starts the build in the background', async (t) => {
   const checkout = makeCheckout(t);
-  mergeChange(checkout, { 'src-tauri/crates/shared-rules/src/lib.rs': 'pub fn changed() {}\n' });
+  assert.match(mergeChange(checkout, { 'src-tauri/crates/shared-rules/src/lib.rs': 'pub fn changed() {}\n' }), STARTED);
   const ran = path.join(checkout.root, 'build-ran.txt');
-  assert.ok(await waitFor(() => existsSync(ran), 15_000), 'the stubbed build ran');
-  assert.deepEqual(JSON.parse(readFileSync(ran, 'utf8')), { marker: true }, 'the launcher could see the build running');
   const marker = path.join(checkout.root, 'src-tauri', 'binaries', '.ontology-atlas-mcp-build.json');
-  assert.ok(await waitFor(() => !existsSync(marker), 15_000), 'the marker is gone once the build ends');
+  // The stub writes its file while the marker stands; the marker goes when the build ends.
+  await whenTrue(() => existsSync(ran) && !existsSync(marker), checkout.root);
+  assert.deepEqual(JSON.parse(readFileSync(ran, 'utf8')), { marker: true }, 'the launcher could see the build running');
   assert.ok(existsSync(path.join(checkout.root, '.git', 'mcp-server-build.log')), 'the log is in the Git folder');
 });
 
 test('a merge of docs, crate tests and notes starts nothing', async (t) => {
   const checkout = makeCheckout(t);
-  mergeChange(checkout, {
+  const stderr = mergeChange(checkout, {
     'docs/guide.md': '# Guide\n\nMore.\n',
     'src-tauri/crates/mcp-server/tests/protocol.rs': '\n',
     'src-tauri/crates/mcp-server/README.md': '# Notes\n',
   });
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+  // The hook decides and spawns before Git returns: no line means no build was started.
+  assert.doesNotMatch(stderr, STARTED);
   assert.equal(existsSync(path.join(checkout.root, 'build-ran.txt')), false);
   assert.equal(existsSync(path.join(checkout.root, '.git', 'mcp-server-build.log')), false);
 });

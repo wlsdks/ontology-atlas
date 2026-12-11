@@ -16,10 +16,12 @@ name: Windows x64 Beta Check
 #
 # ⚠️ This job does not build the `.exe` users receive. That is built by the `build-windows` job in `release-macos.yml` from tags. The artifacts uploaded here are early-warning copies — so narrowing the trigger does not weaken release verification.
 #
-# A push to `main` reuses the verdict of the run that already passed every job on the same tree
-# (the train's or the pull request's), found by `scripts/desktop/find-passing-run-of-tree.mjs`; it
-# tests only a tree nothing has tested. A manual run does the same and builds the installer; it has no
-# schedule, since `release-macos.yml` builds and checks the installer it ships from every tag.
+# Each run tests and lints only the crates its change can affect (the `plan` job,
+# `scripts/ci/rust-impact.mjs`); a change of version fields alone, as a release bump is, runs no Rust
+# job. A push to `main` reuses the verdict of an earlier run (the train's or the pull request's) that
+# passed every job its own plan would run on the same tree. A manual run selects every crate, reuses
+# only a run that did too, and builds the installer; there is no schedule, since `release-macos.yml`
+# builds and checks the installer it ships from every tag, and a release asks for a manual run here.
 # `release-macos.yml` reads this workflow's verdict on the tag's commit instead of testing again.
 #
 # Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
@@ -46,6 +48,8 @@ on:
       - "scripts/packaging/build-mcp-binary.mjs"
       - "scripts/packaging/rust-mcp-program.mjs"
       - "scripts/packaging/verify-mcp-binary.mjs"
+      - "scripts/ci/rust-impact.mjs"
+      - "scripts/ci/rust-impact.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/mcp/server-build/**"
@@ -74,6 +78,8 @@ on:
       - "scripts/packaging/build-mcp-binary.mjs"
       - "scripts/packaging/rust-mcp-program.mjs"
       - "scripts/packaging/verify-mcp-binary.mjs"
+      - "scripts/ci/rust-impact.mjs"
+      - "scripts/ci/rust-impact.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/mcp/server-build/**"
@@ -150,36 +156,61 @@ jobs:
       - name: Audit Rust dependencies
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
-  # Any run but a pull request's skips the test and lint jobs when an earlier run passed every one of
-  # them on this same tree; nothing else here can change their verdict. A manual run of a tree
-  # already tested then costs the installer alone.
-  reuse-tree-verdict:
-    name: Find a passing run of this tree
-    if: ${{ github.event_name != 'pull_request' && github.event.pull_request.draft == false }}
+  # Which crates this change can affect, and so which jobs below run; `rust-impact.mjs` says why in
+  # the run summary. A push or manual run that finds an earlier passing run of this tree for every job
+  # its plan would run reuses that verdict and runs none. The runner's own Cargo reads the workspace
+  # (`cargo metadata` compiles nothing), so the pinned toolchain is not installed for it.
+  plan:
+    name: Plan Rust checks
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: ubuntu-latest
-    # budget: 60s (estimated: a sparse checkout and a few GitHub API reads)
-    timeout-minutes: 2
+    timeout-minutes: 3
     permissions:
       actions: read
       contents: read
     outputs:
-      run: ${{ steps.find.outputs.run }}
+      mode: ${{ steps.impact.outputs.mode }}
+      crates: ${{ steps.impact.outputs.crates }}
+      portable: ${{ steps.impact.outputs.portable }}
+      platform: ${{ steps.impact.outputs.platform }}
+      installed: ${{ steps.impact.outputs.installed }}
+      windows: ${{ steps.impact.outputs.windows }}
+      goldens: ${{ steps.impact.outputs.goldens }}
+      lint: ${{ steps.impact.outputs.lint }}
+      app: ${{ steps.impact.outputs.app }}
+      full: ${{ steps.impact.outputs.full }}
+      run: ${{ steps.impact.outputs.run }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          sparse-checkout: scripts/desktop
+          fetch-depth: 0
+          filter: blob:none
 
-      - name: Find a passing run of this tree
-        id: find
+      - name: Plan which Rust crates to check
+        id: impact
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          RUSTUP_TOOLCHAIN: stable
         run: >-
-          node scripts/desktop/find-passing-run-of-tree.mjs
-          --repo="$GITHUB_REPOSITORY" --workflow=windows-beta-check.yml
-          --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
-          --exempt-job="Find a passing run of this tree" --exempt-job="Verify unsigned Windows x64 beta"
+          node scripts/ci/rust-impact.mjs --event="$EVENT_NAME" --base-ref="$BASE_REF" --before="$PUSH_BEFORE"
+          --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
+
+  # Passing this job marks a run that selected every crate, the only kind a manual run reuses; a run
+  # that skipped it tested a share, which a push of the same tree may still reuse.
+  every-rust-crate:
+    name: Every Rust crate
+    needs: plan
+    if: ${{ needs.plan.outputs.full == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Record that the plan selected every crate
+        run: echo "The plan selected every Rust crate."
 
   # ── Where each Rust check runs (2026-11-29) ─────────────────────────────────────────────────
   #
@@ -188,6 +219,9 @@ jobs:
   # workspace test in debug until its 15-minute limit cut it (train run 46218102209); the Windows job
   # built the release sidecar (2m37s), built the program again for the goldens (1m21s), compared the
   # goldens (5m24s) and ran every workspace test (4m11s) in a row, 15 to 19 minutes.
+  #
+  # Each set below is cut to the plan's crates (`RUST_CRATES`), and a job whose share is empty is
+  # skipped.
   #
   # - **Linux** tests the portable crates once (`scripts/ci/rust-test-crates.mjs --set=portable`):
   #   no OS branch in their files and no file system or process in their sources, so the answer is
@@ -207,12 +241,14 @@ jobs:
   #   and from the tag in `release-macos.yml`.
   test-rust-linux:
     name: Test portable Rust crates on Linux
-    needs: reuse-tree-verdict
-    if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    needs: plan
+    if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
     # adversarial vaults ran 74 s on an M-series laptop; a Cargo.lock change compiles the dependencies cold)
     timeout-minutes: 9
+    env:
+      RUST_CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -236,8 +272,8 @@ jobs:
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Check which crates are portable
-        run: node --test scripts/ci/rust-test-crates.test.mjs
+      - name: Check which crates are portable and which a change selects
+        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
 
       - name: Rust tests of the portable crates
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=portable)
@@ -251,7 +287,8 @@ jobs:
   # steps, because a failing command inside one multi-line pwsh step does not fail the step.
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    needs: plan
+    if: ${{ needs.plan.outputs.goldens == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: windows-2022
     # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
     # whole comparison took 5m24s; the cold path after a Cargo.lock change compiles every release
@@ -318,13 +355,15 @@ jobs:
   # headers installed. Rustfmt is not per-OS, so it runs once, on macOS.
   test-rust-windows:
     name: Test and lint Rust on Windows
-    needs: reuse-tree-verdict
-    if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    needs: plan
+    if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: windows-2022
     # budget: 900s (measured on 2026-11-29: eleven runs took 12 to 15 minutes, the tests step alone
     # 649s, once the platform crates grew; the cold path after a Cargo.lock change compiles every
     # dependency)
     timeout-minutes: 20
+    env:
+      RUST_CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -365,7 +404,9 @@ jobs:
       - name: Desktop readiness
         run: pnpm desktop:check
 
+      # Only the app's build script needs the sidecar file (Tauri's `externalBin`).
       - name: Place a debug MCP sidecar for cargo
+        if: needs.plan.outputs.app == 'true'
         run: pnpm mcp:build-binary -- --debug --skip-verify
 
       # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
@@ -375,15 +416,18 @@ jobs:
 
       # Before the tests: code that compiles only on Unix fails here in minutes, not after them.
       - name: Lint Rust with clippy
+        if: needs.plan.outputs.platform == 'true'
         shell: bash
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
+        if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'
         shell: bash
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       - name: Manifest from cached rows equals manifest from files
+        if: contains(format(' {0} ', needs.plan.outputs.crates), ' vault-index ')
         run: node scripts/perf/vault-rows-equality.mjs
 
   # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
@@ -510,12 +554,14 @@ jobs:
   # for this public repository. Lint and tests are two jobs so neither waits for the other.
   lint-rust-macos:
     name: Lint Rust on macOS
-    needs: reuse-tree-verdict
-    if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    needs: plan
+    if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: macos-15
     # budget: 300s (estimated: clippy took 1m48s after the release sidecar; the debug sidecar compiles the
     # program's crates once more in about a minute warm)
     timeout-minutes: 7
+    env:
+      RUST_CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -544,20 +590,28 @@ jobs:
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 
       - name: Place a debug MCP sidecar for cargo
+        if: needs.plan.outputs.app == 'true'
         run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
 
       - name: Lint Rust with clippy
+        if: needs.plan.outputs.full == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
+
+      - name: Lint the selected Rust crates with clippy
+        if: needs.plan.outputs.full != 'true'
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=all) --all-targets -- -D warnings
 
   test-rust-macos:
     name: Test Rust on macOS
-    needs: reuse-tree-verdict
-    if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    needs: plan
+    if: ${{ needs.plan.outputs.platform == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: macos-15
     # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
     # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out
     # of a 12-minute limit)
     timeout-minutes: 15
+    env:
+      RUST_CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -582,6 +636,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Place a debug MCP sidecar for cargo
+        if: needs.plan.outputs.app == 'true'
         run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
 
       # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set

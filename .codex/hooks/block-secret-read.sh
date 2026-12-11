@@ -1,34 +1,17 @@
 #!/usr/bin/env bash
-# PreToolUse hook — blocks shell reads of the files .gitignore treats as secrets,
-# and of the key and credential files `.claude/settings.json` denies.
-#
-# Why this exists on the Codex side only.
-#
-# `.claude/rules/local-first.md` forbids scanning credential or key files and
-# `.claude/rules/forbidden.md` forbids committing them. On the Claude side that
-# is now mechanical: `permissions.deny` in `.claude/settings.json` refuses the
-# Read tool and the file commands Claude Code recognises in Bash — `cat`, `head`,
-# `tail`, `sed` — and it outranks every hook.
-#
-# Codex has no committable equivalent. Its deny-read filesystem policies live in
-# `permissions.<name>.filesystem` and are documented only for the user-level
-# `~/.codex/config.toml`; `.codexignore` was requested repeatedly and never
-# shipped. A project cannot hand a teammate that protection. What a project can
-# do is what this repository already does for publishing and unsafe Git: refuse
-# the command at PreToolUse, which is wired here for Bash, `exec_command`, and
-# `functions.exec_command` and covered by `pnpm test:claude:hooks`.
-#
-# The limit is the same one Claude Code states for its own rules: a reader that
-# opens the file itself — `node -e`, a Python script — is invisible to a
-# command-shaped guard. Closing that needs an OS sandbox, not a hook, and saying
-# so is more useful than implying this is airtight.
-#
-# `.env.example` stays readable. It is tracked, documented, and scanned by the
-# source-language gate, so the names come from `.gitignore` rather than a glob.
+# PreToolUse, Codex only (Claude uses `permissions.deny`): refuses shell reads of the `.env` names
+# `.gitignore` lists and the key files `.claude/settings.json` denies; `.env.example` stays readable.
+# A reader that opens the file itself (`node -e`) is invisible to it; only an OS sandbox closes that.
 
 set -euo pipefail
 
 INPUT="$(cat)"
+
+# A guard that cannot parse its input refuses instead of letting the call through.
+if ! python3 -c '' >/dev/null 2>&1; then
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s cannot check this call: python3 does not run here. Fix python3 (for example mise install) and retry."}}\n' "$(basename "$0")"
+  exit 0
+fi
 
 COMMAND=$(printf '%s' "$INPUT" | python3 -c '
 import json, sys
@@ -76,11 +59,8 @@ with open(os.environ["GITIGNORE"], encoding="utf-8") as handle:
         if re.fullmatch(r"\.env(\.[A-Za-z0-9._-]+)?", entry):
             secrets.append(entry)
 
-# Readers only, and a guard against the ordinary path rather than against an
-# author working around it; the header says so. `cp`, `tee` and `install` move bytes without putting them in a
-# transcript, and `cp .env.example .env.local` is a legitimate setup step this
-# guard has no business refusing. The harm named in the refusal is a value
-# reaching the transcript, so that is what the list covers.
+# Readers only: the harm is a value reaching the transcript, and `cp .env.example .env.local`
+# is a setup step, so `cp`, `tee` and `install` pass.
 READERS = (
     "cat", "bat", "head", "tail", "less", "more", "sed", "awk", "strings",
     "xxd", "od", "grep", "rg", "nl", "cut", "sort", "uniq", "base64", "openssl",

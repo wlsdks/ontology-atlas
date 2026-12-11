@@ -25,9 +25,11 @@ export const RUN_LIMIT = 40;
  * @param {{ runs: Array<{ databaseId: number, headSha: string }>, tree: string, treeOf: (sha: string) => string | null, jobsOf: (id: number) => Array<{ name: string, conclusion: string }>, exemptJobs?: string[] }} input
  * @returns {number | null}
  */
-export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [] }) {
+export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], dispatchTitle = null }) {
   const exempt = new Set(exemptJobs);
   for (const run of runs) {
+    // A manual run may plan fewer lanes against a base it was given; only its full-set title counts.
+    if (dispatchTitle !== null && run.event === "workflow_dispatch" && run.displayTitle !== dispatchTitle) continue;
     if (treeOf(run.headSha) !== tree) continue;
     const judged = jobsOf(run.databaseId).filter((job) => !exempt.has(job.name));
     if (judged.length > 0 && judged.every((job) => job.conclusion === "success")) return run.databaseId;
@@ -36,13 +38,14 @@ export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [] }
 }
 
 function parseArgs(argv) {
-  const options = { repo: DEFAULT_REPO, workflow: "", tree: "", excludeRun: "", exemptJobs: [] };
+  const options = { repo: DEFAULT_REPO, workflow: "", tree: "", excludeRun: "", exemptJobs: [], dispatchTitle: null };
   for (const arg of argv) {
     if (arg.startsWith("--repo=")) options.repo = arg.slice("--repo=".length);
     else if (arg.startsWith("--workflow=")) options.workflow = arg.slice("--workflow=".length);
     else if (arg.startsWith("--tree=")) options.tree = arg.slice("--tree=".length).toLowerCase();
     else if (arg.startsWith("--exclude-run=")) options.excludeRun = arg.slice("--exclude-run=".length);
     else if (arg.startsWith("--exempt-job=")) options.exemptJobs.push(arg.slice("--exempt-job=".length));
+    else if (arg.startsWith("--dispatch-title=")) options.dispatchTitle = arg.slice("--dispatch-title=".length);
     else throw new Error(`unknown argument: ${arg}`);
   }
   if (!/^[^/\s]+\/[^/\s]+$/.test(options.repo)) throw new Error("--repo must use owner/name format.");
@@ -70,7 +73,7 @@ function main() {
   try {
     const runs = JSON.parse(
       gh(["run", "list", "--repo", options.repo, "--workflow", options.workflow, "--status", "success",
-        "--limit", String(RUN_LIMIT), "--json", "databaseId,headSha"]),
+        "--limit", String(RUN_LIMIT), "--json", "databaseId,headSha,event,displayTitle"]),
     ).filter((run) => String(run.databaseId) !== options.excludeRun);
     const trees = new Map();
     const treeOf = (sha) => {
@@ -78,7 +81,7 @@ function main() {
       return trees.get(sha);
     };
     const jobsOf = (id) => JSON.parse(gh(["run", "view", String(id), "--repo", options.repo, "--json", "jobs"])).jobs ?? [];
-    const found = passingRunOfTree({ runs, tree: options.tree, treeOf, jobsOf, exemptJobs: options.exemptJobs });
+    const found = passingRunOfTree({ runs, tree: options.tree, treeOf, jobsOf, exemptJobs: options.exemptJobs, dispatchTitle: options.dispatchTitle });
     if (found) console.error(`[find-passing-run-of-tree] run ${found} passed every job on this tree`);
     report(found);
   } catch (error) {

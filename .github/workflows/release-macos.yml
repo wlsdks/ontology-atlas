@@ -104,17 +104,18 @@ jobs:
           echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
-  # The code's tests ran on this commit before the tag: `Checks` on the push to main, the native Rust
-  # tests in `Windows x64 Beta Check`. The release reads both verdicts instead of running them again,
-  # and builds, signs and tests the artifact it ships. `stage-macos` needs this job, so a red or
-  # absent verdict still stops the draft release. **When blocked**: follow the printed dispatch
-  # command, wait for that run, then rerun this job.
+  # The code's tests ran on this commit before the tag: `Checks`, the native Rust tests in
+  # `Windows x64 Beta Check`. The release reads those verdicts instead of running them again, and
+  # builds, signs and tests the artifact it ships. A push to main tests only what its change affects,
+  # so the release also needs a full-set Checks run (nightly, or a dispatch with no `compare_to`).
+  # `stage-macos` needs this job, so a red or absent verdict still stops the draft release.
+  # **When blocked**: follow the printed dispatch command, wait for that run, then rerun this job.
   require-green-ci:
     name: Require green CI on the release commit
     needs: admit-release
     runs-on: ubuntu-latest
-    # budget: 1800s (waits for a run still going on the commit; reading finished verdicts takes seconds)
-    timeout-minutes: 40
+    # Each gate waits for a run still going on the commit; reading finished verdicts takes seconds.
+    timeout-minutes: 70
     permissions:
       actions: read
       contents: read
@@ -124,7 +125,9 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ needs.admit-release.outputs.release_sha }}
-          sparse-checkout: scripts/desktop
+          sparse-checkout: |
+            scripts/desktop
+            scripts/desktop-release
 
       - name: Require green Checks and Windows x64 Beta Check runs on the release commit
         env:
@@ -132,6 +135,13 @@ jobs:
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
         run: node scripts/desktop/check-release-ci-runs.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tag="$RELEASE_TAG" --wait-minutes=35
+
+      - name: Require a green full-set Checks run on the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
+          RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
+        run: node scripts/desktop-release/check-release-full-checks.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tag="$RELEASE_TAG" --wait-minutes=30
 
   # The `.mcpb` bundle carries a program for each system and architecture it has carried, each
   # built on a runner of that architecture (no cross-compiling): the macOS arm64 and Windows x64
