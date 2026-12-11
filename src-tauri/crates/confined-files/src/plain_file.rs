@@ -86,6 +86,20 @@ mod platform {
         Ok(File::from(descriptor))
     }
 
+    /// Waits for the exclusive `flock` on `file`. It is advisory, so a reader never waits for it.
+    pub(super) fn lock_appends(file: &File) -> io::Result<()> {
+        loop {
+            match rustix::fs::flock(file, rustix::fs::FlockOperation::LockExclusive) {
+                Err(rustix::io::Errno::INTR) => {}
+                other => return other.map_err(io::Error::from),
+            }
+        }
+    }
+
+    pub(super) fn unlock_appends(file: &File) -> io::Result<()> {
+        rustix::fs::flock(file, rustix::fs::FlockOperation::Unlock).map_err(io::Error::from)
+    }
+
     pub(super) fn open_append(path: &Path) -> io::Result<File> {
         open(
             path,
@@ -216,10 +230,12 @@ mod platform {
 
     use windows_sys::Win32::Storage::FileSystem::{
         FileAttributeTagInfo, FileBasicInfo, GetFileInformationByHandle,
-        GetFileInformationByHandleEx, GetFinalPathNameByHandleW, BY_HANDLE_FILE_INFORMATION,
-        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO,
-        FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        GetFileInformationByHandleEx, GetFinalPathNameByHandleW, LockFileEx, UnlockFileEx,
+        BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, LOCKFILE_EXCLUSIVE_LOCK,
     };
+    use windows_sys::Win32::System::IO::{OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
 
     use super::*;
     use crate::literal_path::literal_path;
@@ -251,6 +267,57 @@ mod platform {
             .read(true)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
             .open(literal_path(path))
+    }
+
+    /// One byte far past any real file. A Windows byte-range lock is mandatory only for the bytes
+    /// it names, so a lock here orders appenders without failing a reader of the lines.
+    const APPEND_LOCK_OFFSET: u64 = 0x7FFF_FFFF_FFFF_FFFE;
+
+    fn append_lock_range() -> OVERLAPPED {
+        OVERLAPPED {
+            Anonymous: OVERLAPPED_0 {
+                Anonymous: OVERLAPPED_0_0 {
+                    Offset: APPEND_LOCK_OFFSET as u32,
+                    OffsetHigh: (APPEND_LOCK_OFFSET >> 32) as u32,
+                },
+            },
+            ..Default::default()
+        }
+    }
+
+    /// Waits for the exclusive lock on the one byte at [`APPEND_LOCK_OFFSET`].
+    pub(super) fn lock_appends(file: &File) -> io::Result<()> {
+        let mut range = append_lock_range();
+        // SAFETY: a synchronous handle open for the call and a live OVERLAPPED that names the
+        // range; without `LOCKFILE_FAIL_IMMEDIATELY` the call returns once the lock is held.
+        let locked = unsafe {
+            LockFileEx(
+                file.as_raw_handle(),
+                LOCKFILE_EXCLUSIVE_LOCK,
+                0,
+                1,
+                0,
+                &mut range,
+            )
+        };
+        if locked == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Unlocked here rather than at close: Windows ends a closed handle's locks only "after the
+    /// time it takes", and the next appender would wait for it.
+    pub(super) fn unlock_appends(file: &File) -> io::Result<()> {
+        let mut range = append_lock_range();
+        // SAFETY: the same handle and range the lock named.
+        let unlocked = unsafe { UnlockFileEx(file.as_raw_handle(), 0, 1, 0, &mut range) };
+        if unlocked == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
     }
 
     /// `FILE_APPEND_DATA` without `FILE_WRITE_DATA`, which `append(true)` asks for.
@@ -392,6 +459,23 @@ pub(crate) fn open_append(path: &Path) -> io::Result<File> {
 
 pub(crate) fn create_append(path: &Path) -> io::Result<File> {
     platform::create_append(path)
+}
+
+/// Holds the lock that orders appends to one file until it is dropped. Only appenders take it;
+/// a reader is never made to wait or fail by it.
+pub(crate) struct AppendLock<'file>(&'file File);
+
+/// Waits until no other appender holds `file`'s append lock, in this process or another.
+pub(crate) fn lock_appends(file: &File) -> io::Result<AppendLock<'_>> {
+    platform::lock_appends(file)?;
+    Ok(AppendLock(file))
+}
+
+impl Drop for AppendLock<'_> {
+    fn drop(&mut self) {
+        // A failed unlock still ends when the handle closes, right after.
+        let _ = platform::unlock_appends(self.0);
+    }
 }
 
 pub(crate) fn create_new(path: &Path) -> io::Result<File> {
