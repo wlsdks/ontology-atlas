@@ -191,6 +191,7 @@ describe("packed disclosure layout", () => {
     expect(moved(before, after, marks).filter(([, d]) => d > 0)).toEqual([]);
   });
 
+  const kindsFound = new Set<string>();
   for (const name of ["storefront", "dogfood", "crafted"] as const) {
     const graph = fixtures[name];
     const model = modelOf(graph.nodes, graph.edges);
@@ -214,6 +215,7 @@ describe("packed disclosure layout", () => {
         if (!cases.has(kind)) cases.set(kind, { next, target: target.id });
       }
     }
+    for (const kind of cases.keys()) kindsFound.add(kind);
 
     it.runIf(cases.has("same-step"))(`${name}: a dependency that crosses no step moves no mark`, () => {
       const after = lay(cases.get("same-step")!.next, before.memory);
@@ -247,6 +249,10 @@ describe("packed disclosure layout", () => {
       for (const ring of before.rings) expect(ringOrder(after, ring.step)).toEqual(ringOrder(before, ring.step));
     });
   }
+
+  it("some fixture exercises each kind of dependency change, so the cases above never all skip", () => {
+    expect([...kindsFound].sort()).toEqual(["fits", "larger", "same-step"]);
+  });
 
   it("the crafted fixture has a domain larger than its new ring", () => {
     const g = fixtures.crafted;
