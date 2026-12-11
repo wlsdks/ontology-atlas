@@ -274,6 +274,35 @@ export function rootInputs(files = []) {
 const RUST = /^src-tauri\//;
 
 /**
+ * What the Rust programs reach that the import graph cannot see: the MCP program's TypeScript
+ * clients and their tests, every test (contracts read Rust source as text, and Rust embeds test
+ * fixtures and templates), and the docs vault that `vault:audit` checks with the MCP program. A
+ * Rust change on one side and one of these on the other takes the train. A release's version bump
+ * needs no exemption: it also changes `package.json`, a root input.
+ */
+const RUST_REACH = [
+  /^mcp\//,
+  /^tests\//,
+  /^templates\//,
+  /^scripts\/mcp\//,
+  /^scripts\/lib\/mcp-test-rpc(?:\.test)?\.mjs$/,
+  /^docs\/ontology\//,
+];
+
+/** Why Rust on one side or both leaves the shared tests blind, or `null`. */
+function rustBlindSpot(prFiles, mainFiles) {
+  const prRust = prFiles.find((path) => RUST.test(path));
+  const mainRust = mainFiles.find((path) => RUST.test(path));
+  if (prRust && mainRust) return 'both sides changed src-tauri/';
+  const reaches = (files) => files.find((path) => RUST_REACH.some((pattern) => pattern.test(path)));
+  const prReach = reaches(prFiles);
+  const mainReach = reaches(mainFiles);
+  if (mainRust && prReach) return `main changed ${mainRust} and it changed ${prReach}, which Rust or the MCP program it builds reaches`;
+  if (prRust && mainReach) return `it changed ${prRust} and main changed ${mainReach}, which Rust or the MCP program it builds reaches`;
+  return null;
+}
+
+/**
  * May this pull request merge now, without the lock?
  *
  * Every rule is evaluated and returned, so the caller prints which one qualified or disqualified
@@ -289,9 +318,12 @@ const RUST = /^src-tauri\//;
  * - `not-full-plan`: `classify-change` does not plan the full lanes for it, and for a head behind
  *   `main` neither side changed a root input (`ROOT_INPUTS`; `mainRootInputs` is main's side).
  * - `shared-tests-pass`: its head contains today's `main`, so its own CI tested the tree that
- *   lands; or, behind `main`, the unit, contract and `node --test` files the import graph says
- *   reach both its files and `main`'s pass on the trial-merged tree (`sharedTests`), an empty set
- *   passing. Until every other rule passes, the run is deferred: the row fails with `deferred`.
+ *   lands; or, behind `main`, no `src-tauri/` change on one side meets `src-tauri/` or what
+ *   Rust reaches (`RUST_REACH`) on the other, and the unit, contract and `node --test`
+ *   files the import graph says reach both its files and `main`'s pass on the trial-merged tree
+ *   (`sharedTests`), with the type check when either side's TypeScript imports the other's
+ *   files; an empty set passing. Until every other rule passes, the run is deferred: the row
+ *   fails with `deferred`.
  */
 export function fastPathEligibility({ checks, other, mergeClean, containsMain, prFiles, mainFiles, lock, fullPlan, mainRootInputs = [], sharedTests = null }) {
   const rules = [];
@@ -345,14 +377,17 @@ function fullPlanRule({ fullPlan, behind, prFiles, mainRootInputs }) {
 function sharedTestsRule({ containsMain, prFiles, mainFiles, sharedTests }) {
   if (containsMain === null || containsMain === undefined) return [false, 'whether its head contains origin/main could not be read'];
   if (containsMain) return [true, 'its head contains origin/main, so its own CI tested the tree that lands'];
-  if (Array.isArray(prFiles) && Array.isArray(mainFiles) && prFiles.some((p) => RUST.test(p)) && mainFiles.some((p) => RUST.test(p))) {
-    return [false, 'its head is behind main and both sides changed src-tauri/, which the import graph does not follow (merge origin/main into the branch to go direct)'];
-  }
+  const rust = Array.isArray(prFiles) && Array.isArray(mainFiles) ? rustBlindSpot(prFiles, mainFiles) : null;
+  if (rust) return [false, `its head is behind main and ${rust}; the import graph does not follow Rust (merge origin/main into the branch to go direct)`];
   if (!sharedTests) return [false, 'its head is behind main; the tests it shares with main run once every other rule passes', { deferred: true }];
   const since = sharedTests.since ? ` for what main changed since ${String(sharedTests.since).slice(0, 9)}` : '';
-  if (sharedTests.state === 'empty') return [true, `its head is behind main and no test reaches both its files and main's${since}: nothing to run`];
-  if (sharedTests.state === 'passed') return [true, `${sharedTests.count} test file(s) reaching both sides${since} pass on the trial merge: ${sharedTests.command}`];
-  if (sharedTests.state === 'failed') return [false, `${sharedTests.count} test file(s) reaching both sides${since} fail on the trial merge: ${sharedTests.command} (${sharedTests.detail})`];
+  if (sharedTests.state === 'empty') return [true, `its head is behind main, no test reaches both its files and main's${since} and no changed TypeScript imports the other side: nothing to run`];
+  const ran = [
+    sharedTests.count > 0 ? `${sharedTests.count} test file(s) reaching both sides` : null,
+    sharedTests.typecheck ? `the type check (${sharedTests.typecheck})` : null,
+  ].filter(Boolean).join(' and ') || '0 test file(s)';
+  if (sharedTests.state === 'passed') return [true, `${ran}${since} pass on the trial merge: ${sharedTests.command}`];
+  if (sharedTests.state === 'failed') return [false, `${ran}${since} fail on the trial merge: ${sharedTests.command} (${sharedTests.detail})`];
   return [false, `the tests it shares with main could not run: ${sharedTests.detail}`];
 }
 

@@ -56,7 +56,8 @@ function proveSharedTests({ deps, head, main, prFiles, mainFiles, proofs }) {
       since = oldMain;
     }
   }
-  const result = deps.sharedTests({ main, head, prFiles, mainFiles: files }) ?? null;
+  // A signal during the run still removes its trial-merge worktree.
+  const result = deps.sharedTests({ main, head, prFiles, mainFiles: files, onExit: deps.onExit }) ?? null;
   const proof = result && since ? { ...result, since } : result;
   if (proof) proofs?.set(key, proof);
   return proof;

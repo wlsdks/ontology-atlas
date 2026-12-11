@@ -515,6 +515,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(land(world, ['37']), 0);
     const [run] = called(world, 'sharedTests');
     assert.deepEqual([run[1].head, run[1].prFiles, run[1].mainFiles], [component(37).headRefOid, ['src/change-37.ts'], ['src/elsewhere.ts']]);
+    assert.equal(typeof run[1].onExit, 'function', 'a signal mid-run still removes the trial worktree');
     assert.equal(called(world, 'sharedTests').length, 1, 'the check under the fast lock reuses the proof for the same main');
     assert.ok(world.out.some((line) => /pass shared-tests-pass: 1 test file\(s\) reaching both sides pass on the trial merge: pnpm exec vitest run src\/both\.test\.ts/.test(line)));
     assert.equal(called(world, 'mergePr')[0][1], 37);
@@ -525,7 +526,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
   it('merges a head behind main directly when no test reaches both sides, and says so', () => {
     const world = fakeWorld({ prs: [component(38, { isDraft: false, statusCheckRollup: green() })], mainMoves: () => ['docs/other.md'] });
     assert.equal(land(world, ['38']), 0);
-    assert.ok(world.out.some((line) => /pass shared-tests-pass: its head is behind main and no test reaches both its files and main's: nothing to run/.test(line)));
+    assert.ok(world.out.some((line) => /pass shared-tests-pass: its head is behind main, no test reaches both its files and main's and no changed TypeScript imports the other side: nothing to run/.test(line)));
     assert.equal(called(world, 'mergePr')[0][1], 38);
   });
 
@@ -1094,7 +1095,94 @@ describe('the tests a head behind main shares with main', () => {
     const nodeTests = [['scripts/n.test.mjs', new Set(['scripts/n.test.mjs', 'src/a.ts', 'scripts/m.mjs'])], ['scripts/o.test.mjs', new Set(['src/a.ts'])]];
     const plan = sharedTestPlan({ reach, nodeTests, prFiles: ['src/a.ts'], mainFiles: ['scripts/m.mjs'] });
     assert.deepEqual(plan, { vitest: ['src/ab.test.ts', 'tests/contract/x.contract.test.ts'], node: ['scripts/n.test.mjs'] });
-    assert.deepEqual(sharedTestCommands(plan).map(([program, args]) => [program, args[0]]), [['node', 'scripts/docs-vault/build-docs-vault.mjs'], ['pnpm', 'exec'], ['node', '--test']]);
+    assert.deepEqual(sharedTestCommands(plan).map(([program, args]) => [program, args[0]]), [['node', 'scripts/docs-vault/build-docs-vault.mjs'], ['node', 'scripts/i18n/build-messages.mjs'], ['pnpm', 'exec'], ['node', '--test']]);
     assert.deepEqual(sharedTestCommands({ vitest: [], node: [] }), []);
+    const typed = sharedTestCommands({ vitest: [], node: [], typecheck: true }).map(([program, args]) => [program, ...args].join(' '));
+    assert.deepEqual(typed.slice(2), ['tsconfig.app.json', 'tsconfig.node.json', 'tsconfig.test.json'].map((project) => `pnpm exec tsc -p ${project} --incremental false`));
+  });
+
+  describe('the type check on the trial merge', () => {
+    const FAIL = [['node', ['-e', 'process.exit(2)']]];
+    const PASS = [['node', ['-e', '']]];
+    const typedRepo = () => {
+      const { root, git, commit } = setup();
+      mkdirSync(join(root, 'src'));
+      writeFileSync(join(root, 'tsconfig.base.json'), JSON.stringify({ compilerOptions: { paths: { '@/*': ['./*'] } } }));
+      writeFileSync(join(root, 'src/a.ts'), 'export const a = (x: number): number => x;\n');
+      writeFileSync(join(root, 'src/c.ts'), 'export const c = 1;\n');
+      writeFileSync(join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+      writeFileSync(join(root, '.gitignore'), 'node_modules\n');
+      git('add', '.');
+      git('commit', '-qm', 'chore: typed base');
+      mkdirSync(join(root, 'node_modules'));
+      const main = commit('typed-main', 'main', 'src/a.ts', 'export const a = (x: string): string => x;\n');
+      git('switch', '-q', '-c', 'typed-head', 'main');
+      writeFileSync(join(root, 'src/b.ts'), "import { a } from '@/src/a';\nexport const b = a(1);\n");
+      git('add', 'src/b.ts');
+      git('commit', '-qm', 'feat: call a');
+      const head = git('rev-parse', 'HEAD');
+      const disjoint = commit('typed-apart', 'main', 'src/c.ts', 'export const c = 2;\n');
+      git('switch', '-q', 'main');
+      return { root, main, head, disjoint };
+    };
+
+    it('runs when its TypeScript imports a file main changed, and a failure takes the train', () => {
+      const { root, main, head } = typedRepo();
+      try {
+        const lines = [];
+        const failed = runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: FAIL, log: (l) => lines.push(l) });
+        assert.equal(failed.state, 'failed', JSON.stringify(failed));
+        assert.equal(failed.count, 0);
+        assert.equal(failed.typecheck, "its TypeScript imports main's src/a.ts");
+        assert.match(failed.command, /node -e 'process\.exit\(2\)'$/);
+        assert.ok(lines.some((l) => /shared tests: type check, because its TypeScript imports main's src\/a\.ts/.test(l)));
+        assert.ok(lines.some((l) => /shared tests: node -e process\.exit\(2\): exit 2/.test(l)), lines.join('\n'));
+        const reverse = runSharedTests({ repo: root, main: head, head: main, prFiles: ['src/a.ts'], mainFiles: ['src/b.ts'], typecheckCommands: PASS });
+        assert.deepEqual([reverse.state, reverse.typecheck], ['passed', "main's TypeScript imports its src/a.ts"]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('skips the type check when neither side imports what the other changed', () => {
+      const { root, main, disjoint } = typedRepo();
+      try {
+        const empty = runSharedTests({ repo: root, main, head: disjoint, prFiles: ['src/c.ts'], mainFiles: ['src/a.ts'], typecheckCommands: FAIL });
+        assert.deepEqual([empty.state, empty.typecheck, empty.command], ['empty', null, null]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("takes the train when the checkout's lockfile differs from the trial merge's", () => {
+      const { root, main, head } = typedRepo();
+      try {
+        writeFileSync(join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\nchanged: true\n");
+        const result = runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: PASS });
+        assert.equal(result.state, 'error');
+        assert.match(result.detail, /pnpm-lock\.yaml differs from the trial merge's/);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('registers the trial worktree removal for a signal, and unregisters it once removed', () => {
+      const { root, main, head } = typedRepo();
+      try {
+        const handlers = new Set();
+        let seen = 0;
+        const onExit = (handler) => {
+          handlers.add(handler);
+          seen += 1;
+          return () => handlers.delete(handler);
+        };
+        runSharedTests({ repo: root, main, head, prFiles: ['src/b.ts'], mainFiles: ['src/a.ts'], typecheckCommands: PASS, onExit });
+        assert.equal(seen, 1);
+        assert.equal(handlers.size, 0);
+        assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' }).trim().split('\n').length, 1, 'the trial worktree is removed');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
   });
 });
