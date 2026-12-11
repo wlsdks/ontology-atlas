@@ -81,12 +81,12 @@ The seventh, eighth and sixteenth, specified, not built
 | 7: read | the repository's Claude Code memory folder by real path from config homes, and `autoMemoryDirectory` in user or managed settings only; its `.md` files |
 | 7: write | after a Keep, over an unchanged file: one index line appended, or one path or index link changed, or one note deleted, each with a version first and then a swap; a new note created, never replacing an existing name |
 | 8 | later, not in the spec's slices: typed text read, sent to the person's agent after Send, a rule line appended to an existing instruction file (the 2026-11-27 text at commit `d55ec2e7bd`) |
-| 16: when | in the app, once a repository is connected and its one-line notice has rendered once (a flag per repository), unless switched off; no press; at most once in 20 hours, on a new idle session or memory change, at normal memory pressure and load, or any load once 24 hours overdue; background priority |
+| 16: when | in the app, once a repository is connected and its one-line notice has rendered once (a flag per repository), unless switched off; no press; at most once per the person's interval (1, 3, 6, 9, 12 or 24 hours; 6 by default), on a new idle session or memory change, at normal memory pressure and load, or any load once due for 24 hours; background priority |
 | 16: read | Claude Code session files by the tenth's folder and file rules: its fields, turn and hook durations, hook and tool names, tool call ids, times and `run_in_background`, result lengths, typed or not, a per-check keyed Bash command hash never stored |
 | 16: store | app data per repository, mode 0700: numbers per session file, per-check load numbers and per-Keep rows, for the retention chosen in Settings (30 days, 120, a year, or off); findings as file name, line number and line SHA-256; dismissals; Delete in Settings; deleted when the repository leaves the app's list |
 | Never | note, message, command, tool or error text, a session-file path or a full session id in a store, log, error or payload; a folder from project settings; a new instruction file; a write without Keep; a send |
 | Gate | the spec's criteria 2, 5, 6 and 7 |
-| Records | `d73dd377` (7), `aa764ca0` (7: new note), `a5248290` (16); `4919ff56` (8) |
+| Records | `d73dd377` (7), `aa764ca0` (7: new note), `a5248290` and `4090ce40` (16); `4919ff56` (8) |
 
 Another folder, field, recipient, store or file needs a record.
 

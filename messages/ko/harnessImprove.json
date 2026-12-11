@@ -1,7 +1,6 @@
 {
   "stage": {
     "title": "에이전트가 읽는 파일 개선",
-    "body": "Atlas가 Mac이 바쁘지 않을 때 Claude Code 메모리와 이 저장소의 최근 세션을 알아서 점검하고, 바꿀 것을 한 번에 최대 세 개까지 제안해요. 하나를 적용하기 전에는 아무것도 바뀌지 않아요.",
     "folder": "{path}의 메모 {count}개",
     "indexSize": "목차: {lines} / {lineLimit}줄 · {bytes} / {byteLimit}"
   },
@@ -149,13 +148,10 @@
     "overLimit": "Claude Code는 목차의 처음 {lineLimit}줄 또는 {byteLimit}까지만 읽어요. {line}번째 줄부터는 읽히지 않아요."
   },
   "read": {
-    "title": "이번 점검이 읽은 것",
     "sessions": "{from}부터 {to}까지 세션 {sessions}개와 하위 에이전트 실행 {subagents}개, {folders}에서",
     "memory": "{path}의 메모 {notes}개",
     "git": "커밋 {commit} 기준 Git 기록",
     "kept": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 세션을 지운 뒤에도 이 Mac에 {days}일 동안 남아요.",
-    "switch": "백그라운드에서 점검",
-    "switchHint": "세션이 끝난 뒤, Mac이 바쁘지 않을 때, 하루에 한 번까지. 하루가 넘게 밀리면 바빠도 점검해요",
     "dismissed": "넘긴 제안 {count}개",
     "restore": "되살리기",
     "keptOff": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 그 세션을 지울 때 함께 사라져요.",
@@ -247,5 +243,30 @@
     "noSpread": "판단할 수 없음: 전의 세션들이 거의 같았어요",
     "notEnough": "판단할 기록이 부족해요",
     "band": "평소 범위 {low}~{high} · 이후 세션 {sessions}개"
+  },
+  "interval": {
+    "trigger": "{hours}시간마다 점검",
+    "title": "점검 주기",
+    "option": "{hours}시간마다",
+    "hint": "새 세션이 있고 Mac이 한가할 때만 점검해요. 몇 초면 끝나요.",
+    "switch": "백그라운드에서 점검",
+    "saved": "저장했어요"
+  },
+  "info": {
+    "label": "설명 보기",
+    "howChecks": {
+      "title": "점검 방식",
+      "body": "Atlas는 내가 고른 주기마다, 세션이 끝나고 Mac이 한가할 때 이 저장소의 Claude Code 메모리와 세션을 이 Mac에서 점검해요. 점검할 때가 되고 하루가 지나면 바빠도 점검해요. 숫자와 이름만 남기고 나나 에이전트가 쓴 내용은 남기지 않아요. 아무것도 보내지 않고, 제안을 적용하기 전에는 어떤 파일도 바꾸지 않아요."
+    },
+    "startingPoint": {
+      "title": "출발점"
+    },
+    "verdict": {
+      "title": "효과를 판단하는 방식",
+      "body": "적용한 뒤의 세션을 적용 전 세션 최대 20개와 비교해요. 제안이 나온 주는 빼요. 세션 15개가 쌓이거나 28일이 지나면 한 번만 판단하고, 전 세션들의 평소 범위를 벗어났을 때만 효과 있음이나 나빠짐으로 판단해요."
+    },
+    "whatRead": {
+      "title": "마지막 점검이 읽은 것"
+    }
   }
 }
