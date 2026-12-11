@@ -301,6 +301,20 @@ describe("workflow security contract", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("the release fetches the DMG layout tool before the signing identity is on the runner", () => {
+    // After the import the keychain is unlocked and the notary key is on disk, so the packaging
+    // run must find the pinned writer already installed (scripts/desktop/package-macos-dmg.mjs).
+    const lines = all
+      .find((w) => w.name === "release-macos.yml")!
+      .source.split("\n")
+      .filter((line) => !/^\s*#/.test(line));
+    const prepare = lines.findIndex((line) => /run: node scripts\/desktop\/package-macos-dmg\.mjs --prepare\s*$/.test(line));
+    const importStep = lines.findIndex((line) => /- name: Import Apple Developer ID certificate\s*$/.test(line));
+    expect(prepare, "the release workflow prepares the DMG layout tool").toBeGreaterThan(-1);
+    expect(importStep, "the release workflow imports the signing certificate").toBeGreaterThan(-1);
+    expect(prepare).toBeLessThan(importStep);
+  });
+
   it("the release workflow starts only by a manual dispatch from the protected default branch", () => {
     const release = all.find((w) => w.name === "release-macos.yml");
     expect(release).toBeDefined();
@@ -362,6 +376,12 @@ describe("workflow security contract", () => {
     expect(publish.indexOf(pin)).toBeGreaterThan(-1);
     expect(publish.indexOf(pin)).toBeLessThan(edit);
     expect(publish.indexOf(pin, edit)).toBeGreaterThan(edit);
+  });
+
+  it("restores no build cache in the release, since a main-scope entry would reach what it signs and ships", () => {
+    const release = all.find((w) => w.name === "release-macos.yml")!.source.replace(/^\s*#.*$/gm, "");
+    expect(release).not.toMatch(/uses:\s*(Swatinem\/rust-cache|actions\/cache|mozilla-actions\/sccache-action)@/);
+    expect(release).not.toMatch(/^\s+cache(-dependency-path)?:\s*\S/m);
   });
 
   it("runs the CI gate beside the builds without secrets or writes, and staging still waits for it", () => {

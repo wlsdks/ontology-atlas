@@ -39,6 +39,7 @@
       "send": "依頼を送信",
       "sendWaiting": "エージェントの準備ができしだい送信します"
     },
+    "requestCaption": "送信する依頼",
     "takeBack": "編集",
     "takeBackLabel": "この依頼を入力欄に戻して編集します。送信はしません"
   },

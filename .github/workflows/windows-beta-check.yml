@@ -271,6 +271,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check which crates are portable and which a change selects
         run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
@@ -321,6 +323,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: windows-differential
 
       - name: Install dependencies
@@ -390,6 +394,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -463,6 +469,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -577,6 +585,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
@@ -624,6 +634,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Place a debug MCP sidecar for cargo
         if: needs.plan.outputs.app == 'true'

@@ -57,7 +57,7 @@ area: architecture
 │ ├─ /changes                source change briefing      │
 │ ├─ /work-status            worktrees and the agent     │
 │ │                          sessions holding them       │
-│ ├─ /agents                 agents board · models tabs  │
+│ ├─ /agents                 chat · MCP · models tabs   │
 │ ├─ /mcp                    compatibility → /agents      │
 │ ├─ /projects               project list                │
 │ ├─ /project/fallback       project detail + editor     │

@@ -66,23 +66,25 @@ export function useFolderMcp() {
     setFeedback((previous) => ({ ...previous, [client]: ok ? 'copied' : 'failed' }));
   }, []);
 
-  /* A file that did not parse is another tool's or hand-edited: Atlas never overwrites it, it hands over a corrected copy. */
-  const copyFix = useCallback(
-    (client: AgentClientId) => {
-      const name = vault.handle?.name ?? 'vault';
-      return copy(client, client === 'codex' ? buildCodexConfigTomlTemplate(name, '.') : buildMcpConfigJson(name, '.'));
+  /*
+   * What Connect writes into the agent's file, and what each copy hands over: one entry launching
+   * the app's bundled server. Inside the folder it names the folder `.`; Cursor's and Antigravity's
+   * files live elsewhere, so their entry carries the folder's absolute path where the app knows it.
+   */
+  const configTextOf = useCallback(
+    (client: AgentClientId): string => {
+      const handle = vault.handle;
+      const name = handle?.name ?? 'vault';
+      if (client === 'codex') return buildCodexConfigTomlTemplate(name, '.', server.launch);
+      if (WRITABLE_CLIENTS.has(client)) return buildMcpConfigJson(name, '.', server.launch);
+      return buildMcpConfigJson(name, handle ? (getTauriVaultRootPath(handle) ?? null) : null, server.launch);
     },
-    [copy, vault.handle],
+    [server.launch, vault.handle],
   );
 
-  /* Cursor's and Antigravity's file: the folder's entry with its absolute path where the app knows it. */
-  const copyConfig = useCallback(
-    (client: AgentClientId) => {
-      const handle = vault.handle;
-      return copy(client, buildMcpConfigJson(handle?.name ?? 'vault', handle ? (getTauriVaultRootPath(handle) ?? null) : null));
-    },
-    [copy, vault.handle],
-  );
+  /* A file that did not parse is another tool's or hand-edited: Atlas never overwrites it, it hands over a corrected copy. */
+  const copyFix = useCallback((client: AgentClientId) => copy(client, configTextOf(client)), [copy, configTextOf]);
+  const copyConfig = useCallback((client: AgentClientId) => copy(client, configTextOf(client)), [copy, configTextOf]);
 
   return {
     mcpFactsOf,
@@ -90,6 +92,7 @@ export function useFolderMcp() {
     connect,
     copyFix,
     copyConfig,
+    configTextOf,
     folderName: vault.handle?.name ?? null,
     handle: folderOpen ? vault.handle : null,
     lastReadAt: vault.lastLoadedAt,

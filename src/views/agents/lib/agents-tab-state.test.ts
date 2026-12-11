@@ -5,24 +5,26 @@ import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 
-import { agentsLandingOf, agentsTabOf, withAgentsTab } from './agents-tab-state';
+import { agentsTabOf, landsOnConnectors, withAgentsTab } from './agents-tab-state';
 
 const query = (text: string) => ({ ...Object.fromEntries(new URLSearchParams(text)), ...agentsSearch(Object.fromEntries(new URLSearchParams(text))) });
 
 describe('agents tab state', () => {
-  it('reads two tabs, and an old MCP tab link opens the agents board', () => {
+  it('reads three tabs, and a connectors or install link opens the MCP tab', () => {
     expect(agentsTabOf(query('tab=models'))).toBe('models');
     expect(agentsTabOf(query(''))).toBe('agents');
-    expect(agentsTabOf(query('tab=mcp'))).toBe('agents');
+    expect(agentsTabOf(query('tab=mcp'))).toBe('mcp');
+    expect(agentsTabOf(query('mcp=connectors'))).toBe('mcp');
+    expect(agentsTabOf(query('install=abc'))).toBe('mcp');
     expect(agentsTabOf(query('tab=connectors'))).toBe('agents');
   });
 
-  it('lands an old MCP tab link on the first connect press and a connectors link on that card', () => {
-    expect(agentsLandingOf(query('tab=mcp'))).toBe('connect');
-    expect(agentsLandingOf(query('tab=mcp&mcp=connectors'))).toBe('connectors');
-    expect(agentsLandingOf(query('mcp=connectors'))).toBe('connectors');
-    expect(agentsLandingOf(query(''))).toBeNull();
-    expect(agentsLandingOf(query('tab=models&mcp=connectors'))).toBeNull();
+  it('scrolls to the outside servers only for a connectors link', () => {
+    expect(landsOnConnectors(query('tab=mcp&mcp=connectors'))).toBe(true);
+    expect(landsOnConnectors(query('mcp=connectors'))).toBe(true);
+    expect(landsOnConnectors(query('tab=mcp'))).toBe(false);
+    expect(landsOnConnectors(query(''))).toBe(false);
+    expect(landsOnConnectors(query('tab=models&mcp=connectors'))).toBe(false);
   });
 
   it('keeps the plain address for the default tab and drops the landing keys with it', () => {
@@ -30,8 +32,9 @@ describe('agents tab state', () => {
     expect(stringifySearch(withAgentsTab(query(''), 'agents'))).toBe('');
   });
 
-  it('writes the models tab and drops the landing keys on the way', () => {
+  it('writes the models and MCP tabs and drops the landing keys on the way', () => {
     expect(stringifySearch(withAgentsTab(query('tab=mcp&mcp=connectors&install=abc&guides=off'), 'models'))).toBe('?tab=models&guides=off');
+    expect(stringifySearch(withAgentsTab(query('mcp=connectors&guides=off'), 'mcp'))).toBe('?guides=off&tab=mcp');
   });
 
   it('the models address every door uses opens the models tab', () => {
@@ -39,10 +42,10 @@ describe('agents tab state', () => {
     expect(screenPathOf(AGENTS_MODELS_ADDRESS)).toBe(screenPathOf(DESTINATION_ADDRESS.agents));
   });
 
-  it('the MCP connectors address every door uses opens the board on its connectors card', () => {
+  it('the MCP connectors address every door uses opens the MCP tab on its connectors section', () => {
     const search = agentsSearch(addressSearch(MCP_CONNECTORS_ADDRESS));
-    expect(agentsTabOf(search)).toBe('agents');
-    expect(agentsLandingOf(search)).toBe('connectors');
+    expect(agentsTabOf(search)).toBe('mcp');
+    expect(landsOnConnectors(search)).toBe(true);
     expect(screenPathOf(MCP_CONNECTORS_ADDRESS)).toBe(screenPathOf(DESTINATION_ADDRESS.agents));
   });
 });

@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { platform } from "node:os";
 import { pathToFileURL } from "node:url";
+import { parsePythonVersion, pythonCanWriteLayout } from "../lib/macos-artifact/macos-dmg-layout.mjs";
 
 export function evaluateDesktopDoctor({
   run = runCommand,
@@ -42,6 +43,7 @@ export function evaluateDesktopDoctor({
     },
   ].map((check) => evaluateCheck(check, run));
 
+  checks.push(evaluateDmgLayoutPythonCheck({ osPlatform, run }));
   checks.push(...evaluateLocalOntologyChecks(root));
   checks.push(evaluateLocalAppSigningCheck({ root, osPlatform, run }));
 
@@ -56,6 +58,36 @@ export function evaluateDesktopDoctor({
     nextAction:
       requiredFailures[0]?.installHint ??
       "Run pnpm desktop:build, smoke /docs, /ontology, /topology, and /ontology/edit, then run pnpm dogfood:walk.",
+  };
+}
+
+/**
+ * Packaging the DMG writes the install window's layout with Python 3.11 or later and fetches two
+ * hash-pinned wheels with pip. Only the DMG step needs it, and the app build runs this doctor with
+ * `--require-runtime` on a runner that sets up no Python, so a missing or old one is a warning.
+ */
+function evaluateDmgLayoutPythonCheck({ osPlatform, run }) {
+  const base = {
+    id: "dmg-layout-python",
+    label: "Python 3.11+ for the DMG layout",
+    required: false,
+    command: "python3 --version",
+    installHint:
+      "Put Python 3.11 or later on PATH as python3 before pnpm desktop:build; its first run fetches two pinned wheels with pip, so it needs the network once.",
+  };
+  if (osPlatform !== "darwin") {
+    return { ...base, status: "skipped", output: "the DMG is packaged on macOS only" };
+  }
+  const result = run(["python3", "--version"]);
+  const output = [result.stdout, result.stderr].filter(Boolean).join("\n").trim();
+  const version = result.status === 0 ? parsePythonVersion(output) : null;
+  if (pythonCanWriteLayout(version)) {
+    return { ...base, status: "ok", output: firstLine(output) };
+  }
+  return {
+    ...base,
+    status: "warning",
+    output: version ? `${firstLine(output)} is older than 3.11` : `no python3 (${firstLine(output || `exit ${String(result.status ?? "unknown")}`)})`,
   };
 }
 

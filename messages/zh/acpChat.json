@@ -39,6 +39,7 @@
       "send": "发送请求",
       "sendWaiting": "智能体就绪后立即发送"
     },
+    "requestCaption": "待发送的请求",
     "takeBack": "编辑",
     "takeBackLabel": "把这条请求放回输入框编辑，不会发送"
   },

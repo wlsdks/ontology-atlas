@@ -1,0 +1,130 @@
+import { FileCode2 } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import { cn } from '@/shared/lib/cn';
+import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import type { AgentClient, AgentRow } from '../../model/agent-paths';
+import type { ConnectFeedback } from '../../model/use-folder-mcp';
+import { ExternalLink, markOf, McpPress, PathMark } from '../agent-actions';
+
+const LARGE_MARK = '[&_[data-vendor-mark]]:size-14 [&_[data-vendor-mark]]:rounded-card [&_[data-vendor-mark-ink]]:size-8';
+
+/** Found on this computer: a config that holds the entry reaches nobody while the agent is absent. */
+function isOnThisComputer(row: AgentRow): boolean {
+  const state = row.runtime?.state;
+  return state === 'ready' || state === 'login-needed' || state === 'login-unknown';
+}
+
+/**
+ * One agent's MCP path, drawn as the file it reads: its path and state, the exact entry Connect
+ * writes or a copy hands over, and the one press, so what changes on disk is seen before it does.
+ */
+export function McpClientDetail({
+  row,
+  client,
+  feedback,
+  configText,
+  onConnect,
+  onCopyFix,
+  onCopyConfig,
+}: {
+  row: AgentRow;
+  client: AgentClient;
+  feedback: ConnectFeedback;
+  /** The entry this agent's file gets; null until the app's server is found. */
+  configText: string | null;
+  onConnect: () => void;
+  onCopyFix: () => void;
+  onCopyConfig: () => void;
+}) {
+  const t = useTranslations('agents');
+  const lane = row.mcp;
+  const mark = markOf(row.runtime, client);
+  const writable = lane.action !== 'copyConfig' && lane.reason !== 'byHand';
+  const present = isOnThisComputer(row);
+  const written = lane.reason === 'connected' || lane.reason === 'written';
+  return (
+    <article
+      aria-labelledby="agents-mcp-detail-name"
+      data-testid={`agents-lane-mcp-${row.id}`}
+      data-path-state={lane.state}
+      className="grid w-full min-w-0 content-start gap-6 px-6 py-8 xl:px-10"
+    >
+      <header className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
+        <span className={cn('flex shrink-0', LARGE_MARK)}>
+          <VendorMark src={mark.icon} ink={mark.ink} />
+        </span>
+        <div className="grid min-w-0 flex-1 gap-1.5">
+          <h3
+            id="agents-mcp-detail-name"
+            className="truncate text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
+          >
+            {row.label}
+          </h3>
+          <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+            <PathMark state={lane.state} />
+            <span className="truncate">{lane.reason === 'missing' ? t('mcp.notConnected') : t(`board.mcp.${lane.reason}`)}</span>
+          </p>
+        </div>
+        <ExternalLink href={client.docsUrl}>{t('mcp.docs')}</ExternalLink>
+      </header>
+
+      {lane.path ? (
+        <section
+          aria-labelledby="agents-mcp-file-path"
+          data-testid="agents-mcp-file"
+          className="grid min-w-0 overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[color:var(--color-border-soft)] px-5 py-3.5">
+            <FileCode2 size={ICON_SIZE.sm} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
+            <span className="sr-only">{t('mcp.file')}</span>
+            <code id="agents-mcp-file-path" className="min-w-0 truncate font-mono text-body leading-body text-[color:var(--color-text-primary)]">
+              {lane.path}
+            </code>
+          </div>
+          <div className="grid min-w-0 gap-4 px-5 py-5">
+            <p className="max-w-[40rem] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
+              {writable ? t('mcp.fileWritable') : t('mcp.fileByHand')}
+            </p>
+            {configText ? (
+              <figure className="grid min-w-0 gap-2">
+                <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
+                  {writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
+                </figcaption>
+                <pre
+                  data-testid="agents-mcp-entry"
+                  className="atlas-scroll-quiet max-h-64 min-w-0 overflow-auto rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]"
+                >
+                  {configText}
+                </pre>
+              </figure>
+            ) : null}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+              <McpPress
+                lane={lane}
+                agentName={row.label}
+                feedback={feedback}
+                testId={`agents-lane-mcp-${row.id}`}
+                onConnect={onConnect}
+                onCopyFix={onCopyFix}
+                onCopyConfig={onCopyConfig}
+              />
+              {written ? (
+                <p className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
+                  {present ? t('mcp.restartNote', { agent: row.label }) : t('mcp.absentNote', { agent: row.label })}
+                </p>
+              ) : null}
+            </div>
+            {feedback === 'failed' && lane.action === 'connect' ? (
+              <p role="alert" className="text-label leading-label text-[color:var(--color-danger-text)]">
+                {t('board.mcpAction.failed')}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+    </article>
+  );
+}
