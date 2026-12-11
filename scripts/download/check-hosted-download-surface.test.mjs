@@ -18,24 +18,30 @@ const hostedUpdaterManifest = JSON.stringify({
 });
 
 const SITE = "https://ontologyatlas.com";
-const homeAlternates = [
-  ["en", `${SITE}/en/download/`],
-  ["ko", `${SITE}/ko/download/`],
-  ["x-default", `${SITE}/en/download/`],
-];
-const homeSitemap = `<urlset><url><loc>${SITE}/en/download/</loc>${homeAlternates
-  .map(([lang, href]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${href}" />`)
-  .join("")}</url></urlset>`;
-function homeHead(canonical = `${SITE}/en/download/`) {
-  return `<!doctype html><head><link rel="canonical" href="${canonical}"/>${homeAlternates
+function clusterAlternates(page) {
+  return [
+    ["en", `${SITE}/en/${page}/`],
+    ["ko", `${SITE}/ko/${page}/`],
+    ["x-default", `${SITE}/en/${page}/`],
+  ];
+}
+function sitemapEntry(page) {
+  return `<url><loc>${SITE}/en/${page}/</loc>${clusterAlternates(page)
+    .map(([lang, href]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${href}" />`)
+    .join("")}</url>`;
+}
+const siteSitemap = `<urlset>${sitemapEntry("overview")}${sitemapEntry("download")}</urlset>`;
+function clusterHead(page, canonical = `${SITE}/en/${page}/`) {
+  return `<!doctype html><head><link rel="canonical" href="${canonical}"/>${clusterAlternates(page)
     .map(([lang, href]) => `<link rel="alternate" hrefLang="${lang}" href="${href}"/>`)
     .join("")}</head><main>Ontology Atlas</main>`;
 }
 const defaultRoutes = {
   "/update/latest.json": { body: hostedUpdaterManifest, contentType: "application/json" },
-  "/sitemap.xml": { body: homeSitemap, contentType: "application/xml" },
-  "/en/": { body: homeHead() },
-  "/en/download/": { body: homeHead() },
+  "/sitemap.xml": { body: siteSitemap, contentType: "application/xml" },
+  "/en/": { body: clusterHead("overview") },
+  "/en/overview/": { body: clusterHead("overview") },
+  "/en/download/": { body: clusterHead("download") },
 };
 
 function startServer(routes) {
@@ -71,16 +77,16 @@ const alignedLanding = `<!doctype html>
   <p>Ontology Atlas</p>
 </main>`;
 
-// The checker reads expected copy from `messages/ko.json`; a fixture that hand-copies the same
-// strings reintroduces drift, so build the fixture from the same catalog.
+// The checker reads expected copy from `messages/ko/download.json`; a fixture that hand-copies the
+// same strings reintroduces drift, so build the fixture from the same catalog.
 const koDownloadCopy = JSON.parse(
-  readFileSync(path.join(REPO_ROOT, "messages", "ko.json"), "utf8"),
-).download;
+  readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json"), "utf8"),
+);
 
-const alignedDownload = `<!doctype html>
+const alignedOverview = `<!doctype html>
 <main>
   <p>${koDownloadCopy.eyebrow}</p>
-  <a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.sampleCta}</a>
+  <a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>
   <p>${koDownloadCopy.trustLine}</p>
   <h2>${koDownloadCopy.build.title}</h2>
   <h2>${koDownloadCopy.screens.title}</h2>
@@ -89,141 +95,105 @@ const alignedDownload = `<!doctype html>
   <p><strong>${koDownloadCopy.faq.items.privacy.a.split(". ")[0]}.</strong> ${koDownloadCopy.faq.items.privacy.a.split(". ").slice(1).join(". ")}</p>
 </main>`;
 
-test("hosted download surface check passes for promo/download-aligned pages", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-    "/ko/download/": { body: alignedDownload },
-  });
-  try {
-    const result = await evaluateHostedSurface({
-      baseUrl: server.baseUrl,
-      timeoutMs: 5000,
-    });
+const alignedFiles = `<!doctype html>
+<main>
+  <h1>${koDownloadCopy.files.title}</h1>
+  <p><a href="https://github.com/wlsdks/ontology-atlas/releases/tag/v1.3.0">v1.3.0</a></p>
+  <p>${koDownloadCopy.files.lead}</p>
+</main>`;
 
-    assert.equal(result.rootUrl, `${server.baseUrl}/ko/`);
-    assert.equal(result.downloadUrl, `${server.baseUrl}/ko/download/`);
-    assert.equal(result.updaterUrl, `${server.baseUrl}/update/latest.json`);
+const alignedKoRoutes = {
+  "/ko/": { body: alignedLanding },
+  "/ko/overview/": { body: alignedOverview },
+  "/ko/download/": { body: alignedFiles },
+};
+
+/** Serves the aligned Korean pages with `routes` laid over them; an `undefined` route answers 404. */
+async function evaluateWith(routes = {}) {
+  const server = await startServer({ ...alignedKoRoutes, ...routes });
+  try {
+    return { baseUrl: server.baseUrl, result: await evaluateHostedSurface({ baseUrl: server.baseUrl, timeoutMs: 5000 }) };
   } finally {
     await server.close();
   }
+}
+
+test("hosted download surface check passes for the overview and files pages", async () => {
+  const { baseUrl, result } = await evaluateWith();
+  assert.equal(result.rootUrl, `${baseUrl}/ko/`);
+  assert.equal(result.overviewUrl, `${baseUrl}/ko/overview/`);
+  assert.equal(result.downloadUrl, `${baseUrl}/ko/download/`);
+  assert.equal(result.updaterUrl, `${baseUrl}/update/latest.json`);
 });
 
 test("hosted download surface check accepts the published release branch", async () => {
-  const publishedDownload = alignedDownload.replace(
-    `<a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.sampleCta}</a>`,
-    `<a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${koDownloadCopy.primaryCtaPublished}</a>`,
-  );
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-    "/ko/download/": { body: publishedDownload },
+  await evaluateWith({
+    "/ko/overview/": {
+      body: alignedOverview.replace(
+        `<a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>`,
+        `<a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${koDownloadCopy.primaryCtaPublished}</a>`,
+      ),
+    },
   });
-  try {
-    await evaluateHostedSurface({ baseUrl: server.baseUrl, timeoutMs: 5000 });
-  } finally {
-    await server.close();
-  }
 });
 
 test("hosted download surface check rejects a root page that lost the product identity", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding.replace(/Ontology Atlas/g, "") },
-    "/ko/download/": { body: alignedDownload },
-  });
-  try {
-    await assert.rejects(
-      evaluateHostedSurface({
-        baseUrl: server.baseUrl,
-        timeoutMs: 5000,
-      }),
-      /Ontology Atlas/,
-    );
-  } finally {
-    await server.close();
-  }
+  await assert.rejects(
+    evaluateWith({ "/ko/": { body: alignedLanding.replace(/Ontology Atlas/g, "") } }),
+    /Ontology Atlas/,
+  );
 });
 
 test("hosted download surface check rejects a missing download route", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-  });
-  try {
-    await assert.rejects(
-      evaluateHostedSurface({
-        baseUrl: server.baseUrl,
-        timeoutMs: 5000,
-      }),
-      /\/ko\/download\/ returned HTTP 404/,
-    );
+  await assert.rejects(evaluateWith({ "/ko/download/": undefined }), /\/ko\/download\/ returned HTTP 404/);
+});
 
-  } finally {
-    await server.close();
-  }
+test("hosted download surface check rejects a missing overview route", async () => {
+  await assert.rejects(evaluateWith({ "/ko/overview/": undefined }), /\/ko\/overview\/ returned HTTP 404/);
 });
 
 test("hosted download surface check rejects a missing updater manifest", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-    "/ko/download/": { body: alignedDownload },
-    "/update/latest.json": { status: 404, body: "not found" },
-  });
-  try {
-    await assert.rejects(
-      evaluateHostedSurface({ baseUrl: server.baseUrl, timeoutMs: 5000 }),
-      /\/update\/latest\.json returned HTTP 404/,
-    );
-  } finally {
-    await server.close();
-  }
+  await assert.rejects(
+    evaluateWith({ "/update/latest.json": { status: 404, body: "not found" } }),
+    /\/update\/latest\.json returned HTTP 404/,
+  );
 });
 
-test("hosted download surface check rejects a download page without the release CTA href", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-    "/ko/download/": {
-      body: alignedDownload.replace(
-        "https://github.com/wlsdks/ontology-atlas/releases",
-        "https://github.com/wlsdks/ontology-atlas",
-      ),
-    },
-  });
-  try {
-    await assert.rejects(
-      evaluateHostedSurface({
-        baseUrl: server.baseUrl,
-        timeoutMs: 5000,
-      }),
-      /\/ko\/download\/ is missing expected text: https:\/\/github\.com\/wlsdks\/ontology-atlas\/releases/,
-    );
-  } finally {
-    await server.close();
-  }
+test("hosted download surface check rejects a files page without the GitHub Releases link", async () => {
+  await assert.rejects(
+    evaluateWith({
+      "/ko/download/": {
+        body: alignedFiles.replace(
+          "https://github.com/wlsdks/ontology-atlas/releases/tag/v1.3.0",
+          "https://github.com/wlsdks/ontology-atlas",
+        ),
+      },
+    }),
+    /\/ko\/download\/ is missing expected text: https:\/\/github\.com\/wlsdks\/ontology-atlas\/releases/,
+  );
 });
 
-// The deployed page must offer something to decide in any release state: a file if downloadable,
+test("hosted download surface check rejects a files page without the files title", async () => {
+  await assert.rejects(
+    evaluateWith({
+      "/ko/download/": { body: alignedFiles.replace(`<h1>${koDownloadCopy.files.title}</h1>`, "<h1></h1>") },
+    }),
+    /\/ko\/download\/ is missing expected text/,
+  );
+});
+
+// The overview must offer something to decide in any release state: a file if downloadable,
 // otherwise the browser map. A page with neither sends the visitor away empty-handed.
-test("hosted download surface check rejects a download page with no release-state CTA", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-    "/ko/download/": {
-      // Do not copy the string here: deleting by literal removes nothing once the copy changes, leaving
-      // the fixture intact. Read it from the messages and delete that.
-      body: alignedDownload.replace(
-        `<a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.sampleCta}</a>`,
-        `<a href="https://github.com/wlsdks/ontology-atlas/releases"></a>`,
-      ),
-    },
-  });
-  try {
-    await assert.rejects(
-      evaluateHostedSurface({
-        baseUrl: server.baseUrl,
-        timeoutMs: 5000,
-      }),
-      /Windows release-state text|missing expected text/,
-    );
-  } finally {
-    await server.close();
-  }
+test("hosted download surface check rejects an overview page with no release-state CTA", async () => {
+  await assert.rejects(
+    evaluateWith({
+      "/ko/overview/": {
+        // Delete the copy read from the messages: deleting a literal removes nothing once the copy changes.
+        body: alignedOverview.replace(`<a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>`, '<a href="/ko/sample/"></a>'),
+      },
+    }),
+    /\/ko\/overview\/ is missing every release-state CTA text/,
+  );
 });
 
 /**
@@ -232,54 +202,32 @@ test("hosted download surface check rejects a download page with no release-stat
  * haystack match. If this passes without rejecting, the detector is disarmed.
  */
 test("hosted download surface check rejects a renamed-away copy key instead of silently passing", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-    // A page where the copy the check requires is gone and only the template's
-    // `undefined` remains — exactly what deploying after deleting the key produces.
-    "/ko/download/": {
-      body: alignedDownload.replace(
-        `<p>${koDownloadCopy.trustLine}</p>`,
-        "<p>undefined</p>",
-      ),
-    },
-  });
-  try {
-    await assert.rejects(
-      evaluateHostedSurface({ baseUrl: server.baseUrl, timeoutMs: 5000 }),
-      /trustLine|missing expected text|misconfigured/,
-    );
-  } finally {
-    await server.close();
-  }
+  await assert.rejects(
+    // A page where the copy the check requires is gone and only the template's `undefined` remains:
+    // exactly what deploying after deleting the key produces.
+    evaluateWith({
+      "/ko/overview/": { body: alignedOverview.replace(`<p>${koDownloadCopy.trustLine}</p>`, "<p>undefined</p>") },
+    }),
+    /\/ko\/overview\/ is missing expected text/,
+  );
 });
 
 test("hosted download surface check rejects unstable latest-release URLs", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-    "/ko/download/": {
-      body: alignedDownload.replace(
-        "https://github.com/wlsdks/ontology-atlas/releases",
-        "https://github.com/wlsdks/ontology-atlas/releases/latest",
-      ),
-    },
-  });
-  try {
-    await assert.rejects(
-      evaluateHostedSurface({
-        baseUrl: server.baseUrl,
-        timeoutMs: 5000,
-      }),
-      /hosted pages still contains stale hosted-workbench text: https:\/\/github\.com\/wlsdks\/ontology-atlas\/releases\/latest/,
-    );
-  } finally {
-    await server.close();
-  }
+  await assert.rejects(
+    evaluateWith({
+      "/ko/overview/": {
+        body: alignedOverview.replace(
+          'href="/ko/sample/"',
+          'href="https://github.com/wlsdks/ontology-atlas/releases/latest"',
+        ),
+      },
+    }),
+    /hosted pages still contains stale hosted-workbench text: https:\/\/github\.com\/wlsdks\/ontology-atlas\/releases\/latest/,
+  );
 });
 
 test("hosted download surface CLI prints the deploy recovery path for live 404s", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-  });
+  const server = await startServer({ ...alignedKoRoutes, "/ko/download/": undefined });
   try {
     const { spawn } = await import("node:child_process");
     const result = await new Promise((resolve) => {
@@ -316,20 +264,27 @@ test("hosted download surface CLI prints the deploy recovery path for live 404s"
   }
 });
 
-test("hosted download surface check rejects an /en/ that canonicalizes to itself", async () => {
-  const server = await startServer({
-    "/ko/": { body: alignedLanding },
-    "/ko/download/": { body: alignedDownload },
-    "/en/": { body: homeHead(`${SITE}/en/`) },
-  });
-  try {
-    await assert.rejects(
-      evaluateHostedSurface({ baseUrl: server.baseUrl, timeoutMs: 2000 }),
-      /\/en\/: canonical https:\/\/ontologyatlas.com\/en\/ is not https:\/\/ontologyatlas.com\/en\/download\//,
-    );
-  } finally {
-    await server.close();
-  }
+test("hosted download surface check rejects an /en/ that canonicalizes to /en/download/", async () => {
+  await assert.rejects(
+    evaluateWith({ "/en/": { body: clusterHead("overview", `${SITE}/en/download/`) } }),
+    /\/en\/: canonical https:\/\/ontologyatlas\.com\/en\/download\/ is not https:\/\/ontologyatlas\.com\/en\/overview\//,
+  );
+});
+
+test("hosted download surface check rejects an /en/download/ that canonicalizes elsewhere", async () => {
+  await assert.rejects(
+    evaluateWith({ "/en/download/": { body: clusterHead("download", `${SITE}/en/overview/`) } }),
+    /\/en\/download\/: canonical https:\/\/ontologyatlas\.com\/en\/overview\/ is not https:\/\/ontologyatlas\.com\/en\/download\//,
+  );
+});
+
+test("hosted download surface check rejects a sitemap without the overview home", async () => {
+  await assert.rejects(
+    evaluateWith({
+      "/sitemap.xml": { body: `<urlset>${sitemapEntry("download")}</urlset>`, contentType: "application/xml" },
+    }),
+    /\/sitemap\.xml does not list \/en\/overview\//,
+  );
 });
 
 test("the hosted feed may name its release commit in the version, and nothing else", async () => {
@@ -337,8 +292,7 @@ test("the hosted feed may name its release commit in the version, and nothing el
     JSON.stringify({ ...JSON.parse(hostedUpdaterManifest), version });
   for (const [version, passes] of [["1.3.0+0123456789ab", true], ["1.3.0+build.7", false], ["1.3.0-beta.1", false]]) {
     const server = await startServer({
-      "/ko/": { body: alignedLanding },
-      "/ko/download/": { body: alignedDownload },
+      ...alignedKoRoutes,
       "/update/latest.json": { body: feed(version), contentType: "application/json" },
     });
     try {

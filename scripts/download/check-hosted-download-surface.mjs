@@ -11,8 +11,8 @@ import { validateHostedUpdaterManifest } from "./stage-hosted-updater-manifest.m
 // The expected copy is read from the shipped message catalog, not duplicated: a hand-copied string
 // list drifts and reddens the gate while the site is fine.
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const koMessages = JSON.parse(
-  fs.readFileSync(path.join(REPO_ROOT, "messages", "ko.json"), "utf8"),
+const koDownloadCopy = JSON.parse(
+  fs.readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json"), "utf8"),
 );
 
 const DEFAULT_BASE_URL = "https://ontologyatlas.com";
@@ -21,17 +21,19 @@ const DEFAULT_TIMEOUT_MS = 15000;
 function printHelp() {
   console.log(`Usage: pnpm desktop:verify-hosted [--base-url=${DEFAULT_BASE_URL}] [--timeout-ms=${DEFAULT_TIMEOUT_MS}]
 
-Verifies the deployed hosted website matches the root-first-open (2026-07)
-product path:
-- /ko/ renders the topology map itself (no marketing landing detour) and
-  offers the local-folder open CTA directly — it does NOT stay promo-only
-- /ko/download/ exists, states per-platform installability (macOS + Windows),
-  and points users to the GitHub Releases download path
-- /en/ and /en/download/ both canonicalize to /en/download/, with the hreflang
-  set the live /sitemap.xml declares for it
+Verifies the deployed website's Overview and Download tabs and the updater feed:
+- /ko/ exists as HTML and carries the product identity
+- /ko/overview/ carries one string from each landing section, the trust line,
+  the no-backend fact and one of the two release-state CTAs
+- /ko/download/ is the files page: its title, its lead and the stable GitHub
+  Releases link
+- /en/ and /en/overview/ canonicalize to /en/overview/, and /en/download/ to
+  itself, each with the hreflang set the live /sitemap.xml declares for it
+- no checked page links to releases/latest
+- /update/latest.json is a valid stable updater feed
 
-Only server-rendered text can be asserted: the root map hydrates client-side,
-so its in-app CTAs are not in the static HTML this command reads.
+Expected copy is read from messages/ko/download.json. Only server-rendered text
+can be asserted: anything that hydrates client-side is not in the static HTML.
 
 This command checks deployed HTML only. It does not deploy or publish anything.
 `);
@@ -83,7 +85,7 @@ function fail(message) {
 
 function deploymentNextAction(error) {
   const message = error instanceof Error ? error.message : String(error);
-  if (!/\/ko\/download\/ returned HTTP 404|\/ko\/ returned HTTP 404/.test(message)) {
+  if (!/\/ko\/(?:download\/|overview\/)? returned HTTP 404/.test(message)) {
     return null;
   }
   return [
@@ -203,10 +205,10 @@ function assertIncludes(text, label, needles) {
 function assertIncludesOneOf(text, label, needles) {
   const unusable = needles.filter((needle) => typeof needle !== "string" || needle.length === 0);
   if (unusable.length > 0) {
-    throw new Error(`${label} check is misconfigured: a Windows release-state message is missing.`);
+    throw new Error(`${label} check is misconfigured: a release-state CTA message is missing.`);
   }
   if (!needles.some((needle) => text.includes(needle))) {
-    throw new Error(`${label} is missing every expected Windows release-state text.`);
+    throw new Error(`${label} is missing every release-state CTA text.`);
   }
 }
 
@@ -217,42 +219,52 @@ function assertExcludes(text, label, needles) {
   }
 }
 
+function sitemapEntryFor(entries, urlPath) {
+  const entry = entries.find((candidate) => new URL(candidate.loc).pathname === urlPath);
+  if (!entry) throw new Error(`/sitemap.xml does not list ${urlPath}`);
+  return entry;
+}
+
 export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   const rootPath = "/ko/";
+  const overviewPath = "/ko/overview/";
   const downloadPath = "/ko/download/";
   const updaterPath = "/update/latest.json";
   const enRootPath = "/en/";
+  const enOverviewPath = "/en/overview/";
   const enDownloadPath = "/en/download/";
   const sitemapPath = "/sitemap.xml";
-  const [root, download, updater, enRoot, enDownload, sitemap] = await Promise.all([
-    requestText(`${baseUrl}${rootPath}`, { timeoutMs }),
-    requestText(`${baseUrl}${downloadPath}`, { timeoutMs }),
-    requestText(`${baseUrl}${updaterPath}`, { timeoutMs }),
-    requestText(`${baseUrl}${enRootPath}`, { timeoutMs }),
-    requestText(`${baseUrl}${enDownloadPath}`, { timeoutMs }),
-    requestText(`${baseUrl}${sitemapPath}`, { timeoutMs }),
-  ]);
+  const fetchPath = (urlPath) => requestText(`${baseUrl}${urlPath}`, { timeoutMs });
+  const [root, overview, download, updater, enRoot, enOverview, enDownload, sitemap] = await Promise.all(
+    [rootPath, overviewPath, downloadPath, updaterPath, enRootPath, enOverviewPath, enDownloadPath, sitemapPath].map(
+      fetchPath,
+    ),
+  );
 
   assertOkPage(root, rootPath);
   assertOkPage(download, downloadPath);
+  assertOkPage(overview, overviewPath);
   assertOkJson(updater, updaterPath);
   assertOkPage(enRoot, enRootPath);
+  assertOkPage(enOverview, enOverviewPath);
   assertOkPage(enDownload, enDownloadPath);
   if (sitemap.status < 200 || sitemap.status >= 300) {
     throw new Error(`${sitemapPath} returned HTTP ${sitemap.status}`);
   }
 
-  const homeEntry = parseSitemap(sitemap.body).find(
-    (entry) => new URL(entry.loc).pathname === enDownloadPath,
-  );
-  if (!homeEntry) throw new Error(`${sitemapPath} does not list ${enDownloadPath}`);
+  // The language root is not in the sitemap: its canonical is the Overview tab, the home cluster.
+  const sitemapEntries = parseSitemap(sitemap.body);
+  const homeEntry = sitemapEntryFor(sitemapEntries, enOverviewPath);
+  const downloadEntry = sitemapEntryFor(sitemapEntries, enDownloadPath);
   const clusterProblems = [
-    ...evaluateLocaleCluster({ label: enDownloadPath, head: parseHead(enDownload.body), entry: homeEntry }),
+    ...evaluateLocaleCluster({ label: enOverviewPath, head: parseHead(enOverview.body), entry: homeEntry }),
     ...evaluateLocaleCluster({ label: enRootPath, head: parseHead(enRoot.body), entry: homeEntry }),
+    ...evaluateLocaleCluster({ label: enDownloadPath, head: parseHead(enDownload.body), entry: downloadEntry }),
   ];
   if (clusterProblems.length > 0) throw new Error(clusterProblems.join("; "));
 
   const rootText = renderedText(root.body);
+  const overviewText = renderedText(overview.body);
   const downloadText = renderedText(download.body);
   const releasesUrl = "https://github.com/wlsdks/ontology-atlas/releases";
 
@@ -260,34 +272,39 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
   // HTML; the static export guarantees only that `/` exists, is HTML, and carries the product identity.
   assertIncludes(rootText, rootPath, ["Ontology Atlas"]);
 
-  const downloadCopy = koMessages.download ?? {};
-  assertIncludes(downloadText, downloadPath, [
+  assertIncludes(overviewText, overviewPath, [
     // Needles must survive `renderedText()`, which collapses whitespace runs to one space; a string
     // with `\n` (the headline) never matches, so the headline is not a needle. One needle per section,
     // so a section dropping out of a deployment is caught.
-    downloadCopy.eyebrow,
-    downloadCopy.build?.title,
-    downloadCopy.screens.title,
-    downloadCopy.start?.title,
+    koDownloadCopy.eyebrow,
+    koDownloadCopy.build?.title,
+    koDownloadCopy.screens?.title,
+    koDownloadCopy.start?.title,
     // The honesty facts: the trust line carries the Apple malware check (notarisation), and
     // the FAQ's privacy answer is the one place that says there is no Atlas backend.
-    downloadCopy.trustLine,
-    downloadCopy.source?.title,
-    downloadCopy.faq?.items?.privacy?.a,
+    koDownloadCopy.trustLine,
+    koDownloadCopy.source?.title,
+    koDownloadCopy.faq?.items?.privacy?.a,
   ]);
   // A deploy can sit on either side of the release-facts commit: published offers the real file,
   // pending offers the sample map.
-  assertIncludesOneOf(downloadText, downloadPath, [
-    downloadCopy.primaryCtaPublished,
-    downloadCopy.sampleCta,
+  assertIncludesOneOf(overviewText, overviewPath, [
+    koDownloadCopy.primaryCtaPublished,
+    koDownloadCopy.sampleCta,
   ]);
+
+  // The title and the lead render in both release states, so an empty files page fails.
+  assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.title, koDownloadCopy.files?.lead]);
   assertIncludes(download.body, downloadPath, [releasesUrl]);
-  assertExcludes(`${root.body}\n${download.body}`, "hosted pages", [
-    "https://github.com/wlsdks/ontology-atlas/releases/latest",
-  ]);
+  assertExcludes(
+    [root, overview, download, enRoot, enOverview, enDownload].map((page) => page.body).join("\n"),
+    "hosted pages",
+    ["https://github.com/wlsdks/ontology-atlas/releases/latest"],
+  );
 
   return {
     rootUrl: root.url,
+    overviewUrl: overview.url,
     downloadUrl: download.url,
     updaterUrl: updater.url,
   };
@@ -297,8 +314,9 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   try {
     const report = await evaluateHostedSurface(options);
-    console.log(`[hosted-download-surface] ${options.baseUrl} matches the root-first-open contract`);
+    console.log(`[hosted-download-surface] ${options.baseUrl} matches the overview and download contract`);
     console.log(`root: ${report.rootUrl}`);
+    console.log(`overview: ${report.overviewUrl}`);
     console.log(`download: ${report.downloadUrl}`);
     console.log(`updater: ${report.updaterUrl}`);
   } catch (error) {
