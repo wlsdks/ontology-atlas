@@ -16,7 +16,8 @@ const PUBLIC_PAGES = [
   { path: "/guide/relations/", reads: "gateway-doc-body" },
   { path: "/changelog/", reads: "gateway-doc-body" },
   { path: "/sample/", reads: "sample-map-size" },
-  { path: "/download/", reads: "download-gnb" },
+  { path: "/overview/", reads: "download-gnb" },
+  { path: "/download/", reads: "download-check" },
 ] as const;
 
 function listenForProblems(page: Page): string[] {
@@ -41,8 +42,8 @@ test.describe("the prerendered website", () => {
           await page.goto(address);
           await expect(page.getByTestId(reads), address).toBeVisible();
           await expect(page.locator("main h1"), address).toHaveCount(1);
-          // The download page's own stage is canvas markup in the document; the map and the sample's map run in scripts.
-          if (path !== "/download/") await expect(page.locator("canvas"), address).toHaveCount(0);
+          // The overview's own stage is canvas markup in the document; the map and the sample's map run in scripts.
+          if (path !== "/overview/") await expect(page.locator("canvas"), address).toHaveCount(0);
         }
       }
     });

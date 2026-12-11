@@ -389,43 +389,6 @@
   --gateway-section-gap: 80px;
 
   /*
-   * ── Gateway Field (FX) Token — `--gateway-fx-*` ──────────────
-   *
-   * The gateway landing's light field, grain and cursor ring, drawn inside `.gateway-fx-stage`.
-   * The alpha caps below keep the field a mood rather than a competitor for body ink; under
-   * reduced motion it draws one still frame (`tests/contract/motion/gateway-fx-reduced-motion.contract.test.ts`).
-   *
-   * Colors are not defined here — the light source ink reads and writes
-   * `--color-indigo-brand` at the consumer (automatically following accent transitions).
-   */
-  /* Film grain overlay alpha cap — raising it further turns texture into noise. */
-  --gateway-fx-grain-alpha: 0.05;
-  /* Field light source (radial) alpha cap — background sets the mood only; it must not compete with body ink. */
-  --gateway-fx-blob-alpha: 0.14;
-  /* Dust particle alpha cap. */
-  --gateway-fx-dust-alpha: 0.28;
-  /* Dust ink — achromatic white, a token so no color literal stays in canvas code. */
-  --gateway-fx-dust: #ececf0;
-  /* Custom cursor ring rest state ink — derived from existing ink tokens (new hue 0). */
-  --gateway-fx-cursor-ring: color-mix(in srgb, var(--color-text-primary) 38%, transparent);
-  /* The page pointer's dot glow and the ring wrapped round a control (`gateway.css`). */
-  --gateway-fx-cursor-glow: color-mix(in srgb, var(--color-text-primary) 45%, transparent);
-  --gateway-fx-cursor-wrap: color-mix(in srgb, var(--color-text-primary) 62%, transparent);
-  --gateway-fx-cursor-wrap-fill: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
-
-  /*
-   * The hero's light is the map's own indigo, spilling from behind the app window that shows the
-   * map, with the link blue at its sides. Alpha caps keep it under the headline's ink.
-   */
-  --gateway-hero-light-core: color-mix(in srgb, var(--map-indigo) 58%, transparent);
-  --gateway-hero-light-wing: color-mix(in srgb, var(--color-indigo-accent) 26%, transparent);
-  --gateway-window-edge: color-mix(in srgb, var(--map-indigo-bright) 70%, transparent);
-  --gateway-window-shadow: 0 48px 140px var(--color-shadow-a46);
-  --gateway-star: color-mix(in srgb, var(--color-text-primary) 62%, transparent);
-  --gateway-star-dim: color-mix(in srgb, var(--color-text-primary) 26%, transparent);
-  --gateway-star-indigo: color-mix(in srgb, var(--map-indigo-bright) 80%, transparent);
-
-  /*
    * Origin = max(gutter, (viewport - `--page-max`) / 2): the single x every gateway element and the
    * camera reservation read. Registered with `@property` so JS can read the resolved length via
    * `parseFloat`; hand-written atomics stay unregistered so typos are not hidden.
@@ -673,7 +636,7 @@
   /*
    * The ramp is in `rem` so browser text-only zoom reaches it; each step is its px value over the
    * 16px root (caption 10.5, label 11.5, body 13, body-lg 14.5).
-   * The four small steps rose one notch so Hangul stays legible at the app's default size. Chrome geometry, `--text-monument` and `DOC_COLUMN_PX` stay in px. Gate:
+   * The four small steps rose one notch so Hangul stays legible at the app's default size. Chrome geometry and `DOC_COLUMN_PX` stay in px. Gate:
    * `tests/contract/typography/type-ramp-root-relative.contract.test.ts`.
    */
   --text-caption: 0.65625rem; /* micro labels/legends/timestamps (pair: tracking-caption) */
@@ -692,19 +655,7 @@
      Same optical zone, so no new pair is created.
      Reason for promotion: The repo already wanted this size twice —
      `DesktopVaultWelcome` was bypassing the ramp with `md:text-[34px]` + eslint-disable. The moment a second consumer appears is when to promote the value to a name. */
-  --text-hero-lg: 2.125rem; /* old gateway headline */
-
-  /*
-   * Gateway headline sized from its own measure: `cqw` of a `container-type: inline-size` wrapper
-   * keeps the longest sentence on one line (4.8cqw is 53.4px at 1512). Without a container `cqw` falls
-   * back to small-viewport width. The 40px floor keeps the split hero from folding.
-   */
-  /*
-   * The floor is the reader's, the `cqw` term the column's, the ceiling the layout's: the floor is
-   * `rem` so text zoom cannot leave the h1 smaller than its own h2s; the 96px ceiling stays absolute.
-   */
-  --text-monument: clamp(2.5rem, 4.8cqw, 96px); /* Gateway monument headline (pair: tracking-monument) */
-  --tracking-monument: -0.018em;
+  --text-hero-lg: 2.125rem; /* gateway headline */
 
   /* Type ramp letter-spacing pair — 1:1 with text-<step>. Used via tracking-<step>
      utilities. --tracking-display/hero already defined in the "Letter-spacing Scale"
@@ -751,8 +702,6 @@
   /* Free step 2 — Reason for non-unit: these two are steps that sit on sizes outside the ramp (clamp hero, nested sizes inside markdown), so fixing them in px would require another token per size. This is where ratio equals intent (cohesion/relaxation). */
   --leading-display-tight: 1.06; /* Places read as a single block like name · value. Max 2 lines */
   --leading-prose: 1.7; /* Upper limit for reading width of user-written text (markdown body · editor · preformatted) */
-  /* Pair: text-monument — clamp size, so it is a ratio step (same reason as the free step above). */
-  --leading-monument: 1.08;
 
   /*
    * Companion tokens give each `text-<step>` class both font-size and line-height, so no element falls
@@ -771,7 +720,6 @@
      Without combination, only the top two units of the ramp become exceptions without pairs, and "no exceptions" is the value of the spec. */
   --text-hero--line-height: var(--leading-hero);
   --text-hero-lg--line-height: var(--leading-hero-lg);
-  --text-monument--line-height: var(--leading-monument);
 
   /* Radius ramp — 5 steps. Tailwind v4 `--radius-*` namespace generates rounded-<step>.
      Outside this (hairline 1~3px) is only explicit exceptions in the codex table —

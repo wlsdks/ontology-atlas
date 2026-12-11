@@ -222,7 +222,7 @@
     "jev": {
       "check": "Check claim with Jev",
       "checking": "Checking Jev access…",
-      "noKey": "No Jev key is stored on this Mac. The local evidence remains available; add a key under Agents › Models if you want this optional check.",
+      "noKey": "No Jev key is stored on this computer. The local evidence remains available; add a key under Agents › Models if you want this optional check.",
       "unavailable": "Could not check Jev key status. The local evidence remains available; nothing was sent.",
       "missing": "The exact cited source is missing or cannot be found; Jev check unavailable.",
       "stale": "The source changed since this wiki claim was recorded; Jev check unavailable.",
@@ -974,7 +974,7 @@
       "duration": "{seconds} s",
       "durationMinutes": "{minutes, number} min",
       "heldLine": "{name} · {checked} · no change",
-      "noAgent": "No coding agent was ready on this Mac, so nothing was redrafted. Open Agents to sign in, then run the scheduled check again.",
+      "noAgent": "No coding agent was ready on this computer, so nothing was redrafted. Open Agents to sign in, then run the scheduled check again.",
       "openAgents": "Open Agents",
       "failedError": "This run stopped on an error: {detail}. Run it again; if the same error comes back, open the folder again.",
       "failedFolderNotRead": "Atlas had not finished reading this folder, so this run checked nothing. Run it again in a moment.",

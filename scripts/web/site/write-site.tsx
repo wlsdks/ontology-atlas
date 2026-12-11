@@ -133,7 +133,7 @@ async function writeAppAddress(page: Extract<SitePage, { kind: 'app-address' | '
 /** `/`: it decides the language and nothing else; query and hash carry deep links and arrive unchanged. */
 function writeRoot(context: WriterContext): Promise<string> {
   const defaultLocale = routing.defaultLocale as AppLocale;
-  const metadata = { ...siteMetadata(), alternates: { canonical: absoluteUrl(`/${defaultLocale}/download/`) } };
+  const metadata = { ...siteMetadata(), alternates: { canonical: absoluteUrl(`/${defaultLocale}/overview/`) } };
   return renderPage((hashes) => (
     <SiteDocument
       page={documentPage(defaultLocale, context, undefined, [], hashes)}

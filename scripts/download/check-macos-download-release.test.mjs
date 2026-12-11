@@ -916,6 +916,106 @@ test("the DMG-only path still passes without the updater flag", async () => {
 });
 
 /**
+ * Once a release carries the Linux packages, it carries all three with checksums and signatures,
+ * and its feed names each installer under its own key. A release without them, as every release
+ * before Linux, keeps the macOS-only feed.
+ */
+const linuxNames = {
+  "linux-x86_64-appimage": "ontology-atlas_0.1.0_amd64.AppImage",
+  "linux-x86_64-deb": "ontology-atlas_0.1.0_amd64.deb",
+  "linux-x86_64-rpm": "ontology-atlas-0.1.0-1.x86_64.rpm",
+};
+
+function linuxAssets(names = Object.values(linuxNames), { signed = true } = {}) {
+  return names.flatMap((name) => {
+    const body = `package bytes of ${name}`;
+    const digest = crypto.createHash("sha256").update(body).digest("hex");
+    return [
+      { name, body },
+      { name: `${name}.sha256`, body: `${digest}  ${name}\n` },
+      ...(signed ? [{ name: `${name}.sig`, body: "signature" }] : []),
+    ];
+  });
+}
+
+function fourKeyManifest() {
+  const manifest = updaterManifest();
+  for (const [platform, name] of Object.entries(linuxNames)) {
+    manifest.platforms[platform] = {
+      signature: `sig-${platform}`,
+      url: `https://github.com/wlsdks/ontology-atlas/releases/download/v0.1.0/${name}`,
+    };
+  }
+  return manifest;
+}
+
+function withLinux({ manifest = fourKeyManifest(), linux = linuxAssets() } = {}) {
+  return makeHandler({
+    extraAssets: [...updaterAssets(), ...linux, { name: "latest.json", body: JSON.stringify(manifest) }],
+  });
+}
+
+test("a release with the Linux packages passes with the four installer keys", async () => {
+  await withServer(withLinux(), async (baseUrl) => {
+    const { stdout } = await runVerifierWithArgs(baseUrl, ["--tag=v0.1.0", "--require-updater"]);
+    assert.match(stdout, /and Linux packages/);
+    for (const name of Object.values(linuxNames)) assert.match(stdout, new RegExp(name.replaceAll(".", "\\.")));
+  });
+});
+
+test("a release with the Linux packages refuses a feed that misses an installer or adds a bare key", async () => {
+  const missing = fourKeyManifest();
+  delete missing.platforms["linux-x86_64-rpm"];
+  const bare = fourKeyManifest();
+  bare.platforms["linux-x86_64"] = bare.platforms["linux-x86_64-appimage"];
+  for (const manifest of [missing, bare, updaterManifest()]) {
+    await withServer(withLinux({ manifest }), async (baseUrl) => {
+      await assert.rejects(
+        runVerifierWithArgs(baseUrl, ["--tag=v0.1.0", "--require-updater"]),
+        (error) => /platforms must be exactly darwin-aarch64, linux-x86_64-appimage, linux-x86_64-deb, linux-x86_64-rpm/.test(error.stderr),
+      );
+    });
+  }
+});
+
+test("a release without Linux packages refuses Linux keys in its feed", async () => {
+  await withServer(withUpdater({ manifest: fourKeyManifest() }), async (baseUrl) => {
+    await assert.rejects(
+      runVerifierWithArgs(baseUrl, ["--tag=v0.1.0", "--require-updater"]),
+      (error) => /platforms must be exactly darwin-aarch64; found darwin-aarch64, linux-x86_64-appimage/.test(error.stderr),
+    );
+  });
+});
+
+test("a release with part of the Linux set, or a package without its signature, is refused", async () => {
+  const partial = linuxAssets(Object.values(linuxNames).slice(0, 2));
+  await withServer(withLinux({ linux: partial }), async (baseUrl) => {
+    await assert.rejects(
+      runVerifierWithArgs(baseUrl, ["--tag=v0.1.0"]),
+      (error) => /must carry exactly the three Linux packages/.test(error.stderr),
+    );
+  });
+  await withServer(withLinux({ linux: linuxAssets(undefined, { signed: false }) }), async (baseUrl) => {
+    await assert.rejects(
+      runVerifierWithArgs(baseUrl, ["--tag=v0.1.0"]),
+      (error) => /missing ontology-atlas_0\.1\.0_amd64\.AppImage\.sig/.test(error.stderr),
+    );
+  });
+});
+
+test("a Linux package whose bytes do not match its checksum is refused", async () => {
+  const linux = linuxAssets().map((asset) =>
+    asset.name === linuxNames["linux-x86_64-deb"] ? { ...asset, body: "replaced bytes" } : asset,
+  );
+  await withServer(withLinux({ linux }), async (baseUrl) => {
+    await assert.rejects(
+      runVerifierWithArgs(baseUrl, ["--tag=v0.1.0"]),
+      (error) => /ontology-atlas_0\.1\.0_amd64\.deb SHA-256 [0-9a-f]{64} does not match/.test(error.stderr),
+    );
+  });
+});
+
+/**
  * A beta release is a GitHub pre-release whose assets carry the plain version and no `latest.json`.
  * `--beta` is the one way to accept it, and it refuses the two states that would let an installed
  * app or `/download` reach it.

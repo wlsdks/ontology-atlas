@@ -458,23 +458,6 @@
       animation-name: overlayFadeOut !important;
       animation-duration: calc(var(--motion-fast) * 0.67) !important;
     }
-
-    /*
-     * Must sit inside `@layer base`, after the global kill rule: `!important` outside the layer loses to
-     * the one inside. Reduced motion shows the screen fully visible from the start. Gate:
-     * `tests/contract/motion/gateway-fx-reduced-motion.contract.test.ts`.
-     */
-    .gateway-rise {
-      opacity: 1 !important;
-      transform: none !important;
-      transition: none !important;
-    }
-
-    /* The headline hides its characters with `visibility`, so this is the axis that has to be
-     * forced back — `opacity: 1` would leave every character hidden. */
-    .gateway-type-ch {
-      visibility: visible !important;
-    }
   }
 
   /*

@@ -63,6 +63,7 @@ export function DownloadActions({
   primaryAsset,
   windowsInstaller,
   windowsPrimary,
+  linuxPrimary,
 }: {
   scope: 'hero' | 'closing';
   className?: string;
@@ -70,24 +71,27 @@ export function DownloadActions({
   primaryAsset: MacosReleaseAsset | null;
   windowsInstaller: WindowsReleaseAsset | null;
   windowsPrimary: boolean;
+  linuxPrimary: boolean;
 }) {
   const t = useTranslations('download');
+  /** One filled control: Windows' installer, the Linux card, or else the DMG. */
+  const macFilled = !windowsPrimary && !linuxPrimary;
   const id = TEST_IDS[scope];
   const outlinedPad = cn('px-4 sm:px-6', scope === 'hero' && 'min-[80rem]:px-4');
 
   const macLink = primaryAsset ? (
     <a
       href={primaryAsset.downloadUrl}
-      data-testid={windowsPrimary ? id.mac : id.cta}
+      data-testid={macFilled ? id.cta : id.mac}
       className={cn(
-        buttonVariants(windowsPrimary ? { variant: 'outline', size: 'lg' } : { size: 'lg' }),
-        windowsPrimary && outlinedPad,
+        buttonVariants(macFilled ? { size: 'lg' } : { variant: 'outline', size: 'lg' }),
+        !macFilled && outlinedPad,
         HERO_CTA_WRAP,
       )}
     >
       <Download size={ICON_SIZE.lg} aria-hidden />
       {t('primaryCtaPublished')}
-      <AssetSize bytes={primaryAsset.sizeBytes} onFill={!windowsPrimary} />
+      <AssetSize bytes={primaryAsset.sizeBytes} onFill={macFilled} />
     </a>
   ) : null;
   /* As the outlined control the unsigned marker rides on the button: it is needed before downloading. */
@@ -118,10 +122,24 @@ export function DownloadActions({
     </a>
   ) : null;
 
+  /* The three Linux files need a choice the hero cannot make, so it opens their card. */
+  const linuxLink = linuxPrimary ? (
+    <Link
+      to="/$locale/download/"
+      hash="linux"
+      data-testid={id.cta}
+      className={cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP)}
+    >
+      <Download size={ICON_SIZE.lg} aria-hidden />
+      {t('heroLinuxCta')}
+    </Link>
+  ) : null;
+
   return (
     <div className={cn('flex flex-wrap items-center gap-3', ACTIONS_STACK, className)}>
       {fileWins ? (
         <>
+          {linuxLink}
           {windowsPrimary ? windowsLink : null}
           {macLink}
           {windowsPrimary ? null : windowsLink}

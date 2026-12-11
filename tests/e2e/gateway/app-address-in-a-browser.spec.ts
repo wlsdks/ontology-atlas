@@ -12,7 +12,7 @@ import { readOldStore, seedOldStore } from "../old-browser-folder-store";
 /** One address per kind of screen: the map, a document room, a form and a settings-bearing route. */
 const APP_ADDRESSES = ["/ko/topology/", "/ko/library/", "/ko/project/new/", "/ko/agents/?tab=models", "/en/work-status/"] as const;
 
-const WEBSITE_ROUTES = /^\/(?:download|guide|changelog|sample)(?:\/|$)/;
+const WEBSITE_ROUTES = /^\/(?:overview|download|guide|changelog|sample)(?:\/|$)/;
 
 /** Every page of the route list that is a screen of the app: not the website's, not the entry, not dynamic. */
 const APP_ROUTES = architectureRoutes(process.cwd()).filter(
@@ -107,15 +107,15 @@ test.describe("an app address in a plain browser", () => {
     await expect(page.getByTestId("ontology-map-canvas")).toBeVisible({ timeout: 20_000 });
   });
 
-  test("`/ko/` goes to the download page from the document head, with no app address fetched on the way", async ({ page }) => {
+  test("`/ko/` goes to the overview page from the document head, with no app address fetched on the way", async ({ page }) => {
     const documents: string[] = [];
     page.on("request", (request) => {
       if (request.resourceType() === "document") documents.push(new URL(request.url()).pathname);
     });
     await page.goto("/ko/");
-    await expect(page).toHaveURL(/\/ko\/download\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/ko\/overview\/?$/, { timeout: 15_000 });
     await expect(page.getByTestId("app-only-page")).toHaveCount(0);
     await expect(page.locator('[data-tabbar="primary"]')).toBeHidden();
-    expect(documents).toEqual(["/ko/", "/ko/download/"]);
+    expect(documents).toEqual(["/ko/", "/ko/overview/"]);
   });
 });

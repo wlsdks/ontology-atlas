@@ -16,9 +16,28 @@
   "demoHeading": "このリポジトリのフォルダを開いたアプリの録画",
   "demoPlay": "再生",
   "demoExpand": "全画面で見る",
-  "heroTitleLine1": "AIが書き換えたコードを、",
-  "heroTitleLine2": "マップでひと目で。",
-  "heroLead": "Ontology Atlasは、コードが何を作り、なぜその構造なのかをリポジトリ内のMarkdownとして残すオープンソースのアプリです。Claude CodeとCodexがMCPで同じフォルダを読み、コミットのあとは見直すべき概念がマップに表示されます。",
+  "heroTitleLine1": "コードベースのMarkdownマップを、",
+  "heroTitleLine2": "あなたとコーディングエージェントが一緒に手入れします。",
+  "heroLead": "概念ひとつが、リポジトリ内のMarkdownファイルひとつです。コードのある部分が何をするのか、なぜなのか、何に依存するのかを書きます。アプリはそれらのファイルをあなたのコンピュータ上でマップとして描き、Claude CodeやCodexはMCPで同じフォルダを読みます。Atlasにはアカウントも、Atlasが運営するバックエンドもありません。",
+  "loop": {
+    "label": "マップを最新に保つ流れ",
+    "read": {
+      "title": "エージェントがマップを読みます。",
+      "body": "作業中に、ファイルがどの概念に属し、何がその概念に依存しているかを調べます。"
+    },
+    "mark": {
+      "title": "コミットが見直す場所を示します。",
+      "body": "概念が指すコードが概念を書いたあとに変わると、マップはその概念を琥珀色で示します。"
+    },
+    "decide": {
+      "title": "意味を決めるのはあなたです。",
+      "body": "概念を確かめるか、直します。変更はコードと一緒にコミットする、ふつうのMarkdownの差分です。"
+    }
+  },
+  "heroCapture": {
+    "alt": "このリポジトリを開いたAtlasのマップ。Meaning write safetyの概念が開いていて、定義、コードのファイル、概念を書いたあとにそのファイルが変わったという表示が見えます。",
+    "caption": "Atlas自身のリポジトリ。Meaning write safetyの概念を書いたあとでwrite_checkpoint.rsが変わったため、マップが見直しを求めています。"
+  },
   "factUnpublished": "未公開",
   "factVersionLabel": "バージョン",
   "factRequiresLabel": "動作環境",
@@ -28,7 +47,6 @@
   "demoProvisionalNote": "アプリのウィンドウを1回のテイクで撮った{seconds}秒。カットも早送りもしておらず、音声もありません。",
   "acpUserLabel": "あなた",
   "start": {
-    "eyebrow": "インストールのあとで",
     "title": "自分のマップまで3ステップ",
     "step1": {
       "title": "プロジェクトのフォルダを開く",
@@ -44,7 +62,6 @@
     }
   },
   "screens": {
-    "eyebrow": "画面",
     "title": "1つのフォルダを、画面ごとに読む",
     "sub": "同じMarkdownフォルダが、アプリでは役割ごとの画面として開きます。名前を押すとその画面が見られ、マップはこのブラウザでサンプル地図として開けます。",
     "listLabel": "アプリの画面",
@@ -62,7 +79,6 @@
     }
   },
   "source": {
-    "eyebrow": "オープンソース",
     "title": "ソースはすべて公開されています",
     "sub": "アプリ、MCPサーバー、CLIが1つのリポジトリに入っています。読んで、自分でビルドして、直したら送ってください。",
     "caption": "不具合や提案はIssueで、修正はプルリクエストで受け付けています。",
@@ -89,32 +105,7 @@
     "releases": "リリース"
   },
   "closingTitle": "フォルダを1つ選べば、すぐに始められます。",
-  "news": "{tag}をリリース · 変更点",
-  "film": {
-    "label": "Markdownがマップになるまで",
-    "actsLabel": "シーンへ移動",
-    "acts": {
-      "1": {
-        "title": "ひとつの概念が、ひとつのMarkdownファイルです",
-        "body": "オントロジーは、リポジトリの中のただのMarkdownファイルです。"
-      },
-      "2": {
-        "title": "冒頭の数行が、マップの一部を描きます",
-        "body": "各ファイルの冒頭に書いた数行が、そのままマップの点と線になります。"
-      },
-      "3": {
-        "title": "ファイル{count}個が、ひとつのマップになります",
-        "body": "概念はそれぞれ自分を含む概念のそばに収まり、ファイルに書かれた{relations}本の関係が線になります。"
-      },
-      "4": {
-        "title": "あなたとエージェントが同じマップを読む",
-        "caption": "概念{concepts}個 · 関係{relations}本",
-        "body": "概念{concepts}個と関係{relations}本でできた、このリポジトリの実際のマップです。"
-      }
-    }
-  },
   "build": {
-    "eyebrow": "試してみる",
     "title": "モルと地図をつくってみよう",
     "sub": "サンプルのリポジトリひとつで1分ほど。Claude Codeがリポジトリを読んで最初の地図を書き、Atlasが見つけた所をあなたが直して、コミットが何を変えたかを見ます。",
     "repo": "サンプルリポジトリ",
@@ -253,7 +244,6 @@
     "play": "動きを再開"
   },
   "faq": {
-    "eyebrow": "質問",
     "title": "インストールの前に",
     "items": {
       "privacy": {
@@ -303,5 +293,59 @@
     "legendPower": "マグネット{magnet}秒・スロー{slow}秒",
     "reduced": "端末で動きを減らす設定がオンなので、揺れや点滅なしで落ち着いて遊べます。",
     "paused": "このページの動きを止めているので、ゲームはお休みです。動きを戻すと遊べます。"
+  },
+  "tabs": {
+    "overview": "概要",
+    "download": "ダウンロード",
+    "label": "サイトのページ"
+  },
+  "heroAllFiles": "すべてのファイルとチェックサム",
+  "heroLinuxCta": "Linux x64版を入手",
+  "files": {
+    "title": "Ontology Atlasをダウンロード",
+    "release": "{tag} · {date}公開",
+    "releaseChanges": "{tag}の変更点：{title}",
+    "lead": "無料のオープンソースで、アカウントは不要です。お使いのコンピューターに合うファイルを選んでください。開く前に、下で各ファイルを確認できます。",
+    "overviewLink": "Atlasでできること",
+    "thisComputer": "このコンピューター",
+    "statusRelease": "正式版",
+    "statusBeta": "ベータ",
+    "macRequires": "Apple Silicon(M1以降) · {min}以降",
+    "windowsRequires": "x64 · {min}以降",
+    "linuxRequires": "glibc 2.35以降のLinux x64: Ubuntu 22.04、Debian 12、Fedora",
+    "filesCtaDmg": ".dmgをダウンロード",
+    "filesCtaExe": ".exeをダウンロード",
+    "linuxDebCta": ".debをダウンロード",
+    "linuxDebHint": "Ubuntu、Debian向け",
+    "linuxRpmCta": ".rpmをダウンロード",
+    "linuxRpmHint": "Fedora向け",
+    "linuxAppImageCta": "AppImageをダウンロード",
+    "linuxAppImageHint": "その他のディストリビューション",
+    "linuxAppImageNote": "AppImageにはlibfuse2(Ubuntu 24.04ではlibfuse2t64)が必要で、メニュー項目は追加されず、Atlasのリリースごとに更新される独自のWebKitGTKを同梱しています。",
+    "windowsUnsignedNote": "このベータ版はまだ署名されていないため、SmartScreenの警告が出ることがあります。「詳細情報」を押してから「実行」を選んでください。",
+    "notInRelease": "{tag}には{platform}用のファイルがありません。公開されるまでは、<sample>サンプルマップを見る</sample>か、<guide>ソースコードからMCPサーバーを実行してください</guide>。",
+    "handheld": "アプリはこの端末ではなくコンピューターにインストールします。ここでは<sample>サンプルマップを見られます</sample>。下のファイルはコンピューター用です。",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーできませんでした。コマンドを選択して手動でコピーしてください。",
+    "check": {
+      "title": "ダウンロードしたファイルを確認する",
+      "lead": "どちらの確認も任意です。チェックサムは、ファイルが変更されずに届いたことを示します。ビルド記録は、GitHubがこのリポジトリのリリースワークフローでファイルを作ったことを示します。",
+      "columns": {
+        "file": "ファイル",
+        "size": "サイズ",
+        "record": "ビルド記録"
+      },
+      "recordYes": "あり",
+      "recordNone": "なし",
+      "recordUnknown": "不明",
+      "checksumStep": "1. {shell}で実行し、結果を上にあるファイルのSHA-256と比べてください。",
+      "shell": {
+        "mac": "ターミナル",
+        "linux": "ターミナル"
+      },
+      "recordStep": "2. GitHub CLIがインストールされていれば、これを実行してください。ファイルを作ったワークフローの実行とコミットを表示し、ビルド後に変更されたファイルなら失敗します。",
+      "recordMissing": "{tag}はファイルごとのビルド記録が始まる前に公開されたため、確認できるのはチェックサムだけです。"
+    }
   }
 }

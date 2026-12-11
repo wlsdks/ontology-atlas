@@ -280,3 +280,43 @@ describe('UpdateToast through the updater session', () => {
     expect(window.localStorage.getItem(DISMISSED_VERSION_KEY)).toBe('2.1.0');
   });
 });
+
+describe('UpdateToast for a Linux package build', () => {
+  const command = "sudo apt install '/home/a/Downloads/ontology-atlas_2.11.0_amd64.deb'";
+
+  it('offers to download the package and says how it installs', () => {
+    renderPhase({ kind: 'available', version: '2.11.0', notes: 'Notes.', packageFormat: 'deb' });
+    expect(screen.getByTestId('app-update-action')).toHaveTextContent('.deb 내려받기');
+    expect(screen.getByTestId('app-update-detail')).toHaveTextContent('관리자 비밀번호');
+  });
+
+  it('shows the saved package command and copies it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    renderPhase({ kind: 'packageReady', version: '2.11.0', format: 'deb', path: '/home/a/Downloads/x.deb', command });
+    expect(screen.getByTestId('app-update-command')).toHaveTextContent(command);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('app-update-action'));
+    });
+    expect(writeText).toHaveBeenCalledWith(command);
+    expect(screen.getByTestId('app-update-action')).toHaveTextContent('복사했어요');
+  });
+
+  it.each<[string, UpdatePhase, string]>([
+    [
+      'a package that failed its check',
+      { kind: 'failed', operation: 'install', message: 'x', recovery: { kind: 'package', format: 'rpm', version: '2.11.0' } },
+      '.rpm',
+    ],
+    [
+      'an AppImage it could not replace',
+      { kind: 'failed', operation: 'install', message: 'x', recovery: { kind: 'appImage', path: '/opt/Atlas.AppImage', version: '2.11.0' } },
+      '/opt/Atlas.AppImage',
+    ],
+  ])('names what to do next for %s', (_, phase, named) => {
+    renderPhase(phase);
+    expect(screen.getByTestId('app-update-detail')).toHaveTextContent(named);
+    expect(screen.getByTestId('app-update-detail')).toHaveTextContent('2.11.0');
+    expect(screen.getByTestId('app-update-action')).toHaveTextContent('다시 시도');
+  });
+});

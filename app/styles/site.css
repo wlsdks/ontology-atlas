@@ -1,0 +1,49 @@
+/*
+ * The website's tab press is a page load (`shared/ui/routing/link.tsx`), so the move between its pages is
+ * a cross-document view transition. The opt-in stays outside a cascade layer, where Chromium ignores it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+@layer base {
+  /*
+   * A browser without view transitions, or reduced motion, shows the new page at once. The installed
+   * app keeps its own pane crossfade (`base-motion.css`).
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    /* Only the page body and the underline are captured; the bar stays live and does not fade. */
+    html:not([data-shell='desktop']):has([data-site-tab-indicator]) {
+      view-transition-name: none;
+    }
+
+    html:not([data-shell='desktop']):has([data-site-tab-indicator]) #main {
+      view-transition-name: site-page;
+    }
+
+    html:not([data-shell='desktop']) [data-site-tab-indicator] {
+      view-transition-name: site-tab-indicator;
+    }
+
+    /* One page at a time within `--motion-base`: the leaving one fades out, then the arriving one in. */
+    ::view-transition-old(site-page) {
+      animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) both;
+    }
+
+    ::view-transition-new(site-page) {
+      animation: panelCrossfadeIn calc(var(--motion-base) / 2) var(--motion-ease) calc(var(--motion-base) / 2) both;
+    }
+
+    ::view-transition-group(site-page) {
+      animation: none;
+    }
+
+    /* The underline travels from the old tab to the new one. */
+    ::view-transition-group(site-tab-indicator) {
+      animation-duration: var(--motion-base);
+      animation-timing-function: var(--motion-ease);
+    }
+  }
+}

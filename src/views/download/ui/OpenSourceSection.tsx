@@ -220,7 +220,7 @@ export function OpenSourceSection() {
       <div className={cn(PAGE_COLUMN, '@container min-w-0')}>
         <div className="grid min-w-0 gap-x-16 gap-y-12 @min-[52rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div className="flex min-w-0 flex-col">
-            <SectionIntro eyebrow={t('eyebrow')} title={t('title')} sub={t('sub')} />
+            <SectionIntro title={t('title')} sub={t('sub')} />
 
             <dl className="mt-10 grid min-w-0 grid-cols-3 gap-x-6">
               {stats.map((stat) => (

@@ -40,6 +40,7 @@ mod system_calls;
 mod terminal_profiles;
 #[cfg(test)]
 mod test_folder;
+mod update_install;
 mod update_offer;
 mod vault;
 mod vault_agent_tools;
@@ -102,6 +103,23 @@ const WINDOW_STATE_FLAGS: tauri_plugin_window_state::StateFlags =
 pub(crate) const APP_LOCALES: [&str; 4] = ["en", "ko", "ja", "zh"];
 const DEFAULT_APP_LOCALE: &str = "en";
 
+/// Present only while NVIDIA's proprietary driver is loaded.
+#[cfg(target_os = "linux")]
+const NVIDIA_DRIVER_PROBE: &str = "/proc/driver/nvidia/version";
+/// WebKitGTK's DMABUF renderer paints a blank window on that driver; the fallback path loses some
+/// CSS effects, which the map's canvas fallbacks already cover.
+#[cfg(target_os = "linux")]
+const WEBKIT_DMABUF_ENV: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+
+/// A value the person set, even `0`, always wins over the guard.
+#[cfg(any(target_os = "linux", test))]
+fn dmabuf_renderer_needs_disabling(
+    nvidia_probe: &std::path::Path,
+    current: Option<&std::ffi::OsStr>,
+) -> bool {
+    current.is_none() && nvidia_probe.exists()
+}
+
 pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
     llm::embed::builtin::worker::requested(args)
 }
@@ -120,6 +138,14 @@ pub fn run() {
             "PATH",
             acp::detection::search_path::sanitized_process_path(&path),
         );
+    }
+    // Before any thread starts: WebKitGTK reads the variable once, and `set_var` races readers.
+    #[cfg(target_os = "linux")]
+    if dmabuf_renderer_needs_disabling(
+        std::path::Path::new(NVIDIA_DRIVER_PROBE),
+        std::env::var_os(WEBKIT_DMABUF_ENV).as_deref(),
+    ) {
+        std::env::set_var(WEBKIT_DMABUF_ENV, "1");
     }
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
@@ -230,6 +256,11 @@ pub fn run() {
                 harness_improve::runtime::commands::install(app.handle(), store);
             }
 
+            update_install::grant_in_place_install(
+                app.handle(),
+                tauri::utils::platform::bundle_type(),
+            )?;
+
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Regular);
 
@@ -306,6 +337,8 @@ pub fn run() {
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
             update_offer::update_required_system_version,
+            update_install::update_install_target,
+            update_install::update_download_package,
             acp::runtime::acp_node_plan,
             acp::runtime::acp_install_node,
             acp::runtime::acp_install_plan,
@@ -685,6 +718,36 @@ mod shutdown_tests {
             code.contains(&[".run(|app_handle,event|{letunfinished=", &call].concat()),
             "the event loop no longer hands each event to the shutdown step"
         );
+    }
+}
+
+#[cfg(test)]
+mod graphics_tests {
+    use super::dmabuf_renderer_needs_disabling;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn the_nvidia_driver_disables_the_dmabuf_renderer_only_when_unset() {
+        let dir = std::env::temp_dir().join(format!("atlas-nvidia-probe-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let probe = dir.join("version");
+        assert!(
+            !dmabuf_renderer_needs_disabling(&probe, None),
+            "no driver, no change"
+        );
+        std::fs::write(
+            &probe,
+            "NVRM version: NVIDIA UNIX x86_64 Kernel Module  550.54\n",
+        )
+        .unwrap();
+        assert!(dmabuf_renderer_needs_disabling(&probe, None));
+        for chosen in ["0", "1", ""] {
+            assert!(
+                !dmabuf_renderer_needs_disabling(&probe, Some(OsStr::new(chosen))),
+                "the person's value {chosen:?} was overridden"
+            );
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
 

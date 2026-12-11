@@ -31,7 +31,7 @@
     "noteEdited": "Atlas가 쓴 뒤에 {note} 파일을 고치셔서, Atlas는 그 파일을 그대로 두고 목차 줄만 지웠어요."
   },
   "managed": {
-    "body": "이 Mac의 Claude Code는 조직이 관리해서 Atlas는 여기서 파일을 바꾸지 않아요. 대신 변경을 하나씩 복사해 주세요."
+    "body": "이 컴퓨터의 Claude Code는 조직이 관리해서 Atlas는 여기서 파일을 바꾸지 않아요. 대신 변경을 하나씩 복사해 주세요."
   },
   "agent": {
     "switch": "내 에이전트로 반복된 정정도 찾기",

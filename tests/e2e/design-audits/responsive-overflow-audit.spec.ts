@@ -20,6 +20,7 @@ const ROUTES = [
   /* English tab labels are longer than Korean ones, so one English route with a tab strip is swept too. */
   "/en/library/",
   "/ko/projects/",
+  "/ko/overview/",
   "/ko/download/",
 ] as const;
 

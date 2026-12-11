@@ -122,6 +122,10 @@ tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-
 reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tauri-plugin-updater = { version = "2.10.1", default-features = false, features = ["rustls-tls"] }
+# A deb or rpm update is saved for the person to install (`update_install.rs`), verified first with the
+# updater's own verifier and decoding: the copies tauri-plugin-updater links. No new crate.
+minisign-verify = "0.2.5"
+base64 = "0.22"
 # The updater already depends on semver 1 and hands the comparator its `Version`; naming the crate
 # lets `update_offer.rs` read precedence and build metadata. No new crate enters the graph.
 semver = "1"
@@ -231,6 +235,16 @@ keyring = { version = "3", features = ["windows-native"] }
 # does not expose, to hold the same before-send guarantee on Windows as `openat` does on Unix.
 # Work status reads one locked pid's creation time with `OpenProcess` and `GetProcessTimes`.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Threading"] }
+
+# The Secret Service over D-Bus (GNOME Keyring, KDE Wallet), the one store every desktop offers.
+# It has no per-app access: any program running as the person reads the key, and the key-box copy
+# says so (`docs/specs/2026-12-11-linux-release.md`, Decisions). It brings zbus 4 beside the
+# notification plugin's zbus 5, with its own crates. keyring blocks on zbus for every call, and
+# its `tokio` runtime panics on the Tauri worker that runs a key read, so zbus runs on `async-io`.
+# `crypto-rust` encrypts the session without linking OpenSSL. Changing the backend later loses every
+# stored key.
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["async-secret-service", "async-io", "crypto-rust"] }
 
 # "Show in Explorer" and its Linux equivalent: the official opener plugin's Rust function
 # `reveal_item_in_dir`, called only from commands that have already resolved the path inside

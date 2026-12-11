@@ -14,8 +14,8 @@ const NAMESPACE_IMPORT = /from\s+['"][^'"]*messages\/([a-z]{2})\/([A-Za-z]+)\.js
 /** An import of a namespace file with the clause before `from`, to judge what is taken from it. */
 const NAMESPACE_IMPORT_CLAUSE = /import\s+([^;]*?)\s+from\s+['"][^'"]*messages\/[a-z]{2}\/([A-Za-z]+)\.json['"]/gu;
 
-/** A large namespace a standalone screen may read one named string from, and nothing else of it. */
-const ONE_NAMED_STRING: Record<string, string> = { download: "downloadSectionLabel" };
+/** The small keys a standalone screen may read from a large namespace: the 404's download label and site tabs. */
+const NAMED_KEYS: Record<string, readonly string[]> = { download: ["downloadSectionLabel", "tabs"] };
 
 /** What each standalone screen may import, so a large namespace cannot ride along unseen. */
 const STANDALONE_NAMESPACES: Record<string, readonly string[]> = {
@@ -57,16 +57,17 @@ describe("message files stay out of the browser's first pages", () => {
     }
   });
 
-  it("a large namespace is read by its one named string, never whole", () => {
+  it("a large namespace is read by its named small keys, never whole", () => {
     const wholeReads: string[] = [];
     let named = 0;
     for (const rel of Object.keys(STANDALONE_NAMESPACES)) {
       const file = FILES.find((f) => f.rel === rel)!;
       for (const [, clause, namespace] of file.text.matchAll(NAMESPACE_IMPORT_CLAUSE)) {
-        const only = ONE_NAMED_STRING[namespace!];
-        if (only === undefined) continue;
+        const keys = NAMED_KEYS[namespace!];
+        if (keys === undefined) continue;
         named += 1;
-        if (!new RegExp(`^\\{\\s*${only}(?:\\s+as\\s+\\w+)?\\s*\\}$`, "u").test(clause!.trim())) wholeReads.push(`${rel}: ${clause}`);
+        const specifiers = /^\{([^}]*)\}$/u.exec(clause!.trim())?.[1]?.split(",").map((part) => part.trim().split(/\s+as\s+/u)[0]);
+        if (!specifiers || specifiers.some((key) => !keys.includes(key!))) wholeReads.push(`${rel}: ${clause}`);
       }
     }
     expect(named, "no named import found; the check would idle").toBeGreaterThan(0);

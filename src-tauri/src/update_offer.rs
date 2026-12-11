@@ -112,7 +112,7 @@ fn running_system_version() -> Option<SystemVersion> {
     ]))
 }
 
-/// The feed serves macOS builds only, so elsewhere no entry can set a floor this check reads.
+/// Only macOS entries carry a floor, so elsewhere no entry sets one this check reads.
 #[cfg(not(target_os = "macos"))]
 fn running_system_version() -> Option<SystemVersion> {
     None
@@ -319,5 +319,37 @@ mod tests {
             parsed.download_url("darwin-aarch64").unwrap().as_str(),
             ARCHIVE_URL
         );
+    }
+
+    #[test]
+    fn the_pinned_updater_finds_each_linux_installer_by_its_own_key() {
+        let download = "https://github.com/wlsdks/ontology-atlas/releases/download/v2.6.0";
+        let entry =
+            |file: &str| json!({ "url": format!("{download}/{file}"), "signature": SIGNATURE });
+        let release = json!({
+            "version": "2.6.0+0123456789ab",
+            "platforms": {
+                "darwin-aarch64": entry("a.app.tar.gz"),
+                "linux-x86_64-appimage": entry("ontology-atlas_2.6.0_amd64.AppImage"),
+                "linux-x86_64-deb": entry("ontology-atlas_2.6.0_amd64.deb"),
+                "linux-x86_64-rpm": entry("ontology-atlas-2.6.0-1.x86_64.rpm"),
+            },
+        });
+        let parsed: tauri_plugin_updater::RemoteRelease = serde_json::from_value(release).unwrap();
+        for (key, file) in [
+            (
+                "linux-x86_64-appimage",
+                "ontology-atlas_2.6.0_amd64.AppImage",
+            ),
+            ("linux-x86_64-deb", "ontology-atlas_2.6.0_amd64.deb"),
+            ("linux-x86_64-rpm", "ontology-atlas-2.6.0-1.x86_64.rpm"),
+        ] {
+            assert_eq!(
+                parsed.download_url(key).unwrap().as_str(),
+                format!("{download}/{file}")
+            );
+        }
+        // No bare key: an installer the feed does not name finds nothing rather than another's file.
+        assert!(parsed.download_url("linux-x86_64").is_err());
     }
 }

@@ -26,7 +26,42 @@ pub(crate) fn validate_provider(provider: &str) -> Result<&'static str, String> 
 
 fn entry(provider: &str) -> Result<Entry, String> {
     let account = validate_provider(provider)?;
-    Entry::new(SERVICE, account).map_err(|err| coded("keychain-unavailable", err))
+    Entry::new(SERVICE, account).map_err(|err| keyring_failure("keychain-unavailable", &err))
+}
+
+/// On Linux the store is the Secret Service, which a session may lack or hold locked; the
+/// screen then names the desktop's keyring instead of the macOS Keychain words.
+const STORE_IS_SECRET_SERVICE: bool = cfg!(target_os = "linux");
+
+/// A failed delete names where to remove the item by hand: Keychain Access, or a keyring manager.
+pub(crate) const CLEAR_FAILED: &str = if STORE_IS_SECRET_SERVICE {
+    "keyring-clear-failed"
+} else {
+    "keychain-clear-failed"
+};
+
+/// The coded error for a failed keyring call. Only the two failures that mean no store
+/// answered become `keyring-unavailable`; every other one keeps the caller's code.
+pub(crate) fn keyring_failure(code: &'static str, err: &keyring::Error) -> String {
+    coded(
+        keyring_failure_code(code, err, STORE_IS_SECRET_SERVICE),
+        err,
+    )
+}
+
+fn keyring_failure_code(
+    code: &'static str,
+    err: &keyring::Error,
+    secret_service: bool,
+) -> &'static str {
+    match err {
+        keyring::Error::NoStorageAccess(_) | keyring::Error::PlatformFailure(_)
+            if secret_service =>
+        {
+            "keyring-unavailable"
+        }
+        _ => code,
+    }
 }
 
 fn tail4(secret: &str) -> String {
@@ -57,7 +92,7 @@ fn secret_set_blocking(provider: String, secret: String) -> Result<SecretStatus,
     let known = validate_provider(&provider)?;
     entry(&provider)?
         .set_password(trimmed)
-        .map_err(|err| coded("keychain-write-failed", err))?;
+        .map_err(|err| keyring_failure("keychain-write-failed", &err))?;
     Ok(SecretStatus {
         provider: known.to_string(),
         stored: true,
@@ -124,7 +159,7 @@ fn secret_clear_blocking(provider: String) -> Result<SecretStatus, String> {
     if is_cleared(deleted, readback) {
         Ok(cleared)
     } else {
-        Err(coded("keychain-clear-failed", ""))
+        Err(coded(CLEAR_FAILED, ""))
     }
 }
 
@@ -154,6 +189,67 @@ pub(crate) fn is_cleared(deleted: Step, readback: Step) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn store_error(message: &str) -> Box<dyn std::error::Error + Send + Sync> {
+        message.to_string().into()
+    }
+
+    #[test]
+    fn an_absent_or_locked_secret_service_reads_as_keyring_unavailable() {
+        for err in [
+            keyring::Error::NoStorageAccess(store_error("no secret service")),
+            keyring::Error::PlatformFailure(store_error("dbus refused")),
+        ] {
+            assert_eq!(
+                keyring_failure_code("keychain-write-failed", &err, true),
+                "keyring-unavailable"
+            );
+        }
+    }
+
+    #[test]
+    fn other_keyring_failures_keep_the_callers_code() {
+        let too_long = keyring::Error::TooLong("password".into(), 4096);
+        assert_eq!(
+            keyring_failure_code("keychain-write-failed", &too_long, true),
+            "keychain-write-failed"
+        );
+        let locked = keyring::Error::NoStorageAccess(store_error("locked keychain"));
+        assert_eq!(
+            keyring_failure_code("keychain-unavailable", &locked, false),
+            "keychain-unavailable",
+            "the macOS and Windows stores keep their own copy"
+        );
+    }
+
+    #[test]
+    fn the_unavailable_code_carries_the_store_detail() {
+        let err = keyring::Error::NoStorageAccess(store_error("org.freedesktop.secrets missing"));
+        let expected = if STORE_IS_SECRET_SERVICE {
+            "keyring-unavailable: "
+        } else {
+            "keychain-write-failed: "
+        };
+        assert!(keyring_failure("keychain-write-failed", &err).starts_with(expected));
+    }
+
+    /// Tauri runs a sync `async` command's body on a runtime worker; a keyring that starts its own
+    /// runtime there panics, and Agents › Models never finishes loading. No Secret Service has to
+    /// answer: an error is fine, a panic is not.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reading_the_keyring_on_a_runtime_worker_never_panics() {
+        let read = tauri::async_runtime::spawn(async {
+            let status = secret_status("anthropic".into()).map(|status| status.stored);
+            let secret = read_secret("anthropic").map(|secret| secret.len());
+            (status, secret)
+        });
+        let joined = tauri::async_runtime::block_on(read);
+        assert!(
+            joined.is_ok(),
+            "a keyring read panicked on a runtime worker"
+        );
+    }
 
     #[test]
     fn clearing_is_only_claimed_when_it_is_certain() {

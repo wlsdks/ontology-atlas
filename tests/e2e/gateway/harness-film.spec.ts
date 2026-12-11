@@ -79,7 +79,7 @@ for (const viewport of [
     const start = Date.now();
     await page.clock.install({ time: start });
     await page.clock.pauseAt(start);
-    await page.goto("/en/download/?guides=off", { waitUntil: "load" });
+    await page.goto("/en/overview/?guides=off", { waitUntil: "load" });
     const film = page.getByTestId("gateway-harness");
     // The page can finish hydrating after `load`, and its first frame then waits on the paused clock,
     // so the clock steps until the film plays rather than once.

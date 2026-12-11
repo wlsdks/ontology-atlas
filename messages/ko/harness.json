@@ -42,7 +42,7 @@
   "connectFailed": "연결하지 못했어요. 다시 누르거나 다른 폴더를 골라 주세요.",
   "connectPickerTitle": "하네스를 읽을 코드 폴더 고르기",
   "failed": "읽지 못했어요",
-  "grantBody": "이 Mac에서 {name} 폴더를 한 번 고르면 지침, 규칙, 훅, 검사를 찾아 세 단계로 나눠 보여 줘요.",
+  "grantBody": "이 컴퓨터에서 {name} 폴더를 한 번 고르면 지침, 규칙, 훅, 검사를 찾아 세 단계로 나눠 보여 줘요.",
   "grantAction": "{name} 고르기",
   "grantOtherFolder": "고른 폴더는 {picked}예요. 이 온톨로지 폴더는 {path}를 읽어요.",
   "grantFailed": "폴더를 고르지 못했어요. 다시 눌러 주세요.",

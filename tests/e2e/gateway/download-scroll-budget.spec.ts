@@ -96,7 +96,7 @@ async function wheelTo(page: Page, stop: (top: number) => boolean): Promise<void
 async function openPage(page: Page, viewport: { width: number; height: number }): Promise<void> {
   await page.setViewportSize(viewport);
   await seedFirstRunSeen(page);
-  await page.goto("/en/download/?guides=off", { waitUntil: "load" });
+  await page.goto("/en/overview/?guides=off", { waitUntil: "load" });
   await expect(page.getByTestId("gateway-hero")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   // measurement window: part of the leg
@@ -127,14 +127,13 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
       const target = document.querySelector(`[data-testid="${id}"]`)!;
       return target.getBoundingClientRect().top + host.scrollTop - 80;
     }, testId);
-  // The clip sits in the hero, so the leg parks on it while it plays before it reaches the cards.
+  // The recorded take follows the first screen, so the leg parks on it while it plays.
   const demoTop = await topOf("gateway-demo-section");
   await wheelTo(page, (top) => top >= demoTop);
   // measurement window: part of the leg
   await page.waitForTimeout(4000);
   // Each block's drawing plays while the leg rests on it.
   const stops = [
-    { id: "gateway-film", attribute: "data-gateway-film", value: /playing/ },
     { id: "gateway-harness", attribute: "data-gateway-harness", value: /playing/ },
     { id: "gateway-start-steps", attribute: "data-gateway-entrance", value: /entering|still/ },
   ];
@@ -151,35 +150,6 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
   return disarm(page);
 }
 
-/**
- * The section pull across each playing film: rest one wheel notch inside the pull's reach above
- * the film, then measure the glide that carries the page onto the film's start while it plays.
- */
-async function pulled(page: Page, viewport: { width: number; height: number }): Promise<Leg> {
-  await openPage(page, viewport);
-  await arm(page);
-  for (const id of ["gateway-film", "gateway-harness"]) {
-    const start = await page.evaluate((testId) => {
-      const pane = document.querySelector<HTMLElement>("[data-app-shell-pane]")!;
-      const film = document.querySelector(`[data-testid="${testId}"]`)!;
-      const top = Math.round(film.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop);
-      pane.scrollTo({ top: top - Math.floor(pane.clientHeight * 0.3) - 100, behavior: "instant" });
-      return top;
-    }, id);
-    // measurement window: part of the leg
-    await page.waitForTimeout(1000);
-    await page.mouse.wheel(0, 100);
-    await page.waitForFunction(
-      (top) => Math.abs(document.querySelector<HTMLElement>("[data-app-shell-pane]")!.scrollTop - top) <= 1,
-      start,
-    );
-    await expect(page.getByTestId(id)).toHaveAttribute(id === "gateway-film" ? "data-gateway-film" : "data-gateway-harness", /playing/);
-    // measurement window: part of the leg
-    await page.waitForTimeout(1000);
-  }
-  return disarm(page);
-}
-
 function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)]!;
@@ -190,7 +160,6 @@ for (const viewport of VIEWPORTS) {
   for (const [name, leg] of [
     ["brisk", brisk],
     ["parked", parked],
-    ["pulled", pulled],
   ] as const) {
     test(`${viewport.width}×${viewport.height} ${name}: ≤ 2% dropped, nothing over 50 ms`, async ({ browser }) => {
       const runs: Leg[] = [];

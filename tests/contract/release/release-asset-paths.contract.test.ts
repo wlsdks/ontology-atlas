@@ -8,6 +8,7 @@ import {
   stageReleaseAssets,
 } from "../../../scripts/download/stage-macos-release-assets.mjs";
 import { stageWindowsReleaseAssets } from "../../../scripts/download/stage-windows-release-assets.mjs";
+import { stageLinuxReleaseAssets } from "../../../scripts/release/stage-linux-release-assets.mjs";
 import {
   buildManifest,
   findUpdaterArtifacts,
@@ -34,7 +35,8 @@ const WORKFLOW_PATH = ".github/workflows/release-macos.yml";
 const workflow = readFileSync(WORKFLOW_PATH, "utf-8");
 
 const buildJob = section(workflow, "  sign-macos:", "  stage-macos:");
-const stageJob = section(workflow, "  stage-macos:", "  publish-macos:");
+const stageJob = section(workflow, "  stage-macos:", "  attest-release:");
+const attestJob = section(workflow, "  attest-release:", "  publish-macos:");
 const publishJob = section(workflow, "  publish-macos:", null);
 
 function section(source: string, from: string, to: string | null): string {
@@ -211,11 +213,34 @@ describe("release asset path contract", () => {
     writeFileSync(join(mcpDir, bundleName), "mcpb");
     writeFileSync(join(mcpDir, `${bundleName}.sha256`), `${"b".repeat(64)}  ${bundleName}\n`);
 
+    // Linux: the real staging script over the names Tauri writes, then the checksum and updater
+    // signature `sign-linux` writes beside each package, in the folder staging downloads them to.
+    const linuxBundle = join(cwd, "linux-bundle");
+    for (const [folder, name] of [
+      ["deb", `Ontology Atlas_${VERSION}_amd64.deb`],
+      ["rpm", `Ontology Atlas-${VERSION}-1.x86_64.rpm`],
+      ["appimage", `Ontology Atlas_${VERSION}_amd64.AppImage`],
+    ]) {
+      mkdirSync(join(linuxBundle, folder), { recursive: true });
+      writeFileSync(join(linuxBundle, folder, name), folder);
+    }
+    const linuxPath = yamlValues(step(stageJob, "Download the Linux packages"), "path")[0];
+    const linux = stageLinuxReleaseAssets({ bundleDir: linuxBundle, outDir: join(cwd, linuxPath), version: VERSION });
+    expect(linux.files).toHaveLength(3);
+    for (const file of linux.files) {
+      writeFileSync(join(cwd, linuxPath, `${file}.sha256`), `${"c".repeat(64)}  ${file}\n`);
+      writeFileSync(join(cwd, linuxPath, `${file}.sig`), "signature\n");
+    }
+
     const expected = new Set<string>(["release-assets/latest.json"]);
     for (const files of staged.values()) {
       for (const file of files) expected.add(file);
     }
     for (const file of windows.files) expected.add(`release-assets/windows/${file}`);
+    // Each Linux package ships with its checksum and its updater signature.
+    for (const file of linux.files) {
+      for (const suffix of ["", ".sha256", ".sig"]) expected.add(`${linuxPath}/${file}${suffix}`);
+    }
     expected.add(`release-assets/mcp/${bundleName}`);
     expected.add(`release-assets/mcp/${bundleName}.sha256`);
 
@@ -243,6 +268,22 @@ describe("release asset path contract", () => {
       (file) => !/(\.sha256|\.sig|\.dSYM\.zip)$/.test(file) && !file.endsWith("/latest.json"),
     );
     expect(attested.sort(), "Every installer and bundle must be attested exactly once").toEqual(runnable.sort());
+
+    // `attest-release` downloads that hand-off, rooted where upload-artifact put it (the paths'
+    // common folder, `release-assets`), and attests what its own globs match there.
+    const subjectsHome = mkdtempSync(join(scratch, "subjects-"));
+    const subjectsRoot = yamlValues(step(attestJob, "Download the staged installers and bundle"), "path")[0];
+    for (const file of attested) {
+      const target = join(subjectsHome, subjectsRoot, relative("release-assets", file));
+      mkdirSync(join(target, ".."), { recursive: true });
+      writeFileSync(target, file);
+    }
+    const subjectPaths = yamlValues(step(attestJob, "Attest build provenance"), "subject-path");
+    const signed = subjectPaths.flatMap((glob) => globSync(glob, { cwd: subjectsHome }).map((hit) => hit.split("\\").join("/")));
+    expect(
+      signed.map((hit) => join("release-assets", relative(subjectsRoot, hit)).split("\\").join("/")).sort(),
+      "attest-release must attest every handed-off file exactly once",
+    ).toEqual(runnable.sort());
   });
 
   it("the sole macOS artifact downloads into its explicit architecture folder", () => {

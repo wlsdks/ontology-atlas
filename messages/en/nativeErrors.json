@@ -3,6 +3,8 @@
   "keychain-unavailable": "Could not open this computer's keychain. Unlock it and try again.",
   "keychain-write-failed": "Could not save the key into the keychain. Unlock the keychain and save again.",
   "keychain-clear-failed": "Could not delete the key, so it may still be there. Unlock the keychain and try again, or delete the \"Ontology Atlas\" item yourself in Keychain Access.",
+  "keyring-unavailable": "Could not reach a keyring on this computer, so the key was not saved. Start or unlock your desktop's keyring (GNOME Keyring or KDE Wallet) and save again; the key you typed stays in the box.",
+  "keyring-clear-failed": "Could not delete the key, so it may still be there. Unlock your desktop's keyring and try again, or delete the \"Ontology Atlas\" item yourself in its keyring manager, such as Passwords and Keys or KDE Wallet Manager.",
   "secret-empty": "The key box is empty. Paste the key, or press Clear if you meant to remove it.",
   "secret-missing": "No key is saved for this provider yet. Add one in Agents, then Models, first.",
   "secret-has-newline": "The saved key has a line break in it. Save it again without the line break.",

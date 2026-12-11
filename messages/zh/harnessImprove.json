@@ -31,7 +31,7 @@
     "noteEdited": "Atlas 写入后你编辑了 {note}，因此 Atlas 保留了它，只删除了其目录行。"
   },
   "managed": {
-    "body": "这台 Mac 上的 Claude Code 由你的组织管理，所以 Atlas 不在这里更改文件。请改为逐个复制更改。"
+    "body": "这台电脑上的 Claude Code 由你的组织管理，所以 Atlas 不在这里更改文件。请改为逐个复制更改。"
   },
   "agent": {
     "switch": "同时用我的智能体查找重复的纠正",

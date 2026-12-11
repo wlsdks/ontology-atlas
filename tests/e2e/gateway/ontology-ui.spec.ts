@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * Smoke for `/download/`. The app's own addresses are the app-only page in a browser
+ * Smoke for `/overview/`, the landing. The app's own addresses are the app-only page in a browser
  * (`gateway/app-address-in-a-browser.spec.ts`); first-paint and scroll checks live in web-surface-smoke
  * and overflow-sweep specs.
  */
 test.describe("ontology view UI", () => {
-  test("desktop: /download states installability before it explains the product", async ({ page }) => {
+  test("desktop: /overview states installability before it explains the product", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/en/download/");
+    await page.goto("/en/overview/");
 
     // The headline comes from the catalog; assert one headline, not its exact sentence.
     const headings = page.getByRole("heading", { level: 1 });

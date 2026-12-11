@@ -667,7 +667,7 @@ jobs:
       - name: Verify release tag version
         run: pnpm desktop:release-tag -- --tag="$env:RELEASE_TAG"
 
-      # No updater key: the Windows beta ships no in-app update (latest.json lists macOS only),
+      # No updater key: the Windows beta ships no in-app update (latest.json lists macOS and Linux only),
       # so the build makes no updater signature for anything to publish.
       # The admitted commit is the type-checked head of main (the build script's type check).
       - name: Build Windows NSIS installer
@@ -756,6 +756,375 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Linux follows the macOS split (records (63), (64), (65), `docs/DECISIONS.md`): this job runs the
+  # third-party build code and holds no secret and no updater key; `smoke-linux` installs and runs what
+  # it built; `sign-linux` alone receives the updater key and signs those bytes. A program links to the
+  # glibc of the system it is built on, so `ubuntu:22.04` (glibc 2.35) is the oldest the release names.
+  build-linux:
+    name: Build unsigned Linux x64 packages
+    needs: [admit-release, build-mcp-programs]
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+    # budget: 1800s (not timed on a runner yet: a cold Rust release build of the app, as on macOS, plus
+    # the three bundles; no build cache, like every build in this workflow)
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    outputs:
+      sha256sums: ${{ steps.stage.outputs.sha256sums }}
+      mcp_program_sha256: ${{ steps.sidecar.outputs.sha256 }}
+    env:
+      RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
+      DEBIAN_FRONTEND: noninteractive
+      APPIMAGE_TOOLS: /opt/appimage-tools
+    steps:
+      # Git for the full history the docs build reads; xdg-utils because the AppImage step runs
+      # `xdg-mime`; rpm2cpio and cpio to unpack the .rpm for the glibc check.
+      - name: Install the build system packages
+        run: |
+          apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+          apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y \
+            ca-certificates curl git build-essential pkg-config file binutils xdg-utils rpm2cpio cpio \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ needs.admit-release.outputs.release_sha }}
+
+      # The container runs as root in a workspace the runner owns, so Git refuses it as dubious
+      # ownership and the docs-vault build would date every document by file time instead.
+      - name: Let Git read the checkout as the container's root
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git log -1 --format=%H
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify release source commit
+        run: pnpm desktop:release-source -- --mode=pin --tag="${RELEASE_TAG}" --sha="${RELEASE_SHA}"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
+
+      - name: Verify release tag version
+        run: pnpm desktop:release-tag -- --tag="${RELEASE_TAG}"
+
+      - name: Download the static x86_64 MCP program
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ontology-atlas-mcp-program-linux-x64
+          path: .tmp/mcp-program
+
+      # The packages carry the static musl program the `.mcpb` carries, byte for byte, so it starts on
+      # any Linux the app does; Tauri looks for the sidecar under the build's own target triple.
+      - name: Embed the static MCP program as the sidecar
+        id: sidecar
+        run: |
+          install -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          echo "sha256=$(sha256sum src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      # Tauri's bundler (2.9.4 inside @tauri-apps/cli 2.11.4) downloads these at bundle time from moving
+      # addresses, a `master` branch and a `continuous` release among them, and skips each file already
+      # in its tool cache, `$XDG_CACHE_HOME/tauri` (crates/tauri-bundler/src/bundle/linux/appimage/linuxdeploy.rs:222-262).
+      # Seeding that cache with files pinned here keeps the AppImage to bytes this workflow chose, and a
+      # changed file fails this step. The appimage plugin would fetch its runtime, so that is pinned too.
+      - name: Seed the AppImage tools pinned by SHA-256
+        run: |
+          set -euo pipefail
+          tools="${APPIMAGE_TOOLS}/tauri"
+          mkdir -p "$tools"
+          fetch() {
+            curl -fsSL --retry 3 --max-time 300 -o "$2" "$1"
+            echo "$3  $2" | sha256sum --check --strict
+            chmod 0755 "$2"
+          }
+          fetch https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64 \
+            "$tools/AppRun-x86_64" f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f
+          fetch https://github.com/tauri-apps/binary-releases/releases/download/linuxdeploy/linuxdeploy-x86_64.AppImage \
+            "$tools/linuxdeploy-x86_64.AppImage" e762bea85c8eb0d4b3508d46e5c1f037f717d0f9303ae3b4aafc8b04991fa1ef
+          fetch https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gtk/dda522bce37387f1b853d9095713bfaa924c8423/linuxdeploy-plugin-gtk.sh \
+            "$tools/linuxdeploy-plugin-gtk.sh" 7804c9eef13e59bf2783aad9882ef9db8f3f3f9e8d631874b1d348d550a3693f
+          fetch https://raw.githubusercontent.com/tauri-apps/linuxdeploy-plugin-gstreamer/2a2e67491c32995a3f279ad0ecbe77abd512b42a/linuxdeploy-plugin-gstreamer.sh \
+            "$tools/linuxdeploy-plugin-gstreamer.sh" c107b49d84edbffc6ab226ed1007e0626a4f7aa2c3a36b7782bef62351d49e94
+          fetch https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage \
+            "$tools/linuxdeploy-plugin-appimage.AppImage" 992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3
+          fetch https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
+            "${APPIMAGE_TOOLS}/runtime-x86_64" 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+
+      # No updater key and `createUpdaterArtifacts` off (tauri.conf.json): `sign-linux` signs the
+      # packages after they pass the smoke. The admitted commit is the type-checked head of main.
+      - name: Build the Linux packages
+        run: pnpm tauri build --bundles appimage,deb,rpm
+        env:
+          ATLAS_BUILD_SKIP_TYPECHECK: "1"
+          ATLAS_BUILD_COMMIT: ${{ needs.admit-release.outputs.release_sha }}
+          XDG_CACHE_HOME: /opt/appimage-tools
+          LDAI_RUNTIME_FILE: /opt/appimage-tools/runtime-x86_64
+
+      # linuxdeploy copies the build system's libwayland client libraries into the AppImage, and with a
+      # newer Mesa on the host the WebView cannot create an EGL display and aborts (Fedora 45:
+      # EGL_BAD_PARAMETER). GTK on every desktop brings them, so the AppImage uses the host's: this
+      # removes them from the AppDir the bundler left and packs it again with the pins above.
+      # libwayland-server stays bundled: WebKit links it, and a desktop need not have it.
+      - name: Repack the AppImage to use the host's libwayland
+        env:
+          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+          bundle=src-tauri/target/release/bundle/appimage
+          appdirs=("$bundle"/*.AppDir)
+          images=("$bundle"/*.AppImage)
+          [[ ${#appdirs[@]} == 1 && -d "${appdirs[0]}" && ${#images[@]} == 1 && -f "${images[0]}" ]] || { echo "expected one AppDir and one AppImage in $bundle" >&2; exit 1; }
+          host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)
+          for library in "${host_libraries[@]}"; do
+            rm "${appdirs[0]}/usr/lib/$library" || { echo "the AppDir carries no $library; revisit this step" >&2; exit 1; }
+          done
+          image="$(realpath "${images[0]}")"
+          rm "$image"
+          epoch="$(git show -s --format=%ct "$RELEASE_SHA")"
+          [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "no commit time for $RELEASE_SHA" >&2; exit 1; }
+          OUTPUT="$image" ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \
+            SOURCE_DATE_EPOCH="$epoch" \
+            "${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage.AppImage" --appdir "${appdirs[0]}"
+          listing="$RUNNER_TEMP/appimage-repacked"
+          mkdir -p "$listing"
+          (cd "$listing" && "$image" --appimage-extract >/dev/null)
+          [[ -x "$listing/squashfs-root/usr/bin/ontology-atlas" ]] || { echo "the repacked AppImage lost the app" >&2; exit 1; }
+          for library in "${host_libraries[@]}"; do
+            [[ ! -e "$listing/squashfs-root/usr/lib/$library" ]] || { echo "the repacked AppImage still carries $library" >&2; exit 1; }
+          done
+
+      - name: Stage the Linux packages under their public names
+        id: stage
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          node scripts/release/stage-linux-release-assets.mjs --bundle-dir=src-tauri/target/release/bundle --out=linux-upload --version="$version"
+          {
+            echo "sha256sums<<SHA256SUMS"
+            (cd linux-upload && sha256sum -- *)
+            echo "SHA256SUMS"
+          } >> "$GITHUB_OUTPUT"
+
+      # Every ELF file the three packages carry, read from the packages themselves.
+      - name: Refuse a program that needs a glibc newer than 2.35
+        run: |
+          set -euo pipefail
+          unpacked="$RUNNER_TEMP/linux-unpacked"
+          mkdir -p "$unpacked/deb" "$unpacked/rpm" "$unpacked/appimage"
+          dpkg-deb -x linux-upload/*.deb "$unpacked/deb"
+          rpm2cpio linux-upload/*.rpm | (cd "$unpacked/rpm" && cpio -idm --quiet)
+          appimage="$(realpath linux-upload/*.AppImage)"
+          (cd "$unpacked/appimage" && "$appimage" --appimage-extract >/dev/null)
+          node scripts/verify-linux/check-glibc-floor.mjs --max=2.35 "$unpacked/deb" "$unpacked/rpm" "$unpacked/appimage/squashfs-root"
+
+      - name: Upload the unsigned Linux packages
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          # Not `ontology-atlas-linux-*`: only the signed hand-off from `sign-linux` carries that name.
+          name: ontology-atlas-unsigned-linux-x64
+          path: linux-upload
+          if-no-files-found: error
+          retention-days: 1
+
+  # Each format is installed the way its users install it and launched with the app's own WebView
+  # verifier, on the systems the download page names. A container has no display, session bus or
+  # FUSE, so the driver starts Xvfb and `dbus-run-session`, and an AppImage runs extracted. A failed
+  # cell fails this job, and staging requires it.
+  smoke-linux:
+    name: Smoke the Linux ${{ matrix.format }} on ${{ matrix.system }}
+    needs: [admit-release, build-linux]
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - format: deb
+            system: Ubuntu 22.04
+            image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+          - format: deb
+            system: Debian 12
+            image: debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+          - format: rpm
+            system: Fedora 45
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+          - format: AppImage
+            system: Ubuntu 22.04
+            image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+          - format: AppImage
+            system: Ubuntu 24.04
+            image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+          - format: AppImage
+            system: Debian 12
+            image: debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+          - format: AppImage
+            system: Fedora 45
+            image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+    # budget: 480s (not timed on a runner yet: system packages, one install and one launch)
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      FORMAT: ${{ matrix.format }}
+    steps:
+      # What a desktop already has and a container lacks: a display server, a session bus, Mesa,
+      # fonts, and the libraries the AppImage leaves to the host: text shaping (linuxdeploy's exclude
+      # list) and libwayland's client side (build-linux). The .deb and .rpm bring their own dependencies.
+      - name: Install the display and session packages
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+            apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y \
+              ca-certificates tar gzip xz-utils xvfb dbus libgl1 libegl1 libgles2 libgbm1 libwayland-client0 libwayland-cursor0 libwayland-egl1 fontconfig fonts-dejavu-core libfribidi0 libharfbuzz0b
+          else
+            dnf install -y --setopt=install_weak_deps=False \
+              tar gzip xz findutils xorg-x11-server-Xvfb dbus-daemon mesa-libGL mesa-libEGL libglvnd-gles mesa-libgbm libwayland-client libwayland-cursor libwayland-egl mesa-dri-drivers fontconfig dejavu-sans-fonts fribidi harfbuzz
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ needs.admit-release.outputs.release_sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Download the unsigned Linux packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ontology-atlas-unsigned-linux-x64
+          path: linux-upload
+
+      - name: Require the packages build-linux built
+        env:
+          LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}
+        run: |
+          [[ "$(printf '%s\n' "$LINUX_SHA256SUMS" | grep -cE '^[0-9a-f]{64}  ontology-atlas')" == 3 ]] || { echo "build-linux reported no three package digests" >&2; exit 1; }
+          (cd linux-upload && printf '%s\n' "$LINUX_SHA256SUMS" | sha256sum --check --strict)
+
+      - name: Install the package
+        run: |
+          case "$FORMAT" in
+            deb) apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y "$PWD"/linux-upload/*.deb ;;
+            rpm) dnf install -y --setopt=install_weak_deps=False "$PWD"/linux-upload/*.rpm ;;
+            AppImage) chmod 0755 linux-upload/*.AppImage ;;
+            *) echo "unknown format $FORMAT" >&2; exit 1 ;;
+          esac
+
+      - name: Launch the installed app and require the map to render
+        run: |
+          case "$FORMAT" in
+            AppImage) app="$(realpath linux-upload/*.AppImage)" ;;
+            *) app=/usr/bin/ontology-atlas ;;
+          esac
+          report="$(node scripts/verify-linux/verify-linux-app-launch.mjs "--app=$app" "--vault=$PWD/docs/ontology" --route=/en/topology/)"
+          printf '%s\n' "$report"
+          grep -qx '\[verify-linux\] /en/topology/ rendered in the installed app' <<<"$report" || { echo "The verifier exited 0 without its success line, so nothing was proven." >&2; exit 1; }
+
+      # The program Connect writes into an agent's config is the one the `.mcpb` ships for linux-x64.
+      - name: Check the installed MCP program
+        env:
+          MCP_PROGRAM_SHA256: ${{ needs.build-linux.outputs.mcp_program_sha256 }}
+        run: |
+          case "$FORMAT" in
+            AppImage)
+              appimage="$(realpath linux-upload/*.AppImage)"
+              (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract usr/bin/ontology-atlas-mcp >/dev/null)
+              program="$RUNNER_TEMP/squashfs-root/usr/bin/ontology-atlas-mcp" ;;
+            *) program=/usr/bin/ontology-atlas-mcp ;;
+          esac
+          [[ "$MCP_PROGRAM_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "build-linux reported no MCP program digest" >&2; exit 1; }
+          echo "${MCP_PROGRAM_SHA256}  ${program}" | sha256sum --check --strict
+          node scripts/packaging/verify-mcp-binary.mjs "--binary=$program" "--vault=$PWD/docs/ontology"
+
+  # The updater key signs only bytes that passed the smoke: this job checks each package against the
+  # digest `build-linux` reported, runs no repository code and builds nothing, and fetches the one
+  # program it runs, Tauri's signer, pinned by SHA-256. `.sha256` files are written here, beside the
+  # `.sig`, from the same checked bytes.
+  sign-linux:
+    name: Sign the Linux x64 packages
+    needs: [admit-release, check-release-credentials, build-linux, smoke-linux]
+    environment: release-signing
+    runs-on: ubuntu-latest
+    # budget: 60s (not timed yet: one download of about 200 MB, one 8 MB fetch, three signatures)
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Download the smoked Linux packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ontology-atlas-unsigned-linux-x64
+          path: linux-upload
+
+      - name: Require the packages build-linux built and smoke-linux ran
+        env:
+          LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}
+        run: |
+          [[ "$(printf '%s\n' "$LINUX_SHA256SUMS" | grep -cE '^[0-9a-f]{64}  ontology-atlas')" == 3 ]] || { echo "build-linux reported no three package digests" >&2; exit 1; }
+          [[ "$(find linux-upload -type f | wc -l)" == 3 ]] || { echo "the artifact holds more or fewer than the three packages" >&2; exit 1; }
+          (cd linux-upload && printf '%s\n' "$LINUX_SHA256SUMS" | sha256sum --check --strict)
+
+      - name: Fetch the Tauri signer pinned by SHA-256
+        env:
+          TAURI_CLI_VERSION: 2.11.4
+          TAURI_CLI_SHA256: 6864602a34292aa6f2ad40ae019eebe5c1064d6c623fe20696a8a8974067e60b
+        run: |
+          curl -fsSL --retry 3 --max-time 120 -o "$RUNNER_TEMP/tauri-cli.tgz" \
+            "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v${TAURI_CLI_VERSION}/cargo-tauri-x86_64-unknown-linux-gnu.tgz"
+          echo "${TAURI_CLI_SHA256}  $RUNNER_TEMP/tauri-cli.tgz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/tauri-cli"
+          tar -xzf "$RUNNER_TEMP/tauri-cli.tgz" -C "$RUNNER_TEMP/tauri-cli" cargo-tauri
+
+      - name: Sign the Linux packages
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for package in linux-upload/*; do
+            "$RUNNER_TEMP/tauri-cli/cargo-tauri" signer sign "$package" >/dev/null
+            [[ -s "$package.sig" ]] || { echo "the signer wrote no signature for $package" >&2; exit 1; }
+          done
+
+      - name: Write the checksums beside the packages
+        run: |
+          cd linux-upload
+          for package in *.deb *.rpm *.AppImage; do sha256sum "$package" > "$package.sha256"; done
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ontology-atlas-linux-x64
+          path: linux-upload
+          if-no-files-found: error
+          retention-days: 1
+
   # The audit's check run is the only write before staging; the checkout holds only the
   # lockfile, so no build code runs beside that token.
   audit-rust:
@@ -799,9 +1168,9 @@ jobs:
   # and verified here; nothing is visible to users yet.
   stage-macos:
     name: Stage Draft Desktop Release
-    if: ${{ always() && needs.admit-release.result == 'success' && needs.require-green-ci.result == 'success' && needs.check-release-credentials.result == 'success' && needs.build-macos.result == 'success' && needs.sign-macos.result == 'success' && needs.build-windows.result == 'success' && needs.build-mcp-programs.result == 'success' && needs.sign-macos-mcp-program.result == 'success' && needs.audit-rust.result == 'success' }}
+    if: ${{ always() && needs.admit-release.result == 'success' && needs.require-green-ci.result == 'success' && needs.check-release-credentials.result == 'success' && needs.build-macos.result == 'success' && needs.sign-macos.result == 'success' && needs.build-windows.result == 'success' && needs.build-linux.result == 'success' && needs.smoke-linux.result == 'success' && needs.sign-linux.result == 'success' && needs.build-mcp-programs.result == 'success' && needs.sign-macos-mcp-program.result == 'success' && needs.audit-rust.result == 'success' }}
     runs-on: ubuntu-latest
-    needs: [admit-release, require-green-ci, check-release-credentials, build-macos, sign-macos, build-windows, build-mcp-programs, sign-macos-mcp-program, audit-rust]
+    needs: [admit-release, require-green-ci, check-release-credentials, build-macos, sign-macos, build-windows, build-linux, smoke-linux, sign-linux, build-mcp-programs, sign-macos-mcp-program, audit-rust]
     # budget: 120s
     timeout-minutes: 3
     permissions:
@@ -854,15 +1223,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-      # The one feed installed apps read is copied from a release's latest.json, so a beta
-      # release never has one: this step runs for the stable channel alone.
-      - name: Build updater manifest
-        if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
-        run: |
-          node scripts/desktop-release/build-updater-manifest.mjs \
-            --dir=release-assets --out=release-assets/latest.json \
-            --tag="${RELEASE_TAG}" --commit="${RELEASE_SHA}" --repo="${GITHUB_REPOSITORY}"
-
       # Downloaded beside, not inside, `release-assets`: the updater manifest builder and the upload
       # globs below must never see a bare program.
       - name: Download the Windows MCP program
@@ -883,6 +1243,46 @@ jobs:
         with:
           name: ontology-atlas-mcp-program-macos-x64-signed
           path: .tmp/mcp-programs/macos-x64
+
+      # Into `linux/`, where the updater manifest builder reads each package's `.sig`.
+      - name: Download the Linux packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ontology-atlas-linux-x64
+          path: release-assets/linux
+
+      # A release carries all three Linux formats or none, each the bytes build-linux built and
+      # smoke-linux ran, with the checksum and updater signature sign-linux wrote.
+      - name: Require the three smoked Linux packages with their checksums and signatures
+        env:
+          LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}
+        run: |
+          set -euo pipefail
+          cd release-assets/linux
+          [[ "$(printf '%s\n' "$LINUX_SHA256SUMS" | grep -cE '^[0-9a-f]{64}  ontology-atlas')" == 3 ]] || { echo "build-linux reported no three package digests" >&2; exit 1; }
+          printf '%s\n' "$LINUX_SHA256SUMS" | sha256sum --check --strict
+          for kind in deb rpm AppImage; do
+            packages=(*."$kind")
+            [[ ${#packages[@]} == 1 && -f "${packages[0]}" ]] || { echo "expected one .$kind, found ${packages[*]}" >&2; exit 1; }
+            sha256sum --check --strict "${packages[0]}.sha256"
+            [[ -s "${packages[0]}.sig" ]] || { echo "${packages[0]} has no updater signature" >&2; exit 1; }
+          done
+          [[ "$(find . -type f | wc -l)" == 9 ]] || { echo "the Linux artifact holds files beyond three packages, checksums and signatures" >&2; exit 1; }
+
+      # Every installed app's updater checks the .sig against the key the app ships; a release signed
+      # with another secret would be refused by all of them. This fails it here, with the public key.
+      - name: Verify the Linux updater signatures against the app's public key
+        run: node scripts/release/verify-updater-signature.mjs --config=src-tauri/tauri.conf.json release-assets/linux/*.deb release-assets/linux/*.rpm release-assets/linux/*.AppImage
+
+      # The one feed installed apps read is copied from a release's latest.json, so a beta
+      # release never has one: this step runs for the stable channel alone. It follows the Linux
+      # checks, so each installer's entry carries the signature just verified.
+      - name: Build updater manifest
+        if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
+        run: |
+          node scripts/desktop-release/build-updater-manifest.mjs \
+            --dir=release-assets --out=release-assets/latest.json \
+            --tag="${RELEASE_TAG}" --commit="${RELEASE_SHA}" --repo="${GITHUB_REPOSITORY}"
 
       - name: Build the MCP ecosystem bundle
         # The MCPB artifact is what makes Atlas publishable to the official MCP
@@ -912,6 +1312,17 @@ jobs:
           cd release-assets/mcp
           for bundle in *.mcpb; do shasum -a 256 "$bundle" > "$bundle.sha256"; done
 
+      # The Linux packages embed the static program, so Connect on Linux writes the program the
+      # bundle ships for linux-x64.
+      - name: Require the Linux packages to carry the bundle's linux-x64 MCP program
+        env:
+          MCP_PROGRAM_SHA256: ${{ needs.build-linux.outputs.mcp_program_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$MCP_PROGRAM_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "build-linux reported no MCP program digest" >&2; exit 1; }
+          bundled="$(unzip -p release-assets/mcp/*.mcpb server/ontology-atlas-mcp-x86_64-unknown-linux-musl | sha256sum | cut -d ' ' -f 1)"
+          [[ "$bundled" == "$MCP_PROGRAM_SHA256" ]] || { echo "the bundle's linux-x64 program is $bundled, the Linux packages carry $MCP_PROGRAM_SHA256" >&2; exit 1; }
+
       - name: Refuse an updater manifest on a beta release
         if: ${{ needs.admit-release.outputs.release_channel != 'stable' }}
         run: |
@@ -928,6 +1339,9 @@ jobs:
             release-assets/*/*.dmg
             release-assets/*/*.app.tar.gz
             release-assets/windows/*.exe
+            release-assets/linux/*.deb
+            release-assets/linux/*.rpm
+            release-assets/linux/*.AppImage
             release-assets/mcp/*.mcpb
           if-no-files-found: error
           retention-days: 1
@@ -947,6 +1361,11 @@ jobs:
             release-assets/*/*.dSYM.zip
             release-assets/windows/*.exe
             release-assets/windows/*.exe.sha256
+            release-assets/linux/*.deb
+            release-assets/linux/*.rpm
+            release-assets/linux/*.AppImage
+            release-assets/linux/*.sha256
+            release-assets/linux/*.sig
             release-assets/mcp/*.mcpb
             release-assets/mcp/*.mcpb.sha256
             release-assets/latest.json
@@ -969,9 +1388,13 @@ jobs:
           {
             echo "## Draft desktop ${RELEASE_CHANNEL} release — awaiting approval"
             echo ""
-            echo "The Apple Silicon DMG and the unsigned Windows x64 beta are staged at ${release_url}."
+            echo "The Apple Silicon DMG, the unsigned Windows x64 beta and the Linux x64 .deb, .rpm and"
+            echo "AppImage are staged at ${release_url}."
             echo "The Windows artifact passed the native Windows Server 2022 build, Defender scan,"
             echo "silent install, app launch, and installed MCP sidecar smoke before this gate."
+            echo "Each Linux package was installed and launched to a rendered map on Ubuntu 22.04,"
+            echo "Debian 12 or Fedora 45 (the AppImage also on Ubuntu 24.04) under Xvfb, with software"
+            echo "rendering; a desktop session and a real GPU remain unverified."
             echo "Windows 11 client SmartScreen UI remains explicitly unverified."
           } >> "$GITHUB_STEP_SUMMARY"
         env:
@@ -1007,6 +1430,9 @@ jobs:
             subjects/**/*.dmg
             subjects/**/*.app.tar.gz
             subjects/**/*.exe
+            subjects/**/*.deb
+            subjects/**/*.rpm
+            subjects/**/*.AppImage
             subjects/**/*.mcpb
 
   # Gated on the `release` GitHub Environment. Configure it with required
@@ -1068,6 +1494,12 @@ jobs:
         with:
           name: ontology-atlas-windows-x64
           path: release-assets/windows
+
+      - name: Download Linux artifact
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ontology-atlas-linux-x64
+          path: release-assets/linux
 
       - name: Recheck admitted release source after publication approval
         run: pnpm desktop:release-source -- --mode=pin --tag="${RELEASE_TAG}" --sha="${RELEASE_SHA}"
@@ -1154,7 +1586,7 @@ jobs:
               sha="$(cut -d ' ' -f 1 "$checksum")"
               echo "| \`$(basename "$dmg")\` | ${size} bytes | \`${sha}\` |"
             done
-            for installer in release-assets/windows/*.exe; do
+            for installer in release-assets/windows/*.exe release-assets/linux/*.deb release-assets/linux/*.rpm release-assets/linux/*.AppImage; do
               checksum="${installer}.sha256"
               size="$(wc -c < "$installer" | tr -d ' ')"
               sha="$(cut -d ' ' -f 1 "$checksum")"

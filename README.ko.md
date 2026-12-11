@@ -46,7 +46,7 @@ diff로 보고 그대로 두거나, 고치거나, 거절해요.
 2. **폴더 열기**: Atlas는 폴더 안의 마크다운을 그 자리에서 읽거나 저장소에 `atlas/` 폴더를 새로 만들고, 무엇이든 쓰기 전에 경로를 먼저 보여 줘요.
 3. **에이전트 연결**: **에이전트**에서 쓰는 도구의 MCP 칸에 있는 **연결**을 누르고, 에이전트를 다시 시작한 뒤 다음 작업에 대해 물어보세요.
 
-macOS(Apple Silicon)용 앱은 서명과 공증을 거쳤고, 앱 안에 MCP 서버가 들어 있어요. Windows x64는 서명하지 않은 베타예요. Linux와 Intel Mac용 앱은 없어요. [샘플 지도](https://ontologyatlas.com/ko/sample/)를 보거나, [소스 체크아웃에서 MCP 서버를 실행](mcp/README.md#1-register-with-an-agent)해 코딩 에이전트를 연결하세요. [릴리스](https://github.com/wlsdks/ontology-atlas/releases)에 버전마다 파일과 체크섬이 있어요. GitHub에서 **Pre-release** 표시가 붙은 릴리스는 베타예요. 설치된 앱은 정식 릴리스로만 업데이트되기 때문에, 베타는 직접 내려받아 설치한 사람만 쓰게 돼요.
+macOS(Apple Silicon)용 앱은 서명과 공증을 거쳤고, 앱 안에 MCP 서버가 들어 있어요. Linux x64용은 glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)에서 쓰는 `.deb`, `.rpm`, AppImage로 나와요. Windows x64는 서명하지 않은 베타예요. Intel Mac과 Arm Linux용 앱은 없어요. [샘플 지도](https://ontologyatlas.com/ko/sample/)를 보거나, [소스 체크아웃에서 MCP 서버를 실행](mcp/README.md#1-register-with-an-agent)해 코딩 에이전트를 연결하세요. [릴리스](https://github.com/wlsdks/ontology-atlas/releases)에 버전마다 파일과 체크섬이 있어요. GitHub에서 **Pre-release** 표시가 붙은 릴리스는 베타예요. 설치된 앱은 정식 릴리스로만 업데이트되기 때문에, 베타는 직접 내려받아 설치한 사람만 쓰게 돼요.
 
 ## 화면 둘러보기
 
@@ -145,7 +145,7 @@ without opening every file.
 ## 한계
 
 - **앱 안 대화에서는 에이전트가 폴더의 마크다운을 바로 쓰고, 그 변경은 되돌릴 수 있어요.** 셸 명령, 커밋, 폴더 밖 경로, 숨김 파일, 에이전트 지침 파일, 다른 종류의 파일, 되돌리기가 복사하지 않는 파일, 한 턴에 다섯 개를 넘는 삭제, 그리고 대화의 되돌리기가 준비되지 않은 동안의 모든 쓰기는 여전히 물어요. 설정에서 **쓰기 전에 매번 묻기**를 켜면 모든 쓰기를 물어요. MCP로 연결한 에이전트는 그 도구의 권한 규칙에 따라 써요. [에이전트](docs/features/agents.md)
-- **Atlas는 설치한 앱에서만 써요.** 앱은 Apple Silicon Mac용과 베타인 Windows x64용이 있어요. 브라우저에서는 폴더를 열 수 없고, 웹사이트는 읽기 전용 샘플 지도만 보여 줘요. [다운로드](docs/features/download.md)
+- **Atlas는 설치한 앱에서만 써요.** 앱은 Apple Silicon Mac용, Linux x64용, 베타인 Windows x64용이 있어요. 브라우저에서는 폴더를 열 수 없고, 웹사이트는 읽기 전용 샘플 지도만 보여 줘요. [다운로드](docs/features/download.md)
 - **변경은 공개 GitHub 풀 리퀘스트만 읽어요.** 직접 눌러야 읽고, 목록이 일부만 나올 수 있어요. 비공개 풀 리퀘스트는 읽지 않아요. [변경 브리핑](docs/features/change-briefing.md)
 - **Git의 Pull은 열어 둔 폴더만이 아니라 저장소 어디의 파일이든 바꿀 수 있어요.** [Git](docs/features/git.md)
 

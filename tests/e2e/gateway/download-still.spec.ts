@@ -24,7 +24,7 @@ test.describe("download — still", () => {
         true,
       );
     });
-    await page.goto("/en/download/?guides=off", { waitUntil: "load" });
+    await page.goto("/en/overview/?guides=off", { waitUntil: "load" });
     await expect(page.getByTestId("gateway-hero")).toBeVisible();
 
     const animationsSeen: string[] = [];
@@ -49,7 +49,6 @@ test.describe("download — still", () => {
     expect([...new Set(transitionRuns)], "a property other than colour transitioned under reduced motion").toEqual([]);
 
     const probe = await readFrameProbe(page);
-    expect(probe.field, "the field drew more than its one still frame").toBe(1);
     expect(probe.hero, "the hero draws on a canvas, which it no longer has").toBe(0);
   });
 
@@ -58,14 +57,15 @@ test.describe("download — still", () => {
 
     test("the headline and every section's text are visible", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto("/en/download/", { waitUntil: "load" });
+      await page.goto("/en/overview/", { waitUntil: "load" });
       const h1 = page.locator("h1");
       await expect(h1).toBeVisible();
       const hidden = await h1.evaluate(
         (el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).visibility === "hidden").length,
       );
-      expect(hidden, "headline characters stay hidden without a script to type them").toBe(0);
-      for (const id of ["gateway-hero-trust", "gateway-demo-section", "gateway-screens-section", "gateway-start-steps", "gateway-source-section"]) {
+      expect(hidden, "part of the headline is hidden without a script").toBe(0);
+      await expect(page.getByTestId("gateway-hero-capture").locator("img")).toBeVisible();
+      for (const id of ["gateway-hero-trust", "gateway-hero-beat-mark", "gateway-demo-section", "gateway-screens-section", "gateway-start-steps", "gateway-source-section"]) {
         const section = page.getByTestId(id);
         await section.scrollIntoViewIfNeeded();
         await expect(section).toBeVisible();

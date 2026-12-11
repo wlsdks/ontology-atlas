@@ -556,27 +556,32 @@ if (
   pkg.scripts?.["desktop:verify-hosted"] ===
   "node scripts/download/check-hosted-download-surface.mjs" &&
   pkg.scripts?.["test:desktop:check"]?.includes("scripts/download/check-hosted-download-surface.test.mjs") &&
-  hostedDownloadSurfaceScript.includes("/ko/download/") &&
+  hostedDownloadSurfaceScript.includes('const overviewPath = "/ko/overview/"') &&
+  hostedDownloadSurfaceScript.includes('const downloadPath = "/ko/download/"') &&
   hostedDownloadSurfaceScript.includes("https://github.com/wlsdks/ontology-atlas/releases") &&
   // The expected wording comes from the shipped message catalogue: copying it by hand makes the
   // gate go red on every copy change.
-  hostedDownloadSurfaceScript.includes('readFileSync(path.join(REPO_ROOT, "messages", "ko.json")') &&
-  // In either release-facts state the visitor gets something to decide on (a file, or the browser map),
-  // and the verifier treats both as one deployment contract. The hero trust line is required because it
-  // carries the Apple check and the Windows unsigned fact; the no-backend fact is `faq.items.privacy.a`.
-  hostedDownloadSurfaceScript.includes("downloadCopy.trustLine") &&
-  hostedDownloadSurfaceScript.includes("downloadCopy.faq?.items?.privacy?.a") &&
-  hostedDownloadSurfaceScript.includes("downloadCopy.primaryCtaPublished") &&
-  hostedDownloadSurfaceScript.includes("downloadCopy.sampleCta") &&
-  hostedDownloadSurfaceScript.includes("releases/latest") &&
-  hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath") &&
+  hostedDownloadSurfaceScript.includes('readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json")') &&
+  // The Overview tab holds the landing copy. In either release-facts state the visitor gets something
+  // to decide on (a file, or the browser map), and the verifier treats both as one deployment contract.
+  // The hero trust line carries the Apple check; the no-backend fact is `faq.items.privacy.a`.
+  hostedDownloadSurfaceScript.includes("assertIncludes(overviewText, overviewPath") &&
+  hostedDownloadSurfaceScript.includes("koDownloadCopy.trustLine") &&
+  hostedDownloadSurfaceScript.includes("koDownloadCopy.faq?.items?.privacy?.a") &&
+  hostedDownloadSurfaceScript.includes("assertIncludesOneOf(overviewText, overviewPath") &&
+  hostedDownloadSurfaceScript.includes("koDownloadCopy.primaryCtaPublished") &&
+  hostedDownloadSurfaceScript.includes("koDownloadCopy.sampleCta") &&
+  // The Download tab is the files page: its title and the stable Releases link.
+  hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.title") &&
+  hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath, [releasesUrl])") &&
+  hostedDownloadSurfaceScript.includes('["https://github.com/wlsdks/ontology-atlas/releases/latest"]') &&
   hostedDownloadSurfaceScript.includes("deploy-pages.yml") &&
   hostedDownloadSurfaceScript.includes("gh workflow run deploy-pages.yml")
 ) {
-  pass("hosted website verifier sources expected download copy from the message catalog and requires the trust line plus both release-state CTAs");
+  pass("hosted website verifier sources expected copy from the message catalog, requires the overview's trust line plus both release-state CTAs, and the download tab's files title and Releases link");
 } else {
   fail(
-    "package.json must expose desktop:verify-hosted, test:desktop:check must cover it, and scripts/download/check-hosted-download-surface.mjs must read expected download copy from messages/ko.json (not hand-copied strings), require the hosted /ko/download/ route with the hero trust line, both release-state CTAs, and a stable GitHub Releases CTA, reject releases/latest, and print the deploy-pages recovery path",
+    "package.json must expose desktop:verify-hosted, test:desktop:check must cover it, and scripts/download/check-hosted-download-surface.mjs must read expected copy from messages/ko/download.json (not hand-copied strings), require the hosted /ko/overview/ route with the hero trust line and both release-state CTAs, require the hosted /ko/download/ files page with its title and a stable GitHub Releases link, reject releases/latest, and print the deploy-pages recovery path",
   );
 }
 
@@ -1466,10 +1471,10 @@ const ALLOWED_CAPABILITY_PERMISSIONS = [
   // which the permission system does not gate at all.
   "core:app:default",
   "core:webview:allow-print",
-  // Check for and install updates. The network target is fixed by the endpoint in
-  // `tauri.conf.json` and no user input reaches it. minisign signature verification
-  // is enforced before install.
-  "updater:default",
+  // Check for updates only. The network target is fixed by the endpoint in `tauri.conf.json` and
+  // no user input reaches it. Download-and-install is granted from Rust at start
+  // (`grant_in_place_install`) to a build that replaces its own file, never to a deb or rpm.
+  "updater:allow-check",
   // Restart after update, and only that. Not `process:default` — there is no reason
   // to grant exit as well.
   "process:allow-restart",

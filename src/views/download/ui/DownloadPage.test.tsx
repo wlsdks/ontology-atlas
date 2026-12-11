@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
 import { GITHUB_REPO_URL, MAKER_LINKEDIN_URL } from '@/shared/config/site/social-links';
 import { DEMO_CLIPS } from '../model/demo-clips';
@@ -143,6 +143,15 @@ describe('DownloadPage', () => {
         writeText: vi.fn().mockResolvedValue(undefined),
       },
     });
+    // jsdom names the host OS in its user agent, so a Linux CI runner would read as a Linux visitor.
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+      configurable: true,
+    });
+  });
+
+  afterEach(() => {
+    delete (navigator as { userAgent?: string }).userAgent;
   });
 
   describe('before a release is published', () => {
@@ -373,10 +382,11 @@ describe('DownloadPage', () => {
     publishRelease();
     renderDownloadPage();
 
-    // The hero keeps the plain promise; the FAQ names what it means, once on the page.
+    // The lead and the FAQ answer carry the same checked words; no other block restates them.
     expect(within(screen.getByTestId('gateway-hero')).getAllByText(/No sign-up/i)).toHaveLength(1);
+    expect(within(screen.getByTestId('gateway-hero')).getAllByText(/no backend of its own/i)).toHaveLength(1);
     expect(within(screen.getByTestId('gateway-faq-section')).getAllByText(/no backend of its own/i)).toHaveLength(1);
-    expect(screen.getAllByText(/no backend of its own/i)).toHaveLength(1);
+    expect(screen.getAllByText(/no backend of its own/i)).toHaveLength(2);
     expect(screen.queryByText(/nothing sent to a server/i)).not.toBeInTheDocument();
     // Chromium on the web does open a folder.
     expect(
@@ -521,7 +531,7 @@ describe('DownloadPage', () => {
   });
 
   describe('the page chrome', () => {
-    it('keeps compass identity in chrome and one Moru to play with, in the hero', () => {
+    it('keeps compass identity in chrome and one Moru to play with, beside the build section', () => {
       mocks.pathname = '/download';
       renderDownloadPage();
 
@@ -529,9 +539,11 @@ describe('DownloadPage', () => {
         'src',
         '/brand/atlas-symbol.png',
       );
-      const companion = within(screen.getByTestId('gateway-hero')).getByRole('button', { name: 'Pet Moru' });
-      // The way into Moru's game sits in the hero; the closing's Moru is a picture with no button.
-      expect(within(screen.getByTestId('gateway-hero')).getByTestId('gateway-hero-play')).toHaveAttribute('aria-haspopup', 'dialog');
+      const build = screen.getByTestId('gateway-build-section');
+      const companion = within(build).getByRole('button', { name: 'Pet Moru' });
+      // The way into Moru's game sits beside the build section; the closing's Moru is a picture with no button.
+      expect(within(build).getByTestId('gateway-moru-play')).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(within(screen.getByTestId('gateway-hero')).queryByRole('button', { name: 'Pet Moru' })).toBeNull();
       expect(within(screen.getByTestId('gateway-closing')).queryAllByRole('button')).toEqual([]);
       fireEvent.contextMenu(companion);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Pause Moru animation' }));

@@ -289,3 +289,85 @@ test("a config without a readable macOS floor is refused rather than shipped as 
   }
   assert.match(message, /minimumSystemVersion/);
 });
+
+const LINUX_FILES = {
+  "linux-x86_64-appimage": "ontology-atlas_1.0.1_amd64.AppImage",
+  "linux-x86_64-deb": "ontology-atlas_1.0.1_amd64.deb",
+  "linux-x86_64-rpm": "ontology-atlas-1.0.1-1.x86_64.rpm",
+};
+
+/** The stage job's layout: the macOS archive in its arch folder, the signed Linux packages in `linux/`. */
+function releaseFolder(linuxFiles = Object.values(LINUX_FILES), { signed = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "updater-manifest-linux-"));
+  const mac = join(root, "aarch64");
+  mkdirSync(mac, { recursive: true });
+  writeFileSync(join(mac, "ontology-atlas_1.0.1_aarch64.app.tar.gz"), "archive");
+  writeFileSync(join(mac, "ontology-atlas_1.0.1_aarch64.app.tar.gz.sig"), "mac signature\n");
+  const linux = join(root, "linux");
+  mkdirSync(linux, { recursive: true });
+  for (const name of linuxFiles) {
+    writeFileSync(join(linux, name), `bytes of ${name}`);
+    writeFileSync(join(linux, `${name}.sha256`), `checksum of ${name}`);
+    if (signed) writeFileSync(join(linux, `${name}.sig`), `signature of ${name}\n`);
+  }
+  return root;
+}
+
+function runCli(root) {
+  const out = join(root, "latest.json");
+  const script = fileURLToPath(new URL("./build-updater-manifest.mjs", import.meta.url));
+  const result = spawnSync(
+    process.execPath,
+    [script, `--dir=${root}`, `--out=${out}`, "--repo=wlsdks/ontology-atlas", "--tag=v1.0.1", "--commit=0123456789abcdef0123456789abcdef01234567"],
+    { encoding: "utf8" },
+  );
+  return { result, manifest: () => JSON.parse(readFileSync(out, "utf8")) };
+}
+
+test("a release with the Linux packages feeds each installer under its own key, signed by sign-linux", () => {
+  const root = releaseFolder();
+  try {
+    const { result, manifest } = runCli(root);
+    assert.equal(result.status, 0, result.stderr);
+    const { platforms } = manifest();
+    assert.deepEqual(Object.keys(platforms).sort(), ["darwin-aarch64", ...Object.keys(LINUX_FILES)].sort());
+    assert.equal(platforms["linux-x86_64"], undefined, "a bare key would hand one format's bytes to another");
+    for (const [platform, name] of Object.entries(LINUX_FILES)) {
+      assert.deepEqual(platforms[platform], {
+        signature: `signature of ${name}`,
+        url: `https://github.com/wlsdks/ontology-atlas/releases/download/v1.0.1/${name}`,
+      });
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a release without Linux packages keeps the macOS-only feed", () => {
+  const root = releaseFolder([]);
+  try {
+    const { result, manifest } = runCli(root);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(Object.keys(manifest().platforms), ["darwin-aarch64"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a missing, unsigned or misnamed Linux package is refused", () => {
+  const cases = [
+    ["two of three formats", releaseFolder(Object.values(LINUX_FILES).slice(1)), /linux-x86_64-appimage/],
+    ["no signatures", releaseFolder(undefined, { signed: false }), /no ontology-atlas.*\.sig/],
+    ["another version", releaseFolder([LINUX_FILES["linux-x86_64-appimage"], LINUX_FILES["linux-x86_64-deb"], "ontology-atlas-1.0.0-1.x86_64.rpm"]), /not ontology-atlas-1\.0\.1-1\.x86_64\.rpm/],
+    ["an unknown package", releaseFolder([...Object.values(LINUX_FILES), "ontology-atlas_1.0.1_arm64.deb"]), /no updater key names: ontology-atlas_1\.0\.1_arm64\.deb/],
+  ];
+  for (const [label, root, reason] of cases) {
+    try {
+      const { result } = runCli(root);
+      assert.equal(result.status, 1, label);
+      assert.match(result.stderr, reason, label);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});

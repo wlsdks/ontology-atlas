@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import {
+  LINUX_UPDATER_PACKAGES,
+  LINUX_UPDATER_PLATFORMS,
+  releaseCarriesLinuxPackages,
+} from '../desktop-release/build-updater-manifest.mjs';
 import { isAfterLastIntel } from '../lib/last-intel-release.mjs';
 import { isReleaseTag, parseReleaseTag, splitUpdaterManifestVersion } from '../lib/release-tag.mjs';
 import { updaterArchiveName } from './stage-macos-release-assets.mjs';
@@ -53,7 +58,18 @@ export function pickPublishedRelease(releases, requestedTag = null) {
 /** The installed app's platform key → the arch its staged archive name carries. */
 const ARCH_BY_PLATFORM = { 'darwin-aarch64': 'aarch64', 'darwin-x86_64': 'x64' };
 
-export function validateHostedUpdaterManifest(value, releaseTag, repo = DEFAULT_REPO) {
+function updaterFileName(platform, version) {
+  return platform in LINUX_UPDATER_PACKAGES
+    ? LINUX_UPDATER_PACKAGES[platform].nameFor(version)
+    : updaterArchiveName(version, ARCH_BY_PLATFORM[platform]);
+}
+
+/**
+ * Exactly `darwin-aarch64`, plus the three Linux installer keys when the release carries the Linux
+ * packages. `releaseAssetNames` decides that; a caller that read only the feed, without the release,
+ * accepts either whole set and still refuses part of the Linux set or a bare `linux-x86_64`.
+ */
+export function validateHostedUpdaterManifest(value, releaseTag, repo = DEFAULT_REPO, { releaseAssetNames } = {}) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     fail('latest.json must be an object');
   }
@@ -74,7 +90,15 @@ export function validateHostedUpdaterManifest(value, releaseTag, repo = DEFAULT_
   }
   const entries = Object.entries(platforms);
   if (!Object.hasOwn(platforms, 'darwin-aarch64')) fail('latest.json has no darwin-aarch64 entry');
-  const allowed = isAfterLastIntel(version) ? ['darwin-aarch64'] : ['darwin-aarch64', 'darwin-x86_64'];
+  const carriesLinux = releaseAssetNames
+    ? releaseCarriesLinuxPackages(releaseAssetNames)
+    : LINUX_UPDATER_PLATFORMS.some((platform) => Object.hasOwn(platforms, platform));
+  const linux = carriesLinux ? LINUX_UPDATER_PLATFORMS : [];
+  const allowed = [...(isAfterLastIntel(version) ? ['darwin-aarch64'] : ['darwin-aarch64', 'darwin-x86_64']), ...linux];
+  const missingLinux = linux.filter((platform) => !Object.hasOwn(platforms, platform));
+  if (missingLinux.length > 0) {
+    fail(`latest.json has no ${missingLinux.join(', ')} entry, though ${releaseTag} carries the Linux packages`);
+  }
   for (const [platform, entry] of entries) {
     if (!allowed.includes(platform)) {
       fail(`latest.json platform ${platform} is not one of ${allowed.join(', ')} for ${releaseTag}`);
@@ -85,7 +109,7 @@ export function validateHostedUpdaterManifest(value, releaseTag, repo = DEFAULT_
     if (typeof entry.signature !== 'string' || entry.signature.trim() === '') {
       fail(`${platform} updater entry has no signature`);
     }
-    const expectedUrl = `https://github.com/${repo}/releases/download/${releaseTag}/${updaterArchiveName(version, ARCH_BY_PLATFORM[platform])}`;
+    const expectedUrl = `https://github.com/${repo}/releases/download/${releaseTag}/${updaterFileName(platform, version)}`;
     if (entry.url !== expectedUrl) {
       fail(`${platform} updater URL is not pinned to ${releaseTag} as ${expectedUrl}`);
     }
@@ -137,7 +161,9 @@ export async function stageHostedUpdaterManifest({
     }),
     `${release.tag_name} latest.json`,
   );
-  validateHostedUpdaterManifest(manifest, release.tag_name, repo);
+  validateHostedUpdaterManifest(manifest, release.tag_name, repo, {
+    releaseAssetNames: release.assets.map((entry) => entry?.name),
+  });
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   return { tag: release.tag_name, version: manifest.version, out };

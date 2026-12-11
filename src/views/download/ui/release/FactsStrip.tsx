@@ -19,7 +19,6 @@ export function FactsStrip({
   windowsAsset: windowsInstaller,
   windowsPrimary,
   sizeOnCta,
-  heroIn,
   handheld,
 }: {
   scope?: 'gateway' | 'gateway-closing';
@@ -30,7 +29,6 @@ export function FactsStrip({
   windowsAsset: WindowsReleaseAsset | null;
   windowsPrimary: boolean;
   sizeOnCta: boolean;
-  heroIn: boolean;
   handheld: boolean;
 }) {
   const t = useTranslations('download');
@@ -65,7 +63,7 @@ export function FactsStrip({
   const tag = displayReleaseTag(published);
 
   return (
-    <div className={cn('gateway-rise gateway-t400', heroIn && 'is-in', 'w-full', className)}>
+    <div className={cn('w-full', className)}>
       {/* One line when every fact fits; otherwise a grid of equal columns that fill the width, so
           every row shares a start line. A container query, since the column decides the fit. 54rem:
           four equal columns hold the widest fact (the Korean requirements value, 173px). */}
@@ -85,7 +83,7 @@ export function FactsStrip({
         >
           {facts.map((fact) => (
             <div key={fact.label} className={cn('min-w-0', fact.narrowOnly && 'sm:hidden')}>
-              <dt className={row ? ROW_LABEL : FACT_LABEL}>{fact.label}</dt>
+              <dt className={FACT_LABEL}>{fact.label}</dt>
               <dd
                 data-token="engraved-numeral"
                 className={cn(
@@ -133,12 +131,9 @@ export function FactsStrip({
   );
 }
 
-const FACT_LABEL =
-  'font-mono text-label uppercase leading-label tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-tertiary)]';
-
 const FACT_VALUE = 'mt-1 text-body leading-body';
 
-const ROW_LABEL = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
+const FACT_LABEL = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
 
 const ROW_VALUE = 'mt-1 text-body leading-body';
 

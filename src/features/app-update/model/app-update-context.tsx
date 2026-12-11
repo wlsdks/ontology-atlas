@@ -6,7 +6,7 @@ import { useAppUpdate, type UpdateSessionState } from './use-app-update';
  * Exactly one updater wiring for the app, or the periodic timers run twice. Absent (the web),
  * consumers get `null` and draw nothing.
  */
-export interface AppUpdateValue extends Omit<UpdateSessionState, 'dismissedAt'> {
+export interface AppUpdateValue extends Omit<UpdateSessionState, 'dismissedAt' | 'savedPackage'> {
   readonly checkNow: () => void;
   readonly install: () => void;
   readonly restart: () => void;

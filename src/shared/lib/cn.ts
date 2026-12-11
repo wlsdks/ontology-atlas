@@ -18,9 +18,6 @@ export const TYPE_RAMP_STEPS = [
   'display',
   'hero',
   'hero-lg',
-  // Gateway headline only: clamp(40px, 5.8cqw, 96px); see the `--text-monument` doc-block in
-  // `app/styles/tokens.css`.
-  'monument',
 ] as const;
 
 /**
@@ -37,7 +34,6 @@ export const LEADING_RAMP_STEPS = [
   'display',
   'hero',
   'hero-lg',
-  'monument',
   'display-tight',
   'prose',
 ] as const;

@@ -10,7 +10,7 @@ area: release
 This runbook is for the maintainer who builds, verifies, signs, and releases
 the **Ontology Atlas** desktop app. It covers local builds, the installed-app
 log, release versions, the protected release workflow, Apple signing and
-notarization, and the Windows beta. Where a script owns a procedure, the script
+notarization, the Windows beta and the Linux packages. Where a script owns a procedure, the script
 wins over this page.
 
 ## Shell
@@ -155,7 +155,7 @@ only when the commits differ (`src-tauri/src/update_offer.rs`), so someone on
 an earlier beta of that version is offered the stable. The update card shows
 `X.Y.Z` alone.
 
-Each platform entry in `latest.json` also names `minimum_system_version`, the
+Each macOS entry in `latest.json` also names `minimum_system_version`, the
 oldest macOS its build opens on. Both stable paths copy it from
 `bundle.macOS.minimumSystemVersion` in `src-tauri/tauri.conf.json`
 (`scripts/desktop-release/build-updater-manifest.mjs`), which refuses a config
@@ -247,7 +247,8 @@ pnpm desktop:release-run -- --tag=<tag> --ref=main
 ```
 
 The run builds, signs, notarizes, and install-smokes the Apple Silicon macOS app
-(Intel builds stopped after v1.5.0) and builds the Windows x64 installer. Each lane writes DMG filename, size, and
+(Intel builds stopped after v1.5.0), builds the Windows x64 installer, and builds, smokes and
+signs the Linux x64 `.deb`, `.rpm` and AppImage (see Linux packages below). Each lane writes DMG filename, size, and
 SHA-256 to the step summary. The run also ships the MCP bundle and lists the
 server in the official MCP Registry (the `list-mcp-registry` job), so a
 dispatch publishes outside GitHub Releases. `scripts/desktop-release/check-macos-release-slot.mjs` refuses a
@@ -255,7 +256,7 @@ tag that already has any Release. Assets are staged
 (`scripts/download/stage-macos-release-assets.mjs`) and uploaded as a draft, then
 verified with `pnpm desktop:verify-download -- --allow-draft --require-updater`.
 The `attest-release` job then records a build provenance attestation for the
-DMG, the updater archive, the Windows installer and the MCP bundle, and publish
+DMG, the updater archive, the Windows installer, the three Linux packages and the MCP bundle, and publish
 waits for it. That job runs no checkout and no `run:` step, only the official
 download and attestation actions, because it holds the OIDC token that signs.
 
@@ -482,12 +483,89 @@ and staging scripts, the workflows); it runs `pnpm desktop:check`,
 `pnpm mcp:build-binary`, `pnpm test:desktop:bridge`, and an NSIS build without
 updater artifacts.
 
+## Linux packages
+
+Three jobs in `release-macos.yml` make the Linux x64 `.deb`, `.rpm` and AppImage,
+split like the macOS build and signature (records (63), (64) and (65) in
+`docs/DECISIONS.md`):
+
+- `build-linux` runs in `ubuntu:22.04` pinned by digest, with no secret and no
+  updater key: a program links to the glibc of the system it is built on, so
+  glibc 2.35 is the oldest the release supports. It embeds the static musl MCP
+  program the `.mcpb` carries, seeds Tauri's AppImage tool cache with
+  linuxdeploy, AppRun, the gtk, gstreamer and appimage plugins and the AppImage
+  runtime, each pinned by SHA-256 (the bundler would fetch them from moving
+  addresses), runs `pnpm tauri build --bundles appimage,deb,rpm`, then packs
+  the AppImage again with the same pinned plugin and runtime without
+  libwayland's client, cursor and egl libraries: bundled, they stop a host with
+  a newer Mesa from creating an EGL display (Fedora 45 aborts with
+  `EGL_BAD_PARAMETER`), and every desktop's GTK brings them. It renames the
+  files (`scripts/release/stage-linux-release-assets.mjs`), and refuses any ELF
+  file in the three packages that needs a symbol newer than `GLIBC_2.35`
+  (`scripts/verify-linux/check-glibc-floor.mjs`). Its job outputs carry each
+  package's SHA-256 and the MCP program's.
+- `smoke-linux` installs each package the way its users do, on containers
+  pinned by digest: the `.deb` on Ubuntu 22.04 and Debian 12, the `.rpm` on
+  Fedora 45, the AppImage on Ubuntu 22.04 and 24.04, Debian 12 and Fedora 45.
+  `scripts/verify-linux/verify-linux-app-launch.mjs` starts Xvfb and
+  `dbus-run-session`, launches the app with its WebView verifier on
+  `/en/topology/`, and judges the report with `validateWebviewVerifyPayload`,
+  waiting on conditions, never a fixed sleep. The installed MCP program must
+  pass `verify-mcp-binary.mjs` and equal the `.mcpb`'s linux-x64 program by
+  SHA-256. A container has no FUSE, so the AppImage runs extracted
+  (`APPIMAGE_EXTRACT_AND_RUN=1`).
+- `sign-linux` runs in `release-signing` after the smoke. It checks each
+  package against the digest `build-linux` reported, fetches Tauri's signer
+  (`cargo-tauri` 2.11.4) pinned by SHA-256, writes a `.sig` per package with
+  `TAURI_SIGNING_PRIVATE_KEY`, and writes each `.sha256`. It checks out no
+  repository code, installs nothing, builds nothing, and has no token
+  permissions (`permissions: {}`); `build-linux` and `smoke-linux` read the
+  repository only (`contents: read`).
+
+Staging requires all three jobs, rechecks the digests, signatures and
+checksums, verifies each `.sig` against the updater public key in
+`tauri.conf.json` with no secret (`scripts/release/verify-updater-signature.mjs`),
+so a release signed with the wrong secret fails before any app is offered it,
+requires the `.mcpb`'s linux-x64 program to be the one the packages
+embed, uploads each package with its `.sha256` and `.sig`, and hands the three
+packages to `attest-release`.
+
+A stable release with the Linux packages feeds each installer under its own
+key, `linux-x86_64-appimage`, `linux-x86_64-deb` and `linux-x86_64-rpm`, with
+the `.sig` `sign-linux` wrote; never a bare `linux-x86_64`, which
+tauri-plugin-updater 2.10.1 falls back to for every installer, so it would hand
+one format's bytes to another. `build-updater-manifest.mjs` writes them after
+staging has verified the signatures. `desktop:verify-download` and the hosted
+updater stager decide from the release's assets: one with any `.deb`, `.rpm` or
+`.AppImage` must carry all three and a feed of exactly `darwin-aarch64` plus the
+three keys, and one without them, as every release before Linux, keeps
+`darwin-aarch64` alone. Promotion carries the beta's packages, checksums and
+signatures over byte for byte and adds the three keys.
+
+On Linux the app reads how it was installed from the bundler's mark
+(`src-tauri/src/update_install.rs`). An AppImage updates in place; in a folder
+it cannot write, asked again at each install, it downloads nothing and names
+the folder. A `.deb` or `.rpm` is never installed by the app, which asks for no
+password and runs nothing elevated: `capabilities/default.json` lets the page
+only check, and Rust grants the plugin's download-and-install at start only to
+a build that replaces its own file, so a page that cannot tell its build fails
+rather than installs. Rust asks the feed again, downloads one package at a
+time, only from this project's release files and GitHub's file hosts, into the
+Downloads folder (the home folder when there is none), checks it through its
+open file against the updater key in `tauri.conf.json`, deletes it if the
+check fails, and returns the `sudo apt install` or `sudo dnf install` command
+the update card shows. A later check in the same session stays silent about
+that version; a press shows the command again.
+
 ## If it fails
 
 | Symptom | Next step |
 |---|---|
 | `desktop:smoke` reports a missing route, asset, or offline doc | Rebuild with `pnpm build`; if only copy or a component marker differs, compare the product and `scripts/desktop/desktop-smoke.mjs` before rebuilding once |
 | `desktop:verify-app` exits early or finds no window | Rerun with `--kill-existing --print-window-diagnostics`; a stale `/Applications` copy shares the bundle id |
+| `build-linux` fails on an AppImage tool's checksum | Upstream replaced a pinned file; read what changed, then update the URL and SHA-256 in the seeding step together |
+| `build-linux` refuses a glibc symbol | A dependency or the build image moved past glibc 2.35; build on `ubuntu:22.04` and find the file it names |
+| `smoke-linux` fails on one system | Rerun that cell's container locally (`docker run` the pinned image), install the package, and run `node scripts/verify-linux/verify-linux-app-launch.mjs --app=<path> --vault=$PWD/docs/ontology` |
 | `check-release-credentials` or `sign-macos` fails on secrets | `pnpm desktop:release-github -- --tag=<tag>`, then `node scripts/desktop-release/apple-signing-setup.mjs verify`; set values with the commands above |
 | Admission fails: version | Align the three version files; `pnpm desktop:release-tag -- --tag=<tag>` |
 | Admission fails: release facts | The previous release's facts PR has not landed; land it or `pnpm desktop:release-run -- --tag=<previous tag> --refresh-only` |
