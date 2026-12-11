@@ -5,8 +5,7 @@
  * evidence expired and no run at all each refuse and print the command that starts a whole run.
  * No flag skips it.
  *
- * Only runs this repository started count: a push to main, the nightly schedule and a manual
- * dispatch. A pull request from a fork can carry the release commit as its head, so its runs are
+ * Only runs this repository started count: a push to main and a manual dispatch. A pull request from a fork can carry the release commit as its head, so its runs are
  * never read. A run is whole when its title says so (`e2e.yml` `run-name`, durable) or, for a run
  * started before that title existed, when its shards uploaded `playwright-timings-full-*`; those
  * artifacts expire after the repository's one-day retention.
@@ -20,16 +19,16 @@ const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const WORKFLOW = "e2e.yml";
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 export const RUN_LIMIT = 30;
-/** The `run-name` `e2e.yml` gives a scheduled run and a dispatch with no `plan_from`. */
+/** The `run-name` `e2e.yml` gives a dispatch with no `plan_from`. */
 export const WHOLE_RUN_TITLE = "Browser suite: whole run";
 /** Runs this repository started; a pull-request or merge-group run never counts. */
-export const COUNTED_EVENTS = new Set(["push", "schedule", "workflow_dispatch"]);
+export const COUNTED_EVENTS = new Set(["push", "workflow_dispatch"]);
 
 function printHelp() {
   console.log(`Usage: pnpm desktop:release-browser-gate -- --sha=COMMIT [--tag=vX.Y.Z] [--repo=${DEFAULT_REPO}]
 
-Passes only when the newest finished ${WORKFLOW} run on COMMIT, among push,
-schedule and workflow_dispatch runs, is a whole run that concluded success.
+Passes only when the newest finished ${WORKFLOW} run on COMMIT, among push
+and workflow_dispatch runs, is a whole run that concluded success.
 Its title "${WHOLE_RUN_TITLE}" marks it whole; a run without that title counts
 only while its playwright-timings-full-* artifacts exist. A running, red,
 partial, expired or absent run refuses, and the refusal prints the dispatch

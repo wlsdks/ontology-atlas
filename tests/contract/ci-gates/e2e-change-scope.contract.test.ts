@@ -10,7 +10,7 @@ import { commandsForLane } from '../../../scripts/ci/run-ci-lane.mjs';
 import { POST_MERGE_SPECS } from '../../e2e/post-merge-specs';
 
 /**
- * The browser suite's scope: a whole run (nightly, release gate) runs the journeys, and a
+ * The browser suite's scope: a whole run (release gate, manual dispatch) runs the journeys, and a
  * measurement spec runs when a change maps to it. Asked of the planner and of Playwright's own
  * discovery, never of the workflow's text.
  */
@@ -97,7 +97,7 @@ describe('a measurement runs when a change maps to it', () => {
     expect(runsJourneysOnly({})).toBe(false);
   });
 
-  it('runs every measurement in the weekly measured run, a whole run that says so', () => {
+  it('runs every measurement in a whole run dispatched to measure', () => {
     const wholeRun = encodePlan(buildImpactPlan({ forceFull: true }));
     expect(runsJourneysOnly({ CI_IMPACT_PLAN: wholeRun, PLAYWRIGHT_MEASUREMENTS: '1' })).toBe(false);
   });

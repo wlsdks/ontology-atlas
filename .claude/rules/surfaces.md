@@ -118,7 +118,7 @@ that have an app. It never offers a folder in the browser, and a CSS rule keyed 
 the gateway renders a real map with facts and two live next actions, `/sample`
 draws the sample map and "Get the app" opens `/download`, and every app route
 shows the app-only page with working links and no rail. It runs in every
-nightly browser run and before every stable release; a planned dispatch runs it
+whole browser run, so before every stable release; a planned dispatch runs it
 for any runtime change, including `src-tauri/**`.
 
 Absence below a viewport breakpoint belongs to

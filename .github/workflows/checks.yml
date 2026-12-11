@@ -1,8 +1,8 @@
 # PR checks are impact-planned before any dependency install. `main` requires one context,
 # `Required checks`, which this file defines; inactive lanes start, explain the skip, and
-# finish in seconds. A missing plan is RED. Scheduled/manual runs and planner changes run
-# every command registered in `scripts/ci/classify-change.mjs`. No browser spec runs here or
-# before merge: `e2e.yml` runs the browser suite nightly.
+# finish in seconds. A missing plan is RED. Manual runs and planner changes run every command
+# registered in `scripts/ci/classify-change.mjs`. No browser spec runs here or before merge:
+# `e2e.yml` runs the browser suite after merge, when a release or an author dispatches it.
 #
 # Before merge a train runs what its change can affect plus a fixed core (the security
 # and vault-format contracts); after the merge every push to main runs the full set
@@ -25,8 +25,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
-  schedule:
-    - cron: "17 19 * * *"
   workflow_dispatch:
     inputs:
       compare_to:
@@ -46,7 +44,7 @@ permissions:
 # (its run id) and is never cancelled or dropped. Pull requests and trains still cancel a
 # superseded run.
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || github.event_name == 'push' && format('push-{0}', github.run_id) || 'change' }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || github.event_name == 'push' && format('push-{0}', github.run_id) || 'change' }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
@@ -204,7 +202,7 @@ jobs:
         run: node scripts/ci/run-ci-lane.mjs --lane=gates --base="${PLAN_BASE:-${PUSH_BEFORE:-origin/$BASE_REF}}"
 
       - name: Check live catalogue freshness
-        if: env.ACTIVE == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: env.ACTIVE == 'true' && github.event_name == 'workflow_dispatch'
         run: >-
           node scripts/ci/run-with-retry.mjs
           --attempts=3 --timeout-ms=30000 --label="mcp catalogue live check"
@@ -244,7 +242,7 @@ jobs:
   # file count: the full sweep had measured 271 s, 222 s and 186 s on the three runners.
   # Every run appends per-file costs to `vitest-timings.jsonl`; `pnpm unit:durations` folds a
   # full run's files into the weights. `pnpm knip` runs here only in full runs (after a merge,
-  # nightly) or when the analyzer's own scope changed.
+  # or by hand) or when the analyzer's own scope changed.
   unit:
     name: Unit · Contract ${{ matrix.shard }}/3
     needs: plan
@@ -355,10 +353,10 @@ jobs:
         if: env.ACTIVE != 'true' && needs.plan.result == 'success'
         run: echo "No affected unit or contract evidence"
 
-      # The Vitest files in tests/quarantine.json, which the lane above leaves out, run each night
-      # and print passed or failed per file without failing the night.
+      # The Vitest files in tests/quarantine.json, which the lane above leaves out, run after each
+      # merge and print passed or failed per file without failing the run.
       - name: Run the quarantined unit files
-        if: ${{ !cancelled() && env.ACTIVE == 'true' && matrix.shard == 1 && github.event_name == 'schedule' }}
+        if: ${{ !cancelled() && env.ACTIVE == 'true' && matrix.shard == 1 && github.event_name == 'push' }}
         continue-on-error: true
         run: node scripts/ci/quarantine.mjs run-unit
 

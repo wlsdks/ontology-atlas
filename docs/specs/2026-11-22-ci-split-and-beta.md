@@ -323,3 +323,6 @@ quarantine exists.
   build commit (`ATLAS_BUILD_COMMIT`) and its updater comparator offers an equal version only when that commit
   differs, so someone on beta.1 is offered a stable promoted from beta.2. Precedence still decides every other case,
   and the update card shows `X.Y.Z`.
+- 2026-12-11: the browser suite no longer runs nightly. GitHub's schedules stopped for six weeks, so a whole run is
+  dispatched by a release or by hand, the measurements run only when dispatched with `measure=true`, and
+  `main-health.mjs` reads main's newest whole run, scheduled or dispatched (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).

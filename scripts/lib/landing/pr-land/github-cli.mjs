@@ -187,19 +187,21 @@ export function createGithub(slug, run = ghRun) {
       return typeof out === 'string' ? out.split('\n').filter(Boolean) : null;
     },
     /**
-     * The newest verdict of a check on main, for the event it names. A run may be cancelled, so
-     * the verdict can sit behind a cancelled one. With `fullBrowser`, a run counts
+     * The newest verdict of a check on main, among runs of the events it names. A run may be
+     * cancelled, so the verdict can sit behind a cancelled one. With `fullBrowser`, a run counts
      * only by what its shards uploaded (`fullBrowserRunKind`), and a red one carries the spec files
      * its shards annotated as failing.
      */
-    readScheduledRun: (workflow, event = 'schedule', { fullBrowser = false } = {}) => {
-      const out = run(['run', 'list', '--workflow', workflow, '--event', event, '--branch', 'main',
-        '--limit', fullBrowser ? '20' : event === 'push' ? '5' : '1',
-        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId' : 'conclusion,createdAt,url'], { allowFailure: true });
+    readMainRun: (workflow, events, { fullBrowser = false } = {}) => {
+      // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
+      const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
+      const out = run(['run', 'list', '--workflow', workflow, ...eventFilter, '--branch', 'main',
+        '--limit', fullBrowser ? '20' : '5',
+        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event' : 'conclusion,createdAt,url,event'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
-        rows = JSON.parse(out);
+        rows = JSON.parse(out).filter((row) => events.includes(row.event));
       } catch {
         return null;
       }
