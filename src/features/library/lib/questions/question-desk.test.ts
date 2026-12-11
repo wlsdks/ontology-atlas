@@ -271,13 +271,13 @@ describe('question desk evidence', () => {
   });
 
   it('dates the report file by the local day, so 08:00 in Seoul is not filed under yesterday', () => {
-    const originalTz = process.env.TZ;
-    process.env.TZ = 'Asia/Seoul';
+    // `process.env.TZ = undefined` would leave the string "undefined" (UTC) for every later test.
+    vi.stubEnv('TZ', 'Asia/Seoul');
     try {
       const report = { question: 'Who approved?', text: '', coverage: '', limits: '', generatedAt: '2026-11-28T23:00:00.000Z' };
       expect(questionDeskReportFilename(report)).toBe('atlas-question-report-who-approved-20261129.md');
     } finally {
-      process.env.TZ = originalTz;
+      vi.unstubAllEnvs();
     }
   });
 

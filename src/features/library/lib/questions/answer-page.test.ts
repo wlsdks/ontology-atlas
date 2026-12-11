@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 
 import { buildLibraryModel } from "@/entities/docs-vault/lib/library/vault-library";
@@ -72,6 +72,14 @@ describe("filed answers do not mint source-read provenance", () => {
 });
 
 describe("buildAnswerPage files an answer back as a wiki page", () => {
+  // A slug carries the local day, and NOW (03:00 UTC) is still the day before west of UTC-3.
+  beforeEach(() => {
+    vi.stubEnv("TZ", "UTC");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('normalizes text-file colon line citations and preserves both range endpoints', () => {
     const page = buildAnswerPage({
       question: 'Can we announce the workshop?',
@@ -327,13 +335,8 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
   });
 
   it("dates the slug by the local day, so an answer saved at 08:00 in Seoul is not filed under yesterday", () => {
-    const originalTz = process.env.TZ;
-    process.env.TZ = "Asia/Seoul";
-    try {
-      expect(answerSlug("Is this final?", new Date("2026-11-29T08:00:00+09:00"))).toBe("wiki/answers/2026-11-29-is-this-final");
-    } finally {
-      process.env.TZ = originalTz;
-    }
+    vi.stubEnv("TZ", "Asia/Seoul");
+    expect(answerSlug("Is this final?", new Date("2026-11-29T08:00:00+09:00"))).toBe("wiki/answers/2026-11-29-is-this-final");
   });
 
   it("makes a stable slug from the question's first words and the day", () => {
