@@ -246,7 +246,7 @@ export function AppNavRail({
                    */
                   /*
                    * `py-1`: the compact pitch the rail was measured with at the 1040x720 window
-                   * floor (`destination-shortcuts.contract.test.ts` holds the padding).
+                   * floor.
                    */
                   /*
                    * `border-0`: this borrows `card` only for the focus ring geometry, not its

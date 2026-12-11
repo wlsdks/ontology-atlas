@@ -95,7 +95,11 @@ nightly and on a manual run without `compare_to`, so a suite no plan reached
 turns the nightly red; `pnpm pr:land` and `pnpm main:health`, which every agent
 session reads as it starts, warn while main's runs are red. The unit shards
 split by measured seconds (`scripts/data/vitest-file-durations.json`, refreshed
-with `pnpm unit:durations`). The browser workflow keeps its own policy.
+with `pnpm unit:durations`). `src` `.ts` tests run in the `unit-node` project
+without a DOM; one that needs `window` or `document` joins `domUnitFiles` in
+`vitest.config.ts`. The `contract-node` project builds a missing or stale MCP
+program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).
+The browser workflow keeps its own policy.
 
 One job per run (`MCP program`) builds the Rust MCP program on a cache miss and
 hands it to the lanes that start it as an artifact; only `main` (push and
@@ -283,13 +287,13 @@ What each contributor command answers, sorted by command.
 | `pnpm perf:vault-open -- --files=10000 --files=50000 --shape=key --shape=all --check` | The installed app's reopen from cached rows on generated vaults: a build from files against a reopen with one changed file, heap held, and the rows and index sizes against their limits; also proves a manifest from rows equals one from files; a few minutes |
 | `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land` |
 | `pnpm pr:land --plan <n...>` | Dry-run a merge |
-| `pnpm pr:land <n>` | Merge a pull request on its own CI run; a head behind `main` falls back to the dormant train code, so merge `origin/main` first. While `main`'s nightly browser run is red it names the failing specs and still merges. Disable main's linear-history requirement so its merge commits are accepted |
+| `pnpm pr:land <n>` | Merge a pull request on its own CI run; a head behind `main` falls back to the dormant train code, so merge `origin/main` first. While `main`'s nightly browser run is red it names the failing specs and still merges |
 | `pnpm review:facts -- --base=<ref>` | The mechanical facts a reviewer would otherwise count by hand: line growth, 800-line files, export and dependency changes, untouched sibling tests, security paths |
 | `pnpm seo:check` | After `pnpm build:site`: every sitemap URL in `out/` canonicalizes to itself, every other indexable page consolidates into a sitemap URL, `/` and each locale root point at `/{locale}/download/`, and titles and descriptions are unique per locale |
 | `pnpm site:diff -- --next=<next out folder> --vite=out` | Page-by-page parity of the site folder with a Next export kept as an artifact: whole heads (minus each side's own scripts, stylesheets and preloads), `<html lang>`, `<a href>` and `<img>` attribute sets in document order, visible text, HTML bytes not larger, the policy meta before any script, and byte-identical `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. `--list-allowed` prints each allowed difference with its reason. Build both from the same commit, since the sitemap's `lastmod` comes from Git |
 | `pnpm typecheck` | Types across every file, the generated route tree included |
 | `pnpm ui:audit -- --url=<base> --route=<path> [--setup=<module.mjs>]` | Prepare an interactive state with an optional local module, then measure rendered facts per width: horizontal overflow, occluded or unreachable controls, small touch targets, off-ramp type/radius/shadow values, low contrast, unequal repeated sets, scroll-end reserve |
-| `pnpm unit:durations -- <timings dir>` | Rebalances the Unit · Contract shards from downloaded `vitest-timings-*` artifacts of a full run |
+| `pnpm unit:durations -- <timings dir>` | Rebalances the Unit · Contract shards from downloaded `vitest-timings-*` artifacts of a full run; keys a file no longer has in its project are dropped |
 | `pnpm who-catches-what` | For each `fix` change among the 200 merged before `bf6670e469`, whether it corrected lines an earlier change wrote, which change, how long before, and what caught the fault, by the sealed rule in `scripts/records/who-catches-what-rule.md`; then how many concepts in `docs/ontology` are checked, stale or undated by `validate_vault`'s evidence rule. Reads Git, `gh` and the vault (`docs/specs/2026-11-27-when-people-cannot-keep-up.md`, criteria 2 and 3) |
 | `pnpm ui:look -- --route=<path> [--vault=fixture\|sample\|<dir>] [--widths=1440] [--audit]` | Builds and serves the static export on a free port (or uses `--url`), opens each route in a test browser that answers the app's native calls (the faked app runtime) with the vault attached, and prints one screenshot path per route and width |
 
