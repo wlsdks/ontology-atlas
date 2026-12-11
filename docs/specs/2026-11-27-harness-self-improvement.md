@@ -136,7 +136,8 @@ text.
 ### The background check
 
 **Notice.** From connecting a repository until its first check ends, Harness shows
-`notice.firstCheck` above both views; Improve keeps it in What this read. It is shown, not asked.
+`notice.firstCheck` at the top of each Harness tab (Improve's not-checked block holds it,
+`docs/specs/2026-12-11-harness-four-tabs.md`); Improve keeps it in What this read. It is shown, not asked.
 No check of a repository starts until its notice has rendered once (a flag per repository),
 however it was connected: in Harness, from the agent panel's `connectSource`, or before this
 update.
@@ -265,13 +266,16 @@ Replaces the earlier trend and "healthy" text. From the first check, in this ord
   first check, from any cause) and `since.delta` (the sum of Keep rows' byte deltas) show only when
   negative, so never in slice 1, whose Keeps add bytes.
 
-Nothing else is summed; no score, points or streak.
+Above them, three tallies of the kept table: kept, helped, watching (`since.tally.*`). Nothing
+else is summed; no score, points or streak.
 
 ### Header, and explanations behind (i)
 
 The header holds `stage.title`, the `status.*` line and `interval.trigger`, a button that opens a
 popover: `interval.title`, the six `interval.option` choices, `interval.hint`, `interval.switch`
-and **Check now**; a choice saves at once (`interval.saved`). Inline text keeps only facts:
+and the switch; a choice saves at once and closes the popover. **Check now** is a button on the
+status row beside the trigger. A shown time is never later than now: under a minute reads
+`status.checkedJustNow`. Inline text keeps only facts:
 proposals, figures and states. Explanations sit behind small (i) buttons named `info.label`, each
 opening a popover:
 
@@ -282,9 +286,8 @@ opening a popover:
 | the kept-changes table | `info.verdict.title` | `info.verdict.body`, `since.honesty` |
 | the status line, second | `info.whatRead.title` | `read.sessions`, `read.memory`, `read.git`, `read.kept` or `read.keptOff`, `read.settings`, dismissals with Restore |
 
-Harness Setup shows `setupLine.text` with
-`setupLine.open` once something is kept. The rail item opens `?view=improve` while its count is
-above zero, Setup otherwise.
+The rail item opens Harness's arrival tab, which is Improve while it is drawn
+(`docs/specs/2026-12-11-harness-four-tabs.md`); the Improve tab carries the same count.
 
 ## Slice 2 — removal, memory, and the tree
 
@@ -319,9 +322,9 @@ above zero, Setup otherwise.
    check. A file changed since the check refuses Keep (`error.changedSince`); the next check
    proposes again. A kept note the person edited stays when Undo runs (`error.noteEdited`).
 8. When enough sessions follow a Keep, a check judges it and the kept table shows the verdict.
-9. When nothing is proposed, Improve shows `status.nothing` above Since you started.
-10. When they press `interval.trigger` and pick an interval, Atlas saves it (`interval.saved`), and
-    the next 60 s look uses it; **Check now** in the same popover starts one at once.
+9. When nothing is proposed, Improve shows `stage.nothing` with `status.checked` and `status.next`.
+10. When they press `interval.trigger` and pick an interval, Atlas saves it and closes the popover,
+    and the next 60 s look uses it; **Check now** on the status row starts one at once.
 11. When they press an (i), its popover opens; Escape or a press outside closes it.
 
 ## States
@@ -332,14 +335,14 @@ above zero, Setup otherwise.
 | No repository connected | App-only page | `harness.noSourceBody`; no check, no count |
 | Never checked | App-only page | `notice.firstCheck`, `status.never` |
 | Waiting, checking, paused, off | App-only page | `status.due`, `status.checking`, `status.paused`, `status.off`; `interval.trigger` |
-| Interval popover | App-only page | `interval.title`, six `interval.option`, `interval.hint`, `interval.switch`, `action.checkNow`; `interval.saved` after a choice |
+| Interval popover | App-only page | `interval.title`, six `interval.option`, `interval.hint`, `interval.switch`; closes on a choice. `action.checkNow` is on the status row |
 | Explanation popovers | App-only page | (i) named `info.label`; `info.howChecks.*`, `info.startingPoint.title`, `info.verdict.*`, `info.whatRead.title` with the bodies in the table above |
 | Starting point short | App-only page | `learning.line`, `learning.hint` on the proposal, which is keepable and counted |
 | Proposals | App-only page | up to three `kinds.*` with `kinds.longSession.limit` on its own, `proposal.*`, `evidence.*`, `change.newNote`, `budget.adds`, `effect.habit`, `action.keep`, `action.dismiss`; `proposal.more`; rail `badge.label` |
 | Dismissing | App-only page | `action.notNow`, `action.notNowHint`, `action.never`, `action.neverHint` |
 | Kept, undone | App-only page | `kept.line`, `action.undo`, `kept.undone` |
-| Nothing to review | App-only page | `status.nothing`; no count |
-| Since you started | App-only page | `since.weeklyTitle`, `since.startingPoint`, `since.week`, `figures.*`, `since.tick`; `since.tableTitle`, `since.col*`, `since.beforeAfter`, `since.watching`; `since.empty` before any Keep; `since.loaded`; Setup `setupLine.*` |
+| Nothing to review | App-only page | `stage.nothing`, `status.checked`, `status.next`; no count |
+| Since you started | App-only page | `since.weeklyTitle`, `since.startingPoint`, `since.week`, `figures.*`, `since.tick`; `since.tableTitle`, `since.col*`, `since.beforeAfter`, `since.watching`; `since.empty` before any Keep; `since.loaded`; `since.tally.*` |
 | Judged | App-only page | `verdict.helped`, `verdict.same`, `verdict.worse`, `verdict.noSpread`, `verdict.notEnough`, `verdict.band`; `since.edited` |
 | Notices | App-only page | `noticed.title`, `noticed.slowHook`, `noticed.overLimit` |
 | What this read | App-only page | its (i) popover: `info.whatRead.title`, `read.*` (`read.keptOff` when retention is Off), Restore |
@@ -362,7 +365,7 @@ ICU `other` forms):
 |---|---|---|
 | `notice.firstCheck` | Harness, before the first check | Harness checks Claude Code's memory and sessions for this repository on this Mac, in the background, and keeps numbers only. Nothing is sent. Settings › Privacy · data turns it off and sets how long numbers stay. |
 | `stage.title` | header | Improve what your agent reads |
-| `status.never` / `.checked` / `.checking` / `.paused` / `.due` / `.off` / `.nothing` | header | Not checked yet. The first check starts once your Mac is not busy. / Checked {time} / Checking · {done} of {total} files / Paused while your Mac is busy · {done} of {total} files / A check is due and waits until your Mac is less busy. / Background checks are off. / Nothing to review. Checked {time}. |
+| `status.never` / `.checked` / `.checking` / `.paused` / `.due` / `.off` | header | Not checked yet. The first check starts once your Mac is not busy. / Checked {time} / Checking · {done} of {total} files / Paused while your Mac is busy · {done} of {total} files / A check is due and waits until your Mac is less busy. / Background checks are off. |
 | `learning.line` / `learning.hint` | proposal | Measuring your starting point · {count} of {total} sessions / Atlas needs {n} more sessions after {date} to measure your starting point. Keep it now and it will read Not enough history to judge. |
 | `proposal.more` / `.scopePersonal` / `.costTokens` / `.costMinutes` | proposal | {count} more after these, ranked lower / Only you · Claude Code memory on this Mac, not committed / {share} of your context tokens in the last 7 days · {tokens} / {share} of turn time in the last 7 days · {minutes} |
 | `kinds.longSession.title` / `.problem` / `.limit` | proposal | New task, new session / {count} of {total} sessions grew past 150K tokens of context or 15 messages from you; the largest reached {context} over {messages} messages. Every answer re-reads the whole context, so each new task in a long session costs more. / A note can only make the agent suggest a new session; starting one is up to you. |
@@ -381,8 +384,7 @@ ICU `other` forms):
 | `since.watching` / `.edited` / `.empty` / `.honesty` | kept table | Watching · {count} of 15 sessions / edited by you / Nothing kept yet. A change you keep appears here with its figure before and, once enough sessions follow, after. / Before and after compare your own sessions, not a controlled test: other changes in your work also move these figures. Only bytes at session start are exact. |
 | `verdict.helped` / `.same` / `.worse` / `.noSpread` / `.notEnough` / `.band` | kept table | Helped / No change / Worse / Cannot judge: the sessions before did not vary / Not enough history to judge / Usual range {low} to {high} · {sessions} sessions after |
 | `since.loaded` / `.change` / `.delta` | Since you started | Loaded at every session start: {bytes} / {change} since {from}, from any change / {delta} from {count} Keeps |
-| `setupLine.text` / `setupLine.open` | Harness Setup | {kept} kept · {watching} watching · checked {time} / Open Improve |
-| `noticed.title` / `.slowHook` / `.overLimit` | notices | Noticed, nothing to keep / {hook} took {average} on average over {runs} runs; all hooks took {share} of turn time. Setup shows the settings file that runs it. / Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded. |
+| `noticed.title` / `.slowHook` / `.overLimit` | notices | Noticed, nothing to keep / {hook} took {average} on average over {runs} runs; all hooks took {share} of turn time. Guardrails or Checks shows the settings file that runs it. / Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded. |
 | `read.sessions` / `.memory` / `.git` | What this read popover | {sessions} sessions and {subagents} subagent runs from {from} to {to}, in {folders} / {notes} notes in {path} / Git history at {commit} |
 | `read.kept` / `read.keptOff` | What this read | Not kept: what you or the agent wrote. Numbers stay {days} days on this Mac, also after Claude Code deletes a session. / Not kept: what you or the agent wrote. Numbers go when Claude Code deletes their session. |
 | `read.settings` / `.dismissed` / `.restore` | What this read popover | How long numbers stay, and Delete, are in Settings › Privacy · data. / {count} dismissed / Restore |
@@ -394,7 +396,7 @@ ICU `other` forms):
 | `info.whatRead.title` | popover | What the last check read |
 | `badge.label` | rail | {count} changes to review in Improve |
 | `reason.*` | in `{reason}` | not found / no permission / not a regular file / could not be read |
-| `empty.*` / `windows.body` | body | Nothing from Claude Code for this repository yet / Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here. / Improve checks on macOS only, because it reads this Mac's load to stay out of your way. On Windows, Setup and Architecture still read this repository's harness. |
+| `empty.*` / `windows.body` | body | Nothing from Claude Code for this repository yet / Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here. / Improve checks on macOS only, because it reads this Mac's load to stay out of your way. |
 | `error.changedSince` / `error.noteEdited` / `agent.failed` | proposal, kept row | {file} changed after the check, so Atlas did not change it. The next check proposes from its current lines. / You edited {note} after Atlas wrote it, so Atlas left it in place and removed only its index line. / {agent} did not finish: {reason}. Other proposals are not affected. |
 | `storedHere.harnessLabel` / `harnessSwitch` / `harnessSize` / `harnessRetention` / `harnessRetention30` … `Off` / `harnessOffCaption` | Settings | Harness history / Check connected repositories in the background / {size} for {count} repositories / Keep numbers for / 30 days · 120 days · 1 year · Off / Off keeps no number once Claude Code deletes its session file. |
 | `storedHere.harnessCaption` | Settings | Numbers from Claude Code's sessions and memory for each connected repository: counts, sizes, times, short session ids, and tool and hook names, never what you or the agent wrote. Harness uses them to propose changes and to show under Improve what your kept changes did. They stay in the app's data folder, where anyone who can read your user account's files can read them. Delete removes the history; proposals still come from the session files Claude Code keeps. |
@@ -481,7 +483,7 @@ run's keys.
    a note the person edited removes only the index line and leaves the note byte-identical, with
    `error.noteEdited`. Not now
    returns at 1.5 times; a second doubles the bar; Never stops the kind; Restore brings each back;
-   the rail count follows and opens Improve, or Setup at zero (Rust tests,
+   the rail count follows and the rail opens Harness's arrival tab (Rust tests,
    `tests/e2e/harness/harness-improve.spec.ts`).
 7. **Ledger, retention, verdicts and Since you started.** A first check backfills from existing
    files and fills the Starting point column; a row stays after its session file is deleted and
@@ -490,8 +492,8 @@ run's keys.
    Verdict fixtures: a trigger week that spikes, then ordinary weeks, reads No change, not Helped;
    2 starting-point sessions read Not enough history for good; *s* = 0 reads `noSpread`; *nb* = 3
    uses *t* with 2 degrees of freedom, not 2; 15 results in one after-session do not judge; one
-   judgment per change. `since.delta` sums Keep rows only; neither delta shows while positive;
-   Setup shows its line (Rust and unit tests, e2e).
+   judgment per change. `since.delta` sums Keep rows only; neither delta shows while positive
+   (Rust and unit tests, e2e).
 8. **Quiet, recoverable, app-only.** A check's end raises no toast, card or notification. Deleting
    `harness-improve/` and checking again rebuilds the same proposals from existing files.
    `/en/architecture/?view=improve` in a browser shows the app-only page
@@ -567,3 +569,10 @@ None. Decided on the owner's words: on once a repository is connected, after a s
   `a5248290`'s 20 hours); the 24-hour load deadline counts from when a check fell due.
   Explanations moved behind (i) popovers: how a check works, the starting point, how a change is
   judged, and what the last check read; inline text keeps only facts.
+- 2026-12-11: owner chose direction B for Harness (`docs/specs/2026-12-11-harness-four-tabs.md`,
+  which owns Improve's layout, before-first-check block and new copy). Here: Check now leaves the
+  interval popover for the status row and a choice closes the popover; a shown time is never in
+  the future; `status.nothing`, `interval.saved` and the Setup line (`setupLine.*`) are removed;
+  `noticed.slowHook` and `windows.body` drop the Setup and Architecture names;
+  three tallies head Since you started; the rail opens the arrival tab. The check, ledger,
+  proposals, Keep, Undo, verdict and notice-gate contracts are unchanged.
