@@ -1,94 +1,17 @@
 {
   "stage": {
     "title": "エージェントが読むファイルを改善",
-    "body": "一度の実行でClaude CodeのメモリをこのリポジトリのGit履歴と照合し、変更を一行ずつ提案します。確定するまで何も変わりません。",
+    "body": "Macが忙しくないときに、AtlasがClaude Codeのメモリとこのリポジトリの最近のセッションを自動で点検し、変更を一度に最大3件まで提案します。どれかを適用するまで何も変わりません。",
     "folder": "{path}のメモ{count}件",
-    "indexSize": "目次：{lines} / {lineLimit}行 · {bytes} / {byteLimit}",
-    "start": "メモリを点検",
-    "startWithAgent": "メモリとセッションを点検",
-    "local": "このコンピューターのファイルだけを読みます。何も送信せず、確定するまで何も変わりません。"
+    "indexSize": "目次：{lines} / {lineLimit}行 · {bytes} / {byteLimit}"
   },
   "folders": {
     "title": "Claude Codeはこのリポジトリのメモリを{count}個のフォルダーに置いています。点検するフォルダーを選んでください。",
     "row": "{path} · メモ{count}件 · {date}に変更"
   },
-  "lanes": {
-    "paths": "パス",
-    "index": "目次",
-    "notes": "古いメモ",
-    "corrections": "繰り返された訂正",
-    "count": "{total}件中{done}件"
-  },
-  "run": {
-    "checkingNote": "{note}を確認中",
-    "askingGit": "Git履歴で{path}を検索中",
-    "readingSessions": "セッション{total}件中{done}件を読み込み中",
-    "sending": "{agent}の応答を待っています",
-    "stop": "停止",
-    "stopped": "停止しました。ここまでに見つかったものは一覧に残ります。"
-  },
-  "groups": {
-    "moved": "移動済み、新しい場所が判明",
-    "gone": "このリポジトリにはもうない",
-    "notJudged": "パス{count}件はこのリポジトリ外のファイルを指すため確認していません",
-    "duplicate": "目次に二度ある",
-    "dangling": "目次が存在しないメモを指している",
-    "unlisted": "目次にないメモ",
-    "similar": "ほぼ同じ内容のメモ",
-    "overLimit": "読み込まれない：上限を超えている",
-    "stale": "指すファイルがすべてなくなった",
-    "rules": "提案されたルール"
-  },
-  "detail": {
-    "line": "{note}の{line}行目",
-    "now": "現在",
-    "afterKeep": "確定後",
-    "moved": "{old}は{date}にコミット{commit}で{new}へ移動しました：{subject}",
-    "gone": "{old}は{date}にコミット{commit}で削除されました：{subject}。Gitに新しい場所の記録がないため、Atlasは変更を提案しません。この行はご自身で編集してください。",
-    "duplicate": "{note}は{first}行目と{line}行目に二度あります。確定すると二つ目のリンクを削除します。",
-    "dangling": "{line}行目はフォルダーにない{note}を指しています。確定するとそのリンクを削除します。",
-    "unlisted": "{note}（最終更新{date}）はフォルダーにありますが目次にないため、Claude Codeはセッション開始時に見つけられません。下で内容を確認できます。確定すると目次の末尾に{name}という名前のリンクを追加します。",
-    "similar": "{first}と{second}はほぼ同じ内容です。Atlasは変更を提案しません。同じならご自身で統合してください。",
-    "overLimit": "Claude Codeは目次の最初の{lineLimit}行または{byteLimit}までを読み込みます。{line}行目以降は読み込まれません。",
-    "stale": "このメモが指すファイルはすべてなくなりました：{paths}。確定すると{note}と目次のリンクを削除します。元に戻すで両方を復元できます。",
-    "rule": "{agent}がセッション{sessions}件にわたるあなたのメッセージ{count}件をこのルールにまとめました。",
-    "ruleEvidence": "{date} · {file}への{tool}の後",
-    "ruleTarget": "追加先",
-    "ruleTargetMemory": "Claude Codeのメモリ（新しいメモとして）",
-    "hiddenLine": "この行にはキーやトークンが含まれているようなので表示しません。エディターで{note}を開いてください。"
-  },
-  "action": {
-    "keep": "確定",
-    "leave": "そのままにする",
-    "copy": "コピー",
-    "keepAll": "{count}件をすべて確定",
-    "checkAgain": "もう一度点検"
-  },
-  "keepAll": {
-    "title": "ファイル{files}件で{count}か所を変更",
-    "body": "どれもGit履歴に基づくか、目次の重複したリンクや壊れたリンクを削除するものです。目次へのメモの追加、メモの削除、ルールの追加はこの一覧に入りません。元に戻すを一度押せば、すべて元に戻ります。",
-    "confirm": "{count}件をすべて確定",
-    "cancel": "キャンセル"
-  },
-  "toast": {
-    "kept": "{note}の{line}行目を変更しました。",
-    "keptAll": "ファイル{files}件で{count}か所を変更しました。",
-    "deleted": "{note}と目次のリンクを削除しました。",
-    "ruleAdded": "{file}にルールを追加しました。",
-    "undo": "元に戻す",
-    "undone": "{file}を元に戻しました。"
-  },
-  "kept": {
-    "tag": "確定済み"
-  },
-  "done": {
-    "cleanTitle": "変更するものはありません",
-    "cleanBody": "パス{paths}件、目次、メモ{notes}件をコミット{commit}時点のGitと照合しました。",
-    "foundTitle": "確認する変更{count}件"
-  },
   "empty": {
-    "title": "このリポジトリのClaude Codeメモリはありません",
-    "body": "Atlasは{paths}を確認しましたが、メモはありませんでした。Claude Codeはauto memoryをオンにするとここにメモを書きます。"
+    "title": "このリポジトリにはまだClaude Codeの記録がありません",
+    "body": "Atlasは{paths}を確認しましたが、メモリメモも直近30日のセッションもありません。ここで作業すると、Claude Codeが両方をそこに書き込みます。"
   },
   "partial": {
     "body": "ファイル{count}件を読めませんでした：{reason}。その内容は一覧にありません。"
@@ -96,9 +19,10 @@
   "error": {
     "git": "このリポジトリのGit履歴を読めなかったため、どのパスも判定していません：{reason}",
     "folder": "{path}を開けませんでした：{reason}。何も変更していません。",
-    "changedSince": "点検後に{file}が変更されたため、Atlasは変更しませんでした。もう一度点検すると現在の行を確認できます。",
+    "changedSince": "点検の後に{file}が変更されたため、Atlasは変更しませんでした。次の点検が現在の行をもとに改めて提案します。",
     "writeFailed": "{file}に書き込めませんでした：{reason}。ファイルは変わっていません。",
-    "undoChanged": "Atlasが書き込んだ後に{file}が変更され、Atlasの変更がもう残っていないため、何も元に戻していません。"
+    "undoChanged": "Atlasが書き込んだ後に{file}が変更され、Atlasの変更がもう残っていないため、何も元に戻していません。",
+    "noteEdited": "Atlasが書き込んだ後に{note}が編集されたため、Atlasはそのファイルを残し、目次の行だけを削除しました。"
   },
   "managed": {
     "body": "このMacのClaude Codeは組織が管理しているため、Atlasはここでファイルを変更しません。代わりに変更を一つずつコピーしてください。"
@@ -112,14 +36,216 @@
     "skip": "スキップ",
     "none": "エージェント画面でエージェントを接続すると、繰り返した訂正をルールの提案に変えられます。",
     "openAgents": "エージェントを開く",
-    "failed": "{agent}が完了しませんでした：{reason}。ほかのレーンはすべて完了しています。",
+    "failed": "{agent}は完了しませんでした：{reason}。ほかの提案には影響しません。",
     "cleanupFailed": "{agent}が今回の実行記録を残した{path}をAtlasは削除できませんでした。手動で削除してください。",
     "dropped": "提案{count}件を破棄しました：あなたの文章をそのまま写した、コマンド・リンク・見えない文字を含んでいた、またはセッションが二件未満でした。",
     "noRepeat": "直近30日間に二度出た訂正はありません。"
   },
-  "card": {
-    "running": "エージェントのメモリを改善中 · {total}件中{done}件",
-    "found": "Claude Codeのメモリで確認する変更{count}件",
-    "open": "開く"
+  "status": {
+    "never": "まだ点検していません。Macが忙しくないときに最初の点検を始めます。",
+    "checked": "{time}に点検",
+    "checking": "点検中 · {total}ファイル中{done}",
+    "paused": "Macが忙しいため一時停止 · {total}ファイル中{done}",
+    "due": "点検の時期ですが、Macの負荷が下がるまで待っています。",
+    "off": "バックグラウンド点検はオフです。",
+    "nothing": "確認するものはありません。{time}に点検しました。"
+  },
+  "budget": {
+    "title": "セッション開始のたびに読み込む量",
+    "memory": "メモリ目次 · {limit}中{bytes}",
+    "instructions": "Claude Codeの指示 · {bytes}",
+    "codex": "Codexの指示 · {limit}中{bytes}",
+    "adds": "セッション開始のたびに+{bytes}",
+    "removes": "セッション開始のたびに−{bytes}"
+  },
+  "proposal": {
+    "more": "この後に順位の低い提案が{count}件",
+    "scopePersonal": "自分だけ · このMacのClaude Codeメモリ、コミットされません",
+    "costTokens": "直近7日のコンテキストトークンの{share} · {tokens}",
+    "costMinutes": "直近7日のターン時間の{share} · {minutes}",
+    "costNone": "Atlasが測れる週あたりのコストはありません"
+  },
+  "kinds": {
+    "longSession": {
+      "title": "新しい作業は新しいセッションで",
+      "problem": "{total}件のセッションのうち{count}件が、コンテキスト150Kトークンかあなたのメッセージ15件を超えました。最大のものは{messages}件のメッセージで{context}に達しました。回答のたびにコンテキスト全体を読み直すため、長いセッションで新しい作業をするほどコストが増えます。",
+      "limit": "メモでできるのは、エージェントに新しいセッションを勧めさせることだけです。新しいセッションを始めるのはあなたです。"
+    },
+    "bigOutput": {
+      "title": "必要な部分だけ読む",
+      "problem": "{sessions}件のセッションで、15,000文字を超えるツール結果{count}件を丸ごと読みました。最大は{tool}の{size}です。結果はその後のすべての回答でコンテキストに残ります。"
+    },
+    "repeatCommand": {
+      "title": "コマンドの出力を再利用する",
+      "problem": "{sessions}件のセッションで同じコマンドを3回以上実行し、2回目以降の実行に{minutes}かかりました。Atlasはコマンドを保存せずに比較するだけなので、どのコマンドかはセッションを開いて確認してください。"
+    },
+    "wideSubagent": {
+      "title": "サブエージェントには狭く依頼する",
+      "problem": "{count}件のサブエージェントがツールを80回以上呼び出しました。最大のものは{calls}回呼び出し、コンテキストが{context}に達しました。"
+    },
+    "longCall": {
+      "title": "長いコマンドはバックグラウンドで",
+      "problem": "BashまたはAgentの呼び出し{count}件がセッションを3分以上止め、合計{minutes}でした。最長は{longest}です。すでにバックグラウンドで動く呼び出しは数えません。呼び出しの時間にはあなたの許可を待った時間も含まれ、Claude Codeはそれを分けて記録しません。"
+    },
+    "movedPaths": {
+      "title": "移動したパス",
+      "problem": "{notes}件のメモにある{count}件のパスがGitで移動したファイルを指しているため、エージェントは古い場所を探して何も見つけられません。"
+    },
+    "index": {
+      "title": "目次を直す",
+      "problem": "メモリ目次の{count}件のリンクが、別のリンクと重複しているか、フォルダにないメモを指しています。"
+    },
+    "unlisted": {
+      "title": "目次にないメモ",
+      "problem": "{note}は{date}に最後に変更され、目次にないためClaude Codeはセッション開始時に読みません。適用する前に下で読んでください。"
+    },
+    "staleNote": {
+      "title": "なくなったファイルについてのメモ",
+      "problem": "{note}が参照するファイルはすべてなくなりました：{paths}。"
+    },
+    "removeRule": {
+      "title": "効果のなかったルール",
+      "problem": "{date}に{rule}を適用して以来、{sessions}件のセッションでこの値はセッションあたり平均{after}、以前は{before}で、通常の範囲{low}〜{high}の中です。",
+      "problemWorse": "{date}に{rule}を適用して以来、{sessions}件のセッションでこの値はセッションあたり平均{after}、以前は{before}で、通常の範囲を上回っています。"
+    }
+  },
+  "evidence": {
+    "title": "起きた場所",
+    "row": "セッション{session} · {time} · {figure}",
+    "rowSubagent": "セッション{session}の{agent} · {time} · {figure}",
+    "rowNote": "{note} · {line}行目"
+  },
+  "change": {
+    "title": "変更内容",
+    "newNote": "新しいメモ{file}と目次末尾の1行",
+    "lines": "{files}件のメモの{count}行",
+    "deleteNote": "{note}と目次のその行を削除"
+  },
+  "effect": {
+    "habit": "適用すると、Atlasが次のセッションの同じ値を以前と比べ、効果があったかを伝えます。",
+    "memory": "エージェントが存在しないファイルを探しに行かなくなります。",
+    "remove": "目次が短くなります。同じパターンが戻れば、Atlasがルールを再び提案します。"
+  },
+  "action": {
+    "keep": "適用",
+    "dismiss": "見送る",
+    "notNow": "今はしない",
+    "notNowHint": "1.5倍に増えたときだけ再表示します",
+    "never": "今後提案しない",
+    "neverHint": "{target}については今後提案しません",
+    "undo": "元に戻す",
+    "checkNow": "今すぐ点検",
+    "copy": "コピー"
+  },
+  "kept": {
+    "line": "{time}に適用しました。Atlasが{file}に書き込み、以前の版を保存しました。",
+    "undone": "{file}を元に戻しました。"
+  },
+  "noticed": {
+    "title": "見つかったが適用するものはない",
+    "slowHook": "{hook}は{runs}回の実行で平均{average}かかりました。hook全体でターン時間の{share}です。どの設定ファイルが実行しているかはSetupに表示されます。",
+    "gone": "{note}の{old}はコミット{commit}で削除され、Gitに新しい場所の記録はありません。その行はご自身で直してください。",
+    "similar": "{first}と{second}はほぼ同じ内容です。同じなら、ご自身でまとめてください。",
+    "overLimit": "Claude Codeは目次の最初の{lineLimit}行または{byteLimit}までを読み込みます。{line}行目以降は読み込まれません。"
+  },
+  "read": {
+    "title": "今回の点検が読んだもの",
+    "sessions": "{from}から{to}までのセッション{sessions}件とサブエージェント実行{subagents}件、{folders}から",
+    "memory": "{path}のメモ{notes}件",
+    "git": "コミット{commit}時点のGit履歴",
+    "kept": "残さないもの：あなたやエージェントが書いた内容。数値は、Claude Codeがセッションを削除した後もこのMacに{days}日間残ります。",
+    "switch": "バックグラウンドで点検",
+    "switchHint": "セッション終了後、Macが忙しくないときに、1日1回まで。1日以上遅れたら、忙しくても点検します",
+    "dismissed": "見送った提案{count}件",
+    "restore": "戻す",
+    "keptOff": "残さないもの：あなたやエージェントが書いた内容。数値は、Claude Codeがそのセッションを削除すると消えます。",
+    "settings": "数値を残す期間と削除は、設定 › プライバシー・データにあります。"
+  },
+  "badge": {
+    "label": "Improveで確認する変更{count}件"
+  },
+  "windows": {
+    "body": "Improveは作業の邪魔をしないようMacの負荷を読むため、macOSでのみ点検します。WindowsでもSetupとArchitectureはこのリポジトリのハーネスを読みます。"
+  },
+  "rules": {
+    "newSession": {
+      "name": "新しい作業は新しいセッションで",
+      "description": "長いセッションで新しい作業が始まったら、新しいセッションか/clearを勧める",
+      "body": "前の作業と関係のない作業が始まり、このセッションのコンテキストが約150Kトークンを超えているなら、そのことを伝え、始める前に新しいセッションか/clearを勧めます。回答のたびにコンテキスト全体を読み直します。"
+    },
+    "readParts": {
+      "name": "必要な部分だけ読む",
+      "description": "まず検索し、長いファイル・ログ・ページは分けて読む",
+      "body": "長いファイル、ログ、Webページを読む前に、必要なものを探してその部分だけを読みます。まずGrep、Readはoffsetとlimitで、WebFetchには1つのセクションだけを頼みます。約15,000文字を超える結果はその後のすべての回答でコンテキストに残ります。"
+    },
+    "reuseOutput": {
+      "name": "コマンドの出力を再利用する",
+      "description": "理由なく同じコマンドを3回目に実行しない",
+      "body": "1つのセッションで同じコマンドを3回目に実行する前に、前の出力を再利用するか、何が変わったかを伝えます。何かを待つときは、確認を繰り返さず、待つコマンドを1つ実行します。"
+    },
+    "briefSubagents": {
+      "name": "サブエージェントには狭く依頼する",
+      "description": "サブエージェントに必要なファイルと問いを指定する",
+      "body": "サブエージェントを始めるときは、必要なファイルと問いを指定し、すべてのルールやスキルのファイルを読まずにまず検索するよう伝えます。ツール呼び出しが約80回を超えるサブエージェントは依頼の範囲が広すぎます。"
+    },
+    "backgroundCalls": {
+      "name": "長いコマンドはバックグラウンドで",
+      "description": "数分かかるコマンドはrun_in_backgroundで実行する",
+      "body": "約3分以上かかりそうなコマンドはrun_in_backgroundで実行し、セッションを止めずに終わるまで別の作業をします。"
+    }
+  },
+  "notice": {
+    "firstCheck": "HarnessはこのMacで、このリポジトリのClaude Codeのメモリとセッションをバックグラウンドで点検し、数値だけを残します。何も送信しません。設定 › プライバシー・データでオフにしたり、数値を残す期間を決めたりできます。"
+  },
+  "learning": {
+    "line": "出発点を測定中 · {total}セッション中{count}",
+    "hint": "出発点を測るには、{date}以降にあと{n}セッション必要です。今適用すると「判定に足る履歴がありません」と表示されます。"
+  },
+  "figures": {
+    "longSession": "ターンあたり150Kを超えたコンテキスト",
+    "bigOutput": "セッションあたり15,000文字を超えるツール結果",
+    "repeatCommand": "セッションあたり3回目以降に実行したコマンド",
+    "wideSubagent": "サブエージェント実行あたりのツール呼び出し",
+    "longCall": "セッションあたりBash・Agent呼び出しの3分超過分"
+  },
+  "since": {
+    "title": "始めてから · {from}から{to}まで",
+    "loaded": "セッション開始のたびに読み込む量：{bytes}",
+    "delta": "{count}回の適用で{delta}",
+    "tick": "{date}に{title}を適用",
+    "tableTitle": "適用した変更",
+    "colDate": "適用日",
+    "colChange": "変更",
+    "colFigure": "数値",
+    "colBefore": "前 → 後",
+    "colStatus": "状態",
+    "watching": "観察中 · 15セッション中{count}",
+    "exact": "適用済み · 正確な値",
+    "edited": "自分で編集",
+    "honesty": "前と後は自分のセッション同士の比較で、統制された実験ではありません。作業のほかの変化もこの数値を動かします。正確なのはセッション開始時のバイト数だけです。",
+    "empty": "まだ適用した変更はありません。適用した変更は前の数値とともにここに表示され、セッションが十分にたまると後の数値も表示されます。",
+    "weeklyTitle": "週ごとの数値",
+    "startingPoint": "出発点",
+    "week": "{date}の週",
+    "beforeAfter": "{before} → {after}",
+    "change": "{from}以降{change}（すべての変化を含む）"
+  },
+  "setupLine": {
+    "text": "適用{kept}件 · 観察中{watching}件 · {time}に点検",
+    "open": "Improveを開く"
+  },
+  "reason": {
+    "notFound": "見つからない",
+    "denied": "権限がない",
+    "notRegular": "通常のファイルではない",
+    "unreadable": "読み取れない"
+  },
+  "verdict": {
+    "helped": "効果あり",
+    "same": "変化なし",
+    "worse": "悪化",
+    "noSpread": "判定できません：以前のセッションにばらつきがありません",
+    "notEnough": "判定に足る履歴がありません",
+    "band": "通常の範囲{low}〜{high} · 適用後{sessions}セッション"
   }
 }

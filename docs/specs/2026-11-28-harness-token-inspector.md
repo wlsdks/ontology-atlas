@@ -376,3 +376,9 @@ words). Reading the session files is the one-way part, under `d55c209e`; removin
   before and narrows with more days after. Windows keeps slice 1 with `\\?\` and drive-letter case;
   Hangul NFC and NFD; links and FIFOs below `projects/`; figures defined; criterion 4 is a Rust
   test; criterion 7 compares with a fixed `pnpm harness:tokens`.
+- 2026-12-11: folded into `docs/specs/2026-11-27-harness-self-improvement.md`, which now owns
+  Harness self-improvement and runs on its own in the background (record `a5248290`). Tokens is
+  not built as a separate view. Its long context and compaction finding became that spec's "New
+  task, new session" proposal; its folder and file rules, numbers-only fields and noise band (taken
+  per session) are reused there; loaded at start, cache misses, model and effort, and money are
+  its Later 2. This text stays as the record of the measurements behind `d55c209e`.

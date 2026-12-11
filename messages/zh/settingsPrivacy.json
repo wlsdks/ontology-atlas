@@ -93,6 +93,20 @@
     "modelSize": "{size}，bge-m3（BAAI，MIT）。删除后，再次使用语义搜索时会重新下载。",
     "modelPartial": "下载未完成 · {size}",
     "modelDeleted": "已删除模型。",
-    "modelFailed": "无法删除模型，请重试。"
+    "modelFailed": "无法删除模型，请重试。",
+    "harnessLabel": "智能体配置历史",
+    "harnessSwitch": "在后台检查已连接的仓库",
+    "harnessCaption": "来自每个已连接仓库的 Claude Code 会话和记忆的数字：计数、大小、时间、简短会话 id，以及工具和 hook 名称，从不包含你或智能体写下的内容。Harness 用它们提出更改，并在 Improve 中显示已保留更改的效果。它们保存在应用的数据文件夹中，能读取你用户账户文件的人都能读取。删除只会清除历史；提议仍会根据 Claude Code 保留的会话文件给出。",
+    "harnessSize": "{count} 个仓库，{size}",
+    "harnessRetention": "数字保留",
+    "harnessRetention30": "30 天",
+    "harnessRetention120": "120 天",
+    "harnessRetention365": "1 年",
+    "harnessRetentionOff": "关闭",
+    "harnessOffCaption": "关闭后，Claude Code 删除会话文件时不再保留其数字。",
+    "harnessDeleted": "已删除智能体配置历史。提议仍会根据 Claude Code 保留的会话文件给出。",
+    "harnessFailed": "无法删除智能体配置历史。请重试。",
+    "claudeRetention": "Claude Code 会在 {days} 天后删除其会话文件。这是你的 Claude Code 设置，Atlas 不会更改。",
+    "claudeRetentionDefault": "Claude Code 按默认值在 30 天后删除其会话文件。Atlas 不会更改。"
   }
 }
