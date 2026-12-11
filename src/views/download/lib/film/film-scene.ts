@@ -1,5 +1,6 @@
 import type { StageGraph } from '../stage-graph';
-import type { FilmKind } from './film-vault';
+
+export type FilmKind = 'project' | 'domain' | 'capability' | 'element';
 
 export interface FilmNode {
   id: string;

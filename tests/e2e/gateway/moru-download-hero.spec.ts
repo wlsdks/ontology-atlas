@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
 
-/** Moru on the website's download hero, its one playable home. */
-test('paints the still companion on the download hero before any interaction', async ({ page }) => {
+/** Moru on the Overview, beside the build section: its one playable home. */
+test('paints the still companion on the Overview before any interaction', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en/overview/?guides=off', { waitUntil: 'networkidle' });
   const stage = page.locator('[data-moru-playground]');
+  await stage.scrollIntoViewIfNeeded();
   await stage.locator('img').first().evaluate(image => (image as HTMLImageElement).decode());
   const clip = await stage.boundingBox();
   expect(clip).not.toBeNull();
@@ -84,33 +85,6 @@ test('petting has no pressed backdrop and returns to ambient play after a finite
   expect([...seen].sort()).toEqual(['shy', 'clap', 'dance', 'thinking', 'pondering', 'hearts', 'laugh', 'flipper-groove', 'soft-bow', 'flipper-five', 'hat-tip', 'magic-fish', 'nose-balance', 'pup-peek', 'heart-gift', 'star-sneeze', 'bubble-chase', 'sing'].sort());
   await expect(pet.locator('..').locator('..').getByRole('button')).toHaveCount(1);
 });
-
-for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`the download hero's source link takes its own press beside Moru at ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.goto('/en/overview/?guides=off');
-    const link = page.getByTestId('gateway-hero-source');
-    await expect(link).toHaveAttribute('href', 'https://github.com/wlsdks/ontology-atlas');
-    await expect(page.getByRole('button', { name: 'Pet Moru' })).toBeVisible();
-    // Moru's cell stands beside the link on a narrow window and its empty rows reach toward it, so every point is asked.
-    const misses = await link.evaluate(element => {
-      const box = element.getBoundingClientRect();
-      const missed: string[] = [];
-      for (const x of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-        for (const y of [0.2, 0.5, 0.8]) {
-          const hit = document.elementFromPoint(box.left + box.width * x, box.top + box.height * y);
-          if (!hit || !element.contains(hit)) missed.push(`${x},${y}`);
-        }
-      }
-      return missed;
-    });
-    expect(misses, 'points of the link that another element covers').toEqual([]);
-    const menu = page.getByRole('button', { name: 'Pet Moru' });
-    await menu.click({ button: 'right' });
-    const item = await page.getByRole('menuitem').boundingBox();
-    expect(item!.height, 'the menu is drawn at its own size, not at Moru\'s 2x').toBeLessThan(48);
-  });
-}
 
 test('keyboard petting and its context menu preserve focus and an explicit pause', async ({ page }) => {
   await page.goto('/en/overview/?guides=off');

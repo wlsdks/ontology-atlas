@@ -46,6 +46,7 @@ import {
 import { BuildMoru, preloadBuildRows, type BuildGesture, type BuildLoop } from './BuildMoru';
 import { Burst, BuildStage, isFirstPress } from './BuildStage';
 import { SectionIntro } from '../SectionIntro';
+import { MoruGreeting } from './MoruGreeting';
 import { TypedLetters } from './TypedLetters';
 
 const SECTION = cn(PAGE_GUTTER, 'mt-[var(--gateway-section-gap)]', 'w-full scroll-mt-24');
@@ -149,7 +150,12 @@ export function BuildWithMoru({ handheld }: { handheld: boolean }) {
   return (
     <section ref={section} id="build" data-testid="gateway-build-section" data-build-pressed={pressed || undefined} className={SECTION}>
       <div className={cn(PAGE_COLUMN, '@container min-w-0')}>
-        <SectionIntro eyebrow={t('eyebrow')} title={t('title')} sub={t('sub')} />
+        <div className="flex min-w-0 flex-col gap-8 @min-[52rem]:flex-row @min-[52rem]:items-end @min-[52rem]:justify-between">
+          <div className="min-w-0">
+            <SectionIntro title={t('title')} sub={t('sub')} />
+          </div>
+          <MoruGreeting className="shrink-0" />
+        </div>
 
         <div
           ref={watch}

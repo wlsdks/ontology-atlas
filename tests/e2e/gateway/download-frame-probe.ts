@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 /** Counts frame requests and canvas draws (2D `clearRect`, WebGL `clear`) without a product hook. */
 export async function installFrameProbe(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const probe = { raf: 0, hero: 0, field: 0, other: 0 };
+    const probe = { raf: 0, hero: 0, other: 0 };
     (window as unknown as { __frameProbe: typeof probe }).__frameProbe = probe;
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb: FrameRequestCallback) => {
@@ -12,8 +12,7 @@ export async function installFrameProbe(page: Page): Promise<void> {
     };
     const tally = (canvas: HTMLCanvasElement | OffscreenCanvas | null | undefined): void => {
       if (!(canvas instanceof HTMLCanvasElement)) return;
-      if (canvas.classList.contains("gateway-fx-field")) probe.field += 1;
-      else if (canvas.closest('[data-testid="gateway-hero"]')) probe.hero += 1;
+      if (canvas.closest('[data-testid="gateway-hero"]')) probe.hero += 1;
       else probe.other += 1;
     };
     const clearRect = CanvasRenderingContext2D.prototype.clearRect;
@@ -34,7 +33,6 @@ export async function installFrameProbe(page: Page): Promise<void> {
 export interface FrameProbe {
   raf: number;
   hero: number;
-  field: number;
   other: number;
 }
 

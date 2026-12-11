@@ -68,7 +68,6 @@ export function ClosingSection({
               windowsAsset={windowsInstaller}
               windowsPrimary={windowsPrimary}
               sizeOnCta={fileWins}
-              heroIn
               handheld={handheld}
             />
           </div>

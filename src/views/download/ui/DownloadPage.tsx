@@ -4,14 +4,12 @@ import { chooseDownload } from '../lib/release/download-choice';
 import { filesFor, RELEASE_FILES } from '../lib/release/release-files';
 import { isMacosReleasePublished, macosAssetFor, windowsAsset } from '../lib/release/release-state';
 import { useVisitorDesktopPlatform } from '../lib/release/visitor-platform';
-import { useSectionPull } from '../lib/page-motion/use-section-pull';
 import { useStageGraph } from '../lib/use-stage-graph';
 import { BuildWithMoru } from './build-with-moru/BuildWithMoru';
 import { ClosingSection } from './ClosingSection';
 import { FaqSection } from './FaqSection';
-import { FilmSection } from './film/FilmSection';
 import { HarnessFilm } from './film/HarnessFilm';
-import { GatewayFx } from './GatewayFx';
+import { DemoSection } from './demo/DemoSection';
 import { HeroSection } from './hero/HeroSection';
 import { OpenSourceSection } from './OpenSourceSection';
 import { ScreensSection } from './ScreensSection';
@@ -19,9 +17,9 @@ import { SiteFooter } from './SiteFooter';
 import { StartSection } from './StartSection';
 
 /**
- * Serves /overview: a hero on its own clock, then sections whose scroll entrances
- * (`animation-timeline: view()`) do not exist under reduced motion
- * (`tests/contract/motion/reduced-motion-equivalent.contract.test.ts`).
+ * Serves /overview: the first screen says what Atlas is beside a real capture of its map, then the
+ * recorded take, the sample to try, and the facts. Content is in the prerendered HTML, so the page
+ * reads with scripts off, and nothing on it moves until the visitor acts or a section plays.
  */
 export function DownloadPage() {
   const tMotion = useTranslations('download.motion');
@@ -29,7 +27,6 @@ export function DownloadPage() {
   const published = isMacosReleasePublished();
   const primaryAsset = published ? macosAssetFor('aarch64') : null;
   const graph = useStageGraph();
-  useSectionPull();
   /** Decided once for the CTA, trust line and facts strip, or they disagree. */
   const visitorPlatform = useVisitorDesktopPlatform();
   const windowsInstaller = windowsAsset();
@@ -45,11 +42,10 @@ export function DownloadPage() {
   const noFileHere = visitorPlatform === 'handheld' || ((visitorPlatform === 'linux' || visitorPlatform === 'linux-arm') && !linuxPrimary);
 
   return (
-    <div className="gateway-fx-stage relative flex min-h-full w-full flex-col">
-      <GatewayFx />
+    <div className="gateway-page relative flex min-h-full w-full flex-col">
       <GatewayNav />
 
-      <main id="main" tabIndex={-1} className="relative z-[1] flex min-w-0 flex-1 flex-col">
+      <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col">
         <HeroSection
           published={published}
           primaryAsset={primaryAsset}
@@ -59,7 +55,7 @@ export function DownloadPage() {
           fileWins={fileWins}
           handheld={noFileHere}
         />
-        <FilmSection graph={graph} />
+        <DemoSection />
         <BuildWithMoru handheld={visitorPlatform === 'handheld'} />
         <HarnessFilm />
         <ScreensSection />
