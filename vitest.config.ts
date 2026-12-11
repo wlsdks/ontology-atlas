@@ -160,6 +160,8 @@ const domUnitFiles = [
   'src/widgets/acp-chat-panel/model/organization-turn/use-organization-request-press.test.ts',
   'src/widgets/acp-chat-panel/model/use-mapping-run.test.ts',
   'src/widgets/acp-chat-panel/ui/chat-panel/composer/use-opening-request.test.ts',
+  'src/widgets/acp-chat-panel/ui/chat-panel/transcript-pane/use-transcript-signals.test.ts',
+  'src/widgets/acp-chat-panel/ui/chat-panel/turn/use-turn-timing.test.ts',
   'src/widgets/app-settings-menu/model/agent-setup/use-agent-setup-copy.test.ts',
   'src/widgets/app-settings-menu/model/catalog/gathered-handles.test.ts',
   'src/widgets/app-settings-menu/model/settings-search.test.ts',
