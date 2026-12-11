@@ -1,0 +1,165 @@
+{
+  "description": "Claude Code's always-loaded instruction bytes (CLAUDE.md, rules without paths:, AGENTS.md when imported). Each file's bytes are its UTF-8 length. src-tauri/src/harness_improve/memory/instructions.rs and claudeSessionBytes in src/widgets/harness-setup/model/harness-setup.ts must both read `expected`.",
+  "cases": [
+    {
+      "name": "no CLAUDE.md reads null even with rules",
+      "files": {
+        ".claude/rules/a.md": "# Always\n\nNo frontmatter.\n",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": null
+    },
+    {
+      "name": "CLAUDE.md alone",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n"
+      },
+      "expected": 26
+    },
+    {
+      "name": "a rule without paths is always loaded, one with a paths block is not",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "# Always\n\nNo frontmatter.\n",
+        ".claude/rules/b.md": "---\npaths:\n  - src/**\n---\n\n# Scoped\n"
+      },
+      "expected": 52
+    },
+    {
+      "name": "nested rule folders count",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/sub/deep/a.md": "# Always\n\nNo frontmatter.\n"
+      },
+      "expected": 52
+    },
+    {
+      "name": "a file outside .md and a bare .md name do not count",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.txt": "# Always\n\nNo frontmatter.\n",
+        ".claude/rules/.md": "# Always\n\nNo frontmatter.\n"
+      },
+      "expected": 26
+    },
+    {
+      "name": "inline paths scope a rule",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "---\npaths: src/**\n---\nx\n"
+      },
+      "expected": 26
+    },
+    {
+      "name": "a quoted inline list scopes a rule",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "---\npaths: \"a/**, b/**\"\n---\nx\n"
+      },
+      "expected": 26
+    },
+    {
+      "name": "an empty inline list is always loaded",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "---\npaths: []\n---\nx\n"
+      },
+      "expected": 46
+    },
+    {
+      "name": "a dash with nothing after it is no glob",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "---\npaths:\n  -\n---\nx\n"
+      },
+      "expected": 47
+    },
+    {
+      "name": "an empty quoted block item still scopes",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "---\npaths:\n  - \"\"\n---\nx\n"
+      },
+      "expected": 26
+    },
+    {
+      "name": "CRLF frontmatter is not read, so the rule is always loaded",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "---\r\npaths:\r\n  - src/**\r\n---\r\nx\r\n"
+      },
+      "expected": 59
+    },
+    {
+      "name": "paths outside the frontmatter do not scope",
+      "files": {
+        "CLAUDE.md": "# Project\n\nRead the docs.\n",
+        ".claude/rules/a.md": "# Rule\n\npaths: src/**\n"
+      },
+      "expected": 48
+    },
+    {
+      "name": "an imported AGENTS.md counts",
+      "files": {
+        "CLAUDE.md": "@AGENTS.md\n# Project\n\nRead the docs.\n",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": 61
+    },
+    {
+      "name": "an import in a fence does not count",
+      "files": {
+        "CLAUDE.md": "```\n@AGENTS.md\n```\n",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": 19
+    },
+    {
+      "name": "an import in inline code does not count",
+      "files": {
+        "CLAUDE.md": "See `@AGENTS.md` here\n",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": 22
+    },
+    {
+      "name": "an import glued to a word does not count",
+      "files": {
+        "CLAUDE.md": "see@AGENTS.md\n",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": 14
+    },
+    {
+      "name": "an import followed by punctuation does not count",
+      "files": {
+        "CLAUDE.md": "Read @AGENTS.md.\n",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": 17
+    },
+    {
+      "name": "an import at the very end counts",
+      "files": {
+        "CLAUDE.md": "Read @AGENTS.md",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": 39
+    },
+    {
+      "name": "an import without AGENTS.md adds nothing",
+      "files": {
+        "CLAUDE.md": "@AGENTS.md\n"
+      },
+      "expected": 11
+    },
+    {
+      "name": "Korean text counts UTF-8 bytes",
+      "files": {
+        "CLAUDE.md": "# 프로젝트\n\n한국어 지침이에요.\n",
+        ".claude/rules/ko.md": "# 프로젝트\n\n한국어 지침이에요.\n"
+      },
+      "expected": 86
+    }
+  ]
+}

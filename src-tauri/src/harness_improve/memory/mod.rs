@@ -1,34 +1,49 @@
 //! The repository's Claude Code memory folder, and the only writes Harness Improve makes: Keep and
 //! Undo of one `atlas-<kind>.md` note and its index line.
 
+pub mod folders;
+mod hangul;
+pub mod index;
+pub mod instructions;
+pub mod note;
+#[cfg(test)]
+mod tests;
+pub mod writes;
+
 use super::contract::{ConfigFs, KeepWrite, Kind, MemoryFolder, Reason, WriteError};
 use std::path::Path;
 
-/// The memory folders Claude Code keeps for `repo_root` under `config_home`, read through `fs`.
+/// The memory folders Claude Code keeps for `repo_root` (its real path) under `config_home`, read
+/// through `fs`: `autoMemoryDirectory` from managed or user settings when set, else
+/// `projects/<name>/memory`. Paths show the home folder as `~`; `chosen` is the caller's.
 pub fn discover(
-    _fs: &dyn ConfigFs,
-    _config_home: &Path,
-    _repo_root: &Path,
+    fs: &dyn ConfigFs,
+    config_home: &Path,
+    repo_root: &Path,
 ) -> Result<Vec<MemoryFolder>, Reason> {
-    Ok(Vec::new())
+    folders::discover_in(fs, config_home, repo_root, &folders::Machine::current())
 }
 
 /// Creates `kind`'s note from `rules.<key>` in `locale` and appends its index line, index last,
 /// keeping the index's earlier version in `versions`. Refuses under `managed` before any write.
 pub fn keep(
-    _memory_folder: &Path,
-    _versions: &Path,
-    _kind: Kind,
-    _locale: &str,
+    memory_folder: &Path,
+    versions: &Path,
+    kind: Kind,
+    locale: &str,
     managed: bool,
 ) -> Result<KeepWrite, WriteError> {
-    if managed {
-        return Err(WriteError::Managed);
-    }
-    Err(WriteError::WriteFailed)
+    writes::keep_with(
+        memory_folder,
+        versions,
+        kind,
+        locale,
+        managed,
+        &mut writes::NoPause,
+    )
 }
 
 /// Removes the index line, then moves the note into `versions` only if its bytes are Atlas's.
-pub fn undo(_write: &KeepWrite, _versions: &Path) -> Result<(), WriteError> {
-    Err(WriteError::UndoChanged)
+pub fn undo(write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
+    writes::undo_with(write, versions)
 }
