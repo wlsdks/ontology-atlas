@@ -160,10 +160,13 @@ describe('IME Enter guard — Enter on a text field waits for the composition to
     ).toEqual([]);
   });
 
-  it('a registered file holds no more unguarded Enter handlers than it names', () => {
-    const grown = NOT_TEXT_ENTRY.filter(([file, sites]) => unguardedIn(file) > sites).map(
+  it('the register holds exactly the unguarded Enter handlers it names', () => {
+    const drift = NOT_TEXT_ENTRY.filter(([file, sites]) => unguardedIn(file) !== sites).map(
       ([file, sites]) => `${file}: registered ${sites}, measured ${unguardedIn(file)}`,
     );
-    expect(grown, 'a registered file gained an unguarded Enter handler: guard it').toEqual([]);
+    expect(
+      drift,
+      'a registered file gained an unguarded Enter handler (guard it) or lost one (lower its count)',
+    ).toEqual([]);
   });
 });
