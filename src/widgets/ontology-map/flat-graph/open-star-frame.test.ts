@@ -163,6 +163,40 @@ function framesUntilSettled(
   throw new Error("the star never settled");
 }
 
+/**
+ * Frames a settled map holds still for. A mark may still move after the motion reports settled, as a
+ * selection makes room, and a map holds still at most two frames before moving again, so this asks three times that.
+ */
+const STILL_FRAMES = 6;
+
+/** What the last frame drew: each mark, each name and its ink, the plan's disc inks and the selection's name box. */
+function drawnState(): string {
+  const p = describeLastDialFrame(W, H)!;
+  return JSON.stringify([
+    [...p.discs, ...p.glyphs].map((m) => [m.id, m.x, m.y, m.r]),
+    [...p.texts, ...p.fadingTexts].map((t) => [t.id, t.role, t.box, t.alpha]),
+    framePlan.discs.map((d) => d.ink),
+    frameState.selectedNameBox,
+  ]);
+}
+
+/**
+ * Paints 16 ms frames at a fixed `zoom` from `from` until the motion settles and the drawing holds
+ * still, for a check that reads only the settled frame; returns its time.
+ */
+function settleAt(camera: ReturnType<typeof cameraOn>, zoom: number, over: Partial<DialFrameInput>, from = 0): number {
+  let still = 0;
+  let was = "";
+  for (let i = 0, now = from; i < 400; i += 1, now += FRAME_MS) {
+    const moving = paintFlatGraphFrame(camera(zoom, { ...over, now }), TOKENS).branchMembersAnimating;
+    const drawn = drawnState();
+    still = !moving && drawn === was ? still + 1 : 0;
+    was = drawn;
+    if (still >= STILL_FRAMES) return now;
+  }
+  throw new Error("the map never settled");
+}
+
 /** The fastest radius change between frames, in px per ms, and every frame in which two marks overlap past half a pixel. */
 function smoothness(frames: readonly Map<string, Mark>[]): { pxPerMs: number; worst: string; overlaps: string[] } {
   let pxPerMs = 0;
@@ -647,20 +681,25 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
     const star = new Set([domainId, ...capabilities, ...elements]);
     const lens = { contextAlphas: new Map([...layout.positions.keys()].map((id) => [id, 1])) };
     const breaches: string[] = [];
+    /** Where each member's name stands from its disc once the star opens at `zoom` with `freeRect` the free map. */
+    const openedOffsets = (over: Partial<DialFrameInput>, zoom: number, freeRect: DialFrameInput["freeRect"]) => {
+      const camera = cameraOn(domainId, {});
+      const rest = framesUntilSettled(camera, { ...over, freeRect }, star, 0, 1, 1, FRAME_MS);
+      framesUntilSettled(camera, { ...over, focusedNodeId: domainId, freeRect }, star, rest.end + FRAME_MS, 1, zoom, 600);
+      return nameOffsets(capabilities);
+    };
     for (const over of [{}, lens]) {
-      for (const [zoom, edge] of [1.8, 2, 2.5, 3.2].flatMap((z) => [0, 30, 60, 120, 180, 240].map((e) => [z, e] as const))) {
-        const sides: Map<string, string>[] = [];
-        const free = { minX: 0, minY: 0, maxX: W / 2 + edge, maxY: H };
-        for (const freeRect of [{ minX: 0, minY: 0, maxX: W, maxY: H }, free]) {
-          const camera = cameraOn(domainId, {});
-          const rest = framesUntilSettled(camera, { ...over, freeRect }, star, 0, 1, 1, FRAME_MS);
-          framesUntilSettled(camera, { ...over, focusedNodeId: domainId, freeRect }, star, rest.end + FRAME_MS, 1, zoom, 600);
-          sides.push(nameOffsets(capabilities));
-        }
-        const moved = new Set([...sides[1]!].filter(([id, at]) => sides[0]!.get(id) !== at).map(([id]) => id));
-        for (const b of namesOnSpokes(domainId, capabilities, moved, free)) {
-          if (!sideClearAcrossStep(domainId, star, { ...over, focusedNodeId: domainId, freeRect: free }, zoom, b.id, b.w, b.h, b.clear)) continue;
-          breaches.push(`${b.text} at ${zoom} with the free map ending ${edge} px past the middle${over === lens ? ", panel open" : ""}`);
+      for (const zoom of [1.8, 2, 2.5, 3.2]) {
+        // The whole canvas left free is every edge's baseline, so it opens once a zoom.
+        const whole = openedOffsets(over, zoom, { minX: 0, minY: 0, maxX: W, maxY: H });
+        for (const edge of [0, 30, 60, 120, 180, 240]) {
+          const free = { minX: 0, minY: 0, maxX: W / 2 + edge, maxY: H };
+          const narrowed = openedOffsets(over, zoom, free);
+          const moved = new Set([...narrowed].filter(([id, at]) => whole.get(id) !== at).map(([id]) => id));
+          for (const b of namesOnSpokes(domainId, capabilities, moved, free)) {
+            if (!sideClearAcrossStep(domainId, star, { ...over, focusedNodeId: domainId, freeRect: free }, zoom, b.id, b.w, b.h, b.clear)) continue;
+            breaches.push(`${b.text} at ${zoom} with the free map ending ${edge} px past the middle${over === lens ? ", panel open" : ""}`);
+          }
         }
       }
     }
@@ -1148,8 +1187,7 @@ describe("room round a growing mark", () => {
   const LEAST_AIR_PX = 5.9;
   const ring = TOKENS.paint.selectedRingGapPx + TOKENS.paint.selectedRingPx;
   const settledMarks = (zoom: number, over: Partial<DialFrameInput>) => {
-    const camera = cameraOn(null, {});
-    for (let i = 0, now = 0; i < 90; i += 1, now += FRAME_MS) paintFlatGraphFrame(camera(zoom, { ...over, now }), TOKENS);
+    settleAt(cameraOn(null, {}), zoom, over);
     const probe = describeLastDialFrame(W, H)!;
     return [...probe.discs, ...probe.glyphs].filter((m) => m.id !== null && m.r > 0.5 && m.x > 0 && m.y > 0 && m.x < W && m.y < H);
   };
@@ -1179,8 +1217,7 @@ describe("room round a growing mark", () => {
 describe("a selection's ends and name", () => {
   /** Settles a selection of `id` with the camera framed on the whole canvas, the frame told `free` is the map left clear. */
   const settle = (id: string, zoom: number, free = { minX: 0, minY: 0, maxX: W, maxY: H }) => {
-    const camera = cameraOn(id, {});
-    for (let i = 0, now = 0; i < 90; i += 1, now += FRAME_MS) paintFlatGraphFrame(camera(zoom, { focusedNodeId: id, freeRect: free, now }), TOKENS);
+    settleAt(cameraOn(id, {}), zoom, { focusedNodeId: id, freeRect: free });
   };
   const capabilities = [...model.capabilityById.keys()];
 
