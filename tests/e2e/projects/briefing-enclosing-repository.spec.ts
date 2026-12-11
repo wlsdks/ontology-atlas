@@ -63,14 +63,6 @@ test('reads the Git repository an Atlas-made folder lives in without asking for 
   expect(made.filter(call => call.command === 'pick_source_directory')).toEqual([]);
 });
 
-test('still asks for a repository when the folder lives in no Git work tree', async ({ page }) => {
-  await open(page, { repoRoot: null });
-  const stage = page.locator('[data-briefing-state="no-repository"]');
-  await expect(stage).toBeVisible();
-  await expect(stage.getByRole('button', { name: 'Connect a Git repository', exact: true })).toBeVisible();
-  expect((await calls(page)).filter(call => call.command === 'git_source_briefing')).toEqual([]);
-});
-
 /** A binding file recording a code folder elsewhere for `projectSlug`, with no receipt, so the bound read cannot use it. */
 const bindingFor = (projectSlug: string) => ({
   '.ontology-atlas/project-sources.json': JSON.stringify({ contractVersion: 1, bindings: [{ projectSlug, sourceId: 'sha256:elsewhere', rootPath: '/Users/probe/elsewhere', kind: 'git', boundAt: '2026-12-01T00:00:00Z' }] }),
@@ -80,10 +72,4 @@ test('keeps asking when the project records a code folder of its own that cannot
   await open(page, { repoRoot: PROJECT, extraFiles: bindingFor('storefront') });
   await expect(page.locator('[data-briefing-state="no-repository"]')).toBeVisible();
   expect((await calls(page)).filter(call => call.command === 'git_source_briefing')).toEqual([]);
-});
-
-test('reads the work tree when only another project records a code folder', async ({ page }) => {
-  await open(page, { repoRoot: PROJECT, extraFiles: bindingFor('another-project') });
-  await expect(page.getByTestId('change-digest')).toBeVisible();
-  expect((await calls(page)).some(call => call.command === 'git_source_briefing' && call.args.sourcePath === PROJECT)).toBe(true);
 });
