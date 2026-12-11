@@ -42,7 +42,7 @@
     },
     "load": {
       "label": "内存·CPU·GPU",
-      "caption": "显示每个房间和这台 Mac 的整体使用量。",
+      "caption": "显示每个房间和这台电脑的整体使用量。",
       "keywords": "内存 CPU GPU 负载 使用量 工作室"
     }
   },

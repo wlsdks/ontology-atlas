@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { Checkbox, Chip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
+import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import {
   looksLikeSecretKey,
   type ConnectorRecord,
@@ -64,7 +65,7 @@ export function VariableFields({
             >
               <Checkbox
                 data-testid={`${testIdPrefix}-item-variable-keychain`}
-                label={t('keepInKeychain', { name: entry.name })}
+                label={t(storesKeysInSharedKeyring(hostPlatform()) ? 'keepInKeychainLinux' : 'keepInKeychain', { name: entry.name })}
                 checked={inKeychain}
                 onChange={(event) => {
                   if (event.target.checked) {

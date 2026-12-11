@@ -10,9 +10,9 @@ import {
   type SecretStatus,
 } from '@/shared/lib/llm-connection/tauri-secrets';
 import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
+import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import { Chip } from '@/shared/ui/controls/controls';
 import { AI_PROVIDER_LABEL_KEY } from '../../model/ai-providers';
-import { hostPlatform, pasteSafetyKey } from '../../model/key-store-copy';
 import { ArmedChip } from '../settings-primitives';
 import { DraftFoot, KeyDraftForm } from './KeyDraftForm';
 import {
@@ -194,7 +194,7 @@ export function KeyRow({
             onError={setError}
           />
           <DraftFoot
-            note={t(pasteSafetyKey(hostPlatform()), { provider: label })}
+            note={t(storesKeysInSharedKeyring(hostPlatform()) ? 'pasteSafetyLinux' : 'pasteSafety', { provider: label })}
             clear={
               stored ? (
                 <ArmedChip

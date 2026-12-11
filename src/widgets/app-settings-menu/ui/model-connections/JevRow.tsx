@@ -9,7 +9,7 @@ import {
   type JevSecretStatus,
 } from '@/shared/lib/llm-connection/tauri-jev';
 import { useNativeErrorLookup } from '@/shared/lib/desktop-shell/use-native-error-lookup';
-import { hostPlatform, pasteSafetyKey } from '../../model/key-store-copy';
+import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import { ArmedChip } from '../settings-primitives';
 import { DraftFoot, KeyDraftForm } from './KeyDraftForm';
 import { ModelRow, OpenChip, RowStatus, StoredKey, type Announce } from './ModelRow';
@@ -119,7 +119,7 @@ export function JevRow({
               onError={setError}
             />
             <DraftFoot
-              note={tJev(pasteSafetyKey(hostPlatform()), { host: JEV_DESTINATION })}
+              note={tJev(storesKeysInSharedKeyring(hostPlatform()) ? 'pasteSafetyLinux' : 'pasteSafety', { host: JEV_DESTINATION })}
               clear={
                 stored ? (
                   <ArmedChip

@@ -42,7 +42,7 @@
     },
     "load": {
       "label": "메모리·CPU·GPU",
-      "caption": "방별 사용량과 이 Mac 전체 사용량을 보여 줘요.",
+      "caption": "방별 사용량과 이 컴퓨터 전체 사용량을 보여 줘요.",
       "keywords": "메모리 CPU GPU 부하 사용량 작업실 읽기"
     }
   },

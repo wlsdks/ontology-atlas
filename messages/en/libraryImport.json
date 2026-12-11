@@ -36,6 +36,7 @@
   "connectBrowserWho": "Your coding agent opens that window and keeps what comes back. Atlas never sees it, and removing this connection later does not take the access away.",
   "connectToken": "Save settings for {service}. Paste an access token issued by the service.",
   "connectTokenWho": "The token is stored in this computer’s keychain, never in your folder’s files. Saving allows these settings for agent conversations on this computer; it does not check access to the service.",
+  "connectTokenWhoLinux": "The token is stored in this computer's keyring, never in your folder's files; any program running under your account can read it there without asking, including agents Atlas starts. Saving allows these settings for agent conversations on this computer; it does not check access to the service.",
   "connectAction": "Save setup",
   "connectFailed": "Atlas could not confirm that the settings were saved to this folder. Check that the folder is writable, then retry. Your input is still here.",
   "tokenLabel": "Access token",
