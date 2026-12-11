@@ -608,7 +608,17 @@ describe("workflow security contract", () => {
       "stage-macos": ["contents"],
       "publish-macos": ["contents"],
       "list-mcp-registry": ["id-token"],
+      "attest-release": ["id-token", "attestations"],
     });
+    // `attest-release` signs with an OIDC token, so it runs no code of this repository or its
+    // dependencies: no checkout, no `run:`, only the official download and attestation actions.
+    const attest = jobBlock(release, "attest-release");
+    expect(attest).not.toMatch(/^\s+(- )?run:/m);
+    expect([...attest.matchAll(/uses: ([^@\s]+)@/g)].map((m) => m[1])).toEqual([
+      "actions/download-artifact",
+      "actions/attest-build-provenance",
+    ]);
+    expect(jobHeader(release, "publish-macos")).toMatch(/needs: \[admit-release, stage-macos, attest-release\]/);
 
     // Pokes the helper itself so that a new job cannot slip past a check that only
     // knows the four existing names. The actual mapping assertions are just above.

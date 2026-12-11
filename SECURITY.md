@@ -74,6 +74,19 @@ workflow that runs on push, and therefore can reach the secrets. This is why
 external contributions stay on forks. If maintainers are added later, that
 assumption changes and this document should change with it.
 
+## Verifying a download
+
+Each release's DMG, updater archive, Windows installer and MCP bundle carry a
+build provenance attestation: a Sigstore-signed record, kept by GitHub, of the
+workflow run and commit that built that file. With the GitHub CLI:
+
+```sh
+gh attestation verify ontology-atlas_2.10.10_aarch64.dmg --repo wlsdks/ontology-atlas
+```
+
+A file that was changed after the build, or built anywhere else, fails. Releases
+before the first one with attestations have only their `.sha256` files.
+
 ## Dependency installs
 
 The root and `mcp/` each have their own `pnpm-workspace.yaml`, so each

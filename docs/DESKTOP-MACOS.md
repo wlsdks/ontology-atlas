@@ -239,6 +239,10 @@ dispatch publishes outside GitHub Releases. `scripts/desktop-release/check-macos
 tag that already has any Release. Assets are staged
 (`scripts/download/stage-macos-release-assets.mjs`) and uploaded as a draft, then
 verified with `pnpm desktop:verify-download -- --allow-draft --require-updater`.
+The `attest-release` job then records a build provenance attestation for the
+DMG, the updater archive, the Windows installer and the MCP bundle, and publish
+waits for it. That job runs no checkout and no `run:` step, only the official
+download and attestation actions, because it holds the OIDC token that signs.
 
 Do not land changes under `.github/workflows` between tagging and publish:
 GitHub refuses `GITHUB_TOKEN` a release whose target commit's workflow files
