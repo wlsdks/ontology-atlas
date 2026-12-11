@@ -5,9 +5,10 @@ import { useTranslations } from 'use-intl';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 /**
- * Shown, not asked: from connecting a repository until its first check ends, above Setup and
- * Improve. No check of the repository starts until this has rendered once, so it reports that
- * after the commit that painted it, once per repository and mount.
+ * Shown, not asked: from connecting a repository until its first check ends, at the top of the
+ * section tabs and inside Improve's not-checked block. No check of the repository starts until this
+ * has rendered once, so it reports that after the commit that painted it; the caller keeps it to
+ * once per repository.
  */
 export function ImproveFirstCheckNotice({ onRendered }: { onRendered: (() => void) | null }) {
   const t = useTranslations('harnessImprove');

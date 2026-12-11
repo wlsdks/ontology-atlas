@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Info } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -22,10 +22,14 @@ const ALIGN = { left: 'left-0', right: 'right-0' } as const;
 /** `above` for a trigger at the page's end, where a panel below would open under the tab bar. */
 const SIDE = { below: 'top-full mt-2', above: 'bottom-full mb-2' } as const;
 
+/** The open state a popover runs on; a caller that must close it from outside passes its own. */
+export type PopoverMenu = ReturnType<typeof useDismissibleMenu>;
+
 /**
  * An anchored popover beside the control that opened it (`transient-surface.ts`, `anchored`): it
  * takes focus as it opens, closes on Escape, an outside press or focus moving away, and Escape
- * hands focus back to its trigger.
+ * hands focus back to its trigger. A press on an element marked `data-popover-close` (or Space on it)
+ * is a choice that ends the popover's job: it closes and hands focus back the same way.
  */
 export function ImprovePopover({
   trigger,
@@ -35,6 +39,7 @@ export function ImprovePopover({
   align = 'left',
   side = 'below',
   className,
+  menu,
 }: {
   trigger: (props: PopoverTriggerProps) => ReactNode;
   title: ReactNode;
@@ -43,8 +48,10 @@ export function ImprovePopover({
   align?: keyof typeof ALIGN;
   side?: keyof typeof SIDE;
   className?: string;
+  menu?: PopoverMenu;
 }) {
-  const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
+  const own = useDismissibleMenu({ closeOnFocusAway: true });
+  const { open, setOpen, ref } = menu ?? own;
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -54,12 +61,21 @@ export function ImprovePopover({
     (panel.querySelector<HTMLElement>('[data-popover-focus]') ?? panel).focus({ preventScroll: true });
   }, []);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Escape' || !open) return;
-    /* Only this panel closes; a surface around it keeps its own Escape. */
-    event.stopPropagation();
+  const close = () => {
     setOpen(false);
     triggerRef.current?.focus({ preventScroll: true });
+  };
+
+  const choseInside = (target: EventTarget) => target instanceof Element && target.closest('[data-popover-close]') !== null;
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!open) return;
+    /* Enter arrives as a click; Space may not, when the control takes it on keydown. */
+    if (event.key === ' ' && choseInside(event.target)) close();
+    if (event.key !== 'Escape') return;
+    /* Only this panel closes; a surface around it keeps its own Escape. */
+    event.stopPropagation();
+    close();
   };
 
   return (
@@ -77,6 +93,9 @@ export function ImprovePopover({
         id={panelId}
         ref={takeFocus}
         tabIndex={-1}
+        onClick={(event: MouseEvent<HTMLElement>) => {
+          if (choseInside(event.target)) close();
+        }}
         aria-labelledby={`${panelId}-title`}
         data-testid={testId}
         {...transientSurface('anchored')}

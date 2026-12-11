@@ -2,7 +2,10 @@
   "stage": {
     "title": "Improve what your agent reads",
     "folder": "{count, plural, one {# note} other {# notes}} in {path}",
-    "indexSize": "Index: {lines} of {lineLimit} lines · {bytes} of {byteLimit}"
+    "indexSize": "Index: {lines} of {lineLimit} lines · {bytes} of {byteLimit}",
+    "proposals": "{count, plural, one {# proposal to review} other {# proposals to review}}",
+    "nothing": "Nothing to review",
+    "lead": "Open one, see what changes, then keep it or skip it. Nothing changes until you keep it."
   },
   "folders": {
     "title": "Claude Code keeps memory for this repository in {count, plural, one {# folder} other {# folders}}. Choose the one to check.",
@@ -47,7 +50,15 @@
     "paused": "Paused while your Mac is busy · {done} of {total, plural, one {# file} other {# files}}",
     "due": "A check is due and waits until your Mac is less busy.",
     "off": "Background checks are off.",
-    "nothing": "Nothing to review. Checked {time}."
+    "checkedJustNow": "Checked just now",
+    "read": "read {count, plural, one {# session} other {# sessions}}",
+    "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}."
+  },
+  "before": {
+    "title": "Not checked yet",
+    "body": "The first check starts on its own once your Mac is idle, and becomes your starting point.",
+    "looksFor": "What a check looks for",
+    "looksForNote": "A pattern becomes a proposal once it shows in 2 sessions in a week and costs 2% or more of that week."
   },
   "budget": {
     "title": "Loaded at every session start",
@@ -68,23 +79,28 @@
     "longSession": {
       "title": "New task, new session",
       "problem": "{count} of {total, plural, one {# session} other {# sessions}} grew past 150K tokens of context or 15 messages from you; the largest reached {context} over {messages, plural, one {# message} other {# messages}}. Every answer re-reads the whole context, so each new task in a long session costs more.",
-      "limit": "A note can only make the agent suggest a new session; starting one is up to you."
+      "limit": "A note can only make the agent suggest a new session; starting one is up to you.",
+      "trigger": "Sessions past 150K tokens of context or 15 of your messages"
     },
     "bigOutput": {
       "title": "Read only the part you need",
-      "problem": "{count, plural, one {# tool result} other {# tool results}} over 15,000 characters were read whole in {sessions, plural, one {# session} other {# sessions}}; the largest was {size} from {tool}. Each stays in context for every later answer."
+      "problem": "{count, plural, one {# tool result} other {# tool results}} over 15,000 characters were read whole in {sessions, plural, one {# session} other {# sessions}}; the largest was {size} from {tool}. Each stays in context for every later answer.",
+      "trigger": "Tool results over 15,000 characters read whole"
     },
     "repeatCommand": {
       "title": "Reuse a command's output",
-      "problem": "In {sessions, plural, one {# session} other {# sessions}} a command ran three times or more; the runs after the second took {minutes}. Atlas compares commands without keeping them, so open a session to see which."
+      "problem": "In {sessions, plural, one {# session} other {# sessions}} a command ran three times or more; the runs after the second took {minutes}. Atlas compares commands without keeping them, so open a session to see which.",
+      "trigger": "A command run a third time in one session"
     },
     "wideSubagent": {
       "title": "Brief subagents narrowly",
-      "problem": "{count, plural, one {# subagent} other {# subagents}} made more than 80 tool calls; the largest made {calls} and reached {context} of context."
+      "problem": "{count, plural, one {# subagent} other {# subagents}} made more than 80 tool calls; the largest made {calls} and reached {context} of context.",
+      "trigger": "Subagents making more than 80 tool calls"
     },
     "longCall": {
       "title": "Run long commands in the background",
-      "problem": "{count, plural, one {# Bash or Agent call} other {# Bash or Agent calls}} held the session for more than 3 minutes, {minutes} in all; the longest took {longest}. Calls already in the background are not counted. A call's time includes any wait for your permission, which Claude Code does not record apart."
+      "problem": "{count, plural, one {# Bash or Agent call} other {# Bash or Agent calls}} held the session for more than 3 minutes, {minutes} in all; the longest took {longest}. Calls already in the background are not counted. A call's time includes any wait for your permission, which Claude Code does not record apart.",
+      "trigger": "Commands holding the session for more than 3 minutes"
     },
     "movedPaths": {
       "title": "Paths that moved",
@@ -142,7 +158,7 @@
   },
   "noticed": {
     "title": "Noticed, nothing to keep",
-    "slowHook": "{hook} took {average} on average over {runs, plural, one {# run} other {# runs}}; all hooks took {share} of turn time. Setup shows the settings file that runs it.",
+    "slowHook": "{hook} took {average} on average over {runs, plural, one {# run} other {# runs}}; all hooks took {share} of turn time. Guardrails or Checks shows the settings file that runs it.",
     "gone": "{old} in {note} was removed in commit {commit}, and Git records no new place. Edit that line yourself.",
     "similar": "{first} and {second} describe nearly the same thing. Merge them yourself if they do.",
     "overLimit": "Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded."
@@ -158,7 +174,7 @@
     "settings": "How long numbers stay, and Delete, are in Settings › Privacy · data."
   },
   "windows": {
-    "body": "Improve checks on macOS only, because it reads this Mac's load to stay out of your way. On Windows, Setup and Architecture still read this repository's harness."
+    "body": "Improve checks on macOS only, because it reads this Mac's load to stay out of your way."
   },
   "rules": {
     "newSession": {
@@ -202,7 +218,7 @@
     "longCall": "Minutes past 3 in Bash or Agent calls per session"
   },
   "since": {
-    "title": "Since you started · {from} to {to}",
+    "title": "Since you started",
     "loaded": "Loaded at every session start: {bytes}",
     "delta": "{delta} from {count, plural, one {# Keep} other {# Keeps}}",
     "tick": "Kept {title} on {date}",
@@ -217,11 +233,19 @@
     "edited": "edited by you",
     "honesty": "Before and after compare your own sessions, not a controlled test: other changes in your work also move these figures. Only bytes at session start are exact.",
     "empty": "Nothing kept yet. A change you keep appears here with its figure before and, once enough sessions follow, after.",
-    "weeklyTitle": "Your figures, week by week",
+    "weeklyTitle": "Your figures per session, week by week",
     "startingPoint": "Starting point",
     "week": "Week of {date}",
     "beforeAfter": "{before} → {after}",
-    "change": "{change} since {from}, from any change"
+    "change": "{change} since {from}, from any change",
+    "from": "From {date} · {weeks, plural, one {# week} other {# weeks}}",
+    "beforeFirst": "After the first check, one column a week builds up here from your own sessions.",
+    "tally": {
+      "kept": "kept",
+      "helped": "helped",
+      "watching": "watching"
+    },
+    "allWeeks": "Every week"
   },
   "setupLine": {
     "text": "{kept} kept · {watching} watching · checked {time}",
@@ -246,8 +270,7 @@
     "title": "How often to check",
     "option": "{hours, plural, one {Every hour} other {Every # hours}}",
     "hint": "A check runs only when there is a new session and the Mac is idle. It takes a few seconds.",
-    "switch": "Check in the background",
-    "saved": "Saved"
+    "switch": "Check in the background"
   },
   "info": {
     "label": "About {topic}",

@@ -3,6 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
+import ko from '../../../../../messages/ko.json';
 import type { HarnessImprove, HarnessImproveLoad } from '@/entities/harness-improve';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
@@ -34,20 +35,27 @@ function improveWith(load: HarnessImproveLoad): HarnessImprove {
   };
 }
 
-function mount(state: HarnessImproveState) {
+/** `now` is the component clock; `locale` picks the catalogue. */
+function mount(state: HarnessImproveState, { now, locale = 'en' }: { now?: number; locale?: 'en' | 'ko' } = {}) {
   const improve = improveWith({ status: 'ready', state });
-  const view = render(
-    <IntlProvider locale="en" messages={en} timeZone="UTC">
-      <HarnessImproveView repoRoot={REPO} improve={improve} />
-    </IntlProvider>,
+  const onNoticeRendered = vi.fn();
+  const tree = (current: HarnessImprove) => (
+    <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} timeZone="UTC" now={now === undefined ? undefined : new Date(now)}>
+      <HarnessImproveView repoRoot={REPO} improve={current} onNoticeRendered={onNoticeRendered} />
+    </IntlProvider>
   );
-  const rerender = (next: HarnessImproveState) =>
-    view.rerender(
-      <IntlProvider locale="en" messages={en} timeZone="UTC">
-        <HarnessImproveView repoRoot={REPO} improve={{ ...improve, load: { status: 'ready', state: next } }} />
-      </IntlProvider>,
-    );
-  return { improve, rerender };
+  const view = render(tree(improve));
+  const rerender = (next: HarnessImproveState) => view.rerender(tree({ ...improve, load: { status: 'ready', state: next } }));
+  return { improve, rerender, onNoticeRendered };
+}
+
+const NEVER_CHECKED = { kind: 'never', done: 0, total: 0, checkedAtMs: null } as const;
+
+/** Opens the proposal at `index` by its head, as a press does, and returns its card. */
+function openProposal(index: number) {
+  const card = proposals()[index]!;
+  fireEvent.click(within(card).getByTestId('harness-improve-proposal-toggle'));
+  return card;
 }
 
 const proposals = () => screen.getAllByTestId('harness-improve-proposal');
@@ -123,7 +131,8 @@ describe('Keep, Undo and Dismiss', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'atlas-long-session.md changed after the check, so Atlas did not change it.',
     );
-    expect(screen.getAllByTestId('harness-improve-keep')).toHaveLength(2);
+    expect(proposals()).toHaveLength(2);
+    expect(within(proposals()[0]!).getByTestId('harness-improve-keep')).toBeEnabled();
   });
 
   it('says an edited note was left in place when Undo removes only its index line', async () => {
@@ -138,7 +147,7 @@ describe('Keep, Undo and Dismiss', () => {
 
   it('asks once between Not now and Never for this before dismissing', async () => {
     const { improve } = mount(improveStateFixture());
-    fireEvent.click(screen.getAllByTestId('harness-improve-dismiss')[1]!);
+    fireEvent.click(within(openProposal(1)).getByTestId('harness-improve-dismiss'));
     const choice = screen.getByTestId('harness-improve-dismiss-choice');
     expect(choice).toHaveTextContent('Shown again only if it grows by half');
     expect(choice).toHaveTextContent('Not proposed again for storefront');
@@ -150,7 +159,7 @@ describe('Keep, Undo and Dismiss', () => {
     mount(improveStateFixture({ managed: true }));
     expect(screen.getByTestId('harness-improve-managed')).toHaveTextContent('Your organisation manages Claude Code on this Mac');
     expect(screen.queryByTestId('harness-improve-keep')).toBeNull();
-    expect(screen.getAllByTestId('harness-improve-copy')).toHaveLength(2);
+    expect(within(proposals()[0]!).getByTestId('harness-improve-copy')).toBeInTheDocument();
   });
 });
 
@@ -158,7 +167,7 @@ describe('Since you started', () => {
   it('anchors the weekly figures on the starting point and marks a week with no session', () => {
     mount(improveStateFixture());
     const weekly = screen.getByTestId('harness-improve-weekly');
-    expect(within(weekly).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+    expect(within(weekly).getAllByRole('columnheader').map((cell) => cell.getAttribute('aria-label') ?? cell.textContent)).toEqual([
       'Figure',
       'Starting point',
       'Week of Nov 30',
@@ -222,20 +231,50 @@ describe('Since you started', () => {
 });
 
 describe('states', () => {
-  it('says the first check has not run and offers Check now', () => {
-    const { improve } = mount(improveStateFixture({ status: { kind: 'never', done: 0, total: 0, checkedAtMs: null }, proposals: [] }));
-    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Not checked yet.');
-    expect(screen.queryByTestId('harness-improve-since')).toBeNull();
-    fireEvent.click(within(openPopover('harness-improve-interval')).getByTestId('harness-improve-check-now'));
+  it('before the first check says what happens, shows the notice, Check now and what a check looks for', () => {
+    const { improve, onNoticeRendered } = mount(improveStateFixture({ status: NEVER_CHECKED, noticeShown: false, proposals: [] }));
+    expect(screen.getByTestId('harness-improve-title')).toHaveTextContent('Not checked yet');
+    const before = screen.getByTestId('harness-improve-before');
+    expect(before).toHaveTextContent('The first check starts on its own once your Mac is idle, and becomes your starting point.');
+    expect(within(before).getByTestId('harness-improve-notice')).toHaveTextContent('keeps numbers only. Nothing is sent.');
+    expect(onNoticeRendered).toHaveBeenCalledOnce();
+    const looksFor = screen.getByTestId('harness-improve-looks-for');
+    expect(looksFor).toHaveTextContent('What a check looks for');
+    expect(within(looksFor).getAllByRole('listitem').map((item) => item.getAttribute('data-kind'))).toEqual([
+      'longSession',
+      'bigOutput',
+      'repeatCommand',
+      'wideSubagent',
+      'longCall',
+    ]);
+    expect(looksFor).toHaveTextContent('Commands holding the session for more than 3 minutes');
+    expect(looksFor).toHaveTextContent('costs 2% or more of that week');
+    expect(screen.getByTestId('harness-improve-since')).toHaveTextContent(
+      'After the first check, one column a week builds up here from your own sessions.',
+    );
+    /* The block already says it was never checked; the row adds no second sentence. */
+    expect(screen.queryByTestId('harness-improve-status')).toBeNull();
+    fireEvent.click(screen.getByTestId('harness-improve-check-now'));
     expect(improve.actions.checkNow).toHaveBeenCalledOnce();
   });
 
   it('counts files while a check runs, and offers no second check until it ends', () => {
     const { rerender } = mount(improveStateFixture({ status: { kind: 'paused', done: 40, total: 274, checkedAtMs: null } }));
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Paused while your Mac is busy · 40 of 274 files');
-    expect(within(openPopover('harness-improve-interval')).getByTestId('harness-improve-check-now')).toBeInTheDocument();
+    expect(screen.getByTestId('harness-improve-check-now')).toBeInTheDocument();
     rerender(improveStateFixture({ status: { kind: 'checking', done: 41, total: 274, checkedAtMs: null } }));
     expect(screen.queryByTestId('harness-improve-check-now')).toBeNull();
+  });
+
+  it('with nothing to review names when it checked, when the next can start, and what a check looks for', () => {
+    const checkedAtMs = improveStateFixture().status.checkedAtMs!;
+    mount(improveStateFixture({ status: { kind: 'nothing', done: 0, total: 0, checkedAtMs }, proposals: [], badgeCount: 0 }), {
+      now: checkedAtMs + 2 * 3_600_000,
+    });
+    expect(screen.getByTestId('harness-improve-title')).toHaveTextContent('Nothing to review');
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Checked 2 hours ago · The next check can start in about 4 hours.');
+    expect(screen.getByTestId('harness-improve-looks-for')).toBeInTheDocument();
+    expect(screen.getByTestId('harness-improve-since')).toBeInTheDocument();
   });
 
   it('raises no alert, toast or card when a check ends; the page only reads again', () => {
@@ -256,6 +295,7 @@ describe('states', () => {
     expect(screen.getByTestId('harness-improve-empty')).toHaveTextContent(
       'Atlas looked in ~/.claude/projects/-Users-probe-storefront and ~/.claude/projects/-Users-probe-storefront/memory',
     );
+    expect(screen.getByTestId('harness-improve-title')).toHaveTextContent('Nothing from Claude Code for this repository yet');
     expect(screen.queryByTestId('harness-improve-since')).toBeNull();
   });
 
@@ -365,7 +405,7 @@ describe('popovers', () => {
     expect(openPopover('harness-improve-info-checks')).toHaveTextContent('sends nothing, and changes no file until you keep a proposal');
   });
 
-  it('turns the background check off from the interval popover, says it saved, and reads again', async () => {
+  it('turns the background check off from the interval popover and reads again', async () => {
     const { improve } = mount(improveStateFixture());
     const panel = openPopover('harness-improve-interval');
     expect(panel).toHaveTextContent('How often to check');
@@ -373,12 +413,86 @@ describe('popovers', () => {
     fireEvent.click(within(panel).getByTestId('harness-improve-switch'));
     await waitFor(() => expect(bridge.setEnabled).toHaveBeenCalledWith(false));
     await waitFor(() => expect(improve.actions.reload).toHaveBeenCalled());
-    expect(await within(panel).findByTestId('harness-improve-interval-saved')).toHaveTextContent('Saved');
+  });
+
+  it('closes the interval popover when an interval is picked, and when Check now is pressed', async () => {
+    const { improve } = mount(improveStateFixture());
+    const trigger = screen.getByTestId('harness-improve-interval');
+    const panel = openPopover('harness-improve-interval');
+    expect(within(panel).queryByTestId('harness-improve-check-now')).toBeNull();
+    fireEvent.click(within(panel).getAllByTestId('harness-improve-interval-option')[3]!);
+    await waitFor(() => expect(bridge.setInterval).toHaveBeenCalledWith('h9'));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(trigger);
+
+    openPopover('harness-improve-interval');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByTestId('harness-improve-check-now'));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(improve.actions.checkNow).toHaveBeenCalledOnce();
   });
 
   it('explains the starting point and the verdict in their own popovers', () => {
     mount(improveStateFixture({ proposals: [BIG_OUTPUT_PROPOSAL] }));
     expect(openPopover('harness-improve-info-learning')).toHaveTextContent('Your starting point');
     expect(openPopover('harness-improve-info-verdict')).toHaveTextContent('It judges once, after 15 sessions or 28 days');
+  });
+});
+
+describe('the status time', () => {
+  const checkedAtMs = improveStateFixture().status.checkedAtMs!;
+
+  it('reads a check that ended after the component clock last ticked as just now, never as a future time', () => {
+    mount(improveStateFixture(), { now: checkedAtMs - 20_000 });
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Checked just now · read 42 sessions');
+    expect(screen.getByTestId('harness-improve-status')).not.toHaveTextContent(/in \d+ seconds/);
+  });
+
+  it('reads the same in Korean: just now, with no time ahead of now', () => {
+    mount(improveStateFixture(), { now: checkedAtMs - 20_000, locale: 'ko' });
+    const status = screen.getByTestId('harness-improve-status');
+    expect(status).toHaveTextContent('방금 점검 · 세션 42개를 읽었어요');
+    expect(status).not.toHaveTextContent('후');
+  });
+
+  it('names minutes ago once a minute has passed', () => {
+    mount(improveStateFixture(), { now: checkedAtMs + 5 * 60_000, locale: 'ko' });
+    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('5분 전 점검');
+  });
+});
+
+describe('the right column', () => {
+  it('tallies kept, helped and watching from the kept list, and sums nothing else', () => {
+    mount(
+      improveStateFixture({
+        kept: [
+          keptFixture(),
+          keptFixture({ keepId: 'keep-2', kind: 'longCall', watching: null, verdict: { kind: 'helped', low: 7, high: 17, sessions: 15 } }),
+        ],
+      }),
+    );
+    const tallies = screen.getByTestId('harness-improve-tallies');
+    expect(tallies.querySelector('[data-tally="kept"]')).toHaveTextContent('kept2');
+    expect(tallies.querySelector('[data-tally="helped"]')).toHaveTextContent('helped1');
+    expect(tallies.querySelector('[data-tally="watching"]')).toHaveTextContent('watching1');
+    expect(screen.getByTestId('harness-improve-since')).not.toHaveTextContent(/points|streak|score/i);
+  });
+
+  it('shows the starting point and the last two weeks, and every week in a dialog', () => {
+    const state = improveStateFixture();
+    const row = state.weekly.rows[0]!;
+    row.weeks = [{ weekAtMs: row.weeks[0]!.weekAtMs - 7 * 86_400_000, value: 40_000 }, ...row.weeks];
+    mount(state);
+    const weekly = screen.getByTestId('harness-improve-weekly');
+    expect(within(weekly).getAllByRole('columnheader')).toHaveLength(4);
+    fireEvent.click(within(weekly).getByTestId('harness-improve-all-weeks'));
+    const dialog = screen.getByTestId('harness-improve-all-weeks-dialog');
+    expect(within(dialog).getAllByRole('columnheader').map((cell) => cell.getAttribute('aria-label'))).toEqual([
+      null,
+      null,
+      'Week of Nov 23',
+      'Week of Nov 30',
+      'Week of Dec 7',
+    ]);
   });
 });

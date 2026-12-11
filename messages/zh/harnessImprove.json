@@ -2,7 +2,10 @@
   "stage": {
     "title": "改进智能体读取的文件",
     "folder": "{path} 中的 {count} 条笔记",
-    "indexSize": "索引：{lines} / {lineLimit} 行 · {bytes} / {byteLimit}"
+    "indexSize": "索引：{lines} / {lineLimit} 行 · {bytes} / {byteLimit}",
+    "proposals": "待查看的提案 {count} 个",
+    "nothing": "没有需要查看的内容",
+    "lead": "逐个打开，看看会改变什么，然后保留或忽略。保留之前什么都不会改变。"
   },
   "folders": {
     "title": "Claude Code 把本仓库的记忆放在 {count} 个文件夹中。请选择要检查的文件夹。",
@@ -42,12 +45,20 @@
   },
   "status": {
     "never": "尚未检查。Mac 不忙时将开始第一次检查。",
-    "checked": "检查于 {time}",
+    "checked": "{time}检查",
     "checking": "正在检查 · {total} 个文件中的 {done} 个",
     "paused": "Mac 繁忙，已暂停 · {total} 个文件中的 {done} 个",
     "due": "该检查了，正在等待 Mac 不那么忙。",
     "off": "后台检查已关闭。",
-    "nothing": "没有需要查看的内容。检查于 {time}。"
+    "checkedJustNow": "刚刚检查",
+    "read": "读取了 {count} 个会话",
+    "next": "下一次检查约 {hours} 小时后可以开始。"
+  },
+  "before": {
+    "title": "尚未检查",
+    "body": "Mac 空闲时第一次检查会自动开始，并成为你的起点。",
+    "looksFor": "检查会寻找什么",
+    "looksForNote": "某个模式在一周内出现在 2 个以上会话中，且占该周 2% 以上时，就会成为提案。"
   },
   "budget": {
     "title": "每次会话开始时加载的内容",
@@ -68,23 +79,28 @@
     "longSession": {
       "title": "新任务，新会话",
       "problem": "{total} 个会话中有 {count} 个的上下文超过 150K 令牌或你的消息超过 15 条；最大的一个在 {messages} 条消息中达到 {context}。每次回答都会重读整个上下文，所以在长会话里开始的新任务成本更高。",
-      "limit": "笔记只能让智能体建议新开会话；是否新开会话由你决定。"
+      "limit": "笔记只能让智能体建议新开会话；是否新开会话由你决定。",
+      "trigger": "上下文超过 15 万 token 或你的消息超过 15 条的会话"
     },
     "bigOutput": {
       "title": "只读需要的部分",
-      "problem": "在 {sessions} 个会话中，有 {count} 个超过 15,000 个字符的工具结果被整体读入；最大的是来自 {tool} 的 {size}。每个结果都会在之后的每次回答中留在上下文里。"
+      "problem": "在 {sessions} 个会话中，有 {count} 个超过 15,000 个字符的工具结果被整体读入；最大的是来自 {tool} 的 {size}。每个结果都会在之后的每次回答中留在上下文里。",
+      "trigger": "完整读取了超过 15,000 个字符的工具结果"
     },
     "repeatCommand": {
       "title": "复用命令的输出",
-      "problem": "在 {sessions} 个会话中，同一条命令运行了三次或更多；第二次之后的运行用了 {minutes}。Atlas 只比较命令而不保存它们，请打开会话查看是哪一条。"
+      "problem": "在 {sessions} 个会话中，同一条命令运行了三次或更多；第二次之后的运行用了 {minutes}。Atlas 只比较命令而不保存它们，请打开会话查看是哪一条。",
+      "trigger": "在一个会话中第三次运行同一命令"
     },
     "wideSubagent": {
       "title": "给子智能体窄而明确的任务",
-      "problem": "{count} 个子智能体调用工具超过 80 次；最多的一个调用了 {calls} 次，上下文达到 {context}。"
+      "problem": "{count} 个子智能体调用工具超过 80 次；最多的一个调用了 {calls} 次，上下文达到 {context}。",
+      "trigger": "调用工具超过 80 次的子智能体"
     },
     "longCall": {
       "title": "耗时命令放到后台运行",
-      "problem": "{count} 次 Bash 或 Agent 调用让会话等待超过 3 分钟，共 {minutes}；最长的一次用了 {longest}。已在后台运行的调用不计入。调用时间包含等待你授权的时间，Claude Code 不会单独记录。"
+      "problem": "{count} 次 Bash 或 Agent 调用让会话等待超过 3 分钟，共 {minutes}；最长的一次用了 {longest}。已在后台运行的调用不计入。调用时间包含等待你授权的时间，Claude Code 不会单独记录。",
+      "trigger": "占用会话超过 3 分钟的命令"
     },
     "movedPaths": {
       "title": "已移动的路径",
@@ -142,7 +158,7 @@
   },
   "noticed": {
     "title": "已发现，无可保留的更改",
-    "slowHook": "{hook} 在 {runs} 次运行中平均耗时 {average}；所有 hook 占轮次时间的 {share}。Setup 会显示运行它的设置文件。",
+    "slowHook": "{hook} 在 {runs} 次运行中平均耗时 {average}；所有 hook 占轮次时间的 {share}。护栏或检查标签页会显示运行它的设置文件。",
     "gone": "{note} 中的 {old} 已在提交 {commit} 中删除，Git 没有记录新位置。请自行修改那一行。",
     "similar": "{first} 和 {second} 描述的几乎是同一件事。如果确实如此，请自行合并。",
     "overLimit": "Claude Code 只加载目录的前 {lineLimit} 行或 {byteLimit}；从第 {line} 行起不会加载。"
@@ -158,7 +174,7 @@
     "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。"
   },
   "windows": {
-    "body": "Improve 只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。在 Windows 上，Setup 和 Architecture 仍会读取此仓库的智能体配置。"
+    "body": "Improve 只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。"
   },
   "rules": {
     "newSession": {
@@ -202,7 +218,7 @@
     "longCall": "每个会话中 Bash 或 Agent 调用超过 3 分钟的时间"
   },
   "since": {
-    "title": "自开始以来 · {from} 至 {to}",
+    "title": "自开始以来",
     "loaded": "每次会话开始时加载：{bytes}",
     "delta": "{count} 次保留，{delta}",
     "tick": "{date} 保留了 {title}",
@@ -217,11 +233,19 @@
     "edited": "已由你编辑",
     "honesty": "之前与之后比较的是你自己的会话，不是对照实验：工作中的其他变化也会影响这些数值。只有会话开始时的字节数是精确的。",
     "empty": "还没有保留任何更改。保留的更改会和之前的数值一起显示在这里，会话足够多后也会显示之后的数值。",
-    "weeklyTitle": "每周数值",
+    "weeklyTitle": "每周我的数值 · 每个会话",
     "startingPoint": "起点",
     "week": "{date} 这一周",
     "beforeAfter": "{before} → {after}",
-    "change": "自 {from} 起 {change}，包括所有变化"
+    "change": "自 {from} 起 {change}，包括所有变化",
+    "from": "从 {date} 起 · {weeks} 周",
+    "beforeFirst": "第一次检查之后，这里会根据你自己的会话每周累积一列。",
+    "tally": {
+      "kept": "已保留",
+      "helped": "有效",
+      "watching": "观察中"
+    },
+    "allWeeks": "每一周"
   },
   "setupLine": {
     "text": "已保留 {kept} 项 · 观察中 {watching} 项 · 检查于 {time}",
@@ -246,8 +270,7 @@
     "title": "检查频率",
     "option": "每 {hours} 小时",
     "hint": "只有在有新会话且 Mac 空闲时才会检查，几秒钟即可完成。",
-    "switch": "在后台检查",
-    "saved": "已保存"
+    "switch": "在后台检查"
   },
   "info": {
     "label": "{topic}说明",

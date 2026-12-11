@@ -216,22 +216,34 @@ test.describe("harness improve", () => {
     await page.setViewportSize({ width: 1512, height: 949 });
   });
 
-  test("a connected repository shows the first-check notice above Setup and reports it rendered once", async ({ page }) => {
+  test("before the first check Improve shows the notice, Check now and what a check looks for, and reports the notice once", async ({ page }) => {
     await installHarnessRuntime(page);
-    await installImproveBridge(page, {
+    await openImprove(page, {
       state: stateWith({ status: { kind: "never", done: 0, total: 0, checkedAtMs: null }, noticeShown: false, proposals: [] }),
     });
-    await mountHarnessVault(page);
-    await page.goto("/ko/architecture/");
-    await expect(page.getByTestId("harness-improve-notice")).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator("#harness-tab-improve")).toBeVisible();
-
-    await page.locator("#harness-tab-improve").click();
-    await expect(page.getByTestId("harness-improve-status")).toHaveAttribute("data-status", "never");
-    await expect(page.getByTestId("harness-improve-notice")).toHaveCount(1);
-    expect(new URL(page.url()).search).toBe("?view=improve");
+    const improve = page.getByTestId("harness-improve");
+    await expect(improve.getByTestId("harness-improve-before")).toBeVisible();
+    await expect(improve.getByTestId("harness-improve-notice")).toHaveCount(1);
+    await expect(improve.getByTestId("harness-improve-looks-for").locator("li")).toHaveCount(5);
+    await expect(improve.getByTestId("harness-improve-since")).toHaveAttribute("data-state", "before");
     await expect.poll(async () => (await improveCalls(page, "notice_shown")).length).toBe(1);
     expect((await improveCalls(page, "notice_shown"))[0]!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT });
+
+    await improve.getByTestId("harness-improve-check-now").click();
+    await expect.poll(async () => (await improveCalls(page, "check_now")).length).toBe(1);
+  });
+
+  test("a check that has just ended reads as just now, never as a time ahead", async ({ page }) => {
+    await installHarnessRuntime(page);
+    await openImprove(page, { state: stateWith() });
+    const now = await page.evaluate(() => Date.now());
+    await page.evaluate(
+      (next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next),
+      stateWith({ status: { kind: "checked", done: 0, total: 0, checkedAtMs: now + 20_000 } }),
+    );
+    const status = page.getByTestId("harness-improve-status");
+    await expect(status).toContainText("방금 점검");
+    await expect(status).not.toContainText("후");
   });
 
   test("Keep writes in the app's language, the kept table follows, and Undo puts it back", async ({ page }) => {
@@ -259,7 +271,8 @@ test.describe("harness improve", () => {
     await openImprove(page, { state: stateWith(), refuseKeep: "changedSince" });
     await proposals(page).first().getByTestId("harness-improve-keep").click();
     await expect(page.getByRole("alert")).toContainText("atlas-long-session.md");
-    await expect(page.getByTestId("harness-improve-keep")).toHaveCount(2);
+    await expect(proposals(page)).toHaveCount(2);
+    await expect(proposals(page).first().getByTestId("harness-improve-keep")).toBeEnabled();
     await expect(page.getByTestId("harness-improve-kept-row")).toHaveCount(0);
   });
 
@@ -267,6 +280,7 @@ test.describe("harness improve", () => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith() });
 
+    await proposals(page).nth(1).getByTestId("harness-improve-proposal-toggle").click();
     await proposals(page).nth(1).getByTestId("harness-improve-dismiss").click();
     await expect(page.getByTestId("harness-improve-dismiss-choice")).toContainText("storefront");
     await page.getByTestId("harness-improve-not-now").click();
@@ -310,7 +324,7 @@ test.describe("harness improve", () => {
     await change(stateWith({ managed: true }));
     await expect(page.getByTestId("harness-improve-managed")).toBeVisible();
     await expect(page.getByTestId("harness-improve-keep")).toHaveCount(0);
-    await expect(page.getByTestId("harness-improve-copy")).toHaveCount(2);
+    await expect(page.getByTestId("harness-improve-copy")).toHaveCount(1);
 
     await change(stateWith({ status: { kind: "unsupported", done: 0, total: 0, checkedAtMs: null } }));
     await expect(page.getByTestId("harness-improve-status")).toHaveAttribute("data-status", "unsupported");
@@ -335,6 +349,18 @@ test.describe("harness improve", () => {
     await expect(panel).toBeHidden();
     await expect(trigger).toBeFocused();
 
+    // A pick closes the popover; Check now stands outside it and closes it too.
+    await trigger.click();
+    await panel.locator('[data-interval="h12"]').click();
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute("data-interval", "h12");
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    await expect(panel.getByTestId("harness-improve-check-now")).toHaveCount(0);
+    await page.getByTestId("harness-improve-check-now").click();
+    await expect(panel).toBeHidden();
+    await expect.poll(async () => (await improveCalls(page, "check_now")).length).toBe(1);
+
     for (const id of ["harness-improve-info-checks", "harness-improve-info-verdict", "harness-improve-info-read"]) {
       const info = page.getByTestId(id);
       await info.focus();
@@ -346,13 +372,12 @@ test.describe("harness improve", () => {
     }
   });
 
-  test("before a repository is connected the Improve address lands on Setup with one harness tab", async ({ page }) => {
+  test("before a repository is connected the Improve address draws no Improve tab and reads nothing", async ({ page }) => {
     await installUnboundHarnessRuntime(page);
     await installImproveBridge(page, { state: stateWith() });
     await mountHarnessVault(page);
     await page.goto("/ko/architecture/?view=improve");
     await expect(page.getByTestId("harness-connect-found")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("tab")).toHaveCount(1);
     await expect(page.locator("#harness-tab-improve")).toHaveCount(0);
     expect(await improveCalls(page, "state")).toEqual([]);
   });
