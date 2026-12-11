@@ -26,6 +26,7 @@ const NOW = Date.UTC(2026, 11, 11, 9);
 function proposal(kind: HarnessImproveProposal["kind"], file: string, overrides: Partial<HarnessImproveProposal> = {}): HarnessImproveProposal {
   return {
     kind,
+    triggerAtMs: NOW - 4 * DAY_MS,
     netShare: 0.1,
     cost: { tokens: 900_000, minutes: null, share: 0.1 },
     problem: {

@@ -11,6 +11,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function proposalFixture(overrides: Partial<HarnessImproveProposal> = {}): HarnessImproveProposal {
   return {
     kind: 'longSession',
+    triggerAtMs: FIXTURE_WEEK_MS + 3 * DAY_MS,
     netShare: 0.12,
     cost: { tokens: 1_240_000, minutes: null, share: 0.14 },
     problem: {
