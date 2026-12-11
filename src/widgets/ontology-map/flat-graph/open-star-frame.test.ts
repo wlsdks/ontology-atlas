@@ -49,7 +49,7 @@ function vaultModel(graph: typeof frozenVault): DialModel {
   });
 }
 
-function cssValues(): Map<string, string> {
+function readCssValues(): Map<string, string> {
   const values = new Map<string, string>();
   for (const file of ["app/styles/map-graph-tokens.css", "app/styles/tokens.css", "app/styles/base-map-tokens.css"]) {
     const css = readFileSync(join(process.cwd(), file), "utf8");
@@ -58,28 +58,37 @@ function cssValues(): Map<string, string> {
   return values;
 }
 
-const TOKENS = resolveFlatGraphTokens((v) => cssValues().get(v) ?? "");
+const CSS_VALUES = readCssValues();
+const TOKENS = resolveFlatGraphTokens((v) => CSS_VALUES.get(v) ?? "");
 const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} unplaced`, more: (n) => `+${n}`,
   ring: () => "", reading: () => "", settling: () => "", linksShown: () => "",
 };
 
+const NOOP = () => undefined;
+/** Any canvas member the paint reads and these tests do not answers a no-op, as an unset one did through a Proxy. */
+const ANY_METHOD: object = new Proxy({}, { get: () => NOOP });
+const PAINT_METHODS = [
+  "arc", "arcTo", "beginPath", "bezierCurveTo", "clearRect", "clip", "closePath", "drawImage", "ellipse", "fill", "fillRect", "fillText",
+  "lineTo", "moveTo", "quadraticCurveTo", "rect", "resetTransform", "restore", "roundRect", "save", "scale", "setLineDash", "setTransform",
+  "stroke", "strokeRect", "strokeText", "translate",
+];
+
+/**
+ * A canvas context that draws nothing and measures with `measure`. The methods a frame calls are own
+ * properties, so each call is a plain property read rather than a Proxy trap; any other member comes
+ * from `ANY_METHOD`.
+ */
 function silentContext(measure = (text: string, _font: string) => text.length * 6): CanvasRenderingContext2D {
-  const state: Record<string, unknown> = { globalCompositeOperation: "source-over", globalAlpha: 1, font: "10px sans-serif", lineWidth: 1 };
-  const methods: Record<string, (...args: unknown[]) => unknown> = {
-    measureText: (text) => ({ width: measure(String(text), String(state.font)) }),
-    createLinearGradient: () => ({ addColorStop: () => undefined }),
-    createRadialGradient: () => ({ addColorStop: () => undefined }),
-    getLineDash: () => [],
-    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
-  };
-  return new Proxy(state, {
-    get: (target, key: string) => (key in methods ? methods[key] : key in target ? target[key] : () => undefined),
-    set: (target, key: string, value) => {
-      target[key] = value;
-      return true;
-    },
-  }) as unknown as CanvasRenderingContext2D;
+  const ctx = Object.create(ANY_METHOD) as Record<string, unknown>;
+  Object.assign(ctx, { globalCompositeOperation: "source-over", globalAlpha: 1, font: "10px sans-serif", lineWidth: 1 });
+  for (const name of PAINT_METHODS) ctx[name] = NOOP;
+  ctx.measureText = (text: unknown) => ({ width: measure(String(text), String(ctx.font)) });
+  ctx.createLinearGradient = () => ({ addColorStop: NOOP });
+  ctx.createRadialGradient = () => ({ addColorStop: NOOP });
+  ctx.getLineDash = () => [];
+  ctx.getTransform = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+  return ctx as unknown as CanvasRenderingContext2D;
 }
 
 const SHAPES = [
@@ -175,6 +184,9 @@ function cameraOn(centreId: string | null, worldKey: object, world = { model, sc
   };
 }
 
+/** No mark to record: a call that reads only where the motion ends paints each frame without probing it. */
+const UNPROBED: ReadonlySet<string> = new Set();
+
 /** Each drawn mark in `ids` per 16 ms frame from `from` until the motion settles, the zoom easing from `zoomFrom` to `zoomTo` over `zoomMs`. */
 function framesUntilSettled(
   camera: ReturnType<typeof cameraOn>, over: Partial<DialFrameInput>, ids: ReadonlySet<string>, from: number, zoomFrom: number, zoomTo: number, zoomMs: number,
@@ -184,8 +196,10 @@ function framesUntilSettled(
     const t = Math.min(1, (now - from) / zoomMs);
     const zoom = zoomFrom * Math.pow(zoomTo / zoomFrom, (1 - Math.cos(Math.PI * t)) / 2);
     const result = paintFlatGraphFrame(camera(zoom, { ...over, now }), TOKENS);
-    const probe = describeLastDialFrame(W, H)!;
-    frames.push(new Map([...probe.discs, ...probe.glyphs].filter((m) => m.id !== null && ids.has(m.id)).map((m) => [m.id!, { x: m.x, y: m.y, r: m.r }])));
+    if (ids.size > 0) {
+      const probe = describeLastDialFrame(W, H)!;
+      frames.push(new Map([...probe.discs, ...probe.glyphs].filter((m) => m.id !== null && ids.has(m.id)).map((m) => [m.id!, { x: m.x, y: m.y, r: m.r }])));
+    }
     if (t >= 1 && !result.branchMembersAnimating) return { frames, end: now };
   }
   throw new Error("the star never settled");
@@ -304,7 +318,7 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
     const { capabilities, elements } = domainStarIds(model, domainId);
     const star = new Set([domainId, ...capabilities, ...elements]);
     const camera = cameraOn(domainId, {});
-    const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, 0, 3.6, 3.6, FRAME_MS);
+    const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, UNPROBED, 0, 3.6, 3.6, FRAME_MS);
     const pinched = framesUntilSettled(camera, { focusedNodeId: domainId }, star, opened.end + FRAME_MS, 3.6, 0.9, 300);
     expect(smoothness(pinched.frames).overlaps.slice(0, 4)).toEqual([]);
   },
@@ -354,7 +368,7 @@ it.each([
     const { capabilities, elements } = domainStarIds(world.model, domainId);
     const star = new Set([domainId, ...capabilities, ...elements]);
     const camera = cameraOn(domainId, {}, world, NARROW_FREE);
-    const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
+    const rest = framesUntilSettled(camera, {}, UNPROBED, 0, 1, 1, FRAME_MS);
     const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, 2.6, 600);
     // A dot under a disc fades out before it lies half a pixel inside it, so no frame overlaps deeper whether the
     // dot moves out or is lost under the disc; the settled frame tells the two apart.
@@ -391,7 +405,7 @@ it("keeps every dot of a pressed member's fan drawn on each frame as the reader 
   const fan = model.capabilityById.get(member)!.elementIds;
   const camera = cameraOn(domainId, {}, { model, scene }, NARROW_FREE);
   const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, 0, 2.2, 2.2, FRAME_MS);
-  const pressed = framesUntilSettled(camera, { focusedNodeId: member }, star, opened.end + FRAME_MS, 2.2, 2.2, FRAME_MS);
+  const pressed = framesUntilSettled(camera, { focusedNodeId: member }, UNPROBED, opened.end + FRAME_MS, 2.2, 2.2, FRAME_MS);
   const back = framesUntilSettled(camera, { focusedNodeId: domainId }, star, pressed.end + FRAME_MS, 2.2, 2.2, FRAME_MS);
   expect(fan.filter((id) => opened.frames.at(-1)!.has(id))).toEqual(fan);
   const gaps = back.frames.flatMap((frame, i) => fan.filter((id) => !frame.has(id)).map((id) => `frame ${i}: ${id}`));
@@ -408,10 +422,10 @@ alsoOnWitnessedShape(() => {
       let backed = 0;
       for (const member of capabilities) {
         const camera = cameraOn(domainId, {});
-        const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
-        const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, 3.6, 600);
+        const rest = framesUntilSettled(camera, {}, UNPROBED, 0, 1, 1, FRAME_MS);
+        const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, UNPROBED, rest.end + FRAME_MS, 1, 3.6, 600);
         if (member === capabilities[0]) crowded.push(...crowdedNames(star).map((c) => `opened: ${c}`));
-        framesUntilSettled(camera, { focusedNodeId: member }, star, opened.end + FRAME_MS, 3.6, 3.6, FRAME_MS);
+        framesUntilSettled(camera, { focusedNodeId: member }, UNPROBED, opened.end + FRAME_MS, 3.6, 3.6, FRAME_MS);
         crowded.push(...crowdedNames(star).map((c) => `${member}: ${c}`));
         backed += describeLastDialFrame(W, H)!.texts.filter((t) => t.backed && t.id !== null && star.has(t.id) && (t.role === "capability" || t.role === "element")).length;
       }
@@ -443,13 +457,12 @@ alsoOnWitnessedShape(() => {
   }
 
   describe.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])("the opened %s star at rest", (domainId) => {
-    const { capabilities, elements } = domainStarIds(model, domainId);
-    const star = new Set([domainId, ...capabilities, ...elements]);
+    const { capabilities } = domainStarIds(model, domainId);
 
     it.each([2, 2.5, 3, 3.6])("names every member at zoom %s, a name over its star's grown dots only on a backing and none on a disc or a name", (zoom) => {
       const camera = cameraOn(domainId, {});
-      const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
-      framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, zoom, 600);
+      const rest = framesUntilSettled(camera, {}, UNPROBED, 0, 1, 1, FRAME_MS);
+      framesUntilSettled(camera, { focusedNodeId: domainId }, UNPROBED, rest.end + FRAME_MS, 1, zoom, 600);
       const { texts, discs } = describeLastDialFrame(W, H)!;
       // The camera here centres the domain rather than framing the star, so only members well in view are asked for.
       const inView = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x < W - INSET_PX && d.y > INSET_PX && d.y < H - INSET_PX));
@@ -466,7 +479,6 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
   "keeps a selected element's ring off its capability's disc in the opened %s star",
   (domainId) => {
     const { elements } = domainStarIds(model, domainId);
-    const star = new Set([domainId, ...domainStarIds(model, domainId).capabilities, ...elements]);
     const ringPx = TOKENS.paint.selectedRingGapPx + TOKENS.paint.selectedRingPx;
     const breaches: string[] = [];
     let measured = 0;
@@ -475,9 +487,9 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
         const owner = model.capabilityOf.get(element);
         if (!owner) continue;
         const camera = cameraOn(domainId, {});
-        const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
-        const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, zoom, 600);
-        framesUntilSettled(camera, { focusedNodeId: element }, star, opened.end + FRAME_MS, zoom, zoom, 600);
+        const rest = framesUntilSettled(camera, {}, UNPROBED, 0, 1, 1, FRAME_MS);
+        const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, UNPROBED, rest.end + FRAME_MS, 1, zoom, 600);
+        framesUntilSettled(camera, { focusedNodeId: element }, UNPROBED, opened.end + FRAME_MS, zoom, zoom, 600);
         const { discs, glyphs } = describeLastDialFrame(W, H)!;
         const self = [...discs, ...glyphs].find((m) => m.id === element);
         const cap = discs.find((m) => m.id === owner);
@@ -494,16 +506,15 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
 
 it("moves a selection between two elements of one capability with no frame jump", () => {
   const domainId = "domain:human-workbench";
-  const { capabilities, elements } = domainStarIds(model, domainId);
-  const star = new Set([domainId, ...capabilities, ...elements]);
+  const { elements } = domainStarIds(model, domainId);
   const [first, second] = elements.filter((id) => model.capabilityOf.get(id) === "capability:library-workspace");
   expect(first && second).toBeTruthy();
   const jumps: string[] = [];
   for (const zoom of [1, 2]) {
     const camera = cameraOn(domainId, {});
-    const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
-    const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, zoom, 600);
-    const chosen = framesUntilSettled(camera, { focusedNodeId: first! }, star, opened.end + FRAME_MS, zoom, zoom, 600);
+    const rest = framesUntilSettled(camera, {}, UNPROBED, 0, 1, 1, FRAME_MS);
+    const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, UNPROBED, rest.end + FRAME_MS, 1, zoom, 600);
+    const chosen = framesUntilSettled(camera, { focusedNodeId: first! }, UNPROBED, opened.end + FRAME_MS, zoom, zoom, 600);
     const last = new Map<string, { x: number; y: number }>();
     for (let i = 0, now = chosen.end + FRAME_MS; i < 45; i += 1, now += FRAME_MS) {
       paintFlatGraphFrame(camera(zoom, { focusedNodeId: second!, now }), TOKENS);
@@ -523,14 +534,13 @@ it("moves a selection between two elements of one capability with no frame jump"
 it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
   "draws the name of each member pressed in the opened %s star clear of grown dots or on its plate, from the press to rest",
   (domainId) => {
-    const { capabilities, elements } = domainStarIds(model, domainId);
-    const star = new Set([domainId, ...capabilities, ...elements]);
+    const { capabilities } = domainStarIds(model, domainId);
     const breaches: string[] = [];
     for (const zoom of [2.5, 3.3]) {
       for (const member of capabilities) {
         const camera = cameraOn(domainId, {});
-        const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
-        const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, zoom, 600);
+        const rest = framesUntilSettled(camera, {}, UNPROBED, 0, 1, 1, FRAME_MS);
+        const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, UNPROBED, rest.end + FRAME_MS, 1, zoom, 600);
         for (let i = 1, now = opened.end + FRAME_MS; i <= 60; i += 1, now += FRAME_MS) {
           paintFlatGraphFrame(camera(zoom, { focusedNodeId: member, now }), TOKENS);
           const probe = describeLastDialFrame(W, H)!;
@@ -549,14 +559,13 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
 it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
   "lets no name, the pressed member's included, hold or gain ink over a disc not its own while a member of the opened %s star is pressed",
   (domainId) => {
-    const { capabilities, elements } = domainStarIds(model, domainId);
-    const star = new Set([domainId, ...capabilities, ...elements]);
+    const { capabilities } = domainStarIds(model, domainId);
     const breaches: string[] = [];
     for (const [zoom, free] of [2.5, 3, 3.3, 3.6].flatMap((z) => [{ minX: 0, minY: 0, maxX: W / 2 + 120, maxY: H }, { minX: 0, minY: 0, maxX: W, maxY: H }].map((f) => [z, f] as const))) {
       for (const member of capabilities) {
         const camera = cameraOn(domainId, {});
-        const rest = framesUntilSettled(camera, { freeRect: free }, star, 0, 1, 1, FRAME_MS);
-        const opened = framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, star, rest.end + FRAME_MS, 1, zoom, 600);
+        const rest = framesUntilSettled(camera, { freeRect: free }, UNPROBED, 0, 1, 1, FRAME_MS);
+        const opened = framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, UNPROBED, rest.end + FRAME_MS, 1, zoom, 600);
         let before = paintedInks();
         for (let i = 1, now = opened.end + FRAME_MS; i <= 40; i += 1, now += FRAME_MS) {
           paintFlatGraphFrame(camera(zoom, { focusedNodeId: member, freeRect: free, now }), TOKENS);
@@ -582,12 +591,11 @@ alsoOnWitnessedShape(() => {
   it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
     "names each member of the opened %s star beside a panel on a side clear of the panel",
     (domainId) => {
-      const { capabilities, elements } = domainStarIds(model, domainId);
-      const star = new Set([domainId, ...capabilities, ...elements]);
+      const { capabilities } = domainStarIds(model, domainId);
       const camera = cameraOn(domainId, {});
       const panel = { minX: W / 2 + 60, maxX: W, minY: 0, maxY: H };
-      const rest = framesUntilSettled(camera, { nameObstacles: [panel] }, star, 0, 1, 1, FRAME_MS);
-      framesUntilSettled(camera, { focusedNodeId: domainId, nameObstacles: [panel] }, star, rest.end + FRAME_MS, 1, 2.5, 600);
+      const rest = framesUntilSettled(camera, { nameObstacles: [panel] }, UNPROBED, 0, 1, 1, FRAME_MS);
+      framesUntilSettled(camera, { focusedNodeId: domainId, nameObstacles: [panel] }, UNPROBED, rest.end + FRAME_MS, 1, 2.5, 600);
       const { texts, discs } = describeLastDialFrame(W, H)!;
       const clearOfPanel = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x + d.r < panel.minX - PANEL_GAP_PX && d.y > INSET_PX && d.y < H - INSET_PX));
       expect(clearOfPanel.filter((id) => !texts.some((t) => t.id === id && t.role === "capability"))).toEqual([]);
@@ -598,12 +606,11 @@ alsoOnWitnessedShape(() => {
   it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
     "draws each member name of the opened %s star inside the free map by the frame margin, or not at all",
     (domainId) => {
-      const { capabilities, elements } = domainStarIds(model, domainId);
-      const star = new Set([domainId, ...capabilities, ...elements]);
+      const { capabilities } = domainStarIds(model, domainId);
       const camera = cameraOn(domainId, {});
       const free = { minX: 0, minY: 0, maxX: W / 2 + 60, maxY: H };
-      const rest = framesUntilSettled(camera, { freeRect: free }, star, 0, 1, 1, FRAME_MS);
-      framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, star, rest.end + FRAME_MS, 1, 2.5, 600);
+      const rest = framesUntilSettled(camera, { freeRect: free }, UNPROBED, 0, 1, 1, FRAME_MS);
+      framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, UNPROBED, rest.end + FRAME_MS, 1, 2.5, 600);
       const margin = TOKENS.paint.frameMarginPx;
       const { texts } = describeLastDialFrame(W, H)!;
       const outside = texts.filter((t) => capabilities.includes(t.id ?? "") && (t.box.minX < free.minX + margin || t.box.maxX > free.maxX - margin || t.box.minY < free.minY + margin || t.box.maxY > free.maxY - margin));
@@ -614,15 +621,14 @@ alsoOnWitnessedShape(() => {
   it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
     "names each member of the opened %s star whose disc stands inside the free map, its name kept inside it along its row",
     (domainId) => {
-      const { capabilities, elements } = domainStarIds(model, domainId);
-      const star = new Set([domainId, ...capabilities, ...elements]);
+      const { capabilities } = domainStarIds(model, domainId);
       const margin = TOKENS.paint.frameMarginPx;
       const unnamed: string[] = [];
       for (const edge of [-60, 0, 60, 120, 180, 240]) {
         const camera = cameraOn(domainId, {});
         const free = { minX: 0, minY: 0, maxX: W / 2 + edge, maxY: H };
-        const rest = framesUntilSettled(camera, { freeRect: free }, star, 0, 1, 1, FRAME_MS);
-        framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, star, rest.end + FRAME_MS, 1, 2.5, 600);
+        const rest = framesUntilSettled(camera, { freeRect: free }, UNPROBED, 0, 1, 1, FRAME_MS);
+        framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, UNPROBED, rest.end + FRAME_MS, 1, 2.5, 600);
         const { texts, discs } = describeLastDialFrame(W, H)!;
         const inside = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x + d.r < free.maxX - margin && d.y > INSET_PX && d.y < H - INSET_PX));
         unnamed.push(...inside.filter((id) => !texts.some((t) => t.id === id && t.role === "capability")).map((id) => `${id} with the free map ending ${edge} px past the middle`));
@@ -693,8 +699,8 @@ alsoOnWitnessedShape(() => {
     const open = sides.slice();
     for (const z of [step - 0.49, step, step + 0.49].map((s) => stepScale(s, steps) / fit)) {
       const camera = cameraOn(domainId, {});
-      const rest = framesUntilSettled(camera, { ...over, focusedNodeId: null }, star, 0, 1, 1, FRAME_MS);
-      framesUntilSettled(camera, over, star, rest.end + FRAME_MS, 1, z, 600);
+      const rest = framesUntilSettled(camera, { ...over, focusedNodeId: null }, UNPROBED, 0, 1, 1, FRAME_MS);
+      framesUntilSettled(camera, over, UNPROBED, rest.end + FRAME_MS, 1, z, 600);
       const { discs, glyphs } = describeLastDialFrame(W, H)!;
       const row = rowSides(discs.find((d) => d.id === id)!, w, h);
       for (let i = open.length - 1; i >= 0; i -= 1) {
@@ -715,8 +721,8 @@ alsoOnWitnessedShape(() => {
       /** Where each member's name stands from its disc once the star opens at `zoom` with `freeRect` the free map. */
       const openedOffsets = (over: Partial<DialFrameInput>, zoom: number, freeRect: DialFrameInput["freeRect"]) => {
         const camera = cameraOn(domainId, {});
-        const rest = framesUntilSettled(camera, { ...over, freeRect }, star, 0, 1, 1, FRAME_MS);
-        framesUntilSettled(camera, { ...over, focusedNodeId: domainId, freeRect }, star, rest.end + FRAME_MS, 1, zoom, 600);
+        const rest = framesUntilSettled(camera, { ...over, freeRect }, UNPROBED, 0, 1, 1, FRAME_MS);
+        framesUntilSettled(camera, { ...over, focusedNodeId: domainId, freeRect }, UNPROBED, rest.end + FRAME_MS, 1, zoom, 600);
         return nameOffsets(capabilities);
       };
       for (const over of [{}, lens]) {
@@ -778,9 +784,10 @@ function hubModel(): DialModel {
 }
 
 it("names each far end of a selected capability inside its domain whenever a side of it is clear of names and of discs not its own, its text set wider", () => {
-  const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
-    () => silentContext((text, font) => text.length * Number.parseFloat(font.split(" ")[1] ?? "10") * WIDE_EM) as never,
-  );
+  // The map measures a name on a canvas the document makes; a stand-in document hands it one set wider.
+  vi.stubGlobal("document", {
+    createElement: () => ({ getContext: () => silentContext((text, font) => text.length * Number.parseFloat(font.split(" ")[1] ?? "10") * WIDE_EM) }),
+  });
   try {
     const wide = hubModel();
     const names = HUB_DOMAINS;
@@ -816,7 +823,7 @@ it("names each far end of a selected capability inside its domain whenever a sid
     }
     expect(unnamed).toEqual([]);
   } finally {
-    getContext.mockRestore();
+    vi.unstubAllGlobals();
   }
 });
 
@@ -1141,7 +1148,7 @@ describe.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning
 
   it("settles at once under reduced motion", () => {
     const camera = cameraOn(domainId, {});
-    framesUntilSettled(camera, { reducedMotion: true }, star, 0, 3.6, 3.6, FRAME_MS);
+    framesUntilSettled(camera, { reducedMotion: true }, UNPROBED, 0, 3.6, 3.6, FRAME_MS);
     const opened = framesUntilSettled(camera, { reducedMotion: true, focusedNodeId: domainId }, star, 100, 3.6, 3.6, FRAME_MS);
     const radii = (frame: Map<string, Mark>) => [...frame].map(([id, m]) => [id, m.r.toFixed(3)]);
     expect(radii(opened.frames[0]!), "the first frame draws the opened star").toEqual(radii(opened.frames.at(-1)!));
