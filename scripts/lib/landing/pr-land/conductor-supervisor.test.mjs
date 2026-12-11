@@ -8,6 +8,14 @@ import { pathToFileURL } from 'node:url';
 
 const supervisor = pathToFileURL(join(import.meta.dirname, 'conductor-supervisor.mjs')).href;
 const refFile = (dir, ref) => join(dir, ref.replaceAll('/', '_'));
+/** The lock a file holds, or `null` until the child has written all of it. */
+const readLock = (file) => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
 const alive = (pid) => {
   try {
     process.kill(pid, 0);
@@ -52,10 +60,15 @@ test('SIGTERM mid-wait releases only the child\'s lock, exits 130 and leaves no 
   const parent = spawn(process.execPath, ['--input-type=module', '-e', harness], { stdio: 'ignore' });
   const exited = new Promise((done) => parent.once('exit', (code) => done(code)));
 
+  // The child writes the lock in place, so the file can exist before its JSON is whole.
   const deadline = Date.now() + 10_000;
-  while (!existsSync(lockFile) && Date.now() < deadline) await new Promise((done) => setTimeout(done, 50));
-  assert.ok(existsSync(lockFile), 'the child never took the lock');
-  const childPid = Number(JSON.parse(readFileSync(lockFile, 'utf8')).token.split('-').at(-2));
+  let lock = readLock(lockFile);
+  while (!lock && Date.now() < deadline) {
+    await new Promise((done) => setTimeout(done, 50));
+    lock = readLock(lockFile);
+  }
+  assert.ok(lock, 'the child never took the lock');
+  const childPid = Number(lock.token.split('-').at(-2));
   assert.ok(alive(childPid));
 
   parent.kill('SIGTERM');

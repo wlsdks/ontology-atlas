@@ -11,6 +11,7 @@ import {
 import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from './check-state.mjs';
 import { FAST_LEASE_MINUTES, FAST_LOCK_REF } from './landing-lock.mjs';
 import { hasQueueLabel, readLockState } from './landing-state.mjs';
+import { RUNNER_RERUNS, cancelledRedVerdict } from './workflow-runs.mjs';
 
 /**
  * How often `pnpm pr:land <n>` reads its own pull request's CI. One GraphQL read each, none from
@@ -114,9 +115,30 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
   // One rerun of only the failed jobs per head: a red train's head often goes green on the next train,
   // and the failed jobs take about half a run. `tryRerun` answers `rerun`, `wait` (the run still has
   // jobs going; GitHub reruns only a finished run), `not-run` (only cancellations: something replaced
-  // the run) or the reason it hands the pull request back.
+  // the run), `capacity` (no runner took a job, rerun after rerun; `capacityReason` says which) or
+  // the reason it hands the pull request back.
   let rerunHead = null;
+  // Reruns of jobs no runner took, per head and per run: they judge no code, so they spend neither
+  // the one rerun nor the attempt number that rerun expects.
+  const runnerReruns = new Map();
+  const runnerRerunsOf = new Map();
+  let capacityReason = null;
   const tryRerun = (failed, sha, rollup) => {
+    const spent = runnerReruns.get(sha) ?? 0;
+    const unacquired = cancelledRedVerdict({ failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null, reruns: spent });
+    if (unacquired.action === 'wait') return 'wait';
+    if (unacquired.action === 'capacity') {
+      capacityReason = `no runner took ${unacquired.names.join(', ')} after ${RUNNER_RERUNS} reruns of run ${unacquired.runIds.join(', ')}; that is runner capacity, not the code`;
+      return 'capacity';
+    }
+    if (unacquired.action === 'rerun') {
+      runnerReruns.set(sha, spent + 1);
+      for (const id of unacquired.runIds) runnerRerunsOf.set(id, (runnerRerunsOf.get(id) ?? 0) + 1);
+      if (unacquired.runIds.some((id) => !gh.rerunFailed(id))) return `GitHub refused to rerun run ${unacquired.runIds.join(', ')}`;
+      log(`PR #${pr.number}: ${unacquired.names.join(', ')} was cancelled before any runner took it at ${sha.slice(0, 9)}; `
+        + `rerunning run ${unacquired.runIds.join(', ')} on the same head (${spent + 1} of ${RUNNER_RERUNS})`);
+      return 'rerun';
+    }
     if (rerunHead === sha) return 'its failed jobs were rerun once already';
     if (!failed.some((check) => check.conclusion === 'FAILURE')) return 'not-run';
     const ids = runIdsFromChecks(failed);
@@ -124,7 +146,7 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
     if (ids.some((id) => runStillGoing(rollup, id))) return 'wait';
     // A run on a second attempt was rerun already, by this lander or anyone; an unreadable attempt
     // is not a first.
-    if (ids.some((id) => (gh.readRunAttempt?.(id) ?? null) !== 1)) return 'its run was rerun already';
+    if (ids.some((id) => (gh.readRunAttempt?.(id) ?? null) !== 1 + (runnerRerunsOf.get(id) ?? 0))) return 'its run was rerun already';
     rerunHead = sha;
     if (ids.some((id) => !gh.rerunFailed(id))) return `GitHub refused to rerun run ${ids.join(', ')}`;
     log(`PR #${pr.number} is red on ${failed.map((check) => check.name).join(', ')} at ${sha.slice(0, 9)}; `
@@ -134,6 +156,7 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
   let cancelledReads = 0;
   if (red) {
     const first = tryRerun(red, pr.headRefOid, pr.statusCheckRollup ?? []);
+    if (first === 'capacity') return { state: 'stopped', reason: capacityReason, pr };
     if (!['rerun', 'wait', 'not-run'].includes(first)) return { state: 'red', failed: red, pr, reran: false, why: first };
     if (first !== 'rerun') log(`PR #${pr.number}'s red run is ${first === 'wait' ? 'still finishing' : 'cancelled, not failed'}; waiting before judging it`);
   } else if (pr.isDraft) {
@@ -170,6 +193,7 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
     } else if (step.action === 'red') {
       const verdict = tryRerun(step.failed, current.headRefOid, rollup);
       if (verdict === 'rerun' || verdict === 'wait') continue;
+      if (verdict === 'capacity') return { state: 'stopped', reason: capacityReason, pr: current };
       if (verdict === 'not-run') {
         cancelledReads += 1;
         if (cancelledReads >= EMPTY_BEFORE_REFIRE) {

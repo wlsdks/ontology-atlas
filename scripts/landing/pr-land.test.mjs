@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { FAST_LOCK_REF, LEASE_MINUTES, LOCK_REF, lockTrains } from '../lib/landing/pr-land/landing-lock.mjs';
-import { REQUIRED_CONTEXTS, green, red } from '../lib/landing/pr-land/recorded-rollup.mjs';
+import { REQUIRED_CONTEXTS, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, green, red, unacquired } from '../lib/landing/pr-land/recorded-rollup.mjs';
 import { component, fakeWorld, runConductor, called } from '../lib/landing/pr-land/fake-github.mjs';
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
 import { runPrLand } from './pr-land.mjs';
@@ -886,3 +886,73 @@ describe('train history', () => {
   });
 });
 
+
+describe('a job no runner ever took is runner capacity, not a verdict on the code', () => {
+  const land = (world, argv) => runPrLand(argv, world.io, () => world.deps);
+  const recordedJobs = () => UNACQUIRED_RUN_JOBS;
+  // The same job, cancelled after a runner took it and ran steps: a run something stopped.
+  const ranThenCancelled = () => UNACQUIRED_RUN_JOBS.map((job) => (job.id === 149496992291 ? { ...job, runner_name: 'GitHub Actions 1000109213', steps: 4 } : job));
+  const mcpRed = () => red(['MCP'], UNACQUIRED_RUN_ID);
+
+  it('reruns train #4333\'s run on the unchanged head instead of ejecting, and keeps the flaky rerun', () => {
+    // Attempt 1 is the recording; attempt 2 a real MCP failure, which the one flaky rerun settles.
+    const ci = (numbers, reruns) => (reruns === 0 ? unacquired() : reruns === 1 ? mcpRed() : green());
+    const world = fakeWorld({ prs: [component(4320)], queued: [4320], ci, runJobs: recordedJobs });
+    assert.deepEqual(runConductor(world).landed, [4320]);
+    assert.deepEqual(called(world, 'rerunFailed').map(([, id]) => String(id)), [String(UNACQUIRED_RUN_ID), String(UNACQUIRED_RUN_ID)]);
+    assert.equal(called(world, 'openPr').length, 1, 'the same train reran; nothing requeued');
+    assert.ok(world.out.some((line) => /Lint Rust on macOS was cancelled before any runner took it; rerunning run 48642893325 on the same head \(1 of 2\)/.test(line)));
+    assert.ok(!world.pulls.get(4320).comments.some((c) => c.body.startsWith(EJECTED_MARKER)));
+  });
+
+  it('reruns a train of several pull requests instead of splitting it', () => {
+    const world = fakeWorld({ prs: [component(4321), component(4322)], queued: [4321, 4322], ci: (numbers, reruns) => (reruns === 0 ? unacquired() : green()), runJobs: recordedJobs });
+    assert.deepEqual(runConductor(world, { speculate: false }).landed, [4321, 4322]);
+    assert.equal(called(world, 'openPr').length, 1);
+  });
+
+  it('settles red after two reruns, naming runner capacity rather than the code', () => {
+    const world = fakeWorld({ prs: [component(4323)], queued: [4323], ci: () => unacquired(), runJobs: recordedJobs });
+    assert.deepEqual(runConductor(world).landed, []);
+    assert.equal(called(world, 'rerunFailed').length, 2);
+    assert.ok(world.out.some((line) => /no runner took Lint Rust on macOS after 2 reruns; settling it as red for runner capacity, not the code/.test(line)));
+    const note = world.pulls.get(4323).comments.at(-1).body;
+    assert.ok(note.startsWith(EJECTED_MARKER));
+    assert.match(note, /Lint Rust on macOS CANCELLED before any runner took it, 3 attempts \(runner capacity, not the code\)/);
+  });
+
+  it('keeps settling a job cancelled after it ran steps as red, with no rerun', () => {
+    const world = fakeWorld({ prs: [component(4324)], queued: [4324], ci: () => unacquired(), runJobs: ranThenCancelled });
+    assert.deepEqual(runConductor(world).landed, []);
+    assert.equal(called(world, 'rerunFailed').length, 0);
+    assert.ok(world.out.some((line) => /has only cancelled contexts, which a rerun would not judge; settling it as red/.test(line)));
+  });
+
+  it('keeps today\'s red when the run\'s jobs cannot be read', () => {
+    const world = fakeWorld({ prs: [component(4325)], queued: [4325], ci: () => unacquired() });
+    assert.deepEqual(runConductor(world).landed, []);
+    assert.equal(called(world, 'rerunFailed').length, 0);
+  });
+
+  it('reruns a pull request\'s own run on the unchanged head and merges it', () => {
+    const world = fakeWorld({ prs: [component(4326)], ownCi: (n, reruns) => (reruns === 0 ? unacquired() : green()), runJobs: recordedJobs });
+    assert.equal(land(world, ['4326']), 0);
+    assert.equal(called(world, 'rerunFailed').length, 1);
+    assert.equal(called(world, 'mergePr')[0][1], 4326);
+  });
+
+  it('keeps the own run\'s one flaky rerun after a runner rerun', () => {
+    const ownCi = (n, reruns) => (reruns === 0 ? unacquired() : reruns === 1 ? mcpRed() : green());
+    const world = fakeWorld({ prs: [component(4327)], ownCi, runJobs: recordedJobs });
+    assert.equal(land(world, ['4327']), 0);
+    assert.equal(called(world, 'rerunFailed').length, 2);
+    assert.equal(called(world, 'mergePr')[0][1], 4327);
+  });
+
+  it('stops waiting on its own run after two reruns, naming runner capacity', () => {
+    const world = fakeWorld({ prs: [component(4328)], ownCi: () => unacquired(), runJobs: recordedJobs });
+    assert.equal(land(world, ['4328']), 1);
+    assert.equal(called(world, 'rerunFailed').length, 2);
+    assert.ok(world.out.some((line) => /stopped waiting for its own CI: no runner took Lint Rust on macOS after 2 reruns of run 48642893325; that is runner capacity, not the code/.test(line)));
+  });
+});
