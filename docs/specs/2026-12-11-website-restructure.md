@@ -399,3 +399,30 @@ Reversing to C changes only the bar; to B, it drops the `/overview` route.
     and the 404 page.
   - Before launch, run Krebs's public scanner against a preview, and fix what it
     flags.
+- 2026-12-11: the owner asked that the site follow December 2026 practice.
+  Public trend and platform sources were reconciled with the craft rules above.
+  Main sources: Bubble, "Web Design Trends 2026", 2026-07
+  (https://bubble.io/blog/web-design-trends/); Webflow, "8 web design trends to
+  watch in 2026", 2025-12 (https://webflow.com/blog/web-design-trends-2026);
+  web.dev, "Interop 2026" (https://web.dev/blog/interop-2026).
+  - Adopted:
+    - Each Guide step and each changed-UI Changelog entry carries an
+      uncropped real capture.
+    - TL;DR-first copy.
+    - Pretendard Variable at chosen weights.
+    - `text-wrap: balance` on headings and `pretty` on body.
+    - Cross-document View Transitions between the four tabs: under 300 ms,
+      progressive, with the reduced-motion opt-out. This is the tab cross-fade
+      above, using `@view-transition`.
+    - Layout rows of varied widths.
+    - `@starting-style` with `popover` or `<dialog>` for user-opened
+      disclosures.
+    - The Changelog as a dated, anchored product page.
+  - Skipped:
+    - Indigo in any gradient or gradient text.
+    - A centred hero followed by icon cards and a stats strip.
+    - Scroll-reveal fades. A thin reading-progress line in Guide is the only
+      scroll-driven motion allowed.
+    - Glass, `backdrop-filter` chrome and bento grids.
+    - Brutalist, Y2K or 3D styling.
+  - Not relied on: anchor positioning (not Baseline in December 2026).
