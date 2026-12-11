@@ -3,7 +3,8 @@ name: Linux App Check
 # The Linux app compiles code no other job sees: every `cfg(target_os = "linux")` branch (the
 # Secret Service keyring, the AppImage MCP copy, the NVIDIA guard) and the GTK/WebKitGTK half of
 # Tauri. The Windows and macOS jobs in `windows-beta-check.yml` cannot lint it, because the hosted
-# Linux runner lacks the GTK/WebKitGTK headers, so this lane installs them and checks the app crate.
+# Linux runner lacks the GTK/WebKitGTK headers, so this lane installs them, checks and lints the app
+# crate, and runs the app tests whose Linux branch differs.
 #
 # It runs in `ubuntu:22.04` (glibc 2.35), the floor the Linux release promises, so a dependency that
 # needs a newer system library fails here before a tag. The image is pinned by digest so a verdict
@@ -48,9 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
-    # budget: 900s (estimated: apt about 2 min; a cold check of the app crate took 1m17s on a
-    # 17-core arm64 machine on 2026-12-11, so about 8 min on the 4-core runner; clippy reuses it)
-    timeout-minutes: 25
+    # budget: 1500s (estimated: apt about 2 min; a cold check of the app crate took 1m17s on a
+    # 17-core arm64 machine on 2026-12-11, so about 8 min on the 4-core runner; clippy reuses it, and
+    # the Linux tests' debug build about as long again)
+    timeout-minutes: 40
     steps:
       # Tauri's documented Linux build dependencies, plus D-Bus for the keyring and single-instance
       # crates. apt has no wait of its own, so each fetch is bounded and retried.
@@ -95,3 +97,12 @@ jobs:
 
       - name: Lint the app crate on Linux with clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets -- -D warnings
+
+      # A compile cannot see a runtime failure: a keyring that starts its own runtime on Tauri's
+      # worker compiles and then panics. These are the app tests whose Linux branch differs: the
+      # keyring readers, the AppImage MCP copy and the NVIDIA guard. No Secret Service runs here;
+      # the readers must return an error, never panic.
+      - name: Run the app's Linux-only tests
+        run: >-
+          cargo test --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --lib --
+          on_a_runtime_worker keyring agent_setup:: graphics_tests::
