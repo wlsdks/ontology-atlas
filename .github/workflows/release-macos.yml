@@ -1010,7 +1010,8 @@ jobs:
         run: |
           case "$FORMAT" in
             AppImage)
-              (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE"/linux-upload/*.AppImage --appimage-extract usr/bin/ontology-atlas-mcp >/dev/null)
+              appimage="$(realpath linux-upload/*.AppImage)"
+              (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract usr/bin/ontology-atlas-mcp >/dev/null)
               program="$RUNNER_TEMP/squashfs-root/usr/bin/ontology-atlas-mcp" ;;
             *) program=/usr/bin/ontology-atlas-mcp ;;
           esac
