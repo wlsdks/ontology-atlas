@@ -1253,16 +1253,26 @@ if (tauriConfig) {
 
 // The 14-inch MacBook Pro reference is 1512x982 logical points including menu bar and notch; Tauri's
 // height is the inner content size, so 982 asks for 982 + 28pt of title bar inside a 945pt visible
-// frame and AppKit constrains it. This gate keeps the shipped first viewport and the swept 1512x900
-// viewport from drifting apart.
+// frame and AppKit constrains it. On macOS a first launch then fills the visible frame
+// (`fill_visible_frame` in app_shell/window.rs), so this size is the window as created, the size
+// leaving zoom returns to, and the fallback when no monitor is reported.
 const REFERENCE_14_INCH_LOGICAL = { width: 1512, height: 982 };
 const MACOS_MENU_BAR_RESERVE_PT = 37;
 const MACOS_TITLE_BAR_PT = 28;
 // Read out of app_shell/window.rs rather than copied: a second literal would let the Rust constant
 // drift while this gate stays green.
-const mainWindowMinSource = readText("src-tauri/src/app_shell/window.rs").match(
+const windowRustSource = readText("src-tauri/src/app_shell/window.rs");
+const mainWindowMinSource = windowRustSource.match(
   /const MAIN_WINDOW_MIN_LOGICAL: \(f64, f64\) = \(([\d.]+), ([\d.]+)\);/,
 );
+// A saved state of this size is filled as never chosen, so the create size, which leaving zoom
+// returns to, must differ from it or every un-zoom would refill on the next launch.
+const unchosenOldDefaultSource = windowRustSource.match(
+  /const UNCHOSEN_OLD_DEFAULT_LOGICAL: \(f64, f64\) = \(([\d.]+), ([\d.]+)\);/,
+);
+const UNCHOSEN_OLD_DEFAULT_LOGICAL = unchosenOldDefaultSource
+  ? { width: Number(unchosenOldDefaultSource[1]), height: Number(unchosenOldDefaultSource[2]) }
+  : null;
 const MAIN_WINDOW_MIN_LOGICAL = mainWindowMinSource
   ? { width: Number(mainWindowMinSource[1]), height: Number(mainWindowMinSource[2]) }
   : null;
@@ -1280,14 +1290,17 @@ if (
   mainWindowConfig.height + MACOS_TITLE_BAR_PT <= visibleFrameHeight &&
   MAIN_WINDOW_MIN_LOGICAL &&
   mainWindowConfig.minWidth === MAIN_WINDOW_MIN_LOGICAL.width &&
-  mainWindowConfig.minHeight === MAIN_WINDOW_MIN_LOGICAL.height
+  mainWindowConfig.minHeight === MAIN_WINDOW_MIN_LOGICAL.height &&
+  UNCHOSEN_OLD_DEFAULT_LOGICAL &&
+  (mainWindowConfig.width !== UNCHOSEN_OLD_DEFAULT_LOGICAL.width ||
+    mainWindowConfig.height !== UNCHOSEN_OLD_DEFAULT_LOGICAL.height)
 ) {
   pass(
     `Tauri main window opens at a size the 14-inch reference panel can actually hold (${mainWindowConfig.width}x${mainWindowConfig.height} content, ${mainWindowConfig.height + MACOS_TITLE_BAR_PT} outer <= ${visibleFrameHeight} visible)`,
   );
 } else {
   fail(
-    `src-tauri/tauri.conf.json main window must fit the 14-inch reference panel: width <= ${REFERENCE_14_INCH_LOGICAL.width}, height + ${MACOS_TITLE_BAR_PT}pt title bar <= ${visibleFrameHeight}pt visible frame, and minWidth/minHeight must equal MAIN_WINDOW_MIN_LOGICAL in src-tauri/src/app_shell/window.rs (${MAIN_WINDOW_MIN_LOGICAL ? `${MAIN_WINDOW_MIN_LOGICAL.width}x${MAIN_WINDOW_MIN_LOGICAL.height}` : "unreadable"}); got ${mainWindowConfig ? `${mainWindowConfig.width}x${mainWindowConfig.height}, min ${mainWindowConfig.minWidth}x${mainWindowConfig.minHeight}` : "no window labelled main"}`,
+    `src-tauri/tauri.conf.json main window must fit the 14-inch reference panel: width <= ${REFERENCE_14_INCH_LOGICAL.width}, height + ${MACOS_TITLE_BAR_PT}pt title bar <= ${visibleFrameHeight}pt visible frame, minWidth/minHeight must equal MAIN_WINDOW_MIN_LOGICAL in src-tauri/src/app_shell/window.rs (${MAIN_WINDOW_MIN_LOGICAL ? `${MAIN_WINDOW_MIN_LOGICAL.width}x${MAIN_WINDOW_MIN_LOGICAL.height}` : "unreadable"}), and width x height must differ from UNCHOSEN_OLD_DEFAULT_LOGICAL there (${UNCHOSEN_OLD_DEFAULT_LOGICAL ? `${UNCHOSEN_OLD_DEFAULT_LOGICAL.width}x${UNCHOSEN_OLD_DEFAULT_LOGICAL.height}` : "unreadable"}), which a launch fills as never chosen; got ${mainWindowConfig ? `${mainWindowConfig.width}x${mainWindowConfig.height}, min ${mainWindowConfig.minWidth}x${mainWindowConfig.minHeight}` : "no window labelled main"}`,
   );
 }
 
@@ -1625,9 +1638,9 @@ if (
 
 // Content alone stays green for a component mounted nowhere, so this checks the
 // chain: the panel derives an absolute path, AgentSetupSection renders the panel,
-// and the Agents board's folder card (FolderSide) renders AgentSetupSection.
+// and the MCP tab's folder server band (FolderServer) renders AgentSetupSection.
 const agentSetupSection = readText("src/widgets/app-settings-menu/ui/agent-setup/AgentSetupSection.tsx");
-const mcpPage = readText("src/views/agents/ui/FolderSide.tsx");
+const mcpPage = readText("src/views/agents/ui/mcp/FolderServer.tsx");
 
 if (
   vaultAgentSetupPanel.includes("getTauriVaultRootPath") &&

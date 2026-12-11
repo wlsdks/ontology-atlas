@@ -22,6 +22,8 @@ import { briefingRange, groupSourceAreas, localDate, movePeriod, periodLabel, ty
 import { findLatestChangeDay } from '../model/latest-change-day';
 import { timelineUnit } from '../model/digest-timeline';
 import { useBriefing } from '../model/use-briefing';
+import { useEnclosingRepository } from '../model/use-enclosing-repository';
+import { historyRead, historySource } from '@/shared/lib/project-source/history-source';
 import { useChangeDigest } from '../model/use-change-digest';
 import { useReleaseReading } from '../model/use-release-reading';
 import { BriefingPatch } from './sources/BriefingPatch';
@@ -98,21 +100,30 @@ export function ChangeBriefingPage() {
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
   const project = sourceChoice ? '' : projects.some(doc => doc.slug === projectChoice) ? projectChoice : projects[0]?.slug ?? '';
-  const root = hydrated ? sourceChoice ?? (vault.handle && project ? getTauriVaultRootPath(vault.handle) ?? null : null) : null;
-  const latestKey = JSON.stringify([root, project, today]);
+  /* `project` is the map the changes land on; `readProject` is what the native read names, empty for a picked or enclosing repository. */
+  const vaultPath = hydrated && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  const picked = hydrated ? sourceChoice : null;
+  const { enclosing, ask: askEnclosing } = useEnclosingRepository(vaultPath, vault.handle, project);
+  const target = historyRead({ picked, vault: vaultPath, project, enclosing });
+  const root = target?.root ?? null;
+  const readProject = target?.project ?? '';
+  const latestKey = JSON.stringify([root, readProject, today]);
   const latestDay = latest?.key === latestKey ? latest.day : undefined;
   const anchor = chosenAnchor ?? latestDay ?? today;
   const range = briefingRange(period, anchor, custom?.from, custom?.to);
   const invalidDraft = period === 'custom' && !briefingRange('custom', anchor, from, to);
-  const dated = useBriefing(root, project, byRelease ? null : range, vault.lastLoadedAt);
-  const releases = useReleaseReading(root, project, byRelease, memory);
+  const dated = useBriefing(root, readProject, byRelease ? null : range, vault.lastLoadedAt);
+  const releases = useReleaseReading(root, readProject, byRelease, memory);
+  const source = historySource({ picked, vault: vaultPath, project, enclosing, readStatus: byRelease ? releases.list?.status : dated.data?.status });
+  const resolving = source.kind === 'resolving';
+  useEffect(() => { if (resolving) askEnclosing(); }, [resolving, askEnclosing]);
   const data = byRelease ? releases.span : dated.data;
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
   const refresh = byRelease ? releases.refresh : dated.refresh;
   const { capabilityGroups, conceptTitles, conceptDomains, digest } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, project, { digest: view === 'digest', files: section === 'files' });
   const grouped = section === 'files' ? capabilityGroups : null;
-  const scopeKey = JSON.stringify([root, project, range?.startEpoch, range?.endEpoch, data?.snapshot, data?.head, data?.base, data?.tip]);
+  const scopeKey = JSON.stringify([root, readProject, range?.startEpoch, range?.endEpoch, data?.snapshot, data?.head, data?.base, data?.tip]);
   const activeFileOrigin = fileOrigin?.scope === scopeKey ? fileOrigin : null;
   const [commitExplain, setCommitExplain] = useArrivalMemory(`${scopeKey}:commit-explain`, false);
   const [commitExplainStarted, setCommitExplainStarted] = useArrivalMemory(`${scopeKey}:commit-explain-started`, false);
@@ -314,16 +325,17 @@ export function ChangeBriefingPage() {
     requestAnimationFrame(() => container?.querySelectorAll<HTMLElement>('[data-control="row"]')[before]?.focus({ preventScroll: true }));
   }
   const validData = data && (data.status === 'measured' || data.status === 'partial');
-  const status = briefingStatus({ root, hasRange: byRelease || Boolean(range), error, loading, data });
-  const readHistory = (start: number, end: number) => !root ? Promise.resolve(null) : project ? gitChangeBriefing(root, project, start, end) : gitSourceBriefing(root, start, end);
+  /* While the folder's work tree is asked for, the bound read's `no-source` is not the answer yet. */
+  const status = resolving ? 'loading' : briefingStatus({ root, hasRange: byRelease || Boolean(range), error, loading, data });
+  const readHistory = (start: number, end: number) => !root ? Promise.resolve(null) : readProject ? gitChangeBriefing(root, readProject, start, end) : gitSourceBriefing(root, start, end);
   const seekingLatest = !byRelease && chosenAnchor === null && period === 'day' && latestDay === undefined && status === 'empty';
   useEffect(() => {
     if (!seekingLatest || !root) return;
     let cancelled = false;
-    const read = (start: number, end: number) => project ? gitChangeBriefing(root, project, start, end) : gitSourceBriefing(root, start, end);
+    const read = (start: number, end: number) => readProject ? gitChangeBriefing(root, readProject, start, end) : gitSourceBriefing(root, start, end);
     void findLatestChangeDay(read, today).then(day => { if (!cancelled) setLatest({ key: latestKey, day }); }, () => { if (!cancelled) setLatest({ key: latestKey, day: null }); });
     return () => { cancelled = true; };
-  }, [seekingLatest, root, project, today, latestKey]);
+  }, [seekingLatest, root, readProject, today, latestKey]);
   const [pullRepository, setPullRepository] = useState<{ scope: string; repository: string | null } | null>(null);
   const wantsPullLinks = Boolean(digest?.groups.some(group => group.changes.some(change => change.number !== null)));
   useEffect(() => {
@@ -395,7 +407,7 @@ export function ChangeBriefingPage() {
     <PageHeaderBar frame="page" title={git('title')} />
     <div className={`${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}`} />
   </main>;
-  if (!root) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+  if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={git('title')} actions={<IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
     <div className={`${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}`}><BriefingRepositoryStage onChoose={() => void chooseRepository()} /></div>
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
@@ -492,7 +504,7 @@ export function ChangeBriefingPage() {
         </>}
       </>}
       <div className="space-y-4 [&>.ai-row-disclosure]:overflow-clip">
-        {validData && activeFileOrigin && section === 'files' && root && <BriefingOriginFiles key={`${scopeKey}:${activeFileOrigin.kind}`} data={data} root={root} project={project} kind={activeFileOrigin.kind} paths={activeFileOrigin.paths} onBack={returnToOriginal} onRefresh={refreshCode} />}
+        {validData && activeFileOrigin && section === 'files' && root && <BriefingOriginFiles key={`${scopeKey}:${activeFileOrigin.kind}`} data={data} root={root} project={readProject} kind={activeFileOrigin.kind} paths={activeFileOrigin.paths} onBack={returnToOriginal} onRefresh={refreshCode} />}
         {validData && <section hidden={section !== 'files' || Boolean(activeFileOrigin)} className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 ref={codeHeadingRef} tabIndex={-1} data-testid="briefing-code-heading" className="text-title font-[var(--font-weight-strong)]">{git('readPeriodCode')}</h2>
@@ -501,7 +513,7 @@ export function ChangeBriefingPage() {
           {grouped && <>
         <Disclosure animated summary={t('readBasis')} summaryTestId="briefing-read-basis">
           <section aria-label={t('repository')} className="space-y-2 py-3">
-          {!sourceChoice && <Select ariaLabel={t('project')} value={project} onChange={setProjectChoice} options={projects.map(doc => ({ value: doc.slug, label: title(doc.slug) }))} />}
+          {!sourceChoice && projects.length > 0 && <Select ariaLabel={t('project')} value={project} onChange={setProjectChoice} options={projects.map(doc => ({ value: doc.slug, label: title(doc.slug) }))} />}
 
             <p className="break-all text-body">{t('repository')}: {data.sourceRoot} · {data.line ? t('headOnLine', { hash: data.head.slice(0, 8), branch: data.line }) : t('head', { hash: data.head.slice(0, 8) })}</p>
             <p className="text-body text-[color:var(--color-text-secondary)]">{t('scope')}</p>
@@ -536,7 +548,7 @@ export function ChangeBriefingPage() {
                   <BriefingFileList paths={readingGroup.paths} selected={current?.path ?? null} limit={rows.files} query={fileQuery} onQuery={changeFileQuery} viewKey={queryKey} scrollPositions={fileScrollPositions} onScrollPosition={() => writeArrivalMemory('source-briefing:file-scrolls', fileScrollPositions.current)} onChoose={choosePath} onMore={event => showMore('files', event)} />
                 </div>
                 <div className={!current?.path || showNarrowFiles ? 'hidden min-w-0 @[56rem]/briefing-files:block' : 'min-w-0'}>
-                  {current?.path && root ? <div ref={patchRef} tabIndex={-1}><BriefingPatch key={[project, data.head, data.base, data.tip, current.path].join(':')} root={root} project={project} data={data} path={current.path} paths={matchingPaths} query={fileQuery} onNavigate={choosePath} onChooseFile={openFilePicker} onRefresh={refreshCode} /></div> : <p className="rounded-card border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-body text-[color:var(--color-text-secondary)]">{review('chooseFile')}</p>}
+                  {current?.path && root ? <div ref={patchRef} tabIndex={-1}><BriefingPatch key={[readProject, data.head, data.base, data.tip, current.path].join(':')} root={root} project={readProject} data={data} path={current.path} paths={matchingPaths} query={fileQuery} onNavigate={choosePath} onChooseFile={openFilePicker} onRefresh={refreshCode} /></div> : <p className="rounded-card border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-body text-[color:var(--color-text-secondary)]">{review('chooseFile')}</p>}
                 </div>
               </div>
               </div>

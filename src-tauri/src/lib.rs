@@ -56,7 +56,7 @@ use app_shell::tray::install_native_tray;
 use app_shell::window::disable_webview_frame_rate_cap;
 use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
-    show_main_window,
+    show_main_window, GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
 };
 pub(crate) use project_source::{run_source_git, source_digest};
 use vault::location::default_vault_parent_dir;
@@ -269,9 +269,9 @@ pub fn run() {
                     read_saved_window_state(app.handle())
                 };
                 let source = match (verify_webview, saved.is_some()) {
-                    (true, _) => "harness",
-                    (false, true) => "restored",
-                    (false, false) => "default",
+                    (true, _) => GEOMETRY_SOURCE_HARNESS,
+                    (false, true) => GEOMETRY_SOURCE_RESTORED,
+                    (false, false) => GEOMETRY_SOURCE_DEFAULT,
                 };
                 fit_main_window_to_display(&window, saved, source);
             }

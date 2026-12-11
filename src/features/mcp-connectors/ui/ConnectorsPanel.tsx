@@ -5,7 +5,6 @@ import { Plus } from 'lucide-react';
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Chip, LiveAnnouncer, useToast } from '@/shared/ui';
-import { PAGE_COLUMN_FORM } from '@/shared/ui/tokens/page-frame';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
@@ -132,7 +131,7 @@ export function ConnectorsPanel({
       data-testid={`${testIdPrefix}-panel`}
       className="rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)]"
     >
-      <div className={PAGE_COLUMN_FORM}>
+      <div className="min-w-0">
       {noFolder || isEmpty || externalAddOpener ? null : (
         <div className="flex flex-wrap items-start justify-end gap-x-4 gap-y-2">
           <Chip
@@ -182,20 +181,21 @@ export function ConnectorsPanel({
       ) : null}
 
       {isEmpty ? (
-        /* Empty state: whatever you attach talks to that service itself and Atlas's transfer log does not cover it; the full disclosure appears under the list once there is one. */
-        <div data-testid={`${testIdPrefix}-empty`}>
+        /*
+         * A blank slate in one centred column, so the card's spare width frames it. What you attach talks to
+         * that service itself and Atlas's transfer log does not cover it; the full disclosure follows the list.
+         */
+        <div data-testid={`${testIdPrefix}-empty`} className="mx-auto grid max-w-[36rem] justify-items-center gap-3 py-4 text-center">
           <p className="break-keep text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
             {t('emptyTitle')}
           </p>
-          <p className="mt-1 max-w-prose break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
-            {t('emptyBody')}
-          </p>
+          <p className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('emptyBody')}</p>
           <Chip
             ref={addOpenRef}
             size="lg"
             tone="accent"
             data-testid={`${testIdPrefix}-add-open`}
-            className="mt-3 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]"
+            className="mt-1 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]"
             onClick={() => setAddOpen(true)}
           >
             <Plus size={ICON_SIZE.sm} aria-hidden />
@@ -203,7 +203,7 @@ export function ConnectorsPanel({
           </Chip>
           <p
             data-testid={`${testIdPrefix}-transfer`}
-            className="mt-4 max-w-prose break-keep border-l border-[color:var(--color-border-strong)] pl-2.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+            className="mt-2 break-keep text-label leading-prose text-[color:var(--color-text-quaternary)]"
           >
             {t('transfer')}
           </p>

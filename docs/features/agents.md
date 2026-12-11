@@ -8,58 +8,59 @@ routes: [/agents]
 
 # Agents
 
-### `/agents` — Agents (the default tab)
+### `/agents` — Agents
 
-The page's tabs are Agents and Models, in the order of
-`src/views/agents/lib/agents-tab-state.ts`. `?tab=models` selects Models; a missing, unknown or
-old `?tab=mcp` value opens Agents.
+The page's tabs are Chat agents, MCP and Models, in the order of
+`src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and
+`?install=` addresses) selects MCP, `?tab=models` selects Models; a missing or unknown value
+opens Chat agents.
 
 **One sentence on what this screen does**: which agents can reach this folder, and by which of
-its two paths — a conversation inside the app, or MCP from the agent's own terminal.
+its two paths: a conversation inside the app (Chat agents), or MCP from the agent's own
+terminal (MCP).
 
-**The board.** One row per agent that this computer has, or whose MCP config file Atlas can
-write (Claude Code, Codex, Cursor, Antigravity); Claude Agent (ACP) and Claude Code (MCP) are one
-row. Each row has two lanes, each drawn as one of four path shapes: filled (open now), ring (one
-press away), dashed ring (install first) and a short bar (this agent does not offer the path).
-The lane says why in a word and holds at most one control: Open chat, Sign in, Install, an
-install guide, Check and fix, Connect (which writes the folder's MCP entry into Claude Code's
-`.mcp.json` or Codex's `.codex/config.toml`) or Copy config. The MCP lane is filled only when the
-file read back from disk holds the entry **and** the agent is detected on this computer; a file
-written for an agent that is absent reads "written · restart the agent" as a ring. A wire runs
-from each row to the folder tile: solid when either lane is open, dashed when one is one press
-away, none otherwise; the tile counts the solid wires, so an agent that must still be installed
-never reads as connected, whatever its config file holds. The state table is a pure function
-(`src/views/agents/model/agent-paths.ts`), and so is the wire geometry (`agent-wires.ts`). The
-row has one filled button at most, its main action: its chat when it opens now, otherwise its
-Connect; every other press on the row is quiet, borderless text.
-A runtime that is ready but runs without the app's permission guard draws the bar and says the
-app has no in-app chat for it; MCP still connects it. A detected agent with no config Atlas writes
-says it is used in its own terminal. Rows the app launches itself carry the connection check and
-Reconnect as two named icon buttons in the chat lane; a missing Node.js or uv there turns the
-lane's press into Check and fix, whose result installs Node.js into the app's own folder after a
-hash check, never a link to a download page. The chat error card's Agents door lands here.
+**Chat agents** is a list beside a detail. The list has a name search and two groups: the
+agents on this computer (ready, signed out, login unknown, or missing Node.js or uv), then the
+ACP registry's agents to install, Claude Code and Codex first, then the popular ones (Gemini,
+GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order. An agent Atlas
+also writes MCP config for carries that tool's name, so Claude Agent (ACP) reads "Claude Code".
+A row selects; it shows a path mark (filled: open now, ring: one press away, dashed ring:
+install first, short bar: no in-app chat) and the reason in a word. The detail opens with the
+agent's name, state, description, a website link and Check connection. The next-step card owns
+the pane: the steps install, sign in, chat down its left with the current one marked, and beside
+them the one thing to do now, in a sentence, with its press (Open chat, Sign in, Install, Check
+and fix, or a guide). A Codex sign-in also shows `codex login` with Copy, because Codex reads the
+terminal's sign-in. Below, two cards of one height: what detection read (how it runs, the program
+path, the adapter, whether the app's permission check guards it, license, verified) and the
+agent's MCP path with a press that opens the MCP tab on it. The list, step and next-step models
+are pure functions (`src/views/agents/model/chat-agents.ts`, on top of `agent-paths.ts`). A runtime that is ready but runs without the app's permission guard says the
+app has no in-app chat for it; MCP still connects it. A missing Node.js or uv turns the press
+into Check and fix, whose result installs Node.js into the app's own folder after a hash check,
+never a link to a download page. Install, where the registry launch is its own npm package,
+shows the pinned command first, then installs into the app's folder. The chat error card's
+Agents door lands here.
 
-**The shelf** is one row: its title, how many agents of the ACP registry it holds, and a search
-by name. No names show until one is typed (2026-12-09: forty chips at rest were a wall to read
-past); the matches then list as small chips, popular ones first (Gemini, GitHub Copilot, Grok,
-Muse, Qwen, opencode, goose, Amp, Kimi). A chip opens a small panel with what it is, its state,
-Install where the registry launch is its own npm package (the press shows the pinned command
-first, then installs into the app's folder) and otherwise a link to its install guide.
-
-**Beside the board** (right column from 1280px, below it under that): this folder's MCP server
-— the folder path, whether the app carries the server, when the folder was last read and how
-many agents are connected — with Check connections again (the restart step, the connection status those
-files add up to and the first-contact proof packet, in one dialog) and Copy check prompt; and the
-connectors card (see below). **Find agents again** in the title bar reruns detection with the
-login probe.
-
-Detection, the folder's config status and the connection check are the existing ones; the
-board adds no detection and no network call; detection runs only while the Agents tab is open.
-Atlas neither writes nor reads back Cursor's `.cursor/mcp.json` or Antigravity's
-`.agents/mcp_config.json`, so their lanes show the path and Copy config (the folder's entry with
-its absolute path, to paste into that file) and never turn solid. The server's lifetime and
+**MCP** opens with this folder's server band: the folder path, whether the app carries the
+server, when the folder was last read and how many agents are connected, with Check connections
+again (the restart step, the connection status those files add up to and the first-contact
+proof packet, in one dialog) and Copy check prompt. Below it, the four config targets (Claude
+Code, Codex, Cursor, Antigravity) list beside the chosen one's detail, drawn as its file: the
+path, what Atlas does with it, the exact entry (launching the app's bundled server) and one press: Connect (which writes the folder's MCP entry into Claude Code's
+`.mcp.json` or Codex's `.codex/config.toml`), Copy the corrected config when the file is
+invalid, or Copy config. A target reads connected only when the file read back from disk holds
+the entry **and** the agent is detected on this computer; a file written for an agent that is
+absent reads "written" with a restart note. Atlas neither writes nor reads back Cursor's
+`.cursor/mcp.json` or Antigravity's `.agents/mcp_config.json`, so those show the path and Copy
+config (the folder's entry with its absolute path, to paste into that file) and never turn
+connected; a note under the list says an unlisted MCP agent takes the same entry. Copy config and
+Copy the corrected config hand over the entry the preview shows, never a placeholder launch. The
+connectors section closes the tab (see below). The server's lifetime and
 traffic (not resident, no port, no network request; the agent talks to its own provider) sit in
-a hint beside the MCP column's head.
+a hint beside the band's title.
+
+**Find agents again** in the title bar reruns detection with the login probe. Detection, the
+folder's config status and the connection check are the existing ones; the page adds no
+detection and no network call, and detection runs only while Chat agents or MCP is open.
 
 Opening a conversation preserves the selected runner across the quick detection and subsequent login scan. A temporarily empty usable-runner list does not replace the requested tool with the first later result. The existing readiness and isolation checks still apply.
 
@@ -117,9 +118,9 @@ own. The rail tile, the composer's limit note and the mapping row read them.
 
 **Why it came out of settings**: Settings is **where you choose values**, and this is **an operational task with progress state**. A modal blocks the background and owns Esc, preventing you from seeing the map while receiving 52MB. **The ontology folder remains in settings** (the axis a folder answers is different). API keys live in the Models tab below.
 
-**Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat lane's launch machinery; both lanes sit on one row so the two paths are compared, not looked up on two tabs.
+**Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat launch machinery. It has its own tab: the folder's server, the four config targets with the file each one writes, and the outside servers the in-app chat uses. An agent's chat detail names its MCP path and opens that tab on it (`docs/records/decisions/2026-12-11-agents-three-tabs-54365be5-4344-4491-b235-69d76c894f36.md`).
 
-**Layout.** The Agents tab fills the window: one column at 1040px (board, folder card, connectors, shelf), a board beside a 380px column from 1280px with no page scroll at 1512x900, and a 600px column with 84px rows from 2000px. The Models tab keeps `PAGE_FRAME_FORM`, the 960px column centred at every width. The wires draw in over `--motion-slow`, staggered; a Connect that succeeds sets its lane mark down and closes its wire's dashes; reduced motion shows the finished state.
+**Layout.** Three tabs: Chat agents (default), MCP (`?tab=mcp`) and Models (`?tab=models`). Chat agents is as tall as the window: a 280 to 360px list (on this computer, then available to install, with a name search) scrolls in its own column beside the chosen agent's detail: its state, one primary press, the connection check, the steps install, sign in, chat, and its MCP path. MCP fills the width: the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers. The Models tab keeps `PAGE_FRAME_FORM`, the 960px column centred at every width.
 
 Coding-tool mode lists exclude presets that bypass the permission checkpoint,
 including Codex's workspace-write preset. Codex starts in read-only mode; the
@@ -185,15 +186,13 @@ and with whose key. The strip reads Agents | Models. Decision:
   no-key button opens this tab. Opening a local runner row focuses its address, so Escape closes the editor before the native window handles the key. Every way a row closes returns focus to its opener, and results
   are announced once through one polite live region.
 
-### MCP on the board — the old `?tab=mcp`
+### MCP tab addresses
 
-The MCP tab folded into the board: each agent's MCP lane is the former share row (the file it
-writes, Connect, or Copy the corrected config when the file is invalid), and the folder card
-holds the connection check. An old `?tab=mcp` link opens the board and focuses the first
-Connect; `?mcp=connectors` lands on the connectors card. `/mcp/` and `/mcp/?tab=connectors`
-redirect in with every parameter kept, so the installed app's `ontology-atlas://mcp?install=…`
-deep link still opens the connectors dialog; with `install=` set the landing only scrolls, so
-focus stays in that dialog. The rail has no MCP tile; `g c` lands here.
+`?tab=mcp` opens the MCP tab; `?mcp=connectors` opens it on the connectors section and focuses
+Add. `/mcp/` and `/mcp/?tab=connectors` redirect in with every parameter kept, so the installed
+app's `ontology-atlas://mcp?install=…` deep link still opens the connectors dialog; with
+`install=` set the landing only scrolls, so focus stays in that dialog. The rail has no MCP
+tile; `g c` lands here.
 Connection checks follow each tool independently: prepared files show that tool's check
 command; missing or invalid files show that tool's setup state. Closing the check returns
 keyboard focus to its opener, including when a native pointer click did not focus that button.

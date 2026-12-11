@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
-import ko from '../../../../messages/ko.json';
+import ko from '../../../../../messages/ko.json';
 import type { VaultConnectorsState } from '@/features/mcp-connectors';
-import { FolderSide } from './FolderSide';
+import { ConnectorsSection } from './FolderServer';
 
 vi.mock('@/widgets/app-settings-menu', () => ({
   AgentSetupSection: () => null,
@@ -26,13 +26,13 @@ function connectorsIn(status: VaultConnectorsState['status'], count = 0): VaultC
 function renderSide(connectors: VaultConnectorsState) {
   render(
     <IntlProvider locale="ko" messages={ko}>
-      <FolderSide handle={handle} connectors={connectors} connectedCount={0} lastReadAt={null} server={{ state: 'ready', reason: null }} />
+      <ConnectorsSection handle={handle} connectors={connectors} />
     </IntlProvider>,
   );
-  return screen.getByRole('heading', { name: ko.agents.board.connectors.title }).parentElement!;
+  return screen.getByRole('heading', { name: new RegExp(ko.agents.board.connectors.title) }).parentElement!;
 }
 
-describe('connectors card', () => {
+describe('connectors section', () => {
   it.each(['loading', 'malformed', 'unavailable'] as const)('offers no add press and no count while the store is %s', (status) => {
     const head = renderSide(connectorsIn(status, 2));
     expect(screen.queryByTestId('connectors-add-open')).toBeNull();

@@ -1,0 +1,335 @@
+import type { ReactNode } from 'react';
+import { Check, SquareTerminal } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import { useAgentDoctor } from '@/features/acp-doctor';
+import { authRepairOf, isGuardedRuntime } from '@/features/acp-session';
+import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
+import { cn } from '@/shared/lib/cn';
+import { Button, CompactCopyButton, Surface } from '@/shared/ui';
+import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import type { McpLane } from '../../model/agent-paths';
+import { chatStepsOf, nextStepOf, type ChatAgentEntry, type ChatStep } from '../../model/chat-agents';
+import { ChatPress, ExternalLink, markOf, McpLaneLabel, PathMark } from '../agent-actions';
+
+const LARGE_MARK = '[&_[data-vendor-mark]]:size-14 [&_[data-vendor-mark]]:rounded-card [&_[data-vendor-mark-ink]]:size-8';
+const CARD = 'min-w-0 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]';
+const EYEBROW = 'text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
+
+/**
+ * One agent, everything the app can do for it. The next step owns the pane: where the agent stands
+ * on the way to a chat, the one thing to do now and its press; then what the agent is and its
+ * other path into the folder through MCP.
+ */
+export function ChatAgentDetail({
+  entry,
+  mcpLane,
+  onOpenChat,
+  onOpenMcp,
+  onRuntimesChanged,
+}: {
+  entry: ChatAgentEntry;
+  /** The agent's MCP path when it is one of the config targets; null for any other agent. */
+  mcpLane: McpLane | null;
+  onOpenChat: (runtimeId: string) => void;
+  onOpenMcp: () => void;
+  onRuntimesChanged: () => void;
+}) {
+  const t = useTranslations('agents');
+  const { runtime, lane } = entry;
+  const doctor = useAgentDoctor(runtime.id, onRuntimesChanged);
+  /* The check and reconnect belong to a runtime the app launches itself: the chat error card sends people here for them. */
+  const guarded = isGuardedRuntime(runtime.id, runtime.isolated);
+  const mark = markOf(runtime, entry.client);
+  const repair = authRepairOf(runtime.id);
+  const terminalCommand = lane.reason === 'signIn' && repair.tool === 'codex' ? repair.command : null;
+  return (
+    <article
+      aria-labelledby="agents-chat-detail-name"
+      data-testid={`app-settings-runtime-${runtime.id}`}
+      data-runtime-row-state={runtime.state}
+      className="grid w-full min-w-0 content-start gap-6 px-6 py-8 xl:px-10 xl:py-10"
+    >
+      <header className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-4">
+        <span className={cn('flex shrink-0', LARGE_MARK)}>
+          <VendorMark src={mark.icon} ink={mark.ink} />
+        </span>
+        <div className="grid min-w-0 flex-1 gap-1.5">
+          <h2
+            id="agents-chat-detail-name"
+            className="truncate text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
+          >
+            {entry.label}
+          </h2>
+          <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+            <PathMark state={lane.state} />
+            <span className="truncate">{t(`board.chat.${lane.reason}`)}</span>
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {runtime.website && lane.action !== 'installGuide' && lane.action !== 'signInGuide' ? (
+            <ExternalLink href={runtime.website}>{t('chat.website')}</ExternalLink>
+          ) : null}
+          {/* The check's own press stands in for this one, so the pane never offers two checks. */}
+          {guarded && lane.action !== 'check' ? doctor.scanButton : null}
+        </div>
+        {runtime.description ? (
+          <p className="basis-full break-keep text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)] lg:max-w-[42rem]">
+            {runtime.description}
+          </p>
+        ) : null}
+      </header>
+
+      <NextStepCard
+        entry={entry}
+        terminalCommand={terminalCommand}
+        press={
+          lane.action ? (
+            <ChatPress
+              lane={lane}
+              runtimeId={runtime.id}
+              agentName={entry.label}
+              website={runtime.website}
+              onOpenChat={onOpenChat}
+              doctor={{
+                signIn: () => void doctor.signIn(),
+                signingIn: doctor.signingIn,
+                scan: () => void doctor.scan(),
+                scanning: doctor.scanning,
+              }}
+            />
+          ) : nextStepOf(lane, false) === 'noChat' && mcpLane ? (
+            <Button variant="outline" size="md" onClick={onOpenMcp}>
+              {t('chat.toMcp')}
+            </Button>
+          ) : null
+        }
+      />
+
+      {doctor.result ? (
+        <Surface open className="min-w-0">
+          {doctor.result}
+        </Surface>
+      ) : null}
+
+      {mcpLane ? (
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <AgentFacts entry={entry} guarded={guarded} />
+          <section aria-labelledby="agents-chat-mcp-title" className={cn(CARD, 'grid content-start gap-3 p-5')}>
+            <h3 id="agents-chat-mcp-title" className={cn(EYEBROW, 'flex items-center gap-2')}>
+              <SquareTerminal size={ICON_SIZE.sm} aria-hidden />
+              {t('chat.mcpTitle')}
+            </h3>
+            <p className="flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-primary)]">
+              <PathMark state={mcpLane.state} />
+              <McpLaneLabel lane={mcpLane} />
+            </p>
+            <p className="break-keep text-body leading-prose text-[color:var(--color-text-tertiary)]">{t('chat.mcpBody')}</p>
+            <div className="pt-1">
+              <Button variant="outline" size="sm" data-testid={`agents-chat-to-mcp-${entry.client?.id}`} onClick={onOpenMcp}>
+                {t('chat.toMcp')}
+              </Button>
+            </div>
+          </section>
+        </div>
+      ) : (
+        <AgentFacts
+          entry={entry}
+          guarded={guarded}
+          footer={
+            <p className="flex min-w-0 items-start gap-2 break-keep text-body leading-prose text-[color:var(--color-text-tertiary)]">
+              <SquareTerminal size={ICON_SIZE.sm} aria-hidden className="mt-1 shrink-0" />
+              {t('chat.mcpNone')}
+            </p>
+          }
+        />
+      )}
+    </article>
+  );
+}
+
+/**
+ * The step the agent stands at, written out: a vertical track of install, sign in, chat beside the
+ * one thing to do now and its press. An agent the app opens no chat for gets the sentence alone.
+ */
+function NextStepCard({ entry, terminalCommand, press }: { entry: ChatAgentEntry; terminalCommand: string | null; press: ReactNode }) {
+  const t = useTranslations('agents.chat');
+  const steps = chatStepsOf(entry.lane);
+  const next = nextStepOf(entry.lane, terminalCommand !== null);
+  return (
+    <section
+      aria-labelledby="agents-chat-next-title"
+      data-testid="agents-chat-next"
+      data-next-step={next}
+      className={cn(CARD, 'grid overflow-hidden', steps && 'md:grid-cols-[minmax(11rem,13.5rem)_minmax(0,1fr)]')}
+    >
+      {steps ? (
+        <div className="border-b border-[color:var(--color-border-soft)] px-5 py-5 md:border-r md:border-b-0">
+          <h3 className={cn(EYEBROW, 'pb-4')}>{t('stepsTitle')}</h3>
+          <StepTrack steps={steps} />
+        </div>
+      ) : null}
+      <div className="grid min-w-0 content-start gap-3 px-6 py-6">
+        <p className={EYEBROW}>{t('nextEyebrow')}</p>
+        <h3
+          id="agents-chat-next-title"
+          className="text-title leading-title font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
+        >
+          {t(`next.${next}.title`)}
+        </h3>
+        <p className="max-w-[36rem] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
+          {t(`next.${next}.body`, { agent: entry.label })}
+        </p>
+        {terminalCommand ? <CommandLine command={terminalCommand} /> : null}
+        {press ? <div className="flex flex-wrap items-center gap-2 pt-2">{press}</div> : null}
+      </div>
+    </section>
+  );
+}
+
+function CommandLine({ command }: { command: string }) {
+  const t = useTranslations('agents.chat');
+  const { state, copy } = useCopyFeedback();
+  return (
+    <div
+      data-testid="agents-chat-command"
+      className="flex min-w-0 max-w-[36rem] items-center gap-2 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] py-1 pr-1 pl-3"
+    >
+      <span className="sr-only">{t('command')}</span>
+      <code className="min-w-0 flex-1 truncate font-mono text-body leading-body text-[color:var(--color-text-primary)]">
+        <span aria-hidden className="text-[color:var(--color-text-quaternary)]">$ </span>
+        {command}
+      </code>
+      <CompactCopyButton
+        state={state}
+        copied={state === 'copied'}
+        label={t('copyCommand')}
+        ariaLabel={t('copyCommandName', { command })}
+        onClick={() => void copy(command)}
+      />
+    </div>
+  );
+}
+
+/**
+ * What the agent is, as detection read it: how it runs, where, through which adapter, and whether
+ * the app's check guards it. Alone across the pane, its rows flow into two columns.
+ */
+function AgentFacts({ entry, guarded, footer }: { entry: ChatAgentEntry; guarded: boolean; footer?: ReactNode }) {
+  const t = useTranslations('agents.chat.facts');
+  const tChat = useTranslations('agents.chat');
+  const { runtime } = entry;
+  const rows: { key: string; label: string; value: string; mono?: boolean; title?: string }[] = [
+    { key: 'launch', label: t('launch'), value: t(runtime.launchKind) },
+    {
+      key: 'program',
+      label: t('program'),
+      value: runtime.cliPath ?? t('notFound'),
+      mono: runtime.cliPath !== null,
+      title: runtime.cliPath ?? undefined,
+    },
+    ...(runtime.adapterPackage ? [{ key: 'adapter', label: t('adapter'), value: runtime.adapterPackage, mono: true }] : []),
+    { key: 'guard', label: t('guard'), value: guarded ? t('guardOn') : t('guardOff') },
+    { key: 'license', label: t('license'), value: runtime.license ?? t('none') },
+    { key: 'verified', label: t('verified'), value: runtime.verified ? t('verifiedYes') : t('verifiedNo') },
+  ];
+  return (
+    <section aria-labelledby="agents-chat-facts-title" data-testid="agents-chat-facts" className={cn(CARD, 'grid content-start gap-3 p-5')}>
+      <h3 id="agents-chat-facts-title" className={EYEBROW}>
+        {tChat('factsTitle')}
+      </h3>
+      <dl
+        className={cn(
+          'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5',
+          footer && 'xl:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] xl:gap-x-8',
+        )}
+      >
+        {rows.map((row) => (
+          <div key={row.key} data-fact={row.key} className="col-span-2 grid grid-cols-subgrid items-baseline">
+            <dt className="text-label leading-label text-[color:var(--color-text-tertiary)]">{row.label}</dt>
+            <dd
+              title={row.title}
+              className={cn(
+                'min-w-0 truncate text-body leading-body text-[color:var(--color-text-primary)]',
+                row.mono && 'font-mono text-label leading-label',
+              )}
+            >
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {footer ? <div className="mt-1 border-t border-[color:var(--color-border-soft)] pt-4">{footer}</div> : null}
+    </section>
+  );
+}
+
+/** Install, sign in, chat, top to bottom; the stop the agent stands at drawn as a ring, a rule joining each to the next. */
+function StepTrack({ steps }: { steps: readonly ChatStep[] }) {
+  const t = useTranslations('agents.chat');
+  const tBoard = useTranslations('agents.board');
+  const noteOf = (step: ChatStep) => {
+    if (step.note === null) return null;
+    if (step.note === 'found') return tBoard('line.found');
+    if (step.note === 'signedIn') return t('signedIn');
+    return tBoard(`chat.${step.note}`);
+  };
+  return (
+    <ol data-testid="agents-chat-steps" className="grid">
+      {steps.map((step, index) => {
+        const note = noteOf(step);
+        const last = index === steps.length - 1;
+        return (
+          <li
+            key={step.key}
+            data-step={step.key}
+            data-step-state={step.state}
+            aria-current={step.state === 'current' ? 'step' : undefined}
+            className={cn('relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3', !last && 'pb-5')}
+          >
+            {last ? null : (
+              <span
+                aria-hidden
+                className={cn(
+                  'absolute top-7 bottom-1 left-3 w-px -translate-x-1/2',
+                  step.state === 'done' ? 'bg-[color:var(--color-text-tertiary)]' : 'bg-[color:var(--color-border-strong)]',
+                )}
+              />
+            )}
+            <StepDot state={step.state} number={index + 1} />
+            <span className="grid min-w-0 gap-0.5 pt-0.5">
+              <span
+                className={cn(
+                  'text-body leading-body font-[var(--font-weight-emphasis)]',
+                  step.state === 'todo' ? 'text-[color:var(--color-text-quaternary)]' : 'text-[color:var(--color-text-primary)]',
+                )}
+              >
+                {t(`steps.${step.key}`)}
+                <span className="sr-only">, {t(`stepState.${step.state}`)}</span>
+              </span>
+              {note ? <span className="break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{note}</span> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function StepDot({ state, number }: { state: ChatStep['state']; number: number }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'relative flex size-6 shrink-0 items-center justify-center rounded-full border text-label leading-label tabular-nums',
+        state === 'done' && 'border-transparent bg-[color:var(--color-text-secondary)] text-[color:var(--color-canvas)]',
+        state === 'current' && 'border-[color:var(--color-text-primary)] bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]',
+        state === 'todo' && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-canvas)] text-[color:var(--color-text-quaternary)]',
+      )}
+    >
+      {state === 'done' ? <Check size={ICON_SIZE.sm} strokeWidth={2.5} /> : number}
+    </span>
+  );
+}

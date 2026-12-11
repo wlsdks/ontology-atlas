@@ -4,10 +4,9 @@ import { useNavigate } from '@tanstack/react-router';
 
 import { ModelConnections } from '@/widgets/app-settings-menu';
 import { useVaultConnectors } from '@/features/mcp-connectors';
-import { AGENT_CLIENTS } from '@/entities/vault-session';
+import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
-import { TermHint } from '@/shared/ui/hints/term-hint';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { controlClass } from '@/shared/ui/control-class';
@@ -18,16 +17,15 @@ import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 
-import { AGENTS_VIEW_TABS, agentsLandingOf, agentsTabOf, withAgentsTab, type AgentsSearch } from '../lib/agents-tab-state';
-import { buildAgentRows, shelfOf } from '../model/agent-paths';
+import { AGENTS_VIEW_TABS, agentsTabOf, landsOnConnectors, withAgentsTab, type AgentsSearch, type AgentsTab } from '../lib/agents-tab-state';
+import { buildAgentRows } from '../model/agent-paths';
 import { useAgentRuntimes } from '../model/use-agent-runtimes';
+import { useConnectorsLanding } from '../model/use-connectors-landing';
 import { useFolderMcp } from '../model/use-folder-mcp';
-import { useBoardLanding } from '../model/use-board-landing';
-import { AgentShelf } from './AgentShelf';
-import { AgentsBoard } from './AgentsBoard';
-import { FolderSide } from './FolderSide';
+import { ChatAgentsTab } from './chat/ChatAgentsTab';
+import { McpTab } from './mcp/McpTab';
 
-/** The board's frame: it fills the window at every width, never a centred column. */
+/** The agent tabs' frame: they fill the window at every width, never a centred column. */
 const WIDE_FRAME = 'px-5 md:px-10 min-[125rem]:px-12';
 
 export function AgentsPage({ search }: { search: AgentsSearch }) {
@@ -53,19 +51,33 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
     setShownTab(tab);
     capturePanelHeight();
   }
-  const runtimes = useAgentRuntimes(tab === 'agents');
+  const runtimes = useAgentRuntimes(tab !== 'models');
+  /* The agent a chat detail's "MCP" press asked for, so the MCP tab opens on it. */
+  const [mcpClient, setMcpClient] = useState<AgentClientId | null>(null);
 
   const selectTab = (next: string) => {
     const nextTab = AGENTS_VIEW_TABS.find((candidate) => candidate === next);
     if (nextTab) replaceSearch((previous) => withAgentsTab(previous, nextTab));
   };
+  const openMcp = (client: AgentClientId | null) => {
+    setMcpClient(client);
+    selectTab('mcp');
+  };
 
+  /* The chat tab is as tall as the window, so its list scrolls in its own column. */
+  const fillsWindow = tab === 'agents';
   return (
     /*
      * Each destination view owns `<main>`, not the shell, or "skip to content" has no target.
      * The `max-lg:pb-…` reserves the bottom tab bar, or it hides the last line.
      */
-    <main id="main" tabIndex={-1} data-testid="agents-page" className="flex flex-1 flex-col" data-agents-tab={tab}>
+    <main
+      id="main"
+      tabIndex={-1}
+      data-testid="agents-page"
+      className={cn('flex flex-1 flex-col', fillsWindow && 'min-h-[36rem]')}
+      data-agents-tab={tab}
+    >
       <PageHeaderBar
         frame="page"
         title={t('title')}
@@ -77,15 +89,12 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
               ariaLabel={t('workspace.aria')}
               activeKey={tab}
               onSelect={selectTab}
-              items={[
-                { key: 'agents', label: t('workspace.agents'), testId: 'agents-tab-agents' },
-                { key: 'models', label: t('workspace.models'), testId: 'agents-tab-models' },
-              ]}
+              items={TAB_ITEMS.map((key) => ({ key, label: t(`workspace.${key}`), testId: `agents-tab-${key}` }))}
             />
           </nav>
         }
         actions={
-          tab === 'agents' ? (
+          tab === 'models' ? null : (
             <Button
               variant="outline"
               size="sm"
@@ -95,7 +104,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
             >
               {runtimes.checking ? t('board.finding') : t('board.findAgain')}
             </Button>
-          ) : null
+          )
         }
       />
       <div
@@ -106,7 +115,9 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         data-testid="agents-tabpanel"
         className={cn(
           'min-w-0 pt-5 pb-6 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]',
-          tab === 'agents' ? WIDE_FRAME : cn(PAGE_FRAME_FORM, 'pt-8 md:pt-10'),
+          tab === 'models' ? cn(PAGE_FRAME_FORM, 'pt-8 md:pt-10') : WIDE_FRAME,
+          fillsWindow && 'flex min-h-0 flex-1 flex-col',
+          tab === 'mcp' && 'pb-12',
         )}
       >
         {current.returnTo === 'changes' ? (
@@ -114,9 +125,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
             {tBriefing('back')}
           </Link>
         ) : null}
-        {tab === 'agents' ? (
-          <AgentsBoardScreen search={current} runtimes={runtimes} onOpenChat={openChatOnMap} />
-        ) : (
+        {tab === 'models' ? (
           <>
             <p data-testid="agents-lede" className={`max-w-2xl ${PAGE_LEDE}`}>
               {t('models.lede')}
@@ -125,70 +134,84 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
               <ModelConnections />
             </section>
           </>
+        ) : (
+          <AgentTabs tab={tab} search={current} runtimes={runtimes} mcpClient={mcpClient} onOpenChat={openChatOnMap} onOpenMcp={openMcp} />
         )}
       </div>
     </main>
   );
 }
 
-/**
- * The agents view: the board (the winner) with the search for agents to install under it, and the folder's
- * own facts beside it from 1280px, below it under that.
- */
-function AgentsBoardScreen({
+const TAB_ITEMS: readonly AgentsTab[] = ['agents', 'mcp', 'models'];
+
+/** The two tabs that read the folder's MCP facts: the chat detail names its MCP path, the MCP tab is made of them. */
+function AgentTabs({
+  tab,
   search,
   runtimes,
+  mcpClient,
   onOpenChat,
+  onOpenMcp,
 }: {
+  tab: 'agents' | 'mcp';
   search: AgentsSearch;
   runtimes: ReturnType<typeof useAgentRuntimes>;
+  mcpClient: AgentClientId | null;
   onOpenChat: (runtimeId: string) => void;
+  onOpenMcp: (client: AgentClientId | null) => void;
 }) {
-  const t = useTranslations('agents');
   const folder = useFolderMcp();
-  const connectors = useVaultConnectors(folder.handle);
   const rows = buildAgentRows({
     runtimes: runtimes.runtimes,
     clients: AGENT_CLIENTS,
     mcpFactsOf: folder.mcpFactsOf,
     loginChecked: runtimes.loginChecked,
-  });
-  const shelf = shelfOf(runtimes.runtimes ?? [], rows);
-  /* An `install` link opens the add-server dialog, which owns focus: the landing only scrolls. */
-  useBoardLanding(agentsLandingOf(search), runtimes.runtimes !== null && !folder.server.pending, connectors.status !== 'loading', !search.install);
+  }).filter((row) => row.client !== null);
+  if (tab === 'agents') {
+    return (
+      <ChatAgentsTab runtimes={runtimes} mcpRows={rows} onOpenChat={onOpenChat} onOpenMcp={onOpenMcp} />
+    );
+  }
   return (
-    <div className="grid min-w-0 gap-y-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-x-6 min-[125rem]:grid-cols-[minmax(0,1fr)_600px] min-[125rem]:gap-x-8 min-[125rem]:gap-y-5">
-      <p data-testid="agents-lede" className={cn(PAGE_LEDE, 'xl:col-span-2')}>
-        {t('lede')} <TermHint term="mcp" />
-      </p>
-      <div className="contents min-w-0 xl:flex xl:flex-col xl:gap-4 min-[125rem]:gap-5">
-        <div className="order-1 min-w-0">
-          <AgentsBoard
-            rows={rows}
-            folderName={folder.folderName}
-            feedback={folder.feedback}
-            onOpenChat={onOpenChat}
-            onConnect={(client) => void folder.connect(client)}
-            onCopyFix={(client) => void folder.copyFix(client)}
-            onCopyConfig={(client) => void folder.copyConfig(client)}
-            onRuntimesChanged={runtimes.findAgain}
-          />
-        </div>
-        {shelf.agents.length > 0 ? (
-          <div className="order-3 min-w-0">
-            <AgentShelf agents={shelf.agents} loginChecked={runtimes.loginChecked} onRuntimesChanged={runtimes.findAgain} />
-          </div>
-        ) : null}
-      </div>
-      <aside className="order-2 grid min-w-0 content-start gap-3 max-xl:grid-cols-2 max-xl:gap-x-4">
-        <FolderSide
-          handle={folder.handle}
-          connectors={connectors}
-          connectedCount={rows.filter((row) => row.mcp.state === 'open').length}
-          lastReadAt={folder.lastReadAt}
-          server={{ state: folder.server.pending ? 'pending' : folder.server.launch ? 'ready' : 'missing', reason: folder.server.reason }}
-        />
-      </aside>
-    </div>
+    <McpScreen
+      search={search}
+      rows={rows}
+      folder={folder}
+      ready={runtimes.runtimes !== null && !folder.server.pending}
+      initialClient={mcpClient}
+    />
+  );
+}
+
+function McpScreen({
+  search,
+  rows,
+  folder,
+  ready,
+  initialClient,
+}: {
+  search: AgentsSearch;
+  rows: ReturnType<typeof buildAgentRows>;
+  folder: ReturnType<typeof useFolderMcp>;
+  ready: boolean;
+  initialClient: AgentClientId | null;
+}) {
+  const connectors = useVaultConnectors(folder.handle);
+  /* An `install` link opens the add-server dialog, which owns focus: the landing only scrolls. */
+  useConnectorsLanding(landsOnConnectors(search), ready && connectors.status !== 'loading', !search.install);
+  return (
+    <McpTab
+      rows={rows}
+      handle={folder.handle}
+      connectors={connectors}
+      lastReadAt={folder.lastReadAt}
+      server={{ state: folder.server.pending ? 'pending' : folder.server.launch ? 'ready' : 'missing', reason: folder.server.reason }}
+      feedback={folder.feedback}
+      initialClient={initialClient}
+      onConnect={(client) => void folder.connect(client)}
+      onCopyFix={(client) => void folder.copyFix(client)}
+      onCopyConfig={(client) => void folder.copyConfig(client)}
+      configTextOf={(client) => (folder.server.launch ? folder.configTextOf(client) : null)}
+    />
   );
 }

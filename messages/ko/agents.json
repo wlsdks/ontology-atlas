@@ -1,20 +1,14 @@
 {
   "workspace": {
     "aria": "에이전트와 모델 보기",
-    "agents": "에이전트",
+    "agents": "대화 에이전트",
+    "mcp": "MCP 연결",
     "models": "모델"
   },
   "title": "에이전트",
-  "lede": "에이전트가 이 폴더에 닿는 길은 둘이에요: 앱 안 대화, 그리고 에이전트 터미널의 MCP.",
   "board": {
     "findAgain": "에이전트 다시 찾기",
     "finding": "찾는 중…",
-    "boardLabel": "이 폴더에 닿는 에이전트",
-    "heads": {
-      "agents": "이 폴더에 닿을 수 있는 에이전트 {count}",
-      "chat": "앱 안 대화",
-      "mcp": "터미널에서 MCP"
-    },
     "chat": {
       "ready": "준비됨",
       "loginUnconfirmed": "로그인 확인 못 함",
@@ -47,7 +41,8 @@
       "noServer": "MCP 서버를 못 찾음",
       "checking": "확인하는 중",
       "notOffered": "Atlas가 쓸 설정 파일 없음",
-      "written": "적어 둠 · 에이전트를 다시 시작해요"
+      "written": "적어 둠 · 에이전트를 다시 시작해요",
+      "byHand": "직접 붙여 넣기"
     },
     "mcpAction": {
       "connect": "연결",
@@ -73,12 +68,6 @@
       "detecting": "이 컴퓨터에서 찾는 중",
       "terminalOnly": "자기 터미널에서 써요"
     },
-    "rowName": "{name}, 앱 안 대화 {chat}, MCP {mcp}",
-    "folder": {
-      "caption": "지금 닿는 에이전트",
-      "none": "열린 폴더 없음",
-      "count": "에이전트 {total}개 중 {count}개가 지금 이 폴더에 닿아요"
-    },
     "server": {
       "title": "이 폴더의 MCP 서버",
       "badge": "Atlas 내장",
@@ -97,7 +86,6 @@
       "title": "앱 안 대화가 함께 쓰는 MCP 서버"
     },
     "shelf": {
-      "title": "설치하면 쓸 수 있는 에이전트",
       "search": "이름으로 찾기",
       "none": "‘{query}’에 맞는 에이전트가 없어요"
     }
@@ -218,5 +206,121 @@
       "advisory": "참고용 답이에요. 온톨로지를 바꾸거나 승인하지 않아요.",
       "experimentalNote": "결과의 품질은 아직 검증되지 않았어요."
     }
+  },
+  "chat": {
+    "lede": "지도 옆에서 ACP로 대화할 에이전트를 고르고 준비해요.",
+    "listLabel": "앱에서 대화할 수 있는 에이전트",
+    "here": "이 컴퓨터에 있음",
+    "available": "설치하면 쓸 수 있음",
+    "hereEmpty": "이 컴퓨터에서 찾은 에이전트가 아직 없어요",
+    "detecting": "이 컴퓨터에서 에이전트를 찾는 중…",
+    "website": "웹사이트",
+    "stepsTitle": "대화까지 준비",
+    "steps": {
+      "install": "설치",
+      "signIn": "로그인",
+      "chat": "대화"
+    },
+    "stepState": {
+      "done": "완료",
+      "current": "지금 단계",
+      "todo": "남은 단계"
+    },
+    "signedIn": "로그인됨",
+    "mcpTitle": "에이전트 터미널에서",
+    "toMcp": "MCP 연결 열기",
+    "nextEyebrow": "지금 할 일",
+    "next": {
+      "chat": {
+        "title": "대화를 열 수 있어요",
+        "body": "지도 옆 대화 패널에서 이 폴더를 두고 바로 일해요."
+      },
+      "loginUnconfirmed": {
+        "title": "로그인을 확인하지 못했어요",
+        "body": "대화를 열어 보면 로그인돼 있는지 바로 알 수 있어요. 막히면 연결 확인이 원인을 찾아요."
+      },
+      "checking": {
+        "title": "로그인 상태를 확인하는 중",
+        "body": "잠시 뒤 다음 단계가 여기 보여요."
+      },
+      "signInApp": {
+        "title": "로그인해요",
+        "body": "브라우저에서 로그인하면 앱이 쓰는 {agent} 폴더에 로그인이 남아요."
+      },
+      "signInTerminal": {
+        "title": "터미널에서 로그인해요",
+        "body": "{agent}는 터미널의 로그인을 그대로 써요. 아래 명령으로 로그인한 뒤 에이전트 다시 찾기를 눌러요."
+      },
+      "signInGuide": {
+        "title": "로그인해요",
+        "body": "{agent} 안내대로 로그인한 뒤 에이전트 다시 찾기를 눌러요."
+      },
+      "installHere": {
+        "title": "앱 폴더에 설치해요",
+        "body": "설치하기 전에 실행할 고정된 명령을 먼저 보여 줘요. 이 컴퓨터의 다른 곳은 건드리지 않아요."
+      },
+      "installGuide": {
+        "title": "설치해요",
+        "body": "{agent} 안내대로 설치한 뒤 에이전트 다시 찾기를 눌러요."
+      },
+      "cantDetect": {
+        "title": "실행되는지 확인하지 못했어요",
+        "body": "설치 안내를 확인하거나, 이미 설치돼 있다면 에이전트 다시 찾기를 눌러요."
+      },
+      "needsNode": {
+        "title": "Node.js가 필요해요",
+        "body": "확인하고 고치기를 누르면 앱 폴더에 Node.js를 설치하고, 받은 파일의 해시를 확인해요."
+      },
+      "needsUv": {
+        "title": "uv가 필요해요",
+        "body": "확인하고 고치기가 무엇이 빠졌는지 보여 주고, 앱이 고칠 수 있는 것은 그 자리에서 고쳐요."
+      },
+      "detecting": {
+        "title": "이 컴퓨터에서 찾는 중",
+        "body": "잠시 뒤 다음 단계가 여기 보여요."
+      },
+      "noChat": {
+        "title": "앱 안 대화는 아직 없어요",
+        "body": "이 에이전트는 앱의 권한 확인을 거치지 않아서 앱 안에서 대화를 열지 않아요. 에이전트 터미널에서 이 폴더를 쓰게 하려면 MCP로 연결해요."
+      }
+    },
+    "command": "터미널에서 실행할 명령",
+    "copyCommand": "복사",
+    "copyCommandName": "명령 복사: {command}",
+    "factsTitle": "이 에이전트",
+    "facts": {
+      "launch": "실행 방식",
+      "program": "프로그램",
+      "adapter": "어댑터",
+      "guard": "쓰기 확인",
+      "license": "라이선스",
+      "verified": "Atlas 검증",
+      "npx": "npm 패키지 (npx)",
+      "uvx": "Python 패키지 (uvx)",
+      "binary": "실행 파일",
+      "notFound": "이 컴퓨터에서 못 찾음",
+      "guardOn": "앱의 권한 확인을 거쳐요",
+      "guardOff": "앱의 권한 확인 밖에서 돌아요",
+      "verifiedYes": "검증함",
+      "verifiedNo": "아직 검증 안 함",
+      "none": "없음"
+    },
+    "mcpBody": "에이전트가 자기 터미널에서 이 폴더의 개념을 읽고 써요. 앱 안 대화와 따로 연결돼요.",
+    "mcpNone": "Atlas는 이 에이전트의 MCP 설정 파일을 쓰지 않아요. 에이전트 안내대로 이 폴더의 MCP 서버를 추가해요."
+  },
+  "mcp": {
+    "lede": "에이전트가 자기 터미널에서 이 폴더를 읽고 쓰도록 MCP 서버를 연결해요.",
+    "clientsTitle": "이 폴더를 쓸 에이전트",
+    "clientsCount": "{total}개 중 {count}개 연결됨",
+    "file": "설정 파일",
+    "fileWritable": "Atlas가 이 파일에 이 폴더의 MCP 서버를 적고, 다시 읽어 확인해요.",
+    "fileByHand": "Atlas는 이 파일을 쓰지 않아요. 설정을 복사해 붙여 넣어요.",
+    "docs": "MCP 설정 안내",
+    "restartNote": "{agent}를 다시 시작하면 이 폴더의 도구가 보여요.",
+    "absentNote": "이 컴퓨터에서 {agent}를 찾지 못했어요. 설치하면 바로 이 폴더에 닿아요.",
+    "notConnected": "아직 연결 안 됨",
+    "entryToWrite": "Atlas가 이 파일에 적는 항목",
+    "entryToPaste": "복사해서 붙여 넣을 항목 · 이 폴더의 전체 경로가 들어 있어요",
+    "othersNote": "목록에 없는 에이전트도 MCP를 쓴다면, Cursor의 설정 복사로 받은 항목을 그 에이전트의 MCP 설정에 넣으면 이 폴더에 닿아요."
   }
 }
