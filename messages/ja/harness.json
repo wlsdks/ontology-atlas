@@ -8,7 +8,6 @@
   },
   "views": {
     "improve": "改善",
-    "tokens": "トークン",
     "context": "コンテキスト",
     "guardrails": "ガードレール",
     "checks": "検証"
@@ -243,7 +242,6 @@
       "alreadyListed": "{file}はすでに一覧にあります。"
     },
     "finding": {
-      "outside": "{count, plural, other {このリポジトリの外のファイルにフックが#個あります}}",
       "toolGap": "{toolA}にはこのリポジトリで動作を止められるフックがあり、{toolB}にはありません。{toolB}はその場面で止まりません。",
       "allOff": "{file}でdisableAllHooksが設定されているため、Claude CodeはここでUser、Project、Localファイルのフックを飛ばします。組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
       "managedOnly": "組織が自分のフックだけを許可しているため、Claude CodeはUser、Project、Localファイルのフック{count}個を飛ばします。",
@@ -380,6 +378,7 @@
   "guardrails": {
     "title": "実行前に止めたり確認したりするもの",
     "lead": "権限ルールのファイルかフックを選ぶと、それを行う行が見られます。",
+    "outside": "{count, plural, other {このコンピューターの設定にあるフック#個もこのリポジトリで実行されます}}",
     "empty": {
       "title": "ここには先に止めたり確認したりするものがありません",
       "body": "権限ルールも、ツールの前に実行されるフックも見つかりませんでした。各エージェントツールはそれぞれの既定に従います。"
@@ -392,7 +391,9 @@
       "title": "ここには結果を検査するものがありません",
       "body": "ツールの後のフック、検査スクリプト、Git フック、CI ワークフローが見つかりませんでした。誰かが手で検査を実行したときだけ変更が検査されます。"
     },
-    "everyTool": "すべてのツール"
+    "everyTool": "すべてのツール",
+    "showAll": "すべて表示 ({count})",
+    "showFewer": "一部だけ表示"
   },
   "info": {
     "label": "説明",

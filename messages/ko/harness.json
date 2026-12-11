@@ -8,7 +8,6 @@
   },
   "views": {
     "improve": "개선",
-    "tokens": "토큰",
     "context": "컨텍스트",
     "guardrails": "가드레일",
     "checks": "검증"
@@ -243,7 +242,6 @@
       "alreadyListed": "{file} 파일은 이미 목록에 있어요."
     },
     "finding": {
-      "outside": "{count, plural, other {이 저장소 밖 파일에 훅 #개가 있어요}}",
       "toolGap": "{toolA}에는 이 저장소에서 동작을 멈출 수 있는 훅이 있고 {toolB}에는 없어요. {toolB}는 그 순간에 멈추지 않아요.",
       "allOff": "{file}에 disableAllHooks가 켜져 있어서 Claude Code가 여기서 User, Project, Local 파일의 훅을 건너뛰어요. 조직이 관리하는 훅은 그대로 실행돼요. {file}에서 그 줄을 지우면 다시 켜져요.",
       "managedOnly": "조직이 자기 훅만 허용해서 Claude Code가 User, Project, Local 파일의 훅 {count}개를 건너뛰어요.",
@@ -380,6 +378,7 @@
   "guardrails": {
     "title": "실행하기 전에 막거나 묻는 것",
     "lead": "권한 규칙 파일이나 훅을 고르면 그 일을 하는 줄을 볼 수 있어요.",
+    "outside": "{count, plural, other {내 컴퓨터 설정의 훅 #개도 이 저장소에서 실행돼요}}",
     "empty": {
       "title": "여기에는 먼저 막거나 묻는 것이 없어요",
       "body": "권한 규칙도, 도구를 쓰기 전에 실행되는 훅도 찾지 못했어요. 에이전트 도구마다 자기 기본값을 따라요."
@@ -392,7 +391,9 @@
       "title": "여기에는 결과를 검사하는 것이 없어요",
       "body": "도구를 쓴 뒤의 훅, 검사 스크립트, Git 훅, CI 워크플로를 하나도 찾지 못했어요. 누군가 직접 검사를 실행해야만 변경이 검사돼요."
     },
-    "everyTool": "모든 도구"
+    "everyTool": "모든 도구",
+    "showAll": "모두 보기 ({count})",
+    "showFewer": "줄여 보기"
   },
   "info": {
     "label": "설명",

@@ -21,6 +21,14 @@ import { formatBytes } from './harness-setup-format';
 export const WARNING_BADGE =
   'border border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a12)] text-[color:var(--color-amber-source-a90)]';
 
+/**
+ * A detail's title row. Inside a right column taller than the window (`data-overflows` on the
+ * `group/detail` column), it sticks to the top of the page scroller, so the column's bottom and
+ * the title that names it stay in view together; the negative margins keep its box where it was.
+ */
+export const DETAIL_HEAD =
+  '-mx-4.5 -my-2 px-4.5 py-2 min-[1040px]:group-data-[overflows]/detail:sticky min-[1040px]:group-data-[overflows]/detail:top-0 min-[1040px]:group-data-[overflows]/detail:z-[1] min-[1040px]:group-data-[overflows]/detail:bg-[color:var(--color-panel)]';
+
 export const NEUTRAL_BADGE = 'border border-[color:var(--color-border-soft)] text-[color:var(--color-text-tertiary)]';
 
 const FACT_LABEL = 'text-label text-[color:var(--color-text-quaternary)]';
@@ -289,7 +297,7 @@ export function SetupItemDetail({
       data-harness-item={item.key}
       className="flex flex-col gap-4"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-detail-head className={cn(DETAIL_HEAD, 'flex flex-wrap items-center gap-2')}>
         <h2 id={headingId} className="min-w-0 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
           {item.label}
         </h2>

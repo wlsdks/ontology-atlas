@@ -153,11 +153,9 @@ export function sectionCount(model: HarnessSetupModel, tab: HarnessSectionTab): 
 }
 
 /**
- * What a section tab holds to fix under the current tool filter: its flagged items, and on
- * Guardrails a hook outside its scope, the same lines its problems block lists.
+ * What a section tab holds to fix under the current tool filter: its flagged items, the lines its
+ * problems block lists. Hooks in this computer's own settings are not a problem.
  */
 export function sectionProblemCount(model: HarnessSetupModel, tab: HarnessSectionTab): number {
-  const flagged = model.areas.find((area) => area.id === SECTION_OF_TAB[tab])?.problems ?? 0;
-  const outside = tab === 'guardrails' && (model.findings?.lines.some((finding) => finding.kind === 'outside') ?? false);
-  return flagged + (outside ? 1 : 0);
+  return model.areas.find((area) => area.id === SECTION_OF_TAB[tab])?.problems ?? 0;
 }

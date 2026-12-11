@@ -8,7 +8,6 @@
   },
   "views": {
     "improve": "改进",
-    "tokens": "Token",
     "context": "上下文",
     "guardrails": "护栏",
     "checks": "检查"
@@ -243,7 +242,6 @@
       "alreadyListed": "{file} 已在列表中。"
     },
     "finding": {
-      "outside": "{count, plural, other {此仓库之外的文件中有 # 个钩子}}",
       "toolGap": "{toolA} 有可以在此仓库中阻止操作的钩子，而 {toolB} 没有，所以 {toolB} 在那一刻不会被阻止。",
       "allOff": "{file} 设置了 disableAllHooks，所以 Claude Code 在这里会跳过 User、Project、Local 文件中的钩子。组织管理的钩子仍会运行。从 {file} 中删除那一行即可重新启用。",
       "managedOnly": "组织只允许它自己的钩子，所以 Claude Code 会跳过 User、Project、Local 文件中的 {count} 个钩子。",
@@ -380,6 +378,7 @@
   "guardrails": {
     "title": "在操作运行前阻止或询问的内容",
     "lead": "选择一个规则文件或钩子，查看执行它的那一行。",
+    "outside": "{count, plural, other {本机设置中的 # 个钩子也会在此仓库中运行}}",
     "empty": {
       "title": "这里没有先阻止或询问的内容",
       "body": "没有找到权限规则，也没有在工具运行前执行的钩子。每个智能体工具都遵循自己的默认设置。"
@@ -392,7 +391,9 @@
       "title": "这里没有检查结果的内容",
       "body": "没有找到工具运行后的钩子、检查脚本、Git 钩子或 CI 工作流。只有有人手动运行检查时，变更才会被检查。"
     },
-    "everyTool": "所有工具"
+    "everyTool": "所有工具",
+    "showAll": "显示全部 ({count})",
+    "showFewer": "收起"
   },
   "info": {
     "label": "说明",

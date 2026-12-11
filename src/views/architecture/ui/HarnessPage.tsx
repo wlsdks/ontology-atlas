@@ -40,7 +40,7 @@ import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
 import { HarnessImproveView } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
-import { HARNESS_COLUMNS, HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X, useStickyFit } from './harness-frame';
+import { HARNESS_COLUMNS, HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X, useStickyAside } from './harness-frame';
 
 /**
  * How long a read may take before the progress screen is shown: the app's anti-flash delay, the
@@ -93,7 +93,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   /* A lens held across the tabs and dropped on leaving Harness; not part of the address. */
   const [filter, setFilter] = useState<ToolFilter>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  useStickyFit(scroller);
+  useStickyAside(scroller);
   const rereadHarness = useCallback(() => {
     scroller?.focus({ preventScroll: true });
     setReloadNonce((n) => n + 1);
