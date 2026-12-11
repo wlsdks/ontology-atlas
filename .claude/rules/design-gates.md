@@ -10,8 +10,9 @@ paths:
 
 Load while writing or changing a gate. `design.md` says what is enforced; this
 file says how a detector, its scope and its exemptions must be built. Pair it
-with `/gate-probe` (inventory, planted RED, idle-scan floor, wiring). Each
-gate's own incident history belongs in that gate file's header, not here.
+with `/gate-probe` (inventory, planted RED, idle-scan floor, wiring). A gate
+header states its current constraint; history that still matters is a
+`pnpm record:new` record cited in one line (`architecture.md`, comments).
 
 ## Detector shape
 
@@ -52,9 +53,11 @@ gate's own incident history belongs in that gate file's header, not here.
 
 ## Ratchets and removal
 
-- A ratchet fails when current debt is above or below its baseline.
+- A ratchet fails only when debt rises above its baseline. A lower count
+  passes, and anyone may lower the baseline in any change.
 - Measure the rendered defect before paying debt; a ledger can be wrong about
   both count and category.
-- To delete a gate as redundant, open the current file, then show the
-  replacement catching a planted violation and accepting a planted valid
-  value. Git history alone does not prove redundancy.
+- Deleting a gate needs its reason in the pull request, backed by
+  `pnpm gates:yield` or Git history (it never fired, or a named replacement
+  catches a planted violation and accepts a planted valid value). Only a
+  security, vault-format or approval gate also needs a `code-reviewer`.

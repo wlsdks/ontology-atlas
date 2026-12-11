@@ -133,8 +133,7 @@ whose MCP server runs as `node <checkout>/mcp/src/index.js` (a launcher: the
 server is a Rust program, so the checkout needs Rust, from rustup at the
 version `rust-toolchain.toml` pins, and `pnpm mcp:build-binary` once). Neither `ontology-atlas` nor
 `ontology-atlas-mcp` exists on npm; `npx ontology-atlas` is a 404. Code
-authority: `src/shared/config/mcp/mcp-server-launch.ts`. Gate:
-`tests/contract/release/npm-channel-retired.contract.test.ts`.
+authority: `src/shared/config/mcp/mcp-server-launch.ts`.
 
 ### Installing an agent tool for the user
 

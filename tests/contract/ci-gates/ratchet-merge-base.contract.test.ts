@@ -148,14 +148,24 @@ describe("ratchet judged against the merge base", () => {
     expect(judge(dir, null, 10).current).toBeGreaterThan(judge(dir, null, 10).ceiling);
   });
 
-  it("keeps the absolute ceiling as a floor when a tree is compared with itself", () => {
+  it("keeps the absolute ceiling as a cap when a tree is compared with itself", () => {
     const dir = repo("self", 12);
     const head = git(dir, "rev-parse", "HEAD");
     const verdict = judge(dir, head, 10);
     expect(verdict.atBase).toBe(12);
-    expect(verdict.current, "a push to main compares main with itself; the floor still holds").toBeGreaterThan(
+    expect(verdict.current, "a push to main compares main with itself; the cap still holds").toBeGreaterThan(
       verdict.ceiling,
     );
+  });
+
+  it("passes a count below the base and a lowered absolute ceiling that still covers it", () => {
+    const dir = repo("lowered", 8);
+    const base = git(dir, "rev-parse", "HEAD");
+    writeDebt(dir, "debt.txt", 4);
+    for (const fallback of [100, 8, 4]) {
+      const verdict = judge(dir, base, fallback);
+      expect(verdict.current, `fallback ${fallback}`).toBeLessThanOrEqual(verdict.ceiling);
+    }
   });
 });
 
