@@ -1,4 +1,5 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { describe, expect, it, vi } from "vitest";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";

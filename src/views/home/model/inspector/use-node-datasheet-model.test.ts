@@ -1,4 +1,5 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { describe, expect, it } from "vitest";
 import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 import type { AgentActivityStatus } from "@/entities/vault-session";
