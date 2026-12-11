@@ -518,10 +518,15 @@ split like the macOS build and signature (records (63), (64) and (65) in
   package against the digest `build-linux` reported, fetches Tauri's signer
   (`cargo-tauri` 2.11.4) pinned by SHA-256, writes a `.sig` per package with
   `TAURI_SIGNING_PRIVATE_KEY`, and writes each `.sha256`. It checks out no
-  repository code, installs nothing and builds nothing.
+  repository code, installs nothing, builds nothing, and has no token
+  permissions (`permissions: {}`); `build-linux` and `smoke-linux` read the
+  repository only (`contents: read`).
 
 Staging requires all three jobs, rechecks the digests, signatures and
-checksums, requires the `.mcpb`'s linux-x64 program to be the one the packages
+checksums, verifies each `.sig` against the updater public key in
+`tauri.conf.json` with no secret (`scripts/release/verify-updater-signature.mjs`),
+so a release signed with the wrong secret fails before any app is offered it,
+requires the `.mcpb`'s linux-x64 program to be the one the packages
 embed, uploads each package with its `.sha256` and `.sig`, and hands the three
 packages to `attest-release`. The stable update feed stays macOS-only until the
 Linux feed keys land.

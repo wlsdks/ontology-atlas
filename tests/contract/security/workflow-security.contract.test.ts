@@ -753,6 +753,87 @@ const APPIMAGE_TOOL_FILES = [
   "${APPIMAGE_TOOLS}/runtime-x86_64",
 ];
 
+/**
+ * Every step of the three Linux jobs, in order, with its exact keys: a gate that gains `if:` or
+ * `continue-on-error:`, or a step added between two gates, changes this shape.
+ */
+const LINUX_JOB_STEPS: Record<string, [string, string[]][]> = {
+  "build-linux": [
+    ["Install the build system packages", ["name", "run"]],
+    ["Checkout", ["name", "uses", "with"]],
+    ["Let Git read the checkout as the container's root", ["name", "run"]],
+    ["Setup Node.js", ["name", "uses", "with"]],
+    ["Enable Corepack pnpm", ["name", "run"]],
+    ["Setup Rust", ["name", "uses", "with"]],
+    ["Install dependencies", ["name", "run"]],
+    ["Verify release source commit", ["name", "run", "env"]],
+    ["Verify release tag version", ["name", "run"]],
+    ["Download the static x86_64 MCP program", ["name", "uses", "with"]],
+    ["Embed the static MCP program as the sidecar", ["name", "id", "run"]],
+    ["Seed the AppImage tools pinned by SHA-256", ["name", "run"]],
+    ["Build the Linux packages", ["name", "run", "env"]],
+    ["Repack the AppImage to use the host's libwayland", ["name", "env", "run"]],
+    ["Stage the Linux packages under their public names", ["name", "id", "run"]],
+    ["Refuse a program that needs a glibc newer than 2.35", ["name", "run"]],
+    ["Upload the unsigned Linux packages", ["name", "uses", "with"]],
+  ],
+  "smoke-linux": [
+    ["Install the display and session packages", ["name", "run"]],
+    ["Checkout", ["name", "uses", "with"]],
+    ["Setup Node.js", ["name", "uses", "with"]],
+    ["Download the unsigned Linux packages", ["name", "uses", "with"]],
+    ["Require the packages build-linux built", ["name", "env", "run"]],
+    ["Install the package", ["name", "run"]],
+    ["Launch the installed app and require the map to render", ["name", "run"]],
+    ["Check the installed MCP program", ["name", "env", "run"]],
+  ],
+  "sign-linux": [
+    ["Download the smoked Linux packages", ["name", "uses", "with"]],
+    ["Require the packages build-linux built and smoke-linux ran", ["name", "env", "run"]],
+    ["Fetch the Tauri signer pinned by SHA-256", ["name", "env", "run"]],
+    ["Sign the Linux packages", ["name", "env", "run"]],
+    ["Write the checksums beside the packages", ["name", "run"]],
+    ["Upload workflow artifact", ["name", "uses", "with"]],
+  ],
+};
+
+/** The Linux steps of the staging job, which must run on every release like the jobs above. */
+const LINUX_STAGE_STEPS = [
+  "Download the Linux packages",
+  "Require the three smoked Linux packages with their checksums and signatures",
+  "Verify the Linux updater signatures against the app's public key",
+  "Require the Linux packages to carry the bundle's linux-x64 MCP program",
+];
+
+const PIPED_TO_SHELL = /\b(?:curl|wget)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba|da|z)?sh\b/;
+const DIGEST_CHECK_OF_BUILD = `printf '%s\\n' "$LINUX_SHA256SUMS" | sha256sum --check --strict`;
+
+/** A gate that can be skipped, swallowed or bypassed: what text checks of one step cannot see. */
+function gateShapeProblems(steps: string[], expected: [string, string[]][], where: string): string[] {
+  const problems: string[] = [];
+  const actual = steps.map((step) => [stepName(step), stepKeys(step)]);
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    problems.push(`${where} steps or their keys changed: ${actual.map(([name, keys]) => `${name} [${(keys as string[]).join(", ")}]`).join("; ")}`);
+  }
+  for (const step of steps) {
+    const keys = stepKeys(step);
+    if (keys.includes("if") || keys.includes("continue-on-error")) problems.push(`${where}: "${stepName(step)}" may be skipped or ignored`);
+    const code = commentless(step);
+    if (PIPED_TO_SHELL.test(code)) problems.push(`${where}: "${stepName(step)}" pipes a download to a shell`);
+    for (const line of code.split("\n").filter((text) => text.includes("sha256sum --check"))) {
+      if (/\|\||\|\s*true\b|;\s*true\b/.test(line)) problems.push(`${where}: "${stepName(step)}" swallows a digest check: ${line.trim()}`);
+    }
+  }
+  return problems;
+}
+
+/** `contents: read` or nothing: the Linux jobs read the repository and write only artifacts. */
+function linuxPermissionsProblem(header: string, job: string, expected: string): string | null {
+  const block = /^    permissions:(.*)\n((?: {6}.*\n)*)/m.exec(header);
+  const written = block ? `${block[1].trim()}|${block[2].trim()}` : "absent";
+  return written === expected ? null : `${job} permissions are ${written}, not ${expected}`;
+}
+
 function linuxBuildProblems(release: string): string[] {
   const problems: string[] = [];
   const header = jobHeader(release, "build-linux");
@@ -760,7 +841,11 @@ function linuxBuildProblems(release: string): string[] {
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
   check(/^    needs: \[admit-release, build-mcp-programs\]$/m.test(header), "build-linux needs changed");
   check(/^    container:\n      image: ubuntu:22\.04@sha256:[0-9a-f]{64}$/m.test(header), "build-linux is not in ubuntu:22.04 pinned by digest");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "timeout-minutes", "outputs", "env", "steps"]), `build-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "permissions", "timeout-minutes", "outputs", "env", "steps"]), `build-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  const permissions = linuxPermissionsProblem(header, "build-linux", "|contents: read");
+  check(permissions === null, permissions ?? "");
+  problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["build-linux"], "build-linux"));
+  check(stepNamed(block, "Let Git read the checkout as the container's root").includes('git config --global --add safe.directory "$GITHUB_WORKSPACE"\n'), "Git may refuse the checkout as dubious ownership");
   check(secretsIn(block).length === 0 && !block.includes("TAURI_SIGNING"), "build-linux reads a secret or names the updater key");
   check(JSON.stringify(usesOf(block)) === JSON.stringify(["actions/checkout", "actions/setup-node", "dtolnay/rust-toolchain", "actions/download-artifact", "actions/upload-artifact"]), `build-linux uses ${usesOf(block).join(", ")}`);
   check(stepNamed(block, "Build the Linux packages").includes("        run: pnpm tauri build --bundles appimage,deb,rpm\n"), "the Linux build command changed");
@@ -778,7 +863,7 @@ function linuxBuildProblems(release: string): string[] {
   check(toolsRoot !== undefined && build.includes(`          LDAI_RUNTIME_FILE: ${toolsRoot}/runtime-x86_64\n`), "the AppImage runtime is not the pinned one");
   const seed = commentless(stepNamed(block, "Seed the AppImage tools pinned by SHA-256"));
   check(seed.includes('tools="${APPIMAGE_TOOLS}/tauri"'), "the tools are not seeded where the bundler looks");
-  check(/fetch\(\) \{[^}]*echo "\$3 {2}\$2" \| sha256sum --check --strict[^}]*\}/.test(seed), "a seeded tool is not checked against its pin");
+  check(/fetch\(\) \{[^}]*\n\s+echo "\$3 {2}\$2" \| sha256sum --check --strict\n[^}]*\}/.test(seed), "a seeded tool is not checked against its pin");
   for (const file of APPIMAGE_TOOL_FILES) {
     const pin = new RegExp(`^\\s+"${escapePattern(file)}" (\\S+)$`, "m").exec(seed)?.[1];
     check(pin !== undefined && SHA256.test(pin), `${file} is not seeded with a SHA-256 pin`);
@@ -790,6 +875,7 @@ function linuxBuildProblems(release: string): string[] {
   check(repack.includes('"${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage.AppImage" --appdir'), "the repack does not use the pinned AppImage plugin");
   check(repack.includes('LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64"'), "the repack does not use the pinned runtime");
   check(repack.includes('[[ ! -e "$listing/squashfs-root/usr/lib/$library" ]]'), "the repacked AppImage is not checked for libwayland");
+  check(repack.includes('          epoch="$(git show -s --format=%ct "$RELEASE_SHA")"\n          [[ "$epoch" =~ ^[0-9]+$ ]] ||') && repack.includes('SOURCE_DATE_EPOCH="$epoch"'), "the repack's commit time can fail silently");
 
   const floor = stepNamed(block, "Refuse a program that needs a glibc newer than 2.35");
   check(floor.includes("node scripts/verify-linux/check-glibc-floor.mjs --max=2.35 "), "the glibc floor is not 2.35");
@@ -815,7 +901,10 @@ function linuxSmokeProblems(release: string): string[] {
   const block = jobBlock(release, "smoke-linux");
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
   check(/^    needs: \[admit-release, build-linux\]$/m.test(header), "smoke-linux needs changed");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "strategy", "timeout-minutes", "env", "steps"]), `smoke-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "strategy", "permissions", "timeout-minutes", "env", "steps"]), `smoke-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  const permissions = linuxPermissionsProblem(header, "smoke-linux", "|contents: read");
+  check(permissions === null, permissions ?? "");
+  problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["smoke-linux"], "smoke-linux"));
   check(secretsIn(block).length === 0, "smoke-linux reads a secret");
   check(/^      fail-fast: false$/m.test(header), "one failed cell cancels the others");
   const cells = [...header.matchAll(/^ {10}- format: (\S+)\n {12}system: .+\n {12}image: (\S+)$/gm)].map((match) => ({ format: match[1], image: match[2] }));
@@ -826,7 +915,7 @@ function linuxSmokeProblems(release: string): string[] {
   check(inOrder(block, ["Download the unsigned Linux packages", "Require the packages build-linux built", "Install the package", "Launch the installed app and require the map to render", "Check the installed MCP program"]), "smoke-linux steps are out of order or missing");
 
   const digests = stepNamed(block, "Require the packages build-linux built");
-  check(digests.includes("LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}") && digests.includes("sha256sum --check --strict"), "smoke-linux does not check the packages build-linux built");
+  check(digests.includes("LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}") && digests.includes(DIGEST_CHECK_OF_BUILD), "smoke-linux does not check the packages build-linux built");
   const launch = stepNamed(block, "Launch the installed app and require the map to render");
   check(launch.includes("node scripts/verify-linux/verify-linux-app-launch.mjs"), "smoke-linux does not run the Linux launch driver");
   const required = /grep -qx '(.+?)' <<<"\$report"/.exec(launch)?.[1].replace(/\\(.)/g, "$1");
@@ -845,7 +934,10 @@ function linuxSignProblems(release: string): string[] {
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
   check(/^    needs: \[admit-release, check-release-credentials, build-linux, smoke-linux\]$/m.test(header), "sign-linux does not wait for the credentials check, the build and the smoke");
   check(/^    environment: release-signing$/m.test(header) && /^    runs-on: ubuntu-latest$/m.test(header), "sign-linux runs outside release-signing or on another runner");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "environment", "runs-on", "timeout-minutes", "steps"]), `sign-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "environment", "runs-on", "permissions", "timeout-minutes", "steps"]), `sign-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  const permissions = linuxPermissionsProblem(header, "sign-linux", "{}|");
+  check(permissions === null, permissions ?? "");
+  problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["sign-linux"], "sign-linux"));
   check(secretsIn(header).length === 0, "sign-linux puts a secret in its job header");
   const steps = stepsOf(block);
   check(JSON.stringify(steps.map(stepName)) === JSON.stringify([
@@ -871,7 +963,7 @@ function linuxSignProblems(release: string): string[] {
   check(JSON.stringify(steps.filter((step) => secretsIn(step).length > 0).map(stepName)) === JSON.stringify(["Sign the Linux packages"]), "a sign-linux step other than the signing one reads a secret");
   check(block.includes("name: ontology-atlas-unsigned-linux-x64\n") && block.includes("name: ontology-atlas-linux-x64\n"), "sign-linux does not hand the smoked artifact to staging");
   const digests = stepNamed(block, "Require the packages build-linux built and smoke-linux ran");
-  check(digests.includes("LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}") && digests.includes("sha256sum --check --strict"), "sign-linux signs bytes it did not check against build-linux");
+  check(digests.includes("LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}") && digests.includes(DIGEST_CHECK_OF_BUILD), "sign-linux signs bytes it did not check against build-linux");
   const signer = stepNamed(block, "Fetch the Tauri signer pinned by SHA-256");
   const signerPin = /^ {10}TAURI_CLI_SHA256: (\S+)$/m.exec(signer)?.[1];
   check(signerPin !== undefined && SHA256.test(signerPin) && signer.includes('echo "${TAURI_CLI_SHA256}  $RUNNER_TEMP/tauri-cli.tgz" | sha256sum --check --strict'), "the signer is not pinned by SHA-256");
@@ -888,7 +980,18 @@ function linuxStagingProblems(release: string): string[] {
     check(condition.includes(`needs.${job}.result == 'success'`), `staging does not require ${job}`);
   }
   const packages = stepNamed(stage, "Require the three smoked Linux packages with their checksums and signatures");
-  check(packages.includes("LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}") && packages.includes("sha256sum --check --strict"), "staging does not check the Linux packages against build-linux");
+  check(packages.includes("LINUX_SHA256SUMS: ${{ needs.build-linux.outputs.sha256sums }}") && packages.includes(DIGEST_CHECK_OF_BUILD), "staging does not check the Linux packages against build-linux");
+  const stageSteps = stepsOf(stage).filter((step) => LINUX_STAGE_STEPS.includes(stepName(step)));
+  problems.push(...gateShapeProblems(stageSteps, [
+    [LINUX_STAGE_STEPS[0], ["name", "uses", "with"]],
+    [LINUX_STAGE_STEPS[1], ["name", "env", "run"]],
+    [LINUX_STAGE_STEPS[2], ["name", "run"]],
+    [LINUX_STAGE_STEPS[3], ["name", "env", "run"]],
+  ], "stage-macos"));
+  const signatures = stepNamed(stage, LINUX_STAGE_STEPS[2]);
+  check(signatures.includes("run: node scripts/release/verify-updater-signature.mjs --config=src-tauri/tauri.conf.json release-assets/linux/*.deb release-assets/linux/*.rpm release-assets/linux/*.AppImage\n"), "staging does not verify the Linux signatures against the app's public key");
+  check(secretsIn(signatures).length === 0, "the signature check reads a secret");
+  check(inOrder(stage, [LINUX_STAGE_STEPS[1], LINUX_STAGE_STEPS[2], "Hand the installers and bundle to provenance attestation", "Upload draft GitHub Release assets"]), "the Linux signatures are verified after attestation or upload");
   check(packages.includes('[[ -s "${packages[0]}.sig" ]]'), "staging does not require each updater signature");
   const bundled = stepNamed(stage, "Require the Linux packages to carry the bundle's linux-x64 MCP program");
   check(bundled.includes("MCP_PROGRAM_SHA256: ${{ needs.build-linux.outputs.mcp_program_sha256 }}") && bundled.includes("server/ontology-atlas-mcp-x86_64-unknown-linux-musl"), "staging does not compare the packages' MCP program with the bundle's");
@@ -922,9 +1025,6 @@ describe("Linux release jobs", () => {
       expect(stepNamesUsingSecret(jobBlock(release, job), "TAURI_SIGNING_PRIVATE_KEY"), job).toEqual([]);
     }
     expect(stepNamesUsingSecret(jobBlock(release, "sign-linux"), "TAURI_SIGNING_PRIVATE_KEY")).toEqual(["Sign the Linux packages"]);
-    for (const job of ["build-linux", "smoke-linux", "sign-linux"]) {
-      expect(jobHeader(release, job), `${job} declares permissions`).not.toMatch(/^    permissions:/m);
-    }
   });
 
   it("stages the Linux packages only after all three jobs, with the bytes they built and signed", () => {
@@ -948,6 +1048,20 @@ describe("Linux release jobs", () => {
     ["the repack drops the pinned runtime", linuxBuildProblems, (s) => plant(s, 'LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \\\n', "\\\n")],
     ["the repack step is removed", linuxBuildProblems, (s) => plant(s, /      # linuxdeploy copies the build system's libwayland[\s\S]*?(      - name: Stage the Linux packages)/, "$1")],
     ["the AppImage Fedora cell is dropped", linuxSmokeProblems, (s) => plant(s, /          - format: AppImage\n            system: Fedora 45\n.*\n/, "")],
+    ["a seeded tool check is swallowed with || true", linuxBuildProblems, (s) => plant(s, 'echo "$3  $2" | sha256sum --check --strict', 'echo "$3  $2" | sha256sum --check --strict || true')],
+    ["the smoke launch step is skipped by an if", linuxSmokeProblems, (s) => plant(s, "      - name: Launch the installed app and require the map to render\n        run: |", "      - name: Launch the installed app and require the map to render\n        if: ${{ false }}\n        run: |")],
+    ["the smoke launch step continues on error", linuxSmokeProblems, (s) => plant(s, "      - name: Launch the installed app and require the map to render\n        run: |", "      - name: Launch the installed app and require the map to render\n        continue-on-error: true\n        run: |")],
+    ["staging drops the build-linux digest check", linuxStagingProblems, (s) => plant(s, "          printf '%s\\n' \"$LINUX_SHA256SUMS\" | sha256sum --check --strict\n          for kind", "          for kind")],
+    ["the sign step pipes a fetched script to bash", linuxSignProblems, (s) => plant(s, '          for package in linux-upload/*; do\n', '          curl -fsSL https://example.invalid/x.sh | bash\n          for package in linux-upload/*; do\n')],
+    ["the glibc step is skipped by an if", linuxBuildProblems, (s) => plant(s, "      - name: Refuse a program that needs a glibc newer than 2.35\n        run: |", "      - name: Refuse a program that needs a glibc newer than 2.35\n        if: ${{ false }}\n        run: |")],
+    ["the repack step is skipped by an if", linuxBuildProblems, (s) => plant(s, "      - name: Repack the AppImage to use the host's libwayland\n        env:", "      - name: Repack the AppImage to use the host's libwayland\n        if: ${{ false }}\n        env:")],
+    ["the build fetches an unpinned tool in a new step", linuxBuildProblems, (s) => plant(s, "      - name: Build the Linux packages\n", "      - name: Extra\n        run: curl -fsSL https://example.invalid/t -o /opt/appimage-tools/tauri/x\n\n      - name: Build the Linux packages\n")],
+    ["the build drops the Git ownership fix", linuxBuildProblems, (s) => plant(s, /      # The container runs as root in a workspace[\s\S]*?(      - name: Setup Node\.js\n        uses: actions\/setup-node@\S+ # v\d+\n        with:\n          node-version: 24\n\n      - name: Enable Corepack pnpm)/, "$1")],
+    ["the repack's commit time is read inline again", linuxBuildProblems, (s) => plant(s, 'SOURCE_DATE_EPOCH="$epoch"', 'SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$RELEASE_SHA")"')],
+    ["the build may write to the repository", linuxBuildProblems, (s) => plant(s, /(build-linux:\n(?:    .*\n|      .*\n)*?    permissions:\n      contents: )read/, "$1write")],
+    ["signing gains repository read access", linuxSignProblems, (s) => plant(s, "    permissions: {}\n", "    permissions:\n      contents: read\n")],
+    ["staging stops verifying the Linux signatures", linuxStagingProblems, (s) => plant(s, /      # Every installed app's updater checks the \.sig[\s\S]*?(      - name: Build the MCP ecosystem bundle)/, "$1")],
+    ["the signature check is given the private key", linuxStagingProblems, (s) => plant(s, "      - name: Verify the Linux updater signatures against the app's public key\n", "      - name: Verify the Linux updater signatures against the app's public key\n        env:\n          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n")],
     ["the Fedora rpm cell is dropped", linuxSmokeProblems, (s) => plant(s, /          - format: rpm\n.*\n.*\n/, "")],
     ["a smoke image is not pinned", linuxSmokeProblems, (s) => plant(s, /(- format: AppImage\n\s+system: Debian 12\n\s+image: debian:12)@sha256:[0-9a-f]{64}/, "$1")],
     ["the smoke sleeps", linuxSmokeProblems, (s) => plant(s, '          report="$(node scripts/verify-linux', '          sleep 30\n          report="$(node scripts/verify-linux')],

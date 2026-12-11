@@ -768,6 +768,8 @@ jobs:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
     # budget: 1800s (not timed on a runner yet: a cold Rust release build of the app, as on macOS, plus
     # the three bundles; no build cache, like every build in this workflow)
+    permissions:
+      contents: read
     timeout-minutes: 45
     outputs:
       sha256sums: ${{ steps.stage.outputs.sha256sums }}
@@ -792,6 +794,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ needs.admit-release.outputs.release_sha }}
+
+      # The container runs as root in a workspace the runner owns, so Git refuses it as dubious
+      # ownership and the docs-vault build would date every document by file time instead.
+      - name: Let Git read the checkout as the container's root
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git log -1 --format=%H
 
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -893,8 +902,10 @@ jobs:
           done
           image="$(realpath "${images[0]}")"
           rm "$image"
+          epoch="$(git show -s --format=%ct "$RELEASE_SHA")"
+          [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "no commit time for $RELEASE_SHA" >&2; exit 1; }
           OUTPUT="$image" ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \
-            SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$RELEASE_SHA")" \
+            SOURCE_DATE_EPOCH="$epoch" \
             "${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage.AppImage" --appdir "${appdirs[0]}"
           listing="$RUNNER_TEMP/appimage-repacked"
           mkdir -p "$listing"
@@ -973,6 +984,8 @@ jobs:
             system: Fedora 45
             image: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     # budget: 480s (not timed on a runner yet: system packages, one install and one launch)
+    permissions:
+      contents: read
     timeout-minutes: 15
     env:
       DEBIAN_FRONTEND: noninteractive
@@ -1061,6 +1074,7 @@ jobs:
     environment: release-signing
     runs-on: ubuntu-latest
     # budget: 60s (not timed yet: one download of about 200 MB, one 8 MB fetch, three signatures)
+    permissions: {}
     timeout-minutes: 5
     steps:
       - name: Download the smoked Linux packages
@@ -1263,6 +1277,11 @@ jobs:
             [[ -s "${packages[0]}.sig" ]] || { echo "${packages[0]} has no updater signature" >&2; exit 1; }
           done
           [[ "$(find . -type f | wc -l)" == 9 ]] || { echo "the Linux artifact holds files beyond three packages, checksums and signatures" >&2; exit 1; }
+
+      # Every installed app's updater checks the .sig against the key the app ships; a release signed
+      # with another secret would be refused by all of them. This fails it here, with the public key.
+      - name: Verify the Linux updater signatures against the app's public key
+        run: node scripts/release/verify-updater-signature.mjs --config=src-tauri/tauri.conf.json release-assets/linux/*.deb release-assets/linux/*.rpm release-assets/linux/*.AppImage
 
       - name: Build the MCP ecosystem bundle
         # The MCPB artifact is what makes Atlas publishable to the official MCP
