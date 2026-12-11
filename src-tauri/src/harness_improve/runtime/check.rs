@@ -10,6 +10,7 @@ use super::super::contract::{
 use super::super::memory::folders::folder_path;
 use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
 use super::env::{random_bytes, sha256_hex, Env};
+use super::roots::repo_roots;
 use super::schedule::{running_holds, Trigger, PROBE_MS, SESSION_IDLE_MS};
 use super::store::{RepoState, Store, DAY_MS};
 use super::{set_progress, Runtime};
@@ -48,7 +49,7 @@ pub(crate) fn folder_name(path: &str) -> String {
     name
 }
 
-/// The checkout's own folder, a cut name's folders, and its agent worktrees under
+/// A working folder's own project folder, a cut name's folders, and its agent worktrees under
 /// `.claude/worktrees/`. A sibling that only shares a prefix (`<repo>-web`) is never opened.
 fn is_repo_folder(name: &str, encoded: &str) -> bool {
     if name == encoded || name.starts_with(&format!("{encoded}--claude-worktrees-")) {
@@ -75,6 +76,8 @@ pub(crate) struct FoundFile {
 
 #[derive(Debug, Default)]
 pub(crate) struct Found {
+    /// The working folders a session of this repository can start in (`roots::repo_roots`).
+    pub(crate) roots: Vec<PathBuf>,
     pub(crate) files: Vec<FoundFile>,
     pub(crate) folders: Vec<PathBuf>,
     pub(crate) partial: Vec<Reason>,
@@ -120,15 +123,25 @@ fn found_file(
 }
 
 /// The repository's session files under `homes`, through `fs`: `projects/<folder>/<id>.jsonl`
-/// and `projects/<folder>/<id>/subagents/agent-*.jsonl`. Links are listed, never followed.
+/// and `projects/<folder>/<id>/subagents/agent-*.jsonl`, in the folder of the checkout and of
+/// each worktree Git lists for it. Links are listed, never followed.
 pub(crate) fn find_sessions(fs: &dyn ConfigFs, homes: &[PathBuf], root: &Path) -> Found {
-    let encoded = folder_name(&root.to_string_lossy());
-    let mut found = Found::default();
+    let mut found = Found {
+        roots: repo_roots(fs, root),
+        ..Found::default()
+    };
+    let encoded: Vec<String> = found
+        .roots
+        .iter()
+        .map(|root| folder_name(&root.to_string_lossy()))
+        .collect();
     for home in homes {
         let projects = home.join("projects");
         for folder in listed(fs, &projects, &mut found.partial) {
             let name = folder.name.to_string_lossy();
-            if folder.kind != EntryKind::Dir || !is_repo_folder(&name, &encoded) {
+            if folder.kind != EntryKind::Dir
+                || !encoded.iter().any(|encoded| is_repo_folder(&name, encoded))
+            {
                 continue;
             }
             let folder_path = projects.join(&folder.name);
@@ -385,18 +398,18 @@ fn first_cwd(fs: &dyn ConfigFs, path: &Path) -> Option<String> {
 }
 
 /// Which sessions are this repository's: a session counts when its main file's first `cwd` is
-/// the checkout or a path under it; a subagent file follows its session's main file, or its own
-/// first `cwd` when the main file is gone. A folder name alone decides nothing, since two working
-/// folders can share one.
+/// the checkout, one of its listed worktrees, or a path under one; a subagent file follows its
+/// session's main file, or its own first `cwd` when the main file is gone. A folder name alone
+/// decides nothing, since two working folders can share one.
 struct Boundary<'a> {
     fs: &'a dyn ConfigFs,
-    root: &'a Path,
+    roots: &'a [PathBuf],
     mains: std::collections::HashMap<&'a str, &'a SessionFile>,
     verdicts: std::collections::HashMap<String, bool>,
 }
 
 impl<'a> Boundary<'a> {
-    fn new(fs: &'a dyn ConfigFs, root: &'a Path, found: &'a Found) -> Self {
+    fn new(fs: &'a dyn ConfigFs, found: &'a Found) -> Self {
         let mains = found
             .files
             .iter()
@@ -405,14 +418,18 @@ impl<'a> Boundary<'a> {
             .collect();
         Self {
             fs,
-            root,
+            roots: &found.roots,
             mains,
             verdicts: std::collections::HashMap::new(),
         }
     }
 
     fn inside(&self, path: &Path) -> bool {
-        first_cwd(self.fs, path).is_some_and(|cwd| Path::new(&cwd).starts_with(self.root))
+        first_cwd(self.fs, path).is_some_and(|cwd| {
+            self.roots
+                .iter()
+                .any(|root| Path::new(&cwd).starts_with(root))
+        })
     }
 
     fn belongs(&mut self, found: &FoundFile) -> bool {
@@ -521,7 +538,7 @@ fn read(
         .iter()
         .map(|file| (row_id(salt, file), file))
         .collect();
-    let mut boundary = Boundary::new(&*env.fs, &root, &found);
+    let mut boundary = Boundary::new(&*env.fs, &found);
     let mut to_read: Vec<&(String, &FoundFile)> = present
         .iter()
         .filter(|(id, found)| {
@@ -787,7 +804,7 @@ pub(crate) fn something_new(env: &Env, state: &RepoState, now_ms: u64) -> bool {
     let root = PathBuf::from(&state.root);
     let homes = (env.homes)(&*env.fs);
     let found = find_sessions(&*env.fs, &homes, &root);
-    let mut boundary = Boundary::new(&*env.fs, &root, &found);
+    let mut boundary = Boundary::new(&*env.fs, &found);
     let settled = found.files.iter().any(|found| {
         !found.file.subagent
             && found.file.changed_at_ms > started

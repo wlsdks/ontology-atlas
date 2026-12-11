@@ -1956,6 +1956,99 @@ mod runtime_criteria {
         assert!(!opened.iter().any(|path| path.ends_with("agent-2.jsonl")));
     }
 
+    /// `repo` as a Git checkout whose `.git/worktrees/<name>/gitdir` names `<worktree>/.git`; the
+    /// worktree's own `.git` file names the record back when the worktree exists.
+    fn list_worktree(repo: &Path, name: &str, worktree: &Path) {
+        let record = repo.join(".git").join("worktrees").join(name);
+        std::fs::create_dir_all(&record).expect("record");
+        let dot_git = worktree.join(".git");
+        std::fs::write(record.join("gitdir"), format!("{}\n", dot_git.display())).expect("gitdir");
+        if worktree.is_dir() {
+            std::fs::write(&dot_git, format!("gitdir: {}\n", record.display())).expect(".git");
+        }
+    }
+
+    #[test]
+    fn a_worktree_outside_the_checkout_counts_and_a_lookalike_repository_does_not() {
+        let world = World::new("outside-worktree");
+        // `side-wt` is this repository's worktree; `side_wt` is another repository whose path
+        // encodes to the same folder name.
+        let side = world.base.join("side-wt");
+        let lookalike = world.base.join("side_wt");
+        std::fs::create_dir_all(&side).expect("side");
+        std::fs::create_dir_all(&lookalike).expect("lookalike");
+        list_worktree(&world.repo, "side-wt", &side);
+        let folder = world.project_folder(&side);
+        assert_eq!(folder, world.project_folder(&lookalike));
+        assert_ne!(folder, world.project_folder(&world.repo));
+        world.session(&id(1), T0 - HOUR_MS);
+        let mine = world.session_in(&folder, &side.join("src"), &id(2), "{}\n", T0 - HOUR_MS);
+        let theirs = world.session_in(&folder, &lookalike, &id(3), "{}\n", T0 - HOUR_MS);
+        let subagents = folder.join(id(2)).join("subagents");
+        std::fs::create_dir_all(&subagents).expect("subagents");
+        let agent = subagents.join("agent-1.jsonl");
+        std::fs::write(&agent, "{\"type\":\"user\"}\n").expect("agent");
+        set_changed(&agent, T0 - HOUR_MS);
+
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        world.clock.set(T0 + 3 * MINUTE_MS);
+        assert!(started(&runtime.look()));
+        let ledger = world.store().ledger(&world.key());
+        assert_eq!(
+            ledger.sessions.len(),
+            3,
+            "the checkout's session, the worktree's, and its subagent run"
+        );
+        assert_eq!(ledger.sessions.iter().filter(|row| row.subagent).count(), 1);
+        let opened = world.fs.opened();
+        let count = |path: &Path| opened.iter().filter(|opened| *opened == path).count();
+        assert_eq!(count(&mine), 2, "its first cwd, then the read");
+        assert_eq!(count(&theirs), 1, "closed at its first cwd");
+    }
+
+    #[test]
+    fn a_worktree_record_whose_folder_is_gone_is_skipped() {
+        let world = World::new("gone-worktree");
+        let gone = world.base.join("gone-wt");
+        list_worktree(&world.repo, "gone-wt", &gone);
+        // A session folder named after the missing worktree, as one left behind would be.
+        let folder = world.project_folder(&gone);
+        world.session_in(&folder, &gone, &id(1), "{}\n", T0 - HOUR_MS);
+        world.session(&id(2), T0 - HOUR_MS);
+
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        world.clock.set(T0 + 3 * MINUTE_MS);
+        assert!(started(&runtime.look()));
+        assert_eq!(world.store().ledger(&world.key()).sessions.len(), 1);
+        assert!(
+            !world.fs.touched_below(&folder),
+            "its folder is never opened"
+        );
+    }
+
+    #[test]
+    fn worktree_records_past_the_limit_are_not_read() {
+        use crate::harness_improve::runtime::roots::{repo_roots, WORKTREE_MAX};
+        let base = std::fs::canonicalize(scratch("worktree-limit")).expect("scratch");
+        let repo = base.join("repo");
+        std::fs::create_dir_all(&repo).expect("repo");
+        for n in 0..=WORKTREE_MAX {
+            let worktree = base.join(format!("wt-{n:04}"));
+            std::fs::create_dir_all(&worktree).expect("worktree");
+            list_worktree(&repo, &format!("wt-{n:04}"), &worktree);
+        }
+        let roots = repo_roots(&RecordingConfigFs::new(), &repo);
+        assert_eq!(
+            roots.len(),
+            1 + WORKTREE_MAX,
+            "the checkout and the first records"
+        );
+        assert!(!roots.contains(&base.join(format!("wt-{WORKTREE_MAX:04}"))));
+        std::fs::remove_dir_all(base).ok();
+    }
+
     #[test]
     fn due_clears_when_switched_off_and_when_nothing_is_new() {
         let world = World::new("due-clears");

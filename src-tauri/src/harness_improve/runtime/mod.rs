@@ -9,6 +9,7 @@ pub(crate) mod actions;
 pub(crate) mod check;
 pub(crate) mod commands;
 pub(crate) mod env;
+pub(crate) mod roots;
 pub(crate) mod schedule;
 pub(crate) mod store;
 pub(crate) mod view;
