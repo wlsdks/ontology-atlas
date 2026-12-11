@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import type { VaultManifest } from "@/entities/docs-vault";
@@ -73,7 +73,7 @@ function load({ nodes, edges }: Graph): Vault {
 const cache = new Map<string, Vault>();
 const VAULTS: Record<string, () => Graph> = {
   storefront: () => deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as Graph,
-  dogfood: () => deriveOntologyFromVault(dogfoodManifest as unknown as VaultManifest) as unknown as Graph,
+  dogfood: () => frozenVaultDerivation() as unknown as Graph,
   "synth 2,000": () => synthesizeVaultGraph(2000, { dependencies: true }),
   "synth 10,000": () => synthesizeVaultGraph(10000, { dependencies: true }),
   "layered 10,000": () => synthesizeVaultGraph(10000, { dependencies: true, shape: "layered" }),

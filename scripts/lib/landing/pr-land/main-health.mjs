@@ -20,11 +20,11 @@ export const MAIN_RUN_CHECKS = [
     idle: 'an adapter that moved upstream since then is unknown until release admission',
   },
   {
-    // A train runs only what its change can affect; the merged tree's push runs the full set.
+    // A push reuses the verdict of a run that passed on the same tree, or runs its affected lanes.
     workflow: 'checks.yml',
     events: ['push'],
-    name: 'post-merge full Checks run',
-    red: 'a suite the pre-merge plan left out is red on main, and every train inherits it until someone fixes it',
+    name: 'post-merge Checks run',
+    red: 'main is red after a merge, and every train inherits it until someone fixes it',
     idle: null,
   },
   {

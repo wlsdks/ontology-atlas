@@ -688,12 +688,13 @@ describe('FirstRunPage', () => {
 
       await forgetRow(1);
       await waitFor(() => expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(2));
-      expect(screen.getAllByTestId('recent-vault-open')[1]).toHaveFocus();
+      // The list moves focus in an effect after the rows commit, so wait for focus, not only the rows.
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-open')[1]).toHaveFocus());
       expect(screen.getAllByTestId('recent-vault-name')[1]).toHaveTextContent('atlas-new');
 
       await forgetRow(1);
       await waitFor(() => expect(screen.getAllByTestId('recent-vault-row')).toHaveLength(1));
-      expect(screen.getAllByTestId('recent-vault-open')[0]).toHaveFocus();
+      await waitFor(() => expect(screen.getAllByTestId('recent-vault-open')[0]).toHaveFocus());
 
       await forgetRow(0);
       await waitFor(() => expect(screen.getByTestId('first-run-open')).toHaveFocus());

@@ -10,7 +10,7 @@ paths:
 Committed documents are the only memory that survives sessions; never leave the
 governing document stale after a code change. Which document pairs with which
 code change: `git.md`. Which document owns what: `AGENTS.md`, "Documentation,
-landing, and instruction integrity".
+merging, and instruction integrity".
 
 ## Language
 

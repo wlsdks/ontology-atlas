@@ -98,3 +98,36 @@ export const red = (names, runId = 777) => REQUIRED_CONTEXTS.map((name) => ({
   startedAt: '2026-09-26T10:00:00Z',
   detailsUrl: `https://github.com/wlsdks/ontology-atlas/actions/runs/${runId}/job/1`,
 }));
+
+/**
+ * Train #4333's head, recorded: run 48642893325 of `Windows x64 Beta Check`. Its `Lint Rust on
+ * macOS` job waited fifteen minutes for a hosted macOS runner that never came, and GitHub
+ * cancelled it with no runner and no step; its annotation reads "The job was not acquired by
+ * Runner of type hosted even after multiple attempts". `UNACQUIRED_RUN_JOBS` is
+ * `GET /actions/runs/48642893325/jobs`, each job's steps counted.
+ */
+export const UNACQUIRED_RUN_ID = 48642893325;
+
+export const UNACQUIRED_CHECK = {
+  name: 'Lint Rust on macOS',
+  status: 'COMPLETED',
+  conclusion: 'CANCELLED',
+  startedAt: '2026-12-10T20:41:45Z',
+  completedAt: '2026-12-10T20:56:46Z',
+  detailsUrl: 'https://github.com/wlsdks/ontology-atlas/actions/runs/48642893325/job/149496992291',
+  workflowName: 'Windows x64 Beta Check',
+};
+
+export const UNACQUIRED_RUN_JOBS = [
+  { id: 149496991328, name: 'Audit Rust dependencies', status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 1000109197', steps: 6 },
+  { id: 149496991847, name: 'Compare the MCP program with the goldens on Windows', status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 1000109198', steps: 15 },
+  { id: 149496992291, name: 'Lint Rust on macOS', status: 'completed', conclusion: 'cancelled', runner_name: '', steps: 0 },
+  { id: 149496992807, name: 'Test Rust on macOS', status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 1000109212', steps: 11 },
+  { id: 149496992884, name: 'Test and lint Rust on Windows', status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 1000109199', steps: 18 },
+  { id: 149496992954, name: 'Test portable Rust crates on Linux', status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 1000109202', steps: 11 },
+  { id: 149496994315, name: 'Verify unsigned Windows x64 beta', status: 'completed', conclusion: 'skipped', runner_name: null, steps: 0 },
+  { id: 149496994380, name: 'Find a passing run of this tree', status: 'completed', conclusion: 'skipped', runner_name: null, steps: 0 },
+];
+
+/** Every required context green, and the run's macOS lint cancelled before any runner took it. */
+export const unacquired = () => [...green(), { ...UNACQUIRED_CHECK }];

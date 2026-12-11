@@ -920,8 +920,7 @@ const eslintConfig = defineConfig([
   },
   /*
    * The `_` prefix marks intentionally unused names. `ignoreRestSiblings` stays off because it would
-   * exempt unmarked names; the probe in tests/contract/ci-gates/lint-warning-ratchet.contract.test.ts proves
-   * unmarked unused variables are still caught.
+   * exempt unmarked names.
    */
   {
     rules: {

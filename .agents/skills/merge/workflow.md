@@ -63,8 +63,9 @@ integration branch at once (`/integrate`); do not hold slices for the end.
     pnpm pr:land <number>    # in the background; exit 0 merged, 1 red or closed
 
 `pnpm pr:land` marks the draft ready, waits for its CI run and merges it green.
-Merge `origin/main` into the branch before the last push: a head behind `main`
-makes it fall back to its dormant train code. `pnpm pr:land` merges with a
+A head behind `main` still merges directly when it shares no file with `main`
+and the tests reaching both sides pass on the trial merge; a shared file takes
+the train, so merge `origin/main` first there. `pnpm pr:land` merges with a
 merge commit and refuses squash and rebase. Do not poll GitHub in a loop:
 every merge shares one API quota.
 

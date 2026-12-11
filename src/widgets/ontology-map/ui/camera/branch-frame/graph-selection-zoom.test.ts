@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import docsManifest from "@/entities/docs-vault/data/manifest.json";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { buildDialModel } from "../../../dial/dial-model";
 import type { DialLabels, DialModel, DialWorld } from "../../../dial/dial-shapes";
 import { cachedGraphAttention } from "../../../flat-graph/attention";
@@ -54,8 +54,11 @@ const tokens = resolveFlatGraphTokens((v) => cssValues().get(v) ?? "");
 TOKENS.current = tokens;
 const paint = tokens.paint;
 
-function vaultModel(manifest: unknown): { model: DialModel; titles: Map<string, string> } {
-  const d = deriveOntologyFromVault(manifest as VaultManifest);
+/** The repository's own vault, frozen so these verdicts move with the camera's code only, and the bundled storefront sample. */
+const docsVault = frozenVaultDerivation();
+const storefrontVault = deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest);
+
+function vaultModel(d: VaultOntologyDerivation): { model: DialModel; titles: Map<string, string> } {
   const kinds = new Set(["project", "domain", "capability", "element"]);
   const titles = new Map<string, string>();
   const treeNodes: TreeInputNode[] = (d.nodes as { id: string; kind: string; title?: string }[])
@@ -83,8 +86,8 @@ const PANELS = { left: 376, right: 384, top: 148, bottom: 96 };
 const INSETS = { safeInsetLeft: PANELS.left, safeInsetRight: PANELS.right, safeInsetTop: PANELS.top, safeInsetBottom: PANELS.bottom, overviewEntryRatio: 0.95, cameraMaxZoomRatio: 3.2, cameraScaleMax: 2.6, cameraMinZoomRatio: 0.5, cameraScaleMin: 0.24 };
 
 /** A vault laid out as the map lays it out for a canvas, at rest on its overview. */
-function vaultMap(manifest: unknown, viewport: { width: number; height: number }) {
-  const { model, titles } = vaultModel(manifest);
+function vaultMap(vault: VaultOntologyDerivation, viewport: { width: number; height: number }) {
+  const { model, titles } = vaultModel(vault);
   const pad = paint.domainNamePx;
   const padPx = { left: pad, right: pad, top: pad, bottom: pad };
   const overview = {
@@ -196,7 +199,7 @@ const inside = (box: { minX: number; maxX: number; minY: number; maxY: number },
 describe("an element selection's zoom", () => {
   it("keeps the scale it was made at when the far ends of its lines cannot all fit there", () => {
     const viewport = { width: 1512, height: 949 };
-    const { model, at, free, frame } = vaultMap(docsManifest, viewport);
+    const { model, at, free, frame } = vaultMap(docsVault, viewport);
     const element = [...model.capabilityOf.keys()]
       .map((id) => {
         const ends = cachedGraphAttention(model, id, true).lines.flatMap((line) => [at(line.from), at(line.to)]);
@@ -214,7 +217,7 @@ describe("an element selection's zoom", () => {
 
 describe("a selection framed between both panels", () => {
   it("keeps the selection's own name inside a free span narrower than its every-side reach", () => {
-    const { rest, free, frame, ownNames } = vaultMap(docsManifest, { width: 1216, height: 800 });
+    const { rest, free, frame, ownNames } = vaultMap(docsVault, { width: 1216, height: 800 });
     const id = "element:relation-reference-normalizer";
     const landed = frame(id, rest) ?? rest;
     const names = ownNames(id, landed);
@@ -223,7 +226,7 @@ describe("a selection framed between both panels", () => {
   });
 
   it("zooms a domain out from a zoomed-in view only until its star fits, never in", () => {
-    const { model, at, rest, free, frame, ownNames } = vaultMap(docsManifest, { width: 1448, height: 949 });
+    const { model, at, rest, free, frame, ownNames } = vaultMap(docsVault, { width: 1448, height: 949 });
     const zoomed = rest.tscale * 4;
     let zoomedOut = 0;
     for (const domain of model.domains) {
@@ -238,10 +241,10 @@ describe("a selection framed between both panels", () => {
   });
 
   it.each([
-    ["docs", 1410, 840, docsManifest], ["docs", 1920, 1080, docsManifest],
-    ["storefront", 1410, 840, storefrontManifest], ["storefront", 1920, 1080, storefrontManifest],
-  ])("zooms a domain in until its star fills the free map, its closest members stand the widest separation apart or the camera's deepest zoom, past the ratio cap, in the %s vault at %ix%i", (_, width, height, manifest) => {
-    const map = vaultMap(manifest, { width, height });
+    ["docs", 1410, 840, docsVault], ["docs", 1920, 1080, docsVault],
+    ["storefront", 1410, 840, storefrontVault], ["storefront", 1920, 1080, storefrontVault],
+  ])("zooms a domain in until its star fills the free map, its closest members stand the widest separation apart or the camera's deepest zoom, past the ratio cap, in the %s vault at %ix%i", (_, width, height, vault) => {
+    const map = vaultMap(vault, { width, height });
     const apart = paint.domainApartMaxPx;
     const short: string[] = [];
     const over: string[] = [];
@@ -262,10 +265,10 @@ describe("a selection framed between both panels", () => {
   });
 
   it.each([
-    ["docs", 1024, 680, docsManifest], ["docs", 1280, 800, docsManifest], ["docs", 1512, 949, docsManifest], ["docs", 1920, 1080, docsManifest],
-    ["storefront", 1100, 700, storefrontManifest], ["storefront", 1280, 800, storefrontManifest], ["storefront", 1410, 840, storefrontManifest],
-  ])("pans a domain's star off the free map's edge so each member's one-line name it leaves off, on the side facing away from the domain, is one the star had no width left for, in the %s vault at %ix%i", (_, width, height, manifest) => {
-    const map = vaultMap(manifest, { width, height });
+    ["docs", 1024, 680, docsVault], ["docs", 1280, 800, docsVault], ["docs", 1512, 949, docsVault], ["docs", 1920, 1080, docsVault],
+    ["storefront", 1100, 700, storefrontVault], ["storefront", 1280, 800, storefrontVault], ["storefront", 1410, 840, storefrontVault],
+  ])("pans a domain's star off the free map's edge so each member's one-line name it leaves off, on the side facing away from the domain, is one the star had no width left for, in the %s vault at %ix%i", (_, width, height, vault) => {
+    const map = vaultMap(vault, { width, height });
     const titleBlocks = domainTitleBlocks({ model: map.model, tokens: paint, labels: LABELS, measureText, fontFamily: "sans-serif" });
     const domainR = graphDiscRadiusPx("domain", 0, paint, paint.growthMax);
     const ownOf = (id: string) => {
@@ -314,9 +317,9 @@ describe("a selection framed between both panels", () => {
   });
 
   it.each([
-    ["docs", 1280, 800, docsManifest], ["docs", 1410, 840, docsManifest], ["storefront", 1280, 800, storefrontManifest],
-  ])("never zooms out for a member pressed in the star a domain opened, in the %s vault at %ix%i", (_, width, height, manifest) => {
-    const map = vaultMap(manifest, { width, height });
+    ["docs", 1280, 800, docsVault], ["docs", 1410, 840, docsVault], ["storefront", 1280, 800, storefrontVault],
+  ])("never zooms out for a member pressed in the star a domain opened, in the %s vault at %ix%i", (_, width, height, vault) => {
+    const map = vaultMap(vault, { width, height });
     const lowered: string[] = [];
     try {
       for (const domain of map.model.domains) {
@@ -334,10 +337,10 @@ describe("a selection framed between both panels", () => {
   });
 
   it.each([
-    ["docs", 1100, 720, docsManifest], ["docs", 1512, 340, docsManifest], ["docs", 860, 900, docsManifest],
-    ["storefront", 1100, 720, storefrontManifest], ["storefront", 1366, 768, storefrontManifest], ["storefront", 860, 900, storefrontManifest],
-  ])("never zooms a domain below the camera's own minimum in the %s vault at %ix%i", (_, width, height, manifest) => {
-    const { model, rest, frame, fit } = vaultMap(manifest, { width, height });
+    ["docs", 1100, 720, docsVault], ["docs", 1512, 340, docsVault], ["docs", 860, 900, docsVault],
+    ["storefront", 1100, 720, storefrontVault], ["storefront", 1366, 768, storefrontVault], ["storefront", 860, 900, storefrontVault],
+  ])("never zooms a domain below the camera's own minimum in the %s vault at %ix%i", (_, width, height, vault) => {
+    const { model, rest, frame, fit } = vaultMap(vault, { width, height });
     const minScale = fit * INSETS.overviewEntryRatio * INSETS.cameraMinZoomRatio;
     for (const domain of model.domains) {
       const landed = frame(domain.id, rest) ?? rest;
@@ -347,7 +350,7 @@ describe("a selection framed between both panels", () => {
   });
 
   it("is a fixed point: framing the view it landed on moves nothing", () => {
-    const { model, rest, frame } = vaultMap(docsManifest, { width: 1448, height: 949 });
+    const { model, rest, frame } = vaultMap(docsVault, { width: 1448, height: 949 });
     const zoomedOut = { ...rest, tscale: rest.tscale / 2 };
     for (const [id, start] of [["capability:repo-structure-analysis", rest], [model.domains[0]!.id, zoomedOut]] as const) {
       const landed = frame(id, start);
@@ -358,7 +361,7 @@ describe("a selection framed between both panels", () => {
   });
 
   it.each([[1410, 840], [1920, 1080]])("lands a domain pressed from deep inside its star where framing again moves nothing, at %ix%i", (width, height) => {
-    const map = vaultMap(docsManifest, { width, height });
+    const map = vaultMap(docsVault, { width, height });
     const moved: string[] = [];
     for (const domain of map.model.domains) {
       const deep = { tx: map.at(domain.id).x, ty: map.at(domain.id).y, tscale: map.rest.tscale * 4 };
@@ -384,7 +387,7 @@ const pointInside = (p: { x: number; y: number }, free: { minX: number; maxX: nu
 describe("an element selection that zooms in", () => {
   it("keeps every far end of its lines inside the free map", () => {
     const viewport = { width: 1448, height: 949 };
-    const map = vaultMap(docsManifest, viewport);
+    const map = vaultMap(docsVault, viewport);
     const zoomed = [...map.model.capabilityOf.keys()].sort().flatMap((id) => {
       const landed = map.frame(id, map.rest);
       return landed && landed.tscale > map.rest.tscale && farEnds(map, id, landed, viewport).length > 0 ? [{ id, landed }] : [];
@@ -395,11 +398,11 @@ describe("an element selection that zooms in", () => {
   });
 
   it.each([
-    ["docs", 1448, 949, docsManifest], ["docs", 1856, 1080, docsManifest],
-    ["storefront", 1448, 949, storefrontManifest], ["storefront", 1856, 1080, storefrontManifest],
-  ])("loses no far end and lands in one step across the %s vault at %ix%i", (_, width, height, manifest) => {
+    ["docs", 1448, 949, docsVault], ["docs", 1856, 1080, docsVault],
+    ["storefront", 1448, 949, storefrontVault], ["storefront", 1856, 1080, storefrontVault],
+  ])("loses no far end and lands in one step across the %s vault at %ix%i", (_, width, height, vault) => {
     const viewport = { width, height };
-    const map = vaultMap(manifest, viewport);
+    const map = vaultMap(vault, viewport);
     const entry = map.rest.tscale;
     const starts = [map.rest, { ...map.rest, tscale: entry * 1.6 }, { tx: map.rest.tx + 300 / entry, ty: map.rest.ty, tscale: entry * 2.4 }];
     const elementIds = new Set([...map.model.capabilityOf.keys(), ...map.model.domains.flatMap((d) => d.directElementIds)]);
@@ -425,11 +428,11 @@ describe("an element selection that zooms in", () => {
 
 describe("a capability selection that zooms in", () => {
   it.each([
-    ["docs", 1448, 949, docsManifest], ["docs", 1856, 1080, docsManifest],
-    ["storefront", 1448, 949, storefrontManifest], ["storefront", 1856, 1080, storefrontManifest],
-  ])("keeps every far end the panned view shows inside the free map across the %s vault at %ix%i", (_, width, height, manifest) => {
+    ["docs", 1448, 949, docsVault], ["docs", 1856, 1080, docsVault],
+    ["storefront", 1448, 949, storefrontVault], ["storefront", 1856, 1080, storefrontVault],
+  ])("keeps every far end the panned view shows inside the free map across the %s vault at %ix%i", (_, width, height, vault) => {
     const viewport = { width, height };
-    const map = vaultMap(manifest, viewport);
+    const map = vaultMap(vault, viewport);
     const entry = map.rest.tscale;
     const starts = [map.rest, { ...map.rest, tscale: entry * 1.6 }, { tx: map.rest.tx + 300 / entry, ty: map.rest.ty, tscale: entry * 2.4 }];
     const lost: string[] = [];
@@ -453,11 +456,11 @@ describe("a capability selection that zooms in", () => {
 
 describe("a capability selection's names", () => {
   it.each([
-    ["docs", 1448, 949, docsManifest], ["docs", 1856, 1080, docsManifest],
-    ["storefront", 1448, 949, storefrontManifest], ["storefront", 1856, 1080, storefrontManifest],
-  ])("land inside the free map by the margin as the frame names them round the opened star across the %s vault at %ix%i", (_, width, height, manifest) => {
+    ["docs", 1448, 949, docsVault], ["docs", 1856, 1080, docsVault],
+    ["storefront", 1448, 949, storefrontVault], ["storefront", 1856, 1080, storefrontVault],
+  ])("land inside the free map by the margin as the frame names them round the opened star across the %s vault at %ix%i", (_, width, height, vault) => {
     const viewport = { width, height };
-    const map = vaultMap(manifest, viewport);
+    const map = vaultMap(vault, viewport);
     const margin = paint.frameMarginPx;
     const box = { minX: map.free.minX + margin, maxX: map.free.maxX - margin, minY: map.free.minY + margin, maxY: map.free.maxY - margin };
     const entry = map.rest.tscale;

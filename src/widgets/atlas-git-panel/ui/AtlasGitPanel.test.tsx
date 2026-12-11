@@ -1839,7 +1839,6 @@ describe("AtlasGitPanel single-document history", () => {
           .find((row) => row.getAttribute("aria-expanded") === "true");
         expect(selected).toHaveTextContent("Step 25");
       },
-      { timeout: 4000 },
     );
     expect(screen.getByTestId("atlas-git-detail-headline")).toHaveTextContent(/^Step 25$/);
   });

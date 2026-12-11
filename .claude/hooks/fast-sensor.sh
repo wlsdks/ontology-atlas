@@ -1,39 +1,13 @@
 #!/usr/bin/env bash
-# PostToolUse hook — the fast sensor lane: run the cheapest relevant check on
-# the file that was just edited and hand violations straight back to the agent.
-#
-# Why this exists (measured 2026-09-01, cutting v1.0.1). Three of the four
-# pre-push round-trips that day were violations a per-file check would have
-# caught at the keystroke: an em-dash in the changelog, a Korean sentence in the
-# ledger, an unused import. Each round-trip cost 8-12 minutes of lanes; the
-# per-file checks cost 0.1-0.6s (measured: eslint --cache 0.57s, the
-# markdown-language scan 0.11s repo-wide). The feedback-loop principle this
-# repository already applies to gates applies to timing too: the fastest layer
-# that can catch a violation should be the one that does.
-#
-# What it runs, by edited file type:
-#   - code (.ts/.tsx/.js/.jsx/.mjs/.cjs)  → `eslint --cache` on that file
-#   - markdown                            → the repo markdown-language gate
-#
-# Measured 2026-09-02 to 2026-09-26: eslint spoke 117 times, the language gate
-# twice, and the em-dash branches this hook used to carry never spoke, so they
-# were removed; their contracts still run in the lanes. This hook is an advisory
-# copy of the lint and language verdicts at edit time, never their authority.
-# PostToolUse cannot block and should not — the edit already happened —
-# so it reports through hookSpecificOutput.additionalContext and stays silent
-# when the file is clean. A hook that speaks on every edit spends context to
-# say nothing.
-#
-# Mirrored at `.codex/hooks/fast-sensor.sh` since 2026-09-01, after measuring
-# codex-cli 0.151.0 instead of assuming: PostToolUse fires there for edit tools
-# too. The mirror is adapted rather than copied because a Codex edit arrives as
-# `apply_patch` with a patch envelope in `tool_input.command` and no
-# `file_path` key.
+# PostToolUse, both hosts: runs `eslint --cache` on an edited code file and the markdown-language
+# gate after a Markdown edit, and returns findings as additionalContext; silent when clean, never
+# blocks, advisory only (the lanes stay the authority). Codex entry: `.codex/hooks/fast-sensor.sh`.
 
 set -u
 
 INPUT="$(cat)"
-REPO_ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+# ATLAS_HOOK_ROOT is a test seam; Codex has no project variable and runs from the root.
+REPO_ROOT="${ATLAS_HOOK_ROOT:-${CLAUDE_PROJECT_DIR:-$(pwd)}}"
 
 RESULT="$(
   REPO_ROOT="$REPO_ROOT" node --input-type=module -e '
@@ -52,16 +26,18 @@ const input = payload?.tool_input ?? {};
 const paths = [input.file_path, input.path, input.notebook_path]
   .concat(Array.isArray(input.edits) ? input.edits.map((e) => e?.file_path) : [])
   .filter((p) => typeof p === "string" && p.length > 0);
+// Codex apply_patch: every file the patch envelope names.
+if (typeof input.command === "string" && input.command.length > 0) {
+  for (const line of input.command.split("\n")) {
+    const named = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/.exec(line);
+    if (named) paths.push(named[1].trim());
+  }
+}
 if (paths.length === 0) process.exit(0);
 
 const root = process.env.REPO_ROOT;
-/*
- * Repository-relative, through the real path on both sides. A plain prefix
- * strip breaks wherever the root and the reported path disagree about
- * symlinks (measured 2026-09-01: macOS reports /private/tmp/x for a root the
- * shell calls /tmp/x), and the sensor then judges an absolute path against
- * repo-relative rules and silently finds nothing.
- */
+// Repository-relative through the real path on both sides: macOS reports /private/tmp/x for a
+// root the shell calls /tmp/x, and a plain prefix strip would then find nothing.
 const realOf = (p) => { try { return realpathSync(p); } catch { return p; } };
 const roots = [...new Set([root, realOf(root)])];
 const rel = (p) => {
@@ -80,16 +56,12 @@ let ranLanguageGate = false;
 
 for (const p of paths) {
   const r = rel(p);
-  // A path that stays absolute after rel() lies outside the repository (a
-  // scratch file, a file in another checkout). That edit does not belong to
-  // this repository, and judging it ran the repo-wide Markdown gate for a note
-  // written in a temp directory (observed 2026-09-02).
+  // Still absolute after rel(): outside this repository, so not ours to judge.
   if (r.startsWith("/") || r.includes("node_modules/") || r.startsWith(".tmp/")) continue;
 
   if (CODE_EXT.test(r) && CODE_ROOTS.some((c) => r.startsWith(c))) {
     try {
-      // --max-warnings 0 matches the CI lint lane: a warning-only file exits 0
-      // otherwise, and the planted-defect probe proved that silence (2026-09-01).
+      // --max-warnings 0 matches the CI lint lane; a warning-only file would exit 0.
       execFileSync("pnpm", ["exec", "eslint", "--max-warnings", "0", "--cache", "--cache-location", ".tmp/harness/eslint-cache", r], {
         cwd: root, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"],
       });

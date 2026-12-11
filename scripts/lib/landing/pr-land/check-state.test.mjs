@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { REQUIRED_CONTEXTS, RECORDED_ROLLUP, GREEN_ROLLUP, DRAFT_ROLLUP, ROLLUP_WITH_RED_UNREQUIRED } from './recorded-rollup.mjs';
+import { REQUIRED_CONTEXTS, RECORDED_ROLLUP, GREEN_ROLLUP, DRAFT_ROLLUP, ROLLUP_WITH_RED_UNREQUIRED, UNACQUIRED_CHECK, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, unacquired } from './recorded-rollup.mjs';
 import { runInFlight, requiredCheckState, otherCheckState } from './check-state.mjs';
+import { RUNNER_RERUNS, cancelledRedVerdict } from './workflow-runs.mjs';
 import { trainCiStep } from '../landing-train.mjs';
 
 /** The train's CI result for a rollup, the way the conductor reads it. */
@@ -160,5 +161,42 @@ describe('checks main does not require', () => {
     assert.deepEqual(other.running, ['Verify unsigned Windows x64 beta']);
     assert.equal(trainStep(rollup).action, 'wait');
     assert.equal(trainStep(rollup, { allowFailing: ['Verify unsigned Windows x64 beta'] }).action, 'green');
+  });
+});
+
+describe('a red of jobs no runner took', () => {
+  const step = trainStep(unacquired());
+  const recorded = (id) => (Number(id) === UNACQUIRED_RUN_ID ? UNACQUIRED_RUN_JOBS : null);
+  const withLint = (change) => () => UNACQUIRED_RUN_JOBS.map((job) => (job.name === UNACQUIRED_CHECK.name ? { ...job, ...change } : job));
+
+  it('reads run 48642893325 as red on its cancelled macOS lint alone', () => {
+    assert.equal(step.action, 'red');
+    assert.deepEqual(step.failed, [{ name: 'Lint Rust on macOS', conclusion: 'CANCELLED', url: UNACQUIRED_CHECK.detailsUrl }]);
+  });
+
+  it('reruns that run until the limit, then names runner capacity', () => {
+    for (let reruns = 0; reruns < RUNNER_RERUNS; reruns += 1) {
+      assert.deepEqual(cancelledRedVerdict({ failed: step.failed, jobsOf: recorded, reruns }), { action: 'rerun', runIds: [String(UNACQUIRED_RUN_ID)], names: ['Lint Rust on macOS'] });
+    }
+    assert.equal(cancelledRedVerdict({ failed: step.failed, jobsOf: recorded, reruns: RUNNER_RERUNS }).action, 'capacity');
+  });
+
+  it('leaves a job that a runner took, or that ran steps, to the red it was', () => {
+    assert.equal(cancelledRedVerdict({ failed: step.failed, jobsOf: withLint({ runner_name: 'GitHub Actions 1' }) }).action, 'none');
+    assert.equal(cancelledRedVerdict({ failed: step.failed, jobsOf: withLint({ steps: 3 }) }).action, 'none');
+  });
+
+  it('leaves a real failure, an unreadable run and a check with no run to the red it was', () => {
+    assert.equal(cancelledRedVerdict({ failed: [...step.failed, { name: 'MCP', conclusion: 'FAILURE', url: UNACQUIRED_CHECK.detailsUrl }], jobsOf: recorded }).action, 'none');
+    assert.equal(cancelledRedVerdict({ failed: step.failed, jobsOf: () => null }).action, 'none');
+    assert.equal(cancelledRedVerdict({ failed: [{ ...step.failed[0], url: null }], jobsOf: recorded }).action, 'none');
+    assert.equal(cancelledRedVerdict({ failed: [], jobsOf: recorded }).action, 'none');
+  });
+
+  it('waits while the job is queued again or another job of its run still goes', () => {
+    const rerun = () => UNACQUIRED_RUN_JOBS.map((job) => (job.name === UNACQUIRED_CHECK.name ? { ...job, id: 1, status: 'queued', conclusion: null } : job));
+    assert.equal(cancelledRedVerdict({ failed: step.failed, jobsOf: rerun }).action, 'wait', 'the rollup still shows attempt 1');
+    const sibling = () => UNACQUIRED_RUN_JOBS.map((job) => (job.name === 'Test Rust on macOS' ? { ...job, status: 'in_progress', conclusion: null } : job));
+    assert.equal(cancelledRedVerdict({ failed: step.failed, jobsOf: sibling }).action, 'wait');
   });
 });

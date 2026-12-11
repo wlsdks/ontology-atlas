@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import docsManifest from "@/entities/docs-vault/data/manifest.json";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { buildDialModel } from "../dial/dial-model";
 import { cachedGraphAttention, resolveGraphAttention } from "../flat-graph/attention";
 import { readConceptReach } from "./concept-reach";
@@ -64,8 +64,7 @@ function mapReach(focusId: string) {
 }
 
 /** A sample vault as the map's graph holds it: map concepts only, and the relations between them. */
-function vaultGraph(manifest: unknown) {
-  const derived = deriveOntologyFromVault(manifest as VaultManifest);
+function vaultGraph(derived: VaultOntologyDerivation) {
   const kinds = new Set(["project", "domain", "capability", "element"]);
   const graphNodes: TreeInputNode[] = (derived.nodes as { id: string; kind: string; title?: string }[])
     .filter((n) => kinds.has(n.kind))
@@ -77,7 +76,8 @@ function vaultGraph(manifest: unknown) {
   return { graphNodes, graphEdges, model: modelOf(graphNodes, graphEdges) };
 }
 
-const VAULTS = [["docs", docsManifest], ["storefront", storefrontManifest]] as const;
+/** The repository's own vault, frozen so these verdicts move with the map's code only, and the bundled storefront sample. */
+const VAULTS = [["docs", frozenVaultDerivation()], ["storefront", deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)]] as const;
 
 describe("readConceptReach", () => {
   it.each(["capability:checkout", "capability:charge", "capability:refund", "domain:orders", "domain:payments", "domain:catalog"])(
@@ -127,8 +127,8 @@ describe("readConceptReach", () => {
     expect(reach?.domainUnits).toEqual({ capabilities: label.capabilityIds.length, elements: label.elementCount });
   });
 
-  it.each(VAULTS)("counts every domain and capability of the %s vault as the map's count line does", (_name, manifest) => {
-    const { graphNodes, graphEdges, model } = vaultGraph(manifest);
+  it.each(VAULTS)("counts every domain and capability of the %s vault as the map's count line does", (_name, vault) => {
+    const { graphNodes, graphEdges, model } = vaultGraph(vault);
     const ids = graphNodes.filter((n) => n.kind === "domain" || n.kind === "capability").map((n) => n.id);
     expect(ids.length).toBeGreaterThan(10);
     for (const id of ids) {
@@ -144,8 +144,8 @@ describe("readConceptReach", () => {
 });
 
 describe("a selected element on the map and in its panel", () => {
-  it.each(VAULTS)("draws the %s vault's element lines exactly as the panel lists its rows", (_name, manifest) => {
-    const { graphNodes, graphEdges, model } = vaultGraph(manifest);
+  it.each(VAULTS)("draws the %s vault's element lines exactly as the panel lists its rows", (_name, vault) => {
+    const { graphNodes, graphEdges, model } = vaultGraph(vault);
     const elements = graphNodes.filter((n) => n.kind === "element");
     expect(elements.length).toBeGreaterThan(40);
     let elementsWithRows = 0;
@@ -160,8 +160,8 @@ describe("a selected element on the map and in its panel", () => {
     expect(differing).toEqual([]);
   });
 
-  it.each(VAULTS)("counts a selected %s element's reach as the panel's two totals", (_name, manifest) => {
-    const { graphNodes, graphEdges, model } = vaultGraph(manifest);
+  it.each(VAULTS)("counts a selected %s element's reach as the panel's two totals", (_name, vault) => {
+    const { graphNodes, graphEdges, model } = vaultGraph(vault);
     for (const { id } of graphNodes.filter((n) => n.kind === "element")) {
       const reach = readConceptReach(graphNodes, graphEdges, id)!;
       expect(resolveGraphAttention(model, id, true).reach, id).toEqual({ needs: reach.needs.length, neededBy: reach.neededBy.length });
@@ -169,7 +169,7 @@ describe("a selected element on the map and in its panel", () => {
   });
 
   it("lights an element with where it lives and its own far ends, never its capability's other lines", () => {
-    const { model } = vaultGraph(docsManifest);
+    const { model } = vaultGraph(frozenVaultDerivation());
     for (const id of model.capabilityOf.keys()) {
       const attention = resolveGraphAttention(model, id, true);
       const owner = model.capabilityOf.get(id)!;

@@ -6,6 +6,7 @@ import {
   componentCommit,
   describeFastPath,
   landingRoute,
+  needsSharedTests,
   nextTrain,
   parseCoAuthors,
   trainBranchName,
@@ -41,16 +42,21 @@ export function planLanding({ args, deps }) {
       continue;
     }
     if (args.fast) {
-      const verdict = evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing });
+      // A plan runs no tests: a head behind main names the run it would make instead.
+      const verdict = evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing, runTests: false });
       deps.log(`PR #${number}: fast path ${verdict.eligible ? 'eligible' : 'not eligible'}`);
       for (const line of describeFastPath(verdict)) deps.log(`  ${line}`);
       if (verdict.eligible) {
         deps.log(`PR #${number}: would merge now at ${pr.headRefOid.slice(0, 9)}, without the train lock`);
         continue;
       }
+      if (needsSharedTests(verdict)) {
+        deps.log(`PR #${number}: would run the tests it shares with main on the trial merge, then merge directly if they pass`);
+        continue;
+      }
       const route = landingRoute({ verdict, checks: verdict.checks, other: verdict.other, tolerated: [...args.flaky, ...args.allowFailing] });
       if (route.route === 'own-ci') {
-        deps.log(`PR #${number}: would ${pr.isDraft ? 'mark it ready and ' : ''}wait for its own CI, then merge directly if main has not moved`);
+        deps.log(`PR #${number}: would ${pr.isDraft ? 'mark it ready and ' : ''}wait for its own CI, then merge directly if it still qualifies`);
         continue;
       }
       if (route.route === 'red') {

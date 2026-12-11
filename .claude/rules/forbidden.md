@@ -11,11 +11,6 @@
 - **Node click → full-screen or full-bleed detail modal.** The default is ego
   focus plus a compact panel at the map's right inset; full detail is an
   explicit action inside it. <!--dont:node-click-fullscreen-modal-->
-- Gradients, glass, glow, neon, scale hover, overshoot or bounce motion, and
-  hues beside indigo are allowed (`docs/DECISIONS.md`, "The expression bans are
-  lifted"). Every value still goes through a token and its ramp, contrast floors
-  and the reduced-motion equivalent hold, and a new hue names the decision it
-  carries. The mascot's raster palette is not a CSS token (`docs/design/brand.md`).
 - Decorative trailing arrows such as `Open →` or a trailing
   `ArrowRight`/`ArrowUpRight`. Arrows conveying path, order, causality, or an
   external-link prefix (`↗`) remain meaningful.
@@ -81,17 +76,10 @@
 - Explain every new dependency in the pull request.
 - Never patch `node_modules` directly; use `pnpm patch`.
 
-## npm publishing requires explicit user approval
+## npm publishing
 
-Never run `npm publish`, `pnpm publish`, `yarn publish`, or another external
-registry publication command until the user explicitly asks to publish.
-
-- "Clean this up," "what next?", and "finish it" are not approval.
-- You may propose publishing, then wait for the user's answer.
-- Read-only audits such as `npm pack --dry-run` are allowed. Actual publication,
-  tarball upload, or an `npm version` chain that publishes is not.
-- The PreToolUse hook blocks the first attempt; the rule still applies when
-  hooks are inactive.
+Run `npm publish` or any registry publication only when the user explicitly
+asks; `npm pack --dry-run` is a read-only audit (`block-npm-publish.sh`).
 
 ## Ask why
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
 import {
   readContainmentTree,
@@ -36,8 +36,7 @@ function modelOf(nodes: readonly { id: string; kind: string; title?: string }[],
   return buildDialModel({ tree, dependencies, flows, elementIds });
 }
 
-function vaultModel(manifest: unknown) {
-  const derivation = deriveOntologyFromVault(manifest as VaultManifest);
+function vaultModel(derivation: VaultOntologyDerivation) {
   return modelOf(derivation.nodes, derivation.edges);
 }
 
@@ -84,7 +83,7 @@ describe("dependents and rings", () => {
   });
 
   it("storefront: three rings by dependents", () => {
-    expect(stepsByName(vaultModel(storefrontManifest))).toEqual({
+    expect(stepsByName(vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)))).toEqual({
       inventory: 2,
       order: 2,
       catalog: 1,
@@ -98,7 +97,7 @@ describe("dependents and rings", () => {
   });
 
   it("dogfood: two rings by dependents", () => {
-    expect(stepsByName(vaultModel(dogfoodManifest))).toEqual({
+    expect(stepsByName(vaultModel(frozenVaultDerivation()))).toEqual({
       "meaning-layer": 1,
       "code-evidence": 1,
       "agent-access": 0,

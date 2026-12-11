@@ -48,11 +48,14 @@ by itself. Claude discovers skills in `.claude/skills/`, Codex in
 Codex hooks; Codex skips a new or changed entry until a person trusts it in
 `/hooks`. Hooks block irreversible commands, report lint and language findings
 at edit time, and inject the vault census and main's health (`pnpm main:health`)
-at session start; each header says why. Each has a `.codex/hooks/` adaptation (a Codex edit is an `apply_patch`
-envelope), not a copy, except Codex-only
-`block-secret-read.sh` (Claude uses `permissions.deny`) and Claude-only
-`session-length.sh` (it reads Claude's transcript). `pnpm test:claude:hooks`
-guards the wiring.
+at session start; each header says what it enforces. Each hook has one
+implementation in `.claude/hooks/` that reads both hosts' payloads (Claude's
+`file_path` and `command`, Codex's `cmd` and `apply_patch` envelope); its
+`.codex/hooks/` file of the same name is a thin entry that unsets
+`CLAUDE_PROJECT_DIR` and runs it, so `.codex/hooks.json` and its trust stay
+unchanged. Exceptions: Codex-only `block-secret-read.sh` (Claude uses
+`permissions.deny`) and Claude-only `session-length.sh` (it reads Claude's
+transcript). `pnpm test:claude:hooks` runs every case through both entries.
 
 ## Skills and host adapters
 
