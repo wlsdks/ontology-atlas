@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,6 +9,7 @@ import { FAST_LOCK_REF, LEASE_MINUTES, LOCK_REF, lockTrains } from '../lib/landi
 import { REQUIRED_CONTEXTS, UNACQUIRED_RUN_ID, UNACQUIRED_RUN_JOBS, green, red, unacquired } from '../lib/landing/pr-land/recorded-rollup.mjs';
 import { component, fakeWorld, runConductor, called } from '../lib/landing/pr-land/fake-github.mjs';
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
+import { runSharedTests, sharedTestCommands, sharedTestPlan } from '../lib/landing/pr-land/shared-tests.mjs';
 import { runPrLand } from './pr-land.mjs';
 import { EJECTED_MARKER, LANDED_MARKER, RED_CLOSE_PREFIX } from '../lib/landing/landing-train.mjs';
 
@@ -435,7 +436,7 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     const world = fakeWorld({ prs: [component(21)], mainMoves: () => ['src/change-21.ts'] });
     assert.equal(land(world, ['21']), 0);
     assert.ok(world.out.some((line) => /FAIL ready-green/.test(line)), 'the fast-path verdict is printed rule by rule');
-    assert.ok(world.out.some((line) => /taking the train: contains-main, disjoint-from-main/.test(line)));
+    assert.ok(world.out.some((line) => /taking the train: disjoint-from-main$/.test(line)));
     assert.equal(called(world, 'markReady').length, 0, 'a change the fast path cannot take spends no run of its own');
     assert.ok(world.out.some((line) => /PR #21 landed through a train/.test(line)));
     assert.equal(called(world, 'addLabel').length, 1);
@@ -505,28 +506,96 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.notEqual(called(world, 'mergePr')[0][1], 36, 'the train merged, not the pull request directly');
   });
 
-  it('never merges directly a head behind main, even green and disjoint, and spends no run of its own', () => {
-    const behind = (sha) => sha === component(37).headRefOid || sha === component(39).headRefOid;
-    const world = fakeWorld({ prs: [component(37, { isDraft: false, statusCheckRollup: green() }), component(39)], behindMain: behind });
+  it('merges a green head behind main directly when the tests reaching both sides pass on the trial merge', () => {
+    const world = fakeWorld({
+      prs: [component(37, { isDraft: false, statusCheckRollup: green() })],
+      mainMoves: () => ['src/elsewhere.ts'],
+      sharedTests: () => ({ state: 'passed', count: 1, command: 'pnpm exec vitest run src/both.test.ts', detail: 'every command exited 0' }),
+    });
     assert.equal(land(world, ['37']), 0);
-    assert.ok(world.out.some((line) => /FAIL contains-main: its head is behind origin\/main/.test(line)));
-    assert.ok(called(world, 'mergePr').every(([, number]) => number !== 37), 'the train merged it, on the tree that lands');
-    assert.ok(world.out.some((line) => /PR #37 landed through a train/.test(line)));
-    assert.equal(land(world, ['39']), 0);
-    assert.equal(called(world, 'markReady').length, 0, 'a draft behind main goes to the train without its own run');
+    const [run] = called(world, 'sharedTests');
+    assert.deepEqual([run[1].head, run[1].prFiles, run[1].mainFiles], [component(37).headRefOid, ['src/change-37.ts'], ['src/elsewhere.ts']]);
+    assert.equal(called(world, 'sharedTests').length, 1, 'the check under the fast lock reuses the proof for the same main');
+    assert.ok(world.out.some((line) => /pass shared-tests-pass: 1 test file\(s\) reaching both sides pass on the trial merge: pnpm exec vitest run src\/both\.test\.ts/.test(line)));
+    assert.equal(called(world, 'mergePr')[0][1], 37);
+    assert.equal(called(world, 'mergePr')[0][2].sha, component(37).headRefOid);
+    assert.equal(called(world, 'openPr').length, 0, 'no train ran');
   });
 
-  it('takes the train when main moves on while its own CI runs, even into no file of its own', () => {
-    let ready = false;
-    const world = fakeWorld({ prs: [component(40)], behindMain: () => ready });
-    const markReady = world.deps.gh.markReady;
-    world.deps.gh.markReady = (number) => {
-      ready = true;
-      return markReady(number);
+  it('merges a head behind main directly when no test reaches both sides, and says so', () => {
+    const world = fakeWorld({ prs: [component(38, { isDraft: false, statusCheckRollup: green() })], mainMoves: () => ['docs/other.md'] });
+    assert.equal(land(world, ['38']), 0);
+    assert.ok(world.out.some((line) => /pass shared-tests-pass: its head is behind main and no test reaches both its files and main's: nothing to run/.test(line)));
+    assert.equal(called(world, 'mergePr')[0][1], 38);
+  });
+
+  it('takes the train when a test reaching both sides fails on the trial merge', () => {
+    const world = fakeWorld({
+      prs: [component(39, { isDraft: false, statusCheckRollup: green() })],
+      mainMoves: () => ['src/elsewhere.ts'],
+      sharedTests: () => ({ state: 'failed', count: 1, command: 'node --test scripts/both.test.mjs', detail: 'node --test scripts/both.test.mjs: exit 1' }),
+    });
+    assert.equal(land(world, ['39']), 0);
+    assert.ok(world.out.some((line) => /FAIL shared-tests-pass: 1 test file\(s\) reaching both sides fail on the trial merge/.test(line)));
+    assert.ok(world.out.some((line) => /taking the train: shared-tests-pass/.test(line)));
+    assert.ok(called(world, 'mergePr').every(([, number]) => number !== 39), 'the train merged it, on the tree that lands');
+    assert.ok(world.out.some((line) => /PR #39 landed through a train/.test(line)));
+  });
+
+  it('takes the train without running tests when main changed one of its files', () => {
+    const world = fakeWorld({ prs: [component(41, { isDraft: false, statusCheckRollup: green() })], mainMoves: () => ['src/change-41.ts'] });
+    assert.equal(land(world, ['41']), 0);
+    assert.equal(called(world, 'sharedTests').length, 0);
+    assert.ok(world.out.some((line) => /taking the train: disjoint-from-main$/.test(line)));
+    assert.ok(called(world, 'mergePr').every(([, number]) => number !== 41));
+  });
+
+  it('runs no shared tests while its own CI is unfinished, then runs them once it is green', () => {
+    const world = fakeWorld({ prs: [component(42)], mainMoves: () => ['src/elsewhere.ts'] });
+    assert.equal(land(world, ['42']), 0);
+    assert.equal(called(world, 'markReady').length, 1, 'a draft behind main still runs its own CI first');
+    assert.equal(called(world, 'sharedTests').length, 1);
+    assert.equal(called(world, 'mergePr')[0][1], 42);
+  });
+
+  it('checks again when main moves between the check and the merge, then merges on the new main', () => {
+    let head = 'main'.padEnd(40, '1');
+    let fastLocks = 0;
+    const world = fakeWorld({
+      prs: [component(44, { isDraft: false, statusCheckRollup: green() })],
+      mainHead: () => head,
+      mainMoves: () => ['src/elsewhere.ts'],
+      sharedTests: ({ main }) => ({ state: 'passed', count: 1, command: `vitest on ${main.slice(0, 5)}`, detail: 'ok' }),
+    });
+    const takeLock = world.deps.gh.takeLock;
+    world.deps.gh.takeLock = (ref, ...rest) => {
+      if (ref === FAST_LOCK_REF && (fastLocks += 1) === 1) head = 'main'.padEnd(40, '2');
+      return takeLock(ref, ...rest);
     };
-    assert.equal(land(world, ['40']), 0);
-    assert.ok(world.out.some((line) => /own CI is green, but it cannot merge directly/.test(line)));
-    assert.ok(called(world, 'mergePr').every(([, number]) => number !== 40));
+    assert.equal(land(world, ['44']), 0);
+    assert.ok(world.out.some((line) => /main moved to main22222 before the merge; checking again on it \(recheck 1 of 3\)/.test(line)));
+    const runs = called(world, 'sharedTests').map(([, input]) => input.main.slice(0, 5));
+    assert.deepEqual(runs, ['main1', 'main2'], 'one run per main, the second outside the lock');
+    assert.equal(fastLocks, 2);
+    assert.equal(called(world, 'mergePr')[0][1], 44);
+    assert.equal(called(world, 'openPr').length, 0, 'it did not fall back to a train');
+  });
+
+  it('takes the train when main keeps moving through every recheck', () => {
+    let moves = 0;
+    const world = fakeWorld({
+      prs: [component(45, { isDraft: false, statusCheckRollup: green() })],
+      mainHead: () => `main${moves}`.padEnd(40, '0'),
+      mainMoves: () => ['src/elsewhere.ts'],
+    });
+    const takeLock = world.deps.gh.takeLock;
+    world.deps.gh.takeLock = (ref, ...rest) => {
+      if (ref === FAST_LOCK_REF) moves += 1;
+      return takeLock(ref, ...rest);
+    };
+    assert.equal(land(world, ['45']), 0);
+    assert.ok(world.out.some((line) => /main moved again after 3 rechecks; taking the train/.test(line)));
+    assert.ok(called(world, 'mergePr').every(([, number]) => number !== 45));
   });
 
   it('leaves a pull request already queued to the train instead of running its own CI', () => {
@@ -785,13 +854,14 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
       prs: [component(31), component(32, { isDraft: false, statusCheckRollup: green() }), component(33), component(35, { files: ['src/moved.ts'] })],
       queued: [33],
       conflicts: new Set([35]),
+      mainConflicts: new Set([35]),
       behindMain: (sha) => sha === component(35).headRefOid,
       readOnly: true,
     });
     assert.equal(land(world, ['--plan', '31', '32', '35']), 0);
     const text = world.out.join('\n');
     assert.match(text, /PR #31: fast path not eligible/);
-    assert.match(text, /PR #31: would mark it ready and wait for its own CI, then merge directly if main has not moved/);
+    assert.match(text, /PR #31: would mark it ready and wait for its own CI, then merge directly if it still qualifies/);
     assert.match(text, /PR #32: would merge now/);
     assert.match(text, /PR #35: would be queued/);
     assert.match(text, /next train \(2 of 2 queued\): chore\(merge\): #33 #35/);
@@ -799,6 +869,13 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.match(text, /\| feat: change 33 \(#33\)  \(Author 33\)/, 'the plan shows the commit main would get for each pull request');
     assert.match(text, /dry run: nothing was written to GitHub/);
     assert.deepEqual(world.calls.filter(([name]) => !['readPr'].includes(name)), [], 'plan made a write call');
+  });
+
+  it('plans the shared-tests run for a green head behind main without running it', () => {
+    const world = fakeWorld({ prs: [component(34, { isDraft: false, statusCheckRollup: green() })], mainMoves: () => ['src/elsewhere.ts'], readOnly: true });
+    assert.equal(land(world, ['--plan', '34']), 0);
+    assert.match(world.out.join('\n'), /PR #34: would run the tests it shares with main on the trial merge, then merge directly if they pass/);
+    assert.equal(called(world, 'sharedTests').length, 0);
   });
 
   it('plans the speculative train that would ride on the next one', () => {
@@ -954,5 +1031,70 @@ describe('a job no runner ever took is runner capacity, not a verdict on the cod
     assert.equal(land(world, ['4328']), 1);
     assert.equal(called(world, 'rerunFailed').length, 2);
     assert.ok(world.out.some((line) => /stopped waiting for its own CI: no runner took Lint Rust on macOS after 2 reruns of run 48642893325; that is runner capacity, not the code/.test(line)));
+  });
+});
+
+describe('the tests a head behind main shares with main', () => {
+  const setup = () => {
+    const root = mkdtempSync(join(tmpdir(), 'atlas-shared-'));
+    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'Lander');
+    git('config', 'user.email', 'lander@example.com');
+    mkdirSync(join(root, 'scripts'));
+    writeFileSync(join(root, 'scripts/a.mjs'), 'export const a = 1;\n');
+    writeFileSync(join(root, 'scripts/b.mjs'), 'export const b = 2;\n');
+    writeFileSync(join(root, 'scripts/c.mjs'), 'export const c = 3;\n');
+    writeFileSync(join(root, 'scripts/both.test.mjs'), [
+      "import assert from 'node:assert/strict';",
+      "import { test } from 'node:test';",
+      "import { a } from './a.mjs';",
+      "import { b } from './b.mjs';",
+      "test('a and b agree', () => assert.equal(a + 1, b));",
+      '',
+    ].join('\n'));
+    writeFileSync(join(root, 'scripts/c.test.mjs'), "import { test } from 'node:test';\nimport { c } from './c.mjs';\ntest('c', () => { if (c !== 3) throw new Error('c'); });\n");
+    git('add', '.');
+    git('commit', '-qm', 'chore: base');
+    const commit = (branch, from, file, text) => {
+      git('switch', '-q', '-c', branch, from);
+      writeFileSync(join(root, file), text);
+      git('commit', '-qam', `feat: ${branch}`);
+      return git('rev-parse', 'HEAD');
+    };
+    return { root, git, commit };
+  };
+
+  it('runs on the trial merge only the test reaching both sides, and fails when they disagree', () => {
+    const { root, commit } = setup();
+    try {
+      const main = commit('next', 'main', 'scripts/b.mjs', 'export const b = 3;\n');
+      const head = commit('feature', 'main', 'scripts/a.mjs', 'export const a = 2;\n');
+      const lines = [];
+      const passed = runSharedTests({ repo: root, main, head, prFiles: ['scripts/a.mjs'], mainFiles: ['scripts/b.mjs'], log: (l) => lines.push(l) });
+      assert.equal(passed.state, 'passed', JSON.stringify(passed));
+      assert.equal(passed.count, 1);
+      assert.match(passed.command, /node --test scripts\/both\.test\.mjs$/);
+      const broken = commit('broken', 'main', 'scripts/a.mjs', 'export const a = 5;\n');
+      const failed = runSharedTests({ repo: root, main, head: broken, prFiles: ['scripts/a.mjs'], mainFiles: ['scripts/b.mjs'], log: (l) => lines.push(l) });
+      assert.equal(failed.state, 'failed');
+      assert.match(failed.detail, /exit 1/);
+      const empty = runSharedTests({ repo: root, main, head, prFiles: ['scripts/c.mjs'], mainFiles: ['scripts/b.mjs'] });
+      assert.equal(empty.state, 'empty');
+      assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' }).trim().split('\n').length, 1, 'every trial worktree is removed');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('plans unit, contract and node tests that reach both sides', () => {
+    const reach = { testsReaching: (paths) => (paths.includes('src/a.ts')
+      ? { unit: ['src/a.test.ts', 'src/ab.test.ts'], contract: ['tests/contract/x.contract.test.ts'], perf: [] }
+      : { unit: ['src/ab.test.ts'], contract: ['tests/contract/x.contract.test.ts'], perf: ['src/p.perf.test.ts'] }) };
+    const nodeTests = [['scripts/n.test.mjs', new Set(['scripts/n.test.mjs', 'src/a.ts', 'scripts/m.mjs'])], ['scripts/o.test.mjs', new Set(['src/a.ts'])]];
+    const plan = sharedTestPlan({ reach, nodeTests, prFiles: ['src/a.ts'], mainFiles: ['scripts/m.mjs'] });
+    assert.deepEqual(plan, { vitest: ['src/ab.test.ts', 'tests/contract/x.contract.test.ts'], node: ['scripts/n.test.mjs'] });
+    assert.deepEqual(sharedTestCommands(plan).map(([program, args]) => [program, args[0]]), [['node', 'scripts/docs-vault/build-docs-vault.mjs'], ['pnpm', 'exec'], ['node', '--test']]);
+    assert.deepEqual(sharedTestCommands({ vitest: [], node: [] }), []);
   });
 });

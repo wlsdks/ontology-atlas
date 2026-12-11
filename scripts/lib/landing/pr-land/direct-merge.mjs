@@ -1,10 +1,12 @@
 /** Merging a pull request directly: the fast-path check, its short lock, and waiting on its own CI. */
 
-import { buildImpactPlan } from '../../../ci/classify-change.mjs';
+import { buildImpactPlan, packageScriptChange } from '../../../ci/classify-change.mjs';
 import {
   EMPTY_BEFORE_REFIRE,
   describeFastPath,
   fastPathEligibility,
+  needsSharedTests,
+  rootInputs,
   runIdsFromChecks,
   trainCiStep,
 } from '../landing-train.mjs';
@@ -19,7 +21,52 @@ import { RUNNER_RERUNS, cancelledRedVerdict } from './workflow-runs.mjs';
  */
 const OWN_CI_POLL_SECONDS = 20;
 
-export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = [] }) {
+/** Rechecks after `main` moves under a decided fast path, before it takes the train instead. */
+export const MAIN_RECHECKS = 3;
+
+/** The root inputs `main` changed since `base`; a `package.json` whose `scripts` alone changed is not one. */
+function mainRootInputs(deps, base, mainFiles) {
+  const roots = rootInputs(mainFiles);
+  if (!roots.includes('package.json')) return roots;
+  const read = (ref) => {
+    try {
+      return JSON.parse(deps.git.showFile?.(ref, 'package.json') ?? 'null');
+    } catch {
+      return null;
+    }
+  };
+  return packageScriptChange(read(base), read('origin/main')) ? roots.filter((path) => path !== 'package.json') : roots;
+}
+
+/**
+ * Run the tests the head shares with `main`, or reuse a proof. `proofs` maps `<main>:<head>` to a
+ * result; after a pass on an older `main`, only what `main` changed since then can break it.
+ */
+function proveSharedTests({ deps, head, main, prFiles, mainFiles, proofs }) {
+  const key = `${main}:${head}`;
+  if (proofs?.has(key)) return proofs.get(key);
+  let files = mainFiles;
+  let since = null;
+  for (const [earlier, result] of proofs ?? []) {
+    const [oldMain, oldHead] = earlier.split(':');
+    if (oldHead !== head || !['passed', 'empty'].includes(result.state) || !deps.git.isAncestor(oldMain, main)) continue;
+    const delta = deps.git.diffNames(oldMain, main);
+    if (Array.isArray(delta)) {
+      files = delta;
+      since = oldMain;
+    }
+  }
+  const result = deps.sharedTests({ main, head, prFiles, mainFiles: files }) ?? null;
+  const proof = result && since ? { ...result, since } : result;
+  if (proof) proofs?.set(key, proof);
+  return proof;
+}
+
+/**
+ * The fast-path verdict for `pr` against today's `main`. `runTests: false` reads only the cheap
+ * rules and reuses a shared-tests proof for this `main`; without one that rule stays deferred.
+ */
+export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = [], proofs = null, runTests = true }) {
   const rollup = pr.statusCheckRollup ?? [];
   const checks = requiredCheckState({ rollup, requiredContexts });
   const other = otherCheckState({ rollup, requiredContexts, allowFailing });
@@ -29,16 +76,19 @@ export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = []
   let prFiles = null;
   let mainFiles = null;
   let fullPlan = null;
+  let mainSha = null;
+  let mainRoots = null;
   const fetched = deps.git.fetch(['main', pr.headRefName]);
   const have = fetched && (deps.git.hasCommit(sha) || (deps.git.fetch([sha]) && deps.git.hasCommit(sha)));
   if (have) {
     mergeClean = deps.git.mergeTreeClean('origin/main', sha);
-    const mainSha = deps.git.revParse('origin/main');
+    mainSha = deps.git.revParse('origin/main');
     containsMain = mainSha ? deps.git.isAncestor(mainSha, sha) : null;
     const base = deps.git.mergeBase('origin/main', sha);
     if (base) {
       const changes = deps.git.diffNameStatus(base, sha);
       mainFiles = deps.git.diffNames(base, 'origin/main');
+      if (mainFiles) mainRoots = mainRootInputs(deps, base, mainFiles);
       if (changes) {
         prFiles = changes.map((change) => change.path);
         fullPlan = buildImpactPlan({
@@ -49,7 +99,17 @@ export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = []
     }
   }
   const lock = readLockState(deps);
-  return { ...fastPathEligibility({ checks, other, mergeClean, containsMain, prFiles, mainFiles, lock, fullPlan }), checks, other };
+  const inputs = { checks, other, mergeClean, containsMain, prFiles, mainFiles, lock, fullPlan, mainRootInputs: mainRoots };
+  let verdict = fastPathEligibility(inputs);
+  if (needsSharedTests(verdict) && mainSha) {
+    const key = `${mainSha}:${sha}`;
+    const sharedTests = runTests || proofs?.has(key)
+      ? proveSharedTests({ deps, head: sha, main: mainSha, prFiles, mainFiles, proofs })
+      : null;
+    if (sharedTests) verdict = fastPathEligibility({ ...inputs, sharedTests });
+    else if (runTests) verdict = fastPathEligibility({ ...inputs, sharedTests: { state: 'error', detail: 'no result' } });
+  }
+  return { ...verdict, checks, other, mainSha };
 }
 
 export function takeFastLock(deps, token, number) {
@@ -71,38 +131,71 @@ export function takeFastLock(deps, token, number) {
   return false;
 }
 
-/** `{ merged, verdict }`: `verdict` is the first reading, which `landingRoute` routes when it did not merge. */
+/**
+ * `{ merged, verdict }`: `verdict` is the first reading, which `landingRoute` routes when it did not merge.
+ *
+ * The last check and the merge run under the fast-path lock, which a train's merge also takes,
+ * so no other lander's merge lands between them. `main` moving before that lock is rechecked,
+ * its shared tests run outside the lock, up to `MAIN_RECHECKS` times before the train.
+ */
 export function tryFastPath({ pr, deps, requiredContexts, args, token }) {
-  const verdict = evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing });
+  const proofs = new Map();
+  const evaluate = (runTests) => evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing, proofs, runTests });
+  const verdict = evaluate(true);
   deps.log(`fast path for PR #${pr.number}:`);
   for (const line of describeFastPath(verdict)) deps.log(`  ${line}`);
   if (!verdict.eligible) return { merged: false, verdict };
-  if (!takeFastLock(deps, token, pr.number)) {
-    deps.log(`another fast-path merge kept ${FAST_LOCK_REF} for 30 s; taking the train`);
-    return { merged: false, verdict: null };
-  }
-  const releaseFast = deps.onExit(() => deps.gh.releaseLock(FAST_LOCK_REF));
-  try {
-    // Checked again under the fast lock: `main` or the train may have moved since the first read.
-    const again = evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing });
-    if (!again.eligible) {
-      for (const line of describeFastPath(again).filter((l) => l.startsWith('FAIL'))) deps.log(`  now ${line}`);
+  for (let recheck = 0; ; recheck += 1) {
+    if (!takeFastLock(deps, token, pr.number)) {
+      deps.log(`another fast-path merge kept ${FAST_LOCK_REF} for 30 s; taking the train`);
+      return { merged: false, verdict: null };
+    }
+    const releaseFast = deps.onExit(() => deps.gh.releaseLock(FAST_LOCK_REF));
+    let again;
+    try {
+      // `main` is read again here, right before the merge; the shared tests ran outside the lock.
+      again = evaluate(false);
+      if (again.eligible) return mergeDirectly({ pr, deps, verdict: again });
+      if (!needsSharedTests(again)) {
+        for (const line of describeFastPath(again).filter((l) => l.startsWith('FAIL'))) deps.log(`  now ${line}`);
+        deps.log('no longer eligible; taking the train');
+        return { merged: false, verdict: null };
+      }
+    } finally {
+      releaseFast();
+      deps.gh.releaseLock(FAST_LOCK_REF);
+    }
+    if (recheck >= MAIN_RECHECKS) {
+      deps.log(`main moved again after ${MAIN_RECHECKS} rechecks; taking the train`);
+      return { merged: false, verdict: null };
+    }
+    deps.log(`main moved to ${String(again.mainSha).slice(0, 9)} before the merge; checking again on it (recheck ${recheck + 1} of ${MAIN_RECHECKS})`);
+    const proof = evaluate(true);
+    for (const line of describeFastPath(proof).filter((l) => l.startsWith('FAIL') || l.includes('shared-tests-pass'))) deps.log(`  now ${line}`);
+    if (!proof.eligible) {
       deps.log('no longer eligible; taking the train');
       return { merged: false, verdict: null };
     }
-    const merged = deps.gh.mergePr(pr.number, { sha: pr.headRefOid, method: 'merge', title: `${pr.title} (#${pr.number})` });
-    if (!merged.ok) {
-      deps.log(`GitHub refused the fast-path merge (${merged.detail || 'no detail'}); taking the train`);
-      return { merged: false, verdict: null };
-    }
-    deps.log(`PR #${pr.number} merged on the fast path at ${pr.headRefOid.slice(0, 9)}; post-merge CI on main still runs`);
-    deps.gh.deleteBranch(pr.headRefName);
-    if (hasQueueLabel(pr)) deps.gh.removeLabel(pr.number);
-    return { merged: true, verdict: again };
-  } finally {
-    releaseFast();
-    deps.gh.releaseLock(FAST_LOCK_REF);
   }
+}
+
+function mergeDirectly({ pr, deps, verdict }) {
+  // GitHub pins only the head (`sha`); the base is the `main` this lock-held check just read.
+  const merged = deps.gh.mergePr(pr.number, { sha: pr.headRefOid, method: 'merge', title: `${pr.title} (#${pr.number})` });
+  if (!merged.ok) {
+    deps.log(`GitHub refused the fast-path merge (${merged.detail || 'no detail'}); taking the train`);
+    return { merged: false, verdict: null };
+  }
+  deps.log(`PR #${pr.number} merged on the fast path at ${pr.headRefOid.slice(0, 9)}; post-merge CI on main still runs`);
+  if (merged.sha && verdict.mainSha && deps.git.fetch(['main'])) {
+    const parent = deps.git.revParse(`${merged.sha}^1`);
+    if (parent && parent !== verdict.mainSha) {
+      deps.error(`warning: the merge landed on ${parent.slice(0, 9)}, not the checked ${verdict.mainSha.slice(0, 9)}; the post-merge run on main is the check`);
+    }
+  }
+  deps.gh.deleteBranch(pr.headRefName);
+  if (hasQueueLabel(pr)) deps.gh.removeLabel(pr.number);
+  return { merged: true, verdict };
 }
 
 /**
