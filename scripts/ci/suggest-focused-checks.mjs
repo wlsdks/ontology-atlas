@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isCommentOnlyChange, supportsCommentOnlyCheck } from '../lib/ci/comment-only-change.mjs';
+import { createPassStore, passStoreDirectory, stepInputs, stepKey } from '../lib/ci/check-passes.mjs';
+import { batchSteps, orderSteps } from '../lib/ci/check-steps.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 
 import {
@@ -133,10 +136,6 @@ export function untrackedPathsForAdvisor(output) {
   );
 }
 
-/**
- * Runs the recommendations as given and stops at the first failure: later checks usually collapse
- * from the same cause, so this leaves one thing to fix.
- */
 const PLAYWRIGHT_PREFIX = 'pnpm exec playwright test ';
 
 /**
@@ -255,6 +254,108 @@ function packageScripts(cwd) {
   catch { return {}; } // Unknown definitions retain every check.
 }
 
+function defaultStore({ cwd, spawn }) {
+  try {
+    return createPassStore(passStoreDirectory({ cwd, spawn }));
+  } catch {
+    return null;
+  }
+}
+
+function recordPass(store, member) {
+  try { store.record(member.key, member.command); } catch { /* an unwritable store only costs a rerun */ }
+}
+
+const BATCH_WORKERS = Math.max(1, Math.min(6, availableParallelism() - 1));
+
+function relativePosix(cwd, path) {
+  return relative(cwd, path).split(sep).join('/');
+}
+
+function decodeXml(text) {
+  return text.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+/** Per-file outcomes from Vitest's JSON report: `Map<file, passed>`, or null when unreadable. */
+export function vitestFileOutcomes(text, cwd) {
+  let report;
+  try { report = JSON.parse(text); } catch { return null; }
+  if (!Array.isArray(report?.testResults)) return null;
+  const outcomes = new Map();
+  for (const result of report.testResults) {
+    const file = relativePosix(cwd, String(result.name ?? ''));
+    outcomes.set(file, (outcomes.get(file) ?? true) && result.status === 'passed');
+  }
+  return { outcomes, unattributed: false };
+}
+
+/** Per-file outcomes from Node's JUnit report; a failure without a file leaves the batch unattributed. */
+export function nodeTestFileOutcomes(text, cwd) {
+  if (typeof text !== 'string' || !text.includes('<testsuites')) return null;
+  const outcomes = new Map();
+  let unattributed = false;
+  for (const match of text.matchAll(/<testcase\b([^>]*)>/g)) {
+    const attributes = Object.fromEntries([...match[1].matchAll(/([\w:-]+)="([^"]*)"/g)].map(([, name, value]) => [name, decodeXml(value)]));
+    const failed = 'failure' in attributes;
+    if (!attributes.file) {
+      if (failed) unattributed = true;
+      continue;
+    }
+    const file = relativePosix(cwd, attributes.file.replace(/^file:\/\//, ''));
+    outcomes.set(file, (outcomes.get(file) ?? true) && !failed);
+  }
+  return { outcomes, unattributed };
+}
+
+/** Which members of an entry passed. A batch member passes only when its own files did. */
+function memberResults(entry, code, report) {
+  // Alone, a Vitest file no project includes fails with "No test files found"; in a batch it must too.
+  if (code === 0 && entry.kind === 'vitest-run' && report) {
+    return entry.members.map((member) => member.parsed.files.every((file) => report.outcomes.has(file)));
+  }
+  if (code === 0) return entry.members.map(() => true);
+  if (entry.kind === 'single' || !report || report.unattributed) return entry.members.map(() => false);
+  const results = entry.members.map((member) => member.parsed.files.every((file) => report.outcomes.get(file) === true));
+  // Every file passed yet the process failed: the cause sits outside any one file.
+  return results.every(Boolean) ? results.map(() => false) : results;
+}
+
+function runEntry(entry, { cwd, spawn }) {
+  if (entry.kind === 'single') {
+    return { code: spawn(entry.command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1, report: null };
+  }
+  const directory = mkdtempSync(join(tmpdir(), 'atlas-focused-'));
+  try {
+    const out = join(directory, entry.kind === 'vitest-run' ? 'report.json' : 'report.xml');
+    const extra = entry.kind === 'vitest-run'
+      ? [`--maxWorkers=${BATCH_WORKERS}`, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`]
+      : [`--test-concurrency=${BATCH_WORKERS}`, '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${out}`];
+    const command = [entry.prefix, ...entry.flags, ...extra, ...entry.files].join(' ');
+    const code = spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+    let text = null;
+    try { text = readFileSync(out, 'utf8'); } catch { text = null; }
+    const report = text === null ? null
+      : entry.kind === 'vitest-run' ? vitestFileOutcomes(text, cwd) : nodeTestFileOutcomes(text, cwd);
+    return { code, report };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function describeAge(at, now) {
+  const minutes = Math.max(0, Math.round((now().getTime() - Date.parse(at)) / 60000));
+  if (!Number.isFinite(minutes)) return at;
+  if (minutes < 1) return 'just now';
+  if (minutes < 120) return `${minutes} min ago`;
+  return `${Math.round(minutes / 60)} h ago`;
+}
+
+/**
+ * Runs the recommendations: recently failed first, then fast static checks, tests, and slow builds.
+ * A step that passed on the same inputs is skipped (`--fresh` ignores the records), steps of one
+ * runner share a process, and the run stops at the first failure unless `keepGoing` asks for every
+ * failure in one pass.
+ */
 export function runFocusedChecks({
   commands = [],
   cwd = process.cwd(),
@@ -262,6 +363,10 @@ export function runFocusedChecks({
   spawn = spawnSync,
   scripts = packageScripts(cwd),
   slice = false,
+  fresh = false,
+  keepGoing = false,
+  store = undefined,
+  now = () => new Date(),
 } = {}) {
   if (slice) {
     const builtSite = withoutBuiltSiteSpecs(commands);
@@ -287,18 +392,73 @@ export function runFocusedChecks({
   for (const command of coverage.covered) {
     stdout.write(`[focused-checks] covered by an earlier test command: ${command}\n`);
   }
-  for (const [index, suggestion] of commands.entries()) {
-    stdout.write(`\n[focused-checks] (${index + 1}/${commands.length}) ${suggestion.command}\n`);
+  // A substituted runner proves nothing about the real tree, so only real runs read or write records.
+  if (store === undefined) store = spawn === spawnSync ? defaultStore({ cwd, spawn }) : null;
+  const recentFailures = store ? store.recentFailures() : new Set();
+  commands = orderSteps(commands, { recentFailures });
+  const tree = store ? tryContentTree({ cwd, spawn }) || null : null;
+  const keyOf = (command, inputs) => stepKey(command, inputs, { root: cwd, tree });
+  const planned = commands.map((row) => {
+    const inputs = store ? stepInputs(row.command, { root: cwd, scripts }) : { cache: false };
+    const key = keyOf(row.command, inputs);
+    return { ...row, inputs, key, found: key && !fresh ? store.find(key) : null };
+  });
+  const skipped = planned.filter((row) => row.found);
+  for (const row of skipped) {
+    stdout.write(`[focused-checks] skip (passed ${describeAge(row.found.at, now)} on the same inputs): ${row.command}\n`);
+  }
+  const entries = batchSteps(planned.filter((row) => !row.found));
+  for (const entry of entries) {
+    if (entry.kind === 'single') continue;
+    stdout.write(`[focused-checks] batched ${entry.members.length} \`${entry.prefix}\` commands (${entry.files.length} files) into one run; the same files run with the same flags.\n`);
+  }
+  const failures = [];
+  const treeScoped = [];
+  let firstCode = 0;
+  for (const [index, entry] of entries.entries()) {
+    stdout.write(`\n[focused-checks] (${index + 1}/${entries.length}) ${entry.command}\n`);
     const started = Date.now();
-    const code = spawn(suggestion.command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+    const { code: exitCode, report } = runEntry(entry, { cwd, spawn });
+    const passed = memberResults(entry, exitCode, report);
+    const code = exitCode === 0 && !passed.every(Boolean) ? 1 : exitCode;
     stdout.write(`[focused-checks] ${code === 0 ? 'PASS' : 'FAIL'} ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
+    for (const [position, member] of entry.members.entries()) {
+      if (store) {
+        try { store.noteOutcome(member.command, passed[position]); } catch { /* ordering is advisory */ }
+      }
+      if (!passed[position] || !member.key) continue;
+      if (member.inputs.scope === 'tree') treeScoped.push(member);
+      else if (keyOf(member.command, member.inputs) === member.key) recordPass(store, member);
+    }
     if (code !== 0) {
-      stdout.write(`\n[focused-checks] failed: ${suggestion.command}\n`);
-      stdout.write('[focused-checks] fix it and run again. The remaining checks did not run.\n');
-      return code;
+      if (firstCode === 0) firstCode = code;
+      const failed = entry.members.filter((_, position) => !passed[position]);
+      failures.push({ entry, failed });
+      if (entry.kind !== 'single') {
+        const attributed = failed.length < entry.members.length;
+        stdout.write(exitCode === 0
+          ? `[focused-checks] in this batch, no test file matched: ${failed.flatMap((member) => member.parsed.files).join(' ')}\n`
+          : attributed
+          ? `[focused-checks] in this batch, failed: ${failed.flatMap((member) => member.parsed.files).join(' ')}\n`
+          : '[focused-checks] the batch failed outside any one file (setup, a crash, or an unreadable report); every member counts as failed.\n');
+      }
+      if (!keepGoing) break;
     }
   }
-  stdout.write(`\n[focused-checks] ${commands.length} passed\n`);
+  if (store && treeScoped.length > 0 && tryContentTree({ cwd, spawn }) === tree) {
+    for (const member of treeScoped) recordPass(store, member);
+  }
+  try { store?.prune(); } catch { /* a full store only costs reruns */ }
+  const ran = failures.length === 0 ? entries.length : null;
+  if (failures.length > 0) {
+    stdout.write(`\n[focused-checks] ${failures.length} failed:\n`);
+    for (const { failed } of failures) for (const member of failed) stdout.write(`  ${member.command}\n`);
+    stdout.write(keepGoing
+      ? '[focused-checks] fix them and run again; passed steps are skipped while their inputs stay the same.\n'
+      : '[focused-checks] fix it and run again. The remaining checks did not run; passed steps are skipped next time while their inputs stay the same.\n');
+    return firstCode;
+  }
+  stdout.write(`\n[focused-checks] ${ran} passed${skipped.length > 0 ? `, ${skipped.length} skipped as already passed` : ''}\n`);
   return 0;
 }
 
@@ -319,6 +479,9 @@ function recordPassedRun({ baseRev, checked, cwd, spawn }) {
   }
 }
 
+const RUN_OPTIONS = ['--run', '--slice', '--fresh', '--keep-going'];
+const ALSO_FLAG = '--also=';
+
 export function runSuggestFocusedChecks({
   argv = process.argv.slice(2),
   cwd = process.cwd(),
@@ -334,12 +497,17 @@ export function runSuggestFocusedChecks({
   // `--run` is not a path; without filtering it is treated as a changed file.
   const run = args.includes('--run');
   const slice = args.includes('--slice');
-  const pathArgs = args.filter((arg) => arg !== '--run' && arg !== '--slice');
+  const fresh = args.includes('--fresh');
+  const keepGoing = args.includes('--keep-going');
+  const also = args.filter((arg) => arg.startsWith(ALSO_FLAG)).map((arg) => arg.slice(ALSO_FLAG.length).trim());
+  const pathArgs = args.filter((arg) => !RUN_OPTIONS.includes(arg) && !arg.startsWith(ALSO_FLAG));
   try {
     const unsupported = pathArgs.find((arg) => arg.startsWith('-'));
     if (unsupported) {
-      throw new Error(`unsupported option ${JSON.stringify(unsupported)}; use --run, --slice or --help, or prefix a path with ./`);
+      throw new Error(`unsupported option ${JSON.stringify(unsupported)}; use --run, --slice, --keep-going, --fresh, --also=<command> or --help, or prefix a path with ./`);
     }
+    if (also.some((command) => command === '')) throw new Error('--also needs a command, such as --also="pnpm knip"');
+    if (!run && (fresh || keepGoing || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
     const explicit = pathArgs.length > 0;
     let paths = explicit ? pathArgs : changedPathsFromGit({ cwd, spawn });
     let deletedPaths = explicit ? [] : deletedPathsFromGit({ cwd, spawn });
@@ -365,7 +533,9 @@ export function runSuggestFocusedChecks({
     stdout.write(`${formatFocusedCheckSuggestions(suggestions)}\n`);
     if (!run) return 0;
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
-    const code = runFocusedChecks({ commands: suggestions.commands, cwd, stdout, spawn, slice });
+    const extra = also.filter((command) => !suggestions.commands.some((row) => row.command === command));
+    const commands = [...suggestions.commands, ...extra.map((command) => ({ command, reason: 'asked for with --also' }))];
+    const code = runFocusedChecks({ commands, cwd, stdout, spawn, slice, fresh, keepGoing });
     if (code === 0 && checked) recordPassedRun({ baseRev, checked, cwd, spawn });
     return code;
   } catch (error) {
@@ -386,10 +556,21 @@ export function suggestFocusedChecksUsage() {
   pnpm checks:changed -- <path...>
   pnpm checks:changed -- --run          # run every recommendation, stopping at the first failure
   pnpm checks:changed -- --run --slice  # a parallel slice: everything but the repo-wide lanes
+  pnpm checks:changed -- --run --keep-going  # run everything and list every failure at the end
+  pnpm checks:changed -- --run --fresh  # ignore the records of steps that already passed
+  pnpm checks:changed -- --run --also="pnpm knip"  # add a command unless the plan has it
 
-Only --run, --slice, --help and -h are options. --slice leaves test:contracts,
-knip, typecheck, build and the test:mcp suites to the lead's one run on the
-integration tree; per-file gates still run. Prefix a path beginning with a dash with ./.
+Options: --run, --slice, --keep-going, --fresh, --also=<command>, --help and -h.
+--slice leaves test:contracts, knip, typecheck, build and the test:mcp suites to
+the lead's one run on the integration tree; per-file gates still run. Prefix a
+path beginning with a dash with ./.
+
+--run orders the checks (last run's failures, fast static checks, tests, slow
+builds), runs Vitest and node --test files of the same flags in one process, and
+skips a step that passed on the same inputs: its command, the Node version, the
+behaviour-changing environment, the root manifests, and either its test files'
+import closure or the whole content tree. Browsers, Rust, network and
+unclassified commands always run. Records live in the Git common directory.
 
 Suggests the first focused checks for changed files so agents avoid full-suite
 verification by default. With no path arguments it

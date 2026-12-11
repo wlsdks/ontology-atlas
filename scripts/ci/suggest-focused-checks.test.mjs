@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+
+import { createPassStore } from '../lib/ci/check-passes.mjs';
 
 import {
   branchRangePathsFromGit,
@@ -13,6 +19,8 @@ import {
   untrackedPathsForAdvisor,
   commentOnlyPathsFromGit,
   hooksPathWarning,
+  nodeTestFileOutcomes,
+  vitestFileOutcomes,
 } from './suggest-focused-checks.mjs';
 
 describe('branch-range fallback', () => {
@@ -407,7 +415,7 @@ describe('contract coverage within one focused run', () => {
       'pnpm test:design && pnpm lint');
     assert.deepEqual(collapseCoveredContractCommands(input, scripts).commands, input);
   });
-  it('executes the full suite before relying on coverage and stops on its failure', () => {
+  it('never runs the covered subset and passes the full suite\'s failure through, after the fast lint', () => {
     for (const status of [0, 3]) {
       const ran = [];
       const code = runFocusedChecks({
@@ -416,7 +424,7 @@ describe('contract coverage within one focused run', () => {
         spawn(command) { ran.push(command); return { status: command === 'pnpm test:contracts' ? status : 0 }; },
       });
       assert.equal(code, status);
-      assert.deepEqual(ran, status === 0 ? ['pnpm test:contracts', 'pnpm lint'] : ['pnpm test:contracts']);
+      assert.deepEqual(ran, ['pnpm lint', 'pnpm test:contracts']);
     }
   });
   it('retains aliases with lifecycle hooks, flags, extra commands, or unverified full-suite definitions', () => {
@@ -547,5 +555,154 @@ describe('focused checks --slice', () => {
       spawn() { return { status: 0, stdout: '' }; },
     });
     assert.doesNotMatch(output.join(''), /cargo|test:desktop:bridge/);
+  });
+});
+
+describe('focused checks --run resumes, batches and keeps going', () => {
+  const FILES = {
+    'package.json': JSON.stringify({ scripts: { knip: 'node knip.mjs' } }),
+    'src/a.ts': 'export const a = 1;\n',
+    'src/a.test.ts': "import { a } from './a';\na;\n",
+    'src/b.test.ts': 'export {};\n',
+  };
+  const A = 'pnpm exec vitest run src/a.test.ts';
+  const B = 'pnpm exec vitest run src/b.test.ts';
+  const KNIP = 'pnpm knip';
+
+  function repository(run) {
+    const root = mkdtempSync(join(tmpdir(), 'focused-resume-'));
+    try {
+      for (const [path, text] of Object.entries(FILES)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+      }
+      const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf-8' });
+      git('init', '-q');
+      git('add', '.');
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
+      return run({ root, store: createPassStore(join(root, '.git/atlas-check-passes')) });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  /** Git is real; every check is played: `failing` names test files that fail, `exit` the rest. */
+  function runner({ failing = [], exit = {} } = {}) {
+    const ran = [];
+    const spawn = (command, args, options) => {
+      if (command === 'git') return spawnSync(command, args, options);
+      ran.push(command);
+      const report = /--outputFile\.json=(\S+)/.exec(command)?.[1];
+      const files = command.split(' ').filter((token) => /^src\/.*\.test\.ts$/.test(token));
+      if (report) {
+        const testResults = files.map((file) => ({ name: join(args?.cwd ?? options?.cwd ?? '', file), status: failing.includes(file) ? 'failed' : 'passed' }));
+        writeFileSync(report, JSON.stringify({ testResults }));
+      }
+      const failed = files.some((file) => failing.includes(file));
+      return { status: failed ? 1 : exit[command] ?? 0 };
+    };
+    return { ran, spawn };
+  }
+
+  const go = ({ root, store }, play, options = {}) => {
+    const output = [];
+    const code = runFocusedChecks({
+      commands: [{ command: A }, { command: B }, { command: KNIP }],
+      cwd: root, stdout: { write: (text) => output.push(text) }, spawn: play.spawn, scripts: { knip: 'node knip.mjs' }, store,
+      ...options,
+    });
+    return { code, output: output.join('') };
+  };
+  const fixSpawnCwd = (play, root) => ({ ...play, spawn: (command, args, options) => play.spawn(command, args, { cwd: root, ...options }) });
+
+  it('skips a step that passed on the same inputs and reruns it after its input changes', () => repository((ctx) => {
+    const first = fixSpawnCwd(runner(), ctx.root);
+    assert.equal(go(ctx, first).code, 0);
+    const withoutFlags = (command) => command.split(' ').filter((token) => !token.startsWith('--')).join(' ');
+    assert.deepEqual(first.ran.map(withoutFlags), [KNIP, 'pnpm exec vitest run src/a.test.ts src/b.test.ts'], 'static first, both tests in one run');
+
+    const second = fixSpawnCwd(runner(), ctx.root);
+    const again = go(ctx, second);
+    assert.deepEqual(second.ran, []);
+    assert.match(again.output, /skip \(passed just now on the same inputs\): pnpm exec vitest run src\/a\.test\.ts/);
+
+    writeFileSync(join(ctx.root, 'src/a.ts'), 'export const a = 2;\n');
+    const third = fixSpawnCwd(runner(), ctx.root);
+    go(ctx, third);
+    assert.deepEqual(third.ran, [KNIP, A], 'a.test reaches a.ts; b.test does not; knip is keyed on the whole tree');
+  }));
+
+  it('never records a failure, runs it first next time, and --fresh ignores the records', () => repository((ctx) => {
+    const failing = fixSpawnCwd(runner({ failing: ['src/a.test.ts'] }), ctx.root);
+    const failed = go(ctx, failing, { keepGoing: true });
+    assert.equal(failed.code, 1);
+    assert.match(failed.output, /in this batch, failed: src\/a\.test\.ts/);
+    assert.match(failed.output, /1 failed:\n {2}pnpm exec vitest run src\/a\.test\.ts\n/);
+
+    const next = fixSpawnCwd(runner(), ctx.root);
+    go(ctx, next);
+    assert.deepEqual(next.ran, [A], 'the batch attributed the failure to a.test alone; b.test and knip passed and are skipped');
+
+    const fresh = fixSpawnCwd(runner(), ctx.root);
+    go(ctx, fresh, { fresh: true });
+    assert.equal(fresh.ran.length, 2, 'every step runs again under --fresh');
+  }));
+
+  it('stops at the first failure by default and reports every failure with keepGoing', () => repository((ctx) => {
+    const stop = fixSpawnCwd(runner({ exit: { [KNIP]: 4 } }), ctx.root);
+    const stopped = go(ctx, stop);
+    assert.equal(stopped.code, 4);
+    assert.deepEqual(stop.ran, [KNIP]);
+    assert.match(stopped.output, /The remaining checks did not run/);
+
+    const all = fixSpawnCwd(runner({ exit: { [KNIP]: 4 }, failing: ['src/b.test.ts'] }), ctx.root);
+    const kept = go(ctx, all, { keepGoing: true });
+    assert.equal(kept.code, 4, 'the first failure\'s exit code');
+    assert.match(kept.output, /2 failed:\n {2}pnpm knip\n {2}pnpm exec vitest run src\/b\.test\.ts\n/);
+  }));
+
+  it('fails a batched file Vitest did not run, as it fails alone', () => repository((ctx) => {
+    const play = runner();
+    const partial = { ...play, spawn: (command, args, options) => {
+      if (command === 'git') return play.spawn(command, args, options);
+      play.ran.push(command);
+      const report = /--outputFile\.json=(\S+)/.exec(command)?.[1];
+      writeFileSync(report, JSON.stringify({ testResults: [{ name: join(ctx.root, 'src/a.test.ts'), status: 'passed' }] }));
+      return { status: 0 };
+    } };
+    const result = go(ctx, partial, { commands: [{ command: A }, { command: B }] });
+    assert.equal(result.code, 1);
+    assert.match(result.output, /no test file matched: src\/b\.test\.ts/);
+  }));
+
+  it('counts a batch that failed outside any file as a failure of every member', () => repository((ctx) => {
+    const play = runner();
+    const crashing = { ...play, spawn: (command, args, options) => (command === 'git' ? play.spawn(command, args, options) : (play.ran.push(command), { status: 1 })) };
+    const result = go(ctx, crashing, { keepGoing: true, commands: [{ command: A }, { command: B }] });
+    assert.match(result.output, /failed outside any one file/);
+    const next = fixSpawnCwd(runner(), ctx.root);
+    go(ctx, next, { commands: [{ command: A }, { command: B }] });
+    assert.equal(next.ran.length, 1, 'neither member was recorded');
+  }));
+});
+
+describe('per-file outcomes of a batch', () => {
+  it('reads Vitest\'s JSON report relative to the checkout', () => {
+    const report = JSON.stringify({ testResults: [{ name: '/repo/src/a.test.ts', status: 'passed' }, { name: '/repo/src/b.test.ts', status: 'failed' }] });
+    assert.deepEqual([...vitestFileOutcomes(report, '/repo').outcomes], [['src/a.test.ts', true], ['src/b.test.ts', false]]);
+    assert.equal(vitestFileOutcomes('not json', '/repo'), null);
+  });
+
+  it('reads Node\'s JUnit report and leaves a failure without a file unattributed', () => {
+    const report = `<testsuites>
+<testcase name="ok" file="/repo/scripts/a&amp;b.test.mjs"/>
+<testcase name="bad" file="/repo/scripts/c.test.mjs" failure="1 == 2">
+<testcase name="fine" file="/repo/scripts/c.test.mjs"/>
+</testsuites>`;
+    const parsed = nodeTestFileOutcomes(report, '/repo');
+    assert.deepEqual([...parsed.outcomes], [['scripts/a&b.test.mjs', true], ['scripts/c.test.mjs', false]]);
+    assert.equal(parsed.unattributed, false);
+    assert.equal(nodeTestFileOutcomes('<testsuites><testcase name="load" failure="crash"/></testsuites>', '/repo').unattributed, true);
+    assert.equal(nodeTestFileOutcomes('', '/repo'), null);
   });
 });

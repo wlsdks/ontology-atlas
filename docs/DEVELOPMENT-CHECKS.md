@@ -33,6 +33,17 @@ check its files select except the costly repo-wide lanes (`pnpm test:contracts`,
 `pnpm knip`, `pnpm typecheck`, `pnpm build`, the `test:mcp` suites), which the
 lead runs once on the integration tree before its pull request.
 
+`--run` orders the checks (the last run's failures, then fast static checks,
+then tests, then slow builds, Rust and browsers), runs Vitest files and
+`node --test` files of the same flags in one process each, and stops at the
+first failure; `--keep-going` runs everything and lists every failure at the
+end. A step that passed on the same inputs is skipped: its command, the Node
+version, the behaviour-changing environment, the root manifests, and either its
+unit test's import closure with Vitest's setup or the whole content tree. Failed
+steps, browsers, Rust, network and unclassified commands are never recorded.
+Records live in `atlas-check-passes/` under the Git common directory, shared by
+worktrees and pruned past 2,000; `--fresh` ignores them.
+
 ## Where CI internals live
 
 How main treats a reviewed PR's result, how pre-push and PR CI split the
@@ -247,7 +258,7 @@ What each contributor command answers, sorted by command.
 | `pnpm build:site` | The site folder alone: data, type check, `vite build --mode site`, the prerender, then the download page's first-load budget (what `deploy-pages.yml` builds) |
 | `pnpm build:unless-built` | `pnpm build`, skipped when the app folder and the site folder were built from exactly the current inputs; fails without writing the reuse stamp if inputs change during the build |
 | `pnpm bundle:plan` · `pnpm bundle:prune` | Plan a merge and its trial conflicts, then delete every branch (local and origin, also origin-only), `worktree-agent-*` twin and worktree whose head `git merge-base --is-ancestor` finds in `origin/main` (a squashed or cherry-picked copy keeps it), close open drafts, and run `git worktree prune` and `git fetch --prune` (`/merge`, `/integrate`) |
-| `pnpm checks:changed` | Which gates this change needs; `-- --run --slice` leaves `test:contracts`, `knip`, `typecheck`, `build` and the `test:mcp` suites to the integration tree |
+| `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one); `--slice` leaves `test:contracts`, `knip`, `typecheck`, `build` and the `test:mcp` suites to the integration tree |
 | `pnpm conflicts:scan` | Which open pull requests change the same files as this branch, and whether a trial merge conflicts |
 | `pnpm decisions:find <terms>` · `pnpm decisions:check` | The decision to cite or overturn, and whether this change owes one |
 | `pnpm design:tokens -- [--prefix=<name>]` | The current token ramps, resolved from app/styles |
@@ -268,8 +279,8 @@ What each contributor command answers, sorted by command.
 | `pnpm gates:yield -- --runs=200` | Which CI checks ever failed, per run, from the lane reports CI uploads |
 | `pnpm gateway:capture -- --base-url=<static export>` | Re-shoots the app screens in `public/gateway/`, in Korean and English; `--only=map,neural` re-shoots this README's two map pictures; `--only=harness-film` re-shoots the download page's harness film stills in all four languages |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |
-| `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run `pnpm checks:changed -- --run --slice` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
-| `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run` on every path the branch changed, `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` once, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
+| `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
+| `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
 | `pnpm integration:prune -- [<integration branch>] [--apply]` | After the integration pull request merged: the integration branch and every component it merged, through `pnpm bundle:prune`, deleted only when `git merge-base --is-ancestor` puts the head in `origin/main`; exits 1 and names each branch kept |
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types |
