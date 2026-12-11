@@ -139,6 +139,9 @@ function lastMoveMs(picture: ScenePicture): number {
 describe('the first-run pictures, examples and starters alike', () => {
   for (const [name, compose] of BUILT) {
     it(`${name} never moves a mark or the light under a name that is showing, sampled every 8 ms`, () => {
+      // Hundreds of thousands of pairs are sampled per picture: collect the overlaps and assert once,
+      // since one `expect` and its message per pair was nearly all of this file's time.
+      const overlaps: string[] = [];
       for (const [width, height] of BOXES) {
         const picture = compose(width, height);
         const names = picture.nodes.flatMap((node) => {
@@ -148,10 +151,13 @@ describe('the first-run pictures, examples and starters alike', () => {
         for (let ms = 0; ms <= lastMoveMs(picture); ms += 8) {
           const marks = marksAt(picture, ms);
           for (const shown of names.filter((entry) => ms >= entry.shows)) {
-            for (const mark of marks) expect(boxesOverlap(mark.box, shown.box), `${mark.id} under ${shown.label} at ${ms} ms (${width} x ${height})`).toBe(false);
+            for (const mark of marks) {
+              if (boxesOverlap(mark.box, shown.box)) overlaps.push(`${mark.id} under ${shown.label} at ${ms} ms (${width} x ${height})`);
+            }
           }
         }
       }
+      expect(overlaps, 'a mark or the light under a name that is showing').toEqual([]);
     });
 
     it(`${name} walks no ringed light: a light only where its data defines an order, and no plate inside a glow`, () => {
