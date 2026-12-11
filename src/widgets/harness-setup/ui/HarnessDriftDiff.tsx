@@ -12,6 +12,7 @@ import {
   type AlignedLine,
   type AlignedRow,
 } from '../lib/align-lines';
+import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
 import type { TranslateFn } from './harness-setup-item';
 
 const MARKED_TEXT = 'text-[color:var(--color-text-primary)]';
@@ -26,6 +27,7 @@ function LegacyFile({
   tool,
   otherTool,
   showVendorMark,
+  whole = false,
   t,
 }: {
   path: string;
@@ -34,11 +36,13 @@ function LegacyFile({
   tool: AgentClientId | null;
   otherTool: AgentClientId | null;
   showVendorMark: boolean;
+  whole?: boolean;
   t: TranslateFn;
 }) {
+  const window = whole ? { start: 0, end: lines.length } : excerptWindow(lines.length);
   const lacking = other ? lines.filter((line) => !other.has(line)).length : 0;
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className="flex min-w-0 flex-col gap-2">
       {tool && otherTool ? (
         <SideHeader
           tool={tool}
@@ -58,19 +62,15 @@ function LegacyFile({
         </p>
       )}
       <pre
-        tabIndex={0}
         role="group"
         aria-label={path}
-        className={cn(
-          'mt-1 max-h-96 flex-1 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip bg-[color:var(--color-overlay-1)] py-3 font-mono text-label text-[color:var(--color-text-secondary)]',
-          '@min-[48rem]/harness:max-h-none',
-        )}
+        className="mt-1 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip bg-[color:var(--color-overlay-1)] py-3 font-mono text-label text-[color:var(--color-text-secondary)]"
       >
-        {lines.map((line, index) => {
+        {lines.slice(window.start, window.end).map((line, offset) => {
           const only = other !== null && !other.has(line);
           return (
             <span
-              key={index}
+              key={window.start + offset}
               data-harness-drift-line={only ? 'only-here' : undefined}
               className={cn('block px-3', only && MARKED_ROW, only && MARKED_TEXT)}
             >
@@ -79,6 +79,17 @@ function LegacyFile({
           );
         })}
       </pre>
+      {whole ? null : (
+        <ExcerptFooter
+          window={window}
+          total={lines.length}
+          title={path}
+          renderWhole={() => (
+            <LegacyFile path={path} lines={lines} other={other} tool={null} otherTool={null} showVendorMark={false} whole t={t} />
+          )}
+          t={t}
+        />
+      )}
     </div>
   );
 }
@@ -170,34 +181,37 @@ function AlignedDiff({
   rows,
   current,
   showVendorMarks,
+  whole = false,
   t,
 }: {
   paths: readonly [string, string];
   rows: readonly AlignedRow[];
   current: boolean;
   showVendorMarks: boolean;
+  whole?: boolean;
   t: TranslateFn;
 }) {
+  /* Opens on the first difference, one row of context above it. */
+  const window = whole
+    ? { start: 0, end: rows.length }
+    : excerptWindow(rows.length, rows.findIndex((row) => row.kind !== 'same') - 1);
+  const shown = rows.slice(window.start, window.end);
   const sides = [
-    { path: paths[0], tool: 'claude-code' as const, other: 'codex' as const, cells: rows.map((row) => row.left) },
-    { path: paths[1], tool: 'codex' as const, other: 'claude-code' as const, cells: rows.map((row) => row.right) },
+    { path: paths[0], tool: 'claude-code' as const, other: 'codex' as const, cells: shown.map((row) => row.left) },
+    { path: paths[1], tool: 'codex' as const, other: 'claude-code' as const, cells: shown.map((row) => row.right) },
   ];
+  const title = `${paths[0]} · ${paths[1]}`;
   return (
+    <>
     <div
-      tabIndex={0}
       role="group"
-      aria-label={`${paths[0]} · ${paths[1]}`}
-      data-testid={current ? 'harness-drift-diff' : undefined}
-      style={{ '--drift-rows': `repeat(${rows.length + 1}, auto)` } as CSSProperties}
-      className={cn(
-        'mt-2 grid max-h-none overflow-auto rounded-chip border border-[color:var(--color-overlay-2)]',
-        '@min-[40rem]/guide-detail:max-h-96 @min-[40rem]/guide-detail:grid-flow-col @min-[40rem]/guide-detail:grid-cols-2 @min-[40rem]/guide-detail:[grid-template-rows:var(--drift-rows)]',
-        '@min-[48rem]/harness:max-h-none @min-[48rem]/harness:overflow-visible',
-        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-      )}
+      aria-label={title}
+      data-testid={current && !whole ? 'harness-drift-diff' : undefined}
+      style={{ '--drift-rows': `repeat(${shown.length + 1}, auto)` } as CSSProperties}
+      className="mt-2 grid rounded-chip border border-[color:var(--color-overlay-2)] @min-[40rem]/guide-detail:grid-flow-col @min-[40rem]/guide-detail:grid-cols-2 @min-[40rem]/guide-detail:[grid-template-rows:var(--drift-rows)]"
     >
       {sides.map((side, index) => {
-        const marked = rows.map((row, at) => row.kind !== 'same' && side.cells[at] !== null);
+        const marked = shown.map((row, at) => row.kind !== 'same' && side.cells[at] !== null);
         const count = marked.filter(Boolean).length;
         const other = AGENT_TOOL_LABELS[side.other];
         return (
@@ -207,16 +221,28 @@ function AlignedDiff({
               path={side.path}
               label={count > 0 ? t('driftSideMarked', { count, other }) : t('driftSideShared', { other })}
               stacked={index === 1}
-              pinned
+              pinned={whole}
               showVendorMark={showVendorMarks}
             />
-            {rows.map((row, at) => (
-              <Cell key={at} line={side.cells[at]!} marked={marked[at]!} divided={index === 1} />
+            {shown.map((row, at) => (
+              <Cell key={window.start + at} line={side.cells[at]!} marked={marked[at]!} divided={index === 1} />
             ))}
           </div>
         );
       })}
     </div>
+    {whole ? null : (
+      <div className="mt-2">
+        <ExcerptFooter
+          window={window}
+          total={rows.length}
+          title={title}
+          renderWhole={() => <AlignedDiff paths={paths} rows={rows} current={false} showVendorMarks={showVendorMarks} whole t={t} />}
+          t={t}
+        />
+      </div>
+    )}
+    </>
   );
 }
 

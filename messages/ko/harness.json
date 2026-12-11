@@ -5,7 +5,10 @@
   "views": {
     "overview": "구성",
     "improve": "개선",
-    "tokens": "토큰"
+    "tokens": "토큰",
+    "context": "컨텍스트",
+    "guardrails": "가드레일",
+    "checks": "검증"
   },
   "retry": "다시 읽기",
   "toolsSource": "출처",
@@ -387,5 +390,52 @@
     "absent": "없음: {names}"
   },
   "stageTitle": "에이전트가 거치는 세 단계를 봐요",
-  "connectOtherFolder": "다른 폴더 연결"
+  "connectOtherFolder": "다른 폴더 연결",
+  "chip": {
+    "label": "보는 도구",
+    "improveOnly": "Claude Code 기록만 읽어요",
+    "improveOnlyInfo": "개선은 이 Mac에서 이 저장소의 Claude Code 세션과 메모리만 읽어요. Codex와 다른 도구는 아직 읽지 않아요. 다른 탭에서는 모든 도구를 보여 줘요.",
+    "noneForTool": "여기에는 {tool}에 해당하는 것이 없어요.",
+    "showAll": "모든 도구 보기"
+  },
+  "context": {
+    "title": "이 저장소에서 에이전트가 읽는 것",
+    "lead": "묶음마다 큰 파일부터 보여요. 막대는 세션을 시작할 때마다 읽는 양이에요.",
+    "limitInfo": "Codex는 기본으로 AGENTS.md 파일들을 합쳐 32 KiB까지만 읽어요. 그 뒤는 읽지 않아요."
+  },
+  "guardrails": {
+    "title": "실행하기 전에 막거나 묻는 것",
+    "lead": "권한 규칙 파일이나 훅을 고르면 그 일을 하는 줄을 볼 수 있어요.",
+    "empty": {
+      "title": "여기에는 먼저 막거나 묻는 것이 없어요",
+      "body": "권한 규칙도, 도구를 쓰기 전에 실행되는 훅도 찾지 못했어요. 에이전트 도구마다 자기 기본값을 따라요."
+    }
+  },
+  "checks": {
+    "title": "에이전트가 일한 뒤 결과를 검사하는 것",
+    "lead": "변경 뒤에 실행되는 순서대로 훅, 스크립트, Git 훅, CI 워크플로를 보여 줘요.",
+    "empty": {
+      "title": "여기에는 결과를 검사하는 것이 없어요",
+      "body": "도구를 쓴 뒤의 훅, 검사 스크립트, Git 훅, CI 워크플로를 하나도 찾지 못했어요. 누군가 직접 검사를 실행해야만 변경이 검사돼요."
+    },
+    "everyTool": "모든 도구"
+  },
+  "info": {
+    "label": "설명",
+    "groups": "묶음 설명"
+  },
+  "table": {
+    "file": "파일",
+    "readBy": "읽는 도구",
+    "size": "크기"
+  },
+  "problems": {
+    "title": "고칠 것 {count}개",
+    "show": "보기"
+  },
+  "preview": {
+    "firstLines": "처음 {shown}줄 · 전체 {total}줄",
+    "allLines": "{total}줄",
+    "showAll": "전체 보기"
+  }
 }

@@ -10,42 +10,54 @@ const query = (text: string) => {
   return { ...raw, ...harnessSearch(raw) };
 };
 
+const WITH_IMPROVE = { drawn: true, empty: false };
+const EMPTY_IMPROVE = { drawn: true, empty: true };
+const NO_IMPROVE = { drawn: false, empty: false };
+
 describe('resolveAddressView', () => {
-  it('reads each view, and the overview for an unknown or missing value', () => {
-    expect(resolveAddressView(query('view=overview'))).toBe('overview');
-    expect(resolveAddressView(query('view=improve'))).toBe('improve');
-    expect(resolveAddressView(query('view=not-a-view'))).toBe('overview');
-    // A name every object inherits is not a retired view.
-    expect(resolveAddressView(query('view=constructor'))).toBe('overview');
+  it('reads each view the address names', () => {
+    for (const view of ['context', 'guardrails', 'checks'] as const) {
+      expect(resolveAddressView(query(`view=${view}`), WITH_IMPROVE)).toBe(view);
+      expect(resolveAddressView(query(`view=${view}`), NO_IMPROVE)).toBe(view);
+    }
+    expect(resolveAddressView(query('view=improve'), WITH_IMPROVE)).toBe('improve');
   });
 
-  it('sends every retired address to the overview, and writes it back as the overview', () => {
-    for (const retired of ['sensors', 'structure', 'coverage', 'guides', 'architecture']) {
-      expect(resolveAddressView(query(`view=${retired}`))).toBe('overview');
-      expect(stringifySearch(query(`view=${retired}&guides=off`))).toBe('?view=overview&guides=off');
+  it('lands Improve’s address on Context while Improve is not drawn', () => {
+    expect(resolveAddressView(query('view=improve'), NO_IMPROVE)).toBe('context');
+  });
+
+  it('sends every retired view to Context, and writes it back as Context', () => {
+    for (const retired of ['overview', 'architecture', 'sensors', 'structure', 'coverage', 'guides']) {
+      expect(resolveAddressView(query(`view=${retired}`), WITH_IMPROVE)).toBe('context');
+      expect(stringifySearch(query(`view=${retired}&guides=off`))).toBe('?view=context&guides=off');
     }
   });
 
-  it('opens the arrival view for a retired blueprint link that names only its own parameters', () => {
-    expect(resolveAddressView(query('role=views'))).toBe('overview');
-    expect(resolveAddressView(query('stage=plan'))).toBe('overview');
+  it('lands a retired blueprint link that names only its own parameters on Context', () => {
+    expect(resolveAddressView(query('role=views'), WITH_IMPROVE)).toBe('context');
+    expect(resolveAddressView(query('stage=plan'), WITH_IMPROVE)).toBe('context');
   });
 
-  it('opens the arrival view for a plain address or none at all', () => {
-    expect(resolveAddressView(query(''))).toBe('overview');
-    expect(resolveAddressView(query('focus=main'))).toBe('overview');
+  it('arrives on Improve when it is drawn and has read something, else on Context', () => {
+    expect(resolveAddressView(query(''), WITH_IMPROVE)).toBe('improve');
+    expect(resolveAddressView(query('focus=main'), WITH_IMPROVE)).toBe('improve');
+    expect(resolveAddressView(query(''), EMPTY_IMPROVE)).toBe('context');
+    expect(resolveAddressView(query(''), NO_IMPROVE)).toBe('context');
+  });
+
+  it('treats an unknown or inherited name as no view', () => {
+    expect(resolveAddressView(query('view=not-a-view'), WITH_IMPROVE)).toBe('improve');
+    expect(resolveAddressView(query('view=constructor'), NO_IMPROVE)).toBe('context');
   });
 });
 
 describe('withHarnessView', () => {
-  it('leaves the default view at the plain address a person copies', () => {
-    expect(stringifySearch(withHarnessView(query(''), 'overview'))).toBe('');
-  });
-
-  it('names the other views in the query, keeping every other parameter', () => {
-    expect(stringifySearch(withHarnessView(query('role=views&guides=off'), 'improve'))).toBe(
-      '?role=views&guides=off&view=improve',
+  it('names every pressed view in the query, keeping every other parameter', () => {
+    expect(stringifySearch(withHarnessView(query(''), 'improve'))).toBe('?view=improve');
+    expect(stringifySearch(withHarnessView(query('role=views&guides=off'), 'checks'))).toBe(
+      '?role=views&guides=off&view=checks',
     );
-    expect(stringifySearch(withHarnessView(query('view=improve&role=views'), 'overview'))).toBe('?role=views');
+    expect(stringifySearch(withHarnessView(query('view=improve&focus=main'), 'context'))).toBe('?view=context&focus=main');
   });
 });

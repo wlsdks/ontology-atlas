@@ -5,7 +5,10 @@
   "views": {
     "overview": "Setup",
     "improve": "Improve",
-    "tokens": "Tokens"
+    "tokens": "Tokens",
+    "context": "Context",
+    "guardrails": "Guardrails",
+    "checks": "Checks"
   },
   "retry": "Read it again",
   "toolsSource": "Source",
@@ -387,5 +390,52 @@
     "absent": "None: {names}"
   },
   "stageTitle": "See the three stages an agent passes",
-  "connectOtherFolder": "Connect another folder"
+  "connectOtherFolder": "Connect another folder",
+  "chip": {
+    "label": "Tool shown",
+    "improveOnly": "Reads Claude Code only",
+    "improveOnlyInfo": "Improve reads Claude Code's sessions and memory for this repository on this Mac. It does not read Codex or other tools yet; the other tabs show every tool.",
+    "noneForTool": "Nothing here for {tool}.",
+    "showAll": "Show every tool"
+  },
+  "context": {
+    "title": "What an agent reads in this repository",
+    "lead": "Largest first in each group. The bar shows what is read at every session start.",
+    "limitInfo": "Codex reads AGENTS.md files together up to 32 KiB by default; what comes after is not read."
+  },
+  "guardrails": {
+    "title": "What stops or asks before an action runs",
+    "lead": "Select a rule file or hook to see the line that does it.",
+    "empty": {
+      "title": "Nothing here stops or asks first",
+      "body": "No permission rules and no hooks that run before a tool were found. Each agent tool follows its own defaults."
+    }
+  },
+  "checks": {
+    "title": "What checks the work after an agent acts",
+    "lead": "Hooks, scripts, Git hooks and CI workflows, in the order they run after a change.",
+    "empty": {
+      "title": "Nothing checks the work here",
+      "body": "No hook after a tool, check script, Git hook or CI workflow was found. A change is checked only when someone runs a check by hand."
+    },
+    "everyTool": "every tool"
+  },
+  "info": {
+    "label": "About this",
+    "groups": "What each group is"
+  },
+  "table": {
+    "file": "File",
+    "readBy": "Read by",
+    "size": "Size"
+  },
+  "problems": {
+    "title": "{count, plural, one {# to fix} other {# to fix}}",
+    "show": "Show"
+  },
+  "preview": {
+    "firstLines": "First {shown} of {total} lines",
+    "allLines": "{total} lines",
+    "showAll": "Show all"
+  }
 }

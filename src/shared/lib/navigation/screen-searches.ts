@@ -98,17 +98,18 @@ export type AgentsSearch = ScreenSearch<typeof agentsFields>;
 export const agentsSearch = screenSearch(agentsFields);
 
 /**
- * The Harness views in strip order; the first is the arrival view and leaves `?view=` off. Improve is
- * drawn only with a connected repository in the app; without one its address lands on the first.
+ * The Harness views in strip order. Improve is drawn only with a connected repository in the app;
+ * the arrival view and where an unavailable or retired address lands are `harness-view-state.ts`'s.
  */
-export const HARNESS_VIEWS = ["overview", "improve"] as const;
-/** Views an older address may name, each answered with the view that replaced it; arrival writes the new name, as it always has. */
+export const HARNESS_VIEWS = ["improve", "context", "guardrails", "checks"] as const;
+/** Views an older address may name, each answered with the view that replaced it and written back as that name. */
 export const RETIRED_HARNESS_VIEWS = {
-  sensors: "overview",
-  structure: "overview",
-  coverage: "overview",
-  guides: "overview",
-  architecture: "overview",
+  overview: "context",
+  architecture: "context",
+  sensors: "context",
+  structure: "context",
+  coverage: "context",
+  guides: "context",
 } as const;
 
 const harnessFields = {

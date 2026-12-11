@@ -1,0 +1,384 @@
+import { useId, useState, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { AGENT_TOOL_LABELS, type AgentTool, type HarnessReport } from '@/entities/agent-files';
+import { scopeHookKey } from '@/entities/agent-scopes';
+import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
+import { cn } from '@/shared/lib/cn';
+import { Button, EmptyState, InfoHint } from '@/shared/ui';
+
+import {
+  itemHolds,
+  type PermissionCounts,
+  type SetupItem,
+  type SetupProblem,
+  type ToolFilter,
+} from '../model/harness-setup';
+import { isHookGroup, reportItemFor, scopeOptionKey, type ScopeHookGroup } from '../model/scope-hook-groups';
+import { categorySize, HarnessTableRows, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
+import { HarnessPermissionBar } from './HarnessPermissionBar';
+import { HarnessSessionLoad } from './HarnessSessionLoad';
+import { formatBytes } from './harness-setup-format';
+import { SetupItemDetail, type TranslateFn } from './harness-setup-item';
+import { ScopeHookDetail, ScopeHookList, type ExplainScope } from './scope-hooks';
+import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
+
+const DETAIL_TITLE_ID = 'harness-item-detail-title';
+
+const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
+
+const LEAD = 'text-pretty text-body text-[color:var(--color-text-secondary)]';
+
+interface ScopeOption {
+  key: string;
+  file: ScopeFile;
+  hook: ScopeHook;
+}
+
+function scopeOptionsOf(group: ScopeHookGroup | null | undefined): ScopeOption[] {
+  return (group?.headings ?? []).flatMap(({ file, hooks }) => hooks.map((hook) => ({ key: scopeOptionKey(file, hook), file, hook })));
+}
+
+/** Context lists each group's largest file first; the other sections keep the order things run in. */
+function rowsOf(tab: HarnessSectionTab, items: readonly SetupItem[]): readonly SetupItem[] {
+  return tab === 'context' ? [...items].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1)) : items;
+}
+
+function problemText(problem: SetupProblem, t: TranslateFn): string {
+  return problem.kind === 'hook-missing'
+    ? `${t('hookMissing')} · ${problem.path}`
+    : t('problemCodexCap', { size: formatBytes(problem.bytes) });
+}
+
+/** Each tool's permission rules summed over the settings files it reads. */
+function permissionsByTool(items: readonly SetupItem[]): [AgentTool, PermissionCounts][] {
+  const byTool = new Map<AgentTool, PermissionCounts>();
+  for (const item of items) {
+    if (!item.permissionCounts) continue;
+    for (const tool of item.tools) {
+      const sum = byTool.get(tool) ?? { allow: 0, ask: 0, deny: 0 };
+      byTool.set(tool, {
+        allow: sum.allow + item.permissionCounts.allow,
+        ask: sum.ask + item.permissionCounts.ask,
+        deny: sum.deny + item.permissionCounts.deny,
+      });
+    }
+  }
+  return [...byTool];
+}
+
+const EMPTY_KEYS = {
+  context: { title: 'empty', body: 'emptyBody' },
+  guardrails: { title: 'guardrails.empty.title', body: 'guardrails.empty.body' },
+  checks: { title: 'checks.empty.title', body: 'checks.empty.body' },
+} as const;
+
+/**
+ * One step of the agent's loop as a Harness tab: its title and lead, the problems in it, a summary
+ * (what each tool reads at session start, or its permission rules), and a table of its items by
+ * group, with the selected item's evidence in the right column. The page scrolls; nothing in here
+ * scrolls on its own. `columnsClassName` lays the two columns out (`HARNESS_COLUMNS`).
+ */
+export function HarnessSectionView({
+  tab,
+  model,
+  report,
+  filter,
+  columnsClassName,
+  scopes = null,
+  scopesReading = false,
+  onResetFilter,
+  onExplainScope,
+  onAskAgent = null,
+}: {
+  tab: HarnessSectionTab;
+  model: HarnessSetupModel;
+  report: HarnessReport;
+  filter: ToolFilter;
+  columnsClassName: string;
+  /** Every scope's settings files, once the app has read them; `null` lists the repository's alone. */
+  scopes?: HarnessScopes | null;
+  /** The first read of the other settings files is still running. */
+  scopesReading?: boolean;
+  onResetFilter: () => void;
+  onExplainScope?: ExplainScope;
+  /** Drafts a fix request in the agent conversation, never sending it; null where no agent is ready. */
+  onAskAgent?: ((prompt: string) => void) | null;
+}) {
+  const t = useTranslations('harness');
+  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
+  const idPrefix = useId();
+  const titleId = `${idPrefix}-title`;
+  const { all, setup, areas, scopeGroups, findings, problemKinds } = model;
+  const area = areas.find((entry) => entry.id === SECTION_OF_TAB[tab]);
+  const categories: SetupCategory[] = area ? [...area.categories, ...area.aside] : [];
+  const [chosenItem, setChosenItem] = useState<string | null>(null);
+
+  const scopeGroupOf = (entry: SetupCategory) => (scopes && isHookGroup(entry.id) ? (scopeGroups?.get(entry.id) ?? null) : null);
+  const reportItemOf = (file: ScopeFile, hook: ScopeHook) => (scopes ? reportItemFor(file, hook, scopes, all.items) : null);
+  const scopeOptions = categories.flatMap((entry) => scopeOptionsOf(scopeGroupOf(entry)));
+  const itemOptions = categories.filter((entry) => !scopeGroupOf(entry)).flatMap((entry) => optionsOf(rowsOf(tab, entry.items)));
+  const holds = (key: string | null) =>
+    key !== null && (scopeOptions.some((option) => option.key === key) || itemOptions.some((option) => option.item.key === key));
+
+  /* The key a problem selects: with every scope read, a hook is listed by its file's option. */
+  const optionKeyOf = (itemKey: string): string => {
+    if (scopes) {
+      for (const option of scopeOptions) if (reportItemOf(option.file, option.hook)?.key === itemKey) return option.key;
+    }
+    return itemKey;
+  };
+  const sectionProblems = setup.problems.filter((problem) =>
+    categories.some((entry) => entry.items.some((item) => itemHolds(item, problem.itemKey))),
+  );
+  const outside = tab === 'guardrails' ? (findings?.lines.find((finding) => finding.kind === 'outside') ?? null) : null;
+  const outsideKey =
+    outside?.kind === 'outside'
+      ? (scopeOptions.find(
+          (option) => option.file.id === outside.first.fileId && scopeHookKey(option.file.id, option.hook) === outside.first.hookKey,
+        )?.key ?? null)
+      : null;
+
+  const largest = itemOptions.reduce<(typeof itemOptions)[number] | null>(
+    (best, option) => (best === null || (option.item.bytes ?? -1) > (best.item.bytes ?? -1) ? option : best),
+    null,
+  );
+  const fallbackKey =
+    (sectionProblems[0] ? optionKeyOf(sectionProblems[0].itemKey) : null) ??
+    (tab === 'context' ? largest?.item.key : null) ??
+    scopeOptions[0]?.key ??
+    itemOptions[0]?.item.key ??
+    null;
+  /* A re-read keeps the selected row while it still exists, else selects the section's first. */
+  const selectedKey = holds(chosenItem) ? chosenItem : fallbackKey;
+
+  const show = (key: string) => {
+    setChosenItem(key);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-harness-section="${tab}"] [data-option-key="${CSS.escape(key)}"]`)?.focus();
+    });
+  };
+
+  const everythingAbsent = categories.every((entry) => entry.absent);
+  const nothingUnderFilter = !everythingAbsent && categories.every((entry) => categorySize(entry) === 0);
+  const groupLines = (
+    <InfoHint label={say('info.label')} align="left" className="align-middle">
+      <p className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('info.groups')}</p>
+      <dl className="mt-2 flex flex-col gap-1.5 text-label">
+        {categories.map((entry) => (
+          <div key={entry.key}>
+            <dt className="text-[color:var(--color-text-secondary)]">{t(`groups.${entry.id}`)}</dt>
+            <dd className="text-[color:var(--color-text-tertiary)]">{t(`loop.groupLine.${entry.id}`)}</dd>
+          </div>
+        ))}
+      </dl>
+    </InfoHint>
+  );
+
+  const header = (
+    <header className="flex flex-col gap-1.5">
+      <h2 id={titleId} className="flex items-center gap-2 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+        {say(`${tab}.title`)}
+        {groupLines}
+      </h2>
+      <p className={LEAD}>{say(`${tab}.lead`)}</p>
+    </header>
+  );
+
+  if (everythingAbsent) {
+    return (
+      <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className="flex flex-col gap-6">
+        {header}
+        <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} />
+      </section>
+    );
+  }
+
+  const problems =
+    sectionProblems.length > 0 || outside?.kind === 'outside' ? (
+      <section
+        data-testid="harness-problems"
+        aria-labelledby={`${idPrefix}-problems`}
+        className="flex flex-col gap-1.5 rounded-card border border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a08)] px-3.5 py-2.5"
+      >
+        <h3 id={`${idPrefix}-problems`} className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-amber-source-text-a95)]">
+          {t('problems.title', { count: sectionProblems.length + (outside?.kind === 'outside' ? 1 : 0) })}
+        </h3>
+        <ul className="flex flex-col gap-1">
+          {sectionProblems.map((problem) => (
+            <ProblemLine key={problem.key} text={problemText(problem, t)} onShow={() => show(optionKeyOf(problem.itemKey))} t={t} />
+          ))}
+          {outside?.kind === 'outside' ? (
+            <ProblemLine
+              text={say('scopes.finding.outside', { count: outside.count })}
+              onShow={outsideKey ? () => show(outsideKey) : null}
+              t={t}
+            />
+          ) : null}
+        </ul>
+      </section>
+    ) : null;
+
+  const summary =
+    tab === 'context' ? (
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <HarnessSessionLoad claudeBytes={setup.claudeSessionBytes} codex={setup.codexSession} filter={filter} t={t} />
+        </div>
+        {setup.codexSession ? (
+          <InfoHint label={say('info.label')} align="right">
+            <p className="text-label text-[color:var(--color-text-secondary)]">{say('context.limitInfo')}</p>
+          </InfoHint>
+        ) : null}
+      </div>
+    ) : tab === 'guardrails' ? (
+      <PermissionSummary items={categories.find((entry) => entry.id === 'permissions')?.items ?? []} t={t} />
+    ) : null;
+
+  const groupBlock = (entry: SetupCategory) => {
+    const headingId = `${idPrefix}-${entry.id}`;
+    const scopeGroup = scopeGroupOf(entry);
+    const size = categorySize(entry);
+    if (size === 0 && !(scopesReading && isHookGroup(entry.id))) return null;
+    return (
+      <section key={entry.key} aria-labelledby={headingId} data-harness-group={entry.id} className="flex flex-col">
+        <h3 id={headingId} className="border-b border-[color:var(--color-divider)] px-2.5 pb-1.5 pt-5 text-label text-[color:var(--color-text-tertiary)]">
+          <span className="text-[color:var(--color-text-secondary)]">{t(`groups.${entry.id}`)}</span>
+          {' · '}
+          <span className="tabular-nums">{size}</span>
+          {tab === 'checks' && !isHookGroup(entry.id) ? <span>{` · ${say('checks.everyTool')}`}</span> : null}
+        </h3>
+        {scopeGroup && scopes && findings ? (
+          <div className="pt-1.5">
+            <ScopeHookList
+              group={scopeGroup}
+              categoryId={entry.id}
+              scopes={scopes}
+              findings={findings}
+              reportItems={all.items}
+              selectedKey={selectedKey}
+              labelledBy={headingId}
+              onSelect={setChosenItem}
+              onExplain={onExplainScope}
+              t={t}
+            />
+          </div>
+        ) : (
+          <HarnessTableRows
+            labelledBy={headingId}
+            options={optionsOf(rowsOf(tab, entry.items))}
+            selectedKey={selectedKey}
+            problemKinds={problemKinds}
+            showTools={filter === null}
+            showMarks
+            onSelect={setChosenItem}
+            t={t}
+          />
+        )}
+        {scopesReading && isHookGroup(entry.id) ? (
+          <p data-testid="harness-scopes-reading" className="flex items-center gap-2 px-2.5 pt-3 text-label text-[color:var(--color-text-tertiary)]">
+            <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-text-quaternary)] motion-reduce:animate-none" />
+            {say('scopes.reading', { file: '~/.claude/settings.json · ~/.codex/hooks.json' })}
+          </p>
+        ) : null}
+      </section>
+    );
+  };
+
+  const table = nothingUnderFilter ? (
+    <div data-testid="harness-none-for-tool" className="flex flex-wrap items-center gap-3 py-6">
+      <p className={LEAD}>{t('chip.noneForTool', { tool: filter ? AGENT_TOOL_LABELS[filter] : '' })}</p>
+      <Button variant="outline" size="sm" onClick={onResetFilter}>
+        {t('chip.showAll')}
+      </Button>
+    </div>
+  ) : (
+    <div data-testid="harness-items" onKeyDown={(event) => moveInPane(event, setChosenItem)} className="flex flex-col">
+      <div aria-hidden className={cn(TABLE_COLUMNS, 'border-b border-[color:var(--color-divider)] px-2.5 pb-2 text-label text-[color:var(--color-text-quaternary)]')}>
+        <span />
+        <span>{t('table.file')}</span>
+        <span>{filter === null ? t('table.readBy') : null}</span>
+        <span className="text-right">{t('table.size')}</span>
+      </div>
+      {categories.map(groupBlock)}
+    </div>
+  );
+
+  const scopeOption = selectedKey && scopes && findings ? scopeOptions.find((option) => option.key === selectedKey) : undefined;
+  const selectedItem = selectedKey ? (setup.items.get(selectedKey) ?? all.items.get(selectedKey) ?? null) : null;
+  const detail =
+    scopeOption && scopes && findings ? (
+      <ScopeHookDetail
+        key={scopeOption.key}
+        file={scopeOption.file}
+        hook={scopeOption.hook}
+        scopes={scopes}
+        findings={findings}
+        reportItem={reportItemOf(scopeOption.file, scopeOption.hook)}
+        headingId={DETAIL_TITLE_ID}
+        onExplain={onExplainScope}
+        t={t}
+      />
+    ) : selectedItem ? (
+      <SetupItemDetail
+        key={selectedItem.key}
+        item={selectedItem}
+        report={report}
+        problem={setup.problems.find((problem) => problem.itemKey === selectedItem.key) ?? null}
+        current
+        headingId={DETAIL_TITLE_ID}
+        onAskAgent={onAskAgent}
+        t={t}
+      />
+    ) : (
+      <p className="text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>
+    );
+
+  return (
+    <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={columnsClassName}>
+      <div className="flex min-w-0 flex-col gap-5">
+        {header}
+        {problems}
+        {summary}
+        {table}
+      </div>
+      <aside
+        aria-labelledby={DETAIL_TITLE_ID}
+        data-testid="harness-detail-pane"
+        className={cn(PANEL, 'min-w-0 px-4.5 py-4 @container/guide-detail')}
+      >
+        {detail}
+      </aside>
+    </section>
+  );
+}
+
+function ProblemLine({ text, onShow, t }: { text: string; onShow: (() => void) | null; t: TranslateFn }) {
+  return (
+    <li className="flex min-w-0 items-center justify-between gap-3">
+      <span className="min-w-0 break-words text-body text-[color:var(--color-text-primary)]">{text}</span>
+      {onShow ? (
+        <Button variant="ghost" size="sm" data-testid="harness-problem-show" onClick={onShow} className="shrink-0">
+          {t('problems.show')}
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+function PermissionSummary({ items, t }: { items: readonly SetupItem[]; t: TranslateFn }): ReactNode {
+  const rows = permissionsByTool(items);
+  if (rows.length === 0) return null;
+  return (
+    <div data-testid="harness-permission-summary" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-label">
+      {rows.map(([tool, counts]) => (
+        <div key={tool} className="col-span-2 grid grid-cols-subgrid items-center">
+          <span className="whitespace-nowrap text-[color:var(--color-text-tertiary)]">{AGENT_TOOL_LABELS[tool]}</span>
+          <span className="flex min-w-0 flex-col gap-1">
+            <HarnessPermissionBar counts={counts} hideZero={false} t={t} />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

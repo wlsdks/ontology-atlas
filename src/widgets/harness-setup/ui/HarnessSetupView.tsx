@@ -2,36 +2,24 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from '
 import { useTranslations } from 'use-intl';
 import { Info } from 'lucide-react';
 
-import { AGENT_TOOL_LABELS, hookEventStep, type AgentTool, type HarnessReport } from '@/entities/agent-files';
-import { scopeFindings, scopeHookKey } from '@/entities/agent-scopes';
+import type { HarnessReport } from '@/entities/agent-files';
+import { scopeHookKey } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { cn } from '@/shared/lib/cn';
 import { Chip, EmptyState } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import type { ProblemKinds } from '../lib/file-marks';
 import { loopTier, WORK_COLUMNS, type LoopTier } from '../lib/loop-layout';
-import {
-  buildHarnessSetup,
-  itemHolds,
-  SECTION_GROUPS,
-  type HarnessSetup,
-  type SetupGroup,
-  type SetupGroupId,
-  type SetupProblem,
-  type SetupSectionId,
-  type ToolFilter,
-} from '../model/harness-setup';
+import { itemHolds, type SetupSectionId, type ToolFilter } from '../model/harness-setup';
 import {
   displayPath,
   isHookGroup,
   reportItemFor,
-  scopeHookGroups,
   scopeOptionKey,
   type ScopeHookGroup,
 } from '../model/scope-hook-groups';
-import { HarnessImproveLine } from './HarnessImproveLine';
-import { HarnessItemList, categorySize, moveInPane, optionsOf, type SetupArea, type SetupCategory } from './HarnessItemList';
+import { HarnessItemList, categorySize, moveInPane, optionsOf, type SetupCategory } from './HarnessItemList';
+import { useHarnessSetupModel } from './use-harness-setup-model';
 import { HarnessLoopStrip } from './HarnessLoopStrip';
 import { HarnessSessionLoad } from './HarnessSessionLoad';
 import { HarnessStageItems } from './HarnessStageItems';
@@ -45,9 +33,6 @@ const DETAIL_TITLE_ID = 'harness-item-detail-title';
 const ITEMS_TITLE_ID = 'harness-items-title';
 
 const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
-
-/** Every category of every stage stays drawn, empty ones dashed, so the strip keeps one shape. */
-const EVERY_STAGE_GROUP: ReadonlySet<SetupGroupId> = new Set(Object.values(SECTION_GROUPS).flat());
 
 /** Before the slot is measured (and in a prerendered page) the view composes for a desktop window. */
 const UNMEASURED_TIER: LoopTier = 'regular';
@@ -66,70 +51,6 @@ function useLoopTier(slot: HTMLElement | null): LoopTier {
     return () => observer.disconnect();
   }, [slot]);
   return tier;
-}
-
-function categoryKey(section: string, group: SetupGroup['id']): string {
-  return `${section}:${group}`;
-}
-
-/**
- * Every category the repository has, in reading order, with what the tool filter leaves in it: a
- * category the filter empties stays listed with 0; one that holds nothing under any filter is
- * `absent`. O(categories + items + problems).
- */
-function areasOf(
-  all: HarnessSetup,
-  shown: HarnessSetup,
-  scopeGroups: ReadonlyMap<SetupGroupId, ScopeHookGroup> | null,
-  scopeGroupsAll: ReadonlyMap<SetupGroupId, ScopeHookGroup> | null,
-): SetupArea[] {
-  const categoryOfItem = new Map<string, string>();
-  for (const section of shown.sections) {
-    for (const group of [...section.groups, ...section.aside]) {
-      for (const item of group.items) {
-        for (const key of [item.key, ...(item.files ?? []).map((file) => file.key)]) {
-          categoryOfItem.set(key, categoryKey(section.id, group.id));
-        }
-      }
-    }
-  }
-  const problemsByCategory = new Map<string, number>();
-  const firstProblemBySection = new Map<string, SetupProblem>();
-  for (const problem of shown.problems) {
-    const key = categoryOfItem.get(problem.itemKey);
-    if (!key) continue;
-    problemsByCategory.set(key, (problemsByCategory.get(key) ?? 0) + 1);
-    const section = key.slice(0, key.indexOf(':'));
-    if (!firstProblemBySection.has(section)) firstProblemBySection.set(section, problem);
-  }
-  return all.sections.map((section) => {
-    const shownSection = shown.sections.find((candidate) => candidate.id === section.id);
-    const category = (group: SetupGroup): SetupCategory => {
-      const key = categoryKey(section.id, group.id);
-      const visible = [...(shownSection?.groups ?? []), ...(shownSection?.aside ?? [])].find((candidate) => candidate.id === group.id);
-      const count = scopeGroups && isHookGroup(group.id) ? (scopeGroups.get(group.id)?.count ?? 0) : undefined;
-      const countAll = scopeGroupsAll && isHookGroup(group.id) ? (scopeGroupsAll.get(group.id)?.count ?? 0) : group.items.length;
-      return {
-        key,
-        id: group.id,
-        items: visible?.items ?? [],
-        bytes: visible?.bytes ?? 0,
-        problems: problemsByCategory.get(key) ?? 0,
-        count,
-        absent: countAll === 0,
-      };
-    };
-    const categories = section.groups.map(category);
-    const aside = section.aside.map(category);
-    return {
-      id: section.id,
-      total: scopeGroups ? categories.reduce((sum, entry) => sum + categorySize(entry), 0) : (shownSection?.total ?? 0),
-      problems: [...categories, ...aside].reduce((sum, entry) => sum + entry.problems, 0),
-      firstProblem: firstProblemBySection.get(section.id) ?? null,
-      categories,
-      aside,
-    };
-  });
 }
 
 interface ScopeOption {
@@ -177,29 +98,12 @@ export function HarnessSetupView({
 }) {
   const t = useTranslations('harness');
   const [filter, setFilter] = useState<ToolFilter>(null);
-  const scopeGroupsAll = useMemo(() => (scopes ? scopeHookGroups(scopes, null) : null), [scopes]);
-  const scopeGroups = useMemo(
-    () => (scopes ? (filter === null ? scopeGroupsAll : scopeHookGroups(scopes, filter)) : null),
-    [scopes, scopeGroupsAll, filter],
-  );
-  const keep = useMemo(() => new Set<SetupGroupId>([...EVERY_STAGE_GROUP, ...(scopeGroupsAll?.keys() ?? [])]), [scopeGroupsAll]);
-  const findings = useMemo(
-    () => (scopes ? scopeFindings(scopes, (event) => hookEventStep(event) === 'guardrails') : null),
-    [scopes],
-  );
-  const all = useMemo(() => buildHarnessSetup(report, null, keep), [report, keep]);
-  const setup = useMemo(() => (filter === null ? all : buildHarnessSetup(report, filter, keep)), [all, report, filter, keep]);
-  const areas = useMemo(() => areasOf(all, setup, scopeGroups, scopeGroupsAll), [all, setup, scopeGroups, scopeGroupsAll]);
-  const categories = useMemo(() => areas.flatMap((area) => [...area.categories, ...area.aside]), [areas]);
+  const { all, setup, areas, categories, scopeGroups, findings, problemKinds, tools } = useHarnessSetupModel(report, scopes, filter);
 
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const tier = useLoopTier(slot);
   const wide = tier === 'wide';
 
-  const problemKinds = useMemo<ProblemKinds>(
-    () => new Map(setup.problems.map((problem) => [problem.itemKey, problem.kind])),
-    [setup.problems],
-  );
   const problemOf = (itemKey: string) => setup.problems.find((problem) => problem.itemKey === itemKey) ?? null;
   const scopeOptionsByKey = useMemo(
     () => new Map([...(scopeGroups?.values() ?? [])].flatMap((group) => scopeOptionsOf(group)).map((option) => [option.key, option])),
@@ -300,11 +204,6 @@ export function HarnessSetupView({
       return;
     }
   };
-
-  const tools = useMemo(() => {
-    const found = new Set<AgentTool>([...all.tools, ...(scopes?.files ?? []).filter((file) => file.hooks.length > 0).map((file) => file.tool)]);
-    return (Object.keys(AGENT_TOOL_LABELS) as AgentTool[]).filter((tool) => found.has(tool));
-  }, [all.tools, scopes]);
 
   if (categories.every((entry) => categorySize(entry) === 0) && all.items.size === 0) {
     return <EmptyState title={t('empty')} description={t('emptyBody')} />;
@@ -448,8 +347,6 @@ export function HarnessSetupView({
           current={current}
           headingId={current ? DETAIL_TITLE_ID : undefined}
           showVendorMarks={showVendorMarks}
-          wrap={wide}
-          fillHeight={tier === 'compact' || tier === 'regular'}
           onAskAgent={current ? onAskAgent : null}
           t={t}
         />
@@ -476,7 +373,6 @@ export function HarnessSetupView({
       className={cn('flex min-h-0 flex-1 flex-col', tier === 'compact' ? 'gap-3' : 'gap-4', tier === 'stack' && 'overflow-y-auto')}
     >
       {lead}
-      <HarnessImproveLine sourceRoot={sourceRoot} />
       {outsideRow}
       {wide ? (
         <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: WORK_COLUMNS.wide }}>

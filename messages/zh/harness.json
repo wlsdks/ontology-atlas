@@ -5,7 +5,10 @@
   "views": {
     "overview": "配置",
     "improve": "改进",
-    "tokens": "Token"
+    "tokens": "Token",
+    "context": "上下文",
+    "guardrails": "护栏",
+    "checks": "检查"
   },
   "retry": "重新读取",
   "toolsSource": "来源",
@@ -387,5 +390,52 @@
     "absent": "无：{names}"
   },
   "stageTitle": "查看智能体经过的三个阶段",
-  "connectOtherFolder": "连接其他文件夹"
+  "connectOtherFolder": "连接其他文件夹",
+  "chip": {
+    "label": "显示的工具",
+    "improveOnly": "仅读取 Claude Code 记录",
+    "improveOnlyInfo": "改进只读取这台 Mac 上此仓库的 Claude Code 会话和记忆，暂不读取 Codex 或其他工具；其他标签页显示所有工具。",
+    "noneForTool": "这里没有属于 {tool} 的内容。",
+    "showAll": "显示所有工具"
+  },
+  "context": {
+    "title": "智能体在此仓库中读取的内容",
+    "lead": "每组从最大的文件开始。条形显示每次会话开始时读取的量。",
+    "limitInfo": "Codex 默认将 AGENTS.md 文件合并读取至 32 KiB，超出部分不会读取。"
+  },
+  "guardrails": {
+    "title": "在操作运行前阻止或询问的内容",
+    "lead": "选择一个规则文件或钩子，查看执行它的那一行。",
+    "empty": {
+      "title": "这里没有先阻止或询问的内容",
+      "body": "没有找到权限规则，也没有在工具运行前执行的钩子。每个智能体工具都遵循自己的默认设置。"
+    }
+  },
+  "checks": {
+    "title": "在智能体操作后检查结果的内容",
+    "lead": "按变更后运行的顺序显示钩子、脚本、Git 钩子和 CI 工作流。",
+    "empty": {
+      "title": "这里没有检查结果的内容",
+      "body": "没有找到工具运行后的钩子、检查脚本、Git 钩子或 CI 工作流。只有有人手动运行检查时，变更才会被检查。"
+    },
+    "everyTool": "所有工具"
+  },
+  "info": {
+    "label": "说明",
+    "groups": "各组说明"
+  },
+  "table": {
+    "file": "文件",
+    "readBy": "读取工具",
+    "size": "大小"
+  },
+  "problems": {
+    "title": "{count} 项待修复",
+    "show": "显示"
+  },
+  "preview": {
+    "firstLines": "前 {shown} 行 · 共 {total} 行",
+    "allLines": "{total} 行",
+    "showAll": "全部显示"
+  }
 }

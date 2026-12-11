@@ -1,3 +1,5 @@
 export { HarnessSetupView } from './ui/HarnessSetupView';
+export { HarnessSectionView } from './ui/HarnessSectionView';
 export { HarnessScanProgressPanel } from './ui/HarnessScanProgressPanel';
-export { buildHarnessSetup } from './model/harness-setup';
+export { sectionCount, useHarnessSetupModel, type HarnessSectionTab } from './ui/use-harness-setup-model';
+export { buildHarnessSetup, type ToolFilter } from './model/harness-setup';
