@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import {
   readContainmentTree,
@@ -56,8 +56,7 @@ function load(nodes: readonly { id: string; kind: string; title?: string }[], ed
   return { model: buildDialModel({ tree, dependencies, flows, elementIds }), dependencies };
 }
 
-function vault(manifest: unknown) {
-  const d = deriveOntologyFromVault(manifest as VaultManifest);
+function vault(d: VaultOntologyDerivation) {
   return load(d.nodes, d.edges);
 }
 
@@ -82,8 +81,8 @@ function perDirectedPair(model: DialModel, links: readonly DialLink[]): Map<stri
 }
 
 const VAULTS = {
-  storefront: () => vault(storefrontManifest),
-  dogfood: () => vault(dogfoodManifest),
+  storefront: () => vault(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest)),
+  dogfood: () => vault(frozenVaultDerivation()),
   "layered 10,000": () => {
     const g = synthesizeVaultGraph(10000, { shape: "layered", dependencies: true });
     return load(g.nodes, g.edges);
