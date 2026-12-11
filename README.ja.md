@@ -41,7 +41,7 @@
 2. **フォルダを開く**: Atlas はフォルダ内の Markdown をその場で読むか、リポジトリに `atlas/` フォルダを新しく作ります。何かを書き込む前に、必ずパスを表示します。
 3. **エージェントを接続**: **エージェント** で使っているツールの MCP 欄にある **接続** を押し、エージェントを再起動して、次のタスクについて質問してみましょう。
 
-macOS（Apple Silicon）版は署名と公証済みで、アプリ内に MCP サーバーを同梱しています。Windows x64 は未署名のベータ版です。Linux と Intel Mac 向けのアプリはありません。[サンプルマップ](https://ontologyatlas.com/ja/sample/)を見るか、[ソースのチェックアウトから MCP サーバーを実行](mcp/README.md#1-register-with-an-agent)してコーディングエージェントをつないでください。[Releases](https://github.com/wlsdks/ontology-atlas/releases) に、各バージョンのファイルとチェックサムがあります。GitHub で **Pre-release** と表示されたリリースはベータ版です。インストール済みのアプリは正式リリースにしか更新されないため、ベータ版は手動でインストールした人にだけ届きます。
+macOS（Apple Silicon）版は署名と公証済みで、アプリ内に MCP サーバーを同梱しています。Linux x64 版は glibc 2.35 以降（Ubuntu 22.04、Debian 12、Fedora）向けの `.deb`、`.rpm`、AppImage です。Windows x64 は未署名のベータ版です。Intel Mac と Arm Linux 向けのアプリはありません。[サンプルマップ](https://ontologyatlas.com/ja/sample/)を見るか、[ソースのチェックアウトから MCP サーバーを実行](mcp/README.md#1-register-with-an-agent)してコーディングエージェントをつないでください。[Releases](https://github.com/wlsdks/ontology-atlas/releases) に、各バージョンのファイルとチェックサムがあります。GitHub で **Pre-release** と表示されたリリースはベータ版です。インストール済みのアプリは正式リリースにしか更新されないため、ベータ版は手動でインストールした人にだけ届きます。
 
 ## 画面を見る
 
@@ -134,7 +134,7 @@ without opening every file.
 ## 制限
 
 - **アプリ内のチャットでは、エージェントがフォルダの Markdown を直接書き込み、その変更は元に戻せます。** シェルコマンド、コミット、フォルダ外のパス、隠しファイル、エージェントの指示ファイル、ほかの種類のファイル、元に戻すがコピーしないファイル、1ターンで5件を超える削除、そして会話の元に戻すが準備できていない間のすべての書き込みは、引き続き確認します。設定で**書き込みのたびに確認**をオンにすると、すべての書き込みを確認します。MCP で接続したエージェントは、そのツール自身の権限ルールに従って書き込みます。[エージェント](docs/features/agents.md)
-- **Atlas はインストールしたアプリでのみ使えます。** アプリは Apple Silicon の Mac 向けと、ベータ版の Windows x64 向けがあります。ブラウザではフォルダを開けず、Webサイトには読み取り専用のサンプルマップだけがあります。[ダウンロード](docs/features/download.md)
+- **Atlas はインストールしたアプリでのみ使えます。** アプリは Apple Silicon の Mac 向け、Linux x64 向け、ベータ版の Windows x64 向けがあります。ブラウザではフォルダを開けず、Webサイトには読み取り専用のサンプルマップだけがあります。[ダウンロード](docs/features/download.md)
 - **変更が読むのは公開 GitHub のプルリクエストだけです。** 明示的な操作で読み、一覧が一部だけになることがあります。非公開のプルリクエストは読みません。[変更ブリーフィング](docs/features/change-briefing.md)
 - **Git のプルは、開いているフォルダに限らず、リポジトリ内のどのファイルでも変更することがあります。** [Git](docs/features/git.md)
 

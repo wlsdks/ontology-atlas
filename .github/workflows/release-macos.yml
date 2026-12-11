@@ -667,7 +667,7 @@ jobs:
       - name: Verify release tag version
         run: pnpm desktop:release-tag -- --tag="$env:RELEASE_TAG"
 
-      # No updater key: the Windows beta ships no in-app update (latest.json lists macOS only),
+      # No updater key: the Windows beta ships no in-app update (latest.json lists macOS and Linux only),
       # so the build makes no updater signature for anything to publish.
       # The admitted commit is the type-checked head of main (the build script's type check).
       - name: Build Windows NSIS installer
@@ -1223,15 +1223,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-      # The one feed installed apps read is copied from a release's latest.json, so a beta
-      # release never has one: this step runs for the stable channel alone.
-      - name: Build updater manifest
-        if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
-        run: |
-          node scripts/desktop-release/build-updater-manifest.mjs \
-            --dir=release-assets --out=release-assets/latest.json \
-            --tag="${RELEASE_TAG}" --commit="${RELEASE_SHA}" --repo="${GITHUB_REPOSITORY}"
-
       # Downloaded beside, not inside, `release-assets`: the updater manifest builder and the upload
       # globs below must never see a bare program.
       - name: Download the Windows MCP program
@@ -1253,7 +1244,7 @@ jobs:
           name: ontology-atlas-mcp-program-macos-x64-signed
           path: .tmp/mcp-programs/macos-x64
 
-      # After the updater manifest, like the bundle: its builder splits architectures by folder.
+      # Into `linux/`, where the updater manifest builder reads each package's `.sig`.
       - name: Download the Linux packages
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -1282,6 +1273,16 @@ jobs:
       # with another secret would be refused by all of them. This fails it here, with the public key.
       - name: Verify the Linux updater signatures against the app's public key
         run: node scripts/release/verify-updater-signature.mjs --config=src-tauri/tauri.conf.json release-assets/linux/*.deb release-assets/linux/*.rpm release-assets/linux/*.AppImage
+
+      # The one feed installed apps read is copied from a release's latest.json, so a beta
+      # release never has one: this step runs for the stable channel alone. It follows the Linux
+      # checks, so each installer's entry carries the signature just verified.
+      - name: Build updater manifest
+        if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
+        run: |
+          node scripts/desktop-release/build-updater-manifest.mjs \
+            --dir=release-assets --out=release-assets/latest.json \
+            --tag="${RELEASE_TAG}" --commit="${RELEASE_SHA}" --repo="${GITHUB_REPOSITORY}"
 
       - name: Build the MCP ecosystem bundle
         # The MCPB artifact is what makes Atlas publishable to the official MCP

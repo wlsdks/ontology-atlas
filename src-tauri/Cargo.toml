@@ -122,6 +122,10 @@ tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-
 reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tauri-plugin-updater = { version = "2.10.1", default-features = false, features = ["rustls-tls"] }
+# A deb or rpm update is saved for the person to install (`update_install.rs`), verified first with the
+# updater's own verifier and decoding: the copies tauri-plugin-updater links. No new crate.
+minisign-verify = "0.2.5"
+base64 = "0.22"
 # The updater already depends on semver 1 and hands the comparator its `Version`; naming the crate
 # lets `update_offer.rs` read precedence and build metadata. No new crate enters the graph.
 semver = "1"

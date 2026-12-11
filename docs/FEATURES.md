@@ -106,7 +106,7 @@ Closing a concept's full reading view returns to its selected map concept and in
 
 | Surface | Entry | Reference |
 |---|---|---|
-| Desktop app (macOS; Windows x64 beta) | Installed local workbench over a folder on disk | [`DESKTOP-MACOS.md`](DESKTOP-MACOS.md), [Download](features/download.md) |
+| Desktop app (macOS; Linux x64; Windows x64 beta) | Installed local workbench over a folder on disk | [`DESKTOP-MACOS.md`](DESKTOP-MACOS.md), [Download](features/download.md) |
 | MCP | JSON-RPC server an agent registers against a vault | [`mcp/README.md`](../mcp/README.md); the tool list is the server's `tools/list` answer; optional first-construction discovery exposes 16 existing tools, with full discovery as the default; exact `sourceOnly` continuations reuse bounded evidence without rescanning |
 | Website | Static export; `/` is the gateway until a vault is loaded | [Gateway](features/gateway.md) |
 
@@ -221,7 +221,7 @@ remembers a folder, and every app address opened in a plain browser shows one pa
 saying Atlas runs in the installed app. The app loads the same static export in a
 WebView, so this table lists what the app does, not a parity backlog.
 
-| Capability | Desktop app (macOS · Windows x64 beta) | Detail |
+| Capability | Desktop app (macOS · Linux x64 · Windows x64 beta) | Detail |
 |---|---|---|
 | Open your own markdown folder | ✅ absolute path | up to 100,000 tracked entries, with truncation reported beyond the entry or depth limit |
 | Read / edit / create nodes in that folder | ✅ | same parser, same schema, same files |
@@ -239,7 +239,7 @@ WebView, so this table lists what the app does, not a parity backlog.
 | Sent-log count and five recent records | macOS bounded native pulls; other native platforms keep existing reads | changed, failed or expired reads offer Retry without publishing zero or stale rows; original history is preserved |
 | API keys / in-app **agent** chat | ✅ native credential store | keys in browser storage leak to a single XSS, and vendors name the direct-call header `…-dangerous-direct-browser-access`, so Atlas keeps keys only in the OS credential store and builds no browser key store |
 | Write agent config (`.mcp.json`) into the vault | ✅ | MCP registration needs a real path |
-| In-app updates | ✅ | checks after launch and every hour while the app stays open (macOS); a notice with Moru offers the install, shows the download and asks for the restart, and Later holds that version back for a day; the automatic check can be turned off in Settings → About, where Check for updates still works; it offers stable releases only, so a beta release (a GitHub pre-release) reaches only someone who installs it by hand, and someone on a beta is offered the stable release of that version |
+| In-app updates | ✅ | checks after launch and every hour while the app stays open (macOS and Linux); a notice with Moru offers the install, shows the download and asks for the restart (an AppImage replaces its own file, and one in a folder it cannot write names that folder and keeps the running version); a `.deb` or `.rpm` install never installs itself, since that needs the administrator password Atlas never asks for: it downloads the package to the Downloads folder, checks its signature, deletes a file that fails, and shows the one `sudo apt install` or `sudo dnf install` command with a copy button; and Later holds that version back for a day; the automatic check can be turned off in Settings → About, where Check for updates still works; it offers stable releases only, so a beta release (a GitHub pre-release) reaches only someone who installs it by hand, and someone on a beta is offered the stable release of that version |
 
 **Windows**: an unsigned x64 beta carries the same local folder and MCP
 surface as the desktop app. `/download` states the SmartScreen unknown-publisher

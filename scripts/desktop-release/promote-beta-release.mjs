@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { parseSha256Checksum } from "../lib/macos-artifact/macos-checksum.mjs";
 import { isReleaseTag, parseReleaseTag, updaterManifestVersion } from "../lib/release-tag.mjs";
 import { validateHostedUpdaterManifest } from "../download/stage-hosted-updater-manifest.mjs";
-import { buildManifest, findUpdaterArtifacts } from "./build-updater-manifest.mjs";
+import { buildManifest, findLinuxPackages, findUpdaterArtifacts } from "./build-updater-manifest.mjs";
 import { resolveTagCommit } from "./tag-commit.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
@@ -34,7 +34,8 @@ X.Y.Z is published; and no stable release is at X.Y.Z or above.
 stage downloads every asset of the beta release into PATH, which must be absent
 or empty, checks each against the SHA-256 GitHub recorded and against its .sha256
 sibling, builds latest.json pinned to vX.Y.Z with version X.Y.Z+<the beta
-commit's first 12 hex digits>, and creates the draft vX.Y.Z
+commit's first 12 hex digits>, naming the Linux packages' .sig signatures when
+the beta carries them, and creates the draft vX.Y.Z
 release from exactly those files. It never builds, signs or creates a tag: push
 vX.Y.Z at the beta's commit first.
 
@@ -282,9 +283,13 @@ function stage(options) {
     platforms: {
       aarch64: { archiveName: updater.archiveName, signature: fs.readFileSync(updater.signaturePath, "utf8").trim() },
     },
+    // The beta's own packages and the signatures sign-linux wrote for them, downloaded flat.
+    linux: findLinuxPackages(options.dir),
   });
   try {
-    validateHostedUpdaterManifest(manifest, stableTag, options.repo);
+    validateHostedUpdaterManifest(manifest, stableTag, options.repo, {
+      releaseAssetNames: assets.map((asset) => asset.name),
+    });
   } catch (error) {
     fail(error.message);
   }

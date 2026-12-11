@@ -1471,10 +1471,10 @@ const ALLOWED_CAPABILITY_PERMISSIONS = [
   // which the permission system does not gate at all.
   "core:app:default",
   "core:webview:allow-print",
-  // Check for and install updates. The network target is fixed by the endpoint in
-  // `tauri.conf.json` and no user input reaches it. minisign signature verification
-  // is enforced before install.
-  "updater:default",
+  // Check for updates only. The network target is fixed by the endpoint in `tauri.conf.json` and
+  // no user input reaches it. Download-and-install is granted from Rust at start
+  // (`grant_in_place_install`) to a build that replaces its own file, never to a deb or rpm.
+  "updater:allow-check",
   // Restart after update, and only that. Not `process:default` — there is no reason
   // to grant exit as well.
   "process:allow-restart",
