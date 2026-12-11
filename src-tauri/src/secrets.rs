@@ -33,6 +33,13 @@ fn entry(provider: &str) -> Result<Entry, String> {
 /// screen then names the desktop's keyring instead of the macOS Keychain words.
 const STORE_IS_SECRET_SERVICE: bool = cfg!(target_os = "linux");
 
+/// A failed delete names where to remove the item by hand: Keychain Access, or a keyring manager.
+pub(crate) const CLEAR_FAILED: &str = if STORE_IS_SECRET_SERVICE {
+    "keyring-clear-failed"
+} else {
+    "keychain-clear-failed"
+};
+
 /// The coded error for a failed keyring call. Only the two failures that mean no store
 /// answered become `keyring-unavailable`; every other one keeps the caller's code.
 pub(crate) fn keyring_failure(code: &'static str, err: &keyring::Error) -> String {
@@ -152,7 +159,7 @@ fn secret_clear_blocking(provider: String) -> Result<SecretStatus, String> {
     if is_cleared(deleted, readback) {
         Ok(cleared)
     } else {
-        Err(coded("keychain-clear-failed", ""))
+        Err(coded(CLEAR_FAILED, ""))
     }
 }
 
@@ -224,6 +231,24 @@ mod tests {
             "keychain-write-failed: "
         };
         assert!(keyring_failure("keychain-write-failed", &err).starts_with(expected));
+    }
+
+    /// Tauri runs a sync `async` command's body on a runtime worker; a keyring that starts its own
+    /// runtime there panics, and Agents › Models never finishes loading. No Secret Service has to
+    /// answer: an error is fine, a panic is not.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reading_the_keyring_on_a_runtime_worker_never_panics() {
+        let read = tauri::async_runtime::spawn(async {
+            let status = secret_status("anthropic".into()).map(|status| status.stored);
+            let secret = read_secret("anthropic").map(|secret| secret.len());
+            (status, secret)
+        });
+        let joined = tauri::async_runtime::block_on(read);
+        assert!(
+            joined.is_ok(),
+            "a keyring read panicked on a runtime worker"
+        );
     }
 
     #[test]

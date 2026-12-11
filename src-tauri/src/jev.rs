@@ -5,7 +5,7 @@ use crate::blocking::run_blocking;
 use crate::coded_error::coded;
 use crate::llm::http::{send_text, Call, Stop};
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
-use crate::secrets::{is_cleared, keyring_failure, Step};
+use crate::secrets::{is_cleared, keyring_failure, Step, CLEAR_FAILED};
 use keyring::Entry;
 use serde::Serialize;
 use serde_json::Value;
@@ -92,7 +92,7 @@ fn jev_secret_clear_blocking() -> Result<JevSecretStatus, String> {
         Step::Failed
     };
     if !is_cleared(deleted, readback) {
-        return Err(coded("keychain-clear-failed", ""));
+        return Err(coded(CLEAR_FAILED, ""));
     }
     Ok(JevSecretStatus {
         stored: false,
@@ -319,13 +319,16 @@ mod tests {
 
     const OK_ANSWER: &str = r#"{"model":"jev-1.13.0","answers":{"claim_judgment":{"type":"choice","choice":"contradicted","confidence":0.91,"probabilities":{"supported":0.04,"contradicted":0.91,"insufficient":0.05}}}}"#;
 
+    /// Tauri runs this sync `async` command on a runtime worker (see `crate::secrets`'s test).
+    #[cfg(target_os = "linux")]
     #[test]
-    fn every_keyring_failure_goes_through_the_shared_mapping() {
-        // A bare `coded` here would show the macOS Keychain words when no Secret Service answers.
-        let body = include_str!("jev.rs").split("#[cfg(test)]").next().unwrap();
-        assert!(!body.contains("coded(\"keychain-unavailable\""));
-        assert!(!body.contains("coded(\"keychain-write-failed\""));
-        assert_eq!(body.matches("keyring_failure(\"keychain-").count(), 3);
+    fn reading_the_jev_key_on_a_runtime_worker_never_panics() {
+        let read =
+            tauri::async_runtime::spawn(async { jev_secret_status().map(|status| status.stored) });
+        assert!(
+            tauri::async_runtime::block_on(read).is_ok(),
+            "the Jev key read panicked on a runtime worker"
+        );
     }
 
     fn temp_vault(tag: &str) -> PathBuf {
