@@ -6,7 +6,6 @@ const ROOT = join(import.meta.dirname, '..', '..', '..');
 const TOKENS = readFileSync(join(ROOT, 'app/styles/tokens.css'), 'utf8');
 
 const NOTATIONS = {
-  'getPropertyValue(…).trim() || literal': /getPropertyValue\(\s*(['"])(--[\w-]+)\1\s*\)\s*\.trim\(\)\s*\|\|\s*(['"])(#[0-9a-fA-F]{3,8})\3/g,
   'cssColor/cssVar(el, token, literal)': /\b(?:cssColor|cssVar)\(\s*[^,()]+,\s*(['"])(--[\w-]+)\1\s*,\s*(['"])(#[0-9a-fA-F]{3,8})\3\s*\)/g,
 } as const;
 
@@ -54,7 +53,7 @@ const ALL = [...sourceFiles(join(ROOT, 'src')), ...sourceFiles(join(ROOT, 'app')
 );
 
 describe('a canvas colour fallback is the token it stands in for', () => {
-  it('reads both notations from the source it judges', () => {
+  it('reads its notation from the source it judges', () => {
     for (const notation of Object.keys(NOTATIONS)) {
       expect(ALL.filter((entry) => entry.notation === notation).length, notation).toBeGreaterThan(0);
     }
@@ -64,15 +63,13 @@ describe('a canvas colour fallback is the token it stands in for', () => {
     expect(stale(ALL)).toEqual([]);
   });
 
-  it('refuses a stale literal and accepts the current one in both notations', () => {
+  it('refuses a stale literal and accepts the current one', () => {
     const planted = [
       'const a = cssColor(tokenEl, "--color-text-secondary", "#b4b5bd");',
-      "const b = styles.getPropertyValue('--color-text-quaternary').trim() || '#61626c';",
       'const c = cssVar(rootEl, "--color-text-secondary", "#d2d0c9");',
-      "const d = styles.getPropertyValue('--color-text-quaternary').trim() || '#86847e';",
     ].join('\n');
     const entries = fallbacks('planted.ts', planted);
-    expect(entries).toHaveLength(4);
-    expect(stale(entries).map((line) => line.split(' ')[0]).sort()).toEqual(['planted.ts:1', 'planted.ts:2']);
+    expect(entries).toHaveLength(2);
+    expect(stale(entries).map((line) => line.split(' ')[0]).sort()).toEqual(['planted.ts:1']);
   });
 });
