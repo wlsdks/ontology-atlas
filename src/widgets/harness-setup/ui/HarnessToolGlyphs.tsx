@@ -48,7 +48,7 @@ export function HarnessToolGlyphs({ tools, showMarks }: { tools: readonly AgentT
             className={
               mark
                 ? 'flex size-3.5 shrink-0 items-center justify-center rounded-micro bg-[color:var(--color-vendor-plate)]'
-                : 'flex h-3.5 shrink-0 items-center justify-center rounded-micro border border-[color:var(--color-border-soft)] px-[2px] font-mono text-caption leading-none text-[color:var(--color-text-tertiary)]'
+                : 'flex h-3.5 shrink-0 items-center justify-center rounded-micro border border-[color:var(--color-border-soft)] px-[2px] font-mono text-caption text-[color:var(--color-text-tertiary)]'
             }
           >
             {mark ? (
