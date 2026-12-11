@@ -5,7 +5,7 @@ use crate::blocking::run_blocking;
 use crate::coded_error::coded;
 use crate::llm::http::{send_text, Call, Stop};
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
-use crate::secrets::{is_cleared, Step};
+use crate::secrets::{is_cleared, keyring_failure, Step, CLEAR_FAILED};
 use keyring::Entry;
 use serde::Serialize;
 use serde_json::Value;
@@ -20,7 +20,7 @@ const MODEL: &str = "jev-latest";
 const JUDGE_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn entry() -> Result<Entry, String> {
-    Entry::new(SERVICE, ACCOUNT).map_err(|err| coded("keychain-unavailable", err))
+    Entry::new(SERVICE, ACCOUNT).map_err(|err| keyring_failure("keychain-unavailable", &err))
 }
 
 fn tail4(secret: &str) -> String {
@@ -48,7 +48,7 @@ fn jev_secret_set_blocking(secret: String) -> Result<JevSecretStatus, String> {
     }
     entry()?
         .set_password(trimmed)
-        .map_err(|err| coded("keychain-write-failed", err))?;
+        .map_err(|err| keyring_failure("keychain-write-failed", &err))?;
     Ok(JevSecretStatus {
         stored: true,
         last4: Some(tail4(trimmed)),
@@ -66,7 +66,7 @@ pub fn jev_secret_status() -> Result<JevSecretStatus, String> {
             stored: false,
             last4: None,
         }),
-        Err(err) => Err(coded("keychain-unavailable", err)),
+        Err(err) => Err(keyring_failure("keychain-unavailable", &err)),
     }
 }
 
@@ -92,7 +92,7 @@ fn jev_secret_clear_blocking() -> Result<JevSecretStatus, String> {
         Step::Failed
     };
     if !is_cleared(deleted, readback) {
-        return Err(coded("keychain-clear-failed", ""));
+        return Err(coded(CLEAR_FAILED, ""));
     }
     Ok(JevSecretStatus {
         stored: false,
@@ -318,6 +318,18 @@ mod tests {
     const SAMPLE_REQUEST: &str = include_str!("../../tests/fixtures/jev-request.sample.json");
 
     const OK_ANSWER: &str = r#"{"model":"jev-1.13.0","answers":{"claim_judgment":{"type":"choice","choice":"contradicted","confidence":0.91,"probabilities":{"supported":0.04,"contradicted":0.91,"insufficient":0.05}}}}"#;
+
+    /// Tauri runs this sync `async` command on a runtime worker (see `crate::secrets`'s test).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reading_the_jev_key_on_a_runtime_worker_never_panics() {
+        let read =
+            tauri::async_runtime::spawn(async { jev_secret_status().map(|status| status.stored) });
+        assert!(
+            tauri::async_runtime::block_on(read).is_ok(),
+            "the Jev key read panicked on a runtime worker"
+        );
+    }
 
     fn temp_vault(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

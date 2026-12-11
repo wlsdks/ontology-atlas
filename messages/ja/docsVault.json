@@ -143,7 +143,7 @@
   "desktopWelcome": {
     "eyebrow": "ローカルフォルダ",
     "title": "ローカルフォルダを開く、または作成",
-    "body": "Markdownフォルダを選んでください。Ontology AtlasはファイルをこのMacの中に置き、最近のフォルダを覚え、各ファイル先頭の情報ブロックを概念と関係のグラフに変えます。",
+    "body": "Markdownフォルダを選んでください。Ontology Atlasはファイルをこのコンピュータの中に置き、最近のフォルダを覚え、各ファイル先頭の情報ブロックを概念と関係のグラフに変えます。",
     "dogfoodTitle": "Ontology Atlasチームが使うフォルダを開く",
     "dogfoodBody": "Ontology Atlasチームが開発中に実際に管理しているオントロジーを見るには、リポジトリのチェックアウト内にある「docs/ontology」フォルダを選んでください。",
     "copyDogfoodPath": "パスをコピー",

@@ -91,7 +91,7 @@
     "sectionPurpose": {
       "screen": "Language, the folder to start with, view mode, text size and icons.",
       "map": "The map’s view, background, movement speed, expanding and the path you walked.",
-      "workshop": "How the Workshop arranges its rooms and what it reads on this Mac.",
+      "workshop": "How the Workshop arranges its rooms and what it reads on this computer.",
       "library": "Which model writes the Wiki’s pages.",
       "notify": "What agents show and tell you while they work.",
       "agents": "The agent and model new work starts on, how agents write documents, plus coding agents, models and MCP.",

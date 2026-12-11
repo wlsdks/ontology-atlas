@@ -1,6 +1,6 @@
 {
   "title": "Workshop",
-  "repoLine": "{repo} · {count, plural, one {# worktree} other {# worktrees}} on this Mac",
+  "repoLine": "{repo} · {count, plural, one {# worktree} other {# worktrees}} on this computer",
   "band": {
     "seam": "push"
   },
@@ -48,7 +48,7 @@
   "reads": {
     "title": "What this screen reads",
     "open": "What this screen reads",
-    "promise": "Read on this Mac only; nothing is saved or sent.",
+    "promise": "Read on this computer only; nothing is saved or sent.",
     "details": "How each one is read",
     "list": {
       "label": "Session status",
@@ -64,7 +64,7 @@
     },
     "load": {
       "label": "Memory, CPU, GPU",
-      "caption": "Shows use per room and for this whole Mac."
+      "caption": "Shows use per room and for this whole computer."
     },
     "live": {
       "label": "What each agent is doing",
@@ -490,7 +490,7 @@
   "preview": {
     "title": "See where your agents work",
     "chooseBody": "Choose the Git repository your agents work in to see which agent works in each worktree and what it changes.",
-    "ungrantedBody": "Choose {name} once on this Mac to see which agent works in each worktree and what it changes.",
+    "ungrantedBody": "Choose {name} once on this computer to see which agent works in each worktree and what it changes.",
     "chooseNamed": "Choose {name}",
     "chooseOther": "Choose another repository"
   }

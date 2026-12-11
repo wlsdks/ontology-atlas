@@ -13,7 +13,7 @@
   "errorGrantNeeded": "更新后，需要再选一次本体文件夹来确认访问权限。你的文档都还在。",
   "errorPermissionDenied": "macOS 正在保护文件夹“{folder}”。请在系统设置的“隐私与安全性”下的“文件和文件夹”中允许 Ontology Atlas，然后重新打开。",
   "errorPermissionDeniedThisFolder": "这个",
-  "trustSentence": "文件留在这台 Mac 上，Atlas 不上传任何内容。你连接的编程代理可能会把问题发送给它自己的服务商。",
+  "trustSentence": "文件留在这台电脑上，Atlas 不上传任何内容。你连接的编程代理可能会把问题发送给它自己的服务商。",
   "recentNote": "打开过的文件夹会列在这里，选中后右侧会显示它的地图。",
   "stage": {
     "lastMap": "上次的地图 · {when}",

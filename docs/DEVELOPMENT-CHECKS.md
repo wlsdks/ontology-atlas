@@ -73,13 +73,22 @@ smokes its own installer. No workflow here runs on a schedule, which GitHub
 fires best-effort
 (`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
 
+Linux-only code compiles in `linux-check.yml`, which no other job can do
+because the hosted runner lacks the GTK/WebKitGTK headers. On a pull request or
+push that touches `src-tauri/**` it installs them in `ubuntu:22.04`, the glibc
+floor the Linux release promises, and runs `cargo check` and clippy over the
+app crate with an empty stand-in sidecar, then the app tests whose Linux branch
+differs (the keyring readers, the AppImage MCP copy, the NVIDIA guard), since a
+compile cannot see a runtime panic.
+
 A release does not rerun the code's tests. Its `require-green-ci` job
 (`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
 `Checks` run and a full-set run (a dispatch with no `compare_to`,
 `scripts/desktop-release/check-release-full-checks.mjs`) and a manual
-`Windows x64 Beta Check` run, which selects every crate, on the tag's commit to be green, waits up to 35 minutes for one still
+`Windows x64 Beta Check` run, which selects every crate, and a push or manual
+`Linux App Check` run on the tag's commit to be green, waits up to 35 minutes for one still
 going, and prints the next step: a rerun of a red run's failed jobs, or a
-manual Beta Check run where none exists. The release still builds, signs,
+manual Beta Check or Linux App Check run where none exists. The release still builds, signs,
 notarizes, scans, installs and verifies what it ships, and checks the shipped
 MCP program against its size ceiling.
 
@@ -197,9 +206,10 @@ before relying on it.
 | Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
 | Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
 | Native · test and lint Rust on Windows | 600 s | estimated; the whole workspace's bridge tests took 4m11s | the app and the platform crates on Windows, `windows` lint findings |
+| Native · check, lint and test the app on Linux (`linux-check.yml`) | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
 | Native · reuse a passing run of the same tree (push, manual) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
 | Windows beta · installer (manual) | 1800 s | 1,378 s median over 4 runs (2026-11-16 to 11-30) | the unsigned installer installs, launches and is clean |
-| Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks and the native tests |
+| Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks, the native tests and the Linux check |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |
 | Dependency audit (every push to main; a pull request changing a manifest or lockfile) | 40 s | not yet measured; reads lockfiles, installs nothing | a high production advisory in the app or the bundled MCP server |
 | Checks · Windows install canary | 100 s | derived from the release job's 57 s of shared steps | that **any** change can break `pnpm install` on Windows, which is why it carries no path filter |
