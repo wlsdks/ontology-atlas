@@ -12,7 +12,9 @@ import {
   type VaultIndexStatus,
 } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { probeVectors } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
+import { harnessImproveAvailable } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ArmedChip, SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { StoredHereSettingsHarness } from './StoredHereSettingsHarness';
 
 const BUILDING_POLL_MS = 1000;
 const BYTES_PER_KILOBYTE = 1024;
@@ -118,7 +120,7 @@ function ModelRow({ rootPath }: { rootPath: string | null }) {
 /**
  * What the installed app keeps beside the folders: the search index's size, a Delete, and the
  * switch that turns it off, this folder's search by meaning while the index is on, and the model
- * whenever it holds anything. With a folder
+ * whenever it holds anything; in the app, Harness history. With a folder
  * open, size and Delete are that folder's; with none, every folder's. Off and Delete remove search
  * by meaning with the index, since its numbers live in the index's folder.
  */
@@ -229,6 +231,7 @@ export function StoredHereSettings() {
       />
       {on && rootPath !== null ? <MeaningRow rootPath={rootPath} /> : null}
       <ModelRow rootPath={rootPath} />
+      {harnessImproveAvailable() ? <StoredHereSettingsHarness /> : null}
     </SettingsGroup>
   );
 }
