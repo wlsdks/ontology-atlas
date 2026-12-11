@@ -2589,6 +2589,39 @@ mod runtime_criteria {
     }
 
     #[test]
+    fn deleting_history_after_an_ended_keep_leaves_no_note_behind() {
+        let (world, runtime, parts, memory) = real_write_world("crash-then-delete");
+        keep_ending_at(&world, &runtime, &parts, Crash::AfterNote);
+        let note = memory.join(Kind::BigOutput.note_file());
+        assert!(note.exists(), "the note was written");
+
+        actions::delete_history(&runtime).expect("Delete");
+        assert!(!note.exists(), "Delete settles the ended Keep first");
+        assert_eq!(
+            std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+            PERSONS_INDEX
+        );
+        let state = world.store().state(&world.key()).expect("state");
+        assert!(state.pending_keep.is_none());
+    }
+
+    #[test]
+    fn forgetting_a_folder_after_an_ended_keep_leaves_no_note_behind() {
+        let (world, runtime, parts, memory) = real_write_world("crash-then-forget");
+        keep_ending_at(&world, &runtime, &parts, Crash::AfterNote);
+        let note = memory.join(Kind::BigOutput.note_file());
+        assert!(note.exists(), "the note was written");
+
+        super::super::runtime::forget_with(&runtime, &world.repo);
+        assert!(!note.exists(), "forgetting settles the ended Keep first");
+        assert_eq!(
+            std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+            PERSONS_INDEX
+        );
+        assert!(world.store().state(&world.key()).is_none());
+    }
+
+    #[test]
     fn a_held_kind_neither_shows_nor_keeps() {
         let world = World::new("held");
         for n in 1..=2 {

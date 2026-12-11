@@ -322,6 +322,8 @@ impl Store {
             state.memory_changed_at_ms = None;
             state.edited.clear();
             state.partial.clear();
+            // A Keep its caller could not settle has no saved versions left to settle against.
+            state.pending_keep = None;
             self.save_state(&key, &state)
                 .map_err(|error| Reason::from_io(&error))?;
         }

@@ -202,6 +202,16 @@ pub(crate) fn settle_pending(runtime: &Runtime, key: &str) {
     settle_pending_locked(runtime, key);
 }
 
+/// Settles every granted repository's ended Keep before Delete or forgetting removes the versions
+/// and rows its settling reads; a caller holds the store's lock.
+pub(crate) fn settle_every_pending_locked(runtime: &Runtime) {
+    for (key, repo) in runtime.store.repos() {
+        if repo.pending_keep.is_some() && (runtime.env.granted)(Path::new(&repo.root)) {
+            settle_pending_locked(runtime, &key);
+        }
+    }
+}
+
 /// `settle_pending` for a caller that holds the store's lock.
 pub(crate) fn settle_pending_locked(runtime: &Runtime, key: &str) {
     let store = &runtime.store;
@@ -477,6 +487,7 @@ pub(crate) fn set_retention(runtime: &Runtime, retention: Retention) -> io::Resu
 /// Settings' Delete.
 pub(crate) fn delete_history(runtime: &Runtime) -> Result<(), Reason> {
     let _guard = runtime.lock();
+    settle_every_pending_locked(runtime);
     for (key, _) in runtime.store.repos() {
         runtime.bump(&key);
     }

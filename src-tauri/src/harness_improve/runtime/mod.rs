@@ -294,6 +294,7 @@ pub(crate) fn forget(folder: &Path) {
 pub(crate) fn forget_with(runtime: &Runtime, folder: &Path) {
     let forgotten = {
         let _guard = runtime.lock();
+        actions::settle_every_pending_locked(runtime);
         let forgotten = runtime.store.forget(folder);
         for key in &forgotten {
             runtime.bump(key);
