@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SPOTLIGHT_DASH_PERIOD, stepSpotlightPhase } from "./spotlight-motion";
+import { stepSpotlightPhase } from "./spotlight-motion";
 
 describe("stepSpotlightPhase", () => {
   it("moves only while the spotlight transition is settling", () => {
@@ -55,6 +55,5 @@ describe("stepSpotlightPhase", () => {
         speedPxPerMs: 0.012,
       }),
     ).toBe(1);
-    expect(SPOTLIGHT_DASH_PERIOD).toBe(9);
   });
 });

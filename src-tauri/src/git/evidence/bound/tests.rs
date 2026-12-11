@@ -3,16 +3,13 @@ use serde_json::json;
 use std::process::Command;
 
 struct Fixture {
-    base: PathBuf,
+    base: crate::test_folder::TestFolder,
     vault: PathBuf,
     source: PathBuf,
 }
 impl Fixture {
     fn new(label: &str, nested: bool) -> Self {
-        let base =
-            std::env::temp_dir().join(format!("atlas-bound-dates-{label}-{}", std::process::id()));
-        fs::create_dir_all(&base).unwrap();
-        let base = fs::canonicalize(base).unwrap();
+        let base = crate::test_folder::TestFolder::canonical(&format!("bound-dates-{label}"));
         let source = base.join("source");
         let vault = if nested {
             source.join("ontology")
@@ -60,11 +57,6 @@ impl Fixture {
             None,
             || {},
         )
-    }
-}
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.base);
     }
 }
 fn git(root: &Path, args: &[&str]) -> String {

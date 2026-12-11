@@ -14,33 +14,28 @@ pub const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 
 /// A folder removed when it goes out of scope.
 pub struct Scratch {
-    root: PathBuf,
+    root: tempfile::TempDir,
 }
 
 impl Scratch {
     pub fn new(label: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("source-scan-{label}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).expect("a scratch folder");
+        let root = tempfile::Builder::new()
+            .prefix(&format!("source-scan-{label}-"))
+            .tempdir()
+            .expect("a scratch folder");
         Self { root }
     }
 
     pub fn path(&self) -> &Path {
-        &self.root
+        self.root.path()
     }
 
     /// A repository on branch `main` with a committer, in a folder under the scratch folder.
     pub fn repository(&self, name: &str) -> PathBuf {
-        let folder = self.root.join(name);
+        let folder = self.root.path().join(name);
         std::fs::create_dir_all(&folder).expect("a repository folder");
         git(&folder, &["init", "-q", "-b", "main"]);
         folder
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 

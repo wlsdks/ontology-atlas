@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { workRuns, type TurnRunDoor } from '@/features/work-run';

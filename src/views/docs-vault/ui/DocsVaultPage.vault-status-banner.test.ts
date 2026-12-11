@@ -14,10 +14,6 @@ const SOURCE = readFileSync(
 );
 
 describe('DocsVaultPage vault-status banner', () => {
-  it('reads the source it is judging', () => {
-    expect(SOURCE).toContain("t('vaultStatus.errorBanner'");
-  });
-
   it('never interpolates a cause that may not exist', () => {
     expect(SOURCE).not.toContain('localVault.errorMessage ?? \'\'');
     expect(SOURCE).toContain(

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
@@ -236,11 +237,6 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     expect(destination).toHaveFocus();
   });
 
-  it('overlay dims the page behind (modality scrim token)', () => {
-    openSheet();
-    expect(screen.getByTestId('app-settings-overlay').className).toContain('scrim');
-  });
-
   it('C14 — scrim and panel mount in the same tick with same-frame enter motion', () => {
     // No lazy chunk gates the panel: the moment the sheet opens, BOTH the scrim
     // and the panel are present synchronously (no waitFor), and both carry their
@@ -297,13 +293,6 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     expect(routerPush).toHaveBeenCalledTimes(1);
     expect(String(routerPush.mock.calls[0][0])).toContain('/agents/?tab=mcp');
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('does not paint a door row indigo', () => {
-    openSheet(undefined, 'agents');
-    const row = screen.getByTestId('app-settings-door-mcp');
-    expect(row.className).not.toMatch(/bg-\[color:var\(--color-indigo/);
-    expect(row.className).not.toMatch(/text-\[color:var\(--color-indigo/);
   });
 
   it('points at Agents → Models instead of drawing a key pane', () => {

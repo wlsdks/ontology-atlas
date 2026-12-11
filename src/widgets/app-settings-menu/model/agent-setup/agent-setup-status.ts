@@ -14,8 +14,6 @@ export interface AgentConfigStatus {
   mcpExampleValid?: boolean;
 }
 
-export type ConfigFileState = 'missing' | 'invalid' | 'ready';
-
 /** The two active files that count toward readiness; `.mcp.json.example` is only a template. */
 export const AGENT_SETUP_FILES = [
   {
@@ -36,15 +34,6 @@ export interface AgentSetupConnection {
   file: (typeof AGENT_SETUP_FILES)[number];
   label: string;
   check: string;
-}
-
-/** A file that is absent is missing; one that exists but did not parse is invalid. */
-export function configFileState(
-  present: boolean | undefined,
-  valid: boolean | undefined,
-): ConfigFileState {
-  if (!present) return 'missing';
-  return valid === false ? 'invalid' : 'ready';
 }
 
 export function isAgentSetupReady(

@@ -1,33 +1,21 @@
 use super::*;
 use crate::vault::grants::{grant_source_root, EnforcedScope};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-static NEXT: AtomicUsize = AtomicUsize::new(0);
 const SECRET: &str = "sk-test-SECRET";
 
 struct Fixture {
-    base: PathBuf,
+    base: crate::test_folder::TestFolder,
     repo: PathBuf,
     vault: PathBuf,
 }
 
 impl Fixture {
     fn new() -> Self {
-        let base = std::env::temp_dir().join(format!(
-            "ontology-atlas-harness-source-{}-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::SeqCst),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let base = crate::test_folder::TestFolder::canonical("harness-source");
         fs::create_dir_all(base.join("repo")).unwrap();
         fs::create_dir_all(base.join("vault/.ontology-atlas")).unwrap();
         fs::create_dir_all(base.join("outside")).unwrap();
-        let base = fs::canonicalize(base).unwrap();
         let fixture = Self {
             repo: base.join("repo"),
             vault: base.join("vault"),
@@ -83,12 +71,6 @@ impl Fixture {
 
     fn exists(&self, relative: &str) -> Result<bool, String> {
         harness_source_path_exists(self.vault_arg(), "project".into(), relative.into())
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.base).ok();
     }
 }
 

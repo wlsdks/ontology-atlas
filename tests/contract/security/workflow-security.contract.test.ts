@@ -573,6 +573,19 @@ describe("workflow security contract", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("checks every downloaded binary's SHA-256 strictly, so a malformed hash line fails", () => {
+    // Without `--strict`, macOS's BSD `sha256sum -c` exits 0 on a line it cannot parse,
+    // such as an empty pinned hash, and the unverified binary runs.
+    const loose = all.flatMap(({ name, source }) =>
+      source
+        .replace(/^\s*#.*$/gm, "")
+        .split("\n")
+        .filter((line) => /\bsha256sum\b[^\n]*(?:\s-c\b|--check\b)/.test(line) && !/--strict\b/.test(line))
+        .map((line) => `${name}: ${line.trim()}`),
+    );
+    expect(loose).toEqual([]);
+  });
+
   it("audits Rust from the lockfile alone, with a verified binary and no write token", () => {
     // The audit needs no GitHub token: cargo audit itself fails the job. A job that
     // regains `checks: write` would hand a token to whatever the audit step runs.

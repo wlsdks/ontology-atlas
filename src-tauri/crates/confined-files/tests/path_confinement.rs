@@ -7,7 +7,6 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 use confined_files::{
     apply_all_or_nothing, write_atomically, ApplyOptions, AtomicWrite, PlanEntry, Reservations,
@@ -16,7 +15,6 @@ use confined_files::{
 use proptest::prelude::*;
 
 struct Fixture {
-    _directory: tempfile::TempDir,
     root: VaultRoot,
     real_root: PathBuf,
     outside: PathBuf,
@@ -53,36 +51,54 @@ fn walk(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// One fixture per test thread, built on first use and shared by that test's cases. Its folder
+/// goes when the thread ends (each test runs on a thread of its own), so a run leaves none behind;
+/// the leaked `Fixture` is a few paths that no code reads after that.
+#[cfg(unix)]
+struct Held {
+    fixture: &'static Fixture,
+    _directory: tempfile::TempDir,
+}
+
+#[cfg(unix)]
+thread_local! {
+    static HELD: Held = built();
+}
+
 #[cfg(unix)]
 fn fixture() -> &'static Fixture {
+    HELD.with(|held| held.fixture)
+}
+
+#[cfg(unix)]
+fn built() -> Held {
     use std::os::unix::fs::symlink;
-    static FIXTURE: OnceLock<Fixture> = OnceLock::new();
-    FIXTURE.get_or_init(|| {
-        let directory = tempfile::tempdir().expect("temp dir");
-        let base = dunce::canonicalize(directory.path()).expect("real");
-        let vault = base.join("vault");
-        let outside = base.join("outside");
-        fs::create_dir_all(vault.join("sources")).expect("sources");
-        fs::create_dir_all(vault.join("domains")).expect("domains");
-        fs::create_dir_all(&outside).expect("outside");
-        fs::write(outside.join("secret.md"), "outside secret").expect("secret");
-        fs::write(vault.join("sources/page.md"), "raw").expect("page");
-        fs::write(vault.join("domains/auth.md"), "node").expect("auth");
-        symlink(&outside, vault.join("linked")).expect("folder link");
-        symlink(outside.join("secret.md"), vault.join("linked-file.md")).expect("file link");
-        symlink(outside.join("never-created.md"), vault.join("dangling.md")).expect("dangling");
-        symlink(vault.join("loop"), vault.join("loop")).expect("loop");
-        symlink(vault.join("sources"), vault.join("alias")).expect("alias");
-        symlink("../outside", vault.join("domains/up")).expect("relative link out");
-        let root = VaultRoot::open(&vault).expect("vault");
-        Fixture {
-            _directory: directory,
+    let directory = tempfile::tempdir().expect("temp dir");
+    let base = dunce::canonicalize(directory.path()).expect("real");
+    let vault = base.join("vault");
+    let outside = base.join("outside");
+    fs::create_dir_all(vault.join("sources")).expect("sources");
+    fs::create_dir_all(vault.join("domains")).expect("domains");
+    fs::create_dir_all(&outside).expect("outside");
+    fs::write(outside.join("secret.md"), "outside secret").expect("secret");
+    fs::write(vault.join("sources/page.md"), "raw").expect("page");
+    fs::write(vault.join("domains/auth.md"), "node").expect("auth");
+    symlink(&outside, vault.join("linked")).expect("folder link");
+    symlink(outside.join("secret.md"), vault.join("linked-file.md")).expect("file link");
+    symlink(outside.join("never-created.md"), vault.join("dangling.md")).expect("dangling");
+    symlink(vault.join("loop"), vault.join("loop")).expect("loop");
+    symlink(vault.join("sources"), vault.join("alias")).expect("alias");
+    symlink("../outside", vault.join("domains/up")).expect("relative link out");
+    let root = VaultRoot::open(&vault).expect("vault");
+    Held {
+        fixture: Box::leak(Box::new(Fixture {
             root,
             real_root: vault,
             outside_before: contents_of(&outside),
             outside,
-        }
-    })
+        })),
+        _directory: directory,
+    }
 }
 
 fn piece() -> impl Strategy<Value = &'static str> {

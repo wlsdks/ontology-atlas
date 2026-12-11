@@ -332,7 +332,8 @@ mod tests {
     /// A save cut short at quit leaves this file; the next vault open must remove it.
     #[test]
     fn a_leftover_archive_temporary_is_removed_by_the_vault_open_sweep() {
-        let root = std::env::temp_dir().join(format!(
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join(format!(
             "atlas-analysis-leftover-{}-{}",
             std::process::id(),
             temporary_name()
@@ -350,7 +351,6 @@ mod tests {
             crate::vault::temporary_files::sweep::STALE_AFTER,
         );
         assert_eq!(removed, 1);
-        fs::remove_dir_all(root).ok();
     }
 
     /// Shadows the command so each test also drives its blocking-pool dispatch.
@@ -362,11 +362,8 @@ mod tests {
         tauri::async_runtime::block_on(super::append_analysis_record(root_path, file_name, content))
     }
 
-    fn fixture() -> (std::path::PathBuf, String, String) {
-        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!("atlas-analysis-{}-{n}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
+    fn fixture() -> (crate::test_folder::TestFolder, String, String) {
+        let root = crate::test_folder::TestFolder::new("analysis");
         let name = "2026-09-05T08-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md".to_string();
         let body = "---\nanalysis_schema: \"atlas-analysis/v1\"\nrecord_type: \"run\"\nid: \"95f4ba81-41f7-483b-a617-2a4be815be32\"\ncreated_at: \"2026-09-05T08:00:00.000Z\"\n---\nOriginal answer\n".to_string();
         (root, name, body)

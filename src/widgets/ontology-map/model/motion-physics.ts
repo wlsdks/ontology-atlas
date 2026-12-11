@@ -20,9 +20,6 @@ export interface Spring {
   response: number;
 }
 
-/** Every motion that is not the tail of a flick: panel enter/exit, chip appear, focus settle. */
-export const UI_SPRING: Spring = { damping: 1.0, response: 0.35 };
-
 export const MOMENTUM_SPRING: Spring = { damping: 1.0, response: MOTION.base.duration };
 
 export const MOMENTUM_TAU_MS = MOMENTUM_SPRING.response * 1000;
@@ -43,14 +40,6 @@ export function easeZoomScale(from: number, to: number, progress: number): numbe
 /** The `angularFrequency` `shared/lib/map-canvas/camera/spring.ts` `stepSpring` takes. */
 export function springAngularFrequency(spring: Spring): number {
   return 1 / spring.response;
-}
-
-/** Spread order ω then ζ, as `stepSpring` and `stepCamera` take them. */
-export function toSpringConstants(spring: Spring): {
-  angularFrequency: number;
-  damping: number;
-} {
-  return { angularFrequency: springAngularFrequency(spring), damping: spring.damping };
 }
 
 /**

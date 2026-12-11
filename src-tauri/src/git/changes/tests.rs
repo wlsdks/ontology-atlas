@@ -112,7 +112,8 @@ fn build_commit_message_embeds_auto_summary_for_custom_message() {
 
 #[test]
 fn read_kind_slug_extracts_frontmatter_fields() {
-    let dir = std::env::temp_dir().join(format!("atlas-git-test-{}", std::process::id()));
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-git-test");
     let _ = fs::create_dir_all(&dir);
     let file = dir.join("node.md");
     fs::write(
@@ -123,12 +124,12 @@ fn read_kind_slug_extracts_frontmatter_fields() {
     let (kind, slug) = read_kind_slug(&file);
     assert_eq!(kind.as_deref(), Some("capability"));
     assert_eq!(slug.as_deref(), Some("my-cap"));
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn read_kind_slug_reads_no_further_than_the_frontmatter() {
-    let dir = std::env::temp_dir().join(format!("atlas-git-front-{}", std::process::id()));
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-git-front");
     let _ = fs::create_dir_all(&dir);
     let file = dir.join("node.md");
     let mut bytes = b"---\nkind: element\nslug: reader\n---\n".to_vec();
@@ -137,5 +138,4 @@ fn read_kind_slug_reads_no_further_than_the_frontmatter() {
     let (kind, slug) = read_kind_slug(&file);
     assert_eq!(kind.as_deref(), Some("element"));
     assert_eq!(slug.as_deref(), Some("reader"));
-    let _ = fs::remove_dir_all(&dir);
 }

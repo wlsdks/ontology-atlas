@@ -10,7 +10,7 @@ use crate::llm::embed::builtin::{pins, Progress, Stage};
 use crate::llm::embed::{BuildPlan, EmbedError, EmbedSession, Embedder, RunEnd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, Once};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 /// Long enough for a loaded CI runner; a passing test never waits it out.
@@ -468,6 +468,8 @@ pub(super) struct Harness {
     pub clock: Arc<TestClock>,
     pub events: Arc<Events>,
     pub sources: Arc<FakeSources>,
+    /// The search index's folder, removed with the last harness.
+    _index: crate::test_folder::TestIndexRoot,
 }
 
 impl Harness {
@@ -477,7 +479,7 @@ impl Harness {
 
     /// With the progress ticker and the housekeeping thread started, as in the app.
     pub(super) fn with_background(background: bool) -> Self {
-        use_test_index_folder();
+        let index = crate::test_folder::TestIndexRoot::hold();
         let clock = Arc::new(TestClock::default());
         let events = Arc::new(Events::default());
         let sources = Arc::new(FakeSources {
@@ -498,6 +500,7 @@ impl Harness {
             clock,
             events,
             sources,
+            _index: index,
         }
     }
 
@@ -506,21 +509,9 @@ impl Harness {
     }
 }
 
-/// The same folder `vault::index` tests use, so the variable never changes under a running test.
-fn use_test_index_folder() {
-    static INDEX_DIR: Once = Once::new();
-    INDEX_DIR.call_once(|| {
-        let dir = std::env::temp_dir().join(format!("atlas-index-bridge-{}", std::process::id()));
-        std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, dir);
-    });
-}
-
 /// A vault of `count` files, each one passage of its own text.
-pub(super) fn vault(label: &str, count: usize) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "atlas-vectors-{label}-{}",
-        uuid::Uuid::new_v4().simple()
-    ));
+pub(super) fn vault(label: &str, count: usize) -> crate::test_folder::TestFolder {
+    let dir = crate::test_folder::TestFolder::indexed(&format!("vectors-{label}"));
     std::fs::create_dir_all(dir.join("wiki")).unwrap();
     for at in 0..count {
         let folder = if at % 2 == 0 { "wiki" } else { "sources" };
@@ -531,7 +522,7 @@ pub(super) fn vault(label: &str, count: usize) -> PathBuf {
         )
         .unwrap();
     }
-    std::fs::canonicalize(&dir).unwrap()
+    dir
 }
 
 pub(super) fn cleanup(root: &Path) {

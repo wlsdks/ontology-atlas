@@ -33,23 +33,16 @@ fn reopening_preserves_whole_originals_and_clear_fences_pending_saves() {
 }
 
 struct Fixture {
-    root: PathBuf,
+    root: crate::test_folder::TestFolder,
 }
 impl Fixture {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!("atlas-pr-copies-{}", generation()));
-        fs::create_dir(&path).unwrap();
         Self {
-            root: fs::canonicalize(path).unwrap(),
+            root: crate::test_folder::TestFolder::canonical("pr-copies"),
         }
     }
     fn file(&self) -> PathBuf {
         self.root.join("public-pr-copies/copies.json")
-    }
-}
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 fn original(number: u64, body: &str) -> PullDescription {

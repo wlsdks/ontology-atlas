@@ -51,6 +51,8 @@ describe('harness scene', () => {
   });
 
   it('writes each moving path back within two frames of its bar landing, and a passed-over one once the last bar has gone by', () => {
+    expect(HARNESS_SCENE.rows.filter((row) => row.moves).length).toBeGreaterThan(0);
+    expect(HARNESS_SCENE.rows.filter((row) => !row.moves && row.lifts).length).toBeGreaterThan(0);
     for (const row of HARNESS_SCENE.rows) {
       if (row.moves) expect(row.landAt - row.barLandAt).toBeGreaterThanOrEqual(0);
       if (row.moves) expect(row.landAt - row.barLandAt).toBeLessThanOrEqual(34);

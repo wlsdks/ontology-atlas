@@ -21,12 +21,6 @@ export function computeDomainSubcounts(domain: OntologyTreeNode): DomainSubcount
   return { descendantCount: descendants.length, capabilityCount, elementCount };
 }
 
-/** Clamped 0..1 meter ratio; `maxCount <= 0` reads as empty rather than dividing by zero. */
-export function computeCapacityRatio(count: number, maxCount: number): number {
-  if (maxCount <= 0) return 0;
-  return Math.min(1, Math.max(0, count / maxCount));
-}
-
 export function computeMaxDomainDescendantCount(
   domains: readonly OntologyTreeNode[],
 ): number {

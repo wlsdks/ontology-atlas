@@ -26,24 +26,14 @@ fn oversized_scopes_can_be_recovered_with_a_narrower_selection() {
 }
 
 struct Fixture {
-    root: PathBuf,
+    root: crate::test_folder::TestFolder,
     vault: PathBuf,
     code: PathBuf,
     basis: EvidenceBasis,
 }
 impl Fixture {
     fn new() -> Self {
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let serial = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "atlas-gray-{}-{nonce}-{serial}",
-            std::process::id()
-        ));
-        fs::create_dir(&root).unwrap();
+        let root = crate::test_folder::TestFolder::new("gray");
         let vault = root.join("vault");
         let code = root.join("code");
         fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
@@ -83,11 +73,6 @@ impl Fixture {
     }
     fn current(&self) -> bool {
         check_basis(self.vault.to_str().unwrap(), &self.basis, &[]).unwrap()
-    }
-}
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 #[test]

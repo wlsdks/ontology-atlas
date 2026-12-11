@@ -22,24 +22,3 @@ pub(crate) fn pass_descriptor_as(command: &mut Command, file: File, target: libc
         });
     }
 }
-
-/// CPU milliseconds (user plus system) of this process, or of its reaped children. Measuring
-/// tests only: `rustix` has no `getrusage`.
-#[cfg(test)]
-pub(crate) fn cpu_milliseconds(children: bool) -> f64 {
-    let who = if children {
-        libc::RUSAGE_CHILDREN
-    } else {
-        libc::RUSAGE_SELF
-    };
-    let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
-    // SAFETY: `usage` is one live `rusage` for the call to fill; `who` is a documented constant.
-    let status = unsafe { libc::getrusage(who, usage.as_mut_ptr()) };
-    if status != 0 {
-        return f64::NAN;
-    }
-    // SAFETY: the call succeeded and filled the struct, which holds only integers.
-    let usage = unsafe { usage.assume_init() };
-    let time = |t: libc::timeval| t.tv_sec as f64 * 1000.0 + t.tv_usec as f64 / 1000.0;
-    time(usage.ru_utime) + time(usage.ru_stime)
-}

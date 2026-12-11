@@ -1,4 +1,5 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { afterEach, expect, it, vi } from "vitest";
 import { useSourceSearch } from "./use-source-search";
 

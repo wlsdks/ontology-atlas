@@ -119,11 +119,8 @@ fn request_input_count(request: &Request<'_>) -> usize {
     body["input"].as_array().map_or(0, Vec::len)
 }
 
-fn temp_vault(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "atlas-embed-{tag}-{}",
-        uuid::Uuid::new_v4().simple()
-    ));
+fn temp_vault(tag: &str) -> crate::test_folder::TestFolder {
+    let dir = crate::test_folder::TestFolder::new(&format!("embed-{tag}"));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

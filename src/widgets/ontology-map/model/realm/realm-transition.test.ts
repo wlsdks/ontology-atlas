@@ -12,7 +12,6 @@ import {
   REALM_INSIDE_FLIP_DELAY_STEP_MS,
   REALM_INSIDE_FLIP_MS,
   REALM_OUTSIDE_FLING_MS,
-  isRealmEngaged,
   isRealmOutsideCulled,
   realmDepthClarityAlpha,
   realmDepthClarityScale,
@@ -84,13 +83,6 @@ describe("realmTransitionReducer", () => {
 });
 
 describe("phase helpers", () => {
-  it("isRealmEngaged is true for any non-idle phase", () => {
-    expect(isRealmEngaged("idle")).toBe(false);
-    expect(isRealmEngaged("entering")).toBe(true);
-    expect(isRealmEngaged("active")).toBe(true);
-    expect(isRealmEngaged("exiting")).toBe(true);
-  });
-
   it("isRealmOutsideCulled only after the fling completes / while active", () => {
     expect(isRealmOutsideCulled({ phase: "idle", rootId: null, startMs: 0, durationMs: 0 }, 0)).toBe(false);
     expect(isRealmOutsideCulled({ phase: "active", rootId: "c", startMs: 0, durationMs: 0 }, 0)).toBe(true);

@@ -33,6 +33,20 @@ check its files select except the costly repo-wide lanes (`pnpm test:contracts`,
 `pnpm knip`, `pnpm typecheck`, `pnpm build`, the `test:mcp` suites), which the
 lead runs once on the integration tree before its pull request.
 
+`--run` orders the checks (the generators `docs-vault:build` and
+`messages:build`, then the last run's failures, fast static checks, tests, and
+slow builds, Rust and browsers), runs Vitest files and `node --test` files of
+the same flags in one process each, and stops at the first failure;
+`--keep-going` runs everything and lists every failure at the end. A step that
+passed on the same inputs is skipped: its command, the Node version, the
+behaviour-changing environment, the root manifests, and either its unit test's
+import closure with Vitest's setup or the whole content tree plus the
+git-ignored generated output, hashed after the generators ran. Generators,
+failed steps, every member of a batch that exited non-zero, browsers, Rust,
+network and unclassified commands are never recorded.
+Records live in `atlas-check-passes/` under the Git common directory, shared by
+worktrees and pruned past 2,000; `--fresh` ignores them.
+
 ## Where CI internals live
 
 How main treats a reviewed PR's result, how pre-push and PR CI split the
@@ -62,7 +76,14 @@ Windows. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
 selects (changed crates and their dependents; version fields alone select none;
 manual runs select every crate). Clippy runs per OS, because it lints only the `cfg` branches its host
 compiles: macOS lints the whole workspace and checks formatting, Windows lints
-the platform crates. The goldens comparison runs on Windows in two shards. Test
+the platform crates. The test jobs run `cargo nextest run --profile ci`
+(`src-tauri/.config/nextest.toml`): each test in a process of its own and the
+test binaries side by side, where `cargo test` ran one binary after another
+(279 s against 91 s for the whole workspace on an M-series laptop at six at a
+time); `cargo test --doc` runs the doc-tests after it. Locally `cargo test`
+stays the command. `RUST_CRATES` sits on the cargo steps alone, because
+`Swatinem/rust-cache` hashes every `CARGO*` and `RUST*` variable into its key
+and a job-level selection kept pull requests from reading main's cache. The goldens comparison runs on Windows in two shards. Test
 and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
@@ -101,7 +122,15 @@ session reads as it starts, warn while main's runs are red. The unit shards
 split by measured seconds (`scripts/data/vitest-file-durations.json`, refreshed
 with `pnpm unit:durations`). `src` `.ts` tests run in the `unit-node` project
 without a DOM; one that needs `window` or `document` joins `domUnitFiles` in
-`vitest.config.ts`. The `contract-node` project builds a missing or stale MCP
+`vitest.config.ts`. `unit-node` shares one module graph per worker thread, so a
+file that mocks a module or changes a global, the environment or the clock
+joins `isolatedUnitFiles` (project `unit-node-isolated`); `contract-node`
+shares one the same way, and such a contract joins `isolatedContractFiles`
+(project `contract-node-isolated`); a DOM test that changes the time zone joins
+`forkedDomFiles` (project `jsdom-forks`), since the `jsdom` project runs in
+worker threads.
+`vitest-shared-context.contract.test.ts` finds a missing entry. The
+`contract-node` project builds a missing or stale MCP
 program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).
 The browser workflow keeps its own policy.
 
@@ -229,11 +258,12 @@ What each contributor command answers, sorted by command.
 | Command | What it answers |
 |---|---|
 | `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary` | Rewrites the register of crates and routes in `docs/ARCHITECTURE.md` from `cargo metadata` and the route trees. Without the variable the same test fails on a hand edit of the register, a crate whose manifest states no `kind` or `domain` under `[package.metadata.atlas]`, an edge from a crate to a later kind (foundation, rule, service, program), a service crate depending on another, a rule-to-rule edge not on `RULE_EDGES`, or a listed edge that is gone |
+| `cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci <-p crate...>` | The Rust tests CI runs, each in its own process with the test binaries side by side, every failure reported (`src-tauri/.config/nextest.toml`); doc-tests are not included, so CI follows it with `cargo test --doc` on the same crates. Needs `cargo-nextest` (`cargo install cargo-nextest --locked`) |
 | `node scripts/ci/quarantine.mjs run-browser` · `run-unit` · `check-expiry [--today=YYYY-MM-DD]` · `prove <file>` | Run the quarantined Playwright specs or Vitest files and print passed or failed per file; fail when an entry in `tests/quarantine.json` is past its `expires` day; repeat one file 65 times in batches of 5, 10 and 50, stopping at the first failure, as the evidence that a fix holds |
 | `node scripts/ci/run-playwright-ci.mjs --help` | Browser shard options, including `--only` for a named set of spec files, without discovering or running tests; unknown options fail before execution |
 | `node scripts/ci/rust-impact.mjs --base=origin/main [--head=<rev>]` | The Rust crates the changed files select (changed crates and their dependents) and why each was selected; version fields alone select none |
 | `node scripts/ci/rust-test-crates.mjs --set=portable` · `--set=platform` · `--set=installed` | The `-p <crate>` arguments for the Rust crates that test once on Linux (no OS branch, no file system or process in their sources), for the app and the crates that test on macOS and Windows, and for the crates whose tests read the checkout's `node_modules`, which test on Windows, the one Rust test job that runs `pnpm install`; `--set=all`; `RUST_CRATES` cuts each set to a selection |
-| `node scripts/packaging/build-site-data.mjs` | Builds the `site-data` program to `src-tauri/target/release/site-data`: it answers a Flat layout request and measures title widths for the site build and the tests. `tests/helpers/native-flat-layout.ts` refuses a program older than a file it is built from and names this command |
+| `node scripts/packaging/build-site-data.mjs` | Builds the `site-data` program to `src-tauri/target/release/site-data`: it answers a Flat layout request and measures title widths for the site build. |
 | `pnpm agents:check` | Each harness's instruction files are valid; Codex and Claude files need not match |
 | `pnpm brand:cast` | Redraw the Work status rows for each Moru cast character (body palette and head piece) into `public/brand/mascot-<row>-row-128-<character>.png`; run after `pnpm brand:sprites` |
 | `pnpm brand:cast-preview` | Regenerate the whole Moru cast preview from `scripts/brand/moru-cast/` (every clip as strips and GIFs, measurements, contact sheets, the life prototype page and the farm page) into git-ignored `output/moru-cast/`; nothing it writes ships. Plan: `docs/specs/2026-11-22-moru-cast.md` |
@@ -247,7 +277,7 @@ What each contributor command answers, sorted by command.
 | `pnpm build:site` | The site folder alone: data, type check, `vite build --mode site`, the prerender, then the download page's first-load budget (what `deploy-pages.yml` builds) |
 | `pnpm build:unless-built` | `pnpm build`, skipped when the app folder and the site folder were built from exactly the current inputs; fails without writing the reuse stamp if inputs change during the build |
 | `pnpm bundle:plan` · `pnpm bundle:prune` | Plan a merge and its trial conflicts, then delete every branch (local and origin, also origin-only), `worktree-agent-*` twin and worktree whose head `git merge-base --is-ancestor` finds in `origin/main` (a squashed or cherry-picked copy keeps it), close open drafts, and run `git worktree prune` and `git fetch --prune` (`/merge`, `/integrate`) |
-| `pnpm checks:changed` | Which gates this change needs; `-- --run --slice` leaves `test:contracts`, `knip`, `typecheck`, `build` and the `test:mcp` suites to the integration tree |
+| `pnpm checks:changed` | Which gates this change needs; `-- --run` runs them ordered and batched, skipping steps that passed on the same inputs (`--fresh` ignores the records, `--keep-going` reports every failure, `--also=<command>` adds one); `--slice` leaves `test:contracts`, `knip`, `typecheck`, `build` and the `test:mcp` suites to the integration tree |
 | `pnpm conflicts:scan` | Which open pull requests change the same files as this branch, and whether a trial merge conflicts |
 | `pnpm decisions:find <terms>` · `pnpm decisions:check` | The decision to cite or overturn, and whether this change owes one |
 | `pnpm design:tokens -- [--prefix=<name>]` | The current token ramps, resolved from app/styles |
@@ -268,8 +298,8 @@ What each contributor command answers, sorted by command.
 | `pnpm gates:yield -- --runs=200` | Which CI checks ever failed, per run, from the lane reports CI uploads |
 | `pnpm gateway:capture -- --base-url=<static export>` | Re-shoots the app screens in `public/gateway/`, in Korean and English; `--only=map,neural` re-shoots this README's two map pictures; `--only=harness-film` re-shoots the download page's harness film stills in all four languages |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |
-| `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run `pnpm checks:changed -- --run --slice` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
-| `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run` on every path the branch changed, `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` once, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
+| `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
+| `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
 | `pnpm integration:prune -- [<integration branch>] [--apply]` | After the integration pull request merged: the integration branch and every component it merged, through `pnpm bundle:prune`, deleted only when `git merge-base --is-ancestor` puts the head in `origin/main`; exits 1 and names each branch kept |
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types |
