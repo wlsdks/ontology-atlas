@@ -5,7 +5,6 @@ import {
   NODE_DISC_LABEL_PRIORITY,
   clampAnchorIntoSafeRect,
   bboxesOverlap,
-  overlapsForeignReserved,
   ellipsizeToWidth,
   greedyPlaceLabels,
   filterFadingLabelCollisions,
@@ -18,6 +17,13 @@ import {
   type ReservedBox, floorFlipBaseline } from "./label-layout";
 
 const RECT = { left: 344, right: 880, top: 96, bottom: 704 };
+
+/** The brute-force scan the grid index must agree with: a different owner's box of a lower priority number. */
+function scanForeign(bbox: LabelBBox, ownerId: string | undefined, priority: number, reserved: readonly ReservedBox[]): boolean {
+  return reserved.some(
+    (box) => !(box.ownerId !== undefined && box.ownerId === ownerId) && priority > box.priority && bboxesOverlap(box.bbox, bbox),
+  );
+}
 
 describe('fading labels during camera travel', () => {
   it('keeps the placed name readable and preserves noncolliding fades', () => {
@@ -279,28 +285,28 @@ describe("node shape reservation: a label never overlays text on a node", () => 
   it("does not yield to its own node's reservation, otherwise every label would vanish", () => {
     // A label always sits directly below (or above) its own node, so it always
     // overlaps its own reservation.
-    expect(overlapsForeignReserved(box(110, 150), "n1", 5, [disc])).toBe(false);
+    expect(new ReservedBoxIndex([disc]).overlapsForeign(box(110, 150), "n1", 5)).toBe(false);
   });
 
   it("a passive label that overlaps another node's shape steps aside", () => {
     for (const priority of [2, 3, 4, 5]) {
-      expect(overlapsForeignReserved(box(110, 150), "other", priority, [disc])).toBe(true);
+      expect(new ReservedBoxIndex([disc]).overlapsForeign(box(110, 150), "other", priority)).toBe(true);
     }
   });
 
   it("selected (0) and hovered (1) labels do not yield even to another node's shape, since the name being looked at comes first", () => {
     for (const priority of [0, 1]) {
-      expect(overlapsForeignReserved(box(110, 150), "other", priority, [disc])).toBe(false);
+      expect(new ReservedBoxIndex([disc]).overlapsForeign(box(110, 150), "other", priority)).toBe(false);
     }
   });
 
   it("an ownerless reservation (cluster chip) suppresses an ownerless candidate too", () => {
     const chipOnly = { bbox: box(100, 160), priority: CLUSTER_CHIP_LABEL_PRIORITY };
-    expect(overlapsForeignReserved(box(120, 200), undefined, 4, [chipOnly])).toBe(true);
+    expect(new ReservedBoxIndex([chipOnly]).overlapsForeign(box(120, 200), undefined, 4)).toBe(true);
   });
 
   it("passes when nothing overlaps", () => {
-    expect(overlapsForeignReserved(box(200, 260), "other", 5, [disc])).toBe(false);
+    expect(new ReservedBoxIndex([disc]).overlapsForeign(box(200, 260), "other", 5)).toBe(false);
   });
 });
 
@@ -418,7 +424,7 @@ describe("an indexed reservation answers exactly what a scan of every box answer
       for (const priority of [0, 1, 2, 5]) {
         const ownerId = random() < 0.5 ? `n${Math.floor(random() * 300)}` : undefined;
         expect(index.overlapsForeign(query, ownerId, priority)).toBe(
-          overlapsForeignReserved(query, ownerId, priority, reserved),
+          scanForeign(query, ownerId, priority, reserved),
         );
       }
     }
@@ -442,7 +448,7 @@ describe("an indexed reservation answers exactly what a scan of every box answer
     const isPreferred = (c: LabelCandidate<number>) => preferred.has(c.payload);
     const scanned: LabelCandidate<number>[] = [];
     const free = (box: LabelBBox, c: LabelCandidate<number>) =>
-      !overlapsForeignReserved(box, c.ownerId, c.priority, reserved) && !scanned.some((p) => bboxesOverlap(p.bbox, box));
+      !scanForeign(box, c.ownerId, c.priority, reserved) && !scanned.some((p) => bboxesOverlap(p.bbox, box));
     const order = [...candidates].sort(
       (a, b) =>
         a.priority - b.priority ||

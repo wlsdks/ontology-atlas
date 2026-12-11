@@ -118,20 +118,6 @@ export function computeRealmLayout(
   return new Map(points.map((p) => [p.id, p]));
 }
 
-/** With no points just the margin remains, the smallest circle round the root. */
-export function computeWardingRadius(
-  points: readonly { x: number; y: number }[],
-  center: { x: number; y: number },
-  margin: number,
-): number {
-  let maxDist = 0;
-  for (const p of points) {
-    const d = Math.hypot(p.x - center.x, p.y - center.y);
-    if (d > maxDist) maxDist = d;
-  }
-  return maxDist + margin;
-}
-
 /** Of the content radius (the furthest edge reach). */
 export const WARDING_VISIBLE_MARGIN_RATIO = 0.1;
 /** Wraps at least this much even when only the root is visible. */
