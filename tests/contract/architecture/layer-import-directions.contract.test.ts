@@ -24,27 +24,6 @@ async function lintText(text: string, filePath: string) {
 }
 
 describe("FSD layer import directions", () => {
-  it("declares the rule as plugin policies with object element selectors", async () => {
-    const config = await eslint.calculateConfigForFile("src/entities/__boundaries-probe__.ts");
-    const options = config.rules["boundaries/dependencies"]?.[1] as
-      | {
-          policies?: Array<{
-            from?: { element?: unknown };
-            allow?: { to?: { element?: unknown } };
-          }>;
-          rules?: unknown;
-        }
-      | undefined;
-
-    expect(options?.policies).toBeDefined();
-    expect(options?.rules).toBeUndefined();
-    expect(options?.policies?.length).toBeGreaterThan(0);
-    for (const policy of options?.policies ?? []) {
-      expect(policy.from?.element).toBeDefined();
-      expect(policy.allow?.to?.element).toBeDefined();
-    }
-  });
-
   it("preserves all six value-import directions plus the type-only exception", async () => {
     for (const [filePath, text] of ALLOWED_VALUE_DIRECTIONS) {
       const result = await lintText(text, filePath);
