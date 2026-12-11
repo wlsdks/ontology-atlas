@@ -11,18 +11,12 @@ use std::fs;
 
 #[cfg(unix)]
 pub(super) fn fixture() -> (
-    std::path::PathBuf,
+    crate::test_folder::TestFolder,
     String,
     String,
     MeaningTransitionArtifactInput,
 ) {
-    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let root = std::env::temp_dir().join(format!(
-        "atlas-transition-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    ));
-    fs::create_dir_all(&root).unwrap();
+    let root = crate::test_folder::TestFolder::new("transition");
     let id = "95f4ba81-41f7-483b-a617-2a4be815be32";
     let name = format!("2026-09-14T08-00-00-000Z-{id}.md");
     let content = "proposal bytes".to_string();
@@ -39,7 +33,8 @@ pub(super) fn identity(root: &std::path::Path) -> MeaningTransitionRootIdentity 
 #[cfg(not(unix))]
 #[test]
 fn unsupported_platform_refuses_every_archive_entrypoint_without_creating_files() {
-    let root = std::env::temp_dir().join(format!(
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join(format!(
         "atlas-transition-unsupported-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
@@ -78,14 +73,14 @@ fn unsupported_platform_refuses_every_archive_entrypoint_without_creating_files(
     assert!(read_meaning_transition_artifact_text(path.clone(), expected.clone(), digest).is_err());
     assert!(list_meaning_transition_history(path, expected, 0, 10).is_err());
     assert!(!root.join(".ontology-atlas").exists());
-    fs::remove_dir_all(root).unwrap();
 }
 
 /// A save cut short at quit leaves this file; the next vault open must remove it.
 #[test]
 fn a_leftover_transition_temporary_is_removed_by_the_vault_open_sweep() {
     let name = super::confined::temporary_name();
-    let root = std::env::temp_dir().join(format!(
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join(format!(
         "atlas-transition-leftover-{}-{name}",
         std::process::id()
     ));
@@ -104,5 +99,4 @@ fn a_leftover_transition_temporary_is_removed_by_the_vault_open_sweep() {
         crate::vault::temporary_files::sweep::STALE_AFTER,
     );
     assert_eq!(removed, 1);
-    fs::remove_dir_all(root).ok();
 }

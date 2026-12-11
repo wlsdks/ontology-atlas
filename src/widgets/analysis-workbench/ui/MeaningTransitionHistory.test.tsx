@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeaningTransitionV2 } from '@/shared/lib/meaning-transition/meaning-transition-v2';
 

@@ -419,11 +419,8 @@ impl Drop for EnforcedScope {
 mod tests {
     use super::*;
 
-    fn tmp(label: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("atlas-grant-{label}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::canonicalize(&dir).unwrap()
+    fn tmp(label: &str) -> crate::test_folder::TestFolder {
+        crate::test_folder::TestFolder::canonical(&format!("grant-{label}"))
     }
 
     #[test]

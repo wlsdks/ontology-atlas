@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -306,6 +306,60 @@ describe('RecentVaultList gathers missing folders at the end', () => {
 
     const list = screen.getByTestId('recent-vault-list');
     expect(list.nextElementSibling).toBe(screen.getByTestId('release-valve'));
+  });
+});
+
+describe('RecentVaultList keeps focus when a missing folder is forgotten', () => {
+  const pageList = (records: LocalFsHandleRecord[]) => (
+    <IntlProvider locale="en" messages={enMessages}>
+      <RecentVaultList
+        records={records}
+        currentKey="/Users/dana/atlas"
+        busy={false}
+        onOpen={vi.fn()}
+        onForget={vi.fn()}
+        onLocate={vi.fn()}
+      />
+    </IntlProvider>
+  );
+  const pressForget = (name: string) => {
+    const forget = [...screen.getByTestId('recent-vault-missing-review').querySelectorAll<HTMLButtonElement>('[data-testid="recent-vault-forget"]')].find(
+      (button) => button.getAttribute('aria-label')?.includes(name),
+    )!;
+    act(() => forget.focus());
+    fireEvent.click(forget);
+  };
+
+  it('a last missing folder forgotten while another is found again still lands focus on the list', async () => {
+    const all = [record('atlas'), record('gone-a'), record('gone-b')];
+    mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready', '/Users/dana/gone-a': 'missing', '/Users/dana/gone-b': 'missing' });
+    const { rerender } = render(pageList(all));
+    fireEvent.click(screen.getByTestId('recent-vault-missing-toggle'));
+    pressForget('gone-a');
+
+    // The removal is still being written when the other folder answers that it is back.
+    mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready', '/Users/dana/gone-a': 'missing', '/Users/dana/gone-b': 'ready' });
+    rerender(pageList(all));
+    expect(screen.getByTestId('recent-vault-missing-group')).toHaveAttribute('data-count', '1');
+    rerender(pageList(all.filter((known) => known.name !== 'gone-a')));
+
+    await waitFor(() => expect(screen.queryByTestId('recent-vault-missing-group')).toBeNull());
+    await waitFor(() => expect(screen.getAllByTestId('recent-vault-open')[0]).toHaveFocus());
+  });
+
+  it('a missing folder forgotten as a late answer lands keeps focus in the review', async () => {
+    const all = [record('atlas'), record('gone-a'), record('gone-b'), record('gone-late')];
+    mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready', '/Users/dana/gone-a': 'missing', '/Users/dana/gone-b': 'missing', '/Users/dana/gone-late': 'unknown' });
+    const { rerender } = render(pageList(all));
+    fireEvent.click(screen.getByTestId('recent-vault-missing-toggle'));
+    pressForget('gone-a');
+
+    // A slow folder answers that it is gone in the same render the removal lands: the count holds.
+    mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready', '/Users/dana/gone-b': 'missing', '/Users/dana/gone-late': 'missing' });
+    rerender(pageList(all.filter((known) => known.name !== 'gone-a')));
+
+    expect(screen.getByTestId('recent-vault-missing-group')).toHaveAttribute('data-count', '2');
+    await waitFor(() => expect(screen.getByTestId('recent-vault-missing-review')).toHaveFocus());
   });
 });
 

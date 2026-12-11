@@ -624,18 +624,16 @@ mod tests {
     /// A granted copy of the crate's fixture folder and a read log, every file dated long ago so a
     /// write made during the test always moves its modification time. Removed when dropped.
     struct Folder {
-        base: PathBuf,
+        // Holds the folder for the test; only the Unix link tests read it.
+        #[cfg_attr(not(unix), allow(dead_code))]
+        base: crate::test_folder::TestFolder,
         vault: PathBuf,
         _scope: EnforcedScope,
     }
 
     impl Folder {
         fn plant(name: &str) -> Self {
-            let base = std::env::temp_dir().join(format!(
-                "atlas-organization-hand-{name}-{}",
-                std::process::id()
-            ));
-            let _ = std::fs::remove_dir_all(&base);
+            let base = crate::test_folder::TestFolder::new(&format!("organization-hand-{name}"));
             let vault = base.join("vault");
             let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("crates/organization-documents/tests/fixtures/folder");
@@ -659,12 +657,6 @@ mod tests {
 
         fn texts(&self, paths: &[&str]) -> Vec<Option<String>> {
             paths.iter().map(|path| self.text(path)).collect()
-        }
-    }
-
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.base);
         }
     }
 

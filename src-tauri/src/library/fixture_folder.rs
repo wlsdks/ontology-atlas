@@ -1,7 +1,7 @@
 //! Temporary folders holding a vault, planted files and offers, shared by the Library tests.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 use super::source_import::{import_sources, ImportControl, SourceImportResult};
@@ -22,13 +22,8 @@ pub(super) fn offer_as_picked(path: &Path) -> String {
     offer_key
 }
 
-pub(super) fn fixture_with_vault(label: &str) -> (PathBuf, String) {
-    let nonce = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!("atlas-{label}-{}-{nonce}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+pub(super) fn fixture_with_vault(label: &str) -> (crate::test_folder::TestFolder, String) {
+    let root = crate::test_folder::TestFolder::new(label);
     fs::create_dir_all(root.join("vault")).unwrap();
     let vault = fs::canonicalize(root.join("vault"))
         .unwrap()

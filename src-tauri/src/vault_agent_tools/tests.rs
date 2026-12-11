@@ -16,14 +16,9 @@ fn fake_sleeper() {
     }
 }
 
-fn temp_dir(label: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "atlas-agent-tools-{label}-{}-{}",
-        std::process::id(),
-        uuid::Uuid::new_v4()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::canonicalize(&dir).unwrap()
+fn temp_dir(label: &str) -> crate::test_folder::TestFolder {
+    let dir = crate::test_folder::TestFolder::canonical(&format!("agent-tools-{label}"));
+    dir
 }
 
 /// This test binary, started again to run only `fake_mcp_server`: a stand-in for the bundled

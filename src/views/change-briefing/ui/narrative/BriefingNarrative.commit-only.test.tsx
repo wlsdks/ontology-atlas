@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { expect, it, vi } from 'vitest';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 import { writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';

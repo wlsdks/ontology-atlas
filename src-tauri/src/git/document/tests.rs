@@ -97,8 +97,8 @@ fn identity_guard_names_the_field_that_would_change() {
 #[test]
 fn a_document_that_cannot_be_read_stops_the_restore() {
     // A read failing for any reason but absence means the guard never ran.
-    let dir = std::env::temp_dir().join(format!("atlas-restore-test-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-restore-test");
     fs::create_dir_all(&dir).unwrap();
     let git = |args: &[&str]| {
         let out = std::process::Command::new("git")
@@ -144,14 +144,13 @@ fn a_document_that_cannot_be_read_stops_the_restore() {
     let done = git_restore_file(vault, "orders.md".into(), "HEAD".into()).unwrap();
     assert!(done.restored);
     assert_eq!(fs::read_to_string(&file).unwrap(), committed);
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[cfg(unix)]
 #[test]
 fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
-    let dir = std::env::temp_dir().join(format!("atlas-restore-name-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-restore-name");
     fs::create_dir_all(dir.join("docs/sub")).unwrap();
     let dir = fs::canonicalize(&dir).unwrap();
     let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&dir));
@@ -198,7 +197,6 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
             "{name} keeps its uncommitted edit"
         );
     }
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// A document read at a merge is what the merge brought onto the first-parent line, the same

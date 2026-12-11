@@ -483,8 +483,8 @@ mod with_the_watcher {
     /// The hardened runner reads pathspecs literally, which `check-ignore` refuses outright.
     #[test]
     fn git_names_the_ignored_paths_and_never_a_tracked_one() {
-        let base = std::env::temp_dir().join(format!("atlas-ignore-check-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-ignore-check");
         std::fs::create_dir_all(&base).expect("repo folder");
         git(&base, &["init", "-q", "-b", "main"]);
         std::fs::write(base.join(".gitignore"), "logs/\n*.tmp\n").expect("gitignore");
@@ -505,14 +505,13 @@ mod with_the_watcher {
         let mut ignored: Vec<String> = verdict.ignored.into_iter().collect();
         ignored.sort();
         assert_eq!(ignored, ["logs/run.log", "new.tmp"]);
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// File names that read as pathspec magic (`:!x`, `:(glob)x`, `:#x`, `:/x`) are plain names.
     #[test]
     fn a_file_name_that_looks_like_pathspec_magic_is_judged_as_a_plain_name() {
-        let base = std::env::temp_dir().join(format!("atlas-ignore-magic-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-ignore-magic");
         std::fs::create_dir_all(&base).expect("repo folder");
         git(&base, &["init", "-q", "-b", "main"]);
         std::fs::write(base.join(".gitignore"), "/:cache/\nnew.tmp\n/logs/\n").expect("gitignore");
@@ -531,16 +530,14 @@ mod with_the_watcher {
         let mut ignored: Vec<String> = verdict.ignored.into_iter().collect();
         ignored.sort();
         assert_eq!(ignored, [":cache/x.bin", "logs/y"]);
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// Git refuses a path inside a submodule or beyond a link: it names that one, and the paths
     /// it judged before it keep their verdicts.
     #[test]
     fn a_path_git_refuses_is_named_and_the_ones_before_it_are_judged() {
-        let base =
-            std::env::temp_dir().join(format!("atlas-ignore-refused-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-ignore-refused");
         let repo = base.join("repo");
         std::fs::create_dir_all(&repo).expect("repo folder");
         git(&repo, &["init", "-q", "-b", "main"]);
@@ -556,18 +553,22 @@ mod with_the_watcher {
             verdict.ignored,
             std::collections::HashSet::from(["logs/x".to_string()])
         );
-        let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// A `.gitignore` that is a named pipe holds Git forever; the call ends at its time limit.
+    /// A `.gitignore` that is a named pipe holds Git forever; the call ends at its time limit,
+    /// here a short one, since any limit ends a Git that never answers.
     #[test]
     fn a_git_call_that_hangs_gives_no_verdict() {
-        let base = std::env::temp_dir().join(format!("atlas-ignore-hang-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-ignore-hang");
         std::fs::create_dir_all(&base).expect("repo folder");
         git(&base, &["init", "-q", "-b", "main"]);
         crate::directory_handles::make_fifo(&base.join(".gitignore"));
-        let verdict = super::super::ignore_check::ignored_paths(&base, ["a.rs"].into_iter());
+        let verdict = super::super::ignore_check::ignored_paths_within(
+            &base,
+            ["a.rs"].into_iter(),
+            Duration::from_millis(300),
+        );
         let _ = std::fs::remove_dir_all(&base);
         assert_eq!(verdict, None);
     }
@@ -578,7 +579,8 @@ mod with_the_watcher {
         let _turn = super::ONE_WATCHER_AT_A_TIME
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let folder = std::env::temp_dir().join(format!("atlas-pulse-lapse-{}", std::process::id()));
+        let folder_temp = tempfile::tempdir().expect("a temporary folder");
+        let folder = folder_temp.path().join("atlas-pulse-lapse");
         std::fs::create_dir_all(&folder).expect("folder");
         let folder = std::fs::canonicalize(&folder).expect("canonical");
         set_watching(true);
@@ -605,8 +607,8 @@ mod with_the_watcher {
         let _turn = super::ONE_WATCHER_AT_A_TIME
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let base = std::env::temp_dir().join(format!("atlas-pulse-budget-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-pulse-budget");
         let [first, second] = ["first", "second"].map(|name| {
             std::fs::create_dir_all(base.join(name)).expect("folder");
             std::fs::canonicalize(base.join(name)).expect("canonical")
@@ -638,7 +640,8 @@ mod with_the_watcher {
         let _turn = super::ONE_WATCHER_AT_A_TIME
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let folder = std::env::temp_dir().join(format!("atlas-pulse-pause-{}", std::process::id()));
+        let folder_temp = tempfile::tempdir().expect("a temporary folder");
+        let folder = folder_temp.path().join("atlas-pulse-pause");
         std::fs::create_dir_all(&folder).expect("folder");
         let folder = std::fs::canonicalize(&folder).expect("canonical");
         let listed = vec![(folder.clone(), "paused".to_string())];
@@ -684,8 +687,8 @@ mod with_the_watcher {
         let _turn = super::ONE_WATCHER_AT_A_TIME
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let base = std::env::temp_dir().join(format!("atlas-file-pulse-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-file-pulse");
         let repo = base.join("repo");
         std::fs::create_dir_all(&repo).expect("repo folder");
         let repo = std::fs::canonicalize(&repo).expect("canonical repo");

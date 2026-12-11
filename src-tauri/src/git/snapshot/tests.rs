@@ -410,8 +410,8 @@ fn a_detached_head_sends_nothing_even_when_asked_to_set_an_upstream() {
 fn a_registered_remote_is_told_apart_and_the_first_send_sets_the_upstream() {
     // Registering a remote only stores an address; the screen needs a first push or
     // "Connect a remote" is a dead end.
-    let base = std::env::temp_dir().join(format!("atlas-publish-test-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-publish-test");
     let dir = base.join("vault");
     let remote = base.join("remote.git");
     fs::create_dir_all(&dir).unwrap();
@@ -477,5 +477,4 @@ fn a_registered_remote_is_told_apart_and_the_first_send_sets_the_upstream() {
     let refused = detached.push.expect("a push was asked for");
     assert!(!refused.pushed);
     assert!(refused.message.unwrap().starts_with("push-detached-head"));
-    let _ = fs::remove_dir_all(&base);
 }

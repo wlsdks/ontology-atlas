@@ -509,7 +509,8 @@ mod tests {
 
     #[test]
     fn remove_vault_entry_removes_files_and_directories() {
-        let root = std::env::temp_dir().join(format!(
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join(format!(
             "ontology-atlas-remove-test-{}",
             std::time::SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -540,8 +541,6 @@ mod tests {
         )
         .unwrap();
         assert!(!root.join("docs").exists());
-
-        fs::remove_dir_all(root).ok();
     }
 
     /// The path is checked, then removed. A parent folder renamed away and replaced by a link to a
@@ -551,7 +550,8 @@ mod tests {
     fn a_parent_swapped_for_a_link_after_the_check_cannot_redirect_a_recursive_removal() {
         use std::os::unix::fs::symlink;
 
-        let base = std::env::temp_dir().join(format!(
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join(format!(
             "ontology-atlas-remove-race-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -587,7 +587,6 @@ mod tests {
             result.is_err(),
             "the swapped parent was entered: {result:?}"
         );
-        fs::remove_dir_all(&base).ok();
     }
 
     /// Below the opened target, a folder swapped for a link is unlinked, never entered.
@@ -596,11 +595,8 @@ mod tests {
     fn a_link_inside_a_removed_folder_is_unlinked_and_its_target_kept() {
         use std::os::unix::fs::symlink;
 
-        let base = std::env::temp_dir().join(format!(
-            "ontology-atlas-remove-inner-link-{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("ontology-atlas-remove-inner-link");
         let vault = base.join("vault");
         let outside = base.join("outside");
         fs::create_dir_all(vault.join("docs/inner")).unwrap();
@@ -621,7 +617,6 @@ mod tests {
             fs::read_to_string(outside.join("keep.md")).unwrap(),
             "outside"
         );
-        fs::remove_dir_all(&base).ok();
     }
 
     #[cfg(unix)]
@@ -633,7 +628,10 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("ontology-atlas-remove-link-{nonce}"));
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp
+            .path()
+            .join(format!("ontology-atlas-remove-link-{nonce}"));
         fs::create_dir_all(&root).unwrap();
         let target = root.join("real.md");
         let alias = root.join("alias.md");
@@ -649,7 +647,6 @@ mod tests {
 
         assert!(!alias.exists(), "the link entry remains");
         assert_eq!(fs::read_to_string(&target).unwrap(), "keep me");
-        fs::remove_dir_all(root).ok();
     }
 }
 
@@ -664,7 +661,8 @@ mod atomic_write_tests {
     fn vault_write_is_not_redirected_when_parent_is_replaced_after_validation() {
         use std::os::unix::fs::symlink;
 
-        let base = std::env::temp_dir().join(format!(
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join(format!(
             "oatlas-vault-parent-race-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -705,7 +703,6 @@ mod atomic_write_tests {
             std::fs::read_to_string(original_sidecar.join("project-sources.json")).unwrap(),
             "inside-new"
         );
-        std::fs::remove_dir_all(&base).ok();
     }
 
     #[cfg(unix)]
@@ -713,7 +710,8 @@ mod atomic_write_tests {
     fn vault_mkdir_has_no_outside_effect_when_parent_is_replaced_after_validation() {
         use std::os::unix::fs::symlink;
 
-        let base = std::env::temp_dir().join(format!(
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join(format!(
             "oatlas-vault-mkdir-race-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -746,7 +744,6 @@ mod atomic_write_tests {
             "followed a parent symlink created after validation and created a directory outside the vault"
         );
         assert!(original_sidecar.join("new-dir").is_dir());
-        std::fs::remove_dir_all(&base).ok();
     }
 
     #[cfg(unix)]
@@ -754,7 +751,8 @@ mod atomic_write_tests {
     fn vault_write_replaces_a_hardlink_without_modifying_its_other_path() {
         use std::os::unix::fs::MetadataExt;
 
-        let base = std::env::temp_dir().join(format!(
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join(format!(
             "oatlas-vault-hardlink-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -785,14 +783,14 @@ mod atomic_write_tests {
             std::fs::metadata(&target).unwrap().ino(),
             "the vault entry kept its link to the outside inode"
         );
-        std::fs::remove_dir_all(&base).ok();
     }
 
     /// Two writes to one file can run at once. Each must still land whole: the file holds exactly one of
     /// them, with no temporary file left behind.
     #[test]
     fn concurrent_command_writes_to_one_file_leave_one_complete_version() {
-        let dir = std::env::temp_dir().join(format!(
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join(format!(
             "oatlas-concurrent-write-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -820,7 +818,6 @@ mod atomic_write_tests {
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
             .collect();
         assert_eq!(names, vec!["note.md".to_string()]);
-        std::fs::remove_dir_all(&dir).ok();
     }
 
     fn set_mtime(path: &std::path::Path, seconds: u64) {
@@ -1006,15 +1003,8 @@ mod atomic_write_tests {
         std::fs::remove_dir_all(&vault).ok();
     }
 
-    fn scratch(label: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!(
-            "oatlas-{label}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ))
+    fn scratch(label: &str) -> crate::test_folder::TestFolder {
+        crate::test_folder::TestFolder::new(label)
     }
 
     /// On Windows a backslash separates components, so these are a parent hop, a drive prefix
@@ -1078,7 +1068,8 @@ mod atomic_write_tests {
     /// the implementations apart.
     #[test]
     fn replaces_through_a_temporary_file_and_leaves_none_behind() {
-        let dir = std::env::temp_dir().join(format!("oatlas-atomic-{}", std::process::id()));
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join("oatlas-atomic");
         std::fs::create_dir_all(&dir).unwrap();
         let target = dir.join("note.md");
         std::fs::write(&target, "old").unwrap();
@@ -1097,12 +1088,12 @@ mod atomic_write_tests {
             leftovers.is_empty(),
             "temporary files remain: {leftovers:?}"
         );
-        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn a_failed_write_leaves_the_original_untouched() {
-        let dir = std::env::temp_dir().join(format!("oatlas-atomic-fail-{}", std::process::id()));
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join("oatlas-atomic-fail");
         std::fs::create_dir_all(&dir).unwrap();
         // A directory target makes rename fail.
         let target = dir.join("as-dir");
@@ -1112,7 +1103,6 @@ mod atomic_write_tests {
 
         assert!(result.is_err(), "overwrote a directory with a file");
         assert!(target.is_dir(), "the target became a file");
-        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[cfg(unix)]
@@ -1120,7 +1110,8 @@ mod atomic_write_tests {
     fn a_preexisting_temporary_symlink_cannot_redirect_an_atomic_write() {
         use std::os::unix::fs::symlink;
 
-        let dir = std::env::temp_dir().join(format!(
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join(format!(
             "oatlas-atomic-link-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -1145,6 +1136,5 @@ mod atomic_write_tests {
         assert_eq!(std::fs::read_to_string(&sentinel).unwrap(), "outside");
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "new");
         assert_ne!(std::fs::canonicalize(&target).unwrap(), sentinel);
-        std::fs::remove_dir_all(&dir).ok();
     }
 }

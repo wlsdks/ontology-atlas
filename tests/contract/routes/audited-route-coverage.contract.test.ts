@@ -86,8 +86,8 @@ describe("route coverage of the accessibility ratchet", () => {
   });
 
   it("measures the 404 at two addresses, inside and outside the locale", () => {
-    // Both addresses resolve to `app/not-found.tsx`; both are kept so a change to the not-found
-    // wiring cannot slip an unaudited surface back in.
+    // Both addresses resolve to the router's not-found screen; both are kept so a change to the
+    // not-found wiring cannot slip an unaudited surface back in.
     expect(AUDITED_ROUTES.some((url) => /^\/ko\/.*does-not-exist/.test(url))).toBe(true);
     expect(AUDITED_ROUTES.some((url) => /^\/[^/]*does-not-exist/.test(url))).toBe(true);
   });

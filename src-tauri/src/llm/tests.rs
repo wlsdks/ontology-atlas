@@ -1,15 +1,9 @@
 use super::host_of;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-pub(super) fn temp_vault(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "atlas-llm-verify-{tag}-{}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+pub(super) fn temp_vault(tag: &str) -> crate::test_folder::TestFolder {
+    let dir = crate::test_folder::TestFolder::new(&format!("llm-verify-{tag}"));
     fs::create_dir_all(&dir).unwrap();
     dir
 }

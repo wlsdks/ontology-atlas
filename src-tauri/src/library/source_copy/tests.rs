@@ -9,8 +9,8 @@ use std::fs;
 // sources folder and nowhere else.
 #[test]
 fn the_platform_writer_lands_inside_sources_and_nowhere_else() {
-    let root = std::env::temp_dir().join(format!("atlas-lib-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root_temp = tempfile::tempdir().expect("a temporary folder");
+    let root = root_temp.path().join("atlas-lib");
     fs::create_dir_all(root.join(SOURCES_DIR)).unwrap();
     let root_path = fs::canonicalize(&root)
         .unwrap()
@@ -40,8 +40,6 @@ fn the_platform_writer_lands_inside_sources_and_nowhere_else() {
         &mut &b"x"[..]
     )
     .is_err());
-
-    let _ = fs::remove_dir_all(&root);
 }
 
 /// Publishing links under a free name; a name taken after the check is passed over, never replaced.

@@ -489,7 +489,8 @@ mod windows {
 
     #[test]
     fn windows_a_path_over_260_characters_is_indexed() {
-        let mut dir = std::env::temp_dir().join(format!("vault-index-long-{}", std::process::id()));
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let mut dir = dir_temp.path().join("vault-index-long");
         while dir.to_string_lossy().len() <= 280 {
             dir = dir.join("a-folder-name-long-enough-to-pass-the-limit");
         }
@@ -502,9 +503,8 @@ mod windows {
 
     #[test]
     fn windows_a_non_ascii_folder_is_indexed() {
-        let vault = TempVault::at(
-            std::env::temp_dir().join(format!("볼트 노트 ünï {}", std::process::id())),
-        );
+        let parent = tempfile::tempdir().unwrap();
+        let vault = TempVault::at(parent.path().join("볼트 노트 ünï"));
         let files = write_corpus(&vault.root, 50, 37);
         sync_all(&vault, Check::Always);
         assert_consistent(&vault, &files);
@@ -512,8 +512,8 @@ mod windows {
 
     #[test]
     fn windows_one_root_spelled_in_two_cases_maps_to_one_index() {
-        let vault =
-            TempVault::at(std::env::temp_dir().join(format!("Vault-Case-{}", std::process::id())));
+        let parent = tempfile::tempdir().unwrap();
+        let vault = TempVault::at(parent.path().join("Vault-Case"));
         let files = write_corpus(&vault.root, 50, 41);
         let lower = std::path::PathBuf::from(vault.root.to_string_lossy().to_lowercase());
         let upper = std::path::PathBuf::from(vault.root.to_string_lossy().to_uppercase());

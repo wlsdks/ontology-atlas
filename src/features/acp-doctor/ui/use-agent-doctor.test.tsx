@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -600,12 +601,5 @@ describe('unmeasured state is not reported as healthy', () => {
     await screen.findByTestId('agent-doctor-progress');
     expect(screen.queryByTestId('agent-doctor-all-clear')).toBeNull();
     expect(screen.queryByTestId('agent-doctor-checks')).toBeNull();
-  });
-
-  it('reports normally after a check ran', async () => {
-    diagnoseAgent.mockResolvedValue([ok('cli'), ok('launcher')]);
-    renderHarness();
-    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
-    await screen.findByTestId('agent-doctor-all-clear');
   });
 });

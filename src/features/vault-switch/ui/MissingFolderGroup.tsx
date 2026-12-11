@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button, Dialog } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import type { RecentVaultRow } from '../lib/recent-vault-row';
+import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
 
 /**
  * Folders that are gone, as one quiet line at the end of the list that opens a centred review.
@@ -152,21 +152,28 @@ export function MissingFolderReviewDialog({
 }) {
   const titleId = useId();
   const count = rows.length;
-  /* After a forget, focus stays on the review it was pressed in, never `<body>`. */
-  const refocus = useRef(false);
+  /*
+   * After a forget, focus stays on the review it was pressed in, never `<body>`, once the forgotten
+   * rows have left it. Keyed on the rows, not their count: a late answer that lands with the removal
+   * leaves the count as it was, and its pressed button would go with no effect run to catch focus.
+   */
+  const refocusAfter = useRef<ReadonlySet<string> | null>(null);
+  const rowIdentity = rows.map((row) => row.key).join('\n');
   useEffect(() => {
-    if (!refocus.current) return;
-    refocus.current = false;
-    if (count === 0) return;
+    const pending = refocusAfter.current;
+    const keys = rowIdentity === '' ? [] : rowIdentity.split('\n');
+    if (pending === null || keys.some((key) => pending.has(key))) return;
+    refocusAfter.current = null;
+    if (keys.length === 0) return;
     document.querySelector<HTMLElement>('[data-testid="recent-vault-missing-review"]')?.focus({ preventScroll: true });
-  }, [count]);
+  }, [rowIdentity]);
 
   const forgetOne = (record: LocalFsHandleRecord) => {
-    refocus.current = true;
+    refocusAfter.current = new Set([recentVaultRowKey(record)]);
     onForget(record);
   };
   const forgetAll = () => {
-    refocus.current = true;
+    refocusAfter.current = new Set(rows.map((row) => row.key));
     onForgetAll(rows.map((row) => row.record));
   };
   const locate = onLocate

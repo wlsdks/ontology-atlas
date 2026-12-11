@@ -5,15 +5,14 @@ use super::is_read_only_lookup;
 /// A project with its vault at `atlas/`, a dot folder, secrets, Git's folder and a link that
 /// leaves it, beside a folder outside.
 struct Project {
-    base: PathBuf,
+    base: crate::test_folder::TestFolder,
     code: PathBuf,
     vault: PathBuf,
 }
 
 impl Project {
     fn new(name: &str) -> Self {
-        let base = std::env::temp_dir().join(format!("atlas-shell-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::test_folder::TestFolder::new(&format!("shell-{name}"));
         let code = base.join("code");
         for folder in ["src", "atlas", ".github", ".git", ".docker"] {
             std::fs::create_dir_all(code.join(folder)).unwrap();
@@ -51,12 +50,6 @@ impl Project {
 
     fn reads_from(&self, base: &Path, command: &str) -> bool {
         is_read_only_lookup(&self.code, &self.vault, base, command)
-    }
-}
-
-impl Drop for Project {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.base);
     }
 }
 

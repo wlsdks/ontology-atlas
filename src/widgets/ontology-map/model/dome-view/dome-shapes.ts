@@ -10,14 +10,6 @@ export type DomeInputNode = ConeInputNode;
 export type DomeCoord = ConeCoord;
 export type DomeCircle = ConeCircle;
 
-/** The spine order of `docs/ONTOLOGY-ATLAS-SPEC.md` §2: the fact height carries. */
-export const KIND_DEPTH: Readonly<Record<DomeViewKind, number>> = {
-  project: 0,
-  domain: 1,
-  capability: 2,
-  element: 3,
-};
-
 export interface DomeModel {
   /** A coupling cloud has no kind planes, so drawing latitude rings would be a lie. */
   arrangement: DomeArrangement;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  configFileState,
   configFilesFor,
   isAgentSetupReady,
   summarizeAgentSetupFiles,
@@ -14,19 +13,6 @@ const BOTH_READY: AgentConfigStatus = {
   codexConfig: true,
   mcpExample: false,
 };
-
-describe('configFileState', () => {
-  it('calls an absent file missing even when a stale validity flag is set', () => {
-    expect(configFileState(false, false)).toBe('missing');
-    expect(configFileState(undefined, undefined)).toBe('missing');
-  });
-
-  it('calls a present file invalid only when validity is explicitly false', () => {
-    expect(configFileState(true, false)).toBe('invalid');
-    expect(configFileState(true, true)).toBe('ready');
-    expect(configFileState(true, undefined)).toBe('ready');
-  });
-});
 
 describe('isAgentSetupReady', () => {
   it('needs a launchable server and both active files present and not invalid', () => {

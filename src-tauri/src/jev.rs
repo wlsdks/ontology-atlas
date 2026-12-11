@@ -312,21 +312,14 @@ mod tests {
     use super::*;
     use std::cell::Cell;
     use std::fs;
-    use std::path::PathBuf;
 
     /// The web side reads the same fixture, so preview and bridge shapes cannot drift.
     const SAMPLE_REQUEST: &str = include_str!("../../tests/fixtures/jev-request.sample.json");
 
     const OK_ANSWER: &str = r#"{"model":"jev-1.13.0","answers":{"claim_judgment":{"type":"choice","choice":"contradicted","confidence":0.91,"probabilities":{"supported":0.04,"contradicted":0.91,"insufficient":0.05}}}}"#;
 
-    fn temp_vault(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "atlas-jev-{tag}-{}",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+    fn temp_vault(tag: &str) -> crate::test_folder::TestFolder {
+        let dir = crate::test_folder::TestFolder::new(&format!("jev-{tag}"));
         fs::create_dir_all(&dir).unwrap();
         dir
     }

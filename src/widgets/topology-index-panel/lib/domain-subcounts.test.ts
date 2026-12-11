@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildOntologyTree, type OntologyTreeNode } from "@/entities/knowledge-graph/lib/ontology-tree";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import {
-  computeCapacityRatio,
   computeDomainSubcounts,
   computeMaxDomainDescendantCount,
 } from "./domain-subcounts";
@@ -105,19 +104,6 @@ describe("computeDomainSubcounts", () => {
       capabilityCount: 0,
       elementCount: 0,
     });
-  });
-});
-
-describe("computeCapacityRatio", () => {
-  it("clamps to 0..1", () => {
-    expect(computeCapacityRatio(5, 10)).toBe(0.5);
-    expect(computeCapacityRatio(10, 10)).toBe(1);
-    expect(computeCapacityRatio(0, 10)).toBe(0);
-  });
-
-  it("returns 0 when maxCount is 0 or negative instead of dividing by zero", () => {
-    expect(computeCapacityRatio(5, 0)).toBe(0);
-    expect(computeCapacityRatio(5, -1)).toBe(0);
   });
 });
 

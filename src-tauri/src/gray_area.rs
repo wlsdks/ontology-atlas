@@ -450,7 +450,8 @@ mod unsupported_platform_tests {
 
     #[test]
     fn existing_folders_do_not_enable_the_unsupported_reader_or_change_files() {
-        let root = std::env::temp_dir().join(format!(
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp.path().join(format!(
             "atlas-gray-unsupported-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -517,6 +518,5 @@ mod unsupported_platform_tests {
             fs::read_dir(root.join(".ontology-atlas")).unwrap().count(),
             1
         );
-        fs::remove_dir_all(root).unwrap();
     }
 }

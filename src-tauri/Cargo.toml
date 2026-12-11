@@ -68,6 +68,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dev-dependencies]
+# Test folders the operating system names and removes when a test ends; already in the graph.
+tempfile = "3"
 tauri = { version = "2.11.6", features = ["test"] }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }

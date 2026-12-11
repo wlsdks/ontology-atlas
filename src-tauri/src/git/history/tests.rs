@@ -1,22 +1,14 @@
 use super::*;
 use crate::git::find_repo_root;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 struct Repo {
-    root: PathBuf,
+    root: crate::test_folder::TestFolder,
     _scope: crate::vault::grants::EnforcedScope,
 }
 impl Repo {
     fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let root = std::env::temp_dir().join(format!(
-            "atlas-history-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        fs::create_dir_all(&root).unwrap();
-        let root = fs::canonicalize(root).unwrap();
+        let root = crate::test_folder::TestFolder::canonical("history");
         let result = Self {
             _scope: crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&root)),
             root,
@@ -52,11 +44,6 @@ impl Repo {
     }
     fn path(&self) -> &str {
         self.root.to_str().unwrap()
-    }
-}
-impl Drop for Repo {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 

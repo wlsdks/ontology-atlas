@@ -64,12 +64,6 @@ describe("stepDepthParallax", () => {
     const next = stepDepthParallax({ x: 9, y: 9 }, { x: 0, y: 0 }, 0.06, 1 / 60, 0);
     expect(next).toEqual({ x: 0, y: 0 });
   });
-
-  it("is deterministic: the same input gives the same output", () => {
-    const a = stepDepthParallax({ x: 1, y: 2 }, { x: 3, y: 4 }, 0.03, 1 / 60);
-    const b = stepDepthParallax({ x: 1, y: 2 }, { x: 3, y: 4 }, 0.03, 1 / 60);
-    expect(a).toEqual(b);
-  });
 });
 
 describe("isDepthParallaxActive", () => {

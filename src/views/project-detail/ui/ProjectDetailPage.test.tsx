@@ -16,7 +16,8 @@ import { IntlProvider } from "use-intl";
 import { LocalVaultProvider } from "@/entities/vault-session";
 import enMessages from "../../../../messages/en.json";
 import { ProjectDetailPage } from "./ProjectDetailPage";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { waitFor } from "@/tests/helpers/wait-for";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const detail = enMessages.projectPages.detail;

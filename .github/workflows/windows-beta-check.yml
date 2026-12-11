@@ -221,7 +221,10 @@ jobs:
   # goldens (5m24s) and ran every workspace test (4m11s) in a row, 15 to 19 minutes.
   #
   # Each set below is cut to the plan's crates (`RUST_CRATES`), and a job whose share is empty is
-  # skipped.
+  # skipped. `RUST_CRATES` is set on the cargo steps alone, never on a job: `Swatinem/rust-cache`
+  # hashes every `CARGO*` and `RUST*` variable it sees into its key, so a job-level selection gave
+  # every pull request whose selection differed from main's a key main never saved, and its Rust
+  # build started cold (run 48774137917: no cache found on Linux, macOS and Windows).
   #
   # - **Linux** tests the portable crates once (`scripts/ci/rust-test-crates.mjs --set=portable`):
   #   no OS branch in their files and no file system or process in their sources, so the answer is
@@ -247,8 +250,6 @@ jobs:
     # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
     # adversarial vaults ran 74 s on an M-series laptop; a Cargo.lock change compiles the dependencies cold)
     timeout-minutes: 9
-    env:
-      RUST_CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -275,8 +276,38 @@ jobs:
       - name: Check which crates are portable and which a change selects
         run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
 
+      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
+      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
+      # `D:` in a path given to it as a remote host.
+      - name: Install cargo-nextest
+        shell: bash
+        env:
+          NEXTEST_VERSION: 0.9.152
+          NEXTEST_ASSET: x86_64-unknown-linux-gnu.tar.gz
+          NEXTEST_SHA256: d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
+        run: |
+          bin="$RUNNER_TEMP/nextest-bin"
+          mkdir -p "$bin"
+          cd "$bin"
+          curl -fsSLo cargo-nextest.tgz \
+            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
+          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
+          # read; without `--strict`, BSD exits 0 on a malformed hash line.
+          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
+          tar xzf - < cargo-nextest.tgz
+          rm cargo-nextest.tgz
+          echo "$bin" >> "$GITHUB_PATH"
+          ./cargo-nextest --version
+
       - name: Rust tests of the portable crates
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=portable)
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+        run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=portable)
+
+      - name: Rust doc-tests of the portable crates
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --doc $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
   # The goldens were recorded on macOS and Linux runs them all (the MCP lane of Checks); Windows runs
   # only the cases that touch what differs between file systems (`--file-system-only`: paths, links,
@@ -362,8 +393,6 @@ jobs:
     # 649s, once the platform crates grew; the cold path after a Cargo.lock change compiles every
     # dependency)
     timeout-minutes: 20
-    env:
-      RUST_CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -418,13 +447,48 @@ jobs:
       - name: Lint Rust with clippy
         if: needs.plan.outputs.platform == 'true'
         shell: bash
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
+
+      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
+      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
+      # `D:` in a path given to it as a remote host.
+      - name: Install cargo-nextest
+        if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'
+        shell: bash
+        env:
+          NEXTEST_VERSION: 0.9.152
+          NEXTEST_ASSET: x86_64-pc-windows-msvc.tar.gz
+          NEXTEST_SHA256: 0384fc89a5a547d4fd5e183fcc101d31dba2837feafd8e64d5ea003a0ddb1941
+        run: |
+          bin="$RUNNER_TEMP/nextest-bin"
+          mkdir -p "$bin"
+          cd "$bin"
+          curl -fsSLo cargo-nextest.tgz \
+            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
+          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
+          # read; without `--strict`, BSD exits 0 on a malformed hash line.
+          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
+          tar xzf - < cargo-nextest.tgz
+          rm cargo-nextest.tgz
+          echo "$bin" >> "$GITHUB_PATH"
+          ./cargo-nextest --version
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
         if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'
         shell: bash
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+        run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
+
+      - name: Rust doc-tests of the app and platform crates on Windows
+        if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'
+        shell: bash
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast --doc $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       - name: Manifest from cached rows equals manifest from files
         if: contains(format(' {0} ', needs.plan.outputs.crates), ' vault-index ')
@@ -560,8 +624,6 @@ jobs:
     # budget: 300s (estimated: clippy took 1m48s after the release sidecar; the debug sidecar compiles the
     # program's crates once more in about a minute warm)
     timeout-minutes: 7
-    env:
-      RUST_CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -599,6 +661,8 @@ jobs:
 
       - name: Lint the selected Rust crates with clippy
         if: needs.plan.outputs.full != 'true'
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=all) --all-targets -- -D warnings
 
   test-rust-macos:
@@ -610,8 +674,6 @@ jobs:
     # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out
     # of a 12-minute limit)
     timeout-minutes: 15
-    env:
-      RUST_CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -641,5 +703,35 @@ jobs:
 
       # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set
       # includes vault-index's FAT32 and exFAT test, which mounts images with `hdiutil`.
+      # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
+      # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
+      # `D:` in a path given to it as a remote host.
+      - name: Install cargo-nextest
+        shell: bash
+        env:
+          NEXTEST_VERSION: 0.9.152
+          NEXTEST_ASSET: universal-apple-darwin.tar.gz
+          NEXTEST_SHA256: 2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76
+        run: |
+          bin="$RUNNER_TEMP/nextest-bin"
+          mkdir -p "$bin"
+          cd "$bin"
+          curl -fsSLo cargo-nextest.tgz \
+            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-${NEXTEST_ASSET}"
+          # `-c --strict -` is the form GNU (Linux, Git Bash) and BSD (macOS) sha256sum both
+          # read; without `--strict`, BSD exits 0 on a malformed hash line.
+          echo "${NEXTEST_SHA256}  cargo-nextest.tgz" | sha256sum -c --strict -
+          tar xzf - < cargo-nextest.tgz
+          rm cargo-nextest.tgz
+          echo "$bin" >> "$GITHUB_PATH"
+          ./cargo-nextest --version
+
       - name: Rust tests of the app and platform crates on macOS
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform)
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+        run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
+
+      - name: Rust doc-tests of the app and platform crates on macOS
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast --doc $(node scripts/ci/rust-test-crates.mjs --set=platform)

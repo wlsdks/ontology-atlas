@@ -41,13 +41,6 @@ export interface RoomLive {
   load: WorktreeLoad | undefined;
 }
 
-export const NO_LIVE: BuildingLive = {
-  sessions: { sessionsByPid: new Map(), listedIn: new Map(), since: new Map() },
-  namesByPid: new Map(),
-  pulse: { status: 'unsupported', worktrees: new Map(), flashes: new Map(), nowMs: 0 },
-  load: { status: 'unsupported', sample: null },
-};
-
 /** O(sessions log sessions + steps) for the one room. */
 export function roomLiveOf(room: RoomEntry, live: BuildingLive): RoomLive {
   const pulse = live.pulse.worktrees.get(room.key);
