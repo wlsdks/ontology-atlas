@@ -194,6 +194,111 @@ const domUnitFiles = [
   'src/widgets/vault-agent-panel/model/panel-dismissal.test.ts',
   'src/widgets/vault-agent-panel/model/use-vault-agent.test.ts',
 ];
+/*
+ * `unit-node` runs its files in one module graph per worker thread, so a module, a global, the
+ * environment or the clock one file replaces is what the next file reads. These replace one (or a
+ * worker thread cannot do what they do, such as move the time zone) and run in `unit-node-isolated`,
+ * each in a fresh graph in a child process. `vitest-shared-context.contract.test.ts` reads every
+ * `unit-node` file for the shapes that put a file here.
+ */
+const isolatedUnitFiles = [
+  'src/app/routes/-site/changelog-loader.test.ts',
+  'src/app/routes/-site/sitemap-entries.test.ts',
+  'src/app/routes/$locale/_app/project/-fallback-route.test.ts',
+  'src/entities/docs-vault/lib/bundled-vault/load-static-vault-source.test.ts',
+  'src/entities/docs-vault/lib/local-manifest/apply-vault-changes.ceiling.test.ts',
+  'src/entities/docs-vault/lib/local-manifest/apply-vault-changes.native.test.ts',
+  'src/entities/docs-vault/lib/local-manifest/build-local-manifest.native-mtime.test.ts',
+  'src/entities/docs-vault/lib/local-manifest/build-local-manifest.order.test.ts',
+  'src/entities/docs-vault/lib/local-manifest/build-local-manifest.progressive.test.ts',
+  'src/entities/docs-vault/lib/local-manifest/read-vault-files.test.ts',
+  'src/entities/docs-vault/lib/local-manifest/vault-entry-rows.test.ts',
+  'src/entities/library-round/model/round-record.test.ts',
+  'src/entities/meaning-transition/lib/meaning-transition-store.test.ts',
+  'src/entities/vault-session/model/local-vault/vault-starter-scaffold.test.ts',
+  'src/entities/vault-session/model/local-vault/vault-starter.test.ts',
+  'src/entities/vault-session/model/use-summary-freshness.test.ts',
+  'src/entities/vault-session/model/vault-opening/vault-load-progress.test.ts',
+  'src/features/acp-session/model/acp-client.test.ts',
+  'src/features/acp-session/model/analysis-capture/analysis-capture-origin.test.ts',
+  'src/features/acp-session/model/permissions/ask-permission.test.ts',
+  'src/features/acp-session/model/turns/turn-undo.test.ts',
+  'src/features/agent-attention/model/use-attention-readiness.test.ts',
+  'src/features/harness-report/model/bridge-port.test.ts',
+  'src/features/library/lib/answer-language-briefs.test.ts',
+  'src/features/library/lib/questions/answer-page.test.ts',
+  'src/features/library/lib/questions/question-desk.test.ts',
+  'src/features/library/lib/sources/add-sources-feedback.test.ts',
+  'src/features/library/lib/sources/source-copy-job.test.ts',
+  'src/features/library/lib/wiki/write-wiki-file.test.ts',
+  'src/features/mcp-connectors/model/connector-secrets.test.ts',
+  'src/features/vault-vectors/model/use-vector-search.test.ts',
+  'src/features/work-run/model/meaning-run-store.test.ts',
+  'src/shared/lib/agent-chat/tauri-acp.test.ts',
+  'src/shared/lib/connectors/connector-setup.test.ts',
+  'src/shared/lib/connectors/tauri-connectors.test.ts',
+  'src/shared/lib/desktop-shell/native-invoke.test.ts',
+  'src/shared/lib/desktop-shell/tauri-app-logs.test.ts',
+  'src/shared/lib/edit-provenance/edit-age.test.ts',
+  'src/shared/lib/failures/report-webview-error.test.ts',
+  'src/shared/lib/git/tauri-git.test.ts',
+  'src/shared/lib/llm-connection/llm-audit-summary.test.ts',
+  'src/shared/lib/llm-connection/tauri-llm-cancellation.test.ts',
+  'src/shared/lib/llm-connection/tauri-llm.test.ts',
+  'src/shared/lib/locale-text/calendar-days.test.ts',
+  'src/shared/lib/locale-text/format-date.test.ts',
+  'src/shared/lib/navigation/map-navigation-pending.test.ts',
+  'src/shared/lib/open-vault/tauri-open-vault.test.ts',
+  'src/shared/lib/scheduling/run-sliced.test.ts',
+  'src/shared/lib/search-match/node-name-match.test.ts',
+  'src/shared/lib/vault-folder/idb-kv.test.ts',
+  'src/shared/lib/vault-folder/vault-text-reader.test.ts',
+  'src/views/architecture/model/role-concepts.test.ts',
+  'src/views/change-briefing/model/briefing-model.test.ts',
+  'src/views/docs-vault/lib/vault-source/dogfood-vault-path.test.ts',
+  'src/views/download/ui/film/film-ribbon.test.ts',
+  'src/views/home/lib/inspector/format-updated-ago.test.ts',
+  'src/views/library/lib/rounds/headless-turn.test.ts',
+  'src/widgets/acp-chat-panel/ui/group-events.test.ts',
+  'src/widgets/atlas-git-panel/model/git-workspace-read.test.ts',
+  'src/widgets/bottom-tab-bar/lib/is-tab-active.test.ts',
+  'src/widgets/docs-quick-drawer/lib/doc-catalog.test.ts',
+  'src/widgets/ontology-map/dial/frame/marks.test.ts',
+  'src/widgets/ontology-map/flat-graph/flat-graph.test.ts',
+  'src/widgets/ontology-map/flat-graph/layout.test.ts',
+  'src/widgets/ontology-map/light/light-sources.test.ts',
+  'src/widgets/ontology-map/model/board/hex-router.test.ts',
+  'src/widgets/ontology-map/neural-gl/neural-gl-buffers.test.ts',
+  'src/widgets/ontology-map/render/dome-view/strata-lod.test.ts',
+  'src/widgets/ontology-map/ui/camera/branch-frame/graph-selection-zoom.test.ts',
+  'src/widgets/ontology-map/ui/camera/branch-frame/selection-margin.test.ts',
+  'src/widgets/ontology-map/ui/camera/branch-frame/target.test.ts',
+  'src/widgets/ontology-map/ui/frame-draw/neural/neural-frame.test.ts',
+  'src/widgets/ontology-map/ui/frame-draw/neural/neural-names.test.ts',
+  'src/widgets/ontology-map/ui/frame-loop/topology-dome-frame-stage.test.ts',
+  'src/widgets/ontology-map/ui/frame-loop/topology-frame-gate.test.ts',
+  'src/widgets/ontology-map/ui/frame-loop/topology-physics-step.ambient-sleep.test.ts',
+  'src/widgets/ontology-map/ui/frame-loop/topology-physics-step.focus-leash.test.ts',
+  'src/widgets/ontology-map/ui/frame-loop/topology-world-motion-frame-stage.test.ts',
+  'src/widgets/ontology-map/ui/input/topology-pointer-handlers.contextmenu.test.ts',
+  'src/widgets/ontology-map/ui/input/topology-pointer-handlers.cursor.test.ts',
+  'src/widgets/ontology-map/ui/input/topology-pointer-handlers.dome-grab.test.ts',
+  'src/widgets/ontology-map/ui/input/topology-pointer-handlers.double-tap.test.ts',
+  'src/widgets/ontology-map/ui/input/topology-pointer-handlers.momentum-interrupt.test.ts',
+  'src/widgets/ontology-map/ui/input/topology-pointer-handlers.wheel-dismiss.test.ts',
+  'src/widgets/ontology-map/ui/tree-view/use-tree-motion.test.ts',
+  'src/widgets/ontology-map/ui/world/topology-world.test.ts',
+  'src/widgets/organization-map/ui/paint-organization-map.test.ts',
+  'src/widgets/shortcut-sheet/lib/shortcut-scope.test.ts',
+];
+/*
+ * `jsdom` runs in worker threads, which keep each file's fresh module graph but cannot move the
+ * time zone: `process.env.TZ` set in a thread never reaches its date formatting. These do.
+ */
+const forkedDomFiles = [
+  'src/views/library/lib/rounds/use-rounds-runner.test.tsx',
+  'src/views/library/ui/questions/LibraryQuestionDesk.test.tsx',
+];
 // Vitest 4 does not forward CLI exclude options into inline projects.
 // Use its own parser and carry the exclusions into both project inventories.
 const cliExcludes = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknownOptions: true }).options.exclude ?? [];
@@ -248,8 +353,25 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
           environment: 'node',
           // `vitest.setup.ts` only serves rendering: DOM stubs, matchers and the sample vault.
           setupFiles: [],
+          /*
+           * One module graph per worker thread, as `contract-node` below; the files that replace
+           * what another file reads are `isolatedUnitFiles`. 1,019 files isolated in forks:
+           * 39 s / 259 s CPU on a laptop.
+           */
+          isolate: false,
+          pool: 'threads',
           include: ['src/**/*.test.ts'],
-          exclude: [...PERF_FILES, ...domUnitFiles, ...cliExcludes],
+          exclude: [...PERF_FILES, ...domUnitFiles, ...isolatedUnitFiles, ...cliExcludes],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-node-isolated',
+          environment: 'node',
+          setupFiles: [],
+          include: [...isolatedUnitFiles],
+          exclude: [...cliExcludes],
         },
       },
       {
@@ -279,13 +401,25 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
           name: 'jsdom',
           environment: 'jsdom',
           setupFiles: ['./vitest.setup.ts'],
+          // Each file still gets a fresh module graph; a thread starts cheaper than a child process.
+          pool: 'threads',
           include: [
             'src/**/*.test.tsx',
             'src/**/*.spec.{ts,tsx}',
             ...domUnitFiles,
             ...domContracts,
           ],
-          exclude: ['tests/e2e/**', ...PERF_FILES, ...cliExcludes],
+          exclude: ['tests/e2e/**', ...PERF_FILES, ...forkedDomFiles, ...cliExcludes],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'jsdom-forks',
+          environment: 'jsdom',
+          setupFiles: ['./vitest.setup.ts'],
+          include: [...forkedDomFiles],
+          exclude: [...cliExcludes],
         },
       },
       /*

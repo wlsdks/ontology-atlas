@@ -112,7 +112,13 @@ session reads as it starts, warn while main's runs are red. The unit shards
 split by measured seconds (`scripts/data/vitest-file-durations.json`, refreshed
 with `pnpm unit:durations`). `src` `.ts` tests run in the `unit-node` project
 without a DOM; one that needs `window` or `document` joins `domUnitFiles` in
-`vitest.config.ts`. The `contract-node` project builds a missing or stale MCP
+`vitest.config.ts`. `unit-node` shares one module graph per worker thread, so a
+file that mocks a module or changes a global, the environment or the clock
+joins `isolatedUnitFiles` (project `unit-node-isolated`); a DOM test that
+changes the time zone joins `forkedDomFiles` (project `jsdom-forks`), since the
+`jsdom` project runs in worker threads.
+`vitest-shared-context.contract.test.ts` finds a missing entry. The
+`contract-node` project builds a missing or stale MCP
 program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).
 The browser workflow keeps its own policy.
 
