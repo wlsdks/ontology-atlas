@@ -48,6 +48,7 @@ export function DoorRecentVaultList({
   heading,
   browse,
   onActiveChange,
+  onActiveDefault,
   onActiveReachability,
   onOpen,
   onForget,
@@ -63,10 +64,12 @@ export function DoorRecentVaultList({
   heading: ReactNode;
   /** The control that opens a folder not in the list, at the start of the row under it. */
   browse: ReactNode;
-  /** Must be stable: the list calls it once its rows are known. */
+  /** A person points at or focuses a row. */
   onActiveChange: (record: LocalFsHandleRecord, reachability: RecentVaultReachability) => void;
-  /** Must be stable: told the active row's reachability whenever it is learned or changes. */
-  onActiveReachability: (reachability: RecentVaultReachability) => void;
+  /** Must be stable: names the default row once the rows are known, in place of `replacing`, the active key it saw unlisted. */
+  onActiveDefault: (replacing: string | null, record: LocalFsHandleRecord, reachability: RecentVaultReachability) => void;
+  /** Must be stable: told the active row's reachability, under its key, whenever it is learned or changes. */
+  onActiveReachability: (key: string, reachability: RecentVaultReachability) => void;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
   onForgetAll?: (records: readonly LocalFsHandleRecord[]) => void;
@@ -114,16 +117,21 @@ export function DoorRecentVaultList({
     onForget(record);
   };
 
+  /*
+   * These two effects run after their draw, and React can run them only after a pointer or focus has
+   * chosen another row (a draw that lands just before the press): each names the row it saw active, so
+   * the page keeps the newer choice instead of drawing the default or an old answer over it.
+   */
   /* A folder that answers late stops being unreached on the stage as soon as its row knows. */
   const activeReachability = listed.find((row) => row.key === activeKey)?.reachability;
   useEffect(() => {
-    if (activeReachability) onActiveReachability(activeReachability);
-  }, [activeReachability, onActiveReachability]);
+    if (activeKey !== null && activeReachability) onActiveReachability(activeKey, activeReachability);
+  }, [activeKey, activeReachability, onActiveReachability]);
 
   /* Once the list knows which folders open, the stage starts on the default row. */
   useEffect(() => {
-    if (!activeListed && fallback) onActiveChange(fallback.record, fallback.reachability);
-  }, [activeListed, fallback, onActiveChange]);
+    if (!activeListed && fallback) onActiveDefault(activeKey, fallback.record, fallback.reachability);
+  }, [activeListed, activeKey, fallback, onActiveDefault]);
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
