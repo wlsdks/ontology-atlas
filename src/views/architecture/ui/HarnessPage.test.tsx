@@ -156,23 +156,24 @@ describe('the destination identity', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('하네스');
   });
 
-  it('opens on Setup, which lists what the agent reads, what stops it and what checks it', async () => {
+  it('opens on Context without Improve, the first of the three section tabs', async () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
-    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
+    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
   });
 
-  it('arrives on Setup before a repository is connected, where it is connected', async () => {
+  it('draws the connect door and no tab bar before a repository is connected', async () => {
       state.report = { status: 'no-source' };
     await mount();
     expect(screen.getByTestId('harness-unread-stage')).toHaveAttribute('data-harness-unread', 'no-source');
+    expect(screen.queryByRole('tablist')).toBeNull();
   });
 
   it('lets the rail through, which carries ?focus=main on every link', async () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     window.history.replaceState(null, '', '/ko/architecture/?focus=main');
     await mount();
-    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
+    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
   });
 
   it('keeps one tab set above the panel, never inside it', async () => {
@@ -183,49 +184,55 @@ describe('the destination identity', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
-  it('offers Setup alone without a connected repository in the app, and arrives on it', async () => {
+  it('offers the three section tabs without Improve outside the app, arriving on Context', async () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.id)).toEqual(['harness-tab-overview']);
+    expect(tabs.map((tab) => tab.id)).toEqual(['harness-tab-context', 'harness-tab-guardrails', 'harness-tab-checks']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('lands a link to the retired blueprint on Setup, and writes it back as Setup', async () => {
+  it('lands a link to the retired blueprint on Context, and writes it back as Context', async () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     window.history.replaceState(null, '', '/ko/architecture/?view=architecture&role=views');
     await mount();
-    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-overview');
-    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
-    expect(window.location.search).toBe('?view=overview&role=views');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-context');
+    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
+    expect(window.location.search).toBe('?view=context&role=views');
+  });
+
+  it('makes the tab panel the only scroller', async () => {
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(screen.getByRole('tabpanel')).toBe(screen.getByTestId('harness-scroll'));
   });
 });
 
 describe('Improve', () => {
   const NEVER_CHECKED = { kind: 'never', done: 0, total: 0, checkedAtMs: null } as const;
 
-  it('adds Improve after Setup for a connected repository in the app', async () => {
+  it('puts Improve first for a connected repository in the app, and arrives on it', async () => {
     state.app = true;
     state.improve = improveStateFixture();
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual([
-      'harness-tab-overview',
       'harness-tab-improve',
+      'harness-tab-context',
+      'harness-tab-guardrails',
+      'harness-tab-checks',
     ]);
     expect(state.improveRoot).toBe('/repo');
-    fireEvent.click(document.querySelector('#harness-tab-improve')!);
     expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
-    expect(window.location.search).toBe('?view=improve');
+    expect(window.location.search).toBe('');
   });
 
-  it('keeps Setup alone before a repository is connected, and lands its address on Setup', async () => {
+  it('draws no tab bar before a repository is connected, and lands Improve’s address on the door', async () => {
     state.app = true;
     state.report = { status: 'no-source' };
     window.history.replaceState(null, '', '/ko/architecture/?view=improve');
     await mount();
-    expect(screen.getAllByRole('tab')).toHaveLength(1);
-    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-overview');
+    expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.getByTestId('harness-unread-stage')).toBeInTheDocument();
     expect(state.improveRoot).toBeNull();
   });
@@ -235,14 +242,15 @@ describe('Improve', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     window.history.replaceState(null, '', '/ko/architecture/?view=improve');
     await mount();
-    expect(screen.getAllByRole('tab')).toHaveLength(1);
-    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
   });
 
-  it('shows the first-check notice above Setup and Improve, and reports it rendered once', async () => {
+  it('shows the first-check notice on the section tabs and above Improve, and reports it rendered once', async () => {
     state.app = true;
     state.improve = improveStateFixture({ status: NEVER_CHECKED, noticeShown: false, proposals: [] });
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     await mount();
     expect(screen.getByTestId('harness-improve-notice')).toBeInTheDocument();
     fireEvent.click(document.querySelector('#harness-tab-improve')!);
@@ -270,58 +278,58 @@ describe('Improve', () => {
 });
 
 describe('the segmented control', () => {
-  /* Two views exist only for a connected repository in the app, where Improve joins Setup. */
+  /* Improve's tab exists only for a connected repository in the app. */
   const withImprove = () => {
     state.app = true;
     state.improve = improveStateFixture();
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
   };
 
-  it('moves between the two views and writes the view into the address', async () => {
+  it('moves between the views and writes every pressed view into the address', async () => {
     withImprove();
     await mount();
+    fireEvent.click(document.querySelector('#harness-tab-guardrails')!);
+    expect(await screen.findByTestId('harness-section')).toHaveAttribute('data-harness-section', 'guardrails');
+    expect(window.location.search).toBe('?view=guardrails');
+
     fireEvent.click(document.querySelector('#harness-tab-improve')!);
     expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
     expect(window.location.search).toBe('?view=improve');
-
-    fireEvent.click(document.querySelector('#harness-tab-overview')!);
-    expect(await screen.findByTestId('harness-setup')).toBeInTheDocument();
-    expect(window.location.search).toBe('');
   });
 
   it('selects the tab a key moves focus to in the same render', async () => {
     /* A tab focused before the router hands the screen its new query reads as unselected to a screen reader. */
     withImprove();
     await mount();
-    const overview = document.querySelector<HTMLElement>('#harness-tab-overview')!;
-    overview.focus();
-    fireEvent.keyDown(overview, { key: 'ArrowRight' });
-    expect(document.activeElement).toHaveAttribute('id', 'harness-tab-improve');
+    const improve = document.querySelector<HTMLElement>('#harness-tab-improve')!;
+    improve.focus();
+    fireEvent.keyDown(improve, { key: 'ArrowRight' });
+    expect(document.activeElement).toHaveAttribute('id', 'harness-tab-context');
     expect(document.activeElement).toHaveAttribute('aria-selected', 'true');
   });
 
   it('follows the address when history moves under it', async () => {
     withImprove();
     const { history } = await mount();
-    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
+    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
     act(() => {
-      history.replace('/ko/architecture/?view=improve');
+      history.replace('/ko/architecture/?view=checks');
     });
     // The address and the screen must name the same view; that is what putting it in the URL is for.
-    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
+    expect(await screen.findByTestId('harness-section')).toHaveAttribute('data-harness-section', 'checks');
   });
 
   it('writes a retired view back as the view that replaced it, keeping the keys it does not own', async () => {
     window.history.replaceState(null, '', '/ko/architecture/?view=guides&guides=off');
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
-    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
-    expect(window.location.search).toBe('?view=overview&guides=off');
+    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
+    expect(window.location.search).toBe('?view=context&guides=off');
   });
 
   it('shows the passes it is actually running rather than a word on a black screen', async () => {
     /* The wait names each pass and fills a bar only with a known denominator. */
-    window.history.replaceState(null, '', '/ko/architecture/?view=overview');
+    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     state.report = {
       status: 'loading',
       sourceRoot: '/repo',
@@ -345,7 +353,7 @@ describe('the segmented control', () => {
   it('shows no wait screen at all for a read that finishes inside the threshold', async () => {
     /* A fast read flashes nothing: the panel is held back for the anti-flash delay. This assertion is the gate on that threshold. */
     vi.useFakeTimers();
-    window.history.replaceState(null, '', '/ko/architecture/?view=overview');
+    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     state.report = {
       status: 'loading',
       sourceRoot: '/repo',
@@ -365,7 +373,7 @@ describe('the segmented control', () => {
   it('swaps the panel for the result in one commit when a read lands just past the threshold', async () => {
     /* A read finishing near the threshold shows an unfinished entrance and is removed: deliberate, since holding the panel would delay the answer. */
     vi.useFakeTimers();
-    window.history.replaceState(null, '', '/ko/architecture/?view=overview');
+    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     state.report = {
       status: 'loading',
       sourceRoot: '/repo',
@@ -378,11 +386,11 @@ describe('the segmented control', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     view.rerender();
     expect(screen.queryByTestId('harness-scan-progress')).toBeNull();
-    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
+    expect(screen.getByTestId('harness-section')).toBeInTheDocument();
   });
 
   it('never invents a denominator for a pass whose length it cannot know', async () => {
-    window.history.replaceState(null, '', '/ko/architecture/?view=overview');
+    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     state.report = {
       status: 'loading',
       sourceRoot: '/repo',
@@ -400,7 +408,7 @@ describe('the segmented control', () => {
 
 describe('honest degradation', () => {
   it('says no repository is connected rather than guessing which one was meant', async () => {
-    window.history.replaceState(null, '', '/ko/architecture/?view=overview');
+    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     state.report = { status: 'no-source' };
     await mount();
     expect(screen.getByTestId('harness-unread-stage')).toHaveAttribute('data-harness-unread', 'no-source');

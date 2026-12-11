@@ -143,7 +143,7 @@ export function AppNavRail({
     { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
     {
       id: "architecture",
-      // With proposals waiting the item lands on them; with none, on Setup.
+      // With proposals waiting the item lands on them; with none, Harness's own arrival rule decides.
       address: harnessImproveCount > 0
         ? withSearch(DESTINATION_ADDRESS.architecture, { view: "improve" })
         : DESTINATION_ADDRESS.architecture,

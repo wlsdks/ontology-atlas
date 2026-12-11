@@ -249,8 +249,6 @@ function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | n
 /**
  * The selected item's evidence. A hook reads as its cause chain (when, called by, the file it calls)
  * above the config with the calling line marked; any other item as its facts above its content.
- * `wrap` folds long code lines where the detail is a column of its own; `fillHeight` lets a hook's
- * config take the height the detail pane has left.
  */
 export function SetupItemDetail({
   item,
@@ -259,8 +257,6 @@ export function SetupItemDetail({
   current,
   headingId,
   showVendorMarks = true,
-  wrap = false,
-  fillHeight = false,
   onAskAgent = null,
   t,
 }: {
@@ -270,8 +266,6 @@ export function SetupItemDetail({
   current: boolean;
   headingId?: string;
   showVendorMarks?: boolean;
-  wrap?: boolean;
-  fillHeight?: boolean;
   /** Fills the agent conversation's input box with a fix request; null where no agent is ready. */
   onAskAgent?: ((prompt: string) => void) | null;
   t: TranslateFn;
@@ -289,12 +283,11 @@ export function SetupItemDetail({
   /* A hook's config shows above; below it, the script itself when the disk has it. */
   const shown = item.hasContent ? item.path : !chain && item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
   const sides = item.pairPaths ?? (shown ? [shown] : null);
-  const fills = fillHeight && preview !== null && sides === null;
   return (
     <div
       data-testid={current ? 'harness-item-detail' : undefined}
       data-harness-item={item.key}
-      className={cn('flex flex-col gap-4', fills && 'min-h-0 flex-1')}
+      className="flex flex-col gap-4"
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={headingId} className="min-w-0 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
@@ -356,7 +349,7 @@ export function SetupItemDetail({
         onAskAgent={onAskAgent}
         t={t}
       />
-      {preview && item.namedBy ? <HarnessConfigPreview path={item.namedBy} preview={preview} missing={missing} wrap={wrap} fill={fills} t={t} /> : null}
+      {preview && item.namedBy ? <HarnessConfigPreview path={item.namedBy} preview={preview} missing={missing} t={t} /> : null}
       {sides ? (
         <HarnessDriftDiff
           paths={sides}

@@ -1,18 +1,40 @@
-import { HARNESS_VIEWS, type HarnessSearch } from '@/shared/lib/navigation/screen-searches';
+import type { HARNESS_VIEWS, HarnessSearch } from '@/shared/lib/navigation/screen-searches';
 
 export type HarnessView = (typeof HARNESS_VIEWS)[number];
 
 export type { HarnessSearch } from '@/shared/lib/navigation/screen-searches';
 
-/** The arrival view, first in the strip, so the tab order is the reading order. */
-const DEFAULT_HARNESS_VIEW: HarnessView = HARNESS_VIEWS[0];
+/**
+ * Where a plain address arrives when Improve is drawn: the tab where the person decides. Making
+ * Context the arrival reverses that choice (`docs/specs/2026-12-11-harness-four-tabs.md`, Risk 3).
+ */
+const ARRIVAL_VIEW: HarnessView = 'improve';
 
-/** The view the address names, or the arrival view. */
-export function resolveAddressView(search: HarnessSearch): HarnessView {
-  return search.view ?? DEFAULT_HARNESS_VIEW;
+/** Where every address lands that names no view this page can draw. */
+const FALLBACK_VIEW: HarnessView = 'context';
+
+/** Keys only a retired blueprint link wrote; an address carrying one came for the files, not Improve. */
+const RETIRED_KEYS = ['role', 'stage'] as const;
+
+export interface ImproveAvailability {
+  /** Improve's tab is drawn: the app with a connected repository. */
+  drawn: boolean;
+  /** Its last check read nothing, so it has nothing to show on arrival. */
+  empty: boolean;
 }
 
-/** The query with `view` shown, every other key kept; the arrival view omits `?view=`. */
+/**
+ * The view to show. A named view stands unless it is Improve without its tab; a plain address
+ * arrives on Improve when it is drawn and has read something, and on Context otherwise.
+ */
+export function resolveAddressView(search: HarnessSearch, improve: ImproveAvailability): HarnessView {
+  if (search.view === 'improve') return improve.drawn ? 'improve' : FALLBACK_VIEW;
+  if (search.view !== undefined) return search.view;
+  if (RETIRED_KEYS.some((key) => Object.hasOwn(search, key))) return FALLBACK_VIEW;
+  return improve.drawn && !improve.empty ? ARRIVAL_VIEW : FALLBACK_VIEW;
+}
+
+/** The query with `view` written, every other key kept: a pressed tab always names itself. */
 export function withHarnessView(search: HarnessSearch, view: HarnessView): HarnessSearch {
-  return { ...search, view: view === DEFAULT_HARNESS_VIEW ? undefined : view };
+  return { ...search, view };
 }

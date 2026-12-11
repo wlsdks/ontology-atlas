@@ -251,3 +251,57 @@ export function HarnessStageItemRows({ labelledBy, options, selectedKey, problem
     </ul>
   );
 }
+
+/** The section table's columns: mark, file, the tools that read it, size or warning. */
+export const TABLE_COLUMNS = 'grid grid-cols-[0.875rem_minmax(0,1fr)_minmax(0,9rem)_5.5rem] items-center gap-x-3';
+
+/**
+ * One group of a section's table: a row per item with its mark, name and neutral statuses, the tools
+ * that read it and its size, or the warning in the size's place. One line a row, so a long table
+ * keeps its rhythm.
+ */
+export function HarnessTableRows({ labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
+  return (
+    <ul role="listbox" aria-labelledby={labelledBy} className="flex flex-col">
+      {options.map((option) => {
+        const { item, parent } = option;
+        const selected = item.key === selectedKey;
+        const note = [...(item.events ? [item.events] : []), ...neutralStatus(item, t).filter((text) => text !== t('hookWired'))];
+        const warning = warningOf(item, problemKinds, t);
+        return (
+          <li role="none" key={item.key} className="border-b border-[color:var(--color-divider)]">
+            <RowButton
+              role="option"
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              data-option-key={item.key}
+              data-harness-item={item.key}
+              data-harness-problem-item={problemKinds.has(item.key) || undefined}
+              active={selected}
+              hoverSurface="lift"
+              size="md"
+              onClick={() => onSelect(item.key)}
+              className={cn(TABLE_COLUMNS, 'min-h-10 w-full py-2', parent && 'pl-7')}
+            >
+              <HarnessFileMark kind={fileMarkKind(item, problemKinds)} strong={selected} />
+              <span className="flex min-w-0 items-baseline gap-2">
+                <MiddleTruncated
+                  label={optionLabel(option)}
+                  className={cn('shrink-0 max-w-full text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
+                />
+                {note.length > 0 ? <span className="min-w-0 truncate text-label text-[color:var(--color-text-quaternary)]">{note.join(' · ')}</span> : null}
+              </span>
+              <span className="flex min-w-0 items-center overflow-hidden">
+                {showTools && !parent ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}
+              </span>
+              <span className="flex justify-end">
+                {warning ? <WarningBadge warning={warning} /> : null}
+                {!warning && item.bytes !== null ? <span className={cn(COUNT, 'font-mono')}>{formatBytes(item.bytes)}</span> : null}
+              </span>
+            </RowButton>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
