@@ -426,3 +426,14 @@ Reversing to C changes only the bar; to B, it drops the `/overview` route.
     - Glass, `backdrop-filter` chrome and bento grids.
     - Brutalist, Y2K or 3D styling.
   - Not relied on: anchor positioning (not Baseline in December 2026).
+- 2026-12-12: Later 1 built without its first-contact walk
+  (`docs/records/decisions/2026-12-12-overview-hero-sentence-and-capture-1baf33c8-6036-407e-b302-51a24a43c0a8.md`).
+  - The hero is one sentence, the platform's download and a still capture of
+    the map on this repository (`pnpm gateway:capture -- --only=hero-map`),
+    with the loop in three beats under it.
+  - The film direction above is overturned: the drawn film is removed and the
+    committed 37-second recording takes its place as `#demo`, with a pause
+    beside its heading. The still capture carries the crisp text.
+  - Prose columns are capped at `40rem`, not `65ch`: under reduced motion a
+    `ch` width changes when the web font loads, and that change counts as a
+    transition.
