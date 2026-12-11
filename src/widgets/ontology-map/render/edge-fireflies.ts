@@ -1,20 +1,8 @@
 /**
- * Always-on comets plus hover pulses: the pure phase-advance model and pulse renderer (the tail is
- * drawn by `render/traces.ts`). It knows nothing of a clock; progress arrives as an argument.
- * Under reduced motion both the phase advance and the pulse spawn are skipped.
+ * Always-on comets: the pure phase-advance model (the tail is drawn by `render/traces.ts`). It
+ * knows nothing of a clock; progress arrives as an argument. Under reduced motion the phase
+ * advance is skipped.
  */
-
-import { bezierPoint, type Point } from "./traces";
-
-/** Pulse lifetime, ms. */
-export const PULSE_DURATION_MS = 420;
-/** Head and trail radii, px. */
-const PULSE_HEAD_RADIUS_PX = 2.6;
-const PULSE_TRAIL_RADIUS_PX = 1.4;
-/** How far behind the head the trail sits, in phase. */
-export const PULSE_TRAIL_LAG = 0.05;
-/** Floor on the shrink so the pulse never vanishes outright. */
-const PULSE_MIN_SCALE = 0.35;
 
 /**
  * Deterministic seed in [0,1) from an edge's two endpoint ids, so always-on comets flow out of step
@@ -171,82 +159,5 @@ export function updateParticles<E extends ParticleEdge>(
   for (const edge of edges) {
     if (edge.kind !== "depends" && !(edge.kind === "contains" && isEgoContainsEligible(edge))) continue;
     edge.t = advanceParticlePhase(edge.t, dt, speedOf(edge));
-  }
-}
-
-export interface Pulse {
-  sourceId: string;
-  targetId: string;
-  /** +1 = source→target, -1 = target→source. Always outward from the hovered node. */
-  dir: 1 | -1;
-  /** Launch time (`performance.now()`-compatible). */
-  t0: number;
-}
-
-/** Drops pulses past `durationMs`; returns the input untouched when nothing expired. */
-export function updatePulses(pulses: readonly Pulse[], now: number, durationMs = PULSE_DURATION_MS): Pulse[] {
-  if (pulses.length === 0) return pulses as Pulse[];
-  const alive = pulses.filter((p) => now - p.t0 < durationMs);
-  return alive.length === pulses.length ? (pulses as Pulse[]) : alive;
-}
-
-/** Raw pulse progress (0..1): elapsed since launch / lifetime. Out of range is not drawn. */
-function pulseRawProgress(t0: number, now: number, durationMs = PULSE_DURATION_MS): number {
-  return (now - t0) / durationMs;
-}
-
-/** Size multiplier at a raw progress — shrinks toward the end (not alpha), floored at `PULSE_MIN_SCALE`. */
-export function pulseScale(raw: number): number {
-  return Math.max(PULSE_MIN_SCALE, 1 - raw);
-}
-
-/**
- * Head and trail phases for one pulse. `head` travels in the pulse's direction;
- * `trail` sits `PULSE_TRAIL_LAG` (0.05) behind it, or null once it leaves [0,1].
- */
-export function pulseHeadTrail(dir: 1 | -1, raw: number): { head: number; trail: number | null } {
-  const head = dir === 1 ? raw : 1 - raw;
-  const trailT = dir === 1 ? head - PULSE_TRAIL_LAG : head + PULSE_TRAIL_LAG;
-  return { head, trail: trailT >= 0 && trailT <= 1 ? trailT : null };
-}
-
-/** Resolver `drawPulses` uses to turn a pulse into a screen-space curve; null for a vanished edge. */
-export type PulseEdgeResolver = (pulse: Pulse) => { a: Point; control: Point; b: Point } | null;
-
-export interface PulseColors {
-  head: string;
-  trail: string;
-}
-
-/** Draws active pulses as plain dots (2.6 px head, 1.4 px trail 0.05 behind), shrinking toward the end; coordinates arrive in screen space from `resolve`. */
-export function drawPulses(
-  ctx: CanvasRenderingContext2D,
-  pulses: readonly Pulse[],
-  now: number,
-  resolve: PulseEdgeResolver,
-  colors: PulseColors,
-): void {
-  if (pulses.length === 0) return;
-  for (const pulse of pulses) {
-    const raw = pulseRawProgress(pulse.t0, now);
-    if (raw < 0 || raw > 1) continue;
-    const curve = resolve(pulse);
-    if (!curve) continue;
-    const scale = pulseScale(raw);
-    const { head, trail } = pulseHeadTrail(pulse.dir, raw);
-
-    const headPos = bezierPoint(curve.a, curve.control, curve.b, head);
-    ctx.beginPath();
-    ctx.fillStyle = colors.head;
-    ctx.arc(headPos.x, headPos.y, PULSE_HEAD_RADIUS_PX * scale, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (trail !== null) {
-      const trailPos = bezierPoint(curve.a, curve.control, curve.b, trail);
-      ctx.beginPath();
-      ctx.fillStyle = colors.trail;
-      ctx.arc(trailPos.x, trailPos.y, PULSE_TRAIL_RADIUS_PX * scale, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 }

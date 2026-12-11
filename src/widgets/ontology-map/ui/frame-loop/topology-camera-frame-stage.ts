@@ -20,7 +20,6 @@ import {
   type TierRevealConfig,
   type ZoomTier,
 } from "../../model/visibility/tier-visibility";
-import { updatePulses, type Pulse } from "../../render/edge-fireflies";
 import { lastDialFrame } from "../../dial/frame/frame";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { FocusLeashPx } from "../camera/target/pan-leash";
@@ -82,7 +81,6 @@ export interface CameraFrameStageSources {
     focusedNodeId: string | null;
     selectedEdge: SelectedEdge | null;
   } | null>;
-  pulsesRef: SourceRef<Pulse[]>;
   realmDataRef: SourceRef<RealmRuntimeData | null>;
   realmTransitionRef: SourceRef<RealmTransitionState>;
   realmParallaxDepth2Ref: SourceRef<DepthParallaxOffset>;
@@ -132,7 +130,6 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
     tierRevealRef,
     drawnFarTRef,
     colorFocusRef,
-    pulsesRef,
     realmDataRef,
     realmTransitionRef,
     realmParallaxDepth2Ref,
@@ -327,10 +324,6 @@ export function createCameraFrameStage(sources: CameraFrameStageSources) {
         if (retainedRamp < 0.02) colorFocusRef.current = null;
       }
     }
-
-    // Drop hover pulses past their 420 ms lifetime. Firing (appending) is
-    // done by the pointer handlers' hover path.
-    pulsesRef.current = updatePulses(pulsesRef.current, now);
 
     // Depth parallax step: while a realm is active the per-band offsets are charged from the camera's frame delta and decay
     // exponentially to 0 when it stops (tau 0.18 s, ending inside the 1200 ms idle grace); reduced motion holds them at 0. The
