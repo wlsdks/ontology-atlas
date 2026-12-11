@@ -12,6 +12,17 @@ describe("first-run-seen", () => {
     window.localStorage.clear();
   });
 
+  describe("FIRST_RUN_SEEN_ENTRIES", () => {
+    // These keys already sit in people's storage: renaming one shows a guide they dismissed again.
+    it("keeps the stored keys a returning person already has", () => {
+      expect(FIRST_RUN_SEEN_ENTRIES).toEqual([
+        ["vault-open-guide:auto:v1", "1"],
+        ["atlas.library.guide-seen", "on"],
+        ["atlas.meaning.guide-seen", "on"],
+      ]);
+    });
+  });
+
   describe("resolveGuideOverride", () => {
     it("accepts only known values", () => {
       expect(resolveGuideOverride("?guides=off")).toBe("off");
