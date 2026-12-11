@@ -55,7 +55,7 @@ export function DownloadPage() {
           fileWins={fileWins}
           handheld={noFileHere}
         />
-        <DemoSection />
+        <DemoSection motionLabels={motionLabels} />
         <BuildWithMoru handheld={visitorPlatform === 'handheld'} />
         <HarnessFilm />
         <ScreensSection />

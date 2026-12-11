@@ -18,7 +18,7 @@
   "demoExpand": "全屏观看",
   "heroTitleLine1": "一张由你和编码智能体共同维护的",
   "heroTitleLine2": "代码库 Markdown 地图。",
-  "heroLead": "每个概念都是仓库里的一个 Markdown 文件：写明代码的某一部分做什么、为什么、依赖什么。应用在你的电脑上把这些文件画成地图，Claude Code 或 Codex 通过 MCP 读取同一个文件夹。Atlas 没有账号，也没有服务器。",
+  "heroLead": "每个概念都是仓库里的一个 Markdown 文件：写明代码的某一部分做什么、为什么、依赖什么。应用在你的电脑上把这些文件画成地图，Claude Code 或 Codex 通过 MCP 读取同一个文件夹。Atlas 没有账号，也没有自己运营的后端。",
   "loop": {
     "label": "地图如何保持最新",
     "read": {

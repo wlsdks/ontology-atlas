@@ -638,7 +638,7 @@
   /*
    * The ramp is in `rem` so browser text-only zoom reaches it; each step is its px value over the
    * 16px root (caption 10.5, label 11.5, body 13, body-lg 14.5).
-   * The four small steps rose one notch so Hangul stays legible at the app's default size. Chrome geometry, `--text-monument` and `DOC_COLUMN_PX` stay in px. Gate:
+   * The four small steps rose one notch so Hangul stays legible at the app's default size. Chrome geometry and `DOC_COLUMN_PX` stay in px. Gate:
    * `tests/contract/typography/type-ramp-root-relative.contract.test.ts`.
    */
   --text-caption: 0.65625rem; /* micro labels/legends/timestamps (pair: tracking-caption) */
@@ -657,19 +657,7 @@
      Same optical zone, so no new pair is created.
      Reason for promotion: The repo already wanted this size twice —
      `DesktopVaultWelcome` was bypassing the ramp with `md:text-[34px]` + eslint-disable. The moment a second consumer appears is when to promote the value to a name. */
-  --text-hero-lg: 2.125rem; /* old gateway headline */
-
-  /*
-   * Gateway headline sized from its own measure: `cqw` of a `container-type: inline-size` wrapper
-   * keeps the longest sentence on one line (4.8cqw is 53.4px at 1512). Without a container `cqw` falls
-   * back to small-viewport width. The 40px floor keeps the split hero from folding.
-   */
-  /*
-   * The floor is the reader's, the `cqw` term the column's, the ceiling the layout's: the floor is
-   * `rem` so text zoom cannot leave the h1 smaller than its own h2s; the 96px ceiling stays absolute.
-   */
-  --text-monument: clamp(2.5rem, 4.8cqw, 96px); /* Gateway monument headline (pair: tracking-monument) */
-  --tracking-monument: -0.018em;
+  --text-hero-lg: 2.125rem; /* gateway headline */
 
   /* Type ramp letter-spacing pair — 1:1 with text-<step>. Used via tracking-<step>
      utilities. --tracking-display/hero already defined in the "Letter-spacing Scale"
@@ -716,8 +704,6 @@
   /* Free step 2 — Reason for non-unit: these two are steps that sit on sizes outside the ramp (clamp hero, nested sizes inside markdown), so fixing them in px would require another token per size. This is where ratio equals intent (cohesion/relaxation). */
   --leading-display-tight: 1.06; /* Places read as a single block like name · value. Max 2 lines */
   --leading-prose: 1.7; /* Upper limit for reading width of user-written text (markdown body · editor · preformatted) */
-  /* Pair: text-monument — clamp size, so it is a ratio step (same reason as the free step above). */
-  --leading-monument: 1.08;
 
   /*
    * Companion tokens give each `text-<step>` class both font-size and line-height, so no element falls
@@ -736,7 +722,6 @@
      Without combination, only the top two units of the ramp become exceptions without pairs, and "no exceptions" is the value of the spec. */
   --text-hero--line-height: var(--leading-hero);
   --text-hero-lg--line-height: var(--leading-hero-lg);
-  --text-monument--line-height: var(--leading-monument);
 
   /* Radius ramp — 5 steps. Tailwind v4 `--radius-*` namespace generates rounded-<step>.
      Outside this (hairline 1~3px) is only explicit exceptions in the codex table —

@@ -118,7 +118,6 @@ const domUnitFiles = [
   'src/views/docs-vault/lib/persistence.test.ts',
   'src/views/docs-vault/lib/vault-source/use-docs-vault-persistence.test.ts',
   'src/views/download/lib/moru-play/moru-play-hud.test.ts',
-  'src/views/download/lib/page-motion/use-section-pull.test.ts',
   'src/views/home/lib/keyboard/topology-focus-return.test.ts',
   'src/views/home/model/agent/use-agent-connect-model.test.ts',
   'src/views/home/model/inspector/use-full-detail-model.test.ts',
