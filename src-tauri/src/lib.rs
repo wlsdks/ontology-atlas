@@ -225,6 +225,7 @@ pub fn run() {
                     container,
                 );
                 agent_undo::initialize(store.join("agent-undo"));
+                harness_improve::runtime::commands::install(app.handle(), store);
             }
 
             #[cfg(target_os = "macos")]
@@ -321,6 +322,19 @@ pub fn run() {
             harness_source::harness_source_path_exists,
             code_reader::read_code_window,
             code_reader::code_file_stamp,
+            harness_improve::runtime::commands::harness_improve_state,
+            harness_improve::runtime::commands::harness_improve_notice_shown,
+            harness_improve::runtime::commands::harness_improve_check_now,
+            harness_improve::runtime::commands::harness_improve_keep,
+            harness_improve::runtime::commands::harness_improve_undo,
+            harness_improve::runtime::commands::harness_improve_dismiss,
+            harness_improve::runtime::commands::harness_improve_restore,
+            harness_improve::runtime::commands::harness_improve_choose_memory_folder,
+            harness_improve::runtime::commands::harness_improve_settings,
+            harness_improve::runtime::commands::harness_improve_set_enabled,
+            harness_improve::runtime::commands::harness_improve_set_interval,
+            harness_improve::runtime::commands::harness_improve_set_retention,
+            harness_improve::runtime::commands::harness_improve_delete_history,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
             project_source::inspect_project_source,

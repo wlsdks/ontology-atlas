@@ -1,0 +1,347 @@
+//! What the page's commands do: mark the notice rendered, ask for a check, Keep and Undo through
+//! the memory module, dismiss and restore a kind, choose a memory folder, and the Settings row.
+//! Each takes a repository's real path the caller already checked is granted.
+
+use super::super::analysis::verdict::starting_point_for_keep;
+use super::super::contract::{
+    CheckInterval, DismissMode, Dismissed, ImproveSettings, Judgment, KeptRow, Kind, LedgerKeep,
+    Reason, Retention, Status, Verdict, WriteError,
+};
+use super::super::memory::folders::folder_path;
+use super::check::{chosen_folder, prune, run_check, CheckEnd};
+use super::env::{hex, random_bytes};
+use super::schedule::Trigger;
+use super::store::{repo_key, RepoState};
+use super::view::{row_for, shown_proposals};
+use super::{clear_progress, progress, Runtime};
+use std::io;
+use std::path::Path;
+
+/// A second Not now on one kind holds it until its net share reaches this at least.
+const SECOND_NOT_NOW_BAR: f64 = 0.04;
+/// Not now shows a kind again once its net share grows by half.
+const NOT_NOW_GROWTH: f64 = 1.5;
+/// Fewer starting-point sessions than this read Not enough history for good.
+const MIN_STARTING_SESSIONS: u32 = 3;
+
+/// `notice.firstCheck` rendered for `root`: from now on the thread may check it.
+pub(crate) fn notice_shown(runtime: &Runtime, root: &Path) -> io::Result<()> {
+    let _guard = runtime.lock();
+    let key = repo_key(root);
+    let mut state = runtime
+        .store
+        .state(&key)
+        .unwrap_or_else(|| RepoState::new(root));
+    if state.notice_shown_at_ms.is_some() {
+        return Ok(());
+    }
+    state.notice_shown_at_ms = Some(runtime.env.clock.now_ms());
+    runtime.store.save_state(&key, &state)?;
+    (runtime.env.changed)(&key);
+    Ok(())
+}
+
+/// Check now: queues a check for the thread. A repository whose notice never rendered, or with
+/// checks off, is not checked.
+pub(crate) fn check_now(runtime: &Runtime, root: &Path) -> bool {
+    let key = repo_key(root);
+    let noticed = runtime
+        .store
+        .state(&key)
+        .is_some_and(|state| state.notice_shown_at_ms.is_some());
+    if !runtime.env.supported || !noticed || !runtime.store.settings().enabled {
+        return false;
+    }
+    runtime.request(&key);
+    true
+}
+
+/// Runs a Check now the thread took.
+pub(crate) fn run_requested(runtime: &Runtime, key: &str) -> CheckEnd {
+    if !runtime.env.supported {
+        return CheckEnd::Skipped;
+    }
+    if progress(key).is_some_and(|running| running.kind == Status::Due) {
+        clear_progress(key);
+    }
+    run_check(runtime, key, Trigger::Now)
+}
+
+/// The languages the note catalogue holds; Keep writes in no other.
+const LOCALES: [&str; 4] = ["en", "ko", "ja", "zh"];
+
+/// Keep: writes `kind`'s note through the memory module, over the index the last check read
+/// only, and freezes its starting point.
+pub(crate) fn keep(
+    runtime: &Runtime,
+    root: &Path,
+    kind: Kind,
+    locale: &str,
+) -> Result<KeptRow, WriteError> {
+    if !LOCALES.contains(&locale) {
+        return Err(WriteError::WriteFailed);
+    }
+    let _guard = runtime.lock();
+    let store = &runtime.store;
+    let key = repo_key(root);
+    let state = store.state(&key).ok_or(WriteError::WriteFailed)?;
+    if state.managed {
+        return Err(WriteError::Managed);
+    }
+    if state.held.contains(&kind) {
+        return Err(WriteError::Held);
+    }
+    let mut ledger = store.ledger(&key);
+    let findings = store.findings(&key).unwrap_or_default();
+    let (shown, _) = shown_proposals(
+        &findings.proposals,
+        &ledger,
+        &store.dismissed(&key),
+        &state.held,
+    );
+    let proposal = shown
+        .iter()
+        .find(|proposal| proposal.kind == kind)
+        .ok_or(WriteError::Held)?;
+    let mut folders = state.memory_folders.clone();
+    if folders.is_empty() {
+        return Err(WriteError::WriteFailed);
+    }
+    // With several memory folders, a proposal waits for the person's choice.
+    let folder = chosen_folder(&mut folders, state.chosen_folder.as_deref())
+        .and_then(|index| folders.get(index))
+        .ok_or(WriteError::Held)?;
+    let index_sha256 = state
+        .folder_indexes
+        .iter()
+        .find(|index| index.id == folder.id)
+        .and_then(|index| index.sha256.as_deref());
+    let versions = store.versions(&key).map_err(|_| WriteError::WriteFailed)?;
+    let write = runtime.env.parts.keep(
+        &folder_path(folder),
+        &versions,
+        kind,
+        locale,
+        state.managed,
+        index_sha256,
+    )?;
+
+    let now = runtime.env.clock.now_ms();
+    let point = starting_point_for_keep(&ledger.sessions, proposal, now);
+    let judgment = (point.sessions < MIN_STARTING_SESSIONS).then_some(Judgment {
+        kind: Verdict::NotEnough,
+        low: None,
+        high: None,
+        sessions: 0,
+    });
+    let kept = LedgerKeep {
+        keep_id: hex(&random_bytes::<8>()),
+        at_ms: now,
+        kind,
+        starting_point: point,
+        write,
+        judgment,
+        undone_at_ms: None,
+    };
+    ledger.keeps.push(kept.clone());
+    if store.save_ledger(&key, &ledger).is_err() {
+        // A Keep the ledger cannot hold could never be undone from the page: reverse it now.
+        let _ = runtime.env.parts.undo(&kept.write, &versions);
+        return Err(WriteError::WriteFailed);
+    }
+    (runtime.env.changed)(&key);
+    Ok(row_for(store, &key, &kept))
+}
+
+/// Undo of a Keep. A note the person edited stays; only its index line goes (`noteEdited`).
+pub(crate) fn undo(runtime: &Runtime, root: &Path, keep_id: &str) -> Result<(), WriteError> {
+    let _guard = runtime.lock();
+    let store = &runtime.store;
+    let key = repo_key(root);
+    let mut ledger = store.ledger(&key);
+    let index = ledger
+        .keeps
+        .iter()
+        .position(|keep| keep.keep_id == keep_id && keep.undone_at_ms.is_none())
+        .ok_or(WriteError::UndoChanged)?;
+    let versions = store.versions(&key).map_err(|_| WriteError::WriteFailed)?;
+    let write = ledger
+        .keeps
+        .get(index)
+        .map(|keep| keep.write.clone())
+        .ok_or(WriteError::UndoChanged)?;
+    let undone = runtime.env.parts.undo(&write, &versions);
+    if matches!(undone, Ok(()) | Err(WriteError::NoteEdited)) {
+        if let Some(keep) = ledger.keeps.get_mut(index) {
+            keep.undone_at_ms = Some(runtime.env.clock.now_ms());
+        }
+        store
+            .save_ledger(&key, &ledger)
+            .map_err(|_| WriteError::WriteFailed)?;
+        (runtime.env.changed)(&key);
+    }
+    undone
+}
+
+/// Dismiss: Not now hides `kind` until its net share grows by half (a second Not now, to at
+/// least 4%); Never stops it for this repository.
+pub(crate) fn dismiss(
+    runtime: &Runtime,
+    root: &Path,
+    kind: Kind,
+    mode: DismissMode,
+) -> io::Result<()> {
+    let _guard = runtime.lock();
+    let store = &runtime.store;
+    let key = repo_key(root);
+    let share = store
+        .findings(&key)
+        .and_then(|findings| {
+            findings
+                .proposals
+                .iter()
+                .find(|proposal| proposal.kind == kind)
+                .map(|proposal| proposal.net_share)
+        })
+        .unwrap_or(0.0);
+    let mut dismissed = store.dismissed(&key);
+    let again = dismissed
+        .iter()
+        .any(|entry| entry.kind == kind && entry.mode == DismissMode::NotNow);
+    dismissed.retain(|entry| entry.kind != kind);
+    let bar = match mode {
+        DismissMode::Never => None,
+        DismissMode::NotNow if again => Some((share * NOT_NOW_GROWTH).max(SECOND_NOT_NOW_BAR)),
+        DismissMode::NotNow => Some(share * NOT_NOW_GROWTH),
+    };
+    dismissed.push(Dismissed {
+        kind,
+        mode,
+        at_ms: runtime.env.clock.now_ms(),
+        bar,
+    });
+    store.save_dismissed(&key, dismissed)?;
+    (runtime.env.changed)(&key);
+    Ok(())
+}
+
+/// Restore: `kind` shows again as the next check raises it.
+pub(crate) fn restore(runtime: &Runtime, root: &Path, kind: Kind) -> io::Result<()> {
+    let _guard = runtime.lock();
+    let key = repo_key(root);
+    let mut dismissed = runtime.store.dismissed(&key);
+    dismissed.retain(|entry| entry.kind != kind);
+    runtime.store.save_dismissed(&key, dismissed)?;
+    (runtime.env.changed)(&key);
+    Ok(())
+}
+
+/// The person's memory folder among several the last check found.
+pub(crate) fn choose_memory_folder(runtime: &Runtime, root: &Path, folder_id: &str) -> bool {
+    let _guard = runtime.lock();
+    let key = repo_key(root);
+    let Some(mut state) = runtime.store.state(&key) else {
+        return false;
+    };
+    if !state
+        .memory_folders
+        .iter()
+        .any(|folder| folder.id == folder_id)
+    {
+        return false;
+    }
+    state.chosen_folder = Some(folder_id.to_string());
+    chosen_folder(&mut state.memory_folders, Some(folder_id));
+    if runtime.store.save_state(&key, &state).is_err() {
+        return false;
+    }
+    (runtime.env.changed)(&key);
+    true
+}
+
+/// The Settings row: the switch, retention, the store's size and Claude Code's own retention
+/// as the last check read it.
+pub(crate) fn settings(runtime: &Runtime) -> ImproveSettings {
+    let settings = runtime.store.settings();
+    let (total_bytes, repo_count) = runtime.store.size();
+    ImproveSettings {
+        enabled: settings.enabled,
+        retention: settings.retention,
+        interval: settings.interval,
+        total_bytes,
+        repo_count,
+        claude_cleanup_days: runtime
+            .store
+            .repos()
+            .into_iter()
+            .filter_map(|(_, state)| state.cleanup_days)
+            .next(),
+    }
+}
+
+fn changed_every_repo(runtime: &Runtime) {
+    for (key, _) in runtime.store.repos() {
+        (runtime.env.changed)(&key);
+    }
+}
+
+pub(crate) fn set_enabled(runtime: &Runtime, enabled: bool) -> io::Result<()> {
+    let _guard = runtime.lock();
+    let mut settings = runtime.store.settings_or_create()?;
+    settings.enabled = enabled;
+    runtime.store.save_settings(&settings)?;
+    if !enabled {
+        for (key, mut state) in runtime.store.repos() {
+            if progress(&key).is_some_and(|running| running.kind == Status::Due) {
+                clear_progress(&key);
+            }
+            if state.due_at_ms.take().is_some() {
+                runtime.store.save_state(&key, &state)?;
+            }
+        }
+    }
+    changed_every_repo(runtime);
+    Ok(())
+}
+
+/// Sets how often a check may start; the next 60 s look applies it.
+pub(crate) fn set_interval(runtime: &Runtime, interval: CheckInterval) -> io::Result<()> {
+    let _guard = runtime.lock();
+    let mut settings = runtime.store.settings_or_create()?;
+    settings.interval = interval;
+    runtime.store.save_settings(&settings)?;
+    changed_every_repo(runtime);
+    Ok(())
+}
+
+/// Sets how long rows stay after their session file is gone, and applies it at once.
+/// A running check discards its read, which the new retention may not have pruned.
+pub(crate) fn set_retention(runtime: &Runtime, retention: Retention) -> io::Result<()> {
+    let _guard = runtime.lock();
+    let mut settings = runtime.store.settings_or_create()?;
+    settings.retention = retention;
+    runtime.store.save_settings(&settings)?;
+    let now = runtime.env.clock.now_ms();
+    for (key, _) in runtime.store.repos() {
+        runtime.bump(&key);
+        let mut ledger = runtime.store.ledger(&key);
+        let before = ledger.sessions.len();
+        prune(&mut ledger, retention, now);
+        if ledger.sessions.len() != before {
+            runtime.store.save_ledger(&key, &ledger)?;
+        }
+        (runtime.env.changed)(&key);
+    }
+    Ok(())
+}
+
+/// Settings' Delete.
+pub(crate) fn delete_history(runtime: &Runtime) -> Result<(), Reason> {
+    let _guard = runtime.lock();
+    for (key, _) in runtime.store.repos() {
+        runtime.bump(&key);
+    }
+    runtime.store.delete_history()?;
+    changed_every_repo(runtime);
+    Ok(())
+}
