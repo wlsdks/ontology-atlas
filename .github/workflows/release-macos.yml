@@ -947,17 +947,18 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
       FORMAT: ${{ matrix.format }}
     steps:
-      # What a desktop already has and a container lacks: a display server, a session bus, Mesa and
-      # fonts. The .deb and .rpm bring their own dependencies through the package manager below.
+      # What a desktop already has and a container lacks: a display server, a session bus, Mesa,
+      # fonts, and the text-shaping libraries the AppImage leaves to the host (linuxdeploy's
+      # exclude list). The .deb and .rpm bring their own dependencies through the package manager.
       - name: Install the display and session packages
         run: |
           if command -v apt-get >/dev/null; then
             apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
             apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y \
-              ca-certificates tar gzip xz-utils xvfb dbus libgl1 libegl1 libgbm1 fontconfig fonts-dejavu-core
+              ca-certificates tar gzip xz-utils xvfb dbus libgl1 libegl1 libgles2 libgbm1 fontconfig fonts-dejavu-core libfribidi0 libharfbuzz0b
           else
             dnf install -y --setopt=install_weak_deps=False \
-              tar gzip xz findutils xorg-x11-server-Xvfb dbus-daemon mesa-libGL mesa-libEGL mesa-libgbm mesa-dri-drivers fontconfig dejavu-sans-fonts
+              tar gzip xz findutils xorg-x11-server-Xvfb dbus-daemon mesa-libGL mesa-libEGL libglvnd-gles mesa-libgbm mesa-dri-drivers fontconfig dejavu-sans-fonts fribidi harfbuzz
           fi
 
       - name: Checkout
