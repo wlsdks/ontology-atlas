@@ -42,7 +42,9 @@ function statusText(state: HarnessImproveState, t: ImproveT, format: ReturnType<
       const after =
         kind === 'nothing'
           ? t('status.next', { hours: nextCheckHours(checkedAtMs, now.getTime(), intervalHours(state.read.interval)) })
-          : t('status.read', { count: state.read.sessions });
+          : state.read.subagents > 0
+            ? t('status.readWithSubagents', { sessions: state.read.sessions, subagents: state.read.subagents })
+            : t('status.read', { count: state.read.sessions });
       return `${checked} · ${after}`;
     }
     case 'checking':

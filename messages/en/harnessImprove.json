@@ -16,7 +16,10 @@
     "body": "Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here."
   },
   "partial": {
-    "body": "{count, plural, one {# file was not read} other {# files were not read}}: {reason}. What they hold is not in the list."
+    "notFound": "{count, plural, one {# file was gone before it was read.} other {# files were gone before they were read.}}",
+    "denied": "{count, plural, one {# file was not read: no permission to open it.} other {# files were not read: no permission to open them.}}",
+    "notRegular": "{count, plural, one {# file was not read because it is not a regular file.} other {# files were not read because they are not regular files.}}",
+    "unreadable": "{count, plural, one {# file could not be read.} other {# files could not be read.}}"
   },
   "error": {
     "git": "Could not read this repository's Git history, so no path was judged: {reason}",
@@ -52,6 +55,7 @@
     "off": "Background checks are off.",
     "checkedJustNow": "Checked just now",
     "read": "read {count, plural, one {# session} other {# sessions}}",
+    "readWithSubagents": "read {sessions, plural, one {# session} other {# sessions}} · {subagents, plural, one {# subagent run} other {# subagent runs}}",
     "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}."
   },
   "before": {

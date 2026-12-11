@@ -16,7 +16,10 @@
     "body": "Atlasは{paths}を確認しましたが、メモリメモも直近30日のセッションもありません。ここで作業すると、Claude Codeが両方をそこに書き込みます。"
   },
   "partial": {
-    "body": "ファイル{count}件を読めませんでした：{reason}。その内容は一覧にありません。"
+    "notFound": "ファイル{count}件は読む前になくなっていたため、読みませんでした。",
+    "denied": "ファイル{count}件は開く権限がないため、読めませんでした。",
+    "notRegular": "ファイル{count}件は通常のファイルではないため、読みませんでした。",
+    "unreadable": "ファイル{count}件を読めませんでした。"
   },
   "error": {
     "git": "このリポジトリのGit履歴を読めなかったため、どのパスも判定していません：{reason}",
@@ -52,6 +55,7 @@
     "off": "バックグラウンド点検はオフです。",
     "checkedJustNow": "たった今点検",
     "read": "{count}セッションを読みました",
+    "readWithSubagents": "{sessions}セッション · サブエージェント実行{subagents}件を読みました",
     "next": "次の点検は約{hours}時間後に始められます。"
   },
   "before": {

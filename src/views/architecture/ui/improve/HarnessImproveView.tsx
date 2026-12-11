@@ -212,7 +212,7 @@ function ImproveBody({
         {state.partial.length > 0 ? (
           <ul className="flex flex-col gap-1" data-testid="harness-improve-partial">
             {partialLines(state.partial).map(({ reason, count }) => (
-              <li key={reason} className={PROSE}>{t('partial.body', { count, reason: t(`reason.${reason}`) })}</li>
+              <li key={reason} className={PROSE}>{t(`partial.${reason}`, { count })}</li>
             ))}
           </ul>
         ) : null}
