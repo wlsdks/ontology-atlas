@@ -661,6 +661,20 @@ describe('focused checks --run resumes, batches and keeps going', () => {
     assert.match(kept.output, /2 failed:\n {2}pnpm knip\n {2}pnpm exec vitest run src\/b\.test\.ts\n/);
   }));
 
+  it('fails a batched file Vitest did not run, as it fails alone', () => repository((ctx) => {
+    const play = runner();
+    const partial = { ...play, spawn: (command, args, options) => {
+      if (command === 'git') return play.spawn(command, args, options);
+      play.ran.push(command);
+      const report = /--outputFile\.json=(\S+)/.exec(command)?.[1];
+      writeFileSync(report, JSON.stringify({ testResults: [{ name: join(ctx.root, 'src/a.test.ts'), status: 'passed' }] }));
+      return { status: 0 };
+    } };
+    const result = go(ctx, partial, { commands: [{ command: A }, { command: B }] });
+    assert.equal(result.code, 1);
+    assert.match(result.output, /no test file matched: src\/b\.test\.ts/);
+  }));
+
   it('counts a batch that failed outside any file as a failure of every member', () => repository((ctx) => {
     const play = runner();
     const crashing = { ...play, spawn: (command, args, options) => (command === 'git' ? play.spawn(command, args, options) : (play.ran.push(command), { status: 1 })) };

@@ -309,6 +309,10 @@ export function nodeTestFileOutcomes(text, cwd) {
 
 /** Which members of an entry passed. A batch member passes only when its own files did. */
 function memberResults(entry, code, report) {
+  // Alone, a Vitest file no project includes fails with "No test files found"; in a batch it must too.
+  if (code === 0 && entry.kind === 'vitest-run' && report) {
+    return entry.members.map((member) => member.parsed.files.every((file) => report.outcomes.has(file)));
+  }
   if (code === 0) return entry.members.map(() => true);
   if (entry.kind === 'single' || !report || report.unattributed) return entry.members.map(() => false);
   const results = entry.members.map((member) => member.parsed.files.every((file) => report.outcomes.get(file) === true));
@@ -414,8 +418,9 @@ export function runFocusedChecks({
   for (const [index, entry] of entries.entries()) {
     stdout.write(`\n[focused-checks] (${index + 1}/${entries.length}) ${entry.command}\n`);
     const started = Date.now();
-    const { code, report } = runEntry(entry, { cwd, spawn });
-    const passed = memberResults(entry, code, report);
+    const { code: exitCode, report } = runEntry(entry, { cwd, spawn });
+    const passed = memberResults(entry, exitCode, report);
+    const code = exitCode === 0 && !passed.every(Boolean) ? 1 : exitCode;
     stdout.write(`[focused-checks] ${code === 0 ? 'PASS' : 'FAIL'} ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
     for (const [position, member] of entry.members.entries()) {
       if (store) {
@@ -431,7 +436,9 @@ export function runFocusedChecks({
       failures.push({ entry, failed });
       if (entry.kind !== 'single') {
         const attributed = failed.length < entry.members.length;
-        stdout.write(attributed
+        stdout.write(exitCode === 0
+          ? `[focused-checks] in this batch, no test file matched: ${failed.flatMap((member) => member.parsed.files).join(' ')}\n`
+          : attributed
           ? `[focused-checks] in this batch, failed: ${failed.flatMap((member) => member.parsed.files).join(' ')}\n`
           : '[focused-checks] the batch failed outside any one file (setup, a crash, or an unreadable report); every member counts as failed.\n');
       }
