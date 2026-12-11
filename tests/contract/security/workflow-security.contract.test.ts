@@ -378,6 +378,12 @@ describe("workflow security contract", () => {
     expect(publish.indexOf(pin, edit)).toBeGreaterThan(edit);
   });
 
+  it("restores no build cache in the release, since a main-scope entry would reach what it signs and ships", () => {
+    const release = all.find((w) => w.name === "release-macos.yml")!.source.replace(/^\s*#.*$/gm, "");
+    expect(release).not.toMatch(/uses:\s*(Swatinem\/rust-cache|actions\/cache|mozilla-actions\/sccache-action)@/);
+    expect(release).not.toMatch(/^\s+cache(-dependency-path)?:\s*\S/m);
+  });
+
   it("runs the CI gate beside the builds without secrets or writes, and staging still waits for it", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
     for (const jobName of ["require-green-ci", "build-mcp-programs"]) {
