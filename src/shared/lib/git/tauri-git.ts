@@ -299,6 +299,24 @@ export async function gitStatus(vaultPath: string): Promise<GitStatusResult | nu
   return invoke<GitStatusResult>('git_status', { vaultPath });
 }
 
+/** What Merged may read for a project that records no code folder (`git_enclosing_repository`). */
+export interface EnclosingRepository {
+  /** The work tree to read; null when the person has to choose one. */
+  root: string | null;
+  /** The project above an Atlas-made `<project>/atlas` folder when Git tracks none of it. */
+  untrackedProject: string | null;
+}
+
+/**
+ * Asked for a project that records no code folder (`''` with no project node). The native side
+ * decides it (`src-tauri/src/git/enclosing.rs`).
+ */
+export async function gitEnclosingRepository(vaultPath: string, projectSlug: string): Promise<EnclosingRepository | null> {
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return invoke<EnclosingRepository>('git_enclosing_repository', { vaultPath, projectSlug });
+}
+
 /**
  * Commits the vault scope only, and only after an explicit click. With nothing to record, a push
  * still sends recorded steps. `setUpstream` is only for an explicit "send this branch" press;

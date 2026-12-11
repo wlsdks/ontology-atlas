@@ -15,9 +15,18 @@ application. The Git destination remains scoped to vault documents and checkpoin
 An Atlas-made folder, `<project>/atlas`, whose project records no binding needs no choice:
 once the bound read answers that no source is recorded, the page asks whether `<project>` is the
 top of the Git work tree the folder lives in and, if so, reads that repository as a chosen one
-is, through the grant the app already holds beside the folder (decision 84fd7995). The rule is
-`historySource` in `src/shared/lib/project-source/history-source.ts`; a recorded or unreadable
-binding, a folder in no work tree and any other folder shape keep the answers below.
+is, through the grant the app already holds beside the folder (decision 84fd7995). The native
+side decides which work tree that is (`git_enclosing_repository`, `src-tauri/src/git/enclosing.rs`);
+`historySource` in `src/shared/lib/project-source/history-source.ts` orders it after a pick and
+the binding. A recorded or unreadable binding, an ungranted project and any other folder shape
+keep the answers below.
+
+When Git tracks none of `<project>`, the stage says so instead of offering a picker: it names the
+folder and shows the command that starts Git there (`git -C "<project>" init`) with a copy button,
+or a bare `git init` to run inside the folder when its path holds a character a shell might read
+(`git-init-command.ts`). Atlas never runs it, since starting Git changes the person's project; the
+page asks again when the window regains focus, so a person who ran it in a terminal comes back to
+the read.
 
 Without a chosen repository, or with a recorded one this Mac has not granted
 (`sourceUngranted`), the page is the shared preview stage (`PreviewStage`,

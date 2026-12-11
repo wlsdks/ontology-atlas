@@ -1,37 +1,38 @@
-import { useCallback, useRef, useState } from 'react';
-import { projectRootForVault } from '@/features/acp-session';
-import { gitStatus } from '@/shared/lib/git/tauri-git';
-import { bindingStands, enclosingRepository } from '@/shared/lib/project-source/history-source';
-import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { gitEnclosingRepository, type EnclosingRepository } from '@/shared/lib/git/tauri-git';
+
+const NOTHING: EnclosingRepository = { root: null, untrackedProject: null };
 
 /**
- * The project's binding entries (none asked with no project), then, unless they stand, whether the
- * project above an Atlas-made folder is the top of the work tree the folder lives in.
+ * What Merged may read in place of a missing binding: `enclosing` (`historySource`'s) is undefined
+ * until `ask` settles it for this folder and project, then a path or null; `untrackedProject` names
+ * the project Git tracks none of. The page asks only once the project's bound read found no
+ * binding. Kept per folder and project, not per reload: a reload re-reads the history, never the
+ * decision. An untracked project is asked again when the window regains focus, since the person
+ * starts Git in a terminal and comes back; only the latest ask for a key may settle it.
  */
-async function askEnclosing(vault: string, handle: FileSystemDirectoryHandle | null, project: string): Promise<string | null> {
-  const projectFolder = projectRootForVault(vault);
-  if (!projectFolder) return null;
-  const binding = project && handle ? await createVaultFileProjectSourceStore(handle).list(project) : null;
-  if (bindingStands(binding)) return null;
-  const status = await gitStatus(vault).catch(() => null);
-  return enclosingRepository({ binding, repoRoot: status?.repoRoot ?? null, projectFolder });
-}
-
-/**
- * The work tree Merged may read in place of a missing binding (`historySource`'s `enclosing`):
- * undefined until `ask` settles it for this folder and project, then a path or null. The page asks
- * only once the project's bound read found no binding. Kept per folder and project, not per
- * reload: a reload re-reads the history, never the decision.
- */
-export function useEnclosingRepository(vault: string | null, handle: FileSystemDirectoryHandle | null, project: string) {
+export function useEnclosingRepository(vault: string | null, project: string) {
   const key = JSON.stringify([vault, project]);
-  const [settled, setSettled] = useState<Readonly<Record<string, string | null>>>({});
-  const asked = useRef(new Set<string>());
-  const ask = useCallback(() => {
-    if (!vault || asked.current.has(key)) return;
-    asked.current.add(key);
-    const settle = (root: string | null) => setSettled(previous => ({ ...previous, [key]: root }));
-    void askEnclosing(vault, handle, project).then(settle, () => settle(null));
-  }, [vault, handle, project, key]);
-  return { enclosing: key in settled ? settled[key] : undefined, ask };
+  const [settled, setSettled] = useState<Readonly<Record<string, EnclosingRepository>>>({});
+  const asked = useRef(new Map<string, number>());
+  const ask = useCallback((again = false) => {
+    if (!vault || (asked.current.has(key) && !again)) return;
+    const serial = (asked.current.get(key) ?? 0) + 1;
+    asked.current.set(key, serial);
+    const settle = (answer: EnclosingRepository | null) => {
+      if (asked.current.get(key) !== serial) return;
+      setSettled(previous => ({ ...previous, [key]: answer ?? NOTHING }));
+    };
+    void gitEnclosingRepository(vault, project).then(settle, () => settle(null));
+  }, [vault, project, key]);
+  const answer = key in settled ? settled[key] : undefined;
+  const untrackedProject = answer?.untrackedProject ?? null;
+  useEffect(() => {
+    if (!untrackedProject) return;
+    const askAgain = () => ask(true);
+    window.addEventListener('focus', askAgain);
+    return () => window.removeEventListener('focus', askAgain);
+  }, [untrackedProject, ask]);
+  const askOnce = useCallback(() => ask(), [ask]);
+  return { enclosing: answer ? answer.root : undefined, untrackedProject, ask: askOnce };
 }
