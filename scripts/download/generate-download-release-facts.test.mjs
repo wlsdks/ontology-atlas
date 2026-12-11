@@ -17,6 +17,8 @@ function fakeReleaseRoot(
     releaseUrl = 'https://example.invalid/release',
     prerelease = false,
     releaseList = [{ tag_name: 'v1.2.3', draft: false, prerelease: false }],
+    // GitHub's answer to a build-record lookup per digest: 'recorded', 'none' (its 404) or 'error'.
+    buildRecords = {},
   } = {},
 ) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-release-facts-'));
@@ -44,6 +46,14 @@ if (request.includes('/releases?per_page=')) {
   process.stdout.write(${JSON.stringify(JSON.stringify(releaseList))});
 } else if (request.includes('/releases/tags/')) {
   process.stdout.write(${JSON.stringify(JSON.stringify(release))});
+} else if (request.includes('/attestations/sha256:')) {
+  const answer = ${JSON.stringify(JSON.stringify(buildRecords))};
+  const state = JSON.parse(answer)[request.match(/sha256:([0-9a-f]+)/)[1]] ?? 'none';
+  if (state === 'recorded') process.stdout.write('1\\n');
+  else {
+    process.stderr.write(state === 'none' ? 'gh: Not Found (HTTP 404)' : 'gh: Bad Gateway (HTTP 502)');
+    process.exit(1);
+  }
 } else if (request.includes('/assets/101')) {
   process.stdout.write(${'`'}${'a'.repeat(64)}  ${dmgName}\\n${'`'});
 } else if (request.includes('/assets/102')) {
@@ -93,6 +103,36 @@ test('accepts matching checksum filenames and writes the published facts', () =>
     );
     assert.match(generated, new RegExp(WINDOWS_NAME.replaceAll('.', '\\.')));
     assert.ok(generated.includes(`sha256: ${JSON.stringify('b'.repeat(64))}`));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('writes the build record of every file from GitHub, true when recorded and false on its 404', () => {
+  const { root, bin } = fakeReleaseRoot(WINDOWS_NAME, { buildRecords: { ['a'.repeat(64)]: 'recorded' } });
+  try {
+    const result = runGenerator(root, bin);
+    assert.equal(result.status, 0, result.stderr);
+    const generated = fs.readFileSync(path.join(root, GENERATED), 'utf8');
+    assert.match(generated, /downloadUrl: "https:\/\/example\.invalid\/dmg",\n\s+attested: true,/);
+    assert.match(generated, /downloadUrl: "https:\/\/example\.invalid\/exe",\n\s+attested: false,/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('writes no build record when the lookup fails, and a check refuses to compare without one', () => {
+  const { root, bin } = fakeReleaseRoot(WINDOWS_NAME, { buildRecords: { ['a'.repeat(64)]: 'error' } });
+  try {
+    const result = runGenerator(root, bin);
+    assert.equal(result.status, 0, result.stderr);
+    const generated = fs.readFileSync(path.join(root, GENERATED), 'utf8');
+    assert.match(generated, /downloadUrl: "https:\/\/example\.invalid\/dmg",\n\s+},/);
+    assert.match(result.stderr, /build record for ontology-atlas_1\.2\.3_aarch64\.dmg unreadable/);
+
+    const checked = runGenerator(root, bin, ['--check']);
+    assert.equal(checked.status, 1);
+    assert.match(checked.stderr, /could not read GitHub's build record for ontology-atlas_1\.2\.3_aarch64\.dmg/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -150,6 +150,42 @@ function sha256FromChecksumAsset(assetId, expectedFilename) {
   }
 }
 
+/**
+ * Whether GitHub holds a build record (artifact attestation) for a file's digest: true or false
+ * from the API's own answer, where 404 means none exists; null when the lookup itself failed, so
+ * the page claims neither a record nor its absence.
+ */
+function readBuildRecord(sha256) {
+  try {
+    const answer = execFileSync("gh", ["api", `repos/${REPOSITORY}/attestations/sha256:${sha256}`, "--jq", ".attestations | length"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const count = Number(answer.trim());
+    return Number.isInteger(count) ? count > 0 : null;
+  } catch (error) {
+    const stderr = typeof error?.stderr === "string" ? error.stderr : "";
+    return /\(HTTP 404\)/.test(stderr) ? false : null;
+  }
+}
+
+/** One asset's facts plus its build record, failing a check whose record could not be read. */
+function withBuildRecord(asset) {
+  const attested = readBuildRecord(asset.sha256);
+  if (attested === null) {
+    if (check) fail(`could not read GitHub's build record for ${asset.fileName}; run the check again.`);
+    console.warn(`[download-release-facts] build record for ${asset.fileName} unreadable; the page will not state one`);
+    return asset;
+  }
+  return { ...asset, attested };
+}
+
+function attestedLine(asset, label) {
+  if (asset.attested === undefined) return "";
+  if (typeof asset.attested !== "boolean") fail(`${label} must be a boolean.`);
+  return `\n      attested: ${asset.attested},`;
+}
+
 function stringLiteral(value, label) {
   if (typeof value !== "string") {
     fail(`${label} must be a string.`);
@@ -172,7 +208,7 @@ function renderModule(release) {
       fileName: ${stringLiteral(asset.fileName, "macOS asset filename")},
       sizeBytes: ${sizeLiteral(asset.sizeBytes, "macOS asset size")},
       sha256: ${stringLiteral(asset.sha256, "macOS asset checksum")},
-      downloadUrl: ${stringLiteral(asset.downloadUrl, "macOS asset download URL")},
+      downloadUrl: ${stringLiteral(asset.downloadUrl, "macOS asset download URL")},${attestedLine(asset, "macOS asset build record")}
     },`,
     )
     .join("\n");
@@ -183,7 +219,7 @@ function renderModule(release) {
       fileName: ${stringLiteral(asset.fileName, "Windows asset filename")},
       sizeBytes: ${sizeLiteral(asset.sizeBytes, "Windows asset size")},
       sha256: ${stringLiteral(asset.sha256, "Windows asset checksum")},
-      downloadUrl: ${stringLiteral(asset.downloadUrl, "Windows asset download URL")},
+      downloadUrl: ${stringLiteral(asset.downloadUrl, "Windows asset download URL")},${attestedLine(asset, "Windows asset build record")}
       signed: false,
     },`,
     )
@@ -194,8 +230,9 @@ function renderModule(release) {
 // Source of truth: the published GitHub Release for the tag below. The
 // generator reads each desktop asset's real byte size and download URL, and
 // its real SHA-256 from the sibling \`.sha256\` asset that the release workflow
-// uploads. Nothing here is hand-typed, so \`/download\` can state a size and a
-// checksum without inventing either.
+// uploads, and whether GitHub holds a build record for that digest. Nothing
+// here is hand-typed, so \`/download\` can state a size, a checksum and a
+// build record without inventing any of them.
 //
 // \`published: false\` is the honest pre-release state: the page then says the
 // build is not out yet instead of rendering placeholder facts. Re-run the
@@ -207,6 +244,8 @@ export interface MacosReleaseAsset {
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly downloadUrl: string;
+  /** Whether GitHub holds a build record for this digest; absent when the lookup failed. */
+  readonly attested?: boolean;
 }
 
 export interface MacosRelease {
@@ -230,6 +269,8 @@ export interface WindowsReleaseAsset {
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly downloadUrl: string;
+  /** Whether GitHub holds a build record for this digest; absent when the lookup failed. */
+  readonly attested?: boolean;
   /** Authenticode status verified by the Windows release job. */
   readonly signed: false;
 }
@@ -438,6 +479,6 @@ emit({
   tag,
   publishedAt: release.published_at ?? null,
   releaseUrl: release.html_url ?? RELEASES_URL,
-  assets,
-  windowsAssets,
+  assets: assets.map(withBuildRecord),
+  windowsAssets: windowsAssets.map(withBuildRecord),
 });
