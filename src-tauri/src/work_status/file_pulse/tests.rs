@@ -559,7 +559,8 @@ mod with_the_watcher {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// A `.gitignore` that is a named pipe holds Git forever; the call ends at its time limit.
+    /// A `.gitignore` that is a named pipe holds Git forever; the call ends at its time limit,
+    /// here a short one, since any limit ends a Git that never answers.
     #[test]
     fn a_git_call_that_hangs_gives_no_verdict() {
         let base = std::env::temp_dir().join(format!("atlas-ignore-hang-{}", std::process::id()));
@@ -567,7 +568,11 @@ mod with_the_watcher {
         std::fs::create_dir_all(&base).expect("repo folder");
         git(&base, &["init", "-q", "-b", "main"]);
         crate::directory_handles::make_fifo(&base.join(".gitignore"));
-        let verdict = super::super::ignore_check::ignored_paths(&base, ["a.rs"].into_iter());
+        let verdict = super::super::ignore_check::ignored_paths_within(
+            &base,
+            ["a.rs"].into_iter(),
+            Duration::from_millis(300),
+        );
         let _ = std::fs::remove_dir_all(&base);
         assert_eq!(verdict, None);
     }

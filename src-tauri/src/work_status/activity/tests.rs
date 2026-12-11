@@ -194,39 +194,3 @@ fn a_worktree_reads_its_subjects_beyond_the_base_and_its_newest_uncommitted_file
     fs::create_dir_all(planted.join(".git")).unwrap();
     assert_eq!(read_activity(&planted, "main", Some("main")), None);
 }
-
-/// Prints the CPU one read costs on a real repository, in this process and its `git` children:
-/// `ATLAS_ACTIVITY_REPO=/path cargo test activity_cpu -- --ignored --nocapture`.
-#[cfg(unix)]
-#[test]
-#[ignore]
-fn activity_cpu() {
-    let Ok(repo) = std::env::var("ATLAS_ACTIVITY_REPO") else {
-        return;
-    };
-    let root = fs::canonicalize(repo).unwrap();
-    let usage = crate::system_calls::unix::cpu_milliseconds;
-    let before = (usage(false), usage(true));
-    let wall = std::time::Instant::now();
-    let stamps = activity_stamps(&root).expect("stamps read");
-    let stamp_ms = wall.elapsed().as_secs_f64() * 1000.0;
-    for id in stamps.keys() {
-        let started = std::time::Instant::now();
-        let read = read_activity(&root, id, Some("main"));
-        println!(
-            "{id}: {:.1} ms wall, {} commits, {:?} uncommitted",
-            started.elapsed().as_secs_f64() * 1000.0,
-            read.as_ref()
-                .and_then(|read| read.commits.as_ref())
-                .map_or(0, Vec::len),
-            read.as_ref().and_then(|read| read.uncommitted)
-        );
-    }
-    let after = (usage(false), usage(true));
-    println!(
-        "{} worktrees: stamps {stamp_ms:.2} ms wall; reads {:.1} ms CPU in Atlas, {:.1} ms CPU in git",
-        stamps.len(),
-        after.0 - before.0,
-        after.1 - before.1
-    );
-}
