@@ -55,14 +55,16 @@ test("desktop doctor reports ready when required desktop tools are present", () 
               ? "cargo 1.90.0"
               : command === "rustc"
                 ? "rustc 1.90.0"
-                : "/Applications/Xcode.app/Contents/Developer",
+                : command === "python3"
+                  ? "Python 3.13.1"
+                  : "/Applications/Xcode.app/Contents/Developer",
         stderr: "",
       };
     },
   });
 
   assert.equal(report.status, "ready");
-  assert.equal(report.checks.filter((check) => check.status === "ok").length, 8);
+  assert.equal(report.checks.filter((check) => check.status === "ok").length, 9);
   assert.equal(
     report.checks.find((check) => check.id === "local-app-signing")?.status,
     "ok",
@@ -177,4 +179,31 @@ test("desktop doctor blocks when local ontology handoff files are missing", () =
     "missing",
   );
   assert.match(report.nextAction, /docs\/ontology/);
+});
+
+test("desktop doctor warns, without blocking, when python3 is too old for the DMG layout", () => {
+  for (const python of [
+    { status: 0, stdout: "Python 3.9.6\n", stderr: "" },
+    { status: 127, stdout: "", stderr: "command not found: python3" },
+  ]) {
+    const report = evaluateDesktopDoctor({
+      osPlatform: "darwin",
+      root: makeDoctorRoot(),
+      run: ([command]) => (command === "python3" ? python : { status: 0, stdout: `${command} ok`, stderr: "" }),
+    });
+    const check = report.checks.find((entry) => entry.id === "dmg-layout-python");
+    assert.equal(check?.status, "warning");
+    assert.equal(check?.required, false);
+    assert.equal(report.status, "ready", "the app build's --require-runtime run has no Python of its own");
+    assert.match(check?.installHint ?? "", /3\.11/);
+  }
+});
+
+test("desktop doctor skips the DMG layout Python check off macOS", () => {
+  const report = evaluateDesktopDoctor({
+    osPlatform: "linux",
+    root: makeDoctorRoot(),
+    run: ([command]) => ({ status: 0, stdout: `${command} ok`, stderr: "" }),
+  });
+  assert.equal(report.checks.find((check) => check.id === "dmg-layout-python")?.status, "skipped");
 });

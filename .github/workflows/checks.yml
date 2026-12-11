@@ -164,6 +164,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           # The five Linux jobs that build the program build the same one, so they share one entry.
           shared-key: mcp-program-linux
 
@@ -318,6 +320,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           # The five Linux jobs that build the program build the same one, so they share one entry.
           shared-key: mcp-program-linux
 
@@ -588,6 +592,8 @@ jobs:
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           # The five Linux jobs that build the program build the same one, so they share one entry.
           shared-key: mcp-program-linux
 

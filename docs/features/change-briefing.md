@@ -12,6 +12,13 @@ Changes answers "what was merged, and which few changes deserve my own eyes?"
 for a connected source repository, without reading each commit in another Git
 application. The Git destination remains scoped to vault documents and checkpoints.
 
+An Atlas-made folder, `<project>/atlas`, whose project records no binding needs no choice:
+once the bound read answers that no source is recorded, the page asks whether `<project>` is the
+top of the Git work tree the folder lives in and, if so, reads that repository as a chosen one
+is, through the grant the app already holds beside the folder (decision 84fd7995). The rule is
+`historySource` in `src/shared/lib/project-source/history-source.ts`; a recorded or unreadable
+binding, a folder in no work tree and any other folder shape keep the answers below.
+
 Without a chosen repository, or with a recorded one this Mac has not granted
 (`sourceUngranted`), the page is the shared preview stage (`PreviewStage`,
 `specimen="merge"`): a plate labelled Sample draws one made-up day of merges
@@ -221,7 +228,9 @@ and rechecks root identity, binding and the base branch's tip, and refuses stale
 reads require a recently issued snapshot and its literal touched path. It runs
 no external diff/textconv, hooks, network fetch or write operation. Missing or
 moved source access offers folder permission recovery and Projects; it never
-silently substitutes the vault repository or rebinds the project.
+silently substitutes the vault repository or rebinds the project. Only a project
+that records no binding reads the enclosing work tree above `<project>/atlas`,
+and it writes no binding.
 Project-bound reads use the Unix confined metadata reader and remain unavailable on Windows.
 Direct picker-granted source reading follows the separate standalone path below.
 
