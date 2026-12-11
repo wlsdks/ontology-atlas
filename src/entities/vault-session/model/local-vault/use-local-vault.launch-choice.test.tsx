@@ -463,7 +463,6 @@ describe('useLocalVaultInternal launch path', () => {
     // And the load it belongs to finished, so every caller awaiting it can proceed.
     await waitFor(
       () => expect(hook.result.current.restoreAttempted).toBe(true),
-      { timeout: 2000 },
     );
     settleWrite();
   });
