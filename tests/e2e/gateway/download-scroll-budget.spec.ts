@@ -96,7 +96,7 @@ async function wheelTo(page: Page, stop: (top: number) => boolean): Promise<void
 async function openPage(page: Page, viewport: { width: number; height: number }): Promise<void> {
   await page.setViewportSize(viewport);
   await seedFirstRunSeen(page);
-  await page.goto("/en/download/?guides=off", { waitUntil: "load" });
+  await page.goto("/en/overview/?guides=off", { waitUntil: "load" });
   await expect(page.getByTestId("gateway-hero")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   // measurement window: part of the leg

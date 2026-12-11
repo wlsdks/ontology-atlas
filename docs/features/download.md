@@ -3,12 +3,65 @@ title: Download
 doc_type: feature
 status: current
 area: release
-routes: [/download]
+routes: [/overview, /download]
 ---
 
 # Download
 
-### `/download` — the install decision (remade 2026-07-27)
+### Four site tabs: Overview and Download split (2026-12-11)
+
+`docs/specs/2026-12-11-website-restructure.md`, slice 1. The website's pages
+share one bar, `GatewayNav` (`src/widgets/gateway-chrome/`), with four tabs in
+this order: Overview, Download, Changelog, Guide. The current tab carries
+`aria-current="page"` and a 2px underline; from `md` the tabs sit in the bar's
+centre, below it they take a second row of their own. In the installed app the
+same bar on `/guide` and `/changelog` shows only Guide and Changelog, since the
+app never offers its own download. A tab press is a page load, so the move
+between tabs is a cross-document view transition (`app/styles/site.css`): the
+page body fades out and the next one in within `--motion-base`, and the
+underline travels to the new tab. A browser without view transitions, or
+reduced motion, shows the new page at once.
+
+- **`/overview`** is the landing that `/download` used to be, unchanged except
+  for two things: under the hero's trust line, *All files and checksums* opens
+  `/download`, and a Linux computer is no longer treated as a Mac. A browser
+  at `/{locale}/` is sent here; it is the canonical home and the sitemap's
+  only page at priority 1, and it carries the FAQ's JSON-LD.
+- **`/download`** is one release's files and the means to check them. Every
+  name, size, hash and date comes from the generated release facts
+  (`lib/release/release-files.ts` reads `macos-release.generated.ts`); nothing
+  is typed by hand. It holds, top to bottom: the H1; the release line (the tag,
+  linked to the GitHub release, and the publish day in UTC), with *What changed
+  in {tag}: {title}* linking to that release's changelog entry, the title read
+  from `docs/records/releases/<tag>.md` at build time; the lead and *What Atlas
+  does*; on a phone or tablet the handheld note; three equal cards in a fixed
+  order (macOS, Windows, Linux); the other-computers sentence; and *Check your
+  download*. It carries the `SoftwareApplication` JSON-LD.
+- **The visitor's card** wears a plain 1px `--color-border-strong` outline and
+  the *This computer* label, with no ring, glow or motion. Its Mac or Windows
+  button is the page's one filled control; the Windows card states the unsigned
+  beta's SmartScreen steps above its button. Linux files show as three equal
+  outline buttons (deb, rpm, AppImage), each with its distribution on a second
+  line, because a user agent cannot name the distribution. A platform the
+  release has no file for shows *{tag} has no {platform} file* with the sample
+  map and the MCP server from source, and no status chip. Arm Linux and phones
+  get no card marked; every card stays on screen in the same order whatever the
+  guess, and the static page marks the Mac card.
+- **Check your download**: a table of every file with its size, full SHA-256,
+  build record and a Copy for the hash (stacked blocks below `md`, the hash in
+  two 32-character lines); a macOS/Windows/Linux control set to the visitor's
+  system; under it the checksum command for each of that system's files, and the
+  `gh attestation verify` command only for files with a build record. A release
+  without build records says so instead of showing a command that would fail.
+  Copy becomes Copied; a refused clipboard says to copy the command by hand.
+  Commands wrap below `sm` instead of scrolling.
+- **Old links**: `/download#faq`, `#screens`, `#demo`, `#source`, `#start` and
+  `#build` forward to the same section of `/overview`.
+- **Not yet**: the Linux files, build records and the Linux FAQ entry appear
+  once the release facts generator reads them; the page is tested against a
+  fixture release that has them (`release-files.fixture.ts`).
+
+### `/overview` — the install decision (remade 2026-07-27, served at `/download` until 2026-12-11)
 
 **This screen's job, in one sentence**: *a first-time visitor chooses their
 platform, understands its trust state, and gets the matching installer without

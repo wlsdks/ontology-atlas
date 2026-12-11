@@ -303,5 +303,58 @@
     "legendPower": "Magnet {magnet} s · Slow motion {slow} s",
     "reduced": "Your device asks for less motion, so the round plays calmly, without shaking or flashes.",
     "paused": "Motion on this page is paused, so the game rests. Turn motion back on to play."
+  },
+  "tabs": {
+    "overview": "Overview",
+    "download": "Download",
+    "label": "Site pages"
+  },
+  "heroAllFiles": "All files and checksums",
+  "heroLinuxCta": "Linux x64",
+  "files": {
+    "title": "Download Ontology Atlas",
+    "release": "{tag} · released {date}",
+    "releaseChanges": "What changed in {tag}: {title}",
+    "lead": "Free and open source, with no account. Pick the file for your computer; you can check each file below before you open it.",
+    "overviewLink": "What Atlas does",
+    "thisComputer": "This computer",
+    "statusRelease": "Release",
+    "statusBeta": "Beta",
+    "macRequires": "Apple Silicon (M1 or later) · {min} or later",
+    "windowsRequires": "x64 · {min} or later",
+    "linuxRequires": "Linux x64 with glibc 2.35 or later: Ubuntu 22.04, Debian 12, Fedora",
+    "filesCtaDmg": "Download .dmg",
+    "filesCtaExe": "Download .exe",
+    "linuxDebCta": "Download .deb",
+    "linuxDebHint": "Ubuntu, Debian",
+    "linuxRpmCta": "Download .rpm",
+    "linuxRpmHint": "Fedora",
+    "linuxAppImageCta": "Download AppImage",
+    "linuxAppImageHint": "other distributions",
+    "linuxAppImageNote": "The AppImage needs libfuse2 (on Ubuntu 24.04, libfuse2t64), adds no menu entry, and carries its own WebKitGTK, updated with each Atlas release.",
+    "windowsUnsignedNote": "This beta is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.",
+    "notInRelease": "{tag} has no {platform} file. Until one ships, <sample>see a sample map</sample> or <guide>run the MCP server from the source code</guide>.",
+    "handheld": "The app installs on a computer, not on this device. Here you can <sample>see a sample map</sample>; the files below are for your computer.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select the command and copy it by hand.",
+    "check": {
+      "title": "Check your download",
+      "lead": "Both checks are optional. The checksum shows the file arrived unchanged. The build record shows that GitHub built it from this repository's release workflow.",
+      "columns": {
+        "file": "File",
+        "size": "Size",
+        "record": "Build record"
+      },
+      "recordYes": "Recorded",
+      "recordNone": "None",
+      "checksumStep": "1. Run this in {shell} and compare the result with the SHA-256 in the table.",
+      "shell": {
+        "mac": "Terminal",
+        "linux": "a terminal"
+      },
+      "recordStep": "2. With the GitHub CLI installed, run this. It prints the workflow run and commit that built the file, and fails for a file changed since.",
+      "recordMissing": "{tag} was published before each file got a build record, so only the checksum applies to it."
+    }
   }
 }

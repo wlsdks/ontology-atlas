@@ -303,5 +303,58 @@
     "legendPower": "磁铁 {magnet} 秒 · 慢动作 {slow} 秒",
     "reduced": "你的设备开启了减少动态效果，游戏会平稳进行，没有震动和闪烁。",
     "paused": "此页面的动态效果已暂停，所以游戏暂停。重新开启动态效果即可游玩。"
+  },
+  "tabs": {
+    "overview": "概览",
+    "download": "下载",
+    "label": "站点页面"
+  },
+  "heroAllFiles": "所有文件与校验和",
+  "heroLinuxCta": "获取 Linux x64 版",
+  "files": {
+    "title": "下载 Ontology Atlas",
+    "release": "{tag} · 发布于 {date}",
+    "releaseChanges": "{tag} 的变化:{title}",
+    "lead": "免费开源,无需账户。选择适合你电脑的文件;打开之前,可以在下方核对每个文件。",
+    "overviewLink": "Atlas 能做什么",
+    "thisComputer": "这台电脑",
+    "statusRelease": "正式版",
+    "statusBeta": "测试版",
+    "macRequires": "Apple Silicon(M1 或更新) · {min} 或更高版本",
+    "windowsRequires": "x64 · {min} 或更高版本",
+    "linuxRequires": "glibc 2.35 或更高版本的 Linux x64:Ubuntu 22.04、Debian 12、Fedora",
+    "filesCtaDmg": "下载 .dmg",
+    "filesCtaExe": "下载 .exe",
+    "linuxDebCta": "下载 .deb",
+    "linuxDebHint": "适用于 Ubuntu、Debian",
+    "linuxRpmCta": "下载 .rpm",
+    "linuxRpmHint": "适用于 Fedora",
+    "linuxAppImageCta": "下载 AppImage",
+    "linuxAppImageHint": "其他发行版",
+    "linuxAppImageNote": "AppImage 需要 libfuse2(Ubuntu 24.04 上为 libfuse2t64),不会添加菜单项,并自带随每次 Atlas 发布更新的 WebKitGTK。",
+    "windowsUnsignedNote": "这个测试版尚未签名,SmartScreen 可能会发出警告。请点“更多信息”,再选“仍要运行”。",
+    "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前,你可以<sample>查看示例地图</sample>,或<guide>从源代码运行 MCP 服务器</guide>。",
+    "handheld": "应用安装在电脑上,而不是这台设备上。在这里你可以<sample>查看示例地图</sample>;下方的文件供你的电脑使用。",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyFailed": "无法复制。请选中命令后手动复制。",
+    "check": {
+      "title": "核对下载的文件",
+      "lead": "两项核对都是可选的。校验和表明文件到达时没有被改动。构建记录表明文件是 GitHub 用本仓库的发布工作流构建的。",
+      "columns": {
+        "file": "文件",
+        "size": "大小",
+        "record": "构建记录"
+      },
+      "recordYes": "有",
+      "recordNone": "无",
+      "checksumStep": "1. 在{shell}中运行,并把结果与表中的 SHA-256 比较。",
+      "shell": {
+        "mac": "终端",
+        "linux": "终端"
+      },
+      "recordStep": "2. 如果已安装 GitHub CLI,请运行下面的命令。它会显示构建该文件的工作流运行和提交;如果文件在构建后被改动,它会失败。",
+      "recordMissing": "{tag} 发布于每个文件开始留有构建记录之前,因此只能核对校验和。"
+    }
   }
 }

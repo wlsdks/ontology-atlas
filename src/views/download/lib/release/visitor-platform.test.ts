@@ -12,11 +12,9 @@ describe('detectVisitorDesktopPlatform', () => {
     }
   });
 
-  it('defaults everything else — mac, Linux, iPadOS, empty — to mac', () => {
+  it('defaults a Mac, iPadOS and an empty UA to mac', () => {
     for (const ua of [
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
-      // Linux has no app, so it falls to the mac default beside the browser CTA.
-      'Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0',
       // iPadOS Safari asks for the desktop site and reports a Mac UA; it is treated as one.
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
       '',
@@ -25,18 +23,19 @@ describe('detectVisitorDesktopPlatform', () => {
     }
   });
 
-  it('recognises a phone — iPhone and Android mobile — as handheld', () => {
+  it('tells Linux x64 from Arm Linux', () => {
+    expect(detectVisitorDesktopPlatform('Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0')).toBe('linux');
+    expect(detectVisitorDesktopPlatform('Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0')).toBe('linux-arm');
+  });
+
+  it('recognises a phone and an Android tablet as handheld', () => {
     for (const ua of [
       'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
       'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+      // A tablet omits `Mobile`, and it still installs no desktop file.
+      'Mozilla/5.0 (Linux; Android 14; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
     ]) {
       expect(detectVisitorDesktopPlatform(ua)).toBe('handheld');
     }
-    // An Android tablet omits `Mobile`; it stays on the default path like an iPad.
-    expect(
-      detectVisitorDesktopPlatform(
-        'Mozilla/5.0 (Linux; Android 14; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-      ),
-    ).toBe('mac');
   });
 });
