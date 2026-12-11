@@ -34,7 +34,6 @@ import { placeTierNames, sameTierNames, type TierNameAnchor, type TierPlane } fr
 import { type TierRevealConfig } from "../../model/visibility/tier-visibility";
 import { type AnimatedBackground } from "../../render/animated-background";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
-import type { Pulse } from "../../render/edge-fireflies";
 import type { DustPoint } from "../../render/starfield";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { OntologyMapProps } from "../OntologyMap";
@@ -103,7 +102,6 @@ interface Dependencies {
   batchAppearRef: RefObject<Map<string, number>>;
   labelPresentRef: RefObject<Map<string, number>>;
   colorFocusRef: RefObject<{ focusedNodeId: string | null; selectedEdge: { sourceId: string; targetId: string; relationType?: string; } | null; } | null>;
-  pulsesRef: RefObject<Pulse[]>;
   selectionPulseRef: RefObject<{ nodeId: string; startAtMs: number; } | null>;
   agentFocusNodeIdRef: RefObject<string | null>;
   hoveredClusterIdRef: RefObject<string | null>;
@@ -180,7 +178,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
   batchAppearRef,
   labelPresentRef,
   colorFocusRef,
-  pulsesRef,
   selectionPulseRef,
   agentFocusNodeIdRef,
   hoveredClusterIdRef, realmStarPointsRef,
@@ -432,7 +429,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             colorFocusedNodeId: colorFocusRef.current?.focusedNodeId ?? null,
             colorSelectedEdge: colorFocusRef.current?.selectedEdge ?? null,
             reducedMotion: reducedMotionRef.current,
-            pulses: pulsesRef.current,
             selectionPulse: selectionPulseRef.current,
             agentFocusNodeId: agentFocusNodeIdRef.current,
             clusteredIds: modeShowsEveryNode ? EMPTY_DOME_CLUSTERED : frameClusteredIds,

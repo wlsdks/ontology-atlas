@@ -47,7 +47,6 @@ export interface TopologyIndexTreeRowProps {
   activeRowId: string | null;
   changedSlugs: ReadonlySet<string>;
   agentAttributedNodeId?: string | null;
-  maxDomainDescendantCount: number;
   /**
    * Domain size from the graph BFS census, used instead of the tree walk, which loses multi-parent
    * nodes.
@@ -73,7 +72,6 @@ export function TopologyIndexTreeRow({
   activeRowId,
   changedSlugs,
   agentAttributedNodeId = null,
-  maxDomainDescendantCount,
   domainCensus = null,
   labels,
   projectCount = null,
@@ -270,7 +268,6 @@ export function TopologyIndexTreeRow({
               activeRowId={activeRowId}
               changedSlugs={changedSlugs}
               agentAttributedNodeId={agentAttributedNodeId}
-              maxDomainDescendantCount={maxDomainDescendantCount}
               domainCensus={domainCensus}
               labels={labels}
               projectCount={projectCount}

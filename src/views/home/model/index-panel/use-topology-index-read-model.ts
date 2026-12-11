@@ -47,20 +47,6 @@ export function useTopologyIndexReadModel({
         : null,
     [insight],
   );
-  const indexDomainIds = useMemo(
-    () => new Set((insight?.nodes ?? []).filter((node) => node.kind === "domain").map((node) => node.id)),
-    [insight],
-  );
-  const indexMaxDomainDescendantCount = useMemo(() => {
-    if (!indexDomainCensus || indexDomainCensus.size === 0) return 0;
-    let max = 0;
-    // The capacity denominator compares sibling domains, so project totals stay out of this
-    // maximum.
-    for (const row of indexDomainCensus.values()) {
-      if (indexDomainIds.has(row.id) && row.total > max) max = row.total;
-    }
-    return max;
-  }, [indexDomainCensus, indexDomainIds]);
 
   const realmNodeById = useMemo(
     () => new Map((insight?.nodes ?? []).map((node) => [node.id, node] as const)),
@@ -108,7 +94,6 @@ export function useTopologyIndexReadModel({
     indexTreeResult,
     indexDomainCount,
     indexDomainCensus,
-    indexMaxDomainDescendantCount,
     realmLedgerModel,
     realmActive: resolvedRealmSlug !== null && realmLedgerModel !== null,
     realmCaption,
