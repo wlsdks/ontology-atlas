@@ -331,7 +331,8 @@ describe('inject-ontology-summary health awareness', () => {
       for (const hook of INJECT_HOOKS) {
         const result = runInjectHook(hook, directory);
         assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /Ontology vault: 2 nodes/, `${hook}: census present`);
+        // The hook's stdout names the fix when the tools cannot start (`pnpm mcp:build-binary`).
+        assert.match(result.stdout, /Ontology vault: 2 nodes/, `${hook}: census present\n${result.stdout}`);
         assert.ok(result.stdout.length < 500, `${hook}: session context stays compact`);
         assert.doesNotMatch(
           result.stdout,
@@ -354,7 +355,7 @@ describe('inject-ontology-summary health awareness', () => {
       for (const hook of INJECT_HOOKS) {
         const result = runInjectHook(hook, directory);
         assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /Needs attention/, `${hook}: drift surfaced`);
+        assert.match(result.stdout, /Needs attention/, `${hook}: drift surfaced\n${result.stdout}`);
         assert.match(result.stdout, /unresolved edge/, `${hook}: names the unresolved edge`);
         assert.match(
           result.stdout,
@@ -383,7 +384,7 @@ describe('inject-ontology-summary health awareness', () => {
         const result = runInjectHook(hook, directory);
         // It never blocks the session — a SessionStart hook always exits 0.
         assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /will not compile/, `${hook}: does not stay silent`);
+        assert.match(result.stdout, /will not compile/, `${hook}: does not stay silent\n${result.stdout}`);
         assert.match(result.stdout, /missing-uid/, `${hook}: names what is broken`);
         assert.match(result.stdout, /call-tool\.mjs .* query_ontology '\{"operation":"health"\}'/, `${hook}: names the command that fixes it`);
         assert.ok(result.stdout.length < 700, `${hook}: session context stays short`);
