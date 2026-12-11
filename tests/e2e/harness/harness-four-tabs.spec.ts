@@ -137,6 +137,10 @@ test.describe("harness four tabs", () => {
         await expect(section(page, id).locator("[role=option]").last()).toBeInViewport();
       }
     }
+    await tab(page, "improve").click();
+    await expect(page.getByTestId("harness-improve")).toHaveAttribute("data-load", "ready");
+    expect(await innerScrollers(page), "improve at 1040").toEqual([]);
+    await shot(page, "improve-1040");
   });
 
   test("retired addresses land on Context, an empty check arrives on Context, and arrow keys move between tabs", async ({ page }) => {
@@ -198,6 +202,19 @@ test.describe("harness four tabs", () => {
     await expect(page.getByTestId("harness-tool-chip")).toHaveText(/Claude Code 기록만 읽어요/);
     await tab(page, "context").click();
     await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 항목 7개");
+  });
+
+  test("Context selects the largest file without moving the page, and the keyboard reaches it where it stands", async ({ page }) => {
+    await open(page, improveState(), "/ko/architecture/?view=context");
+    const selected = section(page, "context").locator('[role=option][aria-selected="true"]');
+    await expect(selected).toHaveAttribute("data-harness-item", "file:.codex/hooks.json", { timeout: 30_000 });
+    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", "file:.codex/hooks.json");
+    expect(await page.getByTestId("harness-scroll").evaluate((node) => node.scrollTop), "arrival scrolled the page").toBe(0);
+    // The list's one tab stop is the selected row, so Tab lands on it and the browser brings it into view.
+    await expect(section(page, "context").locator('[role=option][tabindex="0"]')).toHaveAttribute("data-harness-item", "file:.codex/hooks.json");
+    await page.setViewportSize({ width: 1512, height: 600 });
+    await selected.focus();
+    await expect(selected).toBeInViewport({ ratio: 1 });
   });
 
   test("a tool with nothing on a tab says so and offers every tool", async ({ page }) => {
