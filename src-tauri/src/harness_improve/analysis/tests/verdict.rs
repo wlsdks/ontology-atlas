@@ -140,6 +140,34 @@ fn a_starting_point_with_no_spread_reads_no_spread() {
 }
 
 #[test]
+fn a_deviation_lost_in_rounding_reads_no_spread_and_a_large_count_uses_df_19() {
+    let keep_at = T0;
+    let judged = judge(
+        after(keep_at, 15, 1.0),
+        keep(keep_at, point(1e6, 1e-6, 5)),
+        keep_at + 9 * DAY_MS,
+    );
+    assert_eq!(judged[0].judgment.kind, Verdict::NoSpread);
+    let judged = judge(
+        after(keep_at, 15, 10.0),
+        keep(keep_at, point(10.0, 2.0, 25)),
+        keep_at + 9 * DAY_MS,
+    );
+    let half = 2.093 * 2.0 * (1.0_f64 / 15.0 + 1.0 / 25.0).sqrt();
+    assert!((judged[0].judgment.high.unwrap_or(0.0) - (10.0 + half)).abs() < 1e-9);
+}
+
+#[test]
+fn a_session_running_into_the_trigger_window_is_not_a_starting_session() {
+    let window_end = T0 + 20 * DAY_MS;
+    let mut long = session(1, window_end - 9 * DAY_MS, 50.0);
+    long.changed_at_ms = window_end - 3 * DAY_MS;
+    let sessions = vec![long, session(2, window_end - 10 * DAY_MS, 10.0)];
+    let point = starting_point(&sessions, KIND, window_end, window_end);
+    assert_eq!((point.sessions, point.mean), (1, 10.0));
+}
+
+#[test]
 fn three_starting_sessions_use_t_with_2_degrees_of_freedom() {
     let keep_at = T0;
     let judged = judge(

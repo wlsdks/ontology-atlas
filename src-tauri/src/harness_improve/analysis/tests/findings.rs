@@ -1,5 +1,6 @@
 use super::{hook, row, set, showing, T0};
-use crate::harness_improve::analysis::raise::{dismiss, shown};
+use crate::harness_improve::analysis::raise::{bytes_added, dismiss, shown};
+use crate::harness_improve::analysis::verdict::starting_point_for_keep;
 use crate::harness_improve::analysis::{findings, DAY_MS, SETTLE_MS};
 use crate::harness_improve::contract::{
     DismissMode, Findings, FindingsInput, Kind, Learning, Notice, SessionRow, SessionStartLoad,
@@ -103,11 +104,49 @@ fn learning_counts_the_sessions_after_the_trigger_window_until_three() {
     sessions.push(row("ccccccc3", NOW + 10_800_000));
     let third = check(sessions.clone(), NOW + 2 * DAY_MS, Some(second));
     assert_eq!(third.proposals[0].learning, None);
-    let fourth = check(sessions, NOW + 3 * DAY_MS, Some(third));
+    assert_eq!(third.proposals[0].trigger_at_ms, NOW);
+    let fourth = check(sessions.clone(), NOW + 3 * DAY_MS, Some(third.clone()));
+    assert_eq!(fourth.proposals[0].learning, None);
+
+    // Keep after `third`: the starting point is the three sessions after the trigger window; the
+    // two spiking sessions that raised the kind stay out.
+    let point = starting_point_for_keep(&sessions, &third.proposals[0], NOW + 2 * DAY_MS + 1);
+    assert_eq!(point.sessions, 3);
+    assert_eq!(point.mean, 0.0, "no spike session counted as before");
+}
+
+#[test]
+fn a_kind_learned_at_its_first_raise_keeps_its_trigger_window_where_it_was() {
+    let mut sessions = long_sessions();
+    for (index, days) in [20, 15, 12].into_iter().enumerate() {
+        sessions.push(row(&format!("0000000{index}"), NOW - days * DAY_MS));
+    }
+    let first = check(sessions.clone(), NOW, None);
     assert_eq!(
-        fourth.proposals[0].learning, None,
-        "once learned, it stays learned"
+        first.proposals[0].learning, None,
+        "three ordinary sessions before the window"
     );
+    assert_eq!(first.proposals[0].trigger_at_ms, NOW);
+
+    sessions.push(row("ccccccc1", NOW + 4 * DAY_MS));
+    let later = check(sessions.clone(), NOW + 5 * DAY_MS, Some(first));
+    let proposal = &later.proposals[0];
+    assert_eq!(
+        proposal.trigger_at_ms, NOW,
+        "the window does not slide with later checks"
+    );
+    let point = starting_point_for_keep(&sessions, proposal, NOW + 5 * DAY_MS);
+    assert_eq!(
+        point.sessions, 4,
+        "three before the window and one after it"
+    );
+    assert_eq!(point.mean, 0.0, "the spike week stays out");
+}
+
+#[test]
+fn bytes_added_counts_the_longest_language() {
+    let english = "- [New task, new session](atlas-long-session.md) — Suggest a new session or /clear when a new task starts in a long session\n";
+    assert!(bytes_added(Kind::LongSession) > english.len() as u64);
 }
 
 #[test]

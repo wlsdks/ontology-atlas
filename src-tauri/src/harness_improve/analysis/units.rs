@@ -72,14 +72,14 @@ pub(super) fn units<'a>(rows: &[&'a SessionRow], kind: Kind) -> Vec<Unit<'a>> {
 
 fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
     let mut figure = Some(0.0);
-    let mut count = 0;
+    let mut count: u32 = 0;
     let mut cost = 0.0;
     let mut instances = Vec::new();
     for row in members {
         match row.figures.iter().find(|figure| figure.kind == kind) {
             Some(own) => {
                 figure = figure.zip(own.figure).map(|(sum, value)| sum + value);
-                count += own.count;
+                count = count.saturating_add(own.count);
                 cost += own.cost;
             }
             None => figure = None,

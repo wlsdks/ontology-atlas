@@ -256,3 +256,28 @@ fn a_missing_file_names_its_reason() {
         Err(crate::harness_improve::contract::Reason::NotFound)
     );
 }
+
+#[test]
+fn numbers_from_a_file_are_clamped_and_summed_without_overflow() {
+    let line = br#"{"type":"system","subtype":"turn_duration","durationMs":1e19}"#;
+    let mut bytes = line.to_vec();
+    bytes.push(b'\n');
+    bytes.extend_from_slice(line);
+    bytes.extend(
+        br#"
+{"type":"system","subtype":"turn_duration","durationMs":-5}"#,
+    );
+    let file = SessionFile {
+        path: PathBuf::from("huge.jsonl"),
+        size: bytes.len() as u64,
+        changed_at_ms: T0,
+        subagent: false,
+    };
+    let row = read_from(bytes.as_slice(), &file, &key(1), SALT, None, &mut || true)
+        .expect("reads from memory");
+    assert_eq!(
+        row.turn_ms,
+        2 * (1_u64 << 53),
+        "each clamped to 2^53, a negative to 0"
+    );
+}

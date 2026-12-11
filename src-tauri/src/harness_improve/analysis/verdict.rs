@@ -30,7 +30,9 @@ pub fn t_975(df: u32) -> Option<f64> {
 }
 
 /// The sessions a starting point measured at `at_ms` would hold: known figures, started before
-/// `at_ms` and within 30 days of it, outside the 7 days ending at `trigger_end_ms`; the latest 20.
+/// `at_ms` and within 30 days of it, and not running at any time in the 7 days ending at
+/// `trigger_end_ms` (a session that began before the window and was written inside it is out);
+/// the latest 20.
 pub(super) fn starting_units<'a>(
     units: &[Unit<'a>],
     at_ms: u64,
@@ -42,7 +44,9 @@ pub(super) fn starting_units<'a>(
         .iter()
         .filter(|unit| unit.figure.is_some())
         .filter(|unit| unit.started_at_ms < at_ms && unit.started_at_ms >= from)
-        .filter(|unit| unit.started_at_ms < trigger_from || unit.started_at_ms > trigger_end_ms)
+        .filter(|unit| {
+            !(unit.changed_at_ms >= trigger_from && unit.started_at_ms <= trigger_end_ms)
+        })
         .cloned()
         .collect();
     chosen.sort_by_key(|unit| std::cmp::Reverse(unit.started_at_ms));
@@ -72,20 +76,19 @@ pub fn starting_point(
     }
 }
 
-/// The starting point for keeping `proposal` at `keep_at_ms`. Its trigger window ends at
-/// `learning.after_at_ms` while the proposal still carries it; once it does not, at the check
-/// that last raised it (`checked_at_ms`), so the sessions raising it now never count as before.
+/// The starting point for keeping `proposal` at `keep_at_ms`, outside the trigger window that
+/// ends where the check that first raised the kind ran.
 pub fn starting_point_for_keep(
     sessions: &[SessionRow],
     proposal: &Proposal,
-    checked_at_ms: u64,
     keep_at_ms: u64,
 ) -> StartingPoint {
-    let trigger_end = proposal
-        .learning
-        .as_ref()
-        .map_or(checked_at_ms, |learning| learning.after_at_ms);
-    starting_point(sessions, proposal.kind, keep_at_ms, trigger_end)
+    starting_point(sessions, proposal.kind, keep_at_ms, proposal.trigger_at_ms)
+}
+
+/// A deviation this small next to the mean is no spread: rounding, not variation.
+fn no_spread(point: &StartingPoint) -> bool {
+    point.deviation <= 1e-9 * point.mean.abs().max(1.0)
 }
 
 /// Sample deviation (n − 1); zero below two values.
@@ -127,7 +130,7 @@ pub(super) fn judge(keep: &LedgerKeep, units: &[Unit<'_>], now_ms: u64) -> Optio
     if !due {
         return (age >= GIVE_UP_DAYS * DAY_MS).then_some(not_enough);
     }
-    if point.deviation == 0.0 {
+    if no_spread(point) {
         return Some(Judgment {
             kind: Verdict::NoSpread,
             low: Some(point.mean),
@@ -135,7 +138,8 @@ pub(super) fn judge(keep: &LedgerKeep, units: &[Unit<'_>], now_ms: u64) -> Optio
             sessions: na,
         });
     }
-    let t = t_975(point.sessions.saturating_sub(1))?;
+    // A starting point holds at most 20 sessions; a larger count from elsewhere uses df 19.
+    let t = t_975(point.sessions.saturating_sub(1).min(19))?;
     let half = t * point.deviation * (1.0 / f64::from(na) + 1.0 / f64::from(point.sessions)).sqrt();
     let (low, high) = (point.mean - half, point.mean + half);
     let after_mean = mean(&after)?;

@@ -34,24 +34,38 @@ struct Rule {
     description: String,
 }
 
-/// The index line Keep appends, in English, as `memory` writes it.
-fn index_line(kind: Kind) -> String {
-    static CATALOGUE: OnceLock<Option<Catalogue>> = OnceLock::new();
-    let catalogue = CATALOGUE.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../../messages/en/harnessImprove.json")).ok()
-    });
-    let rule = catalogue
-        .as_ref()
-        .and_then(|catalogue| catalogue.rules.get(kind.rule_key()));
+/// The four catalogues a habit note can be written from, as `memory` builds its text.
+const CATALOGUES: [&str; 4] = [
+    include_str!("../../../../messages/en/harnessImprove.json"),
+    include_str!("../../../../messages/ko/harnessImprove.json"),
+    include_str!("../../../../messages/ja/harnessImprove.json"),
+    include_str!("../../../../messages/zh/harnessImprove.json"),
+];
+
+/// The index line Keep appends in one catalogue's language.
+fn index_line(catalogue: &Catalogue, kind: Kind) -> String {
+    let rule = catalogue.rules.get(kind.rule_key());
     let (name, description) = rule.map_or(("", ""), |rule| {
         (rule.name.as_str(), rule.description.as_str())
     });
     format!("- [{name}]({}) — {description}\n", kind.note_file())
 }
 
-/// Bytes the habit note's index line adds at every session start.
+/// Bytes the habit note's index line adds at every session start: the longest of the four
+/// languages, so a hold at the index limit never counts short whatever language Keep writes in.
 pub fn bytes_added(kind: Kind) -> u64 {
-    index_line(kind).len() as u64
+    static PARSED: OnceLock<Vec<Catalogue>> = OnceLock::new();
+    let catalogues = PARSED.get_or_init(|| {
+        CATALOGUES
+            .iter()
+            .filter_map(|text| serde_json::from_str(text).ok())
+            .collect()
+    });
+    catalogues
+        .iter()
+        .map(|catalogue| index_line(catalogue, kind).len() as u64)
+        .max()
+        .unwrap_or(0)
 }
 
 /// The last 7 days' totals every share divides by.
@@ -65,8 +79,14 @@ pub(super) struct Week {
 impl Week {
     pub fn of(rows: &[&SessionRow]) -> Self {
         Week {
-            context_tokens: rows.iter().map(|row| row.context_tokens).sum(),
-            turns: rows.iter().map(|row| u64::from(row.turns)).sum(),
+            context_tokens: rows
+                .iter()
+                .map(|row| row.context_tokens)
+                .fold(0, u64::saturating_add),
+            turns: rows
+                .iter()
+                .map(|row| u64::from(row.turns))
+                .fold(0, u64::saturating_add),
             turn_minutes: rows.iter().map(|row| row.turn_ms as f64).sum::<f64>() / 60_000.0,
         }
     }
@@ -110,7 +130,10 @@ fn evidence(units: &[&Unit<'_>]) -> Vec<Evidence> {
 }
 
 fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs {
-    let count: u32 = shown.iter().map(|unit| unit.count).sum();
+    let count = shown
+        .iter()
+        .map(|unit| unit.count)
+        .fold(0_u32, u32::saturating_add);
     let sessions = Some(shown.len() as u32);
     let largest_instance = shown
         .iter()
@@ -205,21 +228,14 @@ pub(super) fn proposal(
     let earlier = context
         .previous
         .and_then(|findings| findings.proposals.iter().find(|p| p.kind == kind));
-    let learning = match earlier {
-        Some(earlier) if earlier.learning.is_none() => None,
-        _ => {
-            let trigger_end = earlier
-                .and_then(|earlier| earlier.learning.as_ref())
-                .map_or(context.now_ms, |learning| learning.after_at_ms);
-            let all = units(settled_rows, kind);
-            let count = starting_units(&all, context.now_ms, trigger_end).len() as u32;
-            (count < MIN_SESSIONS).then_some(Learning {
-                count,
-                total: MIN_SESSIONS,
-                after_at_ms: trigger_end,
-            })
-        }
-    };
+    let trigger_at_ms = earlier.map_or(context.now_ms, |earlier| earlier.trigger_at_ms);
+    let all = units(settled_rows, kind);
+    let count = starting_units(&all, context.now_ms, trigger_at_ms).len() as u32;
+    let learning = (count < MIN_SESSIONS).then_some(Learning {
+        count,
+        total: MIN_SESSIONS,
+        after_at_ms: trigger_at_ms,
+    });
     Some(Proposal {
         kind,
         net_share,
@@ -231,6 +247,7 @@ pub(super) fn proposal(
         problem: problem(kind, &recent, &shown),
         evidence: evidence(&shown),
         learning,
+        trigger_at_ms,
         file: kind.note_file().to_owned(),
         bytes_added: bytes,
     })
@@ -265,10 +282,13 @@ pub(super) fn slow_hooks(rows: &[&SessionRow], week: &Week) -> Vec<Notice> {
     let mut hooks: BTreeMap<&str, (u32, u64)> = BTreeMap::new();
     for hook in rows.iter().flat_map(|row| &row.hooks) {
         let entry = hooks.entry(hook.name.as_str()).or_insert((0, 0));
-        entry.0 += hook.runs;
-        entry.1 += hook.total_ms;
+        entry.0 = entry.0.saturating_add(hook.runs);
+        entry.1 = entry.1.saturating_add(hook.total_ms);
     }
-    let all_ms: u64 = hooks.values().map(|(_, ms)| ms).sum();
+    let all_ms = hooks
+        .values()
+        .map(|(_, ms)| *ms)
+        .fold(0, u64::saturating_add);
     let share = if week.turn_minutes > 0.0 {
         all_ms as f64 / 60_000.0 / week.turn_minutes
     } else {

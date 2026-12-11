@@ -72,11 +72,11 @@ impl Usage {
         let input = Number::value(&self.input_tokens)?;
         let read = Number::value(&self.cache_read_input_tokens).unwrap_or(0.0);
         let created = Number::value(&self.cache_creation_input_tokens).unwrap_or(0.0);
-        Some((input + read + created).max(0.0) as u64)
+        Some((input + read + created).min(MAX_NUMBER) as u64)
     }
 
     pub fn output(&self) -> u64 {
-        Number::value(&self.output_tokens).unwrap_or(0.0).max(0.0) as u64
+        Number::value(&self.output_tokens).unwrap_or(0.0) as u64
     }
 }
 
@@ -167,9 +167,18 @@ pub(super) struct Name(pub String);
 #[derive(Debug, Default)]
 pub(super) struct Number(pub f64);
 
+/// The largest count or duration a file may hand the reader: 2^53, the last integer an `f64`
+/// holds exactly.
+pub(super) const MAX_NUMBER: f64 = 9_007_199_254_740_992.0;
+
 impl Number {
+    /// The number clamped to `[0, 2^53]`, so no file can overflow a sum; `None` when not finite.
     pub fn value(number: &Option<Number>) -> Option<f64> {
-        number.as_ref().map(|n| n.0).filter(|n| n.is_finite())
+        number
+            .as_ref()
+            .map(|n| n.0)
+            .filter(|n| n.is_finite())
+            .map(|n| n.clamp(0.0, MAX_NUMBER))
     }
 }
 

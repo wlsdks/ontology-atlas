@@ -99,6 +99,8 @@ export interface HarnessImproveProposal {
   problem: HarnessImproveProblemArgs;
   evidence: HarnessImproveEvidence[];
   learning: HarnessImproveLearning | null;
+  /** Where the kind's trigger window ends: the check that first raised it. */
+  triggerAtMs: number;
   file: string;
   bytesAdded: number;
 }

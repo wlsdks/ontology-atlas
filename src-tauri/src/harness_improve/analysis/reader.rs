@@ -139,10 +139,12 @@ struct Tally<'k> {
     session_id: Option<String>,
     first_ms: Option<u64>,
     turns: Vec<Turn>,
-    turn_index: HashMap<String, usize>,
+    /// Turns by a hash of their message id.
+    turn_index: HashMap<[u8; 32], usize>,
     typed: u32,
     tool_calls: u32,
-    calls: HashMap<String, Call>,
+    /// Tool calls by a hash of their id.
+    calls: HashMap<[u8; 32], Call>,
     commands: HashMap<[u8; 32], u32>,
     command_unknown: bool,
     time_unknown: bool,
@@ -220,8 +222,8 @@ impl<'k> Tally<'k> {
         };
         let context = message.usage.as_ref().and_then(|usage| usage.context());
         let output = message.usage.as_ref().map_or(0, |usage| usage.output());
-        let id = message.id.and_then(|word| word.0);
-        let existing = id.as_ref().and_then(|id| self.turn_index.get(id).copied());
+        let id = message.id.and_then(|word| word.0).map(|id| id_key(&id));
+        let existing = id.and_then(|id| self.turn_index.get(&id).copied());
         match existing.and_then(|index| self.turns.get_mut(index)) {
             Some(turn) => {
                 if output >= turn.output || turn.context.is_none() {
@@ -252,7 +254,7 @@ impl<'k> Tally<'k> {
     }
 
     fn tool_use(&mut self, block: Block, at_ms: Option<u64>) {
-        let Some(id) = block.id.and_then(|word| word.0) else {
+        let Some(id) = block.id.and_then(|word| word.0).map(|id| id_key(&id)) else {
             return;
         };
         if self.calls.contains_key(&id) {
@@ -333,13 +335,14 @@ impl<'k> Tally<'k> {
             .tool_use_id
             .as_ref()
             .and_then(|word| word.0.as_deref())
+            .map(id_key)
         else {
             return;
         };
         let length = block.content.map_or(0, |content| content.0);
         let turns_before = self.turns.len();
         let seq = self.seq;
-        let Some(call) = self.calls.get_mut(id) else {
+        let Some(call) = self.calls.get_mut(&id) else {
             if length > BIG_RESULT_CHARS {
                 self.big.push(BigResult {
                     length,
@@ -379,7 +382,7 @@ impl<'k> Tally<'k> {
         };
         let started = call.at_ms.unwrap_or(0);
         if call.repeat {
-            self.repeat_ms += ms;
+            self.repeat_ms = self.repeat_ms.saturating_add(ms);
             self.repeats.push(Instance {
                 kind: Kind::RepeatCommand,
                 name: call.name.clone(),
@@ -388,7 +391,7 @@ impl<'k> Tally<'k> {
             });
         }
         if timed && !call.background && ms > LONG_CALL_MS {
-            self.long_ms_past += ms - LONG_CALL_MS;
+            self.long_ms_past = self.long_ms_past.saturating_add(ms - LONG_CALL_MS);
             self.long_calls.push(Instance {
                 kind: Kind::LongCall,
                 name: call.name.clone(),
@@ -404,7 +407,7 @@ impl<'k> Tally<'k> {
         };
         if subtype.is("turn_duration") {
             if let Some(ms) = Number::value(&record.duration_ms) {
-                self.turn_ms += ms.max(0.0) as u64;
+                self.turn_ms = self.turn_ms.saturating_add(ms as u64);
             }
         } else if subtype.is("compact_boundary") {
             self.compactions.push(Compaction {
@@ -433,25 +436,25 @@ impl<'k> Tally<'k> {
             .as_ref()
             .map_or_else(|| OTHER.to_owned(), |name| name.0.clone());
         let entry = self.hooks.entry(name).or_insert((0, 0));
-        entry.0 += 1;
-        entry.1 += ms.max(0.0) as u64;
+        entry.0 = entry.0.saturating_add(1);
+        entry.1 = entry.1.saturating_add(ms as u64);
     }
 
     /// Tokens the large results added and kept in context: each result's share of the context
     /// rise at the next turn, times the turns that carried it until a compaction or the end.
     fn big_output_tokens(&self) -> f64 {
         let context = |index: usize| self.turns.get(index).and_then(|turn| turn.context);
+        let mut batches: HashMap<usize, u64> = HashMap::new();
+        for result in &self.big {
+            let batch = batches.entry(result.turns_before).or_insert(0);
+            *batch = batch.saturating_add(result.length);
+        }
         let mut tokens = 0.0;
         for result in &self.big {
             let Some(next) = context(result.turns_before) else {
                 continue;
             };
-            let batch: u64 = self
-                .big
-                .iter()
-                .filter(|other| other.turns_before == result.turns_before)
-                .map(|other| other.length)
-                .sum();
+            let batch = batches.get(&result.turns_before).copied().unwrap_or(0);
             let rise = match result.turns_before.checked_sub(1).and_then(context) {
                 Some(previous) => {
                     next.saturating_sub(previous) as f64 * result.length as f64
@@ -513,14 +516,14 @@ impl<'k> Tally<'k> {
             });
         }
         if file.subagent {
-            let cost: u64 = self
+            let cost = self
                 .turns
                 .iter()
                 .filter(|turn| {
                     self.tool_calls > SUBAGENT_CALLS && turn.calls_before >= SUBAGENT_CALLS
                 })
                 .filter_map(|turn| turn.context)
-                .sum();
+                .fold(0, u64::saturating_add);
             figures.push(KindFigure {
                 kind: Kind::WideSubagent,
                 figure: Some(f64::from(self.tool_calls)),
@@ -534,7 +537,10 @@ impl<'k> Tally<'k> {
                 figure: f64::from(self.tool_calls),
             });
         } else {
-            let past: u64 = contexts.iter().map(|c| c.saturating_sub(CONTEXT_BAR)).sum();
+            let past = contexts
+                .iter()
+                .map(|c| c.saturating_sub(CONTEXT_BAR))
+                .fold(0, u64::saturating_add);
             figures.push(KindFigure {
                 kind: Kind::LongSession,
                 figure: context_known.then(|| past as f64 / self.turns.len() as f64),
@@ -587,7 +593,7 @@ impl<'k> Tally<'k> {
             turns: self.turns.len() as u32,
             typed_messages: self.typed,
             tool_calls: self.tool_calls,
-            context_tokens: contexts.iter().sum(),
+            context_tokens: contexts.iter().copied().fold(0, u64::saturating_add),
             turn_ms: self.turn_ms,
             context_buckets: buckets,
             figures,
@@ -605,6 +611,11 @@ impl<'k> Tally<'k> {
             gone: false,
         }
     }
+}
+
+/// A message or tool-call id as the reader keys it: its hash, so no id is held as text.
+fn id_key(id: &str) -> [u8; 32] {
+    Sha256::digest(id.as_bytes()).into()
 }
 
 /// The keyed hash of a command, whitespace runs read as one space; the text is not kept.

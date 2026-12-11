@@ -1,5 +1,7 @@
 //! Your figures, week by week: one row per kind raised at any check, a starting point that is the
-//! first check's backfilled week, then one cell per 7 days from that check, and a tick per Keep.
+//! first check's backfilled 7 days, then one cell per 7 days counted from that check's own time
+//! (not calendar weeks, and not cut at midnight), and a tick per Keep. Only a row's `day_at_ms`
+//! uses a day boundary, UTC midnight.
 
 use super::units::{mean, units};
 use super::WEEK_MS;
