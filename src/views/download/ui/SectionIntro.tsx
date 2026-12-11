@@ -21,7 +21,7 @@ export function SectionIntro({
         {title}
       </h2>
       {sub ? (
-        <p className="mt-4 max-w-[65ch] break-keep [text-wrap:pretty] text-title leading-title font-normal text-[color:var(--color-text-secondary)]">
+        <p className="mt-4 max-w-[40rem] break-keep [text-wrap:pretty] text-title leading-title font-normal text-[color:var(--color-text-secondary)]">
           {sub}
         </p>
       ) : null}

@@ -47,7 +47,7 @@ export function HeroSection({
           <h1 className="break-keep [text-wrap:balance] text-hero-lg font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">
             {[t('heroTitleLine1'), t('heroTitleLine2')].join(headlineJoin)}
           </h1>
-          <p className="mt-5 max-w-[65ch] break-keep [text-wrap:pretty] text-title leading-title text-[color:var(--color-text-secondary)]">
+          <p className="mt-5 max-w-[40rem] break-keep [text-wrap:pretty] text-title leading-title text-[color:var(--color-text-secondary)]">
             {t('heroLead')}
           </p>
 
@@ -75,7 +75,7 @@ export function HeroSection({
 
         <div className="min-w-0">
           <HeroCapture />
-          <ol aria-label={t('loop.label')} className="mt-8 grid max-w-[65ch] gap-4">
+          <ol aria-label={t('loop.label')} className="mt-8 grid max-w-[40rem] gap-4">
             {LOOP_BEATS.map((beat, index) => (
               <li key={beat} data-testid={`gateway-hero-beat-${beat}`} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2">
                 <span aria-hidden className="tabular-nums text-title leading-title text-[color:var(--color-text-tertiary)]">

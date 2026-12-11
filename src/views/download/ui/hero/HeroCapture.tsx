@@ -23,7 +23,7 @@ export function HeroCapture({ className }: { className?: string }) {
           fetchPriority="high"
         />
       </div>
-      <figcaption className="mt-3 max-w-[65ch] break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-secondary)]">
+      <figcaption className="mt-3 max-w-[40rem] break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-secondary)]">
         {t('caption')}
       </figcaption>
     </figure>
