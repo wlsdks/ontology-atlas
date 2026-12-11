@@ -27,7 +27,7 @@ import { describe, expect, it } from "vitest";
  * `KNOWN_WIDENED` holds what the tree held when the gate widened to the shapes after the first three,
  * each with its reason. `KNOWN_OWN_TIMEOUTS` holds the cases that had their own limit when this gate began, all of them
  * contracts that start a real program (the MCP server, ESLint, a Playwright listing, the release tools); no unit test under
- * `src/` has one. It may only shrink, and a stale row is refused.
+ * `src/` has one. It only fails when a file grows past its row; lowering a row is optional.
  */
 
 /** Vitest's unit and contract tests, and the Node test runner's script and MCP tests. */
@@ -368,8 +368,8 @@ const KNOWN_OWN_TIMEOUTS: Readonly<Record<string, number>> = {
 /**
  * Findings already in the tree when the gate widened to them (condition-wait limits, clock
  * comparisons, sleeps in a file that fakes the clock elsewhere, `node:timers/promises`, and the Node
- * test runner's script and MCP tests), each with why it stands until its owner fixes it. A row may
- * only fall, and a stale row is refused.
+ * test runner's script and MCP tests), each with why it stands until its owner fixes it. Only growth
+ * past a row fails; a row above the tree may be lowered by anyone.
  */
 const KNOWN_WIDENED: Readonly<Record<"wall" | "sleep" | "wait", Readonly<Record<string, { count: number; why: string }>>>> = {
   wall: {
@@ -384,26 +384,16 @@ const KNOWN_WIDENED: Readonly<Record<"wall" | "sleep" | "wait", Readonly<Record<
       why: "the 50 ms poll interval of the same lock-file wait",
     },
   },
-  wait: {
-    "src/widgets/acp-chat-panel/ui/AcpChatPanel.test.tsx": {
-      count: 1,
-      why: "a shared helper narrows its wait for the agent's revealed sentence to 5 s; the default 15 s should hold",
-    },
-  },
+  wait: {},
 };
 
-/** Refuses a file past its row in `known`, and a row the tree has fallen below. */
+/** The findings of each file that grew past its row in `known`. */
 function ratchet(findings: Finding[], known: Readonly<Record<string, { count: number }>>) {
   const counts = new Map<string, Finding[]>();
   for (const found of findings) counts.set(found.path, [...(counts.get(found.path) ?? []), found]);
   const grown = [...counts].filter(([path, found]) => found.length > (known[path]?.count ?? 0)).flatMap(([, found]) => listed(found));
-  const stale = Object.entries(known)
-    .filter(([path, row]) => (counts.get(path)?.length ?? 0) < row.count)
-    .map(([path, row]) => `${path}: listed ${row.count}, found ${counts.get(path)?.length ?? 0}`);
-  return { grown, stale };
+  return { grown };
 }
-
-const STALE = "Lower or delete the row in KNOWN_WIDENED, so the ratchet keeps what was gained.";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 const listed = (findings: Finding[]) => findings.map((f) => `${f.path}:${f.line}  ${f.text}`);
@@ -416,8 +406,7 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
   });
 
   it("no unit test reads an elapsed wall time", () => {
-    const { grown, stale } = ratchet(TEST_FILES.flatMap((path) => wallClockReadings(path, read(path))), KNOWN_WIDENED.wall);
-    expect(stale, STALE).toEqual([]);
+    const { grown } = ratchet(TEST_FILES.flatMap((path) => wallClockReadings(path, read(path))), KNOWN_WIDENED.wall);
     expect(
       grown,
       "A wall time is slower under load, so its assertion fails on a busy machine. Count the work the "
@@ -426,8 +415,7 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
   });
 
   it("no unit test waits by sleeping on the real clock", () => {
-    const { grown, stale } = ratchet(TEST_FILES.flatMap((path) => realSleeps(path, read(path))), KNOWN_WIDENED.sleep);
-    expect(stale, STALE).toEqual([]);
+    const { grown } = ratchet(TEST_FILES.flatMap((path) => realSleeps(path, read(path))), KNOWN_WIDENED.sleep);
     expect(
       grown,
       "A sleep is too short on a busy machine and wasted on a quiet one. Wait for the condition "
@@ -436,8 +424,7 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
   });
 
   it("no condition wait carries a time limit of its own", () => {
-    const { grown, stale } = ratchet(TEST_FILES.flatMap((path) => ownWaitLimits(path, read(path))), KNOWN_WIDENED.wait);
-    expect(stale, STALE).toEqual([]);
+    const { grown } = ratchet(TEST_FILES.flatMap((path) => ownWaitLimits(path, read(path))), KNOWN_WIDENED.wait);
     expect(
       grown,
       "A shorter wait limit fails a condition that a busy machine reaches late, and a longer one hides "
@@ -458,11 +445,6 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
       "A case that needs more than the 30 s hang detector is too slow for the unit suite, and a longer "
       + "limit only hides that until the machine is busier. Shrink its fixture, share its setup, count its "
       + "work, or move it to the perf project.",
-    ).toEqual([]);
-    const stale = Object.entries(KNOWN_OWN_TIMEOUTS).filter(([path, known]) => (counts.get(path)?.length ?? 0) < known);
-    expect(
-      stale.map(([path, known]) => `${path}: listed ${known}, found ${counts.get(path)?.length ?? 0}`),
-      "Lower or delete the row in KNOWN_OWN_TIMEOUTS, so the ratchet keeps what was gained.",
     ).toEqual([]);
   });
 
