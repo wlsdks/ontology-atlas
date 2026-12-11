@@ -1,0 +1,124 @@
+//! Ledger rows as the sessions a kind is counted in. New task, new session counts main sessions;
+//! subagent briefs count subagent runs; the other three count a main session together with the
+//! subagent runs it started, grouped by the short session id they share.
+
+use crate::harness_improve::contract::{Instance, Kind, SessionRow};
+use std::collections::BTreeMap;
+
+/// One session or run as one kind counts it.
+#[derive(Debug, Clone)]
+pub(super) struct Unit<'a> {
+    pub session8: &'a str,
+    pub started_at_ms: u64,
+    pub changed_at_ms: u64,
+    pub gone: bool,
+    /// `None` when any of its files left the figure unknown: such a unit raises nothing.
+    pub figure: Option<f64>,
+    pub count: u32,
+    pub cost: f64,
+    pub typed_messages: u32,
+    pub max_context: f64,
+    /// The kind's instances, each with the subagent it happened in.
+    pub instances: Vec<(&'a Instance, Option<&'a str>)>,
+}
+
+impl Unit<'_> {
+    /// Known and over the kind's threshold.
+    pub fn shows(&self) -> bool {
+        self.figure.is_some() && self.count > 0
+    }
+}
+
+/// A subagent run's type: the name its own instance carries.
+fn agent(row: &SessionRow) -> Option<&str> {
+    if !row.subagent {
+        return None;
+    }
+    row.largest
+        .iter()
+        .find(|instance| instance.kind == Kind::WideSubagent)
+        .map(|instance| instance.name.as_str())
+}
+
+fn own_context(row: &SessionRow) -> f64 {
+    row.largest
+        .iter()
+        .filter(|instance| instance.kind == Kind::LongSession)
+        .map(|instance| instance.figure)
+        .fold(0.0, f64::max)
+}
+
+pub(super) fn units<'a>(rows: &[&'a SessionRow], kind: Kind) -> Vec<Unit<'a>> {
+    match kind {
+        Kind::LongSession => rows
+            .iter()
+            .filter(|row| !row.subagent)
+            .map(|row| unit(kind, &[*row]))
+            .collect(),
+        Kind::WideSubagent => rows
+            .iter()
+            .filter(|row| row.subagent)
+            .map(|row| unit(kind, &[*row]))
+            .collect(),
+        _ => {
+            let mut groups: BTreeMap<&str, Vec<&SessionRow>> = BTreeMap::new();
+            for row in rows {
+                groups.entry(row.session8.as_str()).or_default().push(row);
+            }
+            groups.values().map(|members| unit(kind, members)).collect()
+        }
+    }
+}
+
+fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
+    let mut figure = Some(0.0);
+    let mut count: u32 = 0;
+    let mut cost = 0.0;
+    let mut instances = Vec::new();
+    for row in members {
+        match row.figures.iter().find(|figure| figure.kind == kind) {
+            Some(own) => {
+                figure = figure.zip(own.figure).map(|(sum, value)| sum + value);
+                count = count.saturating_add(own.count);
+                cost += own.cost;
+            }
+            None => figure = None,
+        }
+        let agent = agent(row);
+        instances.extend(
+            row.largest
+                .iter()
+                .filter(|instance| instance.kind == kind)
+                .map(|instance| (instance, agent)),
+        );
+    }
+    let main = members.iter().find(|row| !row.subagent);
+    Unit {
+        session8: members.first().map_or("", |row| row.session8.as_str()),
+        started_at_ms: members
+            .iter()
+            .map(|row| row.started_at_ms)
+            .min()
+            .unwrap_or(0),
+        changed_at_ms: members
+            .iter()
+            .map(|row| row.changed_at_ms)
+            .max()
+            .unwrap_or(0),
+        gone: members.iter().all(|row| row.gone),
+        figure,
+        count,
+        cost,
+        typed_messages: main.map_or(0, |row| row.typed_messages),
+        max_context: members
+            .iter()
+            .map(|row| own_context(row))
+            .fold(0.0, f64::max),
+        instances,
+    }
+}
+
+/// Mean of the known figures, `None` with none.
+pub(super) fn mean(values: &[f64]) -> Option<f64> {
+    (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
+}

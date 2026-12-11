@@ -176,6 +176,7 @@ fn proposal() -> Proposal {
             total: 3,
             after_at_ms: 2_000,
         }),
+        trigger_at_ms: 2_000,
         file: Kind::BigOutput.note_file().into(),
         bytes_added: 96,
     }
@@ -193,6 +194,7 @@ fn proposal_wire() -> serde_json::Value {
         },
         "evidence": [{ "session8": "0123abcd", "atMs": 1000, "agent": null, "figure": 41000.0 }],
         "learning": { "count": 1, "total": 3, "afterAtMs": 2000 },
+        "triggerAtMs": 2000,
         "file": "atlas-big-output.md",
         "bytesAdded": 96
     })
