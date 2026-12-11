@@ -154,8 +154,8 @@ jobs:
           - target: x86_64-apple-darwin
             runner: macos-15-intel
             artifact: macos-x64
-    # budget: 1200s (a cold musl build of the server crates; no run has timed it yet)
-    timeout-minutes: 20
+    # budget: 480s (cold, the macos-15-intel program took 7m58s and 8m07s in runs 48650824020 and 48468330614)
+    timeout-minutes: 12
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -180,11 +180,9 @@ jobs:
           toolchain: 1.100.0
           targets: ${{ matrix.target }}
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-        with:
-          workspaces: src-tauri
-
+      # No build cache, like the app builds: any job on main can write a main-scope entry, and it
+      # would reach a program this release signs. Run 48650824020 built all three cold in 2-7 min,
+      # beside the app build's 25.
       - name: Install the musl C compiler
         if: ${{ endsWith(matrix.target, '-musl') }}
         run: sudo apt-get install --no-install-recommends -y musl-tools
