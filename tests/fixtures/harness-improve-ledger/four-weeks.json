@@ -1,0 +1,9911 @@
+{
+ "schema": 1,
+ "sessions": [
+  {
+   "idHash": "b42c9d98f77199d0e622fee036d1460006f252c43a91132a165c91e3da982be2",
+   "session8": "12140eec",
+   "subagent": false,
+   "size": 1271000,
+   "changedAtMs": 1793613293838,
+   "startedAtMs": 1793611013838,
+   "dayAtMs": 1793577600000,
+   "turns": 31,
+   "typedMessages": 5,
+   "toolCalls": 62,
+   "contextTokens": 4092000,
+   "turnMs": 1368000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    31,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 42000.0,
+     "count": 1,
+     "cost": 1302000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793611613838,
+     "figure": 162000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793611133838,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793611193838,
+     "figure": 16001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1793611913838,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1793612213838,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 31,
+     "totalMs": 1240
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "7207369b17fa5244bc8ca136e917e7d84843f1176b6f4172b3812b8b43a4f4a3",
+   "session8": "5c380d6f",
+   "subagent": false,
+   "size": 1558000,
+   "changedAtMs": 1793632241994,
+   "startedAtMs": 1793626121994,
+   "dayAtMs": 1793577600000,
+   "turns": 38,
+   "typedMessages": 8,
+   "toolCalls": 76,
+   "contextTokens": 4370000,
+   "turnMs": 3672000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    38,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 25000.0,
+     "count": 1,
+     "cost": 950000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793626721994,
+     "figure": 145000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793626241994,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793626301994,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793626361994,
+     "figure": 17001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1793627321994,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 38,
+     "totalMs": 1520
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "89dcc375a9ae0d3992349afeb656ce053ce12997218762c3b4eda565dd0a4e88",
+   "session8": "5c380d6f",
+   "subagent": true,
+   "size": 840000,
+   "changedAtMs": 1793631941994,
+   "startedAtMs": 1793626421994,
+   "dayAtMs": 1793577600000,
+   "turns": 42,
+   "typedMessages": 1,
+   "toolCalls": 41,
+   "contextTokens": 2520000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    42
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 41.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1793627021994,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1793626421994,
+     "figure": 41.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "bebcb0cd1a9b64564ff7c7670689e99c6384a92a79f86de3b53db00259c16d65",
+   "session8": "8101fff4",
+   "subagent": false,
+   "size": 1394000,
+   "changedAtMs": 1793643737125,
+   "startedAtMs": 1793639837125,
+   "dayAtMs": 1793577600000,
+   "turns": 34,
+   "typedMessages": 7,
+   "toolCalls": 68,
+   "contextTokens": 3672000,
+   "turnMs": 2340000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    34,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 18000.0,
+     "count": 1,
+     "cost": 612000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793640437125,
+     "figure": 138000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793639957125,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793640017125,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793640077125,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793640137125,
+     "figure": 18001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1793640737125,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 34,
+     "totalMs": 1360
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "6c02df3b9a6d44578ece3c484e08b7487ed4ab80cf7550f228d8f4b6098725d0",
+   "session8": "864c04cf",
+   "subagent": false,
+   "size": 1476000,
+   "changedAtMs": 1793701401255,
+   "startedAtMs": 1793697981255,
+   "dayAtMs": 1793664000000,
+   "turns": 36,
+   "typedMessages": 8,
+   "toolCalls": 72,
+   "contextTokens": 4320000,
+   "turnMs": 2052000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    36,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 30000.0,
+     "count": 1,
+     "cost": 1080000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793698581255,
+     "figure": 150000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793698101255,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793698161255,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793698221255,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 36,
+     "totalMs": 1440
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "f8f1cd901e7ed926ab99f8f4dffc688d41fa9fdd255c1d1c3178b4b3a4745abd",
+   "session8": "85d3bb6b",
+   "subagent": false,
+   "size": 2255000,
+   "changedAtMs": 1793715796126,
+   "startedAtMs": 1793711716126,
+   "dayAtMs": 1793664000000,
+   "turns": 55,
+   "typedMessages": 4,
+   "toolCalls": 110,
+   "contextTokens": 6600000,
+   "turnMs": 2448000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    55,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 30000.0,
+     "count": 1,
+     "cost": 1650000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793712316126,
+     "figure": 150000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793711836126,
+     "figure": 15001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1793712616126,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 55,
+     "totalMs": 2200
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "c4c24530c7503ac46f54ee1c19789d718531c0bd307d16a9b5f85859bfe56c87",
+   "session8": "85d3bb6b",
+   "subagent": true,
+   "size": 1280000,
+   "changedAtMs": 1793715496126,
+   "startedAtMs": 1793712016126,
+   "dayAtMs": 1793664000000,
+   "turns": 64,
+   "typedMessages": 1,
+   "toolCalls": 63,
+   "contextTokens": 3840000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    64
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 63.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1793712616126,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1793712016126,
+     "figure": 63.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "61983c3d046db351440b601fee9e9e28296248917bf95dc694542a89b3dd26ce",
+   "session8": "9cdcfe46",
+   "subagent": false,
+   "size": 2255000,
+   "changedAtMs": 1793734025742,
+   "startedAtMs": 1793726885742,
+   "dayAtMs": 1793664000000,
+   "turns": 55,
+   "typedMessages": 6,
+   "toolCalls": 110,
+   "contextTokens": 6600000,
+   "turnMs": 4284000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    55,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 30000.0,
+     "count": 1,
+     "cost": 1650000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793727485742,
+     "figure": 150000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793727005742,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793727065742,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793727125742,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793727185742,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793727245742,
+     "figure": 19001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1793728085742,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 55,
+     "totalMs": 2200
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "4dab976669c4f1925e197cfa889dead979bd1401204068a5c6611d39ef164cc8",
+   "session8": "8a35fa14",
+   "subagent": false,
+   "size": 2501000,
+   "changedAtMs": 1793785696668,
+   "startedAtMs": 1793782816668,
+   "dayAtMs": 1793750400000,
+   "turns": 61,
+   "typedMessages": 9,
+   "toolCalls": 122,
+   "contextTokens": 7625000,
+   "turnMs": 1728000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    61,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 35000.0,
+     "count": 1,
+     "cost": 2135000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793783416668,
+     "figure": 155000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793782936668,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793782996668,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793783056668,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1793783716668,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 61,
+     "totalMs": 2440
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "33f9f1097473cd33b764ae629229bbc94c2f122e2697ef4dec4fc96bae069b53",
+   "session8": "487e8c1f",
+   "subagent": false,
+   "size": 2173000,
+   "changedAtMs": 1793801230691,
+   "startedAtMs": 1793798590691,
+   "dayAtMs": 1793750400000,
+   "turns": 53,
+   "typedMessages": 13,
+   "toolCalls": 106,
+   "contextTokens": 6360000,
+   "turnMs": 1584000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    53,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 30000.0,
+     "count": 1,
+     "cost": 1590000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793799190691,
+     "figure": 150000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793798710691,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793798770691,
+     "figure": 16001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1793799490691,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 53,
+     "totalMs": 2120
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "714a18ec28b292dfded103c0db0a3aea91085c5b484788b9bb61e7c75973d4d6",
+   "session8": "487e8c1f",
+   "subagent": true,
+   "size": 500000,
+   "changedAtMs": 1793800930691,
+   "startedAtMs": 1793798890691,
+   "dayAtMs": 1793750400000,
+   "turns": 25,
+   "typedMessages": 1,
+   "toolCalls": 24,
+   "contextTokens": 1500000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    25
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 24.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1793799490691,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1793798890691,
+     "figure": 24.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "c84a99bda9fd593245e46856c1ba2afa4783c10873f6382adbf9cd5c15548a22",
+   "session8": "0d3ae9d0",
+   "subagent": false,
+   "size": 1722000,
+   "changedAtMs": 1793815668813,
+   "startedAtMs": 1793812188813,
+   "dayAtMs": 1793750400000,
+   "turns": 42,
+   "typedMessages": 3,
+   "toolCalls": 84,
+   "contextTokens": 4830000,
+   "turnMs": 2088000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    42,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 25000.0,
+     "count": 1,
+     "cost": 1050000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793812788813,
+     "figure": 145000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793812308813,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793812368813,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793812428813,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 42,
+     "totalMs": 1680
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": true
+  },
+  {
+   "idHash": "1705f3327f8fb9f7d5bac1cd39db820e965b6ec261bb33f69c0e01d1be2aa014",
+   "session8": "1cf82e01",
+   "subagent": false,
+   "size": 2378000,
+   "changedAtMs": 1793877599334,
+   "startedAtMs": 1793870519334,
+   "dayAtMs": 1793836800000,
+   "turns": 58,
+   "typedMessages": 6,
+   "toolCalls": 116,
+   "contextTokens": 6264000,
+   "turnMs": 4248000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    58,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 18000.0,
+     "count": 1,
+     "cost": 1044000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793871119334,
+     "figure": 138000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793870639334,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793870699334,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793870759334,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793870819334,
+     "figure": 18001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1793871719334,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 58,
+     "totalMs": 2320
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "f64d92261643aa5cfc88361acdd10c37c4a3b6820bb3f472c4429e19fddb8d6a",
+   "session8": "2a595ea9",
+   "subagent": false,
+   "size": 1845000,
+   "changedAtMs": 1793890537584,
+   "startedAtMs": 1793884057584,
+   "dayAtMs": 1793836800000,
+   "turns": 45,
+   "typedMessages": 8,
+   "toolCalls": 90,
+   "contextTokens": 4860000,
+   "turnMs": 3888000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    45,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 18000.0,
+     "count": 1,
+     "cost": 810000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793884657584,
+     "figure": 138000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793884177584,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793884237584,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793884297584,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 45,
+     "totalMs": 1800
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "025dc4b29a4e938fd579d5370bb8ad4c5a33d2a152e89be9d5e1c84f41b078b4",
+   "session8": "2a595ea9",
+   "subagent": true,
+   "size": 1920000,
+   "changedAtMs": 1793890237584,
+   "startedAtMs": 1793884357584,
+   "dayAtMs": 1793836800000,
+   "turns": 96,
+   "typedMessages": 1,
+   "toolCalls": 95,
+   "contextTokens": 5760000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    96
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 95.0,
+     "count": 1,
+     "cost": 1350000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1793884957584,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1793884357584,
+     "figure": 95.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "84cbb2110a22dd5084d022ba398b43a8629ad7e09a802dc5eb8d74e293476457",
+   "session8": "f077b286",
+   "subagent": false,
+   "size": 1927000,
+   "changedAtMs": 1793905429056,
+   "startedAtMs": 1793898529056,
+   "dayAtMs": 1793836800000,
+   "turns": 47,
+   "typedMessages": 7,
+   "toolCalls": 94,
+   "contextTokens": 5405000,
+   "turnMs": 4140000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    47,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 25000.0,
+     "count": 1,
+     "cost": 1175000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793899129056,
+     "figure": 145000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793898649056,
+     "figure": 15001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1793899429056,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 47,
+     "totalMs": 1880
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "5672dc85bb178445f9a5a19cfc05fbb2bf74285b3e1d47728891a05fba13592f",
+   "session8": "7d2706b8",
+   "subagent": false,
+   "size": 1107000,
+   "changedAtMs": 1793962070108,
+   "startedAtMs": 1793955770108,
+   "dayAtMs": 1793923200000,
+   "turns": 27,
+   "typedMessages": 13,
+   "toolCalls": 54,
+   "contextTokens": 3375000,
+   "turnMs": 3780000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    27,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 35000.0,
+     "count": 1,
+     "cost": 945000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793956370108,
+     "figure": 155000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793955890108,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793955950108,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793956010108,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1793956070108,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793956130108,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1793956670108,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 27,
+     "totalMs": 1080
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "a26110970e64e25d7a167b2375f7fec5e8a187216904512ecf253e01cae9fe9d",
+   "session8": "a8ea82fc",
+   "subagent": false,
+   "size": 1968000,
+   "changedAtMs": 1793976821715,
+   "startedAtMs": 1793971481715,
+   "dayAtMs": 1793923200000,
+   "turns": 48,
+   "typedMessages": 4,
+   "toolCalls": 96,
+   "contextTokens": 5520000,
+   "turnMs": 3204000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    48,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 25000.0,
+     "count": 1,
+     "cost": 1200000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793972081715,
+     "figure": 145000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793971601715,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793971661715,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793971721715,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 48,
+     "totalMs": 1920
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "99d41024c40c69d60e04880f2904c30c2e2a09e169405f387ba1220e76f8d949",
+   "session8": "a8ea82fc",
+   "subagent": true,
+   "size": 500000,
+   "changedAtMs": 1793976521715,
+   "startedAtMs": 1793971781715,
+   "dayAtMs": 1793923200000,
+   "turns": 25,
+   "typedMessages": 1,
+   "toolCalls": 24,
+   "contextTokens": 1500000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    25
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 24.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1793972381715,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1793971781715,
+     "figure": 24.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "47260ad628ae0d5aefd7e3c36a15b414bf83cb7f7516df4e3975052c6e9160fa",
+   "session8": "b27ed1d8",
+   "subagent": false,
+   "size": 1845000,
+   "changedAtMs": 1793989647741,
+   "startedAtMs": 1793984427741,
+   "dayAtMs": 1793923200000,
+   "turns": 45,
+   "typedMessages": 12,
+   "toolCalls": 90,
+   "contextTokens": 5940000,
+   "turnMs": 3132000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    45,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 42000.0,
+     "count": 1,
+     "cost": 1890000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1793985027741,
+     "figure": 162000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1793984547741,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1793984607741,
+     "figure": 16001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 45,
+     "totalMs": 1800
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "9387fddf2d9d84cda3e86cd76a9b9687a74e11a4dd60b76895ab40a00f4f6746",
+   "session8": "2cd00817",
+   "subagent": false,
+   "size": 2542000,
+   "changedAtMs": 1794047378689,
+   "startedAtMs": 1794042518689,
+   "dayAtMs": 1794009600000,
+   "turns": 62,
+   "typedMessages": 8,
+   "toolCalls": 124,
+   "contextTokens": 7130000,
+   "turnMs": 2916000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    62,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 25000.0,
+     "count": 1,
+     "cost": 1550000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794043118689,
+     "figure": 145000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794042638689,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794042698689,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794042758689,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 62,
+     "totalMs": 2480
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "f3d7bf56ae3f8d79057b6a9d72d62e88d07e6f360b2694b29d38cd474fb9258b",
+   "session8": "ae7e0b2b",
+   "subagent": false,
+   "size": 1353000,
+   "changedAtMs": 1794059605599,
+   "startedAtMs": 1794057625599,
+   "dayAtMs": 1794009600000,
+   "turns": 33,
+   "typedMessages": 12,
+   "toolCalls": 66,
+   "contextTokens": 4125000,
+   "turnMs": 1188000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    33,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 35000.0,
+     "count": 1,
+     "cost": 1155000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794058225599,
+     "figure": 155000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794057745599,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794057805599,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794057865599,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794057925599,
+     "figure": 18001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794058525599,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794058825599,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 33,
+     "totalMs": 1320
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "84dc30120d6d7728e5c93264c7be6a0f5ffeee793daa88eff3207694b754883a",
+   "session8": "ae7e0b2b",
+   "subagent": true,
+   "size": 1280000,
+   "changedAtMs": 1794059305599,
+   "startedAtMs": 1794057925599,
+   "dayAtMs": 1794009600000,
+   "turns": 64,
+   "typedMessages": 1,
+   "toolCalls": 63,
+   "contextTokens": 3840000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    64
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 63.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794058525599,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794057925599,
+     "figure": 63.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "5cea9b5b6d88c642b196a0fd4b0790eb8a24b150d10369bbbfd0ba2fd9f847ca",
+   "session8": "bb7be32e",
+   "subagent": false,
+   "size": 2665000,
+   "changedAtMs": 1794078358743,
+   "startedAtMs": 1794071938743,
+   "dayAtMs": 1794009600000,
+   "turns": 65,
+   "typedMessages": 7,
+   "toolCalls": 130,
+   "contextTokens": 7475000,
+   "turnMs": 3852000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    65,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 25000.0,
+     "count": 1,
+     "cost": 1625000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794072538743,
+     "figure": 145000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794072058743,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794072118743,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794072178743,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 65,
+     "totalMs": 2600
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "25cc8031fe7a9a2c160f4c1424d242ebb10ecaa64db935e59b560c31616b2495",
+   "session8": "847acc9c",
+   "subagent": false,
+   "size": 1394000,
+   "changedAtMs": 1794134895379,
+   "startedAtMs": 1794128715379,
+   "dayAtMs": 1794096000000,
+   "turns": 34,
+   "typedMessages": 10,
+   "toolCalls": 68,
+   "contextTokens": 4250000,
+   "turnMs": 3708000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    34,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 35000.0,
+     "count": 1,
+     "cost": 1190000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794129315379,
+     "figure": 155000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794128835379,
+     "figure": 15001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794129615379,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794129915379,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 34,
+     "totalMs": 1360
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "cf3b67d6562087488cc5011e4755e871543de98c7de998dd4fbbbda6c8ed83bd",
+   "session8": "9ce015cb",
+   "subagent": false,
+   "size": 2829000,
+   "changedAtMs": 1794146299142,
+   "startedAtMs": 1794144319142,
+   "dayAtMs": 1794096000000,
+   "turns": 69,
+   "typedMessages": 11,
+   "toolCalls": 138,
+   "contextTokens": 9108000,
+   "turnMs": 1188000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    69,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 42000.0,
+     "count": 1,
+     "cost": 2898000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794144919142,
+     "figure": 162000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794144439142,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794144499142,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794144559142,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794144619142,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794144679142,
+     "figure": 19001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 69,
+     "totalMs": 2760
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "84d8c16a66d41343ff0ca996d6b9062e3dce12bed572a738949e4c544ade7b25",
+   "session8": "00dd91e5",
+   "subagent": false,
+   "size": 1394000,
+   "changedAtMs": 1794162929077,
+   "startedAtMs": 1794157349077,
+   "dayAtMs": 1794096000000,
+   "turns": 34,
+   "typedMessages": 7,
+   "toolCalls": 68,
+   "contextTokens": 3672000,
+   "turnMs": 3348000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    34,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 18000.0,
+     "count": 1,
+     "cost": 612000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794157949077,
+     "figure": 138000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794157469077,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794157529077,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794157589077,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794158249077,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794158549077,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 34,
+     "totalMs": 1360
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "36e6b4a406a0a256287f4fb5762d579d1c62a22e973415bc2c1a3506e033afcc",
+   "session8": "3841efcf",
+   "subagent": false,
+   "size": 1558000,
+   "changedAtMs": 1794222383787,
+   "startedAtMs": 1794216563787,
+   "dayAtMs": 1794182400000,
+   "turns": 38,
+   "typedMessages": 11,
+   "toolCalls": 76,
+   "contextTokens": 5510000,
+   "turnMs": 3492000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    38,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 55000.0,
+     "count": 1,
+     "cost": 2090000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794217163787,
+     "figure": 175000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794216683787,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794216743787,
+     "figure": 16001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794217763787,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 38,
+     "totalMs": 1520
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "64608088c9cff6855292e2d11e537048c196256dc2473ceab9f5f9ceefbd97b0",
+   "session8": "ad1d7bf0",
+   "subagent": false,
+   "size": 1230000,
+   "changedAtMs": 1794234520900,
+   "startedAtMs": 1794230500900,
+   "dayAtMs": 1794182400000,
+   "turns": 30,
+   "typedMessages": 12,
+   "toolCalls": 60,
+   "contextTokens": 4800000,
+   "turnMs": 2412000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    30,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 70000.0,
+     "count": 1,
+     "cost": 2100000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794231100900,
+     "figure": 190000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794230620900,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794230680900,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794230740900,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794231400900,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 30,
+     "totalMs": 1200
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "f52027f443ba9ecc91fb6dab67b4bb0036162d3b95c6624f5343a7303d19437e",
+   "session8": "ad1d7bf0",
+   "subagent": true,
+   "size": 840000,
+   "changedAtMs": 1794234220900,
+   "startedAtMs": 1794230800900,
+   "dayAtMs": 1794182400000,
+   "turns": 42,
+   "typedMessages": 1,
+   "toolCalls": 41,
+   "contextTokens": 2520000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    42
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 41.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794231400900,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794230800900,
+     "figure": 41.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "6683c192ce9d3d7fb4b2faf9690a13a22730be4a2b79f269ddb048f45c5357e3",
+   "session8": "2be01bbc",
+   "subagent": false,
+   "size": 1968000,
+   "changedAtMs": 1794247548515,
+   "startedAtMs": 1794244908515,
+   "dayAtMs": 1794182400000,
+   "turns": 48,
+   "typedMessages": 5,
+   "toolCalls": 96,
+   "contextTokens": 7296000,
+   "turnMs": 1584000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    48,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 62000.0,
+     "count": 1,
+     "cost": 2976000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794245508515,
+     "figure": 182000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794245028515,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794245088515,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794245148515,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794245208515,
+     "figure": 18001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794245808515,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 48,
+     "totalMs": 1920
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "21ddba9265d154afce080aaef44da1510716f0f1731b476af62c0c3f802e2ae7",
+   "session8": "6046abfc",
+   "subagent": false,
+   "size": 2255000,
+   "changedAtMs": 1794307688654,
+   "startedAtMs": 1794302288654,
+   "dayAtMs": 1794268800000,
+   "turns": 55,
+   "typedMessages": 12,
+   "toolCalls": 110,
+   "contextTokens": 7975000,
+   "turnMs": 3240000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    55,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 55000.0,
+     "count": 1,
+     "cost": 3025000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794302888654,
+     "figure": 175000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794302408654,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794302468654,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794302528654,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794303188654,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 55,
+     "totalMs": 2200
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "81e977f893b9813d80a9db1e72fa8405309e32f14ae45b65b4779da549d4474b",
+   "session8": "08a451a0",
+   "subagent": false,
+   "size": 2214000,
+   "changedAtMs": 1794318053809,
+   "startedAtMs": 1794316433809,
+   "dayAtMs": 1794268800000,
+   "turns": 54,
+   "typedMessages": 13,
+   "toolCalls": 108,
+   "contextTokens": 8208000,
+   "turnMs": 972000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    54,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 62000.0,
+     "count": 1,
+     "cost": 3348000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794317033809,
+     "figure": 182000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794316553809,
+     "figure": 15001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794317333809,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 54,
+     "totalMs": 2160
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "7396c031449a136995be2cf7451ed8459933af126e958a47fddced0df403b6c2",
+   "session8": "08a451a0",
+   "subagent": true,
+   "size": 840000,
+   "changedAtMs": 1794317753809,
+   "startedAtMs": 1794316733809,
+   "dayAtMs": 1794268800000,
+   "turns": 42,
+   "typedMessages": 1,
+   "toolCalls": 41,
+   "contextTokens": 2520000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    42
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 41.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794317333809,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794316733809,
+     "figure": 41.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "a8405d2c073add7702e05c1692f226f0582c19c3f983bb8bd49b2fc3b8b8b849",
+   "session8": "5b9b010c",
+   "subagent": false,
+   "size": 2132000,
+   "changedAtMs": 1794332437420,
+   "startedAtMs": 1794330217420,
+   "dayAtMs": 1794268800000,
+   "turns": 52,
+   "typedMessages": 7,
+   "toolCalls": 104,
+   "contextTokens": 7540000,
+   "turnMs": 1332000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    52,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 55000.0,
+     "count": 1,
+     "cost": 2860000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794330817420,
+     "figure": 175000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794330337420,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794330397420,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794330457420,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794330517420,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794330577420,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794331117420,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 52,
+     "totalMs": 2080
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "86ecac1a28525a89d8f65d0e0af1c6ffccd0049cc2e34ebccbc69afc8e3f6ecc",
+   "session8": "a6f97d99",
+   "subagent": false,
+   "size": 2788000,
+   "changedAtMs": 1794391831097,
+   "startedAtMs": 1794387871097,
+   "dayAtMs": 1794355200000,
+   "turns": 68,
+   "typedMessages": 7,
+   "toolCalls": 136,
+   "contextTokens": 10336000,
+   "turnMs": 2376000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    68,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 62000.0,
+     "count": 1,
+     "cost": 4216000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794388471097,
+     "figure": 182000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794387991097,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794388051097,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794388111097,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794388171097,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794388231097,
+     "figure": 19001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794389071097,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 68,
+     "totalMs": 2720
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "5012956a00a4e2a40ad1784eab7602084f55bbc294f9bc954ef0ad93d8227954",
+   "session8": "2e0ab7fc",
+   "subagent": false,
+   "size": 1640000,
+   "changedAtMs": 1794408113946,
+   "startedAtMs": 1794403073946,
+   "dayAtMs": 1794355200000,
+   "turns": 40,
+   "typedMessages": 5,
+   "toolCalls": 80,
+   "contextTokens": 6400000,
+   "turnMs": 3024000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    40,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 70000.0,
+     "count": 1,
+     "cost": 2800000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794403673946,
+     "figure": 190000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794403193946,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794403253946,
+     "figure": 16001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 40,
+     "totalMs": 1600
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "a23226dbf0b8b41c99ad7200b2027b4672cf82c7bd4e855e60d7331eb127ee9d",
+   "session8": "2e0ab7fc",
+   "subagent": true,
+   "size": 1280000,
+   "changedAtMs": 1794407813946,
+   "startedAtMs": 1794403373946,
+   "dayAtMs": 1794355200000,
+   "turns": 64,
+   "typedMessages": 1,
+   "toolCalls": 63,
+   "contextTokens": 3840000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    64
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 63.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794403973946,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794403373946,
+     "figure": 63.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "805ceee6acd67727703877cb54b7af4e59e376d6a876ec2d60e32f1ae568ef53",
+   "session8": "b513738a",
+   "subagent": false,
+   "size": 1107000,
+   "changedAtMs": 1794422862362,
+   "startedAtMs": 1794418122362,
+   "dayAtMs": 1794355200000,
+   "turns": 27,
+   "typedMessages": 13,
+   "toolCalls": 54,
+   "contextTokens": 4320000,
+   "turnMs": 2844000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    27,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 70000.0,
+     "count": 1,
+     "cost": 1890000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794418722362,
+     "figure": 190000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794418242362,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794418302362,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794418362362,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 27,
+     "totalMs": 1080
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "05f083a057f7590822aae14b0dbac7fad6151f686a80daeb8798519dc44a6122",
+   "session8": "5b27d3c7",
+   "subagent": false,
+   "size": 2501000,
+   "changedAtMs": 1794475773019,
+   "startedAtMs": 1794474333019,
+   "dayAtMs": 1794441600000,
+   "turns": 61,
+   "typedMessages": 9,
+   "toolCalls": 122,
+   "contextTokens": 9760000,
+   "turnMs": 864000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    61,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 70000.0,
+     "count": 1,
+     "cost": 4270000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 6.0,
+     "count": 6,
+     "cost": 288000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794474933019,
+     "figure": 190000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794474453019,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794474513019,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794474573019,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794474633019,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794474693019,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794475233019,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794475533019,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 61,
+     "totalMs": 2440
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "547e08b684640b92e02a3aea5a2c02ed88b29314631798ffb2109088e91db6c1",
+   "session8": "f69de233",
+   "subagent": false,
+   "size": 1763000,
+   "changedAtMs": 1794492997814,
+   "startedAtMs": 1794489877814,
+   "dayAtMs": 1794441600000,
+   "turns": 43,
+   "typedMessages": 5,
+   "toolCalls": 86,
+   "contextTokens": 6880000,
+   "turnMs": 1872000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    43,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 70000.0,
+     "count": 1,
+     "cost": 3010000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794490477814,
+     "figure": 190000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794489997814,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794490057814,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794490117814,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794490777814,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 43,
+     "totalMs": 1720
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "9d8de93b1e15e4ea2fffbeb3b0e16a8c10ff231c166afb4218c23a8d8131f798",
+   "session8": "f69de233",
+   "subagent": true,
+   "size": 1920000,
+   "changedAtMs": 1794492697814,
+   "startedAtMs": 1794490177814,
+   "dayAtMs": 1794441600000,
+   "turns": 96,
+   "typedMessages": 1,
+   "toolCalls": 95,
+   "contextTokens": 5760000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    96
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 95.0,
+     "count": 1,
+     "cost": 1350000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794490777814,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794490177814,
+     "figure": 95.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "fe356e81d7687ac179c2b885d3790fb1e205a69ef74c456d4293b88af113ca9e",
+   "session8": "a567be3f",
+   "subagent": false,
+   "size": 1148000,
+   "changedAtMs": 1794508083516,
+   "startedAtMs": 1794502863516,
+   "dayAtMs": 1794441600000,
+   "turns": 28,
+   "typedMessages": 9,
+   "toolCalls": 56,
+   "contextTokens": 4060000,
+   "turnMs": 3132000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    28,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 55000.0,
+     "count": 1,
+     "cost": 1540000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794503463516,
+     "figure": 175000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794502983516,
+     "figure": 15001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 28,
+     "totalMs": 1120
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "4e5fc52d258ed7f70504051085bcf820e839d95e57c9f8abcd7b60182525c282",
+   "session8": "444968b9",
+   "subagent": false,
+   "size": 1148000,
+   "changedAtMs": 1794565428580,
+   "startedAtMs": 1794560748580,
+   "dayAtMs": 1794528000000,
+   "turns": 28,
+   "typedMessages": 10,
+   "toolCalls": 56,
+   "contextTokens": 4060000,
+   "turnMs": 2808000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    28,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 55000.0,
+     "count": 1,
+     "cost": 1540000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 7.0,
+     "count": 7,
+     "cost": 336000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794561348580,
+     "figure": 175000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794560868580,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794560928580,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794560988580,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794561048580,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794561108580,
+     "figure": 19001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 28,
+     "totalMs": 1120
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "de40cb0b46f9421d1f813f865d58a11087fa9b8b920beb18042e008f9f8d4a3c",
+   "session8": "46a4a791",
+   "subagent": false,
+   "size": 1353000,
+   "changedAtMs": 1794581266667,
+   "startedAtMs": 1794575566667,
+   "dayAtMs": 1794528000000,
+   "turns": 33,
+   "typedMessages": 5,
+   "toolCalls": 66,
+   "contextTokens": 5016000,
+   "turnMs": 3420000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    33,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 62000.0,
+     "count": 1,
+     "cost": 2046000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794576166667,
+     "figure": 182000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794575686667,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794575746667,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794575806667,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794576466667,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 33,
+     "totalMs": 1320
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "55667d0d5c69b5f7e8bce3a5783523297a11b565a22de20a864c2d2db06532b4",
+   "session8": "46a4a791",
+   "subagent": true,
+   "size": 840000,
+   "changedAtMs": 1794580966667,
+   "startedAtMs": 1794575866667,
+   "dayAtMs": 1794528000000,
+   "turns": 42,
+   "typedMessages": 1,
+   "toolCalls": 41,
+   "contextTokens": 2520000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    42
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 41.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794576466667,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794575866667,
+     "figure": 41.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "f0cd79d8704ebe56a539f5d863c30e6b5272955722a8316eda809ad479b3a80b",
+   "session8": "e28678e1",
+   "subagent": false,
+   "size": 1148000,
+   "changedAtMs": 1794593344162,
+   "startedAtMs": 1794589204162,
+   "dayAtMs": 1794528000000,
+   "turns": 28,
+   "typedMessages": 3,
+   "toolCalls": 56,
+   "contextTokens": 4480000,
+   "turnMs": 2484000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    28,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 70000.0,
+     "count": 1,
+     "cost": 1960000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794589804162,
+     "figure": 190000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794589324162,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794589384162,
+     "figure": 16001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 28,
+     "totalMs": 1120
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "f3ce06afe56c08ee01580c4995f1db49c0e6e72a87d3c6e500e8c389f743fe7d",
+   "session8": "7224ea0a",
+   "subagent": false,
+   "size": 2788000,
+   "changedAtMs": 1794651206040,
+   "startedAtMs": 1794647066040,
+   "dayAtMs": 1794614400000,
+   "turns": 68,
+   "typedMessages": 8,
+   "toolCalls": 136,
+   "contextTokens": 9860000,
+   "turnMs": 2484000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    68,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 55000.0,
+     "count": 1,
+     "cost": 3740000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794647666040,
+     "figure": 175000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794647186040,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794647246040,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794647306040,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794647366040,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794647426040,
+     "figure": 19001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794648266040,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 68,
+     "totalMs": 2720
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "1f55895d50012c74ee50a521fd4e4f16873d15a8921ca5958dbf5f8fb894063b",
+   "session8": "edb36682",
+   "subagent": false,
+   "size": 2337000,
+   "changedAtMs": 1794666454786,
+   "startedAtMs": 1794661894786,
+   "dayAtMs": 1794614400000,
+   "turns": 57,
+   "typedMessages": 10,
+   "toolCalls": 114,
+   "contextTokens": 8265000,
+   "turnMs": 2736000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    57,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 55000.0,
+     "count": 1,
+     "cost": 3135000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794662494786,
+     "figure": 175000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794662014786,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794662074786,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794662134786,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794662194786,
+     "figure": 18001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 57,
+     "totalMs": 2280
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "ccd05cf09fdc2ef9a061b8e3ba17fea69daf81786824347584c38d81b64b02f1",
+   "session8": "edb36682",
+   "subagent": true,
+   "size": 500000,
+   "changedAtMs": 1794666154786,
+   "startedAtMs": 1794662194786,
+   "dayAtMs": 1794614400000,
+   "turns": 25,
+   "typedMessages": 1,
+   "toolCalls": 24,
+   "contextTokens": 1500000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    25
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 24.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794662794786,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794662194786,
+     "figure": 24.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "3c0adc3ee62d3821437c37ce6673856cc36974d38c5251d26630847c473f9e5a",
+   "session8": "c2b57f55",
+   "subagent": false,
+   "size": 2501000,
+   "changedAtMs": 1794678380207,
+   "startedAtMs": 1794676400207,
+   "dayAtMs": 1794614400000,
+   "turns": 61,
+   "typedMessages": 5,
+   "toolCalls": 122,
+   "contextTokens": 9272000,
+   "turnMs": 1188000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    61,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 62000.0,
+     "count": 1,
+     "cost": 3782000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794677000207,
+     "figure": 182000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794676520207,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794676580207,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794676640207,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 61,
+     "totalMs": 2440
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "3831c5f9184c80003d81d87755bcbaa99c88f6e6cfb1d7c96a17e6fd57963d25",
+   "session8": "0e882465",
+   "subagent": false,
+   "size": 1230000,
+   "changedAtMs": 1794735065959,
+   "startedAtMs": 1794733565959,
+   "dayAtMs": 1794700800000,
+   "turns": 30,
+   "typedMessages": 5,
+   "toolCalls": 60,
+   "contextTokens": 4560000,
+   "turnMs": 900000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    30,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 62000.0,
+     "count": 1,
+     "cost": 1860000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794734165959,
+     "figure": 182000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794733685959,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794733745959,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794733805959,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794734465959,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 30,
+     "totalMs": 1200
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "10f448b0f9f40dc2eec3b69e51beb9ae5de9cdac0058d39423f7fc0b652df736",
+   "session8": "ba41800a",
+   "subagent": false,
+   "size": 1312000,
+   "changedAtMs": 1794751466774,
+   "startedAtMs": 1794748646774,
+   "dayAtMs": 1794700800000,
+   "turns": 32,
+   "typedMessages": 11,
+   "toolCalls": 64,
+   "contextTokens": 4640000,
+   "turnMs": 1692000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    32,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 55000.0,
+     "count": 1,
+     "cost": 1760000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794749246774,
+     "figure": 175000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794748766774,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794748826774,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794748886774,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794748946774,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794749006774,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794749546774,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 32,
+     "totalMs": 1280
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "ffcdcc269ba28f44270993883e0260f7b211c0e0e3b79162eeb41bb06bc6f300",
+   "session8": "ade91d7e",
+   "subagent": false,
+   "size": 1066000,
+   "changedAtMs": 1794764841305,
+   "startedAtMs": 1794763401305,
+   "dayAtMs": 1794700800000,
+   "turns": 26,
+   "typedMessages": 11,
+   "toolCalls": 52,
+   "contextTokens": 3952000,
+   "turnMs": 864000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    26,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 62000.0,
+     "count": 1,
+     "cost": 1612000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794764001305,
+     "figure": 182000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794763521305,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794763581305,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794763641305,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794764301305,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794764601305,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 26,
+     "totalMs": 1040
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "42f1e4c09ea80837220eccb9ccd7009eafa63c25b70064eaae808653df2e2435",
+   "session8": "81dbdca2",
+   "subagent": false,
+   "size": 2706000,
+   "changedAtMs": 1794827875777,
+   "startedAtMs": 1794821395777,
+   "dayAtMs": 1794787200000,
+   "turns": 66,
+   "typedMessages": 13,
+   "toolCalls": 132,
+   "contextTokens": 5940000,
+   "turnMs": 3888000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    66,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794821995777,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794821515777,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794821575777,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794821635777,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794821695777,
+     "figure": 18001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794822295777,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794822595777,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 66,
+     "totalMs": 2640
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "af9a1456bdba06d593715887b8fc5bd30b08b2db8b01fcf6a0f3f0c4135fa175",
+   "session8": "b9967316",
+   "subagent": false,
+   "size": 1271000,
+   "changedAtMs": 1794841275474,
+   "startedAtMs": 1794834795474,
+   "dayAtMs": 1794787200000,
+   "turns": 31,
+   "typedMessages": 4,
+   "toolCalls": 62,
+   "contextTokens": 3069000,
+   "turnMs": 3888000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    31,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 279000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794835395474,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794834915474,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794834975474,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794835035474,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 31,
+     "totalMs": 1240
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "d0d77f22724dc538c75bd0b545ba67b9c41d49072d90a8db5ce8ce6970b65b17",
+   "session8": "b9967316",
+   "subagent": true,
+   "size": 500000,
+   "changedAtMs": 1794840975474,
+   "startedAtMs": 1794835095474,
+   "dayAtMs": 1794787200000,
+   "turns": 25,
+   "typedMessages": 1,
+   "toolCalls": 24,
+   "contextTokens": 1500000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    25
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 24.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794835695474,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794835095474,
+     "figure": 24.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "ca799a49ca8529ef912652c4f5aca0c9263166a88edbfe084eb89ef70f89c48c",
+   "session8": "b8eb2e12",
+   "subagent": false,
+   "size": 1599000,
+   "changedAtMs": 1794855213001,
+   "startedAtMs": 1794849573001,
+   "dayAtMs": 1794787200000,
+   "turns": 39,
+   "typedMessages": 5,
+   "toolCalls": 78,
+   "contextTokens": 4095000,
+   "turnMs": 3384000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    39,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 15000.0,
+     "count": 1,
+     "cost": 585000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794850173001,
+     "figure": 135000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794849693001,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794849753001,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794849813001,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794849873001,
+     "figure": 18001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 39,
+     "totalMs": 1560
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "4246951236987abe6f1841325a979b5d979cd1f9230cc1eed33c287950e1e956",
+   "session8": "35048e20",
+   "subagent": false,
+   "size": 1845000,
+   "changedAtMs": 1794912744802,
+   "startedAtMs": 1794907584802,
+   "dayAtMs": 1794873600000,
+   "turns": 45,
+   "typedMessages": 9,
+   "toolCalls": 90,
+   "contextTokens": 4590000,
+   "turnMs": 3096000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    45,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 12000.0,
+     "count": 1,
+     "cost": 540000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794908184802,
+     "figure": 132000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794907704802,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794907764802,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794907824802,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794907884802,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794907944802,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794908484802,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794908784802,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 45,
+     "totalMs": 1800
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "246b3cdd7788b26108b6294f14102ffeb69592b2c74513b604a88347ced8793c",
+   "session8": "6884282d",
+   "subagent": false,
+   "size": 1886000,
+   "changedAtMs": 1794925052190,
+   "startedAtMs": 1794921392190,
+   "dayAtMs": 1794873600000,
+   "turns": 46,
+   "typedMessages": 10,
+   "toolCalls": 92,
+   "contextTokens": 4140000,
+   "turnMs": 2196000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    46,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794921992190,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794921512190,
+     "figure": 15001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794922292190,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1794922592190,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 46,
+     "totalMs": 1840
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "8c9b597d71726f9ac4e57df18ffb0c2407dacf534ee04d5283dcb492e3b1cb18",
+   "session8": "6884282d",
+   "subagent": true,
+   "size": 500000,
+   "changedAtMs": 1794924752190,
+   "startedAtMs": 1794921692190,
+   "dayAtMs": 1794873600000,
+   "turns": 25,
+   "typedMessages": 1,
+   "toolCalls": 24,
+   "contextTokens": 1500000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    25
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 24.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1794922292190,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1794921692190,
+     "figure": 24.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "4909d5aeb2b7915240e890d70d77b0c6d00ccbad582227a3d0ba06b99384296b",
+   "session8": "76f2954d",
+   "subagent": false,
+   "size": 2050000,
+   "changedAtMs": 1794939868833,
+   "startedAtMs": 1794935488833,
+   "dayAtMs": 1794873600000,
+   "turns": 50,
+   "typedMessages": 10,
+   "toolCalls": 100,
+   "contextTokens": 5250000,
+   "turnMs": 2628000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    50,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 15000.0,
+     "count": 1,
+     "cost": 750000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794936088833,
+     "figure": 135000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794935608833,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794935668833,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1794935728833,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794935788833,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794935848833,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1794936388833,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 50,
+     "totalMs": 2000
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "7cac3c7ce2457f3ad0e54c6953dcec4fae1f7a3389a401eb02e514e24ed96234",
+   "session8": "f9026ecd",
+   "subagent": false,
+   "size": 1558000,
+   "changedAtMs": 1794997052063,
+   "startedAtMs": 1794994112063,
+   "dayAtMs": 1794960000000,
+   "turns": 38,
+   "typedMessages": 13,
+   "toolCalls": 76,
+   "contextTokens": 3990000,
+   "turnMs": 1764000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    38,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 15000.0,
+     "count": 1,
+     "cost": 570000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1794994712063,
+     "figure": 135000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794994232063,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1794994292063,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1794994352063,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 38,
+     "totalMs": 1520
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "603cc5fec652dbcad09cb7aeff142e343de6032c54b6e279adc2a84852cc3ba6",
+   "session8": "b92a0386",
+   "subagent": false,
+   "size": 2747000,
+   "changedAtMs": 1795013918252,
+   "startedAtMs": 1795007018252,
+   "dayAtMs": 1794960000000,
+   "turns": 67,
+   "typedMessages": 13,
+   "toolCalls": 134,
+   "contextTokens": 6030000,
+   "turnMs": 4140000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    67,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795007618252,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795007138252,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795007198252,
+     "figure": 16001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795008218252,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 67,
+     "totalMs": 2680
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "4cad1d87df19f0374f9dbfc6e8a61f791f4c61e7804bf2855f3076ffe9d360cf",
+   "session8": "b92a0386",
+   "subagent": true,
+   "size": 500000,
+   "changedAtMs": 1795013618252,
+   "startedAtMs": 1795007318252,
+   "dayAtMs": 1794960000000,
+   "turns": 25,
+   "typedMessages": 1,
+   "toolCalls": 24,
+   "contextTokens": 1500000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    25
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 24.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795007918252,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795007318252,
+     "figure": 24.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "9363989ab4e67f80495bfdf9d66c47d07f105e0a2b49b5332a37dd1e2f9cb676",
+   "session8": "4dc0c9fd",
+   "subagent": false,
+   "size": 1845000,
+   "changedAtMs": 1795028218961,
+   "startedAtMs": 1795021858961,
+   "dayAtMs": 1794960000000,
+   "turns": 45,
+   "typedMessages": 6,
+   "toolCalls": 90,
+   "contextTokens": 4050000,
+   "turnMs": 3816000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    45,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795022458961,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795021978961,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795022038961,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795022098961,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 45,
+     "totalMs": 1800
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "b22b4f96813d7ce8d833d2991f1ae29c7e40061c33c6ae339bc17b573b6bf95e",
+   "session8": "1e13f8c6",
+   "subagent": false,
+   "size": 1845000,
+   "changedAtMs": 1795085948063,
+   "startedAtMs": 1795079648063,
+   "dayAtMs": 1795046400000,
+   "turns": 45,
+   "typedMessages": 9,
+   "toolCalls": 90,
+   "contextTokens": 4590000,
+   "turnMs": 3780000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    45,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 12000.0,
+     "count": 1,
+     "cost": 540000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795080248063,
+     "figure": 132000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795079768063,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795079828063,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795079888063,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795079948063,
+     "figure": 18001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 45,
+     "totalMs": 1800
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "3f1d271c3c47340c6a81c56b0432f7216f06a2e9e9c0cdf990a0dda77a40c726",
+   "session8": "aa2fbdb9",
+   "subagent": false,
+   "size": 2583000,
+   "changedAtMs": 1795098425155,
+   "startedAtMs": 1795094825155,
+   "dayAtMs": 1795046400000,
+   "turns": 63,
+   "typedMessages": 6,
+   "toolCalls": 126,
+   "contextTokens": 6426000,
+   "turnMs": 2160000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    63,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 12000.0,
+     "count": 1,
+     "cost": 756000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795095425155,
+     "figure": 132000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795094945155,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795095005155,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795095065155,
+     "figure": 17001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795096025155,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 63,
+     "totalMs": 2520
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "22c6235d30780e288c0c78dea723d174977cdd38715a20c7643d1f8c47d5ce7f",
+   "session8": "aa2fbdb9",
+   "subagent": true,
+   "size": 840000,
+   "changedAtMs": 1795098125155,
+   "startedAtMs": 1795095125155,
+   "dayAtMs": 1795046400000,
+   "turns": 42,
+   "typedMessages": 1,
+   "toolCalls": 41,
+   "contextTokens": 2520000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    42
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 41.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795095725155,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795095125155,
+     "figure": 41.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "f4f60fe912a33d7f118e2db0790e69d3a37ada065f7e2cc9f3bb3a64b01798d1",
+   "session8": "82690472",
+   "subagent": false,
+   "size": 2173000,
+   "changedAtMs": 1795115345959,
+   "startedAtMs": 1795108745959,
+   "dayAtMs": 1795046400000,
+   "turns": 53,
+   "typedMessages": 5,
+   "toolCalls": 106,
+   "contextTokens": 5247000,
+   "turnMs": 3960000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    53,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 477000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795109345959,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795108865959,
+     "figure": 15001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795109645959,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795109945959,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 53,
+     "totalMs": 2120
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "67f643da4ada0b89958aa5261827567453a08381b62e03c5e336baa72ebdda6b",
+   "session8": "d92ae102",
+   "subagent": false,
+   "size": 2542000,
+   "changedAtMs": 1795168171713,
+   "startedAtMs": 1795166791713,
+   "dayAtMs": 1795132800000,
+   "turns": 62,
+   "typedMessages": 13,
+   "toolCalls": 124,
+   "contextTokens": 5828000,
+   "turnMs": 828000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    62,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 4000.0,
+     "count": 1,
+     "cost": 248000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795167391713,
+     "figure": 124000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795166911713,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795166971713,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795167031713,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795167091713,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795167151713,
+     "figure": 19001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 62,
+     "totalMs": 2480
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "68a0adcbd36b3a885637adfb1a52e28a5e4ffe58a0ac318b53493c5ce311c61f",
+   "session8": "dc39366e",
+   "subagent": false,
+   "size": 1394000,
+   "changedAtMs": 1795183573642,
+   "startedAtMs": 1795180573642,
+   "dayAtMs": 1795132800000,
+   "turns": 34,
+   "typedMessages": 11,
+   "toolCalls": 68,
+   "contextTokens": 3366000,
+   "turnMs": 1800000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    34,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 306000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795181173642,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795180693642,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795180753642,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795180813642,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795181473642,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795181773642,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 34,
+     "totalMs": 1360
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "81d60fd2a7fb08b787be2c7bc351fc737b24c7e205c9c280db7e9765358d5931",
+   "session8": "dc39366e",
+   "subagent": true,
+   "size": 1280000,
+   "changedAtMs": 1795183273642,
+   "startedAtMs": 1795180873642,
+   "dayAtMs": 1795132800000,
+   "turns": 64,
+   "typedMessages": 1,
+   "toolCalls": 63,
+   "contextTokens": 3840000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    64
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 63.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795181473642,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795180873642,
+     "figure": 63.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "55d28f2633ac6bb4ac6facca5226254d010ccd4558cc8e20fe7ba5f0e8aef822",
+   "session8": "848bf2f0",
+   "subagent": false,
+   "size": 2214000,
+   "changedAtMs": 1795198629505,
+   "startedAtMs": 1795195389505,
+   "dayAtMs": 1795132800000,
+   "turns": 54,
+   "typedMessages": 11,
+   "toolCalls": 108,
+   "contextTokens": 5346000,
+   "turnMs": 1944000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    54,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 486000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795195989505,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795195509505,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795195569505,
+     "figure": 16001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 54,
+     "totalMs": 2160
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "9e33e84fd06652997262e9c22d6ffa8fc6b43f5f8b28717c82734495da01545c",
+   "session8": "d0c4ac55",
+   "subagent": false,
+   "size": 2091000,
+   "changedAtMs": 1795253053479,
+   "startedAtMs": 1795251853479,
+   "dayAtMs": 1795219200000,
+   "turns": 51,
+   "typedMessages": 4,
+   "toolCalls": 102,
+   "contextTokens": 4794000,
+   "turnMs": 720000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    51,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 4000.0,
+     "count": 1,
+     "cost": 204000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795252453479,
+     "figure": 124000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795251973479,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795252033479,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795252093479,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 51,
+     "totalMs": 2040
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "890d652a61ce4ca759e9e583aafd88a0202abd49bd1c6dd1f57a5741829778d0",
+   "session8": "a540bf77",
+   "subagent": false,
+   "size": 1230000,
+   "changedAtMs": 1795271939996,
+   "startedAtMs": 1795267079996,
+   "dayAtMs": 1795219200000,
+   "turns": 30,
+   "typedMessages": 6,
+   "toolCalls": 60,
+   "contextTokens": 3060000,
+   "turnMs": 2916000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    30,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 12000.0,
+     "count": 1,
+     "cost": 360000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795267679996,
+     "figure": 132000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795267199996,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795267259996,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795267319996,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795267379996,
+     "figure": 18001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 30,
+     "totalMs": 1200
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "395120e253e16475edcb144f982e91bd57f098e3a44744de0f7121a68f6e9b5f",
+   "session8": "a540bf77",
+   "subagent": true,
+   "size": 1280000,
+   "changedAtMs": 1795271639996,
+   "startedAtMs": 1795267379996,
+   "dayAtMs": 1795219200000,
+   "turns": 64,
+   "typedMessages": 1,
+   "toolCalls": 63,
+   "contextTokens": 3840000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    64
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 63.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795267979996,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795267379996,
+     "figure": 63.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "c306852bedb42b4728b9d427b9731545be34d9259375905a79b6295302748370",
+   "session8": "ad6c9c8c",
+   "subagent": false,
+   "size": 2788000,
+   "changedAtMs": 1795285267476,
+   "startedAtMs": 1795280407476,
+   "dayAtMs": 1795219200000,
+   "turns": 68,
+   "typedMessages": 9,
+   "toolCalls": 136,
+   "contextTokens": 7140000,
+   "turnMs": 2916000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    68,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 15000.0,
+     "count": 1,
+     "cost": 1020000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795281007476,
+     "figure": 135000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795280527476,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795280587476,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795280647476,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 68,
+     "totalMs": 2720
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "bb1dfab82309b6ac1d7beceeb0b9cde94164f8e1eecb9d67f83dcdb9168261d5",
+   "session8": "c63b80b0",
+   "subagent": false,
+   "size": 1722000,
+   "changedAtMs": 1795344143313,
+   "startedAtMs": 1795339523313,
+   "dayAtMs": 1795305600000,
+   "turns": 42,
+   "typedMessages": 5,
+   "toolCalls": 84,
+   "contextTokens": 4410000,
+   "turnMs": 2772000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    42,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 15000.0,
+     "count": 1,
+     "cost": 630000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795340123313,
+     "figure": 135000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795339643313,
+     "figure": 15001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795340423313,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 42,
+     "totalMs": 1680
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "4b07ada733e0e5e7cb1cb73bc1d1b37b0f6248ed168cb04ec10beebe763b9b97",
+   "session8": "eca12886",
+   "subagent": false,
+   "size": 2460000,
+   "changedAtMs": 1795358300476,
+   "startedAtMs": 1795352420476,
+   "dayAtMs": 1795305600000,
+   "turns": 60,
+   "typedMessages": 11,
+   "toolCalls": 120,
+   "contextTokens": 5940000,
+   "turnMs": 3528000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    60,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 540000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795353020476,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795352540476,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795352600476,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795352660476,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795352720476,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795352780476,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795353320476,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 60,
+     "totalMs": 2400
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "95c50f3e7340fc812f3c9d3366dcc343393710820441459172bd2fd10c63a5ea",
+   "session8": "82fecea8",
+   "subagent": false,
+   "size": 1681000,
+   "changedAtMs": 1795371236701,
+   "startedAtMs": 1795368416701,
+   "dayAtMs": 1795305600000,
+   "turns": 41,
+   "typedMessages": 8,
+   "toolCalls": 82,
+   "contextTokens": 4059000,
+   "turnMs": 1692000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    41,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 369000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795369016701,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795368536701,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795368596701,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795368656701,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795369316701,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 41,
+     "totalMs": 1640
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "1d1d84e959001e6daa4d1933ea33c9d2a5580836b2bab5c81b0251180ba8c868",
+   "session8": "c993b67b",
+   "subagent": false,
+   "size": 1968000,
+   "changedAtMs": 1795428975089,
+   "startedAtMs": 1795424535089,
+   "dayAtMs": 1795392000000,
+   "turns": 48,
+   "typedMessages": 3,
+   "toolCalls": 96,
+   "contextTokens": 4752000,
+   "turnMs": 2664000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    48,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 432000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795425135089,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795424655089,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795424715089,
+     "figure": 16001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 48,
+     "totalMs": 1920
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "ccbe7191f6e0c08861908d70c51d353ad025ed5dcb1ec467c80f5b88a1c407d9",
+   "session8": "0f3232e4",
+   "subagent": false,
+   "size": 2460000,
+   "changedAtMs": 1795445021140,
+   "startedAtMs": 1795440161140,
+   "dayAtMs": 1795392000000,
+   "turns": 60,
+   "typedMessages": 13,
+   "toolCalls": 120,
+   "contextTokens": 5940000,
+   "turnMs": 2916000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    60,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 540000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795440761140,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795440281140,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795440341140,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795440401140,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795441061140,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795441361140,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 60,
+     "totalMs": 2400
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "94bd3d7b1321d04fd0d687802b6a1643d2d5be9bd0104a94fcf091505a09caa4",
+   "session8": "0f3232e4",
+   "subagent": true,
+   "size": 1920000,
+   "changedAtMs": 1795444721140,
+   "startedAtMs": 1795440461140,
+   "dayAtMs": 1795392000000,
+   "turns": 96,
+   "typedMessages": 1,
+   "toolCalls": 95,
+   "contextTokens": 5760000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    96
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 95.0,
+     "count": 1,
+     "cost": 1350000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795441061140,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795440461140,
+     "figure": 95.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "02691707bed9c65090be03612f927e4a09d31fc8012b5955d199744f060bd0a9",
+   "session8": "5c2d5112",
+   "subagent": false,
+   "size": 1476000,
+   "changedAtMs": 1795457892325,
+   "startedAtMs": 1795453812325,
+   "dayAtMs": 1795392000000,
+   "turns": 36,
+   "typedMessages": 6,
+   "toolCalls": 72,
+   "contextTokens": 3564000,
+   "turnMs": 2448000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    36,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 324000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795454412325,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795453932325,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795453992325,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795454052325,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795454112325,
+     "figure": 18001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795455012325,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 36,
+     "totalMs": 1440
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "4405341bad851547a063212b8199efde1bf8928845de0e641f32df0d2d7c0a6b",
+   "session8": "4a0dae14",
+   "subagent": false,
+   "size": 1886000,
+   "changedAtMs": 1795518737411,
+   "startedAtMs": 1795512497411,
+   "dayAtMs": 1795478400000,
+   "turns": 46,
+   "typedMessages": 13,
+   "toolCalls": 92,
+   "contextTokens": 4140000,
+   "turnMs": 3744000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    46,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795513097411,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795512617411,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795512677411,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795512737411,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 46,
+     "totalMs": 1840
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "fd3ec85ddfadc39bc03cf48a7df2d4988c1f90a6b954d8eb2f47b9693e1bde60",
+   "session8": "45efb807",
+   "subagent": false,
+   "size": 1353000,
+   "changedAtMs": 1795527854813,
+   "startedAtMs": 1795525394813,
+   "dayAtMs": 1795478400000,
+   "turns": 33,
+   "typedMessages": 10,
+   "toolCalls": 66,
+   "contextTokens": 3102000,
+   "turnMs": 1476000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    33,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 4000.0,
+     "count": 1,
+     "cost": 132000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795525994813,
+     "figure": 124000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795525514813,
+     "figure": 15001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795526294813,
+     "figure": 0.5
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795526594813,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 33,
+     "totalMs": 1320
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "e58903b3cf8d8b5945ce3fd5e6e797206b71891f362403b964f9fa382c3fbdf0",
+   "session8": "45efb807",
+   "subagent": true,
+   "size": 500000,
+   "changedAtMs": 1795527554813,
+   "startedAtMs": 1795525694813,
+   "dayAtMs": 1795478400000,
+   "turns": 25,
+   "typedMessages": 1,
+   "toolCalls": 24,
+   "contextTokens": 1500000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    25
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 24.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795526294813,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795525694813,
+     "figure": 24.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "c957b420f20a04f388c1db5ac17cdf9eefdea54b604d09e8bb521eb02ab6bec5",
+   "session8": "881688f9",
+   "subagent": false,
+   "size": 1927000,
+   "changedAtMs": 1795543413503,
+   "startedAtMs": 1795540113503,
+   "dayAtMs": 1795478400000,
+   "turns": 47,
+   "typedMessages": 12,
+   "toolCalls": 94,
+   "contextTokens": 4653000,
+   "turnMs": 1980000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    47,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 423000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795540713503,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795540233503,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795540293503,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795540353503,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795540413503,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795540473503,
+     "figure": 19001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 47,
+     "totalMs": 1880
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "520a75b8b596f50727e6b9965edc6b5d20841914d42e8b0e4531813eaa50eee8",
+   "session8": "cca45d02",
+   "subagent": false,
+   "size": 2624000,
+   "changedAtMs": 1795600885162,
+   "startedAtMs": 1795598245162,
+   "dayAtMs": 1795564800000,
+   "turns": 64,
+   "typedMessages": 8,
+   "toolCalls": 128,
+   "contextTokens": 6720000,
+   "turnMs": 1584000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    64,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 15000.0,
+     "count": 1,
+     "cost": 960000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795598845162,
+     "figure": 135000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795598365162,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795598425162,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795598485162,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795599145162,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 64,
+     "totalMs": 2560
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "228fd9f087c5bd6329888c28ad38b0306905fed1e6b4b7556bb645aed625e876",
+   "session8": "bebfd9df",
+   "subagent": false,
+   "size": 1599000,
+   "changedAtMs": 1795615615475,
+   "startedAtMs": 1795612315475,
+   "dayAtMs": 1795564800000,
+   "turns": 39,
+   "typedMessages": 7,
+   "toolCalls": 78,
+   "contextTokens": 3666000,
+   "turnMs": 1980000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    39,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 4000.0,
+     "count": 1,
+     "cost": 156000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795612915475,
+     "figure": 124000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795612435475,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795612495475,
+     "figure": 16001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 39,
+     "totalMs": 1560
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "f0f68a5c2c899671c91270cbf4ca618327f5d8deae863806cc289964fc81603f",
+   "session8": "bebfd9df",
+   "subagent": true,
+   "size": 840000,
+   "changedAtMs": 1795615315475,
+   "startedAtMs": 1795612615475,
+   "dayAtMs": 1795564800000,
+   "turns": 42,
+   "typedMessages": 1,
+   "toolCalls": 41,
+   "contextTokens": 2520000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    42
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 41.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795613215475,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795612615475,
+     "figure": 41.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "aa211fc02c688bf2174cd87f3d95c40ddab6eda7cfdad7c42c80d4c5d05aa272",
+   "session8": "faba814f",
+   "subagent": false,
+   "size": 1681000,
+   "changedAtMs": 1795630167176,
+   "startedAtMs": 1795627347176,
+   "dayAtMs": 1795564800000,
+   "turns": 41,
+   "typedMessages": 10,
+   "toolCalls": 82,
+   "contextTokens": 3690000,
+   "turnMs": 1692000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    41,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795627947176,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795627467176,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795627527176,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795627587176,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 41,
+     "totalMs": 1640
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "2fc669979c2eb4ec262830e24d2014b1322e242ff2b56f027fc3064d3cb1ee99",
+   "session8": "96dd31e1",
+   "subagent": false,
+   "size": 2255000,
+   "changedAtMs": 1795688367002,
+   "startedAtMs": 1795683807002,
+   "dayAtMs": 1795651200000,
+   "turns": 55,
+   "typedMessages": 10,
+   "toolCalls": 110,
+   "contextTokens": 5170000,
+   "turnMs": 2736000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    55,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 4000.0,
+     "count": 1,
+     "cost": 220000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795684407002,
+     "figure": 124000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795683927002,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795683987002,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795684047002,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795684107002,
+     "figure": 18001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795685007002,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 55,
+     "totalMs": 2200
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "f21593315d72070c1b12849da9e79528a99931cb6e4136ef8011bd4557165d93",
+   "session8": "fadd3d6a",
+   "subagent": false,
+   "size": 1886000,
+   "changedAtMs": 1795701911975,
+   "startedAtMs": 1795699091975,
+   "dayAtMs": 1795651200000,
+   "turns": 46,
+   "typedMessages": 13,
+   "toolCalls": 92,
+   "contextTokens": 4830000,
+   "turnMs": 1692000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    46,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 15000.0,
+     "count": 1,
+     "cost": 690000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795699691975,
+     "figure": 135000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795699211975,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795699271975,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795699331975,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795699991975,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 46,
+     "totalMs": 1840
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "c8b401cb174e6c089176256b52bf3461c3415a12d912c78fefd4244939051377",
+   "session8": "fadd3d6a",
+   "subagent": true,
+   "size": 1920000,
+   "changedAtMs": 1795701611975,
+   "startedAtMs": 1795699391975,
+   "dayAtMs": 1795651200000,
+   "turns": 96,
+   "typedMessages": 1,
+   "toolCalls": 95,
+   "contextTokens": 5760000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    96
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 95.0,
+     "count": 1,
+     "cost": 1350000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795699991975,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795699391975,
+     "figure": 95.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "166f5910947a595c25a3ea2c921ddc60cae51cd7bf9555d188cac1abbda38edb",
+   "session8": "c09e2bbd",
+   "subagent": false,
+   "size": 1886000,
+   "changedAtMs": 1795714047083,
+   "startedAtMs": 1795712607083,
+   "dayAtMs": 1795651200000,
+   "turns": 46,
+   "typedMessages": 6,
+   "toolCalls": 92,
+   "contextTokens": 4554000,
+   "turnMs": 864000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    46,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 414000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795713207083,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795712727083,
+     "figure": 15001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 46,
+     "totalMs": 1840
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "85c50848ce1681689e0451fea8706ebae7f3cd30a46ab3d3cc0b7bf3ae8d33af",
+   "session8": "2ae74398",
+   "subagent": false,
+   "size": 1763000,
+   "changedAtMs": 1795777891221,
+   "startedAtMs": 1795771231221,
+   "dayAtMs": 1795737600000,
+   "turns": 43,
+   "typedMessages": 8,
+   "toolCalls": 86,
+   "contextTokens": 3870000,
+   "turnMs": 3996000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    43,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795771831221,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795771351221,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795771411221,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795771471221,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795771531221,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795771591221,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795772131221,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 43,
+     "totalMs": 1720
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "7af84fcf28f16bb4b2e538e2250ce0c5001e6a222d0b74be5b0e643e7446f62a",
+   "session8": "a392ce7a",
+   "subagent": false,
+   "size": 2337000,
+   "changedAtMs": 1795791198727,
+   "startedAtMs": 1795786038727,
+   "dayAtMs": 1795737600000,
+   "turns": 57,
+   "typedMessages": 13,
+   "toolCalls": 114,
+   "contextTokens": 5985000,
+   "turnMs": 3096000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    57,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 15000.0,
+     "count": 1,
+     "cost": 855000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795786638727,
+     "figure": 135000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795786158727,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795786218727,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795786278727,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795786938727,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 57,
+     "totalMs": 2280
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "458b7260afe6fce9735b88564b3c87c1e305a66e4dfc93e9c88993ad3cee2a95",
+   "session8": "a392ce7a",
+   "subagent": true,
+   "size": 840000,
+   "changedAtMs": 1795790898727,
+   "startedAtMs": 1795786338727,
+   "dayAtMs": 1795737600000,
+   "turns": 42,
+   "typedMessages": 1,
+   "toolCalls": 41,
+   "contextTokens": 2520000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    42
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 41.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795786938727,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795786338727,
+     "figure": 41.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "abec6d082f070f433853af063e10e1dd61ff75d6de2947d78d10beae3333f1d8",
+   "session8": "35ebab1d",
+   "subagent": false,
+   "size": 1025000,
+   "changedAtMs": 1795802157670,
+   "startedAtMs": 1795800537670,
+   "dayAtMs": 1795737600000,
+   "turns": 25,
+   "typedMessages": 5,
+   "toolCalls": 50,
+   "contextTokens": 2350000,
+   "turnMs": 972000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    25,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 4000.0,
+     "count": 1,
+     "cost": 100000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 96000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795801137670,
+     "figure": 124000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795800657670,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795800717670,
+     "figure": 16001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795801437670,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 25,
+     "totalMs": 1000
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "8de10ee4631e4c0f91b0cb7b2172e2120df4f73f5f48cbef5d63b4073dd6bbb4",
+   "session8": "9910fc9f",
+   "subagent": false,
+   "size": 1845000,
+   "changedAtMs": 1795862354931,
+   "startedAtMs": 1795856834931,
+   "dayAtMs": 1795824000000,
+   "turns": 45,
+   "typedMessages": 12,
+   "toolCalls": 90,
+   "contextTokens": 4590000,
+   "turnMs": 3312000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    45,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 12000.0,
+     "count": 1,
+     "cost": 540000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795857434931,
+     "figure": 132000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795856954931,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795857014931,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795857074931,
+     "figure": 17001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795857734931,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 45,
+     "totalMs": 1800
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "b79f8dde109be051ea953e84b8fb717849cb921955eae40ba29963c2f1c71578",
+   "session8": "2739dee1",
+   "subagent": false,
+   "size": 1394000,
+   "changedAtMs": 1795873952198,
+   "startedAtMs": 1795871192198,
+   "dayAtMs": 1795824000000,
+   "turns": 34,
+   "typedMessages": 7,
+   "toolCalls": 68,
+   "contextTokens": 3060000,
+   "turnMs": 1656000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    34,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 4.0,
+     "count": 4,
+     "cost": 192000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 0.5
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795871792198,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795871312198,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795871372198,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795871432198,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795871492198,
+     "figure": 18001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795872092198,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 34,
+     "totalMs": 1360
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "e0efd6d031d67f3381f7d786cb53c156b680d01420be22d26089e40696515dc9",
+   "session8": "2739dee1",
+   "subagent": true,
+   "size": 500000,
+   "changedAtMs": 1795873652198,
+   "startedAtMs": 1795871492198,
+   "dayAtMs": 1795824000000,
+   "turns": 25,
+   "typedMessages": 1,
+   "toolCalls": 24,
+   "contextTokens": 1500000,
+   "turnMs": 0,
+   "contextBuckets": [
+    0,
+    0,
+    25
+   ],
+   "figures": [
+    {
+     "kind": "wideSubagent",
+     "figure": 24.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "code-reviewer",
+     "atMs": 1795872092198,
+     "figure": 110000.0
+    },
+    {
+     "kind": "wideSubagent",
+     "name": "code-reviewer",
+     "atMs": 1795871492198,
+     "figure": 24.0
+    }
+   ],
+   "hooks": [],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "0f20443698afdae10093ddf5839d47a95ab9777380a2ed17c38ca4e3d9bf6415",
+   "session8": "f5f69901",
+   "subagent": false,
+   "size": 2214000,
+   "changedAtMs": 1795890668813,
+   "startedAtMs": 1795886528813,
+   "dayAtMs": 1795824000000,
+   "turns": 54,
+   "typedMessages": 6,
+   "toolCalls": 108,
+   "contextTokens": 5508000,
+   "turnMs": 2484000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    0,
+    54,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 12000.0,
+     "count": 1,
+     "cost": 648000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 1.5,
+     "count": 1,
+     "cost": 1.5
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795887128813,
+     "figure": 132000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795886648813,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795886708813,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795886768813,
+     "figure": 17001
+    },
+    {
+     "kind": "longCall",
+     "name": "Bash",
+     "atMs": 1795887728813,
+     "figure": 4.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 54,
+     "totalMs": 2160
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "0f40444aa5f8693bedcf63f50f057d9fab4ed1263dc19db39789a901bb0455a1",
+   "session8": "88c9bb5d",
+   "subagent": false,
+   "size": 1312000,
+   "changedAtMs": 1795945073239,
+   "startedAtMs": 1795943033239,
+   "dayAtMs": 1795910400000,
+   "turns": 32,
+   "typedMessages": 4,
+   "toolCalls": 64,
+   "contextTokens": 2880000,
+   "turnMs": 1224000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    32,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 1.0,
+     "count": 1,
+     "cost": 48000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795943633239,
+     "figure": 120000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795943153239,
+     "figure": 15001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 32,
+     "totalMs": 1280
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "da4ffa400bf5f43cdb1e8e71b11ffeb5ae457648dfd381156a16b53df7dbdcd8",
+   "session8": "13cc5e32",
+   "subagent": false,
+   "size": 1968000,
+   "changedAtMs": 1795961155568,
+   "startedAtMs": 1795958155568,
+   "dayAtMs": 1795910400000,
+   "turns": 48,
+   "typedMessages": 6,
+   "toolCalls": 96,
+   "contextTokens": 4752000,
+   "turnMs": 1800000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    48,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 432000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 5.0,
+     "count": 5,
+     "cost": 240000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 2.0,
+     "count": 2,
+     "cost": 1.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795958755568,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795958275568,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795958335568,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795958395568,
+     "figure": 17001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Bash",
+     "atMs": 1795958455568,
+     "figure": 18001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "WebFetch",
+     "atMs": 1795958515568,
+     "figure": 19001
+    },
+    {
+     "kind": "repeatCommand",
+     "name": "Bash",
+     "atMs": 1795959055568,
+     "figure": 0.5
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 48,
+     "totalMs": 1920
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  },
+  {
+   "idHash": "a0d91ed77849c15c9ec951358d9a7f841bf89f5e75732a125708c39e478c2c27",
+   "session8": "148bf2bd",
+   "subagent": false,
+   "size": 1927000,
+   "changedAtMs": 1795978750218,
+   "startedAtMs": 1795972030218,
+   "dayAtMs": 1795910400000,
+   "turns": 47,
+   "typedMessages": 4,
+   "toolCalls": 94,
+   "contextTokens": 4653000,
+   "turnMs": 4032000,
+   "contextBuckets": [
+    0,
+    0,
+    0,
+    47,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "figures": [
+    {
+     "kind": "longSession",
+     "figure": 9000.0,
+     "count": 1,
+     "cost": 423000.0
+    },
+    {
+     "kind": "bigOutput",
+     "figure": 3.0,
+     "count": 3,
+     "cost": 144000.0
+    },
+    {
+     "kind": "repeatCommand",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    },
+    {
+     "kind": "longCall",
+     "figure": 0.0,
+     "count": 0,
+     "cost": 0.0
+    }
+   ],
+   "largest": [
+    {
+     "kind": "longSession",
+     "name": "session",
+     "atMs": 1795972630218,
+     "figure": 129000
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795972150218,
+     "figure": 15001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795972210218,
+     "figure": 16001
+    },
+    {
+     "kind": "bigOutput",
+     "name": "Read",
+     "atMs": 1795972270218,
+     "figure": 17001
+    }
+   ],
+   "hooks": [
+    {
+     "name": "PreToolUse:Bash",
+     "runs": 47,
+     "totalMs": 1880
+    },
+    {
+     "name": "SessionStart:resume",
+     "runs": 1,
+     "totalMs": 1800
+    }
+   ],
+   "skippedLines": 0,
+   "gone": false
+  }
+ ],
+ "checks": [
+  {
+   "atMs": 1793689200000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1793775600000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1793862000000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1793948400000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794034800000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794121200000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794207600000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794294000000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794380400000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794466800000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794553200000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794639600000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794726000000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794812400000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 328,
+    "indexLines": 2,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794898800000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 454,
+    "indexLines": 3,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1794985200000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 454,
+    "indexLines": 3,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795071600000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795158000000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795244400000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795330800000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795417200000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795503600000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795590000000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795676400000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795762800000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795849200000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1795935600000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  },
+  {
+   "atMs": 1796022000000,
+   "filesRead": 4,
+   "load": {
+    "indexBytes": 571,
+    "indexLines": 4,
+    "instructionBytes": 30112,
+    "codexBytes": null
+   }
+  }
+ ],
+ "keeps": [
+  {
+   "keepId": "keep-long-session",
+   "atMs": 1794816000000,
+   "kind": "longSession",
+   "startingPoint": {
+    "mean": 28300.0,
+    "deviation": 7455.834875063323,
+    "sessions": 20
+   },
+   "write": {
+    "memoryFolder": "/Users/example/.claude/projects/-Users-example-dev-app/memory",
+    "noteFile": "atlas-long-session.md",
+    "noteSha256": "1a644c3b2af9c68c6b381d76addb5bfd060cd1eddb01007ac60324ec6c6f58de",
+    "indexLine": "- [New task, new session](atlas-long-session.md) \u2014 Suggest a new session or /clear when a new task starts in a long session",
+    "indexVersion": "MEMORY.md.1794816000000",
+    "bytesAdded": 126
+   },
+   "judgment": null,
+   "undoneAtMs": null
+  },
+  {
+   "keepId": "keep-big-output",
+   "atMs": 1794988800000,
+   "kind": "bigOutput",
+   "startingPoint": {
+    "mean": 3.0,
+    "deviation": 1.2565617248750864,
+    "sessions": 20
+   },
+   "write": {
+    "memoryFolder": "/Users/example/.claude/projects/-Users-example-dev-app/memory",
+    "noteFile": "atlas-big-output.md",
+    "noteSha256": "766378ecef7498fc7177d1a02d0a73822fdec5326eed3a8e323471731edfaaf6",
+    "indexLine": "- [Read only the part you need](atlas-big-output.md) \u2014 Search first, then read long files, logs and pages in parts",
+    "indexVersion": "MEMORY.md.1794988800000",
+    "bytesAdded": 117
+   },
+   "judgment": null,
+   "undoneAtMs": null
+  }
+ ]
+}

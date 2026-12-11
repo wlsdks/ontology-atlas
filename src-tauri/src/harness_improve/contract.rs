@@ -263,6 +263,9 @@ pub struct Proposal {
     pub problem: ProblemArgs,
     pub evidence: Vec<Evidence>,
     pub learning: Option<Learning>,
+    /// Where the kind's trigger window ends: the check that first raised it, carried by every later
+    /// check while it stays raised. A Keep's starting point leaves out the 7 days before it.
+    pub trigger_at_ms: u64,
     /// The note Keep would create, `Kind::note_file`.
     pub file: String,
     /// Bytes the index line adds at every session start.
