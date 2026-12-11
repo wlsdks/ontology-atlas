@@ -461,9 +461,8 @@ mod with_posix_paths {
     /// names the record in its own `.git` file, and one elsewhere that does not.
     #[test]
     fn a_stray_worktree_record_brings_no_folder_in() {
-        let base =
-            std::env::temp_dir().join(format!("atlas-session-worktrees-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-session-worktrees");
         let write = |path: PathBuf, text: String| {
             std::fs::create_dir_all(path.parent().expect("a parent")).expect("folder");
             std::fs::write(path, text).expect("file");
@@ -497,7 +496,6 @@ mod with_posix_paths {
             .collect();
         ids.sort();
         assert_eq!(ids, ["away", "inside", "main"]);
-        let _ = std::fs::remove_dir_all(&base);
     }
 }
 
@@ -514,17 +512,13 @@ mod the_call {
     };
     use super::super::parse::parse_sessions;
 
-    struct Scratch(PathBuf);
+    struct Scratch(crate::test_folder::TestFolder);
 
     impl Scratch {
         fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!(
-                "atlas-agent-sessions-{name}-{}",
-                std::process::id()
-            ));
-            let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(&dir).expect("scratch folder");
-            Self(fs::canonicalize(&dir).expect("scratch path"))
+            Self(crate::test_folder::TestFolder::canonical(&format!(
+                "agent-sessions-{name}"
+            )))
         }
 
         /// A stand-in `claude` that runs `script` whatever its arguments.
@@ -533,12 +527,6 @@ mod the_call {
             fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("stub written");
             fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("stub runnable");
             path
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
         }
     }
 

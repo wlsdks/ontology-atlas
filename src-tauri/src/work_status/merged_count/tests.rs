@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use super::read_merged_count;
@@ -35,21 +35,12 @@ fn commit(cwd: &Path, file: &str, message: &str, date: Option<i64>) {
 }
 
 struct Fixture {
-    dir: PathBuf,
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.dir);
-    }
+    dir: crate::test_folder::TestFolder,
 }
 
 fn repository(name: &str) -> Fixture {
-    let dir = std::env::temp_dir().join(format!("atlas-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
     let fixture = Fixture {
-        dir: fs::canonicalize(&dir).unwrap(),
+        dir: crate::test_folder::TestFolder::canonical(name),
     };
     let repo = &fixture.dir;
     git(repo, &["init", "-q", "-b", "main"]);

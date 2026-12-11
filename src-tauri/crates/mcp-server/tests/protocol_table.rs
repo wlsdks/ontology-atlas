@@ -235,8 +235,8 @@ fn a_cancellation_in_the_same_chunk_as_its_request_leaves_the_request_unanswered
 
 #[test]
 fn a_cancelled_request_still_runs_its_handler_and_only_its_answer_is_dropped() {
-    let marker = std::env::temp_dir().join(format!("mcp-cancel-marker-{}", std::process::id()));
-    let _ = std::fs::remove_file(&marker);
+    let marker_temp = tempfile::tempdir().expect("a temporary folder");
+    let marker = marker_temp.path().join("mcp-cancel-marker");
     let cancel = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":2}}\n";
     let path = answer_format::json::quote(&marker.to_string_lossy());
     let run = rust(

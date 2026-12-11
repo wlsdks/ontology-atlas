@@ -826,8 +826,8 @@ mod tests {
 
     #[test]
     fn permission_verdict_uses_the_registered_session_root_and_unknown_sessions_ask() {
-        let base =
-            std::env::temp_dir().join(format!("atlas-acp-session-root-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-acp-session-root");
         let vault = base.join("vault");
         let outside = base.join("outside.md");
         std::fs::create_dir_all(&vault).unwrap();
@@ -860,8 +860,6 @@ mod tests {
             acp::session::permission_verdict::PermissionVerdict::Ask,
             "an unregistered session must not auto-allow any path"
         );
-
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     // Binding resolution is Unix-only, as for Harness; elsewhere every file asks.
@@ -869,8 +867,8 @@ mod tests {
     #[test]
     fn the_code_folder_is_the_one_granted_binding_and_nothing_else() {
         use crate::vault::grants::{grant_source_root, EnforcedScope};
-        let base =
-            std::env::temp_dir().join(format!("atlas-acp-code-binding-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-acp-code-binding");
         std::fs::create_dir_all(base.join("vault/.ontology-atlas")).unwrap();
         std::fs::create_dir_all(base.join("repo")).unwrap();
         std::fs::create_dir_all(base.join("other")).unwrap();
@@ -917,16 +915,14 @@ mod tests {
 
         bind(&[]);
         assert_eq!(connected_code_folder(&vault), None, "no binding gives none");
-
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[cfg(unix)]
     #[test]
     fn before_any_binding_the_granted_project_above_an_atlas_vault_is_the_code_folder() {
         use crate::vault::grants::{grant_source_root, EnforcedScope};
-        let base =
-            std::env::temp_dir().join(format!("atlas-acp-code-project-{}", std::process::id()));
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-acp-code-project");
         std::fs::create_dir_all(base.join("product/atlas")).unwrap();
         std::fs::create_dir_all(base.join("plain/notes")).unwrap();
         let base = std::fs::canonicalize(&base).unwrap();
@@ -950,7 +946,5 @@ mod tests {
             None,
             "a vault not named atlas has no project above it"
         );
-
-        let _ = std::fs::remove_dir_all(&base);
     }
 }

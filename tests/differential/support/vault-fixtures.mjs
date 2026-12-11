@@ -102,8 +102,12 @@ function write(dir, relative, content) {
   writeFileSync(target, content);
 }
 
+// GIT_CONFIG_GLOBAL does not stop git reading its default ignore and attributes files under
+// $XDG_CONFIG_HOME or ~/.config: a person's own ignore list would drop fixture files from the commit.
+const NO_PERSONAL_FILES = ['-c', 'core.excludesFile=/dev/null', '-c', 'core.attributesFile=/dev/null'];
+
 function git(dir, args, env = {}) {
-  execFileSync('git', args, {
+  execFileSync('git', [...NO_PERSONAL_FILES, ...args], {
     cwd: dir,
     env: { ...process.env, ...GIT_ENV, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],

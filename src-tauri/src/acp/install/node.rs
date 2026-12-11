@@ -303,7 +303,8 @@ mod tests {
 
     #[test]
     fn hash_check_accepts_the_real_thing_and_refuses_anything_else() {
-        let dir = std::env::temp_dir().join(format!("atlas-node-hash-{}", std::process::id()));
+        let dir_temp = tempfile::tempdir().expect("a temporary folder");
+        let dir = dir_temp.path().join("atlas-node-hash");
         std::fs::create_dir_all(&dir).unwrap();
         let empty_file = dir.join("empty");
         let x_file = dir.join("x");
@@ -321,7 +322,6 @@ mod tests {
         tampered.replace_range(0..1, "f");
         assert_eq!(file_sha256_matches(&empty_file, &tampered), Ok(false));
         assert!(file_sha256_matches(&dir.join("missing"), empty).is_err());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -381,8 +381,8 @@ mod tests {
     #[test]
     fn only_the_pinned_version_counts_as_installed() {
         let Some(artifact) = MANAGED_NODE else { return };
-        let app_data =
-            std::env::temp_dir().join(format!("atlas-node-pinned-{}", std::process::id()));
+        let app_data_temp = tempfile::tempdir().expect("a temporary folder");
+        let app_data = app_data_temp.path().join("atlas-node-pinned");
         let node = if cfg!(windows) { "node.exe" } else { "node" };
         let place = |dir: PathBuf| {
             let bin = if cfg!(windows) { dir } else { dir.join("bin") };
@@ -398,7 +398,6 @@ mod tests {
         );
         place(root.join(MANAGED_NODE_VERSION).join(artifact.platform));
         assert!(managed_node_present(&app_data));
-        let _ = std::fs::remove_dir_all(&app_data);
     }
 
     #[test]

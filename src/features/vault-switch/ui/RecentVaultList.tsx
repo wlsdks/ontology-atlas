@@ -74,7 +74,7 @@ export function RecentVaultList({
   const listRef = useRef<HTMLDivElement | null>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
-  const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingCount: missing.length, onForget, onForgetAll });
+  const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
 
   /* Nothing is drawn until the probe answers, so the first frame is the real shape. */
   if (!reachability || rows.length === 0) return null;

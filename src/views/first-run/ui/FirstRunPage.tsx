@@ -59,19 +59,27 @@ export function FirstRunPage() {
     await vault.open();
   }, [vault, clearFailure]);
 
-  /* The row whose map the stage draws; the list names the default once it knows which rows open. */
-  const [activeKey, setActiveKey] = useState<string | null>(null);
-  /* The active row was listed but its folder could not be checked: the stage says so instead of a map. */
-  const [activeUnreached, setActiveUnreached] = useState(false);
+  /*
+   * The row whose map the stage draws, and whether its folder could not be checked (the stage then says so
+   * instead of a map). The list names the default once it knows which rows open, and tells what the active
+   * row learns later; both name the row they saw active and change nothing once another row is.
+   */
+  const [active, setActive] = useState<{ key: string | null; unreached: boolean }>({ key: null, unreached: false });
+  const activeKey = active.key;
   const activeRecord = knownFolders.find((record) => recentVaultRowKey(record) === activeKey) ?? null;
   /* Each press of a starter plays its picture from the start; pointing at a folder takes the stage back. */
   const [previewing, setPreviewing] = useState<{ starter: DoorStarter; run: number } | null>(null);
   const activate = useCallback((record: LocalFsHandleRecord, reachability: string) => {
-    setActiveKey(recentVaultRowKey(record));
-    setActiveUnreached(reachability === "unknown");
+    setActive({ key: recentVaultRowKey(record), unreached: reachability === "unknown" });
     setPreviewing(null);
   }, []);
-  const learnActiveReachability = useCallback((reachability: string) => setActiveUnreached(reachability === "unknown"), []);
+  const activateDefault = useCallback((replacing: string | null, record: LocalFsHandleRecord, reachability: string) => {
+    setActive((current) => (current.key === replacing ? { key: recentVaultRowKey(record), unreached: reachability === "unknown" } : current));
+  }, []);
+  const learnActiveReachability = useCallback((key: string, reachability: string) => {
+    const unreached = reachability === "unknown";
+    setActive((current) => (current.key === key && current.unreached !== unreached ? { key, unreached } : current));
+  }, []);
 
   /* Removing the last folder turns the door to its first-run face; focus goes to its Browse. */
   const firstRunBrowse = useRef<HTMLButtonElement>(null);
@@ -264,6 +272,7 @@ export function FirstRunPage() {
           </button>
         }
         onActiveChange={activate}
+        onActiveDefault={activateDefault}
         onActiveReachability={learnActiveReachability}
         onOpen={(record) => void vault.openRecent(record)}
         onForget={forgetFolder}
@@ -340,7 +349,7 @@ export function FirstRunPage() {
       </div>
 
       <div className="flex min-w-0 flex-1 max-lg:hidden">
-        <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} unreached={activeUnreached} preview={stagePreview} />
+        <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} unreached={active.unreached} preview={stagePreview} />
       </div>
 
       <CodeExplainerDialog open={flow.codeExplaining} onContinue={flow.chooseCode} onCancel={cancelCode} onExited={codeExplainerGone} />

@@ -181,7 +181,12 @@ interface Buckets<T> {
 }
 const buckets = <T>(): Buckets<T> => ({ byKey: new Map(), all: [], filled: new FrameList() });
 
-/** Buckets marks by a numeric paint key, in first-seen key order; every list is reused across frames. */
+/**
+ * Buckets marks by a numeric paint key, in first-seen key order; every list is reused across frames
+ * and sealed to this frame's marks, as the plan's lists are. A key holds one of 64 ink levels, so an
+ * animation passes through many: unsealed, each would keep the largest frame it ever held, and how
+ * many such lists stay would depend on which frames a busy machine happened to draw.
+ */
 function group<T>(into: Buckets<T>, items: readonly T[], key: (item: T) => number, keep?: (item: T) => boolean): FrameList<FrameList<T>> {
   for (let bIndex = 0; bIndex < into.all.length; bIndex += 1) into.all[bIndex]!.restart();
   for (let itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
@@ -197,7 +202,11 @@ function group<T>(into: Buckets<T>, items: readonly T[], key: (item: T) => numbe
   }
   const out = into.filled;
   out.restart();
-  for (let bIndex = 0; bIndex < into.all.length; bIndex += 1) if (into.all[bIndex]!.size > 0) out.add(into.all[bIndex]!);
+  for (let bIndex = 0; bIndex < into.all.length; bIndex += 1) {
+    const list = into.all[bIndex]!;
+    list.seal();
+    if (list.size > 0) out.add(list);
+  }
   return out;
 }
 

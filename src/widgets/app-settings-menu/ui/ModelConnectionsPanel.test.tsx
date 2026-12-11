@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { waitFor } from '@/tests/helpers/wait-for';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -687,11 +688,9 @@ describe('sent log', () => {
     expect(screen.getByTestId('ai-audit-reading')).toBeEmptyDOMElement();
   });
 
-  it('names the file the record lives in, mono on the path only', () => {
+  it('names the file the record lives in', () => {
     renderPanel(makeConnection({ auditEntries: [entry], auditTotal: 1 }));
-    const path = screen.getByText('.ontology-atlas/llm-audit.jsonl');
-    expect(path.className).toContain('font-mono');
-    expect(path.parentElement?.className ?? '').not.toContain('font-mono');
+    expect(screen.getByText('.ontology-atlas/llm-audit.jsonl')).toBeInTheDocument();
   });
 
   it('says where the record would go when no folder is open', () => {

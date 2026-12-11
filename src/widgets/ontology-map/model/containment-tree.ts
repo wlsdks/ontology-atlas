@@ -180,10 +180,6 @@ function domainResolver(tree: ContainmentTree) {
   return { capabilityOf, domainOf };
 }
 
-export function domainOfNode(tree: ContainmentTree, id: string): string | null {
-  return domainResolver(tree).domainOf(id);
-}
-
 export function rollDomainDependencies(tree: ContainmentTree, edges: readonly TreeInputEdge[]): DomainDependency[] {
   const { capabilityOf, domainOf } = domainResolver(tree);
   const out: DomainDependency[] = [];

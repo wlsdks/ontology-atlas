@@ -1,3 +1,5 @@
+import v8 from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { buildLocalManifest } from './local-manifest/build-local-manifest';
 import { deriveArrivedOntology, deriveOntologyFromVault } from './derive-ontology-from-vault';
@@ -635,5 +637,23 @@ describe('deriveArrivedOntology', () => {
 
     expect(arrived.nodes.map((node) => node.id).sort()).toEqual(['capability:checkout', 'domain:order']);
     expect(arrived.edges.map((edge) => edge.id)).toEqual(['domain:order--contains-->capability:checkout']);
+  });
+});
+
+describe('deriveOntologyFromVault while a folder arrives', () => {
+  it('lets the list drawn while the folder arrived go once the whole folder is derived', async () => {
+    v8.setFlagsFromString('--expose-gc');
+    const collect = runInNewContext('gc') as () => void;
+    const docs = Array.from({ length: 9 }, (_, at) =>
+      makeDoc({ slug: `capabilities/part-${at}`, frontmatter: { kind: 'capability', title: `Part ${at}` } }),
+    );
+    // The first six documents are read and drawn before the rest; the whole folder reuses their objects.
+    const arriving = new WeakRef(deriveOntologyFromVault(makeManifest(docs.slice(0, 6))));
+    const whole = deriveOntologyFromVault(makeManifest(docs));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    collect();
+
+    expect(whole.nodes).toHaveLength(9);
+    expect(arriving.deref(), 'the arriving list is still held by the documents it shares').toBeUndefined();
   });
 });

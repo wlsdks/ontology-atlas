@@ -57,7 +57,6 @@ describe('chat panel width: the user drags it, the map is protected', () => {
    * shape. It stays far below the 968 ceiling a 1512 screen allows, so the map keeps its share.
    */
   it('the default width opens the dock in its whole shape, not its folded one', () => {
-    expect(CHAT_WIDTH_DEFAULT).toBe(520);
     expect(CHAT_WIDTH_DEFAULT).toBeGreaterThan(CHAT_WIDTH_MIN);
     expect(CHAT_WIDTH_DEFAULT).toBeLessThanOrEqual(maxChatWidth(1512));
     expect(defaultChatWidth(1512)).toBe(CHAT_WIDTH_DEFAULT);

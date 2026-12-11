@@ -5,14 +5,15 @@ import {
   OUTLINE_RAIL_LANE_CLASS,
   OUTLINE_RAIL_LEFT_CLASS,
   OUTLINE_RAIL_MIN_HEADINGS,
-  OUTLINE_RAIL_NARROW_PANE_MIN,
   OUTLINE_RAIL_NARROW_WIDTH,
-  OUTLINE_RAIL_WIDE_PANE_MIN,
   OUTLINE_RAIL_WIDE_WIDTH,
   outlineRailPaneFloor,
   resolveOutlineRailFit,
   shouldShowOutlineRail,
 } from "./outline-rail";
+
+const OUTLINE_RAIL_NARROW_PANE_MIN = outlineRailPaneFloor(OUTLINE_RAIL_NARROW_WIDTH);
+const OUTLINE_RAIL_WIDE_PANE_MIN = outlineRailPaneFloor(OUTLINE_RAIL_WIDE_WIDTH);
 
 describe("shouldShowOutlineRail", () => {
   it("hides the rail below the minimum heading threshold", () => {
@@ -44,8 +45,6 @@ describe("resolveOutlineRailFit", () => {
    * the rest.
    */
   it("derives both floors from the reading measure, the gap and the rail's own width", () => {
-    expect(OUTLINE_RAIL_NARROW_PANE_MIN).toBe(outlineRailPaneFloor(OUTLINE_RAIL_NARROW_WIDTH));
-    expect(OUTLINE_RAIL_WIDE_PANE_MIN).toBe(outlineRailPaneFloor(OUTLINE_RAIL_WIDE_WIDTH));
     for (const railWidth of [OUTLINE_RAIL_NARROW_WIDTH, OUTLINE_RAIL_WIDE_WIDTH]) {
       const floor = outlineRailPaneFloor(railWidth);
       const gutter = (floor - DOC_COLUMN_PX - OUTLINE_RAIL_COLUMN_GAP - railWidth) / 2;

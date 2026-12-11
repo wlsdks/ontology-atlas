@@ -41,8 +41,8 @@ mod tests {
 
     #[test]
     fn an_ungranted_folder_is_refused_and_a_granted_one_answers() {
-        let base = std::env::temp_dir().join(format!("atlas-unknowns-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-unknowns");
         let vault = base.join("vault");
         let elsewhere = base.join("elsewhere");
         std::fs::create_dir_all(vault.join("domains")).unwrap();
@@ -83,6 +83,5 @@ mod tests {
         assert_eq!(json["documentsRead"], 1);
 
         drop(scope);
-        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -2,33 +2,23 @@ use super::window::{window_of, WINDOW_MAX_BYTES, WINDOW_MAX_LINES};
 use super::*;
 use crate::vault::grants::{grant_source_root, EnforcedScope};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::SystemTime;
 
-static NEXT: AtomicUsize = AtomicUsize::new(0);
 const PLANTED: &str = "sk-test-PLANTED";
 
 struct Fixture {
-    base: PathBuf,
+    // Holds the folder for the test; only the Unix link tests read it.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    base: crate::test_folder::TestFolder,
     repo: PathBuf,
     vault: PathBuf,
 }
 
 impl Fixture {
     fn new() -> Self {
-        let base = std::env::temp_dir().join(format!(
-            "ontology-atlas-code-reader-{}-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::SeqCst),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let base = crate::test_folder::TestFolder::canonical("code-reader");
         fs::create_dir_all(base.join("repo")).unwrap();
         fs::create_dir_all(base.join("vault/.ontology-atlas")).unwrap();
         fs::create_dir_all(base.join("outside")).unwrap();
-        let base = fs::canonicalize(base).unwrap();
         let fixture = Self {
             repo: base.join("repo"),
             vault: base.join("vault"),
@@ -77,12 +67,6 @@ impl Fixture {
 
     fn stamp(&self, relative: &str) -> Result<CodeFileStamp, String> {
         code_file_stamp(self.vault.to_string_lossy().into_owned(), relative.into())
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        fs::remove_dir_all(&self.base).ok();
     }
 }
 

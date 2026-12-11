@@ -429,8 +429,14 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("ontology-atlas-vault-root-{nonce}"));
-        let outside = std::env::temp_dir().join(format!("ontology-atlas-vault-outside-{nonce}"));
+        let root_temp = tempfile::tempdir().expect("a temporary folder");
+        let root = root_temp
+            .path()
+            .join(format!("ontology-atlas-vault-root-{nonce}"));
+        let outside_temp = tempfile::tempdir().expect("a temporary folder");
+        let outside = outside_temp
+            .path()
+            .join(format!("ontology-atlas-vault-outside-{nonce}"));
         fs::create_dir_all(&root).unwrap();
         fs::create_dir_all(&outside).unwrap();
         fs::write(outside.join("outside.md"), "outside").unwrap();
@@ -491,6 +497,5 @@ mod tests {
         );
 
         fs::remove_dir_all(root).ok();
-        fs::remove_dir_all(outside).ok();
     }
 }

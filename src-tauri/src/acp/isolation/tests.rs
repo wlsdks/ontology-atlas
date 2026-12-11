@@ -160,8 +160,8 @@ fn the_isolated_codex_config_gates_the_vaults_own_registration() {
 
 #[test]
 fn an_isolated_codex_session_gets_a_sandbox_floor_not_an_inherited_config() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-codex-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-codex");
     let app_data = base.join("appdata");
     let home = base.join("home");
     std::fs::create_dir_all(home.join(".codex")).unwrap();
@@ -195,13 +195,12 @@ fn an_isolated_codex_session_gets_a_sandbox_floor_not_an_inherited_config() {
         !written.contains("danger-full-access"),
         "the user's own grant must not leak in"
     );
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-cfg-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-cfg");
     let app_data = base.join("appdata");
     let home = base.join("home");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
@@ -234,27 +233,24 @@ fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
         isolated_claude_settings(),
         "re-preparing must restore our settings"
     );
-
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn prepare_isolated_config_without_credentials_does_not_invent_a_link() {
     // No credentials means no link; the screen says to log in.
-    let base = std::env::temp_dir().join(format!("atlas-acp-nocred-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-nocred");
     let home = base.join("home");
     std::fs::create_dir_all(&home).unwrap();
     let dir = prepare_isolated_config("claude-acp", &base.join("appdata"), Some(&home), None, "")
         .unwrap();
     assert!(!dir.join(".credentials.json").exists());
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn a_folder_signed_in_from_the_app_keeps_its_login_and_links_no_terminal_file() {
-    let base = std::env::temp_dir().join(format!("atlas-acp-signed-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-signed");
     let app_data = base.join("appdata");
     let home = base.join("home");
     std::fs::create_dir_all(home.join(".claude")).expect("home");
@@ -270,7 +266,6 @@ fn a_folder_signed_in_from_the_app_keeps_its_login_and_links_no_terminal_file() 
         "the terminal's login was linked over the app's own sign-in"
     );
     assert!(signed_in_here(&dir));
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
@@ -279,7 +274,8 @@ fn guarded_runtime_isolation_failure_blocks_launch_preparation() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let base = std::env::temp_dir().join(format!("atlas-acp-gate-{nonce}"));
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join(format!("atlas-acp-gate-{nonce}"));
     std::fs::create_dir_all(&base).unwrap();
     let app_data_file = base.join("not-a-directory");
     std::fs::write(&app_data_file, "blocked").unwrap();
@@ -290,8 +286,6 @@ fn guarded_runtime_isolation_failure_blocks_launch_preparation() {
         error.starts_with("isolation-failed:config-dir-failed:"),
         "an isolation setup failure did not fail the start: {error}"
     );
-
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
@@ -325,8 +319,8 @@ fn every_isolation_entry_points_at_a_real_registry_agent() {
 #[test]
 fn the_app_folder_status_check_ignores_an_inherited_environment() {
     use std::os::unix::fs::PermissionsExt;
-    let base = std::env::temp_dir().join(format!("atlas-acp-status-env-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-acp-status-env");
     std::fs::create_dir_all(&base).expect("base");
     // Stands in for an inherited API key, which answers "logged in" for any folder.
     let cli = base.join("claude");
@@ -340,15 +334,14 @@ fn the_app_folder_status_check_ignores_an_inherited_environment() {
     let logged_out = probe_isolated_logged_out(&cli, &base, "/bin");
     std::env::remove_var("ATLAS_STATUS_PLANTED");
     assert_eq!(logged_out, Some(true));
-    let _ = std::fs::remove_dir_all(&base);
 }
 
 #[test]
 fn clearing_the_app_item_returns_a_signed_in_folder_to_the_terminal() {
-    let dir = std::env::temp_dir().join(format!("atlas-acp-forget-{}", std::process::id()));
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = dir_temp.path().join("atlas-acp-forget");
     std::fs::create_dir_all(&dir).expect("folder");
     std::fs::write(dir.join(".atlas-signed-in-here"), b"").expect("mark");
     remove_shadow_credentials(&dir);
     assert!(!signed_in_here(&dir));
-    let _ = std::fs::remove_dir_all(&dir);
 }

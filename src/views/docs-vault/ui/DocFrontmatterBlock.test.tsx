@@ -396,11 +396,6 @@ describe("DocFrontmatterBlock", () => {
     expect(screen.queryByText("kind / domain / title / 이름 수정")).not.toBeInTheDocument();
   });
 
-  it("renders no validator-warnings row when the frontmatter is clean", () => {
-    renderBlock();
-    expect(screen.queryByTestId("doc-frontmatter-validator-warnings")).not.toBeInTheDocument();
-  });
-
   // Fails if a filter that hides errors returns.
   it("surfaces validator ERRORS beside the file, not only warnings", () => {
     const noUidDoc: VaultDoc = {

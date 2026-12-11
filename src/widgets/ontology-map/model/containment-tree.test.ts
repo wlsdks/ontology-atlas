@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  domainOfNode,
   readContainmentTree,
   rollDependencies,
   rollDirectedDomainFlows,
@@ -114,7 +113,6 @@ describe("rollDomainDependencies", () => {
   });
 
   it("counts a domain-held element toward its domain", () => {
-    expect(domainOfNode(readContainmentTree(nodes, shape), "element:z")).toBe("domain:d2");
     expect(roll([depends("capability:a", "element:z")])).toEqual([
       { sourceId: "capability:a", targetId: "element:z", fromDomain: "domain:d1", toDomain: "domain:d2", fromCapability: "capability:a", toCapability: null },
     ]);

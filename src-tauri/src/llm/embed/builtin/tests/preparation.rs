@@ -47,7 +47,7 @@ fn little(_: &Path) -> std::io::Result<u64> {
 /// The tiny model served by the fake, as the real one is by Hugging Face.
 struct Served {
     tiny: Tiny,
-    vault: PathBuf,
+    vault: crate::test_folder::TestFolder,
     tokenizer: Vec<u8>,
     checkpoint: Vec<u8>,
     files: [PinnedFile; 2],

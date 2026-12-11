@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  classifyAltitudeTier,
   computeAltitudeBand,
   computeFarT,
   smoothstep,
@@ -70,23 +69,5 @@ describe("computeFarT", () => {
     for (let i = 1; i < samples.length; i += 1) {
       expect(samples[i]).toBeLessThanOrEqual(samples[i - 1] + 1e-9);
     }
-  });
-});
-
-describe("classifyAltitudeTier", () => {
-  it("is circuit below 0.15", () => {
-    expect(classifyAltitudeTier(0)).toBe("circuit");
-    expect(classifyAltitudeTier(0.14)).toBe("circuit");
-  });
-
-  it("is constellation above 0.85", () => {
-    expect(classifyAltitudeTier(0.86)).toBe("constellation");
-    expect(classifyAltitudeTier(1)).toBe("constellation");
-  });
-
-  it("is transitioning strictly between 0.15 and 0.85", () => {
-    expect(classifyAltitudeTier(0.5)).toBe("transitioning");
-    expect(classifyAltitudeTier(0.15)).toBe("transitioning");
-    expect(classifyAltitudeTier(0.85)).toBe("transitioning");
   });
 });

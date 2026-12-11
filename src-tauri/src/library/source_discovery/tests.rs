@@ -62,8 +62,8 @@ fn the_shared_discovery_table_holds_for_the_native_walk() {
 
 #[test]
 fn a_discovered_candidate_imports_through_the_string_the_page_builds() {
-    let base = std::env::temp_dir().join(format!("atlas-disc-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-disc");
     let vault = base.join("vault");
     let project = base.join("project");
     fs::create_dir_all(&vault).unwrap();
@@ -91,13 +91,12 @@ fn a_discovered_candidate_imports_through_the_string_the_page_builds() {
         import_source_files(vault.to_string_lossy().to_string(), vec![page_string]).unwrap();
     assert_eq!(results[0].status, "added");
     assert!(vault.join("sources/plan.pdf").is_file());
-    let _ = fs::remove_dir_all(&base);
 }
 
 #[test]
 fn discovery_refuses_a_source_root_the_vault_gate_forbids() {
-    let base = std::env::temp_dir().join(format!("atlas-badroot-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&base);
+    let base_temp = tempfile::tempdir().expect("a temporary folder");
+    let base = base_temp.path().join("atlas-badroot");
     let bundle = base.join("thing.app");
     fs::create_dir_all(&bundle).unwrap();
     fs::write(bundle.join("plan.pdf"), b"%PDF-1.7\n").unwrap();
@@ -114,7 +113,6 @@ fn discovery_refuses_a_source_root_the_vault_gate_forbids() {
     .unwrap();
     assert!(report.candidates.is_empty());
     assert_eq!(report.unreadable_roots, vec!["bundle".to_string()]);
-    let _ = fs::remove_dir_all(&base);
 }
 
 #[test]

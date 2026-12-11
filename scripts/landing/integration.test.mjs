@@ -100,7 +100,7 @@ test('pr checks every path the integration branch changed, untracked files aside
   const ran = [];
   const status = runIntegration(['pr', '--title=chore: topic'], { cwd: path, io: { log() {} }, exec: (command) => { ran.push(command); return 1; } });
   assert.equal(status, 1);
-  assert.deepEqual(ran, ["pnpm checks:changed -- --run 'a.txt' 'a.txt.note'"], 'explicit paths, so an untracked file never widens or narrows the run');
+  assert.deepEqual(ran, ["pnpm checks:changed -- --run --keep-going '--also=pnpm test:contracts' '--also=pnpm knip' '--also=pnpm typecheck' 'a.txt' 'a.txt.note'"], 'explicit paths, so an untracked file never widens or narrows the run');
 }));
 
 test('add stops on a conflict with the files listed and the merge left for the lead', () => fixture(({ root, at, slice }) => {

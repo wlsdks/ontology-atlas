@@ -4,20 +4,22 @@ use std::process::Command;
 
 /// The bare repository stands in for `origin` locally; nothing touches the network.
 pub(super) struct Scratch {
-    dir: PathBuf,
+    _dir: crate::test_folder::TestFolder,
     pub(super) work: PathBuf,
     origin: PathBuf,
 }
 
 impl Scratch {
     pub(super) fn new(name: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("atlas-remote-state-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = crate::test_folder::TestFolder::new(&format!("remote-state-{name}"));
         let work = dir.join("work");
         let origin = dir.join("origin.git");
         fs::create_dir_all(&work).unwrap();
-        let scratch = Scratch { dir, work, origin };
+        let scratch = Scratch {
+            _dir: dir,
+            work,
+            origin,
+        };
         scratch.git(&["init", "-q", "-b", "main"]);
         scratch.git(&["config", "user.email", "test@example.invalid"]);
         scratch.git(&["config", "user.name", "atlas test"]);
@@ -104,11 +106,5 @@ impl Scratch {
             vault.to_string_lossy().into_owned(),
             self.git(&["rev-parse", "HEAD"]),
         )
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.dir);
     }
 }

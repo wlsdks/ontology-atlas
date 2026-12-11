@@ -602,7 +602,6 @@ fn the_payload_speaks_the_page_contract() {
 #[cfg(target_os = "macos")]
 mod on_this_mac {
     use std::os::unix::process::CommandExt;
-    use std::path::PathBuf;
     use std::process::{Child, Command, Stdio};
     use std::time::{Duration, Instant};
 
@@ -631,57 +630,93 @@ mod on_this_mac {
         }
     }
 
-    /// A stand-in agent: the Node program copied under the name `claude`, so the kernel names it
-    /// as Claude Code. It starts a child in worktree A that holds 200 MiB, and that child starts a
-    /// grandchild in a temporary folder; the planted text rides in arguments and environment.
+    /// Which part of the stand-in tree a re-started copy of this test binary plays.
+    const ROLE: &str = "ATLAS_LOAD_TEST_ROLE";
+    const WORKTREE: &str = "ATLAS_LOAD_TEST_WORKTREE";
+    const SCRATCH: &str = "ATLAS_LOAD_TEST_SCRATCH";
+    const TEST_NAME: &str =
+        "an_agent_tree_is_measured_and_no_argument_or_environment_value_is_read";
+
+    /// This test binary started again to run only this test, as `program`, playing `role`. The
+    /// planted text rides in an argument (a `--skip` filter that matches no test) and in the
+    /// environment.
+    fn stand_in(program: &std::path::Path, role: &str) -> Command {
+        let (_, module) = module_path!().split_once("::").unwrap();
+        let mut command = Command::new(program);
+        command
+            .args([
+                "--exact",
+                &format!("{module}::{TEST_NAME}"),
+                "--test-threads=1",
+            ])
+            .args(["--skip", PLANTED])
+            .env(ROLE, role)
+            .env("SECRET_VALUE", PLANTED)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        command
+    }
+
+    /// The agent starts the child in worktree A; the child holds 200 MiB and starts a grandchild
+    /// in a temporary folder. Each waits on the one it started, which sleeps out the minute; the
+    /// test kills the group sooner.
+    fn play(role: &str) {
+        let program = std::env::current_exe().expect("this program");
+        match role {
+            "agent" => {
+                let worktree = std::env::var_os(WORKTREE).expect("the worktree");
+                let mut child = stand_in(&program, "child")
+                    .current_dir(worktree)
+                    .spawn()
+                    .expect("the child starts");
+                let _ = child.wait();
+            }
+            "child" => {
+                let held = vec![1u8; 200 * 1024 * 1024];
+                let scratch = std::env::var_os(SCRATCH).expect("the scratch folder");
+                let mut grandchild = Command::new("/bin/sleep")
+                    .arg("60")
+                    .current_dir(scratch)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn()
+                    .expect("the grandchild starts");
+                let _ = grandchild.wait();
+                assert_eq!(held.len(), 200 * 1024 * 1024);
+            }
+            other => panic!("no role {other}"),
+        }
+    }
+
+    /// A stand-in agent: this test binary copied under the name `claude`, so the kernel names it
+    /// as Claude Code; it needs no program this Mac may lack or have installed elsewhere. It
+    /// starts a child in worktree A that holds 200 MiB, and that child starts a grandchild in a
+    /// temporary folder; the planted text rides in arguments and environment.
     #[test]
     fn an_agent_tree_is_measured_and_no_argument_or_environment_value_is_read() {
-        let base = std::env::temp_dir().join(format!("atlas-load-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        if let Ok(role) = std::env::var(ROLE) {
+            play(&role);
+            return;
+        }
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-load");
         let worktree = base.join("repo/.worktrees/a");
         let scratch = base.join("scratch");
         std::fs::create_dir_all(&worktree).expect("worktree folder");
         std::fs::create_dir_all(&scratch).expect("scratch folder");
         let worktree = std::fs::canonicalize(&worktree).expect("canonical worktree");
         let scratch = std::fs::canonicalize(&scratch).expect("canonical scratch");
-        let node = std::env::var_os("PATH")
-            .and_then(|path| {
-                std::env::split_paths(&path)
-                    .map(|folder| folder.join("node"))
-                    .find(|candidate| candidate.is_file())
-            })
-            .expect("Node is installed, as for every pnpm command");
         let agent = base.join("claude");
-        std::fs::copy(&node, &agent).expect("stand-in agent");
+        std::fs::copy(std::env::current_exe().expect("this program"), &agent)
+            .expect("stand-in agent");
 
-        let child_script = format!(
-            "const b = Buffer.alloc(200 * 1024 * 1024, 1); \
-             require('child_process').spawn('/bin/sleep', ['60'], {{ cwd: {scratch:?}, stdio: 'ignore' }}); \
-             setTimeout(() => b.length, 60000);"
-        );
-        let agent_script = format!(
-            "require('child_process').spawn({node:?}, ['-e', {child_script:?}, '{PLANTED}'], \
-             {{ cwd: {worktree:?}, stdio: 'ignore', env: {{ SECRET: '{PLANTED}' }} }}); \
-             setTimeout(() => 0, 60000);"
-        );
-        let mut stand_in = Command::new(&agent);
-        // A Node linked to a shared `libnode` (Homebrew's) finds it beside its own real path; the
-        // copy keeps that path's library folder in reach so it starts at all.
-        if let Some(lib) = std::fs::canonicalize(&node)
-            .ok()
-            .and_then(|real| real.parent()?.parent().map(|prefix| prefix.join("lib")))
-            .filter(|lib| lib.is_dir())
-        {
-            stand_in.env("DYLD_LIBRARY_PATH", lib);
-        }
-        let spawned = stand_in
+        let spawned = stand_in(&agent, "agent")
             .process_group(0)
-            .args(["-e", &agent_script, PLANTED])
-            .env("SECRET_VALUE", PLANTED)
+            .env(WORKTREE, &worktree)
+            .env(SCRATCH, &scratch)
             .current_dir(&base)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
             .spawn()
             .expect("the stand-in starts");
         // Started and left by a shell that ends, so its parent is launchd and no agent is above
@@ -741,7 +776,6 @@ mod on_this_mac {
         let sent = serde_json::to_string(&read).expect("serializes");
         assert!(!sent.contains(PLANTED));
         assert!(!sent.contains(&*base.to_string_lossy()));
-        let _ = std::fs::remove_dir_all(PathBuf::from(&base));
     }
 
     #[test]

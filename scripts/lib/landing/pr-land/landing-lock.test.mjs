@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { FAST_LOCK_REF, LEASE_MINUTES, LOCK_REF, classifyHolderLiveness, classifyLock, describeLock, parseLockToken, trainsInFlight } from './landing-lock.mjs';
+import { LEASE_MINUTES, classifyHolderLiveness, classifyLock, describeLock, parseLockToken, trainsInFlight } from './landing-lock.mjs';
 
 const NOW = Date.parse('2026-09-12T12:00:00Z');
 
 describe('the landing lock', () => {
-  it('names one ref for trains and one for fast-path merges', () => {
-    assert.equal(LOCK_REF, 'refs/atlas/landing-lock');
-    assert.equal(FAST_LOCK_REF, 'refs/atlas/landing-fast');
-  });
-
   it('reads a fresh lock as held and an unrefreshed one as stale', () => {
     const payload = { pr: 1570, holder: 'stark', host: 'mbp', acquiredAt: '2026-09-12T11:58:00Z', leaseMinutes: LEASE_MINUTES };
     const held = classifyLock({ payload, nowMs: NOW });

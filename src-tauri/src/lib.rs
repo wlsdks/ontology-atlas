@@ -38,6 +38,8 @@ mod secrets;
 mod system_calls;
 #[cfg(any(target_os = "macos", test))]
 mod terminal_profiles;
+#[cfg(test)]
+mod test_folder;
 mod update_offer;
 mod vault;
 mod vault_agent_tools;

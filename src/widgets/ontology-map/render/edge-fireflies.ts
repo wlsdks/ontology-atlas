@@ -183,32 +183,6 @@ export interface Pulse {
   t0: number;
 }
 
-export interface PulseEdge {
-  sourceId: string;
-  targetId: string;
-}
-
-/** One outward pulse per edge touching the hovered node; empty under reduced motion. Pure: the caller owns the storage. */
-export function spawnHoverPulses(
-  hoveredId: string,
-  touchingEdges: readonly PulseEdge[],
-  now: number,
-  reducedMotion: boolean,
-): Pulse[] {
-  if (reducedMotion) return [];
-  const out: Pulse[] = [];
-  for (const edge of touchingEdges) {
-    if (edge.sourceId !== hoveredId && edge.targetId !== hoveredId) continue;
-    out.push({
-      sourceId: edge.sourceId,
-      targetId: edge.targetId,
-      dir: edge.sourceId === hoveredId ? 1 : -1,
-      t0: now,
-    });
-  }
-  return out;
-}
-
 /** Drops pulses past `durationMs`; returns the input untouched when nothing expired. */
 export function updatePulses(pulses: readonly Pulse[], now: number, durationMs = PULSE_DURATION_MS): Pulse[] {
   if (pulses.length === 0) return pulses as Pulse[];

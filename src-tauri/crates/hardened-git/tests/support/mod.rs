@@ -3,21 +3,25 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
 
-pub struct TempDir(PathBuf);
+/// A folder the operating system's temporary area holds, removed when it goes out of scope.
+/// `path` is the canonical spelling (on macOS `/private/var`, not `/var`), as git reports it.
+pub struct TempDir {
+    path: PathBuf,
+    _folder: tempfile::TempDir,
+}
 
 impl TempDir {
     pub fn new(label: &str) -> Self {
-        static COUNTER: AtomicU32 = AtomicU32::new(0);
-        let unique = format!(
-            "hardened-git-{label}-{}-{}",
-            std::process::id(),
-            COUNTER.fetch_add(1, Ordering::Relaxed)
-        );
-        let path = std::env::temp_dir().join(unique);
-        std::fs::create_dir_all(&path).expect("create temp dir");
-        Self(std::fs::canonicalize(&path).expect("canonicalize temp dir"))
+        let folder = tempfile::Builder::new()
+            .prefix(&format!("hardened-git-{label}-"))
+            .tempdir()
+            .expect("create temp dir");
+        let path = std::fs::canonicalize(folder.path()).expect("canonicalize temp dir");
+        Self {
+            path,
+            _folder: folder,
+        }
     }
 
     #[cfg_attr(
@@ -28,17 +32,11 @@ impl TempDir {
         )
     )]
     pub fn path(&self) -> &Path {
-        &self.0
+        &self.path
     }
 
     pub fn join(&self, name: &str) -> PathBuf {
-        self.0.join(name)
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        self.path.join(name)
     }
 }
 

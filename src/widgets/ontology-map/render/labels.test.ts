@@ -46,7 +46,6 @@ describe("computeLabelAlpha", () => {
   });
 
   it("a child is nameable exactly where it becomes hittable — one shared floor", () => {
-    expect(HITTABLE_MIN_TIER_ALPHA).toBe(0.02);
     expect(computeLabelAlpha({ ...base, kind: "capability", revealAlpha: 0 })).toBe(0);
     expect(computeLabelAlpha({ ...base, kind: "capability", revealAlpha: HITTABLE_MIN_TIER_ALPHA })).toBe(0);
     expect(

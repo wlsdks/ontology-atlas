@@ -54,9 +54,6 @@ export function outlineRailPaneFloor(railWidth: number, columnPx: number = DOC_C
   );
 }
 
-export const OUTLINE_RAIL_NARROW_PANE_MIN = outlineRailPaneFloor(OUTLINE_RAIL_NARROW_WIDTH);
-export const OUTLINE_RAIL_WIDE_PANE_MIN = outlineRailPaneFloor(OUTLINE_RAIL_WIDE_WIDTH);
-
 export type OutlineRailFit = "hidden" | "narrow" | "wide";
 
 export function resolveOutlineRailFit(
