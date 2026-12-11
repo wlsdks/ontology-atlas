@@ -1,4 +1,4 @@
-import type { Point } from "../../dial/dial-shapes";
+import type { Box, Point } from "../../dial/dial-shapes";
 import type { PlacedName } from "../names/placed-name";
 import { grownIds, screenAt } from "./place";
 import { DRAWN_INK, ROOM_GONE_PX, type Disc, type Dot, type DrawnName, FrameList, L, NAME_REST_PX, F as frameState } from "./state";
@@ -39,6 +39,15 @@ export function collectLeavingNames(): void {
 }
 
 /**
+ * Whether glyphs spanning `minX`..`maxX`, `minY`..`maxY` leave no more than `pad + ROOM_GONE_PX` of air
+ * to the glyphs of name box `b` drawn from `ox`, `oy`, a box `pad` wider than its glyphs on each side.
+ */
+function crowdsName(ox: number, oy: number, b: Box, minX: number, maxX: number, minY: number, maxY: number, pad: number): boolean {
+  const apart = Math.max(ox + b.minX + pad - maxX, minX - (ox + b.maxX - pad), oy + b.minY + pad - maxY, minY - (oy + b.maxY - pad));
+  return apart - pad <= ROOM_GONE_PX;
+}
+
+/**
  * Whether a name's glyphs, padded as `nameClear` pads them, cross a name of another concept the frame
  * before drew on its way out that this frame has not drawn yet (one it has drawn is among the names
  * drawn before). O(names leaving).
@@ -48,14 +57,38 @@ function onLeavingName(id: string, minX: number, maxX: number, minY: number, max
     const row = leavingNames.items[i]!;
     if (row.name.id === id || row.stepped === F.frame) continue;
     const at = screenAt(row.name.id);
-    if (!at) continue;
-    const ox = at.x + row.dx - row.name.dx;
-    const oy = at.y + row.dy - row.name.dy;
-    const b = row.name.box;
-    const apart = Math.max(ox + b.minX + pad - maxX, minX - (ox + b.maxX - pad), oy + b.minY + pad - maxY, minY - (oy + b.maxY - pad));
-    if (apart - pad <= ROOM_GONE_PX) return true;
+    if (at && crowdsName(at.x + row.dx - row.name.dx, at.y + row.dy - row.name.dy, row.name.box, minX, maxX, minY, maxY, pad)) return true;
   }
   return false;
+}
+
+/**
+ * Whether an open star member's other side `n` keeps `nameClear`'s air from each other concept's name
+ * this frame draws (`planned[i]` where `shows[i]`) or the frame before drew with ink, standing or on its
+ * way out: admission never holds two members' other sides apart. O(planned + names drawn before).
+ */
+export function sideClearOfNames(n: PlacedName, planned: readonly PlacedName[], shows: readonly boolean[]): boolean {
+  const at = screenAt(n.id);
+  if (!at) return true;
+  const pad = F.P.namePadPx;
+  const minX = at.x + n.box.minX + pad;
+  const maxX = at.x + n.box.maxX - pad;
+  const minY = at.y + n.box.minY + pad;
+  const maxY = at.y + n.box.maxY - pad;
+  for (let i = 0; i < planned.length; i += 1) {
+    const o = planned[i]!;
+    if (!shows[i] || o.id === n.id) continue;
+    const oAt = screenAt(o.id);
+    if (oAt && crowdsName(oAt.x, oAt.y, o.box, minX, maxX, minY, maxY, pad)) return false;
+  }
+  const before = F.names.namesBefore;
+  for (let i = 0; i < before.length; i += 1) {
+    const row = before[i]!;
+    if (row.name.id === n.id || row.alpha <= DRAWN_INK) continue;
+    const oAt = screenAt(row.name.id);
+    if (oAt && crowdsName(oAt.x + row.dx - row.name.dx, oAt.y + row.dy - row.name.dy, row.name.box, minX, maxX, minY, maxY, pad)) return false;
+  }
+  return true;
 }
 
 /** The air, in px, between a box and a circle's edge; below zero over it. */
@@ -233,8 +266,7 @@ export function nameClear(n: PlacedName, at: Point, x: number, y: number, held: 
     const oy = o.y - o.name.dy;
     if (o.name.id === n.id && (CAPTION_ROWS.has(n.role) && CAPTION_ROWS.has(o.name.role) || (!gliding && Math.abs(ox - at.x) <= NAME_REST_PX && Math.abs(oy - at.y) <= NAME_REST_PX))) continue;
     if (held && o.name.id !== n.id) continue;
-    const apart = Math.max(ox + o.name.box.minX + pad - maxX, minX - (ox + o.name.box.maxX - pad), oy + o.name.box.minY + pad - maxY, minY - (oy + o.name.box.maxY - pad));
-    if (apart - pad <= ROOM_GONE_PX) return false;
+    if (crowdsName(ox, oy, o.name.box, minX, maxX, minY, maxY, pad)) return false;
   }
   return !arriving || held || !onLeavingName(n.id, minX, maxX, minY, maxY, pad);
 }
