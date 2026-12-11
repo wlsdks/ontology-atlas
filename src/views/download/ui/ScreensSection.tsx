@@ -13,7 +13,7 @@ export function ScreensSection() {
       className={cn(PAGE_GUTTER, 'mt-[var(--gateway-section-gap)]', 'w-full scroll-mt-24')}
     >
       <div className={cn(PAGE_COLUMN, 'min-w-0')}>
-        <ScreensStage intro={<SectionIntro eyebrow={t('eyebrow')} title={t('title')} sub={t('sub')} />} />
+        <ScreensStage intro={<SectionIntro title={t('title')} sub={t('sub')} />} />
       </div>
     </section>
   );

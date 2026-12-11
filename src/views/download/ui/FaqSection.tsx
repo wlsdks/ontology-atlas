@@ -29,7 +29,7 @@ export function FaqSection() {
       className={cn(PAGE_GUTTER, 'mt-[var(--gateway-section-gap)] w-full scroll-mt-24')}
     >
       <div className={cn(PAGE_COLUMN, 'min-w-0')}>
-        <SectionIntro eyebrow={t('eyebrow')} title={t('title')} quiet />
+        <SectionIntro title={t('title')} quiet />
         <ul ref={list} data-testid="gateway-faq-list" className="mt-8 flex min-w-0 flex-col">
           <li data-testid="gateway-faq-row" data-faq-key={privacy} className={cn(ROW, 'lg:items-center')}>
             <div className="min-w-0">

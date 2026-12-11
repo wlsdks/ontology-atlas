@@ -8,7 +8,7 @@ import { useMotionPaused } from '@/shared/motion/motion-pause';
 
 /**
  * Playback contract: one per-locale clip, muted, no captions. Reduced motion keeps the poster and
- * a play button. The hero's window owns the width, so the clip and its note share one edge.
+ * a play button. The clip and its note share one edge.
  */
 export function DemoStage({ available }: { available?: readonly DemoClip['id'][] }) {
   const t = useTranslations('download');
@@ -17,20 +17,16 @@ export function DemoStage({ available }: { available?: readonly DemoClip['id'][]
   if (!clip) return null;
 
   return (
-    <section
-      data-testid="demo-stage"
-      aria-label={t('demoHeading')}
-      className="min-w-0"
-    >
+    <div data-testid="demo-stage" className="min-w-0">
       <DemoPlayer clip={clip} />
       {/* Rewrite this sentence with every new take: no gate knows what was filmed. */}
       <p
         data-testid="demo-provisional-note"
-        className="mt-3.5 break-keep text-center text-label leading-label text-[color:var(--color-text-tertiary)]"
+        className="mt-3 max-w-[40rem] break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-secondary)]"
       >
         {t('demoProvisionalNote', { seconds: clip.seconds })}
       </p>
-    </section>
+    </div>
   );
 }
 
@@ -91,7 +87,7 @@ function DemoPlayer({ clip }: { clip: DemoClip }) {
       data-testid={`demo-panel-${clip.id}`}
       className="min-w-0"
     >
-      <div className="gateway-window-frame min-w-0">
+      <div className="relative min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-panel)]">
         {/* No preload, so the first bytes belong to the map and download button. No controls; a loop for
            late arrivals. Keyed on locale: a video does not re-select its source when its children change.
            Autoplay inline needs both `muted` and `playsInline`. */}

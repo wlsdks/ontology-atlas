@@ -1,417 +1,48 @@
 /*
- * Only information motion moves; facts (SHA, size, version, census) never move and the download
- * section is fully static. The field, grain and cursor ring read `--gateway-fx-*` tokens; their
- * reduced-motion still frame is `gateway-fx-reduced-motion.contract.test.ts`.
+ * The website's Overview page. Only state moves here (the tab underline, the OS control, Copy); the
+ * first screen's first frame is its final frame, and facts (SHA, size, version) never move.
  */
-
-/* FX layer — fixed behind body. No pointer-events, not in screen reader (aria-hidden). */
-.gateway-fx-field {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.gateway-fx-grain {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--gateway-fx-grain-alpha);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='240' height='240' filter='url(%23n)' opacity='0.6'/></svg>");
-}
 
 /*
- * The page's own pointer (`lib/gateway-pointer.ts`): an exact dot, a ring that follows it and wraps
- * what it can press, and a canvas of links and click sparks beneath them. The system pointer hides
- * only while `data-gateway-cursor` says ours is showing, and never over text entry or a surface
- * that draws its own pointer. z-index 89-91 sits below `--z-skip-link` (100) and above tooltips (80).
+ * The first screen: the claim and the download in about five twelfths, the map capture in the rest.
+ * Below 64rem they stack, the claim first, so the download stays on a phone's first screen.
  */
-.gateway-pointer-fx {
-  position: fixed;
-  inset: 0;
-  z-index: 89;
-  pointer-events: none;
+.gateway-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 3rem;
+  padding-top: 2.5rem;
 }
 
-.gateway-cursor,
-.gateway-cursor-dot {
-  position: fixed;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-  will-change: transform;
-}
-
-.gateway-cursor {
-  z-index: 90;
-}
-
-.gateway-cursor-dot {
-  z-index: 91;
-  display: none;
-}
-
-html[data-gateway-cursor] .gateway-cursor-dot {
-  display: block;
-}
-
-.gateway-cursor-dot::before {
-  content: '';
-  display: block;
-  width: 6px;
-  height: 6px;
-  translate: -50% -50%;
-  border-radius: 9999px;
-  background: var(--color-text-primary);
-  box-shadow: 0 0 10px 1px var(--gateway-fx-cursor-glow);
-}
-
-.gateway-cursor > i {
-  display: block;
-  width: 32px;
-  height: 32px;
-  translate: -50% -50%;
-  border-radius: 9999px;
-  border: 1px solid var(--gateway-fx-cursor-ring);
-  background: transparent;
-  opacity: 0;
-  transition:
-    width var(--motion-base) var(--motion-ease),
-    height var(--motion-base) var(--motion-ease),
-    border-radius var(--motion-base) var(--motion-ease),
-    scale var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease),
-    background-color var(--motion-fast) var(--motion-ease),
-    opacity var(--motion-fast) var(--motion-ease);
-}
-
-.gateway-cursor.is-on > i {
-  opacity: 1;
-}
-
-/* Wrapped round a control: its own outline, a little out, with a faint fill. */
-.gateway-cursor > i[data-state='wrap'] {
-  border-color: var(--gateway-fx-cursor-wrap);
-  background: var(--gateway-fx-cursor-wrap-fill);
-}
-
-/* Over a pressable too large to wrap: a wider lit ring. */
-.gateway-cursor > i[data-state='fill'] {
-  width: 52px;
-  height: 52px;
-  border-color: var(--color-indigo-accent);
-  background: var(--color-indigo-a12);
-}
-
-.gateway-cursor.is-pressed > i {
-  scale: 0.9;
-}
-
-html[data-gateway-cursor] body,
-html[data-gateway-cursor] body :not(input, textarea, select, [contenteditable='true'], [data-own-pointer], [data-own-pointer] *) {
-  cursor: none !important;
-}
-
-@media (pointer: coarse) {
-  .gateway-cursor,
-  .gateway-cursor-dot,
-  .gateway-pointer-fx {
-    display: none !important;
-  }
-}
-
-/*
- * Entrance grammar — brightness uses confirmation ramp (120ms), translation uses confirmed ramp (240ms). Do not borrow
-   the map camera's 420ms canvas clock for translation (design.md: a DOM surface on a canvas clock is a defect).
- *
- * First 3 seconds timeline (chronicle): 0–150ms background static paint → 150/220ms headline two lines →
-   700ms eyebrow·lead → 800ms CTA → 950ms trust line·trigger strip. After that, foreground is permanently static. Delay literals are the score values of this choreography, not ramp tokens.
- */
-/*
- * Resting state is visible; the choreography start frame lives in `@starting-style`, so without
- * support or without JS the page is fully visible and only entrance order is lost.
- */
-.gateway-rise {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--motion-fast) var(--motion-ease),
-    transform var(--motion-settle) var(--motion-ease);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @starting-style {
-    .gateway-rise {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-  }
-}
-
-.gateway-rise.is-in {
-  opacity: 1;
-  transform: none;
-}
-
-/*
- * Eyebrow and lead follow the first headline characters at 240ms, CTA at 320ms, strip at 400ms: one
- * arrival inside half a second, so the CTA is never hit-testable but invisible for long.
- */
-.gateway-t240 {
-  transition-delay: 240ms;
-}
-
-.gateway-t320 {
-  transition-delay: 320ms;
-}
-
-.gateway-t400 {
-  transition-delay: 400ms;
-}
-
-/*
- * Entrance is driven by `animation-timeline: view()`, so easing is `linear` and the main thread is
- * idle. Unsupported browsers keep the resting state and `.is-in`. Reduced motion has no declaration
- * (see `INTENTIONALLY_STILL` in the `reduced-motion-equivalent` contract). Hero is excluded.
- */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    /*
-     * One entrance per section, on the stage only (the thing with mass); the section head stays still.
-     * No `scale`: in this repository zoom means map camera.
-     */
-    .gateway-scroll-stage {
-      /* Backwards only: past its range the stage keeps no fill and no layer. */
-      animation: gatewayScrollStage linear backwards;
-      animation-timeline: view();
-      animation-range: entry 4% entry 78%;
-    }
-  }
-}
-
-@keyframes gatewayScrollStage {
-  from {
-    opacity: 0;
-    transform: translateY(34px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Headline — typed one character at a time. Rhythm is created by JS timer (`HeroTypewriter`)
- * here only drawing "on/off" and cursor.
- *
- * ⚠️ **Text is in place from the start and only ink turns on.** If text is added,
- * line breaks recalculate for each character causing the entire block to shake — so it is not `opacity` nor
- * `color: transparent`, but a state that occupies space but is invisible.
- * Line box·line break position·block height are already determined before the first character.
- *
- * The breaking unit is **word** not character (`.gateway-type-word` has nowrap).
- * Giving boxes per character causes browser to break lines between syllables quietly breaking `break-keep` contract. */
-.gateway-type-line {
-  display: block;
-}
-
-.gateway-type-word {
-  white-space: nowrap;
-}
-
-/*
- * `visibility`, not `opacity`: opacity also hides the caret pseudo-element of the untyped character,
- * while a descendant can override `visibility` back. Both keep the box, so there is no reflow.
- */
-/* Hidden only where a script will type it: with scripting off the headline is plain text. */
-@media (scripting: enabled) {
-  .gateway-type-ch {
-    visibility: hidden;
-  }
-}
-
-.gateway-type-ch.is-on {
-  visibility: visible;
-}
-
-/*
- * Typed characters land at three-fifths ink and change only ink, because changing weight drifted
- * line width. Reduced motion already shows every character complete.
- */
-@media (prefers-reduced-motion: no-preference) {
-  /* `gateway-type-land` is the landing's own class (set with `is-on` by HeroTypewriter) so the
-     reduced-motion contract can name it — the scanner reads the last class of a selector. */
-  .gateway-type-land {
-    animation: gatewayTypeLand var(--motion-settle) var(--motion-ease) backwards;
-  }
-}
-
-@keyframes gatewayTypeLand {
-  from {
-    opacity: 0.6;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Cursor is left of the first untyped character = right of the last typed character.
- * Being a pseudo-element it takes no space so lines do not shift even as cursor moves. */
-.gateway-type-ch.is-cursor {
-  position: relative;
-}
-
-.gateway-type-ch.is-cursor::before {
-  content: '';
-  /* Overrides the hidden glyph above — the caret shows on a character that does not yet. */
-  visibility: visible;
-  position: absolute;
-  left: -0.06em;
-  top: 0.16em;
-  width: 0.055em;
-  height: 0.74em;
-  /* `currentColor` so the caret is the ink of the line it is writing — the two lines sit one
-   * step apart. A fixed token would be wrong on one of them, and indigo would put a second
-   * protagonist above the fold beside the CTA that already owns that colour. */
-  background: currentColor;
-}
-
-/*
- * The hero's app window: the product is the picture. The light behind it is still; the clip, the
- * field and Moru are what move.
- */
-.gateway-window {
-  position: relative;
-  isolation: isolate;
-}
-
-.gateway-window::before {
-  content: '';
-  position: absolute;
-  /* Centred on the window's top edge, so half of it rises above the frame like a horizon. */
-  inset: -11rem -6% auto -6%;
-  height: 24rem;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(46% 50% at 50% 50%, var(--gateway-hero-light-core) 0%, transparent 100%),
-    radial-gradient(34% 44% at 20% 56%, var(--gateway-hero-light-wing) 0%, transparent 100%),
-    radial-gradient(34% 44% at 80% 56%, var(--gateway-hero-light-wing) 0%, transparent 100%);
-  filter: blur(36px);
-}
-
-.gateway-window-frame {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-panel);
-  box-shadow: var(--gateway-window-shadow);
-}
-
-/* One line of light along the top edge, brightest at the centre. */
-.gateway-window-frame::after {
-  content: '';
-  position: absolute;
-  inset: 0 12% auto 12%;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--gateway-window-edge), transparent);
-}
-
-.gateway-hero-title {
-  --gateway-title-measure: 6.05;
-}
-
-:root:lang(en) .gateway-hero-title {
-  --gateway-title-measure: 9.6;
-}
-
-:root:lang(ja) .gateway-hero-title {
-  --gateway-title-measure: 12.2;
-}
-
-:root:lang(zh) .gateway-hero-title {
-  --gateway-title-measure: 9.2;
-}
-
-.gateway-hero-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.gateway-hero-chip {
-  position: relative;
-  z-index: 1;
-  justify-content: flex-start;
-}
-
-/*
- * Stacked (below 80rem), Moru stands at its own size beside the chips, the pair centred as one
- * group, and the claim and the app follow; a 256px Moru above the chips kept the app below the
- * fold. The text is a subgrid, so the chips take the column beside Moru while the headline and
- * lead span the row. Moru's 128px cell holds its drawing at x 15–111 and y 42–99 (ground at 100):
- * the margins trim the box to that drawing, its feet level with the chips' first row, and the
- * jump's headroom rises into the hero's top padding.
- */
-@media (width < 80rem) {
+@media (width >= 64rem) {
   .gateway-hero-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, max-content) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: 3.5rem;
+    align-items: start;
     padding-top: 4.5rem;
-    container-type: inline-size;
   }
+}
 
-  .gateway-hero-moru {
-    grid-area: 1 / 2;
-    position: relative;
-    z-index: 2;
-    align-self: start;
-    margin: -64px -17px -28px -15px;
-  }
+/*
+ * The capture is 1336x860 CSS px of the app window; the frame shows x 640-1336 and y 0-540 of it,
+ * the open concept and its panel, at a size where the panel's text reads.
+ */
+.gateway-hero-capture-frame {
+  --capture-width: 1336;
+  --crop-left: 640;
+  --crop-width: 696;
+  --crop-height: 540;
+  position: relative;
+  aspect-ratio: var(--crop-width) / var(--crop-height);
+}
 
-  .gateway-hero-moru [data-moru-companion-region] {
-    width: 8rem;
-  }
-
-  .gateway-hero-text {
-    grid-area: 1 / 1 / auto / -1;
-    display: grid;
-    grid-template-columns: subgrid;
-    justify-items: center;
-  }
-
-  .gateway-hero-text > * {
-    grid-column: 1 / -1;
-  }
-
-  /* Wider than the 17px Moru's cell keeps right of its drawing, so the cell never covers a chip. */
-  .gateway-hero-text > .gateway-hero-chip {
-    grid-column: 3;
-    justify-self: start;
-    margin-left: 1.25rem;
-  }
-
-  /*
-   * The monument's 40px floor, unless the longest sentence would not fit the column on one line:
-   * on a phone it steps down to fit (Japanese 28px, Chinese 37px, English 36px at 390), never under
-   * 28px. The grid is the container: a subgrid cannot be one.
-   */
-  .gateway-hero-title {
-    font-size: min(2.5rem, max(1.75rem, calc(100cqw / var(--gateway-title-measure))));
-  }
-
-  /*
-   * The app window takes the screen's width, not the page column's, so the recording is not
-   * squeezed by the gutter; the centred item overhangs both sides of the column.
-   */
-  .gateway-hero-window {
-    grid-area: 2 / 1 / auto / -1;
-    justify-self: center;
-    width: min(76rem, calc(100vw - 3rem));
-    margin-top: 3.5rem;
-  }
+.gateway-hero-capture-frame > img {
+  position: absolute;
+  top: 0;
+  left: calc(-100% * var(--crop-left) / var(--crop-width));
+  width: calc(100% * var(--capture-width) / var(--crop-width));
+  max-width: none;
+  height: auto;
 }
 
 /* A phone close-up is a crop of the app window, so its cut edges fade instead of ending on a line. */
@@ -422,147 +53,14 @@ html[data-gateway-cursor] body :not(input, textarea, select, [contenteditable='t
   mask-composite: intersect;
 }
 
-/* On a phone every pixel of the recording counts more than the gutter: the window keeps 8px a side. */
-@media (width < 40rem) {
-  .gateway-hero-window {
-    width: calc(100vw - 1rem);
-  }
-}
-
 /*
  * Japanese has no spaces, so a heading otherwise breaks inside a word, splitting a two-character
  * word over two lines. `auto-phrase` breaks between phrases where the browser can segment them;
  * balance evens the lines.
  */
-:root:lang(ja) .gateway-fx-stage :is(h2, h3) {
+:root:lang(ja) .gateway-page :is(h1, h2, h3) {
   word-break: auto-phrase;
   text-wrap: balance;
-}
-
-/*
- * From 80rem the claim and the app share the first screen. The app's column runs past the page
- * column to 2rem from the window's edge, since a recording of a 1512px window needs the width
- * more than the margin does; the claim keeps 26rem, where the outlined buttons still share a row,
- * and the app takes two thirds of the rest (760px at 1440). Moru's playground, twice the native
- * cell on whole pixels so each drawn pixel stays square, stands near the app window's left corner
- * and ends 56px into it: the cell's ground line (row 100 of 128, doubled) then rests on the
- * window's top edge. Only the playground is zoomed: the menu beside it keeps its own size.
- */
-@media (width >= 80rem) {
-  .gateway-hero-grid {
-    display: grid;
-    grid-template-columns: minmax(26rem, 1fr) minmax(0, 2fr);
-    grid-template-areas:
-      'text moru'
-      'text window';
-    column-gap: 2rem;
-    align-items: start;
-    width: calc(100% + var(--gateway-origin) - 2rem);
-    max-width: 112rem;
-  }
-
-  /* The headline is sized against this column; the top padding keeps the chips off the header. */
-  .gateway-hero-text {
-    grid-area: text;
-    align-self: center;
-    container-type: inline-size;
-    padding-top: 2rem;
-  }
-
-  /* Sized so the longest sentence fills the column; the measure is that line in em plus 4% slack. */
-  .gateway-hero-title {
-    font-size: clamp(1.75rem, calc(100cqw / var(--gateway-title-measure)), 4.75rem);
-  }
-
-  .gateway-hero-moru {
-    grid-area: moru;
-    position: relative;
-    z-index: 2;
-    justify-content: flex-start;
-    margin-bottom: -56px;
-    padding-left: 2.5rem;
-  }
-
-  .gateway-hero-moru [data-moru-companion-region] {
-    width: 20rem;
-  }
-
-  .gateway-hero-moru [data-moru-playground] {
-    zoom: 2;
-  }
-
-  .gateway-hero-window {
-    grid-area: window;
-  }
-}
-
-/*
- * A still field of square stars in the mascot's pixel grain: one element, each star a 2px shadow
- * on a 2px grid. It fades out before the window so the product's own picture stays clean.
- */
-.gateway-hero-stars {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 34rem;
-  overflow: hidden;
-  pointer-events: none;
-  mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
-}
-
-.gateway-hero-stars::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: calc(50% - 800px);
-  width: 2px;
-  height: 2px;
-  box-shadow:
-    662px 484px 0 0 var(--gateway-star-dim),
-    808px 332px 0 0 var(--gateway-star-dim),
-    148px 420px 0 0 var(--gateway-star-indigo),
-    192px 186px 0 0 var(--gateway-star-indigo),
-    118px 464px 0 0 var(--gateway-star-indigo),
-    438px 18px 0 0 var(--gateway-star-dim),
-    888px 214px 0 0 var(--gateway-star-dim),
-    492px 46px 0 0 var(--gateway-star-indigo),
-    868px 30px 0 0 var(--gateway-star-indigo),
-    252px 484px 0 0 var(--gateway-star-dim),
-    1290px 320px 0 0 var(--gateway-star-indigo),
-    126px 294px 0 0 var(--gateway-star-indigo),
-    812px 24px 0 0 var(--gateway-star-dim),
-    94px 284px 0 0 var(--gateway-star-dim),
-    592px 214px 0 0 var(--gateway-star-dim),
-    1106px 60px 0 0 var(--gateway-star-indigo),
-    630px 286px 0 0 var(--gateway-star-dim),
-    210px 296px 0 0 var(--gateway-star-indigo),
-    1308px 96px 0 0 var(--gateway-star),
-    198px 280px 0 0 var(--gateway-star-dim),
-    1154px 30px 0 0 var(--gateway-star-indigo),
-    420px 254px 0 0 var(--gateway-star-indigo),
-    874px 396px 0 0 var(--gateway-star),
-    952px 298px 0 0 var(--gateway-star),
-    740px 152px 0 0 var(--gateway-star-dim),
-    368px 356px 0 0 var(--gateway-star-dim),
-    166px 294px 0 0 var(--gateway-star-dim),
-    1074px 252px 0 0 var(--gateway-star),
-    1492px 228px 0 0 var(--gateway-star-dim),
-    1246px 36px 0 0 var(--gateway-star-dim),
-    1048px 214px 0 0 var(--gateway-star-dim),
-    1550px 174px 0 0 var(--gateway-star-dim),
-    1000px 214px 0 0 var(--gateway-star-dim),
-    1368px 38px 0 0 var(--gateway-star-indigo),
-    1172px 404px 0 0 var(--gateway-star),
-    696px 354px 0 0 var(--gateway-star),
-    1216px 254px 0 0 var(--gateway-star-indigo),
-    934px 34px 0 0 var(--gateway-star-dim),
-    552px 242px 0 0 var(--gateway-star-dim),
-    124px 374px 0 0 var(--gateway-star-dim),
-    1324px 294px 0 0 var(--gateway-star),
-    582px 366px 0 0 var(--gateway-star),
-    1368px 176px 0 0 var(--gateway-star-dim),
-    944px 180px 0 0 var(--gateway-star-dim),
-    1250px 58px 0 0 var(--gateway-star),
-    120px 110px 0 0 var(--gateway-star-dim);
 }
 
 /*
@@ -807,11 +305,8 @@ html[data-gateway-cursor] body :not(input, textarea, select, [contenteditable='t
   4.103%, 100% { opacity: 0; transform: scale(1); }
 }
 
-/* The hero window's light at card size: it falls from the top of each drawing. */
 .gateway-step-drawing {
-  background:
-    radial-gradient(70% 55% at 50% 0%, var(--gateway-hero-light-wing) 0%, transparent 100%),
-    var(--color-canvas);
+  background: var(--color-canvas);
 }
 
 @keyframes gatewayRuleDraw {
@@ -830,7 +325,7 @@ html[data-gateway-cursor] body :not(input, textarea, select, [contenteditable='t
  * opacity-only crossfade in `base-motion.css` applies.
  */
 @media (prefers-reduced-motion: no-preference) {
-  .gateway-scroll-stage > .gateway-screen-in {
+  .gateway-screen-stage > .gateway-screen-in {
     animation: gatewayScreenIn var(--motion-settle) var(--motion-ease) both;
   }
 
@@ -838,7 +333,7 @@ html[data-gateway-cursor] body :not(input, textarea, select, [contenteditable='t
     animation-duration: var(--motion-settle);
   }
 
-  .gateway-scroll-stage > .gateway-screen-out,
+  .gateway-screen-stage > .gateway-screen-out,
   .gateway-screen-captions > .gateway-screen-out {
     animation-duration: var(--motion-settle);
   }
@@ -866,16 +361,6 @@ html[data-gateway-cursor] body :not(input, textarea, select, [contenteditable='t
   isolation: isolate;
   border: 1px solid var(--color-border-strong);
   background: var(--color-panel);
-  box-shadow: var(--gateway-window-shadow);
-}
-
-.build-frame::after {
-  content: '';
-  position: absolute;
-  inset: 0 12% auto 12%;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--gateway-window-edge), transparent);
 }
 
 .build-bar {
@@ -893,7 +378,6 @@ html[data-gateway-cursor] body :not(input, textarea, select, [contenteditable='t
 
 .build-stage {
   background:
-    radial-gradient(60% 50% at 50% 0%, var(--gateway-hero-light-wing) 0%, transparent 100%),
     radial-gradient(circle at center, var(--color-overlay-3) 1px, transparent 1.5px) 0 0 / 22px 22px,
     var(--color-canvas);
 }

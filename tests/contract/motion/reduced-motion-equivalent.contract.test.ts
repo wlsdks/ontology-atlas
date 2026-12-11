@@ -113,21 +113,7 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
     "One-shot draw of the step rail on the download page, declared only inside no-preference; under reduced motion the rail is simply there and its nodes carry the order.",
   "gateway-entrance-line":
     "One-shot arrival of a small drawing's lines on the download page. The declaration lives only inside no-preference, so under reduced motion the lines are there from the first paint; the card's text beside the drawing says the same thing, and download-still.spec.ts requires that page to hold no animation at all.",
-  "gateway-scroll-stage":
-    "Driven by scroll (view() timeline); with no duration there is nothing to give a reduced time to. Under reduced motion the declaration does not exist at all and the stage (video, map, ACP scenes) is fully visible from the start.",
-  // Each typed character firms up over `--motion-settle`, inside `no-preference` only; under reduced
-  // motion the base-layer carve-out (`.gateway-type-ch { visibility: visible }`) shows it complete, so
-  // no time axis is left to shorten. The condition is measured below with the scroll-timeline classes.
-  "gateway-type-land":
-    "Typing settle: under reduced motion there is no declaration and the sentence looks complete from the first frame (base-layer carve-out). There is no time axis to shorten.",
 };
-
-/**
- * The reason for the two registrations above rests entirely on "they live only
- * inside `no-preference`". A reason recorded only in prose gives no signal when the
- * next person moves the declaration out, so the condition is **measured** here.
- */
-const SCROLL_TIMELINE_CLASSES = ["gateway-scroll-stage", "gateway-type-land"] as const;
 
 /**
  * The surfaces that must actually carry an equivalent — **extracted from the
@@ -217,57 +203,6 @@ describe('reduced-motion equivalent contract', () => {
       `No reduced-motion equivalent and no reason: for a reduced-motion user this is one whole hard cut:\n${naked.join('\n')}\n` +
         `Cover it, or give the reason in INTENTIONALLY_STILL.`,
     ).toEqual([]);
-  });
-
-  /**
-   * The two scroll timelines' exemption **stands on one condition**: the
-   * declarations live only inside
-   * `@media (prefers-reduced-motion: no-preference)`. Only then is the rule never
-   * parsed for a reduced-motion user, leaving "everything visible from the start".
-   * A condition recorded only in prose gives no signal when the next person moves it
-   * out, so it is measured here.
-   */
-  it('scroll-timeline choreography lives only inside no-preference', () => {
-    const marker = '@media (prefers-reduced-motion: no-preference)';
-    const noPreferenceBlocks: string[] = [];
-    for (let from = 0; ; ) {
-      const at = CSS.indexOf(marker, from);
-      if (at === -1) break;
-      const open = CSS.indexOf('{', at);
-      let depth = 0;
-      let i = open;
-      for (; i < CSS.length; i += 1) {
-        if (CSS[i] === '{') depth += 1;
-        else if (CSS[i] === '}') {
-          depth -= 1;
-          if (depth === 0) break;
-        }
-      }
-      noPreferenceBlocks.push(CSS.slice(open + 1, i));
-      from = i + 1;
-    }
-    expect(
-      noPreferenceBlocks.length,
-      'there is no no-preference block at all, so this test is passing empty-handed',
-    ).toBeGreaterThan(0);
-
-    for (const cls of SCROLL_TIMELINE_CLASSES) {
-      const selector = new RegExp(`\\.${cls}(?![\\w-])`);
-      // Every occurrence of the declaration must be inside no-preference: the count
-      // across the whole file must equal the count inside no-preference blocks.
-      const total = [...CSS_CODE.matchAll(new RegExp(`\\.${cls}(?![\\w-])`, 'g'))].length;
-      const inside = noPreferenceBlocks
-        .map((block) => [...block.matchAll(new RegExp(`\\.${cls}(?![\\w-])`, 'g'))].length)
-        .reduce((a, b) => a + b, 0);
-      expect(total, `.${cls} is not in CSS, so it is a dead exemption`).toBeGreaterThan(0);
-      expect(
-        inside,
-        `Only ${inside} of the ${total} declarations of .${cls} are inside no-preference; ` +
-          `a declaration that leaked outside applies unchanged for reduced-motion users. ` +
-          `The INTENTIONALLY_STILL reason is now false, so revert it or rewrite the reason.`,
-      ).toBe(total);
-      expect(selector.test(CSS_CODE), 'the selector regex is spinning idle').toBe(true);
-    }
   });
 
   for (const cls of requiresEquivalent) {

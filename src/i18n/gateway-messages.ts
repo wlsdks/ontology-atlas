@@ -23,7 +23,6 @@ export const GATEWAY_MESSAGE_PATHS = [
   'harness',
   'kinds',
   'locale',
-  'mapDial',
   'mapEntry',
   'moru',
   'navRail',

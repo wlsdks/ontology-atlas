@@ -530,7 +530,7 @@ describe('DownloadPage', () => {
   });
 
   describe('the page chrome', () => {
-    it('keeps compass identity in chrome and one Moru to play with, in the hero', () => {
+    it('keeps compass identity in chrome and one Moru to play with, beside the build section', () => {
       mocks.pathname = '/download';
       renderDownloadPage();
 
@@ -538,9 +538,11 @@ describe('DownloadPage', () => {
         'src',
         '/brand/atlas-symbol.png',
       );
-      const companion = within(screen.getByTestId('gateway-hero')).getByRole('button', { name: 'Pet Moru' });
-      // The way into Moru's game sits in the hero; the closing's Moru is a picture with no button.
-      expect(within(screen.getByTestId('gateway-hero')).getByTestId('gateway-hero-play')).toHaveAttribute('aria-haspopup', 'dialog');
+      const build = screen.getByTestId('gateway-build-section');
+      const companion = within(build).getByRole('button', { name: 'Pet Moru' });
+      // The way into Moru's game sits beside the build section; the closing's Moru is a picture with no button.
+      expect(within(build).getByTestId('gateway-moru-play')).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(within(screen.getByTestId('gateway-hero')).queryByRole('button', { name: 'Pet Moru' })).toBeNull();
       expect(within(screen.getByTestId('gateway-closing')).queryAllByRole('button')).toEqual([]);
       fireEvent.contextMenu(companion);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Pause Moru animation' }));
