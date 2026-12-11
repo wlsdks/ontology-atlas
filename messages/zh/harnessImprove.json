@@ -178,7 +178,7 @@
     "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。"
   },
   "windows": {
-    "body": "Improve 只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。"
+    "body": "“改进”只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。"
   },
   "rules": {
     "newSession": {

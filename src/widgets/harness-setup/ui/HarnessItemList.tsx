@@ -124,6 +124,7 @@ function WarningBadge({ warning }: { warning: { key: string; text: string } }) {
 }
 
 interface ListProps {
+  id?: string;
   labelledBy: string;
   options: readonly ItemOption[];
   selectedKey: string | null;
@@ -142,9 +143,9 @@ export const TABLE_COLUMNS = 'grid grid-cols-[0.875rem_minmax(0,1fr)_minmax(0,9r
  * that read it and its size, or the warning in the size's place. One line a row, so a long table
  * keeps its rhythm.
  */
-export function HarnessTableRows({ labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
+export function HarnessTableRows({ id, labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
   return (
-    <ul role="listbox" aria-labelledby={labelledBy} className="flex flex-col">
+    <ul id={id} role="listbox" aria-labelledby={labelledBy} className="flex flex-col">
       {options.map((option) => {
         const { item, parent } = option;
         const selected = item.key === selectedKey;

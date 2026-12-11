@@ -25,6 +25,9 @@ import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from '
 
 const DETAIL_TITLE_ID = 'harness-item-detail-title';
 
+/** How many package scripts Checks lists before "Show all". */
+const SCRIPTS_SHOWN = 8;
+
 const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
 
 const LEAD = 'text-pretty text-body text-[color:var(--color-text-secondary)]';
@@ -116,6 +119,7 @@ export function HarnessSectionView({
   const area = areas.find((entry) => entry.id === SECTION_OF_TAB[tab]);
   const categories: SetupCategory[] = area ? [...area.categories, ...area.aside] : [];
   const [chosenItem, setChosenItem] = useState<string | null>(null);
+  const [allScripts, setAllScripts] = useState(false);
 
   const scopeGroupOf = (entry: SetupCategory) => (scopes && isHookGroup(entry.id) ? (scopeGroups?.get(entry.id) ?? null) : null);
   const reportItemOf = (file: ScopeFile, hook: ScopeHook) => (scopes ? reportItemFor(file, hook, scopes, all.items) : null);
@@ -198,28 +202,34 @@ export function HarnessSectionView({
   }
 
   const problems =
-    sectionProblems.length > 0 || outside?.kind === 'outside' ? (
+    sectionProblems.length > 0 ? (
       <section
         data-testid="harness-problems"
         aria-labelledby={`${idPrefix}-problems`}
         className="flex flex-col gap-1.5 rounded-card border border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a08)] px-3.5 py-2.5"
       >
         <h3 id={`${idPrefix}-problems`} className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-amber-source-text-a95)]">
-          {t('problems.title', { count: sectionProblems.length + (outside?.kind === 'outside' ? 1 : 0) })}
+          {t('problems.title', { count: sectionProblems.length })}
         </h3>
         <ul className="flex flex-col gap-1">
           {sectionProblems.map((problem) => (
             <ProblemLine key={problem.key} text={problemText(problem, t)} onShow={() => show(optionKeyOf(problem.itemKey))} t={t} />
           ))}
-          {outside?.kind === 'outside' ? (
-            <ProblemLine
-              text={say('scopes.finding.outside', { count: outside.count })}
-              onShow={outsideKey ? () => show(outsideKey) : null}
-              t={t}
-            />
-          ) : null}
         </ul>
       </section>
+    ) : null;
+
+  /* Hooks in this computer's own settings are normal, so they are a quiet line, not a problem. */
+  const outsideLine =
+    outside?.kind === 'outside' ? (
+      <p data-testid="harness-outside-hooks" className="-my-1.5 flex min-w-0 flex-wrap items-center gap-x-1 text-label text-[color:var(--color-text-tertiary)]">
+        <span className="min-w-0">{say('guardrails.outside', { count: outside.count })}</span>
+        {outsideKey ? (
+          <Button variant="ghost" size="sm" data-testid="harness-outside-show" onClick={() => show(outsideKey)} className="shrink-0">
+            {t('problems.show')}
+          </Button>
+        ) : null}
+      </p>
     ) : null;
 
   const summary =
@@ -243,6 +253,17 @@ export function HarnessSectionView({
     const scopeGroup = scopeGroupOf(entry);
     const size = categorySize(entry);
     if (size === 0 && !(scopesReading && isHookGroup(entry.id))) return null;
+    const rows = rowsOf(tab, entry.items);
+    /* A long scripts list shows its first rows; a selection past them opens it. */
+    const foldable = entry.id === 'scripts' && rows.length > SCRIPTS_SHOWN;
+    const pastFold = foldable && optionsOf(rows.slice(SCRIPTS_SHOWN)).some((option) => option.item.key === selectedKey);
+    const opened = !foldable || allScripts || pastFold;
+    const toggle = () => {
+      setAllScripts(!opened);
+      /* Folding away the selected row selects the group's first, so the detail names a row in view. */
+      if (opened && pastFold && rows[0]) setChosenItem(rows[0].key);
+    };
+    const listId = `${headingId}-list`;
     return (
       <section key={entry.key} aria-labelledby={headingId} data-harness-group={entry.id} className="flex flex-col">
         <h3 id={headingId} className="border-b border-[color:var(--color-divider)] px-2.5 pb-1.5 pt-5 text-label text-[color:var(--color-text-tertiary)]">
@@ -268,8 +289,9 @@ export function HarnessSectionView({
           </div>
         ) : (
           <HarnessTableRows
+            id={listId}
             labelledBy={headingId}
-            options={optionsOf(rowsOf(tab, entry.items))}
+            options={optionsOf(opened ? rows : rows.slice(0, SCRIPTS_SHOWN))}
             selectedKey={selectedKey}
             problemKinds={problemKinds}
             showTools={filter === null}
@@ -278,6 +300,20 @@ export function HarnessSectionView({
             t={t}
           />
         )}
+        {foldable ? (
+          <div className="px-1 pt-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="harness-scripts-toggle"
+              aria-expanded={opened}
+              aria-controls={listId}
+              onClick={toggle}
+            >
+              {opened ? say('checks.showFewer') : say('checks.showAll', { count: rows.length })}
+            </Button>
+          </div>
+        ) : null}
         {scopesReading && isHookGroup(entry.id) ? (
           <p data-testid="harness-scopes-reading" className="flex items-center gap-2 px-2.5 pt-3 text-label text-[color:var(--color-text-tertiary)]">
             <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-text-quaternary)] motion-reduce:animate-none" />
@@ -342,6 +378,7 @@ export function HarnessSectionView({
     <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={columnsClassName}>
       <div className="flex min-w-0 flex-col gap-5">
         {header}
+        {outsideLine}
         {problems}
         {summary}
         {table}
@@ -349,7 +386,7 @@ export function HarnessSectionView({
       <aside
         aria-labelledby={DETAIL_TITLE_ID}
         data-testid="harness-detail-pane"
-        className={cn(PANEL, 'min-w-0 px-4.5 py-4 @container/guide-detail')}
+        className={cn(PANEL, 'group/detail min-w-0 px-4.5 py-4 @container/guide-detail')}
       >
         {detail}
       </aside>

@@ -58,7 +58,7 @@ describe('StoredHereSettingsHarness', () => {
     renderRows();
     const history = await screen.findByTestId('app-settings-harness-history');
     expect(history).toHaveTextContent('Harness history');
-    expect(history).toHaveTextContent(/3\.1 MB for 2 repositories/);
+    expect(history).toHaveTextContent(/3 MB for 2 repositories/);
     expect(screen.getByTestId('app-settings-harness-retention-row')).toHaveTextContent(
       'Claude Code deletes its session files after 7 days. That is your Claude Code setting; Atlas does not change it.',
     );
@@ -126,6 +126,12 @@ describe('StoredHereSettingsHarness', () => {
     await waitFor(() =>
       expect(screen.getByTestId('app-settings-harness-history')).toHaveTextContent('Could not delete Harness history. Try again.'),
     );
+  });
+
+  it('names a history under a megabyte in kB, never as 0 MB', async () => {
+    bridge.settings = { ...BASE, totalBytes: 68 * 1024, repoCount: 1 };
+    renderRows();
+    expect(await screen.findByTestId('app-settings-harness-history')).toHaveTextContent(/68 kB for 1 repository/);
   });
 
   it('reads again when a check changes the history', async () => {

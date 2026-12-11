@@ -303,3 +303,11 @@ None — the owner delegated tab contents. Arrival on Improve is reversible by o
 ## Revisions
 
 - 2026-12-11: first draft.
+- 2026-12-12: after using the installed app on a real repository. The right column taller than
+  the window no longer stops being sticky: it scrolls with the page until its bottom is in view,
+  then stays, with the detail's title held at the top (`useStickyAside`). Hooks in this computer's
+  own settings (`scopes.finding.outside`) are no longer a problem or a warning dot: Guardrails
+  names them in one quiet line (`guardrails.outside`). Checks folds a scripts group past eight
+  rows (`checks.showAll`). Criterion 6's unit file, `HarnessSetupView.test.tsx`, was deleted with
+  the Setup view; its proof is the "an excerpt shows at most 8 lines" test in
+  `harness-four-tabs.spec.ts`.

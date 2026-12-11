@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { formatSize } from '@/shared/lib/format-size';
 import {
   deleteHarnessImproveHistory,
   readHarnessImproveSettings,
@@ -14,6 +13,7 @@ import {
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 import { ArmedChip, SegmentSwitch, SettingsRow } from '../settings-primitives';
+import { formatStoredBytes } from './stored-bytes';
 
 type Outcome = 'deleted' | 'failed' | null;
 
@@ -85,7 +85,7 @@ export function StoredHereSettingsHarness() {
       ? t('harnessDeleted')
       : settings.totalBytes === 0
         ? t('empty')
-        : t('harnessSize', { size: formatSize(settings.totalBytes, locale), count: settings.repoCount });
+        : t('harnessSize', { size: formatStoredBytes(settings.totalBytes, locale), count: settings.repoCount });
   const claudeRetention = settings.claudeCleanupDays === null
     ? t('claudeRetentionDefault')
     : t('claudeRetention', { days: settings.claudeCleanupDays });

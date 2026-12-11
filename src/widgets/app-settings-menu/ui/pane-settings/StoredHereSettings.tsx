@@ -15,15 +15,9 @@ import { probeVectors } from '@/shared/lib/vault-folder/vault-vectors/tauri-vaul
 import { harnessImproveAvailable } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ArmedChip, SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
 import { StoredHereSettingsHarness } from './StoredHereSettingsHarness';
+import { formatStoredBytes } from './stored-bytes';
 
 const BUILDING_POLL_MS = 1000;
-const BYTES_PER_KILOBYTE = 1024;
-
-function formatBytes(bytes: number, locale: string): string {
-  const megabytes = bytes / (BYTES_PER_KILOBYTE * BYTES_PER_KILOBYTE);
-  const [value, unit] = megabytes >= 1 ? [megabytes, 'megabyte'] : [bytes / BYTES_PER_KILOBYTE, 'kilobyte'];
-  return new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
-}
 
 type Outcome = 'deleted' | 'failed' | null;
 
@@ -189,8 +183,8 @@ export function StoredHereSettings() {
         : shownBytes === 0
           ? t('empty')
           : thisFolder
-            ? t('sizeThisFolder', { size: formatBytes(shownBytes, locale) })
-            : t('sizeAllFolders', { size: formatBytes(shownBytes, locale), count: status?.vaults ?? 0 });
+            ? t('sizeThisFolder', { size: formatStoredBytes(shownBytes, locale) })
+            : t('sizeAllFolders', { size: formatStoredBytes(shownBytes, locale), count: status?.vaults ?? 0 });
 
   return (
     <SettingsGroup label={t('title')} testId="app-settings-privacy-stored-here">

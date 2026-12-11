@@ -23,7 +23,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { SetupGroupId, SetupItem } from '../model/harness-setup';
 import { displayPath, hookTitle, reportItemFor, scopeOptionKey, type ScopeHookGroup } from '../model/scope-hook-groups';
 import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
-import { Fact, ItemStatus, NEUTRAL_BADGE, StatusHints, type TranslateFn } from './harness-setup-item';
+import { DETAIL_HEAD, Fact, ItemStatus, NEUTRAL_BADGE, StatusHints, type TranslateFn } from './harness-setup-item';
 
 /** Asks the page to open "Where settings live" on one tool's scope row. */
 export type ExplainScope = (tool: ScopeTool, row: string) => void;
@@ -427,7 +427,7 @@ export function ScopeHookDetail({
   const others = (tag: ScopeHookTag) => (tag.kind === 'two-files' ? tag.otherPaths.map((path) => displayPath(path, scopes)) : []);
   return (
     <div data-testid="scope-hook-detail" data-scope-hook={scopeOptionKey(file, hook)}>
-      <div className="flex items-start gap-3">
+      <div data-detail-head className={cn(DETAIL_HEAD, 'flex items-start gap-3')}>
         <h2 id={headingId} className="min-w-0 flex-1 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
           {readableScript(displayPath(hookTitle(hook), scopes))}
         </h2>

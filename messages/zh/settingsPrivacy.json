@@ -96,7 +96,7 @@
     "modelFailed": "无法删除模型，请重试。",
     "harnessLabel": "智能体配置历史",
     "harnessSwitch": "在后台检查已连接的仓库",
-    "harnessCaption": "来自每个已连接仓库的 Claude Code 会话和记忆的数字：计数、大小、时间、简短会话 id，以及工具和 hook 名称，从不包含你或智能体写下的内容。Harness 用它们提出更改，并在 Improve 中显示已保留更改的效果。它们保存在应用的数据文件夹中，能读取你用户账户文件的人都能读取。删除只会清除历史；提议仍会根据 Claude Code 保留的会话文件给出。",
+    "harnessCaption": "来自每个已连接仓库的 Claude Code 会话和记忆的数字：计数、大小、时间、简短会话 id，以及工具和 hook 名称，从不包含你或智能体写下的内容。Harness 用它们提出更改，并在“改进”标签页中显示已保留更改的效果。它们保存在应用的数据文件夹中，能读取你用户账户文件的人都能读取。删除只会清除历史；提议仍会根据 Claude Code 保留的会话文件给出。",
     "harnessSize": "{count} 个仓库，{size}",
     "harnessRetention": "数字保留",
     "harnessRetention30": "30 天",

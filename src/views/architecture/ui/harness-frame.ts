@@ -11,22 +11,24 @@ export { HARNESS_GUTTER_X } from '@/shared/ui/layout/page-header-bar';
 
 /**
  * Every tab's body: from a 1040px window the work on the left and a 360px column on the right,
- * under that one column with the right one after the left. The right column sticks to the top of
- * the page scroller while it fits the window; `useStickyFit` marks one that does not
- * (`data-overflows`), which then scrolls with the page. No column scrolls on its own.
+ * under that one column with the right one after the left. The right column is sticky at
+ * `--harness-aside-top`, which `useStickyAside` keeps at 0 while the column fits the window and
+ * at the window's height minus the column's otherwise, so a tall column scrolls with the page
+ * until its bottom is in view and then stays. No column scrolls on its own, and nothing animates.
  */
 export const HARNESS_COLUMNS =
-  'group/harness-columns grid items-start gap-x-8 gap-y-6 min-[1040px]:grid-cols-[minmax(0,1fr)_22.5rem] min-[1040px]:[&>:last-child:not([data-overflows])]:sticky min-[1040px]:[&>:last-child]:top-0' as const;
+  'group/harness-columns grid items-start gap-x-8 gap-y-6 min-[1040px]:grid-cols-[minmax(0,1fr)_22.5rem] min-[1040px]:[&>:last-child]:sticky min-[1040px]:[&>:last-child]:top-[var(--harness-aside-top,0px)]' as const;
 
 /** Each `HARNESS_COLUMNS` right column. */
 const ASIDE_SELECTOR = '.group\\/harness-columns > :last-child';
 
 /**
- * Marks each right column under `scroller` that is taller than the scroller's visible height with
- * `data-overflows`, so it scrolls with the page instead of sticking with its end out of reach.
- * Rechecked when the scroller or a column resizes, or the columns change; at most once a frame.
+ * Sets each right column's sticky offset under `scroller`: `min(0, room - height)`, where room is
+ * the scroller's visible height inside its padding. A column taller than the room is marked
+ * `data-overflows`. Rechecked when the scroller or a column resizes, or the columns change; at
+ * most once a frame.
  */
-export function useStickyFit(scroller: HTMLElement | null) {
+export function useStickyAside(scroller: HTMLElement | null) {
   useLayoutEffect(() => {
     if (!scroller) return;
     let frame = 0;
@@ -36,7 +38,9 @@ export function useStickyFit(scroller: HTMLElement | null) {
       const room = scroller.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
       for (const aside of scroller.querySelectorAll<HTMLElement>(ASIDE_SELECTOR)) {
         resize.observe(aside);
-        aside.toggleAttribute('data-overflows', aside.offsetHeight > room);
+        const over = aside.offsetHeight - room;
+        aside.toggleAttribute('data-overflows', over > 0);
+        aside.style.setProperty('--harness-aside-top', `${over > 0 ? -over : 0}px`);
       }
     };
     const schedule = () => {
