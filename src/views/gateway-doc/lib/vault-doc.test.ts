@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readLedgerSource } from '../../../../scripts/lib/records/record-ledgers.mjs';
 import {
   extractEntries,
+  releaseEntryAnchor,
   separateCategoryLines,
   normalizeHeadingKey,
   trimToRecentSections,
@@ -173,5 +174,13 @@ describe('extractEntries', () => {
     const entries = extractEntries(readVaultDoc('CHANGELOG') ?? '');
     expect(entries.length).toBeGreaterThan(10);
     expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
+  });
+});
+
+describe('releaseEntryAnchor', () => {
+  it('matches the id the changelog mints for the same release heading', () => {
+    const release = { date: '2026-12-11', version: 'v2.10.14', title: 'Workshop shows load, Git judges each commit' };
+    const [entry] = extractEntries(`## ${release.date} · ${release.version}: ${release.title}\n\nbody`);
+    expect(releaseEntryAnchor(release)).toBe(entry!.id);
   });
 });

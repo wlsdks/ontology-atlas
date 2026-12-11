@@ -106,6 +106,6 @@ describe("terminal state screens", () => {
     // The full message files are ~836 KB.
     const size = JSON.stringify(notFoundMessages).length;
     expect(size).toBeLessThan(8_000);
-    expect(Object.keys(notFoundMessages.ko.download as object)).toEqual(["downloadSectionLabel"]);
+    expect(Object.keys(notFoundMessages.ko.download as object)).toEqual(["downloadSectionLabel", "tabs"]);
   });
 });

@@ -26,7 +26,7 @@ const ROUTES = { target: 'react', routesDirectory: './src/app/routes', quoteStyl
  * sample map, so its route tree (`src/app/app-route-tree.gen.ts`) is generated without them and its folder holds
  * none of their code. `/<language>/download/` there is an address no screen owns.
  */
-const WEBSITE_ONLY_ROUTES = '^(download|sample)\\.tsx$';
+const WEBSITE_ONLY_ROUTES = '^(download|overview|sample)\\.tsx$';
 
 const MESSAGE_FILE = /\/messages\/([a-z]{2})\/([A-Za-z]+)\.json$/;
 

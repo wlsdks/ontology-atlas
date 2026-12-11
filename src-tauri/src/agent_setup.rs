@@ -1,8 +1,13 @@
 //! Points agents at the bundled MCP server: the web build cannot know where the app keeps it.
 
+#[cfg(any(target_os = "linux", test))]
+use std::ffi::OsStr;
 use std::path::PathBuf;
 
 use serde::Serialize;
+
+#[cfg(all(unix, any(target_os = "linux", test)))]
+mod stable_copy;
 
 /// Must match `MCP_BINARY_NAME` in `scripts/lib/packaging/mcp-binary.mjs`; Tauri's `externalBin`
 /// bakes it into Contents/MacOS.
@@ -35,13 +40,53 @@ pub(crate) fn resolve_bundled_binary() -> Result<PathBuf, String> {
     Ok(dir.join(bundled_binary_name()))
 }
 
-#[tauri::command]
-pub fn mcp_bundled_server() -> BundledServer {
+/// Set by the AppImage runtime to the AppImage file's own path and to its mounted folder.
+#[cfg(target_os = "linux")]
+const APPIMAGE_ENV: &str = "APPIMAGE";
+#[cfg(target_os = "linux")]
+const APPDIR_ENV: &str = "APPDIR";
+/// The AppImage runtime mounts the image at `<temp>/.mount_<name><hash>`.
+#[cfg(any(target_os = "linux", test))]
+const APPIMAGE_MOUNT_PREFIX: &str = ".mount_";
+
+/// Every program started from an AppImage's terminal inherits `APPIMAGE`, a deb install of Atlas
+/// included, so the variable counts only when this executable lies inside the image it names.
+#[cfg(any(target_os = "linux", test))]
+fn runs_as_appimage(
+    appimage: Option<&OsStr>,
+    appdir: Option<&OsStr>,
+    exe: &std::path::Path,
+    temp_dir: &std::path::Path,
+) -> bool {
+    let inside_appdir = appdir.is_some_and(|dir| !dir.is_empty() && exe.starts_with(dir));
+    let inside_mount = exe
+        .strip_prefix(temp_dir)
+        .ok()
+        .and_then(|rest| rest.components().next())
+        .is_some_and(|folder| {
+            folder
+                .as_os_str()
+                .to_string_lossy()
+                .starts_with(APPIMAGE_MOUNT_PREFIX)
+        });
+    appimage.is_some_and(|path| !path.is_empty()) && (inside_appdir || inside_mount)
+}
+
+/// Async: an AppImage's first Connect copies the program, which must not hold the window.
+#[tauri::command(async)]
+pub fn mcp_bundled_server(app: tauri::AppHandle) -> BundledServer {
     match resolve_bundled_binary() {
-        Ok(path) if path.is_file() => BundledServer {
-            path: Some(path.to_string_lossy().into_owned()),
-            available: true,
-            reason: None,
+        Ok(path) if path.is_file() => match path_for_agents(&app, path) {
+            Ok(path) => BundledServer {
+                path: Some(path.to_string_lossy().into_owned()),
+                available: true,
+                reason: None,
+            },
+            Err(reason) => BundledServer {
+                path: None,
+                available: false,
+                reason: Some(reason),
+            },
         },
         Ok(path) => BundledServer {
             path: None,
@@ -56,5 +101,89 @@ pub fn mcp_bundled_server() -> BundledServer {
             available: false,
             reason: Some(reason),
         },
+    }
+}
+
+/// The copy Connect installed in this run: both screens that ask on mount share one install, and
+/// later asks skip comparing the two programs again.
+#[cfg(target_os = "linux")]
+static STABLE_COPY: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// The path written into an agent's config: the bundled program itself, except inside an
+/// AppImage, whose mount point is gone once Atlas quits.
+#[cfg(target_os = "linux")]
+fn path_for_agents(app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, String> {
+    use tauri::Manager;
+    let appimage = runs_as_appimage(
+        std::env::var_os(APPIMAGE_ENV).as_deref(),
+        std::env::var_os(APPDIR_ENV).as_deref(),
+        &bundled,
+        &std::env::temp_dir(),
+    );
+    if !appimage {
+        return Ok(bundled);
+    }
+    let mut installed = STABLE_COPY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(path) = installed.as_ref() {
+        return Ok(path.clone());
+    }
+    let bin_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| format!("could not resolve the app data folder: {err}"))?
+        .join("bin");
+    let path = stable_copy::install_stable_copy(
+        &bundled,
+        &bin_dir,
+        bundled_binary_name(),
+        &app.package_info().version,
+    )?;
+    *installed = Some(path.clone());
+    Ok(path)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn path_for_agents(_app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, String> {
+    Ok(bundled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_appimage_this_executable_runs_from_moves_the_path() {
+        let temp = std::path::Path::new("/tmp");
+        let image = Some(OsStr::new("/home/person/Applications/Atlas.AppImage"));
+        let mounted = std::path::Path::new("/tmp/.mount_AtlasAb12/usr/bin/ontology-atlas-mcp");
+        assert!(runs_as_appimage(image, None, mounted, temp));
+        let extracted = std::path::Path::new("/opt/atlas-root/usr/bin/ontology-atlas-mcp");
+        assert!(runs_as_appimage(
+            image,
+            Some(OsStr::new("/opt/atlas-root")),
+            extracted,
+            temp
+        ));
+        assert!(!runs_as_appimage(Some(OsStr::new("")), None, mounted, temp));
+        assert!(!runs_as_appimage(None, None, mounted, temp));
+    }
+
+    #[test]
+    fn a_variable_inherited_from_another_appimage_leaves_a_package_install_alone() {
+        // A deb Atlas started from an AppImage's terminal sees that image's variables.
+        let temp = std::path::Path::new("/tmp");
+        let packaged = std::path::Path::new("/usr/bin/ontology-atlas-mcp");
+        let image = Some(OsStr::new("/home/person/Applications/Editor.AppImage"));
+        assert!(!runs_as_appimage(image, None, packaged, temp));
+        assert!(!runs_as_appimage(
+            image,
+            Some(OsStr::new("/tmp/.mount_EditorXy34")),
+            packaged,
+            temp
+        ));
+        let other_temp = std::path::Path::new("/tmp/not-a-mount/usr/bin/ontology-atlas-mcp");
+        assert!(!runs_as_appimage(image, None, other_temp, temp));
     }
 }

@@ -46,7 +46,7 @@
   "githubAccount": "GitHub CLIアカウント",
   "privateTransfer": "GitHub CLIがgithub.comの{account}アカウントで{repository}のPRをリクエストします。アカウントの既存の権限が適用されます。Atlasは非公開のPR説明をアプリを閉じるまでだけ保持します。エージェントに送ると、ほかの場所にコピーされることがあります。",
   "privateUnavailable": "選んだGitHub CLIアカウントでこのリポジトリを読めませんでした。リポジトリへのアクセス権とPRの読み取り権限を確認して、再試行してください。",
-  "githubNotReady": "このMacではGitHub CLIを利用できないか、サインインしていません。公開PRを読むか、GitHub CLIを設定して再試行してください。",
+  "githubNotReady": "このコンピュータではGitHub CLIを利用できないか、サインインしていません。公開PRを読むか、GitHub CLIを設定して再試行してください。",
   "commitPrepare": "コミットの要約を準備",
   "commitNone": "要約を準備するには、完全なコミットを1件以上選んでください。",
   "commitOriginal": "コミットを開く",

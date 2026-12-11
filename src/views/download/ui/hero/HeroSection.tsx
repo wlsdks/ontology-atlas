@@ -34,6 +34,7 @@ export function HeroSection({
   primaryAsset,
   windowsInstaller,
   windowsPrimary: heroWindowsPrimary,
+  linuxPrimary,
   fileWins,
   handheld,
 }: {
@@ -41,6 +42,7 @@ export function HeroSection({
   primaryAsset: MacosReleaseAsset | null;
   windowsInstaller: WindowsReleaseAsset | null;
   windowsPrimary: boolean;
+  linuxPrimary: boolean;
   fileWins: boolean;
   handheld: boolean;
 }) {
@@ -140,6 +142,7 @@ export function HeroSection({
               primaryAsset={primaryAsset}
               windowsInstaller={windowsInstaller}
               windowsPrimary={heroWindowsPrimary}
+              linuxPrimary={linuxPrimary}
             />
 
             <TrustLine
@@ -148,6 +151,13 @@ export function HeroSection({
               windowsPrimary={heroWindowsPrimary}
               handheld={handheld}
             />
+            <Link
+              to="/$locale/download/"
+              data-testid="gateway-hero-all-files"
+              className={cn(rise('gateway-t400'), controlClass({ shape: 'link', size: 'lg', tone: 'accent', className: 'touch-hit-expand mt-2' }))}
+            >
+              {t('heroAllFiles')}
+            </Link>
 
             <OtherComputers className={cn(rise('gateway-t400'), 'mt-3 text-center min-[80rem]:text-left')} />
 

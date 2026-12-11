@@ -43,6 +43,6 @@
   "codeExplainFolderNote": "コードはそのまま",
   "codeExplainDraft": "エージェントが概念を下書き",
   "codeExplainReview": "確認はあなたが",
-  "codeExplainTrust": "ファイルはこのMacに残ります。エージェントが読んだ内容はその提供元に送られます。",
+  "codeExplainTrust": "ファイルはこのコンピュータに残ります。エージェントが読んだ内容はその提供元に送られます。",
   "codeExplainContinue": "続ける"
 }

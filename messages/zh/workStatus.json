@@ -1,6 +1,6 @@
 {
   "title": "工作室",
-  "repoLine": "{repo} · 这台 Mac 上的 {count} 个工作树",
+  "repoLine": "{repo} · 这台电脑上的 {count} 个工作树",
   "band": {
     "seam": "push"
   },
@@ -48,7 +48,7 @@
   "reads": {
     "title": "此画面读取的内容",
     "open": "此画面读取的内容",
-    "promise": "所有内容只在这台 Mac 上读取，不保存，也不发送到任何地方。",
+    "promise": "所有内容只在这台电脑上读取，不保存，也不发送到任何地方。",
     "details": "每项如何读取",
     "list": {
       "label": "会话状态",
@@ -64,7 +64,7 @@
     },
     "load": {
       "label": "内存·CPU·GPU",
-      "caption": "显示每个房间和这台 Mac 的整体使用量。"
+      "caption": "显示每个房间和这台电脑的整体使用量。"
     },
     "live": {
       "label": "每个代理在做什么",
@@ -490,7 +490,7 @@
   "preview": {
     "title": "一眼看到智能体在哪里工作",
     "chooseBody": "选择智能体工作的 Git 仓库，即可看到每个工作树里是哪个智能体在改什么。",
-    "ungrantedBody": "在这台 Mac 上选择一次 {name} 文件夹，就能立即看到每个工作树里是哪个智能体在改什么。",
+    "ungrantedBody": "在这台电脑上选择一次 {name} 文件夹，就能立即看到每个工作树里是哪个智能体在改什么。",
     "chooseNamed": "选择 {name}",
     "chooseOther": "选择其他仓库"
   }

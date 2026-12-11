@@ -19,17 +19,17 @@
   "noNextRun": "No run scheduled while paused",
   "nextRunAt": "Next · {time}",
   "allowHere": {
-    "waiting": "Switched on in this folder but not allowed on this Mac, so it does not run here. Allow it to run exactly as written below.",
-    "changed": "Switched on in this folder and changed since this Mac allowed it, so it does not run here until you allow it again.",
-    "paused": "Not allowed on this Mac yet, so Run now waits too. Allow it to run exactly as written below.",
-    "state": "Off on this Mac",
+    "waiting": "Switched on in this folder but not allowed on this computer, so it does not run here. Allow it to run exactly as written below.",
+    "changed": "Switched on in this folder and changed since this computer allowed it, so it does not run here until you allow it again.",
+    "paused": "Not allowed on this computer yet, so Run now waits too. Allow it to run exactly as written below.",
+    "state": "Off on this computer",
     "noNextRun": "Runs here after you allow it",
     "wholeFolder": "the whole folder",
     "query": "looks for “{query}”",
     "staleRedraft": "rewrites a stale page",
     "staleMark": "only marks a stale page",
     "limit": "at most {count, plural, one {# new document} other {# new documents}} per run",
-    "button": "Allow on this Mac"
+    "button": "Allow on this computer"
   },
   "title": "Automations",
   "lede": "Schedule recurring checks, then see what each run found. They run on this computer while Atlas is open.",
@@ -47,7 +47,7 @@
   "unrecorded": {
     "short": "Not recorded",
     "ledger": "The run at {time} ended but could not be written to {file}, so it is not in this history. The schedule moved on to its next time. Check that this folder can be written to.",
-    "schedule": "The run at {time} ended but its next time could not be written to {file}. Atlas keeps that time on this Mac until the file can be written. Check that this folder can be written to."
+    "schedule": "The run at {time} ended but its next time could not be written to {file}. Atlas keeps that time on this computer until the file can be written. Check that this folder can be written to."
   },
   "retry": "Refresh",
   "saved": "Scheduled {name}.",
@@ -56,7 +56,7 @@
   "saveChanges": "Save changes",
   "allowAndSave": "Allow and save",
   "savingChanges": "Saving…",
-  "editWidens": "This change lets the schedule do more than this Mac allowed. Saving allows the new version on this Mac.",
+  "editWidens": "This change lets the schedule do more than this computer allowed. Saving allows the new version on this computer.",
   "cancel": "Cancel",
   "allowAndSchedule": "Allow and schedule",
   "sheetName": "Name",
@@ -69,7 +69,7 @@
   "noRuns": "No runs yet.",
   "noSummary": "The run finished without a saved summary.",
   "failedNoResult": "The agent did not finish its reply, so this run left no result.",
-  "noAgentReview": "No coding agent was ready on this Mac, so this review did not run. Open Agents to sign in, then run it again.",
+  "noAgentReview": "No coding agent was ready on this computer, so this review did not run. Open Agents to sign in, then run it again.",
   "openAgents": "Open Agents",
   "failedError": "This run stopped on an error: {detail}. Run it again; if the same error comes back, open the folder again.",
   "failedFolderNotRead": "Atlas had not finished reading this folder, so this run checked nothing. Run it again in a moment.",
@@ -185,7 +185,7 @@
     "skippedUncommitted": "{count, plural, one {# concept was skipped because its document has} other {# concepts were skipped because their documents have}} changes you have not committed.",
     "ignored": "{count, plural, one {# answer named a concept that was not in this run, so Atlas ignored it.} other {# answers named concepts that were not in this run, so Atlas ignored them.}}",
     "none": "No concept's code changed after its document, so no agent ran.",
-    "noAgent": "No coding agent was ready on this Mac, so nothing was rechecked. Open Agents to sign in, then run it again.",
+    "noAgent": "No coding agent was ready on this computer, so nothing was rechecked. Open Agents to sign in, then run it again.",
     "heldBranch": "Not run: {branch} is the remote's default branch, and a recheck commits only on a working branch. Switch to a working branch, then run it again.",
     "heldGit": "Not run: Git cannot commit in this repository right now ({detail}). Finish that in Git, then run it again.",
     "replyUnreadable": "The agent's reply could not be read, so no document was changed. Run it again.",
@@ -228,7 +228,7 @@
     "commitHeldBranch": "When the agent finished, {branch} was checked out, and it is the remote's default branch, so Atlas changed no document. Switch to a working branch, then run it again.",
     "commitHeldGit": "When the agent finished, Git could not commit in this repository ({detail}), so Atlas changed no document. Finish that in Git, then run it again.",
     "commitRewritten": "Git's hook changed {files} while committing, so the commit holds text Atlas did not write. The commit stays as it is: check it, and undo this run if it is not what you want.",
-    "offHere": "This recheck came with the folder and was never allowed on this Mac, so it does not run here. To recheck here, remove it and schedule your own.",
+    "offHere": "This recheck came with the folder and was never allowed on this computer, so it does not run here. To recheck here, remove it and schedule your own.",
     "sent": "Sent {size} of documents and code changes to the agent.",
     "edits": {
       "factsWrites": "An ontology check changes nothing. A recheck edits only the documents of concepts whose code changed, commits them, and lists every change under Run history, where one press undoes it.",
@@ -303,10 +303,10 @@
       "reviewOntology": "{cadence}, while Atlas is open, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
       "recheckMark": "{cadence}, while Atlas is open, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run."
     },
-    "noAgent": "No coding agent is ready on this Mac. You can save this automation; its runs stop until you sign an agent in under Agents.",
+    "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in under Agents.",
     "running": "Running now. Changes you save apply from the next run.",
     "lastFailed": "The last run failed. Run history says why.",
-    "kindChanges": "This changes what the automation does. Saving allows it on this Mac.",
+    "kindChanges": "This changes what the automation does. Saving allows it on this computer.",
     "otherServices": "Also reads"
   },
   "organization": {

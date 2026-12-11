@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
 import { GITHUB_REPO_URL, MAKER_LINKEDIN_URL } from '@/shared/config/site/social-links';
 import { DEMO_CLIPS } from '../model/demo-clips';
@@ -143,6 +143,15 @@ describe('DownloadPage', () => {
         writeText: vi.fn().mockResolvedValue(undefined),
       },
     });
+    // jsdom names the host OS in its user agent, so a Linux CI runner would read as a Linux visitor.
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+      configurable: true,
+    });
+  });
+
+  afterEach(() => {
+    delete (navigator as { userAgent?: string }).userAgent;
   });
 
   describe('before a release is published', () => {

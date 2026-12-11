@@ -9,7 +9,7 @@ import { RootEntryPage } from '@/views/root-entry';
 
 const head: ScreenHead = {
   kind: 'page',
-  path: 'download',
+  path: 'overview',
   title: { namespace: 'metadata', key: 'homeTitle' },
   description: { namespace: 'metadata', key: 'descriptions.home' },
   absoluteTitle: true,

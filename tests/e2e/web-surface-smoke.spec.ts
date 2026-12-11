@@ -35,8 +35,8 @@ async function selectAConcept(page: Page) {
 }
 
 test.describe("web smoke 1: the gateway offers the app and a way to look", () => {
-  test("the download page leads to the sample map, never to a map of its own", async ({ page }) => {
-    await gotoSettled(page, "/ko/download/");
+  test("the overview leads to the sample map, never to a map of its own", async ({ page }) => {
+    await gotoSettled(page, "/ko/overview/");
 
     await expect(page.getByTestId("download-gnb")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("gateway-hero-cta")).toBeVisible();

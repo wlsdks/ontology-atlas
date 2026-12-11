@@ -17,6 +17,7 @@ const DESTINATIONS = [
   '/en/git/',
   '/en/harness/',
   '/en/architecture/',
+  '/en/overview/',
   '/en/download/',
   '/en/guide/',
 ];

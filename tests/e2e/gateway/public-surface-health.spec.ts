@@ -204,8 +204,8 @@ test.describe("public screens at the desktop size", () => {
   }
 });
 
-test("the Korean download page shows no Analysis screen and its Change figure names no destination", async ({ page }) => {
-  await open(page, "/ko/download/");
+test("the Korean overview page shows no Analysis screen and its Change figure names no destination", async ({ page }) => {
+  await open(page, "/ko/overview/");
   const stage = page.getByTestId("gateway-screens-stage");
   await expect(stage.getByRole("tab").first()).toBeVisible();
   await expect(stage.getByRole("tab", { name: "분석", exact: true })).toHaveCount(0);

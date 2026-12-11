@@ -222,7 +222,7 @@
   "previewCancel": "Cancel",
   "startTitle": "See merged changes by concept",
   "startBody": "Connect a Git repository to see what merged, when, and which concepts on the map it touched.",
-  "startUngrantedBody": "Choose {name} once on this Mac and it draws here every time after.",
+  "startUngrantedBody": "Choose {name} once on this computer and it draws here every time after.",
   "chooseNamed": "Choose {name}",
   "connectRepository": "Connect a Git repository",
   "connectOtherRepository": "Connect another repository",
