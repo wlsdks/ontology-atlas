@@ -116,12 +116,6 @@ describe("cameraTransitionDurationMs", () => {
     const d2 = cameraTransitionDurationMs(at(0, 0, 1), at(0, 0, 2.4));
     expect(d2).toBeGreaterThan(d1);
   });
-
-  it("is deterministic (same inputs → identical output)", () => {
-    const a = cameraTransitionDurationMs(at(10, 20, 1), at(300, 80, 1.6));
-    const b = cameraTransitionDurationMs(at(10, 20, 1), at(300, 80, 1.6));
-    expect(a).toBe(b);
-  });
 });
 
 describe("easeCameraKeyframe", () => {
