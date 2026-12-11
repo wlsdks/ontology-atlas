@@ -78,12 +78,19 @@ const catalogueLocales = () =>
     .map((entry) => entry.name)
     .sort();
 
-const catalogueText = (locale, namespace, keyPath) => {
-  const catalogue = JSON.parse(readFileSync(new URL(`${locale}/${namespace}.json`, MESSAGES_DIR), "utf8"));
+/** The catalogue's text at `keyPath`; a missing or blank value would make a marker match any page. */
+export function markerText(catalogue, keyPath, where) {
   const value = keyPath.split(".").reduce((node, key) => node?.[key], catalogue);
-  if (typeof value !== "string") throw new Error(`messages/${locale}/${namespace}.json has no string at ${keyPath}`);
+  if (typeof value !== "string" || value.trim() === "") throw new Error(`${where} has no text at ${keyPath}`);
   return value;
-};
+}
+
+const catalogueText = (locale, namespace, keyPath) =>
+  markerText(
+    JSON.parse(readFileSync(new URL(`${locale}/${namespace}.json`, MESSAGES_DIR), "utf8")),
+    keyPath,
+    `messages/${locale}/${namespace}.json`,
+  );
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

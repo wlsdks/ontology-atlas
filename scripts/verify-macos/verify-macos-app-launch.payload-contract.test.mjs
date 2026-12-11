@@ -9,6 +9,7 @@ import {
 } from "./verify-macos-app-launch.mjs";
 import {
   WEBVIEW_WORKBENCH_MARKERS,
+  markerText,
   webviewWorkbenchMarkersForPath,
 } from "../lib/verify-macos/webview-env.mjs";
 import {
@@ -165,6 +166,13 @@ test("payload contract · topology markers match what the map's first screen dra
       false,
       `${locale}: the rail and the index heading alone are not a drawn map`,
     );
+  }
+});
+
+test("payload contract · a blank or missing catalogue label is refused rather than matching any page", () => {
+  assert.equal(markerText({ hint: { viewLabel: "View" } }, "hint.viewLabel", "en"), "View");
+  for (const catalogue of [{ hint: { viewLabel: "" } }, { hint: { viewLabel: "  " } }, { hint: {} }, { hint: { viewLabel: 3 } }]) {
+    assert.throws(() => markerText(catalogue, "hint.viewLabel", "messages/en/searchWidgets.json"), /has no text at hint\.viewLabel/);
   }
 });
 
