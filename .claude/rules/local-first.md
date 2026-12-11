@@ -18,7 +18,7 @@
    live hosted agent session (repository, worktree, tool, start time), gone when
    the session or an exit ends it, its row is dismissed, or a start finds its
    place ungranted or unlisted; and stores `surface-exceptions.md` names.
-4. **Single-person first.** v0.x is a personal tool.
+4. **Single-person first.** Atlas serves one person's folder before any team.
 
 ## Outbound data
 

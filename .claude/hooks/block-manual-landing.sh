@@ -1,37 +1,17 @@
 #!/usr/bin/env bash
-# PreToolUse hook — Blocks landing a pull request by hand.
-#
-# **Why a hook instead of prose.** `.claude/rules/git.md` says landing goes through
-# `pnpm pr:land`. A rule file is *context*, not enforcement, and this particular rule
-# is one an agent breaks while being helpful: `gh pr merge` is the obvious command and
-# it works, right up to the moment two agents run it in the same minute.
-#
-# **The measurement** (2026-09-12). `main` required eight status contexts with the
-# classic "branch must be up to date" policy on, so every merge turned every other
-# open pull request BEHIND. Each agent then ran `gh pr update-branch` and paid a full
-# CI round, and the next merge did the same thing to everyone else: five pull requests
-# cost roughly four CI rounds each. Two agents merging in the same window lost both.
-#
-# What is blocked:
-# - `gh pr merge` in any form - it merges without waiting for the landing already
-#   in flight, which is the race itself.
-# - `gh pr update-branch` - `pnpm pr:land` pours main into the branch itself, once,
-#   at landing. By hand it is a CI round nobody asked for.
-# - `gh pr create` without `--draft` - a ready pull request runs CI immediately, on a
-#   branch that is not yet the thing being merged. The owner's shape (2026-09-12) is
-#   one CI run per pull request, fired by `pnpm pr:land` after main is merged in.
-#
-# What is passed: `pnpm pr:land`, `pnpm pr:queue`, `pnpm pr:ci`, `node
-# scripts/landing/pr-land.mjs`, `gh pr create --draft`, and everything else. Exits 0 with no
-# output.
-#
-# **If the user explicitly instructed**, the user runs it themselves in the terminal
-# (via `! <command>` for this session) or temporarily disables this hook
-# (`mv block-manual-landing.sh block-manual-landing.sh.off`).
+# PreToolUse, both hosts: refuses `gh pr merge` (and the REST merge), `gh pr update-branch` and a
+# non-draft `gh pr create`; each skips the lock, main merge or single CI run of `pnpm pr:land`.
+# Heredoc bodies are data. Codex entry: `.codex/hooks/block-manual-landing.sh`.
 
 set -euo pipefail
 
 INPUT="$(cat)"
+
+# A guard that cannot parse its input refuses instead of letting the call through.
+if ! python3 -c '' >/dev/null 2>&1; then
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s cannot check this call: python3 does not run here. Fix python3 (for example mise install) and retry."}}\n' "$(basename "$0")"
+  exit 0
+fi
 
 TOOL_NAME=$(printf '%s' "$INPUT" | python3 -c '
 import json, sys
@@ -122,7 +102,7 @@ if [[ -n "$REASON" ]]; then
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "merge guard: ${REASON}\n\nBasis: .claude/rules/git.md, section \"Merging a pull request\".\n\nIf the user explicitly asked for this, have them run it themselves in the terminal (\`! <command>\`), or disable .claude/hooks/block-manual-landing.sh for that one run."
+    "permissionDecisionReason": "merge guard: ${REASON}\n\nBasis: .claude/rules/git.md, section \"Merging a pull request\".\n\nIf the user explicitly asked for this, have them run it themselves in the terminal, or disable ${ATLAS_HOOK_ENTRY:-.claude/hooks/block-manual-landing.sh} for that one run."
   }
 }
 JSON

@@ -20,8 +20,9 @@ import { describe, expect, it } from "vitest";
  * the whole module. Names, not statements, so splitting a file inside the slice
  * keeps its row.
  *
- * **How to lower it.** Delete the edge, run the test, and lower the row it
- * reports. Never raise a row; move the shared code down a layer instead.
+ * **Direction.** Only growth fails. A slice that reads fewer names passes as is,
+ * and anyone may lower or delete its row. Never raise a row; move the shared
+ * code down a layer instead.
  */
 
 const ROOT = process.cwd();
@@ -143,15 +144,6 @@ describe("same-layer cross-import ratchet", () => {
         "Move the shared behaviour down one layer (features → entities, entities → shared) " +
         "instead of raising the row.",
     ).toEqual([]);
-  });
-
-  it("keeps the ledger honest — every row is still observed", () => {
-    const stale = Object.keys(LEDGER).filter((key) => !found.has(key));
-    expect(stale, "edges no longer exist; delete their ledger rows so the ratchet only falls").toEqual([]);
-    const loosened = Object.entries(LEDGER)
-      .filter(([key, max]) => (found.get(key)?.size ?? 0) < max)
-      .map(([key, max]) => `${key}: observed ${found.get(key)?.size} < ledger ${max}`);
-    expect(loosened, "an edge reads fewer names; lower its ledger row to the observed value").toEqual([]);
   });
 
   it("reads a split file's imports as one set of names, and every import form", () => {

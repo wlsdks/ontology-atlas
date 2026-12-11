@@ -422,6 +422,8 @@ describe('Library question desk transfer boundary', () => {
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeUrl });
     let downloadedName = '';
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloadedName = this.download; });
+    // The file is dated by the local day, and 12:00 UTC is already the next day east of UTC+12.
+    vi.stubEnv('TZ', 'UTC');
     try {
       vi.useFakeTimers();
       fireEvent.click(screen.getByTestId('question-desk-download-markdown'));
@@ -430,6 +432,7 @@ describe('Library question desk transfer boundary', () => {
       vi.advanceTimersByTime(1000);
       expect(revokeUrl).toHaveBeenCalledWith('blob:question-desk');
     } finally {
+      vi.unstubAllEnvs();
       vi.useRealTimers();
       anchorClick.mockRestore();
       if (previousCreate) Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: previousCreate });

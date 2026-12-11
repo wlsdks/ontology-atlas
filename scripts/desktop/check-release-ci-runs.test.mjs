@@ -26,7 +26,7 @@ test("passes when the newest finished counted run is green", () => {
 
 test("refuses a red run even when an older run on the commit was green", () => {
   const verdict = judgeWorkflowRuns({
-    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success"), run(2, "2026-11-30T10:00:00Z", "completed", "failure", "schedule")],
+    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success"), run(2, "2026-11-30T10:00:00Z", "completed", "failure", "push")],
     workflow: checks,
   });
   assert.deepEqual([verdict.ok, verdict.state, verdict.run.databaseId], [false, "red", 2]);
@@ -34,14 +34,14 @@ test("refuses a red run even when an older run on the commit was green", () => {
 
 test("a cancelled run hides no older verdict", () => {
   const verdict = judgeWorkflowRuns({
-    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success"), run(2, "2026-11-30T10:00:00Z", "completed", "cancelled")],
+    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success", "workflow_dispatch"), run(2, "2026-11-30T10:00:00Z", "completed", "cancelled", "workflow_dispatch")],
     workflow: beta,
   });
   assert.deepEqual([verdict.ok, verdict.run.databaseId], [true, 1]);
 });
 
 test("waits on a run still going and refuses a commit with no run", () => {
-  assert.equal(judgeWorkflowRuns({ runs: [run(3, "2026-11-30T10:00:00Z", "in_progress", "")], workflow: beta }).state, "running");
+  assert.equal(judgeWorkflowRuns({ runs: [run(3, "2026-11-30T10:00:00Z", "in_progress", "", "workflow_dispatch")], workflow: beta }).state, "running");
   assert.equal(judgeWorkflowRuns({ runs: [], workflow: beta }).state, "absent");
 });
 
@@ -51,6 +51,8 @@ test("never reads a pull-request run, and Checks never reads a manual run that m
   const manual = [run(5, "2026-11-30T10:00:00Z", "completed", "success", "workflow_dispatch")];
   assert.equal(judgeWorkflowRuns({ runs: manual, workflow: checks }).state, "absent");
   assert.equal(judgeWorkflowRuns({ runs: manual, workflow: beta }).state, "success");
+  // A push tests only the crates its change selects, so it speaks for no release.
+  assert.equal(judgeWorkflowRuns({ runs: [run(6, "2026-11-30T10:00:00Z", "completed", "success")], workflow: beta }).state, "absent");
 });
 
 test("a red run is rerun in place, and only a workflow whose manual runs count is offered one", () => {

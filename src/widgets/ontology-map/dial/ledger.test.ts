@@ -178,14 +178,3 @@ describe("buildLedger footprint", () => {
     for (const row of left.rows) expect(row.box.maxX).toBeLessThanOrEqual(footprint.x - footprint.r);
   });
 });
-
-const layoutReady = false;
-
-describe("ledger on real vaults", () => {
-  it.skipIf(!layoutReady)("layered 10,000 at zoom 5x names min(52, capacity) plus more with 0 crossings", () => {
-    expect(layoutReady).toBe(true);
-  });
-  it.skipIf(!layoutReady)("storefront Orders needs no ledger from 2.5x", () => {
-    expect(layoutReady).toBe(true);
-  });
-});

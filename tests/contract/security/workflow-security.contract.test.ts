@@ -378,6 +378,12 @@ describe("workflow security contract", () => {
     expect(publish.indexOf(pin, edit)).toBeGreaterThan(edit);
   });
 
+  it("restores no build cache in the release, since a main-scope entry would reach what it signs and ships", () => {
+    const release = all.find((w) => w.name === "release-macos.yml")!.source.replace(/^\s*#.*$/gm, "");
+    expect(release).not.toMatch(/uses:\s*(Swatinem\/rust-cache|actions\/cache|mozilla-actions\/sccache-action)@/);
+    expect(release).not.toMatch(/^\s+cache(-dependency-path)?:\s*\S/m);
+  });
+
   it("runs the CI gate beside the builds without secrets or writes, and staging still waits for it", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
     for (const jobName of ["require-green-ci", "build-mcp-programs"]) {
@@ -622,7 +628,32 @@ describe("workflow security contract", () => {
       "stage-macos": ["contents"],
       "publish-macos": ["contents"],
       "list-mcp-registry": ["id-token"],
+      "attest-release": ["id-token", "attestations"],
     });
+    // `attest-release` signs with an OIDC token, so it runs no code of this repository or its
+    // dependencies: no checkout, no `run:`, only the official download and attestation actions.
+    const attest = jobBlock(release, "attest-release");
+    expect(jobHeader(release, "attest-release")).toMatch(/^    runs-on: ubuntu-latest$/m);
+    expect(keysAt(attest, 4), "a key such as container or services changes where the job runs").toEqual([
+      "name",
+      "runs-on",
+      "needs",
+      "timeout-minutes",
+      "permissions",
+      "steps",
+    ]);
+    const attestStepKeys = (step: string) =>
+      [...step.matchAll(/^ {6}- ([a-z-]+):|^ {8}([a-z-]+):/gm)].map((match) => match[1] ?? match[2]);
+    expect(stepsOf(attest).map(attestStepKeys), "a key such as env or shell changes what a step runs").toEqual([
+      ["name", "uses", "with"],
+      ["name", "uses", "with"],
+    ]);
+    expect(attest).not.toMatch(/^\s+(- )?run:/m);
+    expect([...attest.matchAll(/uses: (\S+)/g)].map((m) => m[1].split("@")[0])).toEqual([
+      "actions/download-artifact",
+      "actions/attest-build-provenance",
+    ]);
+    expect(jobHeader(release, "publish-macos")).toMatch(/needs: \[admit-release, stage-macos, attest-release\]/);
 
     // Pokes the helper itself so that a new job cannot slip past a check that only
     // knows the four existing names. The actual mapping assertions are just above.
@@ -744,6 +775,28 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     // "not failure" would pass a skipped or cancelled lane.
     expect(job).toContain('if [ "${lane#*=}" != "success" ]; then');
     expect(job).toContain('if [ "$red" -ne 0 ]; then exit 1; fi');
+  });
+
+  /**
+   * A push to `main` skips every lane when an earlier run passed every job on its tree, so the lookup
+   * must be unable to write anything and must never decide a pull request's or a nightly run.
+   */
+  it("reuses a passing run's verdict only on a push, through a read-only token", () => {
+    const checks = all.find((w) => w.name === "checks.yml")!.source;
+    expect(checks).toMatch(/^permissions:\n  contents: read\n/m);
+    const permissions = /^    permissions:\n((?:      .*\n?)*)/m.exec(jobHeader(checks, "plan"))?.[1] ?? "";
+    expect(permissions.trim().split("\n").map((line) => line.trim()).sort()).toEqual([
+      "actions: read",
+      "checks: read",
+      "contents: read",
+      "pull-requests: read",
+    ]);
+    expect(checks.match(/^    permissions:/gm), "only the plan job widens the token").toHaveLength(1);
+    const plan = jobBlock(checks, "plan");
+    const find = plan.slice(plan.indexOf("      - name: Find a passing run of this tree\n"), plan.indexOf("      - name: Build impact plan\n"));
+    expect(find).toContain("        if: github.event_name == 'push'\n");
+    expect(find).toContain("node scripts/desktop/find-passing-run-of-tree.mjs");
+    expect(checks.match(/find-passing-run-of-tree\.mjs/g), "a second lookup could skip lanes on its own").toHaveLength(1);
   });
 
   it("runs a required context on the merge group, and runs nothing else there", () => {

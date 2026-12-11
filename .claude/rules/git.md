@@ -35,11 +35,15 @@
 
 - Open every pull request as a draft (`gh pr create --draft`); drafts run no CI.
 - `pnpm pr:land <number>` is the only way to `main`: it marks a draft ready,
-  awaits its CI run and merges green; red returns. Merge `origin/main` before
-  the last push, or it falls back to its train code, a live fallback.
+  awaits its CI run and merges green; red returns. A head behind `main` still
+  merges directly when it shares no file with `main` and the tests reaching
+  both sides pass on the trial merge; otherwise it takes the train.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   Preserve original commits with merge commits; never squash or rebase during
-  landing. Disable main's linear-history requirement.
+  landing.
+- `pnpm pr:land` refuses a `feat:` pull request that adds no
+  `docs/records/changes/` record (`pnpm record:new -- --kind=change`), unless
+  its body has a `No change record: <why no user can notice it>` line.
 - Never `gh pr merge` or `gh pr update-branch`; `block-manual-landing.sh`
   refuses them.
 - Several branches merge through one integration branch (`/integrate`), each
@@ -55,7 +59,3 @@
   (`docs/DECISIONS.md` (96)).
 - Run `git reset --hard` or `git push --force` only when the user asks, and
   never on `main`.
-- Never hand-resolve conflicts in generated JSON under
-  `src/entities/docs-vault/data/*` or `public/docs-vault/**`: run
-  `pnpm docs-vault:resolve-conflicts -- --dry-run`, then the write command
-  (`docs/records/README.md`).

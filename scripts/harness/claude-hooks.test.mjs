@@ -78,6 +78,21 @@ describe('agent hooks', () => {
     }
   });
 
+  it('keeps one implementation per shared hook: each Codex entry only runs the Claude script', async () => {
+    const { readdir } = await import('node:fs/promises');
+    const codexOnly = new Set(['block-secret-read.sh']);
+    const entries = (await readdir('.codex/hooks')).filter((name) => name.endsWith('.sh') && !codexOnly.has(name));
+    assert.ok(entries.length >= 5, 'no Codex entries found; this sweep would pass vacuously');
+    for (const name of entries) {
+      const code = (await readFile(`.codex/hooks/${name}`, 'utf8'))
+        .split('\n')
+        .filter((line) => line.trim() && !line.startsWith('#'));
+      assert.ok(code.length <= 3, `.codex/hooks/${name} carries its own logic; put it in .claude/hooks/${name}`);
+      assert.ok(code.some((line) => line.includes(`.claude/hooks/${name}`)), `.codex/hooks/${name} does not run .claude/hooks/${name}`);
+      await access(`.claude/hooks/${name}`, constants.R_OK);
+    }
+  });
+
   it('blocks publish commands at shell command boundaries', () => {
     for (const config of HOOK_CONFIGS) {
       for (const command of [
@@ -207,6 +222,30 @@ describe('agent hooks', () => {
   });
 });
 
+describe('guards without a working python3', () => {
+  it('refuse every call instead of letting it through', async () => {
+    const bin = await mkdtemp(join(tmpdir(), 'atlas-nopy-'));
+    try {
+      await writeFile(join(bin, 'python3'), '#!/bin/sh\nexit 127\n', { mode: 0o755 });
+      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+      for (const name of ['block-npm-publish', 'block-unsafe-git', 'block-manual-landing', 'block-generated-edit']) {
+        for (const hook of [`.claude/hooks/${name}.sh`, `.codex/hooks/${name}.sh`]) {
+          const input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm publish' } });
+          const result = spawnSync('bash', [hook], { input, encoding: 'utf8', env });
+          assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
+          assert.match(result.stdout, /"permissionDecision":"deny"/, `${hook} let a call through without python3`);
+        }
+      }
+      const secret = spawnSync('bash', ['.codex/hooks/block-secret-read.sh'], {
+        input: JSON.stringify({ tool_name: 'exec_command', tool_input: { cmd: 'cat .env' } }), encoding: 'utf8', env,
+      });
+      assert.match(secret.stdout, /"permissionDecision":"deny"/, 'block-secret-read let a call through without python3');
+    } finally {
+      await rm(bin, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('Git safety guard', () => {
   const GUARDS = ['.claude/hooks/block-unsafe-git.sh', '.codex/hooks/block-unsafe-git.sh'];
   const run = (hook, command) =>
@@ -316,7 +355,8 @@ describe('inject-ontology-summary health awareness', () => {
       for (const hook of INJECT_HOOKS) {
         const result = runInjectHook(hook, directory);
         assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /Ontology vault: 2 nodes/, `${hook}: census present`);
+        // The hook's stdout names the fix when the tools cannot start (`pnpm mcp:build-binary`).
+        assert.match(result.stdout, /Ontology vault: 2 nodes/, `${hook}: census present\n${result.stdout}`);
         assert.ok(result.stdout.length < 500, `${hook}: session context stays compact`);
         assert.doesNotMatch(
           result.stdout,
@@ -339,7 +379,7 @@ describe('inject-ontology-summary health awareness', () => {
       for (const hook of INJECT_HOOKS) {
         const result = runInjectHook(hook, directory);
         assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /Needs attention/, `${hook}: drift surfaced`);
+        assert.match(result.stdout, /Needs attention/, `${hook}: drift surfaced\n${result.stdout}`);
         assert.match(result.stdout, /unresolved edge/, `${hook}: names the unresolved edge`);
         assert.match(
           result.stdout,
@@ -368,7 +408,7 @@ describe('inject-ontology-summary health awareness', () => {
         const result = runInjectHook(hook, directory);
         // It never blocks the session — a SessionStart hook always exits 0.
         assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-        assert.match(result.stdout, /will not compile/, `${hook}: does not stay silent`);
+        assert.match(result.stdout, /will not compile/, `${hook}: does not stay silent\n${result.stdout}`);
         assert.match(result.stdout, /missing-uid/, `${hook}: names what is broken`);
         assert.match(result.stdout, /call-tool\.mjs .* query_ontology '\{"operation":"health"\}'/, `${hook}: names the command that fixes it`);
         assert.ok(result.stdout.length < 700, `${hook}: session context stays short`);
@@ -534,19 +574,28 @@ describe('commit-msg language gate', () => {
     assert.equal((await runHook('feat(): empty scope\n')).status, 1);
   });
 
-  it('refuses none of the last 200 real subjects — the gate matches the practice', async () => {
-    const { execFileSync } = await import('node:child_process');
+  // Shapes this repository's history carries, injected so the test never reads live history.
+  const PRACTICE_SUBJECTS = [
+    'fix(door): keep the folder chip when the vault is empty',
+    'feat(workshop): open a draft from the map (#4301)',
+    'docs(records): record the 2.10.14 release',
+    'chore(release): 2.10.14',
+    'chore(deps): bump vite to 7.2.1',
+    'test(e2e): wait for the census before the map',
+    'refactor(stage): split the pane model by responsibility',
+    'perf(map): keep admitted names across the element-name threshold (#4307)',
+    'style(git): format the new Rust tests',
+    'design(header): one title bar height',
+    'chore: drop a stale script',
+    "Merge remote-tracking branch 'origin/main' into fix/app-shell-motion",
+    "Merge branch 'feat/door-examples' into integration/empty-states-motion-2026-12-01",
+    'Merge pull request #4336 from owner/claude/sharp-keller',
+  ];
+
+  it('refuses none of the subject shapes this repository writes', async () => {
     const { checkCommitMessage } = await import('../../.githooks/commit-msg-language.mjs');
-    const subjects = execFileSync('git', ['log', '--format=%s', '-200'], { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
-    assert.ok(subjects.length > 100, 'no history read — this test would be idling');
-    const refused = subjects.filter((subject) => !checkCommitMessage(`${subject}\n`).ok);
-    assert.deepEqual(
-      refused,
-      [],
-      `the gate refuses subjects this repository actually writes:\n${refused.join('\n')}`,
-    );
+    const refused = PRACTICE_SUBJECTS.filter((subject) => !checkCommitMessage(`${subject}\n`).ok);
+    assert.deepEqual(refused, [], `the gate refuses subjects this repository writes:\n${refused.join('\n')}`);
   });
 
   it('leaves generated subjects alone — merge, revert, fixup', async () => {

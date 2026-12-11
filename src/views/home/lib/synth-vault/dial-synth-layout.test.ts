@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { buildDialModel } from "@/widgets/ontology-map/dial/dial-model";
 import { layoutDial } from "@/widgets/ontology-map/dial/layout";
@@ -76,15 +76,14 @@ function replayDriftPx(nodes: readonly Node[], edges: readonly Edge[]): number {
   return max * Math.min(1512 / w, 982 / h);
 }
 
-function vault(manifest: unknown) {
-  const d = deriveOntologyFromVault(manifest as VaultManifest);
+function vault(d: VaultOntologyDerivation) {
   return { nodes: d.nodes as Node[], edges: d.edges as Edge[] };
 }
 
 describe("dial layout on real and synthetic vaults", () => {
   it("streaming replay: real vaults hold every capability when elements arrive", () => {
-    const storefront = vault(storefrontManifest);
-    const dogfood = vault(dogfoodManifest);
+    const storefront = vault(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest));
+    const dogfood = vault(frozenVaultDerivation());
     expect(replayDriftPx(storefront.nodes, storefront.edges)).toBe(0);
     expect(replayDriftPx(dogfood.nodes, dogfood.edges)).toBe(0);
   });

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * `pnpm pr:land <n>` is the only way a PR reaches `main`. A head that contains today's `main` and
- * overlaps no train in flight takes the lock-free fast path on its own CI: a draft is marked ready,
- * its one run is awaited, and green merges it directly; red goes back to its author unqueued.
+ * `pnpm pr:land <n>` is the only way a PR reaches `main`. A head that overlaps neither `main`'s
+ * changes nor a train in flight takes the lock-free fast path on its own CI: a draft is marked
+ * ready, its one run is awaited, and green merges it directly; red goes back to its author
+ * unqueued. A head behind `main` also runs the tests reaching both sides on the trial merge.
  * Anything else enqueues with the `landing-queue` label, and the lock-holding conductor merges
  * queued PRs into a train with one CI run, bisecting red trains.
  */
@@ -240,7 +241,7 @@ export function runPrLand(argv, io = console, makeDeps = defaultDeps) {
       return 0;
     }
     deps.gh.markReady(args.number);
-    deps.log(`PR #${args.number} is ready: one CI run is now firing, and every later push runs it again. \`pnpm pr:land ${args.number}\` waits for it and merges directly when the branch contains main.`);
+    deps.log(`PR #${args.number} is ready: one CI run is now firing, and every later push runs it again. \`pnpm pr:land ${args.number}\` waits for it and merges directly when it qualifies for the fast path.`);
     return 0;
   }
 

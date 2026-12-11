@@ -53,10 +53,6 @@ export function evaluateMarkdownLanguageGate(audit, baselines = MARKDOWN_LANGUAG
         errors.push(
           `${scopeName} Markdown ${metric} regressed: ${baseline[metric]} -> ${actual[metric]}`,
         );
-      } else if (actual[metric] < baseline[metric]) {
-        errors.push(
-          `${scopeName} Markdown ${metric} improved: ${baseline[metric]} -> ${actual[metric]}; lower the baseline in scripts/quality/markdown-language/check.mjs`,
-        );
       }
     }
   }

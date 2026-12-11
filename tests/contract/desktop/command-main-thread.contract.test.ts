@@ -78,6 +78,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'library/source_import.rs', fn: 'import_source_files', because: 'copies and hashes whole documents' },
   { file: 'library/source_discovery.rs', fn: 'discover_source_candidates', because: 'walks granted roots' },
   { file: 'git/status.rs', fn: 'git_status', because: 'runs up to seven git commands' },
+  { file: 'git/enclosing.rs', fn: 'git_enclosing_repository', because: 'reads the binding file and runs git' },
   { file: 'git/commits.rs', fn: 'git_history', because: 'runs git log over up to 1,500 commits' },
   { file: 'git/commits.rs', fn: 'git_diff', because: 'runs git status and git diff' },
   { file: 'git/commits.rs', fn: 'git_commit_diff', because: 'runs git show' },

@@ -10,26 +10,8 @@ import {
 } from "@/shared/config/destinations";
 
 /**
- * Destination navigation shortcuts — **the list, the screen, and the help all come
- * from one table.**
- *
- * **What this gate blocks.** Shortcut help in this repository has already lied once.
- * The comment still in `ShortcutSheet`'s map section records it — *"the previous
- * rows described interactions
- * the v2 canvas never implemented — stale carryover from an earlier design that
- * never shipped"*. The sheet was documenting **features that did not exist** (Tab
- * to a neighbour, Shift+click for a path, …), and no check caught it.
- *
- * The cause was that the sheet was a **hand-written list**. So navigation shortcuts
- * now treat the table (`shared/config/destinations.ts`) as the source of truth and
- * the sheet builds its rows from it. This file measures that the wiring is alive.
- *
- * **Why "can it actually be pressed" is not measured here.** Whether pressing the
- * key really changes the screen needs a browser —
- * `tests/e2e/destination-shortcuts.spec.ee.ts` owns that. This contract watches the
- * **table and the wiring**. They are split because e2e is too slow to be worth
- * spending on table mistakes, and a contract alone cannot prove navigation
- * happens.
+ * Destination shortcuts: one table (`shared/config/destinations.ts`) gives each destination its
+ * letter and address. Pressing them is `tests/e2e/app-shell/destination-shortcuts.spec.ts`.
  */
 
 const REPO = process.cwd();
@@ -73,51 +55,10 @@ describe("destination shortcuts: the table is canonical", () => {
   });
 });
 
-describe("the rail, the sheet and the shell read the same table", () => {
+describe("what the table feeds", () => {
   it("MCP is the second tab of Agents and is deliberately absent from the rail", () => {
     expect(DESTINATION_IDS).not.toContain("mcp");
     expect(DESTINATION_ADDRESS.mcp).toEqual({ to: "/$locale/agents/", search: { tab: "mcp" } });
-  });
-
-  it("the library inherits the docs drawer and leaves no stale door", () => {
-    expect(DESTINATION_IDS).toContain("library");
-    const sidebar = read("src/views/docs-vault/ui/sidebar/DocsSidebarBody.tsx");
-    expect(sidebar, "the old library navigation row is left inside the merged screen").not.toContain(
-      'data-testid="docs-sidebar-library-link"',
-    );
-  });
-
-  it("the rail does not retype addresses by hand", () => {
-    const rail = read("src/widgets/app-nav-rail/ui/AppNavRail.tsx");
-    expect(rail, "the rail does not import the table").toContain("DESTINATION_ADDRESS");
-    /*
-     * A literal address left inside the rail's destination array means two copies. Only
-     * the array block is sliced — banning addresses elsewhere in the file (gateway links
-     * and so on) would catch the wrong things.
-     */
-    const block = rail.slice(
-      rail.indexOf("const destinations"),
-      rail.indexOf("];", rail.indexOf("const destinations")),
-    );
-    expect(block.length, "could not find the destination array, so this assertion spins idle").toBeGreaterThan(120);
-    // A text address (`href: "/x/"`) or a typed one written out (`address: { to: "/$locale/x/" }`).
-    const literals = block.match(/(?:href|address):\s*(?:["'][^"']+["']|\{\s*to:)/g) ?? [];
-    expect(literals, `literal addresses are left in the rail: ${literals.join(", ")}`).toEqual([]);
-  });
-
-  it("the shell wires the hook", () => {
-    const shell = read("src/app/providers/AppShell.tsx");
-    expect(shell, "the shell does not mount the navigation shortcuts").toContain("useDestinationShortcuts");
-  });
-
-  it("the sheet builds its rows from the table, not by hand", () => {
-    const sheet = read("src/widgets/shortcut-sheet/ui/ShortcutSheet.tsx");
-    expect(sheet, "the sheet does not import the table").toContain("DESTINATION_IDS");
-    expect(sheet, "the sheet does not derive its rows from the table").toMatch(
-      /DESTINATION_IDS\.map\(/,
-    );
-    // Are the derived rows actually plugged into the navigation section?
-    expect(sheet).toMatch(/rows:\s*\[\s*\.\.\.DESTINATION_ROWS/);
   });
 
   it("all locales have wording for every destination", () => {

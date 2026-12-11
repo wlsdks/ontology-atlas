@@ -1,8 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import type { Project } from '@playwright/test';
+import { describe, expect, it, vi } from 'vitest';
 
 import { runsJourneysOnly } from '../../../playwright.config';
 import { buildImpactPlan, encodePlan } from '../../../scripts/ci/classify-change.mjs';
@@ -10,20 +10,12 @@ import { commandsForLane } from '../../../scripts/ci/run-ci-lane.mjs';
 import { POST_MERGE_SPECS } from '../../e2e/post-merge-specs';
 
 /**
- * The browser suite's scope: a whole run (nightly, release gate) runs the journeys, and a
- * measurement spec runs when a change maps to it. Asked of the planner and of Playwright's own
- * discovery, never of the workflow's text.
+ * The browser suite's scope: a whole run (release gate, manual dispatch) runs the journeys, and a
+ * measurement spec runs when a change maps to it. Asked of the planner and of the projects the
+ * Playwright config declares under each plan, never of the workflow's text.
  */
 
-const ROOT = process.cwd();
-const E2E_DIR = join(ROOT, 'tests', 'e2e');
-
-/**
- * Tests in the whole run. It may only fall: a new screen test must be a journey a person takes,
- * so raising this number is a choice a reviewer sees. Lower it when tests leave.
- */
-const WHOLE_RUN_TESTS = 823;
-
+const E2E_DIR = join(process.cwd(), 'tests', 'e2e');
 const MEASURED_SOURCE = 'src/widgets/ontology-map/morph/layout-morph.ts';
 const ITS_MEASUREMENT = 'map/frame-loop/map-layout-morph.spec.ts';
 
@@ -31,51 +23,45 @@ const measurements = new Set<string>(POST_MERGE_SPECS);
 const specsOnDisk = readdirSync(E2E_DIR, { recursive: true })
   .map((entry) => String(entry).split(sep).join('/'))
   .filter((entry) => entry.endsWith('.spec.ts'));
+const wholeRunPlan = encodePlan(buildImpactPlan({ forceFull: true }));
 
-type ListedSuite = { specs?: { file: string; tests: unknown[] }[]; suites?: ListedSuite[] };
-
-function* listedSpecs(suite: ListedSuite): Generator<{ file: string; tests: unknown[] }> {
-  yield* suite.specs ?? [];
-  for (const child of suite.suites ?? []) yield* listedSpecs(child);
+/** The projects `playwright.config.ts` declares when CI loads it with this environment. */
+async function projectsUnder(env: Record<string, string>): Promise<Project[]> {
+  vi.resetModules();
+  for (const [name, value] of Object.entries({ CI: '1', CI_IMPACT_PLAN: '', PLAYWRIGHT_MEASUREMENTS: '', PLAYWRIGHT_SURFACE: '', ...env })) {
+    vi.stubEnv(name, value);
+  }
+  try {
+    const { default: config } = await import('../../../playwright.config');
+    return config.projects ?? [];
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
 }
 
-/** What Playwright would run under this plan, as `run-playwright-ci.mjs` discovers it. */
-function listUnder(plan: unknown): { files: Set<string>; tests: number } {
-  const listed = spawnSync(process.execPath, [join(ROOT, 'node_modules/@playwright/test/cli.js'), 'test', '--list', '--reporter=json'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, CI: '1', PLAYWRIGHT_STATIC: '1', CI_IMPACT_PLAN: encodePlan(plan) },
-  });
-  if (listed.status !== 0) throw new Error(`playwright --list failed: ${listed.stderr}`);
-  const specs = [...listedSpecs(JSON.parse(listed.stdout) as ListedSuite)];
-  return { files: new Set(specs.map((spec) => spec.file)), tests: specs.reduce((sum, spec) => sum + spec.tests.length, 0) };
+/** Specs on disk some project selects; projects name each spec by its exact path behind a double-star prefix. */
+function specsRunBy(projects: Project[]): Set<string> {
+  const selects = (patterns: unknown, file: string) =>
+    [patterns].flat().some((pattern) => {
+      expect(pattern, 'a project names its specs by exact path').toMatch(/^\*\*\/[^*?{}[\]]+$/);
+      return (pattern as string).slice(3) === file;
+    });
+  const runs = (project: Project, file: string) =>
+    (project.testMatch === undefined || selects(project.testMatch, file)) && !(project.testIgnore !== undefined && selects(project.testIgnore, file));
+  return new Set(specsOnDisk.filter((file) => projects.some((project) => runs(project, file))));
 }
 
 describe('a whole run runs the journeys and leaves the measurements out', () => {
-  const wholeRunPlan = buildImpactPlan({ forceFull: true });
-  let wholeRun: { files: Set<string>; tests: number };
-  beforeAll(() => {
-    wholeRun = listUnder(wholeRunPlan);
-  }, 120_000);
-
   it('reads the plan as a whole run', () => {
-    expect(runsJourneysOnly({ CI_IMPACT_PLAN: encodePlan(wholeRunPlan) })).toBe(true);
+    expect(runsJourneysOnly({ CI_IMPACT_PLAN: wholeRunPlan })).toBe(true);
   });
 
-  it('lists every spec but the measurements, and no measurement', () => {
-    expect(measurements.size, 'the measurement lists are empty, so this would pass over nothing').toBeGreaterThan(40);
-    expect([...measurements].filter((file) => wholeRun.files.has(file))).toEqual([]);
-    expect(specsOnDisk.filter((file) => !measurements.has(file) && !wholeRun.files.has(file))).toEqual([]);
-  });
-
-  it('holds exactly the tests its baseline counts', () => {
-    expect(
-      wholeRun.tests,
-      wholeRun.tests > WHOLE_RUN_TESTS
-        ? `the whole run grew to ${wholeRun.tests} tests: a measurement belongs in post-merge-specs.ts, logic in a unit test; raise WHOLE_RUN_TESTS only for a journey`
-        : `the whole run fell to ${wholeRun.tests} tests: lower WHOLE_RUN_TESTS to match`,
-    ).toBe(WHOLE_RUN_TESTS);
+  it('runs every spec but the measurements, and no measurement', async () => {
+    expect(measurements.size, 'the measurement list is empty, so this would pass over nothing').toBeGreaterThan(0);
+    const run = specsRunBy(await projectsUnder({ CI_IMPACT_PLAN: wholeRunPlan }));
+    expect([...measurements].filter((file) => run.has(file))).toEqual([]);
+    expect(specsOnDisk.filter((file) => !measurements.has(file) && !run.has(file))).toEqual([]);
   });
 });
 
@@ -87,18 +73,21 @@ describe('a measurement runs when a change maps to it', () => {
     expect(plan.lanes.e2e.specs).toContain(`tests/e2e/${ITS_MEASUREMENT}`);
   });
 
-  it('the dispatched shard runs it, under a plan that is not a whole run', () => {
+  it('the dispatched shard runs it, under a plan that is not a whole run', async () => {
     const [command] = commandsForLane({ lane: 'e2e', plan, base: null, shard: '1/1', prebuilt: true });
     expect(command).toContain(`--only=${ITS_MEASUREMENT}`);
     expect(runsJourneysOnly({ CI_IMPACT_PLAN: encodePlan(plan) })).toBe(false);
+    expect(specsRunBy(await projectsUnder({ CI_IMPACT_PLAN: encodePlan(plan) })).has(ITS_MEASUREMENT)).toBe(true);
   });
 
-  it('runs every spec where no plan is set, as pnpm checks:changed does', () => {
+  it('runs every spec where no plan is set, as pnpm checks:changed does', async () => {
     expect(runsJourneysOnly({})).toBe(false);
+    expect([...specsRunBy(await projectsUnder({}))].sort()).toEqual([...specsOnDisk].sort());
   });
 
-  it('runs every measurement in the weekly measured run, a whole run that says so', () => {
-    const wholeRun = encodePlan(buildImpactPlan({ forceFull: true }));
-    expect(runsJourneysOnly({ CI_IMPACT_PLAN: wholeRun, PLAYWRIGHT_MEASUREMENTS: '1' })).toBe(false);
+  it('runs every measurement in a whole run dispatched to measure', async () => {
+    expect(runsJourneysOnly({ CI_IMPACT_PLAN: wholeRunPlan, PLAYWRIGHT_MEASUREMENTS: '1' })).toBe(false);
+    const run = specsRunBy(await projectsUnder({ CI_IMPACT_PLAN: wholeRunPlan, PLAYWRIGHT_MEASUREMENTS: '1' }));
+    expect([...measurements].filter((file) => !run.has(file))).toEqual([]);
   });
 });

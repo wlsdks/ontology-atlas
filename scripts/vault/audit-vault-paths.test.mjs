@@ -29,7 +29,8 @@ describe("audit-vault-paths script arguments", () => {
       encoding: "utf8",
     });
 
-    assert.equal(result.status, 0);
+    // The script's stderr names the fix when it cannot run (for example `pnpm mcp:build-binary`).
+    assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /drift 0/);
     assert.equal(result.stderr, "");
   });
@@ -91,7 +92,7 @@ describe("audit-vault-paths script arguments", () => {
         "---\nkind: capability\ntitle: Filed as a source\npath: src/missing.ts\n---\n",
       );
       const result = spawnSync(process.execPath, [SCRIPT, directory, directory], { cwd: ROOT, encoding: "utf8" });
-      assert.equal(result.status, 0, result.stdout);
+      assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
       assert.match(result.stdout, /0 nodes/);
     } finally {
       rmSync(directory, { recursive: true, force: true });

@@ -1,5 +1,4 @@
 import type { ChangeBriefing } from "../git/tauri-change-briefing";
-import type { ProjectSourceStoreReadResult } from "./project-source-store";
 
 /**
  * Where the opened folder's Git history is read from, settled without asking the person whenever
@@ -10,7 +9,8 @@ import type { ProjectSourceStoreReadResult } from "./project-source-store";
  * - `enclosing`: the project records no binding and the folder is Atlas-made, `<project>/atlas`,
  *   with `<project>` the top of a Git work tree. That is the code folder of an unbound folder
  *   (decision 84fd7995), and the app grants it beside the folder (`src-tauri/src/vault/grants.rs`),
- *   so it is read as a chosen repository is and asks for nothing new.
+ *   so it is read as a chosen repository is and asks for nothing new. The native side decides it
+ *   (`src-tauri/src/git/enclosing.rs`).
  * - `resolving`: the bound read found no binding and the work tree is still being asked for.
  * - `none`: nothing to read without a choice: no folder open, or a folder with no project and no
  *   such work tree.
@@ -32,7 +32,8 @@ export interface HistorySourceFacts {
   /** What the read of the current source answered; undefined while it has not. */
   readStatus: ChangeBriefing["status"] | undefined;
   /**
-   * The work tree `enclosingRepository` settled on: a path, null for none, undefined until asked.
+   * The work tree the native side settled on (`git_enclosing_repository`): a path, null for none,
+   * undefined until asked.
    * It is asked only once the project's bound read found no binding, or when there is no project.
    */
   enclosing: string | null | undefined;
@@ -65,32 +66,4 @@ export function historyRead(facts: Omit<HistorySourceFacts, "readStatus">): { ro
   const source = historySource({ ...facts, readStatus: undefined });
   if (source.kind === "picked" || source.kind === "enclosing") return { root: source.root, project: "" };
   return source.kind === "bound" ? { root: source.vault, project: source.project } : null;
-}
-
-/**
- * Whether the project's entries in the folder's binding file (null with no project) keep the
- * binding's own answer: one is recorded, or the file cannot be read. Atlas never reads another
- * folder in place of one the person connected.
- */
-export function bindingStands(binding: ProjectSourceStoreReadResult | null): boolean {
-  return binding !== null && (binding.status === "malformed" || binding.status === "unavailable" || binding.bindings.length > 0);
-}
-
-const trimmed = (path: string) => path.replace(/[/\\]+$/, "");
-
-/**
- * The work tree to read when the project's binding gave nothing to read: `repoRoot`, the top of
- * the work tree the native side found the folder in (`git_status`), when it is `projectFolder`,
- * the project above an Atlas-made `<project>/atlas` (`projectRootForVault`), and the binding does
- * not stand (`bindingStands`). A folder deeper in a work tree, or the top of one, is not Atlas-made
- * and keeps asking.
- */
-export function enclosingRepository(input: {
-  binding: ProjectSourceStoreReadResult | null;
-  repoRoot: string | null;
-  projectFolder: string | null;
-}): string | null {
-  const { repoRoot, projectFolder } = input;
-  if (bindingStands(input.binding) || !repoRoot || !projectFolder) return null;
-  return trimmed(repoRoot) === trimmed(projectFolder) ? repoRoot : null;
 }

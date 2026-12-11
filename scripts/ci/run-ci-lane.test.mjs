@@ -28,12 +28,12 @@ test('affected unit lane uses the module graph and runs the reached and core con
   assert.ok(!commands.includes('pnpm knip'), 'the whole-graph analyzer runs after the merge');
   assert.ok(
     commands.includes(
-      "pnpm exec vitest run --changed='abc123' --exclude='tests/contract/**' --project=contract-node --project=jsdom --passWithNoTests --shard=1/3",
+      "pnpm exec vitest run --changed='abc123' --exclude='tests/contract/**' --project=contract-node --project=unit-node --project=jsdom --passWithNoTests --shard=1/3",
     ),
   );
   assert.ok(!commands.includes('pnpm exec vitest run tests/contract --shard=1/3'), 'the full contract sweep runs after the merge');
   const contracts = commands.find((command) => command.includes('tests/contract/security/workflow-security.contract.test.ts'));
-  assert.ok(contracts?.endsWith('--passWithNoTests --project=contract-node --project=jsdom --shard=1/3'), contracts);
+  assert.ok(contracts?.endsWith('--passWithNoTests --project=contract-node --project=unit-node --project=jsdom --shard=1/3'), contracts);
 });
 
 test('a related sweep is split across every shard and leaves the measurement project out', () => {
@@ -41,7 +41,7 @@ test('a related sweep is split across every shard and leaves the measurement pro
   for (const shard of ['1/3', '2/3', '3/3']) {
     const sweep = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard }).filter((command) => command.startsWith('pnpm exec vitest related '));
     assert.equal(sweep.length, 1, shard);
-    assert.ok(sweep[0].endsWith(`--project=contract-node --project=jsdom --shard=${shard}`), sweep[0]);
+    assert.ok(sweep[0].endsWith(`--project=contract-node --project=unit-node --project=jsdom --shard=${shard}`), sweep[0]);
   }
 });
 
@@ -69,11 +69,11 @@ test('sharding the unit lane splits the file sweeps and keeps whole-graph checks
 
   const full = buildImpactPlan({ files: [], forceFull: true });
   assert.deepEqual(commandsForLane({ lane: 'unit', plan: full, shard: '2/3' }), [
-    'pnpm exec vitest run --project=contract-node --project=jsdom --shard=2/3',
+    'pnpm exec vitest run --project=contract-node --project=unit-node --project=jsdom --shard=2/3',
   ]);
   assert.deepEqual(commandsForLane({ lane: 'unit', plan: full, shard: '1/3' }), [
     'pnpm knip',
-    'pnpm exec vitest run --project=contract-node --project=jsdom --shard=1/3',
+    'pnpm exec vitest run --project=contract-node --project=unit-node --project=jsdom --shard=1/3',
   ]);
 });
 
@@ -90,7 +90,7 @@ test('the measurement files never ride a unit runner, and run once in their own 
           `a unit shard may not run the measurement project: ${command}`);
         if (command.startsWith('pnpm exec vitest run') && command.includes('--shard=')) {
           assert.ok(
-            command.includes('--project=contract-node --project=jsdom'),
+            command.includes('--project=contract-node --project=unit-node --project=jsdom'),
             `a sharded sweep may not pick up measurement files: ${command}`,
           );
         }
@@ -206,7 +206,7 @@ test('comparison refs remain one shell argument and malformed shards fail closed
   });
   assert.ok(
     commands.includes(
-      "pnpm exec vitest run --changed='origin/main'\"'\"'; echo injected; '\"'\"'' --exclude='tests/contract/**' --project=contract-node --project=jsdom --passWithNoTests --shard=1/3",
+      "pnpm exec vitest run --changed='origin/main'\"'\"'; echo injected; '\"'\"'' --exclude='tests/contract/**' --project=contract-node --project=unit-node --project=jsdom --passWithNoTests --shard=1/3",
     ),
   );
 

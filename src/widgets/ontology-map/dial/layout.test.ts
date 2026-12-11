@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import dogfoodManifest from "@/entities/docs-vault/data/manifest.json";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import type { VaultManifest } from "@/entities/docs-vault";
+import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
 import {
   readContainmentTree,
@@ -53,8 +53,7 @@ function modelOf(nodes: readonly Node[], edges: readonly Edge[]): DialModel {
   return buildDialModel({ tree, dependencies, flows, elementIds });
 }
 
-function vaultGraph(manifest: unknown) {
-  const d = deriveOntologyFromVault(manifest as VaultManifest);
+function vaultGraph(d: VaultOntologyDerivation) {
   return { nodes: d.nodes as Node[], edges: d.edges as Edge[] };
 }
 
@@ -126,8 +125,8 @@ function minItemDistance(scene: DialScene) {
   return min;
 }
 
-const storefront = vaultGraph(storefrontManifest);
-const dogfood = vaultGraph(dogfoodManifest);
+const storefront = vaultGraph(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest));
+const dogfood = vaultGraph(frozenVaultDerivation());
 const fixtures = {
   storefront,
   dogfood,
@@ -192,6 +191,7 @@ describe("packed disclosure layout", () => {
     expect(moved(before, after, marks).filter(([, d]) => d > 0)).toEqual([]);
   });
 
+  const kindsFound = new Set<string>();
   for (const name of ["storefront", "dogfood", "crafted"] as const) {
     const graph = fixtures[name];
     const model = modelOf(graph.nodes, graph.edges);
@@ -215,6 +215,7 @@ describe("packed disclosure layout", () => {
         if (!cases.has(kind)) cases.set(kind, { next, target: target.id });
       }
     }
+    for (const kind of cases.keys()) kindsFound.add(kind);
 
     it.runIf(cases.has("same-step"))(`${name}: a dependency that crosses no step moves no mark`, () => {
       const after = lay(cases.get("same-step")!.next, before.memory);
@@ -248,6 +249,10 @@ describe("packed disclosure layout", () => {
       for (const ring of before.rings) expect(ringOrder(after, ring.step)).toEqual(ringOrder(before, ring.step));
     });
   }
+
+  it("some fixture exercises each kind of dependency change, so the cases above never all skip", () => {
+    expect([...kindsFound].sort()).toEqual(["fits", "larger", "same-step"]);
+  });
 
   it("the crafted fixture has a domain larger than its new ring", () => {
     const g = fixtures.crafted;

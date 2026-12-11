@@ -26,7 +26,7 @@ export function parseArgs(argv) {
   return options;
 }
 
-function hasListener(port) {
+function probeListener(port) {
   return new Promise((done) => {
     const socket = net.connect({ port, host: '127.0.0.1' });
     socket.setTimeout(300);
@@ -36,7 +36,7 @@ function hasListener(port) {
   });
 }
 
-function canListen(port) {
+function probeBind(port) {
   return new Promise((done) => {
     const server = net.createServer();
     server.once('error', () => done(false));
@@ -44,7 +44,7 @@ function canListen(port) {
   });
 }
 
-export async function freePort({ from = 3200, to = 3299 } = {}) {
+export async function freePort({ from = 3200, to = 3299, hasListener = probeListener, canListen = probeBind } = {}) {
   for (let port = from; port <= to; port += 1) {
     if (!(await hasListener(port)) && (await canListen(port))) return port;
   }

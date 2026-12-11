@@ -108,8 +108,9 @@ current need requires, so the source alone carries the meaning.
   record cited by its `.md` path in one line (`pnpm docs:comment-refs`
   resolves it). A numeric bound may keep one line naming its measurement.
 - Algorithmic code (layout, search and matching, diffing, parsing, graph
-  traversal) states its complexity in a name, type or one line, chooses its
-  data structure on purpose, and lands only after an independent `code-reviewer`.
+  traversal) states its complexity in a name, type or one line and chooses its
+  data structure on purpose. A change to its algorithm or complexity lands only
+  after an independent `code-reviewer`; other edits there do not need one.
 - Split a file when it stops being one job, by responsibility into a cohesive
   subfolder within its layer; add an `index` only where the layer's public API
   already has one. `pnpm review:facts` marks a changed file over 800 lines:

@@ -12,8 +12,8 @@ paths:
 
 # Testing and verification
 
-`AGENTS.md` owns the always-loaded rule: run `pnpm checks:changed -- --run` and
-complete its recommendations. This file owns escalation and test shape.
+`AGENTS.md` owns which checks to run (`pnpm checks:changed` lists the
+candidates). This file owns escalation and test shape.
 
 ## Priority
 
@@ -31,7 +31,7 @@ pnpm test:run -t "specific case"     # one test block
 pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test <spec>   # e2e as CI runs it
 ```
 
-No browser spec runs before merge; the suite runs nightly on macOS. A rendered
+No browser spec runs before merge; the suite runs on macOS at release. A rendered
 change runs the specs `checks:changed` maps, locally, before its pull request.
 
 Without `PLAYWRIGHT_STATIC=1` the config starts `pnpm dev`, which renders
@@ -162,6 +162,6 @@ differ. Change the shared table only for an intentional change.
   imported constant with a literal, pins prose or source text, restates the
   implementation, or is contained in a stronger test of the same subject.
   Deleting a gate, a regression test a record names, or a cross-package table
-  row needs a `code-reviewer`.
+  row follows `design-gates.md`, "Ratchets and removal".
 - Renaming a title matched by a `--test-name-pattern` keeps the matched set
   identical, or changes the pattern in the same commit.

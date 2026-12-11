@@ -200,7 +200,8 @@ export function splitTrain(numbers) {
  * What a red train does next. A train that has not spent its rerun and carries one pull request, or
  * whose failing contexts are all flaky, reruns only the failed jobs on the unchanged head: ejecting a
  * lone pull request costs its author a fix-and-requeue round. A run with jobs still going, only
- * cancelled contexts, or a refused rerun settles as red without one. For several components a bisect
+ * cancelled contexts, or a refused rerun settles as red without one; a job no runner took never
+ * reaches this plan until its own reruns run out (`cancelledRedVerdict`). For several components a bisect
  * over a flaky context costs `log2(n)` CI runs to learn nothing, so a named one reruns at every size.
  * More than one component: split into halves, run as successive trains. One component: eject it,
  * naming the contexts.
@@ -247,6 +248,61 @@ export function driftVerdict({ trainFiles, mainFiles }) {
 }
 
 /**
+ * Inputs every lane reads, whose reach no import graph names: a head behind `main` whose side or
+ * `main`'s changed one takes the train. `package.json` counts unless only its `scripts` changed.
+ */
+const ROOT_INPUTS = [
+  /^package\.json$/,
+  /^pnpm-(?:lock|workspace)\.yaml$/,
+  /^patches\//,
+  /^tsconfig(?:\.[^/]+)?\.json$/,
+  /^(?:vite|vitest|playwright)\.config\.ts$/,
+  /^vitest\.setup\.ts$/,
+  /^eslint\.config\.mjs$/,
+  /^\.github\/(?:workflows|actions)\//,
+  /^mcp\/package\.json$/,
+  /^(?:\.nvmrc|rust-toolchain\.toml)$/,
+  /^src-tauri\/Cargo\.(?:toml|lock)$/,
+];
+
+/** The root inputs among `files`. */
+export function rootInputs(files = []) {
+  return unique(files.filter((path) => ROOT_INPUTS.some((pattern) => pattern.test(path)))).sort();
+}
+
+/** Rust the import graph cannot follow: both sides changing it leaves the shared tests blind. */
+const RUST = /^src-tauri\//;
+
+/**
+ * What the Rust programs reach that the import graph cannot see: the MCP program's TypeScript
+ * clients and their tests, every test (contracts read Rust source as text, and Rust embeds test
+ * fixtures and templates), and the docs vault that `vault:audit` checks with the MCP program. A
+ * Rust change on one side and one of these on the other takes the train. A release's version bump
+ * needs no exemption: it also changes `package.json`, a root input.
+ */
+const RUST_REACH = [
+  /^mcp\//,
+  /^tests\//,
+  /^templates\//,
+  /^scripts\/mcp\//,
+  /^scripts\/lib\/mcp-test-rpc(?:\.test)?\.mjs$/,
+  /^docs\/ontology\//,
+];
+
+/** Why Rust on one side or both leaves the shared tests blind, or `null`. */
+function rustBlindSpot(prFiles, mainFiles) {
+  const prRust = prFiles.find((path) => RUST.test(path));
+  const mainRust = mainFiles.find((path) => RUST.test(path));
+  if (prRust && mainRust) return 'both sides changed src-tauri/';
+  const reaches = (files) => files.find((path) => RUST_REACH.some((pattern) => pattern.test(path)));
+  const prReach = reaches(prFiles);
+  const mainReach = reaches(mainFiles);
+  if (mainRust && prReach) return `main changed ${mainRust} and it changed ${prReach}, which Rust or the MCP program it builds reaches`;
+  if (prRust && mainReach) return `it changed ${prRust} and main changed ${mainReach}, which Rust or the MCP program it builds reaches`;
+  return null;
+}
+
+/**
  * May this pull request merge now, without the lock?
  *
  * Every rule is evaluated and returned, so the caller prints which one qualified or disqualified
@@ -255,19 +311,23 @@ export function driftVerdict({ trainFiles, mainFiles }) {
  * - `ready-green`: every required context is green on its head and no unaccepted check is red
  *   or still running.
  * - `clean-merge`: `git merge-tree --write-tree origin/main <head>` is clean.
- * - `contains-main`: its head already contains today's `main`, so the tree its own CI tested is
- *   the tree that lands. A head behind `main` may import a file `main` changed since; it takes
- *   the train, which tests the merged tree.
  * - `disjoint-from-main`: the files it changes do not intersect the files `main` changed since
  *   the merge base, so the merged tree differs from the tested one only in files it never touched.
  * - `no-overlapping-train`: the lock is free, or its train records a file set that does not
  *   intersect this one. A lock from an older `pr:land` records no file set and disqualifies.
- * - `not-full-plan`: `classify-change` does not plan the full lanes for it. A change to the impact
- *   authority, CI itself or the root contracts always takes the train.
+ * - `not-full-plan`: `classify-change` does not plan the full lanes for it, and for a head behind
+ *   `main` neither side changed a root input (`ROOT_INPUTS`; `mainRootInputs` is main's side).
+ * - `shared-tests-pass`: its head contains today's `main`, so its own CI tested the tree that
+ *   lands; or, behind `main`, no `src-tauri/` change on one side meets `src-tauri/` or what
+ *   Rust reaches (`RUST_REACH`) on the other, and the unit, contract and `node --test`
+ *   files the import graph says reach both its files and `main`'s pass on the trial-merged tree
+ *   (`sharedTests`), with the type check when either side's TypeScript imports the other's
+ *   files; an empty set passing. Until every other rule passes, the run is deferred: the row
+ *   fails with `deferred`.
  */
-export function fastPathEligibility({ checks, other, mergeClean, containsMain, prFiles, mainFiles, lock, fullPlan }) {
+export function fastPathEligibility({ checks, other, mergeClean, containsMain, prFiles, mainFiles, lock, fullPlan, mainRootInputs = [], sharedTests = null }) {
   const rules = [];
-  const add = (rule, ok, detail) => rules.push({ rule, ok, detail });
+  const add = (rule, ok, detail, extra = {}) => rules.push({ rule, ok, detail, ...extra });
 
   if (!checks) add('ready-green', false, 'the checks could not be read');
   else if (checks.state !== 'green') {
@@ -281,11 +341,6 @@ export function fastPathEligibility({ checks, other, mergeClean, containsMain, p
 
   if (mergeClean === null || mergeClean === undefined) add('clean-merge', false, 'the trial merge could not run');
   else add('clean-merge', mergeClean, mergeClean ? 'merges onto origin/main without conflict' : 'conflicts with origin/main');
-
-  if (containsMain === null || containsMain === undefined) add('contains-main', false, 'whether its head contains origin/main could not be read');
-  else add('contains-main', containsMain, containsMain
-    ? 'its head contains origin/main, so its own CI tested the tree that lands'
-    : 'its head is behind origin/main, so its own CI did not test the tree that would land (merge origin/main into the branch to go direct)');
 
   if (!Array.isArray(prFiles) || !Array.isArray(mainFiles)) add('disjoint-from-main', false, 'the changed files could not be read');
   else {
@@ -301,10 +356,44 @@ export function fastPathEligibility({ checks, other, mergeClean, containsMain, p
 
   add('no-overlapping-train', ...trainOverlapRule(lock, prFiles));
 
-  if (fullPlan === null || fullPlan === undefined) add('not-full-plan', false, 'the CI impact plan could not be built');
-  else add('not-full-plan', !fullPlan.full, fullPlan.full ? `CI plans the full lanes: ${fullPlan.reason}` : 'CI plans affected lanes only');
+  add('not-full-plan', ...fullPlanRule({ fullPlan, behind: containsMain === false, prFiles, mainRootInputs }));
+
+  add('shared-tests-pass', ...sharedTestsRule({ containsMain, prFiles, mainFiles, sharedTests }));
 
   return { eligible: rules.every((row) => row.ok), rules };
+}
+
+function fullPlanRule({ fullPlan, behind, prFiles, mainRootInputs }) {
+  if (fullPlan === null || fullPlan === undefined) return [false, 'the CI impact plan could not be built'];
+  if (fullPlan.full) return [false, `CI plans the full lanes: ${fullPlan.reason}`];
+  if (!behind) return [true, 'CI plans affected lanes only'];
+  if (!Array.isArray(mainRootInputs)) return [false, 'the root inputs main changed could not be read'];
+  const roots = [...rootInputs(prFiles ?? []), ...mainRootInputs];
+  return roots.length === 0
+    ? [true, 'CI plans affected lanes only, and neither side changed a root input']
+    : [false, `its head is behind main and ${roots.slice(0, 3).join(', ')} changed, which every lane reads (merge origin/main into the branch to go direct)`];
+}
+
+function sharedTestsRule({ containsMain, prFiles, mainFiles, sharedTests }) {
+  if (containsMain === null || containsMain === undefined) return [false, 'whether its head contains origin/main could not be read'];
+  if (containsMain) return [true, 'its head contains origin/main, so its own CI tested the tree that lands'];
+  const rust = Array.isArray(prFiles) && Array.isArray(mainFiles) ? rustBlindSpot(prFiles, mainFiles) : null;
+  if (rust) return [false, `its head is behind main and ${rust}; the import graph does not follow Rust (merge origin/main into the branch to go direct)`];
+  if (!sharedTests) return [false, 'its head is behind main; the tests it shares with main run once every other rule passes', { deferred: true }];
+  const since = sharedTests.since ? ` for what main changed since ${String(sharedTests.since).slice(0, 9)}` : '';
+  if (sharedTests.state === 'empty') return [true, `its head is behind main, no test reaches both its files and main's${since} and no changed TypeScript imports the other side: nothing to run`];
+  const ran = [
+    sharedTests.count > 0 ? `${sharedTests.count} test file(s) reaching both sides` : null,
+    sharedTests.typecheck ? `the type check (${sharedTests.typecheck})` : null,
+  ].filter(Boolean).join(' and ') || '0 test file(s)';
+  if (sharedTests.state === 'passed') return [true, `${ran}${since} pass on the trial merge: ${sharedTests.command}`];
+  if (sharedTests.state === 'failed') return [false, `${ran}${since} fail on the trial merge: ${sharedTests.command} (${sharedTests.detail})`];
+  return [false, `the tests it shares with main could not run: ${sharedTests.detail}`];
+}
+
+/** Every rule passes but the shared tests, which wait for exactly that. */
+export function needsSharedTests(verdict) {
+  return verdict.rules.some((row) => row.deferred) && verdict.rules.every((row) => row.ok || row.deferred);
 }
 
 function trainOverlapRule(lock, prFiles) {
@@ -339,7 +428,7 @@ function trainOverlapRule(lock, prFiles) {
  */
 export function landingRoute({ verdict, checks, other, tolerated = [] }) {
   if (verdict.eligible) return { route: 'merge', blockers: [] };
-  const blockers = verdict.rules.filter((row) => !row.ok && row.rule !== 'ready-green').map((row) => row.rule);
+  const blockers = verdict.rules.filter((row) => !row.ok && !row.deferred && row.rule !== 'ready-green').map((row) => row.rule);
   if (blockers.length > 0) return { route: 'train', blockers };
   const failed = [...(checks?.failed ?? []), ...(other?.failed ?? [])];
   if (failed.length > 0) {
@@ -474,10 +563,10 @@ export function conflictComment({ ahead = [] }) {
   ].join('\n');
 }
 
-export function ejectComment({ reason, failed = [], trainNumber = null }) {
+export function ejectComment({ reason, failed = [], trainNumber = null, next = 'Fix it, push, then `pnpm pr:land <number>` again.' }) {
   const lines = [EJECTED_MARKER, `Taken out of the landing queue${trainNumber ? ` after train #${trainNumber}` : ''}: ${reason}`];
   for (const check of failed) lines.push(`- ${check.name} ${check.conclusion ?? ''} ${check.url ?? ''}`.trimEnd());
-  lines.push('', 'Fix it, push, then `pnpm pr:land <number>` again.');
+  lines.push('', next);
   return lines.join('\n');
 }
 

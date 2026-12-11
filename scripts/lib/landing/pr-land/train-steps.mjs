@@ -21,7 +21,7 @@ import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from 
 import { takeFastLock } from './direct-merge.mjs';
 import { FAST_LOCK_REF } from './landing-lock.mjs';
 import { mainBrowserNotes } from './main-health.mjs';
-import { UNREPORTED_GRACE_MS, allRunsFinished, brokenRuns } from './workflow-runs.mjs';
+import { RUNNER_RERUNS, UNREPORTED_GRACE_MS, allRunsFinished, brokenRuns, cancelledRedVerdict } from './workflow-runs.mjs';
 
 /**
  * A train with no result after this long is closed and the conductor stops, leaving the queue
@@ -106,7 +106,7 @@ export function cutTrain({ batch, parent = null, deps, holder, key }) {
     errored,
     train: {
       key, branch, base, head, files, included, onTopOf, pr: opened.number, url: opened.url,
-      empty: 0, refires: 0, reruns: 0, giveUpAt: deps.now() + TRAIN_TIMEOUT_MINUTES * 60_000, verdict: null,
+      empty: 0, refires: 0, reruns: 0, runnerReruns: 0, giveUpAt: deps.now() + TRAIN_TIMEOUT_MINUTES * 60_000, verdict: null,
     },
   };
 }
@@ -146,6 +146,7 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
     return;
   }
   if (step.action === 'red') {
+    if (settleUnacquired({ train, step, deps })) return;
     const plan = redTrainPlan({ components: train.included.map((c) => c.number), failed: step.failed, flaky: [...args.flaky, ...args.allowFailing], reruns: train.reruns });
     if (plan.action === 'rerun') {
       const ids = runIdsFromChecks(step.failed);
@@ -170,6 +171,34 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
     return;
   }
   train.verdict = { kind: 'green', trainPr, other };
+}
+
+/**
+ * A red made only of jobs no runner took judges no code: rerun the run on the same head, up to
+ * `RUNNER_RERUNS` times apart from the flaky rerun, then settle it red naming runner capacity.
+ * `true` when it acted or waits; `false` leaves the red to the code's own plan.
+ */
+function settleUnacquired({ train, step, deps }) {
+  const { gh, log } = deps;
+  const verdict = cancelledRedVerdict({ failed: step.failed, jobsOf: (id) => gh.listRunJobs(id), reruns: train.runnerReruns });
+  if (verdict.action === 'none') return false;
+  if (verdict.action === 'wait') return true;
+  const names = verdict.names.join(', ');
+  const components = train.included.map((c) => c.number);
+  if (verdict.action === 'rerun') {
+    train.runnerReruns += 1;
+    if (verdict.runIds.every((id) => gh.rerunFailed(id))) {
+      log(`train #${train.pr}: ${names} was cancelled before any runner took it; rerunning run ${verdict.runIds.join(', ')} on the same head (${train.runnerReruns} of ${RUNNER_RERUNS})`);
+      return true;
+    }
+    log(`train #${train.pr}: ${names} was cancelled before any runner took it, and GitHub refused to rerun run ${verdict.runIds.join(', ')}; settling it as red`);
+    train.verdict = { kind: 'red', plan: redTrainPlan({ components, failed: step.failed, mayRerun: false }), failed: step.failed };
+    return true;
+  }
+  log(`train #${train.pr}: no runner took ${names} after ${RUNNER_RERUNS} reruns; settling it as red for runner capacity, not the code`);
+  const failed = step.failed.map((check) => ({ ...check, conclusion: `${check.conclusion} before any runner took it, ${RUNNER_RERUNS + 1} attempts (runner capacity, not the code)` }));
+  train.verdict = { kind: 'red', plan: redTrainPlan({ components, failed, mayRerun: false }), failed, capacity: true };
+  return true;
 }
 
 /**
@@ -221,6 +250,15 @@ export function settleHead({ train, deps, requiredContexts, token }) {
     log(`train #${number} is red (${failedLine}); ejecting #${only.number}`);
     gh.closePr(number, `${RED_CLOSE_PREFIX}${failedLine}; #${only.number} is ejected from the queue.`);
     gh.deleteBranch(branch);
+    if (verdict.capacity) {
+      eject(deps, only.number, ejectComment({
+        reason: `no runner took a job of train #${number}; that is runner capacity, not the code.`,
+        failed: verdict.failed,
+        trainNumber: number,
+        next: 'Nothing to fix: `pnpm pr:land <number>` again once runners are free.',
+      }));
+      return { outcome: 'ejected', number: only.number };
+    }
     const hint = verdict.failed.some((c) => !requiredContexts.includes(c.name))
       ? ' An unrequired lane can be accepted by name with `--allow-failing=<context>` by whoever conducts.'
       : '';

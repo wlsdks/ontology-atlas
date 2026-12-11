@@ -451,6 +451,7 @@ pub fn run() {
             llm::requests::llm_chat_prepare,
             llm::requests::llm_chat_cancel,
             git::status::git_status,
+            git::enclosing::git_enclosing_repository,
             git::setup::git_probe,
             git::setup::git_init,
             git::remote::git_set_remote,

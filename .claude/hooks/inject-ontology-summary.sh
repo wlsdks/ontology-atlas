@@ -1,35 +1,7 @@
 #!/usr/bin/env bash
-# SessionStart hook — injects a summary of the ontology vault in the current
-# directory into the agent context.
-#
-# **Compaction is covered by this same wiring, and not by PreCompact.** A
-# SessionStart entry with no matcher fires for every source, including
-# `compact`, and its stdout is one of the few that Claude Code adds to context
-# (documented exceptions: UserPromptSubmit, UserPromptExpansion, SessionStart,
-# PostModelSwitch). A PreCompact hook was wired here for one day (2026-09-01)
-# on the assumption that its stdout followed the same convention; it does not.
-# Its output reached the terminal transcript only, while the census the model
-# actually saw after compaction came from this SessionStart entry (observed
-# 2026-09-02). The duplicate was removed so the wiring says what it does.
-#
-# User intent (R14 rounds): "Read ontology during work and automatically record via MCP upon completion". This ensures
-# the agent recognizes the vault from the very first moment of work without the user needing to say "use ontology" for every prompt.
-#
-# Sources, read 2026-09-02: https://code.claude.com/docs/en/hooks (exit-0
-# stdout reaches context only for UserPromptSubmit, UserPromptExpansion,
-# SessionStart, PostModelSwitch; SessionStart matchers include `compact`).
-#
-# Output convention (Claude Code hooks):
-#   - exit 0 + empty stdout → silent (blocks noise in repos without vault)
-#   - exit 0 + stdout content → added to agent system context (this is our path)
-#   - exit ≥ 1                 → correctly ignored (not blocked)
-#
-# Vault location priority:
-#   1. OATLAS_VAULT environment variable (explicit user setting)
-#   2. <cwd>/docs/ontology  (dogfood pattern like this repo)
-#   3. <cwd>/vault
-#   4. If cwd itself has .md files with frontmatter `kind:`, use cwd
-#   ↳ If no candidate is found, remain silent.
+# SessionStart, both hosts (every source, `compact` included): prints a short census of the vault at
+# $OATLAS_VAULT, ./docs/ontology, ./vault or ./ (first with `kind:` notes), or a one-line reason it
+# cannot be read; silent with no vault. Codex entry: `.codex/hooks/inject-ontology-summary.sh`.
 
 set -e
 
@@ -62,14 +34,8 @@ fi
 printf -v HEALTH_COMMAND '%q ' node "$CALL_TOOL" "$VAULT"
 HEALTH_COMMAND+="query_ontology '{\"operation\":\"health\"}'"
 
-# Compact census only. Keep SessionStart output short because it is injected
-# into agent context on every new session.
-#
-# ⚠️ **Must not remain silent when the vault is broken** (2026-08-17 observation). Previously, this line was
-# `... 2>/dev/null) || exit 0` — failing to invoke the tool and **failing to read the vault** were both collapsed into silence. But the latter is the moment the session needs to know most: if a human manually adds one node (a normal path),
-# it lacks a `uid:`, causing the entire graph compilation to fail, and that session **starts without receiving any ontology context**. They don't even know why it's silent.
-#
-# So we separate them: **if stderr exists, it means failure while reading the vault**, so speak in one line. If there is no stderr (the tool itself failed to run), remain silent as before — preserving the original convention of not adding noise to repos without a vault.
+# Output reaches every session's context, so it stays short. A failure with stderr is a vault
+# that cannot be read and is reported; one without stderr (no tool) stays silent.
 TOOL_STDERR="$(mktemp)"
 trap 'rm -f "$TOOL_STDERR"' EXIT
 
@@ -108,8 +74,7 @@ if ! JSON=$(node "$CALL_TOOL" "$VAULT" query_ontology '{"operation":"overview"}'
       if [ -f "$(pwd)/mcp/package.json" ]; then
         FIX="pnpm mcp:build-binary && $HEALTH_COMMAND"
       fi
-      # The vault was never read, so saying it will not compile blames it for
-      # a missing build (observed 2026-09-26 on a vault that compiles).
+      # The vault was never read, so the headline must not blame it.
       HEADLINE="Ontology tools cannot start: the MCP program is not built — no ontology context this session."
       ;;
   esac
@@ -122,13 +87,7 @@ if ! JSON=$(node "$CALL_TOOL" "$VAULT" query_ontology '{"operation":"overview"}'
     ADVICE="Fix it before trusting any ontology answer: \`$FIX\`."
   fi
 
-  # The first output line is deliberately not bracketed. Codex reads a hook's
-  # stdout as JSON when it looks like JSON, and a line starting with `[` looks
-  # like an array: the earlier `[ontology vault @ …]` header made codex-cli
-  # 0.151.0 mark this hook "SessionStart Failed" on every session (measured
-  # 2026-09-02 by tracing the hook to a clean exit 0 and then removing the
-  # bracket, after which the same run reported Completed). Claude Code never
-  # minded, but one census format for both runtimes is cheaper than two.
+  # No leading `[`: Codex parses stdout that looks like JSON and fails the hook.
   cat <<EOF
 ontology vault @ ${VAULT}
 $HEADLINE
@@ -138,7 +97,7 @@ EOF
   exit 0
 fi
 
-# Quick summary via Python (kind distribution + domain distribution + top hubs). Standard python3.
+# Kind and domain distribution plus top hubs, with the standard library only.
 SUMMARY=$(printf '%s' "$JSON" | ATLAS_HEALTH_COMMAND="$HEALTH_COMMAND" python3 -c "$(cat <<'PY'
 import json, os, sys
 try:

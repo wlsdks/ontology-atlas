@@ -108,11 +108,6 @@ export function evaluateSourceStringLanguageGate(
         errors.push(
           `${scopeName} printed strings ${metric} regressed: ${baseline[metric]} -> ${actual[metric]}`,
         );
-      } else if (actual[metric] < baseline[metric]) {
-        errors.push(
-          `${scopeName} printed strings ${metric} improved: ${baseline[metric]} -> ${actual[metric]}; `
-          + 'lower the baseline in scripts/quality/source-language/check.mjs',
-        );
       }
     }
   }
@@ -145,11 +140,6 @@ export function evaluateSourceCommentLanguageGate(
       if (actual[metric] > baseline[metric]) {
         errors.push(
           `${scopeName} source comments ${metric} regressed: ${baseline[metric]} -> ${actual[metric]}`,
-        );
-      } else if (actual[metric] < baseline[metric]) {
-        errors.push(
-          `${scopeName} source comments ${metric} improved: ${baseline[metric]} -> ${actual[metric]}; `
-          + 'lower the baseline in scripts/quality/source-language/check.mjs',
         );
       }
     }

@@ -195,7 +195,7 @@ test('ratchets each migration scope in both directions', () => {
 
   const tooHigh = structuredClone(exact);
   tooHigh.current.unexpectedLanguageCodePoints += 1;
-  assert.match(evaluateMarkdownLanguageGate(audit, tooHigh).join('\n'), /lower the baseline/);
+  assert.deepEqual(evaluateMarkdownLanguageGate(audit, tooHigh), [], 'a baseline above the tree is not a failure');
 });
 
 
