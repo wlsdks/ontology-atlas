@@ -382,10 +382,11 @@ describe('DownloadPage', () => {
     publishRelease();
     renderDownloadPage();
 
-    // The hero keeps the plain promise; the FAQ names what it means, once on the page.
+    // The lead and the FAQ answer carry the same checked words; no other block restates them.
     expect(within(screen.getByTestId('gateway-hero')).getAllByText(/No sign-up/i)).toHaveLength(1);
+    expect(within(screen.getByTestId('gateway-hero')).getAllByText(/no backend of its own/i)).toHaveLength(1);
     expect(within(screen.getByTestId('gateway-faq-section')).getAllByText(/no backend of its own/i)).toHaveLength(1);
-    expect(screen.getAllByText(/no backend of its own/i)).toHaveLength(1);
+    expect(screen.getAllByText(/no backend of its own/i)).toHaveLength(2);
     expect(screen.queryByText(/nothing sent to a server/i)).not.toBeInTheDocument();
     // Chromium on the web does open a folder.
     expect(
