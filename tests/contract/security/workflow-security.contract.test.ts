@@ -613,8 +613,23 @@ describe("workflow security contract", () => {
     // `attest-release` signs with an OIDC token, so it runs no code of this repository or its
     // dependencies: no checkout, no `run:`, only the official download and attestation actions.
     const attest = jobBlock(release, "attest-release");
+    expect(jobHeader(release, "attest-release")).toMatch(/^    runs-on: ubuntu-latest$/m);
+    expect(keysAt(attest, 4), "a key such as container or services changes where the job runs").toEqual([
+      "name",
+      "runs-on",
+      "needs",
+      "timeout-minutes",
+      "permissions",
+      "steps",
+    ]);
+    const attestStepKeys = (step: string) =>
+      [...step.matchAll(/^ {6}- ([a-z-]+):|^ {8}([a-z-]+):/gm)].map((match) => match[1] ?? match[2]);
+    expect(stepsOf(attest).map(attestStepKeys), "a key such as env or shell changes what a step runs").toEqual([
+      ["name", "uses", "with"],
+      ["name", "uses", "with"],
+    ]);
     expect(attest).not.toMatch(/^\s+(- )?run:/m);
-    expect([...attest.matchAll(/uses: ([^@\s]+)@/g)].map((m) => m[1])).toEqual([
+    expect([...attest.matchAll(/uses: (\S+)/g)].map((m) => m[1].split("@")[0])).toEqual([
       "actions/download-artifact",
       "actions/attest-build-provenance",
     ]);

@@ -81,11 +81,13 @@ build provenance attestation: a Sigstore-signed record, kept by GitHub, of the
 workflow run and commit that built that file. With the GitHub CLI:
 
 ```sh
-gh attestation verify ontology-atlas_2.10.10_aarch64.dmg --repo wlsdks/ontology-atlas
+gh attestation verify ontology-atlas_<version>_aarch64.dmg \
+  --repo wlsdks/ontology-atlas \
+  --signer-workflow wlsdks/ontology-atlas/.github/workflows/release-macos.yml
 ```
 
-A file that was changed after the build, or built anywhere else, fails. Releases
-before the first one with attestations have only their `.sha256` files.
+A file that was changed after the build, or built by any other workflow, fails.
+Releases published before attestations began have only their `.sha256` files.
 
 ## Dependency installs
 
