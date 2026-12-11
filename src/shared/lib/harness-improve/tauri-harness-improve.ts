@@ -35,6 +35,9 @@ export const HARNESS_IMPROVE_WRITE_ERRORS = [
 export type HarnessImproveWriteError = (typeof HARNESS_IMPROVE_WRITE_ERRORS)[number];
 
 export type HarnessImproveRetention = 'd30' | 'd120' | 'd365' | 'off';
+/** How often a check may start; `h6` unless the person picks another in Improve's check popover. */
+export type HarnessImproveCheckInterval = 'h1' | 'h3' | 'h6' | 'h9' | 'h12' | 'h24';
+export const HARNESS_IMPROVE_CHECK_INTERVALS: readonly HarnessImproveCheckInterval[] = ['h1', 'h3', 'h6', 'h9', 'h12', 'h24'];
 
 export type HarnessImproveVerdict = 'helped' | 'same' | 'worse' | 'noSpread' | 'notEnough';
 
@@ -173,6 +176,7 @@ export interface HarnessImproveReadSummary {
   memoryPath: string | null;
   enabled: boolean;
   retention: HarnessImproveRetention;
+  interval: HarnessImproveCheckInterval;
   dismissed: HarnessImproveDismissed[];
 }
 
@@ -208,6 +212,7 @@ export interface HarnessImproveState {
 export interface HarnessImproveSettings {
   enabled: boolean;
   retention: HarnessImproveRetention;
+  interval: HarnessImproveCheckInterval;
   totalBytes: number;
   repoCount: number;
   claudeCleanupDays: number | null;
@@ -291,6 +296,11 @@ export async function readHarnessImproveSettings(): Promise<HarnessImproveSettin
 export async function setHarnessImproveEnabled(enabled: boolean): Promise<void> {
   requireBridge();
   await invoke('harness_improve_set_enabled', { enabled });
+}
+
+export async function setHarnessImproveInterval(interval: HarnessImproveCheckInterval): Promise<void> {
+  requireBridge();
+  await invoke('harness_improve_set_interval', { interval });
 }
 
 export async function setHarnessImproveRetention(retention: HarnessImproveRetention): Promise<void> {
