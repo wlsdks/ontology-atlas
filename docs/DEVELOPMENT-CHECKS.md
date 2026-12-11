@@ -73,7 +73,14 @@ Windows. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
 selects (changed crates and their dependents; version fields alone select none;
 manual runs select every crate). Clippy runs per OS, because it lints only the `cfg` branches its host
 compiles: macOS lints the whole workspace and checks formatting, Windows lints
-the platform crates. The goldens comparison runs on Windows in two shards. Test
+the platform crates. The test jobs run `cargo nextest run --profile ci`
+(`src-tauri/.config/nextest.toml`): each test in a process of its own and the
+test binaries side by side, where `cargo test` ran one binary after another
+(279 s against 91 s for the whole workspace on an M-series laptop at six at a
+time); `cargo test --doc` runs the doc-tests after it. Locally `cargo test`
+stays the command. `RUST_CRATES` sits on the cargo steps alone, because
+`Swatinem/rust-cache` hashes every `CARGO*` and `RUST*` variable into its key
+and a job-level selection kept pull requests from reading main's cache. The goldens comparison runs on Windows in two shards. Test
 and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
@@ -240,6 +247,7 @@ What each contributor command answers, sorted by command.
 | Command | What it answers |
 |---|---|
 | `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary` | Rewrites the register of crates and routes in `docs/ARCHITECTURE.md` from `cargo metadata` and the route trees. Without the variable the same test fails on a hand edit of the register, a crate whose manifest states no `kind` or `domain` under `[package.metadata.atlas]`, an edge from a crate to a later kind (foundation, rule, service, program), a service crate depending on another, a rule-to-rule edge not on `RULE_EDGES`, or a listed edge that is gone |
+| `cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci <-p crate...>` | The Rust tests CI runs, each in its own process with the test binaries side by side, every failure reported (`src-tauri/.config/nextest.toml`); doc-tests are not included, so CI follows it with `cargo test --doc` on the same crates. Needs `cargo-nextest` (`cargo install cargo-nextest --locked`) |
 | `node scripts/ci/quarantine.mjs run-browser` · `run-unit` · `check-expiry [--today=YYYY-MM-DD]` · `prove <file>` | Run the quarantined Playwright specs or Vitest files and print passed or failed per file; fail when an entry in `tests/quarantine.json` is past its `expires` day; repeat one file 65 times in batches of 5, 10 and 50, stopping at the first failure, as the evidence that a fix holds |
 | `node scripts/ci/run-playwright-ci.mjs --help` | Browser shard options, including `--only` for a named set of spec files, without discovering or running tests; unknown options fail before execution |
 | `node scripts/ci/rust-impact.mjs --base=origin/main [--head=<rev>]` | The Rust crates the changed files select (changed crates and their dependents) and why each was selected; version fields alone select none |
