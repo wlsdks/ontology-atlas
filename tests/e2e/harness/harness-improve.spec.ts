@@ -90,6 +90,7 @@ function stateWith(overrides: Partial<HarnessImproveState> = {}): HarnessImprove
       memoryPath: "~/.claude/projects/-Users-probe-storefront/memory",
       enabled: true,
       retention: "d120",
+      interval: "h6",
       dismissed: [],
     },
     memoryFolders: [],

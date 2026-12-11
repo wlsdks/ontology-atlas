@@ -6,10 +6,11 @@ import en from '../../../../../messages/en.json';
 import type { HarnessImprove, HarnessImproveLoad } from '@/entities/harness-improve';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-const bridge = vi.hoisted(() => ({ setEnabled: vi.fn(() => Promise.resolve()) }));
+const bridge = vi.hoisted(() => ({ setEnabled: vi.fn(() => Promise.resolve()), setInterval: vi.fn(() => Promise.resolve()) }));
 vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/harness-improve/tauri-harness-improve')>()),
   setHarnessImproveEnabled: bridge.setEnabled,
+  setHarnessImproveInterval: bridge.setInterval,
 }));
 
 const { HarnessImproveView } = await import('./HarnessImproveView');
@@ -53,7 +54,14 @@ const proposals = () => screen.getAllByTestId('harness-improve-proposal');
 
 afterEach(() => {
   bridge.setEnabled.mockClear();
+  bridge.setInterval.mockClear();
 });
+
+/** Opens the popover behind a trigger, as a press does, and returns its panel. */
+function openPopover(trigger: string) {
+  fireEvent.click(screen.getByTestId(trigger));
+  return screen.getByTestId(trigger === 'harness-improve-interval' ? 'harness-improve-interval-panel' : `${trigger}-panel`);
+}
 
 describe('proposals', () => {
   it('opens the first proposal with its problem, evidence, the two files Keep writes and what it costs at session start', () => {
@@ -79,7 +87,8 @@ describe('proposals', () => {
     mount(improveStateFixture({ proposals: [BIG_OUTPUT_PROPOSAL] }));
     const learning = screen.getByTestId('harness-improve-learning');
     expect(learning).toHaveTextContent('Measuring your starting point · 1 of 3 sessions');
-    expect(learning).toHaveTextContent('Atlas needs 2 more sessions after Dec 11');
+    expect(learning).not.toHaveTextContent('Atlas needs');
+    expect(openPopover('harness-improve-info-learning')).toHaveTextContent('Atlas needs 2 more sessions after Dec 11');
     expect(screen.getByTestId('harness-improve-keep')).toBeEnabled();
     expect(screen.getByText(/Explore in session c41e0a7d/)).toBeInTheDocument();
   });
@@ -197,7 +206,8 @@ describe('Since you started', () => {
     expect(judged!.querySelector('[data-state-dot]')).not.toBeNull();
     expect(judged).toHaveTextContent('Usual range 7 min to 17 min · 15 sessions after');
     expect(judged).toHaveTextContent('edited by you');
-    expect(screen.getByTestId('harness-improve-honesty')).toHaveTextContent('not a controlled test');
+    expect(screen.queryByText(/not a controlled test/)).toBeNull();
+    expect(openPopover('harness-improve-info-verdict')).toHaveTextContent('not a controlled test');
   });
 
   it('shows the bytes loaded at session start, and a change in them only when it is negative', () => {
@@ -216,14 +226,16 @@ describe('states', () => {
     const { improve } = mount(improveStateFixture({ status: { kind: 'never', done: 0, total: 0, checkedAtMs: null }, proposals: [] }));
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Not checked yet.');
     expect(screen.queryByTestId('harness-improve-since')).toBeNull();
-    fireEvent.click(screen.getByTestId('harness-improve-check-now'));
+    fireEvent.click(within(openPopover('harness-improve-interval')).getByTestId('harness-improve-check-now'));
     expect(improve.actions.checkNow).toHaveBeenCalledOnce();
   });
 
-  it('counts files while a check runs and offers no second check', () => {
-    mount(improveStateFixture({ status: { kind: 'paused', done: 40, total: 274, checkedAtMs: null } }));
+  it('counts files while a check runs, and offers no second check until it ends', () => {
+    const { rerender } = mount(improveStateFixture({ status: { kind: 'paused', done: 40, total: 274, checkedAtMs: null } }));
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Paused while your Mac is busy · 40 of 274 files');
-    expect(screen.getByTestId('harness-improve-check-now')).toBeInTheDocument();
+    expect(within(openPopover('harness-improve-interval')).getByTestId('harness-improve-check-now')).toBeInTheDocument();
+    rerender(improveStateFixture({ status: { kind: 'checking', done: 41, total: 274, checkedAtMs: null } }));
+    expect(screen.queryByTestId('harness-improve-check-now')).toBeNull();
   });
 
   it('raises no alert, toast or card when a check ends; the page only reads again', () => {
@@ -272,7 +284,7 @@ describe('states', () => {
     mount(improveStateFixture({ status: { kind: 'unsupported', done: 0, total: 0, checkedAtMs: null } }));
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Improve checks on macOS only');
     expect(screen.queryByTestId('harness-improve-proposal')).toBeNull();
-    expect(screen.queryByTestId('harness-improve-check-now')).toBeNull();
+    expect(screen.queryByTestId('harness-improve-interval')).toBeNull();
   });
 
   it('collapses what it noticed with nothing to keep', () => {
@@ -289,8 +301,9 @@ describe('What this read', () => {
       improveStateFixture({ read: { ...base.read, dismissed: [{ kind: 'repeatCommand', mode: 'notNow', atMs: base.read.toAtMs!, bar: 0.03 }] } }),
     );
     const read = screen.getByTestId('harness-improve-read');
-    expect(read).toHaveTextContent('42 sessions and 17 subagent runs from Nov 14 to Dec 12');
-    expect(read).toHaveTextContent('Numbers stay 120 days on this Mac');
+    const panel = openPopover('harness-improve-info-read');
+    expect(panel).toHaveTextContent('42 sessions and 17 subagent runs from Nov 14 to Dec 12');
+    expect(panel).toHaveTextContent('Numbers stay 120 days on this Mac');
     expect(read).toHaveTextContent('1 dismissed');
     fireEvent.click(within(read).getByTestId('harness-improve-restore'));
     await waitFor(() => expect(improve.actions.restore).toHaveBeenCalledWith('repeatCommand'));
@@ -301,6 +314,56 @@ describe('What this read', () => {
 
   it('keeps the first-check notice once the header no longer shows it', () => {
     mount(improveStateFixture());
+    openPopover('harness-improve-info-read');
     expect(screen.getByTestId('harness-improve-read-notice')).toHaveTextContent('keeps numbers only. Nothing is sent.');
+  });
+});
+
+describe('popovers', () => {
+  it('opens the interval list on the chosen interval, and Escape closes it and hands focus back', () => {
+    mount(improveStateFixture());
+    const trigger = screen.getByTestId('harness-improve-interval');
+    expect(trigger).toHaveAttribute('data-interval', 'h6');
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const options = screen.getAllByTestId('harness-improve-interval-option');
+    expect(options.map((option) => option.getAttribute('data-interval'))).toEqual(['h1', 'h3', 'h6', 'h9', 'h12', 'h24']);
+    expect(document.activeElement).toBe(options[2]);
+    expect(options[2]).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.keyDown(options[2]!, { key: 'Escape' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('saves the interval an arrow key moves to, then reads the page again', async () => {
+    const { improve } = mount(improveStateFixture());
+    fireEvent.click(screen.getByTestId('harness-improve-interval'));
+    const options = screen.getAllByTestId('harness-improve-interval-option');
+    fireEvent.keyDown(options[2]!, { key: 'ArrowUp' });
+    await waitFor(() => expect(bridge.setInterval).toHaveBeenCalledWith('h3'));
+    await waitFor(() => expect(improve.actions.reload).toHaveBeenCalled());
+  });
+
+  it('opens each explanation from its own (i), and Escape returns focus to it', () => {
+    mount(improveStateFixture());
+    for (const id of ['harness-improve-info-checks', 'harness-improve-info-verdict', 'harness-improve-info-read']) {
+      const trigger = screen.getByTestId(id);
+      fireEvent.click(trigger);
+      const panel = screen.getByTestId(`${id}-panel`);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(panel).toHaveAttribute('data-transient-surface', 'anchored');
+      expect(document.activeElement).toBe(panel);
+      fireEvent.keyDown(panel, { key: 'Escape' });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(document.activeElement).toBe(trigger);
+    }
+  });
+
+  it('says how a check works behind the header’s (i), not in the header', () => {
+    mount(improveStateFixture());
+    expect(screen.queryByText(/proposes at most three changes at a time/)).toBeNull();
+    expect(openPopover('harness-improve-info-checks')).toHaveTextContent('proposes at most three changes at a time');
   });
 });

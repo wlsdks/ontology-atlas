@@ -21,6 +21,7 @@ import {
   MEMORY_INDEX_FILE,
   type ImproveRuleText,
 } from '../../lib/improve-format';
+import { ImproveInfo } from './ImprovePopover';
 import { costText, dateAndTime, kindTitle, problemText, shortDate, writeErrorText, type ImproveT } from './improve-text';
 
 /** What became of a proposal pressed on this page: it stays in place, so the answer reads where the press was. */
@@ -74,16 +75,18 @@ function ProposalBody({ proposal, t }: { proposal: HarnessImproveProposal; t: Im
       </div>
 
       {proposal.learning ? (
-        <div className="flex flex-col gap-0.5" data-testid="harness-improve-learning">
+        <div className="flex items-center gap-1.5" data-testid="harness-improve-learning">
           <p className="text-body tabular-nums text-[color:var(--color-text-secondary)]">
             {t('learning.line', { count: proposal.learning.count, total: proposal.learning.total })}
           </p>
-          <p className={cn(PROSE, 'text-label text-[color:var(--color-text-tertiary)]')}>
-            {t('learning.hint', {
-              n: Math.max(0, proposal.learning.total - proposal.learning.count),
-              date: shortDate(format, proposal.learning.afterAtMs),
-            })}
-          </p>
+          <ImproveInfo title={t('info.learning.title')} testId="harness-improve-info-learning">
+            <p>
+              {t('learning.hint', {
+                n: Math.max(0, proposal.learning.total - proposal.learning.count),
+                date: shortDate(format, proposal.learning.afterAtMs),
+              })}
+            </p>
+          </ImproveInfo>
         </div>
       ) : null}
 

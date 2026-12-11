@@ -11,6 +11,7 @@ import { Button } from '@/shared/ui';
 import { CountPips, StateDot, type StateTone } from '@/shared/ui/measure';
 
 import { formatBytes, formatFigure, WATCH_SESSIONS, weekIndexOf } from '../../lib/improve-format';
+import { ImproveInfo } from './ImprovePopover';
 import { kindTitle, shortDate, writeErrorText, type ImproveT } from './improve-text';
 
 const TABLE_TITLE = 'text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
@@ -137,7 +138,12 @@ function KeptTable({
   const dash = '—';
   return (
     <section className="flex flex-col gap-2" aria-labelledby="harness-improve-kept-title" data-testid="harness-improve-kept">
-      <h3 id="harness-improve-kept-title" className={TABLE_TITLE}>{t('since.tableTitle')}</h3>
+      <div className="flex items-center gap-1.5">
+        <h3 id="harness-improve-kept-title" className={TABLE_TITLE}>{t('since.tableTitle')}</h3>
+        <ImproveInfo title={t('info.verdict.title')} testId="harness-improve-info-verdict">
+          <p>{t('since.honesty')}</p>
+        </ImproveInfo>
+      </div>
       {state.kept.length === 0 ? (
         <p className="max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]" data-testid="harness-improve-kept-empty">
           {t('since.empty')}
@@ -200,8 +206,8 @@ function KeptTable({
 }
 
 /**
- * Since you started: the weekly figures with the starting point as their anchor, the kept table, the
- * honesty line, and one small figure for the bytes loaded at session start. Measured only: nothing
+ * Since you started: the weekly figures with the starting point as their anchor, the kept table with
+ * how a verdict is judged behind its (i), and one small figure for the bytes loaded at session start. Measured only: nothing
  * is summed into a score, and a change in bytes shows only when it is negative.
  */
 export function ImproveSince({
@@ -230,9 +236,6 @@ export function ImproveSince({
       <WeeklyTable state={state} t={t} />
       <KeptTable state={state} busy={busy} undoResult={undoResult} onUndo={onUndo} t={t} />
       <div className="flex flex-col gap-1.5">
-        <p className="max-w-[var(--measure-prose)] text-label text-[color:var(--color-text-tertiary)]" data-testid="harness-improve-honesty">
-          {t('since.honesty')}
-        </p>
         <p className="text-label tabular-nums text-[color:var(--color-text-secondary)]" data-testid="harness-improve-loaded">
           {t('since.loaded', { bytes: formatBytes(state.loadedBytes, locale) })}
         </p>

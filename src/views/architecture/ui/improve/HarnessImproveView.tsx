@@ -5,6 +5,7 @@ import type { HarnessImprove } from '@/entities/harness-improve';
 import {
   harnessImproveWriteError,
   setHarnessImproveEnabled,
+  setHarnessImproveInterval,
   type HarnessImproveDismissMode,
   type HarnessImproveKeptRow,
   type HarnessImproveKind,
@@ -15,7 +16,9 @@ import {
 import { Button, Disclosure } from '@/shared/ui';
 
 import { formatBytes, formatMilliseconds, formatShare, partialLines, repositoryName } from '../../lib/improve-format';
+import { ImproveInterval } from './ImproveInterval';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
+import { ImproveInfo } from './ImprovePopover';
 import { ImproveProposal, type ProposalOutcome } from './ImproveProposal';
 import { ImproveRead } from './ImproveRead';
 import { ImproveSince, type KeptUndoResult } from './ImproveSince';
@@ -241,16 +244,30 @@ export function HarnessImproveView({ repoRoot, improve }: { repoRoot: string; im
   return (
     <div data-testid="harness-improve" data-load={load.status} className="flex flex-col gap-8 pb-4">
       <header className="flex flex-col gap-2">
-        <h2 className="text-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('stage.title')}</h2>
-        <p className={PROSE}>{t('stage.body')}</p>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('stage.title')}</h2>
+          <ImproveInfo title={t('info.howChecks.title')} testId="harness-improve-info-checks">
+            <p>{t('stage.body')}</p>
+            <p>{t('info.howChecks.body')}</p>
+          </ImproveInfo>
+        </div>
         {state ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <StatusLine state={state} t={t} />
-            {canCheck ? (
-              <Button variant="outline" size="sm" data-testid="harness-improve-check-now" onClick={() => void actions.checkNow().catch(() => undefined)}>
-                {t('action.checkNow')}
-              </Button>
-            ) : null}
+            {unsupported ? null : (
+              <ImproveInterval
+                interval={state.read.interval}
+                canCheck={canCheck}
+                onChoose={async (interval) => {
+                  try {
+                    await setHarnessImproveInterval(interval);
+                  } finally {
+                    actions.reload();
+                  }
+                }}
+                onCheckNow={() => void actions.checkNow().catch(() => undefined)}
+              />
+            )}
           </div>
         ) : null}
       </header>
