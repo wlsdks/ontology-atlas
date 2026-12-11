@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * Builds one fail-closed CI impact plan from a Git diff. PRs and verified main push ranges pay for
- * affected evidence; scheduled runs, shared test configuration and changes to this planner run
- * the exhaustive lanes. Before merge the browser lane runs the mapped specs plus the merge smoke
- * set (`merge-smoke-specs.mjs`), and the full suite only when this planner, the browser executor or
- * a root dependency changed; every push to `main` runs it in full. `checks:changed` stays the
- * path -> check authority; the import graph says which test projects a change reaches.
+ * Builds one fail-closed CI impact plan from a Git diff. Pull requests and pushes to `main` pay for
+ * affected evidence, and a push whose tree already passed every Checks job reuses that verdict;
+ * scheduled runs, shared test configuration and changes to this planner run the exhaustive lanes.
+ * The browser lane runs the mapped specs plus the merge smoke set (`merge-smoke-specs.mjs`), and the
+ * full suite only when this planner, the browser executor or a root dependency changed.
+ * `checks:changed` stays the path -> check authority; the import graph says which test projects a
+ * change reaches.
  */
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { comparableBranch, usablePushBefore } from './plan-base.mjs';
 import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
@@ -125,6 +127,36 @@ const GENERATED = [
 
 // One source of truth with the advisor's own planner rule: a hand-copied pair disagrees.
 const PLANNER_SURFACE = CI_PLANNER_SURFACE_PATTERNS;
+
+/**
+ * A check rule maps paths to commands; editing one runs the advisor's own tests (`checks:changed`
+ * selects them), not every lane, and the nightly full run still covers what a rule stops naming.
+ */
+const CHECK_RULE_PATH = /^scripts\/lib\/check-rules\//;
+
+/**
+ * What a `package.json` change confined to `scripts` entries runs beside the checks for the files
+ * those scripts name: the command table, the script-reference and node-test reachability guards.
+ */
+export const PACKAGE_SCRIPT_CHECKS = Object.freeze([
+  'pnpm dev-checks:check',
+  'pnpm test:dev-checks',
+  'pnpm test:checks:changed',
+  'pnpm test:dogfood:script-refs',
+  'pnpm exec vitest run tests/contract/ci-gates/node-test-reachability.contract.test.ts',
+]);
+
+/**
+ * The script names whose entries differ, or `null` when anything outside `scripts` changed (a
+ * dependency, `engines`, `pnpm`): that change can move every lane.
+ */
+export function packageScriptChange(before, after) {
+  if (!before || !after || typeof before !== 'object' || typeof after !== 'object') return null;
+  const { scripts: was = {}, ...wasRest } = before;
+  const { scripts: is = {}, ...isRest } = after;
+  if (!isDeepStrictEqual(wasRest, isRest)) return null;
+  return { changed: unique([...Object.keys(was), ...Object.keys(is)]).filter((name) => was[name] !== is[name]).sort() };
+}
 
 const ROOT_ALL_LANE_INPUTS = [
   /^package\.json$/,
@@ -308,8 +340,8 @@ function exactContractFiles(command) {
 
 /**
  * Contracts that run before every merge whatever the change: the security boundary and the
- * vault write format. Every other contract runs before merge only when the import graph says it
- * reaches a changed file, and in full after the merge (`--main-push=full`) and nightly.
+ * vault write format. Every other contract runs only when the import graph says it reaches a changed
+ * file, and in full nightly.
  */
 export const CORE_CONTRACT_DIRECTORIES = Object.freeze(['tests/contract/security', 'tests/contract/vault-format']);
 
@@ -362,8 +394,8 @@ function withMessageComposites(list) {
 }
 
 /**
- * The whole-graph dead-code analyzer runs before merge only when its own scope or adapter
- * changed; for every other change it runs after the merge with the rest of the full set.
+ * The whole-graph dead-code analyzer runs on a planned change only when its own scope or adapter
+ * changed; otherwise it runs nightly with the rest of the full set.
  */
 const KNIP_SELF_INPUTS = [/^scripts\/quality\/dead-code\//];
 
@@ -546,18 +578,43 @@ function gatesPlan({ suggestions, full }) {
   return { run: true, commands: unique([...commands, 'pnpm vault:audit']), needsMcp: true };
 }
 
+/** The suggestions for the files the changed scripts name, plus the package-script guards. */
+function packageScriptSuggestions(existing, deleted, scriptFiles) {
+  const suggestions = suggestFocusedChecks(
+    unique([...existing.filter((path) => path !== 'package.json'), ...scriptFiles]),
+    { deletedPaths: deleted },
+  );
+  const reason = 'package.json scripts changed';
+  return {
+    ...suggestions,
+    commands: [
+      ...suggestions.commands,
+      ...PACKAGE_SCRIPT_CHECKS.map((command) => ({ command, reason, paths: ['package.json'] })),
+    ],
+  };
+}
+
 /**
- * @param {{ files?: string[], deletedFiles?: string[], forceFull?: boolean }} [options]
+ * @param {{
+ *   files?: string[], deletedFiles?: string[], forceFull?: boolean, fullReason?: string | null,
+ *   packageScripts?: { changed: string[] } | null,
+ * }} [options] `packageScripts` says `package.json` changed only in these `scripts` entries.
  */
-export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = false, fullReason = null } = {}) {
+export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = false, fullReason = null, packageScripts = null } = {}) {
   const paths = unique([...files, ...deletedFiles].map(normalizeChangedPath).filter(Boolean));
   const existing = unique(files.map(normalizeChangedPath).filter(Boolean));
   const deleted = unique(deletedFiles.map(normalizeChangedPath).filter(Boolean));
   const unknownPaths = paths.filter((path) => !matchesAny(path, KNOWN_PATHS));
-  const plannerChanged = paths.some((path) => !isSourceTest(path) && matchesAny(path, PLANNER_SURFACE));
-  const rootAllChanged = paths.some((path) => matchesAny(path, ROOT_ALL_LANE_INPUTS));
+  const plannerChanged = paths.some((path) =>
+    !isSourceTest(path) && matchesAny(path, PLANNER_SURFACE) && !CHECK_RULE_PATH.test(path));
+  const scriptsOnly = packageScripts && existing.includes('package.json') ? packageScripts : null;
+  const rootAllChanged = paths.some((path) =>
+    matchesAny(path, ROOT_ALL_LANE_INPUTS) && !(scriptsOnly && path === 'package.json'));
   const full = forceFull || plannerChanged || rootAllChanged || unknownPaths.length > 0;
-  const suggestions = suggestFocusedChecks(existing, { deletedPaths: deleted });
+  const scriptFiles = scriptsOnly ? packageScriptFiles(scriptsOnly.changed).filter((path) => existsSync(path)) : [];
+  const suggestions = scriptsOnly
+    ? packageScriptSuggestions(existing, deleted, scriptFiles)
+    : suggestFocusedChecks(existing, { deletedPaths: deleted });
   const unit = unitPlan({
     paths,
     existingPaths: existing,
@@ -576,9 +633,13 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
     paths.some((path) => !isSourceTest(path) && matchesAny(path, BROWSER_EXECUTION_SURFACE_PATTERNS));
   const broadPaths = full
     ? paths.filter((path) => !matchesAny(path, KNOWN_PATHS))
-    : paths.filter((path) =>
-      (!isSourceTest(path) && (matchesAny(path, E2E_BROAD_INPUTS) || isBrowserBuildFile(path))) ||
-      (path.startsWith('tests/e2e/') && !PLAYWRIGHT_SPEC_PATH.test(path)));
+    : [
+      ...paths.filter((path) =>
+        (!isSourceTest(path) && (matchesAny(path, E2E_BROAD_INPUTS) || isBrowserBuildFile(path))) ||
+        (path.startsWith('tests/e2e/') && !PLAYWRIGHT_SPEC_PATH.test(path))),
+      // A changed script the build runs can change every screen.
+      ...(scriptFiles.some(isBrowserBuildFile) ? ['package.json'] : []),
+    ];
   const e2e = e2ePlan({ paths, suggestions, full: e2eFull, broadPaths });
   const gates = gatesPlan({ suggestions, full });
   const perf = perfPlan({ paths, existingPaths: existing, deletedPaths: deleted, full });
@@ -593,10 +654,12 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
       : plannerChanged
         ? 'CI impact authority changed — exhaustive self-verification'
         : rootAllChanged
-          ? 'root dependency or script contract changed — exhaustive lanes'
+          ? 'root dependency or package contract changed — exhaustive lanes'
           : unknownPaths.length > 0
             ? `unclassified paths fail closed: ${unknownPaths.slice(0, 3).join(', ')}`
-            : 'comparable change — affected evidence only',
+            : scriptsOnly
+              ? `package.json scripts changed (${scriptsOnly.changed.join(', ') || 'order only'}) — their checks only`
+              : 'comparable change — affected evidence only',
     lanes: { gates, unit, perf, mcp, e2e },
   };
 }
@@ -610,36 +673,51 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
  *   eventName?: string,
  * }} input
  */
-export function decide({ base, head, files = [], deletedFiles = [], eventName = 'pull_request', mainPushFull = false }) {
+export function decide({ base, head, files = [], deletedFiles = [], eventName = 'pull_request', packageScripts = null }) {
   // A merge group stacks pull requests on today's main, a tree nothing has built: it is exhaustive
   // by name, not by the `eventName !== 'pull_request'` fallthrough below.
   const mergeGroup = eventName === 'merge_group';
-  // Before merge a train runs the affected checks plus a fixed core; the rest of the full set
-  // runs here, on the merged tree, so main's own run is where an unaffected suite turns red.
-  const postMerge = eventName === 'push' && mainPushFull;
   // A manual run given a branch to compare with plans like a pull request against it.
   const comparedDispatch = eventName === 'workflow_dispatch' && Boolean(base);
-  const forceFull = mergeGroup || postMerge ||
+  const forceFull = mergeGroup ||
     (!['pull_request', 'push'].includes(eventName) && !comparedDispatch) || !base || (head && base === head);
-  const fullReason = mergeGroup
-    ? 'merge group: this combination has never been built — exhaustive lanes'
-    : postMerge
-      ? 'post-merge run on main: the full set behind the affected pre-merge checks'
-      : null;
-  return buildImpactPlan({ files, deletedFiles, forceFull, fullReason });
+  const fullReason = mergeGroup ? 'merge group: this combination has never been built — exhaustive lanes' : null;
+  return buildImpactPlan({ files, deletedFiles, forceFull, fullReason, packageScripts });
+}
+
+/** Every lane idle, keeping the changed paths as evidence of what the reused verdict covered. */
+function idleLanes() {
+  const idle = buildImpactPlan();
+  idle.lanes.gates = { ...idle.lanes.gates, run: false, commands: [] };
+  return idle.lanes;
+}
+
+/**
+ * A push to `main` whose tree an earlier Checks run passed in every job (the train's, a pull
+ * request's or a nightly run's, found by `find-passing-run-of-tree.mjs`) runs no lane again.
+ */
+export function reuseTreeVerdict(plan, { eventName, run, head, tree } = {}) {
+  const id = Number(run);
+  if (eventName !== 'push' || !/^[1-9]\d*$/.test(String(run ?? '')) || !Number.isSafeInteger(id) ||
+      !/^[a-f0-9]{40}$/.test(head ?? '') || !/^[a-f0-9]{40}$/.test(tree ?? '') || plan.unknownPaths.length > 0) return plan;
+  return {
+    ...plan,
+    full: false,
+    reason: `Checks run ${id} passed every job on this exact tree — its verdict stands`,
+    lanes: idleLanes(),
+    reusedFrom: { run: id, commit: head, tree },
+  };
 }
 
 export function reuseReviewedMainPlan(plan, proof, { eventName, base, head } = {}) {
   if (eventName !== 'push' || !base || !head || proof?.skip !== true || proof.commit !== head ||
       !/^[a-f0-9]{40}$/.test(proof.tree ?? '') || !/^[a-f0-9]{40}$/.test(proof.reviewedHead ?? '') ||
       !Number.isSafeInteger(proof.pullRequest) || proof.pullRequest < 1 || plan.unknownPaths.length > 0) return plan;
-  const idle = buildImpactPlan();
-  idle.lanes.gates = { ...idle.lanes.gates, run: false, commands: [] };
   return {
     ...plan,
     full: false,
     reason: `exact Git tree already passed required CI in PR #${proof.pullRequest}`,
-    lanes: idle.lanes,
+    lanes: idleLanes(),
     reusedFrom: { pullRequest: proof.pullRequest, commit: head, tree: proof.tree, reviewedHead: proof.reviewedHead },
   };
 }
@@ -690,6 +768,15 @@ function resolveBase(explicit, { fallback = true } = {}) {
   return null;
 }
 
+/** How `package.json` changed since `base`, read from Git; `null` when unreadable. */
+function scriptsOnlyChangeSince(base) {
+  try {
+    return packageScriptChange(JSON.parse(git(['show', `${base}:package.json`])), JSON.parse(readFileSync('package.json', 'utf8')));
+  } catch {
+    return null;
+  }
+}
+
 function changedFiles(base, filter) {
   if (!base) return [];
   const output = git(['diff', '--name-only', `--diff-filter=${filter}`, `${base}...HEAD`]);
@@ -721,8 +808,11 @@ export function validatePlan(plan) {
 
   const { gates, unit, perf, mcp, e2e } = plan.lanes;
   const reused = plan.reusedFrom;
-  if (reused && (!Number.isSafeInteger(reused.pullRequest) || reused.pullRequest < 1 ||
-      !['commit', 'tree', 'reviewedHead'].every((key) => /^[a-f0-9]{40}$/.test(reused[key] ?? '')))) {
+  const provenance = (number, keys) => Number.isSafeInteger(number) && number >= 1 &&
+    keys.every((key) => /^[a-f0-9]{40}$/.test(reused[key] ?? ''));
+  if (reused && !(reused.run === undefined
+    ? provenance(reused.pullRequest, ['commit', 'tree', 'reviewedHead'])
+    : provenance(reused.run, ['commit', 'tree']))) {
     reject('reviewed tree provenance');
   }
   if (!gates || (gates.run !== true && !(reused && gates.run === false)) || typeof gates.needsMcp !== 'boolean') {
@@ -821,6 +911,11 @@ export function decodePlan(encoded) {
   return validatePlan(plan);
 }
 
+export function needsMcpProgram(plan) {
+  const { gates, unit, mcp } = plan.lanes;
+  return (gates.run && gates.needsMcp) || (unit.mode !== 'skip' && unit.needsMcp) || mcp.mode !== 'skip';
+}
+
 function emit(plan, base = null) {
   validatePlan(plan);
   const { gates, unit, perf, mcp, e2e } = plan.lanes;
@@ -835,6 +930,9 @@ function emit(plan, base = null) {
   if (!output) return;
   const values = {
     plan: encodeLanePlan(plan),
+    // Whether any lane starts the MCP program, which one job builds for the whole run.
+    mcp_program: needsMcpProgram(plan),
+    reused: plan.reusedFrom?.run ?? '',
     gates: gates.run,
     gates_needs_mcp: gates.needsMcp,
     gates_compiles_rust: compilesRust(gates.commands),
@@ -860,7 +958,7 @@ function emit(plan, base = null) {
 
 if (process.argv[1]?.endsWith('classify-change.mjs')) {
   const baseArg = process.argv.find((arg) => arg.startsWith('--base='))?.slice('--base='.length);
-  const mainPushFull = process.argv.includes('--main-push=full');
+  const reusedRun = process.argv.find((arg) => arg.startsWith('--reused-run='))?.slice('--reused-run='.length) ?? '';
   const compareTo = process.argv.find((arg) => arg.startsWith('--compare-to='))?.slice('--compare-to='.length) ?? '';
   const eventName =
     process.argv.find((arg) => arg.startsWith('--event='))?.slice('--event='.length) ||
@@ -892,9 +990,14 @@ if (process.argv[1]?.endsWith('classify-change.mjs')) {
   }
   const files = changedFiles(base, 'ACMRTUXB');
   const deletedFiles = changedFiles(base, 'D');
-  const plan = decide({ base, head, files, deletedFiles, eventName, mainPushFull });
+  const packageScripts = files.includes('package.json') ? scriptsOnlyChangeSince(base) : null;
+  const plan = decide({ base, head, files, deletedFiles, eventName, packageScripts });
+  const tree = head ? git(['rev-parse', 'HEAD^{tree}']) : null;
+  const treeVerdict = reuseTreeVerdict(plan, { eventName, run: reusedRun, head, tree });
   let proof;
-  if (eventName === 'push' && base && head && !mainPushFull) {
+  if (treeVerdict !== plan) {
+    console.log(`[ci-impact] main-push reuse: run ${reusedRun} passed every job on tree ${tree}`);
+  } else if (eventName === 'push' && base && head) {
     proof = await verifyReviewedMainPush({
       eventName, ref: process.env.GITHUB_REF, sha: head,
       currentTreeSha: git(['rev-parse', 'HEAD^{tree}']),
@@ -910,6 +1013,6 @@ if (process.argv[1]?.endsWith('classify-change.mjs')) {
     });
     console.log(`[ci-impact] read-only credential probe: ${JSON.stringify(credentialProbe)}`);
   }
-  const reviewed = reuseReviewedMainPlan(plan, proof, { eventName, base, head });
+  const reviewed = treeVerdict !== plan ? treeVerdict : reuseReviewedMainPlan(plan, proof, { eventName, base, head });
   emit(process.argv.includes('--full-browser-after-merge') ? fullBrowserAfterMerge(reviewed, { eventName }) : reviewed, base);
 }

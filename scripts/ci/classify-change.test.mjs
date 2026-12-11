@@ -24,7 +24,11 @@ import {
   PROGRAM_SIZE_COMMAND,
   unitUsesAllShards,
   isRelatedSweep,
+  needsMcpProgram,
+  packageScriptChange,
+  PACKAGE_SCRIPT_CHECKS,
   reuseReviewedMainPlan,
+  reuseTreeVerdict,
   fullBrowserAfterMerge,
   validatePlan,
 } from './classify-change.mjs';
@@ -636,12 +640,14 @@ test('a merge group builds every lane and says why', () => {
   assert.equal(decide({base:null, head:'after', eventName:'push'}).full, true);
 });
 
-test('the Checks post-merge push runs the full set; a compared manual run plans like a PR', () => {
-  const merged = decide({base:'before', head:'after', files:['README.md'], eventName:'push', mainPushFull:true});
-  assert.equal(merged.full, true);
-  assert.match(merged.reason, /post-merge/);
-  assert.equal(merged.lanes.unit.knip, true);
-  assert.equal(merged.lanes.unit.contract, 'full');
+test('a push with no passing run of its tree plans the affected lanes; a compared manual run too', () => {
+  const pushed = decide({base:'before', head:'after', files:['src/shared/lib/cn.ts'], eventName:'push'});
+  assert.equal(pushed.full, false);
+  assert.match(pushed.reason, /affected evidence only/);
+  assert.equal(pushed.lanes.unit.mode, 'affected');
+  assert.equal(pushed.lanes.unit.knip, false, 'the whole-graph analyzer waits for the nightly run');
+  assert.notEqual(pushed.lanes.unit.contract, 'full');
+  assert.equal(pushed.lanes.mcp.mode, 'skip');
   const compared = decide({base:'before', head:'after', files:['README.md'], eventName:'workflow_dispatch'});
   assert.equal(compared.full, false);
   assert.equal(decide({base:null, head:'after', eventName:'workflow_dispatch'}).full, true);
@@ -664,23 +670,36 @@ test('push entrypoint uses the exact ancestor and fails closed for missing or un
       cwd, encoding:'utf8', env:{...process.env, GITHUB_OUTPUT:'', PUSH_BEFORE:base},
     });
     assert.match(run(before), /unit=skip perf=skip mcp=skip playwright=skip/, "a repository with no core contracts has nothing to run");
-    const merged = execFileSync(process.execPath,[script,'--event=push','--main-push=full'],{
-      cwd, encoding:'utf8', env:{...process.env, GITHUB_OUTPUT:'', PUSH_BEFORE:before},
+    assert.match(run(before), /affected evidence only/, 'a push with no passing run of its tree plans against the previous tip');
+    const reuse = (args, base = before) => execFileSync(process.execPath,[script,'--event=push',...args],{
+      cwd, encoding:'utf8', env:{...process.env, GITHUB_OUTPUT:'', PUSH_BEFORE:base},
     });
-    assert.match(merged, /unit=full perf=full mcp=full playwright=full .*post-merge/, 'the Checks post-merge push must run the full set');
-    assert.doesNotMatch(merged, /main-push reuse/, 'the post-merge push must not reuse the train\'s partial result');
+    const reused = reuse(['--reused-run=48744851600']);
+    assert.match(reused, /gates=false unit=skip perf=skip mcp=skip playwright=skip .*Checks run 48744851600 passed every job/);
+    assert.match(reuse(['--reused-run=48744851600'], ''), /gates=false .*Checks run 48744851600/, 'the tree decides, not the push range');
+    for (const bad of ['', '0', '12; rm -rf /', '-1']) {
+      assert.doesNotMatch(reuse([`--reused-run=${bad}`]), /passed every job/, bad);
+    }
     for (const base of ['', '0'.repeat(40), 'a'.repeat(40), git('commit-tree',git('rev-parse','HEAD^{tree}'),'-m','unrelated')]) {
       assert.match(run(base), /unit=full perf=full mcp=full playwright=full/);
     }
   } finally { rmSync(cwd,{recursive:true,force:true}); }
 });
 
-test('only the Checks workflow asks its planner for the full set after a merge', async () => {
+test('the Checks push hands its planner the passing run of its tree, and never asks for the full set', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
-  const plan = read('checks').split('\n').find((line) => line.includes('node scripts/ci/classify-change.mjs'));
-  assert.match(plan, /--main-push=full/, 'checks.yml plan step lost --main-push=full');
-  assert.doesNotMatch(read('e2e'), /--main-push=full/);
+  const checks = read('checks');
+  const plan = checks.split('\n').find((line) => line.includes('node scripts/ci/classify-change.mjs'));
+  assert.match(plan, /--reused-run="\$REUSED_RUN"/);
+  for (const name of ['checks', 'e2e']) assert.doesNotMatch(read(name), /--main-push=full/, name);
+  const find = /- name: Find a passing run of this tree\n([\s\S]*?)\n\n/.exec(checks)?.[1] ?? '';
+  assert.match(find, /if: github\.event_name == 'push'/, 'only a push reuses a verdict');
+  assert.match(find, /--workflow=checks\.yml/);
+  assert.match(find, /--tree="\$\(git rev-parse 'HEAD\^\{tree\}'\)" --exclude-run="\$GITHUB_RUN_ID"/);
+  // A pull request's run skips the canary job itself, so only that job is exempt.
+  assert.deepEqual([...find.matchAll(/--exempt-job="([^"]+)"/g)].map((match) => match[1]), ['Windows install canary']);
+  assert.match(checks, /REUSED_RUN: \$\{\{ steps\.tree\.outputs\.run \}\}/);
   // On a push the merge base with origin/main is HEAD itself, and a ratchet compared with HEAD
   // can never fail; the post-merge run compares with the previous tip.
   assert.match(read('checks'), /^      DECISION_BASE_REF: \$\{\{ github\.event_name == 'push' && github\.event\.before \|\| needs\.plan\.outputs\.base \}\}$/m);
@@ -849,4 +868,79 @@ test('tsconfig and every script the browser build runs are broad browser inputs'
     assert.deepEqual([e2e.mode, e2e.staticExport, e2e.webSurface], ['smoke', true, true], path);
   }
   assert.equal(buildImpactPlan({ files: ['scripts/landing/pr-land.mjs'] }).lanes.e2e.mode, 'skip');
+});
+
+test('a push reuses the verdict of a run that passed every job on its exact tree, and nothing else does', () => {
+  const head = 'a'.repeat(40); const tree = 'b'.repeat(40);
+  const plan = decide({ base: 'c'.repeat(40), head, files: ['src/shared/lib/cn.ts'], eventName: 'push' });
+  const reused = reuseTreeVerdict(plan, { eventName: 'push', run: '48744851600', head, tree });
+  const decoded = decodePlan(encodeLanePlan(reused));
+  assert.equal(decoded.full, false);
+  assert.equal(decoded.lanes.gates.run, false);
+  for (const lane of ['unit', 'perf', 'mcp', 'e2e']) assert.equal(decoded.lanes[lane].mode, 'skip', lane);
+  assert.deepEqual(decoded.reusedFrom, { run: 48744851600, commit: head, tree });
+  assert.match(decoded.reason, /Checks run 48744851600 passed every job on this exact tree/);
+  assert.equal(needsMcpProgram(decoded), false, 'a reused tree builds no MCP program');
+  for (const lane of ['gates', 'unit', 'perf', 'mcp']) assert.deepEqual(commandsForLane({ lane, plan: decoded, eventName: 'push' }), [], lane);
+  assert.equal(plan.lanes.unit.mode, 'affected', 'reuse must not mutate the fallback plan');
+  for (const options of [
+    { eventName: 'pull_request', run: '1', head, tree }, { eventName: 'schedule', run: '1', head, tree },
+    { eventName: 'push', run: '', head, tree }, { eventName: 'push', run: '0', head, tree },
+    { eventName: 'push', run: '1e3', head, tree }, { eventName: 'push', run: '1', head: null, tree },
+    { eventName: 'push', run: '1', head, tree: 'short' },
+  ]) assert.equal(reuseTreeVerdict(plan, options), plan, JSON.stringify(options));
+  assert.throws(() => validatePlan({ ...reused, reusedFrom: { run: 0, commit: head, tree } }), /provenance/);
+  assert.throws(() => validatePlan({ ...reused, lanes: plan.lanes }), /unverified lane work/);
+});
+
+test('a package.json change confined to scripts runs the checks for what those scripts name', () => {
+  const before = { name: 'x', scripts: { a: 'node scripts/ci/run-with-retry.mjs', b: 'echo b' }, devDependencies: { knip: '1' } };
+  assert.deepEqual(packageScriptChange(before, { ...before, scripts: { ...before.scripts, a: 'node scripts/ci/run-with-retry.mjs --x', c: 'echo c' } }), { changed: ['a', 'c'] });
+  assert.deepEqual(packageScriptChange(before, { ...before, scripts: { b: 'echo b', a: before.scripts.a } }), { changed: [] }, 'key order is no change');
+  for (const field of [{ devDependencies: { knip: '2' } }, { engines: { node: '>=24' } }, { pnpm: { overrides: {} } }, { version: '2.0.0' }]) {
+    assert.equal(packageScriptChange(before, { ...before, ...field }), null, JSON.stringify(field));
+  }
+  assert.equal(packageScriptChange(null, before), null);
+
+  const plan = buildImpactPlan({ files: ['package.json'], packageScripts: { changed: ['test:ci:impact'] } });
+  assert.equal(plan.full, false, plan.reason);
+  assert.match(plan.reason, /package\.json scripts changed \(test:ci:impact\)/);
+  for (const command of PACKAGE_SCRIPT_CHECKS.filter((command) => !command.includes('vitest'))) {
+    assert.ok(plan.lanes.gates.commands.includes(command), command);
+  }
+  assert.ok(plan.lanes.unit.contractFiles.includes('tests/contract/ci-gates/node-test-reachability.contract.test.ts'));
+  assert.ok(plan.lanes.gates.commands.includes('pnpm test:ci:impact'), 'the files the script names select their checks');
+  assert.notEqual(plan.lanes.unit.mode, 'full');
+  assert.equal(plan.lanes.unit.knip, false);
+  assert.equal(plan.lanes.mcp.mode, 'skip');
+  assert.equal(plan.lanes.perf.mode, 'skip');
+  assert.ok(!plan.lanes.gates.commands.includes('pnpm licenses:check'), 'no dependency changed');
+  assert.doesNotThrow(() => validatePlan(plan));
+
+  assert.equal(buildImpactPlan({ files: ['package.json'] }).full, true, 'without a scripts-only diff it stays exhaustive');
+  assert.equal(buildImpactPlan({ files: ['package.json', 'pnpm-lock.yaml'], packageScripts: { changed: ['a'] } }).full, true);
+  const build = buildImpactPlan({ files: ['package.json'], packageScripts: { changed: ['build'] } });
+  assert.equal(build.full, false);
+  assert.ok(build.lanes.e2e.unmappedPaths.includes('package.json'), 'a build script change reaches every screen');
+});
+
+test('a check-rule edit runs the advisor tests, not every lane', () => {
+  for (const file of ['scripts/lib/check-rules/mcp.mjs', 'scripts/lib/check-rules/docs.mjs']) {
+    const plan = buildImpactPlan({ files: [file] });
+    assert.equal(plan.full, false, file);
+    assert.ok(plan.lanes.gates.commands.includes('pnpm test:checks:changed'), file);
+    assert.ok(plan.lanes.gates.commands.includes('pnpm test:ci:impact'), file);
+    assert.notEqual(plan.lanes.unit.mode, 'full', file);
+    assert.equal(plan.lanes.unit.knip, false, file);
+    assert.equal(plan.lanes.mcp.mode, 'skip', file);
+    assert.notEqual(plan.lanes.e2e.mode, 'full', file);
+  }
+  assert.equal(buildImpactPlan({ files: ['scripts/lib/ci/focused-check-suggestions.mjs'] }).full, true, 'the advisor itself stays planner surface');
+});
+
+test('one job builds the MCP program, and only when a lane starts it', () => {
+  assert.equal(needsMcpProgram(buildImpactPlan({ files: ['README.md'] })), true, 'the standing vault audit asks the program');
+  assert.equal(needsMcpProgram(buildImpactPlan({ files: [], forceFull: true })), true);
+  const idle = reuseTreeVerdict(buildImpactPlan({ files: ['README.md'] }), { eventName: 'push', run: '7', head: 'a'.repeat(40), tree: 'b'.repeat(40) });
+  assert.equal(needsMcpProgram(idle), false);
 });

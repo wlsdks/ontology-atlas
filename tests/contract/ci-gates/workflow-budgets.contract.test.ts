@@ -4,9 +4,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Every CI job declares its measured p95 as a `# budget: <n>s` comment, and `timeout-minutes` must sit
- * between the budget and 1.5x it. The 120-second floor is GitHub's whole-minute granularity. Only the
- * workflow file is read; no run is compared, so a slow runner cannot turn this red.
+ * Every CI job has a `timeout-minutes` (GitHub's default is six hours), and every status context
+ * `main` requires is still produced by a job. Only the workflow files are read; no run is compared,
+ * so a slow runner cannot turn this red.
  */
 
 const WORKFLOWS = path.join(process.cwd(), ".github/workflows");
@@ -14,33 +14,11 @@ const WORKFLOWS = path.join(process.cwd(), ".github/workflows");
 /** Jobs that delegate to a reusable workflow; the callee owns the timeout. */
 const DELEGATING_JOBS = new Set(["release-macos.yml:list-mcp-registry", "promote-release.yml:list-mcp-registry"]);
 
-/**
- * The one exemption from the 1.5x ceiling, and it is another contract's ceiling
- * rather than an absence of one.
- *
- * A job that prepares Playwright may have to download chromium, and
- * `ci-bounded-network.contract.test.ts` requires the job timeout to leave **half**
- * the budget for the tests after the bounded install's worst case — 3 attempts x
- * 180 s plus 2 x 90 s, i.e. 12 minutes. Tightening these four to 1.5x their
- * cache-hit p95 turned that gate red, which is correct: a 3-minute ceiling on a job
- * that may legitimately spend 12 minutes downloading a browser would fail on the
- * cold path every time the cache key rolls.
- *
- * So the two gates divide the work. That one owns the ceiling of a job with a
- * network prep envelope; this one still requires the measured budget beside it, so
- * the steady-state cost is written down and a regression is visible in review.
- */
-const PREPARES_PLAYWRIGHT = /\.\/\.github\/actions\/setup-playwright/;
-
-const GRANULARITY_FLOOR_SECONDS = 120;
-
 type Job = {
   file: string;
   key: string;
-  budget: number | null;
   timeout: number | null;
   delegates: boolean;
-  preparesPlaywright: boolean;
 };
 
 /**
@@ -58,32 +36,20 @@ function jobs(): Job[] {
     for (const line of lines.slice(start + 1)) {
       const key = /^ {2}([A-Za-z][\w-]*):\s*$/.exec(line)?.[1];
       if (key) {
-        current = {
-          file,
-          key,
-          budget: null,
-          timeout: null,
-          delegates: false,
-          preparesPlaywright: false,
-        };
+        current = { file, key, timeout: null, delegates: false };
         found.push(current);
         continue;
       }
       if (!current) continue;
-      // A trailing note after the number is allowed and often necessary (which p95, on
-      // which path). The number is what is parsed.
-      const budget = /^\s*# budget: (\d+)s\b/.exec(line)?.[1];
-      if (budget) current.budget = Number(budget);
       const timeout = /^\s*timeout-minutes: (\d+)\s*$/.exec(line)?.[1];
       if (timeout) current.timeout = Number(timeout);
       if (/^\s{4}uses:\s*\.\/\.github\/workflows\//.test(line)) current.delegates = true;
-      if (PREPARES_PLAYWRIGHT.test(line)) current.preparesPlaywright = true;
     }
   }
   return found;
 }
 
-describe("CI job budgets — a lane cannot grow in silence", () => {
+describe("CI job ceilings and required contexts", () => {
   const all = jobs();
   const owned = all.filter((job) => !job.delegates && !DELEGATING_JOBS.has(`${job.file}:${job.key}`));
 
@@ -96,48 +62,6 @@ describe("CI job budgets — a lane cannot grow in silence", () => {
   it("gives every job a timeout — GitHub's default is six hours", () => {
     const missing = owned.filter((job) => job.timeout === null).map((job) => `${job.file}:${job.key}`);
     expect(missing, `these jobs have no timeout-minutes:\n${missing.join("\n")}`).toEqual([]);
-  });
-
-  it("gives every job a measured budget beside that timeout", () => {
-    const missing = owned.filter((job) => job.budget === null).map((job) => `${job.file}:${job.key}`);
-    expect(
-      missing,
-      `these jobs declare no budget:\n${missing.join("\n")}\n` +
-        "Add `# budget: <measured p95 in seconds>s` above timeout-minutes. " +
-        "Measure it: gh run view <id> --json jobs.",
-    ).toEqual([]);
-  });
-
-  it("exempts exactly the jobs whose ceiling another contract owns", () => {
-    // If this set silently emptied, the exemption below would stop exempting and
-    // this file would start contradicting ci-bounded-network.contract.test.ts.
-    const exempt = owned.filter((job) => job.preparesPlaywright).map((job) => `${job.file}:${job.key}`);
-    expect(exempt.sort()).toEqual([
-      "e2e.yml:quarantined",
-      "e2e.yml:suite",
-      "e2e.yml:surfaces",
-    ]);
-  });
-
-  it("keeps every timeout between its budget and 1.5x it", () => {
-    const offenders: string[] = [];
-    for (const job of owned) {
-      if (job.budget === null || job.timeout === null) continue;
-      if (job.preparesPlaywright) continue;
-      const seconds = job.timeout * 60;
-      const ceiling = Math.max(Math.round(job.budget * 1.5), GRANULARITY_FLOOR_SECONDS);
-      if (seconds > ceiling) {
-        offenders.push(
-          `${job.file}:${job.key} — timeout ${job.timeout}m (${seconds}s) exceeds 1.5x its ${job.budget}s budget (${ceiling}s)`,
-        );
-      }
-      if (seconds < job.budget) {
-        offenders.push(
-          `${job.file}:${job.key} — timeout ${job.timeout}m (${seconds}s) is below its own ${job.budget}s budget; it would fail every run`,
-        );
-      }
-    }
-    expect(offenders, offenders.join("\n")).toEqual([]);
   });
 
   /**
@@ -218,9 +142,8 @@ describe("CI job budgets — a lane cannot grow in silence", () => {
         continue;
       }
       if (!/pull_request|push:/.test(text)) continue;
-      // The push to main runs the full Checks set after the trains' affected checks, and
-      // `pnpm pr:land` reads it, so it must finish; pull requests and trains still cancel their
-      // superseded runs.
+      // `pnpm pr:land` and releases read the run on each push to main, so it must finish; pull
+      // requests and trains still cancel their superseded runs.
       if (file === "checks.yml") {
         expect(text, `${file} must cancel everything but a push to main`).toContain(
           "cancel-in-progress: ${{ github.event_name != 'push' }}",

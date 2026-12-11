@@ -85,13 +85,26 @@ reaches the change (a message part counts as its composed catalogue), every
 security and vault-format contract, and the forbidden-pattern contracts
 (`FORBIDDEN_PATTERN_CONTRACTS` in `scripts/ci/classify-change.mjs`). A change
 to `src/` or `app/` code or styles, or to `messages/`, also runs every ratchet;
-after a merge a ratchet compares with the previous main tip. After the
-merge, each push to main runs the full Checks set, including `pnpm knip` and the
-full contract sweep, so a suite the plan left out turns main red rather than
-the pull request; `pnpm pr:land` and `pnpm main:health`, which every agent session
-reads as it starts, warn while that run is red. The unit shards split by
-measured seconds (`scripts/data/vitest-file-durations.json`, refreshed with
-`pnpm unit:durations`). The browser workflow keeps its own policy.
+on a push to main a ratchet compares with the previous main tip. A push to
+main whose Git tree an earlier Checks run passed in every job (the train's or
+the pull request's run, found by `scripts/desktop/find-passing-run-of-tree.mjs`)
+skips every lane and says which run it reused; any other push (a direct push,
+or main moved under the train) plans like a pull request against the previous
+tip. The full set, including `pnpm knip` and the full contract sweep, runs
+nightly and on a manual run without `compare_to`, so a suite no plan reached
+turns the nightly red; `pnpm pr:land` and `pnpm main:health`, which every agent
+session reads as it starts, warn while main's runs are red. The unit shards
+split by measured seconds (`scripts/data/vitest-file-durations.json`, refreshed
+with `pnpm unit:durations`). The browser workflow keeps its own policy.
+
+One job per run (`MCP program`) builds the Rust MCP program on a cache miss and
+hands it to the lanes that start it as an artifact; only `main` (push and
+nightly) saves that cache and the Rust build cache, which every pull request
+reads. A `package.json` change confined to `scripts` entries runs the checks
+for the files those scripts name plus the command-table, script-reference and
+`checks:changed` tests; any other `package.json` field still runs every lane.
+An edit under `scripts/lib/check-rules/` runs the advisor's own tests rather
+than every lane.
 
 CI tooling test edits keep their regression checks without promoting unrelated
 lanes to full runs. Runtime planner edits, unknown paths and invalid comparison
@@ -161,9 +174,10 @@ before relying on it.
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
 | Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |
 | Checks · Types · Lint · Docs | 260 s | 150 s avg / 238 s max | type, lint and documentation gates |
-| Checks · Unit · Contract (x3) | 310 s | 2026-11-18, 22 trains: shards 79-340 s, 4-201 s, 4-285 s; full sweep 271 / 222 / 186 s by file count | affected unit tests and reached plus core contracts; the full sweep after merge |
+| Checks · Unit · Contract (x3) | 310 s | 2026-11-18, 22 trains: shards 79-340 s, 4-201 s, 4-285 s; full sweep 271 / 222 / 186 s by file count | affected unit tests and reached plus core contracts; the full sweep nightly |
 | Checks · MCP | 390 s | 146 s avg / 382 s max | the MCP boundary |
 | Checks · Required checks | 10 s | not yet measured | the one context `main` requires: plan, gates, unit and MCP each `success` |
+| Checks · MCP program | — | not yet measured; the per-lane build took 102-114 s median before it moved here | the one build of the MCP program a run's lanes start |
 | Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; nightly and before a stable release |
 | Browser suite (macOS x3) | 1400 s | 16.3, 21.3 and 23.3 min per shard before rebalancing, 25 min end to end, no queue; 6,605 test-seconds against 4,071 on Linux (run 45020130503, 2026-11-22) | rendered journeys and measurements; nightly and before a stable release, never before merge |
 | Vault freshness | 30 s | 24 s avg | frontmatter integrity and node drift (FYI, never fails the PR) |
@@ -181,12 +195,9 @@ before relying on it.
 | Checks · Windows install canary | 100 s | derived from the release job's 57 s of shared steps | that **any** change can break `pnpm install` on Windows, which is why it carries no path filter |
 | Pages · build · deploy · verify | 120 s · 30 s · 40 s | 97 s · 9 s · 18 s | the static export builds and the hosted surface answers |
 
-The budget is declared in the workflow as `# budget: <n>s` beside the job's
-`timeout-minutes`, which must sit between the budget and 1.5x it;
-`tests/contract/ci-gates/workflow-budgets.contract.test.ts` refuses a job without both.
-Playwright jobs are exempt from the ceiling half, because
-`ci-bounded-network.contract.test.ts` already requires them to leave half the
-job for tests after a bounded 12-minute browser install.
+These budgets live in this table only. Every workflow job declares a
+`timeout-minutes`, and `tests/contract/ci-gates/workflow-budgets.contract.test.ts`
+refuses a job without one and a required context no job produces.
 
 Two things the numbers are not. The pre-push budget is **printed, not
 enforced** — a gate that refused a green push because the machine was busy is
