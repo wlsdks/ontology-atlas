@@ -7,6 +7,7 @@ import { DOGFOOD_AGENT_SLUG_PREFIX, type VaultOntologyDerivation } from '@/entit
 import { derivationToInsight } from '@/features/vault-ontology/model/use-ontology-insight';
 
 import frozenVault from '../../../../../../tests/fixtures/map-vault/dogfood-graph.json';
+import witnessedVault from '../../../../../../tests/fixtures/map-vault/dogfood-graph-witnessed.json';
 
 import { crossings, distanceToRect, grow, inside, overlaps, resample, circleIntoRect, type Pt, type Rect } from '../film-geometry';
 import type { FilmLabel } from './film-map-labels';
@@ -21,8 +22,10 @@ import { buildStageGraph } from '../../stage-graph';
  * checks a rendered frame cannot answer cheaply. Text widths come from an estimate calibrated on the
  * page's font (a CJK glyph 0.95 em, a Latin one half an em, slightly wider than measured).
  *
- * The vault is a fixture frozen from `deriveOntologyFromVault`'s reading of `docs/ontology/`, so these
- * verdicts move with the film's code only, never with an edit to the vault the page bundles.
+ * Each vault is a fixture frozen from `deriveOntologyFromVault`'s reading of `docs/ontology/`, so these
+ * verdicts move with the film's code only, never with an edit to the vault the page bundles. The
+ * second drops the eleven dependencies no import witnesses and adds the one that does: its pick
+ * lights nine lines, the most a pick may, six of them into one domain.
  */
 
 const css = readFileSync(path.join(process.cwd(), 'app/styles/map-graph-tokens.css'), 'utf8');
@@ -148,33 +151,43 @@ const STAGES: { w: number; h: number; title: Rect; caption: Record<string, Rect>
   },
 ];
 
-const derivation: VaultOntologyDerivation = {
-  nodes: frozenVault.nodes.map((n) => ({ ...n, source: 'frontmatter' })),
-  edges: frozenVault.edges.map((e) => ({
-    ...e,
-    id: `${e.from}--${e.type}-->|${e.to}`,
-    type: e.type as VaultOntologyDerivation['edges'][number]['type'],
-    source: 'frontmatter',
-    sourceSlug: '',
-  })),
-  sourceConceptCount: frozenVault.nodes.length,
-  sourceKindCounts: {},
-  warnings: [],
-};
+type FrozenGraph = typeof frozenVault;
+
+function derivationOf(graph: FrozenGraph): VaultOntologyDerivation {
+  return {
+    nodes: graph.nodes.map((n) => ({ ...n, source: 'frontmatter' })),
+    edges: graph.edges.map((e) => ({
+      ...e,
+      id: `${e.from}--${e.type}-->|${e.to}`,
+      type: e.type as VaultOntologyDerivation['edges'][number]['type'],
+      source: 'frontmatter',
+      sourceSlug: '',
+    })),
+    sourceConceptCount: graph.nodes.length,
+    sourceKindCounts: {},
+    warnings: [],
+  };
+}
+
+const SHAPES: { name: string; graph: FrozenGraph }[] = [
+  { name: "the frozen copy of the repository's own vault", graph: frozenVault },
+  { name: 'the same vault with eleven unwitnessed dependencies dropped and one added', graph: witnessedVault },
+];
 
 const vaults = new Map<string, FilmVault>();
-function vaultFor(locale: string): FilmVault {
-  let vault = vaults.get(locale);
+function vaultFor(graph: FrozenGraph, locale: string): FilmVault {
+  const key = `${SHAPES.findIndex((shape) => shape.graph === graph)}:${locale}`;
+  let vault = vaults.get(key);
   if (!vault) {
-    const insight = derivationToInsight(derivation, locale, { agentSlugPrefix: DOGFOOD_AGENT_SLUG_PREFIX });
+    const insight = derivationToInsight(derivationOf(graph), locale, { agentSlugPrefix: DOGFOOD_AGENT_SLUG_PREFIX });
     vault = readFilmVault(buildStageGraph(insight.nodes, insight.edges));
-    vaults.set(locale, vault);
+    vaults.set(key, vault);
   }
   return vault;
 }
 
-function layoutAt(stage: (typeof STAGES)[number], locale: string): FilmMapLayout {
-  const vault = vaultFor(locale);
+function layoutAt(graph: FrozenGraph, stage: (typeof STAGES)[number], locale: string): FilmMapLayout {
+  const vault = vaultFor(graph, locale);
   return layoutFilmMap({
     vault,
     pick: pickFilmConcept(vault),
@@ -296,128 +309,151 @@ function geometryFaults(map: FilmMapLayout, frame: Frame, label: string): string
   return [...new Set(faults)];
 }
 
-describe('the film map on the frozen copy of the repository\'s own vault', () => {
-  const vault = vaultFor('en');
-  const pick = pickFilmConcept(vault)!;
-
-  it('picks the capability whose relations reach the most other domains, among those that are not a broom', () => {
-    const reachedDomains = (id: string) => {
-      const reach = reachOf(vault, id);
-      const ends = [...reach.needs, ...reach.neededBy, ...reach.relates];
-      const own = vault.byId.get(id)!.domain;
-      const others = new Set(ends.map((end) => vault.byId.get(end)?.domain).filter((domain) => domain && domain !== own));
-      return { domains: others.size, leaving: ends.length - reach.ownNeeds.length, ends: ends.length };
-    };
-    const candidates = vault.capabilities.map((cap) => ({ id: cap.id, ...reachedDomains(cap.id) })).filter((row) => row.ends > 0 && row.leaving <= MAX_LEAVING_LINES);
-    expect(candidates.length).toBeGreaterThan(0);
-    expect(candidates.find((row) => row.id === pick)).toBeDefined();
-    expect(reachedDomains(pick).domains).toBe(Math.max(...candidates.map((row) => row.domains)));
-  });
-
-  for (const stage of STAGES) {
-    for (const locale of Object.keys(stage.caption)) {
-      const name = `${stage.w}x${stage.h} ${locale}`;
-      describe(name, () => {
-        const map = layoutAt(stage, locale);
-        const rest = restFrame(map);
-        const lit = litFrame(map);
-        /* Every rule is asserted where the film meets it; elsewhere the data rules only. */
-        const geo = stage.geometry ? it : () => undefined;
-
-        geo('draws the rest frame with no name over a name, a mark or the caption', () => {
-          expect(geometryFaults(map, rest, `rest ${name}`)).toEqual([]);
-        });
-
-        geo('draws the lit frame with no name over a name, a mark or the caption', () => {
-          expect(geometryFaults(map, lit, `lit ${name}`)).toEqual([]);
-        });
-
-        it('rests on one arc per domain pair, each carrying its real count', () => {
-          const flows = domainFlows(vaultFor(locale));
-          expect(map.restArcs.length).toBeLessThanOrEqual(6);
-          expect(map.restArcs.length).toBe(Math.min(6, flows.length));
-          const crossing = vaultFor(locale).dependencies.filter(([a, b]) => {
-            const da = vaultFor(locale).byId.get(a)!.domain;
-            const db = vaultFor(locale).byId.get(b)!.domain;
-            return da !== db;
-          }).length;
-          expect(map.restArcs.reduce((sum, a) => sum + a.count, 0)).toBe(crossing);
-          for (const arc of map.restArcs) {
-            expect(arc.count).toBe(flows.find((f) => f.from === arc.from && f.to === arc.to)!.count);
-          }
-        });
-
-        geo('routes rest arcs clear of other clusters, every mark and every name, crossing at most once', () => {
-          let crossed = 0;
-          map.restArcs.forEach((arc, i) => {
-            for (const p of resample(arc.pts, 4)) {
-              for (const c of map.clusters) {
-                if (c.id === arc.from || c.id === arc.to) continue;
-                expect(Math.hypot(p.x - c.x, p.y - c.y), `${arc.from}>${arc.to} enters ${c.id}`).toBeGreaterThanOrEqual(c.footprint);
-              }
-              for (const m of rest.marks) expect(Math.hypot(p.x - m.x, p.y - m.y), `${arc.from}>${arc.to} touches ${m.id}`).toBeGreaterThan(m.r);
-              for (const box of rest.boxes) {
-                if (box.key.startsWith('numeral:')) continue;
-                expect(inside(p, box.rect), `${arc.from}>${arc.to} crosses ${box.key}`).toBe(false);
-              }
-            }
-            for (const other of map.restArcs.slice(i + 1)) crossed += crossings(arc.pts, other.pts);
-          });
-          expect(crossed).toBeLessThanOrEqual(1);
-        });
-
-        it('lights exactly the pick\'s relations, in the inks the reach row counts', () => {
-          const litMap = map.lit!;
-          expect(litMap.lines).toHaveLength(litMap.reach.needs.length + litMap.reach.neededBy.length + litMap.reach.relates.length);
-          expect(litMap.lines.filter((l) => l.kind === 'needs' || l.kind === 'own')).toHaveLength(litMap.reach.needs.length);
-          expect(litMap.lines.filter((l) => l.kind === 'neededBy')).toHaveLength(litMap.reach.neededBy.length);
-        });
-
-        geo('keeps lit lines off every name, the caption and the pick\'s own name', () => {
-          const litMap = map.lit!;
-          const pickBlock = litMap.labels.filter((l) => l.role === 'pick' || l.role === 'reach').map((l) => l.box);
-          for (const line of litMap.lines) {
-            for (const p of resample(line.pts, 2)) {
-              for (const box of lit.boxes) expect(inside(p, box.rect), `${line.end} line crosses ${box.key}`).toBe(false);
-              for (const c of map.clusters) expect(inside(p, c.nameBlock), `${line.end} line crosses ${c.id}'s name`).toBe(false);
-              expect(inside(p, map.captionBox)).toBe(false);
-              for (const b of pickBlock) expect(distanceToRect(p, b), `${line.end} line near the pick's name`).toBeGreaterThanOrEqual(12);
-            }
-          }
-        });
-
-        geo(map.sizes.wide ? 'names every lit end' : 'docks the two-row readout', () => {
-          const litMap = map.lit!;
-          if (map.sizes.wide) {
-            const named = new Set(litMap.labels.filter((l) => l.role === 'end').map((l) => l.id));
-            const ends = litMap.lines.filter((l) => l.kind !== 'own').map((l) => l.end);
-            expect(ends.filter((e) => !named.has(e))).toEqual([]);
-            expect(litMap.labels.some((l) => l.role === 'agent')).toBe(true);
-          } else {
-            expect(litMap.labels.map((l) => l.role).filter((r) => r === 'pick' || r === 'reach' || r === 'agent' || r === 'tool')).toEqual(['pick', 'reach', 'agent', 'tool']);
-            expect(litMap.keys).toHaveLength(2);
-          }
-        });
-
-        geo('uses the stage', () => {
-          const xs = rest.marks.map((m) => [m.x - m.r, m.x + m.r]).flat();
-          const ys = rest.marks.map((m) => [m.y - m.r, m.y + m.r]).flat();
-          const width = Math.max(...xs) - Math.min(...xs);
-          const height = Math.max(...ys) - Math.min(...ys);
-          if (map.sizes.wide) {
-            expect(height / map.h).toBeGreaterThanOrEqual(0.6);
-            expect(width / map.w).toBeGreaterThanOrEqual(0.7);
-          } else {
-            expect(height / (map.captionBox.t - map.titleBox.b)).toBeGreaterThanOrEqual(0.6);
-          }
-        });
-
-        it('sizes capabilities by their elements', () => {
-          const caps = vaultFor(locale).capabilities.map((c) => ({ e: c.elements.length, r: map.marks.get(c.id)!.r }));
-          expect(new Set(caps.map((c) => c.r.toFixed(3))).size).toBeGreaterThanOrEqual(5);
-          for (const a of caps) for (const b of caps) if (a.e < b.e) expect(a.r).toBeLessThan(b.r);
-        });
-      });
+/** Where a lit line runs over a domain's name, the caption or a lit end other than its own. */
+function litLineCrossings(map: FilmMapLayout, frame: Frame): string[] {
+  const lit = map.lit!;
+  const litEnds = frame.marks.filter((m) => lit.lines.some((l) => l.kind !== 'own' && l.end === m.id));
+  const faults: string[] = [];
+  for (const line of lit.lines) {
+    for (const p of resample(line.pts, 2)) {
+      for (const c of map.clusters) if (inside(p, c.nameBlock)) faults.push(`${line.end} line crosses ${c.id}'s name`);
+      if (inside(p, map.captionBox)) faults.push(`${line.end} line enters the caption`);
+      for (const m of litEnds) if (m.id !== line.end && Math.hypot(p.x - m.x, p.y - m.y) < m.r) faults.push(`${line.end} line crosses ${m.id}`);
     }
   }
-});
+  return [...new Set(faults)];
+}
+
+for (const { name: shape, graph } of SHAPES) {
+  describe(`the film map on ${shape}`, () => {
+    const vault = vaultFor(graph, 'en');
+    const pick = pickFilmConcept(vault)!;
+
+    it('picks the capability whose relations reach the most other domains, among those that are not a broom', () => {
+      const reachedDomains = (id: string) => {
+        const reach = reachOf(vault, id);
+        const ends = [...reach.needs, ...reach.neededBy, ...reach.relates];
+        const own = vault.byId.get(id)!.domain;
+        const others = new Set(ends.map((end) => vault.byId.get(end)?.domain).filter((domain) => domain && domain !== own));
+        return { domains: others.size, leaving: ends.length - reach.ownNeeds.length, ends: ends.length };
+      };
+      const candidates = vault.capabilities.map((cap) => ({ id: cap.id, ...reachedDomains(cap.id) })).filter((row) => row.ends > 0 && row.leaving <= MAX_LEAVING_LINES);
+      expect(candidates.length).toBeGreaterThan(0);
+      expect(candidates.find((row) => row.id === pick)).toBeDefined();
+      expect(reachedDomains(pick).domains).toBe(Math.max(...candidates.map((row) => row.domains)));
+    });
+
+    for (const stage of STAGES) {
+      for (const locale of Object.keys(stage.caption)) {
+        const name = `${stage.w}x${stage.h} ${locale}`;
+        describe(name, () => {
+          const map = layoutAt(graph, stage, locale);
+          const rest = restFrame(map);
+          const lit = litFrame(map);
+          /* Every rule is asserted where the film meets it; elsewhere the data rules only. */
+          const geo = stage.geometry ? it : () => undefined;
+          /* A wide stage whose text widths are estimated may leave an end unnamed, never a line over a name or an end. */
+          const estimated = map.sizes.wide && !stage.geometry ? it : () => undefined;
+
+          geo('draws the rest frame with no name over a name, a mark or the caption', () => {
+            expect(geometryFaults(map, rest, `rest ${name}`)).toEqual([]);
+          });
+
+          geo('draws the lit frame with no name over a name, a mark or the caption', () => {
+            expect(geometryFaults(map, lit, `lit ${name}`)).toEqual([]);
+          });
+
+          it('rests on one arc per domain pair, each carrying its real count', () => {
+            const flows = domainFlows(vaultFor(graph, locale));
+            expect(map.restArcs.length).toBeLessThanOrEqual(6);
+            expect(map.restArcs.length).toBe(Math.min(6, flows.length));
+            const crossing = vaultFor(graph, locale).dependencies.filter(([a, b]) => {
+              const da = vaultFor(graph, locale).byId.get(a)!.domain;
+              const db = vaultFor(graph, locale).byId.get(b)!.domain;
+              return da !== db;
+            }).length;
+            expect(map.restArcs.reduce((sum, a) => sum + a.count, 0)).toBe(crossing);
+            for (const arc of map.restArcs) {
+              expect(arc.count).toBe(flows.find((f) => f.from === arc.from && f.to === arc.to)!.count);
+            }
+          });
+
+          geo('routes rest arcs clear of other clusters, every mark and every name, crossing at most once', () => {
+            let crossed = 0;
+            map.restArcs.forEach((arc, i) => {
+              for (const p of resample(arc.pts, 4)) {
+                for (const c of map.clusters) {
+                  if (c.id === arc.from || c.id === arc.to) continue;
+                  expect(Math.hypot(p.x - c.x, p.y - c.y), `${arc.from}>${arc.to} enters ${c.id}`).toBeGreaterThanOrEqual(c.footprint);
+                }
+                for (const m of rest.marks) expect(Math.hypot(p.x - m.x, p.y - m.y), `${arc.from}>${arc.to} touches ${m.id}`).toBeGreaterThan(m.r);
+                for (const box of rest.boxes) {
+                  if (box.key.startsWith('numeral:')) continue;
+                  expect(inside(p, box.rect), `${arc.from}>${arc.to} crosses ${box.key}`).toBe(false);
+                }
+              }
+              for (const other of map.restArcs.slice(i + 1)) crossed += crossings(arc.pts, other.pts);
+            });
+            expect(crossed).toBeLessThanOrEqual(1);
+          });
+
+          it('lights exactly the pick\'s relations, in the inks the reach row counts', () => {
+            const litMap = map.lit!;
+            expect(litMap.lines).toHaveLength(litMap.reach.needs.length + litMap.reach.neededBy.length + litMap.reach.relates.length);
+            expect(litMap.lines.filter((l) => l.kind === 'needs' || l.kind === 'own')).toHaveLength(litMap.reach.needs.length);
+            expect(litMap.lines.filter((l) => l.kind === 'neededBy')).toHaveLength(litMap.reach.neededBy.length);
+          });
+
+          geo('keeps lit lines off every name, every other lit end, the caption and the pick\'s own name', () => {
+            const litMap = map.lit!;
+            const pickBlock = litMap.labels.filter((l) => l.role === 'pick' || l.role === 'reach').map((l) => l.box);
+            expect(litLineCrossings(map, lit)).toEqual([]);
+            for (const line of litMap.lines) {
+              for (const p of resample(line.pts, 2)) {
+                for (const box of lit.boxes) expect(inside(p, box.rect), `${line.end} line crosses ${box.key}`).toBe(false);
+                for (const b of pickBlock) expect(distanceToRect(p, b), `${line.end} line near the pick's name`).toBeGreaterThanOrEqual(12);
+              }
+            }
+          });
+
+          estimated('keeps the agent\'s tag, and every lit line off the domains\' names, every other lit end and the caption', () => {
+            expect(litLineCrossings(map, lit)).toEqual([]);
+            expect(map.lit!.labels.some((l) => l.role === 'agent')).toBe(true);
+          });
+
+          geo(map.sizes.wide ? 'names every lit end' : 'docks the two-row readout', () => {
+            const litMap = map.lit!;
+            if (map.sizes.wide) {
+              const named = new Set(litMap.labels.filter((l) => l.role === 'end').map((l) => l.id));
+              const ends = litMap.lines.filter((l) => l.kind !== 'own').map((l) => l.end);
+              expect(ends.filter((e) => !named.has(e))).toEqual([]);
+              expect(litMap.labels.some((l) => l.role === 'agent')).toBe(true);
+            } else {
+              expect(litMap.labels.map((l) => l.role).filter((r) => r === 'pick' || r === 'reach' || r === 'agent' || r === 'tool')).toEqual(['pick', 'reach', 'agent', 'tool']);
+              expect(litMap.keys).toHaveLength(2);
+            }
+          });
+
+          geo('uses the stage', () => {
+            const xs = rest.marks.map((m) => [m.x - m.r, m.x + m.r]).flat();
+            const ys = rest.marks.map((m) => [m.y - m.r, m.y + m.r]).flat();
+            const width = Math.max(...xs) - Math.min(...xs);
+            const height = Math.max(...ys) - Math.min(...ys);
+            if (map.sizes.wide) {
+              expect(height / map.h).toBeGreaterThanOrEqual(0.6);
+              expect(width / map.w).toBeGreaterThanOrEqual(0.7);
+            } else {
+              expect(height / (map.captionBox.t - map.titleBox.b)).toBeGreaterThanOrEqual(0.6);
+            }
+          });
+
+          it('sizes capabilities by their elements', () => {
+            const caps = vaultFor(graph, locale).capabilities.map((c) => ({ e: c.elements.length, r: map.marks.get(c.id)!.r }));
+            expect(new Set(caps.map((c) => c.r.toFixed(3))).size).toBeGreaterThanOrEqual(5);
+            for (const a of caps) for (const b of caps) if (a.e < b.e) expect(a.r).toBeLessThan(b.r);
+          });
+        });
+      }
+    }
+  });
+}
