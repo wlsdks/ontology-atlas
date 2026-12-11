@@ -3,8 +3,8 @@
 //! Each takes a repository's real path the caller already checked is granted.
 
 use super::super::contract::{
-    DismissMode, Dismissed, ImproveSettings, Judgment, KeptRow, Kind, LedgerKeep, Reason,
-    Retention, Status, Verdict, WriteError,
+    CheckInterval, DismissMode, Dismissed, ImproveSettings, Judgment, KeptRow, Kind, LedgerKeep,
+    Reason, Retention, Status, Verdict, WriteError,
 };
 use super::check::{chosen_folder, prune, run_check, untilde, CheckEnd};
 use super::env::{hex, random_bytes};
@@ -240,6 +240,7 @@ pub(crate) fn settings(runtime: &Runtime) -> ImproveSettings {
     ImproveSettings {
         enabled: settings.enabled,
         retention: settings.retention,
+        interval: CheckInterval::default(),
         total_bytes,
         repo_count,
         claude_cleanup_days: runtime

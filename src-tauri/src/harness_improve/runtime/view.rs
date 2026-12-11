@@ -224,6 +224,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         memory_path: chosen.map(|folder| folder.path),
         enabled: settings.enabled,
         retention: settings.retention,
+        interval: super::super::contract::CheckInterval::default(),
         dismissed,
     };
 

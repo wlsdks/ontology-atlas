@@ -105,6 +105,42 @@ pub enum WriteError {
     Held,
 }
 
+/// How often a check may start: the person's choice in Improve's check popover, 6 hours unless
+/// changed. A check still waits for something new, an idle Mac and the notice.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CheckInterval {
+    H1,
+    H3,
+    #[default]
+    H6,
+    H9,
+    H12,
+    H24,
+}
+
+impl CheckInterval {
+    pub const ALL: [CheckInterval; 6] = [
+        CheckInterval::H1,
+        CheckInterval::H3,
+        CheckInterval::H6,
+        CheckInterval::H9,
+        CheckInterval::H12,
+        CheckInterval::H24,
+    ];
+
+    pub fn hours(self) -> u32 {
+        match self {
+            CheckInterval::H1 => 1,
+            CheckInterval::H3 => 3,
+            CheckInterval::H6 => 6,
+            CheckInterval::H9 => 9,
+            CheckInterval::H12 => 12,
+            CheckInterval::H24 => 24,
+        }
+    }
+}
+
 /// How long ledger rows stay after their session file is gone.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -347,6 +383,7 @@ pub struct ReadSummary {
     pub memory_path: Option<String>,
     pub enabled: bool,
     pub retention: Retention,
+    pub interval: CheckInterval,
     pub dismissed: Vec<Dismissed>,
 }
 
@@ -395,6 +432,7 @@ pub struct ImproveState {
 pub struct ImproveSettings {
     pub enabled: bool,
     pub retention: Retention,
+    pub interval: CheckInterval,
     pub total_bytes: u64,
     pub repo_count: u32,
     /// Claude Code's own `cleanupPeriodDays`, read-only; `None` when it sets none.

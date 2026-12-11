@@ -322,6 +322,7 @@ fn improve_state_round_trips_with_camel_case_names() {
             memory_path: Some("~/.claude/projects/x/memory".into()),
             enabled: true,
             retention: Retention::D120,
+            interval: CheckInterval::H6,
             dismissed: vec![Dismissed {
                 kind: Kind::RepeatCommand,
                 mode: DismissMode::NotNow,
@@ -357,7 +358,7 @@ fn improve_state_round_trips_with_camel_case_names() {
             "read": {
                 "sessions": 12, "subagents": 4, "fromAtMs": 100, "toAtMs": 900,
                 "folders": ["~/.claude/projects/x"], "notes": 7,
-                "memoryPath": "~/.claude/projects/x/memory", "enabled": true, "retention": "d120",
+                "memoryPath": "~/.claude/projects/x/memory", "enabled": true, "retention": "d120", "interval": "h6",
                 "dismissed": [{ "kind": "repeatCommand", "mode": "notNow", "atMs": 600, "bar": 0.06 }]
             },
             "memoryFolders": [{
@@ -380,12 +381,13 @@ fn settings_round_trip_with_camel_case_names() {
         &ImproveSettings {
             enabled: true,
             retention: Retention::D365,
+            interval: CheckInterval::H24,
             total_bytes: 2_048,
             repo_count: 2,
             claude_cleanup_days: None,
         },
         json!({
-            "enabled": true, "retention": "d365", "totalBytes": 2048, "repoCount": 2,
+            "enabled": true, "retention": "d365", "interval": "h24", "totalBytes": 2048, "repoCount": 2,
             "claudeCleanupDays": null
         }),
     );
@@ -609,6 +611,20 @@ fn recording_config_fs_logs_every_call_in_order() {
     );
     assert!(fs.touched_below(&base));
     std::fs::remove_dir_all(base).ok();
+}
+
+#[test]
+fn the_check_interval_defaults_to_six_hours_and_names_its_hours() {
+    assert_eq!(CheckInterval::default(), CheckInterval::H6);
+    let hours: Vec<u32> = CheckInterval::ALL
+        .iter()
+        .map(|interval| interval.hours())
+        .collect();
+    assert_eq!(hours, vec![1, 3, 6, 9, 12, 24]);
+    assert_eq!(
+        serde_json::to_value(CheckInterval::H12).unwrap(),
+        json!("h12")
+    );
 }
 
 /// The runtime against a fake clock, load and memory pressure, with every config-home call
