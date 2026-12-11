@@ -1253,8 +1253,10 @@ if (tauriConfig) {
 
 // The 14-inch MacBook Pro reference is 1512x982 logical points including menu bar and notch; Tauri's
 // height is the inner content size, so 982 asks for 982 + 28pt of title bar inside a 945pt visible
-// frame and AppKit constrains it. This gate keeps the shipped first viewport and the swept 1512x900
-// viewport from drifting apart.
+// frame and AppKit constrains it. A first launch then fills the visible frame
+// (`fill_visible_frame` in app_shell/window.rs), so this size is the window as created and the
+// fallback when no monitor is reported; this gate keeps it and the swept 1512x900 viewport from
+// drifting apart.
 const REFERENCE_14_INCH_LOGICAL = { width: 1512, height: 982 };
 const MACOS_MENU_BAR_RESERVE_PT = 37;
 const MACOS_TITLE_BAR_PT = 28;
