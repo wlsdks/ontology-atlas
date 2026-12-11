@@ -7,7 +7,6 @@
     "sectionAria": "{label}，{count} 项{problems, plural, =0 {} other {，# 项待修复}}"
   },
   "views": {
-    "overview": "配置",
     "improve": "改进",
     "tokens": "Token",
     "context": "上下文",
@@ -53,7 +52,6 @@
   "failedBody": "{path} 中有一部分无法读取，所以在能够读取之前，这里不计数。",
   "empty": "没有代理文件",
   "emptyBody": "这里没有 AGENTS.md、CLAUDE.md、.claude/rules 之类的文件，也没有 hook 或检查脚本。代理开始处理这个仓库时什么也没读到。",
-  "sourceRoot": "读取自 {path}",
   "loadingTitle": "正在读取此仓库",
   "loadingDetail": "只读取智能体指南、钩子和检查文件，不会打开其他文件。",
   "loadingStageRoots": "根目录指南",
@@ -64,24 +62,8 @@
   "loadingCounting": "统计中",
   "loadingAria": "正在读取此仓库：{stage}",
   "reread": "重新读取文件",
-  "toolFilterAria": "只显示一个代理工具",
   "toolAll": "全部",
-  "problemHookMissing": "hook 脚本不存在：{path}",
   "problemCodexCap": "Codex 读取的 AGENTS.md 超过了默认 32 KiB 上限（{size}）",
-  "sections": {
-    "context": {
-      "title": "上下文",
-      "caption": "代理读取的文件"
-    },
-    "guardrails": {
-      "title": "护栏",
-      "caption": "执行前拦下的内容"
-    },
-    "verification": {
-      "title": "验证",
-      "caption": "执行后检查的内容"
-    }
-  },
   "groups": {
     "instructions": "指令文件",
     "rules": "规则",
@@ -230,7 +212,6 @@
       "local": "此文件只在这台电脑上的这个仓库中。队友没有这个钩子。",
       "managed": "这是组织放在这台电脑上的文件。无论打开哪个仓库都会生效。"
     },
-    "readNote": "对仓库之外的文件，只读取钩子条目和权限规则的数量，不会发送到这台电脑之外。",
     "excerpt": {
       "note": "仅用 Atlas 读取的事件、matcher、type、command 和 timeout 重新写出。此条目的其他值不会读取。"
     },
@@ -263,7 +244,6 @@
     },
     "finding": {
       "outside": "{count, plural, other {此仓库之外的文件中有 # 个钩子}}",
-      "outsideShow": "查看第一个",
       "toolGap": "{toolA} 有可以在此仓库中阻止操作的钩子，而 {toolB} 没有，所以 {toolB} 在那一刻不会被阻止。",
       "allOff": "{file} 设置了 disableAllHooks，所以 Claude Code 在这里会跳过 User、Project、Local 文件中的钩子。组织管理的钩子仍会运行。从 {file} 中删除那一行即可重新启用。",
       "managedOnly": "组织只允许它自己的钩子，所以 Claude Code 会跳过 User、Project、Local 文件中的 {count} 个钩子。",
@@ -343,10 +323,6 @@
     }
   },
   "loop": {
-    "lede": "代理在这个仓库里工作时经过的三个阶段。",
-    "aria": "代理的循环",
-    "showProblem": "{count, plural, other {查看这个阶段的 # 个问题}}",
-    "stageItems": "{stage} 的项目",
     "consequenceMissing": "配置调用了这个脚本，但文件不存在。不会报错，也不会拦截任何操作。",
     "chainAria": "执行路径",
     "chain": {
@@ -368,8 +344,6 @@
     "copied": "已复制",
     "copyFailed": "无法复制",
     "readBy": "读取的工具 · {tools}",
-    "filterMore": "其他 {count} 个",
-    "filterMoreAria": "只看另一个工具",
     "groupLine": {
       "instructions": "会话开始时读取",
       "rules": "始终读取，或在匹配的路径下读取",
@@ -387,11 +361,7 @@
       "scripts": "运行检查的 package.json 脚本",
       "gitHooks": "提交或推送时由 Git 运行",
       "workflows": "推送后在 CI 中运行"
-    },
-    "problemCount": "{count} 个问题",
-    "marksSplit": "{count} 个文件与副本不同",
-    "marksEmpty": "{count} 个空文件",
-    "absent": "无：{names}"
+    }
   },
   "stageTitle": "查看智能体经过的三个阶段",
   "connectOtherFolder": "连接其他文件夹",

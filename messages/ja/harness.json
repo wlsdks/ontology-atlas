@@ -7,7 +7,6 @@
     "sectionAria": "{label}、{count} 件{problems, plural, =0 {} other {、直すもの # 件}}"
   },
   "views": {
-    "overview": "構成",
     "improve": "改善",
     "tokens": "トークン",
     "context": "コンテキスト",
@@ -53,7 +52,6 @@
   "failedBody": "{path}の一部を読めなかったため、読めるようになるまでここでは何も数えません。",
   "empty": "エージェント用のファイルがありません",
   "emptyBody": "AGENTS.md、CLAUDE.md、.claude/rulesなどのファイルも、hookや検査スクリプトもありません。エージェントはこのリポジトリについて何も読まずに始めます。",
-  "sourceRoot": "読み込み元：{path}",
   "loadingTitle": "このリポジトリを読み込み中",
   "loadingDetail": "エージェント向けのガイド、フック、チェックのファイルだけを読み込みます。ほかのファイルは開きません。",
   "loadingStageRoots": "ルートのガイド",
@@ -64,24 +62,8 @@
   "loadingCounting": "集計中",
   "loadingAria": "このリポジトリを読み込み中：{stage}",
   "reread": "ファイルを読み直す",
-  "toolFilterAria": "エージェントツールを1つだけ表示",
   "toolAll": "すべて",
-  "problemHookMissing": "hookスクリプトがありません：{path}",
   "problemCodexCap": "Codexが読むAGENTS.mdが既定の上限32 KiBを超えています（{size}）",
-  "sections": {
-    "context": {
-      "title": "コンテキスト",
-      "caption": "エージェントが読むファイル"
-    },
-    "guardrails": {
-      "title": "ガードレール",
-      "caption": "実行前に止めるもの"
-    },
-    "verification": {
-      "title": "検証",
-      "caption": "実行後に確認するもの"
-    }
-  },
   "groups": {
     "instructions": "指示ファイル",
     "rules": "ルール",
@@ -230,7 +212,6 @@
       "local": "このコンピューターのこのリポジトリにだけあるファイルです。チームメイトにはこのフックはありません。",
       "managed": "組織がこのコンピューターに置いたファイルです。どのリポジトリを開いても適用されます。"
     },
-    "readNote": "リポジトリの外のファイルからは、フックの項目と権限ルールの数だけを読み、コンピューターの外には送りません。",
     "excerpt": {
       "note": "Atlasが読むイベント、matcher、type、command、timeoutだけで書き直しています。この項目のほかの値は読みません。"
     },
@@ -263,7 +244,6 @@
     },
     "finding": {
       "outside": "{count, plural, other {このリポジトリの外のファイルにフックが#個あります}}",
-      "outsideShow": "最初のものを表示",
       "toolGap": "{toolA}にはこのリポジトリで動作を止められるフックがあり、{toolB}にはありません。{toolB}はその場面で止まりません。",
       "allOff": "{file}でdisableAllHooksが設定されているため、Claude CodeはここでUser、Project、Localファイルのフックを飛ばします。組織が管理するフックはそのまま実行されます。{file}からその行を消すと、また有効になります。",
       "managedOnly": "組織が自分のフックだけを許可しているため、Claude CodeはUser、Project、Localファイルのフック{count}個を飛ばします。",
@@ -343,10 +323,6 @@
     }
   },
   "loop": {
-    "lede": "エージェントが作業するとき、このリポジトリで通る3つの段階です。",
-    "aria": "エージェントのループ",
-    "showProblem": "{count, plural, other {この段階の問題#件を表示}}",
-    "stageItems": "{stage}の項目",
     "consequenceMissing": "設定はこのスクリプトを呼び出しますが、ファイルがありません。エラーは出ず、何も止めません。",
     "chainAria": "実行の経路",
     "chain": {
@@ -368,8 +344,6 @@
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした",
     "readBy": "読むツール · {tools}",
-    "filterMore": "ほか{count}",
-    "filterMoreAria": "ほかのツールだけを表示",
     "groupLine": {
       "instructions": "セッション開始時に読みます",
       "rules": "常に、または一致するパスで読みます",
@@ -387,11 +361,7 @@
       "scripts": "チェックを実行するpackage.jsonのスクリプトです",
       "gitHooks": "コミットやプッシュのときにGitが実行します",
       "workflows": "プッシュ後にCIで実行されます"
-    },
-    "problemCount": "問題{count}件",
-    "marksSplit": "コピーと異なるファイル{count}件",
-    "marksEmpty": "空のファイル{count}件",
-    "absent": "なし：{names}"
+    }
   },
   "stageTitle": "エージェントが通る三つの段階を見る",
   "connectOtherFolder": "別のフォルダを接続",
