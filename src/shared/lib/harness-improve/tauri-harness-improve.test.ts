@@ -27,6 +27,7 @@ import {
   readHarnessImproveState,
   restoreHarnessImprove,
   setHarnessImproveEnabled,
+  setHarnessImproveInterval,
   setHarnessImproveRetention,
   subscribeHarnessImproveChanged,
   undoHarnessImprove,
@@ -54,6 +55,7 @@ describe('Harness Improve bridge', () => {
     await readHarnessImproveSettings();
     await setHarnessImproveEnabled(false);
     await setHarnessImproveRetention('d30');
+    await setHarnessImproveInterval('h3');
     await deleteHarnessImproveHistory();
 
     expect(tauriApiMock.invoke.mock.calls).toEqual([
@@ -68,6 +70,7 @@ describe('Harness Improve bridge', () => {
       ['harness_improve_settings'],
       ['harness_improve_set_enabled', { enabled: false }],
       ['harness_improve_set_retention', { retention: 'd30' }],
+      ['harness_improve_set_interval', { interval: 'h3' }],
       ['harness_improve_delete_history'],
     ]);
   });
