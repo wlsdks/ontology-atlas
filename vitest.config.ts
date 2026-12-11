@@ -239,6 +239,15 @@ export default defineConfig((env) => mergeConfig(viteConfig(env), {
           name: 'contract-node',
           environment: 'node',
           setupFiles: [],
+          /*
+           * Files share one module graph per worker thread, as a Spring context is shared across tests:
+           * a contract reads files and starts children and keeps no module state another relies on.
+           * 256 files: 20.0 s / 128 s CPU isolated in forks, 13.5 s / 82 s here, with every test's
+           * verdict the same in three shuffled file orders. A contract that needs a fresh module or a
+           * `process.chdir` (refused in a worker thread) belongs in a project of its own.
+           */
+          isolate: false,
+          pool: 'threads',
           // Builds a missing or stale MCP program before the contracts that start it; a no-op in CI.
           globalSetup: ['./tests/contract/support/mcp-program.global-setup.mjs'],
           include: ['tests/contract/**/*.test.ts'],
