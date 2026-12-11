@@ -377,3 +377,25 @@ Reversing to C changes only the bar; to B, it drops the `/overview` route.
     page surface.
   - Motion is limited to what carries state: the tab underline, the OS
     control's indicator and Copy → Copied.
+- 2026-12-11: craft rules from public references. Krebs, "Scoring Show HN
+  submissions for AI design patterns", 2026
+  (https://www.adriankrebs.ch/blog/design-slop/), measured the templated
+  look; ghostty-org/website (MIT) and SQLite's download page show the
+  fact-first alternative. The builder follows these on every page:
+  - Download is generated from the release manifest: per file the name,
+    version, date, size, full SHA-256 and minimum OS. Nothing is typed by hand.
+  - Monospace is only for facts (versions, dates, sizes, hashes, paths,
+    commands). No all-caps or monospace eyebrow labels above sections.
+  - Body text is high-contrast, not mid-grey on dark. Indigo marks links and
+    the one primary action only.
+  - Prose runs at most `65ch`.
+  - Overview avoids the measured tells: a centred hero with a pill badge, a
+    stats banner, icon-topped equal feature cards, coloured card edges, glass
+    and large glows. It uses one dominant real capture in an uneven split
+    (about 5/12 text, 7/12 capture).
+  - Nothing animates on load. Interaction motion stays under 300 ms, and
+    keyboard actions do not animate.
+  - Missing states are designed: no file for this platform yet, scripts off,
+    and the 404 page.
+  - Before launch, run Krebs's public scanner against a preview, and fix what it
+    flags.
