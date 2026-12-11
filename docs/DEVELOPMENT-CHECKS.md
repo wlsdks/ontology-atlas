@@ -88,7 +88,10 @@ and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
 `scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing
-has tested. A manual run selects every crate, reuses only a run that did too,
+has tested. Only main saves a Rust cache, so on every push each Rust job
+starts: one its plan leaves out asks whether main holds its exact cache key,
+stops when it does, and otherwise compiles without testing and saves the key
+(`rust-cache-refresh.contract.test.ts`). A manual run selects every crate, reuses only a run that did too,
 then builds the installer, scans and installs it; the release tag builds and
 smokes its own installer. No workflow here runs on a schedule, which GitHub
 fires best-effort
