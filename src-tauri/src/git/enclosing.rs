@@ -1,0 +1,140 @@
+//! The Git work tree a folder Atlas made inside a project lives in, which Merged reads when that
+//! project records no code folder. The app already grants it beside the folder
+//! (`src-tauri/src/vault/grants.rs`), so reading it asks for nothing new.
+
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use serde_json::Value;
+
+use super::repo::find_repo_root;
+use super::runner::{run_git, validate_vault_dir};
+
+#[cfg(test)]
+mod tests;
+
+const BINDING_FILE: &str = ".ontology-atlas/project-sources.json";
+
+/// What Merged may read for a project that records no code folder, as the page receives it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnclosingRepository {
+    /// The work tree to read; none when the person has to choose one.
+    root: Option<String>,
+    /// The project above the folder when Git tracks none of it, so the page can say where Git would
+    /// start. Atlas never starts it: that changes the person's project, so it is theirs to run.
+    untracked_project: Option<String>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Enclosing {
+    WorkTree(PathBuf),
+    UntrackedProject(PathBuf),
+    Nothing,
+}
+
+#[tauri::command(async)]
+pub fn git_enclosing_repository(
+    vault_path: String,
+    project_slug: String,
+) -> Result<EnclosingRepository, String> {
+    let vault = validate_vault_dir(&vault_path)?;
+    let text = |path: PathBuf| Some(path.to_string_lossy().into_owned());
+    Ok(match enclosing(&vault, &project_slug) {
+        Enclosing::WorkTree(root) => EnclosingRepository {
+            root: text(root),
+            untracked_project: None,
+        },
+        Enclosing::UntrackedProject(project) => EnclosingRepository {
+            root: None,
+            untracked_project: text(project),
+        },
+        Enclosing::Nothing => EnclosingRepository {
+            root: None,
+            untracked_project: None,
+        },
+    })
+}
+
+/// The project above an Atlas-made `<project>/atlas` (`project_root`, which also requires its
+/// grant), when the project's binding does not stand: the work tree it tops, or the project itself
+/// when Git tracks none of it. A folder deeper in a work tree, or the top of one, is not Atlas-made.
+pub(crate) fn enclosing(vault: &Path, project: &str) -> Enclosing {
+    if !project.is_empty() && binding_stands(vault, project) {
+        return Enclosing::Nothing;
+    }
+    let Some(project_folder) = crate::vault_agent_tools::project_root(vault) else {
+        return Enclosing::Nothing;
+    };
+    match find_repo_root(vault) {
+        Ok(Some(root)) if root == project_folder => Enclosing::WorkTree(root),
+        Ok(None) if plainly_untracked(&project_folder) => {
+            Enclosing::UntrackedProject(project_folder)
+        }
+        _ => Enclosing::Nothing,
+    }
+}
+
+/// No `.git` entry of its own, and Git finds no work tree around it either (one topped by the home
+/// folder, which `find_repo_root` will not read, say). A `.git` Git refuses (dubious ownership, a
+/// missing `gitdir:` target) is history the person has, never a project without Git.
+fn plainly_untracked(folder: &Path) -> bool {
+    let no_git_entry = matches!(
+        std::fs::symlink_metadata(folder.join(".git")),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound
+    );
+    no_git_entry
+        && run_git(folder, &["rev-parse", "--is-inside-work-tree"])
+            .map(|out| !out.success)
+            .unwrap_or(false)
+}
+/// Whether the binding file keeps its own answer for the project: it records the project, or it
+/// cannot be read or parsed, or one of its entries names no project. Atlas never reads another
+/// folder in place of one the person connected, nor guesses past a file it cannot read; only a
+/// missing file, or one whose entries all name other projects, leaves the project unbound.
+fn binding_stands(vault: &Path, project: &str) -> bool {
+    let text = match read_binding_file(vault) {
+        Ok(Some(text)) => text,
+        Ok(None) => return false,
+        Err(()) => return true,
+    };
+    let Ok(data) = serde_json::from_str::<Value>(&text) else {
+        return true;
+    };
+    if data.get("contractVersion").and_then(Value::as_u64) != Some(1) {
+        return true;
+    }
+    let Some(bindings) = data.get("bindings").and_then(Value::as_array) else {
+        return true;
+    };
+    bindings.iter().any(|binding| {
+        binding
+            .get("projectSlug")
+            .and_then(Value::as_str)
+            .is_none_or(|slug| slug == project)
+    })
+}
+
+/// The binding file's text; `None` when it does not exist.
+#[cfg(unix)]
+fn read_binding_file(vault: &Path) -> Result<Option<String>, ()> {
+    match crate::gray_area::scope::read_text(vault, Path::new(BINDING_FILE)) {
+        Ok(text) => Ok(Some(text)),
+        Err(code) if code == "source_unavailable" => Ok(None),
+        Err(_) => Err(()),
+    }
+}
+
+/// Windows has no confined reader (`gray_area::scope::read_text`); the file is read only when it
+/// is a plain file, and only to decide whether it records the project.
+#[cfg(not(unix))]
+fn read_binding_file(vault: &Path) -> Result<Option<String>, ()> {
+    let path = vault.join(BINDING_FILE);
+    match std::fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Ok(metadata) if metadata.is_file() => {
+            std::fs::read_to_string(&path).map(Some).map_err(|_| ())
+        }
+        _ => Err(()),
+    }
+}

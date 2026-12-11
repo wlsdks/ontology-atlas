@@ -19,9 +19,9 @@ name: Windows x64 Beta Check
 # Each run tests and lints only the crates its change can affect (the `plan` job,
 # `scripts/ci/rust-impact.mjs`); a change of version fields alone, as a release bump is, runs no Rust
 # job. A push to `main` reuses the verdict of an earlier run (the train's or the pull request's) that
-# passed every job its own plan would run on the same tree. The nightly and manual runs select every
-# crate and reuse only a run that did too; the nightly builds the installer and saves the Rust caches
-# on `main`, the only ref whose caches every pull request can restore.
+# passed every job its own plan would run on the same tree. A manual run selects every crate, reuses
+# only a run that did too, and builds the installer; there is no schedule, since `release-macos.yml`
+# builds and checks the installer it ships from every tag, and a release asks for a manual run here.
 # `release-macos.yml` reads this workflow's verdict on the tag's commit instead of testing again.
 #
 # Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
@@ -95,8 +95,6 @@ on:
       - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
-  schedule:
-    - cron: "41 18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -159,7 +157,7 @@ jobs:
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
   # Which crates this change can affect, and so which jobs below run; `rust-impact.mjs` says why in
-  # the run summary. A push or nightly run that finds an earlier passing run of this tree for every job
+  # the run summary. A push or manual run that finds an earlier passing run of this tree for every job
   # its plan would run reuses that verdict and runs none. The runner's own Cargo reads the workspace
   # (`cargo metadata` compiles nothing), so the pinned toolchain is not installed for it.
   plan:
@@ -202,7 +200,7 @@ jobs:
           node scripts/ci/rust-impact.mjs --event="$EVENT_NAME" --base-ref="$BASE_REF" --before="$PUSH_BEFORE"
           --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
 
-  # Passing this job marks a run that selected every crate, the only kind a nightly run reuses; a run
+  # Passing this job marks a run that selected every crate, the only kind a manual run reuses; a run
   # that skipped it tested a share, which a push of the same tree may still reuse.
   every-rust-crate:
     name: Every Rust crate
@@ -239,8 +237,8 @@ jobs:
   #   exist, no test starts it (the MCP tests start the binary Cargo builds for them), and a debug
   #   build reuses the dependencies the test build compiles anyway.
   # - The goldens are compared in two shards, each building the one program they need.
-  # - The release sidecar, the installer, the Defender scan and the install smoke run nightly, and
-  #   from the tag in `release-macos.yml`.
+  # - The release sidecar, the installer, the Defender scan and the install smoke run on a manual run,
+  #   and from the tag in `release-macos.yml`.
   test-rust-linux:
     name: Test portable Rust crates on Linux
     needs: plan
@@ -432,7 +430,7 @@ jobs:
         if: contains(format(' {0} ', needs.plan.outputs.crates), ' vault-index ')
         run: node scripts/perf/vault-rows-equality.mjs
 
-  # Nightly and on a manual run only: the installer is 23 runner-minutes and proves packaging, which the
+  # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
   # release's `build-windows` job proves again on the artifact it ships. The shipped sidecar is built
   # and spawn-checked here, in the release profile the installer carries.
   build-windows-beta:

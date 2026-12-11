@@ -7,6 +7,7 @@ mod changes;
 mod classify;
 pub(crate) mod commits;
 pub(crate) mod document;
+pub(crate) mod enclosing;
 pub(crate) mod evidence;
 pub(crate) mod history;
 pub(crate) mod recheck;

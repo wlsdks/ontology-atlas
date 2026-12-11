@@ -1,6 +1,7 @@
 # Every run is impact-planned before any install; `main` requires one context, `Required checks`.
 # A lane the plan leaves idle still reports `success` with its reason, and a missing plan is red.
-# Nightly and manual runs without `compare_to` run every command in `scripts/ci/classify-change.mjs`.
+# Manual runs without `compare_to` run every command in `scripts/ci/classify-change.mjs`. No
+# browser spec runs here: `e2e.yml` runs the suite when a release or an author dispatches it.
 
 # A push to `main` whose tree an earlier Checks run passed in every job reuses that verdict; any
 # other push plans like a pull request against `github.event.before`. Drafts and queued pull
@@ -14,8 +15,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
-  schedule:
-    - cron: "17 19 * * *"
   workflow_dispatch:
     inputs:
       compare_to:
@@ -33,7 +32,7 @@ permissions:
 # GitHub keeps one waiting run per group, so each push to main gets its own group and finishes;
 # pull requests and trains cancel a superseded run.
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || github.event_name == 'push' && format('push-{0}', github.run_id) || 'change' }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || github.event_name == 'push' && format('push-{0}', github.run_id) || 'change' }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
@@ -250,7 +249,7 @@ jobs:
         run: node scripts/ci/run-ci-lane.mjs --lane=gates --base="${PLAN_BASE:-${PUSH_BEFORE:-origin/$BASE_REF}}"
 
       - name: Check live catalogue freshness
-        if: env.ACTIVE == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: env.ACTIVE == 'true' && github.event_name == 'workflow_dispatch'
         run: >-
           node scripts/ci/run-with-retry.mjs
           --attempts=3 --timeout-ms=30000 --label="mcp catalogue live check"
@@ -350,10 +349,10 @@ jobs:
           if [ -n "$REUSED_RUN" ]; then echo "Checks run $REUSED_RUN passed every job on this tree; nothing runs again"
           else echo "No affected unit or contract evidence"; fi
 
-      # The Vitest files in tests/quarantine.json, which the lane above leaves out, run each night
-      # and print passed or failed per file without failing the night.
+      # The Vitest files in tests/quarantine.json, which the lane above leaves out, run after each
+      # merge and print passed or failed per file without failing the run.
       - name: Run the quarantined unit files
-        if: ${{ !cancelled() && env.ACTIVE == 'true' && matrix.shard == 1 && github.event_name == 'schedule' }}
+        if: ${{ !cancelled() && env.ACTIVE == 'true' && matrix.shard == 1 && github.event_name == 'push' }}
         continue-on-error: true
         run: node scripts/ci/quarantine.mjs run-unit
 

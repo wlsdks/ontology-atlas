@@ -2,7 +2,7 @@
 /**
  * Builds one fail-closed CI impact plan from a Git diff. Pull requests and pushes to `main` pay for
  * affected evidence, and a push whose tree already passed every Checks job reuses that verdict;
- * scheduled runs, shared test configuration and changes to this planner run the exhaustive lanes.
+ * manual runs, shared test configuration and changes to this planner run the exhaustive lanes.
  * The browser lane runs the mapped specs plus the merge smoke set (`merge-smoke-specs.mjs`), and the
  * full suite only when this planner, the browser executor or a root dependency changed.
  * `checks:changed` stays the path -> check authority; the import graph says which test projects a
@@ -341,7 +341,7 @@ function exactContractFiles(command) {
 /**
  * Contracts that run before every merge whatever the change: the security boundary and the
  * vault write format. Every other contract runs only when the import graph says it reaches a changed
- * file, and in full nightly.
+ * file, and in full on a manual run.
  */
 export const CORE_CONTRACT_DIRECTORIES = Object.freeze(['tests/contract/security', 'tests/contract/vault-format']);
 

@@ -10,7 +10,7 @@ import { commandsForLane } from '../../../scripts/ci/run-ci-lane.mjs';
 import { POST_MERGE_SPECS } from '../../e2e/post-merge-specs';
 
 /**
- * The browser suite's scope: a whole run (nightly, release gate) runs the journeys, and a
+ * The browser suite's scope: a whole run (release gate, manual dispatch) runs the journeys, and a
  * measurement spec runs when a change maps to it. Asked of the planner and of the projects the
  * Playwright config declares under each plan, never of the workflow's text.
  */
@@ -85,7 +85,7 @@ describe('a measurement runs when a change maps to it', () => {
     expect([...specsRunBy(await projectsUnder({}))].sort()).toEqual([...specsOnDisk].sort());
   });
 
-  it('runs every measurement in the weekly measured run, a whole run that says so', async () => {
+  it('runs every measurement in a whole run dispatched to measure', async () => {
     expect(runsJourneysOnly({ CI_IMPACT_PLAN: wholeRunPlan, PLAYWRIGHT_MEASUREMENTS: '1' })).toBe(false);
     const run = specsRunBy(await projectsUnder({ CI_IMPACT_PLAN: wholeRunPlan, PLAYWRIGHT_MEASUREMENTS: '1' }));
     expect([...measurements].filter((file) => !run.has(file))).toEqual([]);

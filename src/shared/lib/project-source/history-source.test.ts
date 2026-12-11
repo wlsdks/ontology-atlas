@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { bindingStands, enclosingRepository, historyRead, historySource, type HistorySourceFacts } from "./history-source";
-import type { ProjectSourceBinding } from "./project-source-receipt";
-import type { ProjectSourceStoreReadResult } from "./project-source-store";
+import { historyRead, historySource, type HistorySourceFacts } from "./history-source";
 
 const VAULT = "/Users/me/dev/shop/atlas";
 const REPO = "/Users/me/dev/shop";
 const facts = (over: Partial<HistorySourceFacts>): HistorySourceFacts => ({
   picked: null, vault: VAULT, project: "shop", readStatus: undefined, enclosing: undefined, ...over,
 });
-const recorded = [{ projectSlug: "shop", rootPath: "/Users/me/dev/elsewhere" } as ProjectSourceBinding];
 
 describe("historySource", () => {
   it("reads the project's binding first, while it reads and whatever it answers but no binding", () => {
@@ -58,34 +55,5 @@ describe("historyRead", () => {
     expect(historyRead(facts({ project: "" }))).toBeNull();
     expect(historyRead(facts({ project: "", enclosing: null }))).toBeNull();
     expect(historyRead(facts({ vault: null }))).toBeNull();
-  });
-});
-
-describe("enclosingRepository", () => {
-  const none: ProjectSourceStoreReadResult = { status: "missing", bindings: [] };
-  const ask = (over: Partial<Parameters<typeof enclosingRepository>[0]>) =>
-    enclosingRepository({ binding: none, repoRoot: REPO, projectFolder: REPO, ...over });
-
-  it("is the work tree whose top is the project above an Atlas-made folder that records no binding", () => {
-    expect(ask({})).toBe(REPO);
-    expect(ask({ binding: { status: "ok", bindings: [] } })).toBe(REPO);
-    expect(ask({ binding: null })).toBe(REPO);
-    expect(ask({ projectFolder: `${REPO}/` })).toBe(REPO);
-  });
-
-  it("is none outside a work tree, or for a folder Atlas did not make as `<project>/atlas`", () => {
-    expect(ask({ repoRoot: null })).toBeNull();
-    expect(ask({ repoRoot: "" })).toBeNull();
-    expect(ask({ projectFolder: null })).toBeNull();
-    // `<repo>/packages/shop/atlas`: the project is not the top of the work tree it lives in.
-    expect(ask({ projectFolder: `${REPO}/packages/shop` })).toBeNull();
-  });
-
-  it("never stands in for a binding the project records, or one that cannot be read", () => {
-    expect(bindingStands(null)).toBe(false);
-    expect(bindingStands({ status: "ok", bindings: recorded })).toBe(true);
-    expect(ask({ binding: { status: "ok", bindings: recorded } })).toBeNull();
-    expect(ask({ binding: { status: "malformed", bindings: [] } })).toBeNull();
-    expect(ask({ binding: { status: "unavailable", bindings: [] } })).toBeNull();
   });
 });

@@ -4,8 +4,9 @@
  * every lane must have concluded `success`. A push to `main` plans against the commit before it or
  * reuses a train's verdict, which tested only what that change could affect, so it never counts.
  *
- * A run counts when it ran the full set: a nightly (`schedule`) run, or a manual run whose title says
- * so (`checks.yml` `run-name`, given to a dispatch with no `compare_to`). A run still going is waited
+ * A run counts when it ran the full set: a manual run whose title says so, or a scheduled run from
+ * before schedules were retired (decision 9e98e3bf); `checks.yml`'s `run-name` titles a dispatch
+ * with no `compare_to`. A run still going is waited
  * for up to `--wait-minutes`; a red, absent or partial-only history refuses and prints the command
  * that starts a full run on the release tag. No flag skips it.
  */

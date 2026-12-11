@@ -15,9 +15,9 @@
  * A file outside `src-tauri/` selects the crates whose Rust files name it or a folder above it in a
  * string literal (`"../../../templates/organization"`, `"/../app/styles/tokens.css"`); a crate that
  * names `node_modules/` also reads `package.json` and `pnpm-lock.yaml`. A path a test builds at run
- * time from pieces is not seen; the nightly run tests every crate.
+ * time from pieces is not seen; the manual run each release requires tests every crate.
  *
- * Every crate runs for a nightly or manual run, a push with no earlier commit, a planner that cannot
+ * Every crate runs for a manual run, a push with no earlier commit, a planner that cannot
  * read the change, and a change to the toolchain, Cargo configuration, the workspace manifest or
  * lockfile (beyond version fields), `.gitattributes`, this workflow or the crate-selection scripts.
  *
@@ -25,7 +25,7 @@
  * version, a JSON `"version"`, the MCP surface's `serverVersion`, and the ACP registry snapshot's
  * pinned package versions and cutoff) selects nothing: a release bump runs no Rust job.
  *
- * On a push or a nightly run, an earlier run of the same tree that passed every job this plan
+ * On a push or a manual run, an earlier run of the same tree that passed every job this plan
  * would run (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs.
  * Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that is set.
  */
@@ -51,7 +51,7 @@ export const JOB_OF_OUTPUT = Object.freeze({
   platform: 'Test Rust on macOS',
   full: 'Every Rust crate',
 });
-/** Jobs a reused run need not have passed: the installer runs nightly only. */
+/** Jobs a reused run need not have passed: the installer runs on a manual run only. */
 export const ALWAYS_EXEMPT_JOBS = Object.freeze(['Verify unsigned Windows x64 beta']);
 
 const EVERY_CRATE = [

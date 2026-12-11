@@ -723,20 +723,20 @@ test('the forbidden-pattern contracts run before every merge', () => {
   assert.ok(buildImpactPlan({ files: ['README.md'] }).lanes.unit.contractFiles.includes('tests/contract/copy/label-decoration.contract.test.ts'));
 });
 
-test('both workflows retain exhaustive triggers isolated from ordinary push cancellation', async () => {
+test('both workflows run exhaustively only by hand, isolated from ordinary push cancellation', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (name) => readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
   for (const name of ['checks', 'e2e']) {
-    assert.match(read(name), /^  schedule:\n    - cron:/m);
+    // A schedule is best-effort on GitHub, so exhaustive runs are dispatched: `docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`.
+    assert.doesNotMatch(read(name), /^  schedule:/m);
     assert.match(read(name), /^  workflow_dispatch:/m);
   }
   const checks = read('checks');
   assert.match(checks, /PUSH_BEFORE: \$\{\{ github\.event\.before \}\}/);
   const group = checks.split('\n').find((line) => line.startsWith('  group:'));
-  assert.match(group, /github\.event_name == 'schedule'/);
   assert.match(group, /github\.event_name == 'workflow_dispatch'/);
   assert.match(group, /'full'? \|\|.*'change' \}\}$/);
-  // The browser suite runs only on the schedule and dispatch, never cancelled; a dispatch that plans
+  // The browser suite runs only on dispatch, never cancelled; a dispatch that plans
   // from a named base gets its own group, so it never replaces a whole run waiting on the same ref.
   const e2eGroup = read('e2e').split('\n').find((line) => line.startsWith('  group:'));
   assert.match(e2eGroup, /inputs\.plan_from \|\| 'whole'/);

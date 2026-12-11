@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
 import { QUEUE_LABEL, TRAIN_HISTORY_LIMIT, queueOrder } from '../landing-train.mjs';
-import { NO_FULL_RUN, fullBrowserRunKind } from './main-health.mjs';
+import { NO_FULL_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind } from './main-health.mjs';
 
 const TRAIN_TITLE_SEARCHES = ['chore(merge):', 'chore(train): land'];
 
@@ -187,19 +187,26 @@ export function createGithub(slug, run = ghRun) {
       return typeof out === 'string' ? out.split('\n').filter(Boolean) : null;
     },
     /**
-     * The newest verdict of a check on main, for the event it names. A run may be cancelled, so
-     * the verdict can sit behind a cancelled one. With `fullBrowser`, a run counts
+     * The newest verdict of a check on main, among runs of the events it names. A run may be
+     * cancelled, so the verdict can sit behind a cancelled one. With `fullBrowser`, a run counts
      * only by what its shards uploaded (`fullBrowserRunKind`), and a red one carries the spec files
      * its shards annotated as failing.
      */
-    readScheduledRun: (workflow, event = 'schedule', { fullBrowser = false } = {}) => {
-      const out = run(['run', 'list', '--workflow', workflow, '--event', event, '--branch', 'main',
-        '--limit', fullBrowser ? '20' : event === 'push' ? '5' : '1',
-        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId' : 'conclusion,createdAt,url'], { allowFailure: true });
+    readMainRun: (workflow, events, { fullBrowser = false } = {}) => {
+      // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
+      const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
+      // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
+      // browser read keeps main and release-tag runs; every other check reads main alone.
+      const branchFilter = fullBrowser ? [] : ['--branch', 'main'];
+      const out = run(['run', 'list', '--workflow', workflow, ...eventFilter, ...branchFilter,
+        // Other branches' dispatches share the browser page now that it is filtered here, not by GitHub.
+        '--limit', fullBrowser ? '100' : '5',
+        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,url,event'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
-        rows = JSON.parse(out);
+        rows = JSON.parse(out).filter((row) => events.includes(row.event)
+          && (!fullBrowser || row.headBranch === 'main' || /^v\d+\.\d+\.\d+(-beta\.\d+)?$/.test(row.headBranch ?? '')));
       } catch {
         return null;
       }
@@ -208,10 +215,13 @@ export function createGithub(slug, run = ghRun) {
         // Read artifacts only for a run long enough to have run specs, or one that went red.
         && (row.conclusion === 'failure' || Date.parse(row.updatedAt) - Date.parse(row.createdAt) >= MAIN_FULL_RUN_MIN_MS));
       for (const candidate of finished.slice(0, MAIN_FULL_RUN_CANDIDATES)) {
-        const names = run(['api', `repos/${slug}/actions/runs/${candidate.databaseId}/artifacts?per_page=100`,
-          '--jq', '.artifacts[].name'], { allowFailure: true });
-        if (typeof names !== 'string') return null;
-        if (fullBrowserRunKind(candidate.conclusion, names.split('\n')) !== 'full') continue;
+        // The title marks a whole run for good; artifacts, kept one day here, decide only untitled runs.
+        if (candidate.displayTitle !== WHOLE_RUN_TITLE) {
+          const names = run(['api', `repos/${slug}/actions/runs/${candidate.databaseId}/artifacts?per_page=100`,
+            '--jq', '.artifacts[].name'], { allowFailure: true });
+          if (typeof names !== 'string') return null;
+          if (fullBrowserRunKind(candidate.conclusion, names.split('\n')) !== 'full') continue;
+        }
         const result = { conclusion: candidate.conclusion, createdAt: candidate.createdAt, url: candidate.url };
         if (candidate.conclusion !== 'failure') return result;
         const jobs = run(['api', `repos/${slug}/actions/runs/${candidate.databaseId}/jobs?per_page=100`,

@@ -26,7 +26,7 @@ test("passes when the newest finished counted run is green", () => {
 
 test("refuses a red run even when an older run on the commit was green", () => {
   const verdict = judgeWorkflowRuns({
-    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success"), run(2, "2026-11-30T10:00:00Z", "completed", "failure", "schedule")],
+    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success"), run(2, "2026-11-30T10:00:00Z", "completed", "failure", "push")],
     workflow: checks,
   });
   assert.deepEqual([verdict.ok, verdict.state, verdict.run.databaseId], [false, "red", 2]);
@@ -34,14 +34,14 @@ test("refuses a red run even when an older run on the commit was green", () => {
 
 test("a cancelled run hides no older verdict", () => {
   const verdict = judgeWorkflowRuns({
-    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success", "schedule"), run(2, "2026-11-30T10:00:00Z", "completed", "cancelled", "schedule")],
+    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success", "workflow_dispatch"), run(2, "2026-11-30T10:00:00Z", "completed", "cancelled", "workflow_dispatch")],
     workflow: beta,
   });
   assert.deepEqual([verdict.ok, verdict.run.databaseId], [true, 1]);
 });
 
 test("waits on a run still going and refuses a commit with no run", () => {
-  assert.equal(judgeWorkflowRuns({ runs: [run(3, "2026-11-30T10:00:00Z", "in_progress", "", "schedule")], workflow: beta }).state, "running");
+  assert.equal(judgeWorkflowRuns({ runs: [run(3, "2026-11-30T10:00:00Z", "in_progress", "", "workflow_dispatch")], workflow: beta }).state, "running");
   assert.equal(judgeWorkflowRuns({ runs: [], workflow: beta }).state, "absent");
 });
 
