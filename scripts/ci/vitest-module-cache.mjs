@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
  * every worktree. A start that finds it above the limit empties it; the next run refills what it
  * reads, at the cost of one cold transform.
  */
-export const MODULE_CACHE = fileURLToPath(new URL('../../node_modules/.experimental-vitest-cache', import.meta.url));
-export const MODULE_CACHE_LIMIT_BYTES = 400 * 1024 * 1024;
+const MODULE_CACHE = fileURLToPath(new URL('../../node_modules/.experimental-vitest-cache', import.meta.url));
+const MODULE_CACHE_LIMIT_BYTES = 400 * 1024 * 1024;
 
 function directoryBytes(dir) {
   let entries;
