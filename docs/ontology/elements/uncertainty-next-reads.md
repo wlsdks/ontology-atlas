@@ -8,8 +8,6 @@ display_ko: 불확실성 다음 읽기
 domain: domains/meaning-layer
 path: src-tauri/crates/ontology-graph/src/query/selection/growth_plan.rs
 created_by: "agent:claude-code"
-dependencies: [elements/meaning-gap-findings]
-relation_notes: { elements/meaning-gap-findings: "The JavaScript reader imported `uncertaintySectionLines` from meaning-findings.mjs to find the section it reads. The Rust server has no such import, so this edge has no witness there yet and is kept until a person decides whether it still holds." }
 ---
 
 Reads what a node's author recorded as not read and turns each of those sentences into a named next read (which file, which lines, and what kind of gap), so the most honest prose in the vault becomes work somebody can pick up.

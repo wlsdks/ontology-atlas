@@ -27,9 +27,9 @@ Ontology Atlas is a local-first workbench that keeps one reviewable Markdown rec
 - Any backend, login, account, or hosted store holding the person's meaning.
 
 ## Uncertainty
-Not mapped yet: 28 of 36 areas, 79 of 85 abilities.
-- Not mapped yet: src/views (29 of 29 abilities not on the map)
-- Not mapped yet: src/widgets (13 of 15 abilities not on the map)
+Not mapped yet: 29 of 38 areas, 83 of 90 abilities.
+- Not mapped yet: src/views (31 of 31 abilities not on the map)
+- Not mapped yet: src/widgets (14 of 16 abilities not on the map)
 - Not mapped yet: src-tauri/src (8 of 8 abilities not on the map)
 - Not mapped yet: src/features (8 of 9 abilities not on the map)
 - Not mapped yet: src/entities (4 of 4 abilities not on the map)
@@ -92,9 +92,9 @@ The initial construction recorded file entry points for twenty-nine abilities an
 
 Which typed dependencies explain change impact across the model?
 
-The initial construction recorded eighty-five dependencies and reported seventy-three as read from source imports across four domains. These are historical scan counts, not a current edge census. The tool server is the hub: it reaches the schema, the file store, the graph engine, the validator, the import scanner and the construction rules, so a change there is felt almost everywhere. Beneath it the file store rests on the parser and the schema; the analyzer rests on six readers; the source binding rests on its probe, witnesses, receipt store and remedy map; one frame loop carries the whole map; and the library workspace rests on the wiki page contract the meaning layer owns. Reading the code corrected three first-pass claims: the graph query entry point was mis-cited, drift detection does not depend on source binding because that module imports nothing, and the library is an authoring loop rather than a document shelf.
+The initial construction recorded eighty-five dependencies and reported seventy-three as read from source imports across four domains. These are historical scan counts, not a current edge census. The tool server is the hub: it reaches the schema, the file store, the graph engine, the validator, the import scanner and the construction rules, so a change there is felt almost everywhere. Beneath it the file store rests on the parser and the schema; the analyzer rests on six readers; the source binding rests on its probe, witnesses, receipt store and root discovery; one frame loop carries the whole map; and the library workspace rests on the wiki page contract the meaning layer owns. Reading the code corrected three first-pass claims: the graph query entry point was mis-cited, drift detection does not depend on source binding because that module imports nothing, and the library is an authoring loop rather than a document shelf.
 
 - Concepts: `capabilities/mcp-tool-server`, `capabilities/vault-validation`, `elements/vault-file-store`, `elements/graph-engine`, `capabilities/ontology-map`, `elements/map-frame-loop`, `capabilities/library-workspace`, `capabilities/wiki-pages`, `capabilities/repo-structure-analysis`, `capabilities/project-source-binding`
-- Relations: `capabilities/mcp-tool-server` --depends_on--> `elements/graph-engine`, `capabilities/ontology-map` --depends_on--> `elements/map-frame-loop`, `capabilities/library-workspace` --depends_on--> `capabilities/wiki-pages`, `capabilities/project-source-binding` --depends_on--> `capabilities/vault-validation`
+- Relations: `capabilities/mcp-tool-server` --depends_on--> `elements/graph-engine`, `capabilities/ontology-map` --depends_on--> `elements/map-frame-loop`, `capabilities/library-workspace` --depends_on--> `capabilities/wiki-pages`, `capabilities/project-source-binding` --depends_on--> `elements/source-receipt-store`
 - Evidence: `src-tauri/crates/mcp-server/src/surface.rs`, `src/widgets/ontology-map/ui/loop/use-topology-loop.ts`
 - Gap: the original dependency reading used static imports, not runtime impact proof. Its twelve capabilities without implementation roles, absent native edges and 1,261 scanned module edges have not been fully recounted or reconciled in this bounded Library/Jev sync. The affected nodes now carry native observations; the rest of this impact model remains unqualified.

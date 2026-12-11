@@ -8,8 +8,8 @@ display_ko: 문서 필터 식
 domain: domains/meaning-layer
 path: src-tauri/crates/vault-document/src/query_filter.rs
 created_by: "agent:claude-code"
-dependencies: [elements/graph-engine, elements/relation-reference-normalizer]
-relation_notes: { elements/graph-engine: "The JavaScript filter module imported ontology-engine.mjs; the Rust filter lives in vault_document, which ontology_graph depends on, not the other way round. The Rust server has no such import, so this edge has no witness there yet and is kept until a person decides whether it still holds.", elements/relation-reference-normalizer: "You asked me to turn imports I actually witnessed into dependencies: src-tauri/crates/vault-document/src/query_filter.rs imports `GRAPH_ARRAY_KEYS` from `crate::schema`, the relation key list the normalizer reads." }
+dependencies: [elements/vault-kind-schema]
+relation_notes: { elements/vault-kind-schema: "src-tauri/crates/vault-document/src/query_filter.rs imports `GRAPH_ARRAY_KEYS` and `KNOWN_KINDS` from `crate::schema`: which fields are relation arrays and which kinds exist decide what a filter expression may name." }
 ---
 
 Parses the small filter expression that lets someone ask which documents have or lack a given field, without learning a graph query language.
