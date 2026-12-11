@@ -158,7 +158,7 @@ describe('Keep, Undo and Dismiss', () => {
 
   it('replaces Keep with Copy under managed settings', () => {
     mount(improveStateFixture({ managed: true }));
-    expect(screen.getByTestId('harness-improve-managed')).toHaveTextContent('Your organisation manages Claude Code on this Mac');
+    expect(screen.getByTestId('harness-improve-managed')).toHaveTextContent('Your organisation manages Claude Code on this computer');
     expect(screen.queryByTestId('harness-improve-keep')).toBeNull();
     expect(within(proposals()[0]!).getByTestId('harness-improve-copy')).toBeInTheDocument();
   });
