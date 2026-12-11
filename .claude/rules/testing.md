@@ -12,8 +12,8 @@ paths:
 
 # Testing and verification
 
-`AGENTS.md` owns the always-loaded rule: run `pnpm checks:changed -- --run` and
-complete its recommendations. This file owns escalation and test shape.
+`AGENTS.md` owns which checks to run (`pnpm checks:changed` lists the
+candidates). This file owns escalation and test shape.
 
 ## Priority
 
