@@ -1,7 +1,6 @@
 {
   "stage": {
     "title": "Improve what your agent reads",
-    "body": "Atlas checks Claude Code's memory and this repository's recent sessions on its own, while your Mac is not busy, and proposes at most three changes at a time. Nothing changes until you keep one.",
     "folder": "{count, plural, one {# note} other {# notes}} in {path}",
     "indexSize": "Index: {lines} of {lineLimit} lines · {bytes} of {byteLimit}"
   },
@@ -149,20 +148,14 @@
     "overLimit": "Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded."
   },
   "read": {
-    "title": "What this read",
     "sessions": "{sessions, plural, one {# session} other {# sessions}} and {subagents, plural, one {# subagent run} other {# subagent runs}} from {from} to {to}, in {folders}",
     "memory": "{notes, plural, one {# note} other {# notes}} in {path}",
     "git": "Git history at {commit}",
     "kept": "Not kept: what you or the agent wrote. Numbers stay {days} days on this Mac, also after Claude Code deletes a session.",
-    "switch": "Check in the background",
-    "switchHint": "At most once a day, after a session ends, while your Mac is not busy; a day overdue, even when it is",
     "dismissed": "{count} dismissed",
     "restore": "Restore",
     "keptOff": "Not kept: what you or the agent wrote. Numbers go when Claude Code deletes their session.",
     "settings": "How long numbers stay, and Delete, are in Settings › Privacy · data."
-  },
-  "badge": {
-    "label": "{count, plural, one {# change to review in Improve} other {# changes to review in Improve}}"
   },
   "windows": {
     "body": "Improve checks on macOS only, because it reads this Mac's load to stay out of your way. On Windows, Setup and Architecture still read this repository's harness."
@@ -247,5 +240,30 @@
     "noSpread": "Cannot judge: the sessions before did not vary",
     "notEnough": "Not enough history to judge",
     "band": "Usual range {low} to {high} · {sessions, plural, one {# session} other {# sessions}} after"
+  },
+  "interval": {
+    "trigger": "Checks every {hours, plural, one {hour} other {# hours}}",
+    "title": "How often to check",
+    "option": "{hours, plural, one {Every hour} other {Every # hours}}",
+    "hint": "A check runs only when there is a new session and the Mac is idle. It takes a few seconds.",
+    "switch": "Check in the background",
+    "saved": "Saved"
+  },
+  "info": {
+    "label": "About {topic}",
+    "howChecks": {
+      "title": "How a check works",
+      "body": "Atlas checks this repository's Claude Code memory and sessions on this Mac at the interval you choose, when a session has ended and the Mac is idle, or within a day of a check falling due even when it is busy. It keeps numbers and names only, never what you or the agent wrote, sends nothing, and changes no file until you keep a proposal."
+    },
+    "startingPoint": {
+      "title": "Your starting point"
+    },
+    "verdict": {
+      "title": "How a change is judged",
+      "body": "Atlas compares the sessions after you kept a change with up to 20 sessions before it, leaving out the week that raised it. It judges once, after 15 sessions or 28 days, and only outside the usual range of the sessions before."
+    },
+    "whatRead": {
+      "title": "What the last check read"
+    }
   }
 }

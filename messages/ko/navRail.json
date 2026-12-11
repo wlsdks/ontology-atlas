@@ -36,5 +36,6 @@
   "deliverables": "산출물",
   "measures": "지표",
   "flow": "흐름",
-  "today": "오늘"
+  "today": "오늘",
+  "harnessImproveBadge": "Improve에서 살펴볼 변경 {count}개"
 }

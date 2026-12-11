@@ -119,6 +119,8 @@
     "vault:validate": "node scripts/vault/validate-vault.mjs",
     "decisions:check": "node scripts/records/check-decision-record.mjs",
     "harness:tokens": "node scripts/harness/harness-token-report.mjs",
+    "harness:seed-ledger": "node scripts/harness/seed-ledger.mjs",
+    "harness:improve-fixture": "node scripts/harness/improve-fixture.mjs",
     "test:harness:tokens": "node --test scripts/harness/harness-token-report.test.mjs",
     "decisions:find": "node scripts/records/decisions-find.mjs",
     "changelog:check": "node scripts/records/check-changelog.mjs",

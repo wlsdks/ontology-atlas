@@ -1,7 +1,6 @@
 {
   "stage": {
     "title": "エージェントが読むファイルを改善",
-    "body": "Macが忙しくないときに、AtlasがClaude Codeのメモリとこのリポジトリの最近のセッションを自動で点検し、変更を一度に最大3件まで提案します。どれかを適用するまで何も変わりません。",
     "folder": "{path}のメモ{count}件",
     "indexSize": "目次：{lines} / {lineLimit}行 · {bytes} / {byteLimit}"
   },
@@ -149,20 +148,14 @@
     "overLimit": "Claude Codeは目次の最初の{lineLimit}行または{byteLimit}までを読み込みます。{line}行目以降は読み込まれません。"
   },
   "read": {
-    "title": "今回の点検が読んだもの",
     "sessions": "{from}から{to}までのセッション{sessions}件とサブエージェント実行{subagents}件、{folders}から",
     "memory": "{path}のメモ{notes}件",
     "git": "コミット{commit}時点のGit履歴",
     "kept": "残さないもの：あなたやエージェントが書いた内容。数値は、Claude Codeがセッションを削除した後もこのMacに{days}日間残ります。",
-    "switch": "バックグラウンドで点検",
-    "switchHint": "セッション終了後、Macが忙しくないときに、1日1回まで。1日以上遅れたら、忙しくても点検します",
     "dismissed": "見送った提案{count}件",
     "restore": "戻す",
     "keptOff": "残さないもの：あなたやエージェントが書いた内容。数値は、Claude Codeがそのセッションを削除すると消えます。",
     "settings": "数値を残す期間と削除は、設定 › プライバシー・データにあります。"
-  },
-  "badge": {
-    "label": "Improveで確認する変更{count}件"
   },
   "windows": {
     "body": "Improveは作業の邪魔をしないようMacの負荷を読むため、macOSでのみ点検します。WindowsでもSetupとArchitectureはこのリポジトリのハーネスを読みます。"
@@ -247,5 +240,30 @@
     "noSpread": "判定できません：以前のセッションにばらつきがありません",
     "notEnough": "判定に足る履歴がありません",
     "band": "通常の範囲{low}〜{high} · 適用後{sessions}セッション"
+  },
+  "interval": {
+    "trigger": "{hours}時間ごとに点検",
+    "title": "点検の間隔",
+    "option": "{hours}時間ごと",
+    "hint": "新しいセッションがあり、Macが空いているときだけ点検します。数秒で終わります。",
+    "switch": "バックグラウンドで点検",
+    "saved": "保存しました"
+  },
+  "info": {
+    "label": "{topic}の説明",
+    "howChecks": {
+      "title": "点検のしくみ",
+      "body": "Atlasは、選んだ間隔で、セッションが終わってMacが空いているときに、このリポジトリのClaude CodeのメモリとセッションをこのMacで点検します。点検の時期から1日たてば、忙しくても点検します。数値と名前だけを残し、あなたやエージェントが書いた内容は残しません。何も送信せず、提案を適用するまでファイルを変更しません。"
+    },
+    "startingPoint": {
+      "title": "出発点"
+    },
+    "verdict": {
+      "title": "効果の判定方法",
+      "body": "適用後のセッションを、適用前の最大20セッションと比べます。提案が出た週は除きます。15セッションたまるか28日たったときに一度だけ判定し、以前のセッションの通常の範囲を外れたときだけ、効果ありまたは悪化とします。"
+    },
+    "whatRead": {
+      "title": "前回の点検が読んだもの"
+    }
   }
 }

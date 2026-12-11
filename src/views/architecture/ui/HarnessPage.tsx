@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useHarnessImprove } from '@/entities/harness-improve';
 import { useDataSourceMode, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
+import { harnessImproveAvailable } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { RefreshCw } from 'lucide-react';
 
@@ -27,6 +29,8 @@ import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { ArchitecturePage } from './ArchitecturePage';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
+import { HarnessImproveView } from './improve/HarnessImproveView';
+import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
 import { PAGE_HEADER_FRAMES } from '@/shared/ui/layout/page-header-bar';
 import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
 
@@ -41,6 +45,23 @@ function failedReasonKey(code: string | null) {
   if (code === 'harness-source-missing') return 'failedMissing';
   if (code === 'harness-unsupported-platform') return 'failedUnsupported';
   return 'failedBody';
+}
+
+/**
+ * The connected repository Improve reads, `null` with none (or one the app may not read), and
+ * `undefined` while the binding itself is still being read, so the tab set holds still meanwhile.
+ */
+function connectedRoot(state: ReturnType<typeof useHarnessReport>): string | null | undefined {
+  switch (state.status) {
+    case 'ready':
+      return state.sourceRoot;
+    case 'loading':
+      return state.sourceRoot === '' ? undefined : state.sourceRoot;
+    case 'failed':
+      return state.code === 'source-root-not-granted' || state.sourceRoot === '' ? null : state.sourceRoot;
+    default:
+      return null;
+  }
 }
 
 function HarnessPageInner({ search }: { search: HarnessSearch }) {
@@ -84,8 +105,40 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     const name = reportState.sourceRoot.split(/[\\/]+/).filter(Boolean).pop();
     return name ? { name, folders: reportState.report.topLevelFolders } : null;
   }, [reportState]);
+  /*
+   * Improve exists only for a connected repository in the app (decision 8e69bcb5 keeps one harness
+   * tab beside the blueprint before that). The last known answer is held while a re-read resolves the
+   * binding again; a render-time update, so no effect cascades.
+   */
+  const readRoot = harnessImproveAvailable() ? connectedRoot(reportState) : null;
+  const [improveRoot, setImproveRoot] = useState<string | null>(null);
+  if (readRoot !== undefined && readRoot !== improveRoot) setImproveRoot(readRoot);
+  const improve = useHarnessImprove(improveRoot);
+  const improveState = improve.load.status === 'ready' ? improve.load.state : null;
+  const views = HARNESS_VIEWS.filter((id) => id !== 'improve' || improveRoot !== null);
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
-  const view = resolveAddressView(useScreenSearch(search, harnessSearch));
+  const addressView = resolveAddressView(useScreenSearch(search, harnessSearch));
+  /* `?view=improve` without a repository lands where the other harness views do: on the first. */
+  const view = views.includes(addressView) ? addressView : HARNESS_VIEWS[0];
+  /* Above Setup and Improve until the first check ends; Improve then keeps it in What this read. */
+  const showFirstNotice =
+    improveState !== null &&
+    improveState.status.checkedAtMs === null &&
+    improveState.status.kind !== 'unsupported' &&
+    view !== 'architecture';
+  const noticeReported = useRef<string | null>(null);
+  const noticeActions = improve.actions;
+  const reportNotice = useMemo(
+    () =>
+      improveRoot !== null && improveState?.noticeShown === false
+        ? () => {
+            if (noticeReported.current === improveRoot) return;
+            noticeReported.current = improveRoot;
+            void noticeActions.noticeShown().catch(() => undefined);
+          }
+        : null,
+    [improveRoot, improveState?.noticeShown, noticeActions],
+  );
   // A replace, not a push: a view switch is not a new place, and Back should leave the screen.
   const replaceSearch = useReplaceSearch<HarnessSearch>();
 
@@ -113,12 +166,13 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         const next = HARNESS_VIEWS.find((candidate) => candidate === key);
         if (next) replaceSearch((previous) => withHarnessView(previous, next));
       }}
-      items={HARNESS_VIEWS.map((id) => ({ key: id, label: t(`views.${id}`) }))}
+      items={views.map((id) => ({ key: id, label: t(`views.${id}`) }))}
     />
   );
 
   const overviewFills = view === 'overview' && reportState.status === 'ready';
-  const staged = (reportState.status === 'no-source' || reportState.status === 'failed') && view !== 'architecture';
+  const staged = (reportState.status === 'no-source' || reportState.status === 'failed') && view === 'overview';
+  const overviewLoading = loading && view === 'overview';
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', HARNESS_FRAME_CONTAINER)}>
@@ -129,7 +183,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         tabs={switcher}
         actions={
           <>
-          {view !== 'architecture' ? <WhereSettingsButton onClick={() => setWhereRequest({})} /> : null}
+          {view === 'overview' ? <WhereSettingsButton onClick={() => setWhereRequest({})} /> : null}
           {overviewFills ? (
             <Button
               variant="ghost"
@@ -174,10 +228,17 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           className={cn('min-h-0 flex-1 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)] max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
             view === 'overview' ? PAGE_HEADER_FRAMES.harnessFull : HARNESS_GUTTER_X,
             overviewFills ? 'flex flex-col overflow-hidden pt-6' : 'overflow-y-auto pt-4',
-            (staged || loading) && 'flex flex-col')}
+            (staged || overviewLoading) && 'flex flex-col')}
         >
-          <div className={cn('w-full', (overviewFills || staged || loading) && 'flex min-h-0 flex-1 flex-col')}>
-            {reportState.status === 'ready' ? (
+          <div className={cn('w-full', (overviewFills || staged || overviewLoading) && 'flex min-h-0 flex-1 flex-col')}>
+            {showFirstNotice ? (
+              <div className="mb-4 flex-none">
+                <ImproveFirstCheckNotice onRendered={reportNotice} />
+              </div>
+            ) : null}
+            {view === 'improve' && improveRoot !== null ? (
+              <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} />
+            ) : reportState.status === 'ready' ? (
               <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
                 <HarnessSetupView
                   key={reloadNonce}

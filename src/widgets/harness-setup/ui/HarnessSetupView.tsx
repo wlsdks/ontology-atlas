@@ -30,6 +30,7 @@ import {
   scopeOptionKey,
   type ScopeHookGroup,
 } from '../model/scope-hook-groups';
+import { HarnessImproveLine } from './HarnessImproveLine';
 import { HarnessItemList, categorySize, moveInPane, optionsOf, type SetupArea, type SetupCategory } from './HarnessItemList';
 import { HarnessLoopStrip } from './HarnessLoopStrip';
 import { HarnessSessionLoad } from './HarnessSessionLoad';
@@ -475,6 +476,7 @@ export function HarnessSetupView({
       className={cn('flex min-h-0 flex-1 flex-col', tier === 'compact' ? 'gap-3' : 'gap-4', tier === 'stack' && 'overflow-y-auto')}
     >
       {lead}
+      <HarnessImproveLine sourceRoot={sourceRoot} />
       {outsideRow}
       {wide ? (
         <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: WORK_COLUMNS.wide }}>

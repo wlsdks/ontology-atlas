@@ -8,11 +8,12 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Setup, architecture
+### `/architecture` — Harness: Setup, Improve, architecture
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
-(2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`). A tab set picks one of two views on
-`?view=`: **Setup** (`overview`, the arrival) and **Architecture** (`architecture`).
+(2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`). A tab set picks one of three views on
+`?view=`: **Setup** (`overview`, the arrival), **Improve** (`improve`, app only) and
+**Architecture** (`architecture`).
 
 **The layer ladder became its own tab on 2026-09-19** (owner). It is the product's
 **architecture** — one of the things a harness regulates rather than a part of the harness — so
@@ -200,6 +201,50 @@ that project's one recorded code folder, and only when the app already holds its
 repository containing the opened folder, or a folder picked in the app since it last opened). Inside it they return the
 allowlisted harness files' text, configuration reduced to names, hooks and scripts, and every
 other file's name only (`.claude/rules/surface-exceptions.md`). The binding they read is macOS-only today, so on Windows the reading fails and says so.
+
+**Improve checks Claude Code's memory and sessions on its own and proposes at most three changes**
+(2026-12-11, `docs/specs/2026-11-27-harness-self-improvement.md` slice 1, records `a5248290` and
+`d73dd377`). It is app only; the website shows the app-only page. From connecting a repository
+until its first check ends, Harness shows `harnessImprove.notice.firstCheck` above both views, and
+no file under a config home is opened before that notice has rendered once. The app then checks
+in the background, at most about once a day, after a session ends, while the Mac is not busy (a
+day overdue, even when it is), at background priority, and never while the app is closed. A check
+reads the repository's session files by the Tokens inspector's folder and file rules and keeps
+numbers only: counts, sizes, times, short session ids, and tool and hook names, never what the
+person or the agent wrote. It sends nothing, and its end raises no toast, card or notification.
+
+- **Proposals.** Up to three, ranked by their share of the last 7 days' context tokens or turn
+  time: start a new session for a new task, read only the part of a large output, reuse a
+  command's output, brief subagents narrowly, and run long commands in the background. Each shows
+  the problem, where it happened (session short id, time, figure), the diff of the new note and
+  its one index line, and the bytes it adds at every session start. A kind needs the pattern in
+  two sessions; a kind whose starting point has fewer sessions is still keepable and says how many
+  more it needs.
+- **Nothing is written until Keep.** Keep writes one new note in Claude Code's memory folder and
+  appends one line to its index, the text built in Rust from the app's language, never sent by the
+  page; a file changed since the check refuses the Keep. **Undo** puts both files back byte for
+  byte, and a note the person edited stays, with only its index line removed. **Dismiss** offers
+  Not now (shown again only once the figure grows by half) and Never for this; What this read
+  restores either. Managed settings replace Keep with Copy.
+- **Since you started.** The person's figures week by week from the first check, with a tick
+  where a change was kept, then the kept changes with their figure before and after. A kept
+  change is judged once, against the up to 20 sessions before it: Helped, No change or Worse
+  against a usual range, or Not enough history to judge; until then it reads Watching with how
+  many of 15 sessions followed. Nothing else is summed: no score, points or streak.
+- **Around the view.** The rail's Harness item shows the number of proposals waiting, a number
+  only, and opens Improve while it is above zero, Setup otherwise. Setup shows one line,
+  `harnessImprove.setupLine.text` ("2 kept · 1 watching · checked 2 hours ago") with Open Improve,
+  once something is kept. Settings › Privacy · data › Stored on this computer holds Harness
+  history: its size across repositories and Delete, the background switch, how long numbers stay
+  (30 days, 120 days by default, 1 year, or Off, which keeps no number once Claude Code deletes
+  its session file), and Claude Code's own `cleanupPeriodDays`, read only. Delete empties the
+  history; proposals still come from the session files Claude Code keeps.
+- **Where the numbers live.** The app's data folder, `harness-improve/<SHA-256 of the
+  repository's real path>/`, folders mode 0700, deleted when the repository leaves the app's
+  list. `pnpm harness:seed-ledger` seeds a synthetic four-week history there to show a verdict,
+  and `pnpm harness:improve-fixture` writes the largest measured session-folder shape for the
+  performance figures (`docs/DEVELOPMENT-CHECKS.md`). On Windows Improve does not check, because
+  it reads the Mac's load to stay out of the way.
 
 - Architecture is separate from the Ontology Map and from the public five-kind
   ontology schema. A non-kind `architecture-profile/v1` Markdown document keeps

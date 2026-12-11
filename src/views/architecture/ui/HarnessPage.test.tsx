@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
+import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 // No router mounts here; the link is an anchor whose href names the address it opens.
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
@@ -27,7 +28,13 @@ const state = {
   },
   /** The reread counter the page last asked the report for. */
   reloadNonce: 0,
+  /** Whether the page runs in the app, where Improve's bridge exists. */
+  app: false,
+  improve: null as null | HarnessImproveState,
+  /** The repository the page last asked Improve to read. */
+  improveRoot: null as string | null,
 };
+const noticeShown = vi.fn(() => Promise.resolve());
 const pickSourceDirectory = vi.fn<(title?: string) => Promise<string | null>>();
 
 vi.mock('@/entities/vault-session', () => {
@@ -51,6 +58,29 @@ vi.mock('@/features/harness-report', async (importOriginal) => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-project-source')>()),
   pickTauriSourceDirectory: (title?: string) => pickSourceDirectory(title),
+}));
+vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/harness-improve/tauri-harness-improve')>()),
+  harnessImproveAvailable: () => state.app,
+}));
+vi.mock('@/entities/harness-improve', () => ({
+  useHarnessImprove: (root: string | null) => {
+    state.improveRoot = root;
+    const noop = () => Promise.resolve();
+    return {
+      load: root === null || state.improve === null ? { status: 'unavailable' } : { status: 'ready', state: state.improve },
+      actions: {
+        keep: noop,
+        undo: noop,
+        dismiss: noop,
+        restore: noop,
+        chooseMemoryFolder: noop,
+        checkNow: noop,
+        noticeShown,
+        reload: () => undefined,
+      },
+    };
+  },
 }));
 vi.mock('@/features/vault-ontology', () => ({
   useOntologyInsight: () => ({ insight: null, error: null }),
@@ -80,6 +110,7 @@ vi.mock('./ArchitecturePage', () => ({
 const { HarnessPage } = await import('./HarnessPage');
 const { harnessSearch } = await import('@/shared/lib/navigation/screen-searches');
 const { renderScreenInRouter } = await import('@/tests/helpers/app-router');
+const { improveStateFixture } = await import('./improve/improve-state.fixture');
 
 /** Walks past the threshold that holds the wait screen back, so the read is genuinely slow. */
 function waitPastProgressThreshold() {
@@ -131,6 +162,10 @@ beforeEach(() => {
   state.mode = 'local';
   state.docs = [];
   state.report = null;
+  state.app = false;
+  state.improve = null;
+  state.improveRoot = null;
+  noticeShown.mockClear();
   pickSourceDirectory.mockReset();
   /* Only the wait-screen tests fake timers; they must not leak into the arrival's count-up. */
   vi.useRealTimers();
@@ -193,6 +228,68 @@ describe('the destination identity', () => {
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((tab) => tab.id)).toEqual(['harness-tab-overview', 'harness-tab-architecture']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('Improve', () => {
+  const NEVER_CHECKED = { kind: 'never', done: 0, total: 0, checkedAtMs: null } as const;
+
+  it('adds Improve after the blueprint for a connected repository in the app', async () => {
+    state.app = true;
+    state.improve = improveStateFixture();
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual([
+      'harness-tab-overview',
+      'harness-tab-architecture',
+      'harness-tab-improve',
+    ]);
+    expect(state.improveRoot).toBe('/repo');
+    fireEvent.click(document.querySelector('#harness-tab-improve')!);
+    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
+    expect(window.location.search).toBe('?view=improve');
+  });
+
+  it('keeps one harness tab beside the blueprint before a repository is connected, and lands its address on Setup', async () => {
+    state.app = true;
+    state.report = { status: 'no-source' };
+    window.history.replaceState(null, '', '/ko/architecture/?view=improve');
+    await mount();
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-overview');
+    expect(screen.getByTestId('harness-unread-stage')).toBeInTheDocument();
+    expect(state.improveRoot).toBeNull();
+  });
+
+  it('offers no Improve outside the app, where nothing can check', async () => {
+    state.improve = improveStateFixture();
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    window.history.replaceState(null, '', '/ko/architecture/?view=improve');
+    await mount();
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
+  });
+
+  it('shows the first-check notice above Setup and Improve, and reports it rendered once', async () => {
+    state.app = true;
+    state.improve = improveStateFixture({ status: NEVER_CHECKED, noticeShown: false, proposals: [] });
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(screen.getByTestId('harness-improve-notice')).toBeInTheDocument();
+    fireEvent.click(document.querySelector('#harness-tab-improve')!);
+    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
+    expect(screen.getAllByTestId('harness-improve-notice')).toHaveLength(1);
+    expect(noticeShown).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the notice off the blueprint and away once the first check has ended', async () => {
+    state.app = true;
+    state.improve = improveStateFixture({ status: NEVER_CHECKED, noticeShown: true, proposals: [] });
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    window.history.replaceState(null, '', '/ko/architecture/?view=architecture');
+    await mount();
+    expect(screen.queryByTestId('harness-improve-notice')).toBeNull();
+    expect(noticeShown).not.toHaveBeenCalled();
   });
 });
 
