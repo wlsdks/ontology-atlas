@@ -472,6 +472,78 @@
       "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
       "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
       "witness": "RequestKind"
+    },
+    {
+      "key": "frontend:runtime:binaries:scripts/verify-linux/check-glibc-floor.mjs:objdump",
+      "reason": "The glibc floor check lists the Linux binaries dynamic symbol imports with objdump, installed in the release build container.",
+      "consumer": "scripts/verify-linux/check-glibc-floor.mjs",
+      "witness": "objdump"
+    },
+    {
+      "key": "frontend:runtime:binaries:scripts/verify-linux/verify-linux-app-launch.mjs:Xvfb",
+      "reason": "The Linux launch smoke draws the app on a virtual X display, installed in each smoke container.",
+      "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
+      "witness": "Xvfb"
+    },
+    {
+      "key": "frontend:runtime:binaries:scripts/verify-linux/verify-linux-app-launch.mjs:dbus-run-session",
+      "reason": "The Linux launch smoke gives the app its own session bus, so the keyring and portals answer as on a desktop.",
+      "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
+      "witness": "dbus-run-session"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/verify-linux/check-glibc-floor.mjs:objdump",
+      "reason": "The glibc floor check lists the Linux binaries dynamic symbol imports with objdump, installed in the release build container.",
+      "consumer": "scripts/verify-linux/check-glibc-floor.mjs",
+      "witness": "objdump"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/verify-linux/verify-linux-app-launch.mjs:Xvfb",
+      "reason": "The Linux launch smoke draws the app on a virtual X display, installed in each smoke container.",
+      "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
+      "witness": "Xvfb"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/verify-linux/verify-linux-app-launch.mjs:dbus-run-session",
+      "reason": "The Linux launch smoke gives the app its own session bus, so the keyring and portals answer as on a desktop.",
+      "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
+      "witness": "dbus-run-session"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/verify-linux/check-glibc-floor.mjs:objdump",
+      "reason": "The glibc floor check lists the Linux binaries dynamic symbol imports with objdump, installed in the release build container.",
+      "consumer": "scripts/verify-linux/check-glibc-floor.mjs",
+      "witness": "objdump"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/verify-linux/verify-linux-app-launch.mjs:Xvfb",
+      "reason": "The Linux launch smoke draws the app on a virtual X display, installed in each smoke container.",
+      "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
+      "witness": "Xvfb"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/verify-linux/verify-linux-app-launch.mjs:dbus-run-session",
+      "reason": "The Linux launch smoke gives the app its own session bus, so the keyring and portals answer as on a desktop.",
+      "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
+      "witness": "dbus-run-session"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/verify-linux/check-glibc-floor.mjs:objdump",
+      "reason": "The glibc floor check lists the Linux binaries dynamic symbol imports with objdump, installed in the release build container.",
+      "consumer": "scripts/verify-linux/check-glibc-floor.mjs",
+      "witness": "objdump"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/verify-linux/verify-linux-app-launch.mjs:Xvfb",
+      "reason": "The Linux launch smoke draws the app on a virtual X display, installed in each smoke container.",
+      "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
+      "witness": "Xvfb"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/verify-linux/verify-linux-app-launch.mjs:dbus-run-session",
+      "reason": "The Linux launch smoke gives the app its own session bus, so the keyring and portals answer as on a desktop.",
+      "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
+      "witness": "dbus-run-session"
     }
   ]
 }

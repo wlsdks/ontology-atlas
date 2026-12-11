@@ -3,12 +3,69 @@ title: Download
 doc_type: feature
 status: current
 area: release
-routes: [/download]
+routes: [/overview, /download]
 ---
 
 # Download
 
-### `/download` — the install decision (remade 2026-07-27)
+### Four site tabs: Overview and Download split (2026-12-11)
+
+`docs/specs/2026-12-11-website-restructure.md`, slice 1. The website's pages
+share one bar, `GatewayNav` (`src/widgets/gateway-chrome/`), with four tabs in
+this order: Overview, Download, Changelog, Guide. The current tab carries
+`aria-current="page"` and a 2px underline; from `md` the tabs sit in the bar's
+centre, below it they take a second row of their own. In the installed app the
+same bar on `/guide` and `/changelog` shows only Guide and Changelog, since the
+app never offers its own download. A tab press is a page load, so the move
+between tabs is a cross-document view transition (`app/styles/site.css`): the
+page body fades out and the next one in within `--motion-base`, and the
+underline travels to the new tab. A browser without view transitions, or
+reduced motion, shows the new page at once.
+
+- **`/overview`** is the landing that `/download` used to be, unchanged except
+  for two things: under the hero's trust line, *All files and checksums* opens
+  `/download`, and a Linux computer is no longer treated as a Mac. A browser
+  at `/{locale}/` is sent here; it is the canonical home and the sitemap's
+  only page at priority 1, and it carries the FAQ's JSON-LD.
+- **`/download`** is one release's files and the means to check them. Every
+  name, size, hash and date comes from the generated release facts
+  (`lib/release/release-files.ts` reads `macos-release.generated.ts`); nothing
+  is typed by hand. It holds, top to bottom: the H1; the release line (the tag,
+  linked to the GitHub release, and the publish day in UTC), with *What changed
+  in {tag}: {title}* linking to that release's changelog entry, the title read
+  from `docs/records/releases/<tag>.md` at build time; the lead and *What Atlas
+  does*; on a phone or tablet the handheld note; three equal cards in a fixed
+  order (macOS, Windows, Linux); the other-computers sentence; and *Check your
+  download*. It carries the `SoftwareApplication` JSON-LD.
+- **The visitor's card** wears a plain 1px `--color-border-strong` outline and
+  the *This computer* label, with no ring, glow or motion. Its Mac or Windows
+  button is the page's one filled control; the Windows card states the unsigned
+  beta's SmartScreen steps above its button. Linux files show as three equal
+  outline buttons (deb, rpm, AppImage), each with its distribution on a second
+  line, because a user agent cannot name the distribution. A platform the
+  release has no file for shows *{tag} has no {platform} file* with the sample
+  map and the MCP server from source, and no status chip. Arm Linux and phones
+  get no card marked; every card stays on screen in the same order whatever the
+  guess, and the static page marks the Mac card.
+- **Check your download**: a table of every file with its size, full SHA-256,
+  build record and a Copy for the hash (stacked blocks below `md`, the hash in
+  two 32-character lines); a macOS/Windows/Linux control set to the visitor's
+  system; under it the checksum command for each of that system's files, and the
+  `gh attestation verify` command only for files with a build record. The
+  release facts generator asks GitHub for each file's record by digest; only
+  when GitHub answered "none" for every file does the page say the release
+  predates build records, and a record it could not read is shown as unknown,
+  never as none.
+  Copy becomes Copied; a refused clipboard says to copy the command by hand.
+  Commands wrap below `sm` instead of scrolling.
+- **Old links**: `/download#faq`, `#screens`, `#demo`, `#source`, `#start` and
+  `#build` forward to the same section of `/overview` from the head boot script,
+  before the files page paints.
+- **Not yet**: the Linux files and the Linux FAQ entry appear once the release
+  facts generator reads them; the page is tested against a
+  fixture release that has them (`release-files.fixture.ts`).
+
+### `/overview` — the install decision (remade 2026-07-27, served at `/download` until 2026-12-11)
 
 **This screen's job, in one sentence**: *a first-time visitor chooses their
 platform, understands its trust state, and gets the matching installer without
@@ -53,32 +110,3 @@ had become false).
 
 - **What the first view loads (2026-11-20):** the map is the page's heaviest route (about 930 KB brotli, measured when it was `/topology`), so the links to `/sample` fetch it once a visitor points at, focuses or touches one (`MapLink`), not when they come on screen. Moru's reaction strip (430 KB) has no source until a pointer or focus reaches Moru or Moru is pressed (`companionPlayer`); until it is decoded Moru keeps its ambient pose. The Markdown film lays its map out once per stage size and font state and keeps that layout when the film starts, instead of six times on load (about 2.5s of main thread on a phone at 4x CPU). On a touchscreen the hero's chips, the act bars, the game's buttons and the footer's links reach the 44px finger floor (`.atlas-touch-floor`, `.touch-hit-expand`).
 - **Footer**: a colophon on the closing's grid: the Atlas symbol and name with the trademark notice under it on the left; in the map's column the license and third-party licenses (`/third-party-licenses.txt`, generated by `pnpm notice:build`), the stack line and the *Pause motion* control. Below `sm` the guide and changelog links lead it
-
-### `/download` — desktop app download (rebuilt 2026-07-18, Windows beta 2026-08-01)
-
-1600px page container (`--page-max`) / 960px centered utility column.
-
-#### Header
-- Back link · eyebrow · right-aligned "macOS · DMG · GitHub Release" caption · `LocaleSwitch`
-- Title + subtitle · primary CTA (the Apple Silicon DMG once published, otherwise an honestly labelled link to GitHub Releases) + secondary CTA (view source on GitHub)
-
-#### Engraved fact strip (repo facts that hold before any build exists)
-- Version (`RELEASE_VERSION`, from `package.json`/`tauri.conf.json`) · format (DMG) · architecture · min macOS (`RELEASE_MIN_MACOS`) · channel
-- Size and checksum are **not** here: they exist only once a build is published, so they live in the platform block and are read from the generated release facts
-
-#### Platform block (macOS + Windows)
-- **macOS** — published: one row per architecture with a direct download link, the real byte size, the DMG filename, and a copyable SHA-256. Unpublished: a single "not out yet" sentence, no placeholder facts
-- **Windows** — unpublished: one honest beta-pending line. Published: one unsigned x64 NSIS installer CTA derived from its real release URL and byte size, with a warning immediately before it; GitHub Release carries the sibling SHA-256 asset. Native CI proves build/scan/install/launch/MCP behavior; Windows 11 SmartScreen UI remains unverified
-- Source of truth: `src/views/download/model/macos-release.generated.ts`, written by `pnpm download:release-facts` from the real GitHub Release
-
-#### "Includes" cards (2, sm+)
-- Topology map · MCP server (tool count)
-
-#### Install steps (4, numbered 01–04, sm+ 2-col grid)
-
-#### Trust panel + changelog preview (2-col on lg+)
-- **Trust panel** — "Developer ID signed" / "Notarized by Apple" / "checksums published" stated as facts about published builds (never as a gate that "requires" them) + a `spctl --assess --type open --context context:primary-signature ...` verify command built from the current version's DMG filename + the policy note that a build failing a gate is never published
-- **Changelog preview** (`CHANGELOG_PREVIEW_ENTRIES`, sourced from `docs/CHANGELOG.md`) — version + a handful of recent entry titles + "as of DATE" caption
-
-#### GitHub row + release-gate note + footer
-- GitHub repo link row · the hosted-site scope note (the website never opens or edits vault folders) · footer (license / GitHub / stack)

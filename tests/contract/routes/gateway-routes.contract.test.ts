@@ -11,7 +11,7 @@ const repoRoot = resolve(__dirname, '../../..');
  * A new gateway route must be registered in `isGatewayRoute()`; a missing one renders wrong chrome
  * that no type or lint check catches, so route directories are compared against the predicate.
  */
-const GATEWAY_ROUTES = ['download', 'guide', 'changelog', 'sample'] as const;
+const GATEWAY_ROUTES = ['overview', 'download', 'guide', 'changelog', 'sample'] as const;
 
 describe('gateway route registration', () => {
   const routes = readRouteAddresses(repoRoot);

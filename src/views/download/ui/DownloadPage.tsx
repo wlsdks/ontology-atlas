@@ -1,11 +1,7 @@
 import { useTranslations } from 'use-intl';
-import { cn } from '@/shared/lib/cn';
-import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
-import { GatewayNav, GatewayReadingLinks } from '@/widgets/gateway-chrome';
-import { controlClass } from '@/shared/ui/control-class';
-import { AtlasSymbol } from '@/shared/ui/marks/brand-mark';
-import { MotionToggle } from '@/shared/ui/controls/motion-toggle';
+import { GatewayNav } from '@/widgets/gateway-chrome';
 import { chooseDownload } from '../lib/release/download-choice';
+import { filesFor, RELEASE_FILES } from '../lib/release/release-files';
 import { isMacosReleasePublished, macosAssetFor, windowsAsset } from '../lib/release/release-state';
 import { useVisitorDesktopPlatform } from '../lib/release/visitor-platform';
 import { useSectionPull } from '../lib/page-motion/use-section-pull';
@@ -19,17 +15,15 @@ import { GatewayFx } from './GatewayFx';
 import { HeroSection } from './hero/HeroSection';
 import { OpenSourceSection } from './OpenSourceSection';
 import { ScreensSection } from './ScreensSection';
+import { SiteFooter } from './SiteFooter';
 import { StartSection } from './StartSection';
 
-const THIRD_PARTY_LICENSES_HREF = '/third-party-licenses.txt';
-
 /**
- * Serves /download: a hero on its own clock, then sections whose scroll entrances
+ * Serves /overview: a hero on its own clock, then sections whose scroll entrances
  * (`animation-timeline: view()`) do not exist under reduced motion
  * (`tests/contract/motion/reduced-motion-equivalent.contract.test.ts`).
  */
 export function DownloadPage() {
-  const tFooter = useTranslations('footer');
   const tMotion = useTranslations('download.motion');
   const motionLabels = { pause: tMotion('pause'), play: tMotion('play') };
   const published = isMacosReleasePublished();
@@ -39,7 +33,16 @@ export function DownloadPage() {
   /** Decided once for the CTA, trust line and facts strip, or they disagree. */
   const visitorPlatform = useVisitorDesktopPlatform();
   const windowsInstaller = windowsAsset();
-  const { windowsPrimary, fileWins } = chooseDownload({ published, primaryAsset, windowsInstaller, visitorPlatform });
+  const linuxAvailable = filesFor(RELEASE_FILES, 'linux').length > 0;
+  const { windowsPrimary, linuxPrimary, fileWins } = chooseDownload({
+    published,
+    primaryAsset,
+    windowsInstaller,
+    linuxAvailable,
+    visitorPlatform,
+  });
+  /** No file of this release is for this computer, so the page states no installer facts for it. */
+  const noFileHere = visitorPlatform === 'handheld' || ((visitorPlatform === 'linux' || visitorPlatform === 'linux-arm') && !linuxPrimary);
 
   return (
     <div className="gateway-fx-stage relative flex min-h-full w-full flex-col">
@@ -52,8 +55,9 @@ export function DownloadPage() {
           primaryAsset={primaryAsset}
           windowsInstaller={windowsInstaller}
           windowsPrimary={windowsPrimary}
+          linuxPrimary={linuxPrimary}
           fileWins={fileWins}
-          handheld={visitorPlatform === 'handheld'}
+          handheld={noFileHere}
         />
         <FilmSection graph={graph} />
         <BuildWithMoru handheld={visitorPlatform === 'handheld'} />
@@ -68,51 +72,12 @@ export function DownloadPage() {
           primaryAsset={primaryAsset}
           windowsInstaller={windowsInstaller}
           windowsPrimary={windowsPrimary}
+          linuxPrimary={linuxPrimary}
           fileWins={fileWins}
-          handheld={visitorPlatform === 'handheld'}
+          handheld={noFileHere}
         />
 
-        <div
-          data-testid="download-bottom-band"
-          className={cn(
-            PAGE_GUTTER,
-            'mt-16 sm:mt-24',
-            'shrink-0 pb-[max(var(--page-bottom-breath),env(safe-area-inset-bottom))]',
-          )}
-        >
-          <div className={cn(PAGE_COLUMN, '@container')}>
-            <footer className="border-t border-[color:var(--color-divider)] pt-8 text-label leading-label text-[color:var(--color-text-quaternary)]">
-              <GatewayReadingLinks className="mb-6" />
-              <div className="grid min-w-0 gap-x-12 gap-y-6 @min-[52rem]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2.5 text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
-                    <AtlasSymbol size={20} alt="" aria-hidden="true" className="size-5 shrink-0" />
-                    Ontology Atlas
-                  </p>
-                  {/* Nominative use; marks follow the stricter rule in docs/features/agents.md. */}
-                  <p className="mt-3 max-w-[var(--measure-doc-column)] break-keep">{tFooter('trademarks')}</p>
-                </div>
-                <div className="flex min-w-0 flex-col items-start gap-3">
-                  <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[color:var(--color-text-tertiary)]">
-                    <span className="font-mono uppercase tracking-[var(--tracking-caps-14)]">{tFooter('license')}</span>
-                    <span aria-hidden className="text-[color:var(--color-text-quaternary)]">
-                      ·
-                    </span>
-                    <a
-                      href={THIRD_PARTY_LICENSES_HREF}
-                      data-testid="download-footer-third-party-licenses"
-                      className={cn(controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' }), 'touch-hit-expand')}
-                    >
-                      {tFooter('thirdPartyLicenses')}
-                    </a>
-                  </p>
-                  <p className="font-mono">{tFooter('stack')}</p>
-                  <MotionToggle labels={motionLabels} testId="gateway-footer-motion-toggle" className="touch-hit-expand gap-1.5" />
-                </div>
-              </div>
-            </footer>
-          </div>
-        </div>
+        <SiteFooter motionLabels={motionLabels} />
       </main>
     </div>
   );

@@ -11,3 +11,4 @@ export {
   resolveGuidePage,
 } from './model/guide-pages';
 export { CHANGELOG_CONTENT_LOCALES } from './model/changelog';
+export { releaseEntryAnchor } from './lib/vault-doc';

@@ -91,8 +91,8 @@ pub(crate) fn apply_runtime_environment(
     // PATH is overwritten last with the path used to find the executor and CLI.
     command.env("PATH", child_path);
     if runtime_id == "codex-acp" {
-        // codex-acp picks its per-turn sandbox from this, overriding config.toml; set after `env_clear`
-        // so neither the parent nor a permissive user config can replace it.
+        // codex-acp starts in this mode unless managed requirements hide it, and open-session.ts then
+        // fails closed on set_mode; set after `env_clear` so the parent cannot replace it.
         command.env("INITIAL_AGENT_MODE", "read-only");
     }
 }

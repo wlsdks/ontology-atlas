@@ -122,3 +122,11 @@ function slugifyHeading(heading: string): string {
       .replace(/^-+|-+$/g, '') || 'entry'
   );
 }
+
+/**
+ * The anchor `/changelog` gives a release's entry, minted by the same rule as its heading
+ * (`## {date} · {version}: {title}`, written by the record ledger).
+ */
+export function releaseEntryAnchor({ date, version, title }: { date: string; version: string; title: string }): string {
+  return extractEntries(`## ${date} · ${version}: ${title}`)[0]!.id;
+}

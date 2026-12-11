@@ -143,7 +143,7 @@
   "desktopWelcome": {
     "eyebrow": "本地文件夹",
     "title": "打开或创建本地文件夹",
-    "body": "选择一个 Markdown 文件夹。Ontology Atlas 会把文件保存在这台 Mac 上，记住最近的文件夹，并把每个文件顶部的信息块变成概念和关系的图。",
+    "body": "选择一个 Markdown 文件夹。Ontology Atlas 会把文件保存在这台电脑上，记住最近的文件夹，并把每个文件顶部的信息块变成概念和关系的图。",
     "dogfoodTitle": "打开 Ontology Atlas 团队自己使用的文件夹",
     "dogfoodBody": "想看 Ontology Atlas 团队开发时实际维护的本体，请选择你本地仓库副本里的 docs/ontology 文件夹。",
     "copyDogfoodPath": "复制路径",

@@ -303,5 +303,59 @@
     "legendPower": "자석 {magnet}초 · 슬로모션 {slow}초",
     "reduced": "기기에서 움직임 줄이기가 켜져 있어서 흔들림이나 번쩍임 없이 차분하게 진행돼요.",
     "paused": "이 페이지의 움직임을 멈춰 두어서 게임은 쉬어요. 움직임을 다시 켜면 할 수 있어요."
+  },
+  "tabs": {
+    "overview": "개요",
+    "download": "다운로드",
+    "label": "사이트 페이지"
+  },
+  "heroAllFiles": "모든 파일과 체크섬",
+  "heroLinuxCta": "Linux x64 파일 받기",
+  "files": {
+    "title": "Ontology Atlas 받기",
+    "release": "{tag} · {date} 게시",
+    "releaseChanges": "{tag}에서 바뀐 것: {title}",
+    "lead": "무료 오픈소스이고 계정이 필요 없어요. 내 컴퓨터에 맞는 파일을 고르세요. 열기 전에 아래에서 파일을 확인할 수 있어요.",
+    "overviewLink": "Atlas가 하는 일",
+    "thisComputer": "이 컴퓨터",
+    "statusRelease": "정식",
+    "statusBeta": "베타",
+    "macRequires": "Apple Silicon(M1 이상) · {min} 이상",
+    "windowsRequires": "x64 · {min} 이상",
+    "linuxRequires": "glibc 2.35 이상인 Linux x64: Ubuntu 22.04, Debian 12, Fedora",
+    "filesCtaDmg": ".dmg 받기",
+    "filesCtaExe": ".exe 받기",
+    "linuxDebCta": ".deb 받기",
+    "linuxDebHint": "Ubuntu, Debian용",
+    "linuxRpmCta": ".rpm 받기",
+    "linuxRpmHint": "Fedora용",
+    "linuxAppImageCta": "AppImage 받기",
+    "linuxAppImageHint": "그 밖의 배포판",
+    "linuxAppImageNote": "AppImage에는 libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 필요하고, 메뉴 항목을 만들지 않으며, Atlas 릴리스마다 새로 담기는 자체 WebKitGTK를 써요.",
+    "windowsUnsignedNote": "아직 서명 전인 베타라 SmartScreen 경고가 뜰 수 있어요. 추가 정보를 누른 뒤 실행을 고르세요.",
+    "notInRelease": "{tag}에는 {platform} 파일이 없어요. 나올 때까지 <sample>예시 지도를 보거나</sample> <guide>소스 코드로 MCP 서버를 실행하세요</guide>.",
+    "handheld": "앱은 이 기기가 아니라 컴퓨터에 설치해요. 여기서는 <sample>예시 지도를 볼 수 있어요</sample>. 아래 파일은 컴퓨터용이에요.",
+    "copy": "복사",
+    "copied": "복사됨",
+    "copyFailed": "복사하지 못했어요. 명령을 선택해 직접 복사하세요.",
+    "check": {
+      "title": "받은 파일 확인하기",
+      "lead": "두 확인 모두 선택이에요. 체크섬은 파일이 바뀌지 않고 도착했는지 보여 줘요. 빌드 기록은 GitHub이 이 저장소의 릴리스 워크플로로 만든 파일인지 보여 줘요.",
+      "columns": {
+        "file": "파일",
+        "size": "크기",
+        "record": "빌드 기록"
+      },
+      "recordYes": "있음",
+      "recordNone": "없음",
+      "recordUnknown": "알 수 없음",
+      "checksumStep": "1. {shell}에서 실행하고 결과를 위에 있는 파일의 SHA-256과 비교하세요.",
+      "shell": {
+        "mac": "터미널",
+        "linux": "터미널"
+      },
+      "recordStep": "2. GitHub CLI가 설치돼 있다면 실행하세요. 파일을 만든 워크플로 실행과 커밋을 보여 주고, 빌드 뒤 바뀐 파일이면 실패해요.",
+      "recordMissing": "{tag}는 파일마다 빌드 기록을 남기기 전에 게시돼, 체크섬 확인만 할 수 있어요."
+    }
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { Input } from '@/shared/ui/fields/input';
+import { hostPlatform, storesKeysInSharedKeyring } from '@/shared/lib/desktop-shell/shared-keyring';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { variantRuns, type CatalogueEntry, type CatalogueVariant } from '@/shared/config/mcp/mcp-catalogue';
@@ -74,7 +75,9 @@ export function VariantAsk({
       </code>
       {required.length > 0 ? (
         <p className="mt-1 break-keep text-label leading-prose text-[color:var(--color-text-quaternary)]">
-          {t('variantAsksToken', { keys: required.map((variable) => variable.name).join(', ') })}
+          {t(storesKeysInSharedKeyring(hostPlatform()) ? 'variantAsksTokenLinux' : 'variantAsksToken', {
+            keys: required.map((variable) => variable.name).join(', '),
+          })}
         </p>
       ) : null}
       {required.length > 0 ? (

@@ -40,6 +40,7 @@ export const DEFAULT_ROUTES = [
   "/ko/project/fallback/?slug=storefront&mode=edit",
   "/ko/project/new/",
   "/ko/project/fallback/",
+  "/ko/overview/",
   "/ko/download/",
   "/ko/sample/",
   "/ko/changelog/",

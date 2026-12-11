@@ -38,7 +38,7 @@
   "connectFailed": "Could not connect. Press again or choose another folder.",
   "connectPickerTitle": "Choose the code folder to read the harness from",
   "failed": "Could not read it",
-  "grantBody": "Choose {name} once on this Mac to sort its guides, rules, hooks and checks into the three stages.",
+  "grantBody": "Choose {name} once on this computer to sort its guides, rules, hooks and checks into the three stages.",
   "grantAction": "Choose {name}",
   "grantOtherFolder": "You chose {picked}. This ontology folder reads {path}.",
   "grantFailed": "The folder could not be chosen. Press again.",

@@ -15,7 +15,7 @@ const VIEWPORTS = [
   { width: 1440, height: 900 },
 ] as const;
 
-const ROUTES = ['topology', 'library', 'docs', 'architecture', 'agents', 'git', 'projects', 'download', 'no-such-page'] as const;
+const ROUTES = ['topology', 'library', 'docs', 'architecture', 'agents', 'git', 'projects', 'overview', 'download', 'no-such-page'] as const;
 const SETTINGS_PANES = ['screen', 'map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced'] as const;
 
 const SHOTS = process.env.E2E_SWEEP_SHOTS;
@@ -97,10 +97,11 @@ for (const locale of CJK_LOCALES) {
 
       for (const route of ROUTES) {
         test(`${route} keeps its text whole`, async ({ page }) => {
-          // `/download` is the website's page: the app does not carry it, so it is measured without the runtime.
-          if (route === 'download') await seedFirstRunSeen(page);
+          // `/overview` and `/download` are the website's pages: the app does not carry them, so they are measured without the runtime.
+          const websitePage = route === 'overview' || route === 'download';
+          if (websitePage) await seedFirstRunSeen(page);
           else await openFolderThen(page, locale);
-          if (route === 'download') await page.goto(`/${locale}/${route}/?guides=off`, { waitUntil: 'domcontentloaded' });
+          if (websitePage) await page.goto(`/${locale}/${route}/?guides=off`, { waitUntil: 'domcontentloaded' });
           else await openRoute(page, `/${locale}/${route}/?guides=off`);
           await expect(page.locator('main, [role="main"], body').first()).toBeVisible();
           // A screen that reads the folder shows its loading state first; measuring that measures nothing.

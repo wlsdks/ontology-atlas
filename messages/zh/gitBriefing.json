@@ -222,7 +222,7 @@
   "previewCancel": "取消",
   "startTitle": "按概念查看已合并的变更",
   "startBody": "连接 Git 仓库后，可以看到何时合并了什么，以及它触及地图上的哪些概念。",
-  "startUngrantedBody": "在这台 Mac 上选择一次 {name} 文件夹，之后每次打开都会直接绘制。",
+  "startUngrantedBody": "在这台电脑上选择一次 {name} 文件夹，之后每次打开都会直接绘制。",
   "chooseNamed": "选择 {name}",
   "connectRepository": "连接 Git 仓库",
   "connectOtherRepository": "连接其他仓库",

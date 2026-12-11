@@ -136,7 +136,7 @@ test.describe("a scheduled recheck", () => {
     await openOntologyAutomations(page, "en");
 
     const clone = page.getByTestId(`automation-${FROM_CLONE.id}`);
-    await expect(page.getByTestId("automation-recheck-off-here")).toHaveText(/came with the folder and was never allowed on this Mac/);
+    await expect(page.getByTestId("automation-recheck-off-here")).toHaveText(/came with the folder and was never allowed on this computer/);
     await expect(page.getByTestId("automation-allow-here-button")).toHaveCount(0);
     await expect(clone.getByTestId("automations-run-now")).toBeDisabled();
 

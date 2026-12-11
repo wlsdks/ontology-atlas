@@ -59,8 +59,8 @@ const SITE_ICONS = [
 /**
  * The document every website page shares, written by the prerender and rendered again by the browser around
  * the same screen. Charset, the content security policy and the viewport come first in `<head>`, before any
- * script or stylesheet, so the policy covers everything that follows; the page's own head follows them. The
- * body's one `#root` holds what the router renders.
+ * script or stylesheet, so the policy covers everything that follows; the stylesheets, then the page's own
+ * head follow them. The body's one `#root` holds what the router renders.
  */
 export function SiteDocument({ page, head, inlineScript, bootFrame, children }: SiteDocumentProps) {
   const { locale, assets, bootScript, entry } = page;
@@ -72,14 +72,16 @@ export function SiteDocument({ page, head, inlineScript, bootFrame, children }: 
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#0b0b0a" />
         <meta name="color-scheme" content="dark" />
+        {/* Before the boot script: Chromium can reveal the page when that script runs, and a
+            cross-document view transition whose rule is not parsed by then is skipped. */}
+        {assets.stylesheets.map((href) => (
+          <link key={href} rel="stylesheet" href={href} />
+        ))}
         {head}
         {SITE_ICONS.map((icon) => (
           <link key={icon.href} {...icon} />
         ))}
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
-        {assets.stylesheets.map((href) => (
-          <link key={href} rel="stylesheet" href={href} />
-        ))}
         <script type="module" defer src={entry ? assets.entryScript : assets.oldFolderCleanupScript} />
         {entry ? assets.preloadedModules.map((href) => <link key={href} rel="modulepreload" href={href} />) : null}
       </head>

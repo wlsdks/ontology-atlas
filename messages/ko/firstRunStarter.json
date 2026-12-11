@@ -43,6 +43,6 @@
   "codeExplainFolderNote": "코드는 그대로",
   "codeExplainDraft": "에이전트가 개념 초안",
   "codeExplainReview": "검토는 직접",
-  "codeExplainTrust": "파일은 이 Mac에 남아요. 에이전트가 읽은 내용은 그 제공자에게 가요.",
+  "codeExplainTrust": "파일은 이 컴퓨터에 남아요. 에이전트가 읽은 내용은 그 제공자에게 가요.",
   "codeExplainContinue": "계속"
 }

@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 
-import { DownloadPage, downloadStructuredData, FAQ_KEYS, faqStructuredData } from '@/views/download';
+import { DownloadFilesPage, downloadStructuredData, readReleaseRecord, RELEASE_FILES, type ReleaseNote } from '@/views/download';
+import { releaseEntryAnchor } from '@/views/gateway-doc';
 import { JsonLd } from '@/shared/ui';
 
 import { loadScreenMetadata } from '../../-site/load-screen-metadata';
@@ -11,30 +12,38 @@ import type { ScreenHead } from '../../-site/screen-metadata';
 const head: ScreenHead = {
   kind: 'page',
   path: 'download',
-  title: { namespace: 'metadata', key: 'homeTitle' },
-  description: { namespace: 'metadata', key: 'descriptions.home' },
+  title: { namespace: 'download', key: 'files.title' },
+  description: { namespace: 'metadata', key: 'descriptions.download' },
   absoluteTitle: true,
 };
 
+/** One loader per record, so the page fetches only the record of the release it names. */
+const releaseRecords = import.meta.glob<string>('/docs/records/releases/*.md', { query: '?raw', import: 'default' });
+
+async function readReleaseNote(tag: string): Promise<ReleaseNote | null> {
+  const load = releaseRecords[`/docs/records/releases/${tag}.md`];
+  const record = load ? readReleaseRecord(await load()) : null;
+  return record ? { title: record.title, anchor: releaseEntryAnchor({ ...record, version: tag }) } : null;
+}
+
 export const Route = createFileRoute('/$locale/_site/download')({
   staticData: { head },
-  loader: ({ context, params }) => loadScreenMetadata(head, params.locale, context.siteMessages),
+  loader: async ({ context, params }) => ({
+    resolved: loadScreenMetadata(head, params.locale, context.siteMessages),
+    releaseNote: await readReleaseNote(RELEASE_FILES.tag),
+  }),
   component: DownloadRoute,
 });
 
 function DownloadRoute() {
   const { locale } = Route.useParams();
-  const resolved = Route.useLoaderData();
+  const { resolved, releaseNote } = Route.useLoaderData();
   const t = useTranslations('metadata');
-  const faq = useTranslations('download.faq');
-  const answers = FAQ_KEYS.map((key) => ({ question: faq(`items.${key}.q`), answer: faq(`items.${key}.a`) }));
   return (
     <>
       <MetadataTags resolved={resolved} />
-      <DownloadPage />
-      {/* After the page root, so the layout slot's first child is the page; search engines read JSON-LD wherever it sits. */}
+      <DownloadFilesPage releaseNote={releaseNote} />
       <JsonLd data={downloadStructuredData(locale, t('descriptions.download'), { reading: t('brandReading'), keywords: t('keywords') })} />
-      <JsonLd data={faqStructuredData(answers)} />
     </>
   );
 }

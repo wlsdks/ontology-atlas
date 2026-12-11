@@ -62,7 +62,7 @@ export function isMapCanvasRoute(pathname: string): boolean {
  * work entry there. A new website page needs a line here, or that screen wears
  * the workbench rail.
  */
-const GATEWAY_ROUTE_PREFIXES = ["/download", "/guide", "/changelog", "/sample"] as const;
+const GATEWAY_ROUTE_PREFIXES = ["/overview", "/download", "/guide", "/changelog", "/sample"] as const;
 
 /**
  * A gateway route does not wear the workbench chrome (the left rail): workbench destinations in

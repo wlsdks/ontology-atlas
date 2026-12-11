@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * The CI gate of a release: the newest finished `Checks` run and the newest finished
- * `Windows x64 Beta Check` run on the release commit must each have concluded `success`. The release
+ * The CI gate of a release: the newest finished `Checks`, `Windows x64 Beta Check` and `Linux App
+ * Check` runs on the release commit must each have concluded `success`. The release
  * builds and tests the artifact; the code's tests ran on this commit before the tag, so the release
  * reads their verdict instead of running them again (`docs/records/decisions/2026-11-30-release-reads-ci-verdicts-2b2600a6-f317-4dc5-9291-04ad46bb220e.md`).
  *
  * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` counts its
  * push runs; a push runs only its affected lanes, so `check-release-full-checks.mjs` separately
- * requires a full-set run on the commit.
+ * requires a full-set run on the commit. The Linux lane checks the whole app crate on every run.
  * While a counted run is still going the gate waits for it, up to `--wait-minutes`.
  */
 import { spawnSync } from "node:child_process";
@@ -26,6 +26,12 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
     label: "Windows x64 Beta Check",
     // A push tests only the crates its change selects; a manual run selects every crate.
     events: new Set(["workflow_dispatch"]),
+  }),
+  Object.freeze({
+    file: "linux-check.yml",
+    label: "Linux App Check",
+    // Every run checks the whole app crate; a commit its path filter skipped needs a manual run.
+    events: new Set(["push", "workflow_dispatch"]),
   }),
 ]);
 
