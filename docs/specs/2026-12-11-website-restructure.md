@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: product
 date: 2026-12-11
-decisions: []
+decisions: [5a4fcec5-c01e-4fed-8396-46f2eaf3fdd7]
 ---
 
 # Website Restructure
