@@ -624,6 +624,8 @@ mod tests {
     /// A granted copy of the crate's fixture folder and a read log, every file dated long ago so a
     /// write made during the test always moves its modification time. Removed when dropped.
     struct Folder {
+        // Holds the folder for the test; only the Unix link tests read it.
+        #[cfg_attr(not(unix), allow(dead_code))]
         base: crate::test_folder::TestFolder,
         vault: PathBuf,
         _scope: EnforcedScope,

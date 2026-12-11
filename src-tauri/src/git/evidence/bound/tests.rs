@@ -3,6 +3,8 @@ use serde_json::json;
 use std::process::Command;
 
 struct Fixture {
+    // Holds the folder for the test; only the Unix link tests read it.
+    #[cfg_attr(not(unix), allow(dead_code))]
     base: crate::test_folder::TestFolder,
     vault: PathBuf,
     source: PathBuf,
