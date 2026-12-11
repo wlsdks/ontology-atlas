@@ -1,0 +1,179 @@
+//! The page's Tauri commands and the runtime's start. Every command naming a repository takes its
+//! path, resolves the real path and refuses one the person has not granted.
+
+use super::super::contract::{
+    ChangedEvent, ConfigFs, DismissMode, ImproveSettings, ImproveState, KeptRow, Kind, Reason,
+    Retention, SystemConfigFs, WriteError, CHANGED_EVENT,
+};
+use super::env::{system_homes, Clock, ContractParts, Env, Gauge, SystemClock};
+use super::{actions, installed, start, view, Runtime};
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter};
+
+const NOT_STARTED: &str = "harness-improve-not-started";
+const NOT_GRANTED: &str = "harness-improve-not-granted";
+const NOT_WRITTEN: &str = "harness-improve-not-written";
+
+#[cfg(not(target_os = "macos"))]
+struct NoGauge;
+
+#[cfg(not(target_os = "macos"))]
+impl Gauge for NoGauge {
+    fn pressure(&self) -> Option<super::env::Pressure> {
+        None
+    }
+    fn load_averages(&self) -> Option<(f64, f64)> {
+        None
+    }
+    fn logical_cores(&self) -> u32 {
+        1
+    }
+}
+
+fn gauge() -> Arc<dyn Gauge> {
+    #[cfg(target_os = "macos")]
+    {
+        Arc::new(super::env::MacGauge)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Arc::new(NoGauge)
+    }
+}
+
+/// Starts Harness Improve for the app: its store under `data` and, on macOS, its thread.
+pub(crate) fn install(app: &AppHandle, data: PathBuf) {
+    let emitter = app.clone();
+    let fs: Arc<dyn ConfigFs> = Arc::new(SystemConfigFs);
+    start(Env {
+        data,
+        homes: Arc::new(system_homes),
+        fs,
+        clock: Arc::new(SystemClock),
+        gauge: gauge(),
+        parts: Arc::new(ContractParts),
+        granted: Arc::new(crate::vault::grants::is_source_granted),
+        changed: Arc::new(move |key: &str| {
+            let _ = emitter.emit(
+                CHANGED_EVENT,
+                ChangedEvent {
+                    repo_key: key.to_string(),
+                },
+            );
+        }),
+        log: Arc::new(|line: &str| log::info!("{line}")),
+        opened_at_ms: SystemClock.now_ms(),
+        supported: cfg!(target_os = "macos"),
+    });
+}
+
+fn runtime() -> Result<Arc<Runtime>, String> {
+    installed().ok_or_else(|| NOT_STARTED.to_string())
+}
+
+/// The repository's real path, when the person granted it.
+fn repository(runtime: &Runtime, repo_root: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(repo_root);
+    if !path.is_absolute() {
+        return Err(NOT_GRANTED.into());
+    }
+    let real = std::fs::canonicalize(&path).map_err(|_| NOT_GRANTED.to_string())?;
+    if !(runtime.env.granted)(&real) {
+        return Err(NOT_GRANTED.into());
+    }
+    Ok(real)
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_state(repo_root: String) -> Result<ImproveState, String> {
+    let runtime = runtime()?;
+    let root = repository(&runtime, &repo_root)?;
+    Ok(view::build(&runtime.store, &root, runtime.env.supported))
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_notice_shown(repo_root: String) -> Result<(), String> {
+    let runtime = runtime()?;
+    let root = repository(&runtime, &repo_root)?;
+    actions::notice_shown(&runtime, &root).map_err(|_| NOT_WRITTEN.to_string())
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_check_now(repo_root: String) -> Result<(), String> {
+    let runtime = runtime()?;
+    let root = repository(&runtime, &repo_root)?;
+    actions::check_now(&runtime, &root);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_keep(
+    repo_root: String,
+    kind: Kind,
+    locale: String,
+) -> Result<KeptRow, WriteError> {
+    let runtime = runtime().map_err(|_| WriteError::WriteFailed)?;
+    let root = repository(&runtime, &repo_root).map_err(|_| WriteError::WriteFailed)?;
+    actions::keep(&runtime, &root, kind, &locale)
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_undo(repo_root: String, keep_id: String) -> Result<(), WriteError> {
+    let runtime = runtime().map_err(|_| WriteError::WriteFailed)?;
+    let root = repository(&runtime, &repo_root).map_err(|_| WriteError::WriteFailed)?;
+    actions::undo(&runtime, &root, &keep_id)
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_dismiss(
+    repo_root: String,
+    kind: Kind,
+    mode: DismissMode,
+) -> Result<(), String> {
+    let runtime = runtime()?;
+    let root = repository(&runtime, &repo_root)?;
+    actions::dismiss(&runtime, &root, kind, mode).map_err(|_| NOT_WRITTEN.to_string())
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_restore(repo_root: String, kind: Kind) -> Result<(), String> {
+    let runtime = runtime()?;
+    let root = repository(&runtime, &repo_root)?;
+    actions::restore(&runtime, &root, kind).map_err(|_| NOT_WRITTEN.to_string())
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_choose_memory_folder(
+    repo_root: String,
+    folder_id: String,
+) -> Result<(), String> {
+    let runtime = runtime()?;
+    let root = repository(&runtime, &repo_root)?;
+    if actions::choose_memory_folder(&runtime, &root, &folder_id) {
+        Ok(())
+    } else {
+        Err(NOT_WRITTEN.into())
+    }
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_settings() -> Result<ImproveSettings, String> {
+    Ok(actions::settings(&*runtime()?))
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_set_enabled(enabled: bool) -> Result<(), String> {
+    actions::set_enabled(&*runtime()?, enabled).map_err(|_| NOT_WRITTEN.to_string())
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_set_retention(retention: Retention) -> Result<(), String> {
+    actions::set_retention(&*runtime()?, retention).map_err(|_| NOT_WRITTEN.to_string())
+}
+
+#[tauri::command(async)]
+pub(crate) fn harness_improve_delete_history() -> Result<(), Reason> {
+    let runtime = runtime().map_err(|_| Reason::Unreadable)?;
+    actions::delete_history(&runtime)
+}

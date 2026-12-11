@@ -610,3 +610,974 @@ fn recording_config_fs_logs_every_call_in_order() {
     assert!(fs.touched_below(&base));
     std::fs::remove_dir_all(base).ok();
 }
+
+/// The runtime against a fake clock, load and memory pressure, with every config-home call
+/// logged: criteria 2, 5, 7 and 8 of the spec.
+mod runtime_criteria {
+    use super::super::contract::*;
+    use super::super::runtime::check::{folder_name, CheckEnd};
+    use super::super::runtime::env::{
+        sha256_hex, Clock, ContractParts, Env, Gauge, Parts, Pressure,
+    };
+    use super::super::runtime::schedule::{HOUR_MS, MINUTE_MS};
+    use super::super::runtime::store::{repo_key, RepoState, Store, FOLDER};
+    use super::super::runtime::{actions, progress, view, Runtime};
+    use super::scratch;
+    use std::collections::{BTreeMap, HashSet};
+    use std::io::Read;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, UNIX_EPOCH};
+
+    /// 2027-01-15, so every file time below is in the past of the real clock too.
+    const T0: u64 = 1_800_000_000_000;
+    const SECOND: u64 = 1000;
+    const DAY: u64 = 24 * HOUR_MS;
+
+    type OnSleep = Box<dyn Fn() + Send + Sync>;
+
+    struct FakeClock(AtomicU64, Mutex<Option<OnSleep>>);
+
+    impl FakeClock {
+        fn set(&self, ms: u64) {
+            self.0.store(ms, Ordering::SeqCst);
+        }
+        fn advance(&self, ms: u64) {
+            self.0.fetch_add(ms, Ordering::SeqCst);
+        }
+    }
+
+    impl Clock for FakeClock {
+        fn now_ms(&self) -> u64 {
+            self.0.load(Ordering::SeqCst)
+        }
+        fn sleep_ms(&self, ms: u64) {
+            self.advance(ms);
+            if let Some(on_sleep) = self.1.lock().unwrap().as_ref() {
+                on_sleep();
+            }
+        }
+    }
+
+    type Reading = (Option<Pressure>, Option<(f64, f64)>);
+    type Signal = (u64, String, Option<Status>);
+
+    /// Readings that take effect from a clock time on; 18 logical cores, as measured.
+    struct FakeGauge {
+        clock: Arc<FakeClock>,
+        schedule: Mutex<Vec<(u64, Reading)>>,
+    }
+
+    const QUIET: Reading = (Some(Pressure::Normal), Some((1.0, 1.0)));
+
+    impl FakeGauge {
+        fn reading(&self) -> Reading {
+            let now = self.clock.now_ms();
+            self.schedule
+                .lock()
+                .unwrap()
+                .iter()
+                .rev()
+                .find(|(from, _)| *from <= now)
+                .map_or(QUIET, |(_, reading)| *reading)
+        }
+        /// From now on.
+        fn set(&self, reading: Reading) {
+            self.at(self.clock.now_ms(), reading);
+        }
+        fn at(&self, from: u64, reading: Reading) {
+            let mut schedule = self.schedule.lock().unwrap();
+            schedule.push((from, reading));
+            schedule.sort_by_key(|(at, _)| *at);
+        }
+    }
+
+    impl Gauge for FakeGauge {
+        fn pressure(&self) -> Option<Pressure> {
+            self.reading().0
+        }
+        fn load_averages(&self) -> Option<(f64, f64)> {
+            self.reading().1
+        }
+        fn logical_cores(&self) -> u32 {
+            18
+        }
+    }
+
+    /// Reads each file through the door in 8-byte steps, one second of the fake clock each, and
+    /// raises one proposal once two main sessions exist. Records every command key it is given.
+    struct StepParts {
+        clock: Arc<FakeClock>,
+        keys: Mutex<Vec<[u8; 32]>>,
+        folders: Mutex<Vec<MemoryFolder>>,
+    }
+
+    impl Parts for StepParts {
+        fn read_session(
+            &self,
+            fs: &dyn ConfigFs,
+            file: &SessionFile,
+            key: &CommandKey,
+            _salt: &[u8],
+        ) -> Result<SessionRow, Reason> {
+            self.keys.lock().unwrap().push(key.0);
+            let mut reader = fs.open_read(&file.path)?;
+            let mut buffer = [0_u8; 8];
+            let mut bytes = 0;
+            loop {
+                self.clock.advance(SECOND);
+                match reader.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(read) => bytes += read,
+                    Err(_) => return Err(Reason::Unreadable),
+                }
+            }
+            let stem = file
+                .path
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            Ok(SessionRow {
+                session8: stem.chars().take(8).collect(),
+                started_at_ms: file.changed_at_ms,
+                figures: vec![KindFigure {
+                    kind: Kind::BigOutput,
+                    figure: Some(bytes as f64),
+                    count: 1,
+                    cost: 0.0,
+                }],
+                ..SessionRow::default()
+            })
+        }
+
+        fn findings(&self, input: &FindingsInput) -> Findings {
+            let mut evidence: Vec<Evidence> = input
+                .sessions
+                .iter()
+                .filter(|row| !row.subagent)
+                .map(|row| Evidence {
+                    session8: row.session8.clone(),
+                    at_ms: row.started_at_ms,
+                    agent: None,
+                    figure: 1.0,
+                })
+                .collect();
+            evidence.sort_by(|left, right| left.session8.cmp(&right.session8));
+            let proposals = if evidence.len() >= 2 {
+                vec![Proposal {
+                    kind: Kind::BigOutput,
+                    net_share: 0.05,
+                    cost: Cost::default(),
+                    problem: ProblemArgs {
+                        sessions: u32::try_from(evidence.len()).ok(),
+                        ..ProblemArgs::default()
+                    },
+                    evidence,
+                    learning: None,
+                    file: Kind::BigOutput.note_file().into(),
+                    bytes_added: 90,
+                }]
+            } else {
+                Vec::new()
+            };
+            Findings {
+                checked_at_ms: input.now_ms,
+                proposals,
+                ..Findings::default()
+            }
+        }
+
+        fn discover(
+            &self,
+            _fs: &dyn ConfigFs,
+            _config_home: &Path,
+            _repo_root: &Path,
+        ) -> Result<Vec<MemoryFolder>, Reason> {
+            Ok(self.folders.lock().unwrap().clone())
+        }
+
+        fn keep(
+            &self,
+            memory_folder: &Path,
+            _versions: &Path,
+            kind: Kind,
+            _locale: &str,
+            _managed: bool,
+        ) -> Result<KeepWrite, WriteError> {
+            Ok(KeepWrite {
+                memory_folder: memory_folder.to_path_buf(),
+                note_file: kind.note_file().into(),
+                bytes_added: 90,
+                ..KeepWrite::default()
+            })
+        }
+
+        fn undo(&self, _write: &KeepWrite, _versions: &Path) -> Result<(), WriteError> {
+            Ok(())
+        }
+    }
+
+    /// The real analysis and memory parts, with each command key they are given recorded.
+    struct KeyedContractParts {
+        keys: Mutex<Vec<[u8; 32]>>,
+    }
+
+    impl Parts for KeyedContractParts {
+        fn read_session(
+            &self,
+            fs: &dyn ConfigFs,
+            file: &SessionFile,
+            key: &CommandKey,
+            salt: &[u8],
+        ) -> Result<SessionRow, Reason> {
+            self.keys.lock().unwrap().push(key.0);
+            ContractParts.read_session(fs, file, key, salt)
+        }
+        fn findings(&self, input: &FindingsInput) -> Findings {
+            ContractParts.findings(input)
+        }
+        fn discover(
+            &self,
+            fs: &dyn ConfigFs,
+            config_home: &Path,
+            repo_root: &Path,
+        ) -> Result<Vec<MemoryFolder>, Reason> {
+            ContractParts.discover(fs, config_home, repo_root)
+        }
+        fn keep(
+            &self,
+            memory_folder: &Path,
+            versions: &Path,
+            kind: Kind,
+            locale: &str,
+            managed: bool,
+        ) -> Result<KeepWrite, WriteError> {
+            ContractParts.keep(memory_folder, versions, kind, locale, managed)
+        }
+        fn undo(&self, write: &KeepWrite, versions: &Path) -> Result<(), WriteError> {
+            ContractParts.undo(write, versions)
+        }
+    }
+
+    struct World {
+        base: PathBuf,
+        data: PathBuf,
+        home: PathBuf,
+        repo: PathBuf,
+        fs: Arc<RecordingConfigFs>,
+        clock: Arc<FakeClock>,
+        gauge: Arc<FakeGauge>,
+        parts: Arc<StepParts>,
+        granted: Arc<Mutex<HashSet<PathBuf>>>,
+        /// (clock, key, the check's status then) per changed signal.
+        changed: Arc<Mutex<Vec<Signal>>>,
+        logs: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl World {
+        fn new(name: &str) -> Self {
+            let base = std::fs::canonicalize(scratch(name)).expect("real scratch");
+            let repo = base.join("repo");
+            std::fs::create_dir_all(&repo).expect("repo");
+            let home = base.join("claude-home");
+            std::fs::create_dir_all(home.join("projects")).expect("projects");
+            let clock = Arc::new(FakeClock(AtomicU64::new(T0), Mutex::new(None)));
+            Self {
+                data: base.join("app-data"),
+                home,
+                repo: repo.clone(),
+                fs: Arc::new(RecordingConfigFs::new()),
+                gauge: Arc::new(FakeGauge {
+                    clock: Arc::clone(&clock),
+                    schedule: Mutex::new(Vec::new()),
+                }),
+                parts: Arc::new(StepParts {
+                    clock: Arc::clone(&clock),
+                    keys: Mutex::new(Vec::new()),
+                    folders: Mutex::new(Vec::new()),
+                }),
+                clock,
+                granted: Arc::new(Mutex::new(HashSet::from([repo]))),
+                changed: Arc::new(Mutex::new(Vec::new())),
+                logs: Arc::new(Mutex::new(Vec::new())),
+                base,
+            }
+        }
+
+        fn runtime_with(&self, parts: Arc<dyn Parts>) -> Runtime {
+            let granted = Arc::clone(&self.granted);
+            let changed = Arc::clone(&self.changed);
+            let logs = Arc::clone(&self.logs);
+            let clock = Arc::clone(&self.clock);
+            let home = self.home.clone();
+            Runtime::new(Env {
+                data: self.data.clone(),
+                homes: Arc::new(move || vec![home.clone()]),
+                fs: Arc::clone(&self.fs) as Arc<dyn ConfigFs>,
+                clock: Arc::clone(&self.clock) as Arc<dyn Clock>,
+                gauge: Arc::clone(&self.gauge) as Arc<dyn Gauge>,
+                parts,
+                granted: Arc::new(move |path: &Path| granted.lock().unwrap().contains(path)),
+                changed: Arc::new(move |key: &str| {
+                    changed.lock().unwrap().push((
+                        clock.now_ms(),
+                        key.to_string(),
+                        progress(key).map(|running| running.kind),
+                    ));
+                }),
+                log: Arc::new(move |line: &str| logs.lock().unwrap().push(line.to_string())),
+                opened_at_ms: T0,
+                supported: true,
+            })
+        }
+
+        fn runtime(&self) -> Runtime {
+            self.runtime_with(Arc::clone(&self.parts) as Arc<dyn Parts>)
+        }
+
+        fn project_folder(&self, repo: &Path) -> PathBuf {
+            self.home
+                .join("projects")
+                .join(folder_name(&repo.to_string_lossy()))
+        }
+
+        /// A main session file of `repo` last written at `changed_at_ms`.
+        fn session_of(&self, repo: &Path, id: &str, body: &str, changed_at_ms: u64) -> PathBuf {
+            let folder = self.project_folder(repo);
+            std::fs::create_dir_all(&folder).expect("project folder");
+            let path = folder.join(format!("{id}.jsonl"));
+            std::fs::write(&path, body).expect("session");
+            set_changed(&path, changed_at_ms);
+            path
+        }
+
+        fn session(&self, id: &str, changed_at_ms: u64) -> PathBuf {
+            self.session_of(
+                &self.repo.clone(),
+                id,
+                "{\"type\":\"user\"}\n{\"type\":\"assistant\"}\n",
+                changed_at_ms,
+            )
+        }
+
+        fn key(&self) -> String {
+            repo_key(&self.repo)
+        }
+
+        fn store(&self) -> Store {
+            Store::new(&self.data)
+        }
+
+        fn state(&self) -> ImproveState {
+            view::build(&self.store(), &self.repo, true)
+        }
+
+        fn rows(&self) -> usize {
+            self.store().ledger(&self.key()).sessions.len()
+        }
+    }
+
+    impl Drop for World {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.base).ok();
+        }
+    }
+
+    fn set_changed(path: &Path, at_ms: u64) {
+        let file = std::fs::File::options()
+            .write(true)
+            .open(path)
+            .expect("open to time");
+        file.set_modified(UNIX_EPOCH + Duration::from_millis(at_ms))
+            .expect("change time");
+    }
+
+    fn id(n: u32) -> String {
+        format!("{n:08x}-0000-4000-8000-000000000000")
+    }
+
+    fn started(ended: &[(String, CheckEnd)]) -> bool {
+        ended
+            .iter()
+            .any(|(_, end)| matches!(end, CheckEnd::Done { .. }))
+    }
+
+    // ---- Criterion 2: it runs only when it should ----
+
+    #[test]
+    fn no_config_home_file_opens_before_the_notice_renders() {
+        let world = World::new("before-notice");
+        // Connected from the agent panel's connectSource: a granted source and nothing else.
+        world.session("0000000a-0000-4000-8000-000000000000", T0 - 2 * HOUR_MS);
+        // Connected before this update: granted, with a store that never saw its notice.
+        let earlier = world.base.join("earlier-repo");
+        std::fs::create_dir_all(&earlier).expect("earlier repo");
+        world.granted.lock().unwrap().insert(earlier.clone());
+        world.session_of(&earlier, &id(2), "{}\n", T0 - 3 * HOUR_MS);
+        let store = world.store();
+        store
+            .save_state(&repo_key(&earlier), &RepoState::new(&earlier))
+            .expect("earlier state");
+
+        let runtime = world.runtime();
+        for day in 0..3 {
+            world.clock.set(T0 + day * DAY + 5 * MINUTE_MS);
+            assert!(runtime.look().is_empty());
+            assert!(!actions::check_now(&runtime, &world.repo));
+            assert!(!actions::check_now(&runtime, &earlier));
+            assert!(runtime.run_pending().is_empty());
+            let _ = view::build(&store, &world.repo, true);
+            let _ = view::build(&store, &earlier, true);
+        }
+        assert_eq!(world.fs.calls(), Vec::new(), "nothing under a config home");
+        assert_eq!(world.state().status.kind, Status::Never);
+        assert!(!world.state().notice_shown);
+
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        assert!(started(&runtime.look()));
+        assert!(world.fs.touched_below(&world.home));
+        let earlier_folder = world.project_folder(&earlier);
+        assert!(
+            !world
+                .fs
+                .opened()
+                .iter()
+                .any(|path| path.starts_with(&earlier_folder)),
+            "the repository whose notice never rendered stays unopened"
+        );
+    }
+
+    #[test]
+    fn a_check_starts_only_when_every_condition_holds() {
+        let world = World::new("conditions");
+        world.session(&id(1), T0 - 2 * HOUR_MS);
+        world.session(&id(2), T0 - 3 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+
+        world.clock.set(T0 + MINUTE_MS);
+        assert!(runtime.look().is_empty(), "the app is open under 2 minutes");
+        assert_eq!(world.fs.calls(), Vec::new());
+
+        world.clock.set(T0 + 2 * MINUTE_MS);
+        world.gauge.set((Some(Pressure::Warning), Some((1.0, 1.0))));
+        assert!(runtime.look().is_empty(), "pressure Warning");
+        assert_eq!(world.state().status.kind, Status::Due);
+        assert!(world.fs.opened().is_empty());
+        world.gauge.set((Some(Pressure::Normal), Some((9.0, 1.0))));
+        assert!(runtime.look().is_empty(), "1-minute load at half the cores");
+        world.gauge.set((Some(Pressure::Normal), Some((1.0, 9.0))));
+        assert!(runtime.look().is_empty(), "5-minute load at half the cores");
+        world.gauge.set(QUIET);
+        let check_start = world.clock.now_ms();
+        assert!(started(&runtime.look()));
+        assert_eq!(world.rows(), 2);
+        assert_eq!(world.state().status.kind, Status::Checked);
+
+        world.clock.set(check_start + 19 * HOUR_MS);
+        assert!(runtime.look().is_empty(), "within 20 hours");
+        world.clock.set(check_start + 20 * HOUR_MS);
+        let opened = world.fs.opened().len();
+        assert!(runtime.look().is_empty(), "nothing new");
+        assert_eq!(world.fs.opened().len(), opened, "the look opened no file");
+
+        let now = world.clock.now_ms();
+        world.session(&id(3), now - 10 * MINUTE_MS);
+        assert!(
+            runtime.look().is_empty(),
+            "the new session is still being written"
+        );
+
+        world.clock.advance(25 * MINUTE_MS);
+        world
+            .gauge
+            .set((Some(Pressure::Normal), Some((12.0, 27.0))));
+        assert!(runtime.look().is_empty(), "busy before the deadline");
+        assert_eq!(world.state().status.kind, Status::Due);
+        world.clock.set(check_start + 44 * HOUR_MS - MINUTE_MS);
+        assert!(runtime.look().is_empty(), "still under 24 hours overdue");
+        world.clock.set(check_start + 44 * HOUR_MS);
+        world
+            .gauge
+            .set((Some(Pressure::Warning), Some((12.0, 27.0))));
+        assert!(runtime.look().is_empty(), "pressure holds even overdue");
+        world
+            .gauge
+            .set((Some(Pressure::Normal), Some((12.0, 27.0))));
+        assert!(
+            started(&runtime.look()),
+            "24 hours overdue, load no longer holds it"
+        );
+        assert_eq!(world.rows(), 3);
+    }
+
+    /// The clock time of the first changed signal that reported `Paused`.
+    fn paused_at(world: &World) -> Option<u64> {
+        world
+            .changed
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(_, _, status)| *status == Some(Status::Paused))
+            .map(|(at, _, _)| *at)
+    }
+
+    #[test]
+    fn a_check_pauses_within_five_seconds_of_load_and_resumes_at_the_next_file() {
+        let world = World::new("pause-load");
+        let body = "x".repeat(160);
+        let newest = world.session_of(&world.repo.clone(), &id(1), &body, T0 - HOUR_MS);
+        let middle = world.session_of(&world.repo.clone(), &id(2), &body, T0 - 2 * HOUR_MS);
+        let oldest = world.session_of(&world.repo.clone(), &id(3), &body, T0 - 3 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        world.clock.set(T0 + 3 * MINUTE_MS);
+        // Each file takes 21 s of the fake clock; the load rises 7 s into the second.
+        let busy_at = T0 + 3 * MINUTE_MS + 28 * SECOND;
+        world
+            .gauge
+            .at(busy_at, (Some(Pressure::Normal), Some((12.0, 1.0))));
+        world.gauge.at(busy_at + 60 * SECOND, QUIET);
+
+        assert!(started(&runtime.look()));
+        let paused = paused_at(&world).expect("the check paused");
+        assert!(
+            paused >= busy_at && paused - busy_at <= 5 * SECOND,
+            "{}",
+            paused - busy_at
+        );
+        assert_eq!(
+            world.fs.opened(),
+            vec![newest, middle.clone(), middle, oldest],
+            "newest first; the file the pause cut is read again, then the next"
+        );
+        assert_eq!(world.rows(), 3);
+        assert!(progress(&world.key()).is_none());
+    }
+
+    #[test]
+    fn an_overdue_check_pauses_on_pressure_but_not_on_load() {
+        let world = World::new("pause-overdue");
+        let body = "x".repeat(160);
+        world.session_of(&world.repo.clone(), &id(1), &body, T0 - HOUR_MS);
+        world.session_of(&world.repo.clone(), &id(2), &body, T0 - 2 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        world.clock.set(T0 + 25 * HOUR_MS);
+        let busy_at = T0 + 25 * HOUR_MS + 7 * SECOND;
+        world
+            .gauge
+            .set((Some(Pressure::Normal), Some((12.0, 27.0))));
+        world
+            .gauge
+            .at(busy_at, (Some(Pressure::Warning), Some((12.0, 27.0))));
+        world.gauge.at(
+            busy_at + 30 * SECOND,
+            (Some(Pressure::Normal), Some((12.0, 27.0))),
+        );
+
+        assert!(
+            started(&runtime.look()),
+            "a day overdue, load does not hold it"
+        );
+        let paused = paused_at(&world).expect("pressure paused it");
+        assert!(paused >= busy_at && paused - busy_at <= 5 * SECOND);
+        assert_eq!(world.rows(), 2);
+    }
+
+    #[test]
+    fn switched_off_nothing_under_a_config_home_is_touched() {
+        let world = World::new("switched-off");
+        world.session(&id(1), T0 - 2 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        actions::set_enabled(&runtime, false).expect("off");
+        for day in 0..3 {
+            world.clock.set(T0 + day * DAY + 5 * MINUTE_MS);
+            assert!(runtime.look().is_empty());
+            assert!(!actions::check_now(&runtime, &world.repo));
+            assert!(runtime.run_pending().is_empty());
+        }
+        assert_eq!(world.fs.calls(), Vec::new());
+        assert_eq!(world.state().status.kind, Status::Off);
+        assert!(!world.state().read.enabled);
+
+        // Switched off while a check waits out memory pressure: it stops and keeps nothing.
+        actions::set_enabled(&runtime, true).expect("on");
+        world.gauge.set((Some(Pressure::Warning), None));
+        let data = world.data.clone();
+        *world.clock.1.lock().unwrap() = Some(Box::new(move || {
+            let store = Store::new(&data);
+            let mut settings = store.settings();
+            settings.enabled = false;
+            store.save_settings(&settings).expect("off");
+        }));
+        assert!(actions::check_now(&runtime, &world.repo));
+        let ended = runtime.run_pending();
+        assert_eq!(ended, vec![(world.key(), CheckEnd::Off)]);
+        assert_eq!(world.rows(), 0);
+        assert_eq!(world.state().status.kind, Status::Off);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_check_thread_runs_in_the_background_class() {
+        let entered = std::thread::spawn(|| {
+            let moved = super::super::runtime::enter_background();
+            (
+                moved,
+                crate::system_calls::macos::current_thread_is_background(),
+            )
+        })
+        .join()
+        .expect("thread");
+        assert_eq!(entered, (true, true));
+        assert!(!crate::system_calls::macos::current_thread_is_background());
+    }
+
+    // ---- Criterion 5: numbers only; no write without Keep ----
+
+    const PLANTED: [&str; 7] = [
+        "PLANTED-MESSAGE-q8v2",
+        "PLANTED-COMMAND-q8v2",
+        "PLANTED-TOOL-INPUT-q8v2",
+        "PLANTED-TOOL-OUTPUT-q8v2",
+        "sk-ant-api03-PLANTEDq8v2PLANTEDq8v2PLANTEDq8v2",
+        "/Users/planted-q8v2/secret/path.txt",
+        "PLANTED-MEMORY-SECRET-q8v2",
+    ];
+
+    fn planted_session(n: u32) -> String {
+        let id = id(n);
+        [
+            format!(
+                r#"{{"type":"user","sessionId":"{id}","cwd":"/Users/planted-q8v2/secret/path.txt","timestamp":"2027-01-14T10:00:00.000Z","message":{{"role":"user","content":"PLANTED-MESSAGE-q8v2 sk-ant-api03-PLANTEDq8v2PLANTEDq8v2PLANTEDq8v2"}}}}"#
+            ),
+            format!(
+                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:00:05.000Z","message":{{"id":"m1","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t1","name":"Bash","input":{{"command":"PLANTED-COMMAND-q8v2","description":"PLANTED-TOOL-INPUT-q8v2"}}}}]}}}}"#
+            ),
+            format!(
+                r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:00:09.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t1","content":"PLANTED-TOOL-OUTPUT-q8v2 /Users/planted-q8v2/secret/path.txt"}}]}}}}"#
+            ),
+        ]
+        .join("\n")
+            + "\n"
+    }
+
+    /// Every file below `root` with its SHA-256, skipping `except`.
+    fn hashes(root: &Path, except: &Path) -> BTreeMap<PathBuf, String> {
+        let mut found = BTreeMap::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(folder) = stack.pop() {
+            for entry in std::fs::read_dir(&folder).expect("list").flatten() {
+                let path = entry.path();
+                if path.starts_with(except) {
+                    continue;
+                }
+                if entry.file_type().expect("type").is_dir() {
+                    stack.push(path);
+                } else {
+                    let bytes = std::fs::read(&path).expect("read");
+                    found.insert(path, sha256_hex(&[&bytes]));
+                }
+            }
+        }
+        found
+    }
+
+    fn assert_clean(text: &str, place: &str) {
+        for planted in PLANTED {
+            assert!(!text.contains(planted), "{place} holds {planted}");
+        }
+    }
+
+    #[test]
+    fn no_planted_text_leaves_any_improve_store() {
+        let world = World::new("planted");
+        let parts = Arc::new(KeyedContractParts {
+            keys: Mutex::new(Vec::new()),
+        });
+        let runtime = world.runtime_with(Arc::clone(&parts) as Arc<dyn Parts>);
+        let memory = world.project_folder(&world.repo).join("memory");
+        std::fs::create_dir_all(&memory).expect("memory");
+        std::fs::write(
+            memory.join("MEMORY.md"),
+            "- [note](note.md) — PLANTED-MEMORY-SECRET-q8v2\n",
+        )
+        .expect("index");
+        std::fs::write(memory.join("note.md"), "PLANTED-MEMORY-SECRET-q8v2\n").expect("note");
+        std::fs::write(world.repo.join("CLAUDE.md"), "Instructions.\n").expect("claude");
+        std::fs::write(world.repo.join("AGENTS.md"), "Agents.\n").expect("agents");
+        std::fs::write(world.home.join("CLAUDE.md"), "Personal.\n").expect("personal");
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+
+        let mut keys_per_check = Vec::new();
+        let mut errors = Vec::new();
+        for check in 0..10_u32 {
+            world
+                .clock
+                .set(T0 + u64::from(check) * 21 * HOUR_MS + 3 * MINUTE_MS);
+            let now = world.clock.now_ms();
+            world.session_of(
+                &world.repo.clone(),
+                &id(100 + check),
+                &planted_session(100 + check),
+                now - HOUR_MS,
+            );
+            let before = hashes(&world.base, &world.data);
+            assert!(actions::check_now(&runtime, &world.repo));
+            assert!(started(&runtime.run_pending()));
+            assert_eq!(
+                hashes(&world.base, &world.data),
+                before,
+                "check {check} changed nothing outside the app's data folder"
+            );
+            keys_per_check.push(parts.keys.lock().unwrap().last().copied());
+            for kind in Kind::ALL {
+                if let Err(error) = actions::keep(&runtime, &world.repo, kind, "en") {
+                    errors.push(serde_json::to_string(&error).expect("error"));
+                }
+            }
+            if let Err(error) = actions::undo(&runtime, &world.repo, "missing") {
+                errors.push(serde_json::to_string(&error).expect("error"));
+            }
+        }
+        assert_eq!(keys_per_check.len(), 10);
+        assert_ne!(
+            keys_per_check[0], keys_per_check[1],
+            "two checks hash one command under different keys"
+        );
+
+        let mut stored = 0;
+        for (path, _) in hashes(&world.data.join(FOLDER), Path::new("/nonexistent")) {
+            stored += 1;
+            let bytes = std::fs::read(&path).expect("stored");
+            assert_clean(&String::from_utf8_lossy(&bytes), &path.to_string_lossy());
+        }
+        assert!(stored >= 4, "settings and the ledger, findings and state");
+        assert_clean(&world.logs.lock().unwrap().join("\n"), "the log");
+        assert_clean(&errors.join("\n"), "an error");
+        assert_clean(
+            &serde_json::to_string(&world.state()).expect("state"),
+            "the page payload",
+        );
+        assert_clean(
+            &serde_json::to_string(&actions::settings(&runtime)).expect("settings"),
+            "the settings payload",
+        );
+        for (_, key, _) in world.changed.lock().unwrap().iter() {
+            assert_eq!(
+                key,
+                &world.key(),
+                "a changed signal carries the repository key only"
+            );
+        }
+    }
+
+    // ---- Store shape, retention (criterion 7) and rebuild (criterion 8) ----
+
+    #[cfg(unix)]
+    #[test]
+    fn settings_are_private_and_each_repository_folder_is_0700() {
+        use std::os::unix::fs::PermissionsExt;
+        let world = World::new("modes");
+        world.session(&id(1), T0 - 2 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        actions::check_now(&runtime, &world.repo);
+        runtime.run_pending();
+        let mode =
+            |path: &Path| std::fs::metadata(path).expect("meta").permissions().mode() & 0o777;
+        let store = world.data.join(FOLDER);
+        assert_eq!(mode(&store.join("settings.json")), 0o600);
+        assert_eq!(mode(&store), 0o700);
+        assert_eq!(mode(&store.join(world.key())), 0o700);
+        for name in ["ledger.json", "findings.json", "state.json"] {
+            assert_eq!(mode(&store.join(world.key()).join(name)), 0o600, "{name}");
+        }
+        let settings: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(store.join("settings.json")).expect("settings"))
+                .expect("json");
+        assert_eq!(settings["salt"].as_str().map(str::len), Some(64));
+        assert_eq!(settings["retention"], "d120");
+        assert_eq!(settings["schema"], 1);
+    }
+
+    fn check(world: &World, runtime: &Runtime) {
+        assert!(actions::check_now(runtime, &world.repo));
+        assert!(started(&runtime.run_pending()));
+    }
+
+    #[test]
+    fn rows_outlive_their_session_file_for_the_chosen_retention_only() {
+        let world = World::new("retention");
+        let kept = world.session(&id(1), T0 - 2 * HOUR_MS);
+        let deleted = world.session(&id(2), T0 - 2 * HOUR_MS);
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        assert_eq!(world.rows(), 2);
+        assert_eq!(world.state().proposals.len(), 1);
+
+        std::fs::remove_file(&deleted).expect("Claude Code deletes a session");
+        world.clock.advance(31 * DAY);
+        check(&world, &runtime);
+        let ledger = world.store().ledger(&world.key());
+        assert_eq!(ledger.sessions.len(), 2, "120 days by default keeps it");
+        assert_eq!(ledger.sessions.iter().filter(|row| row.gone).count(), 1);
+
+        actions::set_retention(&runtime, Retention::D365).expect("a year");
+        assert_eq!(world.rows(), 2);
+        actions::set_retention(&runtime, Retention::D30).expect("30 days");
+        assert_eq!(world.rows(), 1, "31 days old goes at 30");
+        assert!(kept.exists());
+
+        let again = world.session(&id(3), world.clock.now_ms() - HOUR_MS);
+        check(&world, &runtime);
+        assert_eq!(world.rows(), 2);
+        std::fs::remove_file(&again).expect("delete");
+        actions::set_retention(&runtime, Retention::D120).expect("120");
+        check(&world, &runtime);
+        assert_eq!(world.rows(), 2, "a fresh gone row stays");
+        actions::set_retention(&runtime, Retention::Off).expect("off");
+        assert_eq!(world.rows(), 1, "Off keeps no row once its file is gone");
+
+        let settings = actions::settings(&runtime);
+        assert_eq!(settings.retention, Retention::Off);
+        assert_eq!(settings.repo_count, 1);
+        assert!(settings.total_bytes > 0);
+
+        actions::delete_history(&runtime).expect("Delete");
+        let state = world.state();
+        assert!(state.kept.is_empty() && state.proposals.is_empty());
+        assert_eq!(state.status.kind, Status::Never);
+        assert!(state.notice_shown, "the notice flag survives Delete");
+        assert_eq!(world.rows(), 0);
+        world.session(&id(4), world.clock.now_ms() - HOUR_MS);
+        check(&world, &runtime);
+        assert_eq!(
+            world.rows(),
+            2,
+            "proposals come back from the files that remain"
+        );
+        assert_eq!(world.state().proposals.len(), 1);
+    }
+
+    #[test]
+    fn deleting_the_store_and_checking_again_rebuilds_the_same_proposals() {
+        let world = World::new("rebuild");
+        for n in 1..=3 {
+            world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+        }
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        let first = world.state().proposals;
+        assert_eq!(first.len(), 1);
+
+        std::fs::remove_dir_all(world.data.join(FOLDER)).expect("delete the store");
+        assert!(world.state().proposals.is_empty());
+        actions::notice_shown(&runtime, &world.repo).expect("notice renders again");
+        world.clock.advance(MINUTE_MS);
+        check(&world, &runtime);
+        assert_eq!(world.state().proposals, first);
+        for (_, key, _) in world.changed.lock().unwrap().iter() {
+            assert_eq!(key, &world.key());
+        }
+    }
+
+    #[test]
+    fn keep_freezes_a_short_starting_point_as_not_enough_and_undo_reverses_it() {
+        let world = World::new("keep");
+        for n in 1..=2 {
+            world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+        }
+        *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+            id: "m1".into(),
+            path: world.base.join("memory").to_string_lossy().into_owned(),
+            notes: 2,
+            changed_at_ms: Some(T0 - DAY),
+            chosen: false,
+        }];
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        assert_eq!(world.state().badge_count, 1);
+        assert_eq!(
+            actions::keep(&runtime, &world.repo, Kind::LongCall, "en"),
+            Err(WriteError::Held),
+            "a kind not proposed is not written"
+        );
+        let row = actions::keep(&runtime, &world.repo, Kind::BigOutput, "ko").expect("keep");
+        assert_eq!(
+            row.verdict.map(|judgment| judgment.kind),
+            Some(Verdict::NotEnough)
+        );
+        let state = world.state();
+        assert_eq!(state.badge_count, 0, "a kept kind leaves the count");
+        assert_eq!(state.kept.len(), 1);
+        actions::undo(&runtime, &world.repo, &row.keep_id).expect("undo");
+        assert!(world.state().kept.is_empty());
+        assert_eq!(world.state().badge_count, 1);
+        assert_eq!(
+            actions::undo(&runtime, &world.repo, &row.keep_id),
+            Err(WriteError::UndoChanged)
+        );
+    }
+
+    #[test]
+    fn not_now_returns_at_half_again_and_a_second_holds_it_to_four_percent() {
+        let world = World::new("dismiss");
+        for n in 1..=2 {
+            world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+        }
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        actions::dismiss(&runtime, &world.repo, Kind::BigOutput, DismissMode::NotNow)
+            .expect("not now");
+        let dismissed = world.store().dismissed(&world.key());
+        assert!((dismissed[0].bar.expect("bar") - 0.075).abs() < 1e-9);
+        assert_eq!(world.state().badge_count, 0);
+        actions::dismiss(&runtime, &world.repo, Kind::BigOutput, DismissMode::NotNow)
+            .expect("again");
+        let dismissed = world.store().dismissed(&world.key());
+        assert_eq!(dismissed.len(), 1);
+        assert!((dismissed[0].bar.expect("bar") - 0.075).abs() < 1e-9);
+        actions::dismiss(&runtime, &world.repo, Kind::BigOutput, DismissMode::Never)
+            .expect("never");
+        assert_eq!(world.state().read.dismissed[0].bar, None);
+        actions::restore(&runtime, &world.repo, Kind::BigOutput).expect("restore");
+        assert_eq!(world.state().badge_count, 1);
+
+        let bar = |kind| {
+            world
+                .store()
+                .dismissed(&world.key())
+                .into_iter()
+                .find(|entry: &Dismissed| entry.kind == kind)
+                .and_then(|entry| entry.bar)
+        };
+        actions::dismiss(&runtime, &world.repo, Kind::LongCall, DismissMode::NotNow)
+            .expect("a small kind");
+        assert_eq!(bar(Kind::LongCall), Some(0.0));
+        actions::dismiss(&runtime, &world.repo, Kind::LongCall, DismissMode::NotNow)
+            .expect("a second Not now");
+        assert_eq!(bar(Kind::LongCall), Some(0.04), "doubles the 2% bar");
+    }
+
+    #[test]
+    fn a_folder_leaving_the_list_forgets_its_repositories_only() {
+        let world = World::new("forget");
+        let runtime = world.runtime();
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        let other = world.base.join("other");
+        std::fs::create_dir_all(&other).expect("other");
+        actions::notice_shown(&runtime, &other).expect("other notice");
+        let forgotten = world.store().forget(&world.repo.join("docs").join("vault"));
+        assert_eq!(forgotten, vec![world.key()]);
+        assert!(world.store().state(&world.key()).is_none());
+        assert!(world.store().state(&repo_key(&other)).is_some());
+    }
+}
