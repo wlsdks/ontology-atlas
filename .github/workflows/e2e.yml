@@ -1,8 +1,8 @@
-# The browser suite runs after merge, never on a pull request: nightly on `main`, on a release tag
-# when `pnpm desktop:release-run` dispatches it, and on any branch an author dispatches by hand.
+# The browser suite runs after merge, never on a pull request and never on a schedule: on a release
+# tag when `pnpm desktop:release-run` dispatches it, and on any branch an author dispatches by hand.
 # Merging waits only for `Required checks` in checks.yml (owner, 2026-11-22).
 #
-# - A whole run (schedule, or a dispatch with an empty `plan_from`) runs every journey spec, both
+# - A whole run (a dispatch with an empty `plan_from`) runs every journey spec, both
 #   surfaces, the quarantined specs and the quarantine expiry. Its title says so, and
 #   `pnpm desktop:release-browser-gate` admits a stable release only over a green whole run on
 #   that commit.
@@ -10,32 +10,33 @@
 #   mapped specs plus the merge smoke set (`scripts/ci/merge-smoke-specs.mjs`). That is the opt-in
 #   for a change whose screens should be measured before it merges.
 # - `pnpm pr:land`, every train body and every agent session's start (`pnpm main:health`) name the
-#   newest scheduled run's failing specs while it is red (`scripts/lib/landing/pr-land/main-health.mjs`).
+#   failing specs of the newest whole run on main or a release tag while it is red (`scripts/lib/landing/pr-land/main-health.mjs`).
 #
-# The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red night
+# The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red run
 # reproduces locally. The built folders are built once on Linux and downloaded. A free account runs
 # five macOS jobs at once: four shards and the surfaces; a sixth job, the quarantined specs, waits
 # for the first slot that frees.
 #
-# The nightly whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)
+# A whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)
 # measure in Chromium what the Mac app draws in WebKit, so `playwright.config.ts` leaves them out
 # of a plan whose browser mode is `full`; a dispatch with `plan_from` runs the ones a change maps to,
-# and Sunday's whole run runs them all.
+# and a whole run dispatched with `measure` runs them all.
 name: Browser suite
 # Quoted: an unquoted YAML value may not hold ': ', and the title holds one.
-run-name: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plan_from == '')) && 'Browser suite: whole run' || '' }}"
+run-name: "${{ (github.event_name == 'workflow_dispatch' && inputs.plan_from == '') && 'Browser suite: whole run' || '' }}"
 
 on:
-  # Every night a whole run of the journeys; on Sunday the same run measures too.
-  schedule:
-    - cron: "17 19 * * 1-6"
-    - cron: "17 19 * * 0"
   workflow_dispatch:
     inputs:
       plan_from:
         description: "Plan as a pull request against this commit SHA; empty runs the whole suite"
         required: false
         default: ""
+      measure:
+        description: "On a whole run (empty plan_from), also run every measurement spec (about 8 more minutes per shard)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,9 +49,8 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # The weekly run adds every measurement spec to the whole run (`runsJourneysOnly` in
-  # playwright.config.ts), so a measurement whose code changed runs within a week with nobody asking.
-  PLAYWRIGHT_MEASUREMENTS: ${{ github.event.schedule == '17 19 * * 0' && '1' || '' }}
+  # `measure` adds every measurement spec to a whole run (`runsJourneysOnly` in playwright.config.ts).
+  PLAYWRIGHT_MEASUREMENTS: ${{ inputs.measure && '1' || '' }}
 
 jobs:
   changes:
@@ -214,7 +214,7 @@ jobs:
     # budget: 810s (predicted, not yet measured: the widest of four shards balanced over run
     # 46396810662's timings for the journeys alone, 10.5 minutes, plus setup; the cold path adds the
     # bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns).
-    # The weekly measured run adds the measurements: about 21 minutes, predicted the same way.
+    # A run dispatched with `measure` adds the measurements: about 21 minutes, predicted the same way.
     timeout-minutes: 32
     strategy:
       fail-fast: false
@@ -285,7 +285,7 @@ jobs:
             output/playwright/results-*.json
           retention-days: 7
 
-  # The files in tests/quarantine.json, which every other job leaves out. They run every whole night
+  # The files in tests/quarantine.json, which every other job leaves out. They run in every whole run
   # and print passed or failed per file; the job never turns the run red.
   quarantined:
     name: Quarantined specs

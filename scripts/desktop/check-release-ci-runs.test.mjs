@@ -26,7 +26,7 @@ test("passes when the newest finished counted run is green", () => {
 
 test("refuses a red run even when an older run on the commit was green", () => {
   const verdict = judgeWorkflowRuns({
-    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success"), run(2, "2026-11-30T10:00:00Z", "completed", "failure", "schedule")],
+    runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success"), run(2, "2026-11-30T10:00:00Z", "completed", "failure", "push")],
     workflow: checks,
   });
   assert.deepEqual([verdict.ok, verdict.state, verdict.run.databaseId], [false, "red", 2]);

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * What main's own runs say about its health, the lines `pnpm pr:land` prints as warnings: a red or
- * stale nightly browser run with its failing specs, a red daily ACP registry check, a red post-merge
- * Checks run. Those lines reached only a landing log and a train body, so a red night went unread
- * until a release needed a green one.
+ * stale whole browser run with its failing specs, a red post-merge ACP registry check, a red
+ * post-merge Checks run. Those lines reached only a landing log and a train body, so a red whole run
+ * went unread until a release needed a green one.
  *
  * `pnpm main:health` prints them. `--session-start` is the SessionStart hooks' form: the answer is
  * kept for an hour in the repository's shared Git folder, so parallel sessions ask GitHub once; all
@@ -19,7 +19,7 @@ import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
 import { mainHealthWarnings } from '../lib/landing/pr-land/main-health.mjs';
 
 export const SESSION_CACHE_MINUTES = 60;
-/** Measured 6.6 s for a red night (2026-11-30); a slower GitHub prints nothing and is asked again next session. */
+/** Measured 6.6 s for a red whole run (2026-11-30); a slower GitHub prints nothing and is asked again next session. */
 const SESSION_BUDGET_MS = 15_000;
 
 /** The session-start text: a heading over one line per warning, or nothing when there is none. */
@@ -30,7 +30,7 @@ export function sessionStartText(warnings) {
     '',
     ...warnings.map((warning) => `- ${warning}`),
     '',
-    'A red nightly browser run blocks the next stable release; fix or quarantine its specs before new work piles onto them.',
+    'A red whole browser run blocks the next stable release; fix or quarantine its specs before new work piles onto them.',
     '',
   ].join('\n');
 }
@@ -99,7 +99,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     sessionStart();
   } else {
     const warnings = readWarnings();
-    console.log(warnings.length === 0 ? "main's scheduled and post-merge runs are green and current." : warnings.map((warning) => `- ${warning}`).join('\n'));
+    console.log(warnings.length === 0 ? "main's whole browser run and post-merge runs are green and current." : warnings.map((warning) => `- ${warning}`).join('\n'));
     process.exitCode = warnings.length === 0 ? 0 : 1;
   }
 }

@@ -18,8 +18,8 @@ name: Windows x64 Beta Check
 #
 # A push to `main` reuses the verdict of the run that already passed every job on the same tree
 # (the train's or the pull request's), found by `scripts/desktop/find-passing-run-of-tree.mjs`; it
-# tests only a tree nothing has tested. The nightly run tests a tree nothing has tested, builds the
-# installer and saves the Rust caches on `main`, the only ref whose caches every pull request can restore.
+# tests only a tree nothing has tested. A manual run does the same and builds the installer; it has no
+# schedule, since `release-macos.yml` builds and checks the installer it ships from every tag.
 # `release-macos.yml` reads this workflow's verdict on the tag's commit instead of testing again.
 #
 # Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
@@ -89,8 +89,6 @@ on:
       - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
-  schedule:
-    - cron: "41 18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -153,8 +151,8 @@ jobs:
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
   # Any run but a pull request's skips the test and lint jobs when an earlier run passed every one of
-  # them on this same tree; nothing else here can change their verdict. A night with no merge then
-  # costs the installer alone.
+  # them on this same tree; nothing else here can change their verdict. A manual run of a tree
+  # already tested then costs the installer alone.
   reuse-tree-verdict:
     name: Find a passing run of this tree
     if: ${{ github.event_name != 'pull_request' && github.event.pull_request.draft == false }}
@@ -205,8 +203,8 @@ jobs:
   #   exist, no test starts it (the MCP tests start the binary Cargo builds for them), and a debug
   #   build reuses the dependencies the test build compiles anyway.
   # - The goldens are compared in two shards, each building the one program they need.
-  # - The release sidecar, the installer, the Defender scan and the install smoke run nightly, and
-  #   from the tag in `release-macos.yml`.
+  # - The release sidecar, the installer, the Defender scan and the install smoke run on a manual run,
+  #   and from the tag in `release-macos.yml`.
   test-rust-linux:
     name: Test portable Rust crates on Linux
     needs: reuse-tree-verdict
@@ -388,7 +386,7 @@ jobs:
       - name: Manifest from cached rows equals manifest from files
         run: node scripts/perf/vault-rows-equality.mjs
 
-  # Nightly and on a manual run only: the installer is 23 runner-minutes and proves packaging, which the
+  # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
   # release's `build-windows` job proves again on the artifact it ships. The shipped sidecar is built
   # and spawn-checked here, in the release profile the installer carries.
   build-windows-beta:

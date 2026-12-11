@@ -17,7 +17,7 @@ import {
  * A quarantined test blocks neither a merge nor the release gate, so the registry stays small,
  * short-lived and accountable: at most ten whole files, fourteen days each, never a merge-smoke or
  * contract file, each with an owner, a reason, a red-then-green run and an issue. No rule here reads
- * today's date; expiry is the nightly browser run's (`quarantine.mjs check-expiry`).
+ * today's date; expiry is a whole browser run's (`quarantine.mjs check-expiry`).
  */
 
 const ROOT = process.cwd();

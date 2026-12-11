@@ -6,7 +6,7 @@
  * reads their verdict instead of running them again (`docs/records/decisions/2026-11-30-release-reads-ci-verdicts-2b2600a6-f317-4dc5-9291-04ad46bb220e.md`).
  *
  * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` counts its
- * push and nightly runs, which run the full set; a manual run may plan a subset, so it does not count.
+ * push runs, which run the full set; a manual run may plan a subset, so it does not count.
  * While a counted run is still going the gate waits for it, up to `--wait-minutes`.
  */
 import { spawnSync } from "node:child_process";
@@ -19,11 +19,11 @@ const POLL_SECONDS = 60;
 
 /** Each workflow whose verdict a release needs, and the events whose runs speak for the whole workflow. */
 export const RELEASE_CI_WORKFLOWS = Object.freeze([
-  Object.freeze({ file: "checks.yml", label: "Checks", events: new Set(["push", "schedule"]) }),
+  Object.freeze({ file: "checks.yml", label: "Checks", events: new Set(["push"]) }),
   Object.freeze({
     file: "windows-beta-check.yml",
     label: "Windows x64 Beta Check",
-    events: new Set(["push", "schedule", "workflow_dispatch"]),
+    events: new Set(["push", "workflow_dispatch"]),
   }),
 ]);
 
@@ -78,7 +78,7 @@ export function nextStepFor({ workflow, verdict, repo, ref }) {
   if (workflow.events.has("workflow_dispatch")) {
     return `Start a run with: gh workflow run ${workflow.file} --repo ${repo} --ref ${ref}`;
   }
-  return "Wait for the push or nightly run on this commit; a manual run of this workflow does not count.";
+  return "Wait for the push run on this commit; a manual run of this workflow does not count.";
 }
 
 function fail(message) {

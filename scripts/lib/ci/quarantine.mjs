@@ -2,8 +2,9 @@
  * The quarantine registry, `tests/quarantine.json`: whole test files that block neither a merge
  * nor the release gate while a fix is under way. Each entry names its owner, the reason, the
  * Actions run where the file failed and then passed on a rerun of the same commit, the issue that
- * tracks the fix, and a window of at most 14 days. Gating runs leave the files out, the nightly
- * still runs them, and an entry past its window fails the nightly browser run, never a landing lane.
+ * tracks the fix, and a window of at most 14 days. Gating runs leave the files out, a push to main
+ * (Vitest) or a whole browser run (Playwright) still runs them, and an entry past its window fails
+ * the whole browser run, never a landing lane.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -92,7 +93,7 @@ function entryViolations(entry, exists) {
 
 /**
  * Every rule the registry breaks, as `<file>: <rule>` lines; empty when it is sound. No rule reads
- * today's date: expiry is `expiredEntries`, which only the nightly browser run asks.
+ * today's date: expiry is `expiredEntries`, which only a whole browser run asks.
  */
 export function quarantineViolations(registry, { root = REPOSITORY_ROOT, exists = (file) => existsSync(join(root, file)) } = {}) {
   if (registry === null || typeof registry !== 'object' || Array.isArray(registry)

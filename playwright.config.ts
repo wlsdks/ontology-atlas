@@ -60,10 +60,9 @@ export function resolvePlaywrightWorkers(
 }
 
 /**
- * The nightly whole run (the impact plan's browser mode `full`) runs the journeys alone: the
- * measurement specs measure in Chromium what the Mac app draws in WebKit, so they run when a change
- * maps to them. The weekly scheduled run sets `PLAYWRIGHT_MEASUREMENTS=1` and runs them all, so none
- * goes more than a week after its code changed without a run.
+ * A whole run (the impact plan's browser mode `full`) runs the journeys alone: the measurement
+ * specs measure in Chromium what the Mac app draws in WebKit, so they run when a change maps to
+ * them. A whole run dispatched with `measure` sets `PLAYWRIGHT_MEASUREMENTS=1` and runs them all.
  */
 export function runsJourneysOnly(env: Record<string, string | undefined>): boolean {
   if (!env.CI_IMPACT_PLAN || env.PLAYWRIGHT_MEASUREMENTS === '1') return false;
@@ -149,7 +148,7 @@ export default defineConfig({
    * screens. Here we only cut the two lists across each other; a new spec in neither list is an app journey
    * in the gate. A website project reads the site folder, the others the app folder.
    *
-   * `pnpm exec playwright test` without filters runs every project. The nightly whole run leaves the
+   * `pnpm exec playwright test` without filters runs every project. A whole run leaves the
    * measurements out (`runsJourneysOnly`). A planned dispatch runs its mapped specs and the merge smoke set
    * (`scripts/ci/merge-smoke-specs.mjs`) by file.
    * Verify wiring is alive via `tests/contract/ci-gates/e2e-suite-split.contract.test.ts`.
