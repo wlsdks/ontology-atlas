@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 
 import frozenVault from "../../../../tests/fixtures/map-vault/dogfood-graph.json";
+import witnessedVault from "../../../../tests/fixtures/map-vault/dogfood-graph-witnessed.json";
 
 import { buildDialModel } from "../dial/dial-model";
 import { clearDialFrame, describeLastDialFrame } from "../dial/frame/frame";
@@ -31,13 +32,14 @@ const H = 840;
 const FRAME_MS = 1000 / 60;
 
 /**
- * The repository's own vault as `deriveOntologyFromVault` once read it, frozen in a fixture: these
- * verdicts move with the map's code only, never with an edit to `docs/ontology/`.
+ * The repository's own vault as `deriveOntologyFromVault` read it, frozen in fixtures: these verdicts
+ * move with the map's code only, never with an edit to `docs/ontology/`. The second shape is the same
+ * vault with the dependencies no import witnesses dropped.
  */
-function frozenVaultModel(): DialModel {
-  const treeNodes: TreeInputNode[] = frozenVault.nodes
+function vaultModel(graph: typeof frozenVault): DialModel {
+  const treeNodes: TreeInputNode[] = graph.nodes
     .filter((n) => KINDS.has(n.kind)).map((n) => ({ id: n.id, label: n.title, kind: n.kind as TreeInputNode["kind"] }));
-  const treeEdges: TreeInputEdge[] = frozenVault.edges
+  const treeEdges: TreeInputEdge[] = graph.edges
     .map((e) => ({ source: e.from, target: e.to, kind: isContainmentRelation(e.type) ? "contains" : "depends", relationType: e.type }));
   const tree = readContainmentTree(treeNodes, treeEdges);
   const dependencies = rollDomainDependencies(tree, treeEdges);
@@ -80,9 +82,35 @@ function silentContext(measure = (text: string, _font: string) => text.length * 
   }) as unknown as CanvasRenderingContext2D;
 }
 
-const model = frozenVaultModel();
-const scene = buildFlatGraphScene(model, TOKENS.layout, null);
-const layout = scene.graph!;
+const SHAPES = [
+  { name: "the frozen copy of the repository's own vault", graph: frozenVault },
+  { name: "the same vault with its unwitnessed dependencies dropped", graph: witnessedVault },
+].map(({ name, graph }) => {
+  const model = vaultModel(graph);
+  const scene = buildFlatGraphScene(model, TOKENS.layout, null);
+  return { name, model, scene, layout: scene.graph! };
+});
+/** The vault shape the tests read: the frozen copy, but while `alsoOnWitnessedShape`'s second run collects and runs. */
+let { model, scene, layout } = SHAPES[0]!;
+const readShape = (shape: (typeof SHAPES)[number]) => {
+  ({ model, scene, layout } = shape);
+};
+
+/**
+ * Collects `cases` on the frozen vault, then again in a describe on today's vault shape, whose tests
+ * read that shape while they run: the open star's name placement is asked of both.
+ */
+function alsoOnWitnessedShape(cases: () => void): void {
+  cases();
+  const witnessed = SHAPES[1]!;
+  describe(`on ${witnessed.name}`, () => {
+    beforeEach(() => readShape(witnessed));
+    afterEach(() => readShape(SHAPES[0]!));
+    readShape(witnessed);
+    cases();
+    readShape(SHAPES[0]!);
+  });
+}
 
 /** A synthetic map of `domains` domains of `capsPer` capabilities with one to `2 * elsPer` elements each and a web of needs. */
 function syntheticModel(domains: number, capsPer: number, elsPer: number): DialModel {
@@ -370,65 +398,67 @@ it("keeps every dot of a pressed member's fan drawn on each frame as the reader 
   expect(gaps.slice(0, 6)).toEqual([]);
 });
 
-it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
-  "names the opened %s star, and each member pressed in it, at rest without a name on another name or on a mark not its own",
-  (domainId) => {
+alsoOnWitnessedShape(() => {
+  it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
+    "names the opened %s star, and each member pressed in it, at rest without a name on another name or on a mark not its own",
+    (domainId) => {
+      const { capabilities, elements } = domainStarIds(model, domainId);
+      const star = new Set([domainId, ...capabilities, ...elements]);
+      const crowded: string[] = [];
+      let backed = 0;
+      for (const member of capabilities) {
+        const camera = cameraOn(domainId, {});
+        const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
+        const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, 3.6, 600);
+        if (member === capabilities[0]) crowded.push(...crowdedNames(star).map((c) => `opened: ${c}`));
+        framesUntilSettled(camera, { focusedNodeId: member }, star, opened.end + FRAME_MS, 3.6, 3.6, FRAME_MS);
+        crowded.push(...crowdedNames(star).map((c) => `${member}: ${c}`));
+        backed += describeLastDialFrame(W, H)!.texts.filter((t) => t.backed && t.id !== null && star.has(t.id) && (t.role === "capability" || t.role === "element")).length;
+      }
+      console.log(`[held names] ${domainId}: ${backed} backed across ${capabilities.length} members`);
+      expect(crowded.slice(0, 6)).toEqual([]);
+    },
+  );
+
+  /**
+   * Every name the last frame painted whose glyphs cross another name, a disc not its own, or an
+   * element dot grown past its resting radius while the name draws on no backing. A domain's census
+   * and reach rows share one slot, so their cross-fade is no crossing.
+   */
+  function nameBreaches(): string[] {
+    const probe = describeLastDialFrame(W, H)!;
+    const names = [...probe.texts, ...probe.fadingTexts].filter((n) => n.id !== null);
+    const under = (b: Probe["texts"][number]["box"], m: Mark) => Math.hypot(Math.max(b.minX - m.x, 0, m.x - b.maxX), Math.max(b.minY - m.y, 0, m.y - b.maxY)) < m.r - 0.5;
+    const breaches: string[] = [];
+    names.forEach((n, i) => {
+      for (const d of probe.discs) if (d.id !== n.id && under(n.box, d)) breaches.push(`${n.role} ${n.text} on ${d.id}`);
+      for (const g of probe.glyphs) if (g.id !== n.id && g.grown && !n.backed && under(n.box, g)) breaches.push(`${n.role} ${n.text} on grown ${g.id}`);
+      for (const o of names.slice(i + 1)) {
+        if (o.id === n.id && CAPTION_ROLES.has(o.role) && CAPTION_ROLES.has(n.role)) continue;
+        const b = n.box;
+        if (Math.min(b.maxX, o.box.maxX) > Math.max(b.minX, o.box.minX) && Math.min(b.maxY, o.box.maxY) > Math.max(b.minY, o.box.minY)) breaches.push(`${n.role} ${n.text} on ${o.role} ${o.text}`);
+      }
+    });
+    return breaches;
+  }
+
+  describe.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])("the opened %s star at rest", (domainId) => {
     const { capabilities, elements } = domainStarIds(model, domainId);
     const star = new Set([domainId, ...capabilities, ...elements]);
-    const crowded: string[] = [];
-    let backed = 0;
-    for (const member of capabilities) {
+
+    it.each([2, 2.5, 3, 3.6])("names every member at zoom %s, a name over its star's grown dots only on a backing and none on a disc or a name", (zoom) => {
       const camera = cameraOn(domainId, {});
       const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
-      const opened = framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, 3.6, 600);
-      if (member === capabilities[0]) crowded.push(...crowdedNames(star).map((c) => `opened: ${c}`));
-      framesUntilSettled(camera, { focusedNodeId: member }, star, opened.end + FRAME_MS, 3.6, 3.6, FRAME_MS);
-      crowded.push(...crowdedNames(star).map((c) => `${member}: ${c}`));
-      backed += describeLastDialFrame(W, H)!.texts.filter((t) => t.backed && t.id !== null && star.has(t.id) && (t.role === "capability" || t.role === "element")).length;
-    }
-    console.log(`[held names] ${domainId}: ${backed} backed across ${capabilities.length} members`);
-    expect(crowded.slice(0, 6)).toEqual([]);
-  },
-);
-
-/**
- * Every name the last frame painted whose glyphs cross another name, a disc not its own, or an
- * element dot grown past its resting radius while the name draws on no backing. A domain's census
- * and reach rows share one slot, so their cross-fade is no crossing.
- */
-function nameBreaches(): string[] {
-  const probe = describeLastDialFrame(W, H)!;
-  const names = [...probe.texts, ...probe.fadingTexts].filter((n) => n.id !== null);
-  const under = (b: Probe["texts"][number]["box"], m: Mark) => Math.hypot(Math.max(b.minX - m.x, 0, m.x - b.maxX), Math.max(b.minY - m.y, 0, m.y - b.maxY)) < m.r - 0.5;
-  const breaches: string[] = [];
-  names.forEach((n, i) => {
-    for (const d of probe.discs) if (d.id !== n.id && under(n.box, d)) breaches.push(`${n.role} ${n.text} on ${d.id}`);
-    for (const g of probe.glyphs) if (g.id !== n.id && g.grown && !n.backed && under(n.box, g)) breaches.push(`${n.role} ${n.text} on grown ${g.id}`);
-    for (const o of names.slice(i + 1)) {
-      if (o.id === n.id && CAPTION_ROLES.has(o.role) && CAPTION_ROLES.has(n.role)) continue;
-      const b = n.box;
-      if (Math.min(b.maxX, o.box.maxX) > Math.max(b.minX, o.box.minX) && Math.min(b.maxY, o.box.maxY) > Math.max(b.minY, o.box.minY)) breaches.push(`${n.role} ${n.text} on ${o.role} ${o.text}`);
-    }
-  });
-  return breaches;
-}
-
-describe.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])("the opened %s star at rest", (domainId) => {
-  const { capabilities, elements } = domainStarIds(model, domainId);
-  const star = new Set([domainId, ...capabilities, ...elements]);
-
-  it.each([2, 2.5, 3, 3.6])("names every member at zoom %s, a name over its star's grown dots only on a backing and none on a disc or a name", (zoom) => {
-    const camera = cameraOn(domainId, {});
-    const rest = framesUntilSettled(camera, {}, star, 0, 1, 1, FRAME_MS);
-    framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, zoom, 600);
-    const { texts, discs } = describeLastDialFrame(W, H)!;
-    // The camera here centres the domain rather than framing the star, so only members well in view are asked for.
-    const inView = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x < W - INSET_PX && d.y > INSET_PX && d.y < H - INSET_PX));
-    const named = inView.filter((id) => texts.some((t) => t.id === id && t.role === "capability"));
-    const backed = texts.filter((t) => t.backed && capabilities.includes(t.id ?? "")).length;
-    console.log(`[star names] ${domainId} at zoom ${zoom}: ${named.length} of ${inView.length} in view named, ${backed} backed`);
-    expect(inView.filter((id) => !named.includes(id))).toEqual([]);
-    expect(nameBreaches().slice(0, 6)).toEqual([]);
+      framesUntilSettled(camera, { focusedNodeId: domainId }, star, rest.end + FRAME_MS, 1, zoom, 600);
+      const { texts, discs } = describeLastDialFrame(W, H)!;
+      // The camera here centres the domain rather than framing the star, so only members well in view are asked for.
+      const inView = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x < W - INSET_PX && d.y > INSET_PX && d.y < H - INSET_PX));
+      const named = inView.filter((id) => texts.some((t) => t.id === id && t.role === "capability"));
+      const backed = texts.filter((t) => t.backed && capabilities.includes(t.id ?? "")).length;
+      console.log(`[star names] ${domainId} at zoom ${zoom}: ${named.length} of ${inView.length} in view named, ${backed} backed`);
+      expect(inView.filter((id) => !named.includes(id))).toEqual([]);
+      expect(nameBreaches().slice(0, 6)).toEqual([]);
+    });
   });
 });
 
@@ -545,167 +575,169 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
   },
 );
 
-/** How far a member's disc stands left of the panel for its name to be asked for: room for a name's gap. */
-const PANEL_GAP_PX = 20;
+alsoOnWitnessedShape(() => {
+  /** How far a member's disc stands left of the panel for its name to be asked for: room for a name's gap. */
+  const PANEL_GAP_PX = 20;
 
-it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
-  "names each member of the opened %s star beside a panel on a side clear of the panel",
-  (domainId) => {
-    const { capabilities, elements } = domainStarIds(model, domainId);
-    const star = new Set([domainId, ...capabilities, ...elements]);
-    const camera = cameraOn(domainId, {});
-    const panel = { minX: W / 2 + 60, maxX: W, minY: 0, maxY: H };
-    const rest = framesUntilSettled(camera, { nameObstacles: [panel] }, star, 0, 1, 1, FRAME_MS);
-    framesUntilSettled(camera, { focusedNodeId: domainId, nameObstacles: [panel] }, star, rest.end + FRAME_MS, 1, 2.5, 600);
-    const { texts, discs } = describeLastDialFrame(W, H)!;
-    const clearOfPanel = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x + d.r < panel.minX - PANEL_GAP_PX && d.y > INSET_PX && d.y < H - INSET_PX));
-    expect(clearOfPanel.filter((id) => !texts.some((t) => t.id === id && t.role === "capability"))).toEqual([]);
-    expect(texts.filter((t) => capabilities.includes(t.id ?? "") && t.box.maxX > panel.minX).map((t) => t.text)).toEqual([]);
-  },
-);
-
-it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
-  "draws each member name of the opened %s star inside the free map by the frame margin, or not at all",
-  (domainId) => {
-    const { capabilities, elements } = domainStarIds(model, domainId);
-    const star = new Set([domainId, ...capabilities, ...elements]);
-    const camera = cameraOn(domainId, {});
-    const free = { minX: 0, minY: 0, maxX: W / 2 + 60, maxY: H };
-    const rest = framesUntilSettled(camera, { freeRect: free }, star, 0, 1, 1, FRAME_MS);
-    framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, star, rest.end + FRAME_MS, 1, 2.5, 600);
-    const margin = TOKENS.paint.frameMarginPx;
-    const { texts } = describeLastDialFrame(W, H)!;
-    const outside = texts.filter((t) => capabilities.includes(t.id ?? "") && (t.box.minX < free.minX + margin || t.box.maxX > free.maxX - margin || t.box.minY < free.minY + margin || t.box.maxY > free.maxY - margin));
-    expect(outside.map((t) => t.text)).toEqual([]);
-  },
-);
-
-it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
-  "names each member of the opened %s star whose disc stands inside the free map, its name kept inside it along its row",
-  (domainId) => {
-    const { capabilities, elements } = domainStarIds(model, domainId);
-    const star = new Set([domainId, ...capabilities, ...elements]);
-    const margin = TOKENS.paint.frameMarginPx;
-    const unnamed: string[] = [];
-    for (const edge of [-60, 0, 60, 120, 180, 240]) {
+  it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
+    "names each member of the opened %s star beside a panel on a side clear of the panel",
+    (domainId) => {
+      const { capabilities, elements } = domainStarIds(model, domainId);
+      const star = new Set([domainId, ...capabilities, ...elements]);
       const camera = cameraOn(domainId, {});
-      const free = { minX: 0, minY: 0, maxX: W / 2 + edge, maxY: H };
+      const panel = { minX: W / 2 + 60, maxX: W, minY: 0, maxY: H };
+      const rest = framesUntilSettled(camera, { nameObstacles: [panel] }, star, 0, 1, 1, FRAME_MS);
+      framesUntilSettled(camera, { focusedNodeId: domainId, nameObstacles: [panel] }, star, rest.end + FRAME_MS, 1, 2.5, 600);
+      const { texts, discs } = describeLastDialFrame(W, H)!;
+      const clearOfPanel = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x + d.r < panel.minX - PANEL_GAP_PX && d.y > INSET_PX && d.y < H - INSET_PX));
+      expect(clearOfPanel.filter((id) => !texts.some((t) => t.id === id && t.role === "capability"))).toEqual([]);
+      expect(texts.filter((t) => capabilities.includes(t.id ?? "") && t.box.maxX > panel.minX).map((t) => t.text)).toEqual([]);
+    },
+  );
+
+  it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
+    "draws each member name of the opened %s star inside the free map by the frame margin, or not at all",
+    (domainId) => {
+      const { capabilities, elements } = domainStarIds(model, domainId);
+      const star = new Set([domainId, ...capabilities, ...elements]);
+      const camera = cameraOn(domainId, {});
+      const free = { minX: 0, minY: 0, maxX: W / 2 + 60, maxY: H };
       const rest = framesUntilSettled(camera, { freeRect: free }, star, 0, 1, 1, FRAME_MS);
       framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, star, rest.end + FRAME_MS, 1, 2.5, 600);
-      const { texts, discs } = describeLastDialFrame(W, H)!;
-      const inside = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x + d.r < free.maxX - margin && d.y > INSET_PX && d.y < H - INSET_PX));
-      unnamed.push(...inside.filter((id) => !texts.some((t) => t.id === id && t.role === "capability")).map((id) => `${id} with the free map ending ${edge} px past the middle`));
-    }
-    expect(unnamed).toEqual([]);
-  },
-);
+      const margin = TOKENS.paint.frameMarginPx;
+      const { texts } = describeLastDialFrame(W, H)!;
+      const outside = texts.filter((t) => capabilities.includes(t.id ?? "") && (t.box.minX < free.minX + margin || t.box.maxX > free.maxX - margin || t.box.minY < free.minY + margin || t.box.maxY > free.maxY - margin));
+      expect(outside.map((t) => t.text)).toEqual([]);
+    },
+  );
 
-/** Where each member name in `ids` the last frame drew stands from its disc. */
-function nameOffsets(ids: readonly string[]): Map<string, string> {
-  const { texts, discs } = describeLastDialFrame(W, H)!;
-  return new Map(texts.filter((t) => t.role === "capability" && ids.includes(t.id ?? "")).map((t) => {
-    const d = discs.find((x) => x.id === t.id)!;
-    return [t.id!, `${Math.round(t.box.minX - d.x)},${Math.round(t.box.minY - d.y)}`];
-  }));
-}
+  it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
+    "names each member of the opened %s star whose disc stands inside the free map, its name kept inside it along its row",
+    (domainId) => {
+      const { capabilities, elements } = domainStarIds(model, domainId);
+      const star = new Set([domainId, ...capabilities, ...elements]);
+      const margin = TOKENS.paint.frameMarginPx;
+      const unnamed: string[] = [];
+      for (const edge of [-60, 0, 60, 120, 180, 240]) {
+        const camera = cameraOn(domainId, {});
+        const free = { minX: 0, minY: 0, maxX: W / 2 + edge, maxY: H };
+        const rest = framesUntilSettled(camera, { freeRect: free }, star, 0, 1, 1, FRAME_MS);
+        framesUntilSettled(camera, { focusedNodeId: domainId, freeRect: free }, star, rest.end + FRAME_MS, 1, 2.5, 600);
+        const { texts, discs } = describeLastDialFrame(W, H)!;
+        const inside = capabilities.filter((id) => discs.some((d) => d.id === id && d.x > INSET_PX && d.x + d.r < free.maxX - margin && d.y > INSET_PX && d.y < H - INSET_PX));
+        unnamed.push(...inside.filter((id) => !texts.some((t) => t.id === id && t.role === "capability")).map((id) => `${id} with the free map ending ${edge} px past the middle`));
+      }
+      expect(unnamed).toEqual([]);
+    },
+  );
 
-type Box4 = Probe["texts"][number]["box"];
-
-/** The four sides of `disc`'s row a name `w` by `h` px may stand on, each padded by twice the name pad: right, left, below, above. */
-function rowSides(disc: Mark, w: number, h: number): Box4[] {
-  const P = TOKENS.paint;
-  const x = disc.r + P.nameGapPx;
-  const pad = P.namePadPx * 2;
-  const box = (dx0: number, dy0: number) => ({ minX: disc.x + dx0 - pad, maxX: disc.x + dx0 + w + pad, minY: disc.y + dy0 - pad, maxY: disc.y + dy0 + h + pad });
-  return [box(x, -h / 2), box(-x - w, -h / 2), box(-w / 2, x), box(-w / 2, -x - h)];
-}
-
-const markUnder = (b: Box4, m: Mark) => Math.hypot(Math.max(b.minX - m.x, 0, m.x - b.maxX), Math.max(b.minY - m.y, 0, m.y - b.maxY)) < m.r;
-
-/**
- * Each name in `moved` the last frame drew across the line from its domain while a side on its row was
- * clear of every line from the domain, of names, of discs not its own and grown dots, and inside the
- * free map by the margin, with the sides that were clear.
- */
-function namesOnSpokes(domainId: string, capabilities: readonly string[], moved: ReadonlySet<string>, free: { minX: number; minY: number; maxX: number; maxY: number }): { id: string; text: string; w: number; h: number; clear: number[] }[] {
-  const { texts, discs, glyphs } = describeLastDialFrame(W, H)!;
-  const P = TOKENS.paint;
-  const hub = discs.find((d) => d.id === domainId)!;
-  const spokes = capabilities.flatMap((id) => discs.filter((d) => d.id === id)).map((d) => [hub.x, hub.y, d.x, d.y] as const);
-  const onSpoke = (b: Box4) => spokes.some(([x0, y0, x1, y1]) => segmentCrossesBox(x0, y0, x1, y1, b));
-  const breaches: { id: string; text: string; w: number; h: number; clear: number[] }[] = [];
-  for (const t of texts.filter((x) => x.role === "capability" && moved.has(x.id ?? ""))) {
-    const disc = discs.find((d) => d.id === t.id)!;
-    if (!segmentCrossesBox(hub.x, hub.y, disc.x, disc.y, t.box)) continue;
-    const w = t.box.maxX - t.box.minX;
-    const h = t.box.maxY - t.box.minY;
-    const clear = rowSides(disc, w, h).flatMap((b, k) => (!onSpoke(b)
-      && b.minX >= free.minX + P.frameMarginPx && b.maxX <= free.maxX - P.frameMarginPx && b.minY >= free.minY + P.frameMarginPx && b.maxY <= free.maxY - P.frameMarginPx
-      && !texts.some((o) => o !== t && Math.min(b.maxX, o.box.maxX) > Math.max(b.minX, o.box.minX) && Math.min(b.maxY, o.box.maxY) > Math.max(b.minY, o.box.minY))
-      && !discs.some((d) => d.id !== t.id && markUnder(b, d)) && !glyphs.some((g) => g.grown && markUnder(b, g)) ? [k] : []));
-    if (clear.length > 0) breaches.push({ id: t.id!, text: t.text, w, h, clear });
+  /** Where each member name in `ids` the last frame drew stands from its disc. */
+  function nameOffsets(ids: readonly string[]): Map<string, string> {
+    const { texts, discs } = describeLastDialFrame(W, H)!;
+    return new Map(texts.filter((t) => t.role === "capability" && ids.includes(t.id ?? "")).map((t) => {
+      const d = discs.find((x) => x.id === t.id)!;
+      return [t.id!, `${Math.round(t.box.minX - d.x)},${Math.round(t.box.minY - d.y)}`];
+    }));
   }
-  return breaches;
-}
 
-/**
- * Whether one of `sides` of member `id`'s row stays clear of discs not its own and of grown dots at the
- * low end, the middle and the high end of the zoom step the camera rests in at `zoom`, the opened star
- * framed as `over` frames it. Admission holds a member's side for a whole zoom step, so a side a dot
- * grows under higher in the same step is no clear side.
- */
-function sideClearAcrossStep(domainId: string, star: ReadonlySet<string>, over: Partial<DialFrameInput>, zoom: number, id: string, w: number, h: number, sides: readonly number[]): boolean {
-  const steps = TOKENS.paint.zoomStepsPerOctave;
-  const scale = cameraOn(domainId, {})(zoom, {}).scale;
-  const fit = scale / zoom;
-  const step = zoomStep(scale, steps);
-  const open = sides.slice();
-  for (const z of [step - 0.49, step, step + 0.49].map((s) => stepScale(s, steps) / fit)) {
-    const camera = cameraOn(domainId, {});
-    const rest = framesUntilSettled(camera, { ...over, focusedNodeId: null }, star, 0, 1, 1, FRAME_MS);
-    framesUntilSettled(camera, over, star, rest.end + FRAME_MS, 1, z, 600);
-    const { discs, glyphs } = describeLastDialFrame(W, H)!;
-    const row = rowSides(discs.find((d) => d.id === id)!, w, h);
-    for (let i = open.length - 1; i >= 0; i -= 1) {
-      const b = row[open[i]!]!;
-      if (discs.some((d) => d.id !== id && markUnder(b, d)) || glyphs.some((g) => g.grown && markUnder(b, g))) open.splice(i, 1);
-    }
+  type Box4 = Probe["texts"][number]["box"];
+
+  /** The four sides of `disc`'s row a name `w` by `h` px may stand on, each padded by twice the name pad: right, left, below, above. */
+  function rowSides(disc: Mark, w: number, h: number): Box4[] {
+    const P = TOKENS.paint;
+    const x = disc.r + P.nameGapPx;
+    const pad = P.namePadPx * 2;
+    const box = (dx0: number, dy0: number) => ({ minX: disc.x + dx0 - pad, maxX: disc.x + dx0 + w + pad, minY: disc.y + dy0 - pad, maxY: disc.y + dy0 + h + pad });
+    return [box(x, -h / 2), box(-x - w, -h / 2), box(-w / 2, x), box(-w / 2, -x - h)];
   }
-  return open.length > 0;
-}
 
-it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
-  "moves a member of the opened %s star whose side leaves the free map off the line from its domain while a side on its row is clear, the panel closed or open",
-  (domainId) => {
-    const { capabilities, elements } = domainStarIds(model, domainId);
-    const star = new Set([domainId, ...capabilities, ...elements]);
-    const lens = { contextAlphas: new Map([...layout.positions.keys()].map((id) => [id, 1])) };
-    const breaches: string[] = [];
-    /** Where each member's name stands from its disc once the star opens at `zoom` with `freeRect` the free map. */
-    const openedOffsets = (over: Partial<DialFrameInput>, zoom: number, freeRect: DialFrameInput["freeRect"]) => {
+  const markUnder = (b: Box4, m: Mark) => Math.hypot(Math.max(b.minX - m.x, 0, m.x - b.maxX), Math.max(b.minY - m.y, 0, m.y - b.maxY)) < m.r;
+
+  /**
+   * Each name in `moved` the last frame drew across the line from its domain while a side on its row was
+   * clear of every line from the domain, of names, of discs not its own and grown dots, and inside the
+   * free map by the margin, with the sides that were clear.
+   */
+  function namesOnSpokes(domainId: string, capabilities: readonly string[], moved: ReadonlySet<string>, free: { minX: number; minY: number; maxX: number; maxY: number }): { id: string; text: string; w: number; h: number; clear: number[] }[] {
+    const { texts, discs, glyphs } = describeLastDialFrame(W, H)!;
+    const P = TOKENS.paint;
+    const hub = discs.find((d) => d.id === domainId)!;
+    const spokes = capabilities.flatMap((id) => discs.filter((d) => d.id === id)).map((d) => [hub.x, hub.y, d.x, d.y] as const);
+    const onSpoke = (b: Box4) => spokes.some(([x0, y0, x1, y1]) => segmentCrossesBox(x0, y0, x1, y1, b));
+    const breaches: { id: string; text: string; w: number; h: number; clear: number[] }[] = [];
+    for (const t of texts.filter((x) => x.role === "capability" && moved.has(x.id ?? ""))) {
+      const disc = discs.find((d) => d.id === t.id)!;
+      if (!segmentCrossesBox(hub.x, hub.y, disc.x, disc.y, t.box)) continue;
+      const w = t.box.maxX - t.box.minX;
+      const h = t.box.maxY - t.box.minY;
+      const clear = rowSides(disc, w, h).flatMap((b, k) => (!onSpoke(b)
+        && b.minX >= free.minX + P.frameMarginPx && b.maxX <= free.maxX - P.frameMarginPx && b.minY >= free.minY + P.frameMarginPx && b.maxY <= free.maxY - P.frameMarginPx
+        && !texts.some((o) => o !== t && Math.min(b.maxX, o.box.maxX) > Math.max(b.minX, o.box.minX) && Math.min(b.maxY, o.box.maxY) > Math.max(b.minY, o.box.minY))
+        && !discs.some((d) => d.id !== t.id && markUnder(b, d)) && !glyphs.some((g) => g.grown && markUnder(b, g)) ? [k] : []));
+      if (clear.length > 0) breaches.push({ id: t.id!, text: t.text, w, h, clear });
+    }
+    return breaches;
+  }
+
+  /**
+   * Whether one of `sides` of member `id`'s row stays clear of discs not its own and of grown dots at the
+   * low end, the middle and the high end of the zoom step the camera rests in at `zoom`, the opened star
+   * framed as `over` frames it. Admission holds a member's side for a whole zoom step, so a side a dot
+   * grows under higher in the same step is no clear side.
+   */
+  function sideClearAcrossStep(domainId: string, star: ReadonlySet<string>, over: Partial<DialFrameInput>, zoom: number, id: string, w: number, h: number, sides: readonly number[]): boolean {
+    const steps = TOKENS.paint.zoomStepsPerOctave;
+    const scale = cameraOn(domainId, {})(zoom, {}).scale;
+    const fit = scale / zoom;
+    const step = zoomStep(scale, steps);
+    const open = sides.slice();
+    for (const z of [step - 0.49, step, step + 0.49].map((s) => stepScale(s, steps) / fit)) {
       const camera = cameraOn(domainId, {});
-      const rest = framesUntilSettled(camera, { ...over, freeRect }, star, 0, 1, 1, FRAME_MS);
-      framesUntilSettled(camera, { ...over, focusedNodeId: domainId, freeRect }, star, rest.end + FRAME_MS, 1, zoom, 600);
-      return nameOffsets(capabilities);
-    };
-    for (const over of [{}, lens]) {
-      for (const zoom of [1.8, 2, 2.5, 3.2]) {
-        // The whole canvas left free is every edge's baseline, so it opens once a zoom.
-        const whole = openedOffsets(over, zoom, { minX: 0, minY: 0, maxX: W, maxY: H });
-        for (const edge of [0, 30, 60, 120, 180, 240]) {
-          const free = { minX: 0, minY: 0, maxX: W / 2 + edge, maxY: H };
-          const narrowed = openedOffsets(over, zoom, free);
-          const moved = new Set([...narrowed].filter(([id, at]) => whole.get(id) !== at).map(([id]) => id));
-          for (const b of namesOnSpokes(domainId, capabilities, moved, free)) {
-            if (!sideClearAcrossStep(domainId, star, { ...over, focusedNodeId: domainId, freeRect: free }, zoom, b.id, b.w, b.h, b.clear)) continue;
-            breaches.push(`${b.text} at ${zoom} with the free map ending ${edge} px past the middle${over === lens ? ", panel open" : ""}`);
+      const rest = framesUntilSettled(camera, { ...over, focusedNodeId: null }, star, 0, 1, 1, FRAME_MS);
+      framesUntilSettled(camera, over, star, rest.end + FRAME_MS, 1, z, 600);
+      const { discs, glyphs } = describeLastDialFrame(W, H)!;
+      const row = rowSides(discs.find((d) => d.id === id)!, w, h);
+      for (let i = open.length - 1; i >= 0; i -= 1) {
+        const b = row[open[i]!]!;
+        if (discs.some((d) => d.id !== id && markUnder(b, d)) || glyphs.some((g) => g.grown && markUnder(b, g))) open.splice(i, 1);
+      }
+    }
+    return open.length > 0;
+  }
+
+  it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
+    "moves a member of the opened %s star whose side leaves the free map off the line from its domain while a side on its row is clear, the panel closed or open",
+    (domainId) => {
+      const { capabilities, elements } = domainStarIds(model, domainId);
+      const star = new Set([domainId, ...capabilities, ...elements]);
+      const lens = { contextAlphas: new Map([...layout.positions.keys()].map((id) => [id, 1])) };
+      const breaches: string[] = [];
+      /** Where each member's name stands from its disc once the star opens at `zoom` with `freeRect` the free map. */
+      const openedOffsets = (over: Partial<DialFrameInput>, zoom: number, freeRect: DialFrameInput["freeRect"]) => {
+        const camera = cameraOn(domainId, {});
+        const rest = framesUntilSettled(camera, { ...over, freeRect }, star, 0, 1, 1, FRAME_MS);
+        framesUntilSettled(camera, { ...over, focusedNodeId: domainId, freeRect }, star, rest.end + FRAME_MS, 1, zoom, 600);
+        return nameOffsets(capabilities);
+      };
+      for (const over of [{}, lens]) {
+        for (const zoom of [1.8, 2, 2.5, 3.2]) {
+          // The whole canvas left free is every edge's baseline, so it opens once a zoom.
+          const whole = openedOffsets(over, zoom, { minX: 0, minY: 0, maxX: W, maxY: H });
+          for (const edge of [0, 30, 60, 120, 180, 240]) {
+            const free = { minX: 0, minY: 0, maxX: W / 2 + edge, maxY: H };
+            const narrowed = openedOffsets(over, zoom, free);
+            const moved = new Set([...narrowed].filter(([id, at]) => whole.get(id) !== at).map(([id]) => id));
+            for (const b of namesOnSpokes(domainId, capabilities, moved, free)) {
+              if (!sideClearAcrossStep(domainId, star, { ...over, focusedNodeId: domainId, freeRect: free }, zoom, b.id, b.w, b.h, b.clear)) continue;
+              breaches.push(`${b.text} at ${zoom} with the free map ending ${edge} px past the middle${over === lens ? ", panel open" : ""}`);
+            }
           }
         }
       }
-    }
-    expect(breaches).toEqual([]);
-  },
-);
+      expect(breaches).toEqual([]);
+    },
+  );
+});
 
 /** Glyph width per em of a font a sixth wider than the 0.6 em the map measures without a canvas, as a wider system font sets it. */
 const WIDE_EM = 0.7;
@@ -889,18 +921,22 @@ function paintedInks(): Map<string, number> {
   return new Map([...probe.texts, ...probe.fadingTexts].map((t) => [`${t.role} ${t.id} ${t.side}`, t.alpha]));
 }
 
-/** Paints a press's path, the camera travelling from the overview's middle to `domainId` at `zoomTo`, and calls `visit` after each of its frames. */
-function pressPath(domainId: string, zoomTo: number, visit: (frame: number) => void): void {
+/**
+ * Paints a press's path, the camera travelling from the overview's middle to `domainId` at `zoomTo`
+ * in the free map `free`, and calls `visit` after each of its frames.
+ */
+function pressPath(domainId: string, zoomTo: number, visit: (frame: number) => void, free = { minX: 0, minY: 0, maxX: W, maxY: H }): void {
   const e = layout.extent;
-  const fit = Math.min(W / (e.maxX - e.minX), H / (e.maxY - e.minY));
+  const fit = Math.min((free.maxX - free.minX) / (e.maxX - e.minX), (free.maxY - free.minY) / (e.maxY - e.minY));
+  const middle = { x: (free.minX + free.maxX) / 2, y: (free.minY + free.maxY) / 2 };
   const from = { x: (e.minX + e.maxX) / 2, y: (e.minY + e.maxY) / 2 };
   const to = layout.positions.get(domainId)!;
   const worldKey = {};
   const ctx = silentContext();
   const frame = (zoomRatio: number, centre: Point, over: Partial<DialFrameInput>) => {
     const scale = fit * zoomRatio;
-    const toScreen = (x: number, y: number): Point => ({ x: W / 2 + (x - centre.x) * scale, y: H / 2 + (y - centre.y) * scale });
-    return cameraOn(null, worldKey)(zoomRatio, { ctx, toScreen, scale, nodeScreen: (id) => { const p = layout.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, ...over });
+    const toScreen = (x: number, y: number): Point => ({ x: middle.x + (x - centre.x) * scale, y: middle.y + (y - centre.y) * scale });
+    return cameraOn(null, worldKey, { model, scene }, free)(zoomRatio, { ctx, toScreen, scale, nodeScreen: (id) => { const p = layout.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, ...over });
   };
   let now = 0;
   for (let i = 0; i < 30; i += 1, now += FRAME_MS) paintFlatGraphFrame(frame(1, from, { now }), TOKENS);
@@ -964,6 +1000,40 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
     expect(arrivalBreachesOnTheWay(domainId, 3).slice(0, 6)).toEqual([]);
   },
 );
+
+/** Ink at which a name stands: it has risen, or has only begun to fall. */
+const STANDING_INK = 0.85;
+
+/**
+ * Each frame on a press's path to `domainId` at `zoomTo` in the free map `free` in which a member's
+ * name begins to rise over a place another member's name stood on at full ink the frame before.
+ */
+function risesOverStandingNames(domainId: string, zoomTo: number, free: DialFrameInput["freeRect"]): string[] {
+  const members = new Set(domainStarIds(model, domainId).capabilities);
+  const breaches: string[] = [];
+  let before: { id: string; side: number; alpha: number; box: Probe["texts"][number]["box"] }[] = [];
+  pressPath(domainId, zoomTo, (i) => {
+    const probe = describeLastDialFrame(W, H)!;
+    const names = [...probe.texts, ...probe.fadingTexts]
+      .filter((t) => t.role === "capability" && t.id !== null && members.has(t.id))
+      .map((t) => ({ id: t.id!, side: t.side, alpha: t.alpha, box: { ...t.box } }));
+    for (const t of names) {
+      if (before.some((o) => o.id === t.id && o.side === t.side)) continue;
+      for (const o of before) {
+        if (o.id === t.id || o.alpha < STANDING_INK) continue;
+        if (Math.min(t.box.maxX, o.box.maxX) - Math.max(t.box.minX, o.box.minX) > 1 && Math.min(t.box.maxY, o.box.maxY) - Math.max(t.box.minY, o.box.minY) > 1) {
+          breaches.push(`frame ${i}: ${t.id} rises to ${t.alpha.toFixed(2)} over ${o.id} at ${o.alpha.toFixed(2)}`);
+        }
+      }
+    }
+    before = names;
+  }, free);
+  return breaches;
+}
+
+it("lets no member's name rise where another member's name stands while the domain:code-evidence star opens into the narrow free map", () => {
+  expect(risesOverStandingNames("domain:code-evidence", 2.6, NARROW_FREE)).toEqual([]);
+});
 
 describe("a name's drawn ink across frames", () => {
   it.each(["domain:human-workbench", "domain:code-evidence", "domain:agent-access"])(
@@ -1138,12 +1208,14 @@ const handOverWorld = (() => {
 })();
 
 describe("an opened star's member names while the camera pans the narrow free map", () => {
-  it.each([[2.2, 40], [2.2, 120], [3, 40]])(
-    "hand a place over at zoom %s and a %s px pan: a member's name begins rising only once no other member's name under it is fading",
-    (zoom, pan) => {
-      expect(handOverBreaches("domain:human-workbench", NARROW_FREE, zoom, pan).slice(0, 6)).toEqual([]);
-    },
-  );
+  alsoOnWitnessedShape(() => {
+    it.each([[2.2, 40], [2.2, 120], [3, 40]])(
+      "hand a place over at zoom %s and a %s px pan: a member's name begins rising only once no other member's name under it is fading",
+      (zoom, pan) => {
+        expect(handOverBreaches("domain:human-workbench", NARROW_FREE, zoom, pan).slice(0, 6)).toEqual([]);
+      },
+    );
+  });
 
   it.each([[2.2, 40], [2.2, 120], [3, 40]])(
     "hand a place over on a synthetic star at zoom %s and a %s px pan: a name a zoom step admits waits for the name still leaving its place",

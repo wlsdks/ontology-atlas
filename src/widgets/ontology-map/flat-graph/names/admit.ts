@@ -451,6 +451,8 @@ export function admit(
         if (taken === 0) break;
       }
     }
+    // Its other sides go off every line first, a side over dots before one on a spoke; among lined sides
+    // a spoke weighs as a crossing.
     const order = (i: number) => costs[i]! + (lined(i) && !crossed(at, all[i]!) ? 2 : 0);
     sides.set(id, best);
     for (const n of all[best]!) {
@@ -465,7 +467,7 @@ export function admit(
     }
     placedMembers.push(member);
     const others = all.flatMap((group, i) => (i !== best && costs[i]! >= 0 && group.length === 1 ? [i] : []))
-      .sort((a, b) => order(a) - order(b) || a - b)
+      .sort((a, b) => Number(lined(a)) - Number(lined(b)) || order(a) - order(b) || a - b)
       .map((i) => {
         if (backs(i)) all[i]![0]!.backed = true;
         return all[i]![0]!;
