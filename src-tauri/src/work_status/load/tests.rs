@@ -664,7 +664,17 @@ mod on_this_mac {
              {{ cwd: {worktree:?}, stdio: 'ignore', env: {{ SECRET: '{PLANTED}' }} }}); \
              setTimeout(() => 0, 60000);"
         );
-        let spawned = Command::new(&agent)
+        let mut stand_in = Command::new(&agent);
+        // A Node linked to a shared `libnode` (Homebrew's) finds it beside its own real path; the
+        // copy keeps that path's library folder in reach so it starts at all.
+        if let Some(lib) = std::fs::canonicalize(&node)
+            .ok()
+            .and_then(|real| real.parent()?.parent().map(|prefix| prefix.join("lib")))
+            .filter(|lib| lib.is_dir())
+        {
+            stand_in.env("DYLD_LIBRARY_PATH", lib);
+        }
+        let spawned = stand_in
             .process_group(0)
             .args(["-e", &agent_script, PLANTED])
             .env("SECRET_VALUE", PLANTED)
