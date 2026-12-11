@@ -22,7 +22,9 @@ const WEBVIEW_VERIFY_ACP_INSTALL_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_ACP_INSTALL"
 const WEBVIEW_VERIFY_ROUTE_ATTEMPTS: usize = 20;
 const WEBVIEW_VERIFY_ROUTE_INTERVAL_MS: u64 = 400;
 const WEBVIEW_VERIFY_FIXTURE_SETTLE_MS: u64 = 1200;
-const WEBVIEW_VERIFY_MARKER_ATTEMPTS: usize = 12;
+// Every driver ends the app at its first passing snapshot, so attempts lengthen only a failing run.
+// Measured: a software-rendered map first drew in the 12th of 12 snapshots on a loaded Fedora 45 container.
+const WEBVIEW_VERIFY_MARKER_ATTEMPTS: usize = 60;
 const WEBVIEW_VERIFY_MARKER_INTERVAL_MS: u64 = 500;
 
 pub(crate) fn js_string_literal(value: &str) -> String {
