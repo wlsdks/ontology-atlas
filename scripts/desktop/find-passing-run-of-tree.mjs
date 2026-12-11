@@ -19,10 +19,30 @@ const DEFAULT_REPO = "wlsdks/ontology-atlas";
 export const RUN_LIMIT = 40;
 
 /**
- * The newest run whose head has `tree` and whose every job but the exempt ones concluded `success`.
- * A run whose jobs were all skipped (a draft, a queued component) proves nothing and never matches.
+ * The step a Rust job in `windows-beta-check.yml` runs only on a push whose plan left it idle: it
+ * looks up main's Rust cache and, when the exact key is missing, compiles to refresh it, testing
+ * nothing. A job that ran it passed no test, so it is judged as skipped.
+ */
+export const CACHE_REFRESH_STEP = "Look up this job's Rust cache on main";
+
+/**
+ * A job's conclusion as a verdict: `skipped` for a job that only refreshed main's Rust cache.
  *
- * @param {{ runs: Array<{ databaseId: number, headSha: string }>, tree: string, treeOf: (sha: string) => string | null, jobsOf: (id: number) => Array<{ name: string, conclusion: string }>, exemptJobs?: string[] }} input
+ * @param {{ conclusion: string, steps?: Array<{ name: string, conclusion: string | null }> }} job
+ */
+export function verdictOfJob(job) {
+  const refreshed = (job.steps ?? []).some(
+    (step) => step.name === CACHE_REFRESH_STEP && step.conclusion !== null && step.conclusion !== "skipped",
+  );
+  return refreshed ? "skipped" : job.conclusion;
+}
+
+/**
+ * The newest run whose head has `tree` and whose every job but the exempt ones concluded `success`.
+ * A run whose jobs were all skipped (a draft, a queued component) proves nothing and never matches,
+ * and neither does a job that only refreshed a cache (`verdictOfJob`).
+ *
+ * @param {{ runs: Array<{ databaseId: number, headSha: string }>, tree: string, treeOf: (sha: string) => string | null, jobsOf: (id: number) => Array<{ name: string, conclusion: string, steps?: Array<{ name: string, conclusion: string | null }> }>, exemptJobs?: string[] }} input
  * @returns {number | null}
  */
 export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], dispatchTitle = null }) {
@@ -32,7 +52,7 @@ export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], 
     if (dispatchTitle !== null && run.event === "workflow_dispatch" && run.displayTitle !== dispatchTitle) continue;
     if (treeOf(run.headSha) !== tree) continue;
     const judged = jobsOf(run.databaseId).filter((job) => !exempt.has(job.name));
-    if (judged.length > 0 && judged.every((job) => job.conclusion === "success")) return run.databaseId;
+    if (judged.length > 0 && judged.every((job) => verdictOfJob(job) === "success")) return run.databaseId;
   }
   return null;
 }
