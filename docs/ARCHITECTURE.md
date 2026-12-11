@@ -517,8 +517,8 @@ over its default limit; `hookEventStep` in `entities/agent-files` is the one hoo
 `useHarnessSetupModel` applies the tool chip, and `HarnessSectionView` draws one section tab: its
 problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
 and Show all; marks, cause chain and config preview are pure modules in `lib/`. The download
-page's harness film still plays the earlier single Setup screen (`HarnessSetupView`) on an example
-repository; `reveal={false}` keeps that copy from scrolling or focusing its host page.
+page's harness film plays the same header, chip and `HarnessSectionView` on an example repository
+in an inert window, so its presses neither scroll nor focus the host page.
 It reads files only, through the installed app's read-only harness commands
 (`src-tauri/src/harness_source/`), which serve only the connected repository's allowlisted harness
 files, and a refused read is named instead of drawing a shorter list.

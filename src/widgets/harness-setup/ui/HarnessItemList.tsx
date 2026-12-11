@@ -13,9 +13,6 @@ import { statusTags, tagText, WARNING_BADGE, type TranslateFn } from './harness-
 
 const COUNT = 'shrink-0 text-label tabular-nums text-[color:var(--color-text-tertiary)]';
 
-/** Entering rows stagger up to this many; the rest arrive with the last. */
-const STAGGERED_ROWS = 8;
-
 export interface SetupCategory {
   key: string;
   id: SetupGroupId;
@@ -135,121 +132,6 @@ interface ListProps {
   showMarks: boolean;
   onSelect: (key: string) => void;
   t: TranslateFn;
-}
-
-/**
- * The selected category's items: a mark, the name, the warning or the size, and under it the event,
- * the tools that read it and its other statuses. Rows of one height, staggered in as the list arrives.
- */
-export function HarnessItemList({ labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
-  return (
-    <ul role="listbox" aria-labelledby={labelledBy} className="flex flex-col gap-0.5">
-      {options.map((option, index) => {
-        const { item, parent } = option;
-        const selected = item.key === selectedKey;
-        const neutral = neutralStatus(item, t);
-        const warning = warningOf(item, problemKinds, t);
-        return (
-          <li
-            role="none"
-            key={item.key}
-            className="motion-stagger-in"
-            style={{ ['--motion-stagger-index' as string]: Math.min(index, STAGGERED_ROWS - 1) }}
-          >
-            <RowButton
-              role="option"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              data-option-key={item.key}
-              data-harness-item={item.key}
-              data-harness-problem-item={problemKinds.has(item.key) || undefined}
-              active={selected}
-              hoverSurface="lift"
-              size="md"
-              onClick={() => onSelect(item.key)}
-              className={cn(
-                'grid h-13 w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.5',
-                parent && 'pl-7',
-              )}
-            >
-              <HarnessFileMark kind={fileMarkKind(item, problemKinds)} strong={selected} />
-              <MiddleTruncated
-                label={optionLabel(option)}
-                className={cn('text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
-              />
-              <span className="flex justify-end">
-                {warning ? <WarningBadge warning={warning} /> : null}
-                {!warning && item.bytes !== null ? (
-                  <span className={cn(COUNT, 'font-mono')}>{formatBytes(item.bytes)}</span>
-                ) : null}
-              </span>
-              <span className="col-start-2 col-end-4 flex min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">
-                {item.events ? <span className="shrink-0 font-mono">{item.events}</span> : null}
-                {item.events && showTools && !parent && item.tools.length > 0 ? <span aria-hidden>·</span> : null}
-                {showTools && !parent ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}
-                {neutral.length > 0 ? <span className="min-w-0 truncate">{neutral.join(' · ')}</span> : null}
-              </span>
-            </RowButton>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** What one stage row says after its name: the warning, else its size and first neutral status. */
-function stageCaption(item: SetupItem, problemKinds: ProblemKinds, t: TranslateFn): string {
-  const warning = warningOf(item, problemKinds, t);
-  if (warning) return warning.text;
-  const parts: string[] = [];
-  if (item.bytes !== null) parts.push(formatBytes(item.bytes));
-  else if (item.declaration && item.repositoryWide) parts.push(item.declaration);
-  const neutral = neutralStatus(item, t).filter((text) => text !== t('hookWired'));
-  if (neutral[0]) parts.push(neutral[0]);
-  return parts.join(' · ');
-}
-
-/**
- * One category's items as they stand under their stage when the window is wide: a mark, the name and
- * one short caption per row, each selectable on its own.
- */
-export function HarnessStageItemRows({ labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
-  return (
-    <ul role="listbox" aria-labelledby={labelledBy} className="flex flex-col gap-0.5">
-      {options.map((option) => {
-        const { item, parent } = option;
-        const selected = item.key === selectedKey;
-        const caption = stageCaption(item, problemKinds, t);
-        return (
-          <li role="none" key={item.key}>
-            <RowButton
-              role="option"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              data-option-key={item.key}
-              data-harness-item={item.key}
-              data-harness-problem-item={problemKinds.has(item.key) || undefined}
-              active={selected}
-              hoverSurface="lift"
-              size="sm"
-              onClick={() => onSelect(item.key)}
-              className={cn('grid w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] items-center gap-2.5', parent && 'pl-7')}
-            >
-              <HarnessFileMark kind={fileMarkKind(item, problemKinds)} strong={selected} />
-              <MiddleTruncated
-                label={optionLabel(option)}
-                className={cn('text-label', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
-              />
-              <span className="flex min-w-0 max-w-56 items-center gap-1.5 whitespace-nowrap text-label text-[color:var(--color-text-quaternary)]">
-                {showTools && !parent && item.events ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}
-                {caption ? <span className="truncate">{caption}</span> : null}
-              </span>
-            </RowButton>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 /** The section table's columns: mark, file, the tools that read it, size or warning. */

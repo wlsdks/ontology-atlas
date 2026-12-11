@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 
 /**
- * The harness film plays the app's own Harness › Setup screen. Over one loop on a fake clock, the
+ * The harness film plays the app's own Harness page, its tabs and tool chip. Over one loop on a fake clock, the
  * film may add only its own nodes to the window and shows no vendor mark, every frame keeps the window, a lifted card and
  * the pointer inside the picture zone, and the visitor's scroll and focus never move.
  */

@@ -7,7 +7,6 @@
     "sectionAria": "{label}, 항목 {count}개{problems, plural, =0 {} other {, 고칠 것 #개}}"
   },
   "views": {
-    "overview": "구성",
     "improve": "개선",
     "tokens": "토큰",
     "context": "컨텍스트",
@@ -53,7 +52,6 @@
   "failedBody": "{path} 안의 일부를 읽지 못해서, 읽을 수 있을 때까지 여기에는 아무것도 세지 않아요.",
   "empty": "에이전트 파일이 없어요",
   "emptyBody": "AGENTS.md, CLAUDE.md, .claude/rules 같은 파일과 훅, 검사 스크립트가 하나도 없어요. 에이전트는 이 저장소에 대해 아무것도 읽지 않고 시작해요.",
-  "sourceRoot": "읽은 곳 {path}",
   "loadingTitle": "이 저장소를 읽는 중",
   "loadingDetail": "에이전트 지침과 훅, 검사 파일만 읽어요. 다른 파일은 열지 않아요.",
   "loadingStageRoots": "최상위 지침",
@@ -64,24 +62,8 @@
   "loadingCounting": "세는 중",
   "loadingAria": "이 저장소를 읽는 중: {stage}",
   "reread": "파일 다시 읽기",
-  "toolFilterAria": "에이전트 도구 하나만 보기",
   "toolAll": "전체",
-  "problemHookMissing": "훅 스크립트가 없어요: {path}",
   "problemCodexCap": "Codex가 읽는 AGENTS.md가 기본 한도 32 KiB를 넘었어요 ({size})",
-  "sections": {
-    "context": {
-      "title": "컨텍스트",
-      "caption": "에이전트가 읽는 파일"
-    },
-    "guardrails": {
-      "title": "가드레일",
-      "caption": "실행 전에 막는 것"
-    },
-    "verification": {
-      "title": "검증",
-      "caption": "실행 뒤에 검사하는 것"
-    }
-  },
   "groups": {
     "instructions": "지침 파일",
     "rules": "규칙",
@@ -230,7 +212,6 @@
       "local": "이 컴퓨터의 이 저장소에만 있는 파일이에요. 팀원에게는 이 훅이 없어요.",
       "managed": "조직이 이 컴퓨터에 둔 파일이에요. 어느 저장소를 열든 적용돼요."
     },
-    "readNote": "저장소 밖 파일은 훅 항목과 권한 규칙 개수만 읽고, 컴퓨터 밖으로 보내지 않아요.",
     "excerpt": {
       "note": "Atlas가 읽는 이벤트, matcher, type, command, timeout만으로 다시 적었어요. 이 항목의 다른 값은 읽지 않아요."
     },
@@ -263,7 +244,6 @@
     },
     "finding": {
       "outside": "{count, plural, other {이 저장소 밖 파일에 훅 #개가 있어요}}",
-      "outsideShow": "첫 번째 보기",
       "toolGap": "{toolA}에는 이 저장소에서 동작을 멈출 수 있는 훅이 있고 {toolB}에는 없어요. {toolB}는 그 순간에 멈추지 않아요.",
       "allOff": "{file}에 disableAllHooks가 켜져 있어서 Claude Code가 여기서 User, Project, Local 파일의 훅을 건너뛰어요. 조직이 관리하는 훅은 그대로 실행돼요. {file}에서 그 줄을 지우면 다시 켜져요.",
       "managedOnly": "조직이 자기 훅만 허용해서 Claude Code가 User, Project, Local 파일의 훅 {count}개를 건너뛰어요.",
@@ -343,10 +323,6 @@
     }
   },
   "loop": {
-    "lede": "에이전트가 일할 때 이 저장소에서 거치는 세 단계예요.",
-    "aria": "에이전트 루프",
-    "showProblem": "{count, plural, other {이 단계의 문제 #개 보기}}",
-    "stageItems": "{stage} 항목",
     "consequenceMissing": "설정은 이 스크립트를 부르지만 파일이 없어요. 오류 없이, 아무것도 막지 않아요.",
     "chainAria": "실행 경로",
     "chain": {
@@ -368,8 +344,6 @@
     "copied": "복사했어요",
     "copyFailed": "복사하지 못했어요",
     "readBy": "읽는 도구 · {tools}",
-    "filterMore": "그 밖 {count}",
-    "filterMoreAria": "다른 도구 하나만 보기",
     "groupLine": {
       "instructions": "세션을 시작할 때 읽어요",
       "rules": "항상, 또는 맞는 경로에서 읽어요",
@@ -387,11 +361,7 @@
       "scripts": "검사를 돌리는 package.json 스크립트예요",
       "gitHooks": "커밋이나 푸시 때 Git이 실행해요",
       "workflows": "푸시한 뒤 CI에서 실행돼요"
-    },
-    "problemCount": "문제 {count}개",
-    "marksSplit": "사본과 다른 파일 {count}개",
-    "marksEmpty": "빈 파일 {count}개",
-    "absent": "없음: {names}"
+    }
   },
   "stageTitle": "에이전트가 거치는 세 단계를 봐요",
   "connectOtherFolder": "다른 폴더 연결",

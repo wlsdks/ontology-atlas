@@ -90,6 +90,7 @@ export function HarnessSectionView({
   onResetFilter,
   onExplainScope,
   onAskAgent = null,
+  showVendorMarks = true,
 }: {
   tab: HarnessSectionTab;
   model: HarnessSetupModel;
@@ -104,6 +105,8 @@ export function HarnessSectionView({
   onExplainScope?: ExplainScope;
   /** Drafts a fix request in the agent conversation, never sending it; null where no agent is ready. */
   onAskAgent?: ((prompt: string) => void) | null;
+  /** False keeps each tool's name and leaves out its logo, for a copy of the screen outside the app. */
+  showVendorMarks?: boolean;
 }) {
   const t = useTranslations('harness');
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
@@ -270,7 +273,7 @@ export function HarnessSectionView({
             selectedKey={selectedKey}
             problemKinds={problemKinds}
             showTools={filter === null}
-            showMarks
+            showMarks={showVendorMarks}
             onSelect={setChosenItem}
             t={t}
           />
@@ -327,6 +330,7 @@ export function HarnessSectionView({
         problem={setup.problems.find((problem) => problem.itemKey === selectedItem.key) ?? null}
         current
         headingId={DETAIL_TITLE_ID}
+        showVendorMarks={showVendorMarks}
         onAskAgent={onAskAgent}
         t={t}
       />

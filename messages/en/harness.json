@@ -7,7 +7,6 @@
     "sectionAria": "{label}, {count} items{problems, plural, =0 {} other {, # to fix}}"
   },
   "views": {
-    "overview": "Setup",
     "improve": "Improve",
     "tokens": "Tokens",
     "context": "Context",
@@ -53,7 +52,6 @@
   "failedBody": "Part of {path} could not be read, so nothing is counted here until it can be.",
   "empty": "No agent files",
   "emptyBody": "There is no AGENTS.md, CLAUDE.md, .claude/rules, hook or check script here. An agent starts on this repository having read nothing about it.",
-  "sourceRoot": "Read from {path}",
   "loadingTitle": "Reading this repository",
   "loadingDetail": "Reads only agent guides, hooks and check files; nothing else is opened.",
   "loadingStageRoots": "Root guides",
@@ -64,24 +62,8 @@
   "loadingCounting": "counting",
   "loadingAria": "Reading this repository: {stage}",
   "reread": "Read files again",
-  "toolFilterAria": "Show one agent tool",
   "toolAll": "All",
-  "problemHookMissing": "Hook script is missing: {path}",
   "problemCodexCap": "The AGENTS.md Codex reads is over its default 32 KiB limit ({size})",
-  "sections": {
-    "context": {
-      "title": "Context",
-      "caption": "Files the agent reads"
-    },
-    "guardrails": {
-      "title": "Guardrails",
-      "caption": "What stops an action before it runs"
-    },
-    "verification": {
-      "title": "Verification",
-      "caption": "What checks the work afterwards"
-    }
-  },
   "groups": {
     "instructions": "Instruction files",
     "rules": "Rules",
@@ -230,7 +212,6 @@
       "local": "This file is in this repository on this computer only. Teammates do not get this hook.",
       "managed": "Your organisation placed this file on this computer. It applies whatever repository you open."
     },
-    "readNote": "From files outside this repository Atlas reads only hook entries and how many permission rules there are, and sends nothing off this computer.",
     "excerpt": {
       "note": "Written out from the fields Atlas reads: event, matcher, type, command and timeout. Atlas does not read this entry's other values."
     },
@@ -263,7 +244,6 @@
     },
     "finding": {
       "outside": "{count, plural, one {# hook is set in a file outside this repository} other {# hooks are set in files outside this repository}}",
-      "outsideShow": "Show the first",
       "toolGap": "{toolA} has hooks that can stop an action in this repository and {toolB} has none, so {toolB} is not stopped where {toolA} is.",
       "allOff": "{file} sets disableAllHooks, so Claude Code skips the hooks in your User, Project and Local files here. Hooks your organisation manages still run. Removing that line from {file} turns them back on.",
       "managedOnly": "Your organisation allows only its own hooks, so Claude Code skips the {count, plural, one {# hook} other {# hooks}} in your User, Project and Local files.",
@@ -343,10 +323,6 @@
     }
   },
   "loop": {
-    "lede": "The three stages an agent passes through in this repository.",
-    "aria": "The agent loop",
-    "showProblem": "{count, plural, one {Show this stage's problem} other {Show the first of this stage's # problems}}",
-    "stageItems": "{stage} items",
     "consequenceMissing": "The config calls this script, but the file is missing. Nothing errors, and nothing is blocked.",
     "chainAria": "How it runs",
     "chain": {
@@ -368,8 +344,6 @@
     "copied": "Copied",
     "copyFailed": "Couldn't copy",
     "readBy": "Read by · {tools}",
-    "filterMore": "{count} more",
-    "filterMoreAria": "Show one other tool only",
     "groupLine": {
       "instructions": "read when a session starts",
       "rules": "read always, or for matching paths",
@@ -387,11 +361,7 @@
       "scripts": "package.json scripts that run checks",
       "gitHooks": "run by Git on commit or push",
       "workflows": "run in CI after a push"
-    },
-    "problemCount": "{count, plural, one {# problem} other {# problems}}",
-    "marksSplit": "{count, plural, one {# differs from its copy} other {# differ from their copies}}",
-    "marksEmpty": "{count, plural, one {# empty file} other {# empty files}}",
-    "absent": "None: {names}"
+    }
   },
   "stageTitle": "See the three stages an agent passes",
   "connectOtherFolder": "Connect another folder",
