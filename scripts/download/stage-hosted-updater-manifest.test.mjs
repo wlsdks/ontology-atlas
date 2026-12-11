@@ -259,3 +259,117 @@ test('stages nothing when the only release with a manifest is a beta', async () 
     fs.rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+const linuxTag = 'v2.11.0';
+const linuxFiles = {
+  'linux-x86_64-appimage': 'ontology-atlas_2.11.0_amd64.AppImage',
+  'linux-x86_64-deb': 'ontology-atlas_2.11.0_amd64.deb',
+  'linux-x86_64-rpm': 'ontology-atlas-2.11.0-1.x86_64.rpm',
+};
+const entryFor = (name) => ({
+  signature: `signed ${name}`,
+  url: `https://github.com/wlsdks/ontology-atlas/releases/download/${linuxTag}/${name}`,
+});
+const fourKeyManifest = () => ({
+  version: '2.11.0+0123456789ab',
+  notes: '',
+  pub_date: '2026-12-12T00:00:00.000Z',
+  platforms: {
+    'darwin-aarch64': entryFor('ontology-atlas_2.11.0_aarch64.app.tar.gz'),
+    ...Object.fromEntries(Object.entries(linuxFiles).map(([platform, name]) => [platform, entryFor(name)])),
+  },
+});
+/** A release as GitHub lists it: the packages with their checksums and signatures. */
+const linuxReleaseAssets = [
+  'latest.json',
+  'ontology-atlas_2.11.0_aarch64.dmg',
+  ...Object.values(linuxFiles).flatMap((name) => [name, `${name}.sha256`, `${name}.sig`]),
+];
+const macOnlyReleaseAssets = ['latest.json', 'ontology-atlas_2.11.0_aarch64.dmg', 'ontology-atlas_2.11.0_windows_x64-setup.exe'];
+const withoutPlatform = (value, platform) => {
+  const { [platform]: _removed, ...platforms } = value.platforms;
+  return { ...value, platforms };
+};
+
+test('accepts the four installer keys for a release that carries the Linux packages', () => {
+  assert.doesNotThrow(() =>
+    validateHostedUpdaterManifest(fourKeyManifest(), linuxTag, undefined, { releaseAssetNames: linuxReleaseAssets }),
+  );
+});
+
+test('refuses a release with the Linux packages whose feed misses one installer', () => {
+  for (const platform of Object.keys(linuxFiles)) {
+    assert.throws(
+      () =>
+        validateHostedUpdaterManifest(withoutPlatform(fourKeyManifest(), platform), linuxTag, undefined, {
+          releaseAssetNames: linuxReleaseAssets,
+        }),
+      new RegExp(`has no ${platform} entry`),
+    );
+  }
+});
+
+test('keeps a release without Linux packages to darwin-aarch64 alone', () => {
+  const macOnly = withoutPlatform(withoutPlatform(withoutPlatform(fourKeyManifest(), 'linux-x86_64-appimage'), 'linux-x86_64-deb'), 'linux-x86_64-rpm');
+  assert.doesNotThrow(() =>
+    validateHostedUpdaterManifest(macOnly, linuxTag, undefined, { releaseAssetNames: macOnlyReleaseAssets }),
+  );
+  assert.throws(
+    () => validateHostedUpdaterManifest(fourKeyManifest(), linuxTag, undefined, { releaseAssetNames: macOnlyReleaseAssets }),
+    /linux-x86_64-appimage is not one of darwin-aarch64 for v2\.11\.0/,
+  );
+});
+
+test('refuses a bare linux-x86_64 key, which would hand one format to another', () => {
+  const bare = fourKeyManifest();
+  bare.platforms['linux-x86_64'] = entryFor(linuxFiles['linux-x86_64-appimage']);
+  for (const options of [{ releaseAssetNames: linuxReleaseAssets }, {}]) {
+    assert.throws(() => validateHostedUpdaterManifest(bare, linuxTag, undefined, options), /linux-x86_64 is not one of/);
+  }
+});
+
+test('refuses a Linux entry pinned to another file', () => {
+  const swapped = fourKeyManifest();
+  swapped.platforms['linux-x86_64-deb'] = entryFor(linuxFiles['linux-x86_64-appimage']);
+  assert.throws(
+    () => validateHostedUpdaterManifest(swapped, linuxTag, undefined, { releaseAssetNames: linuxReleaseAssets }),
+    /linux-x86_64-deb updater URL is not pinned to v2\.11\.0 as .*ontology-atlas_2\.11\.0_amd64\.deb/,
+  );
+});
+
+test('reading the feed alone accepts either whole set and refuses part of the Linux set', () => {
+  assert.doesNotThrow(() => validateHostedUpdaterManifest(fourKeyManifest(), linuxTag));
+  assert.doesNotThrow(() => validateHostedUpdaterManifest(manifest, tag));
+  assert.throws(
+    () => validateHostedUpdaterManifest(withoutPlatform(fourKeyManifest(), 'linux-x86_64-rpm'), linuxTag),
+    /has no linux-x86_64-rpm entry/,
+  );
+});
+
+test('stages the four-key feed of a release that carries the Linux packages', async () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-hosted-updater-'));
+  const out = path.join(scratch, 'update', 'latest.json');
+  const fetchImpl = async (url) =>
+    String(url).includes('/releases?')
+      ? new Response(
+          JSON.stringify([
+            {
+              tag_name: linuxTag,
+              draft: false,
+              prerelease: false,
+              assets: linuxReleaseAssets.map((name) => ({ name, browser_download_url: `https://assets.test/${name}` })),
+            },
+          ]),
+          { status: 200 },
+        )
+      : new Response(JSON.stringify(fourKeyManifest()), { status: 200 });
+  try {
+    await stageHostedUpdaterManifest({ repo: 'wlsdks/ontology-atlas', apiBase: 'https://api.test', out, fetchImpl });
+    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(out, 'utf8')).platforms).sort(), [
+      'darwin-aarch64',
+      ...Object.keys(linuxFiles),
+    ]);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
