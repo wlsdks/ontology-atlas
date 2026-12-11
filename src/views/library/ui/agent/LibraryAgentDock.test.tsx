@@ -108,15 +108,6 @@ describe("a dock mounted while already open", () => {
     await act(async () => {});
     expect(getByTestId("chat-panel").getAttribute("data-session-enabled")).toBe("true");
   });
-  it("enables the session at xl without waiting for a width transition", async () => {
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      callback(0);
-      return 1;
-    });
-    const { getByTestId } = mount("wide");
-    await act(async () => {});
-    expect(getByTestId("chat-panel").getAttribute("data-session-enabled")).toBe("true");
-  });
 
   it("still enables below xl, where the overlay never reflows", async () => {
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {

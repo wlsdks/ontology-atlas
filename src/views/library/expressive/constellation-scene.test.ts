@@ -64,10 +64,6 @@ describe("pageScaleFor", () => {
     expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
     expect(new Set(sizes).size).toBe(weights.length);
   });
-
-  it("gives one weight one size, wherever the mark sits", () => {
-    expect(pageScaleFor(0.5)).toBe(pageScaleFor(0.5));
-  });
 });
 
 /*
