@@ -17,7 +17,7 @@ const NO_VAULT = () => null;
  */
 export function useGrantedVaultFiles(): GrantedVaultFiles | null {
   const store = useContext(LocalVaultStateContext);
-  const read = store ? () => store.pick(FIELDS) : NO_VAULT;
+  const read = useMemo(() => (store ? store.reader(FIELDS) : NO_VAULT), [store]);
   const vault = useSyncExternalStore(store?.subscribe ?? NO_STORE, read, read);
   const granted =
     vault !== null &&
