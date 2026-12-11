@@ -225,5 +225,12 @@
   "startUngrantedBody": "이 Mac에서 {name} 폴더를 한 번 고르면, 그다음부터는 열 때마다 바로 그려요.",
   "chooseNamed": "{name} 고르기",
   "connectRepository": "Git 저장소 연결",
-  "connectOtherRepository": "다른 저장소 연결"
+  "connectOtherRepository": "다른 저장소 연결",
+  "untrackedTitle": "이 프로젝트에는 아직 Git 기록이 없어요",
+  "untrackedBody": "{name} 폴더에서 Git을 시작하면, 머지할 때마다 무엇이 바뀌었고 지도의 어느 개념에 닿았는지 여기에 모여요. 공개 GitHub 저장소라면 원할 때 풀 리퀘스트 설명도 불러올 수 있어요.",
+  "untrackedNote": "Git을 시작하면 프로젝트가 바뀌니 Atlas는 대신 실행하지 않아요. 터미널에서 실행하고 돌아오면 다시 확인해요.",
+  "untrackedCommand": "Git을 시작하는 명령",
+  "copyCommand": "복사",
+  "copyCommandName": "Git 시작 명령 복사",
+  "untrackedNoteInFolder": "Git을 시작하면 프로젝트가 바뀌니 Atlas는 대신 실행하지 않아요. 터미널에서 {name} 폴더로 이동해 실행하고 돌아오면 다시 확인해요."
 }

@@ -225,5 +225,12 @@
   "startUngrantedBody": "このMacで{name}フォルダを一度選ぶと、次からは開くたびにすぐ描きます。",
   "chooseNamed": "{name}を選ぶ",
   "connectRepository": "Gitリポジトリを接続",
-  "connectOtherRepository": "別のリポジトリを接続"
+  "connectOtherRepository": "別のリポジトリを接続",
+  "untrackedTitle": "このプロジェクトにはまだGitの履歴がありません",
+  "untrackedBody": "{name}フォルダーでGitを始めると、マージのたびに何が変わり、マップのどの概念に触れたかがここに集まります。公開GitHubリポジトリなら、必要なときにプルリクエストの説明も読み込めます。",
+  "untrackedNote": "Gitを始めるとプロジェクトが変わるため、Atlasは代わりに実行しません。ターミナルで実行して戻ると、もう一度確認します。",
+  "untrackedCommand": "Gitを始めるコマンド",
+  "copyCommand": "コピー",
+  "copyCommandName": "Gitを始めるコマンドをコピー",
+  "untrackedNoteInFolder": "Gitを始めるとプロジェクトが変わるため、Atlasは代わりに実行しません。ターミナルで{name}フォルダーに移動して実行し、戻るともう一度確認します。"
 }
