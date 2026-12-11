@@ -2283,6 +2283,7 @@ name = "hardened-git"
 version = "0.1.0"
 dependencies = [
  "hardened-git",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -6680,6 +6681,7 @@ dependencies = [
  "miniz_oxide",
  "rusqlite",
  "sha2 0.11.1",
+ "tempfile",
  "vault-index",
  "windows-sys 0.61.2",
 ]

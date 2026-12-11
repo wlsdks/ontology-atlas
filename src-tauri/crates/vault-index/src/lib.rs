@@ -1034,7 +1034,8 @@ mod tests {
     /// rewrite also moves the change time, which would hide a missing window check.
     #[test]
     fn a_row_read_within_two_seconds_of_its_edit_is_checked_by_hash() {
-        let vault = std::env::temp_dir().join(format!("vault-index-racy-{}", std::process::id()));
+        let vault_temp = tempfile::tempdir().expect("a temporary folder");
+        let vault = vault_temp.path().join("vault-index-racy");
         std::fs::create_dir_all(&vault).unwrap();
         let vault = std::fs::canonicalize(&vault).unwrap();
         std::fs::write(vault.join("a.md"), "지도").unwrap();
@@ -1064,7 +1065,6 @@ mod tests {
             "only the row read inside the window is re-checked"
         );
         assert_eq!(plan.unchanged, 1);
-        std::fs::remove_dir_all(&vault).unwrap();
     }
 
     /// Past three threads the opens of one volume only add system CPU, on any machine.
@@ -1075,7 +1075,8 @@ mod tests {
 
     #[test]
     fn a_duplicate_listing_is_indexed_once() {
-        let vault = std::env::temp_dir().join(format!("vault-index-dup-{}", std::process::id()));
+        let vault_temp = tempfile::tempdir().expect("a temporary folder");
+        let vault = vault_temp.path().join("vault-index-dup");
         std::fs::create_dir_all(&vault).unwrap();
         std::fs::write(vault.join("a.md"), "지도").unwrap();
         let conn = Connection::open_in_memory().unwrap();
@@ -1084,6 +1085,5 @@ mod tests {
         let files = vec!["a.md".to_string(), "a.md".to_string()];
         let plan = stamp_pass(&conn, &vault, &files).unwrap();
         assert_eq!((plan.listed, plan.work.len()), (1, 1));
-        std::fs::remove_dir_all(&vault).unwrap();
     }
 }
