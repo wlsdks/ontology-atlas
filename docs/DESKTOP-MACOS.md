@@ -239,7 +239,10 @@ git push origin <tag>
 pnpm desktop:release-source -- --mode=admit --tag=<tag> --sha="$(git rev-parse origin/main)"
 ```
 
-**3. Dispatch and watch.** This dispatches with `--ref main`, starts the whole
+**3. Dispatch and watch.** This first starts, on the tag, the CI runs the release
+waits for and the commit lacks: a full-set `checks.yml`, `windows-beta-check.yml`
+and `linux-check.yml`. A failed one is left for you, with its rerun command. Then
+it dispatches with `--ref main`, starts the whole
 browser suite (`e2e.yml`) on the tag, waits for the exact `workflow_dispatch`
 run for the admitted commit, and runs `gh run watch --exit-status` on it. A beta
 cut ends here: the release is published as a pre-release and the command prints

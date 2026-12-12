@@ -29,6 +29,17 @@ if (args[0] === "workflow" && args[1] === "run" && args[2] === "e2e.yml") {
   if (args[args.indexOf("--ref") + 1] !== tag) { err("browser suite dispatched on the wrong ref: " + args.join(" ")); process.exit(2); }
   process.exit(scenario.browserDispatchFails ? 1 : 0);
 }
+const gateWorkflows = ["checks.yml", "windows-beta-check.yml", "linux-check.yml"];
+if (args[0] === "workflow" && args[1] === "run" && gateWorkflows.includes(args[2])) {
+  if (args[args.indexOf("--ref") + 1] !== tag) { err("gate run dispatched on the wrong ref: " + args.join(" ")); process.exit(2); }
+  process.exit(scenario.gateDispatchFails ? 1 : 0);
+}
+if (args[0] === "run" && args[1] === "list" && gateWorkflows.some((file) => args.includes(file))) {
+  if (!args.includes("--commit") || !args.includes("${"a".repeat(40)}")) { err("gate runs listed without the tag's commit: " + args.join(" ")); process.exit(2); }
+  if (scenario.gateListFails) process.exit(1);
+  out(scenario.gateRuns?.[gateWorkflows.find((file) => args.includes(file))] ?? []);
+  process.exit(0);
+}
 if (args[0] === "workflow" && args[1] === "run" && args[2] === "publish-mcp-registry.yml") {
   process.exit(0);
 }
@@ -249,6 +260,50 @@ test("a beta cut starts the browser suite, never refreshes /download, and prints
     assert.match(result.stdout, /pnpm desktop:release-run -- --tag=v0\.1\.0 --promote-from=v0\.1\.0-beta\.1/);
     assert.doesNotMatch(result.stdout, /refreshing \/download/);
   });
+});
+
+const GATE_WORKFLOWS = ["checks.yml", "windows-beta-check.yml", "linux-check.yml"];
+const pushRun = { databaseId: 7, status: "completed", conclusion: "success", createdAt: "2026-01-01T00:00:00Z", event: "push", displayTitle: "a merge" };
+const gateRun = (overrides = {}) => ({ ...pushRun, databaseId: 8, event: "workflow_dispatch", displayTitle: "Checks: full set", ...overrides });
+
+function startedGateRuns(calls) {
+  return GATE_WORKFLOWS.filter((file) => calls.some((call) => call.startsWith(`workflow run ${file} `)));
+}
+
+test("a cut starts each CI run its gate needs before the release, when the commit has only push runs", () => {
+  withFakeGh({ gateRuns: { "checks.yml": [pushRun], "windows-beta-check.yml": [pushRun] } }, (fakeGhPath, calls) => {
+    const result = runReleaseRun(fakeGhPath);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(startedGateRuns(calls()), GATE_WORKFLOWS, calls().join("\n"));
+    const order = calls().filter((call) => call.startsWith("workflow run "));
+    assert.equal(order.findIndex((call) => call.includes("release-macos.yml")), GATE_WORKFLOWS.length, order.join("\n"));
+  });
+});
+
+test("a cut starts no CI run the commit already has going, passed or failed, and says how to rerun a failed one", () => {
+  const gateRuns = {
+    "checks.yml": [gateRun({ status: "in_progress", conclusion: "" })],
+    "windows-beta-check.yml": [gateRun({ conclusion: "failure" })],
+    "linux-check.yml": [pushRun],
+  };
+  withFakeGh({ gateRuns }, (fakeGhPath, calls) => {
+    const result = runReleaseRun(fakeGhPath);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(startedGateRuns(calls()), [], calls().join("\n"));
+    assert.match(result.stdout, /gh run rerun 8 --failed/);
+  });
+});
+
+test("a CI run that cannot be listed or started is reported and does not stop the cut", () => {
+  for (const scenario of [{ gateListFails: true }, { gateDispatchFails: true }]) {
+    withFakeGh(scenario, (fakeGhPath) => {
+      const result = runReleaseRun(fakeGhPath);
+      assert.equal(result.status, 0, result.stderr);
+      for (const file of GATE_WORKFLOWS) {
+        assert.ok(result.stdout.includes(`gh workflow run ${file} --repo wlsdks/ontology-atlas --ref v0.1.0`), result.stdout);
+      }
+    });
+  }
 });
 
 test("a failed browser-suite dispatch is reported and does not stop the cut", () => {
