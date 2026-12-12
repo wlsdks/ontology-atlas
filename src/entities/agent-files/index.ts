@@ -24,4 +24,5 @@ export {
   type HarnessScanProgress,
 } from './model/repo-scan';
 export { hookEventStep, hookScriptPath, type HookConfigFacts, type HookEventStep } from './model/hook-wiring';
+export { harnessReadClass, type HarnessReadClass } from './model/harness-read-scope';
 export { guideCitation } from './model/guide-citations';

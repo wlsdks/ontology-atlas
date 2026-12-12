@@ -14,6 +14,7 @@ import { causeChain } from '../lib/cause-chain';
 import { fixRequestOf, type FixRequest } from '../lib/fix-request';
 import { configPreview } from '../lib/config-preview';
 import { readWhen } from '../lib/read-when';
+import { projectedPart, readableProjection } from '../lib/projected-file';
 import type { SetupItem, SetupProblem } from '../model/harness-setup';
 import { HarnessCauseChain } from './HarnessCauseChain';
 import { Breakable, BREAKABLE } from './Breakable';
@@ -363,6 +364,41 @@ export function SetupItemDetail({
   );
 }
 
+/** A file's text, or for a file Atlas reads only part of, that part on lines under a line saying so. */
+function ShownFile({
+  path,
+  text,
+  current,
+  showVendorMarks,
+  t,
+}: {
+  path: string;
+  text: string;
+  current: boolean;
+  showVendorMarks: boolean;
+  t: TranslateFn;
+}) {
+  const part = projectedPart(path);
+  const diff = (
+    <HarnessDriftDiff
+      paths={[path]}
+      texts={[part ? readableProjection(part, text) : text]}
+      current={current}
+      showVendorMarks={showVendorMarks}
+      t={t}
+    />
+  );
+  if (!part) return diff;
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <p data-harness-projected={part} className="text-pretty text-label text-[color:var(--color-text-tertiary)]">
+        {t(`projected.${part}`)}
+      </p>
+      {diff}
+    </div>
+  );
+}
+
 function FileDetail({
   item,
   report,
@@ -453,7 +489,7 @@ function FileDetail({
           t={t}
         />
       ) : shown ? (
-        <HarnessDriftDiff paths={[shown]} texts={[report.contents.get(shown) ?? '']} current={current} showVendorMarks={showVendorMarks} t={t} />
+        <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} t={t} />
       ) : null}
       <DetailActions
         path={copyTarget(item.path)}
