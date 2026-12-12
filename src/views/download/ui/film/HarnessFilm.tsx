@@ -275,7 +275,10 @@ export function HarnessFilm() {
 
   const title = (
     <div ref={label} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h2 id="gateway-harness-title" className="text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
+      <h2
+        id="gateway-harness-title"
+        className="break-keep text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
+      >
         {t('label')}
       </h2>
       {mode === 'list' ? null : (

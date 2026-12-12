@@ -1,5 +1,6 @@
 // The fake Tauri bridge: one handler per native command the app calls, answered
-// from the sample library, the real repository and its git history.
+// from the sample library, the real repository and its git history, or, for the
+// organization folder, from the organization-documents crate's committed answers.
 import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, sha256 } from "./capture-context.mjs";
@@ -13,21 +14,27 @@ import {
   nodeRevisions,
 } from "./repo-history.mjs";
 
-export function makeBridge(overlay, unstubbed) {
-  const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? FAKE_VAULT_ROOT;
+/**
+ * `folder` is the root the first-run door opens (the repository's ontology by default) and
+ * `answers` the organization commands, by name, for an organization folder.
+ */
+export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answers = {} } = {}) {
+  const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? folder;
   return async (command, input = {}) => {
+    if (Object.hasOwn(answers, command)) return answers[command](input);
     switch (command) {
       case "pick_vault_directory":
-        return FAKE_VAULT_ROOT;
+        return folder;
       case "vault_path_exists": {
         const root = vaultRootOf(input);
         const { full, rel } = realPath(root, input.relativePath);
+        const onDisk = full !== null && existsSync(full);
         if (input.kind === "directory") {
-          if (existsSync(full) && statSync(full).isDirectory()) return true;
-          return root === FAKE_VAULT_ROOT && [...overlay.keys()].some((file) => file.startsWith(`${rel}/`));
+          if (onDisk && statSync(full).isDirectory()) return true;
+          return root === folder && (rel === "" || [...overlay.keys()].some((file) => file.startsWith(`${rel}/`)));
         }
-        if (root === FAKE_VAULT_ROOT && overlay.has(rel)) return true;
-        return existsSync(full) && statSync(full).isFile();
+        if (root === folder && overlay.has(rel)) return true;
+        return onDisk && statSync(full).isFile();
       }
       case "list_vault_directory":
         return listDirectory(vaultRootOf(input), input.relativePath, overlay);

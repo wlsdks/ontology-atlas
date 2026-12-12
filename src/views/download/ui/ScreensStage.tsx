@@ -13,9 +13,11 @@ import { TabBar } from '@/shared/ui/controls/tab-bar';
 import { type GatewayScreenFile, gatewayScreenSrc } from '../model/gateway-screens';
 import { SurfaceCapture } from './SurfaceCapture';
 
-/** The map runs live in the browser, so its row links there instead of showing a capture. */
+/**
+ * The map runs live in the browser, so its row links there instead of showing a capture; Harness
+ * has its own film just above, so it is no tab here.
+ */
 const CAPTURED = [
-  'architecture',
   'library',
   'automations',
   'projects',
@@ -26,7 +28,6 @@ type CapturedId = (typeof CAPTURED)[number];
 
 /** Each capture's door opens the destination it shows (`DESTINATION_ADDRESS`). */
 const SCREENS: Record<CapturedId, { file: GatewayScreenFile }> = {
-  architecture: { file: 'harness' },
   library: { file: 'library' },
   automations: { file: 'automations' },
   projects: { file: 'projects' },

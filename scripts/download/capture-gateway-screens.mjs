@@ -20,14 +20,25 @@
  *
  * `--only=harness-film` shoots the download page's harness film stills instead
  * (`harness-film-still.mjs`), in ko, en, ja and zh; it needs no bridge.
+ *
+ * The Overview's two door pictures are crops (`DOOR_CROP`): `--only=hero-map` (the code map, ko and
+ * en) and `--only=door-organization` (the Organization Map of an organization folder, English only,
+ * opened with the clock pinned to the crate fixture's day). The second fails when the open
+ * document's mark falls outside its crop.
  */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
 
-import { REPO } from "./gateway-capture/capture-context.mjs";
+import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
+import {
+  holdsPoint,
+  ORGANIZATION_FIXTURE_DAY,
+  organizationAnswers,
+  organizationFolder,
+} from "./gateway-capture/organization-folder.mjs";
 import { buildOverlay } from "./gateway-capture/sample-library.mjs";
 import { captureHarnessFilm } from "./harness-film-still.mjs";
 import { MAP_SCREEN, NEURAL_SCREEN, selectOnRestingMap } from "./map-screen.mjs";
@@ -51,6 +62,14 @@ const VERBOSE = args.verbose === "true";
 
 // A UTC day (the capture browser's clock) on which this repository has commits.
 const BRIEFING_ANCHOR = "2026-11-10";
+
+/** A door picture's size in CSS pixels; `DOOR_PICTURE_PIXELS` in `gateway-screens.ts` is it at scale 2. */
+const DOOR_CROP = { width: 630, height: 489 };
+/** How far inside the crop the open document's mark must sit, so its whole shape shows. */
+const MARK_MARGIN = 24;
+const REFUND_THRESHOLD = "organization/decisions/refund-threshold";
+/** A press on empty map at 1100×760 and how far right it pans, measured on the crate fixture. */
+const ORGANIZATION_PAN = { from: { x: 300, y: 660 }, byX: 150 };
 
 /**
  * Each screen: where to go and what to wait for before the shutter. `prepare` runs after the
@@ -109,15 +128,53 @@ const SCREENS = [
     },
   },
   {
-    // The Overview's first picture (`map.<locale>.webp`): the map with Meaning write safety open,
-    // a concept whose code changed after it was written, so the panel asks for a recheck. Named
-    // apart from the README's `--only=map`.
+    // The Codebase door's picture (`map.<locale>.webp`): the map with Meaning write safety open, a
+    // concept whose code changed after it was written, so the panel asks for a recheck; the crop
+    // holds the concept, its MCP tool server neighbour and the panel to Used by. Named apart from
+    // the README's `--only=map`.
     name: "hero-map",
     file: "map",
     route: "/topology/?e2e=1",
     prepare: (page) => selectOnRestingMap(page, "capability:meaning-write-safety"),
+    clip: () => ({ x: 706, y: 0, ...DOOR_CROP }),
+  },
+  {
+    // The FDE door's picture (`organization-map.en.webp`): Refund threshold open on the
+    // Organization Map, its Who decides marked Accounts differ. The crop is the window's right part,
+    // the panel's quotes whole, and must hold the open document's mark, which a pan brings inside.
+    name: "door-organization",
+    file: "organization-map",
+    folder: "organization",
+    locales: ["en"],
+    explicit: true,
+    viewport: { width: 1100, height: 760 },
+    route: "/organization-map/?e2e=1",
+    prepare: (page) => openOnOrganizationMap(page, REFUND_THRESHOLD),
+    clip: (viewport) => ({ x: viewport.width - DOOR_CROP.width, y: 0, ...DOOR_CROP }),
   },
 ];
+
+/** Waits for the Organization Map to rest, presses `slug`'s mark, and returns where it rests after. */
+async function openOnOrganizationMap(page, slug) {
+  const map = page.getByTestId("organization-map-page");
+  await map.waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-testid="organization-map-page"]')?.getAttribute("data-organization-map-state") === "ready", undefined, { timeout: 60_000 });
+  const asleep = () => page.waitForFunction(() => window.__organizationMap?.isAsleep() === true, undefined, { polling: "raf", timeout: 60_000 });
+  const pointOf = () => page.evaluate((target) => window.__organizationMap?.pointOf(target) ?? null, slug);
+  await asleep();
+  const point = await pointOf();
+  if (!point) throw new Error(`${slug} is not on the Organization Map`);
+  await page.mouse.click(point.x, point.y);
+  await page.getByTestId("organization-map-panel").waitFor();
+  await asleep();
+  // Drag the empty bottom-left of the map right, so the mark sits inside the window's right part.
+  await page.mouse.move(ORGANIZATION_PAN.from.x, ORGANIZATION_PAN.from.y);
+  await page.mouse.down();
+  await page.mouse.move(ORGANIZATION_PAN.from.x + ORGANIZATION_PAN.byX, ORGANIZATION_PAN.from.y, { steps: 12 });
+  await page.mouse.up();
+  await asleep();
+  return { mark: await pointOf() };
+}
 
 async function installRuntime(context, bridge) {
   await context.exposeBinding("__atlasCaptureBridge", async (_source, command, input) => {
@@ -176,43 +233,57 @@ async function main() {
     }
   }
 
-  for (const locale of ONLY && [...ONLY].every((name) => name === "harness-film") ? [] : LOCALES) {
-    // A fresh context per locale: its own storage, its own overlay, its own opened folder.
-    const context = await browser.newContext({
-      viewport: VIEWPORT,
-      deviceScaleFactor: 2,
-      colorScheme: "dark",
-      locale: BROWSER_LOCALE[locale] ?? locale,
-      reducedMotion: "reduce",
-      timezoneId: "UTC",
-    });
-    await installRuntime(context, makeBridge(buildOverlay(locale), unstubbed));
-    const page = await context.newPage();
-    // A control a redesign removed fails the run here instead of waiting for ever.
-    page.setDefaultTimeout(30_000);
-    if (VERBOSE) page.on("console", (message) => console.log(`[page] ${message.text()}`));
+  const bridgeFor = (folder, locale) =>
+    folder === "organization"
+      ? makeBridge(organizationFolder(), unstubbed, { folder: FAKE_ORGANIZATION_ROOT, answers: organizationAnswers() })
+      : makeBridge(buildOverlay(locale), unstubbed);
+  const wanted = [...SCREENS, MAP_SCREEN, NEURAL_SCREEN].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
 
-    await page.goto(`${BASE_URL}/${locale}/?guides=off`);
-    await page.waitForLoadState("networkidle");
-    await page.getByTestId("first-run-open").click();
-    await page.getByTestId("app-nav-rail").waitFor({ timeout: 60_000 });
+  for (const locale of LOCALES) {
+    for (const folder of [...new Set(wanted.map((screen) => screen.folder ?? "code"))]) {
+      const screens = wanted.filter((screen) => (screen.folder ?? "code") === folder && (!screen.locales || screen.locales.includes(locale)));
+      if (!screens.length) continue;
+      // A fresh context per locale and folder: its own storage, its own overlay, its own opened folder.
+      const context = await browser.newContext({
+        viewport: VIEWPORT,
+        deviceScaleFactor: 2,
+        colorScheme: "dark",
+        locale: BROWSER_LOCALE[locale] ?? locale,
+        reducedMotion: "reduce",
+        timezoneId: "UTC",
+      });
+      // The crate's answers were printed on its fixture day; a later clock would date them again.
+      if (folder === "organization") await context.clock.setFixedTime(new Date(`${ORGANIZATION_FIXTURE_DAY}T09:00:00Z`));
+      await installRuntime(context, bridgeFor(folder, locale));
+      const page = await context.newPage();
+      // A control a redesign removed fails the run here instead of waiting for ever.
+      page.setDefaultTimeout(30_000);
+      if (VERBOSE) page.on("console", (message) => console.log(`[page] ${message.text()}`));
 
-    for (const screen of [...SCREENS, MAP_SCREEN, NEURAL_SCREEN]) {
-      if (ONLY ? !ONLY.has(screen.name) : screen.explicit) continue;
-      if (screen.locales && !screen.locales.includes(locale)) continue;
-      const viewport = screen.viewport ?? VIEWPORT;
-      await page.setViewportSize(viewport);
-      await page.goto(`${BASE_URL}/${locale}${screen.route}`);
+      await page.goto(`${BASE_URL}/${locale}/?guides=off`);
       await page.waitForLoadState("networkidle");
-      await screen.prepare(page);
-      // The pointer rests off the picture so no hover state is captured.
-      await page.mouse.move(viewport.width - 2, viewport.height - 2);
-      const file = screen.out ? path.join(REPO, screen.out) : path.join(OUT_DIR, `${screen.file ?? screen.name}.${locale}.webp`);
-      if (screen.out) await page.screenshot({ path: file });
-      else await writeWebp(browser, await page.screenshot(), file);
-      console.log(`captured ${path.relative(REPO, file)}`);
+      await page.getByTestId("first-run-open").click();
+      await page.getByTestId("app-nav-rail").waitFor({ timeout: 60_000 });
+
+      for (const screen of screens) {
+        const viewport = screen.viewport ?? VIEWPORT;
+        await page.setViewportSize(viewport);
+        await page.goto(`${BASE_URL}/${locale}${screen.route}`);
+        await page.waitForLoadState("networkidle");
+        const prepared = await screen.prepare(page);
+        // The pointer rests off the picture so no hover state is captured.
+        await page.mouse.move(viewport.width - 2, viewport.height - 2);
+        const clip = screen.clip?.(viewport);
+        if (clip && prepared?.mark && !holdsPoint(clip, prepared.mark, MARK_MARGIN)) {
+          throw new Error(`${screen.name}: the open document's mark (${Math.round(prepared.mark.x)}, ${Math.round(prepared.mark.y)}) is outside the crop ${JSON.stringify(clip)}`);
+        }
+        const file = screen.out ? path.join(REPO, screen.out) : path.join(OUT_DIR, `${screen.file ?? screen.name}.${locale}.webp`);
+        if (screen.out) await page.screenshot({ path: file });
+        else await writeWebp(browser, await page.screenshot(clip ? { clip } : {}), file);
+        console.log(`captured ${path.relative(REPO, file)}`);
+      }
+      await context.close();
     }
-    await context.close();
   }
 
   await browser.close();
@@ -221,5 +292,6 @@ async function main() {
 
 main().catch((error) => {
   console.error(error);
-  process.exitCode = 1;
+  // A failed run leaves the browser open; exit so the failure is the run's end, not a hang.
+  process.exit(1);
 });

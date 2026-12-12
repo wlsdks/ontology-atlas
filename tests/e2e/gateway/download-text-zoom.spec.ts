@@ -18,8 +18,8 @@ test.describe("the download page at a 200% browser text size", () => {
     await page.goto("/ko/overview/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("h1").first()).toBeVisible({ timeout: 30_000 });
 
-    // The headline and the closing title share the `rem` step `hero-lg`; a section title on a
-    // larger or absolute step would outgrow the headline once text zoom reaches only one of them.
+    // The headline (`hero-xl`, `hero-lg` below md) and every section title sit on `rem` steps; a
+    // section title on a larger or absolute step would outgrow the headline once text zoom reaches only one of them.
     const sizes = await page.evaluate(() => {
       const size = (el: Element) => Number.parseFloat(getComputedStyle(el).fontSize);
       const painted = (el: Element) => el.getBoundingClientRect().width > 2;

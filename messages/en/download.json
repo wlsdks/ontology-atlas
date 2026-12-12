@@ -8,6 +8,7 @@
   "trustLine": "Free · No sign-up · Checked by Apple for malware",
   "trustLineWindows": "Free · No sign-up · Unsigned beta: SmartScreen may warn",
   "trustLineHandheld": "Free · No sign-up · Nothing to install",
+  "trustLineLinux": "Free · No sign-up · Checksummed and signed with the update key, not notarized",
   "heroWindowsCta": "Windows x64 beta",
   "sampleCta": "See a sample map",
   "otherComputers": "{linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.} other {The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.}}",
@@ -16,27 +17,38 @@
   "demoHeading": "The app, recorded on this repository's folder",
   "demoPlay": "Play",
   "demoExpand": "Watch full screen",
-  "heroTitleLine1": "A Markdown map of your codebase,",
-  "heroTitleLine2": "kept by you and your coding agents.",
-  "heroLead": "Each concept is one Markdown file in your repository: what a part of the code does, why, and what it depends on. The app draws those files as a map on your computer, and Claude Code or Codex reads the same folder over MCP. Atlas has no account and no backend of its own.",
-  "loop": {
-    "label": "How the map stays current",
-    "read": {
-      "title": "Your agent reads the map.",
-      "body": "While it works, it looks up which concept a file belongs to and what depends on it."
-    },
-    "mark": {
-      "title": "A commit marks what to recheck.",
-      "body": "When the code a concept points to changes after the concept was written, the map marks that concept in amber."
-    },
-    "decide": {
-      "title": "You decide what it means.",
-      "body": "Confirm or correct the concept. The change is an ordinary Markdown diff you commit with the code."
-    }
+  "hero": {
+    "titleLine1": "One Markdown folder,",
+    "titleLine2": "kept by you and your coding agents.",
+    "lead": "Atlas is a desktop app for a folder of plain Markdown files about your code or about a customer's organization. It draws the folder as maps and screens on your computer, and your coding agent reads and writes the same files.",
+    "network": "Atlas has no account and no backend of its own. A coding agent you connect talks to its own provider, and the app asks ontologyatlas.com whether a newer version exists unless you turn off Check for updates automatically."
   },
-  "heroCapture": {
-    "alt": "The Atlas map of this repository with the Meaning write safety concept open: its definition, its code file, and a note that the file changed after the concept was written.",
-    "caption": "Atlas on its own repository. write_checkpoint.rs changed after the Meaning write safety concept was written, so the map asks for a recheck."
+  "doors": {
+    "label": "Two kinds of folder",
+    "code": {
+      "title": "Codebase",
+      "for": "For a developer who works with Claude Code or Codex",
+      "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why it is built that way, and what depends on it.",
+      "points": {
+        "map": "Map: the concepts drawn on your computer. When code changes after its concept was written, the map marks that concept for a recheck.",
+        "mcp": "MCP: Claude Code or Codex reads the same folder while it works, to find which concept a file belongs to and what depends on it.",
+        "decide": "You decide what a concept means. Each change is an ordinary Markdown diff you commit with the code."
+      },
+      "alt": "The Atlas map of this repository with the Meaning write safety concept open: its definition, its code file, and a note that the file changed after the concept was written.",
+      "caption": "Atlas on its own repository. write_checkpoint.rs changed after the Meaning write safety concept was written, so the map asks for a recheck."
+    },
+    "fde": {
+      "title": "FDE",
+      "for": "For a forward deployed engineer working inside a customer's organization",
+      "body": "An organization folder holds how the customer actually works. Your coding agent reads your notes and the documents they hand over and writes claims, each keeping whether it was written, said or seen, when, and the exact words. No code is read.",
+      "points": {
+        "today": "Today: what to check first each morning, which promises fall due, and whom to ask what.",
+        "map": "Map, Flow and Organization: who decides, does and promises what, how a piece of work really runs, and where accounts differ or nobody knows yet. You rule which account stands.",
+        "deliver": "Measures and Deliverables: whether each goal's number has moved, and drafts your coding agent writes with each line citing the folder."
+      },
+      "alt": "The Atlas Map of a sample organization folder with the Refund threshold decision open. Who decides is marked Accounts differ: the claims team lead on paper and the finance lead as said, each with the quote it rests on.",
+      "caption": "A sample organization folder, in English. The claims manual says the claims team lead approves a refund above the threshold; the claims lead said the finance lead signs, so the Map marks the two accounts as differing."
+    }
   },
   "factUnpublished": "not published yet",
   "factVersionLabel": "Version",
@@ -70,7 +82,6 @@
     "door": "Open {name}",
     "alt": "The {name} screen of the Atlas app",
     "caption": {
-      "architecture": "This repository's own agent setup, read from its files: the instructions agents get, the hooks that stop them, and the checks that run afterwards. Captured from the app.",
       "library": "A sample wiki of five sources and six wiki pages beside this repository's ontology. The page whose source changed is marked before you open it. Captured from the app.",
       "automations": "A weekday check of that sample wiki, and the run that found one wiki page's source had changed. Captured from the app.",
       "projects": "Ontology Atlas on one page: its domains, concepts, wiki and harness together. Captured from the app.",
@@ -248,7 +259,8 @@
     "items": {
       "privacy": {
         "q": "Does my code leave my computer?",
-        "a": "Atlas has no account and no backend of its own. The map is read and written in a folder on your computer. A coding agent you connect talks to its own provider, as it already does."
+        "a": "Atlas has no account and no backend of its own. The map is read and written in a folder on your computer. A coding agent you connect talks to its own provider, as it already does.",
+        "updates": "The app also asks ontologyatlas.com whether a newer version exists; turn off Check for updates automatically in Settings to stop that."
       },
       "difference": {
         "q": "How is it different from a code graph or a code search index?",

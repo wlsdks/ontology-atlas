@@ -70,7 +70,8 @@ a composition.
   "The expression bans are lifted"). Values ride tokens and their ramps: a
   missing one is minted with its first consumer, never a reason to skip the
   effect. Contrast floors and the reduced-motion equivalent still hold, and
-  only a new hue names the fact it carries.
+  only a new hue names the fact it carries. The website is the exception
+  (Motion).
 - The pixel mascot's raster colours never
   become CSS tokens or UI colours (`docs/design/brand.md`).
 - Signal tones are warning amber, error red and success emerald; success marks
@@ -201,8 +202,10 @@ names the ones a change reaches.
   `docs/design/brand.md`) has no time limit: it loops while visible and
   reduced motion stops it; only the download page draws a visible pause for
   its loops (WCAG 2.2.2); the map's canvas ambience sleeps 30 s after the
-  last input. The download page is a showcase: its effects and motion
-  graphics need no fact behind them.
+  last input. The website's pages (`/overview`, `/download`, `/guide`,
+  `/changelog`, the gateway chrome) carry rich motion graphics built from the
+  app's real UI and states, with no abstract glow, gradient light or ambient
+  light; each loop keeps a pause control, a reduced-motion still and smoothness.
 - A primitive owns an `app/styles/motion-*.css` part or a `src/shared/motion`
   module, a reduced equivalent, and a line in "Motion primitives". It needs no
   decision record.
