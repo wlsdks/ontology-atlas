@@ -98,7 +98,7 @@ pub(crate) struct Entry {
 }
 
 /// Merges the two sides' commits, and describes each file it stopped on. No answer means a run was
-/// cut off, which a later read may finish.
+/// cut off or printed too much.
 pub(crate) fn try_merge(
     git: &Git,
     objects: &TrialObjects,
@@ -120,7 +120,7 @@ pub(crate) fn try_merge(
     match output.code {
         Some(0) => Ok(Verdict::Clean),
         Some(1) => {
-            let stopped_on = conflicts(&output.stdout);
+            let stopped_on = conflicts(&output.stdout, [sides.a.as_str(), sides.b.as_str()]);
             if stopped_on.is_empty() {
                 return Ok(Verdict::Failed);
             }
@@ -131,7 +131,7 @@ pub(crate) fn try_merge(
 }
 
 /// `<tree>`, then `<mode> <blob> <stage>\t<path>` per stage, each ended by a NUL.
-fn conflicts(printed: &[u8]) -> BTreeMap<Vec<u8>, Stages> {
+fn conflicts(printed: &[u8], sides: [&str; 2]) -> BTreeMap<Vec<u8>, Stages> {
     let mut files: BTreeMap<Vec<u8>, Stages> = BTreeMap::new();
     for row in printed.split(|byte| *byte == 0).skip(1) {
         let Some(tab) = row.iter().position(|byte| *byte == b'\t') else {
@@ -144,7 +144,7 @@ fn conflicts(printed: &[u8]) -> BTreeMap<Vec<u8>, Stages> {
             continue;
         };
         let stages = files
-            .entry(row.get(tab + 1..).unwrap_or_default().to_vec())
+            .entry(own_name(row.get(tab + 1..).unwrap_or_default(), sides).to_vec())
             .or_default();
         let slot = match stage {
             "1" => &mut stages.before,
@@ -157,6 +157,26 @@ fn conflicts(printed: &[u8]) -> BTreeMap<Vec<u8>, Stages> {
         });
     }
     files
+}
+
+/// A file that meets a folder of its name is listed as `<path>~<commit>`, with `_<number>` after it
+/// when that is taken too.
+fn own_name<'a>(listed: &'a [u8], sides: [&str; 2]) -> &'a [u8] {
+    let Some(mark) = listed.iter().rposition(|byte| *byte == b'~') else {
+        return listed;
+    };
+    let (path, after) = listed.split_at(mark);
+    let after = after.get(1..).unwrap_or_default();
+    let is_side = |side: &str| {
+        after
+            .strip_prefix(side.as_bytes())
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(b"_"))
+    };
+    if sides.into_iter().any(is_side) {
+        path
+    } else {
+        listed
+    }
 }
 
 #[cfg(test)]
@@ -173,10 +193,24 @@ mod tests {
     fn a_path_with_spaces_tabs_and_other_bytes_is_one_file() {
         let printed =
             b"tree\x00100644 aa 1\tn \ta\xff\x00100644 bb 2\tn \ta\xff\x00100644 cc 3\tn \ta\xff\x00";
-        let files = conflicts(printed);
+        let files = conflicts(printed, ["1a", "2b"]);
         assert_eq!(files.len(), 1);
         let stages = &files[&b"n \ta\xff".to_vec()];
         assert!(stages.before.is_some() && stages.a.is_some() && stages.b.is_some());
-        assert!(conflicts(b"tree\0").is_empty());
+        assert!(conflicts(b"tree\0", ["1a", "2b"]).is_empty());
+    }
+
+    #[test]
+    fn a_file_listed_beside_a_folder_of_its_name_has_its_own_name() {
+        for (listed, name) in [
+            ("lib~1a", "lib"),
+            ("a~b/lib~2b_0", "a~b/lib"),
+            ("notes~", "notes~"),
+            ("lib~1abc", "lib~1abc"),
+            ("lib", "lib"),
+        ] {
+            let found = own_name(listed.as_bytes(), ["1a", "2b"]);
+            assert_eq!(found, name.as_bytes(), "{listed}");
+        }
     }
 }

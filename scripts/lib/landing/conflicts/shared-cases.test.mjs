@@ -3,7 +3,7 @@
  * too, through `planMerge` with no merge tool: a rule both keep changes by changing a case.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -43,13 +43,23 @@ function build(t, { base, a, b, steps }) {
   git('branch', 'b');
   for (const { on, files, merge, tag } of steps ?? [{ on: 'a', files: a }, { on: 'b', files: b }]) {
     git('checkout', '-q', on);
-    if (merge) git('merge', '-q', '--no-ff', '-m', `merge ${merge}`, merge);
+    if (merge && files) {
+      // The merge stops, and the files are how the branch settled it.
+      spawnSync('git', ['merge', '-q', '--no-commit', merge], { cwd: root, env });
+      commit(files, `${on} settles ${merge}`);
+    } else if (merge) git('merge', '-q', '--no-ff', '-m', `merge ${merge}`, merge);
     else commit(files, `${on} changes files`);
     if (tag) git('tag', tag);
   }
   git('checkout', '-q', 'main');
   return createGit(root);
 }
+
+/** Git lists a file that meets a folder of its name as `<name>~<branch>`. */
+const nameOf = (file, branches) => branches.reduce((name, branch) => (name.endsWith(`~${branch}`) ? name.slice(0, -branch.length - 1) : name), file);
+
+/** Merge bases that collide leave Git's own markers where the text before both would be. */
+const withoutOwnMarkers = (place) => (place.before.some((line) => /^<+ Temporary merge branch 1/.test(line)) ? { ...place, before: [] } : place);
 
 /** The places between Git's `zdiff3` markers, each side's lines and the ones before both. */
 function places(marked) {
@@ -82,7 +92,7 @@ for (const shared of cases) {
     const stoppedOn = files.filter(({ stages }) => stages[2] || stages[3]);
     const rows = stoppedOn.map((row) => {
       const kind = kindOf(row);
-      return { path: row.file, kind, hunks: kind === 'text' ? places(row.marked) : [] };
+      return { path: nameOf(row.file, [ours, theirs]), kind, hunks: kind === 'text' ? places(row.marked).map(withoutOwnMarkers) : [] };
     });
     const expected = shared.files.map(({ path: file, kind, hunks }) => ({ path: file, kind, hunks: hunks.map(({ a, b, before }) => ({ a, before, b })) }));
     assert.deepEqual(rows, expected);

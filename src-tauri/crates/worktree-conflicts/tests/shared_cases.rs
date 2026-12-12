@@ -76,7 +76,14 @@ fn build(case: &Case) -> Repository {
     }
     for step in &case.steps {
         match &step.merge {
-            Some(branch) => repository.merge(&step.on, branch),
+            Some(branch) if step.files.is_empty() => repository.merge(&step.on, branch),
+            Some(branch) => {
+                // The merge stops, and the files are how the branch settled it.
+                let folder = repository.at(&step.on);
+                let merge = ["merge", "-q", "--no-commit", branch];
+                plain(&folder, COMMITTED_S, &merge, b"");
+                commit(&step.on, &step.files);
+            }
             None => commit(&step.on, &step.files),
         }
         if let Some(tag) = &step.tag {

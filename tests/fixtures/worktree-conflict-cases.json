@@ -1,5 +1,5 @@
 {
-  "about": "The rules src-tauri/crates/worktree-conflicts and scripts/lib/landing/conflicts share. Files are whole texts, null deletes one. A case is commits of a and b on top of base, or steps: a commit or a merge on a branch, kept under a tag. collides is whether merging the two compared branches (a and b unless compare names others) stops; files are what it stops on, a hunk's lines without those both sides share at its edges.",
+  "about": "The rules src-tauri/crates/worktree-conflicts and scripts/lib/landing/conflicts share. Files are whole texts, null deletes one. A case is commits of a and b on top of base, or steps: a commit or a merge on a branch, kept under a tag; a merge with files ends with those texts. collides is whether merging the two compared branches (a and b unless compare names others) stops; files are what it stops on, a hunk's lines without those both sides share at its edges.",
   "cases": [
     {
       "name": "both change the same line",
@@ -245,6 +245,74 @@
       "collides": true,
       "files": [
         {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 5, "lineB": 5, "a": ["five of b"], "b": ["five of a"], "before": ["line 5"]}]}
+      ]
+    },
+    {
+      "name": "a moves the folder b adds a file to",
+      "base": {"old/one.txt": "one\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n", "old/two.txt": "two\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"old/one.txt": null, "old/two.txt": null, "new/one.txt": "one\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n", "new/two.txt": "two\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"old/three.txt": "three\n"},
+      "collides": true,
+      "files": [
+        {"path": "new/three.txt", "kind": "binary", "hunks": []}
+      ]
+    },
+    {
+      "name": "a adds a file where b adds a folder",
+      "base": {"f.txt": "f\n"},
+      "a": {"lib": "a file\n"},
+      "b": {"lib/x.txt": "x\n"},
+      "collides": true,
+      "files": [
+        {"path": "lib", "kind": "binary", "hunks": []}
+      ]
+    },
+    {
+      "name": "b grew out of a, then a deletes the file b edits",
+      "base": {"f.txt": "f\n"},
+      "steps": [
+        {"on": "a", "files": {"g.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"}},
+        {"on": "b", "merge": "a"},
+        {"on": "a", "files": {"g.txt": null, "h.txt": "h\n"}},
+        {"on": "b", "files": {"g.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"}}
+      ],
+      "collides": true,
+      "files": [
+        {"path": "g.txt", "kind": "deletedByA", "hunks": []}
+      ]
+    },
+    {
+      "name": "several merge bases that collide have no text before both",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "steps": [
+        {"on": "a", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfirst of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"}, "tag": "a1"},
+        {"on": "b", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfirst of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"}, "tag": "b1"},
+        {"on": "a", "merge": "b1", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nsecond of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"}},
+        {"on": "b", "merge": "a1", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nsecond of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"}}
+      ],
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 5, "lineB": 5, "a": ["second of a"], "b": ["second of b"], "before": []}]}
+      ]
+    },
+    {
+      "name": "lines are paired as Git's merge pairs them",
+      "base": {"f.txt": "one();\n{\none();\n}\n"},
+      "a": {"f.txt": "one();\n}\n}\n}\n"},
+      "b": {"f.txt": "two();\none();\n}\n}\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 1, "lineB": 1, "a": ["one();", "}", "}"], "b": ["two();", "one();"], "before": ["one();", "{", "one();"]}]}
+      ]
+    },
+    {
+      "name": "a repeated line is added where Git's merge puts it",
+      "base": {"f.txt": "}\n  x\nk\n    y\n"},
+      "a": {"f.txt": "}\n  x\nk\nk\n    y\n"},
+      "b": {"f.txt": "}\n  x\nk\nb\n    y\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 4, "lineB": 4, "a": ["k"], "b": ["b"], "before": []}]}
       ]
     }
   ]

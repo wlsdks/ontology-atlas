@@ -66,7 +66,8 @@ pub fn git(folder: &Path, args: &[&str]) -> String {
 
 /// The names a fixture treats as secrets: the rule the app passes is the app's.
 pub fn names_env(path: &str) -> bool {
-    path.split('/').any(|part| part == ".env")
+    path.split('/')
+        .any(|part| part == ".env" || part.starts_with(".env."))
 }
 
 /// A repository on `main`, its worktrees beside it.

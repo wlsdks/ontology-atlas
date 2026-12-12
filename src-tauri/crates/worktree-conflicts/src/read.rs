@@ -1,7 +1,8 @@
-//! One read: the branches open in worktrees, every pair of them that shares a file, and each with
-//! the base branch, tried by Git's own merge.
+//! One read: the branches open in worktrees, every pair of them and each with the base branch, tried
+//! by Git's own merge. Git can stop on two branches that changed no file in common (a moved folder
+//! and a new file in it, a file and a folder of one name), so only its answer rules a pair out.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsString;
 use std::path::Path;
 use std::time::Instant;
@@ -9,7 +10,7 @@ use std::time::Instant;
 use hardened_git::CommitId;
 
 use crate::branches::{branch_changes, commit_facts};
-use crate::detail::Sides;
+use crate::detail::{NamedFile, Sides};
 use crate::git::{in_parallel, Git, GitVersion, Limits};
 use crate::kept::{CommitPair, Kept};
 use crate::pairs::{belongs_to_base, files_of_pair, order, shared, Branch, Other, Shared};
@@ -120,16 +121,21 @@ fn compare(request: &Request<'_>, git: &Git, kept: &mut Kept) -> Result<Conflict
         .and_then(|printed| CommitId::new(&printed))
         .ok_or(Stop::Failed)?;
     let branches = read_branches(request, git, &base, &base_head, worktrees, kept)?;
-    let pairs = every_pair(&branches, &base_head);
-    let cut_off = try_pairs(request, git, &pairs, kept)?;
     let of_base = base_side(git, &base, &base_head).ok_or(Stop::Failed)?;
-    let rows = rows(request, &of_base, &pairs, kept, &cut_off);
-    kept.verdicts
-        .retain(|commits, _| pairs.iter().any(|pair| pair.commits == *commits));
+    let pairs = every_pair(&branches, &base, &base_head);
+    try_pairs(request, git, &pairs, kept)?;
+    let rows = rows(request, &of_base, &base_head, &pairs, kept);
+    let met: HashSet<&CommitPair> = pairs.iter().map(|pair| &pair.commits).collect();
+    kept.verdicts.retain(|commits, _| met.contains(commits));
+    let waits = |id: &String| rows.untried.iter().any(|row| row.id == *id);
+    kept.colliding.retain(waits);
+    let colliding = rows.pairs.iter().map(|pair| pair.id.clone());
+    kept.colliding.extend(colliding);
     Ok(Conflicts::Read {
         read_at_ms: request.now_ms,
         base: base.branch,
         branches: branches.len(),
+        compared: rows.compared.into_iter().collect(),
         pairs: rows.pairs,
         clean: rows.clean,
         untried: rows.untried,
@@ -193,6 +199,7 @@ fn read_branches(
 }
 
 struct Pair<'a> {
+    id: String,
     a: &'a Branch,
     other: Other<'a>,
     commits: CommitPair,
@@ -214,22 +221,28 @@ impl Pair<'_> {
         }
     }
 
+    fn is_merged_already(&self) -> bool {
+        matches!(self.other, Other::Base) && self.a.changes.has_the_base
+    }
+
     fn cannot_be_read(&self) -> bool {
         self.a.folder.is_none() || self.branch_b().is_some_and(|b| b.folder.is_none())
     }
 }
 
 /// Every two branches and every branch with the base branch, newest commits first.
-fn every_pair<'a>(branches: &'a [Branch], base_head: &CommitId) -> Vec<Pair<'a>> {
+fn every_pair<'a>(branches: &'a [Branch], base: &Base, base_head: &CommitId) -> Vec<Pair<'a>> {
     let mut pairs: Vec<Pair<'a>> = Vec::new();
     for (index, a) in branches.iter().enumerate() {
         let others = branches.iter().skip(index + 1).map(Other::Branch);
         for other in others.chain([Other::Base]) {
-            let head = match other {
-                Other::Branch(b) => &b.head,
-                Other::Base => base_head,
+            let (key, head) = match other {
+                Other::Branch(b) => (b.key(), &b.head),
+                Other::Base => (base.branch.clone(), base_head),
             };
             pairs.push(Pair {
+                // No branch name holds `..`, so the two names cannot run together.
+                id: format!("{}...{key}", a.key()),
                 a,
                 other,
                 commits: (a.head.clone(), head.clone()),
@@ -241,53 +254,56 @@ fn every_pair<'a>(branches: &'a [Branch], base_head: &CommitId) -> Vec<Pair<'a>>
     pairs
 }
 
-/// Tries the pairs that share a committed file and have no kept verdict, up to the limit, and
-/// answers the ones that were cut off: they leave no verdict, so the next read tries them again.
+/// Tries the pairs without a kept verdict, up to the limit: first the ones last seen to collide, so
+/// a new commit does not lose them, then the ones that share a file, with the base branch before the
+/// others, whose rows then do not repeat it. A pair the limit or the read's time leaves out gets no
+/// verdict, so the next read goes on with it.
 fn try_pairs(
     request: &Request<'_>,
     git: &Git,
     pairs: &[Pair<'_>],
     kept: &mut Kept,
-) -> Result<HashSet<CommitPair>, Stop> {
-    let mut wanted: Vec<&Pair<'_>> = Vec::new();
-    for pair in pairs {
-        let is_shared = matches!(pair.shared, Shared::Committed(_)) && !pair.cannot_be_read();
-        let is_known = kept.verdicts.contains_key(&pair.commits)
-            || wanted.iter().any(|known| known.commits == pair.commits);
-        if is_shared && !is_known {
-            wanted.push(pair);
+) -> Result<(), Stop> {
+    let mut met = HashSet::new();
+    let mut wanted: Vec<&Pair<'_>> = pairs
+        .iter()
+        .filter(|pair| !pair.cannot_be_read() && !pair.is_merged_already())
+        .filter(|pair| !kept.verdicts.contains_key(&pair.commits) && met.insert(&pair.commits))
+        .collect();
+    wanted.sort_by_key(|pair| {
+        if kept.colliding.contains(&pair.id) {
+            0
+        } else if !matches!(pair.shared, Shared::Committed(_)) {
+            3
+        } else if matches!(pair.other, Other::Base) {
+            1
+        } else {
+            2
         }
-    }
+    });
     wanted.truncate(request.limits.trials);
     if wanted.is_empty() {
-        return Ok(HashSet::new());
+        return Ok(());
     }
     let objects = TrialObjects::new(git, request.trial_folder).ok_or(Stop::Failed)?;
     let verdicts = in_parallel(&wanted, |pair| {
         let sides = Sides {
             a: &pair.commits.0,
             b: &pair.commits.1,
-            changes_a: &pair.a.changes.by_branch,
-            changes_b: match pair.other {
-                Other::Branch(b) => &b.changes.by_branch,
-                Other::Base => &pair.a.changes.by_base,
-            },
             holds_secrets: request.holds_secrets,
         };
-        try_merge(git, &objects, &sides)
+        match try_merge(git, &objects, &sides) {
+            Ok(verdict) => Some(verdict),
+            Err(_) if git.is_out_of_time() => None,
+            Err(_) => Some(Verdict::Failed),
+        }
     });
-    let mut cut_off = HashSet::new();
     for (pair, verdict) in wanted.iter().zip(verdicts) {
-        match verdict {
-            Ok(verdict) => {
-                kept.verdicts.insert(pair.commits.clone(), verdict);
-            }
-            Err(_) => {
-                cut_off.insert(pair.commits.clone());
-            }
+        if let Some(verdict) = verdict {
+            kept.verdicts.insert(pair.commits.clone(), verdict);
         }
     }
-    Ok(cut_off)
+    Ok(())
 }
 
 fn base_side(git: &Git, base: &Base, head: &CommitId) -> Option<ConflictSide> {
@@ -305,93 +321,106 @@ fn base_side(git: &Git, base: &Base, head: &CommitId) -> Option<ConflictSide> {
 
 #[derive(Default)]
 struct Rows {
+    compared: BTreeSet<String>,
     pairs: Vec<ConflictPair>,
     clean: Vec<CleanPair>,
     untried: Vec<UntriedPair>,
 }
 
+/// What one pair's commits, folders and trial merge say about it.
+enum Found<'a> {
+    Collides(Vec<&'a NamedFile>),
+    Clean,
+    Untried(UntriedReason, Option<String>),
+}
+
+fn found<'a>(pair: &Pair<'_>, base_head: &CommitId, kept: &'a Kept) -> Found<'a> {
+    if pair.cannot_be_read() {
+        return Found::Untried(UntriedReason::Failed, None);
+    }
+    let a = pair.a;
+    let told_here = |file: &&NamedFile| {
+        let Other::Branch(b) = pair.other else {
+            return true;
+        };
+        let stops_at_base = |branch: &Branch| {
+            let commits = (branch.head.clone(), base_head.clone());
+            let verdict = kept.verdicts.get(&commits);
+            matches!(verdict, Some(Verdict::Collides(files)) if files.iter().any(|it| it.path == file.path))
+        };
+        !belongs_to_base(a, b, &file.path, &stops_at_base)
+    };
+    match kept.verdicts.get(&pair.commits) {
+        Some(Verdict::Failed) => return Found::Untried(UntriedReason::Failed, None),
+        Some(Verdict::Collides(files)) => {
+            let files: Vec<_> = files.iter().filter(told_here).collect();
+            if !files.is_empty() {
+                return Found::Collides(files);
+            }
+        }
+        Some(Verdict::Clean) => {}
+        None if pair.is_merged_already() => {}
+        None => {
+            if !matches!(pair.shared, Shared::Uncommitted(..)) {
+                return Found::Untried(UntriedReason::Limit, None);
+            }
+        }
+    }
+    match &pair.shared {
+        Shared::Uncommitted(_, branch) => {
+            Found::Untried(UntriedReason::Uncommitted, Some(branch.clone()))
+        }
+        _ => Found::Clean,
+    }
+}
+
 fn rows(
     request: &Request<'_>,
     of_base: &ConflictSide,
+    base_head: &CommitId,
     pairs: &[Pair<'_>],
     kept: &Kept,
-    cut_off: &HashSet<CommitPair>,
 ) -> Rows {
     let mut rows = Rows::default();
     for pair in pairs {
         let a = pair.a;
-        let (b_name, b_key) = match pair.other {
-            Other::Branch(b) => (b.name(), b.key()),
-            Other::Base => (of_base.branch.clone(), of_base.branch.clone()),
-        };
-        // No branch name holds `..`, so the two names cannot run together.
-        let id = format!("{}...{b_key}", a.key());
-        let untried = |files: &[&Vec<u8>], reason, branch| UntriedPair {
-            id: id.clone(),
-            a: a.name(),
-            b: b_name.clone(),
-            files: shown(files),
-            reason,
-            branch,
-        };
-        let clean = |files: &[&Vec<u8>]| CleanPair {
-            id: id.clone(),
-            a: a.name(),
-            b: b_name.clone(),
-            files: shown(files),
+        let id = pair.id.clone();
+        let b_name = || match pair.other {
+            Other::Branch(b) => b.name(),
+            Other::Base => of_base.branch.clone(),
         };
         let files = match &pair.shared {
-            _ if pair.cannot_be_read() => {
-                let files = match &pair.shared {
-                    Shared::Nothing => &[][..],
-                    Shared::Committed(files) | Shared::Uncommitted(files, _) => files,
-                };
-                rows.untried
-                    .push(untried(files, UntriedReason::Failed, None));
-                continue;
-            }
-            Shared::Nothing => continue,
-            Shared::Uncommitted(files, branch) => {
-                let reason = UntriedReason::Uncommitted;
-                rows.untried
-                    .push(untried(files, reason, Some(branch.clone())));
-                continue;
-            }
-            Shared::Committed(files) => files,
+            Shared::Nothing => &[][..],
+            Shared::Committed(files) | Shared::Uncommitted(files, _) => files,
         };
-        let stopped_on = match kept.verdicts.get(&pair.commits) {
-            None => {
-                let reason = if cut_off.contains(&pair.commits) {
-                    UntriedReason::Failed
-                } else {
-                    UntriedReason::Limit
-                };
-                rows.untried.push(untried(files, reason, None));
+        let told = match found(pair, base_head, kept) {
+            Found::Untried(reason, branch) => {
+                rows.untried.push(UntriedPair {
+                    id,
+                    a: a.name(),
+                    b: b_name(),
+                    files: shown(files),
+                    reason,
+                    branch,
+                });
                 continue;
             }
-            Some(Verdict::Failed) => {
-                rows.untried
-                    .push(untried(files, UntriedReason::Failed, None));
+            Found::Clean => {
+                rows.compared.extend([a.name(), b_name()]);
+                if !files.is_empty() {
+                    rows.clean.push(CleanPair {
+                        id,
+                        a: a.name(),
+                        b: b_name(),
+                        files: shown(files),
+                    });
+                }
                 continue;
             }
-            Some(Verdict::Clean) => {
-                rows.clean.push(clean(files));
-                continue;
-            }
-            Some(Verdict::Collides(stopped_on)) => stopped_on,
+            Found::Collides(told) => told,
         };
-        let told_here: Vec<_> = stopped_on
-            .iter()
-            .filter(|file| match pair.other {
-                Other::Branch(b) => !belongs_to_base(a, b, &file.path),
-                Other::Base => true,
-            })
-            .collect();
-        if told_here.is_empty() {
-            rows.clean.push(clean(files));
-            continue;
-        }
-        let names = files_of_pair(files, &told_here);
+        rows.compared.extend([a.name(), b_name()]);
+        let names = files_of_pair(files, &told);
         let b = match pair.other {
             Other::Branch(b) => b.side(&names),
             Other::Base => of_base.clone(),
@@ -408,7 +437,7 @@ fn rows(
             b,
             b_is_base: matches!(pair.other, Other::Base),
             quiet,
-            files: told_here.iter().map(|file| file.shown.clone()).collect(),
+            files: told.iter().map(|file| file.shown.clone()).collect(),
         });
     }
     order(&mut rows.pairs);

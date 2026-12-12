@@ -10,6 +10,7 @@ mod detail;
 mod git;
 mod hunks;
 mod kept;
+mod origins;
 mod pairs;
 mod payload;
 mod read;

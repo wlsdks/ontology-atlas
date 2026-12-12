@@ -27,7 +27,10 @@ export interface ConflictCommit {
   subject: string;
 }
 
-/** One place both sides changed. Each text is cut at the read's line limit; `more*` counts the rest. */
+/**
+ * One place both sides changed. Each text is cut at the read's line limit; `more*` counts the rest.
+ * `before` is empty too when several merge bases that collide leave no one text before both.
+ */
 export interface ConflictHunk {
   lineA: number;
   lineB: number;
@@ -40,10 +43,11 @@ export interface ConflictHunk {
 }
 
 /**
- * `hidden`: the name looks like it holds secrets, so no text was read. `ownProgram`: the repository
- * merges it with a program Atlas does not run. Only `text` has hunks.
+ * `hidden`: a name the file has or had looks like it holds secrets, so no text was read.
+ * `ownProgram`: the repository merges it with a program Atlas does not run. `tooLarge`: a text is
+ * past the size one read takes in. Only `text` has hunks.
  */
-export type ConflictFileKind = 'text' | 'deletedByA' | 'deletedByB' | 'binary' | 'ownProgram' | 'hidden';
+export type ConflictFileKind = 'text' | 'deletedByA' | 'deletedByB' | 'binary' | 'ownProgram' | 'tooLarge' | 'hidden';
 
 export interface ConflictFile {
   path: string;
@@ -92,6 +96,11 @@ export type HarnessConflictsRead =
       base: string;
       /** Branches compared, the base branch aside. */
       branches: number;
+      /**
+       * Branch names, the base branch's included, with a pair this read holds a result for. One
+       * whose pairs are all in `untried` is not here, and neither is one no worktree has any more.
+       */
+      compared: string[];
       /** Listed order: live pairs first, by number of files then newest commit; quiet ones last. */
       pairs: ConflictPair[];
       clean: CleanPair[];
@@ -105,7 +114,8 @@ export function countLivePairs(read: HarnessConflictsRead | null): number {
 
 /**
  * Compare the branches open in the repository's worktrees. Rust keeps the last answer per pair of
- * commits, so a read after no commit moved starts no trial merge; `again` drops what it kept.
+ * commits, so a read after no commit moved starts no trial merge; `again` also retries the pairs Git
+ * gave no verdict on.
  */
 export async function readHarnessConflicts(repositoryPath: string, again = false): Promise<HarnessConflictsRead | null> {
   if (!isTauri()) return null;
