@@ -2,7 +2,7 @@
  * The message namespaces each part of the installed app reads, one `messages/<locale>/<namespace>.json`
  * file each: the layout's, and what each screen reads beyond them. The layout's route fetches its own and
  * the matched screen's together, before either renders (`src/app/routes/$locale/_app/route.tsx`).
- * `workbench-namespaces.test.ts` walks the import graph from the layout and from each screen route and
+ * `workbench-namespaces.contract.test.ts` walks the import graph from the layout and from each screen route and
  * fails when a list and the namespaces that code reads differ in either direction.
  */
 export const LAYOUT_NAMESPACES = [
