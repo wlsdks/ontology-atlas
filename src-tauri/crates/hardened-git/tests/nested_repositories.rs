@@ -16,8 +16,7 @@ use hardened_git::{
     GitOutput, GitRunError, HardeningError,
 };
 use support::{
-    commit_note, isolated_environment, new_repository, plain_git, plain_git_lenient, seed_identity,
-    TempDir,
+    commit_note, isolated_environment, new_repository, plain_git, seed_identity, TempDir,
 };
 
 const STATUS: [&str; 2] = ["status", "--porcelain"];
@@ -476,6 +475,7 @@ fn a_submodule_is_found_whatever_else_its_mode_says() {
 mod planted_programs {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    use support::plain_git_lenient;
 
     /// Starting a `git` for each submodule would take longer than the `git status` it guards.
     #[test]
@@ -510,15 +510,17 @@ mod planted_programs {
                 .lines()
                 .count()
         };
-        let with_submodules = |count: usize| {
-            let repo = new_repository(&base, &format!("with-{count}"));
+        let with_submodules = |count: usize, verb: &str| {
+            let repo = new_repository(&base, &format!("{verb}-with-{count}"));
             for index in 0..count {
                 add_submodule(&repo, &source, &format!("vendor/{index}"));
             }
             repo
         };
-        let (one, four) = (with_submodules(1), with_submodules(4));
         for args in [["status", "--porcelain"], ["fetch", "--all"]] {
+            // New for each verb: an answer is kept once its files are a moment old, so a second
+            // question would be counted by how long the first took.
+            let (one, four) = (with_submodules(1, args[0]), with_submodules(4, args[0]));
             assert_eq!(starts(&four, &args), starts(&one, &args), "{args:?}");
         }
     }

@@ -82,6 +82,10 @@ pub fn plain_git(cwd: &Path, args: &[&str]) -> String {
 }
 
 /// An unhardened `git` whose failure is not an error (a weapon fired, or refused).
+#[cfg_attr(
+    not(unix),
+    allow(dead_code, reason = "some test files plant programs on Unix only")
+)]
 pub fn plain_git_lenient(cwd: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .args(args)

@@ -491,13 +491,26 @@ mod planted_programs {
             std::fs::write(repo.join("late.md"), "unsaved\n").expect("edit");
             format!("[filter \"late\"]\n\tclean = \"{touch}; cat\"\n\tsmudge = \"{touch}; cat\"\n")
         };
-        // Two packs are one too many for the settings that arrive, and not for those before.
+        // The clean-up after the fetch finds nothing to do, and the one after the merge, which
+        // reads the settings that arrived, always does. In the background either could end after
+        // the test looked for its marker.
         let by_clean_up: Plant = |repo, touch| {
             plain_git(repo, &["repack", "-q", "-d"]);
-            set(repo, "fetch.unpackLimit", "1");
+            for (key, value) in [
+                ("fetch.unpackLimit", "1"),
+                ("gc.autoDetach", "false"),
+                ("maintenance.autoDetach", "false"),
+                ("maintenance.strategy", "gc"),
+            ] {
+                set(repo, key, value);
+            }
+            // Last, so that what arrives wins.
+            plain_git(repo, &["config", "--unset", "include.path"]);
+            set(repo, "include.path", "../settings.conf");
             format!(
-                "[gc]\n\tauto = 1\n\tautoPackLimit = 1\n\tautoDetach = false\n\
-                 [maintenance]\n\tstrategy = gc\n\tautoDetach = false\n\
+                "[gc]\n\tauto = 1\n\tautoPackLimit = 1\n\
+                 [maintenance]\n\tstrategy = gc\n\
+                 [maintenance \"geometric-repack\"]\n\tenabled = true\n\tauto = -1\n\
                  [gc]\n\trecentObjectsHook = \"{touch}; true\"\n\
                  [hook \"late\"]\n\tevent = pre-auto-gc\n\tcommand = \"{touch}\"\n"
             )
