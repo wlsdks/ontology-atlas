@@ -265,8 +265,8 @@ of each with the base branch, and the tab lists only the pairs Git stops on.
 
 - **The tab.** Drawn only once the first answer says there are two or more worktrees, so the tab
   set changes at most once. Its number is the pairs that collide, with the warning dot above zero;
-  a pair with a branch nobody works on (no agent, no commit for seven days) is listed last and not
-  counted. `?view=conflicts` with one worktree says there is nothing to compare
+  a pair with a branch nobody works on (no agent, no commit for seven days) is listed last under its
+  own small heading and not counted, though the page's heading counts it. `?view=conflicts` with one worktree says there is nothing to compare
   (`harnessConflicts.one.*`). Arrival and the rail's number stay Improve's.
 - **The page.** Heading, when the branches were compared and **Compare again**, then the pairs on
   the left and the selected pair on the right, wider here than on the other tabs because it holds

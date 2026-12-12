@@ -10,7 +10,8 @@
   "pair": {
     "name": "{a} and {b}",
     "files": "{count, plural, one {# file} other {# files}}",
-    "quiet": "No agent and no commit for 7 days on {branch}"
+    "quiet": "No commit for 7 days: {branches}",
+    "quietTitle": "No one is working on these"
   },
   "holder": {
     "live": "{tool} is at work here",

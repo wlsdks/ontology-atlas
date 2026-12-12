@@ -68,7 +68,7 @@ function useSettled(last: ConflictsAnswer | null): ConflictPair[] {
   return settled;
 }
 
-/** The colliding pairs, one row each: its two branches, how many files, and why it is out of the count. */
+/** Pairs, one row each: its two branches, how many files, and the branches with no commit lately. */
 function PairList({ pairs, selected, onSelect, labelledBy, t }: { pairs: readonly ConflictPair[]; selected: string | null; onSelect: (id: string) => void; labelledBy: string; t: ConflictsT }) {
   return (
     <ul aria-labelledby={labelledBy} data-testid="harness-conflicts-pairs" className="flex flex-col border-t border-[color:var(--color-border-soft)]">
@@ -90,9 +90,9 @@ function PairList({ pairs, selected, onSelect, labelledBy, t }: { pairs: readonl
                 <span className={cn('text-body [overflow-wrap:anywhere]', active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
                   {t('pair.name', { a: pair.a.branch, b: pair.b.branch })}
                 </span>
-                {pair.quiet.map((branch) => (
-                  <span key={branch} className="text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{t('pair.quiet', { branch })}</span>
-                ))}
+                {pair.quiet.length > 0 ? (
+                  <span className="text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{t('pair.quiet', { branches: pair.quiet.join(', ') })}</span>
+                ) : null}
               </span>
               <span className="flex-none text-label leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{t('pair.files', { count: pair.files.length })}</span>
             </RowButton>
@@ -146,13 +146,17 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
 
   const words = stateWords(answer, t);
   const pairs = last?.pairs ?? [];
+  /* The tab counts the live pairs and the heading all of them, so the quiet ones stand apart. */
+  const live = pairs.filter((pair) => pair.quiet.length === 0);
+  const quiet = pairs.filter((pair) => pair.quiet.length > 0);
   /* The selection stays while its pair exists; then the first pair takes it. */
-  const selected = pairs.find((pair) => pair.id === chosen) ?? pairs[0] ?? null;
+  const selected = pairs.find((pair) => pair.id === chosen) ?? live[0] ?? quiet[0] ?? null;
   const listTitle = last === null || pairs.length === 0 ? null : t('title', { count: pairs.length });
   const none = last !== null && pairs.length === 0 && words === null;
   const title = words?.title ?? listTitle ?? t('none.title');
   const body = words?.body ?? (none ? t('none.body', { count: last.branches, base: last.base }) : t('lead'));
   const titleId = `${idPrefix}-title`;
+  const quietTitleId = `${idPrefix}-quiet`;
   const detailTitleId = `${idPrefix}-pair`;
 
   const header = (
@@ -224,7 +228,13 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
         <div className={COLUMNS}>
           <div className="flex min-w-0 flex-col gap-5">
             {words && listTitle ? <h3 className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{listTitle}</h3> : null}
-            <PairList pairs={pairs} selected={selected.id} onSelect={setChosen} labelledBy={titleId} t={t} />
+            {live.length > 0 ? <PairList pairs={live} selected={selected.id} onSelect={setChosen} labelledBy={titleId} t={t} /> : null}
+            {quiet.length > 0 ? (
+              <section data-testid="harness-conflicts-quiet" className="flex flex-col gap-2">
+                <h3 id={quietTitleId} className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">{t('pair.quietTitle')}</h3>
+                <PairList pairs={quiet} selected={selected.id} onSelect={setChosen} labelledBy={quietTitleId} t={t} />
+              </section>
+            ) : null}
             {rest}
           </div>
           <aside

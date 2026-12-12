@@ -214,7 +214,10 @@ test.describe("harness conflicts", () => {
     await tab(page).click();
     await expect(page).toHaveURL(/view=conflicts/);
     await expect(title(page)).toContainText("2 pairs of branches collide");
-    await expect(view(page)).toContainText(fill(en.pair.quiet, { branch: "chore/old-icons" }));
+    const quiet = page.getByTestId("harness-conflicts-quiet");
+    await expect(quiet).toContainText(en.pair.quietTitle);
+    await expect(quiet.getByTestId("harness-conflicts-pair")).toHaveCount(1);
+    await expect(quiet).toContainText(fill(en.pair.quiet, { branches: "chore/old-icons" }));
   });
 
   test("draws no tab for one worktree, and an address naming it says why", async ({ page }) => {
@@ -223,6 +226,8 @@ test.describe("harness conflicts", () => {
     await expect(view(page)).toContainText(en.one.body);
     await expect(tab(page)).toHaveCount(0);
     await expect(again(page)).toHaveCount(0);
+    // No tab is selected, and the keyboard still reaches the others.
+    await expect(page.locator("#harness-tab-improve")).toHaveAttribute("tabindex", "0");
   });
 
   test("a refused first read draws no tab, since nothing says there is a second worktree", async ({ page }) => {
@@ -273,6 +278,9 @@ test.describe("harness conflicts", () => {
     await expect(title(page)).toContainText("1 pair of branches collides", { timeout: 30_000 });
     await commit(page, read());
     await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("feat/cart-merge and fix/coupon-dates no longer collide.");
+    // The tab lost its dot and narrowed; nothing is cut, so the strip fades no edge.
+    await waitForAnimationsDone(page.locator("body"));
+    await expect(page.getByTestId("harness-views").getByRole("tablist")).not.toHaveAttribute("data-edge-overflow", /./);
     await shot(page, "settled");
     await expect(title(page)).toContainText(en.none.title);
     await page.locator("#harness-tab-context").click();
@@ -414,6 +422,8 @@ test.describe("harness conflicts", () => {
         fill(copy.file.deleted, { branch: "기능/쿠폰-날짜", other: "feat/cart-merge" }),
         fill(copy.hunk.why, { branch: "기능/쿠폰-날짜" }),
         copy.hunk.before,
+        copy.pair.quietTitle,
+        fill(copy.pair.quiet, { branches: "chore/old-icons, docs/returns" }),
         fill(copy.untried.uncommitted, { branch: "docs/returns" }),
         copy.untried.limit,
         copy.untried.failed,
