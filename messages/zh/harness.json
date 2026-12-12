@@ -521,5 +521,12 @@
     "more": "还有 {count} 行只在一方",
     "sideBySide": "并排查看两个文件",
     "wholeFile": "查看整个文件"
+  },
+  "projected": {
+    "claude-settings": "Atlas 只读取这个文件中的钩子命令和权限规则数量。其余内容不会读取，所以这里不显示。",
+    "codex-hooks": "Atlas 只读取这个文件中的钩子命令。其余内容不会读取，所以这里不显示。",
+    "mcp-servers": "Atlas 只读取这个文件中的服务器名称。其余内容不会读取，所以这里不显示。",
+    "toml-mcp-headers": "Atlas 只读取这个文件中写有 MCP 服务器名称的行。其余内容不会读取，所以这里不显示。",
+    "package-scripts": "Atlas 只读取这个文件中的 scripts 条目。其余内容不会读取，所以这里不显示。"
   }
 }

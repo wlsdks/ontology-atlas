@@ -521,5 +521,12 @@
     "more": "한쪽에만 있는 줄 {count}개 더",
     "sideBySide": "두 파일 나란히 보기",
     "wholeFile": "파일 전체 보기"
+  },
+  "projected": {
+    "claude-settings": "Atlas는 이 파일에서 훅 명령과 권한 규칙 개수만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
+    "codex-hooks": "Atlas는 이 파일에서 훅 명령만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
+    "mcp-servers": "Atlas는 이 파일에서 서버 이름만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
+    "toml-mcp-headers": "Atlas는 이 파일에서 MCP 서버 이름이 적힌 줄만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요.",
+    "package-scripts": "Atlas는 이 파일에서 scripts 항목만 읽어요. 나머지 내용은 읽지 않아서 여기에 없어요."
   }
 }
