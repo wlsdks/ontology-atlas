@@ -929,6 +929,82 @@ fn another_model_name_or_dimension_starts_a_new_file() {
     assert!(Searcher::open(&vault.root, &model()).unwrap().is_none());
 }
 
+/// The progress ticker or a status command can open the store's file just as a pass for another
+/// model replaces it, and make its first read only after. SQLite opens the `-wal` and `-shm`
+/// beside a file by name at that first read, so the reader must not find the new store's there:
+/// it would reset the new store's shared log index under its writer. The writer is held partway
+/// through a transaction, its pages already in the log (a small cache spills them), as a pass's
+/// writer is while it commits. A switch that waits for the reader lets it read first.
+#[test]
+fn a_reader_opened_as_another_model_replaces_the_store_leaves_the_new_one_whole() {
+    let vault = TempVault::new("vectors-switch-reader");
+    write_sections(&vault, 20, 109);
+    let mut asked = Vec::new();
+    prepare_all(&vault, &mut asked);
+    let dir = vault_index::index_dir(&vault.root).unwrap();
+    let (opened, reader_opened) = std::sync::mpsc::channel();
+    let (read, may_read) = std::sync::mpsc::channel::<()>();
+    pause::at(Point::ReaderOpened, &dir, move || {
+        opened.send(()).unwrap();
+        may_read.recv().unwrap();
+    });
+    let read_first = read.clone();
+    pause::at(Point::RemovalWaits, &dir, move || {
+        read_first.send(()).unwrap();
+    });
+    let reader = {
+        let root = vault.root.clone();
+        std::thread::spawn(move || vectors::status(&root, &model()).map(|_| ()))
+    };
+    reader_opened.recv().unwrap();
+
+    let other = Model {
+        name: "another-embedding".into(),
+        dimensions: DIMS,
+    };
+    let switch = {
+        let (root, files, other) = (vault.root.clone(), vault.files(), other.clone());
+        std::thread::spawn(move || {
+            let plan = vectors::plan(&root, &other, &files, &PrepareProgress::default()).unwrap();
+            vectors::prepare(plan, &PrepareProgress::default(), |texts: &[&str]| {
+                Ok::<_, Infallible>(texts.iter().map(|text| fake(text)).collect())
+            })
+            .unwrap();
+        })
+    };
+    switch.join().unwrap();
+    let writer = rusqlite::Connection::open(vectors_file(&vault)).unwrap();
+    // Keys in scattered order, so the writer reads back pages it already spilled to the log.
+    let fill = |from: i64| {
+        writer.execute(
+            "WITH RECURSIVE n(i) AS (SELECT ?1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1 + 399)
+             INSERT INTO filler SELECT printf('%06d', i * 7919 % 100003), zeroblob(4000) FROM n",
+            [from],
+        )
+    };
+    writer
+        .execute_batch(
+            "PRAGMA cache_size=2; BEGIN IMMEDIATE;
+             CREATE TABLE filler(key TEXT PRIMARY KEY, body BLOB) WITHOUT ROWID;",
+        )
+        .unwrap();
+    fill(0).unwrap();
+    // Unless the switch already let it read, the reader reads now, beside the writer.
+    let _ = read.send(());
+    reader.join().unwrap().unwrap();
+    fill(400).unwrap();
+    writer.execute_batch("COMMIT;").unwrap();
+    drop(writer);
+
+    let check = rusqlite::Connection::open(vectors_file(&vault)).unwrap();
+    let verdict: String = check
+        .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(verdict, "ok");
+    let status = vectors::status(&vault.root, &other).unwrap().unwrap();
+    assert_eq!((status.passages, status.passages_stored), (80, 80));
+}
+
 /// Prepares with search.sqlite beside the vectors, deleting search by meaning during batch 2.
 #[test]
 fn a_delete_stops_a_running_build_and_leaves_nothing_stored() {
