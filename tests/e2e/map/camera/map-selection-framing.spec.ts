@@ -36,12 +36,17 @@ const readMap = (page: import("@playwright/test").Page) =>
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 860 });
   await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
-  await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
-  await expect.poll(async () => (await readMap(page)).visible, { timeout: 20000 }).toBeGreaterThan(0);
-  await waitForMapStill(page);
 });
 
-test("a node picked from the search palette is framed left of the detail panel", async ({ page }) => {
+/** Chooses the folder once and opens `address` on it: one page load per case, not two. */
+async function openMap(page: import("@playwright/test").Page, address = "/ko/topology/?e2e=1&guides=off") {
+  await openMapOnApp(page, address, { waitUntil: "domcontentloaded" });
+  await expect.poll(async () => (await readMap(page)).visible, { timeout: 20000 }).toBeGreaterThan(0);
+  await waitForMapStill(page);
+}
+
+test("a node picked from the search palette is framed left of the detail panel, the camera at rest on its target", async ({ page }) => {
+  await openMap(page);
   const readTarget = () => page.evaluate(() => (window as unknown as { __atlasMap: AtlasMap }).__atlasMap.cameraTarget());
   const beforeTarget = await readTarget();
   const palette = page.getByRole("dialog", { name: "이 지도에서 검색" });
@@ -60,34 +65,16 @@ test("a node picked from the search palette is framed left of the detail panel",
   expect(after.panelLeft, "상세 패널이 오른쪽에 있다").not.toBeNull();
   expect(after.selected!.x, "고른 노드가 패널 뒤로 가지 않는다").toBeLessThan(after.panelLeft! - 60);
   expect(after.selected!.x).toBeGreaterThan(0);
-});
-
-test("a capability picked from the search palette brings the camera to rest on its target", async ({ page }) => {
-  const palette = page.getByRole("dialog", { name: "이 지도에서 검색" });
-  await page.locator('[data-testid="topology-concept-search"]').click();
-  await page.keyboard.type("회원 탈퇴");
-  await expect(palette.locator('[role="option"][aria-selected="true"]')).toContainText("회원 탈퇴");
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await readMap(page)).selected?.label).toBe("회원 탈퇴");
-  await waitForMapStill(page, { what: "camera" });
   const gap = await page.evaluate(() => {
-    const m = (window as unknown as { __atlasMap: { camera: () => { x: number; y: number;
-                };
-                cameraTarget: () => {
-                    x: number;
-                    y: number;
-                };
-            };
-        }).__atlasMap;
+    const m = (window as unknown as { __atlasMap: AtlasMap & { camera: () => { x: number; y: number } } }).__atlasMap;
     return Math.hypot(m.camera().x - m.cameraTarget().x, m.camera().y - m.cameraTarget().y);
   });
-  expect(gap, "the camera never reaches its target").toBeLessThan(0.5);
+  expect(gap, "the camera comes to rest on its target").toBeLessThan(0.5);
 });
 
 test("auto-arrange while everything is expanded keeps every node on screen", async ({ page }) => {
-  await page.goto("/ko/topology/?e2e=1&guides=off&realm=project%3Astorefront", { waitUntil: "domcontentloaded" });
+  await openMap(page, "/ko/topology/?e2e=1&guides=off&realm=project%3Astorefront");
   await expect(page.locator('[data-testid="topology-realm-chip"]')).toBeVisible({ timeout: 20000 });
-  await waitForMapStill(page);
   await page.locator('[data-testid="topology-expand-all"]').click();
   await expect.poll(async () => (await readMap(page)).visible, { timeout: 10000 }).toBeGreaterThan(100);
   await waitForMapStill(page);
@@ -102,10 +89,8 @@ test("auto-arrange while everything is expanded keeps every node on screen", asy
   expect((await readMap(page)).offscreen).toBe(0);
 });
 
-test("the Korean relation sentence joins its particles to the names", async ({ page }) => {
-  await page.goto("/ko/topology/?e2e=1&guides=off&realm=domain%3Afulfillment&mode=path&pathFrom=domain%3Afulfillment&pathTo=capability%3Acarrier-integration", { waitUntil: "domcontentloaded" });
-  await expect.poll(async () => (await readMap(page)).visible, { timeout: 20000 }).toBeGreaterThan(0);
-  await waitForMapStill(page);
+test("a press on a drawn relation opens its sentence, particles joined to the names", async ({ page }) => {
+  await openMap(page, "/ko/topology/?e2e=1&guides=off&realm=domain%3Afulfillment&mode=path&pathFrom=domain%3Afulfillment&pathTo=capability%3Acarrier-integration");
   await expect(page.getByTestId("ontology-map")).toHaveAttribute("data-map-lens", "path");
   const box = (await page.locator('[data-testid="ontology-map-canvas"]').boundingBox())!;
   const hit = await page.evaluate(() => {
@@ -137,7 +122,7 @@ test("the Korean relation sentence joins its particles to the names", async ({ p
 });
 
 test("a deep link that opens one domain frames its revealed children, and the 0 key agrees", async ({ page }) => {
-  await page.goto("/ko/topology/?e2e=1&guides=off&realm=project%3Astorefront&open=domain%3Amarketing", { waitUntil: "domcontentloaded" });
+  await openMap(page, "/ko/topology/?e2e=1&guides=off&realm=project%3Astorefront&open=domain%3Amarketing");
   await expect(page.locator('[data-testid="topology-realm-chip"]')).toBeVisible({ timeout: 20000 });
   await expect.poll(async () => (await readMap(page)).visible, { timeout: 20000 }).toBeGreaterThan(40);
   await waitForMapStill(page);
@@ -158,9 +143,12 @@ test("a deep link that opens one domain frames its revealed children, and the 0 
   expect(await drawnOffscreen(), "0 키 맞춤도 펼친 요소를 담는다").toBe(0);
 });
 
-for (const target of ["domain:order", "domain:customer", "domain:support"]) {
-  test(`search leaves a completed path and selects ${target}`, async ({ page }) => {
-    await page.goto("/ko/topology/?e2e=1&guides=off&mode=path&pathFrom=domain%3Aorder&pathTo=domain%3Acustomer");
+// Which concept is picked does not matter: a completed path is left for any search result
+// (`use-topology-navigation-actions.tsx`, exitPath "when-complete"), so one target stands for all.
+{
+  const target = "domain:support";
+  test("search leaves a completed path and selects the concept it picked", async ({ page }) => {
+    await openMap(page, "/ko/topology/?e2e=1&guides=off&mode=path&pathFrom=domain%3Aorder&pathTo=domain%3Acustomer");
     await expect(page.getByTestId("ontology-map")).toHaveAttribute("data-map-lens", "path");
     const label = await page.evaluate((id) => (window as unknown as { __atlasMap: AtlasMap }).__atlasMap.nodes().find((node) => node.id === id)!.label, target);
     await page.getByTestId("topology-concept-search").click();
@@ -178,8 +166,7 @@ for (const target of ["domain:order", "domain:customer", "domain:support"]) {
 }
 
 test("search still supplies the target of an unfinished path", async ({ page }) => {
-  await page.goto("/ko/topology/?e2e=1&guides=off&mode=path&pathFrom=domain%3Aorder");
-  await expect(page.getByTestId("ontology-map-canvas")).toBeVisible();
+  await openMap(page, "/ko/topology/?e2e=1&guides=off&mode=path&pathFrom=domain%3Aorder");
   expect(new URL(page.url()).searchParams.get("mode")).toBe("path");
   const target = "domain:customer";
   const label = await page.evaluate((id) => (window as unknown as { __atlasMap: AtlasMap }).__atlasMap.nodes().find((node) => node.id === id)!.label, target);
@@ -192,7 +179,7 @@ test("search still supplies the target of an unfinished path", async ({ page }) 
 });
 
 test("a project search result opens its project after a completed path", async ({ page }) => {
-  await page.goto("/ko/topology/?e2e=1&guides=off&mode=path&pathFrom=domain%3Aorder&pathTo=domain%3Acustomer");
+  await openMap(page, "/ko/topology/?e2e=1&guides=off&mode=path&pathFrom=domain%3Aorder&pathTo=domain%3Acustomer");
   await expect(page.getByTestId("ontology-map")).toHaveAttribute("data-map-lens", "path");
   await page.getByTestId("topology-concept-search").click();
   const palette = page.getByRole("dialog", { name: "이 지도에서 검색" });

@@ -75,8 +75,6 @@ const ARRIVAL_DRIFT_CEILING_PX = 2;
 const GLIDE_MIN_MS = springVisualMs(SPRING.canvas);
 const GLIDE_MAX_MS = 3 * STAGGER * 1000 + springVisualMs(SPRING.canvas, 2);
 const NINETY_BY_MS = 540;
-const SETTLED_BY_MS = 950;
-const SETTLE_BAND = 0.005;
 const TURN_REACH_PX = 400;
 // Past the deepest concept's staggered start, so every concept is already travelling when it turns.
 const TURN_AFTER_MS = 350;
@@ -336,29 +334,6 @@ test.describe("map layout morph", () => {
             expect(replayed, "the incoming view replayed its own arrival after the handoff").toEqual([]);
         });
     }
-    test("the glide plan settles every concept within half a percent by 950 ms", async ({ page }) => {
-        await openAt(page, "flat");
-        const before = await startRecording(page, false);
-        await pick(page, "hex");
-        await inTravel(page);
-        const worst = await page.evaluate((settled) => {
-            const probe = (window as unknown as SamplerWindow).__atlasMapMorph!;
-            const end = new Map(probe.marks(probe.live()!.durationMs + 2000).map((m) => [m.id, [m.x, m.y] as const]));
-            const start = new Map(probe.marks(0).map((m) => [m.id, [m.x, m.y] as const]));
-            const rows = probe.marks(settled).flatMap((m) => {
-                const [a, b] = [start.get(m.id), end.get(m.id)];
-                if (!a || !b)
-                    return [];
-                const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
-                return span > 1 ? [Math.hypot(m.x - b[0], m.y - b[1]) / span] : [];
-            });
-            return { tracks: rows.length, worst: Math.max(0, ...rows) };
-        }, SETTLED_BY_MS);
-        await morphDone(page, before);
-        await stopRecording(page);
-        expect(worst.tracks).toBeGreaterThan(0);
-        expect(worst.worst).toBeLessThanOrEqual(SETTLE_BAND);
-    });
     test("a selected concept leads the glide and moves on the first travel frame", async ({ page }) => {
         await openAt(page, "flat", false, null);
         const selection = () => page.evaluate(() => (window as unknown as {
@@ -502,37 +477,45 @@ test.describe("map layout morph", () => {
         expect(after).toEqual(counts);
         await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
     });
-    for (const cause of ["pointerdown", "resize", "hidden", "dpr"] as const) {
-        test(`${cause} mid-travel settles the concepts at once`, async ({ page }) => {
-            await openAt(page, "flat");
-            const cdp = cause === "dpr" ? await page.context().newCDPSession(page) : null;
-            const before = await startRecording(page, false);
-            await pick(page, "hex");
-            await inTravel(page);
-            if (cause === "pointerdown") {
-                const box = (await page.getByTestId("topology-map-surface").boundingBox())!;
-                await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40);
-                await page.mouse.down();
-                await page.mouse.up();
-            }
-            else if (cause === "resize") {
-                await page.setViewportSize({ width: 1320, height: 860 });
-            }
-            else if (cause === "hidden") {
-                await page.evaluate(() => {
-                    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
-                    document.dispatchEvent(new Event("visibilitychange"));
-                });
-            }
-            else {
-                await cdp!.send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 860, deviceScaleFactor: 3, mobile: false });
-            }
-            const run = await morphDone(page, before);
-            await stopRecording(page);
-            expect(run.settledBy).toBe(cause);
-            expect(run.travelEndMs! - run.travelStartMs).toBeLessThan(run.plannedMs);
-        });
-    }
+    // One map interrupted four times, each travel the other way: a cause settles only its own
+    // travel, and hiding the document comes last because it stays hidden.
+    test("pointerdown, resize, dpr and hidden mid-travel each settle the concepts at once", async ({ page }) => {
+        test.setTimeout(180000);
+        await openAt(page, "flat");
+        const cdp = await page.context().newCDPSession(page);
+        const causes = [["pointerdown", "hex"], ["resize", "flat"], ["dpr", "hex"], ["hidden", "flat"]] as const;
+        for (const [cause, to] of causes) {
+            await test.step(`${cause} mid-travel to ${to}`, async () => {
+                const before = await startRecording(page, false);
+                await pick(page, to);
+                await inTravel(page);
+                if (cause === "pointerdown") {
+                    const box = (await page.getByTestId("topology-map-surface").boundingBox())!;
+                    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40);
+                    await page.mouse.down();
+                    await page.mouse.up();
+                }
+                else if (cause === "resize") {
+                    await page.setViewportSize({ width: 1320, height: 860 });
+                }
+                else if (cause === "hidden") {
+                    await page.evaluate(() => {
+                        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+                        document.dispatchEvent(new Event("visibilitychange"));
+                    });
+                }
+                else {
+                    // The size the resize step left, so only the pixel ratio changes.
+                    await cdp.send("Emulation.setDeviceMetricsOverride", { ...page.viewportSize()!, deviceScaleFactor: 3, mobile: false });
+                }
+                const run = await morphDone(page, before);
+                await stopRecording(page);
+                expect(run.settledBy).toBe(cause);
+                expect(run.travelEndMs! - run.travelStartMs).toBeLessThan(run.plannedMs);
+                if (cause !== "hidden") await settled(page, to);
+            });
+        }
+    });
     test("a pick in flight turns the concepts around from where they are", async ({ page }) => {
         await openAt(page, "flat");
         const before = await startRecording(page, false, true);

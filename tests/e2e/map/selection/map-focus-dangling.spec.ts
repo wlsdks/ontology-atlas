@@ -72,7 +72,7 @@ async function openVault(page: import("@playwright/test").Page, query: string) {
     .toBeGreaterThan(-1);
 }
 
-test("the map stays readable when entered through a project deep link from the document box", async ({ page }) => {
+test("the map stays readable when entered through a project deep link, or a deep link to a node absent from the map", async ({ page }) => {
   test.setTimeout(120_000);
 
   // Baseline — how bright it is when opened with no parameters.
@@ -102,16 +102,9 @@ test("the map stays readable when entered through a project deep link from the d
   await expect
     .poll(() => readablePixelCount(page), { timeout: 30_000, message: `the project deep link is much darker than the screen without a parameter (${plain})` })
     .toBeGreaterThan(plain / 2);
-});
-
-test("a deep link to a node absent from the map falls back to nothing selected", async ({ page }) => {
-  test.setTimeout(120_000);
-
-  await openVault(page, "");
-  const plain = await readablePixelCount(page);
 
   /*
-   * Measures the safety net itself. The test above blocks **one cause** (project slug
+   * Measures the safety net itself. The path above blocks **one cause** (project slug
    * vs node name mismatch), but as long as the rule that translates "selected a node
    * that does not exist" into "dim everything" survives, the same accident happens by
    * another path. So this checks the map stays readable even for a name that could not

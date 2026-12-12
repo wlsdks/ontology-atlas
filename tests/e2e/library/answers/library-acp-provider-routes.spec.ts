@@ -150,7 +150,8 @@ async function startRefresh(page: Page, harness: LibraryWorkHarness) {
   expect(promptText(prompt!)).toContain('Do not write, edit or delete any file.');
 }
 
-for (const runtimeId of ['claude-acp', 'codex-acp'] as const) {
+// Codex's own route is proved by the refresh below; the compile prompt is the same for both.
+for (const runtimeId of ['claude-acp'] as const) {
   test(`${runtimeId} receives the compile click time rather than an inferred timestamp`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-09-11T01:02:03Z'));
     const harness = await openLibrary(page, runtimeId);

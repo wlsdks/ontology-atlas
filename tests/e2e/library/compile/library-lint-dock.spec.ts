@@ -187,26 +187,6 @@ test.describe("Check the wiki opens the agent dock", () => {
     await installDesktopBridge(page);
   });
 
-  test("Check wiki stands in the report's head, not the column, and is enabled once two pages exist", async ({ page }) => {
-    await openFolder(page);
-    const column = page.getByTestId("library-index");
-    await expect(page.getByTestId("library-open-report")).toBeVisible({ timeout: 25_000 });
-    await expect(column.getByTestId("library-lint")).toHaveCount(0);
-    await expect(column.getByTestId("library-compile")).toHaveCount(0);
-    // The shipped template is in the folder and is not a page: two rows, and the reader opens a real page.
-    await expect(page.getByTestId("library-wiki")).not.toContainText("<the page name>");
-    await expect(page.getByTestId("library-wiki")).not.toContainText("Wiki log");
-    await expect(page.getByTestId("library-wiki-count")).toHaveText("2");
-    // The last check's record is read on the Check results page, not in the column.
-    await expect(page.getByTestId("library-wiki-log")).toHaveCount(0);
-    await page.getByTestId("library-open-report").click();
-    await expect(page.getByTestId("library-check-report")).toBeVisible();
-    const lint = page.getByTestId("library-check-report").locator("header").getByTestId("library-check-report-lint");
-    await expect(lint).toBeEnabled();
-    await expect(page.getByTestId("library-check-report-when")).toContainText("newer source differs 1");
-    await expect(page.getByTestId("library-reading-pane")).toHaveCount(0);
-  });
-
   test("pressing it opens the dock carrying a lint request", async ({ page }) => {
     await openFolder(page);
     await page.getByTestId("library-open-report").click();

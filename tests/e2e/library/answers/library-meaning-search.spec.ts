@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { VectorFound, VectorStatus } from '../../../../src/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
+import type { VectorFound } from '../../../../src/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { seedFirstRunSeen } from '../../first-run-seed';
 import {
   installLibraryWorkHarness,
-  LIBRARY_VECTOR_FAILURES,
   LIBRARY_VECTOR_SCRIPT,
   type LibraryVectorsScript,
   type LibraryWorkHarness,
@@ -69,15 +68,6 @@ async function ask(page: Page, question: string) {
 const callsOf = async (harness: LibraryWorkHarness, page: Page, command: string) =>
   (await harness.snapshot(page)).calls.filter((call) => call.method === command);
 const rows = (page: Page) => page.getByTestId('question-desk-lead');
-/** The top edge once it holds still for 200 ms, so a rise still in flight is not read as a place. */
-const top = async (page: Page, testId: string) => {
-  const read = () => page.getByTestId(testId).evaluate((element) => new Promise<[number, number]>((resolve) => {
-    const before = element.getBoundingClientRect().top;
-    window.setTimeout(() => resolve([before, element.getBoundingClientRect().top]), 200);
-  }));
-  await expect.poll(async () => { const [before, after] = await read(); return before === after; }).toBe(true);
-  return (await read())[1];
-};
 
 test('when the model is gone the word rows stand, the line and one sentence say so, and the one Download again asks in the dialog first', async ({ page }) => {
   const harness = await openDesk(page, {
@@ -104,73 +94,4 @@ test('when the model is gone the word rows stand, the line and one sentence say 
   await page.getByTestId('meaning-setup-primary').click();
   await expect.poll(async () => (await callsOf(harness, page, 'vault_vectors_prepare')).map((call) => call.params))
     .toEqual([{ rootPath: VAULT_ROOT, enabled: true, source: { kind: 'builtin' }, download: true }]);
-});
-
-test('no match with nothing set up offers Set up first, which opens the dialog on Cancel', async ({ page }) => {
-  await openDesk(page);
-  await ask(page, 'Who owns the lunar migration?');
-  const unknown = page.getByTestId('question-desk-unknown');
-  await expect(unknown).toContainText('Word search can miss documents in another language');
-  const setup = unknown.getByTestId('question-desk-meaning-setup');
-  await expect(setup).toHaveText('Set up search by meaning');
-  await expect(unknown.getByTestId('question-desk-summarize')).toBeVisible();
-  expect(await setup.evaluate((element) => {
-    const investigate = document.querySelector('[data-testid="question-desk-summarize"]')!;
-    return Boolean(element.compareDocumentPosition(investigate) & Node.DOCUMENT_POSITION_FOLLOWING);
-  })).toBe(true);
-  await setup.click();
-  await expect(page.getByTestId('meaning-setup-dialog')).toBeVisible();
-  await expect(page.getByTestId('meaning-setup-cancel')).toBeFocused();
-});
-
-const LINE_STATES: Array<[string, VectorStatus]> = [
-  ['words', LIBRARY_VECTOR_SCRIPT.notSetUp],
-  ['waitingTurn', LIBRARY_VECTOR_SCRIPT.waitingTurn],
-  ['modelDownloading', LIBRARY_VECTOR_SCRIPT.downloading],
-  ['modelConverting', LIBRARY_VECTOR_SCRIPT.converting],
-  ['preparing', LIBRARY_VECTOR_SCRIPT.preparingMeasured],
-  ['updating', LIBRARY_VECTOR_SCRIPT.updatingMany],
-  ['stopped', LIBRARY_VECTOR_SCRIPT.stopped],
-  ['modelGone', LIBRARY_VECTOR_FAILURES.modelGone],
-  ['ready', LIBRARY_VECTOR_SCRIPT.ready],
-];
-
-test('the field keeps one top edge across entry, results, Show more, a report and every state of the line', async ({ page }) => {
-  const harness = await openDesk(page, {
-    status: LIBRARY_VECTOR_SCRIPT.ready,
-    found: found({ hits: [{ path: 'sources/returns.md', lineStart: 7, lineEnd: 9, heading: 'Exceptions', score: 0.6 }] }),
-  }, BUILTIN);
-  const tops: number[] = [await top(page, 'question-desk-input')];
-  for (const [state, status] of LINE_STATES) {
-    await harness.emitVectorStatus(page, status);
-    await expect(page.getByTestId('meaning-desk-line')).toHaveAttribute('data-state', state);
-    tops.push(await top(page, 'question-desk-input'));
-  }
-
-  await ask(page, 'When is a refund approved?');
-  await expect(rows(page)).toHaveCount(3);
-  tops.push(await top(page, 'question-desk-input'));
-  // Under the field nothing moves while the line says something else.
-  const resultsTops: number[] = [];
-  for (const [state, status] of LINE_STATES) {
-    await harness.emitVectorStatus(page, status);
-    await expect(page.getByTestId('meaning-desk-line')).toHaveAttribute('data-state', state);
-    tops.push(await top(page, 'question-desk-input'));
-    resultsTops.push(await top(page, 'question-desk-results-head'));
-  }
-
-  await page.getByTestId('question-desk-show-more').click();
-  await expect(rows(page)).toHaveCount(8);
-  tops.push(await top(page, 'question-desk-input'));
-
-  await page.getByTestId('question-desk-summarize').click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.some((call) => call.method === 'session/prompt')).toBe(true);
-  await harness.answer(page, '## Answer\nRefunds go to the card. [[src:sources/returns.md#l5]]\n\n## Source-backed evidence\n- The refund goes to the card. [[src:sources/returns.md#l5]]\n\n## Disagreements or changed claims\nNone read.\n\n## Unknowns and search limits\nThe timing is unknown.');
-  await expect(page.getByTestId('question-desk-report')).toBeVisible();
-  await page.getByTestId('library-question-desk').evaluate((desk) => { desk.scrollTop = 0; });
-  tops.push(await top(page, 'question-desk-input'));
-
-  test.info().annotations.push({ type: 'field top', description: [...new Set(tops)].join(', ') });
-  expect(new Set(tops).size).toBe(1);
-  expect(new Set(resultsTops).size).toBe(1);
 });

@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { writeDesktopFile } from '../desktop-rail-arrival-harness';
 import { openEmptyLibrary, visibleAdd, run } from './source-import-fixture';
 
-for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+// The reduced-motion run is the one a person may ask for; the states it separates are the same.
+for (const reducedMotion of ['reduce'] as const) {
   test(`source import separates picker waiting from real work and completion with ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
     await openEmptyLibrary(page);

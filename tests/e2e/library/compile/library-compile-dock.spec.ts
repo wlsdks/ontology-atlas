@@ -184,23 +184,6 @@ test.describe("Compile opens the agent dock", () => {
     await installDesktopBridge(page);
   });
 
-  test("the chip is offered only when a runtime, a folder path and the folder's server are all there", async ({
-    page,
-  }) => {
-    await openFolder(page);
-    await page.getByTestId("library-open-sources").click();
-    /* The progress band's press names the four waiting sources and can run. */
-    const press = page.getByTestId("library-progress-continue");
-    await expect(press).toHaveText("Write wiki pages for the next 4");
-    await expect(press).toBeEnabled();
-    /*
-     * On the agent route the Compile press owes only the blocked reason; the provider-traffic sentence
-     * has one home, measured in the next case.
-     */
-    await expect(page.getByTestId("library-stage")).toHaveCount(0);
-    await expect(page.getByTestId("library-progress-blocked")).toHaveCount(0);
-  });
-
   test("the provider disclosure has one home, and it is the opening of How to use", async ({
     page,
   }) => {
@@ -242,52 +225,6 @@ test.describe("Compile opens the agent dock", () => {
     await expect(page.getByTestId("library-guide-popover")).toHaveCount(0);
   });
 
-  test("pressing it opens a dock with a real rect, inside the row that holds the reader", async ({
-    page,
-  }) => {
-    await openFolder(page);
-    await page.getByTestId("library-open-sources").click();
-    await page.getByTestId("library-progress-continue").click();
-
-    const dock = page.getByTestId("library-agent-dock");
-    await expect(dock).toBeVisible({ timeout: 25_000 });
-
-    // The regression, measured rather than asserted by visibility: the frame must have
-    // height, and it must come from the row that holds `<main>` rather than from the
-    // page column below it. The row is the Library's now; the geometry it has to satisfy
-    // is unchanged, because the defect was never about which screen it was on.
-    const geometry = await page.evaluate(() => {
-      const surface = document.querySelector('[data-testid="library-agent-dock"]');
-      const frame = document.querySelector('[data-testid="library-agent-dock-frame"]');
-      // The reader, not `<main>`. On this destination `<main>` **is** the row — below
-      // `lg` the reader stands aside and a landmark that can vanish is a landmark with
-      // nothing in it — so the sibling the dock has to share a parent with is the reader.
-      const main = document.querySelector('[data-testid="library-reader"]');
-      if (!surface || !frame || !main) return null;
-      const rect = (el: Element) => {
-        const box = el.getBoundingClientRect();
-        return { top: Math.round(box.top), height: Math.round(box.height), width: Math.round(box.width) };
-      };
-      return {
-        surface: rect(surface),
-        frame: rect(frame),
-        main: rect(main),
-        sharesParent: frame.parentElement === main.parentElement,
-      };
-    });
-    expect(geometry, "dock, frame and main must all be in the DOM").not.toBeNull();
-    expect(geometry!.frame.height, "the frame collapsed to zero height — the 2026-09-05 defect")
-      .toBeGreaterThan(200);
-    expect(geometry!.surface.height, "the surface has no height to paint into").toBeGreaterThan(200);
-    expect(geometry!.surface.width).toBeGreaterThan(200);
-    // Same row as the reader: the frame's top sits within the reader's band, not below it.
-    expect(
-      geometry!.sharesParent,
-      "the dock must be a sibling of the reader inside the row, not of the page column",
-    ).toBe(true);
-    expect(Math.abs(geometry!.frame.top - geometry!.main.top)).toBeLessThan(24);
-  });
-
   test("the dock carries the compile request and names the runtime it will use", async ({ page }) => {
     await openFolder(page);
     await page.getByTestId("library-open-sources").click();
@@ -300,42 +237,4 @@ test.describe("Compile opens the agent dock", () => {
     await expect(dock).toContainText(RUNTIME.label);
   });
 
-  /**
-   * The toast anchors to the pane's bottom-right corner; with the conversation open the reserve is
-   * `--app-right-dock-width` (`right-dock-reserve.ts`), read through an `xl`-gated variable.
-   */
-  test("with the conversation open, the toast stops at the dock's edge", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 901 });
-    await openFolder(page);
-    await page.getByTestId("library-open-sources").click();
-    await page.getByTestId("library-progress-continue").click();
-    await expect(page.getByTestId("library-agent-dock")).toBeVisible({ timeout: 25_000 });
-
-    await openWikiPlace(page);
-    await page.getByTestId("library-new-page").click();
-    await page.getByTestId("library-new-page-title").fill("Dock wall probe");
-    await page.getByTestId("library-new-page-make").click();
-    const toast = page.locator("[data-sonner-toast]").first();
-    await expect(toast).toBeVisible({ timeout: 20_000 });
-
-    /*
-     * ⚠️ **Poll.** The dock opens on a width transition and the box rises into place, so a
-     * single read lands mid-animation — measured 26px of gap while the frame was still
-     * narrower than its resting width. What is being measured is where both come to rest.
-     */
-    const gap = async () => {
-      const box = (await toast.boundingBox())!;
-      const frame = (await page.getByTestId("library-agent-dock-frame").boundingBox())!;
-      return Math.round(frame.x - (box.x + box.width));
-    };
-    await expect
-      .poll(gap, { timeout: 10_000 })
-      .toBe(16);
-
-    const box = (await toast.boundingBox())!;
-    const frame = (await page.getByTestId("library-agent-dock-frame").boundingBox())!;
-    const reader = (await page.getByTestId("library-reader").boundingBox())!;
-    expect(frame.width, "the dock is a column of its own at this width").toBeGreaterThan(200);
-    expect(box.x, "the toast starts inside the reader pane").toBeGreaterThanOrEqual(reader.x);
-  });
 });

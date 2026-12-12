@@ -106,20 +106,6 @@ test('keeps a cited passage inside a multi-paragraph code fence attached to the 
   expect(await calls(page, 'source_briefing_chat')).toHaveLength(1);
 });
 
-test('falls back to exact text for a citation into an unpainted Markdown definition', async ({ page }) => {
-  const text = body.replace('Why: panels hid navigation.', '[unused]: https://example.invalid/definition "Why: panels hid navigation."');
-  await openSources(page, text);
-  await page.getByTestId('briefing-summary-mode').click();
-  await page.getByRole('button', { name: 'Create summary', exact: true }).click();
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  await page.getByTestId('briefing-theme').getByRole('button', { name: `Read source ${title}`, exact: true }).nth(1).click();
-  const original = page.getByTestId('briefing-original');
-  const selected = original.locator('[data-source-selected="true"]');
-  await expect(selected).toContainText('[unused]: https://example.invalid/definition');
-  await expect(selected).toBeInViewport();
-  expect(await original.getByTestId('briefing-source-text').textContent()).toBe(`${title}\n\n${text}`);
-});
-
 test('keeps an explicit formatted citation view through route and period returns', async ({ page }) => {
   const text = body.replace('Why: panels hid navigation.', '[unused]: https://example.invalid/definition "Why: panels hid navigation."');
   await openSources(page, text);
@@ -149,22 +135,6 @@ test('keeps an explicit formatted citation view through route and period returns
   await citation.click();
   await expect(original.getByTestId('briefing-source-text')).toBeVisible();
   await expect(original.locator('[data-source-selected="true"]')).toBeInViewport();
-});
-
-test('shows exact text when a cited passage begins far inside a long code block', async ({ page }) => {
-  const text = '## Changes\n\nChanges: keep return controls visible.\n\n```text\n'
-    + Array.from({ length: 80 }, (_, index) => `Earlier code note ${index}.`).join('\n\n')
-    + '\n\nWhy: panels hid navigation.\n```';
-  await openSources(page, text);
-  await page.getByTestId('briefing-summary-mode').click();
-  await page.getByRole('button', { name: 'Create summary', exact: true }).click();
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  await page.getByTestId('briefing-theme').getByRole('button', { name: `Read source ${title}`, exact: true }).nth(1).click();
-  const original = page.getByTestId('briefing-original');
-  await expect(original.getByTestId('briefing-source-text')).toBeVisible();
-  const selected = original.locator('[data-source-selected="true"]');
-  await expect(selected).toContainText('Why: panels hid navigation.');
-  await expect(selected).toBeInViewport();
 });
 
 

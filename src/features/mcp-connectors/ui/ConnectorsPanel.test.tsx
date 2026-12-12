@@ -865,6 +865,46 @@ describe('connectors panel explains what runs before enabling', () => {
     expect(notion.querySelector('[data-testid="connectors-catalogue-attached"]')).not.toBeNull();
   });
 
+  it('with nothing attached shows one sentence, one quiet paragraph and one door', async () => {
+    const vault = fakeVault();
+    draw(<Panel handle={vault.handle} />);
+    await waitFor(() => expect(screen.getByTestId('connectors-empty')).toBeInTheDocument());
+    // One quiet line, and it is the paragraph itself rather than a block of them.
+    const transfer = screen.getByTestId('connectors-transfer');
+    expect(transfer.tagName).toBe('P');
+    expect(transfer.querySelectorAll('p')).toHaveLength(0);
+    expect(screen.getByTestId('connectors-add-open')).toBeInTheDocument();
+    // The list, its count line and the runtime note belong to a folder that has connectors.
+    expect(screen.queryByTestId('connectors-list')).toBeNull();
+    expect(screen.queryByTestId('connectors-on-of-total')).toBeNull();
+  });
+
+  it('names a token row\'s checked version, and its edit unfolds the by-hand form filled in', async () => {
+    const vault = fakeVault();
+    draw(<Panel handle={vault.handle} />);
+    await waitFor(() => expect(screen.getByTestId('connectors-empty')).toBeInTheDocument());
+    openAdd();
+    const notion = document.querySelector(
+      '[data-testid="connectors-catalogue-item"][data-catalogue-id="notion"]',
+    ) as HTMLElement;
+    expect(notion.querySelector('[data-testid="connectors-catalogue-runs"]')).toHaveTextContent(
+      '@notionhq/notion-mcp-server@2.5.1',
+    );
+    expect(notion.querySelector('[data-testid="connectors-catalogue-version"]')).toHaveTextContent(
+      '2026-09-07에 확인한 2.5.1 버전',
+    );
+    expect(screen.getByTestId('connectors-custom-toggle')).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(notion.querySelector('[data-testid="connectors-catalogue-add"]') as HTMLElement);
+    expect(await screen.findByTestId('connectors-catalogue-ask')).toHaveTextContent('NOTION_TOKEN');
+    fireEvent.click(screen.getByTestId('connectors-catalogue-ask-edit'));
+    await waitFor(() => expect(screen.getByTestId('connectors-custom-name')).toHaveValue('notion'));
+    expect(screen.getByTestId('connectors-custom-toggle')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('connectors-custom-provenance')).toBeInTheDocument();
+    expect(screen.getByTestId('connectors-custom-args')).toHaveValue('-y @notionhq/notion-mcp-server@2.5.1');
+    expect(screen.queryByTestId('connectors-item')).toBeNull();
+    expect(vault.files.get('.ontology-atlas/connectors.json')).toBeUndefined();
+  });
+
   it('shows three discovered rows and folds the rest into a count until searched', async () => {
     /*
      * The catalogue leads and the scan follows, folded past three rows unless searching.

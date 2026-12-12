@@ -25,48 +25,43 @@ function sidecar(caseName: keyof typeof sidecars.repair) {
   return JSON.stringify(sidecars.repair[caseName]);
 }
 
-for (const target of ["elements/checkout", "elements/deleted", "capabilities/foreign"]) {
-  test(`source repair ${target === "elements/checkout" ? "opens its affected concept" : `recovers from ${target}`}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 949 });
-    await installDesktopRailRuntime(page, { ...files, ".ontology-atlas/project-sources.json": sidecar(target as keyof typeof sidecars.repair) }, undefined, { replaceFixture: true });
-    await mountDesktopVault(page);
-    await page.goto("/en/topology/?e2e=1&guides=off&p=project%3Astorefront", { waitUntil: "domcontentloaded" });
-    const receipt = page.getByTestId("map-project-source-receipt");
-    await expect(receipt).toBeVisible();
-    if (process.env.REPAIR_CAPTURE_DIR) await page.screenshot({ path: `${process.env.REPAIR_CAPTURE_DIR}/${target.replace("/", "-")}-before.png` });
-    if (target === "elements/checkout") {
-      await expect(page.getByTestId("map-project-source-remedy")).toContainText("src/missing-checkout.ts");
-      const repair = page.getByRole("button", { name: "Fix code location", exact: true });
-      await repair.focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByTestId("full-detail").getByTestId("full-detail-title")).toHaveText("Checkout implementation");
-      await expect(page.getByTestId("full-detail")).toHaveAttribute("data-fulldetail-node", "element:checkout");
-      await page.keyboard.press("Escape");
-      await expect(page.getByTestId("full-detail")).toHaveCount(0);
-      await page.goto("/en/topology/?e2e=1&guides=off&p=project%3Astorefront", { waitUntil: "domcontentloaded" });
-      await expect(receipt).toHaveAttribute("data-source-action", "repair_source_path");
-      await page.getByRole("button", { name: "Details", exact: true }).click();
-      const fullDetail = page.getByTestId("full-detail");
-      await expect(fullDetail.getByTestId("full-detail-title")).toHaveText("Storefront");
-      await expect(fullDetail).toContainText("nextActionTarget: elements/checkout");
-      await expect(fullDetail).toContainText("missingSourcePath: src/missing-checkout.ts");
-      await expect(fullDetail).not.toContainText("/private/source-repair-fixture");
-      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-      await fullDetail.getByTestId("full-detail-handoff-copy").click();
-      const copied = await page.evaluate(() => navigator.clipboard.readText());
-      expect(copied).toContain("nextActionTarget: elements/checkout");
-      expect(copied).toContain("missingSourcePath: src/missing-checkout.ts");
-      expect(copied).not.toContain("/private/source-repair-fixture");
-      await fullDetail.getByRole("button", { name: "Fix code location", exact: true }).click();
-      await expect(fullDetail.getByTestId("full-detail-title")).toHaveText("Checkout implementation");
-    } else {
-      await expect(receipt).toHaveAttribute("data-source-action", "remeasure_source");
-      await expect(receipt).toHaveAttribute("data-source-top-gap", "receipt_malformed");
-      await expect(page.getByTestId("full-detail")).toHaveCount(0);
-    }
-    if (process.env.REPAIR_CAPTURE_DIR) await page.screenshot({ path: `${process.env.REPAIR_CAPTURE_DIR}/${target.replace("/", "-")}-after.png` });
-  });
-}
+// A receipt whose repair target is deleted or belongs to another project is refused, not opened
+// (`project-source-repair.test.ts`); the browser walks the one target a person can repair.
+test("source repair opens its affected concept, and the project's handoff names it without the private root", async ({ page }) => {
+  const target = "elements/checkout";
+  await page.setViewportSize({ width: 1512, height: 949 });
+  await installDesktopRailRuntime(page, { ...files, ".ontology-atlas/project-sources.json": sidecar(target as keyof typeof sidecars.repair) }, undefined, { replaceFixture: true });
+  await mountDesktopVault(page);
+  await page.goto("/en/topology/?e2e=1&guides=off&p=project%3Astorefront", { waitUntil: "domcontentloaded" });
+  const receipt = page.getByTestId("map-project-source-receipt");
+  await expect(receipt).toBeVisible();
+  if (process.env.REPAIR_CAPTURE_DIR) await page.screenshot({ path: `${process.env.REPAIR_CAPTURE_DIR}/${target.replace("/", "-")}-before.png` });
+  await expect(page.getByTestId("map-project-source-remedy")).toContainText("src/missing-checkout.ts");
+  const repair = page.getByRole("button", { name: "Fix code location", exact: true });
+  await repair.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("full-detail").getByTestId("full-detail-title")).toHaveText("Checkout implementation");
+  await expect(page.getByTestId("full-detail")).toHaveAttribute("data-fulldetail-node", "element:checkout");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("full-detail")).toHaveCount(0);
+  await page.goto("/en/topology/?e2e=1&guides=off&p=project%3Astorefront", { waitUntil: "domcontentloaded" });
+  await expect(receipt).toHaveAttribute("data-source-action", "repair_source_path");
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  const fullDetail = page.getByTestId("full-detail");
+  await expect(fullDetail.getByTestId("full-detail-title")).toHaveText("Storefront");
+  await expect(fullDetail).toContainText("nextActionTarget: elements/checkout");
+  await expect(fullDetail).toContainText("missingSourcePath: src/missing-checkout.ts");
+  await expect(fullDetail).not.toContainText("/private/source-repair-fixture");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await fullDetail.getByTestId("full-detail-handoff-copy").click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("nextActionTarget: elements/checkout");
+  expect(copied).toContain("missingSourcePath: src/missing-checkout.ts");
+  expect(copied).not.toContain("/private/source-repair-fixture");
+  await fullDetail.getByRole("button", { name: "Fix code location", exact: true }).click();
+  await expect(fullDetail.getByTestId("full-detail-title")).toHaveText("Checkout implementation");
+  if (process.env.REPAIR_CAPTURE_DIR) await page.screenshot({ path: `${process.env.REPAIR_CAPTURE_DIR}/${target.replace("/", "-")}-after.png` });
+});
 
 test("keeps a long missing filename readable inside the repair panel", async ({ page }) => {
   const sourcePath = `src/${"missing".repeat(45)}.ts`;

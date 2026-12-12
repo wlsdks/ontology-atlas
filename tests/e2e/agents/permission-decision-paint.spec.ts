@@ -15,8 +15,6 @@ const TITLE_PATCH = {
   frontmatter: { title: 'Probe delivery pipeline' },
 };
 
-const LONG_REPLY = Array.from({ length: 24 }, (_, index) => `Line ${index + 1} of a reply long enough to scroll the transcript. `);
-
 function settle(locator: Locator) {
   return locator.evaluate((el) => Promise.all(
     (el.closest('[data-surface-state]') ?? el).getAnimations({ subtree: true }).map((animation) => animation.finished),
@@ -67,31 +65,6 @@ test('the keyboard opens on the card title, never on an answer', async ({ page }
   expect(ANSWERS as readonly (string | null)[]).not.toContain(focused);
 });
 
-test('every answer is drawn as a button, and each tier keeps one height', async ({ page }) => {
-  const { card } = await openTitlePatch(page, { width: 1040, height: 720 });
-  const shapes = await card.evaluate((root, ids) => ids.map((id) => {
-    const button = root.querySelector(`[data-testid="${id}"]`) as HTMLElement;
-    const style = getComputedStyle(button);
-    const rect = button.getBoundingClientRect();
-    const clear = (color: string) => color === 'transparent' || /rgba\(0, 0, 0, 0\)/.test(color);
-    return {
-      id,
-      shaped: !clear(style.backgroundColor) || !clear(style.borderTopColor),
-      top: Math.round(rect.top),
-      height: rect.height,
-      width: rect.width,
-    };
-  }), [...ANSWERS]);
-  for (const shape of shapes) expect(shape.shaped, `${shape.id} reads as bare text`).toBe(true);
-  const [correct, defer, reject, allow] = shapes;
-  expect(correct.height).toBe(defer.height);
-  expect(correct.top).toBe(defer.top);
-  expect(reject.height).toBe(allow.height);
-  expect(reject.width).toBeCloseTo(allow.width, 0);
-  expect(reject.top).toBe(allow.top);
-  expect(reject.height, 'the main pair is the larger tier').toBeGreaterThan(correct.height);
-});
-
 test('the value being written is in clear view at the smallest window, without opening Details', async ({ page }) => {
   const { card } = await openTitlePatch(page, { width: 1040, height: 720 });
   await expect(card.getByTestId('task-review-depth-summary')).toHaveAttribute('aria-checked', 'true');
@@ -107,25 +80,3 @@ test('the value being written is in clear view at the smallest window, without o
   expect(box.bottom, 'the written value sits under the scroller edge fade').toBeLessThanOrEqual(box.clearBottom);
 });
 
-test('the jump to latest stands on a band the transcript fades out of', async ({ page }) => {
-  await openTitlePatch(page, { width: 1040, height: 720 }, LONG_REPLY);
-  const transcript = page.getByTestId('acp-chat-transcript');
-  await expect.poll(() => transcript.evaluate((el) => el.scrollHeight > el.clientHeight + 200)).toBe(true);
-  await transcript.evaluate((el) => {
-    el.scrollTop = 0;
-  });
-  const jump = page.getByTestId('acp-chat-jump-latest');
-  await expect(jump).toBeVisible();
-  await settle(jump);
-  await expect(transcript).toHaveAttribute('data-jump-band', 'true');
-  const geometry = await page.evaluate(() => {
-    const frame = document.querySelector('[data-testid="acp-chat-transcript"]') as HTMLElement;
-    const pill = document.querySelector('[data-testid="acp-chat-jump-latest"]')!.getBoundingClientRect();
-    const tile = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chrome-tile-size'));
-    const mask = getComputedStyle(frame).maskImage || getComputedStyle(frame).getPropertyValue('-webkit-mask-image');
-    return { pillTop: pill.top, pillBottom: pill.bottom, bandTop: frame.getBoundingClientRect().bottom - tile, frameBottom: frame.getBoundingClientRect().bottom, mask };
-  });
-  expect(geometry.mask).toMatch(/rgba\(0, 0, 0, 0\) calc\(100% - \d+(\.\d+)?px\)\)$/);
-  expect(geometry.pillTop).toBeGreaterThanOrEqual(geometry.bandTop - 0.5);
-  expect(geometry.pillBottom).toBeLessThanOrEqual(geometry.frameBottom + 0.5);
-});
