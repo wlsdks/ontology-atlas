@@ -38,13 +38,6 @@ export function parseAgentActivityLog(raw: string, { limit = 100 }: { limit?: nu
   return entries.slice(-limit);
 }
 
-export function countRecentEntries(entries: readonly AgentActivityEntry[], nowMs: number, windowMs = 24 * 3600 * 1000): number {
-  return entries.filter((entry) => {
-    const t = Date.parse(entry.at);
-    return Number.isFinite(t) && nowMs - t <= windowMs && t - nowMs <= 60 * 60 * 1000;
-  }).length;
-}
-
 /**
  * Passes only targets usable as a slug. A slug contains one `/` (`capabilities/checkout`), so a `/`
  * is no signal. Filtered: the `(batch)` marker, whitespace or a backslash, and a file path ending in

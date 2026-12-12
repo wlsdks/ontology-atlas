@@ -282,16 +282,3 @@ export function createLineRouter(
     },
   };
 }
-
-/** A route for every link at once (`createLineRouter` run to the end). */
-export function routeLines(
-  links: readonly RouteLink[],
-  positionOf: (slug: string) => MapPoint | null | undefined,
-  marks: readonly RouteMark[],
-  boxes: readonly RouteBox[],
-  clear: number,
-): LineRoute[] {
-  const router = createLineRouter(links, positionOf, marks, boxes, clear);
-  router.step(() => true);
-  return router.routes;
-}

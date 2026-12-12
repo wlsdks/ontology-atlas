@@ -195,10 +195,3 @@ export function createVaultFileConnectorStore(
     },
   });
 }
-
-/** On in the folder; a session also needs this Mac's allowance (`connectorAcpServers`). */
-export function enabledConnectors(
-  connectors: readonly ConnectorRecord[],
-): ConnectorRecord[] {
-  return connectors.filter((connector) => connector.enabled);
-}

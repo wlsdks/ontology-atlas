@@ -5,19 +5,25 @@ import type { Basis, FlowArrow, FlowStep, OrganizationFlow, ProcessFlow } from '
 import golden from '../../../../src-tauri/crates/organization-documents/tests/fixtures/organization-flow.json';
 import {
   arrivalWay,
-  boxesOverlap,
   distanceToBox,
   distanceToMark,
   FLOW,
-  flowGeometry,
   settleFlow,
   spreadFlow,
   walkSteps,
   wrapText,
+  type Box,
   type FlowGeometry,
   type FlowWords,
   type MeasureText,
 } from './flow-geometry';
+
+/** One process drawn for `room`, as the page draws it: `settleFlow` then `spreadFlow`. */
+const flowGeometry = (flow: ProcessFlow, measure: MeasureText, words: FlowWords, room = 0): FlowGeometry =>
+  spreadFlow(settleFlow(flow, measure, words), room);
+
+const boxesOverlap = (a: Box, b: Box): boolean =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 const GOLDEN = golden as unknown as OrganizationFlow;
 const CLAIMS = GOLDEN.processes[0]!;

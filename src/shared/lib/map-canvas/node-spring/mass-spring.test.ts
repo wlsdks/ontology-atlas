@@ -5,12 +5,16 @@ import { stepSpring } from "../camera/spring";
 import {
   clampDropVelocity,
   massForDegree,
-  pressPeak,
   pressResponse,
   releaseSpringForMass,
   springAtRest,
   stepDampedSpring,
 } from "./mass-spring";
+
+/** The closed-form peak of a press step response for ζ < 1: 1 + e^(−ζπ/√(1−ζ²)); 1 when critically damped. */
+function pressPeak({ zeta }: { zeta: number }): number {
+  return zeta >= 1 ? 1 : 1 + Math.exp((-zeta * Math.PI) / Math.sqrt(1 - zeta * zeta));
+}
 
 const TOKENS = { heavyDegree: 12, angFreq: 16, heavyZeta: 0.55 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { starterScaffold, starterScaffoldFiles } from '@/entities/vault-session';
+import { starterScaffold } from '@/entities/vault-session';
 
 import { folderPreviewRows, writtenPreviewPaths } from './folder-preview';
 import { newFolderShape, type NewFolderHolds, type NewFolderPlacedKind } from './use-new-folder';
@@ -17,12 +17,13 @@ describe('the preview of a new folder', () => {
     const scaffold = starterScaffold(newFolderShape(kind, holds));
     const shown = writtenPreviewPaths(folderPreviewRows(kind, holds));
     const covers = (path: string, target: string) => path === target || (path.endsWith('/') && target.startsWith(path));
+    const files = [...scaffold.concepts, ...scaffold.guides, ...scaffold.agentConfig];
 
-    for (const file of starterScaffoldFiles(scaffold)) {
+    for (const file of files) {
       expect(shown.filter((path) => covers(path, file)), file).toHaveLength(1);
     }
     for (const path of shown) {
-      const writtenUnder = starterScaffoldFiles(scaffold).some((file) => covers(path, file));
+      const writtenUnder = files.some((file) => covers(path, file));
       expect(writtenUnder || scaffold.folders.includes(path.slice(0, -1)), path).toBe(true);
     }
     for (const folder of scaffold.folders) expect(shown.some((path) => path.startsWith(`${folder}/`)), folder).toBe(true);

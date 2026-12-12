@@ -6,13 +6,12 @@ import {
   type ProjectSourceReceipt,
 } from "./project-source-receipt";
 import {
-  PROJECT_SOURCES_RELATIVE_PATH,
-  PROJECT_SOURCES_VAULT_DIR,
   PROJECT_SOURCES_VAULT_FILE,
   createMemoryProjectSourceStore,
   createProjectSourceStore,
   createVaultFileProjectSourceStore,
 } from "./project-source-store";
+import { VAULT_SIDECAR_DIR } from "../vault-folder/vault-sidecar";
 
 function createFakeVaultHandle(options: { readOnly?: boolean } = {}) {
   const files = new Map<string, string>();
@@ -43,7 +42,7 @@ function createFakeVaultHandle(options: { readOnly?: boolean } = {}) {
       }
       return {
         getFileHandle: async (name: string, fileOptions?: { create?: boolean }) => {
-          const path = `${PROJECT_SOURCES_VAULT_DIR}/${name}`;
+          const path = `${VAULT_SIDECAR_DIR}/${name}`;
           if (!files.has(path) && !fileOptions?.create) {
             throw new DOMException("not found", "NotFoundError");
           }
@@ -295,21 +294,18 @@ describe("vault-file project source medium", () => {
       store.replaceAfterMeasurement(pending.projectSlug, pending, async () => receiptFor(pending)),
     ).resolves.toMatchObject({ status: "replaced" });
 
-    expect(PROJECT_SOURCES_RELATIVE_PATH).toBe(
-      `${PROJECT_SOURCES_VAULT_DIR}/${PROJECT_SOURCES_VAULT_FILE}`,
-    );
-    expect(vault.files.get(`${PROJECT_SOURCES_VAULT_DIR}/.gitignore`)).toBe(
+    expect(vault.files.get(`${VAULT_SIDECAR_DIR}/.gitignore`)).toBe(
       "# Ontology Atlas local runtime state: not for commit.\n*\n",
     );
-    expect(vault.files.get(PROJECT_SOURCES_RELATIVE_PATH)).toContain(
+    expect(vault.files.get(`${VAULT_SIDECAR_DIR}/${PROJECT_SOURCES_VAULT_FILE}`)).toContain(
       "/private/work/music-next",
     );
   });
 
   it("does not overwrite an existing sidecar ignore policy", async () => {
     const vault = createFakeVaultHandle();
-    vault.directories.add(PROJECT_SOURCES_VAULT_DIR);
-    vault.files.set(`${PROJECT_SOURCES_VAULT_DIR}/.gitignore`, "keep-me\n");
+    vault.directories.add(VAULT_SIDECAR_DIR);
+    vault.files.set(`${VAULT_SIDECAR_DIR}/.gitignore`, "keep-me\n");
     const pending = pendingBinding();
 
     await createVaultFileProjectSourceStore(vault.handle).replaceAfterMeasurement(
@@ -318,7 +314,7 @@ describe("vault-file project source medium", () => {
       async () => receiptFor(pending),
     );
 
-    expect(vault.files.get(`${PROJECT_SOURCES_VAULT_DIR}/.gitignore`)).toBe("keep-me\n");
+    expect(vault.files.get(`${VAULT_SIDECAR_DIR}/.gitignore`)).toBe("keep-me\n");
   });
 
   it("fails closed in a read-only vault without fabricating a replacement", async () => {

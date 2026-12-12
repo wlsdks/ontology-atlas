@@ -10,7 +10,7 @@ export const AGENT_TASK_IDLE_MS = 5 * 60 * 1000;
 
 /**
  * How long "last worked N minutes ago" stays on screen: a day-old record belongs in the
- * notification list. Shares the 24 hours of `countRecentEntries`, one definition of "recent".
+ * notification list.
  */
 export const AGENT_TASK_VISIBLE_WINDOW_MS = 24 * 60 * 60 * 1000;
 

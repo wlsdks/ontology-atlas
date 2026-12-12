@@ -124,23 +124,6 @@ export function turnsPerDay(cadence: RoundCadence): number {
   return minutes !== null && minutes > 0 ? Math.round(MAX_INTERVAL_MINUTES / minutes) : 1;
 }
 
-export function cadenceFromKey(key: RoundCadenceKey, time = '09:00'): RoundCadence {
-  switch (key) {
-    case 'hour':
-      return { every: 'hour' };
-    case '6h':
-      return { every: '6h' };
-    case 'minutes':
-    case 'hours':
-      // Interval keys describe a stored interval; callers build one from minutes.
-      return { every: 'hour' };
-    case 'daily':
-      return { daily: time, weekdaysOnly: false };
-    case 'weekdays':
-      return { daily: time, weekdaysOnly: true };
-  }
-}
-
 function isWeekend(date: Date): boolean {
   const day = date.getDay();
   return day === 0 || day === 6;
@@ -198,26 +181,6 @@ export function isRoundDue(round: RoundRecord, now: Date): boolean {
   return Number.isFinite(due) && due <= now.getTime();
 }
 
-export type RoundProblem =
-  | 'name-empty'
-  | 'kind-unknown'
-  | 'cadence-invalid'
-  | 'service-without-connector'
-  | 'limit-invalid';
-
-export function roundProblems(round: RoundRecord): RoundProblem[] {
-  const problems: RoundProblem[] = [];
-  if (!round.name.trim()) problems.push('name-empty');
-  if (!ROUND_KINDS.includes(round.kind)) problems.push('kind-unknown');
-  if (!isValidCadence(round.cadence)) problems.push('cadence-invalid');
-  if (round.kind === 'service' && !round.connectorId) problems.push('service-without-connector');
-  const maxLimit = round.kind === 'recheck' ? MAX_RECHECK_LIMIT : 100;
-  if (round.limit !== undefined && !(Number.isInteger(round.limit) && round.limit > 0 && round.limit <= maxLimit)) {
-    problems.push('limit-invalid');
-  }
-  return problems;
-}
-
 function isValidCadence(value: unknown): value is RoundCadence {
   if (!value || typeof value !== 'object') return false;
   const record = value as Record<string, unknown>;
@@ -272,11 +235,6 @@ export function servicePlaces(places: readonly RoundPlace[]): RoundPlaceService[
 /** The first vault place. */
 export function vaultPlace(places: readonly RoundPlace[]): RoundPlaceVault {
   return places.find((place): place is RoundPlaceVault => place.kind === 'vault') ?? { kind: 'vault', paths: [] };
-}
-
-/** Derived from the places (spec §3.2); the stored `kind` remains for older readers. */
-export function deriveRoundKind(places: readonly RoundPlace[]): RoundKind {
-  return servicePlaces(places).length > 0 ? 'service' : 'consistency';
 }
 
 function canonicalCadence(cadence: RoundCadence): Record<string, unknown> {
