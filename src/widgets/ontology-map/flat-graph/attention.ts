@@ -1,5 +1,6 @@
 import type { DialModel } from "../dial/dial-shapes";
 import { domainPartners, type CapabilityRelation } from "../model/containment-tree";
+import { isNeuralDependency } from "../model/dome-view/neural/neural-cells";
 import { isOutwardHop, type NeuralImpact } from "../model/dome-view/neural/neural-impact";
 import type { FlatGraphPaintTokens } from "./flat-graph-shapes";
 
@@ -235,18 +236,37 @@ function isConcept(model: DialModel, id: string): boolean {
   return id !== model.projectId && model.domainOf.has(id) && !model.domainById.has(id);
 }
 
+type ImpactEdge = Parameters<typeof isNeuralDependency>[0];
+const walkedCache = new WeakMap<readonly ImpactEdge[], ReadonlySet<string>>();
+
+/**
+ * The relations a selection's impact walks, as `source>target` keys: the `depends_on` edges
+ * `neuralImpactOfMapEdges` follows (`isNeuralDependency`), so a hop line is only ever a relation MCP
+ * `impact` reports. Built once per edge list. O(edges).
+ */
+export function impactWalkedRelations(edges: readonly ImpactEdge[]): ReadonlySet<string> {
+  let walked = walkedCache.get(edges);
+  if (!walked) {
+    const keys = new Set<string>();
+    for (const edge of edges) if (isNeuralDependency(edge)) keys.add(`${edge.sourceId}>${edge.targetId}`);
+    walkedCache.set(edges, (walked = keys));
+  }
+  return walked;
+}
+
 const impactSerials = new WeakMap<NeuralImpact, number>();
 let impactSerial = 0;
 
 /**
  * A capability, element or orphan selection with its impact: every dependant at distance 2 or more
- * outside the lit set lifts at its distance's strength, and every dependency the change crosses one
- * hop outward beyond the selection's own lines (`isOutwardHop`, a target at distance 1 or more)
- * draws as a "needed by" line at its dependant's strength. The lit set, the focus's own lines, the
+ * outside the lit set lifts at its distance's strength, and every relation the impact walked
+ * (`walked`, from `impactWalkedRelations`) that crosses one hop outward beyond the selection's own
+ * lines (`isOutwardHop`, a target at distance 1 or more) draws as a "needed by" line at its
+ * dependant's strength; any other directional relation between those concepts draws none. The lit set, the focus's own lines, the
  * reach and the names are the selection's own, so the camera frames what it framed before. Any
  * other attention, or an impact of another focus, comes back unchanged. O(relations + impact).
  */
-export function attentionWithImpact(model: DialModel, base: GraphAttention, impact: NeuralImpact, strengths: ImpactStrengths): GraphAttention {
+export function attentionWithImpact(model: DialModel, base: GraphAttention, impact: NeuralImpact, strengths: ImpactStrengths, walked: ReadonlySet<string>): GraphAttention {
   const focusId = base.focusId;
   if (base.lit === null || !base.selected || focusId === null || impact.focusId !== focusId || impact.hops < 2 || !isConcept(model, focusId)) return base;
   const lifted = new Map<string, LiftedConcept>();
@@ -261,6 +281,7 @@ export function attentionWithImpact(model: DialModel, base: GraphAttention, impa
     const targetHop = r.to === focusId ? 0 : impact.distance.get(r.to) ?? -1;
     const sourceHop = impact.distance.get(r.from) ?? -1;
     if (targetHop < 1 || !isOutwardHop(targetHop, sourceHop) || !isConcept(model, r.from) || !isConcept(model, r.to)) continue;
+    if (!walked.has(`${r.from}>${r.to}`)) continue;
     const key = `indirect:${r.from}>${r.to}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -271,13 +292,13 @@ export function attentionWithImpact(model: DialModel, base: GraphAttention, impa
   return { ...base, key: `${base.key}|impact${serial}`, lines, lifted, impact: { focusId, countAt: impact.countAt } };
 }
 
-const impactCache = new WeakMap<NeuralImpact, { model: DialModel; base: GraphAttention; strengths: ImpactStrengths; attention: GraphAttention }>();
+const impactCache = new WeakMap<NeuralImpact, { model: DialModel; base: GraphAttention; strengths: ImpactStrengths; walked: ReadonlySet<string>; attention: GraphAttention }>();
 
-/** `attentionWithImpact`, built once per impact while its model, base attention and strengths stand. */
-export function cachedAttentionWithImpact(model: DialModel, base: GraphAttention, impact: NeuralImpact, strengths: ImpactStrengths): GraphAttention {
+/** `attentionWithImpact`, built once per impact while its model, base attention, strengths and walked relations stand. */
+export function cachedAttentionWithImpact(model: DialModel, base: GraphAttention, impact: NeuralImpact, strengths: ImpactStrengths, walked: ReadonlySet<string>): GraphAttention {
   const hit = impactCache.get(impact);
-  if (hit && hit.model === model && hit.base === base && hit.strengths.impactNear === strengths.impactNear && hit.strengths.impactMid === strengths.impactMid && hit.strengths.impactFar === strengths.impactFar) return hit.attention;
-  const attention = attentionWithImpact(model, base, impact, strengths);
-  impactCache.set(impact, { model, base, strengths: { impactNear: strengths.impactNear, impactMid: strengths.impactMid, impactFar: strengths.impactFar }, attention });
+  if (hit && hit.model === model && hit.base === base && hit.walked === walked && hit.strengths.impactNear === strengths.impactNear && hit.strengths.impactMid === strengths.impactMid && hit.strengths.impactFar === strengths.impactFar) return hit.attention;
+  const attention = attentionWithImpact(model, base, impact, strengths, walked);
+  impactCache.set(impact, { model, base, strengths: { impactNear: strengths.impactNear, impactMid: strengths.impactMid, impactFar: strengths.impactFar }, walked, attention });
   return attention;
 }

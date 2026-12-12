@@ -12,7 +12,7 @@ import {
 } from "../model/containment-tree";
 import { neuralImpactOfMapEdges } from "../model/dome-view/neural/neural-impact";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
-import { attentionWithImpact, cachedGraphAttention, FLAT_LINE_BITS, inkUnder, resolveGraphAttention, type GraphAttention } from "./attention";
+import { attentionWithImpact, cachedGraphAttention, impactWalkedRelations, FLAT_LINE_BITS, inkUnder, resolveGraphAttention, type GraphAttention } from "./attention";
 import { paintFlatGraphFrame } from "./frame";
 import { FLAT_MOTION, GraphMotion, waveDelays } from "./motion";
 import { buildFlatGraphScene } from "./scene";
@@ -65,6 +65,9 @@ const model = buildDialModel({
 });
 const MAP_EDGES = EDGES.map((e) => ({ source: e.source, target: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType }));
 const impactOf = (id: string) => neuralImpactOfMapEdges(MAP_EDGES, id);
+/** The relations the impact walks, read from the edges as the frame reads the world's. */
+const walkedOf = (edges: readonly TreeInputEdge[]) => impactWalkedRelations(edges.map((e) => ({ sourceId: e.source, targetId: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType })));
+const WALKED = walkedOf(EDGES);
 const selected = (id: string) => resolveGraphAttention(model, id, true);
 
 describe("a selection's impact in Flat", () => {
@@ -72,7 +75,7 @@ describe("a selection's impact in Flat", () => {
     const impact = impactOf("c0");
     expect(impact.countAt).toEqual([1, 1, 1, 1, 1]);
     const base = selected("c0");
-    const a = attentionWithImpact(model, base, impact, P);
+    const a = attentionWithImpact(model, base, impact, P, WALKED);
     expect([...a.lifted].map(([id, l]) => [id, l.distance])).toEqual([["c2", 2], ["c3", 3], ["c4", 4], ["e4", 5]]);
     expect(a.lifted.get("c2")!.strength).toBe(P.impactNear);
     expect(a.lifted.get("c3")!.strength).toBe(P.impactMid);
@@ -91,7 +94,7 @@ describe("a selection's impact in Flat", () => {
 
   it("keeps the selection's own lit set, lines, reach and names, so the camera frames what it framed before", () => {
     const base = cachedGraphAttention(model, "c0", true);
-    const a = attentionWithImpact(model, base, impactOf("c0"), P);
+    const a = attentionWithImpact(model, base, impactOf("c0"), P, WALKED);
     expect(a.lit).toBe(base.lit);
     expect(a.named).toBe(base.named);
     expect(a.reach).toEqual(base.reach);
@@ -100,7 +103,7 @@ describe("a selection's impact in Flat", () => {
   });
 
   it("sinks a lifted dependant less the nearer it lies, and leaves the lit set and the rest as they were", () => {
-    const a = attentionWithImpact(model, selected("c0"), impactOf("c0"), P);
+    const a = attentionWithImpact(model, selected("c0"), impactOf("c0"), P, WALKED);
     const sink = P.sinkInk;
     expect(inkUnder(a, "c1", sink)).toBe(1);
     expect(inkUnder(a, "o0", sink)).toBe(sink);
@@ -113,19 +116,49 @@ describe("a selection's impact in Flat", () => {
 
   it("changes nothing for a hover, a domain, the project, or an impact of another concept", () => {
     const hover = resolveGraphAttention(model, "c0", false);
-    expect(attentionWithImpact(model, hover, impactOf("c0"), P)).toBe(hover);
+    expect(attentionWithImpact(model, hover, impactOf("c0"), P, WALKED)).toBe(hover);
     for (const id of ["d0", "p"]) {
       const base = selected(id);
-      expect(attentionWithImpact(model, base, impactOf(id), P)).toBe(base);
+      expect(attentionWithImpact(model, base, impactOf(id), P, WALKED)).toBe(base);
     }
     const base = selected("c0");
-    expect(attentionWithImpact(model, base, impactOf("c1"), P)).toBe(base);
+    expect(attentionWithImpact(model, base, impactOf("c1"), P, WALKED)).toBe(base);
+  });
+
+  it("draws no hop for a directional relation other than depends_on between concepts at adjacent distances", () => {
+    // `b` needs `a`; `x` and `y` need `b`; `z` needs `x` and implements `y`: `y` at 2, `z` at 3.
+    const nodes: TreeInputNode[] = [
+      { id: "p", label: "Project", kind: "project" },
+      { id: "d", label: "Domain", kind: "domain" },
+      ...["a", "b", "x", "y", "z"].map((id): TreeInputNode => ({ id, label: `Concept ${id}`, kind: "capability" })),
+    ];
+    const edges: TreeInputEdge[] = [
+      { source: "p", target: "d", kind: "contains", relationType: "contains" },
+      ...["a", "b", "x", "y", "z"].map((id): TreeInputEdge => ({ source: "d", target: id, kind: "contains", relationType: "contains" })),
+      { source: "b", target: "a", kind: "depends", relationType: "depends_on" },
+      { source: "x", target: "b", kind: "depends", relationType: "depends_on" },
+      { source: "y", target: "b", kind: "depends", relationType: "depends_on" },
+      { source: "z", target: "x", kind: "depends", relationType: "depends_on" },
+      { source: "z", target: "y", kind: "depends", relationType: "implements" },
+    ];
+    const t = readContainmentTree(nodes, edges);
+    const deps = rollDomainDependencies(t, edges);
+    const m = buildDialModel({
+      tree: t, dependencies: deps, flows: rollDirectedDomainFlows(deps, rollRelatesDomainPairs(t, edges)),
+      elementIds: [], relates: rollRelatesCapabilityPairs(t, edges), direct: directRelations(edges),
+    });
+    expect(m.conceptRelations).toContainEqual({ from: "z", to: "y", kind: "depends" });
+    const impact = neuralImpactOfMapEdges(edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind as "contains" | "depends", relationType: e.relationType })), "a");
+    expect(Object.fromEntries(impact.distance)).toEqual({ b: 1, x: 2, y: 2, z: 3 });
+    const a = attentionWithImpact(m, resolveGraphAttention(m, "a", true), impact, P, walkedOf(edges));
+    expect(a.lines.filter((l) => l.lift !== undefined).map((l) => l.key).sort()).toEqual(["indirect:x>b", "indirect:y>b", "indirect:z>x"]);
+    expect(a.lifted.has("z")).toBe(true);
   });
 
   it("adds nothing when only the selection's own lines are reached", () => {
     const base = selected("c4");
     expect(impactOf("c4").countAt).toEqual([1]);
-    expect(attentionWithImpact(model, base, impactOf("c4"), P)).toBe(base);
+    expect(attentionWithImpact(model, base, impactOf("c4"), P, WALKED)).toBe(base);
   });
 });
 
@@ -149,7 +182,7 @@ function frameInput(over: Partial<DialFrameInput>, worldKey: object): DialFrameI
     viewportWidth: W, viewportHeight: H, freeRect: { minX: 0, minY: 0, maxX: W, maxY: H },
     mapTokens: { canvasBgNear: "#101014" } as unknown as OntologyMapTokens, dialTokens: {} as DialFrameInput["dialTokens"], labels: LABELS, evidence: null,
     hoveredNodeId: null, focusedNodeId: null, agentFocusNodeId: null, selectionPulse: null, appearOf: () => 1, hubCount: null,
-    now: 0, reducedMotion: true, domainAppear: 1, elementLabel: (id) => id,
+    now: 0, reducedMotion: true, domainAppear: 1, elementLabel: (id) => id, impactWalked: WALKED,
     ...over,
   };
 }
@@ -217,7 +250,7 @@ describe("the impact's arrival", () => {
   const REST = P.restHue;
 
   it("arrives hop by hop after the selection's own wave", () => {
-    const a = attentionWithImpact(model, cachedGraphAttention(model, "c0", true), impactOf("c0"), P);
+    const a = attentionWithImpact(model, cachedGraphAttention(model, "c0", true), impactOf("c0"), P, WALKED);
     const motion = motionAtRest();
     const startedAt: Record<string, number> = {};
     for (let now = 1_000; now <= 4_000; now += 8) {
@@ -240,7 +273,7 @@ describe("the impact's arrival", () => {
   });
 
   it("sinks a lifted dependant with the rest first, then lifts it as its hop arrives", () => {
-    const a = attentionWithImpact(model, cachedGraphAttention(model, "c0", true), impactOf("c0"), P);
+    const a = attentionWithImpact(model, cachedGraphAttention(model, "c0", true), impactOf("c0"), P, WALKED);
     const motion = motionAtRest();
     const inks: number[] = [];
     for (let now = 1_000; now <= 4_000; now += 8) {
@@ -255,7 +288,7 @@ describe("the impact's arrival", () => {
   });
 
   it("lands at once under reduced motion", () => {
-    const a = attentionWithImpact(model, cachedGraphAttention(model, "c0", true), impactOf("c0"), P);
+    const a = attentionWithImpact(model, cachedGraphAttention(model, "c0", true), impactOf("c0"), P, WALKED);
     const motion = motionAtRest();
     motion.advance(a, 1_000, true, delaysOf);
     expect(motion.settled).toBe(true);
@@ -264,7 +297,7 @@ describe("the impact's arrival", () => {
 
   it("joins an impact that arrives a frame after the selection to the running wave instead of starting again", () => {
     const base = cachedGraphAttention(model, "c0", true);
-    const a = attentionWithImpact(model, base, impactOf("c0"), P);
+    const a = attentionWithImpact(model, base, impactOf("c0"), P, WALKED);
     const motion = motionAtRest();
     motion.advance(base, 1_000, false, delaysOf);
     motion.advance(base, 1_016, false, delaysOf);

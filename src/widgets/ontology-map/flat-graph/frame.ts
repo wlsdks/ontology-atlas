@@ -38,6 +38,8 @@ function linkProbes(model: DialModel): DialMarksResult["flows"]["links"] {
 let deferred: { plan: FramePlan; tokens: FlatGraphTokens; ground: string; warning: string } | null = null;
 
 const UNSETTLED_MIX = 0.999;
+/** No walked relations: an impact without them lifts its dependants and draws no hop line. */
+const NONE_WALKED: ReadonlySet<string> = new Set();
 const waveCache = new WeakMap<GraphAttention, { layout: FlatGraphLayout; delays: ReadonlyMap<string, number> }>();
 
 /** One attention's wave delays over this layout's positions, kept while the layout stands. */
@@ -65,7 +67,7 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   const base = cachedGraphAttention(model, focusId, selected);
   // Only the person's selection carries its impact: a hover and the agent's focus never do.
   const impact = input.selectionImpact ?? null;
-  const attention = selected && impact !== null && impact.focusId === input.focusedNodeId ? cachedAttentionWithImpact(model, base, impact, tokens.paint) : base;
+  const attention = selected && impact !== null && impact.focusId === input.focusedNodeId ? cachedAttentionWithImpact(model, base, impact, tokens.paint, input.impactWalked ?? NONE_WALKED) : base;
   const motion = graphMotionOf(input.worldKey, attention);
   const layout = input.dial.scene.graph!;
   motion.advance(attention, input.now, input.reducedMotion, (a) => wavesOf(a, layout));

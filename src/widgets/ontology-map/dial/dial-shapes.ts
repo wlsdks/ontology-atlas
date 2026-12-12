@@ -201,6 +201,8 @@ export interface DialFrameInput {
   hoveredNodeId: string | null; focusedNodeId: string | null; agentFocusNodeId: string | null;
   /** What the selection's change reaches, from the person's selection alone; Flat lights it while `focusedNodeId` is its focus. */
   selectionImpact?: NeuralImpact | null;
+  /** The relations that impact walks, `source>target` (`impactWalkedRelations`): the only ones Flat draws as its hop lines. */
+  impactWalked?: ReadonlySet<string>;
   selectionPulse: { nodeId: string; scaleFactor: number; alpha: number;
     } | null; appearOf(id: string): number; hubCount: string | null; elementLabel(id: string): string | null;
   now: number; reducedMotion: boolean; domainAppear: number;

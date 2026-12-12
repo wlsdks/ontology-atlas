@@ -207,8 +207,8 @@ to it reaches, by the same breadth-first walk over `depends_on` that MCP
 they are. Every concept that depends on it through others, at distance 2 or
 more, lifts from the sink toward full ink: `--map-graph-impact-near` of the
 way at distance 2, `--map-graph-impact-mid` at 3 and `--map-graph-impact-far`
-beyond. Every dependency the change crosses one hop outward past the
-selection's own lines draws as a "needed by" taper in `--map-graph-reach`,
+beyond. Every `depends_on` relation the walk crosses one hop outward past
+the selection's own lines draws as a "needed by" taper in `--map-graph-reach`,
 narrower and fainter the farther its dependant lies. The impact arrives hop by
 hop after the selection's own wave, `--motion-base` apart, every hop shortened
 equally so the whole spread takes at most 1.2 s; with reduced motion it lands
