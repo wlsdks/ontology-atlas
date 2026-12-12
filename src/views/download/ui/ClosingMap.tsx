@@ -8,7 +8,6 @@ import {
   branchRoute,
   bundledRelations,
   bundleRoute,
-  pointAlong,
   traceRoute,
   type Point,
   type Route,
@@ -19,12 +18,6 @@ import { registerGatedFrameClient } from '../lib/page-motion/gateway-frame-loop'
 import type { StageGraph } from '../lib/stage-graph';
 
 const DRAW_MS = 1800;
-const PULSES = 7;
-const PULSE_PERIOD_MS = 4200;
-const PULSE_TRAVEL_MS = 2800;
-const PULSE_TRAIL = 0.14;
-const BREATH_MS = 5200;
-const PRESENCE_MS = 900;
 const SPRITE = 256;
 
 interface Palette {
@@ -84,9 +77,8 @@ function softSprite(color: string): HTMLCanvasElement {
   return sprite;
 }
 
+/** The canvas ground, softened at its edge, laid under a name so a line beneath dims instead of cutting it. */
 interface Sprites {
-  amber: HTMLCanvasElement;
-  bright: HTMLCanvasElement;
   ground: HTMLCanvasElement;
 }
 
@@ -112,7 +104,6 @@ interface Layout {
   land: number[];
   branches: { route: Route; tier: 1 | 2 | 3; from: number }[];
   bundles: { route: Route; begin: number; crosses: boolean }[];
-  pools: { i: number; r: number }[];
   labels: Label[];
 }
 
@@ -158,14 +149,6 @@ function layoutMap(ctx: CanvasRenderingContext2D, scene: FilmScene, palette: Pal
     begin: Math.min(0.68, Math.max(land[from]!, land[to]!) + 0.06),
     crosses,
   }));
-
-  const pools = firstRing.map((d) => {
-    let reach = 0;
-    scene.nodes.forEach((node, i) => {
-      if (node.cluster === d && i !== d) reach = Math.max(reach, Math.hypot(at[i]!.x - at[d]!.x, at[i]!.y - at[d]!.y));
-    });
-    return { i: d, r: Math.max(40, reach * 1.35) };
-  });
 
   const nameSize = wide ? palette.title : palette.bodyLg;
   const strong = `${FONT_WEIGHT.strong} ${nameSize}px ${palette.sans}`;
@@ -238,27 +221,12 @@ function layoutMap(ctx: CanvasRenderingContext2D, scene: FilmScene, palette: Pal
   }
 
   const orbit = firstRing.length > 1 ? firstRing.reduce((sum, d) => sum + Math.hypot(scene.nodes[d]!.x, scene.nodes[d]!.y), 0) / firstRing.length * sy : 0;
-  return { wide, root: rootIndex, hub, orbit, squash: sx / sy, at, mark, land, branches, bundles, pools, labels };
+  return { wide, root: rootIndex, hub, orbit, squash: sx / sy, at, mark, land, branches, bundles, labels };
 }
 
 function drawMap(ctx: CanvasRenderingContext2D, scene: FilmScene, L: Layout, P: Palette, S: Sprites, scratch: Point, w: number, h: number, u: number) {
   ctx.clearRect(0, 0, w, h);
   const root = L.root;
-
-  ctx.globalCompositeOperation = 'lighter';
-  const core = easeOut(u / 0.3);
-  if (core > 0) {
-    const r = Math.min(w, h) * 0.34;
-    ctx.globalAlpha = 0.3 * core;
-    ctx.drawImage(S.amber, L.hub.x - r, L.hub.y - r, r * 2, r * 2);
-  }
-  for (let k = 0; k < L.pools.length; k += 1) {
-    const { i, r } = L.pools[k]!;
-    const a = easeOut((u - L.land[i]!) / 0.4);
-    if (a <= 0) continue;
-    ctx.globalAlpha = 0.3 * a;
-    ctx.drawImage(S.bright, L.at[i]!.x - r, L.at[i]!.y - r, r * 2, r * 2);
-  }
 
   ctx.lineWidth = 1;
   ctx.strokeStyle = P.bright;
@@ -271,7 +239,6 @@ function drawMap(ctx: CanvasRenderingContext2D, scene: FilmScene, L: Layout, P: 
     traceRoute(ctx, route, 0, g, scratch);
     ctx.stroke();
   }
-  ctx.globalCompositeOperation = 'source-over';
 
   const orbit = easeInOut((u - 0.1) / 0.5);
   if (orbit > 0 && L.orbit > 0) {
@@ -318,11 +285,6 @@ function drawMap(ctx: CanvasRenderingContext2D, scene: FilmScene, L: Layout, P: 
       }
       const project = i === root;
       const hubMark = node.depth <= 1;
-      ctx.globalCompositeOperation = 'lighter';
-      const halo = project ? 52 : hubMark ? 38 : r * 5.5;
-      ctx.globalAlpha = (project ? 0.85 : hubMark ? 0.7 : 0.4) * a;
-      ctx.drawImage(project ? S.amber : S.bright, x - halo, y - halo, halo * 2, halo * 2);
-      ctx.globalCompositeOperation = 'source-over';
       if (hubMark) {
         ctx.globalAlpha = 0.42 * a;
         ctx.strokeStyle = project ? P.amber : P.bright;
@@ -364,86 +326,34 @@ function drawMap(ctx: CanvasRenderingContext2D, scene: FilmScene, L: Layout, P: 
   ctx.globalAlpha = 1;
 }
 
-function drawSignals(ctx: CanvasRenderingContext2D, scene: FilmScene, L: Layout, P: Palette, S: Sprites, scratch: Point, w: number, h: number, clock: number, presence: number) {
-  ctx.clearRect(0, 0, w, h);
-  if (presence <= 0.002 || L.bundles.length === 0) return;
-  ctx.globalCompositeOperation = 'lighter';
-
-  for (let i = 0; i < scene.nodes.length; i += 1) {
-    const node = scene.nodes[i]!;
-    if (node.depth > 1) continue;
-    const breath = 0.5 + 0.5 * Math.sin((clock / BREATH_MS) * Math.PI * 2 + i * 1.7);
-    const r = node.depth === 0 ? 64 : 46;
-    ctx.globalAlpha = presence * 0.22 * breath;
-    ctx.drawImage(node.depth === 0 ? S.amber : S.bright, L.at[i]!.x - r, L.at[i]!.y - r, r * 2, r * 2);
-  }
-
-  ctx.strokeStyle = P.bright;
-  for (let k = 0; k < PULSES; k += 1) {
-    const local = clock / PULSE_PERIOD_MS + k / PULSES;
-    const cycle = Math.floor(local);
-    const f = ((local - cycle) * PULSE_PERIOD_MS) / PULSE_TRAVEL_MS;
-    if (f >= 1) continue;
-    const pick = L.bundles[((cycle * PULSES + k) * 7919 + k * 31) % L.bundles.length]!;
-    const t = easeInOut(f);
-    const fade = presence * Math.sin(Math.PI * f);
-    for (let s = 1; s <= 3; s += 1) {
-      ctx.globalAlpha = 0.3 * fade;
-      ctx.lineWidth = 0.9 + s * 0.5;
-      ctx.beginPath();
-      traceRoute(ctx, pick.route, Math.max(0, t - (PULSE_TRAIL * s) / 3), t, scratch);
-      ctx.stroke();
-    }
-    pointAlong(pick.route, t, scratch);
-    ctx.globalAlpha = fade;
-    ctx.drawImage(S.bright, scratch.x - 14, scratch.y - 14, 28, 28);
-    ctx.fillStyle = P.ink;
-    ctx.beginPath();
-    ctx.arc(scratch.x, scratch.y, 1.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
-}
-
 /**
  * The film's last wide frame beside the closing headline: this repository's real map. The core
- * lights, the containment tree grows outward to every concept, and the remaining relations
- * gather into bundles along it; then signals travel those bundles while the hubs breathe. The
- * signal layer is a second, 1x canvas, so a living frame redraws only light, never the map.
- * Under reduced motion the rested map is drawn once; with the page's motion paused the map rests
- * and the signals stop. The headline says the same thing in words, so it is hidden from
- * assistive technology.
+ * draws first, the containment tree grows outward to every concept, and the remaining relations
+ * gather into bundles along it, once; then the map rests. Nothing glows and no light travels.
+ * Under reduced motion, or with the page's motion paused, the rested map is drawn at once. The
+ * headline says the same thing in words, so it is hidden from assistive technology.
  */
 export function ClosingMap({ graph, className }: { graph: StageGraph; className?: string }) {
   const scene = useMemo(() => buildFilmScene(graph), [graph]);
   const mapCanvas = useRef<HTMLCanvasElement>(null);
-  const signalCanvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvasElement = mapCanvas.current;
-    const glowElement = signalCanvas.current;
     const ctx = canvasElement?.getContext('2d');
-    const glow = glowElement?.getContext('2d');
-    if (!canvasElement || !glowElement || !ctx || !glow || scene.nodes.length === 0) return;
+    if (!canvasElement || !ctx || scene.nodes.length === 0) return;
     const palette = readPalette();
-    const sprites: Sprites = { amber: softSprite(palette.amber), bright: softSprite(palette.bright), ground: softSprite(palette.ground) };
+    const sprites: Sprites = { ground: softSprite(palette.ground) };
     const scratch: Point = { x: 0, y: 0 };
     const still =
       (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) ||
       typeof IntersectionObserver === 'undefined';
     let elapsed = still || isMotionPaused() ? DRAW_MS : 0;
-    let clock = 0;
-    let presence = 0;
     let w = 0;
     let h = 0;
     let layout: Layout | null = null;
 
     const paintMap = () => {
       if (layout && w > 0 && h > 0) drawMap(ctx, scene, layout, palette, sprites, scratch, w, h, elapsed / DRAW_MS);
-    };
-    const paintSignals = () => {
-      if (layout && w > 0 && h > 0) drawSignals(glow, scene, layout, palette, sprites, scratch, w, h, clock, presence);
     };
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -452,62 +362,37 @@ export function ClosingMap({ graph, className }: { graph: StageGraph; className?
       canvasElement.width = Math.round(w * dpr);
       canvasElement.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      /* Soft light only, so one device pixel per CSS pixel is enough and costs a quarter. */
-      glowElement.width = Math.round(w);
-      glowElement.height = Math.round(h);
       layout = layoutMap(ctx, scene, palette, w, h);
       paintMap();
-      paintSignals();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(canvasElement);
     resize();
-    if (still) {
+    if (still || elapsed >= DRAW_MS) {
       paintMap();
       return () => observer.disconnect();
     }
 
-    let stopDraw = () => {};
-    const finishDraw = () => {
-      elapsed = DRAW_MS;
-      paintMap();
-      stopDraw();
-    };
-    if (elapsed < DRAW_MS) {
-      stopDraw = registerGatedFrameClient(
-        canvasElement,
-        ({ dtMs }) => {
-          elapsed = Math.min(DRAW_MS, elapsed + dtMs);
-          paintMap();
-          if (elapsed >= DRAW_MS) stopDraw();
-        },
-        undefined,
-        /* It finishes its draw-in and rests itself, so a still visitor never keeps a half-drawn map. */
-        { keepAwake: true },
-      );
-    }
-    const stopSignals = registerGatedFrameClient(
-      glowElement,
-      ({ dtMs, factor }) => {
-        if (elapsed < DRAW_MS) return;
-        clock += dtMs * factor;
-        presence = Math.min(factor, presence + dtMs / PRESENCE_MS);
-        paintSignals();
+    const stopDraw = registerGatedFrameClient(
+      canvasElement,
+      ({ dtMs }) => {
+        elapsed = Math.min(DRAW_MS, elapsed + dtMs);
+        paintMap();
+        if (elapsed >= DRAW_MS) stopDraw();
       },
-      (live) => {
-        if (!live) presence = 0;
-      },
+      undefined,
+      /* It finishes its draw-in and rests itself, so a still visitor never keeps a half-drawn map. */
+      { keepAwake: true },
     );
     const offPause = subscribeMotionPause(() => {
       if (!isMotionPaused()) return;
-      finishDraw();
-      presence = 0;
-      paintSignals();
+      elapsed = DRAW_MS;
+      paintMap();
+      stopDraw();
     });
     return () => {
       observer.disconnect();
       stopDraw();
-      stopSignals();
       offPause();
     };
   }, [scene]);
@@ -515,7 +400,6 @@ export function ClosingMap({ graph, className }: { graph: StageGraph; className?
   return (
     <div aria-hidden data-testid="gateway-closing-map" className={cn('relative min-w-0', className)}>
       <canvas ref={mapCanvas} className="absolute inset-0 h-full w-full" />
-      <canvas ref={signalCanvas} className="pointer-events-none absolute inset-0 h-full w-full" />
     </div>
   );
 }

@@ -24,7 +24,8 @@ describe('the FAQ', () => {
     rows.forEach((row, index) => {
       const item = FAQ.items[FAQ_KEYS[index]];
       expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(item.q);
-      expect([...row.querySelectorAll('p')].map((p) => p.textContent)).toEqual([item.a]);
+      const paragraphs = FAQ_KEYS[index] === 'privacy' ? [item.a, FAQ.items.privacy.updates] : [item.a];
+      expect([...row.querySelectorAll('p')].map((p) => p.textContent)).toEqual(paragraphs);
     });
   });
 

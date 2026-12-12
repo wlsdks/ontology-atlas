@@ -177,9 +177,9 @@ export function evaluateSeoSurface({ sitemapXml, pages, messages }) {
     const head = heads.get(`/${l}/`);
     if (!head) continue;
     const home = head.canonicals[0];
-    const headline = messages[l]?.download?.heroTitleLine1;
+    const headline = messages[l]?.download?.hero?.titleLine1;
     if (typeof headline !== 'string' || headline.length === 0) {
-      fail('4-desktop-copy', `messages/${l}.json has no download.heroTitleLine1; the needle is unusable`);
+      fail('4-desktop-copy', `messages/${l}.json has no download.hero.titleLine1; the needle is unusable`);
       continue;
     }
     if (!home || !byLoc.has(home)) {
@@ -188,7 +188,7 @@ export function evaluateSeoSurface({ sitemapXml, pages, messages }) {
     }
     const homePath = new URL(home).pathname;
     if (!headingNames(pages.get(homePath) ?? '').some((name) => name.includes(headline))) {
-      fail('4-desktop-copy', `${home} (canonical home of /${l}/) has no h1 carrying the gateway headline download.heroTitleLine1`);
+      fail('4-desktop-copy', `${home} (canonical home of /${l}/) has no h1 carrying the gateway headline download.hero.titleLine1`);
     }
   }
 
