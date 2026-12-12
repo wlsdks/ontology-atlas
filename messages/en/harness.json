@@ -203,10 +203,6 @@
       "homeUnread": "Atlas does not read the names inside your home folder.",
       "listed": "{count} here. They are listed under {group} on this page."
     },
-    "heading": {
-      "codexTrust": "Codex reads this file only in folders you trusted.",
-      "codexReview": "Codex runs a new or changed hook only after you approve it in /hooks."
-    },
     "excerpt": {
       "note": "Written out from the fields Atlas reads: event, matcher, type, command and timeout. Atlas does not read this entry's other values."
     },
@@ -349,6 +345,24 @@
       "subagentStop": "Runs when a subagent finishes its work.",
       "other": "Runs when {event} happens in {agent}."
     },
+    "whenShort": {
+      "pre": {
+        "bash": "before a command",
+        "edit": "before a file edit",
+        "any": "before any tool",
+        "named": "before {matcher}"
+      },
+      "post": {
+        "bash": "after a command",
+        "edit": "after a file edit",
+        "any": "after any tool",
+        "named": "after {matcher}"
+      },
+      "stop": "when the answer ends",
+      "subagentStop": "when a subagent finishes",
+      "other": "{event}"
+    },
+    "timesInSettings": "{count} times in settings",
     "reach": {
       "project": {
         "who": "Everyone who works in this repository",

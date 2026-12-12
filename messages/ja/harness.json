@@ -203,10 +203,6 @@
       "homeUnread": "Atlasはホームフォルダ内の名前を読みません。",
       "listed": "{count}個。この画面の{group}にあります。"
     },
-    "heading": {
-      "codexTrust": "Codexは信頼したフォルダでだけこのファイルを読みます。",
-      "codexReview": "新しいフックや変更したフックは、Codexの/hooksで承認するまで実行されません。"
-    },
     "excerpt": {
       "note": "Atlasが読むイベント、matcher、type、command、timeoutだけで書き直しています。この項目のほかの値は読みません。"
     },
@@ -349,6 +345,24 @@
       "subagentStop": "サブエージェントが作業を終えるときに動きます。",
       "other": "{agent}で{event}イベントが起きたときに動きます。"
     },
+    "whenShort": {
+      "pre": {
+        "bash": "コマンド実行前",
+        "edit": "ファイル編集前",
+        "any": "すべてのツールの使用前",
+        "named": "{matcher} の使用前"
+      },
+      "post": {
+        "bash": "コマンド実行後",
+        "edit": "ファイル編集後",
+        "any": "すべてのツールの使用後",
+        "named": "{matcher} の使用後"
+      },
+      "stop": "回答を終えるとき",
+      "subagentStop": "サブエージェントが終えるとき",
+      "other": "{event}"
+    },
+    "timesInSettings": "設定に{count}回",
     "reach": {
       "project": {
         "who": "このリポジトリで作業するすべての人",

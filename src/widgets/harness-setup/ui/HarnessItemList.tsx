@@ -103,11 +103,24 @@ function optionLabel({ item, parent }: ItemOption): string {
   return parent ? item.path.slice(parent.label.length + 1) : shortLabel(item.label);
 }
 
-/** The neutral statuses a row names in words after its event and tools; the warning stands as a badge. */
-function neutralStatus(item: SetupItem, t: TranslateFn): string[] {
-  return statusTags(item)
-    .filter((tag) => !tag.warning)
+const PERMISSION_TAGS: ReadonlySet<string> = new Set(['deny', 'ask', 'allow']);
+
+/**
+ * The neutral statuses a row names in words after its event and tools; the warning stands as a
+ * badge. `allPermissions` names all three permission lists, zeros too, where no summary above does.
+ */
+function neutralStatus(item: SetupItem, t: TranslateFn, allPermissions: boolean): string[] {
+  const full = allPermissions && item.permissionCounts;
+  const words = statusTags(item)
+    .filter((tag) => !tag.warning && !(full && PERMISSION_TAGS.has(tag.key)))
     .map((tag) => tagText(tag, item, t).text);
+  if (!full) return words;
+  return [
+    ...words,
+    t('permissionDeny', { count: full.deny }),
+    t('permissionAsk', { count: full.ask }),
+    t('permissionAllow', { count: full.allow }),
+  ];
 }
 
 /** The row's one warning: the problem the model found, else a warning status of the item. */
@@ -131,32 +144,51 @@ interface ListProps {
   options: readonly ItemOption[];
   selectedKey: string | null;
   problemKinds: ProblemKinds;
+  /** Draws each row's readers; false leaves the cell empty, as when the section line names them once. */
   showTools: boolean;
   showMarks: boolean;
+  /** Each permission-rule row names deny, ask and allow, zeros too. */
+  allPermissions?: boolean;
+  /** `TABLE_COLUMNS` under Context's column names; elsewhere `LIST_COLUMNS`, readers at the right edge. */
+  columns?: string;
   onSelect: (key: string) => void;
   t: TranslateFn;
 }
 
-/** The section table's columns: mark, file, the tools that read it, size or warning. */
-export const TABLE_COLUMNS = 'grid grid-cols-[0.875rem_minmax(0,1fr)_minmax(0,9rem)_5.5rem] items-center gap-x-3';
+/** The section table's columns: file, the tools that read it, size or warning. */
+export const TABLE_COLUMNS = 'grid grid-cols-[minmax(0,1fr)_minmax(0,9rem)_5.5rem] items-center gap-x-3';
+
+/** The same cells with no column names above them: the readers and a warning close to the right edge. */
+export const LIST_COLUMNS = 'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3';
 
 /**
- * One group of a section's table: a row per item with its mark, name and neutral statuses, the tools
- * that read it and its size, or the warning in the size's place. One line a row, so a long table
- * keeps its rhythm.
+ * One group of a section's table: a row per item with its name, the mark of a state it carries, its
+ * neutral statuses, the tools that read it and its size, or the warning in the size's place. One
+ * line a row, so a long table keeps its rhythm; every name starts on the same edge.
  */
-export function HarnessTableRows({ id, labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
+export function HarnessTableRows({
+  id,
+  labelledBy,
+  options,
+  selectedKey,
+  problemKinds,
+  showTools,
+  showMarks,
+  allPermissions = false,
+  columns = TABLE_COLUMNS,
+  onSelect,
+  t,
+}: ListProps) {
   return (
     <ul id={id} role="listbox" aria-labelledby={labelledBy} className="flex flex-col">
       {options.map((option) => {
         const { item, parent } = option;
         const selected = item.key === selectedKey;
-        const note = [...(item.events ? [item.events] : []), ...neutralStatus(item, t).filter((text) => text !== t('hookWired'))];
+        const note = [...(item.events ? [item.events] : []), ...neutralStatus(item, t, allPermissions).filter((text) => text !== t('hookWired'))];
         const warning = warningOf(item, problemKinds, t);
-        /* Only a mark that carries a state is drawn; a plain file's would be the same dot on every row. */
         const mark = fileMarkKind(item, problemKinds);
         return (
-          <li role="none" key={item.key} className="border-b border-[color:var(--color-divider)]">
+          <li role="none" key={item.key} className="border-b border-[color:var(--color-border-soft)]">
             <RowButton
               role="option"
               aria-selected={selected}
@@ -168,15 +200,16 @@ export function HarnessTableRows({ id, labelledBy, options, selectedKey, problem
               hoverSurface="lift"
               size="md"
               onClick={() => onSelect(item.key)}
-              className={cn(TABLE_COLUMNS, 'min-h-10 w-full py-2', parent && 'pl-7')}
+              className={cn(columns, 'w-full')}
             >
-              {mark === 'filled' ? <span aria-hidden /> : <HarnessFileMark kind={mark} strong={selected} />}
-              <span className="flex min-w-0 items-baseline gap-2">
+              <span className={cn('flex min-w-0 items-baseline gap-2', parent && 'pl-5')}>
                 <MiddleTruncated
                   label={optionLabel(option)}
                   className={cn('min-w-0 text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
                 />
-                {note.length > 0 ? <span className="shrink-0 whitespace-nowrap text-label text-[color:var(--color-text-quaternary)]">{note.join(' · ')}</span> : null}
+                {/* Only a mark that carries a state is drawn; a plain file's would be the same dot on every row. */}
+                {mark === 'filled' ? null : <span className="self-center"><HarnessFileMark kind={mark} strong={selected} /></span>}
+                {note.length > 0 ? <span className="shrink-0 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{note.join(' · ')}</span> : null}
               </span>
               <span className="flex min-w-0 items-center overflow-hidden">
                 {showTools && !parent ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}

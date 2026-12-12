@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { outsideHooks } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
-import { displayPath, hookTitle, scopeHookGroups } from './scope-hook-groups';
+import { displayPath, hookTitle, mergeHookRows, scopeHookGroups } from './scope-hook-groups';
 
-function hook(event: string, command: string): ScopeHook {
-  return { event, group: 0, handler: 0, matcher: null, kind: 'command', command, timeoutSeconds: null, async: null };
+function hook(event: string, command: string, matcher: string | null = null, group = 0, handler = 0): ScopeHook {
+  return { event, group, handler, matcher, kind: 'command', command, timeoutSeconds: null, async: null };
 }
 
 function file(id: string, tool: ScopeFile['tool'], scope: ScopeFile['scope'], path: string, hooks: ScopeHook[]): ScopeFile {
@@ -47,6 +47,47 @@ describe('scopeHookGroups', () => {
     expect(outsideOf(null, 'blockingHooks').count).toBe(2);
     expect(outsideOf('claude-code', 'blockingHooks').count).toBe(1);
     expect(outsideOf(null, 'hooks')).toMatchObject({ count: 1, first: { file: { id: 'claude-user' }, hook: { event: 'Stop' } } });
+  });
+});
+
+/** This repository's `.codex/hooks.json` blocking entries: four guards under three shell matchers, one edit guard. */
+const CODEX_GUARDS = ['Bash', 'exec_command', 'functions.exec_command'].flatMap((matcher, group) =>
+  ['block-npm-publish', 'block-unsafe-git', 'block-secret-read', 'block-manual-landing'].map((name, handler) =>
+    hook('PreToolUse', `bash .codex/hooks/${name}.sh`, matcher, group, handler),
+  ),
+);
+
+describe('mergeHookRows', () => {
+  it('makes one row of the entries that run one command on one event, in the file’s order', () => {
+    const rows = mergeHookRows([...CODEX_GUARDS, hook('PreToolUse', 'bash .codex/hooks/block-generated-edit.sh', 'Edit|Write|apply_patch', 3)]);
+    expect(rows).toHaveLength(5);
+    expect(rows.map((row) => row.hook.command)).toEqual([
+      'bash .codex/hooks/block-npm-publish.sh',
+      'bash .codex/hooks/block-unsafe-git.sh',
+      'bash .codex/hooks/block-secret-read.sh',
+      'bash .codex/hooks/block-manual-landing.sh',
+      'bash .codex/hooks/block-generated-edit.sh',
+    ]);
+    expect(rows[0]?.hook).toBe(CODEX_GUARDS[0]);
+    expect(rows[0]?.entries.map((entry) => entry.matcher)).toEqual(['Bash', 'exec_command', 'functions.exec_command']);
+    expect(rows[4]?.entries).toHaveLength(1);
+  });
+
+  it('keeps one command on two events, and hooks with no command, as separate rows', () => {
+    const prompt: ScopeHook = { ...hook('Stop', ''), kind: 'prompt', command: null };
+    const rows = mergeHookRows([hook('PreToolUse', 'a.sh', 'Bash'), hook('PostToolUse', 'a.sh', 'Bash'), prompt, { ...prompt, handler: 1 }]);
+    expect(rows.map((row) => row.entries.length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it('counts a category by its rows, so a section, its tab and the outside line count what the list draws', () => {
+    const merged: HarnessScopes = {
+      ...scopes,
+      files: [file('codex-project', 'codex', 'project', '/repo/.codex/hooks.json', CODEX_GUARDS), file('codex-user', 'codex', 'user', '/home/me/.codex/hooks.json', [hook('PreToolUse', 'x.sh', 'Bash'), hook('PreToolUse', 'x.sh', 'exec_command', 1)])],
+    };
+    const blocking = scopeHookGroups(merged, null).get('blockingHooks');
+    expect(blocking?.count).toBe(5);
+    expect(blocking?.headings.map((heading) => heading.hooks.length)).toEqual([4, 1]);
+    expect(outsideHooks(blocking?.headings ?? []).count).toBe(1);
   });
 });
 

@@ -129,9 +129,10 @@ test.describe("harness tab body", () => {
     await open(page, "context");
     for (const width of [1512, 1040]) {
       await page.setViewportSize({ width, height: 948 });
-      const cells = await section(page, "context").locator("[role=option]").evaluateAll((rows) =>
+      /* A row's second cell, or a group line's when every row of the group has the same readers. */
+      const cells = await section(page, "context").locator("[role=option], [data-harness-group-line]").evaluateAll((rows) =>
         rows.map((row) => {
-          const cell = row.children[2] as HTMLElement;
+          const cell = row.children[1] as HTMLElement;
           const marks = [...cell.querySelectorAll<HTMLElement>("[data-tool]")];
           return {
             overflows: cell.scrollWidth > cell.clientWidth + 1,
