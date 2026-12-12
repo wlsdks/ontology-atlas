@@ -4,4 +4,4 @@
 // `src/views/download/model/macos-release.generated.ts`. It sits here so the app's locale layout
 // can tell the app-only page without importing the download view.
 
-export const LINUX_SHIPPED: boolean = false;
+export const LINUX_SHIPPED: boolean = true;
