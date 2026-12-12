@@ -435,8 +435,6 @@ jobs:
 
       - name: Build the MCP program for the goldens comparison
         if: env.PLANNED == 'true'
-        env:
-          CARGO_LOG: cargo::compiler::fingerprint=info
         run: pnpm mcp:differential:build
 
       - name: Differential harness tests on Windows
@@ -531,7 +529,6 @@ jobs:
         if: env.PLANNED == 'true'
         shell: bash
         env:
-          CARGO_LOG: cargo::compiler::fingerprint=info
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
@@ -610,8 +607,6 @@ jobs:
       # Only the app's build script needs the sidecar file (Tauri's `externalBin`).
       - name: Place a debug MCP sidecar for cargo
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
-        env:
-          CARGO_LOG: cargo::compiler::fingerprint=info
         run: pnpm mcp:build-binary -- --debug --skip-verify
 
       # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
@@ -655,7 +650,6 @@ jobs:
         if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
         env:
-          CARGO_LOG: cargo::compiler::fingerprint=info
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
