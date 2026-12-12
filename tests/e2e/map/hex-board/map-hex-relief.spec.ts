@@ -20,26 +20,41 @@ type ReliefProbe = Window & {
 
 const LEGEND = "▲ 높이와 숫자 = 이것에 의존한다고 적은 개념 수 (직접)";
 
+/** The View menu no longer offers Hex, so `hex` opens the board from a stored choice, seeded once per tab. */
 async function openBoard(page: Page, { reduced, relief, pick }: { reduced: boolean; relief: boolean; pick: "hex" | "flat" }) {
   if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1512, height: 982 });
-  await page.addInitScript((on: boolean) => {
+  await page.addInitScript(({ on, hex }: { on: boolean; hex: boolean }) => {
     if (sessionStorage.getItem("relief-seeded")) return;
     sessionStorage.setItem("relief-seeded", "1");
     localStorage.setItem("atlas.appearance.hex-relief", on ? "on" : "off");
-  }, relief);
+    localStorage.setItem("atlas.appearance.hex-board", hex ? "on" : "off");
+  }, { on: relief, hex: pick === "hex" });
   const vault = dogfoodEvidenceVault();
   await installDesktopRailRuntime(page, vault.files, undefined, { replaceFixture: true, gitPathChanges: vault.changes });
   await page.goto("/ko/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
   await page.getByTestId("first-run-open").click();
   await expect(page.getByTestId("topology-view-3d")).toBeVisible({ timeout: 90_000 });
-  if (pick === "hex") await chooseHex(page);
+  if (pick === "hex") await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true", { timeout: 60_000 });
 }
 
-async function chooseHex(page: Page) {
-  await page.getByTestId("topology-view-3d").click();
-  await page.getByTestId("topology-view-3d-choice-hex").click();
+/**
+ * The View menu lists Hex only while it is current, and keeps the row while it stays open, so the
+ * glide from Flat starts on the board: an unasked switch (as another window makes) shows it, the
+ * menu opens on it, and ArrowUp steps back to Flat with the menu left open on the Hex row.
+ */
+async function standOffHex(page: Page) {
+  await page.evaluate(() => {
+    window.localStorage.setItem("atlas.appearance.hex-board", "on");
+    window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.hex-board", newValue: "on" }));
+  });
   await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true", { timeout: 60_000 });
+  await page.getByTestId("topology-view-3d").click();
+  await expect(page.getByTestId("topology-view-3d-choice-hex")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByTestId("hex-board-map")).toHaveCount(0);
+  await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
+  await waitForMapSettled(page);
 }
 
 async function still(page: Page) {
@@ -216,7 +231,7 @@ test("a remembered relief comes back on the next visit", async ({ page }) => {
 type Miss = { dx: number; dy: number };
 
 async function landing(page: Page, at: "end" | "aim" = "end"): Promise<Map<string, Miss>> {
-  await page.getByTestId("topology-view-3d").click();
+  await standOffHex(page);
   await page.getByTestId("topology-view-3d-choice-hex").click();
   const finals = await page.waitForFunction(
     (sample) => {

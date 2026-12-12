@@ -233,10 +233,37 @@ async function settled(page: Page, view: View): Promise<void> {
         await waitForMapSettled(page);
 }
 
+/** Picks `view` from the View menu, opening it unless `standOff` left it open. */
 async function pick(page: Page, view: View): Promise<void> {
-  await page.getByTestId("topology-view-3d").click();
-  await waitForAnimationsDone(page.getByTestId("topology-view-3d-menu"));
+  const menu = page.getByTestId("topology-view-3d-menu");
+  if (!(await menu.isVisible())) await page.getByTestId("topology-view-3d").click();
+  await waitForAnimationsDone(menu);
   await page.getByTestId(`topology-view-3d-choice-${view}`).click();
+}
+
+/**
+ * The View menu lists Hex and the 3D tree only while one is current, and keeps that row while it
+ * stays open, so a pick into one from Flat starts on it: an unasked switch (as another window
+ * makes) puts `view` on screen, the menu opens on it, and ArrowUp steps back to Flat, leaving the
+ * menu open with `view`'s row for `pick` or the arrow keys.
+ */
+async function standOff(page: Page, view: "hex" | "3d"): Promise<void> {
+  await page.evaluate((target) => {
+    window.localStorage.setItem("atlas.appearance.hex-board", target === "hex" ? "on" : "off");
+    window.localStorage.setItem("atlas.appearance.view3d", target === "3d" ? "on" : "off");
+    window.localStorage.removeItem("atlas.appearance.map-arrangement");
+    window.dispatchEvent(new StorageEvent("storage", { key: "atlas.appearance.view3d" }));
+  }, view);
+  await settled(page, view);
+  await page.getByTestId("topology-view-3d").click();
+  const menu = page.getByTestId("topology-view-3d-menu");
+  await waitForAnimationsDone(menu);
+  await expect(page.getByTestId(`topology-view-3d-choice-${view}`)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByTestId("topology-view-3d-choice-flat")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
+  await settled(page, "flat");
+  await expect(menu).toBeVisible();
 }
 async function startRecording(page: Page, ink: boolean, velocity = false): Promise<number> {
     return page.evaluate(({ withInk, withVelocity }) => {
@@ -281,7 +308,6 @@ test.describe("map layout morph", () => {
     ]> = [
         ["flat", "hex"],
         ["flat", "3d"],
-        ["3d", "hex"],
         ["hex", "flat"],
         ["flat", "hex", true]
     ];
@@ -289,6 +315,7 @@ test.describe("map layout morph", () => {
         test(`${from} to ${to}${relief ? " in relief" : ""} carries each concept on the camera clock without a blank frame`, async ({ page }) => {
             test.setTimeout(120000);
             await openAt(page, from, false, SYNTH, relief);
+            if (to !== "flat") await standOff(page, to);
             const before = await startRecording(page, true);
             await pick(page, to);
             const run = await morphDone(page, before);
@@ -338,6 +365,7 @@ test.describe("map layout morph", () => {
     }
     test("the glide plan settles every concept within half a percent by 950 ms", async ({ page }) => {
         await openAt(page, "flat");
+        await standOff(page, "hex");
         const before = await startRecording(page, false);
         await pick(page, "hex");
         await inTravel(page);
@@ -385,6 +413,8 @@ test.describe("map layout morph", () => {
         await page.keyboard.press("Enter");
         await expect.poll(selection).toBe(target.id);
         await waitForMapSettled(page);
+        await standOff(page, "hex");
+        await expect.poll(selection, "the round trip through Hex kept the selection").toBe(target.id);
         const before = await startRecording(page, false);
         await pick(page, "hex");
         await page.waitForFunction(() => {
@@ -404,6 +434,7 @@ test.describe("map layout morph", () => {
     });
     test("a pick whose commit stalls still travels the planned time once frames resume", async ({ page }) => {
         await openAt(page, "flat");
+        await standOff(page, "hex");
         await page.evaluate((stallMs) => {
             const observer = new MutationObserver(() => {
                 if (!document.querySelector('[data-testid="map-layout-morph"]'))
@@ -431,6 +462,7 @@ test.describe("map layout morph", () => {
     });
     test("an incoming view that stalls on mount still gets the whole fade once it has drawn", async ({ page }) => {
         await openAt(page, "flat");
+        await standOff(page, "hex");
         await page.evaluate((stallMs) => {
             const observer = new MutationObserver(() => {
                 if (!document.querySelector('[data-testid="hex-board-map"]'))
@@ -470,7 +502,8 @@ test.describe("map layout morph", () => {
     test("reduced motion crossfades every pick on the fast clock and moves nothing", async ({ page }) => {
         test.setTimeout(180000);
         await openAt(page, "flat", true);
-        for (const view of ["hex", "3d", "flat"] as const) {
+        for (const view of ["hex", "flat", "3d", "flat"] as const) {
+            if (view !== "flat") await standOff(page, view);
             const before = await startRecording(page, false);
             await pick(page, view);
             const run = await morphDone(page, before);
@@ -505,6 +538,7 @@ test.describe("map layout morph", () => {
     for (const cause of ["pointerdown", "resize", "hidden", "dpr"] as const) {
         test(`${cause} mid-travel settles the concepts at once`, async ({ page }) => {
             await openAt(page, "flat");
+            await standOff(page, "hex");
             const cdp = cause === "dpr" ? await page.context().newCDPSession(page) : null;
             const before = await startRecording(page, false);
             await pick(page, "hex");
@@ -535,9 +569,8 @@ test.describe("map layout morph", () => {
     }
     test("a pick in flight turns the concepts around from where they are", async ({ page }) => {
         await openAt(page, "flat");
+        await standOff(page, "hex");
         const before = await startRecording(page, false, true);
-        await page.getByTestId("topology-view-3d").click();
-        await waitForAnimationsDone(page.getByTestId("topology-view-3d-menu"));
         await page.keyboard.press("ArrowDown");
         await page.waitForFunction((leftMs) => {
             const live = (window as unknown as SamplerWindow).__atlasMapMorph?.live();
@@ -589,6 +622,7 @@ test.describe("map layout morph", () => {
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
         await openAt(page, "flat");
+        await standOff(page, "hex");
         await pick(page, "hex");
         await inTravel(page);
         await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-library").click();

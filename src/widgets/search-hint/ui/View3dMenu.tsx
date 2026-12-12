@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Bookmark, BookmarkPlus, Box, Check, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Waypoints } from 'lucide-react';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
@@ -13,13 +13,25 @@ import type { MapLayoutView } from '@/shared/lib/map-canvas/map-layout-morph-sto
 
 /**
  * The View menu the command bar's View segment opens: how the map is drawn, in one place.
- * Map shape first (every view, flat included, is one radio list so the current view reads from
- * one place; rows name the visible shape, never the internal key), then the saved concept sets,
- * then the rare layout actions, then the documents door. Each row is its icon and its word; only
- * Replay, whose effect a word cannot show, keeps a line under it.
+ * Map shape first (every offered view, flat included, is one radio list so the current view reads
+ * from one place; rows name the visible shape, never the internal key), then the saved concept
+ * sets, then the rare layout actions, then the documents door. Each row is its icon and its word;
+ * only Replay, whose effect a word cannot show, keeps a line under it.
  */
 
-const CHOICES: readonly MapLayoutView[] = ['flat', 'hex', '3d', 'neural'];
+/** Every view in list order. Hex and the 3D tree are listed only while one of them is current. */
+const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', '3d', 'neural'];
+
+/** The views the menu offers. A link (`?view=hex`) or an older stored choice still opens the others. */
+const OFFERED: ReadonlySet<MapLayoutView> = new Set(['flat', 'neural']);
+
+/**
+ * The rows: the offered views, plus a view no longer offered while it is current or was when the
+ * menu opened, so the person on it sees it checked and can arrow back to it before closing.
+ */
+function viewMenuChoices(current: MapLayoutView, kept: MapLayoutView | null): readonly MapLayoutView[] {
+  return VIEW_ORDER.filter((view) => OFFERED.has(view) || view === current || view === kept);
+}
 
 const CHOICE_ICON: Record<MapLayoutView, typeof MapIcon> = {
   flat: MapIcon,
@@ -163,10 +175,26 @@ export function View3dMenu({
   };
 
   /*
+   * A view no longer offered, once current while the menu is open, stays listed until the menu
+   * next opens: arrowing away from Hex must not drop the row the person may arrow back to. Kept
+   * in state, adjusted during render, so the rows and the roving group agree in the same pass.
+   */
+  const [kept, setKept] = useState<MapLayoutView | null>(null);
+  const [keptWhileOpen, setKeptWhileOpen] = useState(open);
+  if (open !== keptWhileOpen) {
+    setKeptWhileOpen(open);
+    if (open) setKept(OFFERED.has(value) ? null : value);
+  } else if (open && !OFFERED.has(value) && kept !== value) {
+    setKept(value);
+  }
+  // Still read while closing, so the rows hold still through the exit fade.
+  const choices = viewMenuChoices(value, kept);
+
+  /*
    * Arrow keys change the view with the menu still open, so the map follows while
    * watching; a press, Enter included, chooses, closes and returns focus to the segment.
    */
-  const group = useRovingRadioGroup({ value, values: CHOICES, onChange: write });
+  const group = useRovingRadioGroup({ value, values: choices, onChange: write });
 
   // On open, focus the checked view. The box mounts one commit after `open`, so both are
   // awaited. A layout effect, or an Escape landing before a passive effect lets that
@@ -253,7 +281,7 @@ export function View3dMenu({
     >
       <SectionLabel>{t('viewMenuShape')}</SectionLabel>
       <div {...group.groupProps} id={groupId} aria-label={t('mapViewAriaLabel')} className="flex flex-col gap-0.5">
-        {CHOICES.map((choice, index) => {
+        {choices.map((choice, index) => {
           const active = choice === value;
           const item = group.itemProps(index);
           const Icon = CHOICE_ICON[choice];
