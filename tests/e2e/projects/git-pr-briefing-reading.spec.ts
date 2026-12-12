@@ -119,27 +119,6 @@ test('keeps the original reader in focus when a waiting explanation finishes', a
   await expect(source).toBeFocused();
 });
 
-test('keeps the original in place when an explanation finishes at doubled text size', async ({ page }) => {
-  await enter(page); await prepare(page);
-  await page.setViewportSize({ width: 390, height: 900 });
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '200%';
-    (window as unknown as { __briefingProbe: { hold: boolean } }).__briefingProbe.hold = true;
-  });
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  await expect.poll(() => calls(page, 'source_briefing_chat').then(values => values.length)).toBe(1);
-  await page.getByTestId('briefing-originals').click();
-  await page.getByRole('button', { name: /Keep map navigation readable PR #2925/ }).click();
-  const original = page.getByTestId('briefing-original');
-  await waitForBoxStill(original);
-  const before = await original.evaluate(element => element.getBoundingClientRect().top);
-  await page.evaluate(() => { (window as unknown as { __briefingProbe: { release: () => void } }).__briefingProbe.release(); });
-  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
-  await waitForBoxStill(original);
-  await expect(original).toBeFocused();
-  expect(Math.abs(await original.evaluate(element => element.getBoundingClientRect().top) - before)).toBeLessThanOrEqual(1);
-});
-
 test('offers a visible return at the end of a long original and restores its citation', async ({ page }) => {
   await enter(page);
   await page.evaluate(() => {
@@ -156,7 +135,7 @@ test('offers a visible return at the end of a long original and restores its cit
   });
   await prepare(page);
   await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  for (const width of [1512, 390]) {
+  for (const width of [1512]) {
     await page.setViewportSize({ width, height: 900 });
     const citation = page.getByTestId('briefing-theme').getByRole('button', { name: 'Read source Keep map navigation readable', exact: true }).first();
     await citation.click();

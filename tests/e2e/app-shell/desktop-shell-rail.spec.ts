@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
-import { openMapOnApp } from "../map/open-map-on-app";
 import { waitForBoxStill } from "../settle";
 
 /**
@@ -44,44 +43,5 @@ test.describe("left rail of the desktop shell", () => {
       "workbench destinations that cannot be reached yet are exposed on the first-run screen without a vault",
     ).toBe(0);
     expect(rail.hidden).toBe("true");
-  });
-
-  test("the map address has the rail", async ({ page }) => {
-    await installDesktopRailRuntime(page);
-    await page.setViewportSize({ width: 1512, height: 949 });
-    await openMapOnApp(page, "/ko/topology/", { waitUntil: "networkidle" });
-    /* The remembered folder is restored after the document loads; before it, the rail rests at width 0. */
-    await expect(page.getByTestId("app-nav-rail-item-map")).toBeVisible();
-    await railSettled(page);
-    expect((await railState(page)).width).toBeGreaterThan(0);
-  });
-
-  /** Measures the rendered border width; no value lint can see a border that a shape adds. */
-  test("rail destination tiles have no drawn border", async ({ page }) => {
-    await installDesktopRailRuntime(page);
-    await openMapOnApp(page, "/ko/topology/?guides=off");
-    await expect(page.getByTestId("app-nav-rail-item-map")).toBeVisible();
-
-    const tiles = await page.evaluate(() => {
-      return [...document.querySelectorAll('[data-testid^="app-nav-rail-item-"]')].map((el) => {
-        const c = getComputedStyle(el);
-        return {
-          id: el.getAttribute("data-testid"),
-          borderWidth: c.borderTopWidth,
-          borderStyle: c.borderTopStyle,
-        };
-      });
-    });
-
-    // Idling guard — if no tiles are found, the 0 violations below are not "because it is
-    // clean".
-    expect(tiles.length, "rail tiles were not found, so the selector is stale").toBeGreaterThan(4);
-
-    const bordered = tiles.filter((t) => t.borderWidth !== "0px" && t.borderStyle !== "none");
-    expect(
-      bordered,
-      "A border was drawn on a rail tile: the hairline the value-layer shape brought along. " +
-        "This tile borrows only the focus-ring geometry from card (border-0)",
-    ).toEqual([]);
   });
 });

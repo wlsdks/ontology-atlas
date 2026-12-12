@@ -40,7 +40,7 @@ async function openDatasheetByKeyboard(page: import("@playwright/test").Page) {
 }
 
 test.describe("keyboard path (trusted events)", () => {
-  test("the datasheet is a named group, so a screen reader knows it appeared", async ({ page }) => {
+  test("a datasheet opened by Enter is a named group a screen reader announces, and Escape closes it", async ({ page }) => {
     await openTopology(page);
     await openDatasheetByKeyboard(page);
 
@@ -51,11 +51,6 @@ test.describe("keyboard path (trusted events)", () => {
     await expect(named.first()).toBeVisible();
     const label = await named.first().getAttribute("aria-label");
     expect(label?.trim()).toBeTruthy();
-  });
-
-  test("Escape closes the surface that was opened", async ({ page }) => {
-    await openTopology(page);
-    await openDatasheetByKeyboard(page);
 
     await page.keyboard.press("Escape");
     // Unmounts after the exit transition (EXIT_WINDOW) — wait generously.
@@ -65,9 +60,9 @@ test.describe("keyboard path (trusted events)", () => {
   });
 });
 
-/** When the return target is gone, focus goes to `<main>`; a surviving trigger always wins. */
+/** Closing a surface gives focus back to the control that opened it. */
 test.describe("focus return", () => {
-  test("closing the shortcuts sheet moves focus to the main content, not body", async ({ page }) => {
+  test("closing the shortcuts sheet returns focus to what opened it: its help button, or the control focused when ? was pressed", async ({ page }) => {
     await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
     await page.setViewportSize({ width: 1440, height: 900 });
     await openMapOnApp(page, "/ko/topology/?guides=off", { waitUntil: "domcontentloaded" });
@@ -93,29 +88,26 @@ test.describe("focus return", () => {
       .toBe(true);
     await page.keyboard.press("Escape");
 
-    await expect
-      .poll(() => page.evaluate(() => document.activeElement?.tagName))
-      .not.toBe("BODY");
-  });
-
-  /**
-   * **A surviving trigger still wins** — a fallback that overrides correct restoration
-   * is a change, not a fix.
-   */
-  test("opening from a surviving trigger returns exactly to that trigger", async ({ page }) => {
-    await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openMapOnApp(page, "/ko/topology/?guides=off", { waitUntil: "domcontentloaded" });
-
-    const survivor = page.getByTestId("topology-concept-search");
-    await expect(survivor).toBeVisible({ timeout: 30_000 });
-    await survivor.focus();
-    await page.keyboard.press("?");
-    await expect(page.getByTestId("shortcut-sheet-close")).toBeVisible();
-    await page.keyboard.press("Escape");
-
+    // A keyboard user carries on from the button they pressed, not from the top of the page.
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid")))
-      .toBe("topology-concept-search");
+      .toBe("topology-shortcuts-help-button");
+
+    /**
+     * **A surviving trigger still wins** — a fallback that overrides correct restoration
+     * is a change, not a fix.
+     */
+    await test.step("opening from a surviving trigger returns exactly to that trigger", async () => {
+      const survivor = page.getByTestId("topology-concept-search");
+      await expect(survivor).toBeVisible();
+      await survivor.focus();
+      await page.keyboard.press("?");
+      await expect(sheetClose).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      await expect
+        .poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid")))
+        .toBe("topology-concept-search");
+    });
   });
 });

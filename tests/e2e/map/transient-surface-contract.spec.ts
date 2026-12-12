@@ -295,47 +295,10 @@ test.describe("three contracts for transient surfaces", () => {
   });
 
   /**
-   * The dead-end notice must not take focus; the sweep covers only trigger-opened surfaces, so this
-   * keyboard-only surface is measured separately.
-   */
-  test("a notice that appears only by keyboard does not take focus either", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
-    await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off");
-    const canvas = page.getByTestId("ontology-map-canvas");
-    await canvas.waitFor({ state: "visible", timeout: 20_000 });
-    await canvas.focus();
-    await page.keyboard.press("ArrowRight");
-    await waitForMapStill(page, { what: "camera" });
-    let found = false;
-    for (let i = 0; i < 12; i += 1) {
-      await page.keyboard.press("ArrowLeft");
-      // A press is answered within a few drawn frames; frames are the unit.
-      await waitFrames(page, 8);
-      if ((await page.locator('[data-transient-surface="notice"]').count()) > 0) {
-        found = true;
-        break;
-      }
-    }
-    expect(found, "the notice declares no kind, so the sweep cannot measure it").toBe(true);
-    const state = await page.evaluate(() => {
-      const el = document.querySelector('[data-transient-surface="notice"]')!;
-      return {
-        tookFocus: el.contains(document.activeElement),
-        canFocus: el.querySelectorAll('button,a[href],input,[tabindex]:not([tabindex="-1"])').length,
-        animated: (el.getAnimations?.({ subtree: true }) ?? []).length > 0,
-      };
-    });
-    expect(state.tookFocus, "the notice took focus").toBe(false);
-    expect(state.canFocus, "the notice contains something focusable, which would intercept keys").toBe(0);
-    expect(state.animated, "the notice appeared as a hard cut").toBe(true);
-  });
-
-  /**
    * Opens a node popover (`anchored`) for real: the route sweep only reaches `sheet` kinds. Select with
    * arrow keys, not the mouse.
    */
-  test("the node popover stands beside what summoned it and closes with Escape", async ({ page }) => {
+  test("the node popover stands beside what summoned it and closes with Escape, and the dead-end notice takes no focus", async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1512, height: 900 });
     await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
@@ -386,5 +349,34 @@ test.describe("three contracts for transient surfaces", () => {
       await page.evaluate(() => document.activeElement?.getAttribute("data-surface-role") === "map-canvas"),
       "focus left the map after the popover closed",
     ).toBe(true);
+
+    // The dead-end notice must not take focus; the sweep covers only trigger-opened surfaces, so
+    // this keyboard-only surface is measured here, on the same focused canvas.
+    await test.step("a notice that appears only by keyboard does not take focus either", async () => {
+      await page.keyboard.press("ArrowRight");
+      await waitForMapStill(page, { what: "camera" });
+      let found = false;
+      for (let i = 0; i < 12; i += 1) {
+        await page.keyboard.press("ArrowLeft");
+        // A press is answered within a few drawn frames; frames are the unit.
+        await waitFrames(page, 8);
+        if ((await page.locator('[data-transient-surface="notice"]').count()) > 0) {
+          found = true;
+          break;
+        }
+      }
+      expect(found, "the notice declares no kind, so the sweep cannot measure it").toBe(true);
+      const state = await page.evaluate(() => {
+        const el = document.querySelector('[data-transient-surface="notice"]')!;
+        return {
+          tookFocus: el.contains(document.activeElement),
+          canFocus: el.querySelectorAll('button,a[href],input,[tabindex]:not([tabindex="-1"])').length,
+          animated: (el.getAnimations?.({ subtree: true }) ?? []).length > 0,
+        };
+      });
+      expect(state.tookFocus, "the notice took focus").toBe(false);
+      expect(state.canFocus, "the notice contains something focusable, which would intercept keys").toBe(0);
+      expect(state.animated, "the notice appeared as a hard cut").toBe(true);
+    });
   });
 });

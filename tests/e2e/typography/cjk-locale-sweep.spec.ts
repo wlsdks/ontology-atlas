@@ -15,7 +15,14 @@ const VIEWPORTS = [
   { width: 1440, height: 900 },
 ] as const;
 
-const ROUTES = ['topology', 'library', 'docs', 'architecture', 'agents', 'git', 'projects', 'overview', 'download', 'no-such-page'] as const;
+const APP_ROUTES = ['topology', 'library', 'docs', 'architecture', 'agents', 'git', 'projects', 'no-such-page'] as const;
+/** The website's pages: the app does not carry them, so they are measured without the runtime. */
+/** The website's pages, written out so the app-route runtime check reads them as the public pages they are. */
+const websitePages = (locale: string) =>
+  [
+    ['overview', `/${locale}/overview/?guides=off`],
+    ['download', `/${locale}/download/?guides=off`],
+  ] as const;
 const SETTINGS_PANES = ['screen', 'map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced'] as const;
 
 const SHOTS = process.env.E2E_SWEEP_SHOTS;
@@ -80,61 +87,73 @@ async function measure(page: Page): Promise<{ clips: Clip[]; pageScroll: number 
   });
 }
 
-for (const locale of CJK_LOCALES) {
+/**
+ * Every CJK locale at the smallest window, where text is likeliest to clip, and the first one again
+ * at a wide window, which can switch a layout. One open folder walks every app screen and settings
+ * pane as its own soft step, so a clipped screen fails without hiding the ones after it.
+ */
+const RUNS = CJK_LOCALES.flatMap((locale, index) =>
+  (index === 0 ? VIEWPORTS : VIEWPORTS.slice(0, 1)).map((viewport) => ({ locale, viewport })),
+);
+
+for (const { locale, viewport } of RUNS) {
   const meta = (LOCALE_META as Record<string, { htmlLang: string }>)[locale];
-  for (const viewport of VIEWPORTS) {
-    test.describe(`${locale} ${viewport.width}`, () => {
-      test.beforeEach(async ({ page }) => {
-        await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-        await page.setViewportSize(viewport);
-      });
+  test.describe(`${locale} ${viewport.width}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+      await page.setViewportSize(viewport);
+    });
+    const shot = async (page: Page, name: string) => {
+      if (!SHOTS || viewport.width !== 1440) return;
+      mkdirSync(SHOTS, { recursive: true });
+      await page.screenshot({ path: path.join(SHOTS, `${locale}-${name}.png`) });
+    };
+    const measureRoute = async (page: Page, route: string) => {
+      await expect(page.locator('main, [role="main"], body').first()).toBeVisible();
+      // A screen that reads the folder shows its loading state first; measuring that measures nothing.
+      await waitForPageSettled(page);
+      await waitFrames(page, 30);
+      await expect(page.locator('html')).toHaveAttribute('lang', meta.htmlLang);
+      const { clips, pageScroll } = await measure(page);
+      await shot(page, route.replaceAll('/', '-'));
+      expect.soft(describeClips(clips), `${route} clips no text`).toEqual([]);
+      expect.soft(pageScroll, `${route} scrolls sideways`).toBeLessThanOrEqual(0);
+    };
 
-      const shot = async (page: Page, name: string) => {
-        if (!SHOTS || viewport.width !== 1440) return;
-        mkdirSync(SHOTS, { recursive: true });
-        await page.screenshot({ path: path.join(SHOTS, `${locale}-${name}.png`) });
-      };
-
-      for (const route of ROUTES) {
-        test(`${route} keeps its text whole`, async ({ page }) => {
-          // `/overview` and `/download` are the website's pages: the app does not carry them, so they are measured without the runtime.
-          const websitePage = route === 'overview' || route === 'download';
-          if (websitePage) await seedFirstRunSeen(page);
-          else await openFolderThen(page, locale);
-          if (websitePage) await page.goto(`/${locale}/${route}/?guides=off`, { waitUntil: 'domcontentloaded' });
-          else await openRoute(page, `/${locale}/${route}/?guides=off`);
-          await expect(page.locator('main, [role="main"], body').first()).toBeVisible();
-          // A screen that reads the folder shows its loading state first; measuring that measures nothing.
-          await waitForPageSettled(page);
-          await waitFrames(page, 30);
-          await expect(page.locator('html')).toHaveAttribute('lang', meta.htmlLang);
-          const { clips, pageScroll } = await measure(page);
-          await shot(page, route.replaceAll('/', '-'));
-          expect(describeClips(clips)).toEqual([]);
-          expect(pageScroll).toBeLessThanOrEqual(0);
+    test('every app screen and settings pane keeps its text whole', async ({ page }) => {
+      test.setTimeout(240_000);
+      await openFolderThen(page, locale);
+      for (const route of APP_ROUTES) {
+        await test.step(route, async () => {
+          await openRoute(page, `/${locale}/${route}/?guides=off`);
+          await measureRoute(page, route);
         });
       }
-
-      // One open folder and one popover for every pane: a pane is what changes, so each is measured
-      // in its own step and a clipped pane fails without hiding the ones after it.
-      test('every settings pane keeps its text whole', async ({ page }) => {
-        await openFolderThen(page, locale);
-        await openRoute(page, `/${locale}/topology/?guides=off`);
-        await expect(async () => {
-          if (!(await page.getByTestId('app-settings-popover').isVisible())) await page.locator('[data-testid="app-settings-trigger"]:visible').first().click();
-          await expect(page.getByTestId('app-settings-popover')).toBeVisible({ timeout: 2000 });
-        }).toPass({ timeout: 20_000 });
-        for (const pane of SETTINGS_PANES) {
-          await test.step(`settings ${pane}`, async () => {
-            await page.getByTestId(`app-settings-nav-${pane}`).click();
-            await expect(page.getByTestId(`app-settings-pane-${pane}`)).toBeVisible();
-            await waitFrames(page, 20);
-            const { clips } = await measure(page);
-            await shot(page, `settings-${pane}`);
-            expect.soft(describeClips(clips), `settings ${pane} clips no text`).toEqual([]);
-          });
-        }
-      });
+      await openRoute(page, `/${locale}/topology/?guides=off`);
+      await expect(async () => {
+        if (!(await page.getByTestId('app-settings-popover').isVisible())) await page.locator('[data-testid="app-settings-trigger"]:visible').first().click();
+        await expect(page.getByTestId('app-settings-popover')).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 20_000 });
+      for (const pane of SETTINGS_PANES) {
+        await test.step(`settings ${pane}`, async () => {
+          await page.getByTestId(`app-settings-nav-${pane}`).click();
+          await expect(page.getByTestId(`app-settings-pane-${pane}`)).toBeVisible();
+          await waitFrames(page, 20);
+          const { clips } = await measure(page);
+          await shot(page, `settings-${pane}`);
+          expect.soft(describeClips(clips), `settings ${pane} clips no text`).toEqual([]);
+        });
+      }
     });
-  }
+
+    test("the website's pages keep their text whole", async ({ page }) => {
+      await seedFirstRunSeen(page);
+      for (const [route, url] of websitePages(locale)) {
+        await test.step(route, async () => {
+          await page.goto(url, { waitUntil: 'domcontentloaded' });
+          await measureRoute(page, route);
+        });
+      }
+    });
+  });
 }

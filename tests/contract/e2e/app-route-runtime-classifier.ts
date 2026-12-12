@@ -29,7 +29,7 @@ const E2E_ROOT = join(ROOT, "tests", "e2e");
 const EXCLUDED_SPEC_PREFIXES = ["tests/e2e/gateway/", "tests/e2e/web-surface-smoke.spec.ts"];
 
 /** Routes of the route list that the public site serves; a test that visits only these is not listed. */
-const PUBLIC_ROUTES = new Set(["/download", "/guide", "/guide/[segment]", "/changelog"]);
+const PUBLIC_ROUTES = new Set(["/overview", "/download", "/guide", "/guide/[segment]", "/changelog"]);
 
 /** What a test names that belongs to the browser alone. */
 const BROWSER_DOOR_NAMES = ["stubDirectoryPicker", "useDogfoodSample"];

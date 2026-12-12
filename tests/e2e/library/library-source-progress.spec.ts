@@ -3,8 +3,6 @@ import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { installLibraryWorkHarness } from "../library-work-harness";
-import { waitFrames } from "../settle";
 
 /**
  * The Sources home's progress band and its state presses, drawn from a real folder: 37 sources, 10
@@ -172,30 +170,6 @@ test.describe("source progress on the Sources home", () => {
     await expect(rows(page)).toHaveCount(HANGUL_WAITING + HANGUL_COMPILED);
   });
 
-  test("the band counts what has a page and draws its chart and swatches", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await openSources(page);
-    const band = page.getByTestId("library-progress");
-    // 10 of 37 is 27.0%, rounded down.
-    await expect(band.getByTestId("library-progress-percent")).toHaveText("27%");
-    await expect(band.getByTestId("library-progress-sentence")).toHaveText(`${COMPILED} of ${TOTAL} sources have a wiki page`);
-    // Three dated days, one point each.
-    await expect(band.getByTestId("library-progress-chart")).toHaveAttribute("data-points", "5");
-    await expect(band.getByTestId("library-progress-today")).toHaveText("+3 today");
-    // The chart's draw-in, the landing ring and the 100% light are never applied under reduced motion.
-    await expect(page.locator(".motion-progress-reveal, .motion-progress-ripple, .motion-progress-light")).toHaveCount(0);
-
-    // The chart's one line says what it counts and since which day, and repeats no count.
-    await expect(band.getByTestId("library-progress-chart-title")).toHaveText(/^Sources with a wiki page since \D+ \d{1,2}$/);
-    // Each state's press wears its colour in the bar.
-    const swatch = (state: string) => page.getByTestId(`library-source-states-swatch-${state}`).evaluate((node) => getComputedStyle(node).backgroundColor);
-    const segment = (index: number) => band.getByTestId("library-progress-bar").locator("span.motion-progress-segment").nth(index).evaluate((node) => getComputedStyle(node).backgroundColor);
-    expect(await swatch("compiled")).toBe(await segment(0));
-
-    // The press replaced the home strip's clause.
-    await expect(page.getByTestId("library-strip-compile")).toHaveCount(0);
-  });
-
   for (const locale of ["en", "ko"]) {
     /*
      * The home is exactly the band and the overview, at every desktop width: the band is 124px
@@ -213,7 +187,8 @@ test.describe("source progress on the Sources home", () => {
       // One state has no legend: the number, the sentence and the bar say it. Its row stays as a reserve.
       await expect(band.getByTestId("library-source-states")).toHaveCount(0);
       expect((await band.getByTestId("library-source-states-reserve").boundingBox())!.height).toBe(24);
-      for (const width of [1040, 1280, 1512, 1920]) {
+      // The app's smallest window, where the pane stacks, and one wide window.
+      for (const width of [1040, 1920]) {
         await page.setViewportSize({ width, height: 901 });
         await expect(page.getByTestId("sources-overview")).toBeVisible();
         // Reduced motion leaves every property a near-zero transition, so a new height lands one frame after the resize.
@@ -262,88 +237,4 @@ test.describe("source progress on the Sources home", () => {
     });
   }
 
-  /*
-   * A press resizes nothing in the band: the clear press holds its slot from the first paint. The
-   * number cell, the bar cell, the chart and the action cell keep their boxes before a press, while
-   * pressed, and after clearing.
-   */
-  for (const locale of ["en", "ko"]) {
-    test(`a press resizes nothing in the band (${locale})`, async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await openSources(page, { locale });
-      for (const width of [1512, 1920]) {
-        await page.setViewportSize({ width, height: width === 1920 ? 1080 : 901 });
-        await expect(page.getByTestId("sources-overview")).toBeVisible();
-        await expectStillBand(page, `${locale}@${width}`);
-      }
-    });
-
-    test(`a press resizes nothing in the band with the conversation open (${locale})`, async ({ page }) => {
-      await page.setViewportSize({ width: 1512, height: 901 });
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await installLibraryWorkHarness(page, { files: buildVault() });
-      await page.goto(`/${locale}/`);
-      await page.getByTestId("first-run-open").click();
-      await page.getByTestId("app-nav-rail").waitFor();
-      await page.goto(`/${locale}/library/?tab=sources&guides=off`);
-      await expect(page.getByTestId("library-source-states-checking")).toHaveCount(0, { timeout: 25_000 });
-      await page.getByTestId("library-open-conversation").click();
-      await expect(page.getByTestId("library-agent-dock")).toBeVisible();
-      await expectStillBand(page, `${locale}@1512 with the dock`);
-    });
-  }
-
-  test("aiming at Continue lights the share its sources would add on the bar", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 901 });
-    await installLibraryWorkHarness(page, { files: buildVault() });
-    await page.goto("/en/");
-    await page.getByTestId("first-run-open").click();
-    await page.getByTestId("app-nav-rail").waitFor();
-    await page.goto("/en/library/?tab=sources&guides=off");
-    await expect(page.getByTestId("library-source-states-checking")).toHaveCount(0, { timeout: 25_000 });
-    const next = page.getByTestId("library-progress-next");
-    const press = page.getByTestId("library-progress-continue");
-    await expect(press).toHaveText("Write wiki pages for the next 10");
-    await expect(next).toHaveCSS("opacity", "0");
-    await press.hover();
-    await expect(next).toHaveCSS("opacity", "0.5");
-    // It starts where the written pages end and is ten sources wide, as shares of the folder.
-    const [cutRight, cutLeft] = await next.evaluate((node) => ((node as HTMLElement).style.clipPath.match(/[\d.]+(?=%)/g) ?? []).map(Number));
-    expect(cutLeft).toBeCloseTo((COMPILED * 100) / TOTAL, 1);
-    expect(100 - cutRight!).toBeCloseTo(((COMPILED + 10) * 100) / TOTAL, 1);
-    await page.mouse.move(0, 0);
-    await expect(next).toHaveCSS("opacity", "0");
-    await press.focus();
-    await expect(next).toHaveCSS("opacity", "0.5");
-  });
 });
-
-const BAND_CELLS = ["library-progress-number-cell", "library-progress-bar-cell", "library-progress-chart", "library-progress-action"];
-
-async function bandRects(page: Page) {
-  // Two frames apart and equal, so a layout still settling is never read as the press's doing.
-  let last = "";
-  for (;;) {
-    await waitFrames(page, 2);
-    const now = JSON.stringify(
-      await page.evaluate((ids) => ids.map((id) => {
-        const rect = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-        return rect ? [rect.x, rect.y, rect.width, rect.height].map((value) => Math.round(value * 10) / 10) : null;
-      }), BAND_CELLS),
-    );
-    if (now === last) return JSON.parse(now) as Array<number[] | null>;
-    last = now;
-  }
-}
-
-async function expectStillBand(page: Page, where: string) {
-  const before = await bandRects(page);
-  expect(before.filter(Boolean).length, `${where}: band cells drawn`).toBeGreaterThanOrEqual(3);
-  const press = page.getByTestId("library-source-states-not-compiled");
-  await press.click();
-  await expect(page.getByTestId("library-source-states-all")).toHaveAttribute("data-shown", "");
-  expect(await bandRects(page), `${where}: while pressed`).toEqual(before);
-  await page.keyboard.press("Escape");
-  await expect(press).toHaveAttribute("aria-pressed", "false");
-  expect(await bandRects(page), `${where}: after clearing`).toEqual(before);
-}

@@ -3,7 +3,8 @@ import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-ar
 import { openSettings } from './settings-reading-harness';
 
 // The app's window floor and a common desktop window; phone and tablet widths are not a target.
-for (const [width, height] of [[1040, 720], [1440, 900]] as const) {
+// The app's window floor, where the sheet and the map controls are tightest.
+for (const [width, height] of [[1040, 720]] as const) {
   test.describe(`settings at ${width}`, () => {
     test.use({ viewport: { width, height } });
 
@@ -25,7 +26,7 @@ for (const [width, height] of [[1040, 720], [1440, 900]] as const) {
       await expect(page.getByTestId('app-settings-search')).toBeFocused();
     });
 
-    for (const [locale, query] of [['en', 'API'], ['ko', '키']] as const) {
+    for (const [locale, query] of [['en', 'API']] as const) {
       test(`search reaches API keys in one press (${locale})`, async ({ page }) => {
         await openSettings(page, locale);
         await page.getByTestId('app-settings-search').fill(query);

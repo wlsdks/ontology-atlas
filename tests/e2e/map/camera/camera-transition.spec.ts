@@ -279,99 +279,98 @@ test.describe("camera transition spec", () => {
     ).toBeLessThanOrEqual(ONE_EVENT_FRAMES);
   });
 
-  test("the transition ends within 200-420ms, the window the code claims", async ({ page }) => {
+  /*
+   * One trace, read three ways: does it finish within the window, does it stall midway, does it
+   * overshoot the target.
+   */
+  test("one arrow-key transition ends within 200-420ms, never stalls and never overshoots", async ({ page }) => {
     const moved = await walkUntilCameraMoves(page);
     expect(moved, "the arrow keys never triggered a camera transition").not.toBeNull();
-    const { span } = moved!;
+    const { trace, span } = moved!;
+    const seg = trace.slice(span.start, span.end + 1);
     /*
      * Slack on the ceiling: two frame intervals (≈16.7ms each) can fit, and the last
      * frame can be recorded **after** the target is reached. The slack is given in
      * frames rather than by hand-raising the milliseconds — pinning a machine-dependent
      * value as a ceiling produces flaky failures (`architecture.md`).
      */
-    const FRAME_MS = 1000 / 60;
-    expect(
-      span.durationMs,
-      `the transition took ${span.durationMs.toFixed(0)}ms; the code's window is 200-420ms`,
-    ).toBeLessThanOrEqual(420 + FRAME_MS * 3);
-    expect(span.durationMs, "the transition ended in one frame, a hard cut").toBeGreaterThan(FRAME_MS * 2);
-  });
+    await test.step("the transition ends within the window the code claims", () => {
+      const FRAME_MS = 1000 / 60;
+      expect(
+        span.durationMs,
+        `the transition took ${span.durationMs.toFixed(0)}ms; the code's window is 200-420ms`,
+      ).toBeLessThanOrEqual(420 + FRAME_MS * 3);
+      expect(span.durationMs, "the transition ended in one frame, a hard cut").toBeGreaterThan(FRAME_MS * 2);
+    });
 
-  /*
-   * ⚠️ **The acceleration curve is not measured here** — it was tried, and this
-   * instrument cannot resolve it.
-   *
-   * Judging ease-in-out by "is the middle faster than the ends" produced a
-   * measurement where the ends were faster than the middle. The cause is not a wrong
-   * curve but that **more than one thing is being measured**: one arrow key moves pan
-   * and zoom together (measured zoom 1.298 → 1.602 → 1.298 → 2.337), and after the
-   * transition ends node physics and spring settling overlap it. A "per-segment
-   * average speed" pulled from that composite trajectory is not a property of the
-   * curve.
-   *
-   * **The curve already has a place where it is measured exactly** —
-   * `model/camera/camera-easing.test.ts` locks symmetric midpoint, ease-in first half,
-   * monotonicity, distance-proportional duration, the clamp, and simultaneous warp on
-   * all axes, as a pure function. A pure function has zero noise, so that is the
-   * right instrument.
-   *
-   * What stays here is **what only the screen can tell you**: does it really finish
-   * within that time, does it stall midway, does it overshoot the target. The
-   * assertion was not weakened to make it pass — the instrument was moved to the
-   * right place.
-   */
+    /*
+     * ⚠️ **The acceleration curve is not measured here** — it was tried, and this
+     * instrument cannot resolve it.
+     *
+     * Judging ease-in-out by "is the middle faster than the ends" produced a
+     * measurement where the ends were faster than the middle. The cause is not a wrong
+     * curve but that **more than one thing is being measured**: one arrow key moves pan
+     * and zoom together (measured zoom 1.298 → 1.602 → 1.298 → 2.337), and after the
+     * transition ends node physics and spring settling overlap it. A "per-segment
+     * average speed" pulled from that composite trajectory is not a property of the
+     * curve.
+     *
+     * **The curve already has a place where it is measured exactly** —
+     * `model/camera/camera-easing.test.ts` locks symmetric midpoint, ease-in first half,
+     * monotonicity, distance-proportional duration, the clamp, and simultaneous warp on
+     * all axes, as a pure function. A pure function has zero noise, so that is the
+     * right instrument.
+     *
+     * What stays here is **what only the screen can tell you**: does it really finish
+     * within that time, does it stall midway, does it overshoot the target. The
+     * assertion was not weakened to make it pass — the instrument was moved to the
+     * right place.
+     */
 
-  test("no frame stalls during the transition", async ({ page }) => {
-    const moved = await walkUntilCameraMoves(page);
-    expect(moved).not.toBeNull();
-    const { trace, span } = moved!;
-    const seg = trace.slice(span.start, span.end + 1);
-    const steps: number[] = [];
-    for (let i = 1; i < seg.length; i += 1) {
-      steps.push(
-        Math.hypot(seg[i].x - seg[i - 1].x, seg[i].y - seg[i - 1].y) +
-          Math.abs(seg[i].s - seg[i - 1].s) * 1000,
-      );
-    }
-    /*
-     * The floor is 2: the frame count in a 200-420ms transition depends on the machine.
-     * The count is logged.
-     */
-    console.log(`[camera] transition samples ${steps.length} · ${span.durationMs.toFixed(0)}ms`);
-    expect(steps.length, "the interval is empty and nothing was measured").toBeGreaterThanOrEqual(2);
-    /*
-     * A **fully stopped frame** (0) in the middle half means it stalled. The ends are
-     * not counted because ease-in-out is slow there by design — near-zero at the ends
-     * is the spec. On a machine with three or fewer samples there is no slack to trim,
-     * so all are checked (there the ends' slowness does not reach 0 — 0 is a stop, and a
-     * stop is a defect in any segment).
-     */
-    const interior =
-      steps.length >= 6
-        ? steps.slice(Math.floor(steps.length * 0.25), Math.ceil(steps.length * 0.75))
-        : steps;
-    const stalled = interior.filter((s) => s === 0).length;
-    expect(stalled, `${stalled} frames stalled during the transition (sample ${interior.length})`).toBe(0);
-  });
+    await test.step("no frame stalls during the transition", () => {
+      const steps: number[] = [];
+      for (let i = 1; i < seg.length; i += 1) {
+        steps.push(
+          Math.hypot(seg[i].x - seg[i - 1].x, seg[i].y - seg[i - 1].y) +
+            Math.abs(seg[i].s - seg[i - 1].s) * 1000,
+        );
+      }
+      /*
+       * The floor is 2: the frame count in a 200-420ms transition depends on the machine.
+       * The count is logged.
+       */
+      console.log(`[camera] transition samples ${steps.length} · ${span.durationMs.toFixed(0)}ms`);
+      expect(steps.length, "the interval is empty and nothing was measured").toBeGreaterThanOrEqual(2);
+      /*
+       * A **fully stopped frame** (0) in the middle half means it stalled. The ends are
+       * not counted because ease-in-out is slow there by design — near-zero at the ends
+       * is the spec. On a machine with three or fewer samples there is no slack to trim,
+       * so all are checked (there the ends' slowness does not reach 0 — 0 is a stop, and a
+       * stop is a defect in any segment).
+       */
+      const interior =
+        steps.length >= 6
+          ? steps.slice(Math.floor(steps.length * 0.25), Math.ceil(steps.length * 0.75))
+          : steps;
+      const stalled = interior.filter((s) => s === 0).length;
+      expect(stalled, `${stalled} frames stalled during the transition (sample ${interior.length})`).toBe(0);
+    });
 
-  test("does not overshoot the target, so no frame moves back", async ({ page }) => {
-    const moved = await walkUntilCameraMoves(page);
-    expect(moved).not.toBeNull();
-    const { trace, span } = moved!;
-    const seg = trace.slice(span.start, span.end + 1);
-    const target = seg[seg.length - 1];
-    /*
-     * ease-in-out **never overshoots and comes back** (unlike a spring). This checks
-     * that the remaining distance to the target decreases monotonically — a frame where
-     * it grows means an overshoot. About one frame of rounding is tolerated.
-     */
-    let increased = 0;
-    let previous = Number.POSITIVE_INFINITY;
-    for (const sample of seg) {
-      const remaining = Math.hypot(target.x - sample.x, target.y - sample.y);
-      if (remaining > previous + 0.5) increased += 1;
-      previous = remaining;
-    }
-    expect(increased, `${increased} frames overshot the target and came back`).toBe(0);
+    await test.step("does not overshoot the target, so no frame moves back", () => {
+      const target = seg[seg.length - 1];
+      /*
+       * ease-in-out **never overshoots and comes back** (unlike a spring). This checks
+       * that the remaining distance to the target decreases monotonically — a frame where
+       * it grows means an overshoot. About one frame of rounding is tolerated.
+       */
+      let increased = 0;
+      let previous = Number.POSITIVE_INFINITY;
+      for (const sample of seg) {
+        const remaining = Math.hypot(target.x - sample.x, target.y - sample.y);
+        if (remaining > previous + 0.5) increased += 1;
+        previous = remaining;
+      }
+      expect(increased, `${increased} frames overshot the target and came back`).toBe(0);
+    });
   });
 });
