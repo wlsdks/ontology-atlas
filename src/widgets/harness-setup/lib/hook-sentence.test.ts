@@ -77,4 +77,10 @@ describe('joinedMatcher', () => {
     const say = t as unknown as (id: string, values: Record<string, string>) => string;
     expect(say(`scopes.whenShort.${key}`, { matcher: '', event: '' })).toBe('명령 실행 전');
   });
+
+  it('never says an async hook before a tool can stop it', () => {
+    expect(hookSentence('PreToolUse', 'Bash', true).key).toBe('preAsync.bash');
+    expect(hookSentence('PreToolUse', 'Bash').key).toBe('pre.bash');
+    expect(hookSentence('PostToolUse', 'Bash', true).key).toBe('post.bash');
+  });
 });

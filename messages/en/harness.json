@@ -335,6 +335,12 @@
         "any": "Runs just before {agent} uses any tool. If this script refuses, that action does not run.",
         "named": "Runs just before {agent} uses the {matcher} tool. If this script refuses, that action does not run."
       },
+      "preAsync": {
+        "bash": "Runs just before {agent} runs a terminal command. It runs alongside, so it cannot stop that action.",
+        "edit": "Runs just before {agent} edits or writes a file. It runs alongside, so it cannot stop that action.",
+        "any": "Runs just before {agent} uses any tool. It runs alongside, so it cannot stop that action.",
+        "named": "Runs just before {agent} uses the {matcher} tool. It runs alongside, so it cannot stop that action."
+      },
       "post": {
         "bash": "Runs right after {agent} runs a terminal command. It tells the agent the result.",
         "edit": "Runs right after {agent} edits or writes a file. It tells the agent the result.",
@@ -396,7 +402,9 @@
     "script": {
       "present": "File present",
       "missing": "File missing · this hook fails",
-      "unchecked": "Not checked"
+      "unchecked": "Not checked",
+      "command": "Command it runs",
+      "commandHint": "This is not a call to one script: the whole command below is what runs."
     },
     "raw": "Show the settings as written"
   },

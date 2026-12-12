@@ -19,7 +19,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { hookSentence, joinedMatcher } from '../lib/hook-sentence';
 import type { SetupGroupId, SetupItem } from '../model/harness-setup';
-import { displayPath, hookTitle, reportItemFor, scopeOptionKey, type ScopeHookGroup, type ScopeHookRow } from '../model/scope-hook-groups';
+import { displayPath, hookTitle, isPlainScriptCall, reportItemFor, rowTags, scopeOptionKey, type ScopeHookGroup, type ScopeHookRow } from '../model/scope-hook-groups';
 import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
 import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
@@ -395,7 +395,7 @@ function ScopeHookRowItem({
   const key = scopeOptionKey(file, hook);
   const selected = key === selectedKey;
   const item = reportItemFor(file, hook, scopes, reportItems);
-  const tags = findings.tags.get(scopeHookKey(file.id, hook)) ?? [];
+  const tags = rowTags(entries, (entry) => findings.tags.get(scopeHookKey(file.id, entry)) ?? []);
   const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)));
   const when = [
     say(`scopes.whenShort.${sentence.key}`, sentence.values),
@@ -449,6 +449,15 @@ function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportIt
       <p className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
         <Breakable text={script} />
       </p>
+      {isPlainScriptCall(hook.command) ? null : (
+        <div data-scope-command className="mt-2 flex flex-col gap-1">
+          <p className={cn(BODY, 'font-[var(--font-weight-emphasis)]')}>{say('scopes.script.command')}</p>
+          <p className={NOTE}>{say('scopes.script.commandHint')}</p>
+          <p className={cn('font-mono text-label text-[color:var(--color-text-secondary)]', BREAKABLE)}>
+            <Breakable text={hook.command} />
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -483,9 +492,9 @@ export function ScopeHookDetail({
   t: TranslateFn;
 }) {
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
-  const tags = findings.tags.get(scopeHookKey(file.id, hook)) ?? [];
+  const tags = rowTags(entries, (entry) => findings.tags.get(scopeHookKey(file.id, entry)) ?? []);
   const agent = AGENT_TOOL_LABELS[file.tool];
-  const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)));
+  const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)), hook.async === true);
   const matchers = [...new Set(entries.flatMap((entry) => (entry.matcher ? [entry.matcher] : [])))];
   const reach = reachKey(file);
   const others = (tag: ScopeHookTag) => (tag.kind === 'two-files' ? tag.otherPaths.map((path) => displayPath(path, scopes)) : []);

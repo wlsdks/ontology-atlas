@@ -12,7 +12,8 @@ export type HookTarget = 'bash' | 'edit' | 'any' | 'named';
 
 /** The message under `scopes.when` and the values it takes. */
 export interface HookSentence {
-  key: 'pre.bash' | 'pre.edit' | 'pre.any' | 'pre.named' | 'post.bash' | 'post.edit' | 'post.any' | 'post.named' | 'stop' | 'subagentStop' | 'other';
+  /** `preAsync.*` only for `scopes.when`: the short list phrase reads the same either way. */
+  key: `${'pre' | 'preAsync' | 'post'}.${HookTarget}` | 'stop' | 'subagentStop' | 'other';
   values: { event: string; matcher: string };
 }
 
@@ -44,9 +45,10 @@ export function joinedMatcher(matchers: readonly (string | null)[]): string | nu
   return names.length > 0 ? names.join('|') : null;
 }
 
-export function hookSentence(event: string, matcher: string | null): HookSentence {
+/** `runsAlongside`: an `async` hook, which runs beside the tool call and so cannot refuse it. */
+export function hookSentence(event: string, matcher: string | null, runsAlongside = false): HookSentence {
   const values = { event, matcher: matcher?.trim() ?? '' };
-  if (event === 'PreToolUse') return { key: `pre.${hookTarget(matcher)}`, values };
+  if (event === 'PreToolUse') return { key: `${runsAlongside ? 'preAsync' : 'pre'}.${hookTarget(matcher)}`, values };
   if (event === 'PostToolUse') return { key: `post.${hookTarget(matcher)}`, values };
   if (event === 'Stop') return { key: 'stop', values };
   if (event === 'SubagentStop') return { key: 'subagentStop', values };
