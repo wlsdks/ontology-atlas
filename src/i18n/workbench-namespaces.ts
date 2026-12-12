@@ -2,7 +2,7 @@
  * The message namespaces each part of the installed app reads, one `messages/<locale>/<namespace>.json`
  * file each: the layout's, and what each screen reads beyond them. The layout's route fetches its own and
  * the matched screen's together, before either renders (`src/app/routes/$locale/_app/route.tsx`).
- * `workbench-namespaces.test.ts` walks the import graph from the layout and from each screen route and
+ * `workbench-namespaces.contract.test.ts` walks the import graph from the layout and from each screen route and
  * fails when a list and the namespaces that code reads differ in either direction.
  */
 export const LAYOUT_NAMESPACES = [
@@ -76,7 +76,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['harness', 'harnessImprove', 'metadata', 'previewStage'],
   '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
-  '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'prBriefing', 'previewStage', 'releases'],
+  '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'nativeErrors', 'prBriefing', 'previewStage', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/git': ['atlasGit', 'metadata', 'nativeErrors'],
   // The root address chooses between the first run and the map, so it reads both.
