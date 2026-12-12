@@ -162,6 +162,31 @@ fn a_status_call_counts_and_a_turn_with_any_other_tool_does_not() {
 }
 
 #[test]
+fn a_first_run_that_only_waits_counts_and_one_that_works_does_not() {
+    let mut waiting_once = Session::default();
+    waiting_once
+        .typed(0)
+        .turn(1, &[Call("Bash", Some("pnpm build"), true)], 1)
+        .turn(10, &[bash("sleep 30")], 30)
+        .turn(50, &[bash("gh run view 41 --json status")], 2)
+        .turn(
+            60,
+            &[bash("gh run view 42 --json status"), bash("sleep 5")],
+            5,
+        );
+    assert_eq!(waiting(&waiting_once), Some(3.0), "each command ran once");
+
+    let mut working = Session::default();
+    working
+        .typed(0)
+        .turn(1, &[bash("git status")], 1)
+        .turn(10, &[bash("sleep 30 && pnpm test")], 40)
+        .turn(60, &[bash("sleep 5"), Call("Read", None, false)], 5)
+        .turn(70, &[bash("gh pr merge 42")], 5);
+    assert_eq!(waiting(&working), Some(0.0));
+}
+
+#[test]
 fn a_typed_message_ends_a_run_of_waiting_turns() {
     let mut session = Session::default();
     session

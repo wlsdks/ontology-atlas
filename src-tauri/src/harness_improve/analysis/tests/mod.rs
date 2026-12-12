@@ -6,6 +6,7 @@ mod five_kinds;
 mod reader;
 mod shared_machine;
 mod verdict;
+mod waits;
 
 use super::DAY_MS;
 use crate::harness_improve::contract::{

@@ -1644,6 +1644,14 @@ mod runtime_criteria {
             format!(
                 r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:02:40.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t3","content":"PLANTED-TOOL-OUTPUT-q8v2"}}]}}}}"#
             ),
+            // A command run once that only waits, probing the planted port and path: a waiting
+            // turn by its text, which the count alone keeps.
+            format!(
+                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:03:0{lag}.000Z","message":{{"id":"m4","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t4","name":"Bash","input":{{"command":"until curl -sf http://127.0.0.1:47913/PLANTED-COMMAND-q8v2/Users/planted-q8v2/secret/path.txt; do sleep 5; done"}}}}]}}}}"#
+            ),
+            format!(
+                r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:03:20.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t4","content":"PLANTED-TOOL-OUTPUT-q8v2"}}]}}}}"#
+            ),
         ]
         .join("\n")
             + "\n"
@@ -1768,6 +1776,17 @@ mod runtime_criteria {
             assert!(overlap["figure"]
                 .as_f64()
                 .is_some_and(|minutes| minutes > 0.0));
+            let waiting = session["figures"]
+                .as_array()
+                .expect("figures")
+                .iter()
+                .find(|figure| figure["kind"] == "waitTurns")
+                .expect("a waiting-turns figure");
+            assert_eq!(
+                waiting["figure"].as_f64(),
+                Some(2.0),
+                "the rerun and the command that only waits, as one number"
+            );
         }
         assert_eq!(intervals, 20, "two long commands in each of ten sessions");
         assert_clean(&world.logs.lock().unwrap().join("\n"), "the log");
@@ -1929,6 +1948,7 @@ mod runtime_criteria {
             ));
         };
         call(1, 1, 171, "pnpm build");
+        // Eleven waiting turns: the first status check only waits, the ten after it run again.
         for n in 2..=12 {
             let start = 180 + n * 20;
             call(n, start, start + 1, "gh run view 1");
@@ -1962,7 +1982,7 @@ mod runtime_criteria {
         actions::notice_shown(&runtime, &world.repo).expect("notice");
         check(&world, &runtime);
         assert_eq!(figure_of(&world, 1, Kind::Overlap), Some(0.0));
-        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(10.0));
+        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(11.0));
 
         world.session_of(
             &world.repo.clone(),
@@ -2029,7 +2049,7 @@ mod runtime_criteria {
         check(&world, &runtime);
         // Its first line once to place it in this repository, then the whole file.
         assert_eq!(opened(&world, before), 2, "the old row is read again");
-        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(10.0));
+        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(11.0));
         assert!(world.store().ledger(&world.key()).sessions[0]
             .long_commands
             .is_some());
