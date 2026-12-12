@@ -10,6 +10,7 @@ import {
   createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps } from '../lib/ci/check-steps.mjs';
+import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 
 import {
@@ -561,6 +562,7 @@ export function runSuggestFocusedChecks({
       }
     }
     if (!explicit) stdout.write(hooksPathWarning({ cwd, spawn }));
+    if (!explicit && !process.env.CI) stdout.write(formatWorktreeOverlaps(worktreeOverlaps({ cwd, spawn })));
     if (scope) stdout.write(`[focused-checks] scope: ${scope}\n`);
     const baseRev = scope === 'the working tree' ? 'HEAD'
       : scope ? spawn('git', ['merge-base', scope.split('...')[0], 'HEAD'], { cwd, encoding: 'utf-8' }).stdout?.trim() : '';
