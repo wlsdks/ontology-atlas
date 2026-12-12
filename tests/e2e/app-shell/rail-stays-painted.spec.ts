@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from "../desktop-rail-arrival-harness";
 import { waitForAnimationsDone } from "../settle";
 
 /**
@@ -124,7 +124,7 @@ test.use({ viewport: { width: 1512, height: 901 } });
 
 test("the rail stays painted and pressable across every rail navigation", async ({ page }) => {
   test.setTimeout(300_000);
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
 
   const rail = page.getByTestId("app-nav-rail");

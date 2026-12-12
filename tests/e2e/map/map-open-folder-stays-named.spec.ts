@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, NATIVE_LATENCY_MS } from "../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../settle";
 
 /**
@@ -10,7 +10,7 @@ test("the open folder keeps its name and the INDEX stays settled while the watch
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1512, height: 982 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await page.goto("/ko/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
   await page.getByTestId("first-run-open").click();
   await waitForMapStill(page);

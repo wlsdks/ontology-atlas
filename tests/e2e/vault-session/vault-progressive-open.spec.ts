@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import type { AtlasMapProbe } from "../atlas-map-probe";
-import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, NATIVE_LATENCY_MS } from "../desktop-rail-arrival-harness";
 import { LARGE_FOLDER_DOCUMENTS, LARGE_FOLDER_UNREAD_UNTIL_DRAWN, largeFolderFiles } from "../large-folder-fixture";
 import { waitForMapStill } from "../settle";
 
@@ -95,6 +95,7 @@ test.use({ viewport: { width: 1512, height: 982 } });
 test("a 2,000-document vault draws its overview while it is still being read, and ends with every concept", async ({ page }) => {
   test.setTimeout(120_000);
   await installDesktopRailRuntime(page, largeFolderFiles(), undefined, {
+    latency: NATIVE_LATENCY_MS,
     replaceFixture: true,
     holdReadsUntilReleased: UNREAD_UNTIL_DRAWN,
   });
@@ -146,6 +147,7 @@ test("a 2,000-document vault draws its overview while it is still being read, an
 test("a large folder of wiki pages that arrives in parts reaches the Library without drawing the map", async ({ page }) => {
   test.setTimeout(120_000);
   await installDesktopRailRuntime(page, generatedWiki(), undefined, {
+    latency: NATIVE_LATENCY_MS,
     replaceFixture: true,
     holdReadsUntilReleased: WIKI_UNREAD_UNTIL_CHECKED,
   });
