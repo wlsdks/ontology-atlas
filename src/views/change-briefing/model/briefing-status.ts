@@ -22,6 +22,10 @@ export function briefingStatus({ root, hasRange, error, loading, data }: { root:
 /** Statuses a person settles by choosing the code folder: none connected, its grant lost, or unreadable. */
 export const needsSourceChoice = (status: BriefingStatus | null): boolean => status === 'noSource' || status === 'sourceUngranted' || status === 'sourceUnavailable';
 
+/** Statuses where a read was attempted and failed: the digest shows them as one centred stage with its way forward. */
+export const isReadFailure = (status: BriefingStatus | null): status is 'readError' | 'stale' | 'sourceUnavailable' =>
+  status === 'readError' || status === 'stale' || status === 'sourceUnavailable';
+
 /**
  * What a partial read says above the digest: how many of the newest changes it counted when a
  * commit or byte limit cut it, `limited` for any other cause, or null for a complete read.

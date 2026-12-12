@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
-import { briefingStatus, digestPartialCount, needsSourceChoice } from './briefing-status';
+import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice } from './briefing-status';
 
 const read = (status: ChangeBriefing['status'], commits = 0) => ({ root: '/repo', hasRange: true, error: false, loading: false, data: { status, commits: Array.from({ length: commits }) } as unknown as ChangeBriefing });
 
@@ -39,5 +39,12 @@ describe('digestPartialCount', () => {
   it('says nothing of a complete read or no read', () => {
     expect(digestPartialCount({ ...read('measured', 3).data, partialReasons: [] })).toBeNull();
     expect(digestPartialCount(null)).toBeNull();
+  });
+});
+
+describe('isReadFailure', () => {
+  it('takes the reads that were attempted and failed, never a missing source or an empty answer', () => {
+    expect(['readError', 'stale', 'sourceUnavailable'].every(status => isReadFailure(status as never))).toBe(true);
+    expect(['noSource', 'sourceUngranted', 'noHistory', 'invalidRange', 'empty', 'loading', null].some(status => isReadFailure(status as never))).toBe(false);
   });
 });

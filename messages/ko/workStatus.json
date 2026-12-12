@@ -197,7 +197,8 @@
     "lastCommit": "마지막 커밋 {ago}",
     "close": "닫기"
   },
-  "unreadable": "{repo}를 지금 읽을 수 없어요. 저장소 폴더를 다시 골라 주세요.",
+  "unreadable": "{repo}를 읽지 못했어요",
+  "unreadableBody": "이 Mac에서 Atlas가 읽을 수 있게 저장소 폴더를 다시 골라 주세요.",
   "choose": {
     "title": "에이전트가 작업하는 Git 저장소를 고르세요",
     "action": "저장소 폴더 고르기"
@@ -210,7 +211,8 @@
     "title": "{repo}에서 작업 중인 곳이 없어요",
     "body": "머지됐거나 오래 그대로인 워크트리는 아래 선반에 있어요."
   },
-  "notRepository": "{folder} 폴더는 Git 저장소가 아니에요. 프로젝트의 .git이 있는 폴더를 고르세요.",
+  "notRepository": "{folder} 폴더는 Git 저장소가 아니에요",
+  "notRepositoryBody": "프로젝트의 .git이 있는 폴더를 고르세요.",
   "header": {
     "waiting": "내 답 대기 {count}",
     "sameFolder": "같은 폴더 {count}",

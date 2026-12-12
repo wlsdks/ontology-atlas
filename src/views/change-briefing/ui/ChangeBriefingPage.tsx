@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, RefreshCw, Settings2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
@@ -17,6 +17,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { WaitStage } from '@/shared/ui/status/wait-stage';
+import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { gitBriefingRepositories, gitChangeBriefing, gitSourceBriefing, type BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { briefingRange, groupSourceAreas, localDate, movePeriod, periodLabel, type BriefingPeriod } from '../model/briefing-model';
 import { findLatestChangeDay } from '../model/latest-change-day';
@@ -37,7 +38,7 @@ import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { ReleasesView } from './releases/ReleasesView';
-import { briefingStatus, digestPartialCount, needsSourceChoice } from '../model/briefing-status';
+import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice } from '../model/briefing-status';
 
 const NO_DOCS: VaultDoc[] = [];
 const PERIODS: BriefingPeriod[] = ['day', 'week', 'month', 'year', 'custom'];
@@ -450,10 +451,15 @@ export function ChangeBriefingPage() {
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}
-      {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
+      {view === 'digest' && !sourceMissing && digestStatus && isReadFailure(digestStatus) && <div className={PAGE_STAGE_FILL}>
+        <ReadFailedStage data-testid="briefing-status" data-briefing-failure={digestStatus} title={t(`failed.${digestStatus}.title`)} body={t(`failed.${digestStatus}.body`)}
+          action={digestStatus === 'sourceUnavailable'
+            ? { label: git('chooseRepository'), onClick: () => void chooseRepository(), icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden /> }
+            : { label: t('retry'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden /> }} />
+      </div>}
+      {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>
-        {needsSourceChoice(digestStatus) && <div className="flex flex-wrap gap-3"><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={() => void chooseRepository()}>{digestStatus === 'sourceUnavailable' ? t('retry') : git('chooseRepository')}</Button><Link className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })} to="/$locale/projects/">{t('openProjects')}</Link></div>}
-        {(digestStatus === 'readError' || digestStatus === 'stale' || digestStatus === 'noHistory') && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={readAgain}>{t('retry')}</Button>}
+        {digestStatus === 'noHistory' && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={readAgain}>{t('retry')}</Button>}
       </section>}
       {view === 'digest' && !byRelease && !digestStatus && status === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
         action={latestDay !== null && <Button size="lg" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>} />}
