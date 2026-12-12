@@ -332,18 +332,21 @@
       "pre": {
         "bash": "Runs just before {agent} runs a terminal command. If this script refuses, that action does not run.",
         "edit": "Runs just before {agent} edits or writes a file. If this script refuses, that action does not run.",
+        "bashEdit": "Runs just before {agent} runs a terminal command or edits a file. If this script refuses, that action does not run.",
         "any": "Runs just before {agent} uses any tool. If this script refuses, that action does not run.",
         "named": "Runs just before {agent} uses the {matcher} tool. If this script refuses, that action does not run."
       },
       "preAsync": {
         "bash": "Runs just before {agent} runs a terminal command. It runs alongside, so it cannot stop that action.",
         "edit": "Runs just before {agent} edits or writes a file. It runs alongside, so it cannot stop that action.",
+        "bashEdit": "Runs just before {agent} runs a terminal command or edits a file. It runs alongside, so it cannot stop that action.",
         "any": "Runs just before {agent} uses any tool. It runs alongside, so it cannot stop that action.",
         "named": "Runs just before {agent} uses the {matcher} tool. It runs alongside, so it cannot stop that action."
       },
       "post": {
         "bash": "Runs right after {agent} runs a terminal command. It tells the agent the result.",
         "edit": "Runs right after {agent} edits or writes a file. It tells the agent the result.",
+        "bashEdit": "Runs right after {agent} runs a terminal command or edits a file. It tells the agent the result.",
         "any": "Runs right after {agent} uses any tool. It tells the agent the result.",
         "named": "Runs right after {agent} uses the {matcher} tool. It tells the agent the result."
       },
@@ -355,12 +358,14 @@
       "pre": {
         "bash": "before a command",
         "edit": "before a file edit",
+        "bashEdit": "before a command or file edit",
         "any": "before any tool",
         "named": "before {matcher}"
       },
       "post": {
         "bash": "after a command",
         "edit": "after a file edit",
+        "bashEdit": "after a command or file edit",
         "any": "after any tool",
         "named": "after {matcher}"
       },
@@ -516,5 +521,12 @@
     "more": "{count, plural, one {# more line in one file only} other {# more lines in one file only}}",
     "sideBySide": "View both files side by side",
     "wholeFile": "View the whole file"
+  },
+  "projected": {
+    "claude-settings": "Atlas reads only the hook commands and the number of permission rules in this file. It does not read the rest, so the rest is not shown here.",
+    "codex-hooks": "Atlas reads only the hook commands in this file. It does not read the rest, so the rest is not shown here.",
+    "mcp-servers": "Atlas reads only the server names in this file. It does not read the rest, so the rest is not shown here.",
+    "toml-mcp-headers": "Atlas reads only the lines that name an MCP server in this file. It does not read the rest, so the rest is not shown here.",
+    "package-scripts": "Atlas reads only the scripts entry in this file. It does not read the rest, so the rest is not shown here."
   }
 }

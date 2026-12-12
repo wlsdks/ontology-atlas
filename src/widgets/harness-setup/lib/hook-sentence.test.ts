@@ -21,7 +21,8 @@ describe('hookTarget', () => {
     expect(hookTarget('*')).toBe('any');
     expect(hookTarget('')).toBe('any');
     expect(hookTarget(null)).toBe('any');
-    expect(hookTarget('Bash|Edit')).toBe('named');
+    expect(hookTarget('Bash|Edit')).toBe('bashEdit');
+    expect(hookTarget('Bash|Read')).toBe('named');
     expect(hookTarget('exec_command')).toBe('bash');
     expect(hookTarget('functions.exec_command')).toBe('bash');
     expect(hookTarget('Bash|exec_command|functions.exec_command')).toBe('bash');
@@ -76,6 +77,21 @@ describe('joinedMatcher', () => {
     const { key } = hookSentence('PreToolUse', joinedMatcher(['Bash', 'exec_command', 'functions.exec_command']));
     const say = t as unknown as (id: string, values: Record<string, string>) => string;
     expect(say(`scopes.whenShort.${key}`, { matcher: '', event: '' })).toBe('명령 실행 전');
+  });
+
+  it('words a row merged from a shell matcher and a file matcher in plain words, never as Bash|Edit', () => {
+    const { key, values } = hookSentence('PreToolUse', joinedMatcher(['Bash', 'Edit']));
+    const say = t as unknown as (id: string, values: Record<string, string>) => string;
+    expect(say(`scopes.whenShort.${key}`, values)).toBe('명령 실행·파일 수정 전');
+    expect(say(`scopes.when.${key}`, { ...values, agent: 'Claude Code' })).toBe(
+      'Claude Code가 터미널 명령을 실행하거나 파일을 고치기 직전에 돌아요. 이 스크립트가 거절하면 그 일은 실행되지 않아요.',
+    );
+  });
+
+  it('lists other named tools as a list, not as the matcher pattern', () => {
+    const { key, values } = hookSentence('PreToolUse', joinedMatcher(['Bash', 'Read']));
+    const say = t as unknown as (id: string, values: Record<string, string>) => string;
+    expect(say(`scopes.whenShort.${key}`, values)).toBe('Bash, Read 사용 전');
   });
 
   it('never says an async hook before a tool can stop it', () => {
