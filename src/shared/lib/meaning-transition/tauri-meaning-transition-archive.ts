@@ -13,17 +13,6 @@ export interface MeaningTransitionAppendResult {
   recordCreated: boolean;
   artifacts: MeaningTransitionArtifactResult[];
 }
-interface MeaningTransitionHistoryEntry {
-  fileName: string;
-  kind: 'record' | 'malformed';
-  problem: string | null;
-}
-export interface MeaningTransitionHistoryPage {
-  entries: MeaningTransitionHistoryEntry[];
-  totalMembers: number;
-  nextOffset: number | null;
-}
-
 export const canArchiveMeaningTransitions = (): boolean => typeof window !== 'undefined'
   && isTauri()
   && !/Win(?:32|64)|Windows/i.test(window.navigator.platform || window.navigator.userAgent);
@@ -49,10 +38,4 @@ export async function readTauriMeaningTransitionArtifact(
   rootPath: string, expectedRootIdentity: MeaningTransitionRootIdentity, digest: string,
 ): Promise<string> {
   return invoke('read_meaning_transition_artifact_text', { rootPath, expectedRootIdentity, digest });
-}
-
-export async function listTauriMeaningTransitionHistory(
-  rootPath: string, expectedRootIdentity: MeaningTransitionRootIdentity, offset: number, limit: number,
-): Promise<MeaningTransitionHistoryPage> {
-  return invoke('list_meaning_transition_history', { rootPath, expectedRootIdentity, offset, limit });
 }

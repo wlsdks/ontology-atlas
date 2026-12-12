@@ -73,33 +73,38 @@ decision record.
 
 ## Harness › Improve: agent memory and session files
 
-The seventh and eighth, specified, not built
+The sixteenth and the seventh's slice 1 write (a new note and one index line)
+are built in `src-tauri/src/harness_improve/`; the seventh's other writes and
+the eighth are specified, not built
 (`docs/specs/2026-11-27-harness-self-improvement.md`):
 
 | | |
 |---|---|
 | 7: read | the repository's Claude Code memory folder by real path from config homes, and `autoMemoryDirectory` in user or managed settings only; its `.md` files |
-| 7: write | after a Keep, over an unchanged file: one path or index link changed, one link appended, one note deleted; a version first, then a swap |
-| 8: read | with its switch on: session lines whose `cwd` is the checkout or a listed worktree; typed text, tool name and `file_path`, the interrupt marker |
-| 8: send | after Send: ids and text only, logged first, to an agent with no MCP server and no allowed tool |
-| 8: write | one kept rule: a memory note, or one line appended to an existing `AGENTS.md`, `CLAUDE.md` or `.claude/rules/*.md` |
-| Never | note or session text in a log or error; a folder from project settings; a new instruction file |
-| Gate | the spec's criteria 2, 4, 8, 9 and 11 |
-| Records | `d73dd377` (7), `4919ff56` (8: read, send), `aa764ca0` (8: write) |
+| 7: write | after a Keep, over an unchanged file: one index line appended, or one path or index link changed, or one note deleted, each with a version first and then a swap; a new note created, never replacing an existing name |
+| 8 | later, not in the spec's slices: typed text read, sent to the person's agent after Send, a rule line appended to an existing instruction file (the 2026-11-27 text at commit `d55ec2e7bd`) |
+| 16: when | in the app, once a repository is connected and its one-line notice has rendered once (a flag per repository), unless switched off; no press; at most once per the person's interval (1, 3, 6, 9, 12 or 24 hours; 6 by default), on a new idle session or memory change, at normal memory pressure and load, or any load once due for 24 hours; background priority |
+| 16: read | Claude Code session files by the tenth's folder and file rules: its fields, turn and hook durations, hook and tool names, tool call ids, times and `run_in_background`, result lengths, typed or not, a per-check keyed Bash command hash never stored; to find worktrees outside the repository's encoding, without running Git: the granted folder's `.git`, its `gitdir:` record's `commondir`, the common folder's `worktrees/*/gitdir` (256 at most) and each listed worktree's `.git` file, then the project folders of the main checkout and of worktrees whose records point back both ways, a session counted only when its first `cwd` lies in one |
+| 16: store | app data per repository, mode 0700: numbers per session file, per-check load numbers and per-Keep rows, for the retention chosen in Settings (30 days, 120, a year, or off); findings as file name, line number and line SHA-256; dismissals; Delete in Settings; deleted when the repository leaves the app's list |
+| Never | note, message, command, tool or error text, a session-file path or a full session id in a store, log, error or payload; a folder from project settings; a new instruction file; a write without Keep; a send |
+| Gate | the spec's criteria 2, 5, 6 and 7 |
+| Records | `d73dd377` (7), `aa764ca0` (7: new note), `a5248290`, `4090ce40` and `0dd7655c` (16); `4919ff56` (8) |
 
-Another folder, field, recipient or file needs a record.
+Another folder, field, recipient, store or file needs a record.
 
 ## Harness › Tokens: session usage figures
 
-The tenth, specified, not built (`docs/specs/2026-11-28-harness-token-inspector.md`):
+The tenth, folded into Improve's sixteenth (`a5248290`), which keeps its folder,
+file and Never rules and now stores figures
+(`docs/specs/2026-11-28-harness-token-inspector.md` keeps the measurements).
 
 | | |
 |---|---|
-| Read | after Inspect token use, Claude Code session files (regular, no link below `projects/`) in folders whose name begins with this repository's encoding, counted when their first `cwd` is in it: ids, model, usage, effort, times, cache misses, compactions, `cost-state`, tool groups, sizes and call names |
-| Never | message, tool or error text, a session-file path or a full session id in a payload, log or file; a stored figure |
-| Gate, record | `no_planted_text_leaves_any_inspector_result`; `d55c209e` |
+| Read | Claude Code session files (regular, no link below `projects/`) in folders whose name begins with this repository's encoding, counted when their first `cwd` is in it: ids, model, usage, effort, times, cache misses, compactions, `cost-state`, tool groups, sizes and call names |
+| Never | message, tool or error text, a session-file path or a full session id in a payload, log or file |
+| Gate, record | `no_planted_text_leaves_any_inspector_result`; `d55c209e`, `a5248290` |
 
-Another file, field or stored figure needs a record.
+Another file or field needs a record.
 
 ## Workshop › Asked, not done
 

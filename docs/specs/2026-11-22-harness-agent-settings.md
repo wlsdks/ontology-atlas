@@ -851,3 +851,8 @@ words that a hook ran.
   tag on every Codex row, where thirteen identical tags hid the rows' differences; the hook's
   detail keeps `hookApprovalGate`. The trust note moved out of the heading's reach caption into
   that line, so the caption is never cut.
+- 2026-12-11: Harness Setup became three tabs, Context, Guardrails and Checks, beside Improve
+  (`docs/specs/2026-12-11-harness-four-tabs.md`). Where this spec says Setup, read the tab that
+  holds the group: hooks before a tool and permission rules in Guardrails, the rest in Checks,
+  session-start hooks in Context. Scopes, the popup, findings, Hook history and writing are
+  unchanged; config excerpts are 8 lines with Show all, and no pane scrolls on its own.

@@ -68,7 +68,7 @@
     {"path":"src/widgets/library-sources-overview/model/source-group-index.ts","slice":3,"verdict":"move","deleted":false},
     {"path":"src/widgets/library-sources-overview/model/table-rows.ts","slice":3,"verdict":"move","deleted":false},
     {"path":"src/entities/agent-files/model/repo-scan.ts","slice":4,"verdict":"move","deleted":false},
-    {"path":"src/entities/architecture-profile/model/architecture-profile.ts","slice":4,"verdict":"duplicate","deleted":false},
+    {"path":"src/entities/architecture-profile/model/architecture-profile.ts","slice":4,"verdict":"duplicate","deleted":true},
     {"path":"src/entities/docs-vault/lib/authoring/build-vault-markdown.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/entities/docs-vault/lib/authoring/frontmatter-updates.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/entities/docs-vault/lib/authoring/rename-ref-rewrites.ts","slice":4,"verdict":"duplicate","deleted":false},

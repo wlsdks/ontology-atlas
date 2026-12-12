@@ -22,7 +22,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { SetupGroupId, SetupItem } from '../model/harness-setup';
 import { displayPath, hookTitle, reportItemFor, scopeOptionKey, type ScopeHookGroup } from '../model/scope-hook-groups';
-import { Fact, ItemStatus, NEUTRAL_BADGE, StatusHints, type TranslateFn } from './harness-setup-item';
+import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
+import { DETAIL_HEAD, Fact, ItemStatus, NEUTRAL_BADGE, StatusHints, type TranslateFn } from './harness-setup-item';
 
 /** Asks the page to open "Where settings live" on one tool's scope row. */
 export type ExplainScope = (tool: ScopeTool, row: string) => void;
@@ -75,6 +76,29 @@ function entryExcerpt(hook: ScopeHook): string {
   if (hook.timeoutSeconds !== null) handler.timeout = hook.timeoutSeconds;
   const group = { ...(hook.matcher !== null ? { matcher: hook.matcher } : {}), hooks: [handler] };
   return `${JSON.stringify(hook.event)}: ${JSON.stringify([group], null, 2)}`;
+}
+
+const EXCERPT_TEXT =
+  'whitespace-pre-wrap break-all rounded-card bg-[color:var(--color-overlay-1)] px-4 py-3 font-mono text-label text-[color:var(--color-text-secondary)]';
+
+/** The hook's entry as its settings file holds it, `EXCERPT_ROWS` lines from its command up. */
+function EntryExcerpt({ path, text, note, t }: { path: string; text: string; note: string; t: TranslateFn }) {
+  const lines = text.split('\n');
+  const window = excerptWindow(lines.length, lines.findIndex((line) => line.includes('"command"')) - 3);
+  return (
+    <figure data-testid="scope-hook-excerpt" className="mt-4 flex flex-col gap-2">
+      <figcaption className="break-all font-mono text-label text-[color:var(--color-text-tertiary)]">{path}</figcaption>
+      <pre className={EXCERPT_TEXT}>{lines.slice(window.start, window.end).join('\n')}</pre>
+      <ExcerptFooter
+        window={window}
+        total={lines.length}
+        title={path}
+        renderWhole={() => <pre className={EXCERPT_TEXT}>{text}</pre>}
+        t={t}
+      />
+      <p className={NOTE}>{note}</p>
+    </figure>
+  );
 }
 
 /** A script path as a person reads it: without Claude Code's `$CLAUDE_PROJECT_DIR` prefix. */
@@ -298,6 +322,7 @@ export function ScopeHookList({
           <button
             key={name}
             type="button"
+            data-scope-tab={name}
             aria-current={name === activeName ? 'true' : undefined}
             onClick={() => jump(name)}
             className={cn(
@@ -403,7 +428,7 @@ export function ScopeHookDetail({
   const others = (tag: ScopeHookTag) => (tag.kind === 'two-files' ? tag.otherPaths.map((path) => displayPath(path, scopes)) : []);
   return (
     <div data-testid="scope-hook-detail" data-scope-hook={scopeOptionKey(file, hook)}>
-      <div className="flex items-start gap-3">
+      <div data-detail-head className={cn(DETAIL_HEAD, 'flex items-start gap-3')}>
         <h2 id={headingId} className="min-w-0 flex-1 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
           {readableScript(displayPath(hookTitle(hook), scopes))}
         </h2>
@@ -500,13 +525,7 @@ export function ScopeHookDetail({
           </p>
         </Fact>
       </dl>
-      <figure data-testid="scope-hook-excerpt" className="mt-4 flex flex-col gap-2">
-        <figcaption className="break-all font-mono text-label text-[color:var(--color-text-tertiary)]">{displayPath(file.path, scopes)}</figcaption>
-        <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-card bg-[color:var(--color-overlay-1)] px-4 py-3 font-mono text-label text-[color:var(--color-text-secondary)]">
-          {entryExcerpt(hook)}
-        </pre>
-        <p className={NOTE}>{say('scopes.excerpt.note')}</p>
-      </figure>
+      <EntryExcerpt path={displayPath(file.path, scopes)} text={entryExcerpt(hook)} note={say('scopes.excerpt.note')} t={t} />
     </div>
   );
 }

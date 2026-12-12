@@ -7,7 +7,6 @@ import {
   LIFT_DOWN_MS,
   LIFT_PAD,
   LIFT_UP_MS,
-  PANE1_SCROLL,
   POINTER_IN,
   POINTER_OUT,
   PRESSES,
@@ -26,11 +25,12 @@ import {
 } from './harness-scene';
 
 /**
- * Plays the harness film on the real Harness › Setup screen. Every change is caused by a press on
- * the screen's own control (`element.click()`); the director only reads rects around the press and
- * animates what moved, with Web Animations on transform and opacity. Every animation is paused and
- * placed by film time on each frame, so a seek, a pause or a capture sees exactly the frame the
- * clock names.
+ * Plays the harness film on the real Harness page. Every change is caused by a press on the screen's
+ * own control (`element.click()`); the director only reads rects around the press and animates what
+ * moved, with Web Animations on transform and opacity. The tool chip is the one exception: its list
+ * is portalled to the page, so the film draws that list in its own layer and a press on a tool
+ * hands the pick to `pickTool`, as the list's own press would. Every animation is paused and placed
+ * by film time on each frame, so a seek, a pause or a capture sees exactly the frame the clock names.
  */
 
 export interface DirectorHost {
@@ -43,6 +43,11 @@ export interface DirectorHost {
   setProgress(progress: HarnessScanProgress | null): void;
   remount(): void;
   commit(update: () => void): void;
+  /** The scan has read the repository: the tabs take their counts, the chip and Read again show. */
+  finishScan(): void;
+  /** The chip's choices as its list shows them. */
+  toolOptions(): readonly { value: string; label: string; selected: boolean }[];
+  pickTool(value: string): void;
   scale(): number;
 }
 
@@ -59,14 +64,22 @@ const CROSS_OUT = 140;
 const CROSS_IN = 200;
 const CROSS_RISE = 6;
 const MOVE = 320;
-const RETURN_DELAY = MOVE;
 const RING_MS = 320;
 const DIP_MS = 90;
 const POINTER_FADE = 120;
 /** No element on screen moves more than this between two 60fps frames. */
 const FRAME_STEP_MAX = 22;
-/* Before the pointer sets off: the swapped-in list (CROSS_IN) has risen by then. */
-const LIST_SCROLL_LEAD = 100;
+/* Before the pointer sets off: the swapped-in column (CROSS_IN) has risen by then. */
+const BODY_SCROLL_LEAD = 100;
+/** Where a row the pointer goes for comes to rest in the body: this far down its height. */
+const BODY_REST = 0.45;
+const MENU_GAP = 6;
+const MENU_IN = 160;
+const MENU_RISE = 4;
+const MENU_ROW =
+  'flex items-start gap-2 rounded-chip px-2.5 py-2 text-body';
+const MENU_ROW_ACTIVE = 'bg-[color:var(--color-indigo-a16)] text-[color:var(--color-text-primary)]';
+const MENU_ROW_IDLE = 'text-[color:var(--color-text-secondary)]';
 const EASE_PEAK = 2.3;
 
 interface Track {
@@ -99,6 +112,29 @@ function filmClone(source: HTMLElement): HTMLElement {
   return copy;
 }
 
+/** The parts of the page a press can change; the work column and the detail swap, the header's dissolve. */
+type Region = 'tabs' | 'chip' | 'work' | 'aside';
+const REGIONS: readonly Region[] = ['tabs', 'chip', 'work', 'aside'];
+const SWAPS: ReadonlySet<Region> = new Set(['work', 'aside']);
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** The Select list's check mark, drawn as its icon draws it. */
+function checkMark(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('class', 'size-3.5 text-[color:var(--color-indigo-accent)]');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', 'M20 6 9 17l-5-5');
+  svg.append(path);
+  return svg;
+}
+
 export function createHarnessDirector(host: DirectorHost): Director {
   const { root, layer, pointer, ring, scrim } = host;
   let tracks: Track[] = [];
@@ -119,34 +155,40 @@ export function createHarnessDirector(host: DirectorHost): Director {
   };
   const sceneElements = {
     scan: () => pick<HTMLElement>(root, '[data-film-scan]'),
-    setup: () => pick<HTMLElement>(root, '[data-testid="harness-setup"]'),
-    /* The problem badge on its stage: the filter that hides the problem takes it away. */
-    problem: () => pick<HTMLElement>(root, '[data-harness-problem]'),
-    pane1: () => pick<HTMLElement>(root, '[data-testid="harness-categories"]'),
-    pane2: () => pick<HTMLElement>(root, '[data-testid="harness-items"]'),
-    pane3: () => pick<HTMLElement>(root, '[data-testid="harness-detail-pane"]'),
+    body: () => pick<HTMLElement>(root, '[data-film-body]'),
+    menu: () => pick<HTMLElement>(layer, '[data-film-menu]'),
+    indicator: () => pick<HTMLElement>(root, '[role="tablist"] [data-selection-indicator]'),
   };
-  const lead = () => sceneElements.setup()?.firstElementChild as HTMLElement | null;
-  const grid = () => sceneElements.pane1()?.parentElement ?? null;
+  const region = (name: Region): HTMLElement | null => {
+    switch (name) {
+      case 'tabs':
+        return pick<HTMLElement>(root, '[role="tablist"]');
+      case 'chip':
+        return pick<HTMLElement>(root, '[data-film-chip]');
+      case 'work':
+        return (pick<HTMLElement>(root, '[data-testid="harness-section"]')?.firstElementChild as HTMLElement | null) ?? null;
+      case 'aside':
+        return pick<HTMLElement>(root, '[data-testid="harness-detail-pane"]');
+    }
+  };
 
   function target(name: PressTarget): HTMLElement | null {
-    const radios = [...root.querySelectorAll<HTMLElement>('[data-testid="harness-tool-filter"] [role="radio"]')];
     switch (name) {
-      case 'skills':
-      case 'subagents':
-        return sceneElements.pane1()?.querySelector<HTMLElement>(`[data-harness-group="${name}"]`) ?? null;
+      case 'chip':
+        return pick<HTMLElement>(root, '[data-film-chip] [role="combobox"]');
       case 'codex':
-        return radios.find((radio) => radio.textContent?.trim() === 'Codex') ?? null;
-      case 'all':
-        return radios[0] ?? null;
+        return pick<HTMLElement>(layer, '[data-film-menu] [data-film-option="codex"]');
+      case 'guardrails':
+      case 'context':
+        return pick<HTMLElement>(root, `[role="tab"][id="harness-film-tab-${name}"]`);
+      case 'showAll':
+        return pick<HTMLElement>(root, '[data-testid="harness-none-for-tool"] button');
       case 'problem':
-        return pick<HTMLElement>(root, '[data-harness-problem]');
+        return pick<HTMLElement>(root, '[data-testid="harness-problem-show"]');
       case 'reviewer':
-        return pick<HTMLElement>(sceneElements.pane2() ?? root, '[data-harness-item="file:.claude/agents/reviewer.md"]');
+        return pick<HTMLElement>(root, '[data-testid="harness-items"] [data-harness-item$="claude/agents/reviewer.md"]');
     }
   }
-
-  const categoryOf = (pane1: HTMLElement) => pane1.querySelector('[aria-selected="true"]')?.getAttribute('data-option-key') ?? '';
 
   function aim(node: HTMLElement): Point {
     const r = local(node);
@@ -207,19 +249,20 @@ export function createHarnessDirector(host: DirectorHost): Director {
   }
 
   /**
-   * Scrolls the item list so a row below its fold stands inside it by the time the pointer arrives,
-   * as the category list is scrolled to its row on arrival; returns how far the row rises.
+   * Scrolls the page body so a row below its fold comes to rest a little above the middle by the
+   * time the pointer arrives; returns how far the row rises.
    */
-  function revealInList(node: HTMLElement, start: number, end: number): number {
-    const pane = sceneElements.pane2();
-    if (!pane || !pane.contains(node)) return 0;
-    const from = pane.scrollTop;
-    const paneBox = local(pane);
+  function revealInBody(node: HTMLElement, start: number, end: number): number {
+    const body = sceneElements.body();
+    if (!body || !body.contains(node)) return 0;
+    const from = body.scrollTop;
+    const bodyBox = local(body);
     const rowBox = local(node);
-    const to = Math.min(pane.scrollHeight - pane.clientHeight, Math.max(0, from + rowBox.y + rowBox.h - (paneBox.y + paneBox.h - 16)));
+    if (rowBox.y + rowBox.h <= bodyBox.y + bodyBox.h - 16) return 0;
+    const to = Math.min(body.scrollHeight - body.clientHeight, Math.max(0, from + rowBox.y - (bodyBox.y + bodyBox.h * BODY_REST)));
     if (to <= from) return 0;
     stepper(start, Math.max(0, end - start), (k) => {
-      pane.scrollTop = from + (to - from) * cosine(k);
+      body.scrollTop = from + (to - from) * cosine(k);
     });
     return to - from;
   }
@@ -228,8 +271,8 @@ export function createHarnessDirector(host: DirectorHost): Director {
     const node = target(PRESSES[i]!.target);
     if (!node) return;
     const to = aim(node);
-    /* The scroll starts once the press before has swapped the list in, and ends as the pointer lands. */
-    to.y -= revealInList(node, earliest - LIST_SCROLL_LEAD, PRESSES[i]!.at - PRESS_LEAD);
+    /* The scroll starts once the press before has swapped the column in, and ends as the pointer lands. */
+    to.y -= revealInBody(node, earliest - BODY_SCROLL_LEAD, PRESSES[i]!.at - PRESS_LEAD);
     const px = Math.hypot(to.x - from.x, to.y - from.y);
     const [t0, t1] = travelWindow(i, px, earliest);
     /* Cosine travel peaks at pi/2 of its mean speed; keep that under the frame step on screen. */
@@ -238,13 +281,12 @@ export function createHarnessDirector(host: DirectorHost): Director {
   }
 
   /**
-   * `swap` is a pane whose subject changed: the old copy fades out over the new, which rises in.
-   * Otherwise the pane keeps its subject and only counts or the selection changed, so the new pane
-   * stands at once and the old copy dissolves off it: no text dims and comes back.
+   * `swap` is a part whose subject changed: the old copy fades out over the new, which rises in.
+   * Otherwise only counts or the selection changed, so the new part stands at once and the old copy
+   * dissolves off it: no text dims and comes back.
    */
-  function crossFade(old: HTMLElement, fresh: HTMLElement, box: Box, scrollTop: number, T: number, swap = true) {
-    const copy = filmClone(old);
-    Object.assign(copy.style, {
+  function crossFade(old: HTMLElement, fresh: HTMLElement, box: Box, scrollTop: number, T: number, swap: boolean) {
+    Object.assign(old.style, {
       position: 'absolute',
       left: `${box.x}px`,
       top: `${box.y}px`,
@@ -254,60 +296,122 @@ export function createHarnessDirector(host: DirectorHost): Director {
       zIndex: '1',
       background: swap ? 'var(--color-canvas)' : 'transparent',
     });
-    layer.append(copy);
-    copy.scrollTop = scrollTop;
-    animate(copy, [{ opacity: 1 }, { opacity: 0 }], T, CROSS_OUT, FADE_OUT_EASE, () => copy.remove());
+    layer.append(old);
+    old.scrollTop = scrollTop;
+    animate(old, [{ opacity: 1 }, { opacity: 0 }], T, CROSS_OUT, FADE_OUT_EASE, () => old.remove());
     if (!swap) return;
     for (const child of fresh.children) {
       animate(child, [{ opacity: 0, transform: `translateY(${CROSS_RISE}px)` }, { opacity: 1, transform: 'none' }], T, CROSS_IN, EASE);
     }
   }
 
-  function fadeOutClone(node: HTMLElement, box: Box, T: number) {
-    const copy = filmClone(node);
-    Object.assign(copy.style, { position: 'absolute', left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, margin: '0', zIndex: '1' });
-    layer.append(copy);
-    animate(copy, [{ opacity: 1 }, { opacity: 0 }], T, CROSS_OUT, FADE_OUT_EASE, () => copy.remove());
+  /** The chip's list, as the Select draws it, under the chip and inside the window. */
+  function openMenu(trigger: HTMLElement, T: number) {
+    const box = local(trigger);
+    const menu = document.createElement('ul');
+    menu.dataset.filmNode = 'card';
+    menu.dataset.filmMenu = '';
+    menu.className =
+      'absolute z-[1] rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-1)]';
+    for (const option of host.toolOptions()) {
+      const row = document.createElement('li');
+      row.dataset.filmOption = option.value;
+      row.className = `${MENU_ROW} ${option.selected ? MENU_ROW_ACTIVE : MENU_ROW_IDLE}`;
+      const mark = document.createElement('span');
+      mark.className = 'flex-none pt-0.5';
+      if (option.selected) mark.append(checkMark());
+      else {
+        const space = document.createElement('span');
+        space.className = 'inline-block size-3.5';
+        mark.append(space);
+      }
+      const label = document.createElement('span');
+      label.className = 'block whitespace-nowrap';
+      label.textContent = option.label;
+      row.append(mark, label);
+      menu.append(row);
+    }
+    layer.append(menu);
+    const width = Math.max(menu.offsetWidth, box.w);
+    Object.assign(menu.style, {
+      minWidth: `${box.w}px`,
+      left: `${Math.min(box.x, WINDOW.w - LIFT_PAD - width)}px`,
+      top: `${box.y + box.h + MENU_GAP}px`,
+    });
+    animate(menu, [{ opacity: 0, transform: `translateY(-${MENU_RISE}px)` }, { opacity: 1, transform: 'none' }], T, MENU_IN, EASE, () => {
+      menu.getAnimations().forEach((a) => a.cancel());
+    });
+  }
+
+  /** Lights one row of the film's list, as the Select lights the row under the pointer. */
+  function lightRow(row: HTMLElement) {
+    for (const other of row.parentElement?.querySelectorAll<HTMLElement>('[data-film-option]') ?? []) {
+      other.className = `${MENU_ROW} ${other === row ? MENU_ROW_ACTIVE : MENU_ROW_IDLE}`;
+    }
+  }
+
+  /** A pick in the film's list: the row lights, the list leaves, and the page takes the pick. */
+  function pickInMenu(row: HTMLElement, T: number) {
+    const menu = sceneElements.menu();
+    if (!menu) return;
+    lightRow(row);
+    host.commit(() => host.pickTool(row.dataset.filmOption ?? ''));
+    animate(menu, [{ opacity: 1 }, { opacity: 0 }], T + CROSS_OUT, CROSS_OUT, FADE_OUT_EASE, () => menu.remove());
   }
 
   function press(name: PressTarget, T: number) {
     settle();
     const node = target(name);
     if (!node) return;
-    const pane1 = sceneElements.pane1();
-    const pane2 = sceneElements.pane2();
-    const pane3 = sceneElements.pane3();
-    const gridNode = grid();
-    const problem = sceneElements.problem();
-    if (!pane1 || !pane2 || !pane3 || !gridNode) return;
-
     const ringBox = local(node);
-    const before = {
-      grid: local(gridNode),
-      problem: problem ? { node: problem, box: local(problem) } : null,
-      pane1: { box: local(pane1), sign: pane1.textContent + (pane1.querySelector('[aria-selected="true"]')?.getAttribute('data-option-key') ?? ''), scroll: pane1.scrollTop },
-      pane2: { box: local(pane2), subject: categoryOf(pane1), scroll: pane2.scrollTop, text: pane2.textContent },
-      pane3: { box: local(pane3), subject: pane3.querySelector('[data-harness-item]')?.getAttribute('data-harness-item') ?? '', scroll: pane3.scrollTop, text: pane3.textContent },
-      rows: new Map([...pane2.querySelectorAll<HTMLElement>('[data-option-key]')].map((row) => [row.dataset.optionKey!, { node: row, box: local(row) }])),
-    };
-    /*
-     * Pane 1 keeps its rows under a filter, but a session size can leave and the rows below it close
-     * up: every box is moved from where it was inside its parent, so nothing jumps.
-     */
-    const tree1 = new Map(
-      [...pane1.querySelectorAll<HTMLElement>('*')].map((item) => [
-        item,
-        { box: local(item), opacity: getComputedStyle(item).opacity },
-      ]),
-    );
-    const old1 = filmClone(pane1);
-    const old2 = filmClone(pane2);
-    const old3 = filmClone(pane3);
+    const radius = getComputedStyle(node).borderRadius;
 
-    host.commit(() => node.click());
+    if (name === 'chip') {
+      openMenu(node, T);
+      /* The pick's row lights as the pointer comes to rest on it. */
+      const choice = PRESSES.find((entry) => entry.at > T);
+      if (choice) {
+        stepper(choice.at - PRESS_LEAD, 0, () => {}, () => {
+          const row = target(choice.target);
+          if (row) lightRow(row);
+        });
+      }
+    } else {
+      const before = REGIONS.map((part) => {
+        const element = region(part);
+        return element
+          ? {
+              part,
+              box: local(element),
+              text: element.textContent,
+              subject: element.querySelector('[data-harness-item]')?.getAttribute('data-harness-item') ?? '',
+              scroll: element.scrollTop,
+              copy: filmClone(element),
+            }
+          : null;
+      });
+      const indicator = sceneElements.indicator();
+      const slideFrom = indicator ? { transform: indicator.style.transform, width: indicator.style.width, height: indicator.style.height } : null;
+
+      if (name === 'codex') pickInMenu(node, T);
+      else host.commit(() => node.click());
+
+      for (const was of before) {
+        if (!was) continue;
+        const fresh = region(was.part);
+        if (!fresh) continue;
+        const subject = fresh.querySelector('[data-harness-item]')?.getAttribute('data-harness-item') ?? '';
+        if (fresh.textContent === was.text && subject === was.subject) continue;
+        crossFade(was.copy, fresh, was.box, was.scroll, T, SWAPS.has(was.part));
+      }
+      const slideTo = sceneElements.indicator();
+      if (slideFrom && slideTo && slideTo.style.transform !== slideFrom.transform) {
+        const to = { transform: slideTo.style.transform, width: slideTo.style.width, height: slideTo.style.height };
+        animate(slideTo, [slideFrom, to], T, MOVE, EASE);
+      }
+    }
     presses.push(T);
 
-    const radius = getComputedStyle(node).borderRadius;
     Object.assign(ring.style, {
       left: `${ringBox.x - 3}px`,
       top: `${ringBox.y - 3}px`,
@@ -320,74 +424,6 @@ export function createHarnessDirector(host: DirectorHost): Director {
     }, () => {
       ring.style.opacity = '0';
     });
-
-    const after = {
-      grid: local(gridNode),
-      problem: sceneElements.problem(),
-      pane1: pane1.textContent + (pane1.querySelector('[aria-selected="true"]')?.getAttribute('data-option-key') ?? ''),
-      pane2: categoryOf(pane1),
-      pane3: pane3.querySelector('[data-harness-item]')?.getAttribute('data-harness-item') ?? '',
-    };
-
-    /* The problem badge leaving or returning; the grid moves only if that changed its rows. */
-    const dy = before.grid.y - after.grid.y;
-    if (Math.abs(dy) > 0.5) animate(gridNode, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], T, MOVE, EASE);
-    if (before.problem && !after.problem) fadeOutClone(before.problem.node, before.problem.box, T);
-    if (!before.problem && after.problem) {
-      animate(after.problem, [{ opacity: 0 }, { opacity: 1 }], T + RETURN_DELAY, CROSS_IN, EASE);
-    }
-
-    const shift = { x: before.grid.x - after.grid.x, y: dy };
-    const moved = (box: Box) => ({ ...box, x: box.x - shift.x, y: box.y - shift.y });
-    if (after.pane1 !== before.pane1.sign) {
-      crossFade(old1, pane1, moved(before.pane1.box), before.pane1.scroll, T, false);
-      const paneNow = local(pane1);
-      for (const [item, was] of tree1) {
-        if (!item.isConnected) continue;
-        let parent = item.parentElement;
-        while (parent && parent !== pane1 && !tree1.has(parent)) parent = parent.parentElement;
-        const then = parent && parent !== pane1 ? tree1.get(parent)!.box : before.pane1.box;
-        const now = parent && parent !== pane1 ? local(parent) : paneNow;
-        const box = local(item);
-        const ry = was.box.y - then.y - (box.y - now.y);
-        if (Math.abs(ry) > 0.5) animate(item, [{ transform: `translateY(${ry}px)` }, { transform: 'none' }], T, MOVE, EASE);
-        const opacity = getComputedStyle(item).opacity;
-        if (opacity !== was.opacity) animate(item, [{ opacity: was.opacity }, { opacity }], T, MOVE, EASE);
-      }
-    }
-    /*
-     * A filter can shorten the strip, and the list and detail below it close up: each slides from
-     * where it stood, so its old copy and the new pane stay in register while one dissolves off the other.
-     */
-    for (const [pane, was] of [[pane2, before.pane2.box], [pane3, before.pane3.box]] as const) {
-      const ry = moved(was).y - local(pane).y;
-      if (Math.abs(ry) > 0.5) animate(pane, [{ transform: `translateY(${ry}px)` }, { transform: 'none' }], T, MOVE, EASE);
-    }
-    if (after.pane3 !== before.pane3.subject) crossFade(old3, pane3, moved(before.pane3.box), before.pane3.scroll, T);
-    else if (pane3.textContent !== before.pane3.text) crossFade(old3, pane3, moved(before.pane3.box), before.pane3.scroll, T);
-    if (after.pane2 !== before.pane2.subject) {
-      crossFade(old2, pane2, moved(before.pane2.box), before.pane2.scroll, T);
-    } else {
-      /*
-       * Same category, other words: a filter recounts the heading and drops a tool from each row, so
-       * every row changes height. The old list covers the new one and fades as it rises in; two lists
-       * dissolving through each other would print each name twice, a line apart.
-       */
-      if (pane2.textContent !== before.pane2.text) crossFade(old2, pane2, moved(before.pane2.box), before.pane2.scroll, T);
-      const paneNow = local(pane2);
-      const paneThen = before.pane2.box;
-      for (const row of pane2.querySelectorAll<HTMLElement>('[data-option-key]')) {
-        const key = row.dataset.optionKey!;
-        const was = before.rows.get(key);
-        if (!was) {
-          animate(row, [{ opacity: 0 }, { opacity: 1 }], T + CROSS_OUT, CROSS_IN, EASE);
-          continue;
-        }
-        const now = local(row);
-        const ry = was.box.y - paneThen.y - (now.y - paneNow.y);
-        if (Math.abs(ry) > 0.5) animate(row, [{ transform: `translateY(${ry}px)` }, { transform: 'none' }], T, MOVE, EASE);
-      }
-    }
   }
 
   function paced(ms: number, travel: number): number {
@@ -494,14 +530,26 @@ export function createHarnessDirector(host: DirectorHost): Director {
     list.push({
       at: 0,
       run: () => {
-        const fadeRise = (node: Element | null | undefined, start: number, dur: number, rise: number) => {
-          if (node) animate(node, [{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: 'none' }], start, dur, EASE);
-        };
-        fadeRise(lead(), ARRIVE.lead, ARRIVE.fade, 0);
-        const gridNode = grid();
-        /* Linear and a little longer than the panes' own rise, so the two fades together stay gentle. */
-        if (gridNode) animate(gridNode, [{ opacity: 0 }, { opacity: 1 }], ARRIVE.lead, ARRIVE.rise, 'linear');
-        [sceneElements.pane1(), sceneElements.pane2(), sceneElements.pane3()].forEach((pane, i) => fadeRise(pane, ARRIVE.panes[i]!, ARRIVE.rise, 12));
+        /* Linear and a little longer than a column's own rise, so the two fades together stay gentle. */
+        const section = pick<HTMLElement>(root, '[data-testid="harness-section"]');
+        if (section) animate(section, [{ opacity: 0 }, { opacity: 1 }], ARRIVE.lead, ARRIVE.rise, 'linear');
+        [region('work'), region('aside')].forEach((column, i) => {
+          if (column) {
+            animate(column, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], ARRIVE.columns[i]!, ARRIVE.rise, EASE);
+          }
+        });
+      },
+    });
+    list.push({
+      at: ARRIVE.lead,
+      run: (T) => {
+        const tabs = region('tabs');
+        const was = tabs ? { box: local(tabs), copy: filmClone(tabs) } : null;
+        host.commit(() => host.finishScan());
+        if (tabs && was) crossFade(was.copy, tabs, was.box, 0, T, false);
+        for (const shown of [region('chip'), pick<HTMLElement>(root, '[data-film-reread]')]) {
+          if (shown) animate(shown, [{ opacity: 0 }, { opacity: 1 }], T, ARRIVE.fade, EASE);
+        }
       },
     });
     list.push({
@@ -511,21 +559,6 @@ export function createHarnessDirector(host: DirectorHost): Director {
         if (!scan) return;
         animate(scan, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], T, SCAN_OUT[1] - SCAN_OUT[0], FADE_OUT_EASE, () => {
           scan.style.visibility = 'hidden';
-        });
-      },
-    });
-    list.push({
-      at: PANE1_SCROLL[0],
-      run: (T) => {
-        const pane = sceneElements.pane1();
-        const row = pane?.querySelector('[data-harness-group="blockingHooks"]');
-        if (!pane || !row) return;
-        const from = pane.scrollTop;
-        const paneBox = local(pane);
-        const rowBox = local(row);
-        const to = Math.min(pane.scrollHeight - pane.clientHeight, Math.max(0, from + rowBox.y + rowBox.h - (paneBox.y + paneBox.h - 16)));
-        stepper(T, PANE1_SCROLL[1] - PANE1_SCROLL[0], (k) => {
-          pane.scrollTop = from + (to - from) * cosine(k);
         });
       },
     });
@@ -557,17 +590,16 @@ export function createHarnessDirector(host: DirectorHost): Director {
         run: (T) => {
           settle();
           if (tone === 'amber') {
+            /* The hook's name, what its absence means and the chain that calls it: one card, spaced as the detail spaces them. */
             const detail = pick<HTMLElement>(root, '[data-testid="harness-item-detail"]');
-            const head = detail?.firstElementChild as HTMLElement | null;
-            const facts = detail?.querySelector<HTMLElement>(':scope > dl');
-            /* The line between them goes up too: the card stacks what it lifts, and a gap would close. */
             const between = detail?.querySelector<HTMLElement>(':scope > [data-harness-consequence]');
-            const sources = [head, between, facts].filter((node): node is HTMLElement => Boolean(node));
-            /* The detail's own column spaces the copies as the page spaces the originals. */
-            if (detail && head && facts) lift(sources, detail, tone, T, drop, latest);
+            const head = detail?.firstElementChild as HTMLElement | null;
+            const chain = between?.nextElementSibling as HTMLElement | null;
+            const sources = [head, between, chain].filter((node): node is HTMLElement => Boolean(node));
+            if (detail && head && between) lift(sources, detail, tone, T, drop, latest);
           } else {
             const diff = pick<HTMLElement>(root, '[data-testid="harness-drift-diff"]');
-            const container = diff?.closest<HTMLElement>('[data-harness-item]')?.parentElement;
+            const container = diff?.parentElement;
             if (diff && container) lift([diff], container, tone, T, drop, latest);
           }
         },

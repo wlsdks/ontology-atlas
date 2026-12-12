@@ -7,8 +7,6 @@ import { scanHarness, type HarnessReport, type HarnessScanPort, type HarnessScan
  * `tools:`, so the diff the film lifts fits one card.
  */
 
-export const EXAMPLE_SOURCE_ROOT = '~/code/my-app';
-
 const SKILL_NAMES = ['code-review', 'db-migrate', 'release-notes', 'write-tests'] as const;
 const RULE_NAMES = ['api', 'db', 'frontend', 'security', 'style', 'testing'] as const;
 const WORKFLOW_NAMES = ['ci', 'e2e', 'lint', 'release'] as const;

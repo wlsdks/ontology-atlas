@@ -376,13 +376,12 @@ describe('focused check suggestions', () => {
     ]);
   });
 
-  it('routes architecture changes through the cross-surface gate and rendered workflow', () => {
-    const result = suggestFocusedChecks(['src/views/architecture/ui/ArchitectureWorkbench.tsx']);
+  it('routes a Harness screen change through its rendered views', () => {
+    const result = suggestFocusedChecks(['src/views/architecture/ui/HarnessPage.tsx']);
 
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec eslint --max-warnings 0 src/views/architecture/ui/ArchitectureWorkbench.tsx',
-      'pnpm test:architecture',
-      'pnpm exec playwright test tests/e2e/harness/architecture-workbench.spec.ts',
+      'pnpm exec eslint --max-warnings 0 src/views/architecture/ui/HarnessPage.tsx',
+      'pnpm exec playwright test tests/e2e/harness/harness-tab.spec.ts',
       'pnpm test:contracts',
       'pnpm typecheck',
     ]);

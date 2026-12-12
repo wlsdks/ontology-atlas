@@ -4,7 +4,6 @@ use super::*;
 #[cfg(not(unix))]
 use super::{
     append::append_meaning_transition_bundle_blocking as append_meaning_transition_bundle,
-    history::list_meaning_transition_history,
     read::{read_meaning_transition_artifact_text, read_meaning_transition_record_text},
 };
 use std::fs;
@@ -70,8 +69,7 @@ fn unsupported_platform_refuses_every_archive_entrypoint_without_creating_files(
     )
     .is_err());
     assert!(read_meaning_transition_record_text(path.clone(), expected.clone(), name).is_err());
-    assert!(read_meaning_transition_artifact_text(path.clone(), expected.clone(), digest).is_err());
-    assert!(list_meaning_transition_history(path, expected, 0, 10).is_err());
+    assert!(read_meaning_transition_artifact_text(path, expected, digest).is_err());
     assert!(!root.join(".ontology-atlas").exists());
 }
 
