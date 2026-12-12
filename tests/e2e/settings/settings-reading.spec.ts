@@ -25,7 +25,8 @@ for (const [width, height] of [[1040, 720], [1440, 900]] as const) {
       await expect(page.getByTestId('app-settings-search')).toBeFocused();
     });
 
-    for (const [locale, query] of [['en', 'API'], ['ko', '키']] as const) {
+    // Search and its door do not depend on the window; they run once, at the window floor.
+    for (const [locale, query] of width === 1040 ? ([['en', 'API'], ['ko', '키']] as const) : []) {
       test(`search reaches API keys in one press (${locale})`, async ({ page }) => {
         await openSettings(page, locale);
         await page.getByTestId('app-settings-search').fill(query);

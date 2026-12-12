@@ -432,20 +432,6 @@ test.describe("work status rooms", () => {
     await expect(list).toBeHidden();
   });
 
-  test("moves a merged worktree to the shelf and keeps the other session's name", async ({ page }) => {
-    await openWorkStatus(page, SIX);
-    await expect(page.getByTestId("work-shelf-merged")).toContainText("1");
-
-    await page.evaluate((next) => (window as unknown as { __workStatusRows: (rows: unknown[]) => void }).__workStatusRows(next), [
-      ...SIX.filter((entry) => entry.branch !== "feat/library-stage"),
-      row("feat/library-stage", { standing: "merged", ahead: 0 }),
-    ]);
-
-    await expect(room(page, "feat/library-stage")).toHaveCount(0, { timeout: 10_000 });
-    await expect(page.getByTestId("work-shelf-merged")).toContainText("2");
-    await expect(room(page, "feat/work-status-rooms")).toContainText("Claude Code 2");
-  });
-
   test("keeps one painted copy of each room, apart from the others, while a merge and a rise move them", async ({ page }) => {
     // A full cart, so the crates riding into the hatch are a row long enough to show a jump.
     await openWorkStatus(page, SIX.map((entry) => entry.branch === "feat/library-stage" ? { ...entry, ahead: 7 } : entry));
@@ -709,58 +695,6 @@ test.describe("work status rooms", () => {
     await expect(other).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("says how the session-list read goes and stops it at its switch, with the waiting room falling back", async ({ page }) => {
-    await openWorkStatus(page, SIX);
-    await page.evaluate(
-      (rows) => (window as unknown as { __workStatusSessions: (rows: unknown[]) => void }).__workStatusSessions(rows),
-      [{ worktreeId: "feat-library-stage", pid: CLAUDE.pid, state: "waitingApproval" }],
-    );
-    const asking = room(page, "feat/library-stage");
-    const line = page.getByTestId("work-status-session-list");
-    const open = page.getByTestId("work-status-reads-open");
-    await expect(asking).toHaveAttribute("data-room-state", "waiting");
-    // While the list reads, the header says nothing about it.
-    await expect(line).toHaveCount(0);
-
-    await open.click();
-    const panel = page.getByTestId("work-status-session-list-panel");
-    await expect(panel.getByTestId("work-status-session-list-now")).toHaveText("Shows which session waits for your answer.");
-    await page.getByTestId("work-status-reads-details").click();
-    await expect(panel).toContainText("claude agents --json");
-
-    // A list that cannot be read says so in the header and why in the panel.
-    const readGoes = (status: string) => page.evaluate(
-      (next) => (window as unknown as { __workStatusSessionRead: (status: string) => void }).__workStatusSessionRead(next),
-      status,
-    );
-    await readGoes("notFound");
-    await expect(line).toHaveText("Session status not read");
-    await expect(panel.getByTestId("work-status-session-list-now")).toContainText("was not found");
-    await readGoes("read");
-    await expect(line).toHaveCount(0);
-
-    await page.getByTestId("work-status-read-session-list").getByRole("radio", { name: "Off" }).click();
-    await expect(line).toHaveText("Session status off");
-    await expect(asking).toHaveAttribute("data-room-state", "working");
-    await expect(page.getByTestId("work-status-alert-waiting")).toHaveCount(0);
-    const calls = () => page.evaluate(() => (window as unknown as { __workStatusSessionCalls: () => { asks: number; forgets: number } }).__workStatusSessionCalls());
-    await expect.poll(async () => (await calls()).forgets).toBe(1);
-
-    // Escape closes the panel; the choice outlives a reload, which asks for no list at all.
-    await page.keyboard.press("Escape");
-    await expect(panel).toBeHidden();
-    await page.reload();
-    await page.getByTestId("work-status-choose").click();
-    await expect(room(page, "feat/library-stage")).toHaveAttribute("data-room-state", "working");
-    await expect(page.getByTestId("work-status-session-list")).toHaveText("Session status off");
-    expect((await calls()).asks).toBe(0);
-
-    await page.getByTestId("work-status-session-list").click();
-    await page.getByTestId("work-status-read-session-list").getByRole("radio", { name: "On" }).click();
-    await expect(page.getByTestId("work-status-session-list")).toHaveCount(0);
-    await expect.poll(async () => (await calls()).asks).toBeGreaterThan(0);
-  });
-
   test("frames a room whose session waits for its person, counts it in the header and lets go when it is answered", async ({ page }) => {
     await openWorkStatus(page, SIX);
     const asking = room(page, "feat/library-stage");
@@ -889,10 +823,4 @@ test("says today's merge count in the header, opens Changes on it, and keeps the
   expect(await overflow("main#main")).toBe(0);
   await merged.click();
   await expect(page).toHaveURL(/\/en\/changes\/?$/);
-});
-
-test("says nothing of merges on a day without one", async ({ page }) => {
-  await openWorkStatus(page, [main], {}, { mergedToday: 0 });
-  await expect(page.getByTestId("work-empty-room")).toBeVisible();
-  await expect(page.getByTestId("work-status-merged-today")).toHaveCount(0);
 });

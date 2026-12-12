@@ -136,6 +136,14 @@ describe('AutomationBuilder', () => {
     expect(screen.getByTestId('automation-save')).toBeDisabled();
   });
 
+  it('names a recheck that marks what still holds, and states its size on the cost line', () => {
+    renderBuilder({ lane: 'ontology' });
+    place('do', 'recheckConcepts');
+    place('then', 'markAccurate');
+    expect(screen.getByTestId('automation-preview')).toHaveAttribute('data-preview', 'recheckMark');
+    expect(screen.getByTestId('automation-cost')).toHaveTextContent('up to 10 concepts and at most 200 kB of text');
+  });
+
   it('marks the cost line once a schedule reaches 48 agent runs a day', () => {
     const review = (cadence: RoundRecord['cadence']): RoundRecord => ({ id: 'rev', kind: 'ontology', name: 'Source gaps', enabled: true,
       cadence, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T12:00:00Z' });

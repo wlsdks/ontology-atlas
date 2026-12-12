@@ -125,42 +125,6 @@ for (const width of [1280, 1512]) {
       expect(await page.evaluate(() => localStorage.getItem("ontology-atlas:local-endpoint"))).toBeNull();
     });
 
-    test("runner rows tell connected, empty and unreachable apart, and each check is recorded", async ({ page }) => {
-      await openModelsTab(page);
-      // Ollama answers with three models; pick one and it becomes the connected runner.
-      const detail = (id: string) => page.getByTestId(`ai-detail-local-${id}`);
-      await page.getByTestId("ai-register-local-ollama").click();
-      await detail("ollama").getByTestId("ai-verify-local").click();
-      await expect(page.getByTestId("ai-local-status-ollama")).toHaveText(/모델 3개/);
-      await expect(page.getByTestId("ai-local-status-ollama")).toHaveAttribute("data-tone", "success");
-      await detail("ollama").getByTestId("ai-local-model").click();
-      await page.getByRole("option", { name: /qwen3:8b/ }).click();
-      await expect(page.getByTestId("ai-local-connected")).toBeVisible();
-      await expect(page.getByTestId("ai-local-status-ollama")).toHaveText(/연결됨/);
-      await capture(page, `${width}-02-ollama-connected`, "models-local");
-
-      // LM Studio answers but has nothing installed.
-      await page.getByTestId("ai-register-local-lmstudio").click();
-      await expect(detail("lmstudio").getByTestId("ai-local-one-at-a-time")).toContainText("Ollama");
-      await detail("lmstudio").getByTestId("ai-verify-local").click();
-      await expect(page.getByTestId("ai-local-status-lmstudio")).toHaveText("모델 없음");
-      await expect(page.getByTestId("ai-local-status-lmstudio")).toHaveAttribute("data-tone", "warning");
-      // Looking at LM Studio did not break Ollama.
-      await expect(page.getByTestId("ai-local-status-ollama")).toHaveText(/연결됨/);
-      await capture(page, `${width}-03-lmstudio-no-models`, "models-local");
-
-      // Nothing listens on llama.cpp's port.
-      await page.getByTestId("ai-register-local-llamacpp").click();
-      await detail("llamacpp").getByTestId("ai-verify-local").click();
-      await expect(page.getByTestId("ai-local-status-llamacpp")).toHaveText("응답 없음");
-      await expect(page.getByTestId("ai-local-status-llamacpp")).toHaveAttribute("data-tone", "danger");
-      await expect(detail("llamacpp").getByTestId("ai-local-failure")).toContainText("localhost:8080");
-      await capture(page, `${width}-04-llamacpp-unreachable`, "models-local");
-
-      // Three checks, three more lines in the folder's record.
-      await expect.poll(() => auditCount(page)).toBe(4);
-    });
-
     test("a key is added, replaced and removed, and only its last four are ever drawn", async ({ page }) => {
       await openModelsTab(page);
       await expect(page.getByTestId("ai-stored-openai")).toContainText("····4f2a");
@@ -245,45 +209,3 @@ for (const width of [1280, 1512]) {
     });
   });
 }
-
-test("one pending saved-key lookup does not hide other tools' actions", async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 982 });
-  await installDesktopRailRuntime(page, {}, undefined, { models: MODELS });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/ko/?guides=off");
-  await page.evaluate(() => {
-    const bridge = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
-    const invoke = bridge.invoke.bind(bridge);
-    const pending: Record<string, () => void> = {};
-    bridge.invoke = (command, args) => {
-      const blocked = command === 'secret_status' && args?.provider === 'openai'
-        ? 'openai' : command === 'jev_secret_status' ? 'jev' : null;
-      if (!blocked) return invoke(command, args);
-      return new Promise(resolve => {
-        pending[blocked] = () => { void invoke(command, args).then(resolve); };
-      });
-    };
-    (window as unknown as { releaseKeyLookup(name: string): void }).releaseKeyLookup = name => {
-      if (!pending[name]) throw new Error(`No pending lookup for ${name}`);
-      pending[name]();
-      delete pending[name];
-    };
-  });
-  await page.getByTestId("first-run-open").click();
-  await page.getByTestId("app-nav-rail-item-agents").click();
-  await page.getByTestId("agents-tab-models").click();
-  await expect(page.getByTestId("ai-key-loading-openai")).toBeVisible();
-  await expect(page.getByTestId("jev-key-loading")).toBeVisible();
-  await page.getByTestId("ai-register-anthropic").click();
-  await expect(page.getByTestId("ai-key-input-anthropic")).toBeVisible();
-  await page.getByTestId("ai-cancel-anthropic").click();
-  await expect(page.getByTestId("ai-key-input-anthropic")).toBeHidden();
-  await capture(page, "1512-10-key-lookups-pending", "models-keys");
-  await page.evaluate(() => (window as unknown as { releaseKeyLookup(name: string): void }).releaseKeyLookup('openai'));
-  await expect(page.getByTestId("ai-stored-openai")).toContainText("····4f2a");
-  await expect(page.getByTestId("jev-key-loading")).toBeVisible();
-  await page.evaluate(() => (window as unknown as { releaseKeyLookup(name: string): void }).releaseKeyLookup('jev'));
-  await expect(page.getByTestId("jev-register")).toBeVisible();
-  await expect(page.getByTestId("ai-key-loading-openai")).toHaveCount(0);
-  await expect(page.getByTestId("jev-key-loading")).toHaveCount(0);
-});

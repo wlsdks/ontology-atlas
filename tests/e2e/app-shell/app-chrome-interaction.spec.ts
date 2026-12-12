@@ -7,7 +7,7 @@ import { waitForMapSettled, waitForMapStill } from '../settle';
 test.describe('the vault switcher', () => {
   test.use({ viewport: { width: 1512, height: 949 } });
 
-  test('switching folders keeps the rail and the folder chip still and says what it is opening', async ({ page }) => {
+  test('switching folders keeps the rail, the folder chip and its focus still and says what it is opening', async ({ page }) => {
     test.setTimeout(180_000);
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page);
@@ -18,18 +18,22 @@ test.describe('the vault switcher', () => {
     await openSwitcher(page);
     // Sample every frame from the press until the new folder has landed.
     await page.evaluate(() => {
-      const samples: Array<{ at: number; tile: boolean; mapTop: number | null; pending: boolean; pendingText: string }> = [];
+      const samples: Array<{ at: number; tile: boolean; mapTop: number | null; pending: boolean; pendingText: string; active: string; busy: boolean }> = [];
       (window as unknown as { __chromeSamples: typeof samples }).__chromeSamples = samples;
       const start = performance.now();
       const tick = () => {
         const map = document.querySelector('[data-testid="app-nav-rail-item-map"]');
         const pending = document.querySelector('[data-testid="vault-route-identity-pending"]');
+        const chip = document.querySelector('[data-testid="vault-switch-chip"]');
+        const active = document.activeElement as HTMLElement | null;
         samples.push({
           at: Math.round(performance.now() - start),
           tile: document.querySelector('[data-testid="vault-switch-chip"]') !== null,
           mapTop: map ? map.getBoundingClientRect().top : null,
           pending: pending !== null,
           pendingText: (pending?.textContent ?? '').trim(),
+          active: active?.getAttribute('data-testid') ?? active?.tagName ?? 'none',
+          busy: chip?.getAttribute('data-busy') === 'true',
         });
         // measurement window: the claim is about every frame of the switch, sampled in the page.
         if (performance.now() - start < 6000) requestAnimationFrame(tick);
@@ -44,7 +48,7 @@ test.describe('the vault switcher', () => {
       timeout: 30_000,
     });
     const samples = await page.evaluate(
-      () => (window as unknown as { __chromeSamples: Array<{ at: number; tile: boolean; mapTop: number | null; pending: boolean; pendingText: string }> }).__chromeSamples,
+      () => (window as unknown as { __chromeSamples: Array<{ at: number; tile: boolean; mapTop: number | null; pending: boolean; pendingText: string; active: string; busy: boolean }> }).__chromeSamples,
     );
     expect(samples.length, 'no frames were sampled').toBeGreaterThan(10);
     const tileGone = samples.filter((s) => !s.tile).map((s) => s.at);
@@ -53,6 +57,11 @@ test.describe('the vault switcher', () => {
     expect(moved.map((s) => `${s.at}ms y=${s.mapTop}`), 'rail items jumped').toEqual([]);
     const silent = samples.filter((s) => s.pending && s.at > 450 && s.pendingText.length === 0);
     expect(silent.map((s) => s.at), 'the neutral pane stood with nothing on it').toEqual([]);
+    const busyFrames = samples.filter((s) => s.busy);
+    expect(busyFrames.length, 'the switch never showed a busy chip').toBeGreaterThan(5);
+    // The popover's exit takes a moment; after it, the busy chip holds the keyboard.
+    const lost = busyFrames.filter((s) => s.at > 400 && s.active !== 'vault-switch-chip');
+    expect(lost.map((s) => `${s.at}ms ${s.active}`), 'focus left the chip during the load').toEqual([]);
     // After the switch, the keyboard is back on the chip it started from.
     await expect(page.getByTestId('vault-switch-chip')).toBeFocused({ timeout: 10_000 });
   });
@@ -167,26 +176,28 @@ test.describe('the vault switcher', () => {
     });
   }
 
-  for (const key of ['Enter', 'Space'] as const) {
-    test(`${key} on the chip while its popover is open closes it once and it stays closed`, async ({ page }) => {
-      test.setTimeout(120_000);
-      await installDesktopRailRuntime(page);
-      await mountDesktopVault(page);
-      const chip = page.getByTestId('vault-switch-chip');
-      await expect(chip).toBeVisible({ timeout: 60_000 });
-      await chip.focus();
-      await page.keyboard.press(key);
-      const popover = page.getByTestId('vault-switch-popover');
-      await expect(popover).toBeFocused();
-      await chip.focus();
-      await expect(popover, 'focus on the chip is not focus leaving the popover').toBeVisible();
-      await recordSwitcherToggles(chip);
-      await page.keyboard.press(key);
-      expect(await switcherToggles(page), `${key} closed the popover and opened it again`).toEqual(['false']);
-      await expect(popover).toHaveCount(0);
-      await expect(chip).toBeFocused();
-    });
-  }
+  test('Enter or Space on the chip while its popover is open closes it once and it stays closed', async ({ page }) => {
+    test.setTimeout(120_000);
+    await installDesktopRailRuntime(page);
+    await mountDesktopVault(page);
+    const chip = page.getByTestId('vault-switch-chip');
+    await expect(chip).toBeVisible({ timeout: 60_000 });
+    for (const key of ['Enter', 'Space'] as const) {
+      await test.step(key, async () => {
+        await chip.focus();
+        await page.keyboard.press(key);
+        const popover = page.getByTestId('vault-switch-popover');
+        await expect(popover).toBeFocused();
+        await chip.focus();
+        await expect(popover, 'focus on the chip is not focus leaving the popover').toBeVisible();
+        await recordSwitcherToggles(chip);
+        await page.keyboard.press(key);
+        expect(await switcherToggles(page), `${key} closed the popover and opened it again`).toEqual(['false']);
+        await expect(popover).toHaveCount(0);
+        await expect(chip).toBeFocused();
+      });
+    }
+  });
 
   test('Shift+Tab from the popover closes it and lands on the chip', async ({ page }) => {
     test.setTimeout(120_000);
@@ -196,45 +207,6 @@ test.describe('the vault switcher', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(page.getByTestId('vault-switch-popover')).toHaveCount(0);
     await expect(page.getByTestId('vault-switch-chip')).toBeFocused();
-  });
-
-  test('focus stays on the chip while the picked folder loads', async ({ page }) => {
-    test.setTimeout(120_000);
-    await installDesktopRailRuntime(page);
-    await mountDesktopVault(page);
-    await openSwitcher(page);
-    await page.evaluate(() => {
-      const samples: Array<{ at: number; active: string; busy: boolean }> = [];
-      (window as unknown as { __focusSamples: typeof samples }).__focusSamples = samples;
-      const start = performance.now();
-      const tick = () => {
-        const a = document.activeElement as HTMLElement | null;
-        const tileEl = document.querySelector('[data-testid="vault-switch-chip"]');
-        samples.push({
-          at: Math.round(performance.now() - start),
-          active: a?.getAttribute('data-testid') ?? a?.tagName ?? 'none',
-          busy: tileEl?.getAttribute('data-busy') === 'true',
-        });
-        // measurement window: the claim is about every frame of the load, sampled in the page.
-        if (performance.now() - start < 5000) requestAnimationFrame(tick);
-        else (window as unknown as { __focusSamplesDone: boolean }).__focusSamplesDone = true;
-      };
-      requestAnimationFrame(tick);
-    });
-    await page.getByTestId('vault-switch-pick-other').click();
-    await page.waitForFunction(() => (window as unknown as { __focusSamplesDone?: boolean }).__focusSamplesDone === true, undefined, {
-      timeout: 30_000,
-    });
-    const samples = await page.evaluate(
-      () => (window as unknown as { __focusSamples: Array<{ at: number; active: string; busy: boolean }> }).__focusSamples,
-    );
-    const busyFrames = samples.filter((s) => s.busy);
-    expect(busyFrames.length, 'the switch never showed a busy chip').toBeGreaterThan(5);
-    // The popover's exit takes a moment; after it, the busy chip holds the keyboard.
-    const lost = busyFrames.filter((s) => s.at > 400 && s.active !== 'vault-switch-chip');
-    expect(lost.map((s) => `${s.at}ms ${s.active}`), 'focus left the chip during the load').toEqual([]);
-    // And it is still there once the new folder has landed.
-    await expect(page.getByTestId('vault-switch-chip')).toBeFocused({ timeout: 10_000 });
   });
 
   test('a press on the dimmed map closes the popover and does not reach the map', async ({ page }) => {

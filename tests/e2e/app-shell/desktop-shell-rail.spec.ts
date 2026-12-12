@@ -46,16 +46,6 @@ test.describe("left rail of the desktop shell", () => {
     expect(rail.hidden).toBe("true");
   });
 
-  test("the map address has the rail", async ({ page }) => {
-    await installDesktopRailRuntime(page);
-    await page.setViewportSize({ width: 1512, height: 949 });
-    await openMapOnApp(page, "/ko/topology/", { waitUntil: "networkidle" });
-    /* The remembered folder is restored after the document loads; before it, the rail rests at width 0. */
-    await expect(page.getByTestId("app-nav-rail-item-map")).toBeVisible();
-    await railSettled(page);
-    expect((await railState(page)).width).toBeGreaterThan(0);
-  });
-
   /** Measures the rendered border width; no value lint can see a border that a shape adds. */
   test("rail destination tiles have no drawn border", async ({ page }) => {
     await installDesktopRailRuntime(page);

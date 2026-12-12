@@ -248,6 +248,8 @@ describe('time taken: nothing under 1 second is said, and long times follow one 
     expect(row.textContent).not.toMatch(/0초/);
     fireEvent.click(screen.getByRole('tab', { name: '기록' }));
     const history = screen.getByTestId('agent-inbox-history-row');
+    // Both tabs name the agent; the name reaching one tab and not the other is the drift.
+    expect(history.textContent).toContain('Claude Code');
     expect(history.textContent).not.toMatch(/0초/);
     expect(history.querySelector('[title="첫 변경부터 마지막 변경까지"]')).toBeNull();
   });

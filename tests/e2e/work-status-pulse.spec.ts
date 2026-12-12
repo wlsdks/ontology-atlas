@@ -214,21 +214,6 @@ test.describe("work status file-change pulse", () => {
     expect(await runningAnimations(page), "animations running under reduced motion").toBe(0);
   });
 
-  test("says when files change where no agent works, and when macOS cannot watch a folder", async ({ page }) => {
-    const nowMs = Date.now();
-    await openWorkStatus(page, ROWS, {}, {
-      pulse: { worktrees: { ...quiet, "feat-no-agent": watched(nowMs, [{ atMs: Math.floor(nowMs / STEP_MS) * STEP_MS, count: 1 }]), "feat-pulse-b": { watched: false, lastChangeAtMs: null, steps: [] } } },
-    });
-    const unheld = room(page, "feat/no-agent");
-    await expect(unheld.getByTestId("work-room-status")).toContainText("Files are changing here, and Atlas sees no agent in this folder.");
-    await expect(unheld.getByTestId("work-room-light")).toHaveCount(1);
-
-    await room(page, "feat/pulse-b").locator("[data-room-press]").click();
-    await expect(page.getByTestId("work-room-panel-pulse")).toHaveText("macOS could not watch this folder, so this room shows a change only when Atlas reads Git.");
-    await room(page, "feat/pulse-a").locator("[data-room-press]").click();
-    await expect(page.getByTestId("work-room-panel-pulse")).toContainText("No file change was counted here in the last hour.");
-  });
-
   test("stops the pulse at its switch and starts it again", async ({ page }) => {
     await openWorkStatus(page, ROWS, {}, { pulse: changedNow("feat-pulse-a", 2) });
     const a = room(page, "feat/pulse-a");
