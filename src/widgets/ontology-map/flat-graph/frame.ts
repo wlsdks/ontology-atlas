@@ -73,7 +73,9 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   if (input.deferPaint) deferred = { plan: built.plan, tokens, ground, warning };
   else paintPlan(input.ctx, built.plan, tokens, ground, warning, zoomGrowth(input.zoomRatio, tokens.paint));
   fillProbeMarks(built.plan, tokens, ground);
+  // The resting lines' budget against every directed pair: the key says how many it leaves out.
   const directed = restArcs(model, Number.POSITIVE_INFINITY).length;
+  const kept = restArcs(model, tokens.paint.restBudget).length;
   const drawn = drawnFlowKeys.items;
   const result: DialFrameResult = {
     branchScene: undefined,
@@ -88,7 +90,7 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
     links: linkProbes(model),
     drawn,
     entered: null, resolved: true,
-    budget: { shown: built.plan.arcs.length, total: directed, perEndCap: 0 },
+    budget: { shown: kept, total: directed, perEndCap: 0 },
     stubs: [],
   }, F.lineKinds);
   return result;

@@ -320,3 +320,76 @@ test("selecting a capability lights and names what it needs and what needs it, a
     for (const d of domainNames) expect(overlap(t.box, d.box), `${t.text} touches ${d.text}`).toBe(false);
   }
 });
+
+/** WCAG relative luminance of a `#rrggbb` or `rgb(...)` ink. */
+function luminance(ink: string): number {
+  const channels = ink.startsWith("#") ? [1, 3, 5].map((at) => Number.parseInt(ink.slice(at, at + 2), 16)) : (ink.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+  const [r, g, b] = channels.map((c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+};
+
+/** The brightest pixel the canvas drew within `half` px of a point in its own pixels, as `rgb(r, g, b)`. */
+const brightestNear = (page: Page, at: { x: number; y: number }, half: number) =>
+  page.evaluate(({ x, y, half: h }) => {
+    const element = document.querySelector<HTMLCanvasElement>('[data-testid="ontology-map-canvas"]')!;
+    const dpr = element.width / element.getBoundingClientRect().width;
+    const side = Math.max(1, Math.round(h * 2 * dpr));
+    const { data } = element.getContext("2d")!.getImageData(Math.round((x - h) * dpr), Math.round((y - h) * dpr), side, side);
+    let best = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) if (data[i]! + data[i + 1]! + data[i + 2]! > best[0]! + best[1]! + best[2]!) best = [data[i]!, data[i + 1]!, data[i + 2]!];
+    return `rgb(${best.join(", ")})`;
+  }, { x: at.x, y: at.y, half });
+
+const REST_KEY = "rest:";
+
+for (const [vault, files] of [["the repository's own folder", atlasSampleFiles], ["the storefront sample", storefrontSampleFiles]] as const) {
+  test(`at rest ${vault} draws its widest domain dependencies, each a legible taper from the domain that depends`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const dial = await openGraph(page, "", files());
+    const budget = await tokenPx(page, "--map-graph-rest-budget");
+    const pairs = dial.flows.filter((f) => !f.relatesOnly).flatMap((f) => [
+      ...(f.ab > 0 ? [{ key: `${f.a}>${f.b}`, from: f.a, to: f.b, count: f.ab }] : []),
+      ...(f.ba > 0 ? [{ key: `${f.b}>${f.a}`, from: f.b, to: f.a, count: f.ba }] : []),
+    ]);
+    expect(pairs.length, `${vault} has domains that depend on each other`).toBeGreaterThan(0);
+    expect(dial.budget, "the budget reports how many directed pairs it draws of all of them").toEqual({ shown: Math.min(budget, pairs.length), total: pairs.length, perEndCap: 0 });
+
+    const lines = dial.strips.filter((s) => s.flowKey.startsWith(REST_KEY));
+    expect(lines.length, "every pair the budget keeps draws").toBe(dial.budget.shown);
+    const byKey = new Map(pairs.map((p) => [p.key, p] as const));
+    const drawn = lines.map((s) => byKey.get(s.flowKey.slice(REST_KEY.length))!);
+    expect(drawn.every(Boolean), "each resting line is a directed domain pair").toBe(true);
+    const thinnest = Math.min(...drawn.map((p) => p.count));
+    const keys = new Set(drawn.map((p) => p.key));
+    expect(pairs.filter((p) => !keys.has(p.key) && p.count > thinnest).map((p) => p.key), "no pair left out has more relations than one drawn").toEqual([]);
+
+    const ground = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--map-canvas-bg-near").trim());
+    const discAt = new Map(dial.discs.map((d) => [d.id, d] as const));
+    let probed = 0;
+    for (const [i, line] of lines.entries()) {
+      const pair = drawn[i]!;
+      const from = discAt.get(pair.from)!;
+      const to = discAt.get(pair.to)!;
+      const start = Math.hypot(line.ax - from.x, line.ay - from.y);
+      expect(start, `${pair.key} starts at the domain that depends`).toBeLessThan(Math.hypot(line.ax - to.x, line.ay - to.y));
+      expect(Math.hypot(line.bx - to.x, line.by - to.y), `${pair.key} points at the domain it depends on`).toBeLessThan(Math.hypot(line.bx - from.x, line.by - from.y));
+      for (const other of drawn) if (other.count < pair.count) expect(line.widthPx, `${pair.key} is wider than a line of fewer relations`).toBeGreaterThan(lines[drawn.indexOf(other)]!.widthPx);
+      expect(contrast(line.ink, ground), `${pair.key}'s ink clears 3:1 on the ground`).toBeGreaterThanOrEqual(3);
+      const mid = { x: 0.25 * line.ax + 0.5 * line.cx + 0.25 * line.bx, y: 0.25 * line.ay + 0.5 * line.cy + 0.25 * line.by };
+      // A name the line passes under cuts it there, so only a midpoint clear of every name is read.
+      if (dial.texts.some((t) => mid.x > t.box.minX - 4 && mid.x < t.box.maxX + 4 && mid.y > t.box.minY - 4 && mid.y < t.box.maxY + 4)) continue;
+      const pixel = await brightestNear(page, mid, 2);
+      expect(contrast(pixel, ground), `${pair.key}'s midpoint draws at 3:1 on the ground (${pixel})`).toBeGreaterThanOrEqual(3);
+      probed += 1;
+    }
+    expect(probed, "some resting line's midpoint is clear of names to read").toBeGreaterThan(0);
+  });
+}

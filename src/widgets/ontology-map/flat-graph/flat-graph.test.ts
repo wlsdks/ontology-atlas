@@ -989,20 +989,22 @@ describe("domain reach", () => {
     }
   });
 
-  it("writes the reach line in the selected domain's caption row only", () => {
+  it("captions every domain at rest with its reach, and gives the selected domain's row the same words as its reach line", () => {
     const layout = layoutOf(model);
-    const labels = { ...LABELS, reachNeeds: (n: number) => `needs ${n}`, reachNeededBy: (n: number) => `needed by ${n}` };
-    const reachLines = (selected: boolean) => {
-      const att = resolveGraphAttention(model, "d1", selected);
+    const labels = { ...LABELS, reachNeeds: (n: number) => `needs ${n}`, reachNeededBy: (n: number) => `needed by ${n}`, reachNone: () => "no partner" };
+    const reachLines = (selected: boolean, id = "d1") => {
+      const att = resolveGraphAttention(model, id, selected);
       return admittedNames({
         model, layout, tokens: TOKENS.paint, labels, measureText: measure, fontFamily: "sans-serif", scale: 1, growth: 1,
         elementLabel: (id) => id, staleByDomain: null, lit: att.lit, focusId: att.focusId, attentionKey: att.key, agentFocusId: null,
         selected, named: att.named, reach: att.reach, lines: att.lines, discRadius: () => 4, elementSpacingPx: 0, hubCaption: null,
-      }).names.filter((n) => n.id === "d1" && n.role !== "domain");
+      }).names.filter((n) => n.id === id && n.role !== "domain");
     };
     const selected = reachLines(true);
     expect(selected.map((n) => [n.role, n.text])).toEqual([["reach", "needs 1 · needed by 2"]]);
-    expect(reachLines(false).map((n) => n.role)).toEqual(["units"]);
+    expect(reachLines(false).map((n) => [n.role, n.text])).toEqual([["units", "needs 1 · needed by 2"]]);
+    expect(reachLines(false, "d4").map((n) => n.text), "a relates-only domain has no dependency to state").toEqual(["no partner"]);
+    expect(reachLines(true, "d4").map((n) => [n.role, n.text]), "selected, it keeps the same row").toEqual([["units", "no partner"]]);
     expect(selected[0]!.box, "the reach line takes the caption's row").toEqual(expect.objectContaining({ minY: reachLines(false)[0]!.box.minY }));
   });
 

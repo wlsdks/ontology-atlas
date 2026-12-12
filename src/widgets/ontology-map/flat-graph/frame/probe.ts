@@ -18,7 +18,6 @@ const probeStripList = new FrameList(pool.strips);
 const probeTextList = new FrameList(pool.texts);
 const probeGlyphList = new FrameList(pool.glyphs);
 const UNUSED_PROBE_LISTS = [pool.squares, pool.ticks, pool.rails, pool.numerals, pool.leaders, pool.plates, pool.extraTexts];
-const arcKeys: string[] = [];
 
 function inkIndex(ink: string): number {
   const at = probeInks.indexOf(ink);
@@ -41,16 +40,19 @@ function probeDisc(d: Disc, fill: number, ground: string, tokens: FlatGraphToken
   probeDiscList.add(mark);
 }
 
-/** A resting arc or focus line as the probe's strip; a focus line's key is `kind:from>to`, a taper's end width 0. */
-function probeStrip(arc: Arc, key: string, ink: number, headSize: number): void {
+/**
+ * A resting line or focus line as the probe's strip, keyed `rest:from>to` or `kind:from>to`; a
+ * taper, resting lines included, ends at width 0.
+ */
+function probeStrip(arc: Arc, ink: number): void {
   const { path, width } = arc;
-  const kind = arc.kind === REST_ARC ? null : LINE_KINDS[arc.kind - 1];
+  const kind = arc.kind === REST_ARC ? "needs" : LINE_KINDS[arc.kind - 1];
   const end = kind === "needs" || kind === "neededBy" ? 0 : width;
   const strip = probeStrips.take();
-  strip.flowKey = key;
+  strip.flowKey = arc.key;
   strip.role = kind === "relates" ? "relates" : "chord";
   strip.dashed = kind === "relates";
-  strip.headEnd = kind === null;
+  strip.headEnd = false;
   strip.ink = ink;
   if (strip.ax !== path.a.x) strip.ax = path.a.x;
   if (strip.ay !== path.a.y) strip.ay = path.a.y;
@@ -60,7 +62,7 @@ function probeStrip(arc: Arc, key: string, ink: number, headSize: number): void 
   if (strip.by !== path.b.y) strip.by = path.b.y;
   if (strip.w0 !== width) strip.w0 = width;
   if (strip.w1 !== end) strip.w1 = end;
-  if (strip.headSize !== headSize) strip.headSize = headSize;
+  if (strip.headSize !== 0) strip.headSize = 0;
   probeStripList.add(strip);
 }
 
@@ -101,10 +103,11 @@ export function fillProbeMarks(plan: FramePlan, tokens: FlatGraphTokens, ground:
   }
   const arcInk = inkIndex(tokens.inks.arc);
   const reachInk = inkIndex(tokens.inks.reach);
-  for (let i = 0; i < plan.arcs.length; i += 1) probeStrip(plan.arcs[i]!, (arcKeys[i] ??= `arc:${i}`), arcInk, tokens.paint.arcHeadPx);
+  // A resting line's ink is the neutral ink as its alpha leaves it over the ground, so a probe can judge its contrast.
+  for (let i = 0; i < plan.arcs.length; i += 1) probeStrip(plan.arcs[i]!, inkIndex(sunk(tokens.inks.name, ground, plan.arcs[i]!.alpha)));
   for (let i = 0; i < plan.focusArcs.length; i += 1) {
     const arc = plan.focusArcs[i]!;
-    probeStrip(arc, arc.key, LINE_KINDS[arc.kind - 1] === "neededBy" ? reachInk : arcInk, 0);
+    probeStrip(arc, LINE_KINDS[arc.kind - 1] === "neededBy" ? reachInk : arcInk);
   }
   const pad = tokens.paint.namePadPx;
   for (let nIndex = 0; nIndex < plan.names.length; nIndex += 1) {

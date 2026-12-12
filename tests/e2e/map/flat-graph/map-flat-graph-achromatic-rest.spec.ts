@@ -7,7 +7,7 @@ import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-s
 
 const DOMAINS = ["orders", "catalog", "payments", "inventory", "shipping", "returns"];
 const CAPABILITIES_PER_DOMAIN = 3;
-/** One cross-domain dependency, so pointing at `orders` lights `returns` and the gate reads a lit mark. */
+/** One cross-domain dependency: it draws the one resting line, and pointing at `orders` lights `returns` so the gate reads a lit mark. */
 const DEPENDS: readonly [string, string][] = [["orders-0", "returns-0"]];
 
 function generatedVault(): Record<string, string> {
@@ -90,6 +90,16 @@ test("the map rests achromatic and gives the project's ink to the domain the poi
     console.log(`[achromatic-rest] ${name} at rest ${rest.chroma.toFixed(3)}`);
     expect(rest.chroma, `${name} rests with no hue of its own`).toBeLessThan(GREY);
   }
+
+  // The one dependency between domains draws a resting line, and its ink is the neutral one too.
+  const dial = await page.evaluate(() => window.__atlasMap!.dial!() as DialProbe);
+  const line = dial.strips.find((s) => s.flowKey.startsWith("rest:"));
+  expect(line, "the dependency between two domains draws a resting line").toBeDefined();
+  const middle = { x: box.x + 0.25 * line!.ax + 0.5 * line!.cx + 0.25 * line!.bx, y: box.y + 0.25 * line!.ay + 0.5 * line!.cy + 0.25 * line!.by };
+  const onLine = await meanChroma(page, middle, 6);
+  expect(onLine.drawn, "the resting line's middle draws pixels to judge").toBeGreaterThan(0);
+  console.log(`[achromatic-rest] resting line ${onLine.chroma.toFixed(3)} over ${onLine.drawn} pixels`);
+  expect(onLine.chroma, "the resting line has no hue of its own").toBeLessThan(GREY);
 
   await page.mouse.move(pointed.x, pointed.y);
   await expect.poll(() => page.evaluate(() => window.__atlasMap!.hover())).not.toBeNull();

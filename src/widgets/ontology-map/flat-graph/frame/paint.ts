@@ -8,43 +8,11 @@ import { DRAWN_INK, type Disc, type Dot, type Segment, type Arc, LINE_KINDS, typ
 const F = frameState;
 
 const FOCUS_RIM_PX = 2.4;
-const ARROW_SPREAD = 0.5;
 const TAPER_STEPS = 18;
 const TAPER_TIP_PX = 0.35;
-const ARROW_WIDTH_PX = 1.3;
 
 const AGENT_RING_WIDTH_PX = 1;
 const UNKNOWN_DASH = [2, 2];
-
-function strokeArcs(ctx: CanvasRenderingContext2D, arcs: readonly Arc[], ink: string, headPx: number): void {
-  for (let arcIndex = 0; arcIndex < arcs.length; arcIndex += 1) {
-    const arc = arcs[arcIndex]!;
-    const { a, c, b } = arc.path;
-    if (arc.glow > 0.002) {
-      ctx.globalAlpha = arc.glow * Math.min(1, arc.alpha * 4);
-      ctx.lineWidth = arc.width + 4;
-      ctx.strokeStyle = ink;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = arc.alpha;
-    ctx.lineWidth = arc.width;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
-    ctx.stroke();
-    if (arc.head) {
-      ctx.lineWidth = ARROW_WIDTH_PX;
-      ctx.beginPath();
-      ctx.moveTo(b.x - Math.cos(arc.path.angle - ARROW_SPREAD) * headPx, b.y - Math.sin(arc.path.angle - ARROW_SPREAD) * headPx);
-      ctx.lineTo(b.x, b.y);
-      ctx.lineTo(b.x - Math.cos(arc.path.angle + ARROW_SPREAD) * headPx, b.y - Math.sin(arc.path.angle + ARROW_SPREAD) * headPx);
-      ctx.stroke();
-    }
-  }
-}
 
 /**
  * Fills a quadratic as a taper: `width` across at its start, a point at its end, so direction
@@ -98,6 +66,13 @@ function fillFadedTaper(ctx: CanvasRenderingContext2D, arc: Arc): void {
     ctx.globalAlpha = (alpha * (FADE_STEPS - k - 0.5)) / FADE_STEPS;
     fillTaper(ctx, path, width, from, Math.min(reach, 1 - fadeEnd + (fadeEnd * (k + 1)) / FADE_STEPS), false);
   }
+}
+
+/** The resting domain lines: each a taper in the neutral ink, its faded start stepping up from transparent. */
+function paintRestLines(ctx: CanvasRenderingContext2D, arcs: readonly Arc[], ink: string): void {
+  ctx.fillStyle = ink;
+  for (let arcIndex = 0; arcIndex < arcs.length; arcIndex += 1) fillFadedTaper(ctx, arcs[arcIndex]!);
+  ctx.globalAlpha = 1;
 }
 
 /** Strokes the first `reach` of a quadratic: its own sub-curve, so a drawing line keeps its final bow. */
@@ -421,9 +396,8 @@ export function paintPlan(ctx: CanvasRenderingContext2D, plan: FramePlan, tokens
   clipOutNames(ctx, plan.names, P.namePadPx);
   const segmentLists = group(segmentBuckets, plan.segments, segmentKey, segmentDrawn);
   for (let listIndex = 0; listIndex < segmentLists.size; listIndex += 1) strokeSegments(ctx, segmentLists.items[listIndex]!, P);
-  ctx.strokeStyle = tokens.inks.arc;
   ctx.lineJoin = "round";
-  strokeArcs(ctx, plan.arcs, tokens.inks.arc, P.arcHeadPx);
+  paintRestLines(ctx, plan.arcs, tokens.inks.name);
   paintLines(ctx, plan.focusArcs, tokens, ground);
   ctx.restore();
   paintBackings(ctx, plan.names, ground, P);
