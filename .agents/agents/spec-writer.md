@@ -35,6 +35,9 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - The third time the same friction appears, treat it as a signal to change
   the structure, not the person; count repeats so a vague annoyance becomes a
   problem that can be examined.
+- New ideas mostly come from moving what already exists to another place,
+  order or use; before building a new feature, ask whether an existing part
+  can be moved to do the job.
 
 ## Before writing
 
