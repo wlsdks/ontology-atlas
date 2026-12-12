@@ -40,6 +40,8 @@ test.describe("the download page", () => {
   test("stays within 2000px at 1440×900 and marks the Download tab as the current page", async ({ page }) => {
     await page.goto("/en/download/", { waitUntil: "load" });
     await expect(page.getByTestId("download-check")).toBeVisible();
+    // The prerendered page stacks every system's panel; the shell picker marks the moment one stays.
+    await expect(page.getByTestId("download-shell")).toBeVisible();
     const height = await pageHeight(page);
     console.log(`download page height at 1440x900: ${height}px`);
     expect(height).toBeLessThanOrEqual(2000);
