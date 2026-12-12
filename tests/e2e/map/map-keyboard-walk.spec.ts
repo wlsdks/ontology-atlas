@@ -257,6 +257,31 @@ test.describe("map keyboard walk", () => {
   });
 
   /**
+   * The panel frames a selection beside the middle, so zooming about the middle pushed it outward at
+   * every step until it left the canvas. The keys zoom about the selection instead.
+   */
+  test("zooming at rest with the keys leaves the selected node where it is on screen", async ({ page }) => {
+    await page.goto("/ko/topology/?guides=off&e2e=1&p=capability%3Acoupon-issue");
+    await focusCanvas(page);
+    await expect.poll(() => selectedId(page)).toBe("capability:coupon-issue");
+    await settleSelectedPosition(page);
+    const selected = () =>
+      page.evaluate(() => {
+        const probe = window.__atlasMap;
+        const camera = probe?.camera();
+        const node = probe?.nodes().find((n) => n.id === probe.selection().nodeId);
+        return node && camera ? { x: node.x, y: node.y, scale: camera.scale, fromMiddle: Math.hypot(node.x - camera.width / 2, node.y - camera.height / 2) } : null;
+      });
+    const before = (await selected())!;
+    expect(before.fromMiddle, "the selection sits in the middle, so this case measures nothing").toBeGreaterThan(40);
+    for (let step = 0; step < 10; step += 1) await page.keyboard.press("+");
+    await settleSelectedPosition(page);
+    const close = (await selected())!;
+    expect(close.scale, "the keys did not zoom in").toBeGreaterThan(before.scale * 2);
+    expect(Math.hypot(close.x - before.x, close.y - before.y), "the node moved on screen").toBeLessThan(2);
+  });
+
+  /**
    * A person walking by keyboard must see the node they walked to. Zoomed in, a step reaches a
    * node that was off the canvas a moment before; the camera follows it onto the canvas and
    * out from behind the panel. Asserts "visible and not covered", not "exactly centred", since
