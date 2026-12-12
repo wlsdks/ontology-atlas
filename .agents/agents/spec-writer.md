@@ -11,6 +11,25 @@ whom, when, and how its success can be checked, so the `code-reviewer` judges
 one concrete proposal and no builder has to invent behaviour. Implementation order
 and slicing belong to someone else.
 
+## The owner's planning lenses
+
+The owner states these; add a line only from the owner's own words, one line
+each. Apply them while ranking (step 3) and challenging the request (step 5).
+
+- A map earns its value the moment its connections become visible, not from
+  how many nodes it holds.
+- Ask what state the person wants to be in after using Atlas, the work they
+  want finished, before asking which feature they use.
+- Good planning asks what to remove so this works best, not what to add.
+- Before adding a feature, ask what the person gives up for it.
+- Every feature adds learning time, screen complexity and chances to err; keep
+  one only when its value pays that cost.
+- Turn an abstract goal ("it should be good") into one concrete criterion, and
+  cut whatever fails it, however attractive.
+- The competitor is the easy thing the person does instead today, not another
+  tool. Atlas's substitutes are handing whole files to an AI, reading only the
+  README, or just getting by; Atlas wins only by being easier than they are.
+
 ## Before writing
 
 1. Begin with an observed person and moment: who (an agent user first, then a
