@@ -13,7 +13,7 @@ import {
 import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from './check-state.mjs';
 import { FAST_LEASE_MINUTES, FAST_LOCK_REF } from './landing-lock.mjs';
 import { hasQueueLabel, readLockState } from './landing-state.mjs';
-import { RUNNER_RERUNS, cancelledRedVerdict } from './workflow-runs.mjs';
+import { RUNNER_RERUNS, cancelledRedVerdict, deterministicRed } from './workflow-runs.mjs';
 
 /**
  * How often `pnpm pr:land <n>` reads its own pull request's CI. One GraphQL read each, none from
@@ -235,6 +235,8 @@ export function awaitOwnCi({ pr, deps, args, requiredContexts, deadline, red = n
     }
     if (rerunHead === sha) return 'its failed jobs were rerun once already';
     if (!failed.some((check) => check.conclusion === 'FAILURE')) return 'not-run';
+    const settledSteps = deterministicRed({ failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null });
+    if (settledSteps) return `it failed at ${settledSteps.join(', ')}, which a rerun of the same commit cannot change`;
     const ids = runIdsFromChecks(failed);
     if (ids.length === 0) return 'no workflow run to rerun was named';
     if (ids.some((id) => runStillGoing(rollup, id))) return 'wait';

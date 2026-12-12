@@ -196,6 +196,19 @@ describe('the conductor runs trains', () => {
     assert.deepEqual(world.pulls.get(3).labels, []);
   });
 
+  it('ejects a train red at a Rust lint step without rerunning it, since the same commit fails it again', () => {
+    const lint = (failedSteps) => () => [{ id: 1, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, failed_steps: failedSteps }];
+    const settled = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 993), runJobs: lint(['Lint Rust with clippy']) });
+    assert.deepEqual(runConductor(settled).landed, []);
+    assert.equal(called(settled, 'rerunFailed').length, 0, 'clippy on run 48830763959 failed again on its rerun');
+    assert.ok(settled.pulls.get(7).comments.at(-1).body.startsWith(EJECTED_MARKER));
+    assert.match(settled.out.join('\n'), /red at Lint Rust with clippy, which a rerun of the same commit cannot change/);
+
+    const tests = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 994), runJobs: lint(['Rust tests of the app and platform crates on Windows']) });
+    runConductor(tests);
+    assert.equal(called(tests, 'rerunFailed').length, 1, 'a failed test step still gets its one rerun');
+  });
+
   it('reruns the failed jobs of a lone red train once instead of ejecting, flagged or not', () => {
     const flakyCi = (numbers, reruns) => (reruns === 0 ? red(['Playwright (chromium 2/3)'], 991) : green());
     const flaky = fakeWorld({ prs: [component(7)], queued: [7], ci: flakyCi });
@@ -511,6 +524,17 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(land(world, ['27']), 0);
     assert.equal(called(world, 'markReady').length, 0);
     assert.equal(called(world, 'mergePr')[0][1], 27);
+  });
+
+  it('hands back an own run red at a Rust lint step without rerunning it', () => {
+    const world = fakeWorld({
+      prs: [component(31)],
+      ownCi: () => red(['MCP'], 4343),
+      runJobs: () => [{ id: 1, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, failed_steps: ['Lint Rust with clippy'] }],
+    });
+    assert.equal(land(world, ['31']), 1);
+    assert.equal(called(world, 'rerunFailed').length, 0);
+    assert.match(world.out.join('\n'), /was not rerun \(it failed at Lint Rust with clippy, which a rerun of the same commit cannot change\)/);
   });
 
   it('hands a red own run back to its author, unqueued and without a train', () => {

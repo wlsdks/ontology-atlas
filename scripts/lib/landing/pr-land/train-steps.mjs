@@ -21,7 +21,7 @@ import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from 
 import { takeFastLock } from './direct-merge.mjs';
 import { FAST_LOCK_REF } from './landing-lock.mjs';
 import { mainBrowserNotes } from './main-health.mjs';
-import { RUNNER_RERUNS, UNREPORTED_GRACE_MS, allRunsFinished, brokenRuns, cancelledRedVerdict } from './workflow-runs.mjs';
+import { RUNNER_RERUNS, UNREPORTED_GRACE_MS, allRunsFinished, brokenRuns, cancelledRedVerdict, deterministicRed } from './workflow-runs.mjs';
 
 /**
  * A train with no result after this long is closed and the conductor stops, leaving the queue
@@ -148,6 +148,12 @@ export function pollTrain({ train, deps, requiredContexts, args }) {
   if (step.action === 'red') {
     if (settleUnacquired({ train, step, deps })) return;
     const plan = redTrainPlan({ components: train.included.map((c) => c.number), failed: step.failed, flaky: [...args.flaky, ...args.allowFailing], reruns: train.reruns });
+    const settledSteps = plan.action === 'rerun' ? deterministicRed({ failed: step.failed, jobsOf: (id) => gh.listRunJobs?.(id) ?? null }) : null;
+    if (settledSteps) {
+      log(`train #${train.pr} is red at ${settledSteps.join(', ')}, which a rerun of the same commit cannot change; settling it as red without one`);
+      train.verdict = { kind: 'red', plan: redTrainPlan({ components: train.included.map((c) => c.number), failed: step.failed, mayRerun: false }), failed: step.failed };
+      return;
+    }
     if (plan.action === 'rerun') {
       const ids = runIdsFromChecks(step.failed);
       // GitHub reruns only a finished run: wait for its other jobs before asking.
