@@ -342,6 +342,15 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
 
+      # The cache action keeps each folder under `target/` that is not a build profile but deletes the
+      # files in it, so the large vaults `ontology-graph`'s tests keep in `CARGO_TARGET_TMPDIR` came
+      # back as empty folders the tests took for finished ones, and twelve of them read no node (run
+      # 48935182111). Clearing the folder first lets the tests plant their vaults again.
+      - name: Clear Cargo's test temporary folder
+        if: env.PLANNED == 'true'
+        shell: bash
+        run: rm -rf src-tauri/target/tmp
+
       - name: Rust tests of the portable crates
         if: env.PLANNED == 'true'
         env:
@@ -636,6 +645,12 @@ jobs:
           ./cargo-nextest --version
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
+      # Why: the step of the same name in the portable crates' job.
+      - name: Clear Cargo's test temporary folder
+        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
+        shell: bash
+        run: rm -rf src-tauri/target/tmp
+
       - name: Rust tests of the app and platform crates on Windows
         if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
@@ -930,6 +945,12 @@ jobs:
           rm cargo-nextest.tgz
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
+
+      # Why: the step of the same name in the portable crates' job.
+      - name: Clear Cargo's test temporary folder
+        if: env.PLANNED == 'true'
+        shell: bash
+        run: rm -rf src-tauri/target/tmp
 
       - name: Rust tests of the app and platform crates on macOS
         if: env.PLANNED == 'true'
