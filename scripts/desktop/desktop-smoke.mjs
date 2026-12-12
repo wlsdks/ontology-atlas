@@ -26,7 +26,7 @@ export const DESKTOP_SMOKE_APP_ROUTES = {
   "/ontology/insights": RETIRED_ADDRESS_TARGETS,
 };
 /** The website's own page, smoked in the site folder; the app folder leaves it out of its screens. */
-export const DESKTOP_SMOKE_SITE_ROUTE = "/download";
+export const DESKTOP_SMOKE_SITE_ROUTE = "/overview";
 export const DESKTOP_SMOKE_ROOT_ENTRY = "index.html";
 /** What the website host serves beside its pages. */
 export const DESKTOP_SMOKE_SITE_FILES = ["404.html", "sitemap.xml", "robots.txt", "llms.txt", "llms-full.txt"];
@@ -34,8 +34,8 @@ export const DESKTOP_SMOKE_THIRD_PARTY_LICENSES = "third-party-licenses.txt";
 
 // The website's title is the landing title, not a page title with the site name after it. Follow the
 // page's metadata so the check cannot demand a retired title.
-export function resolveDownloadTitles({ root = process.cwd(), locales = DESKTOP_SMOKE_LOCALES } = {}) {
-  if (locales.length === 0) throw new Error("Download title inventory requires at least one locale");
+export function resolveOverviewTitles({ root = process.cwd(), locales = DESKTOP_SMOKE_LOCALES } = {}) {
+  if (locales.length === 0) throw new Error("Overview title inventory requires at least one locale");
   return Object.fromEntries(locales.map((locale) => {
     const { metadata } = JSON.parse(fs.readFileSync(path.join(root, "messages", `${locale}.json`), "utf8"));
     if (typeof metadata?.homeTitle !== "string" || !metadata.homeTitle.trim()) {
@@ -53,7 +53,7 @@ export function resolveDownloadTitles({ root = process.cwd(), locales = DESKTOP_
 export const DESKTOP_SMOKE_ROUTE_TEXT_KEYS = {
   // `eyebrow` is one line (the hero's `stageTitle` has a line break, so its rendered text differs
   // from the source). Both keys render in every release state.
-  "/download": [
+  "/overview": [
     "download.eyebrow",
     "download.screens.title",
   ],
@@ -109,7 +109,7 @@ export function resolveRouteText({
 export const DESKTOP_SMOKE_ROUTE_CHUNK_TEXT = {
   // A marker must say what this route is today. Retired marker names are not written here: the
   // contract test reads this file as text and would flag them.
-  "/download": [
+  "/overview": [
     "gateway-hero-cta",
     "gateway-demo-section",
     "gateway-screens-section",
@@ -184,7 +184,7 @@ export function evaluateDesktopSmoke({
   routeText,
   routeChunkText = {},
 } = {}) {
-  const expectedTitles = downloadTitles ?? resolveDownloadTitles({ root, locales });
+  const expectedTitles = downloadTitles ?? resolveOverviewTitles({ root, locales });
   const expectedRouteText = routeText ?? resolveRouteText({ root, locales });
   const checks = [];
   const addCheck = (id, label, ok, details = "") => {
