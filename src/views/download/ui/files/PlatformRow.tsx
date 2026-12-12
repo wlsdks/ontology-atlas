@@ -28,7 +28,7 @@ const ROW_NOTES = {
  * `xl` the files sit under the facts: three columns there would leave the facts a column too narrow to read.
  */
 export const ROW_CLASS =
-  'grid min-w-0 scroll-mt-28 gap-y-3 border-b border-[color:var(--color-divider)] py-6 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-x-10 md:py-7 xl:grid-cols-[12rem_minmax(0,1fr)_minmax(0,22rem)]';
+  'grid min-w-0 scroll-mt-28 gap-y-3 border-b border-[color:var(--color-divider)] py-6 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-x-10 xl:grid-cols-[12rem_minmax(0,1fr)_minmax(0,22rem)]';
 const FACT_SHAPE_CLASS = 'max-w-[var(--measure-prose)] text-body-lg leading-body-lg [text-wrap:pretty]';
 const FACT_CLASS = cn(FACT_SHAPE_CLASS, 'text-[color:var(--color-text-secondary)]');
 

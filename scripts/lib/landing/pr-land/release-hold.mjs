@@ -27,7 +27,7 @@ export function releaseHold({ runs, bump, now }) {
 }
 
 /** The version `main`'s newest commit set, or `null` when that commit kept the one before it. */
-export function versionBump(git) {
+function versionBump(git) {
   const versionAt = (ref) => {
     try {
       return JSON.parse(git.showFile(ref, 'package.json') ?? 'null')?.version ?? null;
