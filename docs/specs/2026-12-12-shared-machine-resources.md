@@ -162,8 +162,8 @@ adds a record fragment extending `a5248290` if the review reads it as a new fiel
 check computes overlap over the whole 7-day window, also against files it did not re-read.
 
 **One cause, one proposal.** "Wait for one notice" and "Reuse a command's output" share a cause:
-when both are raised only the higher net share shows; either kept note (`atlas-waitTurns.md` or
-`atlas-repeatCommand.md`) holds both kinds. "Reuse a command's output" keeps its figure, so its
+when both are raised only the higher net share shows; either kept note (`atlas-wait-turns.md` or
+`atlas-repeat-command.md`) holds both kinds. "Reuse a command's output" keeps its figure, so its
 ledger rows and verdicts stay comparable.
 
 **Keep** writes a habit note by Improve's contract (spec `:223-233`): `rules.waitForNotice.*` or
@@ -233,7 +233,7 @@ Three rules, in the order a session meets them:
 | Wait raised | App-only page | `kinds.waitTurns.title`, `.problem`, evidence columns `evidence.col*` with `evidence.figure.waitTurns`; Keep, Dismiss |
 | Overlap raised | App-only page | `kinds.overlap.title`, `.problem`, `.limit`, (i) `info.label`; evidence columns `evidence.col*`, `evidence.figure.overlap` and `evidence.colPeak`; Keep, Dismiss |
 | Shared machine popover | App-only page | `info.sharedMachine.title`, `.body`, `.cannotSee`; Escape closes |
-| Held by a note | App-only page | neither kind shows while `atlas-waitTurns.md` or `atlas-repeatCommand.md` exists; nothing announces it |
+| Held by a note | App-only page | neither kind shows while `atlas-wait-turns.md` or `atlas-repeat-command.md` exists; nothing announces it |
 | Kept, judged | App-only page | `since.*`, `verdict.*` as for every kind, with `figures.waitTurns` or `figures.overlap` |
 | One session at a time | App-only page | overlap is 0 and never raised |
 | Overlap unknown | App-only page | a session missing a call time raises nothing; `partial.body` only when a file was unreadable, as today |
@@ -317,8 +317,8 @@ No existing key changes.
    ports and paths inside long commands: no text, port or path appears in any ledger file, log,
    error or page payload; intervals are integers.
 5. **One cause, one proposal; old kinds unchanged.** With "Reuse a command's output" and "Wait for
-   one notice" both over the bar, one shows; `atlas-repeatCommand.md` holds both and so does
-   `atlas-waitTurns.md`. Over the existing fixtures, the five kinds' figures and findings are
+   one notice" both over the bar, one shows; `atlas-repeat-command.md` holds both and so does
+   `atlas-wait-turns.md`. Over the existing fixtures, the five kinds' figures and findings are
    byte-identical to before (Rust tests).
 6. **Keep and Undo.** Keep writes each note with the catalogue text in English and Korean; Undo
    leaves memory byte-identical; the figure row and a verdict appear in Since you started
@@ -370,3 +370,10 @@ first). No new read (reverse: Later 4 or 8 under a record).
 ## Revisions
 
 - 2026-12-12: first draft.
+- 2026-12-12: slice 1 built. Note names follow Improve's kebab-case files (`atlas-wait-turns.md`,
+  `atlas-overlap.md`, `atlas-repeat-command.md`). Risk 1 on the owner's last 3 days: the text-free
+  rule counted 187 waiting turns against 924 by a text pattern over the same files (1,235 in the
+  lead's wider count), under half, so Later 8 is the next step for this kind. Risk 2: grouping
+  commands by their first two words, overlapped runs took a median 20.4% longer within one file
+  (92.2 s against 67.7 s, 28 groups) and 13.4% across files (37 groups); the kind stays. 779 of 934
+  long commands overlapped another session's; the peak was 11 at once.
