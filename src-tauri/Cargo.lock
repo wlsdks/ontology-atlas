@@ -3890,6 +3890,7 @@ dependencies = [
  "vault-document",
  "vault-index",
  "windows-sys 0.61.2",
+ "worktree-conflicts",
  "zip",
 ]
 
@@ -7921,6 +7922,17 @@ dependencies = [
  "serde_json",
  "unicode-xid",
  "wasmparser",
+]
+
+[[package]]
+name = "worktree-conflicts"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "hardened-git",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
