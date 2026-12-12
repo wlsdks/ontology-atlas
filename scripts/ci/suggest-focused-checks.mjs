@@ -9,7 +9,8 @@ import { isCommentOnlyChange, supportsCommentOnlyCheck } from '../lib/ci/comment
 import {
   createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
-import { batchSteps, isGeneratorStep, orderSteps } from '../lib/ci/check-steps.mjs';
+import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
+import { heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 
@@ -331,9 +332,11 @@ function reportedFailures(entry, report) {
     .flatMap((member) => member.parsed.files.filter((file) => report.outcomes.get(file) === false));
 }
 
-function runEntry(entry, { cwd, spawn }) {
+/** A slow-tier step (`stepTier` 3) takes one of the machine's heavy slots (`heavy-slots.mjs`). */
+function runEntry(entry, { cwd, spawn, heavySlots }) {
   if (entry.kind === 'single') {
-    return { code: spawn(entry.command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1, report: null };
+    const command = heavySlots && stepTier(entry.command) === 3 ? heavyCommandLine(entry.command) : entry.command;
+    return { code: spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1, report: null };
   }
   const directory = mkdtempSync(join(tmpdir(), 'atlas-focused-'));
   try {
@@ -365,7 +368,8 @@ function describeAge(at, now) {
  * Runs the recommendations: recently failed first, then fast static checks, tests, and slow builds.
  * A step that passed on the same inputs is skipped (`--fresh` ignores the records), steps of one
  * runner share a process, and the run stops at the first failure unless `keepGoing` asks for every
- * failure in one pass.
+ * failure in one pass. A real run puts each slow step in a machine-wide heavy slot, so parallel
+ * sessions take turns on builds, Rust, browsers and the full suite instead of all at once.
  */
 export function runFocusedChecks({
   commands = [],
@@ -377,6 +381,7 @@ export function runFocusedChecks({
   fresh = false,
   keepGoing = false,
   store = undefined,
+  heavySlots = spawn === spawnSync && leasePlan().lease,
   now = () => new Date(),
 } = {}) {
   if (slice) {
@@ -416,7 +421,7 @@ export function runFocusedChecks({
   const execute = (entry, label) => {
     stdout.write(`\n[focused-checks] ${label} ${entry.command}\n`);
     const started = Date.now();
-    const { code: exitCode, report } = runEntry(entry, { cwd, spawn });
+    const { code: exitCode, report } = runEntry(entry, { cwd, spawn, heavySlots });
     const passed = memberResults(entry, exitCode, report);
     const code = exitCode === 0 && !passed.every(Boolean) ? 1 : exitCode;
     stdout.write(`[focused-checks] ${code === 0 ? 'PASS' : 'FAIL'} ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
