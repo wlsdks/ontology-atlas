@@ -24,11 +24,13 @@ export interface ImproveAvailability {
 }
 
 /**
- * The view to show. A named view stands unless it is Improve without its tab; a plain address
- * arrives on Improve when it is drawn and has read something, and on Context otherwise.
+ * The view to show. A named view stands unless it is Improve without its tab, or Conflicts without
+ * a connected repository, which `improve.drawn` also says; with one, Conflicts explains why its tab
+ * is missing. A plain address arrives on Improve when it is drawn and has read something, and on
+ * Context otherwise.
  */
 export function resolveAddressView(search: HarnessSearch, improve: ImproveAvailability): HarnessView {
-  if (search.view === 'improve') return improve.drawn ? 'improve' : FALLBACK_VIEW;
+  if (search.view === 'improve' || search.view === 'conflicts') return improve.drawn ? search.view : FALLBACK_VIEW;
   if (search.view !== undefined) return search.view;
   if (RETIRED_KEYS.some((key) => Object.hasOwn(search, key))) return FALLBACK_VIEW;
   return improve.drawn && !improve.empty ? ARRIVAL_VIEW : FALLBACK_VIEW;

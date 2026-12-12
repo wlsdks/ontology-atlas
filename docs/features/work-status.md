@@ -508,6 +508,14 @@ again when a worktree's head or standing changes, since the base branch moves
 only with them, and when a new day starts. A day with no merge shows no count.
 A merge still plays in its room, as Live updates describes.
 
+## Branches that collide
+
+While the repository Workshop shows is the one Harness reads and at least one
+pair of its branches collides, the header says **1 conflict**, a link that opens
+Harness › Conflicts. It shares that tab's read and starts no watch of its own:
+the comparison runs again when this screen's fingerprint changes. At zero it
+says nothing, and no room changes.
+
 Work status draws no Moru. Reduced motion shows the end states of its rooms
 without movement.
 

@@ -219,7 +219,8 @@
     "cleanup": "待清理 {count}",
     "pointTo": "显示是哪些工作树",
     "mergedToday": "今天合并 {count} 个",
-    "mergedTodayOpen": "在变更中查看"
+    "mergedTodayOpen": "在变更中查看",
+    "conflicts": "{count} 处冲突"
   },
   "git": {
     "uncommitted": "{count} 个文件未提交",
