@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: map
 date: 2026-12-12
-decisions: []
+decisions: [25656ca0-4f3f-46c6-be09-6d64fcf86010]
 ---
 
 # Map Connections First
@@ -244,8 +244,8 @@ branches (`dial/label-marks.ts:176`, `dial/branches/marks.ts:122`).
 
 ## Later
 
-1. Remove Hex, 3D and Neural from the view switch; next when its decision record lands.
-2. Hide far destinations until the folder's first map exists; next when its record lands.
+1. Remove Hex and the 3D tree from the view switch; Neural after Later 7 brings its impact lighting into Flat (decision 1b909278).
+2. Hide far destinations until the folder's first map exists (decision 7645e295).
 3. Recorded reasons on lines without the dock; next when readers say "A depends on B" but not why.
 4. One light along the drawn lines on first arrival; next only if criterion 2 readers miss them.
 5. Concepts with no relation as an invitation to the agent; next if Risk 1 fires.
@@ -261,3 +261,4 @@ Tobler-style filtering keeps the few that matter; reverse it with `--map-graph-r
 ## Revisions
 
 - 2026-12-12: first draft.
+- 2026-12-12: Later 1 keeps Neural until Later 7, because the planner review found Neural holds the only shipped impact lighting.
