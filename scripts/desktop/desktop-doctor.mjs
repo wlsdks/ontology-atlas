@@ -4,7 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { platform } from "node:os";
 import { pathToFileURL } from "node:url";
-import { parsePythonVersion, pythonCanWriteLayout } from "../lib/macos-artifact/macos-dmg-layout.mjs";
+import { chooseLayoutPython, LAYOUT_PYTHON_NAMES } from "../lib/macos-artifact/macos-dmg-layout.mjs";
 
 export function evaluateDesktopDoctor({
   run = runCommand,
@@ -73,22 +73,19 @@ function evaluateDmgLayoutPythonCheck({ osPlatform, run }) {
     required: false,
     command: "python3 --version",
     installHint:
-      "Put Python 3.11 or later on PATH as python3 before pnpm desktop:build; its first run fetches two pinned wheels with pip, so it needs the network once.",
+      "Put Python 3.11 or later on PATH, as python3 or a versioned name such as python3.13, before pnpm desktop:build; its first run fetches two pinned wheels with pip, so it needs the network once.",
   };
   if (osPlatform !== "darwin") {
     return { ...base, status: "skipped", output: "the DMG is packaged on macOS only" };
   }
-  const result = run(["python3", "--version"]);
-  const output = [result.stdout, result.stderr].filter(Boolean).join("\n").trim();
-  const version = result.status === 0 ? parsePythonVersion(output) : null;
-  if (pythonCanWriteLayout(version)) {
-    return { ...base, status: "ok", output: firstLine(output) };
+  const chosen = chooseLayoutPython(LAYOUT_PYTHON_NAMES, (name) => {
+    const result = run([name, "--version"]);
+    return result.status === 0 ? [result.stdout, result.stderr].filter(Boolean).join("\n") : null;
+  });
+  if (chosen.python) {
+    return { ...base, status: "ok", output: `${chosen.python}: ${firstLine(chosen.output.trim())}` };
   }
-  return {
-    ...base,
-    status: "warning",
-    output: version ? `${firstLine(output)} is older than 3.11` : `no python3 (${firstLine(output || `exit ${String(result.status ?? "unknown")}`)})`,
-  };
+  return { ...base, status: "warning", output: `no Python 3.11 or later; tried ${chosen.tried.join(", ")}` };
 }
 
 function evaluateLocalOntologyChecks(root) {
