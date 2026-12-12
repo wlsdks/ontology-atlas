@@ -49,7 +49,7 @@ export function FileCheckSection({ release, visitorShell }: { release: ReleaseFi
   const noneRecorded = release.files.every((file) => file.record === 'none');
 
   return (
-    <section aria-labelledby={CHECK_TITLE_ID} data-testid="download-check" className="mt-20 min-w-0 sm:mt-24">
+    <section aria-labelledby={CHECK_TITLE_ID} data-testid="download-check" className="mt-16 min-w-0">
       <h2
         id={CHECK_TITLE_ID}
         className="text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] [text-wrap:balance]"
