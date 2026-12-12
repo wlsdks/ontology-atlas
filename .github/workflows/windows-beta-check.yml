@@ -179,6 +179,7 @@ jobs:
       platform: ${{ steps.impact.outputs.platform }}
       installed: ${{ steps.impact.outputs.installed }}
       windows: ${{ steps.impact.outputs.windows }}
+      windowsLint: ${{ steps.impact.outputs.windowsLint }}
       goldens: ${{ steps.impact.outputs.goldens }}
       lint: ${{ steps.impact.outputs.lint }}
       app: ${{ steps.impact.outputs.app }}
@@ -457,8 +458,81 @@ jobs:
   # `target_os = "linux"` is compiled by neither, because this runner lacks the GTK/WebKitGTK headers,
   # so `linux-check.yml` installs them and lints the app crate on Linux. Rustfmt is not per-OS, so it
   # runs once, on macOS.
+  #
+  # Clippy and the tests ran in one job until 2026-12-12, so a train waited for their sum: in 23 runs
+  # the job's step medians were clippy 166 s and the tests 536 s, and Windows finished last in 26 of
+  # 29 trains. Apart, it waits for the longer of the two.
+  lint-rust-windows:
+    name: Lint Rust on Windows
+    needs: plan
+    if: ${{ needs.plan.outputs.windowsLint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    runs-on: windows-2022
+    # budget: 420s (measured on 2026-12-12: setup and cache about 80 s, clippy 142 to 167 s on a cache
+    # that held none of the hyphen-named crates; the cold path after a Cargo.lock change compiles every
+    # dependency)
+    timeout-minutes: 15
+    env:
+      PLANNED: ${{ needs.plan.outputs.windowsLint }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+          components: clippy
+
+      # On a push that does not plan this job, only a missing exact key on main lets it go on.
+      - name: Look up this job's Rust cache on main
+        id: rust-cache-lookup
+        if: env.PLANNED != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          lookup-only: true
+          save-if: false
+
+      - name: Cache Rust build
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
+      # empty stand-in saves building the MCP program, as `linux-check.yml` does. The test job below
+      # still builds and places the real debug sidecar.
+      - name: Place a stand-in MCP sidecar for cargo
+        if: env.PLANNED == 'true'
+        shell: bash
+        run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
+
+      - name: Lint Rust with clippy
+        if: env.PLANNED == 'true'
+        shell: bash
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
+
+      # Not planned on this push, and main lacks this job's exact key: build what clippy builds.
+      - name: Refresh main's Rust cache with the Windows lint build
+        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets
+
   test-rust-windows:
-    name: Test and lint Rust on Windows
+    name: Test Rust on Windows
     needs: plan
     if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
@@ -490,7 +564,6 @@ jobs:
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
           toolchain: 1.100.0
-          components: clippy
 
       # On a push that does not plan this job, only a missing exact key on main lets it go on.
       - name: Look up this job's Rust cache on main
@@ -532,14 +605,6 @@ jobs:
       - name: Native vault bridge unit tests on Windows
         if: env.PLANNED == 'true'
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
-
-      # Before the tests: code that compiles only on Unix fails here in minutes, not after them.
-      - name: Lint Rust with clippy
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true')
-        shell: bash
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
       # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
       # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
@@ -584,14 +649,13 @@ jobs:
         if: env.PLANNED == 'true' && (contains(format(' {0} ', needs.plan.outputs.crates), ' vault-index '))
         run: node scripts/perf/vault-rows-equality.mjs
 
-      # Not planned on this push, and main lacks this job's exact key: build what clippy and the
-      # tests build. Nothing runs, so the JavaScript dependencies stay uninstalled.
-      - name: Refresh main's Rust cache with the Windows lint and test builds
+      # Not planned on this push, and main lacks this job's exact key: build what the tests build.
+      # Nothing runs, so the JavaScript dependencies stay uninstalled.
+      - name: Refresh main's Rust cache with the Windows test build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
         shell: bash
         run: |
           node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
-          cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets
           cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
   # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
