@@ -348,6 +348,21 @@ export function discardTrain({ train, deps, why }) {
 }
 
 /**
+ * Close a train its conductor leaves in flight, which only an error does. Releasing the lock erases
+ * the train's record, so no later conductor could land or close it. Its pull requests stay queued.
+ * The branch goes even when the close fails: `gh api` needs no working directory, `gh pr` does,
+ * and deleting the head branch closes the pull request too.
+ */
+export function abandonTrain({ train, deps }) {
+  try {
+    if (train.pr) deps.gh.closePr(train.pr, 'Closed: its conductor stopped on an error while its CI ran. Its pull requests stay queued and ride the next train.');
+  } finally {
+    if (train.branch) deps.gh.deleteBranch(train.branch);
+  }
+  deps.log(`train ${train.pr ? `#${train.pr}` : train.branch} closed: this conductor stopped while it was in flight`);
+}
+
+/**
  * Fetch until `origin/main` is the merge commit GitHub just made: right after a merge the ref can
  * still read the old main, and judging containment against it would re-queue a landed component.
  */

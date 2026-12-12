@@ -147,7 +147,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   });
   const {
     lastActiveCausesRef, idleDebugEnabledRef, lastFrameTimeRef, navYieldUntilRef, reducedMotionRef,
-    selectionPulseRef, pulsesRef, hasDependsEdgesRef, hasContainsEdgesRef, lastActiveMsRef, lastInputMsRef,
+    selectionPulseRef, hasDependsEdgesRef, hasContainsEdgesRef, lastActiveMsRef, lastInputMsRef,
     previousCameraSampleRef, wakeFrameLoopRef,
   } = useTopologyActivityState();
   const {
@@ -352,7 +352,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     hasDependsEdgesRef,
     hasContainsEdgesRef,
     lastActiveMsRef,
-    pulsesRef,
     simRef,
     nodeDragRef,
     heatRef,
@@ -684,7 +683,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       tierRevealRef,
       drawnFarTRef,
       colorFocusRef,
-      pulsesRef,
       realmDataRef,
       realmTransitionRef,
       realmParallaxDepth2Ref,
@@ -768,7 +766,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       hasDependsEdgesRef,
       focusedSlugRef,
       hasContainsEdgesRef,
-      pulsesRef,
       hoveredNodeIdRef,
       panelEmphasisNodeIdRef,
       hoveredClusterIdRef,
@@ -831,7 +828,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       batchAppearRef,
       labelPresentRef,
       colorFocusRef,
-      pulsesRef,
       selectionPulseRef,
       agentFocusNodeIdRef,
       hoveredClusterIdRef,

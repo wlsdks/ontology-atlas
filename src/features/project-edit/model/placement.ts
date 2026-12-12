@@ -4,11 +4,6 @@ import type { Project, ProjectPosition } from '@/entities/project';
 export const PROJECT_CARD_WIDTH = 220;
 export const PROJECT_CARD_HEIGHT = 140;
 
-export type ProjectPositionUpdate = {
-  slug: string;
-  position: ProjectPosition;
-};
-
 const CATEGORY_PADDING = 48;
 const GRID_GAP_X = 28;
 const GRID_GAP_Y = 24;
@@ -41,27 +36,6 @@ function expandRect(rect: Rect, padding: number): Rect {
 
 function overlaps(a: Rect, b: Rect) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-}
-
-export function isProjectPositionInsideCategory(
-  category: Category | undefined,
-  position: ProjectPosition,
-) {
-  if (!category) {
-    return false;
-  }
-
-  const minX = category.position.x - category.size.width / 2;
-  const maxX = category.position.x + category.size.width / 2;
-  const minY = category.position.y - category.size.height / 2;
-  const maxY = category.position.y + category.size.height / 2;
-
-  return (
-    position.x >= minX &&
-    position.y >= minY &&
-    position.x + PROJECT_CARD_WIDTH <= maxX &&
-    position.y + PROJECT_CARD_HEIGHT <= maxY
-  );
 }
 
 function buildCandidatePositions(category: Category): ProjectPosition[] {
@@ -118,47 +92,4 @@ export function findProjectPlacement(category: Category | undefined, projects: P
     x: Math.round(category.position.x - PROJECT_CARD_WIDTH / 2),
     y: Math.round(category.position.y - PROJECT_CARD_HEIGHT / 2),
   };
-}
-
-export function buildOutOfBoundsRepairUpdates(
-  projects: Project[],
-  categories: Category[],
-): ProjectPositionUpdate[] {
-  const updates: ProjectPositionUpdate[] = [];
-  const categoryMap = new Map(categories.map((category) => [category.id, category]));
-
-  for (const category of categories.toSorted((a, b) => a.order - b.order)) {
-    const categoryProjects = projects.filter((project) => project.category === category.id);
-    const placedProjects = categoryProjects.filter(
-      (project) =>
-        project.position !== undefined &&
-        isProjectPositionInsideCategory(category, project.position),
-    );
-    const misplacedProjects = categoryProjects
-      .filter(
-        (project) =>
-          project.position === undefined ||
-          !isProjectPositionInsideCategory(category, project.position),
-      )
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-
-    for (const project of misplacedProjects) {
-      const targetCategory = project.category
-        ? categoryMap.get(project.category)
-        : undefined;
-      if (!targetCategory) continue;
-
-      const position = findProjectPlacement(targetCategory, placedProjects);
-      updates.push({
-        slug: project.slug,
-        position,
-      });
-      placedProjects.push({
-        ...project,
-        position,
-      });
-    }
-  }
-
-  return updates;
 }

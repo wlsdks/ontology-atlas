@@ -47,7 +47,7 @@ test.describe("harness on a code folder the app may not read yet", () => {
     expect(box.y + box.height, "the choice ends below the window").toBeLessThanOrEqual(720);
 
     await pick.click();
-    await expect(page.getByTestId("harness-setup")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("harness-views")).toBeVisible({ timeout: 30_000 });
     await expect(stage).toHaveCount(0);
   });
 
@@ -66,6 +66,6 @@ test.describe("harness on a code folder the app may not read yet", () => {
     await expect(other).toContainText(HARNESS_SOURCE_ROOT);
 
     await page.getByTestId("harness-grant-pick").click();
-    await expect(page.getByTestId("harness-setup")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("harness-views")).toBeVisible({ timeout: 30_000 });
   });
 });

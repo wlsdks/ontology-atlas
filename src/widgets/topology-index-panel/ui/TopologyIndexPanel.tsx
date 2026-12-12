@@ -19,7 +19,6 @@ import {
   type OntologyTreeBuildResult,
 } from "@/entities/knowledge-graph";
 import { FirstRunStarterModule } from "@/features/first-run-starter";
-import { computeMaxDomainDescendantCount } from "../lib/domain-subcounts";
 import { closedAncestorHolding } from "../lib/selection-path";
 import { useIndexRootWindow } from "../lib/use-index-root-window";
 import {
@@ -256,15 +255,6 @@ export function TopologyIndexPanel({
     () => isFiltering ? countMatchingTreeNodes(treeResult.roots, trimmedQuery) : 0,
     [treeResult.roots, isFiltering, trimmedQuery],
   );
-  const maxDomainDescendantCount = useMemo(() => {
-    if (domainCensus && domainCensus.size > 0) {
-      return Math.max(0, ...Array.from(domainCensus.values(), (row) => row.total));
-    }
-    const domains = treeResult.roots.flatMap((root) =>
-      root.children.filter((child) => child.node.kind === "domain"),
-    );
-    return computeMaxDomainDescendantCount(domains);
-  }, [treeResult.roots, domainCensus]);
 
   // Search and the lens show every narrowed row open; a toggle there would silently change the
   // open set the tree returns to.
@@ -564,7 +554,6 @@ export function TopologyIndexPanel({
                   activeRowId={tabStopRowId}
                   changedSlugs={changedSlugs}
                   agentAttributedNodeId={recentChanges?.agentAttributedNodeId ?? null}
-                  maxDomainDescendantCount={maxDomainDescendantCount}
                   domainCensus={domainCensus}
                   projectCount={projectCount}
                   query={trimmedQuery || undefined}

@@ -3,10 +3,8 @@ import {
   collectProjectConnectedClosure,
   collectProjectDependencyClosure,
   collectProjectDependentClosure,
-  findBulkDeleteBlockingReferences,
   findDuplicateDependencySlugs,
   findMissingDependencySlugs,
-  findProjectsReferencingSlug,
 } from "./dependencies";
 import type { Project } from "./project";
 
@@ -35,26 +33,6 @@ function project(
     ...overrides,
   };
 }
-
-describe("findProjectsReferencingSlug", () => {
-  it("returns projects that depend on the target slug", () => {
-    const projects = [
-      project("iam"),
-      project("sample", ["iam"]),
-      project("demo-studio", ["iam", "reactor"]),
-      project("pick", ["reactor"]),
-    ];
-
-    expect(findProjectsReferencingSlug(projects, "iam").map((item) => item.slug))
-      .toEqual(["sample", "demo-studio"]);
-  });
-
-  it("returns an empty array when no project references the slug", () => {
-    const projects = [project("iam"), project("pick", ["reactor"])];
-
-    expect(findProjectsReferencingSlug(projects, "iam")).toEqual([]);
-  });
-});
 
 describe("findMissingDependencySlugs", () => {
   it("returns dependencies that do not exist in the available set", () => {
@@ -155,32 +133,3 @@ describe("collectProjectConnectedClosure", () => {
   });
 });
 
-describe("findBulkDeleteBlockingReferences", () => {
-  it("ignores references between projects that are deleted together", () => {
-    const projects = [
-      project("iam"),
-      project("reactor", ["iam"]),
-      project("pick", ["reactor"]),
-    ];
-
-    expect(
-      findBulkDeleteBlockingReferences(projects, ["reactor", "pick"]),
-    ).toEqual([]);
-  });
-
-  it("returns only external projects that block the bulk delete", () => {
-    const projects = [
-      project("iam"),
-      project("reactor", ["iam"]),
-      project("pick", ["reactor"]),
-      project("atlas", ["iam"]),
-    ];
-
-    expect(
-      findBulkDeleteBlockingReferences(projects, ["iam", "reactor"]),
-    ).toEqual([
-      { targetSlug: "iam", referencedBy: [projects[3]] },
-      { targetSlug: "reactor", referencedBy: [projects[2]] },
-    ]);
-  });
-});

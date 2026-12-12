@@ -230,49 +230,6 @@ export function buildAgentRows({
   return rows;
 }
 
-/** Rows with a solid wire: the agents that reach the folder now. */
-export function reachCount(rows: readonly Pick<AgentRow, 'wire'>[]): number {
-  return rows.filter((row) => row.wire === 'solid').length;
-}
-
-/**
- * A row's one filled press, its main action: a chat that opens now, else the config one press
- * writes; null when neither exists, so nothing is promoted that does not move the person forward.
- * Every other action on the row stays quiet.
- */
-export function rowPrimaryOf(row: Pick<AgentRow, 'chat' | 'mcp'>): 'chat' | 'mcp' | null {
-  if (row.chat.state === 'open' && row.chat.action === 'chat') return 'chat';
-  return row.mcp.action === 'connect' ? 'mcp' : null;
-}
-
-export type RowLine = 'chatHere' | 'mcpOnly' | 'terminalOnly' | 'signInFirst' | 'detecting' | 'found' | 'notFound' | 'cantRun';
-
-/** The row's one short line: what this agent is on this computer, in words the lanes do not repeat. */
-export function rowLineOf(chat: ChatReason): RowLine {
-  switch (chat) {
-    case 'ready':
-    case 'loginUnconfirmed':
-      return 'chatHere';
-    case 'noInAppChat':
-    case 'noAcp':
-      return 'mcpOnly';
-    case 'noInAppChatYet':
-      return 'terminalOnly';
-    case 'signIn':
-      return 'signInFirst';
-    case 'detecting':
-      return 'detecting';
-    case 'checking':
-      return 'found';
-    case 'cantDetect':
-    case 'install':
-      return 'notFound';
-    case 'needsNode':
-    case 'needsUv':
-      return 'cantRun';
-  }
-}
-
 /**
  * The agents people ask for by name, in this order, first on the shelf so a known name is never
  * buried among forty. Data, not a ranking of quality.
@@ -289,18 +246,6 @@ export const FEATURED_RUNTIME_IDS: readonly string[] = [
   'amp-acp',
   'kimi',
 ];
-
-/** Every registry agent without a row, featured first and then in registry order. */
-export function shelfOf(
-  runtimes: readonly AcpRuntimeStatus[],
-  rows: readonly Pick<AgentRow, 'runtime'>[],
-): { agents: AcpRuntimeStatus[] } {
-  const onBoard = new Set(rows.flatMap((row) => (row.runtime ? [row.runtime.id] : [])));
-  const rest = runtimes.filter((runtime) => !onBoard.has(runtime.id));
-  const featured = FEATURED_RUNTIME_IDS.flatMap((id) => rest.filter((runtime) => runtime.id === id));
-  const featuredIds = new Set(featured.map((runtime) => runtime.id));
-  return { agents: [...featured, ...rest.filter((runtime) => !featuredIds.has(runtime.id))] };
-}
 
 /** Name, description or id, case-insensitive: people remember one or the other. */
 export function matchesShelfQuery(runtime: Pick<AcpRuntimeStatus, 'id' | 'label' | 'description'>, query: string): boolean {

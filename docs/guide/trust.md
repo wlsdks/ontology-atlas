@@ -39,9 +39,18 @@ one we built. You can check every statement here in the public source code.
 - **Small preferences**, such as the list of recent folders. The app keeps each
   folder's path in its own storage so it can offer that folder again; deleting
   it changes nothing in the folder.
+- **Harness history** (app only). For a connected repository, Harness checks
+  Claude Code's memory and session files in the background and keeps numbers
+  only: counts, sizes, times, short session ids, and tool and hook names, never
+  what you or the agent wrote. It stays in the app's data folder for 120 days
+  unless you choose 30 days, a year or Off, or delete it, in Settings, under
+  **Privacy · data** › **Stored on this computer**.
 
-Atlas reads only the folders you choose. When it reads a folder, it skips
-dotfiles and dot folders such as `.env` and `.git/`.
+Atlas reads only the folders you choose. Harness in the app also reads Claude
+Code's memory and session files for a connected repository from your home
+folder, as Harness history above describes, and changes a memory file only when
+you press Keep. When Atlas reads a folder, it skips dotfiles and dot folders
+such as `.env` and `.git/`.
 
 ## What can leave your computer
 

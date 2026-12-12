@@ -8,7 +8,7 @@ vi.mock('./vault-sidecars', async (importActual) => ({
   resolveBundledLaunch: vi.fn(async () => bundledServerLaunch('/Applications/Ontology Atlas.app/Contents/MacOS/omot-mcp')),
 }));
 
-import { starterScaffold, starterScaffoldFiles } from '../../lib/starter-scaffold';
+import { starterScaffold } from '../../lib/starter-scaffold';
 import { writeVaultStarter } from './vault-starter';
 
 /** An empty folder that records every file written and every folder asked for, by vault-relative path. */
@@ -50,7 +50,7 @@ describe('the starter scaffold', () => {
       await writeVaultStarter(recordingFolder(files, folders), 'ko', shape);
       const scaffold = starterScaffold(shape);
 
-      expect([...files].sort()).toEqual(starterScaffoldFiles(scaffold).sort());
+      expect([...files].sort()).toEqual([...scaffold.concepts, ...scaffold.guides, ...scaffold.agentConfig].sort());
       const parents = new Set([...files].flatMap((path) => path.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'))));
       expect([...folders].filter((folder) => !parents.has(folder)).sort()).toEqual(scaffold.folders.filter((folder) => !parents.has(folder)).sort());
     });

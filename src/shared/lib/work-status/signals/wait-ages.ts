@@ -22,25 +22,19 @@ export interface WaitAge {
   about: boolean;
 }
 
-/** The ink of an age: `quiet` passed no threshold, `watch` is amber, `act` the act colour. */
-export type AgeInk = 'quiet' | 'watch' | 'act';
+/** The ink of an age: `watch` is amber, `act` the act colour. */
+export type AgeInk = 'watch' | 'act';
 
 /** A wait reads in the act colour from this many minutes. */
 export const WAIT_ACT_MINUTES = 30;
-/** A quiet subagent or working agent reads amber from this many minutes; it never reaches the act colour. */
-export const QUIET_WATCH_MINUTES = 10;
 /** A state held under this long moves nothing: order follows the state before it. */
 export const STATE_SETTLE_MS = 5_000;
 
 const MS_PER_MINUTE = 60_000;
 const isWait = (state: AgentSessionState) => state === 'waitingApproval' || state === 'waitingAnswer';
-const ascending = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
 
 /** A wait's ink: amber from its first second, the act colour from `WAIT_ACT_MINUTES`, "about" or not. */
 export const waitInkOf = (minutes: number): AgeInk => (minutes >= WAIT_ACT_MINUTES ? 'act' : 'watch');
-
-/** A quiet subagent's or working agent's ink: amber from `QUIET_WATCH_MINUTES`, never the act colour. */
-export const quietInkOf = (minutes: number): AgeInk => (minutes >= QUIET_WATCH_MINUTES ? 'watch' : 'quiet');
 
 const settledAt = (seen: SeenState, atMs: number) => seen.before === null || seen.sinceMs === null || atMs - seen.sinceMs >= STATE_SETTLE_MS;
 
@@ -117,34 +111,4 @@ export function waitAgesOf(watched: ReadonlyMap<number, WatchedState>, nowMs: nu
   }
   waits.sort((a, b) => Number(b.settled) - Number(a.settled) || a.sinceMs - b.sinceMs || a.age.pid - b.age.pid);
   return waits.map(wait => wait.age);
-}
-
-const JUMP_RANK: Partial<Record<AgentSessionState, number>> = { failed: 0, waitingApproval: 1, waitingAnswer: 1 };
-
-/**
- * The pids ⌘J visits at `nowMs`: failed sessions not yet opened, longest failed first, then waits,
- * longest first; each by its settled state, so a change under `STATE_SETTLE_MS` keeps its place and
- * a session that just failed or began to wait comes after them. Unknown starts go last in their
- * rank. O(sessions log sessions).
- */
-export function jumpOrderOf(seen: ReadonlyMap<number, SeenState>, nowMs: number, openedFailed: ReadonlySet<number>): number[] {
-  const rankOf = (pid: number, state: StateSince) => (state.state === 'failed' && openedFailed.has(pid) ? undefined : JUMP_RANK[state.state]);
-  const targets: { pid: number; young: boolean; rank: number; sinceMs: number }[] = [];
-  for (const [pid, state] of seen) {
-    const settled = settledStateOf(state, nowMs);
-    const settledRank = rankOf(pid, settled);
-    const young = settledRank === undefined;
-    const rank = young ? rankOf(pid, state) : settledRank;
-    if (rank === undefined) continue;
-    targets.push({ pid, young, rank, sinceMs: (young ? state.sinceMs : settled.sinceMs) ?? Number.POSITIVE_INFINITY });
-  }
-  targets.sort((a, b) => Number(a.young) - Number(b.young) || a.rank - b.rank || ascending(a.sinceMs, b.sinceMs) || a.pid - b.pid);
-  return targets.map(target => target.pid);
-}
-
-/** The pid ⌘J opens after `currentPid`: the first when none is open or it left the order, `null` past the last. */
-export function nextJumpAfter(order: readonly number[], currentPid: number | null): number | null {
-  const index = currentPid === null ? -1 : order.indexOf(currentPid);
-  if (index === -1) return order[0] ?? null;
-  return order[index + 1] ?? null;
 }

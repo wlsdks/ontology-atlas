@@ -28,3 +28,27 @@ export function scopeHeadings(
       ({ file, hooks }) => hooks.length > 0 || file.status === 'invalid' || file.status === 'unreadable',
     );
 }
+
+const OUTSIDE_SCOPES: ReadonlySet<ScopeName> = new Set(['user', 'managed', 'system']);
+
+interface OutsideHooks {
+  count: number;
+  /** The first such hook in pane order, for the line's Show. */
+  first: { file: ScopeFile; hook: ScopeHook } | null;
+}
+
+/**
+ * The hooks of these headings that sit in this computer's own or the organisation's settings,
+ * outside the repository. Counted over the headings a list draws, so the number equals what that
+ * list's User, Managed and System scope tabs hold.
+ */
+export function outsideHooks(headings: readonly ScopeHeading[]): OutsideHooks {
+  let count = 0;
+  let first: OutsideHooks['first'] = null;
+  for (const { file, hooks } of headings) {
+    if (!OUTSIDE_SCOPES.has(file.scope) || hooks.length === 0) continue;
+    count += hooks.length;
+    first ??= { file, hook: hooks[0]! };
+  }
+  return { count, first };
+}

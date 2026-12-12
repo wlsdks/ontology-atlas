@@ -1,7 +1,7 @@
 /**
  * The harness film's still pictures, shot from the film itself on `/<locale>/download/`: the window
- * at 1:1 after the problem line's chip has been pressed (no lift, no pointer), and for a phone one
- * close-up of the window per act. The download page needs no desktop bridge, so this runs in a
+ * at 1:1 on Guardrails after the missing hook's Show has been pressed (no lift, no pointer), and for
+ * a phone one close-up of the window per act. The download page needs no desktop bridge, so this runs in a
  * context of its own, on a fake clock, so the frame is the same on every machine.
  *
  *   public/gateway/harness-film.<locale>.webp           the window, 1104×560 CSS pixels at 2x
@@ -11,8 +11,8 @@ import path from "node:path";
 
 import { writeWebp } from "./webp.mjs";
 
-/** Film time after the chip's press (6300ms) and before the lift (6700ms). */
-const STILL_AT = 6550;
+/** Film time after Show's press (6650ms) and before the lift (6950ms). */
+const STILL_AT = 6850;
 
 /**
  * Each act's close-up: when it is taken and which part of the 1104×560 window it shows. One 4:3
@@ -20,10 +20,10 @@ const STILL_AT = 6550;
  */
 const PHONE = { width: 480, height: 360 };
 const PHONE_SHOTS = [
-  { act: 1, at: 1700, x: 24, y: 160 },
-  { act: 2, at: 4800, x: 320, y: 66 },
-  { act: 3, at: STILL_AT, x: 584, y: 150 },
-  { act: 4, at: 10400, x: 584, y: 180 },
+  { act: 1, at: 2000, x: 24, y: 56 },
+  { act: 2, at: 3750, x: 600, y: 0 },
+  { act: 3, at: STILL_AT, x: 600, y: 56 },
+  { act: 4, at: 10100, x: 616, y: 130 },
 ];
 
 async function filmTime(page) {
@@ -66,8 +66,14 @@ export async function captureHarnessFilm(browser, { baseUrl, locale, outDir }) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
-  await page.clock.install();
+  /* Paused, so film time moves only by `runFor`: a slow screenshot cannot carry the film past its shot. */
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start);
   await page.goto(`${baseUrl}/${locale}/download/`, { waitUntil: "load" });
+  for (let waited = 0; waited < 30_000 && !(await page.locator("[data-app-shell-pane]").count()); waited += 100) {
+    await page.clock.runFor(100);
+  }
   await page.clock.runFor(1500);
   await page.evaluate(() => {
     const film = document.querySelector('[data-testid="gateway-harness"]');

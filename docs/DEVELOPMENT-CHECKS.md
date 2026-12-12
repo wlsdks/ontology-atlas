@@ -88,7 +88,10 @@ and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
 `scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing
-has tested. A manual run selects every crate, reuses only a run that did too,
+has tested. Only main saves a Rust cache, so on every push each Rust job
+starts: one its plan leaves out asks whether main holds its exact cache key,
+stops when it does, and otherwise compiles without testing and saves the key
+(`rust-cache-refresh.contract.test.ts`). A manual run selects every crate, reuses only a run that did too,
 then builds the installer, scans and installs it; the release tag builds and
 smokes its own installer. No workflow here runs on a schedule, which GitHub
 fires best-effort
@@ -307,6 +310,8 @@ What each contributor command answers, sorted by command.
 | `pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts` | Refuses a unit or contract test outside `*.perf.test.*` that reads an elapsed wall time, sleeps on the real clock, or gives a case its own time limit beyond the recorded few; it reads sources, so its verdict is the same on a busy machine |
 | `pnpm gates:yield -- --runs=200` | Which CI checks ever failed, per run, from the lane reports CI uploads |
 | `pnpm gateway:capture -- --base-url=<static export>` | Re-shoots the app screens in `public/gateway/`, in Korean and English; `--only=map,neural` re-shoots this README's two map pictures; `--only=harness-film` re-shoots the download page's harness film stills in all four languages; `--only=hero-map,door-organization` re-shoots the Overview's two door pictures after and before their change and writes the pieces the doors play (`src/views/download/model/door-pieces.json`), failing when the two shots differ outside the planned pieces (it draws the stray pixels beside the shots); `--only=start-folder,start-map,start-mcp` re-shoots the three states of the Overview's start stage |
+| `pnpm harness:improve-fixture -- --out=<empty folder>` | Writes the largest session-folder shape Harness Improve was measured against (274 session files, 2.9 GB, one of 603 MB) as a stand-in Claude Code config home, every text digits only; `--files`, `--total-bytes` and `--largest-bytes` scale it down; the shape the first check's memory, CPU and background-class figures are taken over ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 3) |
+| `pnpm harness:seed-ledger -- --repo=<repository>` | Seeds `tests/fixtures/harness-improve-ledger/four-weeks.json` into the app data folder's Harness Improve store for that repository, every `atMs` and `*AtMs` moved by whole days so its latest moment falls within the last day; refuses to overwrite an existing history without `--replace`; for recording the verdict moment in the installed app ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 1) |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |
 | `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
 | `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |

@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import type { Pulse } from "../../render/edge-fireflies";
 
 /** Own frame activity clocks, idle diagnostics, and motion preference. */
 export function useTopologyActivityState() {
@@ -24,13 +23,6 @@ export function useTopologyActivityState() {
    * effect and never mutated per frame; `drawTopologyFrame` derives `now - startAtMs` and `computeSelectionPulse` decides expiry, so no cleanup timer is needed.
    */
   const selectionPulseRef = useRef<{ nodeId: string; startAtMs: number; } | null>(null);
-
-  /**
-   * Hover pulses — the list of live one-shot signals. Pointer handlers append
-   * on hover; the frame loop drops expired ones (`updatePulses`) and hands the
-   * rest to the draw.
-   */
-  const pulsesRef = useRef<Pulse[]>([]);
 
   /**
    * Does the world contain any `depends` edge at all — computed once per world
@@ -64,7 +56,7 @@ export function useTopologyActivityState() {
   const previousCameraSampleRef = useRef<{ x: number; y: number; s: number; } | null>(null);
   return {
     lastActiveCausesRef, idleDebugEnabledRef, lastFrameTimeRef, navYieldUntilRef, reducedMotionRef,
-    selectionPulseRef, pulsesRef, hasDependsEdgesRef, hasContainsEdgesRef, lastActiveMsRef, lastInputMsRef,
+    selectionPulseRef, hasDependsEdgesRef, hasContainsEdgesRef, lastActiveMsRef, lastInputMsRef,
     previousCameraSampleRef, wakeFrameLoopRef,
   };
 }

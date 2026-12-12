@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { HARNESS_SOURCE_ROOT, installHarnessRuntime, mountHarnessVault } from "./harness-tab-fixture";
 
 /*
  * Where settings live: the popup that explains every agent settings scope: what each file is and what
- * the files read from every scope hold, and Setup lists hooks from files outside the repository under
- * their own headings.
+ * the files read from every scope hold. Each Harness tab lists hooks from files outside the repository
+ * under their own headings, and its quiet line counts the outside hooks that tab lists.
  */
 
 const HOME = "/Users/probe";
@@ -87,6 +87,19 @@ async function installScopeBridge(page: Page, scopes: unknown = SCOPES_FIXTURE) 
   );
 }
 
+const section = (page: Page, id: string) => page.locator(`[data-testid="harness-section"][data-harness-section="${id}"]`);
+
+/** The number the tab's outside line states. */
+async function lineCount(tab: Locator): Promise<number> {
+  const text = (await tab.getByTestId("harness-outside-hooks").textContent()) ?? "";
+  return Number(/(\d+)개/.exec(text)?.[1] ?? Number.NaN);
+}
+
+/** What one scope tab above the tab's hook list counts. */
+async function scopeTabCount(tab: Locator, scope: string): Promise<number> {
+  return Number(await tab.locator(`[data-scope-tab="${scope}"] em`).textContent());
+}
+
 test.describe("Where settings live", () => {
   test("the app explains every scope from the keyboard, and Escape closes it", async ({ page }) => {
     await installHarnessRuntime(page);
@@ -124,26 +137,58 @@ test.describe("Where settings live", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("the app lists outside hooks by file and the popup counts what each scope holds", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test("a tab's outside line counts what its own User tab holds, and Show selects that hook", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 948 });
     await installHarnessRuntime(page);
     await installScopeBridge(page);
     await mountHarnessVault(page);
-    await page.goto("/ko/architecture/");
-    await expect(page.getByTestId("harness-setup")).toBeVisible({ timeout: 60_000 });
+    await page.goto("/ko/architecture/?view=guardrails");
+    const guardrails = section(page, "guardrails");
+    await expect(guardrails.getByTestId("scope-hook-list")).toBeVisible({ timeout: 60_000 });
 
-    const outside = page.getByTestId("harness-scopes-outside");
-    await expect(outside).toContainText("이 저장소 밖 파일에 훅 3개가 있어요");
-    await page.getByTestId("harness-scopes-outside-show").click();
+    /* Guardrails lists the PreToolUse hooks only: Claude Code's and Codex's User file, not the Stop hook. */
+    const line = guardrails.getByTestId("harness-outside-hooks");
+    await expect(line).toContainText("내 컴퓨터 설정의 훅 2개도 이 저장소에서 실행돼요");
+    expect(await lineCount(guardrails)).toBe(await scopeTabCount(guardrails, "User"));
+
+    const show = line.getByRole("button", { name: "보기" });
+    await show.focus();
+    await page.keyboard.press("Enter");
     const detail = page.getByTestId("scope-hook-detail");
-    await expect(detail).toContainText("User");
-    await expect(detail).toContainText("~/.claude/hooks/agent-status.sh");
+    await expect(detail).toHaveAttribute("data-scope-hook", "scope:claude-user:PreToolUse:0:0");
+    await expect(guardrails.locator('[data-scope-tab="User"]')).toHaveAttribute("aria-current", "true");
+    await expect(guardrails.locator('[role=option][data-scope-hook="scope:claude-user:PreToolUse:0:0"]')).toBeFocused();
     const excerpt = detail.getByTestId("scope-hook-excerpt");
     await expect(excerpt).toContainText('"matcher": "Bash"');
     await expect(excerpt).toContainText('"command": "bash ~/.claude/hooks/agent-status.sh pre-tool"');
-    await expect(page.locator('[data-scope-heading="claude-user"]')).toBeVisible();
-    await expect(page.locator('[data-scope-file-note="truncated"]').first()).toContainText("이 파일의 훅 499개 중 처음 2개만");
-    await expect(page.locator('[data-scope-file-note="unknown-events"]').first()).toContainText("도구 문서에 없는 이벤트 2개");
+    await expect(guardrails.locator('[data-scope-file-note="truncated"]').first()).toContainText("이 파일의 훅 499개 중 처음 2개만");
+    await expect(guardrails.locator('[data-scope-file-note="unknown-events"]').first()).toContainText("도구 문서에 없는 이벤트 2개");
+
+    /* Under one tool the line counts that tool's list alone. */
+    await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Codex", exact: true }).click();
+    await expect(line).toContainText("훅 1개");
+    expect(await lineCount(guardrails)).toBe(await scopeTabCount(guardrails, "User"));
+
+    /* Checks lists the Stop hook, so its line counts that one. */
+    await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
+    await page.getByRole("option", { name: "전체", exact: true }).click();
+    await page.goto("/ko/architecture/?view=checks");
+    const checks = section(page, "checks");
+    await expect(checks.getByTestId("harness-outside-hooks")).toContainText("훅 1개", { timeout: 60_000 });
+    expect(await lineCount(checks)).toBe(await scopeTabCount(checks, "User"));
+  });
+
+  test("a hook's detail opens the popup on its scope, which counts what each scope holds", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 948 });
+    await installHarnessRuntime(page);
+    await installScopeBridge(page);
+    await mountHarnessVault(page);
+    await page.goto("/ko/architecture/?view=guardrails");
+    const guardrails = section(page, "guardrails");
+    await guardrails.locator('[data-scope-hook="scope:claude-user:PreToolUse:0:0"]').click({ timeout: 60_000 });
+    const detail = page.getByTestId("scope-hook-detail");
+    await expect(detail).toContainText("User");
 
     await detail.locator("[data-scope-explain-detail]").click();
     const dialog = page.getByTestId("where-settings");

@@ -82,12 +82,6 @@ export function pressResponse(t: number, spring: SpringResponse): number {
   return 1 - e * (Math.cos(wd * t) + ((zeta * omega) / wd) * Math.sin(wd * t));
 }
 
-/** The peak of `pressResponse` for a ζ < 1 spring: 1 + e^(−ζπ/√(1−ζ²)). */
-export function pressPeak(spring: SpringResponse): number {
-  if (spring.zeta >= 1) return 1;
-  return 1 + Math.exp((-spring.zeta * Math.PI) / Math.sqrt(1 - spring.zeta * spring.zeta));
-}
-
 /**
  * Scale a release velocity so the drop's farthest excursion from the drop point
  * stays within `maxPx` (world units). A spring released from rest with velocity v

@@ -88,7 +88,7 @@ export interface AnalysisReview {
 }
 
 export type AnalysisRecord = AnalysisRun | AnalysisReview;
-export type AnalysisCompatibility = { status: 'current' | 'stale' | 'unknown'; reasons: string[] };
+type AnalysisCompatibility = { status: 'current' | 'stale' | 'unknown'; reasons: string[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
@@ -359,7 +359,7 @@ export async function analysisDigest(value: unknown): Promise<string> {
 }
 
 /** Raw Markdown bytes use the same UTF-8 SHA-256 identity as architecture receipts. */
-export async function analysisTextDigest(value: string): Promise<string> {
+async function analysisTextDigest(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
   const digestBytes = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return `sha256:${Array.from(digestBytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
@@ -402,9 +402,4 @@ export function compareAnalysisBasis(recorded: AnalysisBasis, current: AnalysisB
 
 export function analysisScopeKey(mode: AnalysisRun['mode'], scope: AnalysisScope): string {
   return JSON.stringify([mode, scope.projectUid ?? scope.projectSlug, scope.profileSlug, [...scope.targetSlugs].sort()]);
-}
-
-export function latestFindingReview(records: readonly AnalysisRecord[], runId: string, findingId: string): AnalysisReview | null {
-  return records.filter((row): row is AnalysisReview => row.recordType === 'review' && row.runId === runId && row.findingId === findingId)
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt, 'en') || right.id.localeCompare(left.id, 'en'))[0] ?? null;
 }

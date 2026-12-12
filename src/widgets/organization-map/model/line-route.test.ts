@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { controlOf, createLineRouter, curvePoint, routeLines, segmentDistance, segmentMeetsBox, ROUTE_SAMPLES, type LineRoute, type RouteBox, type RouteMark } from './line-route';
+import { controlOf, createLineRouter, curvePoint, segmentDistance, segmentMeetsBox, ROUTE_SAMPLES, type LineRoute, type RouteBox, type RouteMark } from './line-route';
 import type { MapPoint } from './organization-map-input';
 
 const points: Record<string, MapPoint> = { a: { x: 0, y: 0 }, b: { x: 400, y: 0 }, c: { x: 200, y: 0 }, d: { x: 200, y: 200 } };
 const positionOf = (slug: string) => points[slug];
+
+/** A route for every link at once: the router run to the end, as the map does when it is not idle-sliced. */
+function routeLines(...args: Parameters<typeof createLineRouter>): LineRoute[] {
+  const router = createLineRouter(...args);
+  router.step(() => true);
+  return router.routes;
+}
 const mark = (owner: string, reach = 16): RouteMark => ({ owner, ...points[owner], reach });
 
 /** The least distance from the drawn curve of `route` to `mark`, and whether it meets `box` grown by `clear`. */

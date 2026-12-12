@@ -16,7 +16,6 @@ import type { CanvasBackgroundVariant } from "../../render/grid";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import type { DustPoint } from "../../render/starfield";
-import type { Pulse } from "../../render/edge-fireflies";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { TopologyWorld, WorldEdge } from "../world/topology-world";
 import type { FlatDialFrameProps } from "../loop/topology-loop-contract";
@@ -70,7 +69,6 @@ export interface FrameDrawParams {
   colorFocusedNodeId: string | null;
   colorSelectedEdge: EdgePairFocus | null;
   reducedMotion: boolean;
-  pulses: readonly Pulse[];
   selectionPulse: {
     nodeId: string;
     startAtMs: number;

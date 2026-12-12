@@ -7,9 +7,7 @@ use std::io::Write;
 use std::path::Path;
 
 #[cfg(unix)]
-pub(super) fn archive_directory_identity(
-    root: &std::path::Path,
-) -> Result<Option<(u64, u64)>, String> {
+fn archive_directory_identity(root: &std::path::Path) -> Result<Option<(u64, u64)>, String> {
     use std::os::unix::fs::MetadataExt;
     let mut path = root.to_path_buf();
     for component in [".ontology-atlas", "meaning-transitions"] {
@@ -207,7 +205,7 @@ pub(super) fn read_confined(
 }
 
 #[cfg(unix)]
-pub(super) fn open_existing_parent(
+fn open_existing_parent(
     root: &fs::File,
     relative: &str,
 ) -> Result<(fs::File, std::ffi::CString), String> {

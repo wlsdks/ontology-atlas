@@ -96,7 +96,6 @@ function renderLedger(overrides?: Partial<React.ComponentProps<typeof TopologyRe
     onSelect: vi.fn(),
     onExit: vi.fn(),
     onJumpRealm: vi.fn(),
-    maxDomainDescendantCount: 2,
     domainCensus: null,
     labels,
     ...overrides,

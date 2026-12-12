@@ -100,8 +100,12 @@ on:
 permissions:
   contents: read
 
+# Each push to main keeps a group of its own, so the next merge never cancels the run that saves
+# main's Rust caches (run 48770872567 was cancelled by the push after it), and a push never cancels
+# a manual run on main (the scheduled run 48753989708 was cancelled by a push); pull requests and
+# manual runs still cancel their superseded runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -242,14 +246,30 @@ jobs:
   # - The goldens are compared in two shards, each building the one program they need.
   # - The release sidecar, the installer, the Defender scan and the install smoke run on a manual run,
   #   and from the tag in `release-macos.yml`.
+  #
+  # ── Main's Rust caches (2026-12-12) ────────────────────────────────────────────────────────────
+  #
+  # Only main saves a Rust cache, and a push to main that reuses a verdict, or whose plan leaves a
+  # job idle, used to skip that job, so nothing saved: on 2026-12-12 these jobs' newest entries held
+  # the lock hash of 2026-12-11 07:30 while main's had moved twice, and pull requests restored them
+  # by partial match (run 48881490403: Windows 13 min, macOS tests 8 min). So on every push each job
+  # below starts even when its plan output (`PLANNED`) is false. It then asks the cache service
+  # whether main holds its exact key (the lookup step downloads nothing) and stops there when it
+  # does; when it does not, it restores the nearest entry, compiles what the job compiles without
+  # running a test, and saves under the key. The steps before the lookup are the job's own, so the
+  # key is the one its pull requests compute. `find-passing-run-of-tree.mjs` counts a job whose
+  # lookup step ran as skipped, so a refresh never stands in for a test.
+  # `tests/contract/ci-gates/rust-cache-refresh.contract.test.ts` holds this shape.
   test-rust-linux:
     name: Test portable Rust crates on Linux
     needs: plan
-    if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
     # adversarial vaults ran 74 s on an M-series laptop; a Cargo.lock change compiles the dependencies cold)
     timeout-minutes: 9
+    env:
+      PLANNED: ${{ needs.plan.outputs.portable }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -266,7 +286,18 @@ jobs:
         with:
           toolchain: 1.100.0
 
+      # On a push that does not plan this job, only a missing exact key on main lets it go on.
+      - name: Look up this job's Rust cache on main
+        id: rust-cache-lookup
+        if: env.PLANNED != 'true'
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          lookup-only: true
+          save-if: false
+
       - name: Cache Rust build
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -274,12 +305,14 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check which crates are portable and which a change selects
+        if: env.PLANNED == 'true'
         run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
 
       # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
       # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
       # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
+        if: env.PLANNED == 'true'
         shell: bash
         env:
           NEXTEST_VERSION: 0.9.152
@@ -300,14 +333,21 @@ jobs:
           ./cargo-nextest --version
 
       - name: Rust tests of the portable crates
+        if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
       - name: Rust doc-tests of the portable crates
+        if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --doc $(node scripts/ci/rust-test-crates.mjs --set=portable)
+
+      # Not planned on this push, and main lacks this job's exact key: build what the tests build.
+      - name: Refresh main's Rust cache with the portable crates' test build
+        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
   # The goldens were recorded on macOS and Linux runs them all (the MCP lane of Checks); Windows runs
   # only the cases that touch what differs between file systems (`--file-system-only`: paths, links,
@@ -319,12 +359,14 @@ jobs:
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
     needs: plan
-    if: ${{ needs.plan.outputs.goldens == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.goldens == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
     # whole comparison took 5m24s; the cold path after a Cargo.lock change compiles every release
     # dependency)
     timeout-minutes: 15
+    env:
+      PLANNED: ${{ needs.plan.outputs.goldens }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -348,7 +390,19 @@ jobs:
         with:
           toolchain: 1.100.0
 
+      # On a push that does not plan this job, only a missing exact key on main lets it go on.
+      - name: Look up this job's Rust cache on main
+        id: rust-cache-lookup
+        if: env.PLANNED != 'true'
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          shared-key: windows-differential
+          lookup-only: true
+          save-if: false
+
       - name: Cache Rust build
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -357,42 +411,54 @@ jobs:
           shared-key: windows-differential
 
       - name: Install dependencies
+        if: env.PLANNED == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build the MCP program for the goldens comparison
+        if: env.PLANNED == 'true'
         run: pnpm mcp:differential:build
 
       - name: Differential harness tests on Windows
+        if: env.PLANNED == 'true'
         run: pnpm test:mcp:differential
 
       - name: Compare the MCP program with the goldens on Windows
+        if: env.PLANNED == 'true'
         run: pnpm mcp:differential -- --file-system-only --record-leaves=differential-leaves.json
 
       # Every differing leaf with both values, for the entry a Windows difference needs.
       - name: Keep the differing leaves
-        if: failure()
+        if: env.PLANNED == 'true' && (failure())
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: windows-differential-leaves
           path: differential-leaves.json
           if-no-files-found: ignore
 
+      # Not planned on this push, and main lacks this job's exact key: build the program it compares.
+      - name: Refresh main's Rust cache with the goldens program build
+        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        run: pnpm mcp:differential:build
+
   # A panic in a sync Tauri command aborts the whole app, so `unwrap`, slice indexing and `panic!`
   # outside tests are findings (`[workspace.lints.clippy]` in `src-tauri/Cargo.toml`) and `-D warnings`
   # makes them fail. These are the cargo commands `pnpm checks:changed` names for Rust changes
   # (`RUST_LINT_COMMAND`). What each OS lints: Windows compiles the code that is `windows` or
   # `not(unix)`; macOS compiles `unix` and macOS-only code and lints the whole workspace; code gated on
-  # `target_os = "linux"` is compiled by neither, because the Linux runner would need GTK/WebKitGTK
-  # headers installed. Rustfmt is not per-OS, so it runs once, on macOS.
+  # `target_os = "linux"` is compiled by neither, because this runner lacks the GTK/WebKitGTK headers,
+  # so `linux-check.yml` installs them and lints the app crate on Linux. Rustfmt is not per-OS, so it
+  # runs once, on macOS.
   test-rust-windows:
     name: Test and lint Rust on Windows
     needs: plan
-    if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 900s (measured on 2026-11-29: eleven runs took 12 to 15 minutes, the tests step alone
     # 649s, once the platform crates grew; the cold path after a Cargo.lock change compiles every
     # dependency)
     timeout-minutes: 20
+    env:
+      PLANNED: ${{ needs.plan.outputs.windows }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -417,7 +483,18 @@ jobs:
           toolchain: 1.100.0
           components: clippy
 
+      # On a push that does not plan this job, only a missing exact key on main lets it go on.
+      - name: Look up this job's Rust cache on main
+        id: rust-cache-lookup
+        if: env.PLANNED != 'true'
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          lookup-only: true
+          save-if: false
+
       - name: Cache Rust build
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -425,27 +502,31 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install dependencies
+        if: env.PLANNED == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Windows release contract tests
+        if: env.PLANNED == 'true'
         run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/desktop/check-app-folder.test.mjs scripts/verify-windows/verify-windows-app-launch.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs
 
       - name: Desktop readiness
+        if: env.PLANNED == 'true'
         run: pnpm desktop:check
 
       # Only the app's build script needs the sidecar file (Tauri's `externalBin`).
       - name: Place a debug MCP sidecar for cargo
-        if: needs.plan.outputs.app == 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
         run: pnpm mcp:build-binary -- --debug --skip-verify
 
       # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
       # portable ones run on Linux), and its release sidecar build is the one the step above replaces.
       - name: Native vault bridge unit tests on Windows
+        if: env.PLANNED == 'true'
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
 
       # Before the tests: code that compiles only on Unix fails here in minutes, not after them.
       - name: Lint Rust with clippy
-        if: needs.plan.outputs.platform == 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true')
         shell: bash
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
@@ -455,7 +536,7 @@ jobs:
       # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
       # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
-        if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
         env:
           NEXTEST_VERSION: 0.9.152
@@ -477,22 +558,32 @@ jobs:
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
       - name: Rust tests of the app and platform crates on Windows
-        if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       - name: Rust doc-tests of the app and platform crates on Windows
-        if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast --doc $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
       - name: Manifest from cached rows equals manifest from files
-        if: contains(format(' {0} ', needs.plan.outputs.crates), ' vault-index ')
+        if: env.PLANNED == 'true' && (contains(format(' {0} ', needs.plan.outputs.crates), ' vault-index '))
         run: node scripts/perf/vault-rows-equality.mjs
+
+      # Not planned on this push, and main lacks this job's exact key: build what clippy and the
+      # tests build. Nothing runs, so the JavaScript dependencies stay uninstalled.
+      - name: Refresh main's Rust cache with the Windows lint and test builds
+        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
   # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
   # release's `build-windows` job proves again on the artifact it ships. The shipped sidecar is built
@@ -619,11 +710,13 @@ jobs:
   lint-rust-macos:
     name: Lint Rust on macOS
     needs: plan
-    if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: macos-15
     # budget: 300s (estimated: clippy took 1m48s after the release sidecar; the debug sidecar compiles the
     # program's crates once more in about a minute warm)
     timeout-minutes: 7
+    env:
+      PLANNED: ${{ needs.plan.outputs.lint }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -641,7 +734,18 @@ jobs:
           toolchain: 1.100.0
           components: clippy, rustfmt
 
+      # On a push that does not plan this job, only a missing exact key on main lets it go on.
+      - name: Look up this job's Rust cache on main
+        id: rust-cache-lookup
+        if: env.PLANNED != 'true'
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          lookup-only: true
+          save-if: false
+
       - name: Cache Rust build
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -649,31 +753,41 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check Rust formatting
+        if: env.PLANNED == 'true'
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 
       - name: Place a debug MCP sidecar for cargo
-        if: needs.plan.outputs.app == 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
         run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
 
       - name: Lint Rust with clippy
-        if: needs.plan.outputs.full == 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.full == 'true')
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
 
       - name: Lint the selected Rust crates with clippy
-        if: needs.plan.outputs.full != 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.full != 'true')
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=all) --all-targets -- -D warnings
 
+      # Not planned on this push, and main lacks this job's exact key: build what clippy builds.
+      - name: Refresh main's Rust cache with the macOS lint build
+        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        run: |
+          node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+          cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets
+
   test-rust-macos:
     name: Test Rust on macOS
     needs: plan
-    if: ${{ needs.plan.outputs.platform == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    if: ${{ needs.plan.outputs.platform == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: macos-15
     # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
     # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out
     # of a 12-minute limit)
     timeout-minutes: 15
+    env:
+      PLANNED: ${{ needs.plan.outputs.platform }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -690,7 +804,18 @@ jobs:
         with:
           toolchain: 1.100.0
 
+      # On a push that does not plan this job, only a missing exact key on main lets it go on.
+      - name: Look up this job's Rust cache on main
+        id: rust-cache-lookup
+        if: env.PLANNED != 'true'
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          lookup-only: true
+          save-if: false
+
       - name: Cache Rust build
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -698,7 +823,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Place a debug MCP sidecar for cargo
-        if: needs.plan.outputs.app == 'true'
+        if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
         run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
 
       # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set
@@ -707,6 +832,7 @@ jobs:
       # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
       # `D:` in a path given to it as a remote host.
       - name: Install cargo-nextest
+        if: env.PLANNED == 'true'
         shell: bash
         env:
           NEXTEST_VERSION: 0.9.152
@@ -727,11 +853,20 @@ jobs:
           ./cargo-nextest --version
 
       - name: Rust tests of the app and platform crates on macOS
+        if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
 
       - name: Rust doc-tests of the app and platform crates on macOS
+        if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast --doc $(node scripts/ci/rust-test-crates.mjs --set=platform)
+
+      # Not planned on this push, and main lacks this job's exact key: build what the tests build.
+      - name: Refresh main's Rust cache with the macOS test build
+        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        run: |
+          node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform)
